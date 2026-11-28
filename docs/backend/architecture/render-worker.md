@@ -116,14 +116,14 @@ The token is shared by `/api/render` and the dispatcher only, stored as a secret
 - The bundle and format caches are filled at build time, with the six templates and [`warm/body.tex`](../../../latex-worker/warm/body.tex), a sample body using the features the builder writes. The server runs Tectonic with `-C`, so a font missing from the cache fails the compile. The warm-up sample is what fetches them: it found the italic font missing when the first version warmed only the templates.
 - Stages: `base`; `test` (pytest and the tests, for CI); `runtime`, the last stage and so the default target, which is what gets published.
 
-### Seccomp
+### Seccomp and AppArmor
 
-The container runs with [`latex-worker/seccomp.json`](../../../latex-worker/seccomp.json): never `unconfined`, and not Docker's default either. The profile is Docker's default (moby/profiles, `seccomp/default.json` at a0fa708) with two changes:
+The container runs with two profiles, never `unconfined` and never `--privileged`:
 
-- `pivot_root` is allowed. The default blocks it, and it is the only syscall bwrap and Tectonic make (66 distinct, traced on a compile) that the default doesn't allow.
-- `ptrace`, `process_vm_readv` and `process_vm_writev` are removed. Nothing here uses them.
+- **Seccomp** ([`latex-worker/seccomp.json`](../../../latex-worker/seccomp.json)): Docker's default (moby/profiles, `seccomp/default.json` at a0fa708) with one change. `clone`, `unshare`, `mount`, `umount2` and `pivot_root` are allowed unconditionally. The default allows `unshare`, `mount`, `umount2` and namespace `clone` only with `CAP_SYS_ADMIN`, and blocks `pivot_root`; the container drops every capability, so the jail was blocked (CI: `No permissions to create new namespace`). `ptrace` and the `process_vm_*` calls are removed. [`test_seccomp.py`](../../../latex-worker/tests/test_seccomp.py) checks the shape.
+- **AppArmor** ([`latex-worker/apparmor/latex-worker`](../../../latex-worker/apparmor/latex-worker)): the runner (and Ubuntu 24.04 and later) sets `kernel.apparmor_restrict_unprivileged_userns=1`, which denies a user namespace to any process whose profile doesn't grant `userns`. Docker's default profile doesn't. This profile grants `userns`, `mount`, `umount`, `pivot_root` and otherwise matches the default's shape. It must be loaded on the host first: `sudo apparmor_parser -r -W latex-worker/apparmor/latex-worker`.
 
-Calls that can load kernel code or reach keys stay behind capabilities, and the container drops all of them. [`test_seccomp.py`](../../../latex-worker/tests/test_seccomp.py) checks that shape; CI checks the rest: the default profile must block the jail, and this profile must let it run.
+The user namespace these grant is the price of the jail: a kernel exposure a non-jail container wouldn't have. The mitigations are the ones the profiles don't lift: no capabilities outside the user namespace, a read-only root, the other seccomp rules, and the jail itself. CI proves the combination on the runner, and proves the default profile blocks the jail.
 
 ### Container and CI
 
