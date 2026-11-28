@@ -1,0 +1,26 @@
+# AppArmor profile for the LaTeX worker container. Load it on the host before the container starts:
+#   sudo apparmor_parser -r -W latex-worker/apparmor/latex-worker
+#
+# Why: Ubuntu 24.04 and later set kernel.apparmor_restrict_unprivileged_userns=1, which denies unprivileged user
+# namespaces to any process that is not under a profile granting `userns`. Docker's default profile doesn't grant
+# it, and it denies mount. bubblewrap needs both to run a compile's jail. This profile is the default's shape with
+# those grants. The container still runs with no capabilities, its seccomp profile, and a read-only root.
+#
+# `file,` is broad on purpose: the jail, not AppArmor, limits what a compile can see (see render-worker.md).
+
+#include <tunables/global>
+
+profile latex-worker flags=(attach_disconnected,mediate_deleted) {
+  #include <abstractions/base>
+
+  network,
+  capability,
+  file,
+  signal,
+
+  # bubblewrap: a user namespace per compile, then the jail's mounts and pivot_root
+  userns,
+  mount,
+  umount,
+  pivot_root,
+}
