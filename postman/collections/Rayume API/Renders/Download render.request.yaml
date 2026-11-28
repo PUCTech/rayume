@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  The PDF behind the signed URL from Get render (GET /files/{token}). The URL is absolute and carries its own signature, so this request sends no bearer token. Run Get render first, once the render is ok; the URL expires after FILE_URL_TTL_SECONDS (5 minutes by default).
+url: "{{renderUrl}}"
+method: GET
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 200', () => pm.response.to.have.status(200));
+      pm.test('content is a PDF', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf'));
+      pm.test('starts with %PDF', () => pm.expect(pm.response.text().slice(0, 4)).to.eql('%PDF'));
+order: 3000
