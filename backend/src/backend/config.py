@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     # GitHub OAuth app (docs/backend/endpoints/auth.md); empty until set in backend/.env
     github_client_id: str = ""
     github_client_secret: str = ""
+    # renders a user may have waiting in the queue (status queued) at once; more returns 429
+    render_queue_limit_per_user: int = 10
 
 
 settings = Settings()

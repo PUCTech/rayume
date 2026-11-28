@@ -17,7 +17,7 @@ One file per resource:
 
 `GET /health` (already built) returns `200 {"ok": true}` and needs no auth.
 
-Built so far: `GET /health`, `GET /templates`, `GET /templates/{slug}`.
+Built so far: `GET /health`, `GET /templates`, `GET /templates/{slug}`, `POST /resumes/{public_id}/renders/{kind}` and `GET /resumes/{public_id}/renders/{kind}` (queue and status only: the dispatcher and signed URLs come in later PRs). The bearer dependency `get_current_user` (`dependencies.py`) is in place for the private routes; `/resumes` itself (create, read, versions) isn't built yet, so the demo resume comes from `python -m backend.seed`.
 
 ## Route map
 

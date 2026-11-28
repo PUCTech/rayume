@@ -19,7 +19,8 @@ backend/
 ├── .env                  your copy (gitignored)
 ├── src/backend/
 │   ├── main.py           the FastAPI app, middleware, /health, include_router
-│   ├── routers/          one APIRouter per resource, e.g. templates.py
+│   ├── routers/          one APIRouter per resource, e.g. templates.py, renders.py
+│   ├── dependencies.py   route dependencies: get_current_user (bearer token), CurrentUser
 │   ├── db.py             settings, engine, declarative Base, get_db
 │   ├── models.py         SQLAlchemy models: one class per table
 │   ├── schemas.py        Pydantic models: shapes of jsonb columns and HTTP bodies
