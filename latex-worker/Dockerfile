@@ -34,6 +34,7 @@ COPY frontend/resumes/*.tex frontend/resumes/*.cls /opt/tectonic/templates/
 # font fails the compile. The sample body covers the features the body builder writes (italic and friends).
 COPY latex-worker/warm/body.tex /tmp/warm/body.tex
 RUN cp -r /opt/tectonic/templates/. /tmp/warm/ \
+ && mkdir -p /tmp/warm/out \
  && cd /tmp/warm \
  && for t in classic modern jake awesome altacv moderncv; do \
       /opt/tectonic/bin/tectonic -X compile "$t.tex" --outdir /tmp/warm/out || exit 1; \
