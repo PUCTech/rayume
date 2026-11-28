@@ -32,9 +32,11 @@ ENV TECTONIC_CACHE_DIR=/opt/tectonic/cache
 COPY frontend/resumes/*.tex frontend/resumes/*.cls /opt/tectonic/templates/
 
 # Fill the bundle and format caches now: the worker runs Tectonic with -C (cached files only), so a missing
-# font fails the compile. The sample body covers the features the body builder writes (italic and friends).
-COPY latex-worker/warm/body.tex /tmp/warm/body.tex
+# font fails the compile. The sample body (copied over the templates' own body.tex) covers the features the body
+# builder writes: italic and friends. It's copied after the templates, or the templates' body would replace it.
+COPY latex-worker/warm/body.tex /tmp/warm-src/body.tex
 RUN cp -r /opt/tectonic/templates/. /tmp/warm/ \
+ && cp /tmp/warm-src/body.tex /tmp/warm/body.tex \
  && mkdir -p /tmp/warm/out \
  && cd /tmp/warm \
  && for t in classic modern jake awesome altacv moderncv; do \
