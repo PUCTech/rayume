@@ -1,0 +1,101 @@
+name: LaTeX worker
+
+on:
+  pull_request:
+    paths: ["latex-worker/**", ".github/workflows/latex-worker.yml"]
+  push:
+    branches: [main]
+    paths: ["latex-worker/**", ".github/workflows/latex-worker.yml"]
+
+# a new push to the same branch cancels the run it replaces
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# read-only everywhere; the publish job raises packages: write for itself
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/puctech/rayume-latex-worker
+  TEST_IMAGE: rayume-latex-worker-test
+  CONTAINER: latex-worker
+
+jobs:
+  test:
+    name: Container, seccomp and security tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Build the test stage
+        run: docker build --target test -f latex-worker/Dockerfile -t "$TEST_IMAGE" .
+
+      # The profile must be what the jail needs: the default profile blocks pivot_root, the profile allows it.
+      # Both checks run the same bubblewrap command in the container; the default profile must fail, ours must pass.
+      - name: "Seccomp: the default profile blocks the jail, ours lets it run"
+        run: |
+          jail=(bwrap --unshare-all --die-with-parent --new-session --clearenv
+                --ro-bind /usr /usr --ro-bind /lib /lib --dev /dev --proc /proc /usr/bin/true)
+          if docker run --rm --cap-drop ALL --security-opt no-new-privileges "$TEST_IMAGE" "${jail[@]}"; then
+            echo "::error::the default seccomp profile lets the jail run: the pivot_root addition is not needed"
+            exit 1
+          fi
+          docker run --rm --cap-drop ALL --security-opt no-new-privileges \
+            --security-opt seccomp=latex-worker/seccomp.json "$TEST_IMAGE" "${jail[@]}"
+
+      - name: Start the worker container, as the VM will run it
+        run: |
+          token=$(openssl rand -hex 32)
+          echo "::add-mask::$token"
+          echo "LW_TOKEN=$token" >> "$GITHUB_ENV"
+          docker run -d --name "$CONTAINER" \
+            --user 10001:10001 --read-only \
+            --tmpfs /tmp:rw,nosuid,nodev,noexec,size=512m,uid=10001,gid=10001,mode=700 \
+            --cap-drop ALL --security-opt no-new-privileges \
+            --security-opt seccomp=latex-worker/seccomp.json \
+            --memory 2g --memory-swap 2g --cpus 1.5 --pids-limit 128 \
+            -p 127.0.0.1:8080:8080 \
+            -e COMPILE_TOKEN="$token" \
+            "$TEST_IMAGE"
+
+      - name: Wait for /health
+        run: |
+          for _ in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/health; then echo; exit 0; fi
+            sleep 1
+          done
+          docker logs "$CONTAINER"
+          exit 1
+
+      # the payload tests go over HTTP to the running container; the jail probes run inside it
+      - name: Security and unit tests in the running container
+        run: |
+          docker exec \
+            -e LATEX_WORKER_URL=http://127.0.0.1:8080 -e LATEX_WORKER_TOKEN="$LW_TOKEN" \
+            "$CONTAINER" python3 -m pytest -q -p no:cacheprovider /srv/latex-worker/tests
+
+      - name: Build the runtime image and check it starts
+        run: |
+          docker build -f latex-worker/Dockerfile -t "$IMAGE:ci" .
+          docker rm -f "$CONTAINER" >/dev/null
+          docker run -d --name "$CONTAINER" \
+            --user 10001:10001 --read-only \
+            --tmpfs /tmp:rw,nosuid,nodev,noexec,size=512m,uid=10001,gid=10001,mode=700 \
+            --cap-drop ALL --security-opt no-new-privileges \
+            --security-opt seccomp=latex-worker/seccomp.json \
+            -p 127.0.0.1:8080:8080 -e COMPILE_TOKEN="$LW_TOKEN" "$IMAGE:ci"
+          for _ in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/health; then echo; exit 0; fi
+            sleep 1
+          done
+          docker logs "$CONTAINER"
+          exit 1
+
+      - name: Stop the container
+        if: always()
+        run: docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
