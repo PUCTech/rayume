@@ -32,8 +32,21 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # Layers come from the Actions cache: an unchanged Tectonic download and bundle warm-up are not rebuilt.
+      # A PR reads main's cache and writes only its own, so it can't poison what main publishes.
       - name: Build the test stage
-        run: docker build --target test -f latex-worker/Dockerfile -t "$TEST_IMAGE" .
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: latex-worker/Dockerfile
+          target: test
+          tags: ${{ env.TEST_IMAGE }}
+          load: true
+          cache-from: type=gha,scope=latex-worker
+          cache-to: type=gha,scope=latex-worker,mode=max
 
       # The profile must be what the jail needs: the default profile blocks pivot_root, the profile allows it.
       # Both checks run the same bubblewrap command in the container; the default profile must fail, ours must pass.
@@ -91,9 +104,18 @@ jobs:
             -e LATEX_WORKER_WORK=/tmp/latex-worker-work \
             "$CONTAINER" python3 -m pytest -q -p no:cacheprovider /srv/latex-worker/tests
 
-      - name: Build the runtime image and check it starts
+      # the base layers come from the test stage's build above
+      - name: Build the runtime image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: latex-worker/Dockerfile
+          tags: ${{ env.IMAGE }}:ci
+          load: true
+          cache-from: type=gha,scope=latex-worker
+
+      - name: Check the runtime image starts
         run: |
-          docker build -f latex-worker/Dockerfile -t "$IMAGE:ci" .
           docker rm -f "$CONTAINER" >/dev/null
           docker run -d --name "$CONTAINER" \
             --user 10001:10001 --read-only \
@@ -162,12 +184,17 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build the runtime image, tagged with the commit and latest
-        run: |
-          docker build -f latex-worker/Dockerfile \
-            -t "$IMAGE:$GITHUB_SHA" -t "$IMAGE:latest" .
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      - name: Push both tags
-        run: |
-          docker push "$IMAGE:$GITHUB_SHA"
-          docker push "$IMAGE:latest"
+      # reads the layers main's test job just cached; never writes the cache
+      - name: Build and push the runtime image, tagged with the commit and latest
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: latex-worker/Dockerfile
+          tags: |
+            ${{ env.IMAGE }}:${{ github.sha }}
+            ${{ env.IMAGE }}:latest
+          push: true
+          cache-from: type=gha,scope=latex-worker
