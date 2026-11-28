@@ -156,7 +156,9 @@ def test_response_never_carries_the_storage_path_or_the_log(client, db, world):
     set_status(db, world.resume, RenderStatus.ok, file_url="private/zz/secret-path.pdf")
     body = get(client, world.alice, "pdf").json()
     assert set(body) == {"kind", "version", "template", "status", "url", "error", "queued_at", "updated_at"}
-    assert "secret-path" not in str(body) and body["url"] is None
+    # the URL is a signed file route; the storage key never appears, not even in the token
+    assert body["url"].startswith("http://localhost:8000/files/")
+    assert "secret-path" not in str(body)
 
 
 def test_preview_with_another_template_is_its_own_render(client, db, world):

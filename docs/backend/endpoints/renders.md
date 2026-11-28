@@ -96,9 +96,26 @@ A render is addressed by **resume version + kind + template + content**. The row
 
 ## Implementation status
 
-Built in `feat/renders-api`: both routes, the queue cap, the response shape and the error codes below. **Not built yet:** the dispatcher that compiles queued rows (next PR), so rows stay `queued` until then, and signed `url`s, so `url` is always `null`. The code is [`routers/renders.py`](../../../backend/src/backend/routers/renders.py). Auth is [`dependencies.py`](../../../backend/src/backend/dependencies.py).
+Built: both routes; the queue cap; the dispatcher ([architecture: The dispatcher](../architecture/render-worker.md#the-dispatcher)) that compiles queued rows; the local-disk storage; signed URLs with `GET /files/{token}`. Code: [`routers/renders.py`](../../../backend/src/backend/routers/renders.py), [`routers/files.py`](../../../backend/src/backend/routers/files.py), [`dispatcher.py`](../../../backend/src/backend/dispatcher.py), [`signing.py`](../../../backend/src/backend/signing.py). The bearer check is [`dependencies.py`](../../../backend/src/backend/dependencies.py).
 
-Rules as built:
+## Signed URLs
+
+`url` is set only when `status = ok`: `API_PUBLIC_URL/files/<token>`, valid for `FILE_URL_TTL_SECONDS` (300 s by default). The token is `<render id>.<expires unix time>.<HMAC-SHA256 hex>`, signed with `FILE_URL_SECRET`. The route:
+
+### GET /files/{token}
+
+No bearer token: the signature is the authorization.
+
+- `200` `application/pdf` with `Cache-Control: private, no-store`.
+- `404` `file_not_found` for everything else: a forged, tampered or expired token, a render that isn't `ok`, a missing file. A caller can't tell which.
+
+The token carries the render's id, never its storage key, so a leaked URL shows only its own file, and only until it expires.
+
+## Failures
+
+When a compile fails, `status = failed` and `error` starts with one short message for the user (the first line, which is all the API returns). The worker's lines and the status code follow in the database only. The list of messages is in [the dispatcher's table](../architecture/render-worker.md#the-dispatcher). A failed render is retried by a new `POST`, which resets it to `queued`.
+
+Rules:
 
 - `error` in the response is the **first line** of the stored error, capped at 200 characters. The stored value may hold more (the database doc says so); the API never returns the rest, nor `file_url`.
 - The queue cap counts a user's rows with `status = queued`. It is `RENDER_QUEUE_LIMIT_PER_USER` (default 10, see [`configuration.md`](configuration.md)). Identical input never counts, since it doesn't queue anything.
