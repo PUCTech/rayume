@@ -1,0 +1,154 @@
+name: LaTeX worker
+
+on:
+  pull_request:
+    paths: ["latex-worker/**", ".github/workflows/latex-worker.yml"]
+  push:
+    branches: [main]
+    paths: ["latex-worker/**", ".github/workflows/latex-worker.yml"]
+
+# a new push to the same branch cancels the run it replaces
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# read-only everywhere; the publish job raises packages: write for itself
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/puctech/rayume-latex-worker
+  TEST_IMAGE: rayume-latex-worker-test
+  CONTAINER: latex-worker
+
+jobs:
+  test:
+    name: Container, seccomp and security tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Build the test stage
+        run: docker build --target test -f latex-worker/Dockerfile -t "$TEST_IMAGE" .
+
+      # The profile must be what the jail needs: the default profile blocks pivot_root, the profile allows it.
+      # Both checks run the same bubblewrap command in the container; the default profile must fail, ours must pass.
+      # The host restricts unprivileged user namespaces, so the jail needs the grants in the AppArmor profile.
+      # The VM loads the same file (Leader does it, after Raul's approval).
+      - name: Load the AppArmor profile
+        run: sudo apparmor_parser -r -W latex-worker/apparmor/latex-worker
+
+      - name: "Prove the jail needs the profile: the default AppArmor profile blocks it, ours lets it run"
+        run: |
+          jail=(--unshare-all --die-with-parent --new-session --clearenv
+                --ro-bind /opt/tectonic /opt/tectonic --dev /dev
+                /opt/tectonic/bin/tectonic --version)
+          if docker run --rm --entrypoint bwrap --cap-drop ALL --security-opt no-new-privileges \
+               "$TEST_IMAGE" "${jail[@]}" >/dev/null 2>&1; then
+            echo "::error::the default AppArmor profile lets the jail run: the grants are not needed here"
+            exit 1
+          fi
+          echo "default AppArmor: blocked, as expected"
+          docker run --rm --entrypoint bwrap --cap-drop ALL --security-opt no-new-privileges \
+            --security-opt apparmor=latex-worker --security-opt seccomp=latex-worker/seccomp.json \
+            "$TEST_IMAGE" "${jail[@]}"
+          echo "latex-worker AppArmor + our seccomp profile: the jail runs"
+
+      - name: Start the worker container, as the VM will run it
+        run: |
+          token=$(openssl rand -hex 32)
+          echo "::add-mask::$token"
+          echo "LW_TOKEN=$token" >> "$GITHUB_ENV"
+          docker run -d --name "$CONTAINER" \
+            --user 10001:10001 --read-only \
+            --tmpfs /tmp:rw,nosuid,nodev,noexec,size=512m,uid=10001,gid=10001,mode=700 \
+            --cap-drop ALL --security-opt no-new-privileges \
+            --security-opt apparmor=latex-worker \
+            --security-opt seccomp=latex-worker/seccomp.json \
+            --memory 2g --memory-swap 2g --cpus 1.5 --pids-limit 128 \
+            -p 127.0.0.1:8080:8080 \
+            -e COMPILE_TOKEN="$token" \
+            "$TEST_IMAGE"
+
+      - name: Wait for /health
+        run: |
+          for _ in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/health; then echo; exit 0; fi
+            sleep 1
+          done
+          docker logs "$CONTAINER"
+          exit 1
+
+      # the payload tests go over HTTP to the running container; the jail probes run inside it
+      - name: Security and unit tests in the running container
+        run: |
+          docker exec \
+            -e LATEX_WORKER_URL=http://127.0.0.1:8080 -e LATEX_WORKER_TOKEN="$LW_TOKEN" \
+            -e LATEX_WORKER_WORK=/tmp/latex-worker-work \
+            "$CONTAINER" python3 -m pytest -q -p no:cacheprovider /srv/latex-worker/tests
+
+      - name: Build the runtime image and check it starts
+        run: |
+          docker build -f latex-worker/Dockerfile -t "$IMAGE:ci" .
+          docker rm -f "$CONTAINER" >/dev/null
+          docker run -d --name "$CONTAINER" \
+            --user 10001:10001 --read-only \
+            --tmpfs /tmp:rw,nosuid,nodev,noexec,size=512m,uid=10001,gid=10001,mode=700 \
+            --cap-drop ALL --security-opt no-new-privileges \
+            --security-opt apparmor=latex-worker \
+            --security-opt seccomp=latex-worker/seccomp.json \
+            -p 127.0.0.1:8080:8080 -e COMPILE_TOKEN="$LW_TOKEN" "$IMAGE:ci"
+          for _ in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/health; then echo; exit 0; fi
+            sleep 1
+          done
+          docker logs "$CONTAINER"
+          exit 1
+
+      - name: Stop the container
+        if: always()
+        run: docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
+
+      # diagnostic: the kernel's record of what AppArmor denied, when the job failed
+      - name: Show AppArmor denials
+        if: failure()
+        run: |
+          sudo dmesg 2>/dev/null | grep -i 'apparmor' | tail -40 || true
+          sudo journalctl -k --no-pager 2>/dev/null | grep -i 'apparmor' | tail -40 || true
+
+  # Only on a push to main, after the test job passed. This job alone may write packages.
+  publish:
+    name: Publish the image to GHCR
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Log in to GHCR
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build the runtime image, tagged with the commit and latest
+        run: |
+          docker build -f latex-worker/Dockerfile \
+            -t "$IMAGE:$GITHUB_SHA" -t "$IMAGE:latest" .
+
+      - name: Push both tags
+        run: |
+          docker push "$IMAGE:$GITHUB_SHA"
+          docker push "$IMAGE:latest"

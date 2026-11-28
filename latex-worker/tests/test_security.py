@@ -14,7 +14,7 @@ import time
 
 import pytest
 
-from conftest import TOKEN, compile_req, server
+from conftest import TOKEN, Target, compile_req, server
 
 pytestmark = pytest.mark.real
 
@@ -52,12 +52,12 @@ def probe(live):
     job = live["work"] / "jobs" / "probe"
     job.mkdir(parents=True, exist_ok=True)
 
-    def run(prog, *args):
+    def run(prog, *args):  # prog is a host path that is bound into the jail as one file
         argv = server.jail_argv(job)
         cut = argv.index(f"{server.ROOT}/bin/tectonic")
         prefix = argv[:cut]
         i = prefix.index("--bind")  # /lib64 is only needed by dynamically linked probe programs
-        prefix[i:i] = ["--ro-bind", "/lib64", "/lib64"]
+        prefix[i:i] = ["--ro-bind", "/lib64", "/lib64", "--ro-bind", "/bin/busybox", "/bin/busybox"]
         out = subprocess.run(prefix + [prog, *args], capture_output=True, timeout=60,
                              env=dict(os.environ))  # the parent env holds COMPILE_TOKEN on purpose
         return out.returncode, out.stdout + out.stderr
@@ -68,14 +68,14 @@ def probe(live):
 # --- jail probes -----------------------------------------------------------
 
 def test_jail_environment_has_no_token(probe):
-    # the jail has no /proc at all, so the environment can't be read; the token must not be in any output either
-    rc, out = probe("/usr/bin/cat", "/proc/self/environ")
+    # the jail has no /proc at all, so the environment can't be read; the token must not appear in any output
+    rc, out = probe("/bin/busybox", "cat", "/proc/self/environ")
     assert rc != 0
     assert TOKEN.encode() not in out and b"COMPILE_TOKEN" not in out
 
 
 def test_jail_cannot_read_host_files(probe):
-    rc, out = probe("/usr/bin/cat", "/etc/passwd")
+    rc, out = probe("/bin/busybox", "cat", "/etc/passwd")
     assert rc != 0 and b"root:" not in out
 
 
@@ -84,14 +84,16 @@ def test_jail_cannot_read_a_neighbouring_session(live, probe):
     other.mkdir(parents=True, exist_ok=True)
     secret = f"NEIGHBOUR-{uuid.uuid4().hex}"
     (other / "main.tex").write_text(secret)
-    rc, out = probe("/usr/bin/cat", str(other / "main.tex"))
+    rc, out = probe("/bin/busybox", "cat", str(other / "main.tex"))
     assert rc != 0 and secret.encode() not in out
 
 
 def test_jail_has_no_network_interfaces(probe):
-    # /proc is not in the jail, so its network view isn't readable from here; the busybox ip check covers it
-    rc, out = probe("/usr/bin/cat", "/proc/net/dev")
-    assert rc != 0 and b"eth0" not in out
+    # busybox ip (a static binary, no /proc needed) in the jail's own network namespace: only lo
+    rc, out = probe("/bin/busybox", "ip", "link")
+    assert rc == 0
+    names = re.findall(r"^\d+: ([^:@\s]+)[:@]", out.decode(), re.M)
+    assert names == ["lo"], f"jail sees interfaces {names}"
 
 
 def test_jail_is_gone_after_a_compile_is_killed(live, target):
@@ -101,8 +103,20 @@ def test_jail_is_gone_after_a_compile_is_killed(live, target):
     assert time.monotonic() - t0 < 40
     assert status == 422 and b"compile stopped" in body
     time.sleep(1)
-    ps = subprocess.run(["pgrep", "-c", "-x", "tectonic"], capture_output=True, text=True)
-    assert ps.stdout.strip() in ("", "0")
+    assert not _processes_named("tectonic")
+
+
+def _processes_named(name):
+    """Processes whose command name is `name`, read from /proc: no procps in the test image needed."""
+    found = []
+    for pid in os.listdir("/proc"):
+        if pid.isdigit():
+            try:
+                if pathlib.Path(f"/proc/{pid}/comm").read_text().strip() == name:
+                    found.append(pid)
+            except OSError:
+                pass  # the process ended while we looked
+    return found
 
 
 def _readable_files(root, limit=8, depth=4):
@@ -124,7 +138,7 @@ def _readable_files(root, limit=8, depth=4):
 
 
 def _assert_unreadable(probe, path):
-    rc, _ = probe("/usr/bin/cat", str(path))  # output is never printed: it could be a secret
+    rc, _ = probe("/bin/busybox", "cat", str(path))  # output is never printed: it could be a secret
     assert rc != 0, f"readable from the jail: {path}"
 
 
@@ -137,7 +151,7 @@ def test_jail_cannot_read_the_home_directory(probe):
         secret = uuid.uuid4().hex
         try:
             canary.write_text(secret)
-            rc, out = probe("/usr/bin/cat", str(canary))
+            rc, out = probe("/bin/busybox", "cat", str(canary))
             assert rc != 0 and secret.encode() not in out
         finally:
             canary.unlink(missing_ok=True)
@@ -169,7 +183,11 @@ def test_session_compile_then_neighbour_reference_is_refused(live, target):
     status, _, _ = compile_req(target, {"template": "classic", "tex": _doc("victim page"),
                                               "session": victim})
     assert status == 200
-    victim_main = live["work"] / "sessions" / victim / "main.tex"
+    # the victim's directory is the work dir of the server that compiled it: the running container's when
+    # LATEX_WORKER_WORK says so (CI), otherwise the in-process server's
+    work = pathlib.Path(os.environ["LATEX_WORKER_WORK"]) if isinstance(target, Target) and os.environ.get(
+        "LATEX_WORKER_WORK") else live["work"]
+    victim_main = work / "sessions" / victim / "main.tex"
     assert victim_main.is_file()
     status, _, body = compile_req(target, {
         "template": "classic", "tex": _doc(rf"\input{{{victim_main}}}"), "session": "b2" * 8})
@@ -209,3 +227,13 @@ def test_output_flood_is_stopped_by_the_file_size_limit(live, target):
     assert time.monotonic() - t0 < 40
     assert status == 422
     _check_failure_body(body)
+
+
+def test_the_body_features_compile_offline(live, target):
+    """The image's warm-up sample: bold, italic, underline, href and itemize. The worker runs with -C, so a font
+    missing from the bundle fails the compile; this is the check that the image's warm-up covered them."""
+    body = (pathlib.Path(__file__).resolve().parents[1] / "warm" / "body.tex").read_text()
+    for slug in ("classic", "modern"):
+        tex = (live["root"] / "templates" / f"{slug}.tex").read_text()
+        status, _, pdf = compile_req(target, {"template": slug, "tex": tex, "body": body})
+        assert status == 200 and pdf.startswith(b"%PDF"), (slug, status)

@@ -109,25 +109,27 @@ The token is shared by `/api/render` and the dispatcher only, stored as a secret
 
 ## Image
 
-```dockerfile
-FROM debian:bookworm-slim
-RUN apt-get update && apt-get install -y --no-install-recommends bubblewrap util-linux ca-certificates curl \
- && useradd -m -u 10001 tex
-# pinned release, checksum verified
-ARG TECTONIC=0.17.0
-RUN curl -fsSL "https://github.com/tectonic-typesetting/tectonic/releases/download/tectonic%40${TECTONIC}/tectonic-${TECTONIC}-x86_64-unknown-linux-musl.tar.gz" \
-    | tar -xz -C /usr/local/bin tectonic
-ENV TECTONIC_CACHE_DIR=/opt/tectonic/cache
-COPY frontend/resumes /opt/tectonic/templates
-# fill the bundle and format caches now: production runs offline with -C
-RUN cd /opt/tectonic/templates && for f in classic modern jake awesome altacv moderncv; do tectonic -X compile $f.tex; done \
- && chown -R root:root /opt/tectonic && chmod -R a-w /opt/tectonic
-COPY sandbox/ /srv/sandbox
-USER tex
-CMD ["/srv/sandbox/server"]
-```
+[`latex-worker/Dockerfile`](../../../latex-worker/Dockerfile) builds the container. Build from the repo root, since the templates come from `frontend/resumes`.
 
-The server is a ~150-line HTTP program: check the token and input, look up the cache, queue per session, run the command above, return the PDF or the error lines. The language is open; Node can reuse the cache and queue code in `route.ts` as it stands.
+- Base `debian:trixie-slim`, pinned by digest (bubblewrap 0.12). The bubblewrap version wasn't the cause of the jail failure, despite the first reading: the jail never bound `/lib64`, so the ELF interpreter of a dynamically linked binary was missing (ENOENT, reported as `execvp` failing). Tectonic is static, so the compile never needed it; the probes did. Trixie stays as the newer base. `bubblewrap`, `util-linux`, `python3`. User `tex` (10001).
+- Tectonic 0.17.0 in `/opt/tectonic/bin`, its checksum checked against the GitHub release digest.
+- The bundle and format caches are filled at build time, with the six templates and [`warm/body.tex`](../../../latex-worker/warm/body.tex), a sample body using the features the builder writes. The server runs Tectonic with `-C`, so a font missing from the cache fails the compile. The warm-up sample is what fetches them: it found the italic font missing when the first version warmed only the templates.
+- Stages: `base`; `test` (pytest and the tests, for CI); `runtime`, the last stage and so the default target, which is what gets published.
+
+### Seccomp and AppArmor
+
+The container runs with two profiles, never `unconfined` and never `--privileged`:
+
+- **Seccomp** ([`latex-worker/seccomp.json`](../../../latex-worker/seccomp.json)): Docker's default (moby/profiles, `seccomp/default.json` at a0fa708) with one change. `clone`, `unshare`, `mount`, `umount2` and `pivot_root` are allowed unconditionally. The default allows `unshare`, `mount`, `umount2` and namespace `clone` only with `CAP_SYS_ADMIN`, and blocks `pivot_root`; the container drops every capability, so the jail was blocked (CI: `No permissions to create new namespace`). `ptrace` and the `process_vm_*` calls are removed. [`test_seccomp.py`](../../../latex-worker/tests/test_seccomp.py) checks the shape.
+- **AppArmor** ([`latex-worker/apparmor/latex-worker`](../../../latex-worker/apparmor/latex-worker)): the runner (and Ubuntu 24.04 and later) sets `kernel.apparmor_restrict_unprivileged_userns=1`, which denies a user namespace to any process whose profile doesn't grant `userns`. Docker's default profile doesn't. This profile grants `userns`, `mount`, `umount`, `pivot_root` and otherwise matches the default's shape. It must be loaded on the host first: `sudo apparmor_parser -r -W latex-worker/apparmor/latex-worker`.
+
+The user namespace these grant is the price of the jail: a kernel exposure a non-jail container wouldn't have. The mitigations are the ones the profiles don't lift: no capabilities outside the user namespace, a read-only root, the other seccomp rules, and the jail itself. CI proves the combination on the runner, and proves the default profile blocks the jail.
+
+### Container and CI
+
+The container runs as on the VM: uid 10001, read-only root, a `noexec` tmpfs for `/tmp`, `cap_drop: ALL`, `no-new-privileges`, the seccomp profile, 2 GB of memory, 1.5 CPUs and 128 pids. CI ([`latex-worker.yml`](../../../.github/workflows/latex-worker.yml)) builds the test stage and starts the server in it. It then runs the unit, security and probe tests inside that running container (the payload tests over HTTP, the jail probes in-process), builds the runtime image and checks that it serves `/health`. Pushes to main also publish `ghcr.io/puctech/rayume-latex-worker`, tagged with the commit SHA and `latest`. Only the publish job has `packages: write`; every action is pinned by commit SHA.
+
+Not pinned yet: the Debian packages, by version. The base image is pinned by digest.
 
 Deploy: `fly.toml` with one `shared-cpu-2x` machine with 1 GB in `gru`, `min_machines_running = 1` (a cold machine adds ~1 s to the first keystroke), autoscale on concurrency. Block egress at the platform if it allows it; either way the jail's network namespace is the guarantee, and the image holds no credentials worth exfiltrating.
 
