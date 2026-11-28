@@ -41,6 +41,14 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      # Turbopack's build cache; its entries are content-addressed, so an older one only saves work
+      - name: Restore the Next.js build cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: frontend/.next/cache
+          key: next-${{ hashFiles('frontend/package-lock.json') }}-${{ github.sha }}
+          restore-keys: next-${{ hashFiles('frontend/package-lock.json') }}-
+
       # also type-checks the whole app
       - name: Build
         run: npm run build
