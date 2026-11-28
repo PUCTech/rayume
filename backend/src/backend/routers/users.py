@@ -1,8 +1,10 @@
 from typing import Annotated
 
-from fastapi import Depends, APIRouter, HTTPException, UploadFile
+from fastapi import Depends, APIRouter, HTTPException, UploadFile, Response
 
-from sqlalchemy import func, select
+from datetime import datetime, timezone
+
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 
@@ -10,7 +12,7 @@ from io import BytesIO
 from PIL import Image
 
 from ..dependencies import get_current_user
-from ..models import User
+from ..models import User, LogLevel, Log, RefreshToken
 from ..schemas import UserOut, UserUpdate, PublicUserOut
 from ..db import get_db
 
@@ -85,3 +87,29 @@ def update_picture(file: UploadFile, current_user: Annotated[User, Depends(get_c
     
     #Temp
     raise HTTPException(status_code=501, detail="Picture DB not configured YET")
+
+
+#Soft Delete and auto Logout in every loged in every device
+@router.delete("/me", status_code=204)
+def disable_user(current_user: Annotated[User, Depends(get_current_user)], db: Annotated[Session, Depends(get_db)]) -> Response:
+    now = datetime.now(timezone.utc)
+    current_user.disabled_at = now
+
+    db.execute(
+        update(RefreshToken).where(RefreshToken.user_id == current_user.id,
+        RefreshToken.revoked_at.is_(None),).values(revoked_at=now)
+    )
+
+    db.add(
+        Log(
+            user_id=current_user.id,
+            level=LogLevel.info,
+            event="user.disabled",
+        )
+    )
+
+    db.commit()
+
+    response = Response(status_code=204)
+    response.delete_cookie("refresh_token", path="/auth")
+    return response
