@@ -3,6 +3,7 @@
 No bwrap and no Tectonic here: compile_in is replaced by a fake (see conftest.fake_server).
 """
 import hashlib
+import socket
 import json
 import pathlib
 import threading
@@ -10,7 +11,7 @@ import time
 
 import pytest
 
-from conftest import REPO_TEMPLATES, TOKEN, compile_req, request, server
+from conftest import REPO_TEMPLATES, TOKEN, compile_req, request, server, start, stop
 
 VALID = {"template": "classic", "tex": "\\documentclass{article}\\begin{document}hi\\end{document}"}
 
@@ -289,3 +290,86 @@ def test_jail_command_is_an_argv_list_with_the_documented_limits(fake_root):
                  "--untrusted", "-C"):
         assert flag in argv
     assert argv[-1] == "--keep-intermediates"
+
+
+# --- bounded connections, timeouts and session table -----------------------
+
+def _stalled(port):
+    """A connection that sends part of a request and then nothing: it holds a server thread until it times out."""
+    sock = socket.create_connection(("127.0.0.1", port), timeout=5)
+    sock.sendall(b"POST /compile HTTP/1.1\r\n")
+    return sock
+
+
+def _status_line(sock):
+    sock.settimeout(3)
+    return sock.recv(200).split(b"\r\n", 1)[0]
+
+
+def test_connections_over_the_cap_are_answered_503_at_once(fake_root, tmp_path, monkeypatch):
+    monkeypatch.setattr(server, "WORK", tmp_path / "work")
+    srv = server.make_server(TOKEN, host="127.0.0.1", port=0, slots=2, max_connections=4)
+    port = start(srv)
+    held, extra = [], []
+    try:
+        for _ in range(4):  # the cap: these hold every connection slot
+            held.append(_stalled(port))
+        time.sleep(0.2)
+        before = threading.active_count()
+        for _ in range(6):  # the excess: refused without a thread
+            extra.append(socket.create_connection(("127.0.0.1", port), timeout=5))
+            extra[-1].sendall(b"GET /health HTTP/1.1\r\nHost: x\r\n\r\n")
+        assert [_status_line(s) for s in extra] == [b"HTTP/1.0 503 Service Unavailable"] * 6
+        assert threading.active_count() <= before, "refused connections must not start threads"
+    finally:
+        for sock in held + extra:
+            sock.close()
+        stop(srv)
+
+
+def test_a_stalled_client_times_out_and_frees_its_slot(fake_root, tmp_path, monkeypatch):
+    monkeypatch.setattr(server, "WORK", tmp_path / "work")
+    monkeypatch.setattr(server.Handler, "timeout", 0.5)
+    srv = server.make_server(TOKEN, host="127.0.0.1", port=0, slots=2, max_connections=1)
+    port = start(srv)
+    try:
+        stalled = _stalled(port)
+        time.sleep(1.2)  # longer than the handler's timeout: the server drops the stalled connection
+        status, _, body = request(port, "GET", "/health")
+        assert status == 200 and json.loads(body) == {"status": "ok"}
+        stalled.close()
+    finally:
+        stop(srv)
+
+
+def test_the_session_table_is_capped_and_says_busy(fake_server, monkeypatch):
+    monkeypatch.setattr(server, "MAX_SESSIONS", 2)
+    sandbox = fake_server["srv"].sandbox
+    assert sandbox.session("a" * 16) is not None
+    assert sandbox.session("b" * 16) is not None
+    assert sandbox.session("c" * 16) is None  # full, and nothing is idle enough to drop
+    status, _, body = compile_req(fake_server["port"], {**VALID, "session": "c" * 16})
+    assert status == 429 and b"busy" in body
+    monkeypatch.setattr(server, "IDLE_EXPIRY", 0)  # now the two old sessions are idle
+    time.sleep(0.01)
+    assert sandbox.session("c" * 16) is not None
+
+
+def test_the_listen_address_defaults_to_loopback(fake_root, tmp_path, monkeypatch):
+    monkeypatch.setattr(server, "WORK", tmp_path / "work")
+    srv = server.make_server(TOKEN, port=0)
+    try:
+        assert srv.server_address[0] == "127.0.0.1"
+    finally:
+        srv.server_close()
+
+
+def test_nproc_flag_is_range_checked(monkeypatch):
+    monkeypatch.setenv("COMPILE_TOKEN", "x" * 40)
+    with pytest.raises(SystemExit):
+        server.main(["--nproc", "1"])
+
+
+def test_the_jail_uses_the_nproc_value(monkeypatch):
+    monkeypatch.setattr(server, "NPROC", 777)
+    assert "--nproc=777" in server.jail_argv(pathlib.Path("/tmp/job"))
