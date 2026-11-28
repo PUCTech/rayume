@@ -1,0 +1,60 @@
+# LaTeX worker image. Build from the repo root:  docker build -f latex-worker/Dockerfile .
+#
+# Stages (the last one is the default target, so a plain build makes the runtime image):
+#   base     the runtime: bubblewrap, Tectonic 0.17.0 (checksum checked), the bundle and format cache filled at build time
+#   test     base + pytest and the tests; CI runs it as a running container and calls the tests in it
+#   runtime  base, the image that gets published and deployed
+#
+# Run it with a seccomp profile (latex-worker/seccomp.json) and without capabilities; see render-worker.md.
+
+# Pinned by digest: the index of debian:bookworm-slim, as published on Docker Hub
+FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS base
+
+ARG TECTONIC_VERSION=0.17.0
+# sha256 of tectonic-0.17.0-x86_64-unknown-linux-musl.tar.gz (the GitHub release digest)
+ARG TECTONIC_SHA256=8533d07f9ccbd7a65824b9e0459041bca34af1eb33daba48f59215593753a3b7
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends bubblewrap util-linux ca-certificates curl python3 \
+ && rm -rf /var/lib/apt/lists/* \
+ && useradd -m -u 10001 tex
+
+RUN mkdir -p /opt/tectonic/bin /opt/tectonic/cache /opt/tectonic/templates \
+ && curl -fsSL -o /tmp/tectonic.tgz "https://github.com/tectonic-typesetting/tectonic/releases/download/tectonic%40${TECTONIC_VERSION}/tectonic-${TECTONIC_VERSION}-x86_64-unknown-linux-musl.tar.gz" \
+ && echo "${TECTONIC_SHA256}  /tmp/tectonic.tgz" | sha256sum -c - \
+ && tar -xzf /tmp/tectonic.tgz -C /opt/tectonic/bin tectonic \
+ && rm /tmp/tectonic.tgz
+
+ENV TECTONIC_CACHE_DIR=/opt/tectonic/cache
+
+# The six templates and their support files (the worker copies the support files into every job)
+COPY frontend/resumes/*.tex frontend/resumes/*.cls /opt/tectonic/templates/
+
+# Fill the bundle and format caches now: the worker runs Tectonic with -C (cached files only), so a missing
+# font fails the compile. The sample body covers the features the body builder writes (italic and friends).
+COPY latex-worker/warm/body.tex /tmp/warm/body.tex
+RUN cp -r /opt/tectonic/templates/. /tmp/warm/ \
+ && cd /tmp/warm \
+ && for t in classic modern jake awesome altacv moderncv; do \
+      /opt/tectonic/bin/tectonic -X compile "$t.tex" --outdir /tmp/warm/out || exit 1; \
+    done \
+ && rm -rf /tmp/warm \
+ && chmod -R a+rX,go-w /opt/tectonic
+
+COPY latex-worker/server /srv/latex-worker/server
+RUN chmod 0755 /srv/latex-worker/server
+ENV PYTHONDONTWRITEBYTECODE=1
+USER tex
+EXPOSE 8080
+# bind every interface inside the container; the host publishes 127.0.0.1 only (compose.yaml)
+CMD ["/srv/latex-worker/server", "--host", "0.0.0.0"]
+
+FROM base AS test
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends python3-pytest \
+ && rm -rf /var/lib/apt/lists/*
+COPY latex-worker/tests /srv/latex-worker/tests
+COPY latex-worker/warm /srv/latex-worker/warm
+USER tex
+
+FROM base AS runtime
