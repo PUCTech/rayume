@@ -2,6 +2,7 @@
 
 Errors come back as a status code and, for 422, the worker's error lines. Timeouts and connection errors
 raise httpx exceptions for the caller to map. The token is sent in the header and never logged.
+`url` is http://host:port, or unix:/path/to/socket for the VM's worker, which has no network.
 """
 
 import re
@@ -29,6 +30,9 @@ def compile_pdf(
     timeout: float,
     transport: httpx.BaseTransport | None = None,
 ) -> CompileResult:
+    if url.startswith("unix:"):
+        transport = transport or httpx.HTTPTransport(uds=url.removeprefix("unix:"))
+        url = "http://latex-worker"
     with httpx.Client(timeout=timeout, transport=transport) as client:
         response = client.post(
             f"{url.rstrip('/')}/compile",

@@ -66,3 +66,39 @@ def test_connection_failure_is_raised_for_the_caller_to_map():
 
     with pytest.raises(httpx.HTTPError):
         call(client_for(handler))
+
+
+def test_a_unix_url_reaches_the_worker_through_its_socket_file(tmp_path):
+    """A real socket server: the VM's worker has no network and answers only on a socket file."""
+    import http.server
+    import socketserver
+    import tempfile
+    import threading
+    from pathlib import Path
+
+    seen = {}
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            seen["path"] = self.path
+            seen["auth"] = self.headers["Authorization"]
+            self.rfile.read(int(self.headers["Content-Length"]))
+            self.send_response(200)
+            self.send_header("Content-Length", "13")
+            self.end_headers()
+            self.wfile.write(b"%PDF-1.7 fake")
+
+        def address_string(self):
+            return "unix"
+
+    path = str(Path(tempfile.mkdtemp(dir="/tmp")) / "worker.sock")  # socket paths are capped near 100 bytes
+    srv = socketserver.UnixStreamServer(path, Handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        result = compile_pdf(url=f"unix:{path}", token="tok-" + "t" * 40, template="classic",
+                             tex="x", body="y", timeout=5)
+    finally:
+        srv.shutdown()
+        srv.server_close()
+    assert result.status_code == 200 and result.pdf == b"%PDF-1.7 fake"
+    assert seen == {"path": "/compile", "auth": "Bearer tok-" + "t" * 40}

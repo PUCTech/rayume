@@ -27,10 +27,6 @@ scripts:
       }
     language: text/javascript
 auth:
-  - id: fafda55d-9dd4-446a-9a6c-111d0aadafbf
-    type: bearer
-    name: Bearer Token
-    credentials:
-      token: "{{accessToken}}"
-    rules:
-      url: localhost:8000/
+  type: bearer
+  credentials:
+    token: "{{accessToken}}"

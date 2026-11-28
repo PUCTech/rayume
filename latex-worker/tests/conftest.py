@@ -2,7 +2,8 @@
 
 Two ways to aim the payload tests:
 - default: an in-process server on loopback, using the real jail and bundle (needs a bundle root);
-- LATEX_WORKER_URL + LATEX_WORKER_TOKEN: a running server (CI runs one in the container). The payload
+- LATEX_WORKER_URL + LATEX_WORKER_TOKEN: a running server (CI runs one in the container), either
+  http://host:port or unix:/path/to/socket. The payload
   tests then go over HTTP to it, and the jail probes still run in this process.
 
 Bundle: LATEX_WORKER_TEST_ROOT (default /opt/tectonic, the image). On a dev machine point it at a bundle
@@ -18,6 +19,7 @@ import os
 import pathlib
 import secrets
 import shutil
+import socket
 import tempfile
 import threading
 from dataclasses import dataclass
@@ -51,6 +53,18 @@ class Target:
     host: str
     port: int
     token: str
+    socket: str | None = None  # a socket file instead of host and port
+
+
+class UnixHTTPConnection(http.client.HTTPConnection):
+    def __init__(self, path, timeout):
+        super().__init__("latex-worker", timeout=timeout)
+        self.path = path
+
+    def connect(self):
+        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.sock.settimeout(self.timeout)
+        self.sock.connect(self.path)
 
 
 def bundle_root():
@@ -61,8 +75,10 @@ def bundle_root():
 
 
 def request(where, method, path, body=None, headers=None, timeout=120):
-    host, port = _addr(where)
-    conn = http.client.HTTPConnection(host, port, timeout=timeout)
+    if isinstance(where, Target) and where.socket:
+        conn = UnixHTTPConnection(where.socket, timeout)
+    else:
+        conn = http.client.HTTPConnection(*_addr(where), timeout=timeout)
     data = None
     if body is not None:
         data = body if isinstance(body, bytes) else json.dumps(body).encode()
@@ -181,5 +197,7 @@ def target(live):
     url = os.environ.get("LATEX_WORKER_URL")
     if not url:
         return live["port"]
+    if url.startswith("unix:"):
+        return Target("", 0, os.environ["LATEX_WORKER_TOKEN"], socket=url.removeprefix("unix:"))
     parts = urlsplit(url)
     return Target(parts.hostname, parts.port or 80, os.environ["LATEX_WORKER_TOKEN"])
