@@ -1,0 +1,38 @@
+# LaTeX worker on Fly.io (region gru): the alternative to the VM deployment in deploy/compose.yaml.
+# Deploy from the repo root, since the image builds from frontend/resumes:
+#   fly deploy --config latex-worker/fly.toml
+# Secret, set once and never committed: fly secrets set COMPILE_TOKEN=<32+ random chars>
+# Fly runs the machine in its own VM, so the container's seccomp profile is not applied there;
+# the jail (bwrap, --clearenv, prlimits) is what protects the worker on Fly.
+app = "rayume-latex-worker"
+primary_region = "gru"
+
+[build]
+  dockerfile = "latex-worker/Dockerfile"
+
+[env]
+  PORT = "8080"
+  COMPILE_SLOTS = "2"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_start_machines = true
+  auto_stop_machines = "stop"
+  min_machines_running = 1
+
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 4
+    hard_limit = 8
+
+  [[http_service.checks]]
+    grace_period = "10s"
+    interval = "30s"
+    method = "GET"
+    path = "/health"
+    timeout = "5s"
+
+[[vm]]
+  size = "shared-cpu-2x"
+  memory = "1gb"
