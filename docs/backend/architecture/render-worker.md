@@ -136,11 +136,40 @@ Deploy: `fly.toml` with one `shared-cpu-2x` machine with 1 GB in `gru`, `min_mac
 1. `sandbox/`: server, Dockerfile, `fly.toml`. Test locally with `docker run --network none`.
 2. Security tests: every payload in the [attack table](../../security/README.md#1-latex-injection), sent as raw `tex`, must fail to read files (`\input{/etc/passwd}`, `\input{/proc/self/environ}`, a neighbouring job's `main.tex`) and stop within the limits. Run them in CI against the image.
 3. `/api/render` in production: forward to `RENDER_WORKER_URL` with `COMPILE_TOKEN` when set; keep compiling locally under `next dev`.
-4. The dispatcher for stored renders, when `POST /resumes/{id}/renders` is built.
+4. **Done (PR 3, `feat/render-dispatcher`):** the dispatcher for stored renders. It claims queued rows, calls `POST /compile` with the shared token, stores the PDF and sets the row `ok` or `failed`. See [The dispatcher](#the-dispatcher) below.
 
 ## Open questions
 
-- **Where the dispatcher lives:** a loop inside the FastAPI deployment, or its own small process. It needs the DB and storage, so not in the sandbox.
+- **Where the dispatcher lives: resolved.** Its own process, `uv run python -m backend.dispatcher`, not a loop in the API. The API only queues and reports; a compile that takes seconds must not hold a request worker, and the dispatcher needs the database and storage credentials, which the API doesn't need to run TeX. Several dispatchers can run side by side: claims use `FOR UPDATE SKIP LOCKED`.
 - **In-browser compiling** ([BusyTeX](https://texlyre.github.io/texlyre-busytex), WebAssembly) could take over the live preview later, with no server and nothing to attack. It's slower per compile and an alpha library; prototype it before choosing. The sandbox would still produce the stored PDF, the source of truth.
 - **User namespaces on the target:** `bwrap` run by a non-root user needs unprivileged user namespaces. Firecracker machines usually allow them; check on the real machine before relying on it, or fall back to `nsjail` run with the capabilities it needs.
 - **Vercel Sandbox** (per-use microVMs) instead of Fly: no machine to run, but a VM start per compile or session. Measure it against the latency budget.
+
+## The dispatcher
+
+[`backend/src/backend/dispatcher.py`](../../../backend/src/backend/dispatcher.py), with [`compile_client.py`](../../../backend/src/backend/compile_client.py) for the call and [`latex.py`](../../../backend/src/backend/latex.py) for the text.
+
+1. **Claim.** `SELECT ... WHERE status = 'queued' ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED`, then `running`, committed at once. Several dispatchers never take the same row.
+2. **Build.** `latex.build_body` turns the version's `content` into `body.tex`; the template's own `tex_source` is the main document. Every string goes through `tex_escape` first. Only the templates whose macros the builder writes have a builder (`classic`, `modern`); others fail with "can't be rendered yet", before anything is sent.
+3. **Compile.** `POST {RENDER_WORKER_URL}/compile` with `{template, tex, body}` and `Authorization: Bearer COMPILE_TOKEN`, under `RENDER_TIMEOUT_SECONDS`. The worker's own kill is at 25 s, so the dispatcher's timeout is longer.
+4. **Outcome.**
+
+| Worker answer | Row | User sees (first line of `error`) |
+|---------------|-----|-----------------------------------|
+| `200` PDF | `ok`, `file_url` set | (none) |
+| `422` | `failed` | "The LaTeX didn't compile. Check the resume's text and try again." |
+| `413` | `failed` | "The resume is too long to render." |
+| `429` (slots full) | back to `queued`, next poll tries again | (none) |
+| timeout | `failed` | "The render timed out. Try again." |
+| connection error, other status | `failed` | "The renderer is unavailable. Try again later." |
+| no builder for the template | `failed` | "This template can't be rendered yet." |
+| anything else | `failed` | "The render failed. Try again." |
+
+The rest of the `error` column holds the worker's error lines (`422`) or the status code: the database keeps them, the API never returns them.
+
+5. **Stale rows.** A row still `running` after `RENDER_STALE_SECONDS` (a dispatcher died mid-compile) goes back to `queued`, checked on every pass.
+6. **Logs.** Each outcome is a `logs` row (`render.ok`, `render.layout_error`, `render.timeout`, ...) with the user id, the render id, kind, template slug and status code. Never resume text, LaTeX, the worker's lines, the token or a storage key.
+
+**Storage** is behind one interface ([`storage.py`](../../../backend/src/backend/storage.py)): `put(key, bytes)` and `path_for(key)`. Only the local-disk backend exists (`RENDER_STORAGE_DIR`). Keys are `renders/<render id>.pdf`; anything else is refused, so a key can't leave the root. The production provider is still open.
+
+**Signed URLs.** The render response's `url` is `API_PUBLIC_URL/files/<token>`, where the token is `<render id>.<expires>.<HMAC-SHA256>` under `FILE_URL_SECRET`, valid for `FILE_URL_TTL_SECONDS` (300). `GET /files/{token}` looks the render up by id, so the storage key never leaves the server. Every failure is the same 404.
