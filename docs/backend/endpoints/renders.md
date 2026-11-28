@@ -87,8 +87,21 @@ Gallery: the frontend calls `POST .../renders/preview?template=<slug>` once per 
 Same params. Returns the latest render for the input.
 
 - `200` Render.
-- `404` nothing was queued for this input yet (or unknown resume/version/template).
+- `400` `template` sent with `kind = pdf`.
+- `404` nothing was queued for this input yet (or unknown resume/version/template, or an unknown `kind`).
 
-## Schema gap
+## Identity of a render
 
-A row only knows `resume_id` (a version), `kind` and `content_hash`. For a gallery preview with **another** template, the worker can't tell which template to compile, and `GET` can't find the row without recomputing the hash. Add `resume_renders.template_id` (FK, `on delete cascade`) to the schema before building the gallery.
+A render is addressed by **resume version + kind + template + content**. The row stores `resume_id` (the version's row), `kind`, `template_id` (the template it compiles with) and `content_hash`. The hash is the sha256 of the canonical JSON `[content, template source]`, so the same input always finds the same row, and a changed template source or version content starts a new render. `GET` recomputes the hash and looks the row up; nothing is stored in the URL.
+
+## Implementation status
+
+Built in `feat/renders-api`: both routes, the queue cap, the response shape and the error codes below. **Not built yet:** the dispatcher that compiles queued rows (next PR), so rows stay `queued` until then, and signed `url`s, so `url` is always `null`. The code is [`routers/renders.py`](../../../backend/src/backend/routers/renders.py). Auth is [`dependencies.py`](../../../backend/src/backend/dependencies.py).
+
+Rules as built:
+
+- `error` in the response is the **first line** of the stored error, capped at 200 characters. The stored value may hold more (the database doc says so); the API never returns the rest, nor `file_url`.
+- The queue cap counts a user's rows with `status = queued`. It is `RENDER_QUEUE_LIMIT_PER_USER` (default 10, see [`configuration.md`](configuration.md)). Identical input never counts, since it doesn't queue anything.
+- A `POST` that finds the same input `queued`, `running` or `ok` returns `200` and changes nothing. A `failed` row is reset to `queued` (its `error` cleared) and returns `202`.
+- Two identical `POST`s at once: one inserts, the other gets the unique-key conflict and returns the row that won, as `200`.
+- Errors are `{"detail": "<code>"}`: `render_kind_not_found`, `template_only_for_preview`, `resume_not_found`, `template_not_found`, `render_not_found`, `render_queue_full`, and `invalid_token` for 401.

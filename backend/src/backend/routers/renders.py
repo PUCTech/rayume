@@ -1,0 +1,180 @@
+"""PDF and preview renders, docs/backend/endpoints/renders.md.
+
+This router only queues and reports. The compile (LaTeX in the sandbox) and the storage upload are the
+dispatcher's job, in a later PR, so `url` stays null here.
+"""
+
+import hashlib
+import json
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Response
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from ..config import settings
+from ..db import get_db
+from ..dependencies import CurrentUser
+from ..models import RenderKind, RenderStatus, Resume, ResumeRender, Template
+from ..schemas import RenderOut
+
+router = APIRouter(prefix="/resumes", tags=["renders"])
+DbSession = Annotated[Session, Depends(get_db)]
+
+
+def parse_kind(kind: str) -> RenderKind:
+    try:
+        return RenderKind(kind)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="render_kind_not_found") from None
+
+
+def check_template_param(kind: RenderKind, template: str | None) -> None:
+    # the gallery's other templates exist for previews only; a PDF is always the version's own template
+    if kind == RenderKind.pdf and template is not None:
+        raise HTTPException(status_code=400, detail="template_only_for_preview")
+
+
+def find_resume(db: Session, user, public_id: str, version: int | None) -> Resume:
+    """The version asked for, or the current one (the highest). Someone else's resume is a 404."""
+    stmt = select(Resume).where(Resume.public_id == public_id, Resume.user_id == user.id)
+    stmt = stmt.where(Resume.version == version) if version is not None else stmt.order_by(Resume.version.desc())
+    resume = db.scalar(stmt.limit(1))
+    if resume is None:
+        raise HTTPException(status_code=404, detail="resume_not_found")
+    return resume
+
+
+def resolve_template(db: Session, resume: Resume, template: str | None) -> Template:
+    template_row = (
+        db.get(Template, resume.template_id)
+        if template is None
+        else db.scalar(select(Template).where(Template.slug == template))
+    )
+    if template_row is None:
+        raise HTTPException(status_code=404, detail="template_not_found")
+    return template_row
+
+
+def content_hash(content: dict, tex_source: str) -> str:
+    """sha256 of the canonical JSON [content, template source]: the same input always gives the same hash."""
+    canonical = json.dumps([content, tex_source], sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def find_render(db: Session, resume: Resume, kind: RenderKind, template: Template, key: str, lock: bool = False):
+    stmt = select(ResumeRender).where(
+        ResumeRender.resume_id == resume.id,
+        ResumeRender.kind == kind,
+        ResumeRender.template_id == template.id,
+        ResumeRender.content_hash == key,
+    )
+    return db.scalar(stmt.with_for_update() if lock else stmt)
+
+
+def to_out(render: ResumeRender, resume: Resume, template: Template) -> RenderOut:
+    # error is the first line only: the full compile log is never returned
+    first_line = render.error.splitlines()[0][:200] if render.error else None
+    return RenderOut(
+        kind=render.kind,
+        version=resume.version,
+        template=template.slug,
+        status=render.status,
+        url=None,
+        error=first_line,
+        queued_at=render.created_at,
+        updated_at=render.updated_at,
+    )
+
+
+def enforce_queue_limit(db: Session, user) -> None:
+    queued = db.scalar(
+        select(func.count())
+        .select_from(ResumeRender)
+        .join(Resume, Resume.id == ResumeRender.resume_id)
+        .where(Resume.user_id == user.id, ResumeRender.status == RenderStatus.queued)
+    )
+    if queued >= settings.render_queue_limit_per_user:
+        raise HTTPException(status_code=429, detail="render_queue_full")
+
+
+RENDER_ERRORS = {
+    400: {"description": "template_only_for_preview"},
+    401: {"description": "invalid_token"},
+    404: {"description": "resume_not_found, render_kind_not_found, template_not_found or render_not_found"},
+}
+
+
+@router.post(
+    "/{public_id}/renders/{kind}",
+    status_code=202,
+    response_model=RenderOut,
+    responses={**RENDER_ERRORS, 429: {"description": "render_queue_full"}},
+)
+def queue_render(
+    public_id: str,
+    kind: str,
+    user: CurrentUser,
+    db: DbSession,
+    response: Response,
+    version: int | None = None,
+    template: str | None = None,
+):
+    """Queue a PDF or preview compile, or return the existing one for identical input.
+
+    202 when a row is queued (new, or a failed one reset); 200 when the same input is already queued, running or ok.
+    """
+    render_kind = parse_kind(kind)
+    check_template_param(render_kind, template)
+    resume = find_resume(db, user, public_id, version)
+    tpl = resolve_template(db, resume, template)
+    key = content_hash(resume.content, tpl.tex_source)
+
+    existing = find_render(db, resume, render_kind, tpl, key, lock=True)
+    if existing is not None:
+        if existing.status != RenderStatus.failed:
+            response.status_code = 200
+            return to_out(existing, resume, tpl)
+        existing.status = RenderStatus.queued
+        existing.error = None
+        db.commit()
+        db.refresh(existing)
+        return to_out(existing, resume, tpl)
+
+    enforce_queue_limit(db, user)
+    render = ResumeRender(resume_id=resume.id, template_id=tpl.id, kind=render_kind, content_hash=key)
+    db.add(render)
+    try:
+        db.commit()
+    except IntegrityError:
+        # a concurrent request queued the same input between our lookup and insert: return that row
+        db.rollback()
+        response.status_code = 200
+        return to_out(find_render(db, resume, render_kind, tpl, key), resume, tpl)
+    db.refresh(render)
+    return to_out(render, resume, tpl)
+
+
+@router.get(
+    "/{public_id}/renders/{kind}",
+    response_model=RenderOut,
+    responses={**RENDER_ERRORS, 404: {"description": "render_not_found, resume_not_found or template_not_found"}},
+)
+def get_render(
+    public_id: str,
+    kind: str,
+    user: CurrentUser,
+    db: DbSession,
+    version: int | None = None,
+    template: str | None = None,
+):
+    """The latest render for this version (and template, for previews). 404 when nothing was queued for it yet."""
+    render_kind = parse_kind(kind)
+    check_template_param(render_kind, template)
+    resume = find_resume(db, user, public_id, version)
+    tpl = resolve_template(db, resume, template)
+    render = find_render(db, resume, render_kind, tpl, content_hash(resume.content, tpl.tex_source))
+    if render is None:
+        raise HTTPException(status_code=404, detail="render_not_found")
+    return to_out(render, resume, tpl)

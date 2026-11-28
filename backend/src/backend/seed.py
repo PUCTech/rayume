@@ -1,16 +1,20 @@
-"""Loads the frontend's template gallery into the templates table. Safe to re-run.
+"""Loads the frontend's template gallery and one fake demo user with a resume. Safe to re-run.
 
 Run from backend/: uv run python -m backend.seed
+Add --demo-token to print an access token for the demo user (no password exists for it).
 """
 
+import sys
 from pathlib import Path
 
-from sqlalchemy import func
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from .db import engine
-from .models import Template
+from .models import ExperienceType, Resume, Template, User
+from .schemas import ResumeContent
+from .security import create_access_token
 
 RESUMES = Path(__file__).parents[3] / "frontend" / "resumes"
 
@@ -25,7 +29,55 @@ TEMPLATES = [
 ]
 
 
+# fake data only: nothing here is a real person or a real credential
+DEMO_USER_PUBLIC_ID = "demouser0001"
+DEMO_RESUME_PUBLIC_ID = "demoresume001"
+DEMO_CONTENT = ResumeContent.model_validate({
+    "profile": {
+        "name": "Demo Person",
+        "profession": "Software Engineer",
+        "summary": "Fake demo data for the API.",
+        "email": "demo@example.com",
+        "phone": None,
+        "address": None,
+        "links": [],
+    },
+    "entries": [
+        {
+            "type": ExperienceType.professional,
+            "title": "Software Engineer",
+            "organization": "Example Corp",
+            "start": "2022-01",
+            "end": None,
+            "location": "Remote",
+            "bullets": ["Built a demo feature used by the example team."],
+            "hard_skills": ["Python"],
+            "soft_skills": [],
+        }
+    ],
+})
+
+
+def seed_demo(db: Session) -> None:
+    if db.scalar(select(User).where(User.public_id == DEMO_USER_PUBLIC_ID)) is None:
+        db.add(User(public_id=DEMO_USER_PUBLIC_ID, username="demo-user", email="demo@example.com",
+                    name="Demo Person", password_hash=None, links=[]))
+        db.flush()
+    user = db.scalar(select(User).where(User.public_id == DEMO_USER_PUBLIC_ID))
+    if db.scalar(select(Resume).where(Resume.public_id == DEMO_RESUME_PUBLIC_ID, Resume.version == 1)) is None:
+        template = db.scalar(select(Template).where(Template.slug == "classic"))
+        db.add(Resume(public_id=DEMO_RESUME_PUBLIC_ID, version=1, user_id=user.id, template_id=template.id,
+                      title="Demo resume", content=DEMO_CONTENT.model_dump(mode="json")))
+
+
 def main():
+    if "--demo-token" in sys.argv:
+        with Session(engine) as db:
+            seed_demo(db)
+            db.commit()
+        print(create_access_token(DEMO_USER_PUBLIC_ID))
+        return
+
     rows = [
         {
             "slug": slug,
@@ -45,7 +97,8 @@ def main():
     )
     with Session(engine) as db, db.begin():
         db.execute(stmt, rows)
-    print(f"seeded {len(rows)} templates")
+        seed_demo(db)
+    print(f"seeded {len(rows)} templates and the demo user with one resume")
 
 
 if __name__ == "__main__":
