@@ -20,6 +20,7 @@ env:
   IMAGE: ghcr.io/puctech/rayume-latex-worker
   TEST_IMAGE: rayume-latex-worker-test
   CONTAINER: latex-worker
+  LW_RUN: /tmp/latex-worker-run
 
 jobs:
   test:
@@ -76,6 +77,8 @@ jobs:
           token=$(openssl rand -hex 32)
           echo "::add-mask::$token"
           echo "LW_TOKEN=$token" >> "$GITHUB_ENV"
+          # no network: the server answers on a socket file in a directory shared with the runner
+          sudo install -d -o 10001 -g 10001 "$LW_RUN"
           docker run -d --name "$CONTAINER" \
             --user 10001:10001 --read-only \
             --tmpfs /tmp:rw,nosuid,nodev,noexec,size=512m,uid=10001,gid=10001,mode=700 \
@@ -83,24 +86,29 @@ jobs:
             --security-opt apparmor=latex-worker \
             --security-opt seccomp=latex-worker/seccomp.json \
             --memory 2g --memory-swap 2g --cpus 1.5 --pids-limit 128 \
-            -p 127.0.0.1:8080:8080 \
+            --network none -v "$LW_RUN:/run/latex-worker" \
             -e COMPILE_TOKEN="$token" \
-            "$TEST_IMAGE"
+            "$TEST_IMAGE" /srv/latex-worker/server --socket /run/latex-worker/worker.sock
 
       - name: Wait for /health
         run: |
           for _ in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:8080/health; then echo; exit 0; fi
+            if curl -fsS --unix-socket "$LW_RUN/worker.sock" http://latex-worker/health; then echo; exit 0; fi
             sleep 1
           done
           docker logs "$CONTAINER"
           exit 1
 
+      - name: The container has no network interface but loopback
+        run: |
+          ifaces=$(docker exec "$CONTAINER" python3 -c "import socket; print(' '.join(n for _, n in socket.if_nameindex()))")
+          if [ "$ifaces" != "lo" ]; then echo "::error::the container has interfaces: $ifaces"; exit 1; fi
+
       # the payload tests go over HTTP to the running container; the jail probes run inside it
       - name: Security and unit tests in the running container
         run: |
           docker exec \
-            -e LATEX_WORKER_URL=http://127.0.0.1:8080 -e LATEX_WORKER_TOKEN="$LW_TOKEN" \
+            -e LATEX_WORKER_URL=unix:/run/latex-worker/worker.sock -e LATEX_WORKER_TOKEN="$LW_TOKEN" \
             -e LATEX_WORKER_WORK=/tmp/latex-worker-work \
             "$CONTAINER" python3 -m pytest -q -p no:cacheprovider /srv/latex-worker/tests
 
@@ -123,9 +131,10 @@ jobs:
             --cap-drop ALL --security-opt no-new-privileges \
             --security-opt apparmor=latex-worker \
             --security-opt seccomp=latex-worker/seccomp.json \
-            -p 127.0.0.1:8080:8080 -e COMPILE_TOKEN="$LW_TOKEN" "$IMAGE:ci"
+            --network none -v "$LW_RUN:/run/latex-worker" -e COMPILE_TOKEN="$LW_TOKEN" \
+            "$IMAGE:ci" /srv/latex-worker/server --socket /run/latex-worker/worker.sock
           for _ in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:8080/health; then echo; exit 0; fi
+            if curl -fsS --unix-socket "$LW_RUN/worker.sock" http://latex-worker/health; then echo; exit 0; fi
             sleep 1
           done
           docker logs "$CONTAINER"

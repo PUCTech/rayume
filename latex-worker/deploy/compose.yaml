@@ -5,9 +5,11 @@
 # Only the token and the settings below are needed. Copy the two examples first:
 #   cp .env.example .env
 #   cp latex-worker.env.example latex-worker.env     # then fill in the real values; both are git-ignored
+#   mkdir -p run && sudo chown 10001:10001 run        # the socket's directory, owned by the worker's uid
 #
-# Nothing here is privileged, and the port is published on 127.0.0.1 only. Exposing it to Vercel is a separate,
-# approved step (render-worker.md, "Deploy").
+# Nothing here is privileged, and the container has no network at all: it serves on the socket file
+# ./run/worker.sock, which callers on this machine reach with RENDER_WORKER_URL=unix:<path>. Exposing it to Vercel
+# is a separate, approved step (render-worker.md, "Deploy").
 
 name: latex-worker
 
@@ -15,6 +17,7 @@ services:
   latex-worker:
     image: ${LATEX_WORKER_IMAGE:-ghcr.io/puctech/rayume-latex-worker:latest}
     container_name: latex-worker
+    command: ["/srv/latex-worker/server", "--socket", "/run/latex-worker/worker.sock"]
     restart: unless-stopped
     stop_grace_period: 30s
 
@@ -41,21 +44,14 @@ services:
     cpus: 1.5
     pids_limit: 128
 
-    ports:
-      - "127.0.0.1:${LATEX_WORKER_PORT:-8080}:8080"
-    networks:
-      - latex-worker
+    # no interface but loopback: nothing on this VM or beyond is reachable from a compile that breaks out
+    network_mode: none
+    volumes:
+      - ./run:/run/latex-worker
 
     healthcheck:
-      test: ["CMD", "python3", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3).status == 200 else 1)"]
+      test: ["CMD", "python3", "-c", "import socket,sys; s=socket.socket(socket.AF_UNIX); s.settimeout(3); s.connect('/run/latex-worker/worker.sock'); s.sendall(b'GET /health HTTP/1.0\\r\\n\\r\\n'); sys.exit(0 if b' 200 ' in s.recv(64) else 1)"]
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 10s
-
-networks:
-  latex-worker:
-    driver: bridge
-    driver_opts:
-      # no NAT for the worker's own traffic: it can't reach the internet, and the host still publishes its port
-      com.docker.network.bridge.enable_ip_masquerade: "false"

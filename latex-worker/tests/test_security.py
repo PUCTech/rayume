@@ -10,6 +10,7 @@ import pathlib
 import uuid
 import re
 import subprocess
+import tempfile
 import time
 
 import pytest
@@ -48,18 +49,19 @@ def _check_failure_body(body):
 
 @pytest.fixture(scope="module")
 def probe(live):
-    """Returns run(prog_args, extra_binds=()) -> (rc, stdout) inside the compile jail's prefix."""
+    """Returns run(prog, *args) -> (rc, output): prog runs in place of Tectonic, inside the compile's jail."""
     job = live["work"] / "jobs" / "probe"
     job.mkdir(parents=True, exist_ok=True)
 
     def run(prog, *args):  # prog is a host path that is bound into the jail as one file
-        argv = server.jail_argv(job)
-        cut = argv.index(f"{server.ROOT}/bin/tectonic")
-        prefix = argv[:cut]
-        i = prefix.index("--bind")  # /lib64 is only needed by dynamically linked probe programs
-        prefix[i:i] = ["--ro-bind", "/lib64", "/lib64", "--ro-bind", "/bin/busybox", "/bin/busybox"]
-        out = subprocess.run(prefix + [prog, *args], capture_output=True, timeout=60,
-                             env=dict(os.environ))  # the parent env holds COMPILE_TOKEN on purpose
+        with tempfile.TemporaryFile() as bpf:
+            bpf.write(server.JAIL_FILTER); bpf.flush(); bpf.seek(0)
+            argv = server.jail_argv(job, bpf.fileno())
+            prefix = argv[:argv.index(f"{server.ROOT}/bin/tectonic")]
+            i = prefix.index("--bind")  # before the read-only remounts; busybox is static, one file is enough
+            prefix[i:i] = ["--ro-bind", "/bin/busybox", "/bin/busybox"]
+            out = subprocess.run(prefix + [prog, *args], capture_output=True, timeout=60, pass_fds=(bpf.fileno(),),
+                                 env=dict(os.environ))  # the parent env holds COMPILE_TOKEN on purpose
         return out.returncode, out.stdout + out.stderr
 
     return run
@@ -168,6 +170,29 @@ def test_jail_cannot_read_under_home_or_var_lib_openbot(probe):
         _assert_unreadable(probe, path)
 
 
+def test_jail_cannot_create_a_namespace(probe):
+    # the container's seccomp profile allows unshare for bwrap; the filter bwrap loads takes it away again
+    rc, out = probe("/bin/busybox", "unshare", "-U", "/bin/busybox", "true")
+    assert rc != 0, out
+
+
+def test_jail_sees_no_system_folders(probe):
+    for path in ("/usr", "/lib", "/etc", "/tmp"):
+        rc, _ = probe("/bin/busybox", "ls", path)
+        assert rc != 0, f"{path} is visible in the jail"
+
+
+def test_jail_cannot_run_a_program_it_writes(live, probe):
+    """/ and /dev are read-only; /job is the one writable place, and it lives on the container's noexec /tmp."""
+    places = ["/", "/dev", "/dev/shm"]
+    if os.statvfs(live["work"]).f_flag & os.ST_NOEXEC:  # the container; a dev machine's /tmp may allow exec
+        places.append("/job")
+    for place in places:
+        copy = f"{place.rstrip('/')}/bb"
+        rc, out = probe("/bin/busybox", "sh", "-c", f"/bin/busybox cp /bin/busybox {copy} && {copy} true")
+        assert rc != 0, f"ran a program written to {place}: {out!r}"
+
+
 # --- compile happy path ----------------------------------------------------
 
 def test_a_real_template_compiles_to_a_pdf(live, target):
@@ -193,6 +218,18 @@ def test_session_compile_then_neighbour_reference_is_refused(live, target):
         "template": "classic", "tex": _doc(rf"\input{{{victim_main}}}"), "session": "b2" * 8})
     assert status == 422
     _check_failure_body(body)
+
+
+def test_a_warm_session_stays_under_its_cap(live):
+    """A real resume's session must fit in SESSION_BYTES, or every session compile would start cold."""
+    sid = "c3" * 8
+    tex = (live["root"] / "templates" / "classic.tex").read_text()
+    body = (live["root"] / "templates" / "body.tex").read_text()
+    status, _, _ = compile_req(live["port"], {"template": "classic", "tex": tex, "body": body, "session": sid})
+    assert status == 200
+    kept = live["work"] / "sessions" / sid
+    assert kept.is_dir() and not (kept / "main.pdf").exists()
+    assert sum(p.lstat().st_size for p in kept.rglob("*")) <= server.SESSION_BYTES
 
 
 # --- LaTeX injection payloads, sent as raw tex ---------------------------------

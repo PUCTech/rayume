@@ -32,7 +32,7 @@ A required field with no value stops the app at startup with a validation error,
 | `ACCESS_TOKEN_TTL_SECONDS` | no | `900` | Access token lifetime in seconds (15 min). Used for the JWT `exp` and for `expires_in` in `TokenResponse` |
 | `REFRESH_TOKEN_TTL_DAYS` | no | `30` | Lifetime of a refresh token family in days. Used for `refresh_tokens.expires_at`; the cookie's `Max-Age` is this value converted to seconds |
 | `GITHUB_CLIENT_ID` | no | `""` | GitHub OAuth app (`rayume-dev` locally, callback `http://localhost:8000/auth/github/callback`). Declared for [`auth.md`](../endpoints/auth.md); no route reads it yet |
-| `RENDER_WORKER_URL` | dispatcher only | `""` | Base URL of the LaTeX worker, e.g. `http://127.0.0.1:8080`. The dispatcher refuses to start without it |
+| `RENDER_WORKER_URL` | dispatcher only | `""` | Where the LaTeX worker answers: `http://127.0.0.1:8080`, or `unix:/path/to/run/worker.sock` for the VM's worker, which has no network. The dispatcher refuses to start without it |
 | `COMPILE_TOKEN` | dispatcher only | `""` | Bearer token the worker checks. 32+ characters, the same value as the worker's. Never committed |
 | `RENDER_TIMEOUT_SECONDS` | no | `40` | How long the dispatcher waits for one compile. Longer than the worker's own 25 s kill |
 | `RENDER_STALE_SECONDS` | no | `300` | A render stuck in `running` this long (its dispatcher died) goes back to `queued` |

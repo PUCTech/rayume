@@ -3,15 +3,19 @@
 No bwrap and no Tectonic here: compile_in is replaced by a fake (see conftest.fake_server).
 """
 import hashlib
+import os
 import socket
 import json
 import pathlib
+import stat
+import struct
+import tempfile
 import threading
 import time
 
 import pytest
 
-from conftest import REPO_TEMPLATES, TOKEN, compile_req, request, server, start, stop
+from conftest import REPO_TEMPLATES, TOKEN, Target, compile_req, request, server, start, stop
 
 VALID = {"template": "classic", "tex": "\\documentclass{article}\\begin{document}hi\\end{document}"}
 
@@ -281,7 +285,7 @@ def test_global_slot_cap_returns_429(fake_server):
 # --- jail command shape (no bwrap needed to check it) ------------------------
 
 def test_jail_command_is_an_argv_list_with_the_documented_limits(fake_root):
-    argv = server.jail_argv(pathlib.Path("/tmp/job"))
+    argv = server.jail_argv(pathlib.Path("/tmp/job"), 7)
     assert all(isinstance(a, str) for a in argv)
     assert argv[:4] == ["/usr/bin/timeout", "-s", "KILL", "25"]
     assert "/bin/sh" not in argv and "-c" not in argv[:6]
@@ -290,6 +294,130 @@ def test_jail_command_is_an_argv_list_with_the_documented_limits(fake_root):
                  "--untrusted", "-C"):
         assert flag in argv
     assert argv[-1] == "--keep-intermediates"
+
+
+def test_the_jail_holds_only_the_bundle_and_the_job_and_loads_the_filter(fake_root):
+    argv = server.jail_argv(pathlib.Path("/tmp/job"), 7)
+    binds = [argv[i + 1] for i, a in enumerate(argv) if a in ("--ro-bind", "--bind")]
+    assert binds == [str(fake_root), "/tmp/job"]  # no /usr, /lib or /etc: Tectonic is static
+    assert "--tmpfs" not in argv and ["--setenv", "TMPDIR", "/job"] == argv[argv.index("TMPDIR") - 1:][:3]
+    ro = [argv[i + 1] for i, a in enumerate(argv) if a == "--remount-ro"]
+    assert ro == ["/dev", "/"]
+    assert argv[argv.index("--seccomp") + 1] == "7"
+    assert argv.index("--seccomp") < argv.index(f"{fake_root}/bin/tectonic")
+
+
+# --- the filter bwrap loads before Tectonic ----------------------------------
+
+def _run_filter(nr, arg0=0, arch=0xC000003E):
+    """A classic BPF interpreter for the instructions the filter uses, over one seccomp_data."""
+    data = struct.pack("<iIQ6Q", nr, arch, 0, arg0, 0, 0, 0, 0, 0)
+    prog = [struct.unpack("<HBBI", server.JAIL_FILTER[i:i + 8]) for i in range(0, len(server.JAIL_FILTER), 8)]
+    pc = acc = 0
+    while True:
+        code, jt, jf, k = prog[pc]
+        if code == 0x20:
+            acc = struct.unpack_from("<I", data, k)[0]
+        elif code == 0x06:
+            return k
+        else:
+            hit = {0x15: acc == k, 0x35: acc >= k, 0x45: bool(acc & k)}[code]
+            pc += jt if hit else jf
+        pc += 1
+
+
+ALLOW, KILL, EPERM, ENOSYS = 0x7FFF0000, 0x80000000, 0x00050001, 0x00050026
+
+
+@pytest.mark.parametrize("name,nr", [("unshare", 272), ("mount", 165), ("umount2", 166), ("pivot_root", 155),
+                                     ("setns", 308)])
+def test_the_filter_refuses_the_jail_setup_calls(name, nr):
+    assert _run_filter(nr) == EPERM, name
+
+
+def test_the_filter_refuses_clone_with_a_namespace_flag_and_allows_threads():
+    clone_newuser, clone_thread_flags = 0x10000000, 0x003D0F00
+    assert _run_filter(56, clone_newuser) == EPERM
+    assert _run_filter(56, 0x00020000) == EPERM  # CLONE_NEWNS
+    assert _run_filter(56, clone_thread_flags) == ALLOW
+    assert _run_filter(435) == ENOSYS  # clone3: its flags are behind a pointer; libc falls back to clone
+
+
+def test_the_filter_allows_ordinary_calls_and_kills_other_abis():
+    for nr in (0, 1, 2, 3, 9, 59, 60, 231, 257):  # read, write, open, close, mmap, execve, exit, exit_group, openat
+        assert _run_filter(nr) == ALLOW, nr
+    assert _run_filter(272 | 0x40000000) == KILL  # x32
+    assert _run_filter(165, arch=0x40000003) == KILL  # i386
+
+
+# --- the server never follows what a compile left in its directory -----------
+
+def test_writing_an_input_replaces_a_link_and_leaves_its_target_alone(tmp_path):
+    victim = tmp_path / "other-session-main.tex"
+    victim.write_text("theirs")
+    job = tmp_path / "job"
+    job.mkdir()
+    (job / "main.tex").symlink_to(victim)
+    server._write(job / "main.tex", b"mine")
+    assert victim.read_text() == "theirs"
+    assert not (job / "main.tex").is_symlink() and (job / "main.tex").read_text() == "mine"
+
+
+def test_writing_an_input_replaces_a_directory_of_the_same_name(tmp_path):
+    (tmp_path / "body.tex").mkdir()
+    server._write(tmp_path / "body.tex", b"x")
+    assert (tmp_path / "body.tex").read_bytes() == b"x"
+
+
+def test_the_pdf_is_never_read_through_a_link_or_from_a_fifo(tmp_path):
+    other = tmp_path / "other.pdf"
+    other.write_bytes(b"%PDF someone else's resume")
+    (tmp_path / "linked.pdf").symlink_to(other)
+    os.mkfifo(tmp_path / "fifo.pdf")
+    (tmp_path / "real.pdf").write_bytes(b"%PDF mine")
+    assert server._read_pdf(tmp_path / "linked.pdf") is None
+    assert server._read_pdf(tmp_path / "fifo.pdf") is None  # returns at once instead of waiting for a writer
+    assert server._read_pdf(tmp_path / "missing.pdf") is None
+    assert server._read_pdf(tmp_path / "real.pdf") == b"%PDF mine"
+
+
+# --- a session keeps at most SESSION_BYTES -------------------------------------
+
+def test_a_small_session_keeps_its_files_but_not_the_pdf(tmp_path):
+    (tmp_path / "main.aux").write_bytes(b"x" * 1000)
+    (tmp_path / "main.pdf").write_bytes(b"%PDF")
+    server._trim(tmp_path)
+    assert (tmp_path / "main.aux").is_file() and not (tmp_path / "main.pdf").exists()
+
+
+def test_a_session_over_the_cap_is_wiped(tmp_path, monkeypatch):
+    monkeypatch.setattr(server, "SESSION_BYTES", 4096)
+    (tmp_path / "sub").mkdir()
+    (tmp_path / "sub" / "flood.txt").write_bytes(b"x" * 5000)  # nested files count too
+    server._trim(tmp_path)
+    assert not tmp_path.exists()
+
+
+def test_a_link_counts_as_a_link_not_as_its_target(tmp_path, monkeypatch):
+    monkeypatch.setattr(server, "SESSION_BYTES", 4096)
+    big = tmp_path.parent / f"{tmp_path.name}-big"
+    big.write_bytes(b"x" * 10000)
+    (tmp_path / "link").symlink_to(big)
+    server._trim(tmp_path)
+    assert tmp_path.exists() and big.stat().st_size == 10000
+
+
+def test_a_session_compile_is_trimmed_afterwards(fake_server, monkeypatch):
+    monkeypatch.setattr(server, "SESSION_BYTES", 4096)
+
+    def flooding_compile(job, tex, body):
+        (job / "flood.txt").write_bytes(b"x" * 5000)
+        return b"%PDF-1.7 fake", []
+
+    monkeypatch.setattr(server, "compile_in", flooding_compile)
+    status, _, _ = compile_req(fake_server["port"], {**VALID, "session": "d" * 16})
+    assert status == 200
+    assert not (fake_server["work"] / "sessions" / ("d" * 16)).exists()
 
 
 # --- bounded connections, timeouts and session table -----------------------
@@ -372,4 +500,20 @@ def test_nproc_flag_is_range_checked(monkeypatch):
 
 def test_the_jail_uses_the_nproc_value(monkeypatch):
     monkeypatch.setattr(server, "NPROC", 777)
-    assert "--nproc=777" in server.jail_argv(pathlib.Path("/tmp/job"))
+    assert "--nproc=777" in server.jail_argv(pathlib.Path("/tmp/job"), 7)
+
+
+# --- the socket file the VM's container serves on ------------------------------
+
+def test_the_server_answers_on_a_socket_file(fake_root, tmp_path, monkeypatch):
+    monkeypatch.setattr(server, "WORK", tmp_path / "work")
+    path = pathlib.Path(tempfile.mkdtemp(dir="/tmp")) / "worker.sock"  # socket paths are capped near 100 bytes
+    path.write_text("left over from a previous run")
+    srv = server.make_server(TOKEN, slots=2, socket_path=str(path))
+    start(srv)
+    try:
+        assert stat.S_IMODE(path.stat().st_mode) == 0o666
+        status, _, body = request(Target("", 0, TOKEN, socket=str(path)), "GET", "/health")
+        assert status == 200 and json.loads(body) == {"status": "ok"}
+    finally:
+        stop(srv)
