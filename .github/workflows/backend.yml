@@ -37,8 +37,9 @@ jobs:
 
     env:
       DATABASE_URL: postgresql+psycopg://rayume:rayume@localhost:5432/rayume
-      # Settings require one even to import the models; not a real secret
+      # Settings require these even to import the models; not real secrets
       JWT_SECRET: ci-only-not-a-secret-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+      FILE_URL_SECRET: ci-only-not-a-secret-yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
 
     steps:
       - name: Check out
