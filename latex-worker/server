@@ -1,0 +1,385 @@
+#!/usr/bin/env python3
+"""LaTeX worker: LaTeX in, PDF out. Spec: docs/backend/architecture/render-worker.md.
+
+Standard library only. Each compile runs under timeout + prlimit inside a bwrap jail with
+a cleared environment, so Tectonic sees its own job directory and the baked bundle, nothing else.
+Env: COMPILE_TOKEN (required, >= 32 chars), PORT (8080), COMPILE_SLOTS (2).
+Flags: --host (127.0.0.1; the container passes 0.0.0.0), --nproc (64; the jail's process limit).
+"""
+import argparse
+import collections
+import functools
+import hashlib
+import hmac
+import http.server
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+ROOT = Path("/opt/tectonic")          # bin/tectonic, cache/ and templates/ baked into the image
+WORK = Path("/tmp/latex-worker-work")  # job and session directories, owned by the server user
+TEMPLATES = ("classic", "modern", "jake", "awesome", "altacv", "moderncv")
+MAX_CHARS = 100_000
+MAX_BODY_BYTES = 2_500_000            # JSON escaping can make 200,000 characters about 1.2 MB
+SESSION_RE = re.compile(r"[0-9a-fA-F]{16,64}")
+ERROR_RE = re.compile(r"error: [\w./-]+\.tex:\d+: .{0,300}")
+IDLE_EXPIRY = 600                     # seconds a warm session directory is kept
+MAX_CONNECTIONS = 32                  # open connections (and so threads) the server will hold at once
+MAX_SESSIONS = 256                    # warm session entries kept in memory; more is refused with 429
+HEADER_TIMEOUT = 10                   # seconds a client may take to send its request, each read
+WAIT_LIMIT = 40                       # seconds a request waits behind its session's compile
+CACHE_BYTES = 64 * 1024 * 1024
+WALL, CPU, AS_BYTES, FSIZE = 25, 20, 512 * 1024 * 1024, 10 * 1024 * 1024
+NPROC = 64                            # set from --nproc in main(); every thread of the uid counts
+TIMEOUT_BIN, PRLIMIT_BIN, BWRAP_BIN = "/usr/bin/timeout", "/usr/bin/prlimit", "/usr/bin/bwrap"
+SUPPORT_NAMES = ("common.tex", "body.tex")
+SUPPORT_SUFFIXES = (".cls", ".sty")
+BUSY = object()
+
+
+class Reject(Exception):
+    def __init__(self, status, text):
+        super().__init__(text)
+        self.status, self.text = status, text
+
+
+@functools.lru_cache(maxsize=4)
+def bundle_digest(root):
+    h = hashlib.sha256(); h.update((root / "bin/tectonic").read_bytes())
+    for p in sorted((root / "templates").iterdir()):
+        if p.is_file() and (p.suffix in (".tex", ".cls", ".sty")):
+            h.update(p.name.encode()); h.update(p.read_bytes())
+    return h.hexdigest()
+
+
+def support_files(root):
+    return sorted(p for p in (root / "templates").iterdir()
+                  if p.name in SUPPORT_NAMES or p.suffix in SUPPORT_SUFFIXES)
+
+
+def tectonic_errors(log):
+    lines = ["".join(c for c in l if c.isprintable()) for l in log.splitlines()]
+    errors = [l for l in lines if ERROR_RE.fullmatch(l)]
+    return errors[:20] or ["error: compile failed"]
+
+
+def jail_argv(job):
+    r = str(ROOT)
+    return [TIMEOUT_BIN, "-s", "KILL", str(WALL),
+            PRLIMIT_BIN, f"--cpu={CPU}", f"--as={AS_BYTES}", f"--nproc={NPROC}", f"--fsize={FSIZE}",
+            BWRAP_BIN, "--unshare-all", "--die-with-parent", "--new-session", "--clearenv",
+            "--ro-bind", "/usr", "/usr", "--ro-bind", "/lib", "/lib", "--ro-bind", r, r,
+            "--bind", str(job), "/job", "--chdir", "/job",
+            "--tmpfs", "/tmp", "--dev", "/dev",
+            "--setenv", "HOME", "/job", "--setenv", "TECTONIC_CACHE_DIR", f"{r}/cache",
+            f"{r}/bin/tectonic", "-X", "compile", "main.tex", "--untrusted", "-C", "--keep-intermediates"]
+
+
+def compile_in(job, tex, body):
+    """Runs one compile in job. Returns (pdf bytes or None, error lines)."""
+    for src in support_files(ROOT):
+        shutil.copy2(src, job / src.name)
+    (job / "main.tex").write_text(tex, encoding="utf-8")
+    if body is not None:
+        (job / "body.tex").write_text(body, encoding="utf-8")
+    (job / "main.pdf").unlink(missing_ok=True)
+    with tempfile.TemporaryFile() as log:  # bounded by --fsize, never held in memory
+        proc = subprocess.Popen(jail_argv(job), stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+                                env={}, cwd=str(job), start_new_session=True)
+        try:
+            code = proc.wait(timeout=WALL + 5)
+        except subprocess.TimeoutExpired:
+            proc.kill(); proc.wait(); code = None
+        size = log.seek(0, os.SEEK_END)
+        log.seek(max(0, size - 65536))
+        text = log.read().decode("utf-8", "replace")
+    pdf = job / "main.pdf"
+    if code == 0 and pdf.is_file() and pdf.stat().st_size > 0:
+        return pdf.read_bytes(), []
+    if code is None or code in (124, 137, 152, 153):
+        return None, ["error: compile stopped: time or resource limit reached"]
+    return None, tectonic_errors(text)
+
+
+def _fresh_job(tex, body):
+    job = Path(tempfile.mkdtemp(dir=WORK / "jobs"))
+    try:
+        return compile_in(job, tex, body)
+    finally:
+        shutil.rmtree(job, ignore_errors=True)
+
+
+def session_dir(sid):
+    d = WORK / "sessions" / sid
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+class ResultCache:
+    def __init__(self, limit):
+        self.limit, self.size = limit, 0
+        self.items = collections.OrderedDict()
+        self.lock = threading.Lock()
+
+    def get(self, key):
+        with self.lock:
+            pdf = self.items.get(key)
+            if pdf is not None:
+                self.items.move_to_end(key)
+            return pdf
+
+    def put(self, key, pdf):
+        if len(pdf) > self.limit:
+            return
+        with self.lock:
+            if key in self.items:
+                return
+            self.items[key] = pdf
+            self.size += len(pdf)
+            while self.size > self.limit:
+                _, old = self.items.popitem(last=False)
+                self.size -= len(old)
+
+
+class Session:
+    def __init__(self):
+        self.cv = threading.Condition()
+        self.running = False
+        self.waiting = None  # a one-item list: [superseded flag] of the newest waiter
+        self.last = time.monotonic()
+
+    def serial(self, work):
+        """One compile per session at a time; a newer waiter supersedes the older one (BUSY)."""
+        ticket = [False]
+        with self.cv:
+            if self.waiting is not None:
+                self.waiting[0] = True
+            self.waiting = ticket
+            self.cv.notify_all()
+            deadline = time.monotonic() + WAIT_LIMIT
+            while self.running and not ticket[0]:
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    break
+                self.cv.wait(left)
+            if self.waiting is ticket:
+                self.waiting = None
+            if ticket[0] or self.running:
+                return BUSY
+            self.running = True
+        try:
+            return work()
+        finally:
+            with self.cv:
+                self.running = False
+                self.cv.notify_all()
+
+
+class Sandbox:
+    def __init__(self, token, slots):
+        self.token_digest = hashlib.sha256(token.encode()).digest()
+        self.slots = threading.BoundedSemaphore(slots)
+        self.cache = ResultCache(CACHE_BYTES)
+        self.sessions = {}
+        self.lock = threading.Lock()
+
+    def authorized(self, header):
+        scheme, _, token = header.partition(" ")
+        if scheme != "Bearer" or not token:
+            return False
+        return hmac.compare_digest(hashlib.sha256(token.encode()).digest(), self.token_digest)
+
+    def session(self, sid):
+        """The session's state, or None when MAX_SESSIONS entries are held and none is idle enough to drop."""
+        for attempt in (0, 1):
+            with self.lock:
+                s = self.sessions.get(sid)
+                if s is not None or len(self.sessions) < MAX_SESSIONS:
+                    if s is None:
+                        s = self.sessions[sid] = Session()
+                    s.last = time.monotonic()
+                    return s
+            if attempt == 0:
+                self.expire()  # outside the lock: expire takes it itself
+        return None
+
+    def expire(self, now=None):
+        now = time.monotonic() if now is None else now
+        with self.lock:
+            for sid, s in list(self.sessions.items()):
+                with s.cv:
+                    idle = not s.running and s.waiting is None and now - s.last > IDLE_EXPIRY
+                if idle:
+                    del self.sessions[sid]
+                    shutil.rmtree(WORK / "sessions" / sid, ignore_errors=True)
+
+    def _slot(self, work):
+        if not self.slots.acquire(blocking=False):
+            return BUSY
+        try:
+            return work()
+        finally:
+            self.slots.release()
+
+    def compile(self, template, tex, body, session):
+        key = hashlib.sha256(json.dumps([template, tex, body, bundle_digest(ROOT)]).encode()).hexdigest()
+        pdf = self.cache.get(key)
+        if pdf is not None:
+            return 200, pdf
+        if session is None:
+            outcome = self._slot(lambda: _fresh_job(tex, body))
+        else:
+            sid = session.lower()
+            state = self.session(sid)
+            if state is None:
+                return 429, b"busy, try again\n"
+            outcome = state.serial(lambda: self._slot(lambda: compile_in(session_dir(sid), tex, body)))
+        if outcome is BUSY:
+            return 429, b"busy, try again\n"
+        pdf, errors = outcome
+        if pdf is None:
+            return 422, ("\n".join(errors) + "\n").encode()
+        self.cache.put(key, pdf)
+        return 200, pdf
+
+
+def parse_request(obj):
+    if not isinstance(obj, dict) or set(obj) - {"template", "tex", "body", "session"}:
+        raise Reject(400, "bad request")
+    template, tex = obj.get("template"), obj.get("tex")
+    body, session = obj.get("body"), obj.get("session")
+    if not isinstance(tex, str) or (body is not None and not isinstance(body, str)):
+        raise Reject(400, "bad request")
+    if session is not None and not (isinstance(session, str) and SESSION_RE.fullmatch(session)):
+        raise Reject(400, "bad session")
+    if len(tex) > MAX_CHARS or (body is not None and len(body) > MAX_CHARS):
+        raise Reject(413, "input too large")
+    if template not in TEMPLATES:
+        raise Reject(400, "unknown template")
+    return template, tex, body, session
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    server_version = "latex-worker"
+    sys_version = ""
+    timeout = HEADER_TIMEOUT  # a stalled client frees its connection slot after this
+
+    def _reply(self, status, body, ctype="text/plain; charset=utf-8"):
+        self.send_response(status)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        if self.path == "/health":
+            self._reply(200, b'{"status":"ok"}', "application/json")
+        else:
+            self._reply(404, b"not found")
+
+    def do_POST(self):
+        if self.path != "/compile":
+            return self._reply(404, b"not found")
+        if not self.server.sandbox.authorized(self.headers.get("Authorization", "")):
+            return self._reply(401, b"unauthorized")
+        length = self.headers.get("Content-Length", "")
+        if not length.isdigit():
+            return self._reply(400, b"bad request")
+        if int(length) > MAX_BODY_BYTES:
+            self.close_connection = True
+            return self._reply(413, b"input too large")
+        try:
+            template, tex, body, session = parse_request(json.loads(self.rfile.read(int(length))))
+        except Reject as e:
+            return self._reply(e.status, e.text.encode())
+        except (ValueError, UnicodeError):
+            return self._reply(400, b"bad request")
+        try:
+            status, payload = self.server.sandbox.compile(template, tex, body, session)
+        except Exception as e:  # never leak details or a transcript
+            print(f"compile failed: {type(e).__name__}", file=sys.stderr)
+            return self._reply(500, b"internal error")
+        ctype = "application/pdf" if status == 200 else "text/plain; charset=utf-8"
+        self._reply(status, payload, ctype)
+
+
+class Server(http.server.ThreadingHTTPServer):
+    """One thread per open connection, at most max_connections of them. The rest are answered 503 at once,
+    so a flood of slow or stalled clients can't take every thread on the machine."""
+    daemon_threads = True
+
+    def __init__(self, address, handler, max_connections=MAX_CONNECTIONS):
+        super().__init__(address, handler)
+        self.connection_slots = threading.BoundedSemaphore(max_connections)
+
+    def process_request(self, request, client_address):
+        if not self.connection_slots.acquire(blocking=False):
+            try:
+                request.settimeout(0.5)
+                request.sendall(b"HTTP/1.0 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+            except OSError:
+                pass
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)  # starts the thread that calls process_request_thread
+        except BaseException:
+            self.connection_slots.release()
+            self.shutdown_request(request)
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self.connection_slots.release()
+
+
+def make_server(token, host="127.0.0.1", port=8080, slots=2, max_connections=MAX_CONNECTIONS):
+    srv = Server((host, port), Handler, max_connections)
+    srv.sandbox = Sandbox(token, slots)
+    return srv
+
+
+def _expire_loop(sandbox):
+    while True:
+        time.sleep(60)
+        sandbox.expire()
+
+
+def main(argv=None):
+    global NPROC
+    parser = argparse.ArgumentParser(description="LaTeX compile worker")
+    parser.add_argument("--host", default="127.0.0.1", help="address to listen on (default: loopback only)")
+    parser.add_argument("--nproc", type=int, default=64, help="process limit per compile (default 64)")
+    args = parser.parse_args(argv)
+    token = os.environ.get("COMPILE_TOKEN", "")
+    if len(token) < 32:
+        sys.exit("COMPILE_TOKEN must be set to at least 32 characters")
+    slots = int(os.environ.get("COMPILE_SLOTS", "2"))
+    if not 1 <= slots <= 16:
+        sys.exit("COMPILE_SLOTS must be between 1 and 16")
+    if not 16 <= args.nproc <= 8192:
+        sys.exit("--nproc must be between 16 and 8192")
+    NPROC = args.nproc
+    port = int(os.environ.get("PORT", "8080"))
+    shutil.rmtree(WORK, ignore_errors=True)
+    WORK.mkdir(mode=0o700, parents=True)
+    (WORK / "jobs").mkdir(); (WORK / "sessions").mkdir()
+    bundle_digest(ROOT)  # hash the bundle once, before the first request
+    srv = make_server(token, host=args.host, port=port, slots=slots)
+    threading.Thread(target=_expire_loop, args=(srv.sandbox,), daemon=True).start()
+    print(f"latex worker listening on {args.host}:{port}", file=sys.stderr)
+    srv.serve_forever()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

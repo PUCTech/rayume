@@ -1,6 +1,6 @@
 # Render worker
 
-> Status: **design, not built**. Today `POST /api/render` ([`route.ts`](../../../frontend/app/api/render/route.ts)) compiles on the developer's machine and answers `404` outside `next dev`. This is the plan for compiling in production. Threats it answers: [`../../security/README.md`](../../security/README.md#1-latex-injection). Stored renders' contract: [`../endpoints/renders.md`](../endpoints/renders.md).
+> Status: **server and tests built in [`latex-worker/`](../../../latex-worker/) (PR 1a); image and deployment follow in 1b and 1c, nothing deployed**. Today `POST /api/render` ([`route.ts`](../../../frontend/app/api/render/route.ts)) compiles on the developer's machine and answers `404` outside `next dev`. This is the plan for compiling in production. Threats it answers: [`../../security/README.md`](../../security/README.md#1-latex-injection). Stored renders' contract: [`../endpoints/renders.md`](../endpoints/renders.md).
 
 ## Why it isn't just `/api/render` deployed
 
@@ -58,7 +58,7 @@ timeout -s KILL 25 prlimit --cpu=20 --as=536870912 --nproc=64 --fsize=10485760 \
         --ro-bind /usr /usr --ro-bind /lib /lib --ro-bind /etc/ssl /etc/ssl \
         --ro-bind /opt/tectonic /opt/tectonic \
         --bind "$JOB" /job --chdir /job \
-        --tmpfs /tmp --proc /proc --dev /dev \
+        --tmpfs /tmp --dev /dev \
         --setenv HOME /job --setenv TECTONIC_CACHE_DIR /opt/tectonic/cache \
         /opt/tectonic/bin/tectonic -X compile main.tex --untrusted -C --keep-intermediates
 ```
@@ -131,9 +131,22 @@ The server is a ~150-line HTTP program: check the token and input, look up the c
 
 Deploy: `fly.toml` with one `shared-cpu-2x` machine with 1 GB in `gru`, `min_machines_running = 1` (a cold machine adds ~1 s to the first keystroke), autoscale on concurrency. Block egress at the platform if it allows it; either way the jail's network namespace is the guarantee, and the image holds no credentials worth exfiltrating.
 
+## As built: the server (PR 1a)
+
+[`latex-worker/server`](../../../latex-worker/server): standard library only, one file. Where it differs from the design above, this section is the one that holds.
+
+- **Jail.** Every compile is `timeout`, then `prlimit`, then `bwrap --unshare-all --clearenv`, then Tectonic with `--untrusted -C`. `--clearenv` is required: without it bwrap passes the server's environment into the jail, and `/proc/self/environ` shows `COMPILE_TOKEN` (found in review, checked on the test VM).
+- **No `/proc` in the jail.** Docker masks parts of `/proc`, and the kernel refuses a fresh procfs in a user namespace under a masked one, so `--proc` fails in the container. The jail doesn't need `/proc`, and without it a compile can't see the server's own process (its environment holds the token).
+- **Connections.** One thread per open connection, at most 32 (`MAX_CONNECTIONS`). Connection 33 gets `503` at once, without a thread. A client that stalls before finishing its request is dropped after 10 s (`HEADER_TIMEOUT`), which frees its slot.
+- **Sessions.** At most 256 warm session entries (`MAX_SESSIONS`). With the table full and nothing idle for 10 minutes, a new session gets `429 busy`.
+- **Listen address.** `127.0.0.1` by default. `--host` is the only way to listen elsewhere; the container passes `--host 0.0.0.0`, and publishing the port is the deploy's job.
+- **Limits.** `--nproc` sets the process limit per compile (default 64, range 16–8192). Every thread of the uid counts against it, so a uid that runs other services needs a higher value. Compile slots: `COMPILE_SLOTS` (default 2, range 1–16).
+- **Environment.** `COMPILE_TOKEN` (required, 32+ characters), `PORT` (8080) and `COMPILE_SLOTS` (2). Nothing else.
+- **Tests** ([`latex-worker/tests`](../../../latex-worker/tests)). Unit tests with a fake compile cover the token, the limits, the allow-list, error filtering, the cache, sessions, the connection and session caps, timeouts and the jail command. Real tests run the real jail and bundle: jail probes for `/etc/passwd`, `/proc/self/environ`, a neighbouring session, `/home`, `$HOME`, `/var/lib/openbot` and the network; and every payload in the attack table, sent as `POST /compile`. With `LATEX_WORKER_URL` and `LATEX_WORKER_TOKEN` set, the payload tests go to a running server (CI runs the container this way from 1b on).
+
 ## Rollout
 
-1. `sandbox/`: server, Dockerfile, `fly.toml`. Test locally with `docker run --network none`.
+1. `latex-worker/`, in three stacked PRs: **1a** the server and tests (this PR); **1b** the image and its CI workflow; **1c** the deploy on this VM (`compose.yaml`, plus `fly.toml`).
 2. Security tests: every payload in the [attack table](../../security/README.md#1-latex-injection), sent as raw `tex`, must fail to read files (`\input{/etc/passwd}`, `\input{/proc/self/environ}`, a neighbouring job's `main.tex`) and stop within the limits. Run them in CI against the image.
 3. `/api/render` in production: forward to `RENDER_WORKER_URL` with `COMPILE_TOKEN` when set; keep compiling locally under `next dev`.
 4. **Done (PR 3, `feat/render-dispatcher`):** the dispatcher for stored renders. It claims queued rows, calls `POST /compile` with the shared token, stores the PDF and sets the row `ok` or `failed`. See [The dispatcher](#the-dispatcher) below.
