@@ -6,6 +6,13 @@ method: GET
 auth:
   type: noauth
 scripts:
+  - type: beforeRequest
+    code: |-
+      // a render that isn't ok yet has no url: say so instead of sending a request to nowhere
+      if (!pm.environment.get('renderUrl')) {
+        console.log('skipped: no signed url yet; run Get render once the render is ok (the dispatcher must be running)');
+        pm.execution.skipRequest();
+      }
   - type: afterResponse
     code: |-
       pm.test('status 200', () => pm.response.to.have.status(200));
