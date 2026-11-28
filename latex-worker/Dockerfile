@@ -7,8 +7,9 @@
 #
 # Run it with a seccomp profile (latex-worker/seccomp.json) and without capabilities; see render-worker.md.
 
-# Pinned by digest: the index of debian:bookworm-slim, as published on Docker Hub
-FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS base
+# Pinned by digest: the index of debian:trixie-slim, as published on Docker Hub. Trixie, not bookworm: its
+# bubblewrap (0.11) can bind /usr into the jail; bookworm's 0.8.0 can't (CI showed it), so the base is trixie.
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS base
 
 ARG TECTONIC_VERSION=0.17.0
 # sha256 of tectonic-0.17.0-x86_64-unknown-linux-musl.tar.gz (the GitHub release digest)
