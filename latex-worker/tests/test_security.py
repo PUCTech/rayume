@@ -209,3 +209,13 @@ def test_output_flood_is_stopped_by_the_file_size_limit(live, target):
     assert time.monotonic() - t0 < 40
     assert status == 422
     _check_failure_body(body)
+
+
+def test_the_body_features_compile_offline(live, target):
+    """The image's warm-up sample: bold, italic, underline, href and itemize. The worker runs with -C, so a font
+    missing from the bundle fails the compile; this is the check that the image's warm-up covered them."""
+    body = (pathlib.Path(__file__).resolve().parents[1] / "warm" / "body.tex").read_text()
+    for slug in ("classic", "modern"):
+        tex = (live["root"] / "templates" / f"{slug}.tex").read_text()
+        status, _, pdf = compile_req(target, {"template": slug, "tex": tex, "body": body})
+        assert status == 200 and pdf.startswith(b"%PDF"), (slug, status)
