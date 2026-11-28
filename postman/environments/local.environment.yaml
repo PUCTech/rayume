@@ -16,4 +16,10 @@ values:
     value: ''
   - key: templateSlug
     value: ''
+  - key: resumePublicId
+    value: 'demoresume001'
+  - key: renderKind
+    value: 'pdf'
+  - key: renderUrl
+    value: ''
 color: 0
