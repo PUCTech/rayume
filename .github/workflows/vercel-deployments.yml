@@ -1,0 +1,40 @@
+name: Vercel deployments
+
+# Vercel deploys on its own and reports a commit status, but it no longer creates GitHub deployments, so the repo
+# home page has nothing to list under Deployments. This records each finished Vercel deploy as one.
+# GitHub only starts repository_dispatch workflows from the default branch.
+on:
+  repository_dispatch:
+    types: [vercel.deployment.success]
+
+permissions:
+  deployments: write
+
+jobs:
+  record:
+    name: Record the Vercel deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+
+    steps:
+      - name: Create the GitHub deployment and mark it successful
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          p=$GITHUB_EVENT_PATH
+          # field names only: shows the payload's shape in the log without its values
+          jq -c '.client_payload | paths(scalars) | map(tostring) | join(".")' "$p" | head -40
+
+          url=$(jq -r '.client_payload.url // empty' "$p")
+          sha=$(jq -r '.client_payload.git.sha // .client_payload.sha // empty' "$p")
+          target=$(jq -r '.client_payload.environment // .client_payload.target // empty' "$p")
+          [ -n "$sha" ] || sha=$GITHUB_SHA  # the default branch head, when Vercel doesn't say which commit
+          case "$target" in production) env=Production ;; *) env=Preview ;; esac
+          case "$url" in https://*) ;; *) echo "::error::no https url in the payload"; exit 1 ;; esac
+
+          id=$(jq -n --arg ref "$sha" --arg env "$env" \
+                 '{ref: $ref, environment: $env, auto_merge: false, required_contexts: [], description: "Vercel"}' \
+               | gh api "repos/$GITHUB_REPOSITORY/deployments" --input - --jq .id)
+          gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" \
+            -f state=success -f environment_url="$url" -F auto_inactive=true --jq .state
+          echo "deployment $id: $env at $url (${sha:0:7})"
