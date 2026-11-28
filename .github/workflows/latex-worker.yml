@@ -54,37 +54,17 @@ jobs:
             docker run --rm --cap-drop ALL --security-opt no-new-privileges $opts --entrypoint python3 "$TEST_IMAGE" -c "$probe" || true
           done
 
-      # diagnostic: which bind lets the jail exec a binary under /usr (never fails the job)
-      - name: "Diagnose: binds that expose /usr/bin"
+      # diagnostic: does the jail exec the Tectonic bundle (a directory bind), and a single-file bind (control)
+      - name: "Diagnose: the Tectonic bundle and a single-file bind in the jail"
         run: |
-          docker run --rm --entrypoint bwrap "$TEST_IMAGE" --version || true
-          for layout in "--ro-bind /usr/bin /usr/bin --ro-bind /usr/lib /usr/lib" \
-                        "--ro-bind /usr /usr" \
-                        "--bind /usr /usr" \
-                        "--ro-bind /usr/bin/python3.11 /usr/bin/python3.11"; do
-            echo "== [$layout]"
+          for cmd in "--ro-bind /opt/tectonic /opt/tectonic /opt/tectonic/bin/tectonic --version" \
+                     "--ro-bind /usr/bin/python3.11 /usr/bin/python3.11 /usr/bin/python3.11 -c print(1)"; do
+            echo "== $cmd"
             docker run --rm --cap-drop ALL --security-opt no-new-privileges \
               --security-opt apparmor=latex-worker --security-opt seccomp=latex-worker/seccomp.json \
-              --entrypoint bwrap "$TEST_IMAGE" --unshare-user --dev /dev --proc /proc $layout /usr/bin/python3.11 -c pass 2>&1 | tail -1
+              --entrypoint bwrap "$TEST_IMAGE" --unshare-user --dev /dev --proc /proc $cmd 2>&1 | tail -2
             echo "exit: ${PIPESTATUS[0]}"
           done || true
-
-      # diagnostic: what the image has at the paths the jail uses
-      - name: "Diagnose: the image's paths"
-        run: |
-          docker run --rm --entrypoint sh "$TEST_IMAGE" -c 'ls -l /usr/bin/python3 /usr/bin/env /usr/bin/true 2>&1; ls /usr/bin | wc -l; ls -ld /usr /usr/bin /lib /bin' || true
-          docker run --rm --entrypoint sh "$TEST_IMAGE" -c 'readlink -f /usr/bin/python3; ls /usr/lib | head -3' || true
-
-      # diagnostic: which bubblewrap feature fails under our profiles (one feature per run)
-      - name: "Diagnose: which bubblewrap feature fails under our profiles"
-        run: |
-          for feature in "--unshare-user" "--unshare-pid" "--unshare-net" "--unshare-ipc" "--unshare-uts" "--unshare-cgroup" "--tmpfs /tmp" "--proc /proc" "--dev /dev" "--unshare-all"; do
-            echo "== bwrap $feature"
-            docker run --rm --cap-drop ALL --security-opt no-new-privileges \
-              --security-opt apparmor=latex-worker --security-opt seccomp=latex-worker/seccomp.json \
-              --entrypoint bwrap "$TEST_IMAGE" $feature --ro-bind /usr /usr --ro-bind /lib /lib /usr/bin/python3 -c pass 2>&1 | tail -1 || true
-            echo "exit: ${PIPESTATUS[0]}"
-          done
 
       - name: "Prove the jail needs the profile: the default AppArmor profile blocks it, ours with our seccomp profile lets it run"
         run: |
