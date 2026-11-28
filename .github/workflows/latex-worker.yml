@@ -37,6 +37,24 @@ jobs:
 
       # The profile must be what the jail needs: the default profile blocks pivot_root, the profile allows it.
       # Both checks run the same bubblewrap command in the container; the default profile must fail, ours must pass.
+      # diagnostic: which layer stops the jail. Never fails the job; the result is printed.
+      - name: "Diagnose: which layer blocks the jail (seccomp or AppArmor)"
+        run: |
+          echo "unprivileged userns restricted by the host: $(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null || echo n/a)"
+          docker info --format 'security options: {{json .SecurityOptions}}' || true
+          jail=(bwrap --unshare-all --die-with-parent --new-session --clearenv
+                --ro-bind /usr /usr --ro-bind /lib /lib --dev /dev --proc /proc /usr/bin/true)
+          for opts in "" \
+                      "--security-opt seccomp=latex-worker/seccomp.json" \
+                      "--security-opt apparmor=unconfined" \
+                      "--security-opt seccomp=latex-worker/seccomp.json --security-opt apparmor=unconfined"; do
+            if docker run --rm --cap-drop ALL --security-opt no-new-privileges $opts "$TEST_IMAGE" "${jail[@]}" >/dev/null 2>&1; then
+              echo "OK    [$opts]"
+            else
+              echo "BLOCKED [$opts]"
+            fi
+          done || true
+
       - name: "Seccomp: the default profile blocks the jail, ours lets it run"
         run: |
           jail=(bwrap --unshare-all --die-with-parent --new-session --clearenv
