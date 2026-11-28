@@ -54,17 +54,18 @@ jobs:
             docker run --rm --cap-drop ALL --security-opt no-new-privileges $opts --entrypoint python3 "$TEST_IMAGE" -c "$probe" || true
           done
 
-      # diagnostic: bubblewrap's version in the image, and which bind layout the jail can exec from
-      - name: "Diagnose: bubblewrap version and bind layouts"
+      # diagnostic: which bind lets the jail exec a binary under /usr (never fails the job)
+      - name: "Diagnose: binds that expose /usr/bin"
         run: |
           docker run --rm --entrypoint bwrap "$TEST_IMAGE" --version || true
-          for layout in "--ro-bind /usr /usr" \
-                        "--ro-bind / /" \
-                        "--ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib"; do
+          for layout in "--ro-bind /usr/bin /usr/bin --ro-bind /usr/lib /usr/lib" \
+                        "--ro-bind /usr /usr" \
+                        "--bind /usr /usr" \
+                        "--ro-bind /usr/bin/python3.11 /usr/bin/python3.11"; do
             echo "== [$layout]"
             docker run --rm --cap-drop ALL --security-opt no-new-privileges \
               --security-opt apparmor=latex-worker --security-opt seccomp=latex-worker/seccomp.json \
-              --entrypoint bwrap "$TEST_IMAGE" --unshare-user --dev /dev --proc /proc $layout /usr/bin/python3 -c pass 2>&1 | tail -1
+              --entrypoint bwrap "$TEST_IMAGE" --unshare-user --dev /dev --proc /proc $layout /usr/bin/python3.11 -c pass 2>&1 | tail -1
             echo "exit: ${PIPESTATUS[0]}"
           done || true
 
