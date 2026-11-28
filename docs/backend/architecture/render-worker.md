@@ -111,7 +111,7 @@ The token is shared by `/api/render` and the dispatcher only, stored as a secret
 
 [`latex-worker/Dockerfile`](../../../latex-worker/Dockerfile) builds the container. Build from the repo root, since the templates come from `frontend/resumes`.
 
-- Base `debian:trixie-slim`, pinned by digest. Trixie, not bookworm: its bubblewrap (0.11) binds `/usr` into the jail, and bookworm's 0.8.0 doesn't, which CI showed. `bubblewrap`, `util-linux`, `python3`. User `tex` (10001).
+- Base `debian:trixie-slim`, pinned by digest (bubblewrap 0.12). The bubblewrap version wasn't the cause of the jail failure, despite the first reading: the jail never bound `/lib64`, so the ELF interpreter of a dynamically linked binary was missing (ENOENT, reported as `execvp` failing). Tectonic is static, so the compile never needed it; the probes did. Trixie stays as the newer base. `bubblewrap`, `util-linux`, `python3`. User `tex` (10001).
 - Tectonic 0.17.0 in `/opt/tectonic/bin`, its checksum checked against the GitHub release digest.
 - The bundle and format caches are filled at build time, with the six templates and [`warm/body.tex`](../../../latex-worker/warm/body.tex), a sample body using the features the builder writes. The server runs Tectonic with `-C`, so a font missing from the cache fails the compile. The warm-up sample is what fetches them: it found the italic font missing when the first version warmed only the templates.
 - Stages: `base`; `test` (pytest and the tests, for CI); `runtime`, the last stage and so the default target, which is what gets published.

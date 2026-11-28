@@ -88,6 +88,7 @@ jobs:
         run: |
           docker exec \
             -e LATEX_WORKER_URL=http://127.0.0.1:8080 -e LATEX_WORKER_TOKEN="$LW_TOKEN" \
+            -e LATEX_WORKER_WORK=/tmp/latex-worker-work \
             "$CONTAINER" python3 -m pytest -q -p no:cacheprovider /srv/latex-worker/tests
 
       - name: Build the runtime image and check it starts

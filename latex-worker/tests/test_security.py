@@ -14,7 +14,7 @@ import time
 
 import pytest
 
-from conftest import TOKEN, compile_req, server
+from conftest import TOKEN, Target, compile_req, server
 
 pytestmark = pytest.mark.real
 
@@ -103,8 +103,20 @@ def test_jail_is_gone_after_a_compile_is_killed(live, target):
     assert time.monotonic() - t0 < 40
     assert status == 422 and b"compile stopped" in body
     time.sleep(1)
-    ps = subprocess.run(["pgrep", "-c", "-x", "tectonic"], capture_output=True, text=True)
-    assert ps.stdout.strip() in ("", "0")
+    assert not _processes_named("tectonic")
+
+
+def _processes_named(name):
+    """Processes whose command name is `name`, read from /proc: no procps in the test image needed."""
+    found = []
+    for pid in os.listdir("/proc"):
+        if pid.isdigit():
+            try:
+                if pathlib.Path(f"/proc/{pid}/comm").read_text().strip() == name:
+                    found.append(pid)
+            except OSError:
+                pass  # the process ended while we looked
+    return found
 
 
 def _readable_files(root, limit=8, depth=4):
@@ -171,7 +183,11 @@ def test_session_compile_then_neighbour_reference_is_refused(live, target):
     status, _, _ = compile_req(target, {"template": "classic", "tex": _doc("victim page"),
                                               "session": victim})
     assert status == 200
-    victim_main = live["work"] / "sessions" / victim / "main.tex"
+    # the victim's directory is the work dir of the server that compiled it: the running container's when
+    # LATEX_WORKER_WORK says so (CI), otherwise the in-process server's
+    work = pathlib.Path(os.environ["LATEX_WORKER_WORK"]) if isinstance(target, Target) and os.environ.get(
+        "LATEX_WORKER_WORK") else live["work"]
+    victim_main = work / "sessions" / victim / "main.tex"
     assert victim_main.is_file()
     status, _, body = compile_req(target, {
         "template": "classic", "tex": _doc(rf"\input{{{victim_main}}}"), "session": "b2" * 8})
