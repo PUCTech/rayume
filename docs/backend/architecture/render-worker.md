@@ -42,7 +42,7 @@ A container per compile (what [security](../../security/README.md#defence-2-comp
 | Machine | A Fly Machine is a Firecracker microVM with its own kernel | Escaping onto other tenants or our other services |
 | No secrets | The service's environment holds only `COMPILE_TOKEN`; no DB, no storage, no API keys | Leaking anything through `\input{/proc/self/environ}` or a file read |
 | No egress | Outbound network blocked; the bundle is baked into the image and Tectonic runs with `-C` (only cached) | Sending stolen data out, downloading payloads |
-| Per-compile jail | Each compile runs under `bwrap` (bubblewrap) in fresh namespaces: only its own job directory (read-write) and the bundle (read-only) are visible; no network namespace; a new PID namespace | One user's compile reading another user's resume from a neighbouring job directory |
+| Per-compile jail | Each compile runs under `bwrap` (bubblewrap) in fresh namespaces: only its own job directory (read-write, `noexec`) and the bundle (read-only) are visible, with `/` and `/dev` read-only; no network namespace; a new PID namespace; a seccomp filter that refuses the namespace and mount calls bwrap itself needed | One user's compile reading another user's resume from a neighbouring job directory; a compiler exploit using the jail's setup calls against the kernel |
 | Tectonic flags | `--untrusted` (shell escape and other known-insecure features off) | `\write18`, `-Z shell-escape` style escapes |
 | Limits | `prlimit` per compile: 20 s CPU, 512 MB memory, 64 processes, 10 MB output; `timeout -s KILL 25` wall clock | Infinite loops, memory and fork bombs, huge PDFs |
 | Non-root | The server and every jail run as an unprivileged user, `no-new-privileges` | Using a TeX bug to gain privileges |
@@ -54,16 +54,16 @@ The escaper in [`tex.ts`](../../../frontend/app/resumes/tex.ts) (and the backend
 ```bash
 # inside the sandbox, per request; $JOB is a fresh directory, or the session's warm one (below)
 timeout -s KILL 25 prlimit --cpu=20 --as=536870912 --nproc=64 --fsize=10485760 \
-  bwrap --unshare-all --die-with-parent --new-session \
-        --ro-bind /usr /usr --ro-bind /lib /lib --ro-bind /etc/ssl /etc/ssl \
+  bwrap --unshare-all --die-with-parent --new-session --clearenv \
         --ro-bind /opt/tectonic /opt/tectonic \
         --bind "$JOB" /job --chdir /job \
-        --tmpfs /tmp --dev /dev \
-        --setenv HOME /job --setenv TECTONIC_CACHE_DIR /opt/tectonic/cache \
+        --dev /dev --remount-ro /dev --remount-ro / \
+        --setenv HOME /job --setenv TMPDIR /job --setenv TECTONIC_CACHE_DIR /opt/tectonic/cache \
+        --seccomp "$FILTER_FD" \
         /opt/tectonic/bin/tectonic -X compile main.tex --untrusted -C --keep-intermediates
 ```
 
-`--unshare-all` includes the network namespace, so the jail has no network even if the machine's firewall were misconfigured.
+`--unshare-all` includes the network namespace, so the jail has no network even if the machine's firewall were misconfigured. Tectonic is a static binary, so the jail has no `/usr`, `/lib`, `/etc` or `/tmp`.
 
 ## Keeping it fast
 
@@ -121,13 +121,14 @@ The token is shared by `/api/render` and the dispatcher only, stored as a secret
 The container runs with two profiles, never `unconfined` and never `--privileged`:
 
 - **Seccomp** ([`latex-worker/seccomp.json`](../../../latex-worker/seccomp.json)): Docker's default (moby/profiles, `seccomp/default.json` at a0fa708) with one change. `clone`, `unshare`, `mount`, `umount2` and `pivot_root` are allowed unconditionally. The default allows `unshare`, `mount`, `umount2` and namespace `clone` only with `CAP_SYS_ADMIN`, and blocks `pivot_root`; the container drops every capability, so the jail was blocked (CI: `No permissions to create new namespace`). `ptrace` and the `process_vm_*` calls are removed. [`test_seccomp.py`](../../../latex-worker/tests/test_seccomp.py) checks the shape.
-- **AppArmor** ([`latex-worker/apparmor/latex-worker`](../../../latex-worker/apparmor/latex-worker)): the runner (and Ubuntu 24.04 and later) sets `kernel.apparmor_restrict_unprivileged_userns=1`, which denies a user namespace to any process whose profile doesn't grant `userns`. Docker's default profile doesn't. This profile grants `userns`, `mount`, `umount`, `pivot_root` and otherwise matches the default's shape. It must be loaded on the host first: `sudo apparmor_parser -r -W latex-worker/apparmor/latex-worker`.
+- **AppArmor** ([`latex-worker/apparmor/latex-worker`](../../../latex-worker/apparmor/latex-worker)): the runner (and Ubuntu 24.04 and later) sets `kernel.apparmor_restrict_unprivileged_userns=1`, which denies a user namespace to any process whose profile doesn't grant `userns`. Docker's default profile doesn't. This profile is Docker's default rule for rule (its blocks on `/proc` and `/sys` writes and its signal rules included) with two changes: it grants `userns` and `pivot_root`, and instead of `deny mount` it allows only what bubblewrap does. New filesystems may be `tmpfs` or `devpts` only, plus bind mounts, remounts and the `rslave`/`rprivate` propagation changes. No `proc`, `sysfs`, `cgroup`, `mqueue` or `fuse`. CI checks both directions inside the container: a `tmpfs` mounts, an `mqueue` doesn't. It must be loaded on the host first: `sudo apparmor_parser -r -W latex-worker/apparmor/latex-worker`.
+- **The jail's own filter**: the five calls above are allowed in the container because bwrap needs them to build the jail. Nothing inside the jail needs them, so bwrap loads a second filter right before it starts Tectonic (`--seccomp`, built by the server as classic BPF). It refuses `unshare`, `mount`, `umount2`, `pivot_root`, `setns` and `clone` with any namespace flag (`EPERM`), answers `clone3` with `ENOSYS` (its flags sit behind a pointer the filter can't read; libc falls back to `clone`), and kills any call from a non-x86-64 ABI. Threads and plain forks still work.
 
 The user namespace these grant is the price of the jail: a kernel exposure a non-jail container wouldn't have. The mitigations are the ones the profiles don't lift: no capabilities outside the user namespace, a read-only root, the other seccomp rules, and the jail itself. CI proves the combination on the runner, and proves the default profile blocks the jail.
 
 ### Container and CI
 
-The container runs as on the VM: uid 10001, read-only root, a `noexec` tmpfs for `/tmp`, `cap_drop: ALL`, `no-new-privileges`, the seccomp profile, 2 GB of memory, 1.5 CPUs and 128 pids. CI ([`latex-worker.yml`](../../../.github/workflows/latex-worker.yml)) builds the test stage and starts the server in it. It then runs the unit, security and probe tests inside that running container (the payload tests over HTTP, the jail probes in-process), builds the runtime image and checks that it serves `/health`. Pushes to main also publish `ghcr.io/puctech/rayume-latex-worker`, tagged with the commit SHA and `latest`. Only the publish job has `packages: write`; every action is pinned by commit SHA.
+The container runs as on the VM: uid 10001, read-only root, a `noexec` tmpfs for `/tmp`, `cap_drop: ALL`, `no-new-privileges`, the seccomp profile, 2 GB of memory, 1.5 CPUs, 128 pids and no network (`--network none`, served on a socket file). CI checks that its only interface is `lo`. CI ([`latex-worker.yml`](../../../.github/workflows/latex-worker.yml)) builds the test stage and starts the server in it. It then runs the unit, security and probe tests inside that running container (the payload tests over HTTP, the jail probes in-process), builds the runtime image and checks that it serves `/health`. Pushes to main also publish `ghcr.io/puctech/rayume-latex-worker`, tagged with the commit SHA and `latest`. Only the publish job has `packages: write`; every action is pinned by commit SHA.
 
 Not pinned yet: the Debian packages, by version. The base image is pinned by digest.
 
@@ -136,10 +137,11 @@ Not pinned yet: the Debian packages, by version. The base image is pinned by dig
 On this VM the worker runs as the published image, under [`latex-worker/deploy/compose.yaml`](../../../latex-worker/deploy/compose.yaml). Nothing here installs Docker or opens a port: that is Leader's job, after Raul approves.
 
 1. Copy the two examples and fill them in (both copies are git-ignored): `.env.example` → `.env`, with the absolute path of `latex-worker/seccomp.json`; `latex-worker.env.example` → `latex-worker.env`, with a fresh `COMPILE_TOKEN` (32+ random characters). The container reads only `latex-worker.env`.
-2. `cd latex-worker/deploy && docker compose up -d`.
-3. Check it answers on loopback: `curl http://127.0.0.1:8080/health`.
+2. In `latex-worker/deploy`, make the socket's directory, owned by the worker's uid: `mkdir -p run && sudo chown 10001:10001 run`.
+3. Still there: `docker compose up -d`.
+4. Check it answers: `curl --unix-socket run/worker.sock http://latex-worker/health`. The dispatcher on this VM uses `RENDER_WORKER_URL=unix:<absolute path>/run/worker.sock`.
 
-What the compose file guarantees: uid 10001, a read-only root, a `noexec` `/tmp`, no capabilities, `no-new-privileges`, the seccomp profile, 2 GB with a 2 GB swap limit, 1.5 CPUs, 128 pids, the port on `127.0.0.1` only, and a bridge network with NAT off for the worker. Verify the last one on the VM: from inside the container, an outbound connection must fail.
+What the compose file guarantees: uid 10001, a read-only root, a `noexec` `/tmp`, no capabilities, `no-new-privileges`, the seccomp profile, 2 GB with a 2 GB swap limit, 1.5 CPUs, 128 pids and `network_mode: none`. The container has no interface but loopback, so a compile that escapes the jail can't reach this VM's other services or the internet. The server listens on `run/worker.sock` (mode `0666`, like a loopback port: the token decides).
 
 Exposing the worker to Vercel is a separate step, after Raul approves: this VM is not reachable from Vercel as it is, and the choice (a private tunnel, or an authenticated TLS endpoint) is Leader's. Until then it serves this VM only.
 
@@ -153,10 +155,12 @@ The Fly option stays in the repo: [`latex-worker/fly.toml`](../../../latex-worke
 - **No `/proc` in the jail.** Docker masks parts of `/proc`, and the kernel refuses a fresh procfs in a user namespace under a masked one, so `--proc` fails in the container. The jail doesn't need `/proc`, and without it a compile can't see the server's own process (its environment holds the token).
 - **Connections.** One thread per open connection, at most 32 (`MAX_CONNECTIONS`). Connection 33 gets `503` at once, without a thread. A client that stalls before finishing its request is dropped after 10 s (`HEADER_TIMEOUT`), which frees its slot.
 - **Sessions.** At most 256 warm session entries (`MAX_SESSIONS`). With the table full and nothing idle for 10 minutes, a new session gets `429 busy`.
-- **Listen address.** `127.0.0.1` by default. `--host` is the only way to listen elsewhere; the container passes `--host 0.0.0.0`, and publishing the port is the deploy's job.
+- **Listen address.** `127.0.0.1` by default. `--host` is the only way to listen elsewhere; the image's default command passes `--host 0.0.0.0` (Fly needs a port). `--socket PATH` serves on a socket file instead, which is what the VM's compose file uses.
+- **Never follows the job directory.** A compromised compile can leave links and FIFOs in its directory, and the server runs outside the jail. It writes inputs by removing the old name and creating it with `O_EXCL | O_NOFOLLOW`, and reads `main.pdf` with `O_NOFOLLOW | O_NONBLOCK`, regular files only. A link to another session's PDF is never read or written through.
+- **Session size.** After every session compile the PDF is deleted (it's already read and cached), and if what's left passes 1 MB (`SESSION_BYTES`) the whole directory goes. 256 sessions then hold at most 256 MB of the 512 MB `/tmp`. A single compile can still write up to the tmpfs while it runs, for at most its 25 s.
 - **Limits.** `--nproc` sets the process limit per compile (default 64, range 16–8192). Every thread of the uid counts against it, so a uid that runs other services needs a higher value. Compile slots: `COMPILE_SLOTS` (default 2, range 1–16).
 - **Environment.** `COMPILE_TOKEN` (required, 32+ characters), `PORT` (8080) and `COMPILE_SLOTS` (2). Nothing else.
-- **Tests** ([`latex-worker/tests`](../../../latex-worker/tests)). Unit tests with a fake compile cover the token, the limits, the allow-list, error filtering, the cache, sessions, the connection and session caps, timeouts and the jail command. Real tests run the real jail and bundle: jail probes for `/etc/passwd`, `/proc/self/environ`, a neighbouring session, `/home`, `$HOME`, `/var/lib/openbot` and the network; and every payload in the attack table, sent as `POST /compile`. With `LATEX_WORKER_URL` and `LATEX_WORKER_TOKEN` set, the payload tests go to a running server (CI runs the container this way from 1b on).
+- **Tests** ([`latex-worker/tests`](../../../latex-worker/tests)). Unit tests with a fake compile cover the token, the limits, the allow-list, error filtering, the cache, sessions, the connection and session caps, timeouts and the jail command. Real tests run the real jail and bundle: jail probes for `/etc/passwd`, `/proc/self/environ`, a neighbouring session, `/home`, `$HOME`, `/var/lib/openbot`, the network, system folders, creating a namespace and running a program the compile wrote; the session cap on a real resume and on a flood; and every payload in the attack table, sent as `POST /compile`. With `LATEX_WORKER_URL` and `LATEX_WORKER_TOKEN` set, the payload tests go to a running server (CI runs the container this way from 1b on).
 
 ## Rollout
 

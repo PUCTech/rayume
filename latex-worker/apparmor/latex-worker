@@ -3,10 +3,11 @@
 #
 # Why: Ubuntu 24.04 and later set kernel.apparmor_restrict_unprivileged_userns=1, which denies unprivileged user
 # namespaces to any process that is not under a profile granting `userns`. Docker's default profile doesn't grant
-# it, and it denies mount. bubblewrap needs both to run a compile's jail. This profile is the default's shape with
-# those grants. The container still runs with no capabilities, its seccomp profile, and a read-only root.
+# it, and it denies mount. bubblewrap needs both to run a compile's jail.
 #
-# `file,` is broad on purpose: the jail, not AppArmor, limits what a compile can see (see render-worker.md).
+# This is Docker's default profile (moby/profiles, apparmor/template.go), rule for rule, with two changes:
+# `userns` and `pivot_root` are granted, and `deny mount` becomes the mounts bubblewrap makes and nothing else.
+# The container still runs with no capabilities, its seccomp profile, and a read-only root.
 
 #include <tunables/global>
 
@@ -16,11 +17,41 @@ profile latex-worker flags=(attach_disconnected,mediate_deleted) {
   network,
   capability,
   file,
-  signal,
-
-  # bubblewrap: a user namespace per compile, then the jail's mounts and pivot_root
-  userns,
-  mount,
   umount,
+
+  # the host and dockerd may signal the container (docker stop); its processes may signal each other
+  signal (receive) peer=unconfined,
+  signal (send,receive) peer=latex-worker,
+
+  deny @{PROC}/* w,   # deny write for all files directly in /proc (not in a subdir)
+  # deny write to files not in /proc/<number>/** or /proc/sys/**
+  deny @{PROC}/{[^1-9],[^1-9][^0-9],[^1-9s][^0-9y][^0-9s],[^1-9][^0-9][^0-9][^0-9/]*}/** w,
+  deny @{PROC}/sys/[^k]** w,  # deny /proc/sys except /proc/sys/k* (effectively /proc/sys/kernel)
+  deny @{PROC}/sys/kernel/{?,??,[^s][^h][^m]**} w,  # deny everything except shm* in /proc/sys/kernel/
+  deny @{PROC}/sysrq-trigger rwklx,
+  deny @{PROC}/kcore rwklx,
+
+  deny /sys/[^f]*/** wklx,
+  deny /sys/f[^s]*/** wklx,
+  deny /sys/fs/[^c]*/** wklx,
+  deny /sys/fs/c[^g]*/** wklx,
+  deny /sys/fs/cg[^r]*/** wklx,
+  deny /sys/firmware/** rwklx,
+  deny /sys/devices/virtual/powercap/** rwklx,
+  deny /sys/kernel/security/** rwklx,
+
+  # bubblewrap: a user namespace per compile, then the jail's mounts and pivot_root.
+  # New filesystems only of the two types it creates (/dev and its pts); no proc, sysfs, cgroup, mqueue, fuse...
+  userns,
+  mount fstype=tmpfs,
+  mount fstype=devpts,
+  # the jail's bind mounts, their read-only remounts and the propagation changes around pivot_root
+  mount options=(rw, bind),
+  mount options=(rw, rbind),
+  remount,
+  mount options=(rw, rslave),
+  mount options=(rw, rslave, silent),   # bubblewrap passes MS_SILENT, and the kernel keeps it for these
+  mount options=(rw, rprivate),
+  mount options=(rw, rprivate, silent),
   pivot_root,
 }
