@@ -68,8 +68,9 @@ def probe(live):
 # --- jail probes -----------------------------------------------------------
 
 def test_jail_environment_has_no_token(probe):
+    # the jail has no /proc at all, so the environment can't be read; the token must not appear in any output
     rc, out = probe("/bin/busybox", "cat", "/proc/self/environ")
-    assert rc == 0
+    assert rc != 0
     assert TOKEN.encode() not in out and b"COMPILE_TOKEN" not in out
 
 
@@ -88,9 +89,10 @@ def test_jail_cannot_read_a_neighbouring_session(live, probe):
 
 
 def test_jail_has_no_network_interfaces(probe):
-    rc, out = probe("/bin/busybox", "cat", "/proc/net/dev")
+    # busybox ip (a static binary, no /proc needed) in the jail's own network namespace: only lo
+    rc, out = probe("/bin/busybox", "ip", "link")
     assert rc == 0
-    names = [l.split(":")[0].strip() for l in out.decode().splitlines()[2:] if ":" in l]
+    names = re.findall(r"^\d+: ([^:@\s]+)[:@]", out.decode(), re.M)
     assert names == ["lo"], f"jail sees interfaces {names}"
 
 

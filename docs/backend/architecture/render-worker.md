@@ -58,7 +58,7 @@ timeout -s KILL 25 prlimit --cpu=20 --as=536870912 --nproc=64 --fsize=10485760 \
         --ro-bind /usr /usr --ro-bind /lib /lib --ro-bind /etc/ssl /etc/ssl \
         --ro-bind /opt/tectonic /opt/tectonic \
         --bind "$JOB" /job --chdir /job \
-        --tmpfs /tmp --proc /proc --dev /dev \
+        --tmpfs /tmp --dev /dev \
         --setenv HOME /job --setenv TECTONIC_CACHE_DIR /opt/tectonic/cache \
         /opt/tectonic/bin/tectonic -X compile main.tex --untrusted -C --keep-intermediates
 ```
@@ -150,6 +150,7 @@ The Fly option stays in the repo: [`latex-worker/fly.toml`](../../../latex-worke
 [`latex-worker/server`](../../../latex-worker/server): standard library only, one file. Where it differs from the design above, this section is the one that holds.
 
 - **Jail.** Every compile is `timeout`, then `prlimit`, then `bwrap --unshare-all --clearenv`, then Tectonic with `--untrusted -C`. `--clearenv` is required: without it bwrap passes the server's environment into the jail, and `/proc/self/environ` shows `COMPILE_TOKEN` (found in review, checked on the test VM).
+- **No `/proc` in the jail.** Docker masks parts of `/proc`, and the kernel refuses a fresh procfs in a user namespace under a masked one, so `--proc` fails in the container. The jail doesn't need `/proc`, and without it a compile can't see the server's own process (its environment holds the token).
 - **Connections.** One thread per open connection, at most 32 (`MAX_CONNECTIONS`). Connection 33 gets `503` at once, without a thread. A client that stalls before finishing its request is dropped after 10 s (`HEADER_TIMEOUT`), which frees its slot.
 - **Sessions.** At most 256 warm session entries (`MAX_SESSIONS`). With the table full and nothing idle for 10 minutes, a new session gets `429 busy`.
 - **Listen address.** `127.0.0.1` by default. `--host` is the only way to listen elsewhere; the container passes `--host 0.0.0.0`, and publishing the port is the deploy's job.
