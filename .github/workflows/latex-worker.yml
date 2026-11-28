@@ -51,6 +51,7 @@ jobs:
             exit 1
           fi
           echo "default AppArmor: blocked, as expected"
+          docker run --rm --security-opt apparmor=latex-worker --entrypoint cat "$TEST_IMAGE" /proc/self/attr/current
           docker run --rm --cap-drop ALL --security-opt no-new-privileges \
             --security-opt apparmor=latex-worker \
             --security-opt seccomp=latex-worker/seccomp.json "$TEST_IMAGE" "${jail[@]}"
@@ -109,6 +110,13 @@ jobs:
       - name: Stop the container
         if: always()
         run: docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
+
+      # diagnostic: the kernel's record of what AppArmor denied, when the job failed
+      - name: Show AppArmor denials
+        if: failure()
+        run: |
+          sudo dmesg 2>/dev/null | grep -i 'apparmor' | tail -40 || true
+          sudo journalctl -k --no-pager 2>/dev/null | grep -i 'apparmor' | tail -40 || true
 
   # Only on a push to main, after the test job passed. This job alone may write packages.
   publish:
