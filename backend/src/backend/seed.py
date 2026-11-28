@@ -2,6 +2,7 @@
 
 Run from backend/: uv run python -m backend.seed
 Add --demo-token to print an access token for the demo user (no password exists for it).
+Add --demo-password PASSWORD to let the demo user log in, so Postman can refresh its session. Local databases only.
 """
 
 import sys
@@ -14,7 +15,7 @@ from sqlalchemy.orm import Session
 from .db import engine
 from .models import ExperienceType, Resume, Template, User
 from .schemas import ResumeContent
-from .security import create_access_token
+from .security import create_access_token, hash_password
 
 RESUMES = Path(__file__).parents[3] / "frontend" / "resumes"
 
@@ -71,6 +72,14 @@ def seed_demo(db: Session) -> None:
 
 
 def main():
+    if "--demo-password" in sys.argv:
+        password = sys.argv[sys.argv.index("--demo-password") + 1]
+        with Session(engine) as db:
+            seed_demo(db)
+            db.scalar(select(User).where(User.public_id == DEMO_USER_PUBLIC_ID)).password_hash = hash_password(password)
+            db.commit()
+        print("demo@example.com can log in with that password")
+        return
     if "--demo-token" in sys.argv:
         with Session(engine) as db:
             seed_demo(db)

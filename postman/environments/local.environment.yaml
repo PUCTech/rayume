@@ -16,10 +16,16 @@ values:
     value: ''
   - key: templateSlug
     value: ''
+  - key: demoEmail
+    value: demo@example.com
+  - key: demoPassword
+    value: demo-password-local
+  - key: demoPublicId
+    value: demouser0001
   - key: resumePublicId
-    value: 'demoresume001'
+    value: demoresume001
   - key: renderKind
-    value: 'pdf'
+    value: pdf
   - key: renderUrl
     value: ''
 color: 0
