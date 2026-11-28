@@ -31,6 +31,8 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+      # the profile grants the user namespaces the jail needs; load it on the VM first (render-worker.md, Deploy)
+      - apparmor=latex-worker
       # the profile lets bubblewrap's jail run; it must be an absolute path on this machine (see .env.example)
       - seccomp=${LATEX_WORKER_SECCOMP_PROFILE:?set LATEX_WORKER_SECCOMP_PROFILE in .env to the absolute path of latex-worker/seccomp.json}
 
