@@ -18,6 +18,7 @@ from ..db import get_db
 from ..dependencies import CurrentUser
 from ..models import RenderKind, RenderStatus, Resume, ResumeRender, Template
 from ..schemas import RenderOut
+from .. import signing
 
 router = APIRouter(prefix="/resumes", tags=["renders"])
 DbSession = Annotated[Session, Depends(get_db)]
@@ -76,12 +77,14 @@ def find_render(db: Session, resume: Resume, kind: RenderKind, template: Templat
 def to_out(render: ResumeRender, resume: Resume, template: Template) -> RenderOut:
     # error is the first line only: the full compile log is never returned
     first_line = render.error.splitlines()[0][:200] if render.error else None
+    # a fresh signed URL only when the file exists; the storage key itself is never returned
+    url = signing.file_url(render.id) if render.status == RenderStatus.ok and render.file_url else None
     return RenderOut(
         kind=render.kind,
         version=resume.version,
         template=template.slug,
         status=render.status,
-        url=None,
+        url=url,
         error=first_line,
         queued_at=render.created_at,
         updated_at=render.updated_at,
