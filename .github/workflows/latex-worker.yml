@@ -100,6 +100,25 @@ jobs:
         if: always()
         run: docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
 
+  # The VM's compose file: valid YAML, every variable resolved, the env files it names present.
+  compose:
+    name: Compose file is valid
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Validate compose with the example settings
+        working-directory: latex-worker/deploy
+        run: |
+          cp .env.example .env
+          cp latex-worker.env.example latex-worker.env
+          sed -i "s|/absolute/path/to/rayume/latex-worker/seccomp.json|$GITHUB_WORKSPACE/latex-worker/seccomp.json|" .env
+          docker compose config --quiet
+
   # Only on a push to main, after the test job passed. This job alone may write packages.
   publish:
     name: Publish the image to GHCR
