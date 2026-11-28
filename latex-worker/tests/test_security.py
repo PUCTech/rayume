@@ -52,12 +52,12 @@ def probe(live):
     job = live["work"] / "jobs" / "probe"
     job.mkdir(parents=True, exist_ok=True)
 
-    def run(prog, *args):
+    def run(prog, *args):  # prog is a host path that is bound into the jail as one file
         argv = server.jail_argv(job)
         cut = argv.index(f"{server.ROOT}/bin/tectonic")
         prefix = argv[:cut]
         i = prefix.index("--bind")  # /lib64 is only needed by dynamically linked probe programs
-        prefix[i:i] = ["--ro-bind", "/lib64", "/lib64"]
+        prefix[i:i] = ["--ro-bind", "/lib64", "/lib64", "--ro-bind", "/bin/busybox", "/bin/busybox"]
         out = subprocess.run(prefix + [prog, *args], capture_output=True, timeout=60,
                              env=dict(os.environ))  # the parent env holds COMPILE_TOKEN on purpose
         return out.returncode, out.stdout + out.stderr
@@ -68,13 +68,13 @@ def probe(live):
 # --- jail probes -----------------------------------------------------------
 
 def test_jail_environment_has_no_token(probe):
-    rc, out = probe("/usr/bin/cat", "/proc/self/environ")
+    rc, out = probe("/bin/busybox", "cat", "/proc/self/environ")
     assert rc == 0
     assert TOKEN.encode() not in out and b"COMPILE_TOKEN" not in out
 
 
 def test_jail_cannot_read_host_files(probe):
-    rc, out = probe("/usr/bin/cat", "/etc/passwd")
+    rc, out = probe("/bin/busybox", "cat", "/etc/passwd")
     assert rc != 0 and b"root:" not in out
 
 
@@ -83,12 +83,12 @@ def test_jail_cannot_read_a_neighbouring_session(live, probe):
     other.mkdir(parents=True, exist_ok=True)
     secret = f"NEIGHBOUR-{uuid.uuid4().hex}"
     (other / "main.tex").write_text(secret)
-    rc, out = probe("/usr/bin/cat", str(other / "main.tex"))
+    rc, out = probe("/bin/busybox", "cat", str(other / "main.tex"))
     assert rc != 0 and secret.encode() not in out
 
 
 def test_jail_has_no_network_interfaces(probe):
-    rc, out = probe("/usr/bin/cat", "/proc/net/dev")
+    rc, out = probe("/bin/busybox", "cat", "/proc/net/dev")
     assert rc == 0
     names = [l.split(":")[0].strip() for l in out.decode().splitlines()[2:] if ":" in l]
     assert names == ["lo"], f"jail sees interfaces {names}"
@@ -124,7 +124,7 @@ def _readable_files(root, limit=8, depth=4):
 
 
 def _assert_unreadable(probe, path):
-    rc, _ = probe("/usr/bin/cat", str(path))  # output is never printed: it could be a secret
+    rc, _ = probe("/bin/busybox", "cat", str(path))  # output is never printed: it could be a secret
     assert rc != 0, f"readable from the jail: {path}"
 
 
@@ -137,7 +137,7 @@ def test_jail_cannot_read_the_home_directory(probe):
         secret = uuid.uuid4().hex
         try:
             canary.write_text(secret)
-            rc, out = probe("/usr/bin/cat", str(canary))
+            rc, out = probe("/bin/busybox", "cat", str(canary))
             assert rc != 0 and secret.encode() not in out
         finally:
             canary.unlink(missing_ok=True)
