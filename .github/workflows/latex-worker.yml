@@ -42,6 +42,18 @@ jobs:
       - name: Load the AppArmor profile
         run: sudo apparmor_parser -r -W latex-worker/apparmor/latex-worker
 
+      # diagnostic: the errno of unshare(CLONE_NEWUSER) in the container under each profile combination
+      - name: "Diagnose: which profile refuses the user namespace"
+        run: |
+          probe='import ctypes, os; libc = ctypes.CDLL(None, use_errno=True); r = libc.unshare(0x10000000); print("unshare(NEWUSER):", "ok" if r == 0 else os.strerror(ctypes.get_errno())); print("seccomp mode:", [l for l in open("/proc/self/status") if l.startswith("Seccomp:")][0].strip())'
+          for opts in "--security-opt apparmor=latex-worker --security-opt seccomp=latex-worker/seccomp.json" \
+                      "--security-opt apparmor=latex-worker --security-opt seccomp=unconfined" \
+                      "--security-opt apparmor=unconfined --security-opt seccomp=latex-worker/seccomp.json" \
+                      "--security-opt apparmor=unconfined --security-opt seccomp=unconfined"; do
+            echo "== [$opts]"
+            docker run --rm --cap-drop ALL --security-opt no-new-privileges $opts --entrypoint python3 "$TEST_IMAGE" -c "$probe" || true
+          done
+
       - name: "Prove the jail needs the profile: the default AppArmor profile blocks it, ours with our seccomp profile lets it run"
         run: |
           jail=(bwrap --unshare-all --die-with-parent --new-session --clearenv
