@@ -42,43 +42,20 @@ jobs:
       - name: Load the AppArmor profile
         run: sudo apparmor_parser -r -W latex-worker/apparmor/latex-worker
 
-      # diagnostic: the errno of unshare(CLONE_NEWUSER) in the container under each profile combination
-      - name: "Diagnose: which profile refuses the user namespace"
+      - name: "Prove the jail needs the profile: the default AppArmor profile blocks it, ours lets it run"
         run: |
-          probe='import ctypes, os; libc = ctypes.CDLL(None, use_errno=True); r = libc.unshare(0x10000000); print("unshare(NEWUSER):", "ok" if r == 0 else os.strerror(ctypes.get_errno())); print("seccomp mode:", [l for l in open("/proc/self/status") if l.startswith("Seccomp:")][0].strip())'
-          for opts in "--security-opt apparmor=latex-worker --security-opt seccomp=latex-worker/seccomp.json" \
-                      "--security-opt apparmor=latex-worker --security-opt seccomp=unconfined" \
-                      "--security-opt apparmor=unconfined --security-opt seccomp=latex-worker/seccomp.json" \
-                      "--security-opt apparmor=unconfined --security-opt seccomp=unconfined"; do
-            echo "== [$opts]"
-            docker run --rm --cap-drop ALL --security-opt no-new-privileges $opts --entrypoint python3 "$TEST_IMAGE" -c "$probe" || true
-          done
-
-      # diagnostic: does the jail exec the Tectonic bundle (a directory bind), and a single-file bind (control)
-      - name: "Diagnose: the Tectonic bundle and a single-file bind in the jail"
-        run: |
-          for cmd in "--ro-bind /opt/tectonic /opt/tectonic /opt/tectonic/bin/tectonic --version" \
-                     "--ro-bind /usr/bin/python3.11 /usr/bin/python3.11 /usr/bin/python3.11 -c print(1)"; do
-            echo "== $cmd"
-            docker run --rm --cap-drop ALL --security-opt no-new-privileges \
-              --security-opt apparmor=latex-worker --security-opt seccomp=latex-worker/seccomp.json \
-              --entrypoint bwrap "$TEST_IMAGE" --unshare-user --dev /dev --proc /proc $cmd 2>&1 | tail -2
-            echo "exit: ${PIPESTATUS[0]}"
-          done || true
-
-      - name: "Prove the jail needs the profile: the default AppArmor profile blocks it, ours with our seccomp profile lets it run"
-        run: |
-          jail=(bwrap --unshare-all --die-with-parent --new-session --clearenv
-                --ro-bind /usr /usr --ro-bind /lib /lib --dev /dev --proc /proc /usr/bin/python3 -c pass)
-          if docker run --rm --cap-drop ALL --security-opt no-new-privileges "$TEST_IMAGE" "${jail[@]}"; then
+          jail=(--unshare-all --die-with-parent --new-session --clearenv
+                --ro-bind /opt/tectonic /opt/tectonic --dev /dev --proc /proc
+                /opt/tectonic/bin/tectonic --version)
+          if docker run --rm --entrypoint bwrap --cap-drop ALL --security-opt no-new-privileges \
+               "$TEST_IMAGE" "${jail[@]}" >/dev/null 2>&1; then
             echo "::error::the default AppArmor profile lets the jail run: the grants are not needed here"
             exit 1
           fi
           echo "default AppArmor: blocked, as expected"
-          docker run --rm --security-opt apparmor=latex-worker --entrypoint cat "$TEST_IMAGE" /proc/self/attr/current
-          docker run --rm --cap-drop ALL --security-opt no-new-privileges \
-            --security-opt apparmor=latex-worker \
-            --security-opt seccomp=latex-worker/seccomp.json "$TEST_IMAGE" "${jail[@]}"
+          docker run --rm --entrypoint bwrap --cap-drop ALL --security-opt no-new-privileges \
+            --security-opt apparmor=latex-worker --security-opt seccomp=latex-worker/seccomp.json \
+            "$TEST_IMAGE" "${jail[@]}"
           echo "latex-worker AppArmor + our seccomp profile: the jail runs"
 
       - name: Start the worker container, as the VM will run it

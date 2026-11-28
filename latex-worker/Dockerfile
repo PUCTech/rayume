@@ -53,7 +53,8 @@ CMD ["/srv/latex-worker/server", "--host", "0.0.0.0"]
 
 FROM base AS test
 USER root
-RUN apt-get update && apt-get install -y --no-install-recommends python3-pytest \
+# busybox-static: the jail probes' cat; a static binary, bound into the jail as one file
+RUN apt-get update && apt-get install -y --no-install-recommends python3-pytest busybox-static \
  && rm -rf /var/lib/apt/lists/*
 COPY latex-worker/tests /srv/latex-worker/tests
 COPY latex-worker/warm /srv/latex-worker/warm
