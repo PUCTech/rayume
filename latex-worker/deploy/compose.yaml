@@ -1,0 +1,59 @@
+# LaTeX worker on this VM. Run from latex-worker/deploy/ (render-worker.md, "Deploy", has the steps):
+#   docker compose up -d        # start (pulls the GHCR image)
+#   docker compose down         # stop
+#
+# Only the token and the settings below are needed. Copy the two examples first:
+#   cp .env.example .env
+#   cp latex-worker.env.example latex-worker.env     # then fill in the real values; both are git-ignored
+#
+# Nothing here is privileged, and the port is published on 127.0.0.1 only. Exposing it to Vercel is a separate,
+# approved step (render-worker.md, "Deploy").
+
+name: latex-worker
+
+services:
+  latex-worker:
+    image: ${LATEX_WORKER_IMAGE:-ghcr.io/puctech/rayume-latex-worker:latest}
+    container_name: latex-worker
+    restart: unless-stopped
+    stop_grace_period: 30s
+
+    # the token, and nothing else, goes into the container
+    env_file: latex-worker.env
+
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      # jobs live under /tmp; noexec, nosuid and nodev; owned by the worker's uid
+      - /tmp:rw,nosuid,nodev,noexec,size=512m,uid=10001,gid=10001,mode=700
+
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+      # the profile lets bubblewrap's jail run; it must be an absolute path on this machine (see .env.example)
+      - seccomp=${LATEX_WORKER_SECCOMP_PROFILE:?set LATEX_WORKER_SECCOMP_PROFILE in .env to the absolute path of latex-worker/seccomp.json}
+
+    mem_limit: 2g
+    memswap_limit: 2g
+    cpus: 1.5
+    pids_limit: 128
+
+    ports:
+      - "127.0.0.1:${LATEX_WORKER_PORT:-8080}:8080"
+    networks:
+      - latex-worker
+
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3).status == 200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+networks:
+  latex-worker:
+    driver: bridge
+    driver_opts:
+      # no NAT for the worker's own traffic: it can't reach the internet, and the host still publishes its port
+      com.docker.network.bridge.enable_ip_masquerade: "false"
