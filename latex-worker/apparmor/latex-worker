@@ -19,8 +19,10 @@ profile latex-worker flags=(attach_disconnected,mediate_deleted) {
   file,
   umount,
 
-  # the host and dockerd may signal the container (docker stop); its processes may signal each other
+  # the host and the runtime may signal the container (docker stop, docker rm -f); runc has its own profile on
+  # Ubuntu 24.04 and later (CI: a denied kill from peer="runc"); its processes may signal each other
   signal (receive) peer=unconfined,
+  signal (receive) peer=runc,
   signal (send,receive) peer=latex-worker,
 
   deny @{PROC}/* w,   # deny write for all files directly in /proc (not in a subdir)

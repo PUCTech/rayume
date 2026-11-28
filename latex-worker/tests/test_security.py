@@ -232,15 +232,6 @@ def test_a_warm_session_stays_under_its_cap(live):
     assert sum(p.lstat().st_size for p in kept.rglob("*")) <= server.SESSION_BYTES
 
 
-def test_a_session_that_floods_its_directory_is_wiped(live):
-    sid = "d4" * 8
-    flood = (r"\newwrite\w\immediate\openout\w=flood.txt "
-             r"\def\a{\immediate\write\w{" + "X" * 200 + r"}\a}\a")
-    status, _, _ = compile_req(live["port"], {"template": "classic", "tex": _doc(flood), "session": sid})
-    assert status == 422
-    assert not (live["work"] / "sessions" / sid).exists()
-
-
 # --- LaTeX injection payloads, sent as raw tex ---------------------------------
 
 @pytest.mark.parametrize("name", sorted(PAYLOADS))

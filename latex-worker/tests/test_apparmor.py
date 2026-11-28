@@ -40,7 +40,7 @@ def test_dockers_default_blocks_are_kept():
 def test_signals_only_from_the_host_and_between_its_own_processes():
     assert "signal," not in RULES
     assert {r for r in RULES if r.startswith("signal")} == {
-        "signal (receive) peer=unconfined,", "signal (send,receive) peer=latex-worker,"}
+        "signal (receive) peer=unconfined,", "signal (receive) peer=runc,", "signal (send,receive) peer=latex-worker,"}
 
 
 def test_no_grant_for_ptrace():
@@ -57,18 +57,27 @@ def _under_profile():
 live = pytest.mark.skipif(not _under_profile(), reason="not running under the latex-worker profile")
 
 
-def _mount_in_new_namespace(fstype, *unshare_flags):
+# mount(2) itself, from a new user, mount and IPC namespace: prints 0 or the errno, nothing else in the way
+MOUNT = ("import ctypes, sys; libc = ctypes.CDLL(None, use_errno=True); "
+         "r = libc.mount(b'none', sys.argv[2].encode(), sys.argv[1].encode(), 0, None); "
+         "print(0 if r == 0 else ctypes.get_errno())")
+
+
+def _mount_errno(fstype):
     with tempfile.TemporaryDirectory() as target:
-        return subprocess.run(["unshare", "-Urm", *unshare_flags, "mount", "-t", fstype, "none", target],
-                              capture_output=True, timeout=30).returncode
+        out = subprocess.run(["unshare", "-Urmi", "python3", "-c", MOUNT, fstype, target],
+                             capture_output=True, text=True, timeout=30)
+    assert out.returncode == 0, out.stderr  # the namespaces themselves must work, or this proves nothing
+    return int(out.stdout)
 
 
 @live
 def test_a_tmpfs_can_be_mounted_as_the_jail_does():
-    assert _mount_in_new_namespace("tmpfs") == 0
+    assert _mount_errno("tmpfs") == 0
 
 
 @live
 def test_any_other_filesystem_is_refused():
-    # mqueue can be mounted from a user namespace (with its own IPC namespace), so only the profile stops it
-    assert _mount_in_new_namespace("mqueue", "-i") != 0
+    # mqueue can be mounted from a user namespace with its own IPC namespace (the tmpfs test shows the namespaces
+    # work), so the profile is what stops it: EACCES
+    assert _mount_errno("mqueue") == 13
