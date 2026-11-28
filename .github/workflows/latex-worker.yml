@@ -54,6 +54,17 @@ jobs:
             docker run --rm --cap-drop ALL --security-opt no-new-privileges $opts --entrypoint python3 "$TEST_IMAGE" -c "$probe" || true
           done
 
+      # diagnostic: which bubblewrap feature fails under our profiles (one feature per run)
+      - name: "Diagnose: which bubblewrap feature fails under our profiles"
+        run: |
+          for feature in "--unshare-user" "--unshare-pid" "--unshare-net" "--unshare-ipc" "--unshare-uts" "--unshare-cgroup" "--tmpfs /tmp" "--proc /proc" "--dev /dev" "--unshare-all"; do
+            echo "== bwrap $feature"
+            docker run --rm --cap-drop ALL --security-opt no-new-privileges \
+              --security-opt apparmor=latex-worker --security-opt seccomp=latex-worker/seccomp.json \
+              --entrypoint bwrap "$TEST_IMAGE" $feature --ro-bind /usr /usr --ro-bind /lib /lib /usr/bin/true 2>&1 | tail -1 || true
+            echo "exit: ${PIPESTATUS[0]}"
+          done
+
       - name: "Prove the jail needs the profile: the default AppArmor profile blocks it, ours with our seccomp profile lets it run"
         run: |
           jail=(bwrap --unshare-all --die-with-parent --new-session --clearenv
