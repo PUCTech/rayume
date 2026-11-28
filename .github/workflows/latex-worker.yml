@@ -45,7 +45,7 @@ jobs:
       - name: "Prove the jail needs the profile: the default AppArmor profile blocks it, ours lets it run"
         run: |
           jail=(--unshare-all --die-with-parent --new-session --clearenv
-                --ro-bind /opt/tectonic /opt/tectonic --dev /dev --proc /proc
+                --ro-bind /opt/tectonic /opt/tectonic --dev /dev
                 /opt/tectonic/bin/tectonic --version)
           if docker run --rm --entrypoint bwrap --cap-drop ALL --security-opt no-new-privileges \
                "$TEST_IMAGE" "${jail[@]}" >/dev/null 2>&1; then
