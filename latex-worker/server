@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Compile sandbox: LaTeX in, PDF out. Spec: docs/backend/architecture/render-worker.md.
+"""LaTeX worker: LaTeX in, PDF out. Spec: docs/backend/architecture/render-worker.md.
 
 Standard library only. Each compile runs under timeout + prlimit inside a bwrap jail with
 a cleared environment, so Tectonic sees its own job directory and the baked bundle, nothing else.
 Env: COMPILE_TOKEN (required, >= 32 chars), PORT (8080), COMPILE_SLOTS (2).
+Flags: --host (127.0.0.1; the container passes 0.0.0.0), --nproc (64; the jail's process limit).
 """
+import argparse
 import collections
 import functools
 import hashlib
@@ -22,16 +24,20 @@ import time
 from pathlib import Path
 
 ROOT = Path("/opt/tectonic")          # bin/tectonic, cache/ and templates/ baked into the image
-WORK = Path("/tmp/sandbox-work")      # job and session directories, owned by the server user
+WORK = Path("/tmp/latex-worker-work")  # job and session directories, owned by the server user
 TEMPLATES = ("classic", "modern", "jake", "awesome", "altacv", "moderncv")
 MAX_CHARS = 100_000
 MAX_BODY_BYTES = 2_500_000            # JSON escaping can make 200,000 characters about 1.2 MB
 SESSION_RE = re.compile(r"[0-9a-fA-F]{16,64}")
 ERROR_RE = re.compile(r"error: [\w./-]+\.tex:\d+: .{0,300}")
 IDLE_EXPIRY = 600                     # seconds a warm session directory is kept
+MAX_CONNECTIONS = 32                  # open connections (and so threads) the server will hold at once
+MAX_SESSIONS = 256                    # warm session entries kept in memory; more is refused with 429
+HEADER_TIMEOUT = 10                   # seconds a client may take to send its request, each read
 WAIT_LIMIT = 40                       # seconds a request waits behind its session's compile
 CACHE_BYTES = 64 * 1024 * 1024
-WALL, CPU, AS_BYTES, NPROC, FSIZE = 25, 20, 512 * 1024 * 1024, 64, 10 * 1024 * 1024
+WALL, CPU, AS_BYTES, FSIZE = 25, 20, 512 * 1024 * 1024, 10 * 1024 * 1024
+NPROC = 64                            # set from --nproc in main(); every thread of the uid counts
 TIMEOUT_BIN, PRLIMIT_BIN, BWRAP_BIN = "/usr/bin/timeout", "/usr/bin/prlimit", "/usr/bin/bwrap"
 SUPPORT_NAMES = ("common.tex", "body.tex")
 SUPPORT_SUFFIXES = (".cls", ".sty")
@@ -191,12 +197,18 @@ class Sandbox:
         return hmac.compare_digest(hashlib.sha256(token.encode()).digest(), self.token_digest)
 
     def session(self, sid):
-        with self.lock:
-            s = self.sessions.get(sid)
-            if s is None:
-                s = self.sessions[sid] = Session()
-            s.last = time.monotonic()
-            return s
+        """The session's state, or None when MAX_SESSIONS entries are held and none is idle enough to drop."""
+        for attempt in (0, 1):
+            with self.lock:
+                s = self.sessions.get(sid)
+                if s is not None or len(self.sessions) < MAX_SESSIONS:
+                    if s is None:
+                        s = self.sessions[sid] = Session()
+                    s.last = time.monotonic()
+                    return s
+            if attempt == 0:
+                self.expire()  # outside the lock: expire takes it itself
+        return None
 
     def expire(self, now=None):
         now = time.monotonic() if now is None else now
@@ -225,8 +237,10 @@ class Sandbox:
             outcome = self._slot(lambda: _fresh_job(tex, body))
         else:
             sid = session.lower()
-            outcome = self.session(sid).serial(
-                lambda: self._slot(lambda: compile_in(session_dir(sid), tex, body)))
+            state = self.session(sid)
+            if state is None:
+                return 429, b"busy, try again\n"
+            outcome = state.serial(lambda: self._slot(lambda: compile_in(session_dir(sid), tex, body)))
         if outcome is BUSY:
             return 429, b"busy, try again\n"
         pdf, errors = outcome
@@ -253,9 +267,9 @@ def parse_request(obj):
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
-    server_version = "sandbox"
+    server_version = "latex-worker"
     sys_version = ""
-    timeout = 60
+    timeout = HEADER_TIMEOUT  # a stalled client frees its connection slot after this
 
     def _reply(self, status, body, ctype="text/plain; charset=utf-8"):
         self.send_response(status)
@@ -298,11 +312,39 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 
 class Server(http.server.ThreadingHTTPServer):
+    """One thread per open connection, at most max_connections of them. The rest are answered 503 at once,
+    so a flood of slow or stalled clients can't take every thread on the machine."""
     daemon_threads = True
 
+    def __init__(self, address, handler, max_connections=MAX_CONNECTIONS):
+        super().__init__(address, handler)
+        self.connection_slots = threading.BoundedSemaphore(max_connections)
 
-def make_server(token, host="0.0.0.0", port=8080, slots=2):
-    srv = Server((host, port), Handler)
+    def process_request(self, request, client_address):
+        if not self.connection_slots.acquire(blocking=False):
+            try:
+                request.settimeout(0.5)
+                request.sendall(b"HTTP/1.0 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+            except OSError:
+                pass
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)  # starts the thread that calls process_request_thread
+        except BaseException:
+            self.connection_slots.release()
+            self.shutdown_request(request)
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self.connection_slots.release()
+
+
+def make_server(token, host="127.0.0.1", port=8080, slots=2, max_connections=MAX_CONNECTIONS):
+    srv = Server((host, port), Handler, max_connections)
     srv.sandbox = Sandbox(token, slots)
     return srv
 
@@ -313,21 +355,29 @@ def _expire_loop(sandbox):
         sandbox.expire()
 
 
-def main():
+def main(argv=None):
+    global NPROC
+    parser = argparse.ArgumentParser(description="LaTeX compile worker")
+    parser.add_argument("--host", default="127.0.0.1", help="address to listen on (default: loopback only)")
+    parser.add_argument("--nproc", type=int, default=64, help="process limit per compile (default 64)")
+    args = parser.parse_args(argv)
     token = os.environ.get("COMPILE_TOKEN", "")
     if len(token) < 32:
         sys.exit("COMPILE_TOKEN must be set to at least 32 characters")
     slots = int(os.environ.get("COMPILE_SLOTS", "2"))
     if not 1 <= slots <= 16:
         sys.exit("COMPILE_SLOTS must be between 1 and 16")
+    if not 16 <= args.nproc <= 8192:
+        sys.exit("--nproc must be between 16 and 8192")
+    NPROC = args.nproc
     port = int(os.environ.get("PORT", "8080"))
     shutil.rmtree(WORK, ignore_errors=True)
     WORK.mkdir(mode=0o700, parents=True)
     (WORK / "jobs").mkdir(); (WORK / "sessions").mkdir()
     bundle_digest(ROOT)  # hash the bundle once, before the first request
-    srv = make_server(token, port=port, slots=slots)
+    srv = make_server(token, host=args.host, port=port, slots=slots)
     threading.Thread(target=_expire_loop, args=(srv.sandbox,), daemon=True).start()
-    print(f"compile sandbox listening on :{port}", file=sys.stderr)
+    print(f"latex worker listening on {args.host}:{port}", file=sys.stderr)
     srv.serve_forever()
 
 
