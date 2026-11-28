@@ -33,7 +33,7 @@ REGISTER_LIMIT = 5, timedelta(hours=1)
 
 def check_rate_limit(db: Session, event: str, ip: str | None, limit: tuple[int, timedelta]):
     max_events, window = limit
-    if ip is None:
+    if ip is None or not settings.rate_limits_enabled:
         return
     count = db.scalar(
         select(func.count())
