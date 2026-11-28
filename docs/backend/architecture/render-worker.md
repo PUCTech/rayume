@@ -18,7 +18,7 @@ One small service, the **compile sandbox**, does nothing but turn LaTeX into a P
 flowchart LR
   B["Browser<br/>(editor, Code mode)"] -- "tex, on each keystroke" --> N["Next.js /api/render<br/>(Vercel)"]
   N -- "POST /compile + token" --> S
-  subgraph S["Compile sandbox (Fly.io, gru)"]
+  subgraph S["LaTeX worker (this VM, Docker, 127.0.0.1)"]
     H["HTTP server<br/>cache, queue"] --> J1["bwrap jail<br/>tectonic"]
     H --> J2["bwrap jail<br/>tectonic"]
   end
@@ -131,7 +131,19 @@ The container runs as on the VM: uid 10001, read-only root, a `noexec` tmpfs for
 
 Not pinned yet: the Debian packages, by version. The base image is pinned by digest.
 
-Deploy: `fly.toml` with one `shared-cpu-2x` machine with 1 GB in `gru`, `min_machines_running = 1` (a cold machine adds ~1 s to the first keystroke), autoscale on concurrency. Block egress at the platform if it allows it; either way the jail's network namespace is the guarantee, and the image holds no credentials worth exfiltrating.
+### Deploy
+
+On this VM the worker runs as the published image, under [`latex-worker/deploy/compose.yaml`](../../../latex-worker/deploy/compose.yaml). Nothing here installs Docker or opens a port: that is Leader's job, after Raul approves.
+
+1. Copy the two examples and fill them in (both copies are git-ignored): `.env.example` → `.env`, with the absolute path of `latex-worker/seccomp.json`; `latex-worker.env.example` → `latex-worker.env`, with a fresh `COMPILE_TOKEN` (32+ random characters). The container reads only `latex-worker.env`.
+2. `cd latex-worker/deploy && docker compose up -d`.
+3. Check it answers on loopback: `curl http://127.0.0.1:8080/health`.
+
+What the compose file guarantees: uid 10001, a read-only root, a `noexec` `/tmp`, no capabilities, `no-new-privileges`, the seccomp profile, 2 GB with a 2 GB swap limit, 1.5 CPUs, 128 pids, the port on `127.0.0.1` only, and a bridge network with NAT off for the worker. Verify the last one on the VM: from inside the container, an outbound connection must fail.
+
+Exposing the worker to Vercel is a separate step, after Raul approves: this VM is not reachable from Vercel as it is, and the choice (a private tunnel, or an authenticated TLS endpoint) is Leader's. Until then it serves this VM only.
+
+The Fly option stays in the repo: [`latex-worker/fly.toml`](../../../latex-worker/fly.toml) builds the same image for Fly's `gru` region, with one `shared-cpu-2x` machine of 1 GB and `min_machines_running = 1`. There Fly's VM is the isolation and the seccomp profile does not apply, so the jail is the only guard.
 
 ## As built: the server (PR 1a)
 
