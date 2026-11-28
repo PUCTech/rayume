@@ -58,6 +58,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3-pytest 
  && rm -rf /var/lib/apt/lists/*
 COPY latex-worker/tests /srv/latex-worker/tests
 COPY latex-worker/warm /srv/latex-worker/warm
+# the profile tests read the host-side files; test stage only, the runtime image never carries them
+COPY latex-worker/apparmor /srv/latex-worker/apparmor
+COPY latex-worker/seccomp.json /srv/latex-worker/seccomp.json
 USER tex
 
 FROM base AS runtime
