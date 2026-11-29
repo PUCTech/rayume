@@ -94,10 +94,11 @@ function Providers() {
   return (
     <>
       <div className="mt-6 grid gap-3 lg:mt-8">
-        <button type="button" className={provider}>
+        {/* a plain link: the API redirects to GitHub and back, then sets the refresh cookie (docs/backend/endpoints/auth.md#oauth-github-google) */}
+        <a href={`${process.env.NEXT_PUBLIC_API_URL}/auth/github?redirect_to=/resumes`} className={provider}>
           <GitHub />
           Continue with GitHub
-        </button>
+        </a>
         <button type="button" className={provider}>
           <Google />
           Continue with Google
@@ -113,8 +114,8 @@ function Providers() {
 }
 
 // Fields from docs/backend/endpoints/auth.md.
-// shortcut: nothing is sent until the API has /auth, so submitting does nothing yet. Wire the forms to
-// POST /auth/login and /auth/register and the provider buttons to GET /auth/{github,google} then.
+// shortcut: the email forms send nothing yet and Google is a dead button. Wire them to POST /auth/login,
+// /auth/register and GET /auth/google once those land; GitHub already links to GET /auth/github.
 // The email typed on login, carried to signup when someone switches over. It lives in this module, so
 // it survives the client-side move between the two pages and not a reload; it never goes in the URL.
 // Only the browser writes it (in onChange), so the copy on the server stays empty. Signup subscribes
@@ -130,10 +131,16 @@ const subscribeEmail = (l: () => void) => {
   return () => emailListeners.delete(l);
 };
 
-export function LoginForm() {
+// oauthFailed: the API sent the browser back with ?error=oauth_failed (bad state, cancelled, or disabled user)
+export function LoginForm({ oauthFailed }: { oauthFailed?: boolean }) {
   const { errors, check, clear } = useErrors();
   return (
     <>
+      {oauthFailed && (
+        <div className="mt-6">
+          <FieldError id="oauth-error">That sign-in didn&apos;t go through. Try again, or use your email.</FieldError>
+        </div>
+      )}
       <Providers />
       {/* preventDefault keeps the browser from submitting by GET, which would put the password in the URL */}
       <form
