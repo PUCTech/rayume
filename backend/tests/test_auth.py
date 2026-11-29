@@ -10,6 +10,13 @@ from backend.main import app
 from backend.models import Log, RefreshToken, User
 from backend.security import decode_access_token
 
+from types import SimpleNamespace
+from urllib.parse import parse_qs, urlsplit
+
+import httpx
+
+from backend.routers import auth
+
 EMAIL = "zz-auth@example.com"
 PASSWORD = "hunter2hunter2"
 
@@ -198,3 +205,47 @@ def test_register_is_limited_after_five_accounts(limited, db):
     res = register(limited)
     assert res.status_code == 429
     assert res.headers["retry-after"] == "3600"
+
+
+def test_github_callback_creates_rayume_session(client, monkeypatch):
+    monkeypatch.setattr(auth.settings, "github_client_id", "test-client")
+    monkeypatch.setattr(auth.settings, "github_client_secret", "test-secret")
+    monkeypatch.setattr(auth.settings, "frontend_url", "http://localhost:3000")
+
+    def fake_github(request):
+        if request.url.path == "/login/oauth/access_token":
+            form = parse_qs(request.content.decode())
+            assert form["code"] == ["test-code"]
+            assert form["code_verifier"][0]
+            return httpx.Response(200, json={"access_token": "test-github-token"})
+
+        assert request.headers["Authorization"] == "Bearer test-github-token"
+        if request.url.path == "/user":
+            return httpx.Response(200, json={"id": 987654321, "login": "zz-oauth"})
+
+        assert request.url.path == "/user/emails"
+        return httpx.Response(200, json=[
+            {"email": "zz-oauth@example.com", "primary": True, "verified": True}
+        ])
+
+    transport = httpx.MockTransport(fake_github)
+    monkeypatch.setattr(auth, "httpx", SimpleNamespace(
+        Client=lambda **kwargs: httpx.Client(transport=transport, **kwargs),
+        HTTPError=httpx.HTTPError,
+    ))
+
+    start = client.get("/auth/github", params={"redirect_to": "/resumes"},
+                       follow_redirects=False)
+    assert start.status_code == 302
+    state = parse_qs(urlsplit(start.headers["location"]).query)["state"][0]
+
+    callback = client.get("/auth/github/callback",
+                          params={"code": "test-code", "state": state},
+                          follow_redirects=False)
+    assert callback.status_code == 302
+    assert callback.headers["location"] == "http://localhost:3000/resumes"
+    assert callback.cookies.get("refresh_token")
+
+    refresh = client.post("/auth/refresh")
+    assert refresh.status_code == 200
+    assert refresh.json()["user"]["email"] == "zz-oauth@example.com"

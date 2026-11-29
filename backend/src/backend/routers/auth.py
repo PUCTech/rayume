@@ -1,26 +1,41 @@
 import secrets
 
+import re
+
+import httpx
+
 from hashlib import sha256
 
 from datetime import datetime, timedelta, timezone
 
 from typing import Annotated
 
+from base64 import urlsafe_b64encode
+
+from urllib.parse import quote, unquote, urlencode
+
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Response, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.dialects.postgresql import insert
+
+import jwt
+
+from pydantic import BaseModel, EmailStr, HttpUrl
 
 from ..config import settings
 from ..db import get_db
 from ..models import User, RefreshToken, Log, LogLevel
-from ..schemas import LoginRequest, TokenResponse, UserOut, RegisterRequest
+from ..schemas import LoginRequest, TokenResponse, UserOut, RegisterRequest, RESERVED_USERNAMES
 from ..security import create_access_token, hash_password, verify_password
 from ..auth_session import start_session, revoke_token_family, find_and_lock_refresh_token, set_refresh_cookie
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+OAUTH_STATE_TTL_SECONDS = 600
+OAUTH_STATE_AUDIENCE = "rayume-oauth-state"
 
 # Reduces timing differences that could reveal whether an email is registered
 DUMMY_PASSWORD_HASH = hash_password(secrets.token_urlsafe(32))
@@ -245,4 +260,267 @@ def logout(
 
     response = Response(status_code=204)
     response.delete_cookie("refresh_token", path="/auth")
+    return response
+
+#Just make readeble the frotnend url path
+def normalize_frontend_path(value: str) -> str:
+    path = quote(value, safe="/%?&=+#:@!$'()*;,[]")
+    decoded = unquote(path)
+
+    if (
+        not path.startswith("/")
+        or decoded.startswith("//")
+        or "\\" in decoded
+        or not decoded.isprintable()
+    ):
+        raise ValueError("invalid_redirect_to")
+
+    return path
+
+@router.get("/github", status_code=302, response_class=RedirectResponse)
+def github_sign_in(redirect_to: str = "/") -> RedirectResponse:
+    decoded_path =  unquote(redirect_to)
+
+    try:
+        frontend_path = normalize_frontend_path(redirect_to)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="invalid_redirect_to") from exc
+
+    if not settings.github_client_id:
+        raise HTTPException(status_code=503, detail="github_oauth_not_configurated")
+
+    state = secrets.token_urlsafe(32)
+    code_verifier = secrets.token_urlsafe(32)
+    code_challenge = (urlsafe_b64encode(sha256(code_verifier.encode("ascii")).digest()).decode("ascii").rstrip("="))
+
+    signed_state = jwt.encode(
+        {
+            "state": state,
+            "provider": "github",
+            "redirect_to": frontend_path,
+            "code_verifier": code_verifier,
+            "iss": settings.jwt_issuer,
+            "aud": OAUTH_STATE_AUDIENCE,
+            "exp": datetime.now(timezone.utc) + timedelta(seconds=OAUTH_STATE_TTL_SECONDS)
+        },
+        settings.jwt_secret,
+        algorithm=settings.jwt_algorithm,
+    )
+
+    param = urlencode(
+        {
+            "client_id": settings.github_client_id,
+            "redirect_uri": settings.github_redirect_uri,
+            "scope": "read:user user:email",
+            "state": state,
+            "code_challenge": code_challenge,
+            "code_challenge_method": "S256",
+        }
+    )
+
+    response = RedirectResponse(
+        url=f"https://github.com/login/oauth/authorize?{param}",
+        status_code=302,
+    )
+
+    response.set_cookie(
+        key = "oauth_state",
+        value = signed_state,
+        max_age = OAUTH_STATE_TTL_SECONDS,
+        httponly=True,
+        secure = True,
+        samesite = "lax",
+        path="/auth/github/callback",
+    )
+
+    return response
+
+def read_github_state(cookie: str, state: str) -> dict:
+    claims = jwt.decode(
+        cookie,
+        settings.jwt_secret,
+        algorithms=[settings.jwt_algorithm],
+        issuer=settings.jwt_issuer,
+        audience=OAUTH_STATE_AUDIENCE,
+        options={
+            "require": [
+                "exp", "iss", "aud", "state",
+                "provider", "redirect_to", "code_verifier",
+            ]
+        },
+    )
+
+    if (
+        claims["provider"] != "github"
+        or not state.isascii()
+        or not secrets.compare_digest(claims["state"], state)
+    ):
+        raise ValueError("invalid_oauth_state")
+
+    return claims
+
+class GitHubProfile(BaseModel):
+    id: int
+    login: str
+    name: str | None = None
+    avatar_url: HttpUrl | None = None
+
+
+class GitHubEmail(BaseModel):
+    email: EmailStr
+    primary: bool
+    verified: bool
+
+
+def get_github_profile(
+    client: httpx.Client, code: str, code_verifier: str
+) -> GitHubProfile:
+    response = client.post(
+        "https://github.com/login/oauth/access_token",
+        data={
+            "client_id": settings.github_client_id,
+            "client_secret": settings.github_client_secret,
+            "redirect_uri": settings.github_redirect_uri,
+            "code": code,
+            "code_verifier": code_verifier,
+        },
+        headers={"Accept": "application/json"},
+    )
+    response.raise_for_status()
+
+    token = response.json().get("access_token")
+    if not isinstance(token, str) or not token:
+        raise ValueError("github_token_exchange_failed")
+
+    client.headers.update({
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/vnd.github+json",
+    })
+
+    response = client.get("https://api.github.com/user")
+    response.raise_for_status()
+    return GitHubProfile.model_validate(response.json())
+
+
+def resolve_github_user(
+    db: Session, client: httpx.Client, profile: GitHubProfile
+) -> User:
+    github_id = str(profile.id)
+    by_github_id = select(User).where(User.github_id == github_id)
+
+    user = db.scalar(by_github_id)
+    if user is not None:
+        return user
+
+    response = client.get(
+        "https://api.github.com/user/emails", params={"per_page": 100}
+    )
+    response.raise_for_status()
+
+    email = None
+    for item in response.json():
+        address = GitHubEmail.model_validate(item)
+        if address.primary and address.verified:
+            email = address.email.lower()
+            break
+
+    if email is None:
+        raise ValueError("github_verified_email_missing")
+
+    by_email = select(User.id).where(func.lower(User.email) == email)
+    if db.scalar(by_email) is not None:
+        raise ValueError("account_link_required")
+
+    base = re.sub(r"[^a-z0-9_-]", "_", profile.login.lower())[:30]
+    if len(base) < 3 or base in RESERVED_USERNAMES:
+        base = f"github-{github_id}"[:30]
+
+    for attempt in range(5):
+        suffix = str(attempt) if attempt else ""
+        username = base[: 30 - len(suffix)] + suffix
+
+        statement = (
+            insert(User)
+            .values(
+                github_id=github_id,
+                email=email,
+                username=username,
+                name=(profile.name or profile.login)[:100],
+                picture_url=str(profile.avatar_url) if profile.avatar_url else None,
+                password_hash=None,
+            )
+            .on_conflict_do_nothing()
+            .returning(User)
+        )
+        user = db.scalar(statement)
+        if user is not None:
+            return user
+
+        # Another callback may have created this GitHub account first.
+        user = db.scalar(by_github_id)
+        if user is not None:
+            return user
+        if db.scalar(by_email) is not None:
+            raise ValueError("account_link_required")
+
+    raise ValueError("github_username_unavailable")
+
+
+@router.get("/github/callback", status_code=302, response_class=RedirectResponse)
+def github_callback(
+    db: Session = Depends(get_db),
+    code: str | None = None,
+    state: str | None = None,
+    error: str | None = None,
+    oauth_state: Annotated[str | None, Cookie()] = None,
+) -> RedirectResponse:
+    frontend_url = settings.frontend_url.rstrip("/")
+
+    try:
+        if error or not code or not state or not oauth_state:
+            raise ValueError("incomplete_oauth_callback")
+
+        claims = read_github_state(oauth_state, state)
+
+        with httpx.Client(timeout=5.0) as client:
+            profile = get_github_profile(client, code, claims["code_verifier"])
+            user = resolve_github_user(db, client, profile)
+
+        # Lock the row and read its current disabled_at before opening a session.
+        user = db.scalar(
+            select(User)
+            .where(User.id == user.id)
+            .with_for_update(read=True)
+            .execution_options(populate_existing=True)
+        )
+        if user is None or user.disabled_at is not None:
+            raise ValueError("account_unavailable")
+
+        response = RedirectResponse(
+            url=frontend_url + claims["redirect_to"],
+            status_code=302,
+        )
+        start_session(db, user, response)
+        db.add(Log(user_id=user.id, level=LogLevel.info, event="auth.login"))
+        db.commit()
+
+    except (jwt.InvalidTokenError, httpx.HTTPError, ValueError):
+        db.rollback()
+        db.add(Log(level=LogLevel.warning, event="auth.login_failed"))
+        db.commit()
+
+        response = RedirectResponse(
+            url=f"{frontend_url}/login?error=oauth_failed",
+            status_code=302,
+        )
+
+    response.delete_cookie(
+        "oauth_state",
+        path="/auth/github/callback",
+        secure=True,
+        httponly=True,
+        samesite="lax",
+    )
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Referrer-Policy"] = "no-referrer"
     return response
