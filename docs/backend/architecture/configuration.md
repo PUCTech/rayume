@@ -44,6 +44,8 @@ A required field with no value stops the app at startup with a validation error,
 | `API_PUBLIC_URL` | no | `http://localhost:8000` | Public base URL of the API, for the absolute signed URLs in responses |
 | `RENDER_QUEUE_LIMIT_PER_USER` | no | `10` | Renders one user may have `queued` at once. A `POST .../renders/{kind}` for new input beyond that returns `429 render_queue_full`; identical input never counts. See [`renders.md`](../endpoints/renders.md) |
 | `GITHUB_CLIENT_SECRET` | no | `""` | That app's secret. Real secret: only in `backend/.env`, never in `.env.example` |
+| `GOOGLE_CLIENT_ID` | no | `""` | Google OAuth client (`rayume-dev` locally, callback `http://localhost:8000/auth/google/callback`). Declared for [`auth.md`](../endpoints/auth.md); no route reads it yet |
+| `GOOGLE_CLIENT_SECRET` | no | `""` | That client's secret. Real secret: only in `backend/.env`, never in `.env.example` |
 
 Never commit real secrets. The password in `compose.yaml` and `.env.example` is for the local database only.
 

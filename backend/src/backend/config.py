@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     # GitHub OAuth app (docs/backend/endpoints/auth.md); empty until set in backend/.env
     github_client_id: str = ""
     github_client_secret: str = ""
+    # Google OAuth client (docs/backend/endpoints/auth.md); empty until set in backend/.env
+    google_client_id: str = ""
+    google_client_secret: str = ""
     # per-IP limits on login failures and registrations; set false only on a local machine (Postman reruns)
     rate_limits_enabled: bool = True
     # renders a user may have waiting in the queue (status queued) at once; more returns 429
