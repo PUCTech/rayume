@@ -113,7 +113,7 @@ sequenceDiagram
   B->>A: GET /auth/github/callback?code&state
   A->>A: state matches cookie?
   A->>P: exchange code, fetch provider user
-  A->>A: match github_id, else link by verified email, else create user
+  A->>A: match github_id, else confirm account ownership on matching email, else create user
   A-->>B: 302 FRONTEND_URL + redirect_to, Set-Cookie refresh_token
   B->>F: load page
   F->>A: POST /auth/refresh
@@ -129,6 +129,10 @@ sequenceDiagram
 
 - `302` to the provider's authorize URL with a random `state`. The `state` and `redirect_to` are kept in a short-lived signed `oauth_state` cookie.
 
+### POST /auth/{provider}/link
+
+Requires a Rayume bearer token. Returns the provider authorization URL in a JSON `url` field and sets the state cookie. The browser navigates to that URL. The signed state binds this request to the authenticated Rayume account.
+
 ### GET /auth/{provider}/callback
 
 Called by the provider, not by our code.
@@ -142,7 +146,7 @@ Called by the provider, not by our code.
 
 Account resolution, in order:
 1. A user with this `github_id` / `google_id` exists: log them in.
-2. A user with the provider's **verified** email exists: set the provider id on it, log in.
+2. A user with the provider's **verified** email exists: request sign-in to the existing account (`account_link_required`). An authenticated link request can attach the identity when the verified emails match and the provider slot is available.
 3. Otherwise create a user: `username` suggested from the GitHub login or the email's local part (number appended on collision), `name` and `picture_url` from the provider, `password_hash` null.
 
 Responses:

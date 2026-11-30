@@ -102,4 +102,4 @@ No auth. Backs the `/u/{username}` frontend page.
 ## Not covered
 
 - Changing email or password, and password reset by email: no table or flow for verification codes yet.
-- Connecting/disconnecting a provider on an existing account (beyond the automatic email link in OAuth).
+- Disconnecting a provider from an existing account.
