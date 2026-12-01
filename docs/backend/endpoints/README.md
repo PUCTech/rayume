@@ -17,7 +17,7 @@ One file per resource:
 
 `GET /health` (already built) returns `200 {"ok": true}` and needs no auth.
 
-Built so far: `GET /health`, `GET /templates`, `GET /templates/{slug}`, the bearer check, `POST` and `GET /resumes/{public_id}/renders/{kind}`, `GET /files/{token}`, and the render dispatcher (its own process; see [`renders.md`](renders.md)). `/resumes` itself (create, read, versions) isn't built yet, so the demo resume comes from `python -m backend.seed`.
+Built so far: `GET /health`, `GET /templates`, `GET /templates/{slug}`, the bearer check, every route in [`auth.md`](auth.md) (email, GitHub and Google, account linking), `GET/PATCH/DELETE /me`, `GET /users/{username}`, `PUT /me/picture` (validation only, `501` until storage), `POST` and `GET /resumes/{public_id}/renders/{kind}`, `GET /files/{token}`, and the render dispatcher (its own process; see [`renders.md`](renders.md)). `/resumes` itself (create, read, versions) isn't built yet, so the demo resume comes from `python -m backend.seed`.
 
 ## Route map
 

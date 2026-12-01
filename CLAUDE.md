@@ -34,10 +34,10 @@ This file loads at the start of every session, including after `/clear`. Before 
 - **Stack:** `backend/` uses Python ≥3.14, FastAPI, SQLAlchemy 2, psycopg 3, uv and pytest. `frontend/` uses Next.js 16 App Router, React 19, TS, Tailwind 4 and Geist, with no test runner. `frontend/resumes/` holds the LaTeX sample sources (Tectonic). Dev ports: Next on `:3000`, API on `:8000`.
 - **Workflow:** `main` is protected (PR + 1 approval, merge commits only, no force push).
 - **Current state:**
-  - Frontend built: landing, `/templates`, auth forms (not wired), `/legal`, `/resumes` home, the `/resumes/[id]` editor (writes on the real PDF, chat panel, Code mode).
-  - Everything signed-in is a localStorage demo.
-  - Backend built: `/health`, `GET /templates`, `GET /templates/{slug}`, all models, `seed.py`. No migrations yet (`create_all`).
-  - **Next:** JWT auth plus the `/experiences` and `/resumes` routes.
+  - Frontend built: landing, `/templates`, auth forms (wired to the API), `/legal`, `/resumes` home, the `/resumes/[id]` editor (writes on the real PDF, chat panel, Code mode).
+  - Everything signed-in past the account menu is a localStorage demo.
+  - Backend built: `/health`, templates, JWT auth (email, GitHub, Google), `/me`, `/users/{username}`, renders, all models, `seed.py`. No migrations yet (`create_all`).
+  - **Next:** `PATCH /me` behind Personal information, then the `/experiences` and `/resumes` routes.
 
 ### Database (`docs/database/README.md`, accepted)
 

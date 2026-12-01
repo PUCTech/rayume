@@ -21,7 +21,10 @@ backend/
 │   ├── main.py           the FastAPI app, middleware, /health, include_router
 │   ├── routers/          one APIRouter per resource, e.g. templates.py, renders.py
 │   ├── dependencies.py   route dependencies: get_current_user (bearer token), CurrentUser
-│   ├── db.py             settings, engine, declarative Base, get_db
+│   ├── config.py         Settings, read from the environment and backend/.env (configuration.md)
+│   ├── security.py       argon2 password hashes, access token encode/decode
+│   ├── auth_session.py   refresh token families: start a session, rotate, revoke, set the cookie
+│   ├── db.py             engine, declarative Base, get_db
 │   ├── models.py         SQLAlchemy models: one class per table
 │   ├── schemas.py        Pydantic models: shapes of jsonb columns and HTTP bodies
 │   └── seed.py           loads the template gallery into the database

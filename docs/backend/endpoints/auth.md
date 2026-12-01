@@ -9,6 +9,11 @@ In-house JWT, as specified in [`../../database/README.md#auth-in-house-jwt`](../
   `refresh_token=<random>; HttpOnly; Secure; SameSite=Lax; Path=/auth; Max-Age=<seconds until family expires>`
   `Path=/auth` keeps it off every other request. The browser extension sends it with `credentials: "include"` (needs host permission for the API).
 
+What this asks of clients and of the deploy:
+
+- **One refresh at a time per browser.** A refresh sent with a cookie that was already rotated looks like reuse and revokes the whole family, which signs the user out on every device. Two tabs refreshing at the same moment would do exactly that. The frontend (`frontend/lib/auth.ts`) shares one in-flight refresh per tab and queues tabs behind a Web Lock (`navigator.locks`, name `rayume:refresh`), so the next tab sends the rotated cookie. Any other client (the extension) must do the same.
+- **The API and the frontend must be same-site** (e.g. `rayume.app` and `api.rayume.app`; `localhost:3000` and `localhost:8000` count as same-site). A `SameSite=Lax` cookie isn't sent on a cross-site `fetch`, so a Vercel domain calling a Fly domain would never refresh. The same goes for the `oauth_state` cookie that `POST /auth/{provider}/link` sets.
+
 `TokenResponse`, returned by register, login, refresh and used by the OAuth flow:
 
 ```json
