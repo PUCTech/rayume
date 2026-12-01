@@ -14,4 +14,4 @@ scripts:
       pm.environment.set('refreshToken', '');
 settings:
   disableCookies: true
-order: 4000
+order: 8000

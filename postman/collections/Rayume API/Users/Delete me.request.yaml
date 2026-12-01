@@ -1,5 +1,5 @@
 $kind: http-request
-description: Disables the signed-in account and revokes its refresh tokens on every device. Run Auth > Register again for a fresh account.
+description: Disables the signed-in account and revokes its refresh tokens on every device. 204 has no body. The next request in this folder signs up a fresh account by itself.
 url: "{{baseUrl}}/me"
 method: DELETE
 scripts:
