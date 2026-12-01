@@ -46,29 +46,39 @@ jobs:
         with:
           node-version: 24
 
-      # node_modules itself, keyed on the lockfile: restoring it is faster than restoring ~/.npm and running npm ci
-      - name: Restore node_modules
-        id: modules
-        if: steps.changes.outputs.skip != 'true'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: frontend/node_modules
-          key: modules-${{ runner.os }}-node24-${{ hashFiles('frontend/package-lock.json') }}
-
-      # fails if package-lock.json is out of date
-      - name: Install dependencies
-        if: steps.changes.outputs.skip != 'true' && steps.modules.outputs.cache-hit != 'true'
-        run: npm ci
-
-      # Turbopack's build cache, ESLint's and tsc's; entries are by content, so an older cache only saves work.
-      # Saved from main only: a PR reads main's, and skips the upload at the end of every run.
-      - name: Restore the Next.js build cache
+      # One cache entry: node_modules, keyed on the lockfile, and .next/cache (Turbopack's, ESLint's and tsc's caches,
+      # all by content, so an older one only saves work). One download is faster than two. Saved from main only: a PR
+      # reads main's, and skips the upload at the end of every run.
+      - name: Restore node_modules and the build caches
+        id: cache
         if: steps.changes.outputs.skip != 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: frontend/.next/cache
-          key: next-${{ hashFiles('frontend/package-lock.json') }}-${{ github.sha }}
-          restore-keys: next-${{ hashFiles('frontend/package-lock.json') }}-
+          path: |
+            frontend/node_modules
+            frontend/.next/cache
+          key: frontend-node24-${{ hashFiles('frontend/package-lock.json') }}-${{ github.sha }}
+          restore-keys: |
+            frontend-node24-${{ hashFiles('frontend/package-lock.json') }}-
+            frontend-node24-
+
+      # Only when the lockfile changed since the cache was saved: then npm ci installs from the download cache
+      - name: Restore the npm download cache
+        if: >-
+          steps.changes.outputs.skip != 'true' &&
+          !startsWith(steps.cache.outputs.cache-matched-key, format('frontend-node24-{0}-', hashFiles('frontend/package-lock.json')))
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.npm
+          key: npm-${{ hashFiles('frontend/package-lock.json') }}
+          restore-keys: npm-
+
+      # fails if package-lock.json is out of date
+      - name: Install dependencies
+        if: >-
+          steps.changes.outputs.skip != 'true' &&
+          !startsWith(steps.cache.outputs.cache-matched-key, format('frontend-node24-{0}-', hashFiles('frontend/package-lock.json')))
+        run: npm ci --prefer-offline --no-audit --no-fund
 
       # Lint, type-check and build side by side. Lint warnings are reported, only errors fail.
       # ESLint's cache rides in .next/cache; by content, since checkout resets every mtime. No rule is type-aware,
@@ -94,9 +104,20 @@ jobs:
           echo "--- lint"; cat /tmp/lint.log
           exit $code
 
-      - name: Save the Next.js build cache
+      - name: Save node_modules and the build caches
         if: steps.changes.outputs.skip != 'true'  # TEMP: measuring
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: frontend/.next/cache
-          key: next-${{ hashFiles('frontend/package-lock.json') }}-${{ github.sha }}
+          path: |
+            frontend/node_modules
+            frontend/.next/cache
+          key: frontend-node24-${{ hashFiles('frontend/package-lock.json') }}-${{ github.sha }}
+
+      - name: Save the npm download cache
+        if: >-
+          steps.changes.outputs.skip != 'true' && github.event_name == 'push' &&
+          !startsWith(steps.cache.outputs.cache-matched-key, format('frontend-node24-{0}-', hashFiles('frontend/package-lock.json')))
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.npm
+          key: npm-${{ hashFiles('frontend/package-lock.json') }}
