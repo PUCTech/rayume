@@ -29,6 +29,9 @@ env:
     --security-opt apparmor=latex-worker --security-opt seccomp=latex-worker/seccomp.json
     --network none
   WORKER_LIMITS: --memory 2g --memory-swap 2g --cpus 1.5 --pids-limit 128
+  # build-push-action's job summary and build record upload: seconds of post steps nobody reads
+  DOCKER_BUILD_SUMMARY: "false"
+  DOCKER_BUILD_RECORD_UPLOAD: "false"
 
 jobs:
   test:
@@ -44,10 +47,21 @@ jobs:
           nohup sh -c 'docker buildx create --name ci --driver docker-container --use --bootstrap >/tmp/buildx.log 2>&1
                        echo $? >/tmp/buildx.rc' >/dev/null 2>&1 &
 
+      # fetch-depth 2: a PR checks out its merge commit, whose first parent is the base
       - name: Check out
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
+          fetch-depth: 2
+
+      # Exporting the layer cache costs seconds even when nothing changed. A PR exports it only when it changes what
+      # the slow layers are built from (Tectonic, the bundle warm-up): its other layers rebuild in about a second.
+      - name: Check whether the slow layers change
+        id: layers
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != pull_request ] || ! git diff --quiet HEAD^1 HEAD -- latex-worker/Dockerfile latex-worker/warm frontend/resumes; then
+            echo "cache-to=type=gha,scope=latex-worker,mode=max" >> "$GITHUB_OUTPUT"
+          fi
 
       # The host restricts unprivileged user namespaces, so the jail needs the grants in the AppArmor profile.
       # The VM loads the same file (Leader does it, after Raul's approval).
@@ -72,7 +86,7 @@ jobs:
           tags: ${{ env.TEST_IMAGE }}
           load: true
           cache-from: type=gha,scope=latex-worker
-          cache-to: type=gha,scope=latex-worker,mode=max
+          cache-to: ${{ steps.layers.outputs.cache-to }}
 
       # Three identical containers, each run as the VM runs it, so the suite runs in three shards side by side:
       # the infinite loop alone (it has to burn the 20 s CPU limit), the rest of the jail and payload tests, and the

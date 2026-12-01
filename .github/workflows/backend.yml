@@ -12,7 +12,6 @@ concurrency:
 
 permissions:
   contents: read
-  pull-requests: read  # gh pr diff, in the first step
 
 defaults:
   run:
@@ -31,31 +30,27 @@ jobs:
       FILE_URL_SECRET: ci-only-not-a-secret-yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
 
     steps:
-      # Test is a required check, so a workflow-level paths filter would leave other PRs waiting for it forever.
-      # Instead the job always runs, and on a PR that doesn't touch the backend it skips every other step and passes.
-      - name: Check what changed
-        id: changes
-        if: github.event_name == 'pull_request'
-        working-directory: .
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          files=$(gh pr diff "${{ github.event.number }}" --name-only -R "$GITHUB_REPOSITORY") || exit 0  # too large to list: run
-          grep -qE '^(backend/|\.github/workflows/backend\.yml$)' <<<"$files" || echo "skip=true" >> "$GITHUB_OUTPUT"
-
       # Postgres 18 like the db service in compose.yaml, but Alpine (a smaller pull), on tmpfs and without fsync: the data
-      # is thrown away. Started in the background so it pulls while uv installs; a service container would also start on a skip.
+      # is thrown away. Started first and in the background, so it pulls while the rest sets up; a skip just never uses it.
       - name: Start Postgres
-        if: steps.changes.outputs.skip != 'true'
         working-directory: .
         run: |
           (docker run -d --name db -p 5432:5432 --tmpfs /var/lib/postgresql \
              -e POSTGRES_USER=rayume -e POSTGRES_PASSWORD=rayume -e POSTGRES_DB=rayume \
              postgres:18-alpine -c fsync=off -c synchronous_commit=off -c full_page_writes=off >/tmp/db.log 2>&1 &)
 
+      # fetch-depth 2: a PR checks out its merge commit, whose first parent is the base
       - name: Check out
-        if: steps.changes.outputs.skip != 'true'
         uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+
+      # Test is a required check, so a workflow-level paths filter would leave other PRs waiting for it forever.
+      # Instead the job always runs, and on a PR that doesn't touch the backend it skips every other step and passes.
+      - name: Check what changed
+        id: changes
+        if: github.event_name == 'pull_request'
+        run: if git diff --quiet HEAD^1 HEAD -- . ../.github/workflows/backend.yml; then echo "skip=true" >> "$GITHUB_OUTPUT"; fi
 
       - name: Set up uv
         if: steps.changes.outputs.skip != 'true'

@@ -12,7 +12,6 @@ concurrency:
 
 permissions:
   contents: read
-  pull-requests: read  # gh pr diff, in the first step
 
 defaults:
   run:
@@ -28,21 +27,18 @@ jobs:
       NEXT_TELEMETRY_DISABLED: 1
 
     steps:
-      # Lint and build is a required check, so a workflow-level paths filter would leave other PRs waiting for it
-      # forever. Instead the job always runs, and on a PR that doesn't touch the frontend it skips the rest and passes.
+      # fetch-depth 2: a PR checks out its merge commit, whose first parent is the base
+      - name: Check out
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+
+      # Lint and build is a required check, so a workflow-level paths filter would leave other PRs waiting for it forever.
+      # Instead the job always runs, and on a PR that doesn't touch the frontend it skips every other step and passes.
       - name: Check what changed
         id: changes
         if: github.event_name == 'pull_request'
-        working-directory: .
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          files=$(gh pr diff "${{ github.event.number }}" --name-only -R "$GITHUB_REPOSITORY") || exit 0  # too large to list: run
-          grep -qE '^(frontend/|\.github/workflows/frontend\.yml$)' <<<"$files" || echo "skip=true" >> "$GITHUB_OUTPUT"
-
-      - name: Check out
-        if: steps.changes.outputs.skip != 'true'
-        uses: actions/checkout@v5
+        run: if git diff --quiet HEAD^1 HEAD -- . ../.github/workflows/frontend.yml; then echo "skip=true" >> "$GITHUB_OUTPUT"; fi
 
       - name: Set up Node
         if: steps.changes.outputs.skip != 'true'
