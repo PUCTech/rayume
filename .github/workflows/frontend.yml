@@ -10,6 +10,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 defaults:
   run:
     working-directory: frontend
@@ -18,37 +21,103 @@ jobs:
   build:
     name: Lint and build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     env:
       NEXT_TELEMETRY_DISABLED: 1
 
     steps:
+      # fetch-depth 2: a PR checks out its merge commit, whose first parent is the base
       - name: Check out
         uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+
+      # Lint and build is a required check, so a workflow-level paths filter would leave other PRs waiting for it forever.
+      # Instead the job always runs, and on a PR that doesn't touch the frontend it skips every other step and passes.
+      - name: Check what changed
+        id: changes
+        if: github.event_name == 'pull_request'
+        run: if git diff --quiet HEAD^1 HEAD -- . ../.github/workflows/frontend.yml; then echo "skip=true" >> "$GITHUB_OUTPUT"; fi
 
       - name: Set up Node
+        if: steps.changes.outputs.skip != 'true'
         uses: actions/setup-node@v5
         with:
           node-version: 24
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
+
+      # One cache entry: node_modules, keyed on the lockfile, and .next/cache (Turbopack's, ESLint's and tsc's caches,
+      # all by content, so an older one only saves work). One download is faster than two. Saved from main only: a PR
+      # reads main's, and skips the upload at the end of every run.
+      - name: Restore node_modules and the build caches
+        id: cache
+        if: steps.changes.outputs.skip != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            frontend/node_modules
+            frontend/.next/cache
+          key: frontend-node24-${{ hashFiles('frontend/package-lock.json') }}-${{ github.sha }}
+          restore-keys: |
+            frontend-node24-${{ hashFiles('frontend/package-lock.json') }}-
+            frontend-node24-
+
+      # Only when the lockfile changed since the cache was saved: then npm ci installs from the download cache
+      - name: Restore the npm download cache
+        if: >-
+          steps.changes.outputs.skip != 'true' &&
+          !startsWith(steps.cache.outputs.cache-matched-key, format('frontend-node24-{0}-', hashFiles('frontend/package-lock.json')))
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.npm
+          key: npm-${{ hashFiles('frontend/package-lock.json') }}
+          restore-keys: npm-
 
       # fails if package-lock.json is out of date
       - name: Install dependencies
-        run: npm ci
+        if: >-
+          steps.changes.outputs.skip != 'true' &&
+          !startsWith(steps.cache.outputs.cache-matched-key, format('frontend-node24-{0}-', hashFiles('frontend/package-lock.json')))
+        run: npm ci --prefer-offline --no-audit --no-fund
 
-      # warnings are reported, only errors fail the job
-      - name: Lint
-        run: npm run lint
+      # Lint, type-check and build side by side. Lint warnings are reported, only errors fail.
+      # ESLint's cache rides in .next/cache; by content, since checkout resets every mtime. No rule is type-aware,
+      # so a cached file's result can't go stale when another file changes.
+      # tsc replaces the build's own type check (CI_SEPARATE_TYPECHECK, next.config.ts). It checks a copy of the app,
+      # because the build rewrites .next/types while it runs; its incremental state is kept in .next/cache too.
+      - name: Lint, type-check and build
+        if: steps.changes.outputs.skip != 'true'
+        env:
+          CI_SEPARATE_TYPECHECK: "1"
+        run: |
+          npm run lint -- --cache --cache-strategy content --cache-location .next/cache/eslint/ >/tmp/lint.log 2>&1 & lint=$!
+          tc=/tmp/typecheck; mkdir -p "$tc"
+          git ls-files | rsync -a --files-from=- . "$tc/"
+          ln -s "$PWD/node_modules" "$tc/node_modules"
+          (cd "$tc" && npx next typegen && npx tsc --noEmit --incremental --tsBuildInfoFile "$OLDPWD/.next/cache/tsc/tsbuildinfo") \
+            >/tmp/tsc.log 2>&1 & tsc=$!
+          npm run build
+          code=0
+          wait $tsc || code=$?
+          echo "--- tsc"; cat /tmp/tsc.log
+          wait $lint || code=$?
+          echo "--- lint"; cat /tmp/lint.log
+          exit $code
 
-      # Turbopack's build cache; its entries are content-addressed, so an older one only saves work
-      - name: Restore the Next.js build cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Save node_modules and the build caches
+        if: steps.changes.outputs.skip != 'true' && github.event_name == 'push'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: frontend/.next/cache
-          key: next-${{ hashFiles('frontend/package-lock.json') }}-${{ github.sha }}
-          restore-keys: next-${{ hashFiles('frontend/package-lock.json') }}-
+          path: |
+            frontend/node_modules
+            frontend/.next/cache
+          key: frontend-node24-${{ hashFiles('frontend/package-lock.json') }}-${{ github.sha }}
 
-      # also type-checks the whole app
-      - name: Build
-        run: npm run build
+      - name: Save the npm download cache
+        if: >-
+          steps.changes.outputs.skip != 'true' && github.event_name == 'push' &&
+          !startsWith(steps.cache.outputs.cache-matched-key, format('frontend-node24-{0}-', hashFiles('frontend/package-lock.json')))
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.npm
+          key: npm-${{ hashFiles('frontend/package-lock.json') }}

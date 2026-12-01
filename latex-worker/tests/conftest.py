@@ -109,7 +109,8 @@ def compile_req(where, payload, token=_DEFAULT, timeout=120):
 
 
 def start(srv):
-    thread = threading.Thread(target=srv.serve_forever, daemon=True)
+    # shutdown() waits out the poll interval; the default 0.5 s, paid at every teardown, made most of the unit tests' time
+    thread = threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True)
     thread.start()
     return srv.server_address[1]
 

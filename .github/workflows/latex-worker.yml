@@ -2,10 +2,10 @@ name: LaTeX worker
 
 on:
   pull_request:
-    paths: ["latex-worker/**", ".github/workflows/latex-worker.yml"]
+    paths: ["latex-worker/**", "frontend/resumes/**", ".github/workflows/latex-worker.yml"]  # the image copies the templates
   push:
     branches: [main]
-    paths: ["latex-worker/**", ".github/workflows/latex-worker.yml"]
+    paths: ["latex-worker/**", "frontend/resumes/**", ".github/workflows/latex-worker.yml"]
 
 # a new push to the same branch cancels the run it replaces
 concurrency:
@@ -19,43 +19,121 @@ permissions:
 env:
   IMAGE: ghcr.io/puctech/rayume-latex-worker
   TEST_IMAGE: rayume-latex-worker-test
-  CONTAINER: latex-worker
+  # one directory per container: the server answers on a socket file in it, shared with the runner
   LW_RUN: /tmp/latex-worker-run
+  # how the VM runs the container (memory, CPUs and pids aside, the runtime check uses the same)
+  WORKER_FLAGS: >-
+    --user 10001:10001 --read-only
+    --tmpfs /tmp:rw,nosuid,nodev,noexec,size=512m,uid=10001,gid=10001,mode=700
+    --cap-drop ALL --security-opt no-new-privileges
+    --security-opt apparmor=latex-worker --security-opt seccomp=latex-worker/seccomp.json
+    --network none
+  WORKER_LIMITS: --memory 2g --memory-swap 2g --cpus 1.5 --pids-limit 128
+  # build-push-action's job summary and build record upload: seconds of post steps nobody reads
+  DOCKER_BUILD_SUMMARY: "false"
+  DOCKER_BUILD_RECORD_UPLOAD: "false"
 
 jobs:
   test:
     name: Container, seccomp and security tests
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
+      # The first docker call on a fresh runner takes seconds, and so does booting BuildKit: both happen here,
+      # in the background, while the repo checks out. The build step waits for the result.
+      - name: Start the builder
+        run: |
+          nohup sh -c 'docker buildx create --name ci --driver docker-container --use --bootstrap >/tmp/buildx.log 2>&1
+                       echo $? >/tmp/buildx.rc' >/dev/null 2>&1 &
+
+      # fetch-depth 2: a PR checks out its merge commit, whose first parent is the base
       - name: Check out
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
+          fetch-depth: 2
 
-      - name: Set up Buildx
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # Exporting the layer cache costs seconds even when nothing changed. A PR exports it only when it changes what
+      # the slow layers are built from (Tectonic, the bundle warm-up): its other layers rebuild in about a second.
+      - name: Check whether the slow layers change
+        id: layers
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != pull_request ] || ! git diff --quiet HEAD^1 HEAD -- latex-worker/Dockerfile latex-worker/warm frontend/resumes; then
+            echo "cache-to=type=gha,scope=latex-worker,mode=max" >> "$GITHUB_OUTPUT"
+          fi
+
+      # The host restricts unprivileged user namespaces, so the jail needs the grants in the AppArmor profile.
+      # The VM loads the same file (Leader does it, after Raul's approval).
+      - name: Load the AppArmor profile
+        run: sudo apparmor_parser -r -W latex-worker/apparmor/latex-worker
+
+      - name: Wait for the builder
+        run: |
+          until [ -f /tmp/buildx.rc ]; do sleep 0.2; done
+          cat /tmp/buildx.log
+          exit "$(cat /tmp/buildx.rc)"
 
       # Layers come from the Actions cache: an unchanged Tectonic download and bundle warm-up are not rebuilt.
       # A PR reads main's cache and writes only its own, so it can't poison what main publishes.
       - name: Build the test stage
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
+          builder: ci
           context: .
           file: latex-worker/Dockerfile
           target: test
           tags: ${{ env.TEST_IMAGE }}
           load: true
           cache-from: type=gha,scope=latex-worker
-          cache-to: type=gha,scope=latex-worker,mode=max
+          cache-to: ${{ steps.layers.outputs.cache-to }}
+
+      # Three identical containers, each run as the VM runs it, so the suite runs in three shards side by side:
+      # the infinite loop alone (it has to burn the 20 s CPU limit), the rest of the jail and payload tests, and the
+      # unit and profile tests. Each shard talks to the server in its own container.
+      - name: Start the worker containers, as the VM will run them
+        run: |
+          token=$(openssl rand -hex 32)
+          echo "::add-mask::$token"
+          echo "LW_TOKEN=$token" >> "$GITHUB_ENV"
+          for n in 1 2 3; do
+            sudo install -d -o 10001 -g 10001 "$LW_RUN-$n"
+            # shellcheck disable=SC2086  # the flags are meant to split into words
+            docker run -d --name "latex-worker-$n" $WORKER_FLAGS $WORKER_LIMITS -v "$LW_RUN-$n:/run/latex-worker" \
+              -e COMPILE_TOKEN="$token" "$TEST_IMAGE" /srv/latex-worker/server --socket /run/latex-worker/worker.sock
+          done
+          for n in 1 2 3; do
+            for _ in $(seq 1 50); do
+              curl -fsS --unix-socket "$LW_RUN-$n/worker.sock" http://latex-worker/health >/dev/null && continue 2
+              sleep 0.2
+            done
+            docker logs "latex-worker-$n"; exit 1
+          done
+          for n in 1 2 3; do
+            ifaces=$(docker exec "latex-worker-$n" python3 -c "import socket; print(' '.join(n for _, n in socket.if_nameindex()))")
+            if [ "$ifaces" != "lo" ]; then echo "::error::the container has interfaces: $ifaces"; exit 1; fi
+          done
+          echo "no network interface but loopback in any container"
+
+      # the payload tests go over HTTP to the running container; the jail probes run inside it.
+      # In the background: the steps up to "Wait for the tests" run while they do.
+      - name: Start the security and unit tests in the running containers
+        run: |
+          loop=test_security.py::test_infinite_loop_is_killed_within_the_limits_and_leaves_nothing
+          # shellcheck disable=SC2016  # the inner sh expands these, from its arguments
+          shard() {  # shard <n> <pytest args...>: runs in container n, leaves its output and exit code in /tmp
+            nohup sh -c 'n=$1; shift
+                         docker exec -e LATEX_WORKER_URL=unix:/run/latex-worker/worker.sock -e LATEX_WORKER_TOKEN="$0" \
+                           -e LATEX_WORKER_WORK=/tmp/latex-worker-work -w /srv/latex-worker/tests "latex-worker-$n" \
+                           python3 -m pytest -q -p no:cacheprovider --durations=0 "$@" >"/tmp/shard-$n.log" 2>&1
+                         echo $? >"/tmp/shard-$n.rc"' "$LW_TOKEN" "$@" >/dev/null 2>&1 &
+          }
+          shard 1 "$loop"
+          shard 2 test_security.py --deselect "$loop"
+          shard 3 test_unit.py test_seccomp.py test_apparmor.py
 
       # The profile must be what the jail needs: the default profile blocks pivot_root, the profile allows it.
       # Both checks run the same bubblewrap command in the container; the default profile must fail, ours must pass.
-      # The host restricts unprivileged user namespaces, so the jail needs the grants in the AppArmor profile.
-      # The VM loads the same file (Leader does it, after Raul's approval).
-      - name: Load the AppArmor profile
-        run: sudo apparmor_parser -r -W latex-worker/apparmor/latex-worker
-
       - name: "Prove the jail needs the profile: the default AppArmor profile blocks it, ours lets it run"
         run: |
           jail=(--unshare-all --die-with-parent --new-session --clearenv
@@ -72,77 +150,43 @@ jobs:
             "$TEST_IMAGE" "${jail[@]}"
           echo "latex-worker AppArmor + our seccomp profile: the jail runs"
 
-      - name: Start the worker container, as the VM will run it
-        run: |
-          token=$(openssl rand -hex 32)
-          echo "::add-mask::$token"
-          echo "LW_TOKEN=$token" >> "$GITHUB_ENV"
-          # no network: the server answers on a socket file in a directory shared with the runner
-          sudo install -d -o 10001 -g 10001 "$LW_RUN"
-          docker run -d --name "$CONTAINER" \
-            --user 10001:10001 --read-only \
-            --tmpfs /tmp:rw,nosuid,nodev,noexec,size=512m,uid=10001,gid=10001,mode=700 \
-            --cap-drop ALL --security-opt no-new-privileges \
-            --security-opt apparmor=latex-worker \
-            --security-opt seccomp=latex-worker/seccomp.json \
-            --memory 2g --memory-swap 2g --cpus 1.5 --pids-limit 128 \
-            --network none -v "$LW_RUN:/run/latex-worker" \
-            -e COMPILE_TOKEN="$token" \
-            "$TEST_IMAGE" /srv/latex-worker/server --socket /run/latex-worker/worker.sock
-
-      - name: Wait for /health
-        run: |
-          for _ in $(seq 1 30); do
-            if curl -fsS --unix-socket "$LW_RUN/worker.sock" http://latex-worker/health; then echo; exit 0; fi
-            sleep 1
-          done
-          docker logs "$CONTAINER"
-          exit 1
-
-      - name: The container has no network interface but loopback
-        run: |
-          ifaces=$(docker exec "$CONTAINER" python3 -c "import socket; print(' '.join(n for _, n in socket.if_nameindex()))")
-          if [ "$ifaces" != "lo" ]; then echo "::error::the container has interfaces: $ifaces"; exit 1; fi
-
-      # the payload tests go over HTTP to the running container; the jail probes run inside it
-      - name: Security and unit tests in the running container
-        run: |
-          docker exec \
-            -e LATEX_WORKER_URL=unix:/run/latex-worker/worker.sock -e LATEX_WORKER_TOKEN="$LW_TOKEN" \
-            -e LATEX_WORKER_WORK=/tmp/latex-worker-work \
-            "$CONTAINER" python3 -m pytest -q -p no:cacheprovider /srv/latex-worker/tests
-
-      # the base layers come from the test stage's build above
+      # the base layers are in the builder from the test stage's build above; no cache round trip
       - name: Build the runtime image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
+          builder: ci
           context: .
           file: latex-worker/Dockerfile
           tags: ${{ env.IMAGE }}:ci
           load: true
-          cache-from: type=gha,scope=latex-worker
 
       - name: Check the runtime image starts
         run: |
-          docker rm -f "$CONTAINER" >/dev/null
-          docker run -d --name "$CONTAINER" \
-            --user 10001:10001 --read-only \
-            --tmpfs /tmp:rw,nosuid,nodev,noexec,size=512m,uid=10001,gid=10001,mode=700 \
-            --cap-drop ALL --security-opt no-new-privileges \
-            --security-opt apparmor=latex-worker \
-            --security-opt seccomp=latex-worker/seccomp.json \
-            --network none -v "$LW_RUN:/run/latex-worker" -e COMPILE_TOKEN="$LW_TOKEN" \
-            "$IMAGE:ci" /srv/latex-worker/server --socket /run/latex-worker/worker.sock
-          for _ in $(seq 1 30); do
-            if curl -fsS --unix-socket "$LW_RUN/worker.sock" http://latex-worker/health; then echo; exit 0; fi
-            sleep 1
+          sudo install -d -o 10001 -g 10001 "$LW_RUN-rt"
+          # shellcheck disable=SC2086  # the flags are meant to split into words
+          docker run -d --name latex-worker-rt $WORKER_FLAGS -v "$LW_RUN-rt:/run/latex-worker" \
+            -e COMPILE_TOKEN="$LW_TOKEN" "$IMAGE:ci" /srv/latex-worker/server --socket /run/latex-worker/worker.sock
+          for _ in $(seq 1 50); do
+            if curl -fsS --unix-socket "$LW_RUN-rt/worker.sock" http://latex-worker/health; then echo; exit 0; fi
+            sleep 0.2
           done
-          docker logs "$CONTAINER"
+          docker logs latex-worker-rt
           exit 1
 
-      - name: Stop the container
+      - name: Wait for the tests
+        run: |
+          code=0
+          for n in 1 2 3; do
+            until [ -f "/tmp/shard-$n.rc" ]; do sleep 0.2; done
+            echo "::group::Shard $n"; cat "/tmp/shard-$n.log"; echo "::endgroup::"
+            rc=$(cat "/tmp/shard-$n.rc")
+            if [ "$rc" != 0 ]; then echo "::error::shard $n failed (exit $rc)"; tail -30 "/tmp/shard-$n.log"; code=1; fi
+          done
+          exit $code
+
+      - name: Stop the containers
         if: always()
-        run: docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
+        run: docker rm -f latex-worker-1 latex-worker-2 latex-worker-3 latex-worker-rt >/dev/null 2>&1 || true
 
       # diagnostic: the kernel's record of what AppArmor denied, when the job failed
       - name: Show AppArmor denials
