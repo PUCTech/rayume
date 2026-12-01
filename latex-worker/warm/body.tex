@@ -1,0 +1,18 @@
+% Sample body used at image build to warm Tectonic's cache with the features the body builder writes:
+% bold, italic, underline, \href, itemize, \hfill and the \role, \resheader and \ressection macros.
+% Without it, the offline (-C) compile of an italic line fails: the italic font is not in the bundle.
+\resheader{Warm Person}{Somewhere $\bullet$ \href{mailto:warm@example.com}{\underline{warm@example.com}} $\bullet$ \href{https://example.com}{\underline{Site}}}
+\ressection{Experience}
+\role{Example Co}{Remote}{Engineer}{January 2020 -- Present}
+\begin{itemize}
+\item \textbf{Bold}, \textit{italic} and \underline{underlined} text, with 50\% and \& escapes.
+\end{itemize}
+\ressection{Projects}
+\textbf{Project} $\bullet$ Python
+\begin{itemize}
+\item Built a small thing.
+\end{itemize}
+\ressection{Education}
+\textbf{B.S. in Computer Science} -- Example University\hfill 2019 -- 2023
+\ressection{Technical Skills}
+\textbf{Hard skills:} Python\\

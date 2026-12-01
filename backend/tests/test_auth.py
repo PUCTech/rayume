@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
+from backend.config import Settings, settings
 from backend.db import engine, get_db
 from backend.main import app
 from backend.models import Log, RefreshToken, User
@@ -197,6 +198,18 @@ def test_login_limit_forgets_old_failures(limited, db):
     assert register(limited).status_code == 201
     past(db, "auth.login_failed", 10, ago=timedelta(minutes=16))
     assert login(limited).status_code == 200
+
+
+def test_limits_can_be_switched_off_for_local_use(limited, db, monkeypatch):
+    monkeypatch.setattr(settings, "rate_limits_enabled", False)
+    past(db, "auth.login", 5)
+    past(db, "auth.login_failed", 10)
+    assert register(limited).status_code == 201
+    assert login(limited).status_code == 200
+
+
+def test_limits_are_on_by_default():
+    assert Settings.model_fields["rate_limits_enabled"].default is True
 
 
 def test_register_is_limited_after_five_accounts(limited, db):

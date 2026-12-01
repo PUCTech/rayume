@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, EmailStr, field_validator
 
-from .models import ExperienceType
+from .models import ExperienceType, RenderKind, RenderStatus
 
 # "2024-03"
 YearMonth = Annotated[str, Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")]
@@ -127,6 +127,22 @@ class UserOut(BaseModel):
     @classmethod
     def normalize_links(cls, v: object) -> object:
         return [] if v is None else v
+
+class RenderOut(BaseModel):
+    """A render in POST and GET /resumes/{public_id}/renders/{kind} (docs/backend/endpoints/renders.md).
+
+    Never the storage path (file_url) or the compile log. error is the first line only, capped.
+    """
+
+    kind: RenderKind
+    version: int
+    template: str  # slug
+    status: RenderStatus
+    url: str | None = None  # signed URL, added with storage (later PR); null until then
+    error: str | None = None
+    queued_at: datetime
+    updated_at: datetime
+
 
 # Class for the backend to return to the frontend (containg acess token and user information)
 class TokenResponse(BaseModel):

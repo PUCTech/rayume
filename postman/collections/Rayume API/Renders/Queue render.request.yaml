@@ -1,0 +1,27 @@
+$kind: http-request
+description: |-
+  Queue a PDF or a gallery preview of a resume version. 202 when a new render is queued (or a failed one is reset); 200 when the same input is already queued, running or ok.
+
+  Params: `version` (default: the current version), `template` (preview only: a template slug; leave it off for a PDF, which uses the version's own template and gets 400 with `template`).
+url: "{{baseUrl}}/resumes/{{resumePublicId}}/renders/{{renderKind}}"
+method: POST
+queryParams:
+  - key: version
+    value: ""
+    disabled: true
+    description: "Resume version (integer). Default: the current version"
+  - key: template
+    value: ""
+    disabled: true
+    description: Template slug, preview only. Leave disabled for a PDF
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 202 or 200', () => pm.expect([200, 202]).to.include(pm.response.code));
+      const render = pm.response.json();
+      pm.test('kind matches the path', () => pm.expect(render.kind).to.eql(pm.environment.get('renderKind')));
+      pm.test('status is one of queued, running, ok, failed', () => pm.expect(['queued', 'running', 'ok', 'failed']).to.include(render.status));
+      pm.test('no storage path or log in the response', () => pm.expect(render).to.not.have.any.keys('file_url', 'content_hash'));
+      // the Get render request reads this, so the two run in order without editing anything by hand
+      pm.environment.set('renderUrl', render.url || '');
+order: 1000

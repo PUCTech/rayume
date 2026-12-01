@@ -32,6 +32,7 @@ erDiagram
   JOB_POSTINGS |o--o{ RESUMES : tailors
   TEMPLATES ||--o{ RESUMES : renders
   RESUMES ||--o{ RESUME_RENDERS : compiles
+  TEMPLATES ||--o{ RESUME_RENDERS : "rendered with"
 
   USERS {
     uuid id PK
@@ -95,6 +96,7 @@ erDiagram
   RESUME_RENDERS {
     uuid id PK
     uuid resume_id FK
+    uuid template_id FK
     render_kind kind
     render_status status
     text content_hash
@@ -230,7 +232,16 @@ A generated resume. **Each row is one version**; old versions are kept.
 One row per LaTeX compilation of a resume version (the PDF export or a gallery preview). From Lorenzo's proposal, with `timestamptz` timestamps added. Replaces Raul's `resumes.pdf_url`.
 - Compilation is **asynchronous**: LaTeX can't run on a serverless host, so a separate dispatcher does it. The API inserts a row with `status = queued`; the dispatcher claims it (`FOR UPDATE SKIP LOCKED`), has the compile sandbox (Tectonic) compile it, uploads the file and sets `ok` or `failed`. See [`../backend/architecture/render-worker.md`](../backend/architecture/render-worker.md).
 - `kind = preview` rows feed the live preview gallery (page 1 as an image); `kind = pdf` rows are the exports.
-- `content_hash` (hash of `content` + template source) avoids recompiling identical input: `unique (resume_id, kind, content_hash)`.
+- `template_id` is the template this render compiles with: the version's own template for a PDF, the requested one for a gallery preview. It is in the key so each preview template is its own row, and `GET` can find it without recomputing anything else.
+- `content_hash` (sha256 of the canonical JSON `[content, template source]`) avoids recompiling identical input. Key: `unique (resume_id, kind, template_id, content_hash)`.
+- **Schema change (renders API):** `template_id` and the key were added after `create_all` first ran. A database created before that needs this once, on an empty `resume_renders` (the API only reads and writes it from that PR on):
+
+  ```sql
+  ALTER TABLE resume_renders ADD COLUMN template_id uuid NOT NULL REFERENCES templates(id) ON DELETE CASCADE;
+  CREATE INDEX ix_resume_renders_template_id ON resume_renders (template_id);
+  ALTER TABLE resume_renders DROP CONSTRAINT resume_renders_resume_id_kind_content_hash_key;
+  ALTER TABLE resume_renders ADD CONSTRAINT resume_renders_resume_id_kind_template_id_content_hash_key UNIQUE (resume_id, kind, template_id, content_hash);
+  ```
 - `file_url` is the path in object storage (private bucket, served through short-lived signed URLs); null until `ok`.
 - `error` holds the failure message and the compile log when `status = failed`.
 - `created_at` is when it was queued; `updated_at` changes with each status change, so `updated_at - created_at` on an `ok` row is the compile time.
@@ -264,13 +275,13 @@ An append-only record of what happened in the app: security events, user actions
 
 Beyond PKs and the `UK` columns in the diagram:
 - `unique (lower(username))` on `users`, instead of a plain unique on `username`.
-- Index every FK: `experiences.user_id`, `job_postings.user_id`, `resumes.user_id`, `resumes.template_id`, `resumes.job_posting_id`, `resume_renders.resume_id`, `refresh_tokens.user_id`, `refresh_tokens.family_id`.
+- Index every FK: `experiences.user_id`, `job_postings.user_id`, `resumes.user_id`, `resumes.template_id`, `resumes.job_posting_id`, `resume_renders.resume_id`, `resume_renders.template_id`, `refresh_tokens.user_id`, `refresh_tokens.family_id`.
 - `unique (public_id, version)` on `resumes` (also serves "latest version" lookups).
-- `unique (resume_id, kind, content_hash)` on `resume_renders`.
+- `unique (resume_id, kind, template_id, content_hash)` on `resume_renders`.
 - `resume_renders (status, created_at)` for the worker's queue.
 - `logs (user_id, created_at)`, `logs (event, created_at)` and `logs (created_at)` for per-user history, per-event queries and retention cleanup.
 - FKs to `users` use `on delete cascade` (except `logs`, which uses `set null`); that only fires on a hard delete, since soft delete never removes the row.
-- `resume_renders.resume_id` uses `on delete cascade`. `resumes.template_id` uses `on delete restrict`: a template in use can't be deleted.
+- `resume_renders.resume_id` and `resume_renders.template_id` use `on delete cascade`. `resumes.template_id` uses `on delete restrict`: a template in use can't be deleted.
 
 ## Not in this schema
 

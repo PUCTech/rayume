@@ -28,6 +28,28 @@ class Settings(BaseSettings):
     # GitHub OAuth app (docs/backend/endpoints/auth.md); empty until set in backend/.env
     github_client_id: str = ""
     github_client_secret: str = ""
+    # per-IP limits on login failures and registrations; set false only on a local machine (Postman reruns)
+    rate_limits_enabled: bool = True
+    # renders a user may have waiting in the queue (status queued) at once; more returns 429
+    render_queue_limit_per_user: int = 10
+    # LaTeX worker (docs/backend/architecture/render-worker.md): the dispatcher calls it with the shared token.
+    # Empty means the dispatcher refuses to start; the API doesn't need either.
+    render_worker_url: str = ""
+    compile_token: str = ""
+    # seconds the dispatcher waits for one compile; the worker kills its own at 25 s
+    render_timeout_seconds: float = 40
+    # a render left `running` this long (dispatcher crashed) goes back to `queued`
+    render_stale_seconds: int = 300
+    # idle sleep between queue polls
+    render_poll_seconds: float = 1.0
+    # where compiled PDFs are kept (the local-disk storage backend)
+    render_storage_dir: Path = Path(__file__).parents[2] / "storage"
+    # HMAC key for signed file URLs; separate from the JWT key. Required, like jwt_secret
+    file_url_secret: str = Field(min_length=32)
+    # how long a signed render URL stays valid
+    file_url_ttl_seconds: int = 300
+    # the API's public base URL, for the absolute signed URLs in responses
+    api_public_url: str = "http://localhost:8000"
 
 
 settings = Settings()

@@ -32,6 +32,17 @@ A required field with no value stops the app at startup with a validation error,
 | `ACCESS_TOKEN_TTL_SECONDS` | no | `900` | Access token lifetime in seconds (15 min). Used for the JWT `exp` and for `expires_in` in `TokenResponse` |
 | `REFRESH_TOKEN_TTL_DAYS` | no | `30` | Lifetime of a refresh token family in days. Used for `refresh_tokens.expires_at`; the cookie's `Max-Age` is this value converted to seconds |
 | `GITHUB_CLIENT_ID` | no | `""` | GitHub OAuth app (`rayume-dev` locally, callback `http://localhost:8000/auth/github/callback`). Declared for [`auth.md`](../endpoints/auth.md); no route reads it yet |
+| `RATE_LIMITS_ENABLED` | no | `true` | Per-IP limits on login failures (10 per 15 min) and registrations (5 per hour). `false` turns both off: only on a local machine, e.g. to rerun the Postman collection. Never in production |
+| `RENDER_WORKER_URL` | dispatcher only | `""` | Where the LaTeX worker answers: `http://127.0.0.1:8080`, or `unix:/path/to/run/worker.sock` for the VM's worker, which has no network. The dispatcher refuses to start without it |
+| `COMPILE_TOKEN` | dispatcher only | `""` | Bearer token the worker checks. 32+ characters, the same value as the worker's. Never committed |
+| `RENDER_TIMEOUT_SECONDS` | no | `40` | How long the dispatcher waits for one compile. Longer than the worker's own 25 s kill |
+| `RENDER_STALE_SECONDS` | no | `300` | A render stuck in `running` this long (its dispatcher died) goes back to `queued` |
+| `RENDER_POLL_SECONDS` | no | `1.0` | Seconds the dispatcher sleeps when the queue is empty |
+| `RENDER_STORAGE_DIR` | no | `backend/storage` | Where compiled PDFs are kept (local disk). Git-ignored |
+| `FILE_URL_SECRET` | yes | - | HMAC key for signed render URLs. 32+ characters, separate from `JWT_SECRET`. The app refuses to start without it |
+| `FILE_URL_TTL_SECONDS` | no | `300` | How long a signed render URL stays valid |
+| `API_PUBLIC_URL` | no | `http://localhost:8000` | Public base URL of the API, for the absolute signed URLs in responses |
+| `RENDER_QUEUE_LIMIT_PER_USER` | no | `10` | Renders one user may have `queued` at once. A `POST .../renders/{kind}` for new input beyond that returns `429 render_queue_full`; identical input never counts. See [`renders.md`](../endpoints/renders.md) |
 | `GITHUB_CLIENT_SECRET` | no | `""` | That app's secret. Real secret: only in `backend/.env`, never in `.env.example` |
 
 Never commit real secrets. The password in `compose.yaml` and `.env.example` is for the local database only.

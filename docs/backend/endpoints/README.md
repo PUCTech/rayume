@@ -17,7 +17,7 @@ One file per resource:
 
 `GET /health` (already built) returns `200 {"ok": true}` and needs no auth.
 
-Built so far: `GET /health`, `GET /templates`, `GET /templates/{slug}`.
+Built so far: `GET /health`, `GET /templates`, `GET /templates/{slug}`, the bearer check, `POST` and `GET /resumes/{public_id}/renders/{kind}`, `GET /files/{token}`, and the render dispatcher (its own process; see [`renders.md`](renders.md)). `/resumes` itself (create, read, versions) isn't built yet, so the demo resume comes from `python -m backend.seed`.
 
 ## Route map
 
@@ -91,6 +91,7 @@ flowchart LR
 | POST | `/resumes/{public_id}/regenerate` | bearer | New AI version from the current Master Resume |
 | POST | `/resumes/{public_id}/renders/{kind}` | bearer | Queue a PDF or preview |
 | GET | `/resumes/{public_id}/renders/{kind}` | bearer | Render status and signed URL |
+| GET | `/files/{token}` | signed token | The PDF behind a signed render URL (404 for anything wrong with the token) |
 | GET | `/templates` | - | Gallery list and search |
 | GET | `/templates/{slug}` | - | One template |
 
