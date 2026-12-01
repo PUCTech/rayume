@@ -1,5 +1,5 @@
 $kind: http-request
-description: Sends one of the five cats in postman/files/cats (JPEG, PNG and WebP), picked at random. Paths are relative to the repo root, so set Postman's working directory to the repo (Settings > General > Working directory), or run the CLI from the repo root. Storage isn't built, so a valid image returns 501 picture_storage_pending (docs/backend/endpoints/users.md).
+description: Sends one of the five cat photos in postman/files/cats (JPEG, PNG and WebP; credits in CREDITS.md there), picked at random. Paths are relative to the repo root, so set Postman's working directory to the repo (Settings > General > Working directory), or run the CLI from the repo root. Storage isn't built, so a valid image returns 501 picture_storage_pending (docs/backend/endpoints/users.md).
 url: "{{baseUrl}}/me/picture"
 method: PUT
 body:
