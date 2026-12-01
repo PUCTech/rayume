@@ -1,6 +1,6 @@
 # Render worker
 
-> Status: **server and tests built in [`latex-worker/`](../../../latex-worker/) (PR 1a); image and deployment follow in 1b and 1c, nothing deployed**. Today `POST /api/render` ([`route.ts`](../../../frontend/app/api/render/route.ts)) compiles on the developer's machine and answers `404` outside `next dev`. This is the plan for compiling in production. Threats it answers: [`../../security/README.md`](../../security/README.md#1-latex-injection). Stored renders' contract: [`../endpoints/renders.md`](../endpoints/renders.md).
+> Status: **built in [`latex-worker/`](../../../latex-worker/): server, tests, image, CI, compose and `fly.toml`; and the dispatcher in the backend. Not built: forwarding from `/api/render` to the worker, and exposing the worker to Vercel**. Today `POST /api/render` ([`route.ts`](../../../frontend/app/api/render/route.ts)) compiles on the developer's machine and answers `404` outside `next dev`; it never reads `RENDER_WORKER_URL` or `COMPILE_TOKEN`, and its body is `{file, tex, body}`, not the worker's `{template, tex, body, session}`. This is the plan for compiling in production. Threats it answers: [`../../security/README.md`](../../security/README.md#1-latex-injection). Stored renders' contract: [`../endpoints/renders.md`](../endpoints/renders.md).
 
 ## Why it isn't just `/api/render` deployed
 
@@ -147,7 +147,7 @@ Exposing the worker to Vercel is a separate step, after Raul approves: this VM i
 
 The Fly option stays in the repo: [`latex-worker/fly.toml`](../../../latex-worker/fly.toml) builds the same image for Fly's `gru` region, with one `shared-cpu-2x` machine of 1 GB and `min_machines_running = 1`. There Fly's VM is the isolation and the seccomp profile does not apply, so the jail is the only guard.
 
-## As built: the server (PR 1a)
+## As built: the server
 
 [`latex-worker/server`](../../../latex-worker/server): standard library only, one file. Where it differs from the design above, this section is the one that holds.
 
@@ -164,9 +164,9 @@ The Fly option stays in the repo: [`latex-worker/fly.toml`](../../../latex-worke
 
 ## Rollout
 
-1. `latex-worker/`, in three stacked PRs: **1a** the server and tests (this PR); **1b** the image and its CI workflow; **1c** the deploy on this VM (`compose.yaml`, plus `fly.toml`).
+1. **Done:** `latex-worker/`, in three stacked PRs: **1a** the server and tests; **1b** the image and its CI workflow; **1c** the deploy files for this VM (`compose.yaml`, plus `fly.toml`).
 2. Security tests: every payload in the [attack table](../../security/README.md#1-latex-injection), sent as raw `tex`, must fail to read files (`\input{/etc/passwd}`, `\input{/proc/self/environ}`, a neighbouring job's `main.tex`) and stop within the limits. Run them in CI against the image.
-3. `/api/render` in production: forward to `RENDER_WORKER_URL` with `COMPILE_TOKEN` when set; keep compiling locally under `next dev`.
+3. **Not built:** `/api/render` in production: forward to `RENDER_WORKER_URL` with `COMPILE_TOKEN` when set; keep compiling locally under `next dev`.
 4. **Done (PR 3, `feat/render-dispatcher`):** the dispatcher for stored renders. It claims queued rows, calls `POST /compile` with the shared token, stores the PDF and sets the row `ok` or `failed`. See [The dispatcher](#the-dispatcher) below.
 
 ## Open questions
@@ -182,7 +182,7 @@ The Fly option stays in the repo: [`latex-worker/fly.toml`](../../../latex-worke
 
 1. **Claim.** `SELECT ... WHERE status = 'queued' ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED`, then `running`, committed at once. Several dispatchers never take the same row.
 2. **Build.** `latex.build_body` turns the version's `content` into `body.tex`; the template's own `tex_source` is the main document. Every string goes through `tex_escape` first. Only the templates whose macros the builder writes have a builder (`classic`, `modern`); others fail with "can't be rendered yet", before anything is sent.
-3. **Compile.** `POST {RENDER_WORKER_URL}/compile` with `{template, tex, body}` and `Authorization: Bearer COMPILE_TOKEN`, under `RENDER_TIMEOUT_SECONDS`. The worker's own kill is at 25 s, so the dispatcher's timeout is longer.
+3. **Compile.** `POST {RENDER_WORKER_URL}/compile` (an `http://` URL, or `unix:/path/to/worker.sock`) with `{template, tex, body}` and `Authorization: Bearer COMPILE_TOKEN`, under `RENDER_TIMEOUT_SECONDS` (default 40). It sends no `session`. The worker's own kill is at 25 s, so the dispatcher's timeout is longer. The dispatcher refuses to start without `RENDER_WORKER_URL` and a 32+ character `COMPILE_TOKEN`.
 4. **Outcome.**
 
 | Worker answer | Row | User sees (first line of `error`) |
@@ -192,15 +192,16 @@ The Fly option stays in the repo: [`latex-worker/fly.toml`](../../../latex-worke
 | `413` | `failed` | "The resume is too long to render." |
 | `429` (slots full) | back to `queued`, next poll tries again | (none) |
 | timeout | `failed` | "The render timed out. Try again." |
+| storage `put` fails | `failed` | "The PDF couldn't be saved. Try again." |
 | connection error, other status | `failed` | "The renderer is unavailable. Try again later." |
 | no builder for the template | `failed` | "This template can't be rendered yet." |
 | anything else | `failed` | "The render failed. Try again." |
 
 The rest of the `error` column holds the worker's error lines (`422`) or the status code: the database keeps them, the API never returns them.
 
-5. **Stale rows.** A row still `running` after `RENDER_STALE_SECONDS` (a dispatcher died mid-compile) goes back to `queued`, checked on every pass.
+5. **Stale rows.** A row still `running` after `RENDER_STALE_SECONDS` (default 300; measured on `updated_at`, which the claim bumps) goes back to `queued`, checked on every pass. Idle passes sleep `RENDER_POLL_SECONDS` (default 1).
 6. **Logs.** Each outcome is a `logs` row (`render.ok`, `render.layout_error`, `render.timeout`, ...) with the user id, the render id, kind, template slug and status code. Never resume text, LaTeX, the worker's lines, the token or a storage key.
 
-**Storage** is behind one interface ([`storage.py`](../../../backend/src/backend/storage.py)): `put(key, bytes)` and `path_for(key)`. Only the local-disk backend exists (`RENDER_STORAGE_DIR`). Keys are `renders/<render id>.pdf`; anything else is refused, so a key can't leave the root. The production provider is still open.
+**Storage** is behind one interface ([`storage.py`](../../../backend/src/backend/storage.py)): `put(key, bytes)` and `path_for(key)`. Only the local-disk backend exists (`RENDER_STORAGE_DIR`). Keys are `renders/<render id>.pdf` (a lowercase uuid; written to a temp name and renamed); anything else is refused, so a key can't leave the root. The production provider is still open.
 
-**Signed URLs.** The render response's `url` is `API_PUBLIC_URL/files/<token>`, where the token is `<render id>.<expires>.<HMAC-SHA256>` under `FILE_URL_SECRET`, valid for `FILE_URL_TTL_SECONDS` (300). `GET /files/{token}` looks the render up by id, so the storage key never leaves the server. Every failure is the same 404.
+**Signed URLs.** The render response's `url` is `API_PUBLIC_URL/files/<token>`, where the token is `<render id>.<expires>.<HMAC-SHA256>` under `FILE_URL_SECRET`, valid for `FILE_URL_TTL_SECONDS` (300). `API_PUBLIC_URL` sets the base. The response carries `Cache-Control: private, no-store`. `GET /files/{token}` looks the render up by id, so the storage key never leaves the server. Every failure is the same 404.

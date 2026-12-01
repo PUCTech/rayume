@@ -36,7 +36,7 @@ data = ExperienceData.model_validate(ai_output)  # raises on a bad shape
 experience.data = data.model_dump()              # only valid data is stored
 ```
 
-This matters most for AI output, which is sometimes malformed: the database docs require it to be validated before saving, and the [threat model](../../security/README.md) requires a `502` with nothing saved when it isn't.
+Today only `users.links` is validated on a route (`UserUpdate`); `ExperienceData` and `ResumeContent` are used by the seed and the dispatcher, and their routes aren't built yet. This matters most for AI output, which is sometimes malformed: the database docs require it to be validated before saving, and the [threat model](../../security/README.md) requires a `502` with nothing saved when it isn't.
 
 | Column | Validated by |
 |--------|--------------|
@@ -45,7 +45,7 @@ This matters most for AI output, which is sometimes malformed: the database docs
 | `users.links` | `list[Link]` |
 | `job_postings.keywords` | `list[str]` (inline, no class needed) |
 
-**2. HTTP bodies.** What a route accepts and returns is never the raw table. `UserOut` will drop `id` and `password_hash`; `ExperienceCreate` will cap `raw_text` at 5000 characters. These classes are added to `schemas.py` in the PR that adds their route; so far that is `TemplateOut` and `TemplateDetail` (adds `tex_source`) for [`routers/templates.py`](../../../backend/src/backend/routers/templates.py).
+**2. HTTP bodies.** What a route accepts and returns is never the raw table. `UserOut` drops `id` and `password_hash`; `ExperienceCreate` (not built) will cap `raw_text` at 5000 characters. These classes are added to `schemas.py` in the PR that adds their route; so far: `TemplateOut` and `TemplateDetail` (adds `tex_source`) for [`routers/templates.py`](../../../backend/src/backend/routers/templates.py), the auth and user bodies (`LoginRequest`, `RegisterRequest`, `TokenResponse`, `UserOut`, `UserUpdate`, `PublicUserOut`) and `RenderOut`.
 
 ```
 models.py   the column "data" exists and is jsonb           outer shape, enforced by Postgres
@@ -56,7 +56,7 @@ schemas.py  "data" holds title, start=YYYY-MM, bullets[]    inner shape, enforce
 
 | Name | What it is |
 |------|------------|
-| `settings` | Configuration read from the environment and `backend/.env`. See [`configuration.md`](configuration.md) |
+| `settings` | Imported from `config.py` (environment and `backend/.env`; see [`configuration.md`](configuration.md)) to build the engine |
 | `engine` | The connection pool to Postgres. Created once; connects lazily on the first query |
 | `Base` | Every model inherits from it. `Base.metadata` is the collection of all tables |
 | `get_db` | A FastAPI dependency: one `Session` per request, closed when the request ends |
@@ -88,7 +88,7 @@ profession: Mapped[str | None]  # text, nullable
 
 | | Runs in | Used for |
 |---|---|---|
-| `default=new_public_id` | Python, when SQLAlchemy inserts | `id`, `public_id`, `version`, render `status` |
+| `default=new_public_id` | Python, when SQLAlchemy inserts | `public_id` (also `id` via `uuid.uuid4`, `version`, render `status`) |
 | `server_default=func.now()` | Postgres, on any insert (also raw SQL) | timestamps, `language`, `tags` |
 
 **Mixins** hold the columns every table repeats:

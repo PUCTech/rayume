@@ -348,7 +348,7 @@ stateDiagram-v2
   Expanded --> Compact: past 160 px and 32 px further down
   Compact --> Expanded: 120 px back up, or near the top
   note right of Compact
-    mark only, 3 links, Start free
+    mark only, 4 links, Start free
     glass tint bg-paper/75
     300 ms ease-out
   end note
@@ -363,9 +363,9 @@ The hysteresis (32 px down, 120 px up) is deliberate: small trackpad flicks neve
 | Variant | When | Classes |
 |---|---|---|
 | **Primary** | The one action per section ("Build my resume") | `btn` + `bg-accent-deep text-white shadow-[0_8px_24px_-8px_color-mix(in_srgb,var(--color-accent)_70%,transparent),inset_0_1px_0_rgb(255_255_255/0.25)] hover:bg-[color-mix(in_oklab,var(--color-accent)_45%,var(--color-accent-deep))]` |
-| **Glass** | Secondary action on paper or colour | `glass` + `btn` + `text-ink hover:bg-white/40` |
+| **Glass** | Secondary action on paper or colour | `glass` + `btn` + `text-ink hover:bg-surface/40` |
 | **Dark glass** | Secondary action on `ink` | `glass glass-dark` + `btn` + `text-white hover:bg-white/15` |
-| **Ink** | Compact actions in chrome ("Start free" in the nav) | `rounded-full bg-ink px-4 py-2 font-medium text-white hover:bg-ink/85` |
+| **Ink** | Compact actions in chrome ("Start free" in the nav) | `rounded-full bg-ink px-4 py-2 font-medium text-on-ink hover:bg-ink/85` |
 
 Base: `btn = "inline-flex items-center justify-center rounded-full px-6 py-3.5 text-[15px] font-medium transition active:scale-[0.97]"`. Labels are verbs that say what happens. No arrows appended.
 
@@ -393,10 +393,10 @@ Numbering (1, 2, 3) is only for real sequences.
 
 ### Chips and badges
 
-- Skill chip on the accent band: `rounded-full bg-ink px-3 py-1 text-[13px] font-medium text-white`
+- Skill chip on the accent band: `rounded-full bg-ink px-3 py-1.5 text-xs text-on-ink`
 - Keyword highlight in text: `<mark class="rounded bg-accent/15 px-1 text-accent-text">`
 - Status badge ("Selected", "New"): `rounded-full bg-accent-deep px-2.5 py-0.5 text-xs text-white`
-- Filter tabs: a `glass rounded-full p-1` track; active tab `bg-ink text-white`, others `text-ink/70 hover:bg-white/50`
+- Filter tabs: a `glass rounded-full p-1` track; active tab `bg-ink text-on-ink`, others `text-ink/70 hover:bg-surface hover:text-ink`
 
 ### Hero lens (`lens.tsx`)
 

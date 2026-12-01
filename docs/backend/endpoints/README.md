@@ -29,6 +29,7 @@ flowchart LR
     health["/health"]
     auth["/auth/*"]
     templates["/templates"]
+    files["/files/{token}"]
     profile["/users/{username}"]
   end
 
@@ -117,13 +118,13 @@ FastAPI's default shape: `{"detail": "<message>"}`, or a list of field errors fo
 
 | Status | When |
 |--------|------|
-| 400 | Request is well-formed but not allowed (e.g. reordering with ids that don't match the user's list) |
+| 400 | Request is well-formed but not allowed (e.g. reordering with ids that don't match the user's list; `template_only_for_preview`) |
 | 401 | Missing, expired or invalid access token; failed login; invalid refresh token |
 | 404 | Resource doesn't exist or isn't yours |
 | 409 | Unique conflict (email, username) or concurrent version save after retries |
 | 413 | Upload too large |
 | 422 | Body or query fails validation |
-| 429 | Rate limit hit (auth and AI routes) |
+| 429 | Rate limit hit (auth and AI routes), or too many queued renders (`render_queue_full`) |
 | 501 | Valid profile-picture upload while picture storage is pending |
 | 502 | The LLM provider failed or returned output that doesn't fit the schema |
 | 503 | OAuth sign-in or account linking is missing the selected provider’s client ID or secret |

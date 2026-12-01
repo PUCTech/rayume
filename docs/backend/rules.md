@@ -27,6 +27,7 @@ Check that the two lists match before you open the PR:
 ```bash
 # routes the app serves (from backend/)
 DATABASE_URL=postgresql+psycopg://x:x@localhost/x JWT_SECRET=test-secret-test-secret-test-secret-1234 \
+  FILE_URL_SECRET=test-secret-test-secret-test-secret-1234 \
   uv run python -c "from backend.main import app
 for p, ops in app.openapi()['paths'].items():
     [print(m.upper(), p) for m in ops]"

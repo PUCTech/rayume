@@ -24,6 +24,9 @@ Building a feature: read its endpoint file for the contract, then the architectu
 | pydantic-settings | Reads configuration from the environment and `backend/.env` |
 | PostgreSQL 18 | Database, run locally with Docker Compose |
 | uv | Python version, virtualenv and dependencies |
+| PyJWT, argon2-cffi | Access tokens and password hashes (no auth library) |
+| httpx | OAuth calls and the client for the LaTeX worker |
+| Pillow | Checks uploaded profile pictures |
 | pytest | Tests |
 
 ## Run it locally
@@ -50,6 +53,8 @@ Check: <http://localhost:8000/health> returns `{"ok": true}`; <http://localhost:
 | Task | Command |
 |------|---------|
 | Run the tests | `cd backend && uv run pytest` |
+| Seed templates and the demo user | `cd backend && uv run python -m backend.seed --demo-password demo-password-local` |
+| Render queue worker (needs `RENDER_WORKER_URL`, `COMPILE_TOKEN`) | `cd backend && uv run python -m backend.dispatcher` |
 | SQL shell | `docker compose exec db psql -U rayume` |
 | Database logs | `docker compose logs db` |
 | Stop Postgres (keeps data) | `docker compose down` |

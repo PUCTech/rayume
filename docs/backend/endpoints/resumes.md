@@ -147,4 +147,4 @@ Runs the AI again from the **current** Master Resume and the linked job posting 
 | `experience_ids` | string[] | optional, same as on create |
 
 - `201` Resume (new version). Logs `ai.call` and `resume.version_created`.
-- `404`, `429`, `502` (nothing saved).
+- `404` resume, or an experience id not found (or not yours). `400` the user has no experiences. `422`, `429`, `502` (nothing saved).
