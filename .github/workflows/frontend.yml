@@ -10,6 +10,10 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+  pull-requests: read  # gh pr diff, in the first step
+
 defaults:
   run:
     working-directory: frontend
@@ -18,37 +22,71 @@ jobs:
   build:
     name: Lint and build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     env:
       NEXT_TELEMETRY_DISABLED: 1
 
     steps:
+      # Lint and build is a required check, so a workflow-level paths filter would leave other PRs waiting for it
+      # forever. Instead the job always runs, and on a PR that doesn't touch the frontend it skips the rest and passes.
+      - name: Check what changed
+        id: changes
+        if: github.event_name == 'pull_request'
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          files=$(gh pr diff "${{ github.event.number }}" --name-only -R "$GITHUB_REPOSITORY") || exit 0  # too large to list: run
+          grep -qE '^(frontend/|\.github/workflows/frontend\.yml$)' <<<"$files" || echo "skip=true" >> "$GITHUB_OUTPUT"
+
       - name: Check out
+        if: steps.changes.outputs.skip != 'true'
         uses: actions/checkout@v5
 
       - name: Set up Node
+        if: steps.changes.outputs.skip != 'true'
         uses: actions/setup-node@v5
         with:
           node-version: 24
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
+
+      # node_modules itself, keyed on the lockfile: restoring it is faster than restoring ~/.npm and running npm ci
+      - name: Restore node_modules
+        id: modules
+        if: steps.changes.outputs.skip != 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: frontend/node_modules
+          key: modules-${{ runner.os }}-node24-${{ hashFiles('frontend/package-lock.json') }}
 
       # fails if package-lock.json is out of date
       - name: Install dependencies
+        if: steps.changes.outputs.skip != 'true' && steps.modules.outputs.cache-hit != 'true'
         run: npm ci
 
-      # warnings are reported, only errors fail the job
-      - name: Lint
-        run: npm run lint
-
-      # Turbopack's build cache; its entries are content-addressed, so an older one only saves work
+      # Turbopack's build cache; its entries are content-addressed, so an older one only saves work.
+      # Saved from main only: a PR reads main's, and skips the upload at the end of every run.
       - name: Restore the Next.js build cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.changes.outputs.skip != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: frontend/.next/cache
           key: next-${{ hashFiles('frontend/package-lock.json') }}-${{ github.sha }}
           restore-keys: next-${{ hashFiles('frontend/package-lock.json') }}-
 
-      # also type-checks the whole app
-      - name: Build
-        run: npm run build
+      # side by side: they share no output. Lint warnings are reported, only errors fail; the build type-checks the app
+      - name: Lint and build
+        if: steps.changes.outputs.skip != 'true'
+        run: |
+          npm run lint >/tmp/lint.log 2>&1 & lint=$!
+          npm run build
+          code=0; wait $lint || code=$?
+          echo "--- lint"; cat /tmp/lint.log
+          exit $code
+
+      - name: Save the Next.js build cache
+        if: steps.changes.outputs.skip != 'true' && github.event_name == 'push'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: frontend/.next/cache
+          key: next-${{ hashFiles('frontend/package-lock.json') }}-${{ github.sha }}

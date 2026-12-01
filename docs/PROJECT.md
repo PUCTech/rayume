@@ -98,9 +98,10 @@ Local dev: Next on `:3000`, FastAPI on `:8000` (CORS is already configured for t
   - A direct push to `main` is rejected ("Changes must be made through a pull request"). Branch first, then open a PR.
   - Organization admins can still bypass the approval inside a PR.
 - **CI** (GitHub Actions, `.github/workflows/`) runs on every PR and every push to `main`:
-  - **Backend / Test**: `uv sync --locked`, create the tables in a Postgres 18 service, `uv run pytest`;
-  - **LaTeX worker** (only when `latex-worker/` changes): builds the worker image and runs its tests;
-  - **Frontend / Lint and build**: `npm ci`, `npm run lint` (only errors fail it), `npm run build` (also type-checks).
+  - **Backend / Test**: `uv sync --locked`, create the tables in Postgres 18 (on tmpfs), `uv run pytest`;
+  - **LaTeX worker** (only when `latex-worker/` or `frontend/resumes/` changes): builds the worker image and runs its tests;
+  - **Frontend / Lint and build**: `npm ci` (skipped when the cached `node_modules` matches the lockfile), then `npm run lint` (only errors fail it) beside `npm run build` (also type-checks).
+  - Test and Lint and build are required checks, so they always report. On a PR that doesn't touch their folder (or their workflow) they skip every step and pass in a few seconds.
   - Deploys are not in CI: the frontend deploys through Vercel's git integration (a preview per PR); the backend has no deploy yet.
 - **Weekly report:** at the end of each week, a GitHub issue in **pt-BR** summarizes what reached `main` (merged PRs, key diagrams and designs, next steps). The first one is [#6](https://github.com/PUCTech/rayume/issues/6) (2 to 8 November 2026).
 

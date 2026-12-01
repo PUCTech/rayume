@@ -2,10 +2,10 @@ name: LaTeX worker
 
 on:
   pull_request:
-    paths: ["latex-worker/**", ".github/workflows/latex-worker.yml"]
+    paths: ["latex-worker/**", "frontend/resumes/**", ".github/workflows/latex-worker.yml"]  # the image copies the templates
   push:
     branches: [main]
-    paths: ["latex-worker/**", ".github/workflows/latex-worker.yml"]
+    paths: ["latex-worker/**", "frontend/resumes/**", ".github/workflows/latex-worker.yml"]
 
 # a new push to the same branch cancels the run it replaces
 concurrency:
@@ -26,6 +26,7 @@ jobs:
   test:
     name: Container, seccomp and security tests
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - name: Check out
@@ -110,7 +111,7 @@ jobs:
           docker exec \
             -e LATEX_WORKER_URL=unix:/run/latex-worker/worker.sock -e LATEX_WORKER_TOKEN="$LW_TOKEN" \
             -e LATEX_WORKER_WORK=/tmp/latex-worker-work \
-            "$CONTAINER" python3 -m pytest -q -p no:cacheprovider /srv/latex-worker/tests
+            "$CONTAINER" python3 -m pytest -q -p no:cacheprovider --durations=8 /srv/latex-worker/tests
 
       # the base layers come from the test stage's build above
       - name: Build the runtime image

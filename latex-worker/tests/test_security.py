@@ -98,12 +98,13 @@ def test_jail_has_no_network_interfaces(probe):
     assert names == ["lo"], f"jail sees interfaces {names}"
 
 
-def test_jail_is_gone_after_a_compile_is_killed(live, target):
-    """An infinite loop: the timeout kills the whole jail, nothing from it keeps running."""
+def test_infinite_loop_is_killed_within_the_limits_and_leaves_nothing(live, target):
+    """The timeout kills the whole jail, nothing from it keeps running. One test: each loop waits out the wall clock."""
     t0 = time.monotonic()
     status, _, body = compile_req(target, {"template": "classic", "tex": _doc(r"\def\x{\x}\x")})
-    assert time.monotonic() - t0 < 40
-    assert status == 422 and b"compile stopped" in body
+    elapsed = time.monotonic() - t0
+    assert status == 422 and body.startswith(b"error: compile stopped")
+    assert 20 <= elapsed < 40  # the 25 s wall clock, not the 30 s safety net
     time.sleep(1)
     assert not _processes_named("tectonic")
 
@@ -246,14 +247,6 @@ def test_payload_cannot_read_files_and_stops_in_time(live, target, name):
         assert status == 422, f"{name} compiled: the file was readable inside the jail"
     if name == "write18_touch":
         assert not pathlib.Path("/tmp/latex-worker-pwn-marker").exists()
-
-
-def test_infinite_loop_is_killed_within_the_limits(live, target):
-    t0 = time.monotonic()
-    status, _, body = compile_req(target, {"template": "classic", "tex": _doc(r"\def\x{\x}\x")})
-    elapsed = time.monotonic() - t0
-    assert status == 422 and body.startswith(b"error: compile stopped")
-    assert 20 <= elapsed < 40  # the 25 s wall clock, not the 30 s safety net
 
 
 def test_output_flood_is_stopped_by_the_file_size_limit(live, target):

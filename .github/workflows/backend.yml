@@ -10,6 +10,10 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+  pull-requests: read  # gh pr diff, in the first step
+
 defaults:
   run:
     working-directory: backend
@@ -18,22 +22,7 @@ jobs:
   test:
     name: Test
     runs-on: ubuntu-latest
-
-    services:
-      # same as the db service in compose.yaml
-      db:
-        image: postgres:18
-        env:
-          POSTGRES_USER: rayume
-          POSTGRES_PASSWORD: rayume
-          POSTGRES_DB: rayume
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U rayume -d rayume"
-          --health-interval 2s
-          --health-timeout 3s
-          --health-retries 15
+    timeout-minutes: 10
 
     env:
       DATABASE_URL: postgresql+psycopg://rayume:rayume@localhost:5432/rayume
@@ -42,10 +31,34 @@ jobs:
       FILE_URL_SECRET: ci-only-not-a-secret-yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
 
     steps:
+      # Test is a required check, so a workflow-level paths filter would leave other PRs waiting for it forever.
+      # Instead the job always runs, and on a PR that doesn't touch the backend it skips every other step and passes.
+      - name: Check what changed
+        id: changes
+        if: github.event_name == 'pull_request'
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          files=$(gh pr diff "${{ github.event.number }}" --name-only -R "$GITHUB_REPOSITORY") || exit 0  # too large to list: run
+          grep -qE '^(backend/|\.github/workflows/backend\.yml$)' <<<"$files" || echo "skip=true" >> "$GITHUB_OUTPUT"
+
+      # same as the db service in compose.yaml, on tmpfs and without fsync: the data is thrown away anyway.
+      # Started in the background so the image pulls while uv installs; a service container would also start on a skip.
+      - name: Start Postgres
+        if: steps.changes.outputs.skip != 'true'
+        working-directory: .
+        run: |
+          (docker run -d --name db -p 5432:5432 --tmpfs /var/lib/postgresql \
+             -e POSTGRES_USER=rayume -e POSTGRES_PASSWORD=rayume -e POSTGRES_DB=rayume \
+             postgres:18 -c fsync=off -c synchronous_commit=off -c full_page_writes=off >/tmp/db.log 2>&1 &)
+
       - name: Check out
+        if: steps.changes.outputs.skip != 'true'
         uses: actions/checkout@v5
 
       - name: Set up uv
+        if: steps.changes.outputs.skip != 'true'
         uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
@@ -53,11 +66,24 @@ jobs:
 
       # installs the Python from requires-python, fails if uv.lock is out of date
       - name: Install dependencies
+        if: steps.changes.outputs.skip != 'true'
         run: uv sync --locked
+
+      # -h 127.0.0.1: the entrypoint's first-run server listens on the socket only, so this waits for the real one
+      - name: Wait for Postgres
+        if: steps.changes.outputs.skip != 'true'
+        run: |
+          for _ in $(seq 1 60); do
+            docker exec db pg_isready -q -h 127.0.0.1 -U rayume -d rayume 2>/dev/null && exit 0
+            sleep 1
+          done
+          cat /tmp/db.log; docker logs db; exit 1
 
       # no migrations yet: same as step 4 of backend/README.md
       - name: Create tables
+        if: steps.changes.outputs.skip != 'true'
         run: uv run python -c "import backend.models; from backend.db import Base, engine; Base.metadata.create_all(engine)"
 
       - name: Run tests
+        if: steps.changes.outputs.skip != 'true'
         run: uv run pytest
