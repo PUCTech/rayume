@@ -20,14 +20,15 @@ class Settings(BaseSettings):
     jwt_issuer: str = "rayume"
     # `aud` claim: which API the token is for
     jwt_audience: str = "rayume-api"
+    # OAuth apps (docs/backend/endpoints/auth.md); a provider with an empty id or secret answers 503
+    github_client_id: str = ""
+    github_client_secret: str = ""
     github_redirect_uri: str = "http://localhost:8000/auth/github/callback"
     google_client_id: str = ""
     google_client_secret: str = ""
     google_redirect_uri: str = "http://localhost:8000/auth/google/callback"
+    # where the OAuth callback sends the browser back to (redirect_to is a path under it)
     frontend_url: str = "http://localhost:3000"
-    # GitHub OAuth app (docs/backend/endpoints/auth.md); empty until set in backend/.env
-    github_client_id: str = ""
-    github_client_secret: str = ""
     # per-IP limits on login failures and registrations; set false only on a local machine (Postman reruns)
     rate_limits_enabled: bool = True
     # renders a user may have waiting in the queue (status queued) at once; more returns 429

@@ -1,0 +1,12 @@
+$kind: http-request
+description: Disables the signed-in account and revokes its refresh tokens on every device. Run Auth > Register again for a fresh account.
+url: "{{baseUrl}}/me"
+method: DELETE
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 204', () => pm.response.to.have.status(204));
+      // the account is gone: stop the collection's auto-refresh from trying its revoked token
+      pm.environment.set('accessToken', '');
+      pm.environment.set('refreshToken', '');
+order: 5000

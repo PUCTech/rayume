@@ -1,0 +1,4 @@
+$kind: collection
+order: 5000
+# private routes inherit Bearer {{accessToken}} from the collection; run Auth > Register first.
+# Get user is public and sets noauth itself.

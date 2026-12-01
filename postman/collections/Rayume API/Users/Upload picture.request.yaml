@@ -1,0 +1,16 @@
+$kind: http-request
+description: Pick any JPEG, PNG or WebP under 2 MB for the file field. Storage isn't built, so a valid image returns 501 picture_storage_pending (docs/backend/endpoints/users.md).
+url: "{{baseUrl}}/me/picture"
+method: PUT
+body:
+  type: formdata
+  content:
+    - key: file
+      type: file
+      src: ""
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 501 until picture storage lands', () => pm.response.to.have.status(501));
+      pm.test('passes validation', () => pm.expect(pm.response.json().detail).to.eql('picture_storage_pending'));
+order: 4000

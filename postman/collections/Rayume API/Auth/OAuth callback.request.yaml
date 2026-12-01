@@ -1,0 +1,14 @@
+$kind: http-request
+description: The provider calls this, not us. Without code, state and the oauth_state cookie it must send the browser back to the login page with error=oauth_failed.
+url: "{{baseUrl}}/auth/{{oauthProvider}}/callback"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 302', () => pm.response.to.have.status(302));
+      pm.test('lands on login with oauth_failed', () => pm.expect(pm.response.headers.get('Location')).to.match(/\/login\?error=oauth_failed$/));
+      pm.test('sets no refresh cookie', () => pm.expect(pm.response.headers.get('Set-Cookie') || '').to.not.include('refresh_token='));
+settings:
+  disableCookies: true
+  followRedirects: false
+order: 6000

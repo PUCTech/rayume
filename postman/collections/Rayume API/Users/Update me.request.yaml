@@ -1,0 +1,17 @@
+$kind: http-request
+url: "{{baseUrl}}/me"
+method: PATCH
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "profession": "Computer science student"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 200', () => pm.response.to.have.status(200));
+      pm.test('saves the change', () => pm.expect(pm.response.json().profession).to.eql('Computer science student'));
+order: 2000
