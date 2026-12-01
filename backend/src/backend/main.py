@@ -1,9 +1,8 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .routers import users
 from .config import settings
-from .routers import templates, auth, renders, files
+from .routers import templates, auth, renders, files, users
 
 app = FastAPI(title="Rayume API", version="0.1.0")
 

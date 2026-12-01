@@ -65,8 +65,8 @@ Profile changes don't touch saved resumes: each resume version is a snapshot.
 |-------|-------|
 | `file` | `image/jpeg`, `image/png` or `image/webp`, max 2 MB. Type checked from the file bytes, not the header |
 
-- `501` with JSON detail `Picture DB not configured YET` for a valid image. Upload validation is implemented. Profile-picture storage is pending.
-- `413` if the file exceeds 2 MB. `422` for an invalid or unsupported image.
+- `501` with `{"detail": "picture_storage_pending"}` for a valid image. Upload validation is implemented. Profile-picture storage is pending.
+- `413` `picture_too_large` if the file exceeds 2 MB. `422` `invalid_picture` for an invalid or unsupported image, or one over 4096 × 4096 pixels.
 
 Once storage is implemented, a successful upload will return `200` with the updated user, store the new picture’s path, and remove the previous upload.
 
@@ -99,7 +99,7 @@ No auth. Backs the `/u/{username}` frontend page.
   }
   ```
   Never includes email, phone, address or ids.
-- `404` unknown **or disabled** user.
+- `404` `user_not_found`: unknown **or disabled** user.
 
 ## Not covered
 

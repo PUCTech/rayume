@@ -122,5 +122,5 @@ FastAPI's default shape: `{"detail": "<message>"}`, or a list of field errors fo
 | 422 | Body or query fails validation |
 | 429 | Rate limit hit (auth and AI routes) |
 | 501 | Valid profile-picture upload while picture storage is pending |
-| 503 | OAuth sign-in or account linking is missing the selected provider’s client ID or secret |
 | 502 | The LLM provider failed or returned output that doesn't fit the schema |
+| 503 | OAuth sign-in or account linking is missing the selected provider’s client ID or secret |
