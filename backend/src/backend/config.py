@@ -20,14 +20,14 @@ class Settings(BaseSettings):
     jwt_issuer: str = "rayume"
     # `aud` claim: which API the token is for
     jwt_audience: str = "rayume-api"
-    # GitHub OAuth app (docs/backend/endpoints/auth.md); empty until set in backend/.env
-    github_client_id: str = ""
-    github_client_secret: str = ""
     github_redirect_uri: str = "http://localhost:8000/auth/github/callback"
     google_client_id: str = ""
     google_client_secret: str = ""
     google_redirect_uri: str = "http://localhost:8000/auth/google/callback"
     frontend_url: str = "http://localhost:3000"
+    # GitHub OAuth app (docs/backend/endpoints/auth.md); empty until set in backend/.env
+    github_client_id: str = ""
+    github_client_secret: str = ""
 
 
 settings = Settings()

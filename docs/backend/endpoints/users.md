@@ -65,8 +65,10 @@ Profile changes don't touch saved resumes: each resume version is a snapshot.
 |-------|-------|
 | `file` | `image/jpeg`, `image/png` or `image/webp`, max 2 MB. Type checked from the file bytes, not the header |
 
-- `200` updated User object. The file goes to object storage; `picture_url` stores its path. The old file is deleted.
-- `413` too large. `422` wrong type.
+- `501` with JSON detail `Picture DB not configured YET` for a valid image. Upload validation is implemented. Profile-picture storage is pending.
+- `413` if the file exceeds 2 MB. `422` for an invalid or unsupported image.
+
+Once storage is implemented, a successful upload will return `200` with the updated user, store the new picture’s path, and remove the previous upload.
 
 ### DELETE /me
 

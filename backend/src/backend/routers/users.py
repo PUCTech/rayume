@@ -18,6 +18,7 @@ from ..db import get_db
 
 router = APIRouter(tags=["users"])
 Max_Picture_Bytes = 2 * 1024 * 1024
+MAX_PICTURE_PIXELS = 4096 * 4096
 Valid_Picture_Format = ("JPEG", "PNG", "WEBP")
 
 
@@ -77,6 +78,8 @@ def update_picture(file: UploadFile, current_user: Annotated[User, Depends(get_c
 
     try:
         with Image.open(BytesIO(contents), formats=Valid_Picture_Format) as img:
+            if img.width * img.height > MAX_PICTURE_PIXELS:
+                raise ValueError("picture_too_many_pixels")
             img.verify()
 
         with Image.open(BytesIO(contents), formats=Valid_Picture_Format) as img:
