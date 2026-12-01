@@ -9,7 +9,8 @@ import { Menu } from "@base-ui/react/menu";
 import { BriefcaseBusiness, FileText, LifeBuoy, LogOut, UserRound } from "lucide-react";
 import { Mark } from "../logo";
 import type { Posting } from "../app/data";
-import { copyEdits, newId, save, today, useMe, useResumes } from "./store";
+import { copyEdits, newId, save, saveMe, today, useMe, useResumes } from "./store";
+import { currentUser, logout } from "@/lib/auth";
 import { master, type Saved } from "./data";
 
 // What the signed-in pages share: the app bar, the class strings, a company's logo, the dates, the menus,
@@ -133,10 +134,17 @@ const menuItem = "flex cursor-default items-center gap-2.5 rounded-lg px-2.5 py-
 
 // Your account, under your initials: who's signed in, then your personal information and your experience
 // (what every resume is made from), help and the legal pages, and signing out.
-// shortcut: signing out goes to /login; with the API it's POST /auth/logout first, which clears the cookie.
+// Signed in, the menu shows the account the API returns; a visit without a session keeps the demo person.
+// shortcut: Personal information still edits the local copy (PATCH /me isn't wired), so the next page load
+// puts the account's own values back; wire that page to GET/PATCH /me to end it.
 function Account() {
   const me = useMe();
   const router = useRouter();
+  useEffect(() => {
+    currentUser()
+      .then((u) => u && saveMe({ name: u.name, username: u.username, email: u.email, profession: u.profession ?? "", phone: u.phone ?? "", address: u.address ?? "", language: u.language }))
+      .catch(() => {});
+  }, []);
   const links = [
     { href: "/settings/profile", label: "Personal information", Icon: UserRound },
     { href: "/settings/experience", label: "Experience", Icon: BriefcaseBusiness },
@@ -170,7 +178,7 @@ function Account() {
               <LifeBuoy aria-hidden className="size-4 text-ink/50" />
               Help and legal
             </Menu.Item>
-            <Menu.Item onClick={() => router.push("/login")} className={menuItem}>
+            <Menu.Item onClick={() => logout().then(() => router.push("/login"))} className={menuItem}>
               <LogOut aria-hidden className="size-4 text-ink/50" />
               Sign out
             </Menu.Item>
