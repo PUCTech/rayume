@@ -64,7 +64,7 @@ jobs:
         if: steps.changes.outputs.skip != 'true' && steps.modules.outputs.cache-hit != 'true'
         run: npm ci
 
-      # Turbopack's build cache and ESLint's; entries are by content, so an older cache only saves work.
+      # Turbopack's build cache, ESLint's and tsc's; entries are by content, so an older cache only saves work.
       # Saved from main only: a PR reads main's, and skips the upload at the end of every run.
       - name: Restore the Next.js build cache
         if: steps.changes.outputs.skip != 'true'
@@ -74,15 +74,27 @@ jobs:
           key: next-${{ hashFiles('frontend/package-lock.json') }}-${{ github.sha }}
           restore-keys: next-${{ hashFiles('frontend/package-lock.json') }}-
 
-      # side by side: they share no output. Lint warnings are reported, only errors fail; the build type-checks the app.
+      # Lint, type-check and build side by side. Lint warnings are reported, only errors fail.
       # ESLint's cache rides in .next/cache; by content, since checkout resets every mtime. No rule is type-aware,
       # so a cached file's result can't go stale when another file changes.
-      - name: Lint and build
+      # tsc replaces the build's own type check (CI_SEPARATE_TYPECHECK, next.config.ts). It checks a copy of the app,
+      # because the build rewrites .next/types while it runs; its incremental state is kept in .next/cache too.
+      - name: Lint, type-check and build
         if: steps.changes.outputs.skip != 'true'
+        env:
+          CI_SEPARATE_TYPECHECK: "1"
         run: |
           npm run lint -- --cache --cache-strategy content --cache-location .next/cache/eslint/ >/tmp/lint.log 2>&1 & lint=$!
+          tc=/tmp/typecheck; mkdir -p "$tc"
+          git ls-files | rsync -a --files-from=- . "$tc/"
+          ln -s "$PWD/node_modules" "$tc/node_modules"
+          (cd "$tc" && npx next typegen && npx tsc --noEmit --incremental --tsBuildInfoFile "$OLDPWD/.next/cache/tsc/tsbuildinfo") \
+            >/tmp/tsc.log 2>&1 & tsc=$!
           npm run build
-          code=0; wait $lint || code=$?
+          code=0
+          wait $tsc || code=$?
+          echo "--- tsc"; cat /tmp/tsc.log
+          wait $lint || code=$?
           echo "--- lint"; cat /tmp/lint.log
           exit $code
 

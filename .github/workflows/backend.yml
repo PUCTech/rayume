@@ -43,15 +43,15 @@ jobs:
           files=$(gh pr diff "${{ github.event.number }}" --name-only -R "$GITHUB_REPOSITORY") || exit 0  # too large to list: run
           grep -qE '^(backend/|\.github/workflows/backend\.yml$)' <<<"$files" || echo "skip=true" >> "$GITHUB_OUTPUT"
 
-      # same as the db service in compose.yaml, on tmpfs and without fsync: the data is thrown away anyway.
-      # Started in the background so the image pulls while uv installs; a service container would also start on a skip.
+      # Postgres 18 like the db service in compose.yaml, but Alpine (a smaller pull), on tmpfs and without fsync: the data
+      # is thrown away. Started in the background so it pulls while uv installs; a service container would also start on a skip.
       - name: Start Postgres
         if: steps.changes.outputs.skip != 'true'
         working-directory: .
         run: |
           (docker run -d --name db -p 5432:5432 --tmpfs /var/lib/postgresql \
              -e POSTGRES_USER=rayume -e POSTGRES_PASSWORD=rayume -e POSTGRES_DB=rayume \
-             postgres:18 -c fsync=off -c synchronous_commit=off -c full_page_writes=off >/tmp/db.log 2>&1 &)
+             postgres:18-alpine -c fsync=off -c synchronous_commit=off -c full_page_writes=off >/tmp/db.log 2>&1 &)
 
       - name: Check out
         if: steps.changes.outputs.skip != 'true'
@@ -73,17 +73,15 @@ jobs:
       - name: Wait for Postgres
         if: steps.changes.outputs.skip != 'true'
         run: |
-          for _ in $(seq 1 60); do
+          for _ in $(seq 1 300); do
             docker exec db pg_isready -q -h 127.0.0.1 -U rayume -d rayume 2>/dev/null && exit 0
-            sleep 1
+            sleep 0.2
           done
           cat /tmp/db.log; docker logs db; exit 1
 
-      # no migrations yet: same as step 4 of backend/README.md
-      - name: Create tables
+      # no migrations yet, so the tables come from step 4 of backend/README.md; one interpreter for both saves a start-up
+      - name: Create tables and run tests
         if: steps.changes.outputs.skip != 'true'
-        run: uv run python -c "import backend.models; from backend.db import Base, engine; Base.metadata.create_all(engine)"
-
-      - name: Run tests
-        if: steps.changes.outputs.skip != 'true'
-        run: uv run pytest
+        run: |
+          uv run python -c "import backend.models, pytest, sys; from backend.db import Base, engine
+          Base.metadata.create_all(engine); sys.exit(pytest.main())"
