@@ -32,11 +32,12 @@ jobs:
     steps:
       # Postgres 18 like the db service in compose.yaml, but Alpine (a smaller pull), on tmpfs and without fsync: the data
       # is thrown away. Started first and in the background, so it pulls while the rest sets up; a skip just never uses it.
+      # Host network: the first container on a fresh runner spends seconds setting up the bridge and the port mapping.
       - name: Start Postgres
         working-directory: .
         run: |
           date -u +%T.%N >/tmp/db.t0  # TEMP: timing probe
-          (docker run -d --name db -p 5432:5432 --tmpfs /var/lib/postgresql \
+          (docker run -d --name db --network host --tmpfs /var/lib/postgresql \
              -e POSTGRES_USER=rayume -e POSTGRES_PASSWORD=rayume -e POSTGRES_DB=rayume \
              postgres:18-alpine -c fsync=off -c synchronous_commit=off -c full_page_writes=off >/tmp/db.log 2>&1 &)
 
