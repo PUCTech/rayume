@@ -1,6 +1,6 @@
 # Configuration
 
-> Status: **draft**. Code: `Settings` in [`config.py`](../../../backend/src/backend/db.py). Template: [`backend/.env.example`](../../../backend/.env.example).
+> Status: **draft**. Code: `Settings` in [`config.py`](../../../backend/src/backend/config.py). Template: [`backend/.env.example`](../../../backend/.env.example).
 
 ## How settings are read
 
@@ -17,7 +17,7 @@ A required field with no value stops the app at startup with a validation error,
 | `backend/.env.example` | yes | Every setting with safe local values. Add new settings here |
 | `backend/.env` | no (gitignored) | Your local copy: `cp backend/.env.example backend/.env` |
 
-`.env` is found relative to `config.py`, so it works from any working directory. In CI and production there is no `.env`: set real environment variables instead. Anything that imports `backend.main` (including the tests) needs `DATABASE_URL` set.
+`.env` is found relative to `config.py`, so it works from any working directory. In CI and production there is no `.env`: set real environment variables instead. Anything that imports `backend.main` (including the tests) needs `DATABASE_URL`, `JWT_SECRET` and `FILE_URL_SECRET` set; the two secrets must be 32+ characters (`tests/conftest.py` sets fake ones).
 
 ## Settings
 
@@ -25,25 +25,30 @@ A required field with no value stops the app at startup with a validation error,
 |----------|----------|---------|---------|
 | `DATABASE_URL` | yes | - | SQLAlchemy URL, `postgresql+psycopg://user:password@host:port/db`. Locally it matches the `db` service in [`compose.yaml`](../../../compose.yaml) |
 | `CORS_ORIGINS` | no | `["http://localhost:3000"]` | JSON list of frontend origins allowed to call the API from a browser |
-| `JWT_SECRET` | yes | - | Key that signs and verifies access tokens. Long and random, e.g. `python -c "import secrets; print(secrets.token_urlsafe(48))"`. No default on purpose: the app refuses to start without it, so it can never run with a known key |
+| `JWT_SECRET` | yes | - | Key that signs and verifies access tokens. 32+ characters, long and random, e.g. `python -c "import secrets; print(secrets.token_urlsafe(48))"`. No default on purpose: the app refuses to start without it, so it can never run with a known key |
 | `JWT_ALGORITHM` | no | `HS256` | Signing algorithm. The decoder only accepts this one and never trusts the token's own `alg`. Must be a valid HMAC name (`HS256`, `HS384`, `HS512`) |
 | `JWT_ISSUER` | no | `rayume` | `iss` claim: who issued the token. Tokens with another issuer are rejected. Change per environment so tokens don't cross |
 | `JWT_AUDIENCE` | no | `rayume-api` | `aud` claim: which API the token is for. Tokens with another audience are rejected |
 | `ACCESS_TOKEN_TTL_SECONDS` | no | `900` | Access token lifetime in seconds (15 min). Used for the JWT `exp` and for `expires_in` in `TokenResponse` |
 | `REFRESH_TOKEN_TTL_DAYS` | no | `30` | Lifetime of a refresh token family in days. Used for `refresh_tokens.expires_at`; the cookie's `Max-Age` is this value converted to seconds |
-| `GITHUB_CLIENT_ID` | no | `""` | GitHub OAuth app (`rayume-dev` locally, callback `http://localhost:8000/auth/github/callback`). Declared for [`auth.md`](../endpoints/auth.md); no route reads it yet |
+| `GITHUB_CLIENT_ID` | no | `""` | GitHub OAuth app (`rayume-dev` locally). With it or the secret empty, `GET /auth/github` and `POST /auth/github/link` return `503 github_oauth_not_configured` ([`auth.md`](../endpoints/auth.md)) |
+| `GITHUB_CLIENT_SECRET` | no | `""` | That app's secret. Real secret: only in `backend/.env`, never in `.env.example` |
+| `GITHUB_REDIRECT_URI` | no | `http://localhost:8000/auth/github/callback` | Sent to GitHub as `redirect_uri`. Must match the app's registered callback exactly, so production sets its own API host here |
+| `GOOGLE_CLIENT_ID` | no | `""` | Google OAuth client (type Web application). Empty means `503 google_oauth_not_configured`, like GitHub |
+| `GOOGLE_CLIENT_SECRET` | no | `""` | That client's secret. Real secret: only in `backend/.env` |
+| `GOOGLE_REDIRECT_URI` | no | `http://localhost:8000/auth/google/callback` | Sent to Google as `redirect_uri`. Must be listed under the client's authorized redirect URIs |
+| `FRONTEND_URL` | no | `http://localhost:3000` | Where the OAuth callback sends the browser: `{FRONTEND_URL}{redirect_to}` on success, `{FRONTEND_URL}/login?error=...` on failure. No trailing slash needed |
 | `RATE_LIMITS_ENABLED` | no | `true` | Per-IP limits on login failures (10 per 15 min) and registrations (5 per hour). `false` turns both off: only on a local machine, e.g. to rerun the Postman collection. Never in production |
 | `RENDER_WORKER_URL` | dispatcher only | `""` | Where the LaTeX worker answers: `http://127.0.0.1:8080`, or `unix:/path/to/run/worker.sock` for the VM's worker, which has no network. The dispatcher refuses to start without it |
 | `COMPILE_TOKEN` | dispatcher only | `""` | Bearer token the worker checks. 32+ characters, the same value as the worker's. Never committed |
 | `RENDER_TIMEOUT_SECONDS` | no | `40` | How long the dispatcher waits for one compile. Longer than the worker's own 25 s kill |
 | `RENDER_STALE_SECONDS` | no | `300` | A render stuck in `running` this long (its dispatcher died) goes back to `queued` |
 | `RENDER_POLL_SECONDS` | no | `1.0` | Seconds the dispatcher sleeps when the queue is empty |
-| `RENDER_STORAGE_DIR` | no | `backend/storage` | Where compiled PDFs are kept (local disk). Git-ignored |
+| `RENDER_STORAGE_DIR` | no | `backend/storage` | Where compiled PDFs are kept (local disk). Git-ignored. A relative value resolves from the working directory, so run from `backend/` |
 | `FILE_URL_SECRET` | yes | - | HMAC key for signed render URLs. 32+ characters, separate from `JWT_SECRET`. The app refuses to start without it |
 | `FILE_URL_TTL_SECONDS` | no | `300` | How long a signed render URL stays valid |
 | `API_PUBLIC_URL` | no | `http://localhost:8000` | Public base URL of the API, for the absolute signed URLs in responses |
 | `RENDER_QUEUE_LIMIT_PER_USER` | no | `10` | Renders one user may have `queued` at once. A `POST .../renders/{kind}` for new input beyond that returns `429 render_queue_full`; identical input never counts. See [`renders.md`](../endpoints/renders.md) |
-| `GITHUB_CLIENT_SECRET` | no | `""` | That app's secret. Real secret: only in `backend/.env`, never in `.env.example` |
 
 Never commit real secrets. The password in `compose.yaml` and `.env.example` is for the local database only.
 

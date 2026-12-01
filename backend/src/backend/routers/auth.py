@@ -352,12 +352,12 @@ def start_oauth(provider: str, redirect_to: str, link_user: User | None = None) 
     return response
 
 
-@router.get("/{provider}", status_code=302, response_class=RedirectResponse)
+@router.get("/{provider}", status_code=302, response_class=RedirectResponse, responses={400: {"description": "invalid_redirect_to"}, 404: {"description": "unknown_provider"}, 503: {"description": "<provider>_oauth_not_configured"}})
 def oauth_sign_in(provider: str, redirect_to: str = "/") -> Response:
     return start_oauth(provider, redirect_to)
 
 
-@router.post("/{provider}/link")
+@router.post("/{provider}/link", responses={400: {"description": "invalid_redirect_to"}, 404: {"description": "unknown_provider"}, 503: {"description": "<provider>_oauth_not_configured"}})
 def oauth_link(provider: str, current_user: Annotated[User, Depends(get_current_user)],
                redirect_to: str = "/") -> Response:
     return start_oauth(provider, redirect_to, current_user)

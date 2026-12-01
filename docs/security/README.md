@@ -5,7 +5,7 @@ Rayume has two attack surfaces that most web apps don't have:
 1. It **compiles text into LaTeX**, and LaTeX is a programming language that can read files and run shell commands.
 2. It **sends text from strangers to an LLM**. Job postings come from any web page, and the browser extension makes capturing them one click.
 
-This page covers both in depth, then lists the ordinary web threats in one table. None of the backend parts here is built yet (it only serves `/health` and `/templates`), so every mitigation is a requirement for the PR that adds that feature. What the frontend already does with LaTeX is in [What exists today](#what-exists-today). The checklists at the end are what reviewers should look for.
+This page covers both in depth, then lists the ordinary web threats in one table. Built so far: auth (JWT, refresh rotation, GitHub and Google OAuth), `PUT /me/picture` validation, the render queue with its dispatcher and the compile worker (`latex-worker/`), signed file URLs and the backend `tex_escape`. Not built: any AI call, so section 2 is still a requirement for the PR that adds one. What the frontend does with LaTeX is in [What exists today](#what-exists-today). The checklists at the end are what reviewers should look for.
 
 ## Where untrusted text goes
 
@@ -37,7 +37,8 @@ The rule: **everything in the top box is untrusted, including the model's output
 The resume editor and the template viewer already compile LaTeX, as a development stand-in for the worker:
 
 - **`POST /api/render`** ([`route.ts`](../../frontend/app/api/render/route.ts)) runs the local Tectonic on raw LaTeX from the browser (the template, plus an edited `body.tex`). It only answers under `next dev` and returns `404` otherwise, because raw LaTeX can't be escaped and Tectonic reads any file it can see. It checks the template name and caps each input at 100,000 characters and the compile at 30 s. **It must never be deployed as is.** In production it forwards to the compile sandbox ([`render-worker.md`](../backend/architecture/render-worker.md)).
-- **The editor's escaper** ([`tex.ts`](../../frontend/app/resumes/tex.ts)): typed text goes through `esc` / `toTex`, which escape every LaTeX special character (the same set as `tex_escape` below). Bullets may carry `<b>`, `<i>`, `<u>` only, turned into `\textbf`, `\textit`, `\underline`; unpaired tags are dropped. Links go through `href`: web, `mailto:` and `tel:` only, percent-encoded for `\href`. What the form adds (a link's text, a project's name, stack and bullet, a school's, certification's or skill line's texts) goes through `esc` like any typed text, and a new link's address through `href`. The backend still needs its own `tex_escape`: the browser is not a trust boundary.
+- **The editor's escaper** ([`tex.ts`](../../frontend/app/resumes/tex.ts)): typed text goes through `esc` / `toTex`, which escape every LaTeX special character (the same set as `tex_escape` below). Bullets may carry `<b>`, `<i>`, `<u>` only, turned into `\textbf`, `\textit`, `\underline`; unpaired tags are dropped. Links go through `href`: web, `mailto:` and `tel:` only, percent-encoded for `\href`. What the form adds (a link's text, a project's name, stack and bullet, a school's, certification's or skill line's texts) goes through `esc` like any typed text, and a new link's address through `href`. The backend has its own escaper, [`latex.py`](../../backend/src/backend/latex.py) (`tex_escape`, `tex_text`, `href`), mirroring `tex.ts`: the browser is not a trust boundary.
+- **The frontend's auth client** ([`auth.ts`](../../frontend/lib/auth.ts)) keeps the access token in a module variable, never in `localStorage` or `sessionStorage`; the refresh token is an HttpOnly cookie the browser sends by itself (`credentials: "include"`).
 - **One `dangerouslySetInnerHTML`** ([`inplace.tsx`](../../frontend/app/resumes/inplace.tsx)) shows a bullet's formatting while it is edited. Its text goes through `safe` (`tex.ts`), which escapes every `<` that doesn't open or close `b`, `i` or `u`. It is the user's own text in their own browser today; once text comes from the API or the model, keep `safe` in front of it or replace the field. The root layout also inlines a fixed theme script through it when the dark mode flag is on; it holds no user or model text.
 
 ## 1. LaTeX injection
@@ -59,7 +60,7 @@ TeX Live's defaults don't save us: `openin_any = a` lets any file be read. Shell
 
 ### Defence 1: escape every string, in one place
 
-The backend never builds TeX by concatenation. Every string from `ResumeContent` goes through one function before it reaches a template:
+The backend never builds TeX by concatenation. Every string from `ResumeContent` goes through one function before it reaches a template (`tex_escape` in `backend/src/backend/latex.py`; bullets and other text that may carry `<b>`, `<i>`, `<u>` use `tex_text`). The snippet shows the core; the real one also spells typographic characters (dashes, quotes, arrows) and collapses whitespace:
 
 ```python
 _TEX = str.maketrans({
@@ -75,13 +76,13 @@ def tex_escape(s: str) -> str:
 
 - Escaping `^` also kills the `^^5c` trick; escaping `\` kills every command.
 - Strip control characters. Collapse blank lines inside one field, so a field can't start a new paragraph the template didn't expect.
-- **Links** are validated as `http(s)`, `mailto:` or `tel:` URLs at the API (Pydantic `HttpUrl` for web links), the same three schemes the editor's `href` allows. Then they are passed to `\href` with `%`, `#`, `\`, `{` and `}` percent-encoded, because `\url` and `\href` treat those characters specially.
-- **The profile picture** is written into the job directory as `picture.<ext>` by the worker. Its path comes from our storage, never from user text. Uploads are already type-checked from their bytes (`PUT /me/picture`).
+- **Links** are validated at the API as `http(s)` URLs (Pydantic `HttpUrl` on `Link.url`); the backend `href()` also allows `mailto:` and `tel:` (the same schemes as the editor's `href`) and returns nothing for any other scheme, so the label prints without a link. Then they are passed to `\href` with `%`, `#`, `\`, `{` and `}` percent-encoded, because `\url` and `\href` treat those characters specially.
+- **The profile picture** is written into the job directory as `picture.<ext>` by the worker. Its path comes from our storage, never from user text. `PUT /me/picture` already checks the bytes with Pillow (only JPEG, PNG and WebP, at most 2 MB and 4096 x 4096 pixels, decoded in full), but picture storage and its use in renders are not built yet (the route answers `501` after validating).
 - **Templates** (`templates.tex_source`) are written by the team and reviewed in PRs. A template may only use the escaped fields; nothing that disables escaping (`\detokenize` on raw input, verbatim of user text) is allowed.
 
 ### Defence 2: compile in a sandbox
 
-The worker that claims jobs holds the database credentials, so it must **not** be the process that runs TeX. It hands the inputs to a compile sandbox that holds no secrets. The design, including how the editor's live preview uses the same sandbox, is in [`../backend/architecture/render-worker.md`](../backend/architecture/render-worker.md):
+The worker that claims jobs holds the database credentials, so it must **not** be the process that runs TeX. It hands the inputs to a compile sandbox that holds no secrets. The compile worker is built in `latex-worker/` (a `bwrap` jail with seccomp and AppArmor profiles, `prlimit`, `tectonic --untrusted -C`, bearer token compared in constant time), and the dispatcher reaches it through `compile_client.py`. The design, including how the editor's live preview uses the same sandbox, is in [`../backend/architecture/render-worker.md`](../backend/architecture/render-worker.md). The diagram and table below are the per-job container baseline that the jail must match:
 
 ```mermaid
 flowchart LR
@@ -154,16 +155,17 @@ Most of these are already specified in [`database/README.md`](../database/README
 | Threat | Mitigation | Where |
 |--------|-----------|-------|
 | Reading another user's resume by changing the id (IDOR) | Every query filters by the user from the token; random `public_id`s; `404` rather than `403` | database, auth |
-| Forged or tampered JWT | Fixed algorithm, never `none`; validate `exp`, `iss`, `aud`; check `disabled_at` | database, auth |
-| Stolen refresh token | HttpOnly, Secure cookie sent only to `/auth`; rotation with reuse detection revokes the family | database, auth |
-| Credential stuffing, brute force | Rate limits on `/auth/login` and `/auth/register`; slow password hash | backend/endpoints/auth |
-| Forged OAuth callback | `oauth_state` cookie checked on return | backend/endpoints/auth |
+| Forged or tampered JWT | Fixed algorithm from settings, never the token's `alg`; require `exp`, `iss`, `aud`, `sub`; check `disabled_at` (`security.py`, `dependencies.py`) | database, auth |
+| Stolen refresh token | HttpOnly, Secure, `SameSite=Lax` cookie sent only to `/auth` (`auth_session.py`); only its SHA-256 is stored; rotation with reuse detection revokes the family | database, auth |
+| Credential stuffing, brute force | Per-IP limits counted from `logs`: 10 failed logins per 15 min, 5 registrations per hour (`429`); argon2 hash; a dummy hash when the email is unknown | backend/endpoints/auth |
+| Forged OAuth callback | `oauth_state` is a signed, HttpOnly, Secure, `SameSite=Lax` cookie scoped to `/auth/<provider>/callback`, valid 10 min, holding the state and the PKCE verifier (S256); the callback compares state in constant time, and `redirect_to` is a normalized path on our frontend | backend/endpoints/auth |
 | XSS through resume text or AI output | React escapes by default; never `dangerouslySetInnerHTML` with user or model text, except the editor's field behind `safe` (see [What exists today](#what-exists-today)) | frontend |
-| Malicious upload | Type checked from bytes, 2 MB cap, stored outside the DB, served by signed URL | backend/endpoints/users |
-| SSRF (server-side request forgery) | The backend never fetches job `url`s or other user-supplied URLs; the worker only reads our own storage | this doc |
+| Malicious upload | Type checked from bytes with Pillow (JPEG, PNG, WebP), 2 MB and pixel caps; stored outside the DB and served by signed URL once picture storage exists | backend/endpoints/users |
+| SSRF (server-side request forgery) | The backend never fetches job `url`s or other user-supplied URLs. Its only outbound calls are the fixed OAuth provider endpoints and the compile worker; the worker has no network | this doc |
 | AI cost abuse | Rate limits on AI routes, input caps (5,000 and 20,000 characters), output token cap | backend/endpoints |
 | Data leaking through logs | Never log tokens or resume or job content; 90-day retention | database, logs |
-| Long-lived file links | Signed URLs that expire in minutes; storage paths never returned | backend/endpoints/renders |
+| Long-lived file links | HMAC-signed `/files/{token}` URLs (own secret, 5 min default) that carry the render id, not the storage key; every failure is the same `404`; `Cache-Control: private, no-store` (`signing.py`, `routers/files.py`) | backend/endpoints/renders |
+| Cross-origin calls | CORS origins come from settings (`cors_origins`), never `*`, with credentials allowed (`main.py`, `config.py`) | backend/README |
 
 ## Review checklists
 

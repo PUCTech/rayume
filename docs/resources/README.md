@@ -103,7 +103,7 @@ The index opens on **`guides[0]`'s first two sections**, capped in height and fa
    ```
 
 4. **Update [`docs/PROJECT.md`](../PROJECT.md)**: the `/resources` line counts the guides and lists their slugs.
-5. Optional: the footer's Resources column (`app/footer.tsx`) lists a hand-picked three guides. Change it only on purpose.
+5. Optional: the footer's Resources column (`app/footer.tsx`) lists three hand-picked guides (resume guide, ATS checklist, interview prep) and the blog. Change it only on purpose.
 
 ## Add a post
 

@@ -1,0 +1,36 @@
+$kind: collection
+order: 5000
+# private routes inherit Bearer {{accessToken}} from the collection. Get user is public and sets noauth itself.
+scripts:
+  - type: http:beforeRequest
+    code: |-
+      // Sign up a throwaway account first when there's no token (a fresh environment, after Auth > Logout or
+      // Delete me) or when it's the demo user's (left by Renders/): Delete me must never disable the demo user.
+      function sub(jwt) {
+        try {
+          const part = jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+          return JSON.parse(atob(part + '='.repeat((4 - part.length % 4) % 4))).sub;
+        } catch (e) {
+          return undefined;
+        }
+      }
+      const access = pm.environment.get('accessToken');
+      if (!access || sub(access) === pm.environment.get('demoPublicId')) {
+        const run = Date.now().toString(36);
+        const email = `postman-${run}@example.com`;
+        const username = `postman_${run}`;
+        pm.sendRequest({
+          url: pm.environment.get('baseUrl') + '/auth/register',
+          method: 'POST',
+          header: { 'Content-Type': 'application/json' },
+          body: { mode: 'raw', raw: JSON.stringify({ email, username, password: pm.environment.get('password'), name: pm.environment.get('name') }) },
+        }, (err, res) => {
+          if (err || res.code !== 201) throw new Error(`sign-up failed (${err || res.code}); is RATE_LIMITS_ENABLED=false set for reruns?`);
+          pm.environment.set('email', email);
+          pm.environment.set('username', username);
+          pm.environment.set('accessToken', res.json().access_token);
+          const cookie = (res.headers.get('Set-Cookie') || '').match(/refresh_token=([^;]*)/);
+          if (cookie) pm.environment.set('refreshToken', cookie[1]);
+        });
+      }
+    language: text/javascript

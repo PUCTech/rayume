@@ -9,6 +9,11 @@ In-house JWT, as specified in [`../../database/README.md#auth-in-house-jwt`](../
   `refresh_token=<random>; HttpOnly; Secure; SameSite=Lax; Path=/auth; Max-Age=<seconds until family expires>`
   `Path=/auth` keeps it off every other request. The browser extension sends it with `credentials: "include"` (needs host permission for the API).
 
+What this asks of clients and of the deploy:
+
+- **One refresh at a time per browser.** A refresh sent with a cookie that was already rotated looks like reuse and revokes the whole family, which signs the user out on every device. Two tabs refreshing at the same moment would do exactly that. The frontend (`frontend/lib/auth.ts`) shares one in-flight refresh per tab and queues tabs behind a Web Lock (`navigator.locks`, name `rayume:refresh`), so the next tab sends the rotated cookie. Any other client (the extension) must do the same.
+- **The API and the frontend must be same-site** (e.g. `rayume.app` and `api.rayume.app`; `localhost:3000` and `localhost:8000` count as same-site). A `SameSite=Lax` cookie isn't sent on a cross-site `fetch`, so a Vercel domain calling a Fly domain would never refresh. The same goes for the `oauth_state` cookie that `GET /auth/{provider}` and `POST /auth/{provider}/link` set.
+
 `TokenResponse`, returned by register, login, refresh and used by the OAuth flow:
 
 ```json
@@ -65,15 +70,15 @@ Email signup. Creates the user and logs them in.
 Responses:
 - `201` `TokenResponse` + refresh cookie. Logs `auth.login` with the client `ip` (login's `auth.login` has none, which is how the limit below counts only sign-ups).
 - `409` email or username taken (`{"detail": "email_taken"}` / `"username_taken"`). A disabled account still holds its email.
-- `422` validation.
+- `422` validation (a reserved username fails here, not as `409`).
 - `429` `{"detail": "rate_limited"}` after 5 sign-ups from the same IP in the last hour. `Retry-After: 3600`. Checked before anything else.
 
 ### POST /auth/login
 
 | Body field | Type | Rules |
 |------------|------|-------|
-| `email` | string | required |
-| `password` | string | required |
+| `email` | string | required, valid email, matched lowercased |
+| `password` | string | required, max 128 chars |
 
 Responses:
 - `200` `TokenResponse` + refresh cookie. Starts a new token family. Logs `auth.login`.
@@ -86,8 +91,8 @@ No body. Reads the `refresh_token` cookie.
 
 Responses:
 - `200` `TokenResponse` + rotated refresh cookie. The new row keeps the family's `expires_at`.
-- `401` cookie missing, unknown, expired, or user disabled. Clears the cookie.
-- `401` cookie already revoked: **reuse detected**, the whole family is revoked. Clears the cookie.
+- `401` `{"detail": "invalid_credentials"}` for a cookie that is missing, unknown, expired, or whose user is missing or disabled. Clears the cookie.
+- `401` same body, cookie already revoked (and not expired, user active): **reuse detected**, the whole family is revoked and `auth.refresh_reuse_detected` is logged. Clears the cookie.
 
 ### POST /auth/logout
 
@@ -124,15 +129,16 @@ sequenceDiagram
 
 | Param | In | Type | Rules |
 |-------|----|------|-------|
-| `provider` | path | string | `github` or `google`, else 404 |
+| `provider` | path | string | `github` or `google`, else `404` `{"detail": "unknown_provider"}` |
 | `redirect_to` | query | string | optional frontend path to land on, must start with `/` (no open redirects); default `/` |
 
-- `302` to the provider's authorize URL with a random `state`. The `state` and `redirect_to` are kept in a short-lived signed `oauth_state` cookie.
+- `302` to the provider's authorize URL with a random `state` and a PKCE `code_challenge` (S256). The `state`, `redirect_to` and PKCE verifier are kept in a signed `oauth_state` cookie: `HttpOnly; Secure; SameSite=Lax; Path=/auth/{provider}/callback; Max-Age=600`.
+- `400` `{"detail": "invalid_redirect_to"}` if `redirect_to` doesn't start with `/` or starts with `//`, contains a backslash or non-printable characters. Checked before the 503.
 - `503` with JSON detail `github_oauth_not_configured` or `google_oauth_not_configured` if the selected provider is missing its client ID or secret. Opening the sign-in URL in a browser displays this JSON response.
 
 ### POST /auth/{provider}/link
 
-Requires a Rayume bearer token. Returns the provider authorization URL in a JSON `url` field and sets the state cookie. The browser navigates to that URL. The signed state binds this request to the authenticated Rayume account.
+Requires a Rayume bearer token (`401` `invalid_token` otherwise). Takes the same `provider` and `redirect_to` as `GET /auth/{provider}`, with the same `400`, `404` and `503` responses. Returns `200` `{"url": "<provider authorization URL>"}` instead of a redirect and sets the same `oauth_state` cookie. The browser navigates to that URL. The signed state binds this request to the authenticated Rayume account.
 
 ### GET /auth/{provider}/callback
 
@@ -146,11 +152,14 @@ Called by the provider, not by our code.
 | `error` | query | string | set by the provider when the user cancels |
 
 Account resolution, in order:
-1. A user with this `github_id` / `google_id` exists: log them in.
-2. An active user with the provider's **verified** email and an available provider slot exists: request sign-in to the existing account (`account_link_required`). An authenticated link request can attach the identity when the verified emails match and the provider slot is available.
+1. A user with this `github_id` / `google_id` exists: log them in (in a link request, only if it is the account being linked, else `oauth_failed`).
+2. An active user with the provider's **verified** email and an available provider slot exists: request sign-in to the existing account (`account_link_required`). An authenticated link request attaches the identity when the provider's verified email equals the linked account's email, the account is active and the provider slot is free. GitHub's verified email is its primary one; Google needs `email_verified`.
 3. Otherwise create a user: `username` suggested from the GitHub login or the email's local part (number appended on collision), `name` and `picture_url` from the provider, `password_hash` null.
 
 Responses:
-- `302` to `{FRONTEND_URL}{redirect_to}` with the refresh cookie set. The frontend then calls `POST /auth/refresh` to get an access token.
+- `302` to `{FRONTEND_URL}{redirect_to}` with the refresh cookie set (new token family, `auth.login` logged without `ip`). The frontend then calls `POST /auth/refresh` to get an access token.
 - `302` to `{FRONTEND_URL}/login?error=account_link_required&provider={provider}&redirect_to={encoded_path}` when an existing account requires linking. `provider` is `github` or `google`. `redirect_to` carries the original frontend path as a URL-encoded query parameter. Ask the user to sign in with their existing method, then call `POST /auth/{provider}/link` with their bearer token and the same destination.
-- `302` to `{FRONTEND_URL}/login?error=oauth_failed` on bad `state`, provider error, cancelled login, a disabled user, or a conflicting provider identity. Logs `auth.login_failed`.
+- `302` to `{FRONTEND_URL}/login?error=oauth_failed` on bad `state`, provider error, cancelled login, a disabled user, or a conflicting provider identity. Logs `auth.login_failed` (no user, no `ip`), also for `account_link_required`.
+- `404` `unknown_provider` for any other provider.
+
+Every callback response clears the `oauth_state` cookie and sends `Cache-Control: no-store` and `Referrer-Policy: no-referrer`.

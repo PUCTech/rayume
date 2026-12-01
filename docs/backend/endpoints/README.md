@@ -17,7 +17,7 @@ One file per resource:
 
 `GET /health` (already built) returns `200 {"ok": true}` and needs no auth.
 
-Built so far: `GET /health`, `GET /templates`, `GET /templates/{slug}`, the bearer check, `POST` and `GET /resumes/{public_id}/renders/{kind}`, `GET /files/{token}`, and the render dispatcher (its own process; see [`renders.md`](renders.md)). `/resumes` itself (create, read, versions) isn't built yet, so the demo resume comes from `python -m backend.seed`.
+Built so far: `GET /health`, `GET /templates`, `GET /templates/{slug}`, the bearer check, every route in [`auth.md`](auth.md) (email, GitHub and Google, account linking), `GET/PATCH/DELETE /me`, `GET /users/{username}`, `PUT /me/picture` (validation only, `501` until storage), `POST` and `GET /resumes/{public_id}/renders/{kind}`, `GET /files/{token}`, and the render dispatcher (its own process; see [`renders.md`](renders.md)). `/resumes` itself (create, read, versions) isn't built yet, so the demo resume comes from `python -m backend.seed`.
 
 ## Route map
 
@@ -29,6 +29,7 @@ flowchart LR
     health["/health"]
     auth["/auth/*"]
     templates["/templates"]
+    files["/files/{token}"]
     profile["/users/{username}"]
   end
 
@@ -53,47 +54,50 @@ flowchart LR
 
 ## All routes
 
-| Method | Path | Auth | Summary |
-|--------|------|------|---------|
-| GET | `/health` | - | Liveness check |
-| POST | `/auth/register` | - | Email signup |
-| POST | `/auth/login` | - | Email login |
-| POST | `/auth/refresh` | cookie | Rotate refresh token, new access token |
-| POST | `/auth/logout` | cookie | Revoke the session's token family |
-| GET | `/auth/{provider}` | - | Start GitHub/Google OAuth |
-| GET | `/auth/{provider}/callback` | - | Finish OAuth |
-| GET | `/me` | bearer | Own profile |
-| PATCH | `/me` | bearer | Edit own profile |
-| PUT | `/me/picture` | bearer | Upload profile picture |
-| DELETE | `/me` | bearer | Disable own account |
-| GET | `/users/{username}` | - | Public profile |
-| GET | `/experiences` | bearer | List Master Resume entries |
-| POST | `/experiences` | bearer | Create entry (AI refines it) |
-| GET | `/experiences/{public_id}` | bearer | One entry |
-| PATCH | `/experiences/{public_id}` | bearer | Edit entry |
-| POST | `/experiences/{public_id}/refine` | bearer | Re-run AI on `raw_text` |
-| DELETE | `/experiences/{public_id}` | bearer | Delete entry |
-| PUT | `/experiences/order` | bearer | Reorder entries |
-| GET | `/job-postings` | bearer | List saved jobs |
-| POST | `/job-postings` | bearer | Save job (AI extracts keywords) |
-| GET | `/job-postings/{public_id}` | bearer | One job |
-| PATCH | `/job-postings/{public_id}` | bearer | Edit job |
-| DELETE | `/job-postings/{public_id}` | bearer | Delete job |
-| GET | `/resumes` | bearer | List resumes (current versions) |
-| POST | `/resumes` | bearer | Generate a resume (AI) |
-| GET | `/resumes/{public_id}` | bearer | Current version |
-| PATCH | `/resumes/{public_id}` | bearer | Rename |
-| DELETE | `/resumes/{public_id}` | bearer | Delete resume and all versions |
-| GET | `/resumes/{public_id}/versions` | bearer | Version history |
-| POST | `/resumes/{public_id}/versions` | bearer | Save an edit or template switch |
-| GET | `/resumes/{public_id}/versions/{n}` | bearer | One old version |
-| POST | `/resumes/{public_id}/versions/{n}/restore` | bearer | Copy an old version on top |
-| POST | `/resumes/{public_id}/regenerate` | bearer | New AI version from the current Master Resume |
-| POST | `/resumes/{public_id}/renders/{kind}` | bearer | Queue a PDF or preview |
-| GET | `/resumes/{public_id}/renders/{kind}` | bearer | Render status and signed URL |
-| GET | `/files/{token}` | signed token | The PDF behind a signed render URL (404 for anything wrong with the token) |
-| GET | `/templates` | - | Gallery list and search |
-| GET | `/templates/{slug}` | - | One template |
+| Built | Method | Path | Auth | Summary |
+|:-:|--------|------|------|---------|
+| ✅ | GET | `/health` | - | Liveness check |
+| ✅ | POST | `/auth/register` | - | Email signup |
+| ✅ | POST | `/auth/login` | - | Email login |
+| ✅ | POST | `/auth/refresh` | cookie | Rotate refresh token, new access token |
+| ✅ | POST | `/auth/logout` | cookie | Revoke the session's token family |
+| ✅ | GET | `/auth/{provider}` | - | Start GitHub/Google OAuth |
+| ✅ | POST | `/auth/{provider}/link` | bearer | Connect GitHub/Google to the signed-in account |
+| ✅ | GET | `/auth/{provider}/callback` | - | Finish OAuth |
+| ✅ | GET | `/me` | bearer | Own profile |
+| ✅ | PATCH | `/me` | bearer | Edit own profile |
+| 🟡 | PUT | `/me/picture` | bearer | Upload profile picture |
+| ✅ | DELETE | `/me` | bearer | Disable own account |
+| ✅ | GET | `/users/{username}` | - | Public profile |
+|  | GET | `/experiences` | bearer | List Master Resume entries |
+|  | POST | `/experiences` | bearer | Create entry (AI refines it) |
+|  | GET | `/experiences/{public_id}` | bearer | One entry |
+|  | PATCH | `/experiences/{public_id}` | bearer | Edit entry |
+|  | POST | `/experiences/{public_id}/refine` | bearer | Re-run AI on `raw_text` |
+|  | DELETE | `/experiences/{public_id}` | bearer | Delete entry |
+|  | PUT | `/experiences/order` | bearer | Reorder entries |
+|  | GET | `/job-postings` | bearer | List saved jobs |
+|  | POST | `/job-postings` | bearer | Save job (AI extracts keywords) |
+|  | GET | `/job-postings/{public_id}` | bearer | One job |
+|  | PATCH | `/job-postings/{public_id}` | bearer | Edit job |
+|  | DELETE | `/job-postings/{public_id}` | bearer | Delete job |
+|  | GET | `/resumes` | bearer | List resumes (current versions) |
+|  | POST | `/resumes` | bearer | Generate a resume (AI) |
+|  | GET | `/resumes/{public_id}` | bearer | Current version |
+|  | PATCH | `/resumes/{public_id}` | bearer | Rename |
+|  | DELETE | `/resumes/{public_id}` | bearer | Delete resume and all versions |
+|  | GET | `/resumes/{public_id}/versions` | bearer | Version history |
+|  | POST | `/resumes/{public_id}/versions` | bearer | Save an edit or template switch |
+|  | GET | `/resumes/{public_id}/versions/{n}` | bearer | One old version |
+|  | POST | `/resumes/{public_id}/versions/{n}/restore` | bearer | Copy an old version on top |
+|  | POST | `/resumes/{public_id}/regenerate` | bearer | New AI version from the current Master Resume |
+| ✅ | POST | `/resumes/{public_id}/renders/{kind}` | bearer | Queue a PDF or preview |
+| ✅ | GET | `/resumes/{public_id}/renders/{kind}` | bearer | Render status and signed URL |
+| ✅ | GET | `/files/{token}` | signed token | The PDF behind a signed render URL (404 for anything wrong with the token) |
+| ✅ | GET | `/templates` | - | Gallery list and search |
+| ✅ | GET | `/templates/{slug}` | - | One template |
+
+✅ built, 🟡 built but incomplete (`PUT /me/picture` validates, then answers `501` until picture storage exists), blank not built yet.
 
 Not exposed: `logs`, `refresh_tokens` and `resume_renders` rows are never addressed by id (see the schema's "Public IDs").
 
@@ -114,13 +118,13 @@ FastAPI's default shape: `{"detail": "<message>"}`, or a list of field errors fo
 
 | Status | When |
 |--------|------|
-| 400 | Request is well-formed but not allowed (e.g. reordering with ids that don't match the user's list) |
+| 400 | Request is well-formed but not allowed (e.g. reordering with ids that don't match the user's list; `template_only_for_preview`) |
 | 401 | Missing, expired or invalid access token; failed login; invalid refresh token |
 | 404 | Resource doesn't exist or isn't yours |
 | 409 | Unique conflict (email, username) or concurrent version save after retries |
 | 413 | Upload too large |
 | 422 | Body or query fails validation |
-| 429 | Rate limit hit (auth and AI routes) |
+| 429 | Rate limit hit (auth and AI routes), or too many queued renders (`render_queue_full`) |
 | 501 | Valid profile-picture upload while picture storage is pending |
-| 503 | OAuth sign-in or account linking is missing the selected provider’s client ID or secret |
 | 502 | The LLM provider failed or returned output that doesn't fit the schema |
+| 503 | OAuth sign-in or account linking is missing the selected provider’s client ID or secret |

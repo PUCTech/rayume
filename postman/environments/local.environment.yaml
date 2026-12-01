@@ -28,4 +28,6 @@ values:
     value: pdf
   - key: renderUrl
     value: ''
+  - key: oauthProvider
+    value: github
 color: 0
