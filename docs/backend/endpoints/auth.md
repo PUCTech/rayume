@@ -113,7 +113,7 @@ sequenceDiagram
   B->>A: GET /auth/github/callback?code&state
   A->>A: state matches cookie?
   A->>P: exchange code, fetch provider user
-  A->>A: match github_id, else link by verified email, else create user
+  A->>A: match github_id, else confirm account ownership on matching email, else create user
   A-->>B: 302 FRONTEND_URL + redirect_to, Set-Cookie refresh_token
   B->>F: load page
   F->>A: POST /auth/refresh
@@ -128,6 +128,11 @@ sequenceDiagram
 | `redirect_to` | query | string | optional frontend path to land on, must start with `/` (no open redirects); default `/` |
 
 - `302` to the provider's authorize URL with a random `state`. The `state` and `redirect_to` are kept in a short-lived signed `oauth_state` cookie.
+- `503` with JSON detail `github_oauth_not_configured` or `google_oauth_not_configured` if the selected provider is missing its client ID or secret. Opening the sign-in URL in a browser displays this JSON response.
+
+### POST /auth/{provider}/link
+
+Requires a Rayume bearer token. Returns the provider authorization URL in a JSON `url` field and sets the state cookie. The browser navigates to that URL. The signed state binds this request to the authenticated Rayume account.
 
 ### GET /auth/{provider}/callback
 
@@ -142,9 +147,10 @@ Called by the provider, not by our code.
 
 Account resolution, in order:
 1. A user with this `github_id` / `google_id` exists: log them in.
-2. A user with the provider's **verified** email exists: set the provider id on it, log in.
+2. An active user with the provider's **verified** email and an available provider slot exists: request sign-in to the existing account (`account_link_required`). An authenticated link request can attach the identity when the verified emails match and the provider slot is available.
 3. Otherwise create a user: `username` suggested from the GitHub login or the email's local part (number appended on collision), `name` and `picture_url` from the provider, `password_hash` null.
 
 Responses:
 - `302` to `{FRONTEND_URL}{redirect_to}` with the refresh cookie set. The frontend then calls `POST /auth/refresh` to get an access token.
-- `302` to `{FRONTEND_URL}/login?error=<code>` on bad `state`, provider error, cancelled login, or a disabled user (`error=oauth_failed`; logs `auth.login_failed`).
+- `302` to `{FRONTEND_URL}/login?error=account_link_required&provider={provider}&redirect_to={encoded_path}` when an existing account requires linking. `provider` is `github` or `google`. `redirect_to` carries the original frontend path as a URL-encoded query parameter. Ask the user to sign in with their existing method, then call `POST /auth/{provider}/link` with their bearer token and the same destination.
+- `302` to `{FRONTEND_URL}/login?error=oauth_failed` on bad `state`, provider error, cancelled login, a disabled user, or a conflicting provider identity. Logs `auth.login_failed`.

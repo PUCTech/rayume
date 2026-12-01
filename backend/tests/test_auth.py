@@ -11,6 +11,13 @@ from backend.main import app
 from backend.models import Log, RefreshToken, User
 from backend.security import decode_access_token
 
+from types import SimpleNamespace
+from urllib.parse import parse_qs, urlsplit
+
+import httpx
+
+from backend.routers import auth
+
 EMAIL = "zz-auth@example.com"
 PASSWORD = "hunter2hunter2"
 
@@ -211,3 +218,107 @@ def test_register_is_limited_after_five_accounts(limited, db):
     res = register(limited)
     assert res.status_code == 429
     assert res.headers["retry-after"] == "3600"
+
+
+@pytest.mark.parametrize("provider", ["github", "google"])
+def test_oauth_callback_creates_rayume_session(client, monkeypatch, provider):
+    monkeypatch.setattr(auth.settings, f"{provider}_client_id", "test-client")
+    monkeypatch.setattr(auth.settings, f"{provider}_client_secret", "test-secret")
+    monkeypatch.setattr(auth.settings, "frontend_url", "http://localhost:3000")
+
+    def fake_provider(request):
+        if request.url.path in ("/login/oauth/access_token", "/token"):
+            form = parse_qs(request.content.decode())
+            assert form["code"] == ["test-code"]
+            assert form["code_verifier"][0]
+            return httpx.Response(200, json={"access_token": "test-github-token"})
+
+        assert request.headers["Authorization"] == "Bearer test-github-token"
+        if provider == "google":
+            assert request.url.path == "/v1/userinfo"
+            return httpx.Response(200, json={"sub": "zz-google-sub", "email": "zz-google@example.com",
+                                             "email_verified": True})
+        if request.url.path == "/user":
+            return httpx.Response(200, json={"id": 987654321, "login": "zz-oauth"})
+
+        assert request.url.path == "/user/emails"
+        return httpx.Response(200, json=[
+            {"email": "zz-oauth@example.com", "primary": True, "verified": True}
+        ])
+
+    transport = httpx.MockTransport(fake_provider)
+    monkeypatch.setattr(auth, "httpx", SimpleNamespace(
+        Client=lambda **kwargs: httpx.Client(transport=transport, **kwargs),
+        HTTPError=httpx.HTTPError,
+    ))
+
+    start = client.get(f"/auth/{provider}", params={"redirect_to": "/resumes"},
+                       follow_redirects=False)
+    assert start.status_code == 302
+    state = parse_qs(urlsplit(start.headers["location"]).query)["state"][0]
+
+    callback = client.get(f"/auth/{provider}/callback",
+                          params={"code": "test-code", "state": state},
+                          follow_redirects=False)
+    assert callback.status_code == 302
+    assert callback.headers["location"] == "http://localhost:3000/resumes"
+    assert callback.cookies.get("refresh_token")
+
+    refresh = client.post("/auth/refresh")
+    assert refresh.status_code == 200
+    assert refresh.json()["user"][f"{provider}_connected"]
+
+@pytest.mark.parametrize("provider", ["github", "google"])
+def test_oauth_link_requires_existing_account_and_creates_session(client, db, monkeypatch, provider):
+    email = f"zz-{provider}-link@example.com"
+    registered = register(client, email=email, username=f"zz_{provider}_link")
+    assert registered.status_code == 201
+    account = registered.json()
+    monkeypatch.setattr(auth.settings, f"{provider}_client_id", "client")
+    monkeypatch.setattr(auth.settings, f"{provider}_client_secret", "secret")
+    replies = {
+        "/token": {"access_token": "token"},
+        "/login/oauth/access_token": {"access_token": "token"},
+        "/user": {"id": 12345, "login": "zz-oauth"},
+        "/user/emails": [{"email": email, "primary": True, "verified": True}],
+        "/v1/userinfo": {"sub": "12345", "email": email, "email_verified": True},
+    }
+
+    def provider_response(request):
+        if request.method == "GET":
+            assert request.headers["Authorization"] == "Bearer token"
+        return httpx.Response(200, json=replies[request.url.path])
+
+    transport = httpx.MockTransport(provider_response)
+    monkeypatch.setattr(auth, "httpx", SimpleNamespace(
+        Client=lambda **kw: httpx.Client(transport=transport, **kw), HTTPError=httpx.HTTPError,
+    ))
+    start = f"/auth/{provider}"
+    def finish(url):
+        state = parse_qs(urlsplit(url).query)["state"][0]
+        return client.get(start + "/callback", params={"code": "code", "state": state}, follow_redirects=False)
+
+    result = finish(client.get(start, follow_redirects=False).headers["location"])
+    assert "error=account_link_required" in result.headers["location"]
+    assert "refresh_token" not in result.cookies
+    client.get(start, follow_redirects=False)
+    denied = client.get(start + "/callback", params={"code": "unused", "state": "wrong"}, follow_redirects=False)
+    assert denied.headers["location"].endswith("/login?error=oauth_failed")
+    assert "refresh_token" not in denied.cookies
+    assert client.post(start + "/link").status_code == 401
+    linked = client.post(start + "/link", headers={"Authorization": "Bearer " + account["access_token"]})
+    assert finish(linked.json()["url"]).cookies.get("refresh_token")
+    returning = finish(client.get(start, follow_redirects=False).headers["location"])
+    assert returning.cookies.get("refresh_token")
+    refreshed = client.post("/auth/refresh").json()["user"]
+    assert refreshed["public_id"] == account["user"]["public_id"]
+    assert refreshed[f"{provider}_connected"]
+
+    # A different identity with the same verified email cannot replace this link.
+    replies["/user"]["id"] = 67890
+    replies["/v1/userinfo"]["sub"] = "67890"
+    conflict = finish(client.get(start, follow_redirects=False).headers["location"])
+    assert conflict.headers["location"].endswith("/login?error=oauth_failed")
+    assert "refresh_token" not in conflict.cookies
+    user = db.scalar(select(User).where(User.email == email))
+    assert getattr(user, f"{provider}_id") == "12345"
