@@ -32,11 +32,11 @@ jobs:
     steps:
       # Postgres 18 like the db service in compose.yaml, but Alpine (a smaller pull), on tmpfs and without fsync: the data
       # is thrown away. Started first and in the background, so it pulls while the rest sets up; a skip just never uses it.
-      # Host network: the first container on a fresh runner spends seconds setting up the bridge and the port mapping.
+      # The first container on a fresh runner waits seconds for Docker to load its default AppArmor profile: this one runs
+      # unconfined (a throwaway database for our own tests), on the host network (no bridge or port mapping to set up).
       - name: Start Postgres
         working-directory: .
         run: |
-          date -u +%T.%N >/tmp/db.t0  # TEMP: timing probe
           (docker run -d --name db --network host --security-opt apparmor=unconfined --tmpfs /var/lib/postgresql \
              -e POSTGRES_USER=rayume -e POSTGRES_PASSWORD=rayume -e POSTGRES_DB=rayume \
              postgres:18-alpine -c fsync=off -c synchronous_commit=off -c full_page_writes=off >/tmp/db.log 2>&1 &)
@@ -71,10 +71,7 @@ jobs:
         if: steps.changes.outputs.skip != 'true'
         run: |
           for _ in $(seq 1 300); do
-            docker exec db pg_isready -q -h 127.0.0.1 -U rayume -d rayume 2>/dev/null && {  # TEMP: timing probe
-              echo "run at $(cat /tmp/db.t0), ready at $(date -u +%T.%N)"; cat /tmp/db.log
-              docker inspect -f 'created {{.Created}} started {{.State.StartedAt}}' db; docker logs -t db 2>&1 | grep -E "initdb|ready|PostgreSQL init|starting" | head
-              exit 0; }
+            docker exec db pg_isready -q -h 127.0.0.1 -U rayume -d rayume 2>/dev/null && exit 0
             sleep 0.2
           done
           cat /tmp/db.log; docker logs db; exit 1
