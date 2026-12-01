@@ -99,7 +99,7 @@ jobs:
           exit $code
 
       - name: Save the Next.js build cache
-        if: steps.changes.outputs.skip != 'true' && github.event_name == 'push'
+        if: steps.changes.outputs.skip != 'true'  # TEMP: measuring
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: frontend/.next/cache
