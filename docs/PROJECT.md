@@ -80,7 +80,7 @@ Monorepo:
 
 | Path | What |
 |------|------|
-| `backend/` | Python ≥3.14, FastAPI, SQLAlchemy 2, psycopg 3 (PostgreSQL), pydantic-settings, `google-genai` (Gemini as the LLM provider). Managed with `uv`. Tests: pytest. |
+| `backend/` | Python ≥3.14, FastAPI, SQLAlchemy 2, Alembic (migrations), psycopg 3 (PostgreSQL), pydantic-settings, `google-genai` (Gemini as the LLM provider). Managed with `uv`. Tests: pytest. |
 | `frontend/` | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4 (theme tokens and glass utilities in `app/globals.css`), Geist Sans + Geist Serif (`geist`). `pdfjs-dist` for the PDF viewer and editor; `@base-ui/react`, `react-resizable-panels`, `motion` and `lucide-react` in the editor. No test runner yet. |
 | `frontend/resumes/` | LaTeX sources of the sample resumes shown on the site, built with Tectonic and rendered by `render.py` (`uv`, PyMuPDF) into `frontend/public/resumes/`. In development, `app/api/render` compiles them on request with the local Tectonic (404 outside `next dev`). |
 | `latex-worker/` | The sandboxed LaTeX compile server (image, `fly.toml`, VM deploy files). Holds no secrets and is reached with a compile token; see [`backend/architecture/render-worker.md`](backend/architecture/render-worker.md). |
@@ -120,7 +120,7 @@ Local dev: Next on `:3000`, FastAPI on `:8000` (CORS is already configured for t
   - `/settings/profile`: Personal information, the fields `PATCH /me` takes with its limits and reserved usernames, a localStorage demo. The email shows but can't change (the API can't verify one yet); the language is stored, though there's no pt-BR copy yet.
   - Dark mode behind the developer flag `NEXT_PUBLIC_FLAG_DARK_MODE` (off by default; follows the system, no toggle): see [the design doc](design/README.md#dark-mode-flagged).
   - Everything signed-in is a demo: resumes and edits live in localStorage and the chat is scripted, until the API has the routes.
-- **Built, backend:** `GET /health`, `GET /templates`, `GET /templates/{slug}`; in-house JWT auth (email, GitHub, Google, refresh rotation with reuse detection); `GET/PATCH/DELETE /me` and `GET /users/{username}`; renders (`POST` and `GET /resumes/{id}/renders/{kind}`, queued and compiled by the dispatcher through the LaTeX worker) and signed file URLs (`GET /files/{token}`); SQLAlchemy models for the whole schema; templates seeded by `seed.py`. No migrations yet (`create_all`).
+- **Built, backend:** `GET /health`, `GET /templates`, `GET /templates/{slug}`; in-house JWT auth (email, GitHub, Google, refresh rotation with reuse detection); `GET/PATCH/DELETE /me` and `GET /users/{username}`; renders (`POST` and `GET /resumes/{id}/renders/{kind}`, queued and compiled by the dispatcher through the LaTeX worker) and signed file URLs (`GET /files/{token}`); SQLAlchemy models for the whole schema; templates seeded by `seed.py`. Alembic migrations (the baseline `initial schema` creates all 8 tables).
 - **Next:** wire Personal information to `GET/PATCH /me`, then the `/experiences` and `/resumes` routes, so the frontend can drop localStorage.
 
 AI calls, job tailoring, the `/experiences`, `/job-postings` and `/resumes` routes and the browser extension are still to be built.

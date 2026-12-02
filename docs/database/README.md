@@ -234,7 +234,7 @@ One row per LaTeX compilation of a resume version (the PDF export or a gallery p
 - `kind = preview` rows feed the live preview gallery (page 1 as an image); `kind = pdf` rows are the exports.
 - `template_id` is the template this render compiles with: the version's own template for a PDF, the requested one for a gallery preview. It is in the key so each preview template is its own row, and `GET` can find it without recomputing anything else.
 - `content_hash` (sha256 of the canonical JSON `[content, template source]`) avoids recompiling identical input. Key: `unique (resume_id, kind, template_id, content_hash)`.
-- **Schema change (renders API):** `template_id` and the key were added after `create_all` first ran. A database created before that needs this once, on an empty `resume_renders` (the API only reads and writes it from that PR on):
+- **Schema change (renders API):** `template_id` and the key were added after `create_all` first ran. The `initial schema` migration already has them. A database created by the old `create_all` before that needs this once, on an empty `resume_renders` (the API only reads and writes it from that PR on), and then `alembic stamp head`:
 
   ```sql
   ALTER TABLE resume_renders ADD COLUMN template_id uuid NOT NULL REFERENCES templates(id) ON DELETE CASCADE;
@@ -283,6 +283,10 @@ Beyond PKs and the `UK` columns in the diagram:
 - `logs (user_id, created_at)`, `logs (event, created_at)` and `logs (created_at)` for per-user history, per-event queries and retention cleanup.
 - FKs to `users` use `on delete cascade` (except `logs`, which uses `set null`); that only fires on a hard delete, since soft delete never removes the row.
 - `resume_renders.resume_id` and `resume_renders.template_id` use `on delete cascade`. `resumes.template_id` uses `on delete restrict`: a template in use can't be deleted.
+
+## Migrations
+
+The schema is built and changed by Alembic migrations in [`backend/migrations/versions/`](../../backend/migrations/versions/), not by `create_all`. The first one, `initial schema`, creates exactly the tables, indexes and constraints on this page. Every later change to a table is a new migration in the same PR as this doc and `models.py`. Alembic adds one table of its own, `alembic_version` (one row: the current revision), which is not part of the 8 above. How to generate and apply them: [`../backend/architecture/data-layer.md`](../backend/architecture/data-layer.md#recipes).
 
 ## Not in this schema
 

@@ -17,7 +17,7 @@ A required field with no value stops the app at startup with a validation error,
 | `backend/.env.example` | yes | Every setting with safe local values. Add new settings here |
 | `backend/.env` | no (gitignored) | Your local copy: `cp backend/.env.example backend/.env` |
 
-`.env` is found relative to `config.py`, so it works from any working directory. In CI and production there is no `.env`: set real environment variables instead. Anything that imports `backend.main` (including the tests) needs `DATABASE_URL`, `JWT_SECRET` and `FILE_URL_SECRET` set; the two secrets must be 32+ characters (`tests/conftest.py` sets fake ones).
+`.env` is found relative to `config.py`, so it works from any working directory. In CI and production there is no `.env`: set real environment variables instead. Anything that imports `backend.main` (including the tests) needs `DATABASE_URL`, `JWT_SECRET` and `FILE_URL_SECRET` set; the two secrets must be 32+ characters (`tests/conftest.py` sets fake ones). So does `alembic`: `migrations/env.py` reads `settings.database_url`, so setting the variable for one command (`DATABASE_URL=... uv run alembic upgrade head`) aims it at another database without editing `.env`.
 
 ## Settings
 

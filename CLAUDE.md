@@ -31,12 +31,12 @@ This file loads at the start of every session, including after `/clear`. Before 
 - **AI** (Gemini via `google-genai`) always uses structured JSON outputs. It does three jobs: refine/extract skills, tailor to a job, and map data to templates.
 - **Out of scope:** job board, recruiter tools, ATS scoring, pricing, scrapers/alerts, auto-apply. Flag the drift if a task heads toward these; don't build them.
 - **Language:** user copy is English first with pt-BR. Code, commits and docs are in English. Weekly report issues are in pt-BR.
-- **Stack:** `backend/` uses Python ≥3.14, FastAPI, SQLAlchemy 2, psycopg 3, uv and pytest. `frontend/` uses Next.js 16 App Router, React 19, TS, Tailwind 4 and Geist, with no test runner. `frontend/resumes/` holds the LaTeX sample sources (Tectonic). Dev ports: Next on `:3000`, API on `:8000`.
+- **Stack:** `backend/` uses Python ≥3.14, FastAPI, SQLAlchemy 2, Alembic, psycopg 3, uv and pytest. `frontend/` uses Next.js 16 App Router, React 19, TS, Tailwind 4 and Geist, with no test runner. `frontend/resumes/` holds the LaTeX sample sources (Tectonic). Dev ports: Next on `:3000`, API on `:8000`.
 - **Workflow:** `main` is protected (PR + 1 approval, merge commits only, no force push).
 - **Current state:**
   - Frontend built: landing, `/templates`, auth forms (wired to the API), `/legal`, `/resumes` home, the `/resumes/[id]` editor (writes on the real PDF, chat panel, Code mode).
   - Everything signed-in past the account menu is a localStorage demo.
-  - Backend built: `/health`, templates, JWT auth (email, GitHub, Google), `/me`, `/users/{username}`, renders, all models, `seed.py`. No migrations yet (`create_all`).
+  - Backend built: `/health`, templates, JWT auth (email, GitHub, Google), `/me`, `/users/{username}`, renders, all models, `seed.py`. Alembic migrations (baseline `initial schema`).
   - **Next:** `PATCH /me` behind Personal information, then the `/experiences` and `/resumes` routes.
 
 ### Database (`docs/database/README.md`, accepted)
@@ -86,6 +86,7 @@ This file loads at the start of every session, including after `/clear`. Before 
 - **Data layer:**
   - Validate jsonb with Pydantic before saving (`ExperienceData`, `ResumeContent`, `Link`).
   - Use `text("lower(username)")` for expression indexes, not `func.lower`.
+  - Schema changes go through an Alembic migration (`uv run alembic revision --autogenerate`, then read it) committed with the model change. Never edit a migration that is in `main`.
   - When adding a column, update `docs/database/README.md` in the same PR.
 - **Render worker** (worker and dispatcher built; production preview forwarding not built):
   - LaTeX compiles in `latex-worker/`, a sandbox that holds no secrets and has no egress. Each compile runs in a `bwrap` jail with `tectonic --untrusted -C` and prlimits.

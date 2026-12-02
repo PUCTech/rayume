@@ -23,7 +23,7 @@ On macOS we use [Colima](https://github.com/abiosoft/colima) instead of Docker D
 
 On Windows, Docker Desktop runs on top of WSL2. The installer turns WSL2 on for you if it isn't already, and may ask you to restart. After installing, **open a new PowerShell window**, so it can find the new `uv` and `docker` commands.
 
-On Linux, install Docker Engine with your package manager.
+On Linux, install Docker Engine with your package manager, and uv with `curl -LsSf https://astral.sh/uv/install.sh | sh`. Then open a new terminal (or run `source ~/.local/bin/env`) so it finds `uv`.
 
 Check that everything is there:
 
@@ -44,15 +44,20 @@ cp backend/.env.example backend/.env
 # 2. Install Python and all dependencies into backend/.venv
 cd backend
 uv sync
+
+# 3. Generate a secret for signing tokens, and paste it after JWT_SECRET= in backend/.env
+uv run python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
 These work as they are in PowerShell too: `cp` is a built-in shortcut for `Copy-Item` there, and forward slashes in paths are fine.
 
-`backend/.env` holds your local settings and is git-ignored, so it never gets committed. The defaults already match the database from step 3, so you don't need to edit anything.
+`backend/.env` holds your local settings and is git-ignored, so it never gets committed. The defaults already match the database from step 3. `JWT_SECRET` and `FILE_URL_SECRET` come with placeholders so the API starts right away. Replace them with your own values (step 3 above prints one) before you deploy or share anything signed with them.
 
 | Variable | What it is |
 |----------|------------|
 | `DATABASE_URL` | Where to find Postgres. The default points at the Docker container on `localhost:5432` (user, password and database are all `rayume`). |
+| `JWT_SECRET` | The key that signs login tokens. At least 32 characters, different for everyone, never committed. |
+| `FILE_URL_SECRET` | The key that signs render download links (`/files/{token}`). At least 32 characters, different from `JWT_SECRET`, never committed. |
 | `CORS_ORIGINS` | Which frontend URLs may call the API from a browser. The default is the Next.js dev server, `http://localhost:3000`. |
 
 ## 3. Start the database
@@ -79,13 +84,17 @@ Your data lives in a Docker volume, so it **survives** `docker compose down` and
 
 ## 4. Create the tables
 
-There are no migrations yet (Alembic is on the to-do list), so for now you create the tables straight from the models. From `backend/`:
+The tables are created by **Alembic migrations**, the versioned scripts in [`backend/migrations/versions/`](migrations/versions/). From `backend/`:
 
 ```bash
-uv run python -c "import backend.models; from backend.db import Base, engine; Base.metadata.create_all(engine)"
+uv run alembic upgrade head
 ```
 
-It's safe to run more than once: tables that already exist are skipped. One catch: it **won't update** a table that already exists. If someone changes a model, reset your local database (see [Common tasks](#common-tasks)) and run it again.
+It's safe to run more than once: it only applies the migrations your database doesn't have yet, and records the last one in a table called `alembic_version`. Run it again after every `git pull` that brings a new file in `migrations/versions/`.
+
+> `alembic` runs against whatever `DATABASE_URL` points at (see [Using the shared Supabase database](#using-the-shared-supabase-database-optional)). Check that `backend/.env` points at the Docker database before you run it.
+
+If your local database was created with the old `create_all` command, reset it: `docker compose down -v`, then steps 3 and 4 again. (`uv run alembic stamp head` would also work, but it doesn't check anything: a database made before a later model change silently keeps the old shape. If you stamp, run `uv run alembic check` right after; if it lists operations, reset.)
 
 To check it worked, open a SQL shell from the repo root and list the tables:
 
@@ -94,7 +103,7 @@ docker compose exec db psql -U rayume
 ```
 
 ```sql
-\dt      -- should list 8 tables: users, experiences, resumes, ...
+\dt      -- should list the 8 tables (users, experiences, resumes, ...) plus alembic_version
 \q       -- quit
 ```
 
@@ -136,6 +145,64 @@ You need `backend/.env` (step 2) and the database running (step 3), with the tab
 
 ---
 
+## Changing the database (migrations)
+
+`models.py` describes the tables; Alembic turns a change to it into a migration, a small script that alters the real database. The rule: **a change to a model and its migration go in the same commit**, and the same PR updates [`docs/database/README.md`](../docs/database/README.md).
+
+1. Edit `src/backend/models.py`.
+2. Generate the migration, from `backend/`, against your **local** database (which must be up to date: `uv run alembic upgrade head`):
+
+   ```bash
+   uv run alembic revision --autogenerate -m "add phone to users"
+   ```
+
+3. **Read the new file** in `migrations/versions/`. Autogenerate is a draft: it compares the models with the database and writes what it finds, and it can't see everything (below).
+4. Apply it, then check that models and database agree:
+
+   ```bash
+   uv run alembic upgrade head
+   uv run alembic check          # prints "No new upgrade operations detected."
+   ```
+
+5. Try the way back once (`uv run alembic downgrade -1`, then `upgrade head` again), and commit the model and the migration together.
+
+| Command | What it does |
+|---------|--------------|
+| `uv run alembic current` | The revision the database is at (`(head)` means up to date) |
+| `uv run alembic history` | Every migration, newest first |
+| `uv run alembic upgrade head` | Apply every pending migration |
+| `uv run alembic downgrade -1` | Undo the last one |
+| `uv run alembic upgrade head --sql` | Print the SQL instead of running it, to read it first |
+| `uv run alembic stamp head` | Mark the database as up to date **without** running anything |
+
+What autogenerate does **not** notice, so you write it by hand:
+
+- **Renames.** Renaming a column or table looks like a drop plus an add, which deletes the data. Replace both with `op.alter_column(..., new_column_name=...)` or `op.rename_table(...)`.
+- **New values in an existing enum.** Adding `"preview"` to a Python `StrEnum` needs `op.execute("ALTER TYPE render_kind ADD VALUE 'x'")`; the new value can't be used in the same transaction, so don't insert rows with it in the same migration.
+- **Data changes.** Filling or converting existing rows is `op.execute(...)` in the migration, never in a model.
+- **A new enum's `downgrade`.** `drop_table` leaves the Postgres enum type behind, so drop it explicitly, as the initial migration does.
+
+Rules for a team on one repo:
+
+- **Never edit a migration that is already in `main`.** Write a new one.
+- **Two heads.** If two branches each add a migration, `alembic upgrade head` fails with "Multiple head revisions". Rebase on `main` and regenerate yours, or join them with `uv run alembic merge heads -m "merge"`.
+- **Always `git pull` before generating**, so your migration builds on the latest one.
+- Index expressions (`lower(username)`) are written with `text(...)` in the model, as in [`models.py`](src/backend/models.py); look at the generated line to confirm it kept them.
+
+---
+
+## Using the shared Supabase database (optional)
+
+The team also has a Postgres on Supabase. You don't need it to develop: the Docker database is enough. To point your backend at it, ask for an invite to the Supabase organization and for the database password (in a private message, never in git or an issue), then in `backend/.env` comment out the Docker `DATABASE_URL` and use the Supabase one from the commented line in `.env.example`. Copy the host from **Connect → Session pooler** in the dashboard.
+
+- The password goes in the URL, so special characters must be URL-encoded (`@` becomes `%40`), without the `[ ]` the dashboard shows around it.
+- Run `uv run pytest` against the **Docker** database only. Switch the line back first.
+- `alembic` reads the same `DATABASE_URL`, so **with the Supabase line active, `upgrade`, `downgrade` and `stamp` change the shared database.** Don't run them on your own: agree with the team first, and let one person apply each migration there once it is merged. To point a single command at another database without editing `.env`, set the variable for that command: `DATABASE_URL=postgresql+psycopg://rayume:rayume@localhost:5432/rayume uv run alembic upgrade head` (an environment variable beats `.env`).
+- Generate migrations against your **Docker** database, never against Supabase.
+- `uv run alembic current` and `uv run alembic check` only read, so they're safe on Supabase. No `alembic_version` table there yet means its tables came from the old `create_all`. `alembic check` can't compare those (it always answers "Target database is not up to date"), so one person adopts it, after agreeing with the team: `uv run alembic stamp head`, then `uv run alembic check`. "No new upgrade operations detected" means it's done. If the check lists operations, undo with `uv run alembic stamp base` and fix the schema first. If the database is empty, run `uv run alembic upgrade head` instead.
+
+---
+
 ## Daily routine
 
 Once everything is set up, starting work is just:
@@ -168,6 +235,8 @@ After pulling new changes, run `uv sync` in case someone added a dependency.
 | SQL shell | `docker compose exec db psql -U rayume` | repo root |
 | Database logs | `docker compose logs db` | repo root |
 | Stop Postgres (keeps your data) | `docker compose down` | repo root |
+| Apply pending migrations | `uv run alembic upgrade head` | `backend/` |
+| Create a migration after changing `models.py` | `uv run alembic revision --autogenerate -m "what changed"` (see [Changing the database](#changing-the-database-migrations)) | `backend/` |
 | Reset the database (**deletes all data**) | `docker compose down -v`, then steps 3 and 4 again | repo root |
 | Reload the templates after changing a `.tex` file | `uv run python -m backend.seed` | `backend/` |
 | Compile queued renders (its own process, needs the LaTeX worker running) | `uv run python -m backend.dispatcher` | `backend/` |
@@ -181,6 +250,10 @@ rayume/
     ├── .env.example       template for your .env
     ├── .env               your local settings (you create it, git ignores it)
     ├── .gitignore         keeps .env, .venv/, __pycache__/ and storage/ out of git
+    ├── alembic.ini        Alembic settings (no database URL in it)
+    ├── migrations/
+    │   ├── env.py         connects Alembic to settings.database_url and the models
+    │   └── versions/      one file per schema change, applied in order
     ├── pyproject.toml     project metadata and dependencies
     ├── uv.lock            the exact version of every dependency
     ├── src/backend/
@@ -241,6 +314,9 @@ Your own copy of the settings. `db.py` reads it on startup. **Why it's not in gi
 **`backend/.gitignore`** · *git*
 Keeps `.env`, the virtualenv `.venv/` and Python's compiled `__pycache__/` files out of git. **Why:** they're local to each machine or generated automatically, and committing them causes noise and conflicts. Before this file existed, `.pyc` files had been committed by accident.
 
+**`backend/alembic.ini` and `backend/migrations/`** · *Alembic*
+Alembic keeps the database's structure in versioned scripts, so everyone's database (and the shared one) changes the same way, in the same order. `migrations/versions/` holds one file per change; each says which one it follows, how to apply it (`upgrade`) and how to undo it (`downgrade`). `migrations/env.py` is the glue: it takes the database URL from `settings` (the same `.env` as the app, so `alembic.ini` holds no password) and compares against `Base.metadata` from `models.py`. **Why:** `create_all` only creates missing tables and never alters one, which breaks as soon as a model changes on a database that has data. See [Changing the database](#changing-the-database-migrations).
+
 **`backend/pyproject.toml` and `backend/uv.lock`** · *uv*
 `pyproject.toml` lists the dependencies we chose (FastAPI, SQLAlchemy, psycopg, pydantic-settings, ...). `uv.lock` pins the exact version of each one and of everything they depend on. **Why:** `uv sync` installs the same versions on every machine, so "works on my machine" problems don't come from version differences. Change them with `uv add`, not by hand, and commit both files.
 
@@ -264,7 +340,7 @@ The 8 tables from [`docs/database/`](../docs/database/README.md), written as Pyt
 - every index and unique constraint, including the case-insensitive username index;
 - `new_public_id()`, which makes the short random ids that show up in URLs. Never put the internal `uuid` `id` in a URL.
 
-**Why:** one place defines the database's structure, and `Base.metadata.create_all()` builds the tables from it (step 4). When Alembic arrives, it will compare these classes with the database to generate migrations.
+**Why:** one place defines the database's structure. Alembic compares these classes with the database to generate the migrations that build and change the tables (step 4).
 
 **`src/backend/schemas.py`** · *Pydantic*
 Pydantic models for data crossing a boundary. First, the JSON stored inside `jsonb` columns: `ExperienceData` (what the AI extracts from an experience), `ResumeContent` (a full resume snapshot) and `Link`. **Why:** Postgres stores any JSON in a `jsonb` column without checking it, and AI output can be malformed. These models reject bad data before it reaches the database. The difference from `models.py`: models describe *tables*, schemas describe *the shape of data*. Second, HTTP bodies: `TemplateOut` and `TemplateDetail` decide which fields `/templates` returns. `from_attributes=True` lets them read a SQLAlchemy object directly, and anything not listed (like the internal `id`) is left out of the JSON.
@@ -303,7 +379,16 @@ This happens if you try to activate the virtualenv by hand. You don't need to: `
 The database isn't running. Start it (step 3) and check `docker compose ps`.
 
 **`relation "users" does not exist`**
-The tables haven't been created yet. Run step 4.
+The tables haven't been created yet. Run step 4 (`uv run alembic upgrade head`).
+
+**`relation "users" already exists` when running `alembic upgrade head`**
+The tables were made with the old `create_all`, so Alembic doesn't know they're there. Reset your local database (`docker compose down -v`, then steps 3 and 4). Or `uv run alembic stamp head` followed by `uv run alembic check`, and reset if the check lists anything.
+
+**`Multiple head revisions are present`**
+Two migrations follow the same parent, usually from two branches. See [Changing the database](#changing-the-database-migrations).
+
+**`ValueError: invalid interpolation syntax` from alembic**
+The URL has a `%` (a URL-encoded password). `migrations/env.py` already escapes it; if you see this, the escape was removed.
 
 **The browser shows a CORS error when the frontend calls the API**
 The frontend's URL has to be listed in `CORS_ORIGINS` in your `.env`. Restart the API after you change `.env`.
