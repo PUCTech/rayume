@@ -1,0 +1,7 @@
+# .env holds secrets: settings reach the container through compose's env_file, never the image
+.env
+.venv/
+.pytest_cache/
+**/__pycache__/
+storage/
+tests/

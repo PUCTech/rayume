@@ -225,6 +225,32 @@ uv run fastapi dev src/backend/main.py
 
 After pulling new changes, run `uv sync` in case someone added a dependency.
 
+## Running everything in Docker (optional)
+
+Instead of `uv`, Compose can run the backend too. It still needs `backend/.env` (step 2), and stop your own `fastapi dev` first, since both use port 8000. From the repo root:
+
+```bash
+docker compose --profile app up -d --wait --build    # Postgres, migrations, the API on :8000
+docker compose exec api python -m backend.seed       # once: the template gallery and the demo user
+docker compose logs -f api                           # follow the API's log
+docker compose --profile app down                    # stop (add -v to delete the data)
+```
+
+- The containers read `backend/.env` but use their own `DATABASE_URL` (the `db` service), `COMPILE_TOKEN` and storage volume, so nothing in your `.env` needs to change.
+- `backend/src/` is mounted, so a save reloads the API like `fastapi dev` does. A new dependency needs `--build`.
+- The `migrate` service runs `alembic upgrade head` on every `up`, so a database made with the old `create_all` makes it fail with `relation ... already exists`. Reset it first (step 4).
+- Commands go through the container: `docker compose exec api alembic current`, `docker compose exec api python -m backend.seed --demo-password demo-password-local`. Run the tests with `uv` as usual.
+
+**Renders.** `--profile render` adds the dispatcher and the LaTeX worker (the sandbox from [`latex-worker/`](../latex-worker/), on an internal network with no way out). It only compiles on **x86-64** machines: on Apple silicon the image runs emulated, and emulation can't create the user namespaces the jail needs, so every render fails. On a host with AppArmor (Linux, Colima), load the worker's profile first, once per boot:
+
+```bash
+sudo apparmor_parser -r -W latex-worker/apparmor/latex-worker                       # Linux
+colima ssh -- sudo apparmor_parser -r -W "$PWD/latex-worker/apparmor/latex-worker"   # Colima
+docker compose --profile app --profile render up -d --wait --build
+```
+
+The first build downloads Tectonic's fonts and takes a few minutes.
+
 ## Common tasks
 
 | Task | Command | Run from |
@@ -245,7 +271,7 @@ After pulling new changes, run `uv sync` in case someone added a dependency.
 
 ```
 rayume/
-├── compose.yaml           the local Postgres container
+├── compose.yaml           Postgres, and with --profile app the whole backend (see Running everything in Docker)
 └── backend/
     ├── .env.example       template for your .env
     ├── .env               your local settings (you create it, git ignores it)
@@ -303,7 +329,10 @@ PostgreSQL     running in Docker, started by compose.yaml (:5432)
 ### Each file, one by one
 
 **`compose.yaml`** (repo root) · *Docker Compose, PostgreSQL*
-Describes the Postgres 18 container: its user, password and database name (all `rayume`), port `5432`, a volume so your data survives restarts, and a health check so `docker compose up --wait` knows when it's ready. **Why:** everyone gets the same database with one command, without installing Postgres on their machine. It lives at the repo root, not in `backend/`, because it will later also start the backend and frontend for the CI/CD pipeline.
+Describes the Postgres 18 container: its user, password and database name (all `rayume`), port `5432`, a volume so your data survives restarts, and a health check so `docker compose up --wait` knows when it's ready. **Why:** everyone gets the same database with one command, without installing Postgres on their machine. It lives at the repo root, not in `backend/`, because it also starts the whole backend: behind the `app` profile it runs the migrations, the API, the render dispatcher and the LaTeX worker (see [Running everything in Docker](#running-everything-in-docker-optional)). Plain `docker compose up` still starts Postgres only.
+
+**`backend/Dockerfile`** · *Docker, uv*
+The API's image: Python 3.14 with the locked dependencies in `/opt/venv`. Compose uses it three times (migrations, API, dispatcher) and mounts `src/` over it, so a save reloads without a rebuild. `.dockerignore` keeps `.env` out of the image.
 
 **`backend/.env.example`** · *pydantic-settings*
 A template listing every setting the backend needs (`DATABASE_URL`, `CORS_ORIGINS`), filled with values that work locally. **Why:** it's committed so a newcomer knows exactly what to configure. You copy it to `.env`.

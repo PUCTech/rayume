@@ -60,6 +60,7 @@ Check: <http://localhost:8000/health> returns `{"ok": true}`; <http://localhost:
 | Run the tests | `cd backend && uv run pytest` |
 | Seed templates and the demo user | `cd backend && uv run python -m backend.seed --demo-password demo-password-local` |
 | Render queue worker (needs `RENDER_WORKER_URL`, `COMPILE_TOKEN`) | `cd backend && uv run python -m backend.dispatcher` |
+| The whole backend in Docker (Postgres, migrations, API; `--profile render` adds the dispatcher and worker, x86-64 only) | `docker compose --profile app up -d --wait --build`, see [`backend/README.md`](../../backend/README.md#running-everything-in-docker-optional) |
 | SQL shell | `docker compose exec db psql -U rayume` |
 | Database logs | `docker compose logs db` |
 | Stop Postgres (keeps data) | `docker compose down` |
