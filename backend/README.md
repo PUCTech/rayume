@@ -51,12 +51,13 @@ uv run python -c "import secrets; print(secrets.token_urlsafe(48))"
 
 These work as they are in PowerShell too: `cp` is a built-in shortcut for `Copy-Item` there, and forward slashes in paths are fine.
 
-`backend/.env` holds your local settings and is git-ignored, so it never gets committed. The defaults already match the database from step 3. The only thing to fill in yourself is `JWT_SECRET`: it has no default on purpose, so the API won't start (and the tests won't run) until you set it.
+`backend/.env` holds your local settings and is git-ignored, so it never gets committed. The defaults already match the database from step 3. `JWT_SECRET` and `FILE_URL_SECRET` come with placeholders so the API starts right away. Replace them with your own values (step 3 above prints one) before you deploy or share anything signed with them.
 
 | Variable | What it is |
 |----------|------------|
 | `DATABASE_URL` | Where to find Postgres. The default points at the Docker container on `localhost:5432` (user, password and database are all `rayume`). |
 | `JWT_SECRET` | The key that signs login tokens. At least 32 characters, different for everyone, never committed. |
+| `FILE_URL_SECRET` | The key that signs render download links (`/files/{token}`). At least 32 characters, different from `JWT_SECRET`, never committed. |
 | `CORS_ORIGINS` | Which frontend URLs may call the API from a browser. The default is the Next.js dev server, `http://localhost:3000`. |
 
 ## 3. Start the database
@@ -93,7 +94,7 @@ It's safe to run more than once: it only applies the migrations your database do
 
 > `alembic` runs against whatever `DATABASE_URL` points at (see [Using the shared Supabase database](#using-the-shared-supabase-database-optional)). Check that `backend/.env` points at the Docker database before you run it.
 
-If your local database was created with the old `create_all` command, either reset it (`docker compose down -v`, then steps 3 and 4 again) or tell Alembic it is already up to date with `uv run alembic stamp head`.
+If your local database was created with the old `create_all` command, reset it: `docker compose down -v`, then steps 3 and 4 again. (`uv run alembic stamp head` would also work, but it doesn't check anything: a database made before a later model change silently keeps the old shape. If you stamp, run `uv run alembic check` right after; if it lists operations, reset.)
 
 To check it worked, open a SQL shell from the repo root and list the tables:
 
@@ -198,7 +199,7 @@ The team also has a Postgres on Supabase. You don't need it to develop: the Dock
 - Run `uv run pytest` against the **Docker** database only. Switch the line back first.
 - `alembic` reads the same `DATABASE_URL`, so **with the Supabase line active, `upgrade`, `downgrade` and `stamp` change the shared database.** Don't run them on your own: agree with the team first, and let one person apply each migration there once it is merged. To point a single command at another database without editing `.env`, set the variable for that command: `DATABASE_URL=postgresql+psycopg://rayume:rayume@localhost:5432/rayume uv run alembic upgrade head` (an environment variable beats `.env`).
 - Generate migrations against your **Docker** database, never against Supabase.
-- `uv run alembic current` and `uv run alembic check` only read, so they're safe on Supabase. No `alembic_version` table there yet means its tables came from the old `create_all`: if `alembic check` prints "No new upgrade operations detected", one person runs `uv run alembic stamp head` once to adopt it into Alembic. If the database is empty, run `uv run alembic upgrade head` instead.
+- `uv run alembic current` and `uv run alembic check` only read, so they're safe on Supabase. No `alembic_version` table there yet means its tables came from the old `create_all`. `alembic check` can't compare those (it always answers "Target database is not up to date"), so one person adopts it, after agreeing with the team: `uv run alembic stamp head`, then `uv run alembic check`. "No new upgrade operations detected" means it's done. If the check lists operations, undo with `uv run alembic stamp base` and fix the schema first. If the database is empty, run `uv run alembic upgrade head` instead.
 
 ---
 
@@ -381,7 +382,7 @@ The database isn't running. Start it (step 3) and check `docker compose ps`.
 The tables haven't been created yet. Run step 4 (`uv run alembic upgrade head`).
 
 **`relation "users" already exists` when running `alembic upgrade head`**
-The tables were made with the old `create_all`, so Alembic doesn't know they're there. Either reset your local database (`docker compose down -v`, then steps 3 and 4), or `uv run alembic stamp head`.
+The tables were made with the old `create_all`, so Alembic doesn't know they're there. Reset your local database (`docker compose down -v`, then steps 3 and 4). Or `uv run alembic stamp head` followed by `uv run alembic check`, and reset if the check lists anything.
 
 **`Multiple head revisions are present`**
 Two migrations follow the same parent, usually from two branches. See [Changing the database](#changing-the-database-migrations).
