@@ -16,4 +16,5 @@ COPY . .
 RUN uv sync --locked --no-dev
 
 EXPOSE 8000
-CMD ["fastapi", "run", "src/backend/main.py", "--host", "0.0.0.0", "--port", "8000"]
+# no --port: fastapi reads PORT (Render sets it), else 8000
+CMD ["fastapi", "run", "src/backend/main.py", "--host", "0.0.0.0"]
