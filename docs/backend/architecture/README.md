@@ -15,6 +15,8 @@
 ```
 backend/
 ├── pyproject.toml        dependencies, managed with uv
+├── alembic.ini           Alembic settings (the database URL comes from settings, not from here)
+├── migrations/           Alembic: env.py and versions/ (one file per schema change)
 ├── .env.example          every setting, with local defaults (committed)
 ├── .env                  your copy (gitignored)
 ├── src/backend/

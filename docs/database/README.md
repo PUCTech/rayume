@@ -272,6 +272,10 @@ Beyond PKs and the `UK` columns in the diagram:
 - FKs to `users` use `on delete cascade` (except `logs`, which uses `set null`); that only fires on a hard delete, since soft delete never removes the row.
 - `resume_renders.resume_id` uses `on delete cascade`. `resumes.template_id` uses `on delete restrict`: a template in use can't be deleted.
 
+## Migrations
+
+The schema is built and changed by Alembic migrations in [`backend/migrations/versions/`](../../backend/migrations/versions/), not by `create_all`. The first one, `initial schema`, creates exactly the tables, indexes and constraints on this page. Every later change to a table is a new migration in the same PR as this doc and `models.py`. Alembic adds one table of its own, `alembic_version` (one row: the current revision), which is not part of the 8 above. How to generate and apply them: [`../backend/architecture/data-layer.md`](../backend/architecture/data-layer.md#recipes).
+
 ## Not in this schema
 
 - **Lorenzo's `entries` columns, `resumes.locale`, `templates.schema` / `locales`**: not taken in this round.

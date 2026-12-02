@@ -123,8 +123,21 @@ When a Pydantic class is built from an ORM object (response bodies), it needs `m
 
 ## Recipes
 
-**Add a column:** add the annotated attribute to the model, update [`../../database/README.md`](../../database/README.md) in the same PR, and add it to the response schema if the API returns it.
+**Add a column:** add the annotated attribute to the model, generate a migration (below), update [`../../database/README.md`](../../database/README.md) in the same PR, and add it to the response schema if the API returns it.
 
-**Add a table:** a new class inheriting `Timestamps` (or `Created` if rows never change) and `Base`, with `__tablename__` in plural snake_case and `index=True` on every foreign key.
+**Add a table:** a new class inheriting `Timestamps` (or `Created` if rows never change) and `Base`, with `__tablename__` in plural snake_case and `index=True` on every foreign key. Then a migration (below). A new model must be imported by `models.py` (it already is, being the same file) so `Base.metadata` sees it.
 
-**Create the tables:** there are no migrations yet. Until Alembic is added, `Base.metadata.create_all(engine)` creates missing tables (it never alters existing ones). Don't rely on it once real data exists.
+**Create the tables / change them:** with Alembic. `Base.metadata` is what Alembic compares the database against.
+
+```bash
+cd backend
+uv run alembic upgrade head                                   # apply pending migrations
+uv run alembic revision --autogenerate -m "add phone to users" # after editing models.py
+uv run alembic check                                           # models and database agree
+```
+
+- [`migrations/env.py`](../../../backend/migrations/env.py) takes the URL from `settings.database_url` (so `alembic.ini` has none) and escapes `%` for configparser, since URL-encoded passwords contain it. It sets `compare_type` and `compare_server_default`, so a changed column type or default is also detected.
+- Migrations are files in [`backend/migrations/versions/`](../../../backend/migrations/versions/), named `YYYY_MM_DD_HHMM-<revision>_<slug>.py` so they sort by date. The first one, `initial schema`, creates the 8 tables of [`../../database/README.md`](../../database/README.md) and nothing else; a database made earlier with `create_all` is adopted with `alembic stamp head`.
+- **Always read the generated file.** Autogenerate can't see renames (it writes drop + add, which loses data), new values in an existing enum, or data changes; those are written by hand. `drop_table` leaves a Postgres enum type behind, so a migration that creates an enum drops it in `downgrade` too.
+- Never edit a migration that is in `main`; write a new one. Two branches that each add one produce two heads: rebase, or `alembic merge heads`.
+- `alembic` and the app read the same `DATABASE_URL`. Generate migrations against the local Docker database; applying one to the shared Supabase database is agreed with the team and done once (see the [backend README](../../../backend/README.md#using-the-shared-supabase-database-optional)).
