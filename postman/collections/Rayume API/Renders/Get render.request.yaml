@@ -1,0 +1,27 @@
+$kind: http-request
+description: |-
+  The latest render for this resume version (and template, for previews). 404 when nothing was queued for this input yet.
+
+  Same params as Queue render: `version` (default: the current version) and `template` (preview only).
+url: "{{baseUrl}}/resumes/{{resumePublicId}}/renders/{{renderKind}}"
+method: GET
+queryParams:
+  - key: version
+    value: ""
+    disabled: true
+    description: "Resume version (integer). Default: the current version"
+  - key: template
+    value: ""
+    disabled: true
+    description: Template slug, preview only. Leave disabled for a PDF
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 200', () => pm.response.to.have.status(200));
+      const render = pm.response.json();
+      pm.test('status is one of queued, running, ok, failed', () => pm.expect(['queued', 'running', 'ok', 'failed']).to.include(render.status));
+      pm.test('a signed url only when ok', () => pm.expect(render.status === 'ok' ? render.url : !render.url).to.be.ok);
+      pm.test('error is one line at most', () => pm.expect(render.error ? render.error.split('\n').length : 1).to.eql(1));
+      // Download render reads this; a render that isn't ok has no url yet
+      pm.environment.set('renderUrl', render.url || '');
+order: 2000

@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, EmailStr, field_validator
 
-from .models import ExperienceType
+from .models import ExperienceType, RenderKind, RenderStatus
 
 # "2024-03"
 YearMonth = Annotated[str, Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")]
@@ -71,15 +71,15 @@ class TemplateDetail(TemplateOut):
 
 # Class for a existing user to Login
 class LoginRequest(BaseModel):
-    email: EmailStr
-    password: str = Field(max_length=128)
+    email: EmailStr = Field(examples=["ana@example.com"])
+    password: str = Field(max_length=128, examples=["correct-horse-battery"])
 
 # Class for a non-existing user to register
 class RegisterRequest(BaseModel):
-    name: str = Field(min_length=1, max_length=100)
-    email: EmailStr
-    username: str = Field(min_length=3, max_length=30, pattern=r"^[a-z0-9_-]+$")
-    password: str = Field(min_length=8, max_length=128)
+    name: str = Field(min_length=1, max_length=100, examples=["Ana Souza"])
+    email: EmailStr = Field(examples=["ana@example.com"])
+    username: str = Field(min_length=3, max_length=30, pattern=r"^[a-z0-9_-]+$", examples=["ana_souza"])
+    password: str = Field(min_length=8, max_length=128, examples=["correct-horse-battery"])
     language: Literal["en", "pt-BR"] = "en"
 
     @field_validator("username", mode="before")
@@ -128,9 +128,72 @@ class UserOut(BaseModel):
     def normalize_links(cls, v: object) -> object:
         return [] if v is None else v
 
+class RenderOut(BaseModel):
+    """A render in POST and GET /resumes/{public_id}/renders/{kind} (docs/backend/endpoints/renders.md).
+
+    Never the storage path (file_url) or the compile log. error is the first line only, capped.
+    """
+
+    kind: RenderKind
+    version: int
+    template: str  # slug
+    status: RenderStatus
+    url: str | None = None  # signed URL, added with storage (later PR); null until then
+    error: str | None = None
+    queued_at: datetime
+    updated_at: datetime
+
+
 # Class for the backend to return to the frontend (containg acess token and user information)
 class TokenResponse(BaseModel):
     access_token: str
     token_type: Literal["bearer"]
     expires_in: int
     user: UserOut
+
+
+class UserUpdate(BaseModel):
+    username: str | None = Field(default=None, min_length=3, max_length=30, pattern=r"^[a-z0-9_-]+$")
+
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    profession: str | None = Field(default=None, max_length=100)
+    summary: str | None = Field(default=None, max_length=2000)
+    phone: str | None = Field(default=None, max_length=30)
+    address: str | None = Field(default=None, max_length=200)
+    language: Literal["en", "pt-BR"] | None = None
+    links: list[Link] | None = Field(default=None, max_length=10)
+
+    @field_validator("username", mode="before")
+    @classmethod
+    def lower_username(cls, value: object) -> object:
+        return value.lower() if isinstance(value, str) else value
+
+    @field_validator("username", "name", "language")
+    @classmethod
+    def reject_explicit_null(cls, value: str | None) -> str:
+        if value is None:
+            raise ValueError("field_cannot_be_null")
+        return value
+
+    @field_validator("username")
+    @classmethod
+    def username_not_reserved(cls, value: str) -> str:
+        if value in RESERVED_USERNAMES:
+            raise ValueError("username_reserved")
+        return value
+
+
+class PublicUserOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    username: str
+    name: str
+    profession: str | None
+    summary: str | None
+    picture_url: str | None
+    links: list[Link]
+
+    @field_validator("links", mode="before")
+    @classmethod
+    def normalize_links(cls, value: object) -> object:
+        return [] if value is None else value

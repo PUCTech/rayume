@@ -51,3 +51,15 @@ Only when the code might be what's wrong: A) change the doc ... B) change the co
 | [`contradiction-status-colours.md`](contradiction-status-colours.md) | `contradiction` | Nothing; recolours the frontend's error, warning and destructive states to the status scheme |
 | [`missing-schema-job-applications.md`](missing-schema-job-applications.md) | `missing-schema` | Moving `/jobs` off localStorage |
 | [`scope-application-tracking.md`](scope-application-tracking.md) | `scope` | Building `/jobs`' backend; the tailoring review needs `POST /resumes` to return proposals |
+| [`security-proxy-client-ip.md`](security-proxy-client-ip.md) | `security` | Deploying the API publicly (the auth rate limits count per IP) |
+| [`security-render-queue-limit-requeue.md`](security-render-queue-limit-requeue.md) | `security` | Nothing; fix before renders are public |
+| [`security-oauth-rate-limits.md`](security-oauth-rate-limits.md) | `security` | Deploying the API publicly |
+| [`contradiction-render-storage-dir-relative.md`](contradiction-render-storage-dir-relative.md) | `contradiction` | Nothing; bites anyone who runs the API or dispatcher from another folder |
+| [`contradiction-cleanup-jobs.md`](contradiction-cleanup-jobs.md) | `contradiction` | Nothing for the MVP; needed before real users accumulate data |
+| [`contradiction-code-nits.md`](contradiction-code-nits.md) | `contradiction` | Nothing |
+| [`contradiction-picture-url-provider-avatar.md`](contradiction-picture-url-provider-avatar.md) | `contradiction` | Building picture storage (`PUT /me/picture` returning 200) |
+| [`missing-endpoint-tailoring-proposals.md`](missing-endpoint-tailoring-proposals.md) | `missing-endpoint` | Building `POST /resumes` with `job_posting_id` |
+| [`missing-schema-master-editor-fields.md`](missing-schema-master-editor-fields.md) | `missing-schema` | Building `/experiences` and moving the master editor off localStorage |
+| [`security-experience-length-caps.md`](security-experience-length-caps.md) | `security` | Building `/experiences` and the refine AI call |
+| [`missing-doc-unstated-limits.md`](missing-doc-unstated-limits.md) | `missing-doc` | Building `/job-postings` and `POST /resumes` |
+| [`missing-doc-design-new-pages.md`](missing-doc-design-new-pages.md) | `missing-doc` | Nothing; new pages copy from existing ones meanwhile |

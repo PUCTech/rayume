@@ -1,0 +1,86 @@
+// The browser's side of docs/backend/endpoints/auth.md. The access token lives in this module only (never
+// in storage); the refresh token is an HttpOnly cookie on /auth that the browser sends by itself.
+const api = process.env.NEXT_PUBLIC_API_URL;
+
+export type Provider = "github" | "google";
+export type User = { public_id: string; name: string; username: string; email: string; language: "en" | "pt-BR"; profession: string | null; phone: string | null; address: string | null };
+type Session = { access_token: string; expires_in: number; user: User };
+
+// detail is the API's code ("invalid_credentials", "email_taken", ...); status 0 means the API wasn't reached
+export class ApiError extends Error {
+  constructor(readonly status: number, readonly detail?: unknown) {
+    super(typeof detail === "string" ? detail : `HTTP ${status}`);
+  }
+}
+
+let token: { value: string; until: number; user: User } | null = null;
+let refreshing: Promise<User | null> | null = null;
+
+async function post<T>(path: string, body?: object, headers?: Record<string, string>): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(api + path, {
+      method: "POST",
+      credentials: "include",
+      headers: body ? { "Content-Type": "application/json", ...headers } : headers,
+      body: body && JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(0);
+  }
+  if (!res.ok) throw new ApiError(res.status, (await res.json().catch(() => ({}))).detail);
+  return res.status === 204 ? (undefined as T) : res.json();
+}
+
+// a minute early, so a token never expires between the check and the request
+function keep(s: Session) {
+  token = { value: s.access_token, until: Date.now() + (s.expires_in - 60) * 1000, user: s.user };
+  return s.user;
+}
+
+export const login = (email: string, password: string) => post<Session>("/auth/login", { email, password }).then(keep);
+
+export const register = (body: { email: string; password: string; username: string; name: string }) => post<Session>("/auth/register", body).then(keep);
+
+// One refresh at a time. A second refresh sent with the same cookie looks like a stolen token and signs the
+// user out on every device, so tabs share one promise and the Web Lock queues other tabs behind it; the
+// queued tab then sends the cookie the first one rotated to. null: signed out (401).
+export function refresh(): Promise<User | null> {
+  const once = () =>
+    post<Session>("/auth/refresh").then(keep, (e) => {
+      if (!(e instanceof ApiError && e.status === 401)) throw e;
+      token = null;
+      return null;
+    });
+  // request() resolves to what the callback's promise resolves to; its types nest the promise instead
+  return (refreshing ??= (navigator.locks.request("rayume:refresh", once) as unknown as Promise<User | null>).finally(() => (refreshing = null)));
+}
+
+const fresh = () => token && Date.now() < token.until;
+
+// who's signed in, refreshing first when the access token is missing or about to expire
+export async function currentUser() {
+  if (!fresh()) await refresh();
+  return token?.user ?? null;
+}
+
+// Always clears the session here, even if the API can't be reached: the cookie then expires on its own.
+export async function logout() {
+  token = null;
+  await post("/auth/logout").catch(() => {});
+}
+
+// redirect_to comes back from the URL, so only a path on this site, never //host or /\host
+export const safePath = (p: string | string[] | undefined) => (typeof p === "string" && /^\/(?![/\\])/.test(p) ? p : "/resumes");
+
+// a plain link: the API redirects to the provider and back, then sets the refresh cookie
+export const signInUrl = (provider: Provider, redirectTo: string) => `${api}/auth/${provider}?redirect_to=${encodeURIComponent(redirectTo)}`;
+
+// Connects a provider to the signed-in account. The API answers with the provider's URL instead of a
+// redirect, so the bearer token can go with the request; the browser then goes there.
+export async function link(provider: Provider, redirectTo: string) {
+  if (!fresh()) await refresh();
+  if (!token) throw new ApiError(401);
+  const { url } = await post<{ url: string }>(`/auth/${provider}/link?redirect_to=${encodeURIComponent(redirectTo)}`, undefined, { Authorization: `Bearer ${token.value}` });
+  window.location.assign(url);
+}

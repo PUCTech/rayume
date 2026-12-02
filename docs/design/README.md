@@ -121,6 +121,28 @@ Rules:
 - Status never uses glass, and status shadows stay navy.
 - Status colour is absent from a calm screen. It does not join the 60/30/10 split below.
 
+### Dark mode (flagged)
+
+Off unless `NEXT_PUBLIC_FLAG_DARK_MODE=true` (read only in `frontend/lib/flags.ts`, listed in `frontend/.env.example`). With it off nothing renders differently. With it on, the site follows the system (`prefers-color-scheme`); there is no toggle, since this is a developer flag. An inline script in `app/layout.tsx` sets `data-theme` on `<html>` before the first paint and follows system changes. To check dark without changing your OS, emulate the colour scheme in DevTools (Rendering → `prefers-color-scheme: dark`).
+
+Components adapt through the tokens: `[data-theme="dark"]` in `globals.css` redefines them, so no `dark:` classes. Two tokens exist for this and are white in light mode: `surface` (cards, inputs, menus: use it instead of `bg-white`) and `on-ink` (text on an `ink` fill: use it instead of `text-white` there). `bg-white` stays only for real sheets of paper (resume thumbnails, the PDF pages). A part that must keep its light look in dark mode (the lens, the closing ink panel, the scrim on the auth photo) carries `data-theme="light"`, which puts the light tokens back for its subtree.
+
+| Token | Light | Dark | Note |
+|---|---|---|---|
+| `paper` | `#F4F0EA` | `#0E1218` | Navy-black ground, from `ink` |
+| `ink` | `#161B22` | `#EEE8DF` | Paper-toned text; an `ink` fill becomes a light pill |
+| `mist` | `#E9E3D9` | `#1A2029` | Raised a step |
+| `surface` | `#FFFFFF` | `#232A34` | Raised two steps |
+| `on-ink` | `#FFFFFF` | `#0E1218` | Text on `ink` |
+| `accent` | `#4338F5` | `#625AFF` | Lifted for 3:1 on the ground; white on it 4.74 : 1 |
+| `accent-deep` | `#271BF4` | same | White on it 8.2 : 1 |
+| `accent-text` | `#180BEA` | `#A9A3FF` | Also the focus ring |
+| `error` / `error-text` | `#C2362B` / `#9A1F1A` | `#D0443A` / `#FF9C92` | |
+| `warning` / `warning-text` | `#B26A00` / `#7A4700` | same / `#F2BC63` | |
+| `success` / `success-text` | `#1E7B52` / `#135C3C` | `#228457` / `#6FD3A2` | |
+
+The ocean keeps its light shades, glass drops its tint to white 8% (`--glass-tint`), shadows stay navy. Checked pairs, all passing: `ink` on paper / mist / surface 15.4 / 13.4 / 11.9; `ink/60` on them 6.1 / 5.7 / 5.3; `accent-text` 8.4 / 7.3 / 6.5; `accent` (large text, UI) 4.0 / 3.5 / 3.1; the `-text` shades at least 7.2 on any surface and 5.7 on their `/15` and `/20` tints; status bases at least 3.0 on any surface; white on `error` 4.60 and `success` 4.66; `on-ink` on `ink` 15.4.
+
 ### Proportions
 
 ```mermaid
@@ -160,6 +182,7 @@ Rules:
 - Headings are **sentence case**. No all-caps labels, no tracked-out eyebrows.
 - Do **not** colour or italicise a single word in a headline. The headline is set in one colour.
 - Keep lines under ~75 characters: `max-w-[34rem]` for lead paragraphs, `max-w-xl` for section intros.
+- **No one-word lines.** A heading or paragraph must never wrap onto a line holding a single word. `globals.css` sets `text-wrap: balance` on headings and `pretty` on text; don't override it. When a heading wraps, the shorter phrase goes on top: if balance leaves the top line longer, break it by hand at a phrase boundary ("How to prepare / for a tech interview"), never mid-phrase.
 
 ---
 
@@ -325,7 +348,7 @@ stateDiagram-v2
   Expanded --> Compact: past 160 px and 32 px further down
   Compact --> Expanded: 120 px back up, or near the top
   note right of Compact
-    mark only, 3 links, Start free
+    mark only, 4 links, Start free
     glass tint bg-paper/75
     300 ms ease-out
   end note
@@ -340,9 +363,9 @@ The hysteresis (32 px down, 120 px up) is deliberate: small trackpad flicks neve
 | Variant | When | Classes |
 |---|---|---|
 | **Primary** | The one action per section ("Build my resume") | `btn` + `bg-accent-deep text-white shadow-[0_8px_24px_-8px_color-mix(in_srgb,var(--color-accent)_70%,transparent),inset_0_1px_0_rgb(255_255_255/0.25)] hover:bg-[color-mix(in_oklab,var(--color-accent)_45%,var(--color-accent-deep))]` |
-| **Glass** | Secondary action on paper or colour | `glass` + `btn` + `text-ink hover:bg-white/40` |
+| **Glass** | Secondary action on paper or colour | `glass` + `btn` + `text-ink hover:bg-surface/40` |
 | **Dark glass** | Secondary action on `ink` | `glass glass-dark` + `btn` + `text-white hover:bg-white/15` |
-| **Ink** | Compact actions in chrome ("Start free" in the nav) | `rounded-full bg-ink px-4 py-2 font-medium text-white hover:bg-ink/85` |
+| **Ink** | Compact actions in chrome ("Start free" in the nav) | `rounded-full bg-ink px-4 py-2 font-medium text-on-ink hover:bg-ink/85` |
 
 Base: `btn = "inline-flex items-center justify-center rounded-full px-6 py-3.5 text-[15px] font-medium transition active:scale-[0.97]"`. Labels are verbs that say what happens. No arrows appended.
 
@@ -370,10 +393,10 @@ Numbering (1, 2, 3) is only for real sequences.
 
 ### Chips and badges
 
-- Skill chip on the accent band: `rounded-full bg-ink px-3 py-1 text-[13px] font-medium text-white`
+- Skill chip on the accent band: `rounded-full bg-ink px-3 py-1.5 text-xs text-on-ink`
 - Keyword highlight in text: `<mark class="rounded bg-accent/15 px-1 text-accent-text">`
 - Status badge ("Selected", "New"): `rounded-full bg-accent-deep px-2.5 py-0.5 text-xs text-white`
-- Filter tabs: a `glass rounded-full p-1` track; active tab `bg-ink text-white`, others `text-ink/70 hover:bg-white/50`
+- Filter tabs: a `glass rounded-full p-1` track; active tab `bg-ink text-on-ink`, others `text-ink/70 hover:bg-surface hover:text-ink`
 
 ### Hero lens (`lens.tsx`)
 

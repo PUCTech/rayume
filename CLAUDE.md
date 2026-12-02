@@ -13,9 +13,10 @@ This file loads at the start of every session, including after `/clear`. Before 
 | Task | Read first |
 |------|------------|
 | Anything | `docs/PROJECT.md` (scope, stack, current state) |
-| Backend feature | `docs/database/README.md` → `docs/backend/endpoints/<resource>.md` → `docs/backend/architecture/` |
+| Backend feature | `docs/database/README.md` → `docs/backend/endpoints/<resource>.md` → `docs/backend/architecture/` → `docs/backend/rules.md` |
 | A page or UI | `docs/design/README.md` |
 | LaTeX rendering, AI calls, auth, uploads | `docs/security/README.md` (+ `docs/backend/architecture/render-worker.md` for rendering) |
+| Writing a guide or blog post | `docs/resources/README.md` |
 | Resuming work | newest `docs/sessions/YYYY-MM-DD-HHMM/README.md` |
 
 ---
@@ -33,10 +34,10 @@ This file loads at the start of every session, including after `/clear`. Before 
 - **Stack:** `backend/` uses Python ≥3.14, FastAPI, SQLAlchemy 2, Alembic, psycopg 3, uv and pytest. `frontend/` uses Next.js 16 App Router, React 19, TS, Tailwind 4 and Geist, with no test runner. `frontend/resumes/` holds the LaTeX sample sources (Tectonic). Dev ports: Next on `:3000`, API on `:8000`.
 - **Workflow:** `main` is protected (PR + 1 approval, merge commits only, no force push).
 - **Current state:**
-  - Frontend built: landing, `/templates`, auth forms (not wired), `/legal`, `/resumes` home, the `/resumes/[id]` editor (writes on the real PDF, chat panel, Code mode).
-  - Everything signed-in is a localStorage demo.
-  - Backend built: `/health`, `GET /templates`, `GET /templates/{slug}`, all models, `seed.py`. Alembic migrations (baseline `initial schema`).
-  - **Next:** JWT auth plus the `/experiences` and `/resumes` routes.
+  - Frontend built: landing, `/templates`, auth forms (wired to the API), `/legal`, `/resumes` home, the `/resumes/[id]` editor (writes on the real PDF, chat panel, Code mode).
+  - Everything signed-in past the account menu is a localStorage demo.
+  - Backend built: `/health`, templates, JWT auth (email, GitHub, Google), `/me`, `/users/{username}`, renders, all models, `seed.py`. Alembic migrations (baseline `initial schema`).
+  - **Next:** `PATCH /me` behind Personal information, then the `/experiences` and `/resumes` routes.
 
 ### Database (`docs/database/README.md`, accepted)
 
@@ -66,9 +67,15 @@ This file loads at the start of every session, including after `/clear`. Before 
 - **Errors:** `{"detail": ...}`, using 400, 401, 404, 409, 413, 422, 429 and 502.
 - **Known schema gap:** add `resume_renders.template_id` before building the gallery previews.
 
+### Backend rules (`docs/backend/rules.md`, current)
+
+- A route PR is done only when the code, its tests, its endpoint doc and its Postman request agree.
+- **Every route has a request** in `postman/collections/Rayume API/<Resource>/<Verb noun>.request.yaml`: the ones you add or change, and any you find missing, even if someone else added them. Never hand-edit the generated `FastAPI` collection or `postman/specs/`.
+- Run `uv run pytest -q` before pushing; say which tests need Postgres instead of skipping them.
+
 ### Backend architecture (`docs/backend/README.md`, `docs/backend/architecture/`)
 
-- **Layout:** `src/backend/` holds `main.py` (app, CORS, routers), `routers/<resource>.py` (one `APIRouter` each, mirroring the endpoint docs), `db.py` (settings, engine, `Base`, `get_db`), `models.py` (tables) and `schemas.py` (Pydantic shapes for jsonb columns and HTTP bodies). Imports only go downward.
+- **Layout:** `src/backend/` holds `main.py` (app, CORS, routers), `routers/<resource>.py` (one `APIRouter` each, mirroring the endpoint docs), `config.py` (settings), `db.py` (engine, `Base`, `get_db`), `models.py` (tables), `schemas.py` (Pydantic shapes for jsonb columns and HTTP bodies), auth helpers (`security.py`, `auth_session.py`, `dependencies.py`) and the render pipeline (`dispatcher.py`, `compile_client.py`, `latex.py`, `signing.py`, `storage.py`). Imports only go downward.
 - **Run:**
   ```
   docker compose up -d --wait
@@ -81,10 +88,10 @@ This file loads at the start of every session, including after `/clear`. Before 
   - Use `text("lower(username)")` for expression indexes, not `func.lower`.
   - Schema changes go through an Alembic migration (`uv run alembic revision --autogenerate`, then read it) committed with the model change. Never edit a migration that is in `main`.
   - When adding a column, update `docs/database/README.md` in the same PR.
-- **Render worker** (design only, not built):
-  - In production, LaTeX compiles in a Fly.io sandbox (`gru`) that holds no secrets and has no egress. Each compile runs in a `bwrap` jail with `tectonic --untrusted -C` and prlimits.
-  - `/api/render` forwards to it for live preview (~0.3 s per keystroke).
-  - A dispatcher with DB access claims queued renders, calls the sandbox and uploads the files.
+- **Render worker** (worker and dispatcher built; production preview forwarding not built):
+  - LaTeX compiles in `latex-worker/`, a sandbox that holds no secrets and has no egress. Each compile runs in a `bwrap` jail with `tectonic --untrusted -C` and prlimits.
+  - `/api/render` should forward to it for live preview (~0.3 s per keystroke); not built yet.
+  - The dispatcher (`python -m backend.dispatcher`, DB access) claims queued renders, calls the worker and stores the PDFs behind signed `/files/{token}` URLs.
   - Today `/api/render` is **dev-only** (404 outside `next dev`) and must never be deployed as is.
 
 ### Design system (`docs/design/README.md`, accepted)
@@ -114,7 +121,7 @@ This file loads at the start of every session, including after `/clear`. Before 
 
 - **LaTeX injection:**
   - Every string reaches a template through one `tex_escape`: `tex.ts` in the frontend and `tex_escape` in the backend. Never concatenate user text into TeX.
-  - Links are http(s)/mailto only and percent-encoded for `\href`.
+  - The API stores http(s) links only; `href` in both escapers allows http(s), mailto and tel, percent-encoded for `\href`.
   - The sandbox is the backstop. Compile logs are never returned.
 - **Prompt injection** (job postings are untrusted, and so is model output):
   - Facts (employer, dates, contacts, links) are copied from the DB, not the model. Reject unknown `experience_ids`.

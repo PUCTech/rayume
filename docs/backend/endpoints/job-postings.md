@@ -17,7 +17,7 @@ Table: `job_postings`. Jobs captured by the browser extension or pasted in the a
 }
 ```
 
-`keywords` is AI output, not user-editable.
+`keywords` is AI output, not user-editable: at most 30 strings of at most 40 characters each ([security](../../security/README.md), prompt injection).
 
 ### GET /job-postings
 
@@ -53,7 +53,7 @@ Saving the same `url` twice creates two rows (no unique constraint in the schema
 | `url` | string \| null | optional |
 | `description` | string | optional; when it changes, `keywords` are re-extracted |
 
-- `200` JobPosting. `404`, `422`, `502` (on AI failure nothing is changed).
+- `200` JobPosting. `404`, `422`, `429`, `502` (on AI failure nothing is changed). `429` and `502` only when `description` changes.
 
 Existing resumes keep the content they were tailored with; only new generations see the edit.
 

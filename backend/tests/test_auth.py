@@ -1,0 +1,324 @@
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import func, select, update
+from sqlalchemy.orm import Session
+
+from backend.config import Settings, settings
+from backend.db import engine, get_db
+from backend.main import app
+from backend.models import Log, RefreshToken, User
+from backend.security import decode_access_token
+
+from types import SimpleNamespace
+from urllib.parse import parse_qs, urlsplit
+
+import httpx
+
+from backend.routers import auth
+
+EMAIL = "zz-auth@example.com"
+PASSWORD = "hunter2hunter2"
+
+
+@pytest.fixture
+def db():
+    # everything runs in one transaction that's rolled back; the routes' commits only release savepoints
+    with engine.connect() as conn, conn.begin() as trans:
+        db = Session(bind=conn, join_transaction_mode="create_savepoint")
+        app.dependency_overrides[get_db] = lambda: db
+        yield db
+        app.dependency_overrides.clear()
+        trans.rollback()
+
+
+@pytest.fixture
+def client(db):
+    # https, or the client won't keep the Secure refresh cookie; a real IP, since logs.ip is inet
+    return TestClient(app, base_url="https://testserver", client=("127.0.0.1", 50000))
+
+
+def register(client, **overrides):
+    body = {"email": EMAIL, "password": PASSWORD, "username": "zz_auth", "name": "Zz Auth"} | overrides
+    return client.post("/auth/register", json=body)
+
+
+def login(client, email=EMAIL, password=PASSWORD):
+    return client.post("/auth/login", json={"email": email, "password": password})
+
+
+def refresh(client, token):
+    client.cookies.clear()  # send exactly this token, not whatever the jar holds
+    return client.post("/auth/refresh", headers={"Cookie": f"refresh_token={token}"})
+
+
+def events(db, event):
+    # now() is when the test's transaction began, so rows a dev database already holds don't count
+    return db.scalars(select(Log).where(Log.event == event, Log.created_at >= func.now())).all()
+
+
+def cleared(res):
+    return 'refresh_token=""' in res.headers["set-cookie"] and "Max-Age=0" in res.headers["set-cookie"]
+
+
+def test_register_logs_in_and_lowercases(client, db):
+    res = register(client, email="ZZ-Auth@Example.com", username="Zz_Auth")
+    assert res.status_code == 201
+    body = res.json()
+    assert body["token_type"] == "bearer"
+    assert body["user"]["username"] == "zz_auth"
+    assert decode_access_token(body["access_token"])["sub"] == body["user"]["public_id"]
+    assert db.scalar(select(User.email).where(User.username == "zz_auth")) == EMAIL
+    assert res.cookies["refresh_token"]
+    assert len(events(db, "auth.login")) == 1
+
+
+def test_register_rejects_taken_email_and_username(client):
+    assert register(client).status_code == 201
+    assert register(client, username="zz_other").json() == {"detail": "email_taken"}
+    res = register(client, email="zz-other@example.com", username="ZZ_AUTH")
+    assert res.status_code == 409
+    assert res.json() == {"detail": "username_taken"}
+
+
+def test_register_validates_body(client):
+    assert register(client, password="short").status_code == 422
+    assert register(client, username="no spaces").status_code == 422
+
+
+def test_login_sets_refresh_cookie(client, db):
+    register(client)
+    res = login(client, email=EMAIL.upper())
+    assert res.status_code == 200
+    cookie = res.headers["set-cookie"]
+    for attr in ("HttpOnly", "Secure", "Path=/auth", "SameSite=lax"):
+        assert attr in cookie
+    assert len(events(db, "auth.login")) == 2  # register + login
+
+
+@pytest.mark.parametrize("email, password", [(EMAIL, "wrong-password"), ("zz-nobody@example.com", PASSWORD)])
+def test_login_failures_look_the_same(client, db, email, password):
+    register(client)
+    res = login(client, email, password)
+    assert res.status_code == 401
+    assert res.json() == {"detail": "invalid_credentials"}
+    assert "set-cookie" not in res.headers
+    [log] = events(db, "auth.login_failed")
+    assert (log.user_id is None) == (email != EMAIL)
+
+
+def test_login_rejects_disabled_user(client, db):
+    register(client)
+    db.execute(update(User).where(User.email == EMAIL).values(disabled_at=datetime.now(timezone.utc)))
+    assert login(client).status_code == 401
+
+
+def test_refresh_rotates_the_token(client, db):
+    r1 = register(client).cookies["refresh_token"]
+    res = refresh(client, r1)
+    assert res.status_code == 200
+    r2 = res.cookies["refresh_token"]
+    assert r2 != r1
+    assert refresh(client, r2).status_code == 200
+    # the whole chain is one family with one deadline
+    tokens = db.scalars(select(RefreshToken).where(RefreshToken.created_at >= func.now())).all()
+    assert len({t.family_id for t in tokens}) == 1
+    assert len({t.expires_at for t in tokens}) == 1
+
+
+def test_reusing_a_rotated_token_revokes_the_family(client, db):
+    r1 = register(client).cookies["refresh_token"]
+    r2 = refresh(client, r1).cookies["refresh_token"]
+    res = refresh(client, r1)
+    assert res.status_code == 401
+    assert cleared(res)
+    assert len(events(db, "auth.refresh_reuse_detected")) == 1
+    assert refresh(client, r2).status_code == 401  # the legit holder is logged out too
+
+
+def test_refresh_rejects_missing_unknown_and_expired(client, db):
+    client.cookies.clear()
+    assert client.post("/auth/refresh").status_code == 401
+    assert cleared(refresh(client, "not-a-real-token"))
+
+    r1 = register(client).cookies["refresh_token"]
+    db.execute(update(RefreshToken).values(expires_at=datetime.now(timezone.utc) - timedelta(seconds=1)))
+    assert refresh(client, r1).status_code == 401
+
+
+def test_refresh_rejects_disabled_user(client, db):
+    r1 = register(client).cookies["refresh_token"]
+    db.execute(update(User).where(User.email == EMAIL).values(disabled_at=datetime.now(timezone.utc)))
+    assert refresh(client, r1).status_code == 401
+
+
+def test_logout_revokes_only_its_family(client, db):
+    r1 = register(client).cookies["refresh_token"]
+    other_device = login(client).cookies["refresh_token"]
+    client.cookies.clear()
+    res = client.post("/auth/logout", headers={"Cookie": f"refresh_token={r1}"})
+    assert res.status_code == 204
+    assert cleared(res)
+    assert len(events(db, "auth.logout")) == 1
+    assert refresh(client, r1).status_code == 401
+    assert refresh(client, other_device).status_code == 200
+
+
+def test_logout_without_cookie_is_204(client):
+    client.cookies.clear()
+    assert client.post("/auth/logout").status_code == 204
+
+
+# a documentation IP (RFC 5737), so rows a dev database already holds for 127.0.0.1 don't count
+LIMITED_IP = "203.0.113.7"
+
+
+def past(db, event, n, ago=timedelta(0)):
+    db.add_all(Log(level="info", event=event, ip=LIMITED_IP, created_at=datetime.now(timezone.utc) - ago) for _ in range(n))
+    db.flush()
+
+
+@pytest.fixture
+def limited(db):
+    return TestClient(app, base_url="https://testserver", client=(LIMITED_IP, 50000))
+
+
+def test_login_is_limited_after_ten_failures(limited, db):
+    assert register(limited).status_code == 201
+    past(db, "auth.login_failed", 9)
+    assert login(limited, password="wrong-password").status_code == 401
+    res = login(limited)  # the right password doesn't get past the limit
+    assert res.status_code == 429
+    assert res.json() == {"detail": "rate_limited"}
+    assert res.headers["retry-after"] == "900"
+
+
+def test_login_limit_forgets_old_failures(limited, db):
+    assert register(limited).status_code == 201
+    past(db, "auth.login_failed", 10, ago=timedelta(minutes=16))
+    assert login(limited).status_code == 200
+
+
+def test_limits_can_be_switched_off_for_local_use(limited, db, monkeypatch):
+    monkeypatch.setattr(settings, "rate_limits_enabled", False)
+    past(db, "auth.login", 5)
+    past(db, "auth.login_failed", 10)
+    assert register(limited).status_code == 201
+    assert login(limited).status_code == 200
+
+
+def test_limits_are_on_by_default():
+    assert Settings.model_fields["rate_limits_enabled"].default is True
+
+
+def test_register_is_limited_after_five_accounts(limited, db):
+    for i in range(5):
+        assert register(limited, email=f"zz-{i}@example.com", username=f"zz_{i}").status_code == 201
+    res = register(limited)
+    assert res.status_code == 429
+    assert res.headers["retry-after"] == "3600"
+
+
+@pytest.mark.parametrize("provider", ["github", "google"])
+def test_oauth_callback_creates_rayume_session(client, monkeypatch, provider):
+    monkeypatch.setattr(auth.settings, f"{provider}_client_id", "test-client")
+    monkeypatch.setattr(auth.settings, f"{provider}_client_secret", "test-secret")
+    monkeypatch.setattr(auth.settings, "frontend_url", "http://localhost:3000")
+
+    def fake_provider(request):
+        if request.url.path in ("/login/oauth/access_token", "/token"):
+            form = parse_qs(request.content.decode())
+            assert form["code"] == ["test-code"]
+            assert form["code_verifier"][0]
+            return httpx.Response(200, json={"access_token": "test-github-token"})
+
+        assert request.headers["Authorization"] == "Bearer test-github-token"
+        if provider == "google":
+            assert request.url.path == "/v1/userinfo"
+            return httpx.Response(200, json={"sub": "zz-google-sub", "email": "zz-google@example.com",
+                                             "email_verified": True})
+        if request.url.path == "/user":
+            return httpx.Response(200, json={"id": 987654321, "login": "zz-oauth"})
+
+        assert request.url.path == "/user/emails"
+        return httpx.Response(200, json=[
+            {"email": "zz-oauth@example.com", "primary": True, "verified": True}
+        ])
+
+    transport = httpx.MockTransport(fake_provider)
+    monkeypatch.setattr(auth, "httpx", SimpleNamespace(
+        Client=lambda **kwargs: httpx.Client(transport=transport, **kwargs),
+        HTTPError=httpx.HTTPError,
+    ))
+
+    start = client.get(f"/auth/{provider}", params={"redirect_to": "/resumes"},
+                       follow_redirects=False)
+    assert start.status_code == 302
+    state = parse_qs(urlsplit(start.headers["location"]).query)["state"][0]
+
+    callback = client.get(f"/auth/{provider}/callback",
+                          params={"code": "test-code", "state": state},
+                          follow_redirects=False)
+    assert callback.status_code == 302
+    assert callback.headers["location"] == "http://localhost:3000/resumes"
+    assert callback.cookies.get("refresh_token")
+
+    refresh = client.post("/auth/refresh")
+    assert refresh.status_code == 200
+    assert refresh.json()["user"][f"{provider}_connected"]
+
+@pytest.mark.parametrize("provider", ["github", "google"])
+def test_oauth_link_requires_existing_account_and_creates_session(client, db, monkeypatch, provider):
+    email = f"zz-{provider}-link@example.com"
+    registered = register(client, email=email, username=f"zz_{provider}_link")
+    assert registered.status_code == 201
+    account = registered.json()
+    monkeypatch.setattr(auth.settings, f"{provider}_client_id", "client")
+    monkeypatch.setattr(auth.settings, f"{provider}_client_secret", "secret")
+    replies = {
+        "/token": {"access_token": "token"},
+        "/login/oauth/access_token": {"access_token": "token"},
+        "/user": {"id": 12345, "login": "zz-oauth"},
+        "/user/emails": [{"email": email, "primary": True, "verified": True}],
+        "/v1/userinfo": {"sub": "12345", "email": email, "email_verified": True},
+    }
+
+    def provider_response(request):
+        if request.method == "GET":
+            assert request.headers["Authorization"] == "Bearer token"
+        return httpx.Response(200, json=replies[request.url.path])
+
+    transport = httpx.MockTransport(provider_response)
+    monkeypatch.setattr(auth, "httpx", SimpleNamespace(
+        Client=lambda **kw: httpx.Client(transport=transport, **kw), HTTPError=httpx.HTTPError,
+    ))
+    start = f"/auth/{provider}"
+    def finish(url):
+        state = parse_qs(urlsplit(url).query)["state"][0]
+        return client.get(start + "/callback", params={"code": "code", "state": state}, follow_redirects=False)
+
+    result = finish(client.get(start, follow_redirects=False).headers["location"])
+    assert "error=account_link_required" in result.headers["location"]
+    assert "refresh_token" not in result.cookies
+    client.get(start, follow_redirects=False)
+    denied = client.get(start + "/callback", params={"code": "unused", "state": "wrong"}, follow_redirects=False)
+    assert denied.headers["location"].endswith("/login?error=oauth_failed")
+    assert "refresh_token" not in denied.cookies
+    assert client.post(start + "/link").status_code == 401
+    linked = client.post(start + "/link", headers={"Authorization": "Bearer " + account["access_token"]})
+    assert finish(linked.json()["url"]).cookies.get("refresh_token")
+    returning = finish(client.get(start, follow_redirects=False).headers["location"])
+    assert returning.cookies.get("refresh_token")
+    refreshed = client.post("/auth/refresh").json()["user"]
+    assert refreshed["public_id"] == account["user"]["public_id"]
+    assert refreshed[f"{provider}_connected"]
+
+    # A different identity with the same verified email cannot replace this link.
+    replies["/user"]["id"] = 67890
+    replies["/v1/userinfo"]["sub"] = "67890"
+    conflict = finish(client.get(start, follow_redirects=False).headers["location"])
+    assert conflict.headers["location"].endswith("/login?error=oauth_failed")
+    assert "refresh_token" not in conflict.cookies
+    user = db.scalar(select(User).where(User.email == email))
+    assert getattr(user, f"{provider}_id") == "12345"

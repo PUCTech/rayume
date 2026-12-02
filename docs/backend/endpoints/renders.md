@@ -87,8 +87,38 @@ Gallery: the frontend calls `POST .../renders/preview?template=<slug>` once per 
 Same params. Returns the latest render for the input.
 
 - `200` Render.
-- `404` nothing was queued for this input yet (or unknown resume/version/template).
+- `400` `template` sent with `kind = pdf`.
+- `404` nothing was queued for this input yet (or unknown resume/version/template, or an unknown `kind`).
 
-## Schema gap
+## Identity of a render
 
-A row only knows `resume_id` (a version), `kind` and `content_hash`. For a gallery preview with **another** template, the worker can't tell which template to compile, and `GET` can't find the row without recomputing the hash. Add `resume_renders.template_id` (FK, `on delete cascade`) to the schema before building the gallery.
+A render is addressed by **resume version + kind + template + content**. The row stores `resume_id` (the version's row), `kind`, `template_id` (the template it compiles with) and `content_hash`. The hash is the sha256 of the canonical JSON `[content, template source]`, so the same input always finds the same row, and a changed template source or version content starts a new render. `GET` recomputes the hash and looks the row up; nothing is stored in the URL.
+
+## Implementation status
+
+Built: both routes; the queue cap; the dispatcher ([architecture: The dispatcher](../architecture/render-worker.md#the-dispatcher)) that compiles queued rows; the local-disk storage; signed URLs with `GET /files/{token}`. Code: [`routers/renders.py`](../../../backend/src/backend/routers/renders.py), [`routers/files.py`](../../../backend/src/backend/routers/files.py), [`dispatcher.py`](../../../backend/src/backend/dispatcher.py), [`signing.py`](../../../backend/src/backend/signing.py). The bearer check is [`dependencies.py`](../../../backend/src/backend/dependencies.py).
+
+## Signed URLs
+
+`url` is set only when `status = ok`: `API_PUBLIC_URL/files/<token>`, valid for `FILE_URL_TTL_SECONDS` (300 s by default). The token is `<render id>.<expires unix time>.<HMAC-SHA256 hex>`, signed with `FILE_URL_SECRET`. The route:
+
+### GET /files/{token}
+
+No bearer token: the signature is the authorization.
+
+- `200` `application/pdf` with `Cache-Control: private, no-store`.
+- `404` `file_not_found` for everything else: a forged, tampered or expired token, a render that isn't `ok`, a missing file. A caller can't tell which.
+
+The token carries the render's id, never its storage key, so a leaked URL shows only its own file, and only until it expires.
+
+## Failures
+
+When a compile fails, `status = failed` and `error` starts with one short message for the user (the first line, which is all the API returns). The worker's lines and the status code follow in the database only. The list of messages is in [the dispatcher's table](../architecture/render-worker.md#the-dispatcher). A failed render is retried by a new `POST`, which resets it to `queued`.
+
+Rules:
+
+- `error` in the response is the **first line** of the stored error, capped at 200 characters. The stored value may hold more (the database doc says so); the API never returns the rest, nor `file_url`.
+- The queue cap counts a user's rows with `status = queued`. It is `RENDER_QUEUE_LIMIT_PER_USER` (default 10, see [`configuration.md`](configuration.md)). Identical input never counts, since it doesn't queue anything.
+- A `POST` that finds the same input `queued`, `running` or `ok` returns `200` and changes nothing. A `failed` row is reset to `queued` (its `error` cleared) and returns `202`.
+- Two identical `POST`s at once: one inserts, the other gets the unique-key conflict and returns the row that won, as `200`.
+- Errors are `{"detail": "<code>"}`: `render_kind_not_found`, `template_only_for_preview`, `resume_not_found`, `template_not_found`, `render_not_found`, `render_queue_full`, and `invalid_token` for 401.

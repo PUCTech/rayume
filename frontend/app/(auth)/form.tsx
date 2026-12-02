@@ -1,12 +1,14 @@
 "use client";
 
-import { useId, useRef, useState, useSyncExternalStore, type ChangeEvent, type ComponentProps, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ChangeEvent, type ComponentProps, type FormEvent } from "react";
 import { GeistSerifRegular } from "geist/font/serif/regular";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ApiError, currentUser, link, login, register, signInUrl, type Provider } from "@/lib/auth";
 
 // 16px on phones, or iOS Safari zooms the page when an input takes focus
 export const input =
-  "mt-1.5 w-full rounded-2xl bg-white px-4 py-3 text-base ring-1 ring-ink/10 transition placeholder:text-ink/40 hover:ring-ink/20 focus:outline-none focus:ring-2 focus:ring-accent-text sm:text-[15px] aria-invalid:ring-2 aria-invalid:ring-error aria-invalid:focus:ring-error-text aria-invalid:duration-400 aria-invalid:animate-shake motion-reduce:animate-none";
+  "mt-1.5 w-full rounded-2xl bg-surface px-4 py-3 text-base ring-1 ring-ink/10 transition placeholder:text-ink/40 hover:ring-ink/20 focus:outline-none focus:ring-2 focus:ring-accent-text sm:text-[15px] aria-invalid:ring-2 aria-invalid:ring-error aria-invalid:focus:ring-error-text aria-invalid:duration-400 aria-invalid:animate-shake motion-reduce:animate-none";
 
 // a field's message, under it; the jobs page's save dialog uses it too
 export function FieldError({ id, children }: { id: string; children: string }) {
@@ -59,7 +61,14 @@ function useErrors() {
     const { name } = e.target as HTMLInputElement;
     if (errors[name]) setErrors((o) => ({ ...o, [name]: "" }));
   };
-  return { errors, check, clear };
+  return { errors, setErrors, check, clear };
+}
+
+// what went wrong when the API couldn't say anything more specific about the fields
+function failure(e: unknown) {
+  if (!(e instanceof ApiError) || e.status === 0) return "We couldn't reach Rayume. Check your connection and try again.";
+  if (e.status === 429) return "Too many tries from here. Wait a few minutes and try again.";
+  return "Something broke on our side. Try again in a moment.";
 }
 
 // GitHub from Simple Icons (CC0); Google's four-colour G, as its sign-in branding asks
@@ -83,25 +92,26 @@ function Google() {
 }
 
 const provider =
-  "flex w-full items-center justify-center gap-2.5 rounded-full bg-white px-5 py-3 text-[15px] font-medium ring-1 ring-ink/10 transition hover:ring-ink/25 active:scale-[0.98]";
+  "flex w-full items-center justify-center gap-2.5 rounded-full bg-surface px-5 py-3 text-[15px] font-medium ring-1 ring-ink/10 transition hover:ring-ink/25 active:scale-[0.98]";
 
 const submit =
   "inline-flex w-full items-center justify-center rounded-full bg-accent-deep px-6 py-3.5 text-[15px] font-medium text-white shadow-[0_8px_24px_-8px_color-mix(in_srgb,var(--color-accent)_70%,transparent),inset_0_1px_0_rgb(255_255_255/0.25)] transition hover:bg-[color-mix(in_oklab,var(--color-accent)_45%,var(--color-accent-deep))] active:scale-[0.97]";
 
 const serif = GeistSerifRegular.className;
 
-function Providers() {
+// plain links: the API redirects to the provider and back, then sets the refresh cookie (docs/backend/endpoints/auth.md#oauth-github-google)
+function Providers({ redirectTo = "/resumes" }: { redirectTo?: string }) {
   return (
     <>
       <div className="mt-6 grid gap-3 lg:mt-8">
-        <button type="button" className={provider}>
+        <a href={signInUrl("github", redirectTo)} className={provider}>
           <GitHub />
           Continue with GitHub
-        </button>
-        <button type="button" className={provider}>
+        </a>
+        <a href={signInUrl("google", redirectTo)} className={provider}>
           <Google />
           Continue with Google
-        </button>
+        </a>
       </div>
       <div className="mt-5 flex items-center gap-4 text-xs text-ink/45 lg:mt-7">
         <span className="h-px flex-1 bg-ink/10" />
@@ -112,9 +122,7 @@ function Providers() {
   );
 }
 
-// Fields from docs/backend/endpoints/auth.md.
-// shortcut: nothing is sent until the API has /auth, so submitting does nothing yet. Wire the forms to
-// POST /auth/login and /auth/register and the provider buttons to GET /auth/{github,google} then.
+// Fields from docs/backend/endpoints/auth.md: login and signup post to /auth/login and /auth/register.
 // The email typed on login, carried to signup when someone switches over. It lives in this module, so
 // it survives the client-side move between the two pages and not a reload; it never goes in the URL.
 // Only the browser writes it (in onChange), so the copy on the server stays empty. Signup subscribes
@@ -130,25 +138,64 @@ const subscribeEmail = (l: () => void) => {
   return () => emailListeners.delete(l);
 };
 
-export function LoginForm() {
+const names: Record<Provider, string> = { github: "GitHub", google: "Google" };
+
+// The API sends the browser back here with ?error=oauth_failed (bad state, cancelled, disabled user, or a
+// provider account already on someone else), or with ?error=account_link_required when the provider's email
+// already has an account: then `linking` is that provider. Signing in to that account, by email or another
+// provider (which returns here), connects it and goes on to redirectTo.
+export function LoginForm({ oauthFailed, linking, redirectTo }: { oauthFailed?: boolean; linking?: Provider; redirectTo: string }) {
   const { errors, check, clear } = useErrors();
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(oauthFailed ? "That sign-in didn't go through. Try again, or use your email." : "");
+  const back = linking && `/login?${new URLSearchParams({ error: "account_link_required", provider: linking, redirect_to: redirectTo })}`;
+
+  // already signed in to the account (or just back from signing in with the other provider): connect now
+  useEffect(() => {
+    if (!linking) return;
+    currentUser()
+      .then((user) => user && link(linking, redirectTo))
+      .catch((e) => setError(failure(e)));
+  }, [linking, redirectTo]);
+
+  const signIn = async (form: HTMLFormElement) => {
+    const { email, password } = form.elements as unknown as Record<string, HTMLInputElement>;
+    setBusy(true);
+    setError("");
+    try {
+      await login(email.value, password.value);
+      if (linking) await link(linking, redirectTo);
+      else router.push(redirectTo);
+    } catch (e) {
+      setError(e instanceof ApiError && e.status === 401 ? "That email and password don't match an account." : failure(e));
+      setBusy(false);
+    }
+  };
+
   return (
     <>
-      <Providers />
+      {linking && (
+        <p role="status" className="mt-6 rounded-2xl bg-accent/10 px-4 py-3 text-sm text-accent-text">
+          You already have an account with this email. Sign in to it and we&apos;ll connect {names[linking]}.
+        </p>
+      )}
+      <Providers redirectTo={back} />
       {/* preventDefault keeps the browser from submitting by GET, which would put the password in the URL */}
       <form
         noValidate
         onInput={clear}
         onSubmit={(e) => {
           e.preventDefault();
-          check(e.currentTarget);
+          if (check(e.currentTarget)) signIn(e.currentTarget);
         }}
         className="mt-5 grid gap-4 lg:mt-7"
       >
         <Field label="Email" name="email" type="email" autoComplete="email" placeholder="you@example.com" data-message="Enter an email like you@example.com." error={errors.email} onChange={(e) => setLoginEmail(e.target.value)} />
         <Field label="Password" name="password" type="password" autoComplete="current-password" maxLength={128} data-message="Enter your password." error={errors.password} />
-        <button type="submit" className={`${submit} mt-2`}>
-          Sign in
+        {error && <FieldError id="login-error">{error}</FieldError>}
+        <button type="submit" disabled={busy} className={`${submit} mt-2 disabled:opacity-70`}>
+          {busy ? "Signing in…" : "Sign in"}
         </button>
       </form>
       <p className="mt-6 text-sm text-ink/65">
@@ -172,7 +219,10 @@ export function SignupForm() {
   const [step, setStep] = useState(0);
   const [back, setBack] = useState(false);
   const [v, setV] = useState<Values>({ username: "", password: "", confirm: "", name: "" });
-  const { errors, check, clear } = useErrors();
+  const { errors, setErrors, check, clear } = useErrors();
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   const [confirm, setConfirm] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const reveal = () => {
@@ -189,6 +239,23 @@ export function SignupForm() {
   const go = (n: number) => {
     setBack(n < step);
     setStep(n);
+  };
+  // The last step creates the account. A taken email or username sends the person back to step one, its
+  // field marked; anything else stays on this step with a message over the button.
+  const create = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      await register({ email: ownEmail ?? fromLogin, password: v.password, username: v.username, name: v.name });
+      router.push("/resumes");
+    } catch (e) {
+      setBusy(false);
+      const detail = e instanceof ApiError && e.status === 409 && e.detail;
+      if (detail === "email_taken" || detail === "username_taken") {
+        go(0);
+        setErrors(detail === "email_taken" ? { email: "That email already has an account. Sign in instead." } : { username: "That username is taken. Try another." });
+      } else setError(e instanceof ApiError && e.status === 422 ? "Check your details and try again." : failure(e));
+    }
   };
   // each step slides in from the side it's coming from
   const enter = `grid gap-4 transition duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none starting:opacity-0 ${back ? "starting:-translate-x-6" : "starting:translate-x-6"}`;
@@ -230,6 +297,7 @@ export function SignupForm() {
           if (!check(e.currentTarget)) return;
           setEmail(true);
           if (step < steps.length - 1) go(step + 1);
+          else create();
         }}
         className="mt-5 grid gap-4 lg:mt-7"
       >
@@ -286,14 +354,15 @@ export function SignupForm() {
             <Field label="What should we call you?" autoComplete="name" maxLength={100} placeholder="Lucas" data-message="Tell us what to call you." error={errors.name} autoFocus {...bind("name")} />
           </div>
         )}
+        {error && <FieldError id="signup-error">{error}</FieldError>}
         <div className="mt-2 flex gap-3">
           {step > 0 && (
             <button type="button" onClick={() => go(step - 1)} className="rounded-full px-5 py-3.5 text-[15px] font-medium text-ink/70 ring-1 ring-ink/10 transition hover:text-ink hover:ring-ink/25">
               Back
             </button>
           )}
-          <button type="submit" className={`${submit} flex-1`}>
-            {step < steps.length - 1 ? "Continue" : "Create account"}
+          <button type="submit" disabled={busy} className={`${submit} flex-1 disabled:opacity-70`}>
+            {step < steps.length - 1 ? "Continue" : busy ? "Creating your account…" : "Create account"}
           </button>
         </div>
       </form>

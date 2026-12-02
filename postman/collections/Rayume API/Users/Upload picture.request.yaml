@@ -1,0 +1,25 @@
+$kind: http-request
+description: Sends one of the five cat photos in postman/files/cats (JPEG, PNG and WebP; credits in CREDITS.md there), picked at random. Paths are relative to the repo root, so set Postman's working directory to the repo (Settings > General > Working directory), or run the CLI from the repo root. Storage isn't built, so a valid image returns 501 picture_storage_pending (docs/backend/endpoints/users.md).
+url: "{{baseUrl}}/me/picture"
+method: PUT
+body:
+  type: formdata
+  content:
+    - key: file
+      type: file
+      src: postman/files/cats/cat-1.png
+scripts:
+  - type: beforeRequest
+    code: |-
+      // a random cat each run, so every accepted format gets exercised
+      const cats = ['cat-1.png', 'cat-2.jpg', 'cat-3.webp', 'cat-4.png', 'cat-5.jpg'];
+      const cat = cats[Math.floor(Math.random() * cats.length)];
+      pm.request.body.formdata.each((field) => {
+        if (field.key === 'file') field.src = `postman/files/cats/${cat}`;
+      });
+      console.log('uploading', cat);
+  - type: afterResponse
+    code: |-
+      pm.test('status 501 until picture storage lands', () => pm.response.to.have.status(501));
+      pm.test('passes validation', () => pm.expect(pm.response.json().detail).to.eql('picture_storage_pending'));
+order: 4000

@@ -1,0 +1,18 @@
+$kind: http-request
+description: Starts GitHub or Google sign-in (oauthProvider in the environment). Needs that provider's client id and secret in backend/.env; without them the API answers 503. Finish the flow in a browser, Postman can't follow the provider's login page.
+url: "{{baseUrl}}/auth/{{oauthProvider}}?redirect_to=/resumes"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      if (pm.response.code === 503) {
+        pm.test('says the provider is not configured', () => pm.expect(pm.response.json().detail).to.eql(`${pm.environment.get('oauthProvider')}_oauth_not_configured`));
+        return;
+      }
+      pm.test('status 302', () => pm.response.to.have.status(302));
+      pm.test('redirects with PKCE', () => pm.expect(pm.response.headers.get('Location')).to.include('code_challenge_method=S256'));
+      pm.test('sets the oauth_state cookie', () => pm.expect(pm.response.headers.get('Set-Cookie') || '').to.include('oauth_state='));
+settings:
+  disableCookies: true
+  followRedirects: false
+order: 5000

@@ -21,8 +21,17 @@ backend/
 ├── .env                  your copy (gitignored)
 ├── src/backend/
 │   ├── main.py           the FastAPI app, middleware, /health, include_router
-│   ├── routers/          one APIRouter per resource, e.g. templates.py
-│   ├── db.py             settings, engine, declarative Base, get_db
+│   ├── routers/          one APIRouter per resource: auth, users, templates, renders, files
+│   ├── dependencies.py   route dependencies: get_current_user (bearer token), CurrentUser
+│   ├── config.py         Settings, read from the environment and backend/.env (configuration.md)
+│   ├── security.py       argon2 password hashes, access token encode/decode
+│   ├── auth_session.py   refresh token families: start a session, rotate, revoke, set the cookie
+│   ├── signing.py        HMAC-signed render URLs: make and verify the token (GET /files/{token})
+│   ├── storage.py        where compiled PDFs live: the RenderStorage interface, local-disk backend
+│   ├── latex.py          LaTeX text for the templates: tex_escape and the resume body builder
+│   ├── compile_client.py HTTP client for the LaTeX worker (render-worker.md)
+│   ├── dispatcher.py     the render queue worker, a separate process: claims queued renders, compiles, stores
+│   ├── db.py             engine, declarative Base, get_db
 │   ├── models.py         SQLAlchemy models: one class per table
 │   ├── schemas.py        Pydantic models: shapes of jsonb columns and HTTP bodies
 │   └── seed.py           loads the template gallery into the database
@@ -37,10 +46,20 @@ flowchart TD
   routers --> schemas[schemas.py]
   routers --> models[models.py]
   routers --> db[db.py]
-  main --> db
+  routers --> services[dependencies, security, auth_session, signing, storage]
+  services --> models
+  services --> schemas
+  main --> config[config.py]
   schemas --> models
   models --> db
+  db --> config
+  dispatcher[dispatcher.py] --> latex[latex.py]
+  dispatcher --> services
+  dispatcher --> models
+  latex --> schemas
 ```
+
+`dispatcher.py` is not imported by the app: it runs on its own (`uv run python -m backend.dispatcher`).
 
 Routes live in one `APIRouter` per resource under `routers/`, mirroring the files in [`../endpoints/`](../endpoints/README.md): `endpoints/templates.md` is `routers/templates.py`. `main.py` only creates the app, adds middleware and includes each router.
 
@@ -56,11 +75,11 @@ sequenceDiagram
   participant S as Session (get_db)
   participant P as Postgres
 
-  B->>M: GET /experiences
+  B->>M: GET /templates
   M->>R: origin allowed
   R->>S: Depends(get_db) opens a session
-  R->>P: select(Experience) ...
-  P-->>R: rows as Experience objects
+  R->>P: select(Template) ...
+  P-->>R: rows as Template objects
   R-->>B: response_model turns them into JSON
   S->>S: session closed after the response
 ```

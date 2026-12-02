@@ -1,0 +1,22 @@
+$kind: http-request
+description: Connects oauthProvider to the signed-in account. Returns the provider URL as JSON instead of redirecting, so the frontend can send its bearer token first. Needs the provider's client id and secret, or answers 503.
+url: "{{baseUrl}}/auth/{{oauthProvider}}/link?redirect_to=/resumes"
+method: POST
+# the Auth folder is public; this route needs the signed-in user's token
+auth:
+  type: bearer
+  credentials:
+    token: "{{accessToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      if (pm.response.code === 503) {
+        pm.test('says the provider is not configured', () => pm.expect(pm.response.json().detail).to.eql(`${pm.environment.get('oauthProvider')}_oauth_not_configured`));
+        return;
+      }
+      pm.test('status 200', () => pm.response.to.have.status(200));
+      pm.test('returns the provider URL', () => pm.expect(pm.response.json().url).to.include('code_challenge_method=S256'));
+      pm.test('sets the oauth_state cookie', () => pm.expect(pm.response.headers.get('Set-Cookie') || '').to.include('oauth_state='));
+settings:
+  disableCookies: true
+order: 7000

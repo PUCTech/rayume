@@ -1,0 +1,13 @@
+$kind: http-request
+url: "{{baseUrl}}/users/{{username}}"
+method: GET
+# the public profile behind /u/{username}: no bearer token
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 200', () => pm.response.to.have.status(200));
+      pm.test('returns the public profile', () => pm.expect(pm.response.json().username).to.eql(pm.environment.get('username')));
+      pm.test('leaves out private fields', () => pm.expect(pm.response.json()).to.not.have.property('email'));
+order: 3000

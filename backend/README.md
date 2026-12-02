@@ -238,6 +238,7 @@ After pulling new changes, run `uv sync` in case someone added a dependency.
 | Create a migration after changing `models.py` | `uv run alembic revision --autogenerate -m "what changed"` (see [Changing the database](#changing-the-database-migrations)) | `backend/` |
 | Reset the database (**deletes all data**) | `docker compose down -v`, then steps 3 and 4 again | repo root |
 | Reload the templates after changing a `.tex` file | `uv run python -m backend.seed` | `backend/` |
+| Compile queued renders (its own process, needs the LaTeX worker running) | `uv run python -m backend.dispatcher` | `backend/` |
 
 ## What's here so far
 
@@ -247,7 +248,7 @@ rayume/
 └── backend/
     ├── .env.example       template for your .env
     ├── .env               your local settings (you create it, git ignores it)
-    ├── .gitignore         keeps .env, .venv/ and __pycache__/ out of git
+    ├── .gitignore         keeps .env, .venv/, __pycache__/ and storage/ out of git
     ├── alembic.ini        Alembic settings (no database URL in it)
     ├── migrations/
     │   ├── env.py         connects Alembic to settings.database_url and the models
@@ -255,16 +256,26 @@ rayume/
     ├── pyproject.toml     project metadata and dependencies
     ├── uv.lock            the exact version of every dependency
     ├── src/backend/
-    │   ├── main.py        creates the app: CORS, /health, plugs in the routers
+    │   ├── main.py            creates the app: CORS, /health, plugs in the routers
     │   ├── routers/
-    │   │   └── templates.py   GET /templates and GET /templates/{slug}
-    │   ├── db.py          settings, database connection, Base, get_db()
-    │   ├── models.py      the 8 tables as Python classes (the ORM layer)
-    │   ├── schemas.py     Pydantic shapes for the data inside jsonb columns
-    │   └── seed.py        loads the frontend's templates into the database
-    └── tests/
-        ├── test_health.py    checks that /health answers
-        └── test_templates.py checks /templates against a real database
+    │   │   ├── templates.py   GET /templates and GET /templates/{slug}
+    │   │   ├── auth.py        register, login, refresh, logout
+    │   │   ├── renders.py     POST and GET /resumes/{public_id}/renders/{kind}
+    │   │   └── files.py       GET /files/{token}: the PDF behind a signed URL
+    │   ├── dependencies.py    get_current_user: the bearer token check for private routes
+    │   ├── security.py        password hashing, JWT create and decode
+    │   ├── auth_session.py    refresh-token families and the session cookie
+    │   ├── db.py              settings, database connection, Base, get_db()
+    │   ├── config.py          every setting, read from the environment and .env
+    │   ├── models.py          the 8 tables as Python classes (the ORM layer)
+    │   ├── schemas.py         Pydantic shapes: jsonb contents and HTTP bodies
+    │   ├── latex.py           tex_escape, href and the body.tex builder for templates
+    │   ├── dispatcher.py      its own process: claims queued renders, compiles, stores
+    │   ├── compile_client.py  the one HTTP call to the LaTeX worker (POST /compile)
+    │   ├── storage.py         where PDFs live: an interface and the local-disk backend
+    │   ├── signing.py         HMAC-signed, short-lived URLs for stored renders
+    │   └── seed.py            loads the templates and a fake demo resume
+    └── tests/                 pytest, against a real database (see section 6)
 ```
 
 ### How the pieces fit together

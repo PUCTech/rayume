@@ -139,11 +139,12 @@ class Resume(Timestamps, Base):
 class ResumeRender(Timestamps, Base):
     __tablename__ = "resume_renders"
     __table_args__ = (
-        UniqueConstraint("resume_id", "kind", "content_hash"),
+        UniqueConstraint("resume_id", "kind", "template_id", "content_hash"),
         Index("ix_resume_renders_queue", "status", "created_at"),
     )
 
     resume_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("resumes.id", ondelete="CASCADE"), index=True)
+    template_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("templates.id", ondelete="CASCADE"), index=True)
     kind: Mapped[RenderKind] = mapped_column(Enum(RenderKind, name="render_kind"))
     status: Mapped[RenderStatus] = mapped_column(
         Enum(RenderStatus, name="render_status"), default=RenderStatus.queued
