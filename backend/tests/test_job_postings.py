@@ -10,7 +10,7 @@ from backend import job_keywords
 from backend.config import settings
 from backend.models import JobPosting, Log
 from backend.routers import job_postings
-from test_renders import auth, client, db, make_user
+from test_renders import auth, client, db, make_resume, make_user, world
 
 
 PATH = "/job-postings"
@@ -228,3 +228,42 @@ def test_patch_requires_owned_job(client, db, owned_job, generate):
         response = client.patch(f"{PATH}/{public_id}", headers=headers, json={"description": "New"})
         assert response.status_code == status
     generate.assert_not_called()
+
+
+def test_delete_job_and_repeat(client, db, owned_job):
+    owner, job = owned_job
+    path = f"{PATH}/{job.public_id}"
+    job_id = job.id
+    response = client.delete(path, headers=auth(owner))
+    assert response.status_code == 204
+    assert response.content == b""
+    assert db.get(JobPosting, job_id) is None
+    missing = client.delete(path, headers=auth(owner))
+    assert missing.status_code == 404
+    assert missing.json() == {"detail": "job_posting_not_found"}
+
+
+def test_delete_job_requires_owner(client, db, owned_job):
+    owner, job = owned_job
+    path = f"{PATH}/{job.public_id}"
+    assert client.delete(path).status_code == 401
+    response = client.delete(path, headers=auth(make_user(db)))
+    assert response.status_code == 404
+    assert response.json() == {"detail": "job_posting_not_found"}
+    assert client.get(path, headers=auth(owner)).status_code == 200
+
+
+def test_delete_job_preserves_linked_resume_versions(client, db, world):
+    job = JobPosting(user_id=world.alice.id, **BODY, keywords=["Python"])
+    db.add(job)
+    db.flush()
+    versions = [world.resume, make_resume(db, world.alice, world.tpl, version=2)]
+    for resume in versions:
+        resume.job_posting_id = job.id
+    db.flush()
+
+    response = client.delete(f"{PATH}/{job.public_id}", headers=auth(world.alice))
+    assert response.status_code == 204
+    for resume in versions:
+        db.refresh(resume)
+        assert resume.job_posting_id is None

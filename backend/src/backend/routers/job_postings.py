@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 from time import monotonic
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from google.genai.errors import APIError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, defer
@@ -111,3 +111,14 @@ def update_job_posting(public_id: str, body: JobPostingUpdate, user: CurrentUser
         setattr(job, field, str(value) if field == "url" and value is not None else value)
     db.commit()
     return job
+
+
+@router.delete("/{public_id}", status_code=204, response_class=Response, responses={
+    401: {"description": "invalid_token"}, 404: {"description": "job_posting_not_found"},
+})
+def delete_job_posting(public_id: str, user: CurrentUser, db: Session = Depends(get_db)):
+    # Serialize with PATCH and other deletes before checking ownership and existence.
+    db.scalar(select(User.id).where(User.id == user.id).with_for_update())
+    job = get_job_posting(public_id, user, db)
+    db.delete(job)
+    db.commit()
