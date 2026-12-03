@@ -1,0 +1,55 @@
+from datetime import datetime, timedelta, timezone
+from time import monotonic
+
+import httpx
+from fastapi import APIRouter, Depends, HTTPException
+from google.genai.errors import APIError
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from ..config import settings
+from ..db import get_db
+from ..dependencies import CurrentUser
+from ..job_keywords import extract_keywords
+from ..models import JobPosting, Log, LogLevel, User
+from ..schemas import JobPostingCreate, JobPostingOut
+
+router = APIRouter(prefix="/job-postings", tags=["job-postings"])
+AI_CALLS_PER_MINUTE = 10
+
+
+@router.post("", status_code=201, response_model=JobPostingOut, responses={
+    401: {"description": "invalid_token"}, 429: {"description": "rate_limited"},
+    502: {"description": "keyword_extraction_failed"},
+})
+def create_job_posting(body: JobPostingCreate, user: CurrentUser, db: Session = Depends(get_db)):
+    if settings.rate_limits_enabled:
+        # Serialize this user's quota check and call across API instances.
+        db.scalar(select(User.id).where(User.id == user.id).with_for_update())
+        since = datetime.now(timezone.utc) - timedelta(minutes=1)
+        count = db.scalar(select(func.count()).select_from(Log).where(
+            Log.user_id == user.id, Log.event == "ai.call", Log.created_at > since,
+        ))
+        if count >= AI_CALLS_PER_MINUTE:
+            raise HTTPException(429, "rate_limited", headers={"Retry-After": "60"})
+
+    started = monotonic()
+    metadata = {"model": settings.gemini_model, "tokens": None, "success": False}
+    try:
+        keywords, tokens, stripped = extract_keywords(body.description)
+    except (APIError, httpx.HTTPError, ValueError):
+        metadata["latency_ms"] = round((monotonic() - started) * 1000)
+        db.add(Log(user_id=user.id, level=LogLevel.error, event="ai.call", data=metadata))
+        db.commit()
+        raise HTTPException(502, "keyword_extraction_failed") from None
+
+    metadata.update(tokens=tokens, contacts_removed=stripped, success=True,
+                    latency_ms=round((monotonic() - started) * 1000))
+    job = JobPosting(user_id=user.id, keywords=keywords, **body.model_dump(mode="json"))
+    db.add(job)
+    db.flush()
+    for event in ("ai.call", "job_posting.created"):
+        db.add(Log(user_id=user.id, level=LogLevel.info, event=event, entity_type="job_posting",
+                   entity_id=job.id, data=metadata if event == "ai.call" else None))
+    db.commit()
+    return job

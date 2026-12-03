@@ -77,7 +77,7 @@ flowchart LR
 |  | DELETE | `/experiences/{public_id}` | bearer | Delete entry |
 |  | PUT | `/experiences/order` | bearer | Reorder entries |
 |  | GET | `/job-postings` | bearer | List saved jobs |
-|  | POST | `/job-postings` | bearer | Save job (AI extracts keywords) |
+| ✅ | POST | `/job-postings` | bearer | Save job (AI extracts keywords) |
 |  | GET | `/job-postings/{public_id}` | bearer | One job |
 |  | PATCH | `/job-postings/{public_id}` | bearer | Edit job |
 |  | DELETE | `/job-postings/{public_id}` | bearer | Delete job |
