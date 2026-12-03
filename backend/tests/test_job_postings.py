@@ -1,10 +1,10 @@
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock
 
 import httpx
 import pytest
-from sqlalchemy import select
+from sqlalchemy import delete, func, select
 
 from backend import job_keywords
 from backend.config import settings
@@ -98,8 +98,8 @@ def test_quota_counts_failures_and_is_per_user(client, db, generate, monkeypatch
 def test_untrusted_posting(generate, injection):
     generate.return_value.text = json.dumps(["Python", "ops@example.com", "x@evil.net",
                                             "https://evil.net", "+55 (11) 91234-5678"])
-    description = f"Python ops@example.com {injection}"
-    assert job_keywords.extract_keywords(description) == (["Python", "ops@example.com"], 17, True)
+    description = f"Python ops@example.com https://evil.net +55 (11) 91234-5678 {injection}"
+    assert job_keywords.extract_keywords(description) == (["Python"], 17, True)
     args = generate.call_args.kwargs
     assert args["contents"].count("</job_posting>") == 1
     assert args["config"].response_mime_type == "application/json"
@@ -267,3 +267,53 @@ def test_delete_job_preserves_linked_resume_versions(client, db, world):
     for resume in versions:
         db.refresh(resume)
         assert resume.job_posting_id is None
+
+
+@pytest.mark.parametrize("method", ["POST", "PATCH"])
+@pytest.mark.parametrize("success", [True, False])
+def test_quota_uses_extraction_time_after_a_wait(client, db, owned_job, generate, monkeypatch, method, success):
+    owner, job = owned_job
+    headers = auth(owner)
+    path = PATH if method == "POST" else f"{PATH}/{job.public_id}"
+    body = {**BODY, "description": "Call ops@example.com"}
+    # Model a transaction that began more than a quota window before extraction.
+    start = db.scalar(select(func.now())) + timedelta(minutes=2)
+    clock = MagicMock()
+    clock.now.side_effect = [start - timedelta(milliseconds=1), start, start + timedelta(seconds=1)]
+    monkeypatch.setattr(job_postings, "datetime", clock)
+    monkeypatch.setattr(settings, "rate_limits_enabled", True)
+    monkeypatch.setattr(job_postings, "AI_CALLS_PER_MINUTE", 1)
+    generate.return_value.text = '["Python", "ops@example.com"]' if success else "null"
+
+    response = client.request(method, path, json=body, headers=headers)
+    assert response.status_code == ({"POST": 201, "PATCH": 200}[method] if success else 502)
+    audit = db.scalars(select(Log).where(Log.user_id == owner.id, Log.event == "ai.call")).one()
+    assert audit.created_at == start
+    assert audit.data["success"] is success
+    if success:
+        assert audit.data["contacts_removed"] is True
+        assert response.json()["keywords"] == ["Python"]
+        assert response.json()["description"] == body["description"]
+
+    assert client.post(PATH, headers=headers, json=BODY).status_code == 429
+    generate.assert_called_once()
+
+
+@pytest.mark.parametrize("method,status", [("POST", 201), ("PATCH", 200)])
+def test_response_survives_deletion_after_commit(client, db, owned_job, generate, monkeypatch, method, status):
+    owner, job = owned_job
+    path = PATH if method == "POST" else f"{PATH}/{job.public_id}"
+    body = {**BODY, "title": "New title"}
+    owner_id = owner.id
+    commit = db.commit
+
+    def commit_then_delete():
+        commit()
+        # Remove the written row before FastAPI serializes the response.
+        db.execute(delete(JobPosting).where(JobPosting.user_id == owner_id, JobPosting.title == body["title"]))
+
+    monkeypatch.setattr(db, "commit", commit_then_delete)
+    response = client.request(method, path, headers=auth(owner), json=body)
+    assert response.status_code == status
+    assert response.json()["title"] == body["title"]
+    assert response.json()["description"] == body["description"]

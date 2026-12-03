@@ -35,10 +35,6 @@ def extract_keywords(description: str) -> tuple[list[str], int | None, bool]:
         raise ValueError("Missing keyword output")
     keywords = KEYWORDS.validate_json(result.text)
 
-    clean = [word for word in keywords if all
-        (
-        contact in description for contact in CONTACT.findall(word)
-        )
-    ]
+    clean = [word for word in keywords if not CONTACT.search(word)]
     tokens = result.usage_metadata.total_token_count if result.usage_metadata else None
     return clean, tokens, clean != keywords

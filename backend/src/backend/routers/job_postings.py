@@ -33,13 +33,14 @@ def create_job_posting(body: JobPostingCreate, user: CurrentUser, db: Session = 
         if count >= AI_CALLS_PER_MINUTE:
             raise HTTPException(429, "rate_limited", headers={"Retry-After": "60"})
 
+    call_started_at = datetime.now(timezone.utc)
     started = monotonic()
     metadata = {"model": settings.gemini_model, "tokens": None, "success": False}
     try:
         keywords, tokens, stripped = extract_keywords(body.description)
     except (APIError, httpx.HTTPError, ValueError):
         metadata["latency_ms"] = round((monotonic() - started) * 1000)
-        db.add(Log(user_id=user.id, level=LogLevel.error, event="ai.call", data=metadata))
+        db.add(Log(user_id=user.id, level=LogLevel.error, event="ai.call", created_at=call_started_at, data=metadata))
         db.commit()
         raise HTTPException(502, "keyword_extraction_failed") from None
 
@@ -48,11 +49,13 @@ def create_job_posting(body: JobPostingCreate, user: CurrentUser, db: Session = 
     job = JobPosting(user_id=user.id, keywords=keywords, **body.model_dump(mode="json"))
     db.add(job)
     db.flush()
-    for event in ("ai.call", "job_posting.created"):
-        db.add(Log(user_id=user.id, level=LogLevel.info, event=event, entity_type="job_posting",
-                   entity_id=job.id, data=metadata if event == "ai.call" else None))
+    db.add(Log(user_id=user.id, level=LogLevel.info, event="ai.call", entity_type="job_posting",
+               entity_id=job.id, created_at=call_started_at, data=metadata))
+    db.add(Log(user_id=user.id, level=LogLevel.info, event="job_posting.created",
+               entity_type="job_posting", entity_id=job.id))
+    snapshot = JobPostingOut.model_validate(job)
     db.commit()
-    return job
+    return snapshot
 
 
 @router.get("", response_model=list[JobPostingListItem], responses={401: {"description": "invalid_token"}})
@@ -93,7 +96,8 @@ def update_job_posting(public_id: str, body: JobPostingUpdate, user: CurrentUser
 
         started = monotonic()
         audit = Log(user_id=user.id, entity_type="job_posting", entity_id=job.id, event="ai.call",
-                    level=LogLevel.info, data={"model": settings.gemini_model, "tokens": None})
+                    created_at=datetime.now(timezone.utc), level=LogLevel.info,
+                    data={"model": settings.gemini_model, "tokens": None})
         try:
             keywords, tokens, stripped = extract_keywords(body["description"])
         except (APIError, httpx.HTTPError, ValueError):
@@ -109,8 +113,10 @@ def update_job_posting(public_id: str, body: JobPostingUpdate, user: CurrentUser
 
     for field, value in body.items():
         setattr(job, field, str(value) if field == "url" and value is not None else value)
+    db.flush()
+    snapshot = JobPostingOut.model_validate(job)
     db.commit()
-    return job
+    return snapshot
 
 
 @router.delete("/{public_id}", status_code=204, response_class=Response, responses={
