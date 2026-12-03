@@ -1,4 +1,5 @@
 import json
+from datetime import datetime, timezone
 from unittest.mock import MagicMock
 
 import httpx
@@ -104,3 +105,31 @@ def test_untrusted_posting(generate, injection):
     assert args["config"].response_mime_type == "application/json"
     assert args["config"].response_json_schema["maxItems"] == 30
     assert args["config"].max_output_tokens > 0
+
+
+def test_list_returns_own_jobs_newest_first(client, db):
+    user, other = make_user(db), make_user(db)
+    for owner, day in [(user, 1), (other, 3), (user, 2)]:
+        db.add(JobPosting(user_id=owner.id, **BODY, keywords=["Python"], url=None,
+                          public_id=f"job-{day}", created_at=datetime(2026, 1, day, tzinfo=timezone.utc),
+                          updated_at=datetime(2026, 2, 4-day, tzinfo=timezone.utc)))
+    db.flush()
+
+    response = client.get(PATH, headers=auth(user))
+    assert response.status_code == 200
+    assert response.json() == [
+        {"public_id": f"job-{day}", "title": "Engineer", "company": "Acme", "url": None,
+         "keywords": ["Python"], "created_at": f"2026-01-0{day}T00:00:00Z",
+         "updated_at": f"2026-02-0{4-day}T00:00:00Z"}
+        for day in (2, 1)
+    ]
+
+
+def test_list_empty(client, db):
+    response = client.get(PATH, headers=auth(make_user(db)))
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_list_requires_auth(client):
+    assert client.get(PATH).status_code == 401

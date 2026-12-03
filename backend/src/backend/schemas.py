@@ -218,3 +218,15 @@ class JobPostingOut(JobPostingCreate):
     keywords: JobKeywords
     created_at: datetime
     updated_at: datetime
+
+
+class JobPostingListItem(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    public_id: str
+    title: str
+    company: str
+    url: AnyHttpUrl | None
+    keywords: JobKeywords
+    created_at: datetime
+    updated_at: datetime

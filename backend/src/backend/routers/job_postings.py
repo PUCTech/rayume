@@ -5,14 +5,14 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from google.genai.errors import APIError
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
 
 from ..config import settings
 from ..db import get_db
 from ..dependencies import CurrentUser
 from ..job_keywords import extract_keywords
 from ..models import JobPosting, Log, LogLevel, User
-from ..schemas import JobPostingCreate, JobPostingOut
+from ..schemas import JobPostingCreate, JobPostingListItem, JobPostingOut
 
 router = APIRouter(prefix="/job-postings", tags=["job-postings"])
 AI_CALLS_PER_MINUTE = 10
@@ -53,3 +53,12 @@ def create_job_posting(body: JobPostingCreate, user: CurrentUser, db: Session = 
                    entity_id=job.id, data=metadata if event == "ai.call" else None))
     db.commit()
     return job
+
+
+@router.get("", response_model=list[JobPostingListItem], responses={401: {"description": "invalid_token"}})
+def list_job_postings(user: CurrentUser, db: Session = Depends(get_db)):
+    query = (select(JobPosting)
+             .options(defer(JobPosting.description))
+             .where(JobPosting.user_id == user.id)
+             .order_by(JobPosting.created_at.desc(), JobPosting.id.desc()))
+    return db.scalars(query).all()
