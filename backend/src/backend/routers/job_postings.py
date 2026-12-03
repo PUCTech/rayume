@@ -12,7 +12,7 @@ from ..db import get_db
 from ..dependencies import CurrentUser
 from ..job_keywords import extract_keywords
 from ..models import JobPosting, Log, LogLevel, User
-from ..schemas import JobPostingCreate, JobPostingListItem, JobPostingOut
+from ..schemas import JobPostingCreate, JobPostingListItem, JobPostingOut, JobPostingUpdate
 
 router = APIRouter(prefix="/job-postings", tags=["job-postings"])
 AI_CALLS_PER_MINUTE = 10
@@ -71,4 +71,43 @@ def get_job_posting(public_id: str, user: CurrentUser, db: Session = Depends(get
     job = db.scalar(select(JobPosting).where(JobPosting.public_id == public_id, JobPosting.user_id == user.id))
     if job is None:
         raise HTTPException(404, "job_posting_not_found")
+    return job
+
+
+@router.patch("/{public_id}", response_model=JobPostingOut, responses={
+    401: {"description": "invalid_token"}, 404: {"description": "job_posting_not_found"},
+    429: {"description": "rate_limited"}, 502: {"description": "keyword_extraction_failed"},
+})
+def update_job_posting(public_id: str, body: JobPostingUpdate, user: CurrentUser, db: Session = Depends(get_db)):
+    # Read the current description after concurrent edits finish. POST uses this same lock for AI quota.
+    db.scalar(select(User.id).where(User.id == user.id).with_for_update())
+    job = get_job_posting(public_id, user, db)
+    if "description" in body and body["description"] != job.description:
+        if settings.rate_limits_enabled:
+            since = datetime.now(timezone.utc) - timedelta(minutes=1)
+            calls = db.scalar(select(func.count()).select_from(Log).where(
+                Log.user_id == user.id, Log.event == "ai.call", Log.created_at > since,
+            ))
+            if calls >= AI_CALLS_PER_MINUTE:
+                raise HTTPException(429, "rate_limited", headers={"Retry-After": "60"})
+
+        started = monotonic()
+        audit = Log(user_id=user.id, entity_type="job_posting", entity_id=job.id, event="ai.call",
+                    level=LogLevel.info, data={"model": settings.gemini_model, "tokens": None})
+        try:
+            keywords, tokens, stripped = extract_keywords(body["description"])
+        except (APIError, httpx.HTTPError, ValueError):
+            audit.level = LogLevel.error
+            audit.data.update(success=False, latency_ms=round((monotonic() - started) * 1000))
+            db.add(audit)
+            db.commit()
+            raise HTTPException(502, "keyword_extraction_failed") from None
+        audit.data.update(success=True, tokens=tokens, contacts_removed=stripped,
+                          latency_ms=round((monotonic() - started) * 1000))
+        db.add(audit)
+        job.keywords = keywords
+
+    for field, value in body.items():
+        setattr(job, field, str(value) if field == "url" and value is not None else value)
+    db.commit()
     return job

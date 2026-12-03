@@ -163,3 +163,68 @@ def test_get_job_returns_404(client, db, owned_job, unknown):
     response = client.get(f"{PATH}/{public_id}", headers=auth(user))
     assert response.status_code == 404
     assert response.json() == {"detail": "job_posting_not_found"}
+
+
+@pytest.mark.parametrize("changes", [{}, {"url": None}, {"url": "https://new.example/jobs"},
+                                     {"description": BODY["description"], "title": "Senior"}])
+def test_patch_skips_ai_for_unchanged_description(client, owned_job, generate, monkeypatch, changes):
+    owner, job = owned_job
+    path = f"{PATH}/{job.public_id}"
+    monkeypatch.setattr(settings, "rate_limits_enabled", True)
+    monkeypatch.setattr(job_postings, "AI_CALLS_PER_MINUTE", 0)
+    original = client.get(path, headers=auth(owner)).json()
+    response = client.patch(path, json=changes, headers=auth(owner))
+    assert response.status_code == 200
+    assert response.json() == {**original, **changes, "updated_at": response.json()["updated_at"]}
+    generate.assert_not_called()
+
+
+def test_patch_reextracts_keywords(client, owned_job, generate, db):
+    owner, job = owned_job
+    changes = {"description": "Build with Rust", "company": "New company"}
+    generate.return_value.text = '["Rust"]'
+    path = f"{PATH}/{job.public_id}"
+    response = client.patch(path, json=changes, headers=auth(owner))
+    assert response.status_code == 200
+    assert response.json() == client.get(path, headers=auth(owner)).json()
+    assert response.json()["description"] == changes["description"]
+    assert response.json()["company"] == changes["company"]
+    assert response.json()["keywords"] == ["Rust"]
+    generate.assert_called_once()
+    assert changes["description"] in generate.call_args.kwargs["contents"]
+    assert db.scalars(select(Log).where(Log.entity_id == job.id, Log.event == "ai.call")).one().data["success"]
+
+
+def test_patch_ai_failure_and_quota_preserve_job(client, owned_job, generate, monkeypatch):
+    owner, job = owned_job
+    path = f"{PATH}/{job.public_id}"
+    headers = auth(owner)
+    original = client.get(path, headers=headers).json()
+    monkeypatch.setattr(settings, "rate_limits_enabled", True)
+    monkeypatch.setattr(job_postings, "AI_CALLS_PER_MINUTE", 1)
+    generate.return_value.text = "invalid"
+    changes = {"title": "New", "company": "Other", "description": "Changed", "url": None}
+    for status in (502, 429):
+        assert client.patch(path, headers=headers, json=changes).status_code == status
+        assert client.get(path, headers=headers).json() == original
+    generate.assert_called_once()
+
+
+@pytest.mark.parametrize("changes", [{"title": None}, {"company": ""}, {"description": None},
+                                     {"description": "x" * 20001}, {"url": "ftp://example.com"},
+                                     {"keywords": []}, {"public_id": "other"}, {"user_id": "other"}])
+def test_patch_rejects_invalid_fields(client, owned_job, generate, changes):
+    owner, job = owned_job
+    response = client.patch(f"{PATH}/{job.public_id}", headers=auth(owner), json=changes)
+    assert response.status_code == 422
+    generate.assert_not_called()
+
+
+def test_patch_requires_owned_job(client, db, owned_job, generate):
+    owner, job = owned_job
+    for public_id, headers, status in [
+        ("unknownjob01", auth(owner), 404), (job.public_id, auth(make_user(db)), 404), (job.public_id, {}, 401),
+    ]:
+        response = client.patch(f"{PATH}/{public_id}", headers=headers, json={"description": "New"})
+        assert response.status_code == status
+    generate.assert_not_called()
