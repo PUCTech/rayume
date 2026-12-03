@@ -133,3 +133,33 @@ def test_list_empty(client, db):
 
 def test_list_requires_auth(client):
     assert client.get(PATH).status_code == 401
+
+
+@pytest.fixture
+def owned_job(db):
+    owner = make_user(db)
+    job = JobPosting(user_id=owner.id, **BODY, url="https://example.com/jobs/1", keywords=["Python"])
+    db.add(job)
+    db.flush()
+    return owner, job
+
+
+def test_get_job_returns_full_object(client, owned_job):
+    owner, job = owned_job
+    response = client.get(f"{PATH}/{job.public_id}", headers=auth(owner))
+    assert response.status_code == 200
+    data = response.json()
+    assert data == {**BODY, "url": job.url, "keywords": ["Python"], "public_id": job.public_id,
+                    "created_at": data["created_at"], "updated_at": data["updated_at"]}
+    assert datetime.fromisoformat(data["created_at"]) == job.created_at
+    assert datetime.fromisoformat(data["updated_at"]) == job.updated_at
+
+
+@pytest.mark.parametrize("unknown", [True, False], ids=["unknown-id", "other-owner"])
+def test_get_job_returns_404(client, db, owned_job, unknown):
+    owner, job = owned_job
+    user = owner if unknown else make_user(db)
+    public_id = "unknownjob01" if unknown else job.public_id
+    response = client.get(f"{PATH}/{public_id}", headers=auth(user))
+    assert response.status_code == 404
+    assert response.json() == {"detail": "job_posting_not_found"}

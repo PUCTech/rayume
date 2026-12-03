@@ -62,3 +62,13 @@ def list_job_postings(user: CurrentUser, db: Session = Depends(get_db)):
              .where(JobPosting.user_id == user.id)
              .order_by(JobPosting.created_at.desc(), JobPosting.id.desc()))
     return db.scalars(query).all()
+
+
+@router.get("/{public_id}", response_model=JobPostingOut, responses={
+    401: {"description": "invalid_token"}, 404: {"description": "job_posting_not_found"},
+})
+def get_job_posting(public_id: str, user: CurrentUser, db: Session = Depends(get_db)):
+    job = db.scalar(select(JobPosting).where(JobPosting.public_id == public_id, JobPosting.user_id == user.id))
+    if job is None:
+        raise HTTPException(404, "job_posting_not_found")
+    return job
