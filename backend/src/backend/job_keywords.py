@@ -12,7 +12,7 @@ from .schemas import JobKeywords
 
 KEYWORDS = TypeAdapter(JobKeywords)
 CONTACT = re.compile(
-    r"(?:[\w.+-]+@)?(?:[\w-]+\.)+[a-z]{2,}\b(?:/[^\s]*)?"
+    r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+|\bwww\.\S+|(?:[\w-]+\.)+[a-z]{2,}/\S*"
     r"|(?:[a-z][a-z0-9+.-]*://|mailto:|tel:)\S+"
     r"|\+?\(?\d(?:[\s().-]*\d){6,}", re.I,
 )
@@ -26,7 +26,9 @@ def extract_keywords(description: str) -> tuple[list[str], int | None, bool]:
         response_json_schema=KEYWORDS.json_schema(),
         max_output_tokens=2048,
     )
-    with (genai.Client(api_key=settings.gemini_api_key) as client):
+    with genai.Client(
+        api_key=settings.gemini_api_key, http_options=types.HttpOptions(timeout=30_000),
+    ) as client:
         result = client.models.generate_content(
             model=settings.gemini_model, config=config,
             contents=f"<job_posting>{escape(description)}</job_posting>",

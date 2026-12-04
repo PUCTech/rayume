@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Annotated, Literal, TypedDict
 
-from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field, HttpUrl, EmailStr, field_validator, with_config
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, EmailStr, field_validator, with_config
 
 from .models import ExperienceType, RenderKind, RenderStatus
 
@@ -204,7 +204,7 @@ class JobPostingCreate(BaseModel):
 
     title: str = Field(min_length=1, max_length=200)
     company: str = Field(min_length=1, max_length=200)
-    url: AnyHttpUrl | None = None
+    url: HttpUrl | None = None
     description: str = Field(min_length=1, max_length=20000)
 
 
@@ -226,7 +226,7 @@ class JobPostingListItem(BaseModel):
     public_id: str
     title: str
     company: str
-    url: AnyHttpUrl | None
+    url: HttpUrl | None
     keywords: JobKeywords
     created_at: datetime
     updated_at: datetime
@@ -236,5 +236,5 @@ class JobPostingListItem(BaseModel):
 class JobPostingUpdate(TypedDict, total=False):
     title: Annotated[str, Field(min_length=1, max_length=200)]
     company: Annotated[str, Field(min_length=1, max_length=200)]
-    url: AnyHttpUrl | None
+    url: HttpUrl | None
     description: Annotated[str, Field(min_length=1, max_length=20000)]

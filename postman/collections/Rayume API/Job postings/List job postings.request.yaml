@@ -1,0 +1,13 @@
+$kind: http-request
+url: "{{baseUrl}}/job-postings"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 200', () => pm.response.to.have.status(200));
+      pm.test('list omits descriptions', () => {
+        const jobs = pm.response.json();
+        pm.expect(jobs).to.be.an('array');
+        jobs.forEach(job => pm.expect(job).not.to.have.property('description'));
+      });
+order: 2000
