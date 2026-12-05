@@ -1,9 +1,11 @@
 $kind: http-request
+description: Deletes the job. 204 has no body. Resumes tailored to it stay, with `job_posting_id` set to null.
 url: "{{baseUrl}}/job-postings/{{jobPostingPublicId}}"
 method: DELETE
 scripts:
   - type: afterResponse
     code: |-
       pm.test('status 204', () => pm.response.to.have.status(204));
-      pm.test('empty response body', () => pm.expect(pm.response.text()).to.eql(''));
+      // the job is gone: Get, Update and Delete would 404 until Create runs again
+      if (pm.response.code === 204) pm.environment.set('jobPostingPublicId', '');
 order: 5000

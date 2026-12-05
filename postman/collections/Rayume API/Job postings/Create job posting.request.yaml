@@ -1,4 +1,8 @@
 $kind: http-request
+description: |-
+  Save a job and extract its keywords with Gemini (synchronous). 201 with the full posting. `url` is optional (null for a pasted job).
+
+  429 `rate_limited` after 10 AI calls in a minute (shared with Update; only with RATE_LIMITS_ENABLED=true). 502 `keyword_extraction_failed` when Gemini fails: nothing is saved.
 url: "{{baseUrl}}/job-postings"
 method: POST
 headers:
@@ -9,14 +13,20 @@ body:
     {
       "title": "Backend Engineer",
       "company": "Acme",
-      "description": "Build APIs with Python and PostgreSQL."
+      "url": "https://jobs.example.com/backend-engineer",
+      "description": "We are hiring a backend engineer to build REST APIs with Python, FastAPI and PostgreSQL. Experience with Docker and CI is a plus."
     }
 scripts:
   - type: afterResponse
     code: |-
       pm.test('status 201', () => pm.response.to.have.status(201));
-      pm.test('keywords returned', () => pm.expect(pm.response.json().keywords).to.be.an('array'));
-      if (pm.response.code === 201) {
-        pm.environment.set('jobPostingPublicId', pm.response.json().public_id);
-      }
+      const job = pm.response.json();
+      pm.test('returns a 12-char public_id', () => pm.expect(job.public_id).to.have.lengthOf(12));
+      pm.test('keywords are at most 30 strings', () => {
+        pm.expect(job.keywords).to.be.an('array').with.lengthOf.at.most(30);
+        job.keywords.forEach(k => pm.expect(k).to.be.a('string').with.lengthOf.at.most(40));
+      });
+      pm.test('no internal ids in the response', () => pm.expect(job).to.not.have.any.keys('id', 'user_id'));
+      // Get, Update and Delete read this, so the folder runs in order without editing the id by hand
+      if (pm.response.code === 201) pm.environment.set('jobPostingPublicId', job.public_id);
 order: 1000
