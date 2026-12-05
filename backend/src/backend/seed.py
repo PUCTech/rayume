@@ -1,4 +1,4 @@
-"""Loads the frontend's template gallery and one fake demo user with a resume. Safe to re-run.
+"""Loads the frontend's template gallery and one fake demo user with a resume and saved jobs. Safe to re-run.
 
 Run from backend/: uv run python -m backend.seed
 Add --demo-token to print an access token for the demo user (no password exists for it).
@@ -13,7 +13,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from .db import engine
-from .models import ExperienceType, Resume, Template, User
+from .models import ExperienceType, JobPosting, Resume, Template, User
 from .schemas import ResumeContent
 from .security import create_access_token, hash_password
 
@@ -59,6 +59,25 @@ DEMO_CONTENT = ResumeContent.model_validate({
 })
 
 
+# made-up jobs for Postman's Job postings folder; keywords are written here, not by the AI.
+# demojob00001 is the environment's default jobPostingPublicId.
+DEMO_JOBS = [
+    ("demojob00001", "Backend Engineer Intern", "Example Corp", "https://jobs.example.com/backend-intern",
+     "Example Corp is hiring a backend engineering intern to help build REST APIs with Python, FastAPI and "
+     "PostgreSQL. You will write tests with pytest, review pull requests and ship small features with a mentor. "
+     "Nice to have: Docker, CI pipelines and some SQL tuning.",
+     ["Python", "FastAPI", "PostgreSQL", "REST APIs", "pytest", "Docker", "CI", "code review"]),
+    ("demojob00002", "Frontend Developer", "Sample Labs", None,
+     "Sample Labs needs a frontend developer to build accessible interfaces with React, TypeScript and Next.js. "
+     "You will turn designs into components, work with Tailwind CSS and care about Core Web Vitals.",
+     ["React", "TypeScript", "Next.js", "Tailwind CSS", "accessibility", "Core Web Vitals"]),
+    ("demojob00003", "Data Engineering Intern", "Placeholder Analytics", "https://jobs.example.com/data-intern",
+     "Placeholder Analytics is looking for a data engineering intern to maintain ETL pipelines in Python and SQL, "
+     "schedule jobs with Airflow and keep dashboards accurate. Fluent Portuguese and intermediate English.",
+     ["Python", "SQL", "ETL", "Airflow", "data pipelines", "Portuguese", "English"]),
+]
+
+
 def seed_demo(db: Session) -> None:
     if db.scalar(select(User).where(User.public_id == DEMO_USER_PUBLIC_ID)) is None:
         db.add(User(public_id=DEMO_USER_PUBLIC_ID, username="demo-user", email="demo@example.com",
@@ -69,6 +88,12 @@ def seed_demo(db: Session) -> None:
         template = db.scalar(select(Template).where(Template.slug == "classic"))
         db.add(Resume(public_id=DEMO_RESUME_PUBLIC_ID, version=1, user_id=user.id, template_id=template.id,
                       title="Demo resume", content=DEMO_CONTENT.model_dump(mode="json")))
+    # recreates any job a Postman Delete removed; edited ones stay as they are
+    existing = set(db.scalars(select(JobPosting.public_id).where(JobPosting.user_id == user.id)))
+    for public_id, title, company, url, description, keywords in DEMO_JOBS:
+        if public_id not in existing:
+            db.add(JobPosting(public_id=public_id, user_id=user.id, title=title, company=company, url=url,
+                              description=description, keywords=keywords))
 
 
 def main():
@@ -110,7 +135,7 @@ def main():
     with Session(engine) as db, db.begin():
         db.execute(stmt, rows)
         seed_demo(db)
-    print(f"seeded {len(rows)} templates and the demo user with one resume")
+    print(f"seeded {len(rows)} templates and the demo user with one resume and {len(DEMO_JOBS)} jobs")
 
 
 if __name__ == "__main__":

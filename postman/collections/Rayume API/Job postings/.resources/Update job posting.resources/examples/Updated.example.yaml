@@ -1,0 +1,35 @@
+$kind: http-example
+request:
+  url: "{{baseUrl}}/job-postings/{{jobPostingPublicId}}"
+  method: PATCH
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "title": "Senior Backend Engineer"
+      }
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "title": "Senior Backend Engineer",
+        "company": "Acme",
+        "url": "https://jobs.example.com/backend-engineer",
+        "description": "We are hiring a backend engineer to build REST APIs with Python, FastAPI and PostgreSQL. Experience with Docker and CI is a plus.",
+        "public_id": "iXTxV9SInIrE",
+        "keywords": [
+          "Python",
+          "FastAPI",
+          "PostgreSQL"
+        ],
+        "created_at": "2026-12-05T00:30:06.691073Z",
+        "updated_at": "2026-12-05T00:30:06.730066Z"
+      }
+order: 1000

@@ -1,9 +1,13 @@
 $kind: http-request
+description: One job with its `description`. 404 `job_posting_not_found` when it doesn't exist or belongs to someone else.
 url: "{{baseUrl}}/job-postings/{{jobPostingPublicId}}"
 method: GET
 scripts:
   - type: afterResponse
     code: |-
       pm.test('status 200', () => pm.response.to.have.status(200));
-      pm.test('description returned', () => pm.expect(pm.response.json().description).to.be.a('string'));
+      const job = pm.response.json();
+      pm.test('returns the requested job', () => pm.expect(job.public_id).to.eql(pm.environment.get('jobPostingPublicId')));
+      pm.test('includes the description', () => pm.expect(job.description).to.be.a('string'));
+examples: ./.resources/Get job posting.resources/examples
 order: 3000

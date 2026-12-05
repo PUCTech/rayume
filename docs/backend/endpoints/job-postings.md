@@ -2,6 +2,8 @@
 
 Table: `job_postings`. Jobs captured by the browser extension or pasted in the app (job tailoring).
 
+> **Seeded:** `python -m backend.seed` gives the demo user three made-up jobs, `demojob00001` to `demojob00003`, with hand-written keywords. Postman's `Job postings/` folder starts on `demojob00001`.
+
 ## JobPosting object
 
 ```json
@@ -17,7 +19,11 @@ Table: `job_postings`. Jobs captured by the browser extension or pasted in the a
 }
 ```
 
-`keywords` is AI output, not user-editable: at most 30 strings of at most 40 characters each ([security](../../security/README.md), prompt injection).
+`keywords` is AI output, not user-editable: at most 30 strings of at most 40 characters each ([security](../../security/README.md), prompt injection). Keywords that contain an email, phone number or URL are dropped; `description` is stored as sent.
+
+Every route needs a bearer token (`401` `invalid_token` otherwise). Bodies with unknown fields get `422`.
+
+**AI quota.** Create, and an Update that changes `description`, call Gemini. Each call, successful or not, writes an `ai.call` log row, and both routes share 10 calls per user per minute: past that, `429` `{"detail": "rate_limited"}` with `Retry-After: 60`, before the model is called. Only with `RATE_LIMITS_ENABLED=true`.
 
 ### GET /job-postings
 
@@ -35,29 +41,32 @@ Used by both the web app and the extension. Runs the AI keyword extraction (sync
 | `description` | string | required, 1 to 20000 |
 
 - `201` JobPosting. Logs `job_posting.created` and `ai.call`.
-- `422`, `429`.
-- `502` AI failed: nothing is saved.
+- `422`, `429` `rate_limited`.
+- `502` `{"detail": "keyword_extraction_failed"}`: the model failed, timed out (30 s) or returned output that doesn't fit the schema. Nothing is saved except the failed `ai.call` log row.
 
 Saving the same `url` twice creates two rows (no unique constraint in the schema).
 
 ### GET /job-postings/{public_id}
 
-- `200` JobPosting with `description`. `404`.
+- `200` JobPosting with `description`.
+- `404` `{"detail": "job_posting_not_found"}`: unknown id **or someone else's job**. Same for PATCH and DELETE.
 
 ### PATCH /job-postings/{public_id}
 
 | Body field | Type | Rules |
 |------------|------|-------|
-| `title` | string | optional |
-| `company` | string | optional |
+| `title` | string | optional, 1 to 200, not null |
+| `company` | string | optional, 1 to 200, not null |
 | `url` | string \| null | optional HTTP(S) URL of up to 2,083 characters, or null to clear it |
-| `description` | string | optional; when it changes, `keywords` are re-extracted |
+| `description` | string | optional, 1 to 20000, not null; when it differs from the stored one, `keywords` are re-extracted |
 
-- `200` JobPosting. `404`, `422`, `429`, `502` (on AI failure nothing is changed). `429` and `502` only when `description` changes.
+- `200` JobPosting. An empty body returns the job unchanged. Sending the same `description` makes no AI call.
+- `404`, `422` (including an explicit `null` for `title`, `company` or `description`).
+- `429` `rate_limited` and `502` `keyword_extraction_failed` only when `description` changes. On `502` nothing is changed, not even the other fields in the body.
 
 Existing resumes keep the content they were tailored with; only new generations see the edit.
 
 ### DELETE /job-postings/{public_id}
 
-- `204`. Resumes tailored to it stay, with `job_posting_id` set to null (`on delete set null`).
+- `204`, no body. Resumes tailored to it stay, with `job_posting_id` set to null (`on delete set null`).
 - `404`.

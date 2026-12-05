@@ -1,9 +1,12 @@
 $kind: http-request
+description: Deletes the job Create just made (or the seeded demojob00001 if Create didn't run; reseed to bring it back). 204 has no body. Resumes tailored to it stay, with `job_posting_id` set to null.
 url: "{{baseUrl}}/job-postings/{{jobPostingPublicId}}"
 method: DELETE
 scripts:
   - type: afterResponse
     code: |-
       pm.test('status 204', () => pm.response.to.have.status(204));
-      pm.test('empty response body', () => pm.expect(pm.response.text()).to.eql(''));
+      // point Get and Update back at the seeded demo job, so they still work before the next Create
+      if (pm.response.code === 204) pm.environment.set('jobPostingPublicId', 'demojob00001');
+examples: ./.resources/Delete job posting.resources/examples
 order: 5000

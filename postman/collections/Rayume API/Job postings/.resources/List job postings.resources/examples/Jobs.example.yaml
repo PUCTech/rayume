@@ -1,0 +1,54 @@
+$kind: http-example
+request:
+  url: "{{baseUrl}}/job-postings"
+  method: GET
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      [
+        {
+          "public_id": "dYBhYz14wBUu",
+          "title": "Backend Engineer",
+          "company": "Acme",
+          "url": "https://jobs.example.com/backend-engineer",
+          "keywords": [
+            "Python",
+            "FastAPI",
+            "PostgreSQL"
+          ],
+          "created_at": "2026-12-05T00:30:06.706959Z",
+          "updated_at": "2026-12-05T00:30:06.706959Z"
+        },
+        {
+          "public_id": "qxl9FNCwj8NW",
+          "title": "Platform Engineer",
+          "company": "Acme",
+          "url": null,
+          "keywords": [
+            "Python",
+            "FastAPI",
+            "PostgreSQL"
+          ],
+          "created_at": "2026-12-05T00:30:06.702140Z",
+          "updated_at": "2026-12-05T00:30:06.702140Z"
+        },
+        {
+          "public_id": "iXTxV9SInIrE",
+          "title": "Backend Engineer",
+          "company": "Acme",
+          "url": "https://jobs.example.com/backend-engineer",
+          "keywords": [
+            "Python",
+            "FastAPI",
+            "PostgreSQL"
+          ],
+          "created_at": "2026-12-05T00:30:06.691073Z",
+          "updated_at": "2026-12-05T00:30:06.691073Z"
+        }
+      ]
+order: 1000

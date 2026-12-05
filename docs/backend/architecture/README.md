@@ -34,7 +34,7 @@ backend/
 │   ├── db.py             engine, declarative Base, get_db
 │   ├── models.py         SQLAlchemy models: one class per table
 │   ├── schemas.py        Pydantic models: shapes of jsonb columns and HTTP bodies
-│   └── seed.py           loads the template gallery into the database
+│   └── seed.py           loads the template gallery, the demo user, resume and jobs
 └── tests/                pytest
 ```
 
