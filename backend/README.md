@@ -113,7 +113,7 @@ Then fill the `templates` table with the gallery from the frontend (the six LaTe
 uv run python -m backend.seed
 ```
 
-This is also safe to run again: it updates the templates that already exist instead of duplicating them. The other tables stay empty until the app writes to them.
+This is also safe to run again: it updates the templates that already exist instead of duplicating them. It also adds a fake demo user with one resume and three made-up job postings (`demojob00001` to `demojob00003`) for the Postman requests; a deleted demo job comes back on the next run. The other tables stay empty until the app writes to them.
 
 ## 5. Run the API
 
@@ -275,7 +275,7 @@ rayume/
     │   ├── compile_client.py  the one HTTP call to the LaTeX worker (POST /compile)
     │   ├── storage.py         where PDFs live: an interface and the local-disk backend
     │   ├── signing.py         HMAC-signed, short-lived URLs for stored renders
-    │   └── seed.py            loads the templates and a fake demo resume
+    │   └── seed.py            loads the templates, a fake demo resume and demo jobs
     └── tests/                 pytest, against a real database (see section 6)
 ```
 
@@ -346,7 +346,7 @@ The 8 tables from [`docs/database/`](../docs/database/README.md), written as Pyt
 Pydantic models for data crossing a boundary. First, the JSON stored inside `jsonb` columns: `ExperienceData` (what the AI extracts from an experience), `ResumeContent` (a full resume snapshot) and `Link`. **Why:** Postgres stores any JSON in a `jsonb` column without checking it, and AI output can be malformed. These models reject bad data before it reaches the database. The difference from `models.py`: models describe *tables*, schemas describe *the shape of data*. Second, HTTP bodies: `TemplateOut` and `TemplateDetail` decide which fields `/templates` returns. `from_attributes=True` lets them read a SQLAlchemy object directly, and anything not listed (like the internal `id`) is left out of the JSON.
 
 **`src/backend/seed.py`** · *SQLAlchemy, PostgreSQL*
-Fills the `templates` table with the 6 LaTeX templates from the frontend's gallery. It reads the `.tex` files from `frontend/resumes/` and uses a Postgres *upsert* (`INSERT ... ON CONFLICT DO UPDATE`), so running it again updates the rows instead of duplicating them. **Why:** the app needs templates to exist before anyone can render a resume, and a script means everyone gets the same data. The six templates are also listed in `frontend/app/templates/data.ts`, so a new template has to be added in both places.
+Fills the `templates` table with the 6 LaTeX templates from the frontend's gallery. It reads the `.tex` files from `frontend/resumes/` and uses a Postgres *upsert* (`INSERT ... ON CONFLICT DO UPDATE`), so running it again updates the rows instead of duplicating them. **Why:** the app needs templates to exist before anyone can render a resume, and a script means everyone gets the same data. The six templates are also listed in `frontend/app/templates/data.ts`, so a new template has to be added in both places. It also creates the fake demo user, their resume and three made-up job postings with hand-written keywords (no AI call), which the Postman `Renders/` and `Job postings/` folders use.
 
 **`tests/test_health.py`** · *pytest, FastAPI TestClient*
 Calls `/health` through FastAPI's `TestClient`, without starting a real server, and checks the response. **Why:** it's the smallest possible test, proving the app starts and the test setup works. Real tests will follow the same pattern.

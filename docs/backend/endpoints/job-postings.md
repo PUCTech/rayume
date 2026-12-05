@@ -2,6 +2,8 @@
 
 Table: `job_postings`. Jobs captured by the browser extension or pasted in the app (job tailoring).
 
+> **Seeded:** `python -m backend.seed` gives the demo user three made-up jobs, `demojob00001` to `demojob00003`, with hand-written keywords. Postman's `Job postings/` folder starts on `demojob00001`.
+
 ## JobPosting object
 
 ```json
