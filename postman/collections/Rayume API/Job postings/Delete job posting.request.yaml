@@ -1,0 +1,9 @@
+$kind: http-request
+url: "{{baseUrl}}/job-postings/{{jobPostingPublicId}}"
+method: DELETE
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 204', () => pm.response.to.have.status(204));
+      pm.test('empty response body', () => pm.expect(pm.response.text()).to.eql(''));
+order: 5000

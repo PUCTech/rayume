@@ -1,9 +1,9 @@
 """Pydantic shapes for the jsonb columns and the HTTP bodies, from docs/backend/endpoints/."""
 
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Literal, TypedDict
 
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl, EmailStr, field_validator
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, EmailStr, field_validator, with_config
 
 from .models import ExperienceType, RenderKind, RenderStatus
 
@@ -197,3 +197,44 @@ class PublicUserOut(BaseModel):
     @classmethod
     def normalize_links(cls, value: object) -> object:
         return [] if value is None else value
+
+
+class JobPostingCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(min_length=1, max_length=200)
+    company: str = Field(min_length=1, max_length=200)
+    url: HttpUrl | None = None
+    description: str = Field(min_length=1, max_length=20000)
+
+
+JobKeywords = Annotated[list[Annotated[str, Field(max_length=40)]], Field(max_length=30)]
+
+
+class JobPostingOut(JobPostingCreate):
+    model_config = ConfigDict(from_attributes=True)
+
+    public_id: str
+    keywords: JobKeywords
+    created_at: datetime
+    updated_at: datetime
+
+
+class JobPostingListItem(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    public_id: str
+    title: str
+    company: str
+    url: HttpUrl | None
+    keywords: JobKeywords
+    created_at: datetime
+    updated_at: datetime
+
+
+@with_config(ConfigDict(extra="forbid"))
+class JobPostingUpdate(TypedDict, total=False):
+    title: Annotated[str, Field(min_length=1, max_length=200)]
+    company: Annotated[str, Field(min_length=1, max_length=200)]
+    url: HttpUrl | None
+    description: Annotated[str, Field(min_length=1, max_length=20000)]

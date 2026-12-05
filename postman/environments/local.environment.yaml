@@ -30,4 +30,6 @@ values:
     value: ''
   - key: oauthProvider
     value: github
+  - key: jobPostingPublicId
+    value: ''
 color: 0

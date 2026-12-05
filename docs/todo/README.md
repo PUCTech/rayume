@@ -61,5 +61,5 @@ Only when the code might be what's wrong: A) change the doc ... B) change the co
 | [`missing-endpoint-tailoring-proposals.md`](missing-endpoint-tailoring-proposals.md) | `missing-endpoint` | Building `POST /resumes` with `job_posting_id` |
 | [`missing-schema-master-editor-fields.md`](missing-schema-master-editor-fields.md) | `missing-schema` | Building `/experiences` and moving the master editor off localStorage |
 | [`security-experience-length-caps.md`](security-experience-length-caps.md) | `security` | Building `/experiences` and the refine AI call |
-| [`missing-doc-unstated-limits.md`](missing-doc-unstated-limits.md) | `missing-doc` | Building `/job-postings` and `POST /resumes` |
+| Decide how an empty `experience_ids` list behaves on [resume creation](../backend/endpoints/resumes.md) | `missing-doc` | Building `POST /resumes` |
 | [`missing-doc-design-new-pages.md`](missing-doc-design-new-pages.md) | `missing-doc` | Nothing; new pages copy from existing ones meanwhile |

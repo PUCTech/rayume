@@ -31,7 +31,7 @@ Used by both the web app and the extension. Runs the AI keyword extraction (sync
 |------------|------|-------|
 | `title` | string | required, 1 to 200 |
 | `company` | string | required, 1 to 200 |
-| `url` | string \| null | optional, http(s) URL; null for pasted jobs |
+| `url` | string \| null | optional HTTP(S) URL of up to 2,083 characters, or null for pasted jobs |
 | `description` | string | required, 1 to 20000 |
 
 - `201` JobPosting. Logs `job_posting.created` and `ai.call`.
@@ -50,7 +50,7 @@ Saving the same `url` twice creates two rows (no unique constraint in the schema
 |------------|------|-------|
 | `title` | string | optional |
 | `company` | string | optional |
-| `url` | string \| null | optional |
+| `url` | string \| null | optional HTTP(S) URL of up to 2,083 characters, or null to clear it |
 | `description` | string | optional; when it changes, `keywords` are re-extracted |
 
 - `200` JobPosting. `404`, `422`, `429`, `502` (on AI failure nothing is changed). `429` and `502` only when `description` changes.

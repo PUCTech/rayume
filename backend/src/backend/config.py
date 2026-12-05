@@ -9,6 +9,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=Path(__file__).parents[2] / ".env")
 
     database_url: str
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-2.5-flash"
     # frontend origins allowed by CORS; in env as JSON: CORS_ORIGINS='["https://rayume.app"]'
     cors_origins: list[str] = ["http://localhost:3000"]
     jwt_secret: str = Field(min_length=32)

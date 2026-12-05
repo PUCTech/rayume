@@ -1,0 +1,130 @@
+from datetime import datetime, timedelta, timezone
+from time import monotonic
+
+import httpx
+from fastapi import APIRouter, Depends, HTTPException, Response
+from google.genai.errors import APIError
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session, defer
+
+from ..config import settings
+from ..db import get_db
+from ..dependencies import CurrentUser
+from ..job_keywords import extract_keywords
+from ..models import JobPosting, Log, LogLevel, User
+from ..schemas import JobPostingCreate, JobPostingListItem, JobPostingOut, JobPostingUpdate
+
+router = APIRouter(prefix="/job-postings", tags=["job-postings"])
+AI_CALLS_PER_MINUTE = 10
+
+
+@router.post("", status_code=201, response_model=JobPostingOut, responses={
+    401: {"description": "invalid_token"}, 429: {"description": "rate_limited"},
+    502: {"description": "keyword_extraction_failed"},
+})
+def create_job_posting(body: JobPostingCreate, user: CurrentUser, db: Session = Depends(get_db)):
+    if settings.rate_limits_enabled:
+        # Serialize this user's quota check and call across API instances.
+        db.scalar(select(User.id).where(User.id == user.id).with_for_update())
+        since = datetime.now(timezone.utc) - timedelta(minutes=1)
+        count = db.scalar(select(func.count()).select_from(Log).where(
+            Log.user_id == user.id, Log.event == "ai.call", Log.created_at > since,
+        ))
+        if count >= AI_CALLS_PER_MINUTE:
+            raise HTTPException(429, "rate_limited", headers={"Retry-After": "60"})
+
+    call_started_at = datetime.now(timezone.utc)
+    started = monotonic()
+    metadata = {"model": settings.gemini_model, "tokens": None, "success": False}
+    try:
+        keywords, tokens, stripped = extract_keywords(body.description)
+    except (APIError, httpx.HTTPError, ValueError):
+        metadata["latency_ms"] = round((monotonic() - started) * 1000)
+        db.add(Log(user_id=user.id, level=LogLevel.error, event="ai.call", created_at=call_started_at, data=metadata))
+        db.commit()
+        raise HTTPException(502, "keyword_extraction_failed") from None
+
+    metadata.update(tokens=tokens, contacts_removed=stripped, success=True,
+                    latency_ms=round((monotonic() - started) * 1000))
+    job = JobPosting(user_id=user.id, keywords=keywords, **body.model_dump(mode="json"))
+    db.add(job)
+    db.flush()
+    db.add(Log(user_id=user.id, level=LogLevel.info, event="ai.call", entity_type="job_posting",
+               entity_id=job.id, created_at=call_started_at, data=metadata))
+    db.add(Log(user_id=user.id, level=LogLevel.info, event="job_posting.created",
+               entity_type="job_posting", entity_id=job.id))
+    snapshot = JobPostingOut.model_validate(job)
+    db.commit()
+    return snapshot
+
+
+@router.get("", response_model=list[JobPostingListItem], responses={401: {"description": "invalid_token"}})
+def list_job_postings(user: CurrentUser, db: Session = Depends(get_db)):
+    query = (select(JobPosting)
+             .options(defer(JobPosting.description))
+             .where(JobPosting.user_id == user.id)
+             .order_by(JobPosting.created_at.desc(), JobPosting.id.desc()))
+    return db.scalars(query).all()
+
+
+@router.get("/{public_id}", response_model=JobPostingOut, responses={
+    401: {"description": "invalid_token"}, 404: {"description": "job_posting_not_found"},
+})
+def get_job_posting(public_id: str, user: CurrentUser, db: Session = Depends(get_db)):
+    job = db.scalar(select(JobPosting).where(JobPosting.public_id == public_id, JobPosting.user_id == user.id))
+    if job is None:
+        raise HTTPException(404, "job_posting_not_found")
+    return job
+
+
+@router.patch("/{public_id}", response_model=JobPostingOut, responses={
+    401: {"description": "invalid_token"}, 404: {"description": "job_posting_not_found"},
+    429: {"description": "rate_limited"}, 502: {"description": "keyword_extraction_failed"},
+})
+def update_job_posting(public_id: str, body: JobPostingUpdate, user: CurrentUser, db: Session = Depends(get_db)):
+    # Read the current description after concurrent edits finish. POST uses this same lock for AI quota.
+    db.scalar(select(User.id).where(User.id == user.id).with_for_update())
+    job = get_job_posting(public_id, user, db)
+    if "description" in body and body["description"] != job.description:
+        if settings.rate_limits_enabled:
+            since = datetime.now(timezone.utc) - timedelta(minutes=1)
+            calls = db.scalar(select(func.count()).select_from(Log).where(
+                Log.user_id == user.id, Log.event == "ai.call", Log.created_at > since,
+            ))
+            if calls >= AI_CALLS_PER_MINUTE:
+                raise HTTPException(429, "rate_limited", headers={"Retry-After": "60"})
+
+        started = monotonic()
+        audit = Log(user_id=user.id, entity_type="job_posting", entity_id=job.id, event="ai.call",
+                    created_at=datetime.now(timezone.utc), level=LogLevel.info,
+                    data={"model": settings.gemini_model, "tokens": None})
+        try:
+            keywords, tokens, stripped = extract_keywords(body["description"])
+        except (APIError, httpx.HTTPError, ValueError):
+            audit.level = LogLevel.error
+            audit.data.update(success=False, latency_ms=round((monotonic() - started) * 1000))
+            db.add(audit)
+            db.commit()
+            raise HTTPException(502, "keyword_extraction_failed") from None
+        audit.data.update(success=True, tokens=tokens, contacts_removed=stripped,
+                          latency_ms=round((monotonic() - started) * 1000))
+        db.add(audit)
+        job.keywords = keywords
+
+    for field, value in body.items():
+        setattr(job, field, str(value) if field == "url" and value is not None else value)
+    db.flush()
+    snapshot = JobPostingOut.model_validate(job)
+    db.commit()
+    return snapshot
+
+
+@router.delete("/{public_id}", status_code=204, response_class=Response, responses={
+    401: {"description": "invalid_token"}, 404: {"description": "job_posting_not_found"},
+})
+def delete_job_posting(public_id: str, user: CurrentUser, db: Session = Depends(get_db)):
+    # Serialize with PATCH and other deletes before checking ownership and existence.
+    db.scalar(select(User.id).where(User.id == user.id).with_for_update())
+    job = get_job_posting(public_id, user, db)
+    db.delete(job)
+    db.commit()
