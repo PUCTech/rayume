@@ -9,4 +9,5 @@ scripts:
       const job = pm.response.json();
       pm.test('returns the requested job', () => pm.expect(job.public_id).to.eql(pm.environment.get('jobPostingPublicId')));
       pm.test('includes the description', () => pm.expect(job.description).to.be.a('string'));
+examples: ./.resources/Get job posting.resources/examples
 order: 3000

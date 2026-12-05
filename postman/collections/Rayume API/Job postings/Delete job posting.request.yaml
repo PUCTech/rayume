@@ -8,4 +8,5 @@ scripts:
       pm.test('status 204', () => pm.response.to.have.status(204));
       // the job is gone: Get, Update and Delete would 404 until Create runs again
       if (pm.response.code === 204) pm.environment.set('jobPostingPublicId', '');
+examples: ./.resources/Delete job posting.resources/examples
 order: 5000

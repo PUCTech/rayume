@@ -1,0 +1,27 @@
+$kind: http-example
+request:
+  url: "{{baseUrl}}/job-postings"
+  method: POST
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "title": "Backend Engineer",
+        "company": "Acme",
+        "url": "https://jobs.example.com/backend-engineer",
+        "description": "We are hiring a backend engineer to build REST APIs with Python, FastAPI and PostgreSQL. Experience with Docker and CI is a plus."
+      }
+response:
+  statusCode: 502
+  statusText: Bad Gateway
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "detail": "keyword_extraction_failed"
+      }
+order: 4000

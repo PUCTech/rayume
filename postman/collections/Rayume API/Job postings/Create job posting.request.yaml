@@ -29,4 +29,5 @@ scripts:
       pm.test('no internal ids in the response', () => pm.expect(job).to.not.have.any.keys('id', 'user_id'));
       // Get, Update and Delete read this, so the folder runs in order without editing the id by hand
       if (pm.response.code === 201) pm.environment.set('jobPostingPublicId', job.public_id);
+examples: ./.resources/Create job posting.resources/examples
 order: 1000

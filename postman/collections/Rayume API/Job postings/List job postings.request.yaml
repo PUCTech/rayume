@@ -13,4 +13,5 @@ scripts:
         const times = jobs.map(job => job.created_at);
         pm.expect(times).to.eql([...times].sort().reverse());
       });
+examples: ./.resources/List job postings.resources/examples
 order: 2000
