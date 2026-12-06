@@ -132,6 +132,12 @@ The container runs as on the VM: uid 10001, read-only root, a `noexec` tmpfs for
 
 Not pinned yet: the Debian packages, by version. The base image is pinned by digest.
 
+### Local
+
+The root [`compose.yaml`](../../../compose.yaml) runs the same container, built from source, beside the dispatcher under `--profile render` ([`backend/README.md`](../../../backend/README.md#running-everything-in-docker-optional)). It keeps every limit above except the network: instead of `none` it joins an `internal` network shared with the dispatcher only, so it is reachable over HTTP and still has no egress. Its `COMPILE_TOKEN` is a fixed local value in the compose file.
+
+It compiles on x86-64 hosts only. On Apple silicon the image runs under emulation, which can't create user namespaces even with AppArmor and seccomp unconfined (tested on Colima), so bwrap fails and every compile returns `422`. An arm64 image would also need an arm64 version of the jail's filter, which kills every non-x86-64 call.
+
 ### Deploy
 
 On this VM the worker runs as the published image, under [`latex-worker/deploy/compose.yaml`](../../../latex-worker/deploy/compose.yaml). Nothing here installs Docker or opens a port: that is Leader's job, after Raul approves.

@@ -10,6 +10,7 @@
 | [`endpoints/`](endpoints/README.md) | **What** the API does: every route, its parameters, responses and errors |
 | [`architecture/`](architecture/README.md) | **How** it's built: code layout, the data layer, configuration |
 | [`rules.md`](rules.md) | The checklist for every backend PR: docs first, tests, and a Postman request for every route |
+| [Deploys](#deploys) | Where the API runs and what happens after a merge |
 
 Building a feature: read its endpoint file for the contract, then the architecture docs for where the code goes, and follow [`rules.md`](rules.md) before you open the PR.
 
@@ -60,7 +61,15 @@ Check: <http://localhost:8000/health> returns `{"ok": true}`; <http://localhost:
 | Run the tests | `cd backend && uv run pytest` |
 | Seed templates and the demo user | `cd backend && uv run python -m backend.seed --demo-password demo-password-local` |
 | Render queue worker (needs `RENDER_WORKER_URL`, `COMPILE_TOKEN`) | `cd backend && uv run python -m backend.dispatcher` |
+| The whole backend in Docker (Postgres, migrations, API; `--profile render` adds the dispatcher and worker, x86-64 only) | `docker compose --profile app up -d --wait --build`, see [`backend/README.md`](../../backend/README.md#running-everything-in-docker-optional) |
 | SQL shell | `docker compose exec db psql -U rayume` |
 | Database logs | `docker compose logs db` |
 | Stop Postgres (keeps data) | `docker compose down` |
 | Stop and **delete** all data | `docker compose down -v` |
+
+## Deploys
+
+The API runs on Render as `rayume-api` (`https://api.rayume.com`). It builds [`backend/Dockerfile`](../../backend/Dockerfile) from `main` and deploys by itself after every merge, once the GitHub checks pass. A red build never goes live.
+
+- Settings live in Render's environment, not in git ([configuration](architecture/configuration.md)).
+- **The image runs no migrations**, and the free plan has no pre-deploy step. When a PR with a migration merges, one person applies it to Supabase right away (see [`backend/README.md`](../../backend/README.md#using-the-shared-supabase-database-optional)). Until then, code that needs the new schema fails there.
