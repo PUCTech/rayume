@@ -4,3 +4,6 @@ import os
 os.environ.setdefault("JWT_SECRET", "test-secret-" + "x" * 32)
 # Same for the signed-URL key (required setting, see config.py)
 os.environ.setdefault("FILE_URL_SECRET", "test-file-url-secret-" + "y" * 32)
+# Never the real bucket: an R2_BUCKET in backend/.env would send test files to production storage.
+# Env vars beat .env, so this wins; the R2 tests build their own stubbed client.
+os.environ["R2_BUCKET"] = ""

@@ -241,3 +241,47 @@ def test_render_response_url_is_present_only_when_ok(db, ok_render):
     assert renders.to_out(ok_render.render, resume, tpl).url.startswith("http://localhost:8000/files/")
     ok_render.render.status = RenderStatus.failed
     assert renders.to_out(ok_render.render, resume, tpl).url is None
+
+
+# --- one user never reaches another user's file --------------------------------------------------
+
+def test_each_user_gets_only_their_own_pdf_end_to_end(db, storage_dir):
+    from backend.routers.renders import content_hash
+    from backend.security import create_access_token
+    suffix = secrets.token_hex(4)
+    tpl = Template(slug=f"zz-{suffix}", name="Zz", tags=[], tex_source="x")
+    db.add(tpl)
+    db.flush()
+    people = {}
+    for name in ["alice", "bob"]:
+        user = User(name=name, email=f"{name}-{suffix}@example.com", username=f"{name}_{suffix}")
+        db.add(user)
+        db.flush()
+        content = {"profile": {"name": name, "email": f"{name}@example.com"}, "entries": []}
+        resume = Resume(public_id=f"{name[:4]}{suffix}", version=1, user_id=user.id, template_id=tpl.id,
+                        title=name, content=content)
+        db.add(resume)
+        db.flush()
+        render = ResumeRender(resume_id=resume.id, template_id=tpl.id, kind="pdf",
+                              content_hash=content_hash(content, tpl.tex_source), status=RenderStatus.ok)
+        db.add(render)
+        db.flush()
+        render.file_url = render_key(render.id)
+        LocalStorage(storage_dir).put(render.file_url, f"%PDF {name}".encode())
+        db.flush()
+        people[name] = SimpleNamespace(
+            pid=resume.public_id, render=render,
+            auth={"Authorization": f"Bearer {create_access_token(user.public_id)}"})
+
+    c = client()
+    alice, bob = people["alice"], people["bob"]
+    # each user's URL serves exactly their own bytes
+    for me, mine in ((alice, b"%PDF alice"), (bob, b"%PDF bob")):
+        url = c.get(f"/resumes/{me.pid}/renders/pdf", headers=me.auth).json()["url"]
+        assert c.get(url.removeprefix("http://localhost:8000")).content == mine
+    # bob can't read, queue or get a URL for alice's resume: the same 404 as a resume that doesn't exist
+    assert c.get(f"/resumes/{alice.pid}/renders/pdf", headers=bob.auth).status_code == 404
+    assert c.post(f"/resumes/{alice.pid}/renders/pdf", headers=bob.auth).status_code == 404
+    # bob's valid signed link, with alice's render id swapped in, is refused: the signature covers the id
+    _, expires, mac = signing.sign(bob.render.id, int(time.time()) + 60).split(".")
+    assert c.get(f"/files/{alice.render.id}.{expires}.{mac}").status_code == 404
