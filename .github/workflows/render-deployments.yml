@@ -1,52 +1,52 @@
 name: Render deployments
 
-# Render deploys main by itself but only reports deploys to GitHub for Blueprint services and PR previews, so the
-# repo home page never lists the API. This waits for Render's deploy of each main commit and records it as a
-# GitHub deployment. Needs the RENDER_API_KEY secret (Render → Account settings → API keys).
+# Deploys the API to Render once the Backend checks pass on main, and records the deploy as a GitHub deployment
+# (Render only reports deploys for Blueprint services and PR previews). Render's own auto-deploy must be Off:
+# its "after CI checks pass" mode waits for this job too, and this job waits for Render, so they deadlock.
+# Needs the RENDER_API_KEY secret (Render → Account settings → API keys).
 on:
-  push:
+  workflow_run:
+    workflows: [Backend]
+    types: [completed]
     branches: [main]
 
 permissions:
   deployments: write
 
-# a newer commit supersedes this one; Render may skip the older deploy
+# a newer commit supersedes this one
 concurrency:
   group: render-deployments
   cancel-in-progress: true
 
 jobs:
-  record:
-    name: Record the Render deploy
+  deploy:
+    name: Deploy to Render
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
 
     steps:
-      - name: Wait for Render's deploy of this commit and record it
+      - name: Start Render's deploy of this commit and record it
         env:
           GH_TOKEN: ${{ github.token }}
           RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
           SERVICE: srv-dc85mceq1p3s73cms8cg  # rayume-api
           URL: https://api.rayume.com
         run: |
-          [ -n "$RENDER_API_KEY" ] || { echo "::warning::RENDER_API_KEY is not set, skipping"; exit 0; }
-          deploy() {
-            curl -fsS -H "Authorization: Bearer $RENDER_API_KEY" \
-              "https://api.render.com/v1/services/$SERVICE/deploys?limit=20" \
-              | jq -r --arg sha "$GITHUB_SHA" '[.[].deploy | select(.commit.id == $sha)][0].status // empty'
-          }
+          [ -n "$RENDER_API_KEY" ] || { echo "::error::RENDER_API_KEY is not set"; exit 1; }
+          render() { curl -fsS -H "Authorization: Bearer $RENDER_API_KEY" -H "Content-Type: application/json" "$@"; }
+          api=https://api.render.com/v1/services/$SERVICE/deploys
 
-          id=""
-          # Render starts after the CI checks pass, so allow ~25 min for checks, build and rollout
-          for _ in $(seq 100); do
-            status=$(deploy)
-            if [ -n "$status" ] && [ -z "$id" ]; then
-              id=$(jq -n --arg ref "$GITHUB_SHA" \
-                     '{ref: $ref, environment: "API", auto_merge: false, required_contexts: [], description: "Render"}' \
-                   | gh api "repos/$GITHUB_REPOSITORY/deployments" --input - --jq .id)
-              gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" -f state=in_progress --jq .state
-            fi
-            case "$status" in
+          deploy=$(jq -n --arg sha "$SHA" '{commitId: $sha}' | render -X POST "$api" --data @- | jq -r .id)
+          id=$(jq -n --arg ref "$SHA" \
+                 '{ref: $ref, environment: "API", auto_merge: false, required_contexts: [], description: "Render"}' \
+               | gh api "repos/$GITHUB_REPOSITORY/deployments" --input - --jq .id)
+          gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" -f state=in_progress --jq .state
+
+          state=error  # stays if the build outlasts the loop (~18 min)
+          for _ in $(seq 72); do
+            case "$(render "$api/$deploy" | jq -r .status)" in
               live) state=success; break ;;
               build_failed|update_failed|pre_deploy_failed) state=failure; break ;;
               canceled|deactivated) state=inactive; break ;;
@@ -54,8 +54,7 @@ jobs:
             sleep 15
           done
 
-          [ -n "$id" ] || { echo "Render made no deploy for ${GITHUB_SHA:0:7}"; exit 0; }
-          [ -n "${state:-}" ] || state=error  # timed out mid-deploy
           gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" \
             -f state="$state" -f environment_url="$URL" -F auto_inactive=true --jq .state
-          echo "deployment $id: $state (${GITHUB_SHA:0:7})"
+          echo "deployment $id: $state (${SHA:0:7})"
+          [ "$state" = success ]
