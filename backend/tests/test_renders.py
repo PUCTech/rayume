@@ -4,6 +4,7 @@ Each test runs in one transaction that is rolled back, so the dev database is le
 """
 
 import secrets
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -131,6 +132,31 @@ def test_post_after_failed_resets_to_queued_and_clears_the_error(client, db, wor
     assert res.status_code == 202
     assert res.json()["status"] == "queued" and res.json()["error"] is None
     assert len(rows(db, world.resume)) == 1
+
+
+def age(db, row, days):
+    row.updated_at = datetime.now(UTC) - timedelta(days=days)
+    db.flush()
+
+
+def test_an_ok_render_past_retention_reads_as_failed_with_no_url(client, db, world):
+    post(client, world.alice, "pdf")
+    row = set_status(db, world.resume, RenderStatus.ok, file_url=f"renders/{'0' * 8}-0000-0000-0000-{'0' * 12}.pdf")
+    age(db, row, settings.render_retention_days - 2)
+    assert get(client, world.alice, "pdf").json()["url"] is not None  # still inside the window
+    age(db, row, settings.render_retention_days - 1)
+    body = get(client, world.alice, "pdf").json()
+    assert body["status"] == "failed" and body["url"] is None and body["error"] == renders.EXPIRED
+
+
+def test_post_on_an_expired_render_queues_it_again(client, db, world):
+    post(client, world.alice, "pdf")
+    row = set_status(db, world.resume, RenderStatus.ok, file_url=f"renders/{'0' * 8}-0000-0000-0000-{'0' * 12}.pdf")
+    age(db, row, settings.render_retention_days)
+    res = post(client, world.alice, "pdf")
+    assert res.status_code == 202 and res.json()["status"] == "queued" and res.json()["error"] is None
+    db.refresh(row)
+    assert row.file_url is None and len(rows(db, world.resume)) == 1
 
 
 def test_get_returns_the_latest_render(client, db, world):

@@ -1,9 +1,10 @@
-"""Where compiled PDFs live. One small interface; only the local-disk backend is built.
+"""Where compiled PDFs live: Cloudflare R2 when R2_BUCKET is set, else the local disk.
 
-The production provider is open (docs/backend/architecture/render-worker.md). Keys are made by the
-dispatcher as `renders/<uuid>.pdf`; anything else is refused, so a key can't climb out of the root.
+Keys are made by the dispatcher as `renders/<uuid>.pdf`; anything else is refused, so a key can't climb out of
+the root or reach another object. The bucket is private: files leave it only through GET /files/{token}.
 """
 
+import functools
 import os
 import re
 import uuid
@@ -15,10 +16,18 @@ from .config import settings
 KEY = re.compile(r"^renders/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.pdf$")
 
 
+def check_key(key: str) -> str:
+    if not KEY.fullmatch(key):
+        raise ValueError("invalid storage key")
+    return key
+
+
 class RenderStorage(Protocol):
     def put(self, key: str, data: bytes) -> None: ...
 
-    def path_for(self, key: str) -> Path: ...
+    def get(self, key: str) -> bytes | None:
+        """The file's bytes, or None when it doesn't exist (never written, or expired)."""
+        ...
 
 
 class LocalStorage:
@@ -26,9 +35,7 @@ class LocalStorage:
         self.root = root.resolve()
 
     def path_for(self, key: str) -> Path:
-        if not KEY.fullmatch(key):
-            raise ValueError("invalid storage key")
-        path = (self.root / key).resolve()
+        path = (self.root / check_key(key)).resolve()
         if self.root not in path.parents:
             raise ValueError("invalid storage key")
         return path
@@ -41,11 +48,47 @@ class LocalStorage:
         tmp.write_bytes(data)
         os.replace(tmp, path)
 
+    def get(self, key: str) -> bytes | None:
+        path = self.path_for(key)
+        return path.read_bytes() if path.is_file() else None
+
+
+class R2Storage:
+    """A private R2 bucket over its S3 API. The bucket's lifecycle rule deletes renders/ after RENDER_RETENTION_DAYS."""
+
+    def __init__(self, client, bucket: str):
+        self.client = client
+        self.bucket = bucket
+
+    def put(self, key: str, data: bytes) -> None:
+        self.client.put_object(Bucket=self.bucket, Key=check_key(key), Body=data, ContentType="application/pdf")
+
+    def get(self, key: str) -> bytes | None:
+        try:
+            return self.client.get_object(Bucket=self.bucket, Key=check_key(key))["Body"].read()
+        except self.client.exceptions.NoSuchKey:
+            return None
+
+
+@functools.cache
+def r2_client():
+    import boto3  # only the R2 path needs it
+
+    return boto3.client(
+        "s3",
+        endpoint_url=f"https://{settings.r2_account_id}.r2.cloudflarestorage.com",
+        aws_access_key_id=settings.r2_access_key_id,
+        aws_secret_access_key=settings.r2_secret_access_key,
+        region_name="auto",  # required by boto3, ignored by R2
+    )
+
 
 def render_key(render_id: uuid.UUID) -> str:
-    # one key per render row: a failed row that is queued again overwrites the same file
+    # one key per render row: a failed or expired row that is queued again overwrites the same file
     return f"renders/{render_id}.pdf"
 
 
 def get_storage() -> RenderStorage:
+    if settings.r2_bucket:
+        return R2Storage(r2_client(), settings.r2_bucket)
     return LocalStorage(settings.render_storage_dir)

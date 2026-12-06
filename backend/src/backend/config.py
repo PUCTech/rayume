@@ -1,6 +1,6 @@
 from pathlib import Path
 from typing import Literal
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -49,14 +49,29 @@ class Settings(BaseSettings):
     render_stale_seconds: int = 300
     # idle sleep between queue polls
     render_poll_seconds: float = 1.0
-    # where compiled PDFs are kept (the local-disk storage backend)
+    # where compiled PDFs are kept when R2_BUCKET is empty (the local-disk storage backend)
     render_storage_dir: Path = Path(__file__).parents[2] / "storage"
+    # Cloudflare R2 (docs/backend/architecture/configuration.md): set R2_BUCKET and PDFs go there instead.
+    # The key must be an R2 API token limited to that one bucket (Object Read & Write)
+    r2_bucket: str = ""
+    r2_account_id: str = ""
+    r2_access_key_id: str = ""
+    r2_secret_access_key: str = ""
+    # days a stored PDF is kept; must match the bucket's lifecycle rule. An older `ok` render reads as expired
+    render_retention_days: int = Field(default=90, ge=2)
     # HMAC key for signed file URLs; separate from the JWT key. Required, like jwt_secret
     file_url_secret: str = Field(min_length=32)
     # how long a signed render URL stays valid
     file_url_ttl_seconds: int = 300
     # the API's public base URL, for the absolute signed URLs in responses
     api_public_url: str = "http://localhost:8000"
+
+    @model_validator(mode="after")
+    def r2_is_complete(self):
+        # fail at start, not on the first upload
+        if self.r2_bucket and not (self.r2_account_id and self.r2_access_key_id and self.r2_secret_access_key):
+            raise ValueError("R2_BUCKET needs R2_ACCOUNT_ID, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY")
+        return self
 
 
 settings = Settings()
