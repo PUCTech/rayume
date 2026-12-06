@@ -73,3 +73,4 @@ The API runs on Render as `rayume-api` (`https://api.rayume.com`). It builds [`b
 
 - Settings live in Render's environment, not in git ([configuration](architecture/configuration.md)).
 - **The image runs no migrations**, and the free plan has no pre-deploy step. When a PR with a migration merges, one person applies it to Supabase right away (see [`backend/README.md`](../../backend/README.md#using-the-shared-supabase-database-optional)). Until then, code that needs the new schema fails there.
+- Each deploy shows on GitHub under **Deployments → API**, recorded by [`render-deployments.yml`](../../.github/workflows/render-deployments.yml), which needs the `RENDER_API_KEY` repo secret. Vercel's frontend deploys show as **Production** and **Preview**.
