@@ -10,14 +10,36 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-defaults:
-  run:
-    working-directory: frontend
-
 jobs:
+  # "Lint and build" is a required check, so the workflow can't use a paths filter (the check would never report).
+  # A job skipped by its `if` reports success instead, so the build is skipped when nothing under frontend/ changed.
+  changes:
+    name: Changes
+    runs-on: ubuntu-latest
+    outputs:
+      frontend: ${{ steps.diff.outputs.hit }}
+    steps:
+      - id: diff
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          # the compare API lists at most 300 files; past that, or if it fails, run everything
+          files=$(gh api "repos/$GITHUB_REPOSITORY/compare/$BASE...$HEAD" \
+                    --jq 'if (.files | length) < 300 then .files[].filename else "*" end') || files='*'
+          if grep -qE '^(\*|frontend/|\.github/workflows/frontend\.yml)' <<<"$files"; then hit=true; else hit=false; fi
+          echo "hit=$hit" | tee -a "$GITHUB_OUTPUT"
+
   build:
     name: Lint and build
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: frontend
 
     env:
       NEXT_TELEMETRY_DISABLED: 1
@@ -37,17 +59,17 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # warnings are reported, only errors fail the job
-      - name: Lint
-        run: npm run lint
-
-      # Turbopack's build cache; its entries are content-addressed, so an older one only saves work
-      - name: Restore the Next.js build cache
+      # Turbopack's build cache and ESLint's; their entries are keyed by content, so an older one only saves work
+      - name: Restore the Next.js and ESLint caches
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: frontend/.next/cache
           key: next-${{ hashFiles('frontend/package-lock.json') }}-${{ github.sha }}
           restore-keys: next-${{ hashFiles('frontend/package-lock.json') }}-
+
+      # warnings are reported, only errors fail the job; content strategy because checkout resets every mtime
+      - name: Lint
+        run: npm run lint -- --cache --cache-strategy content --cache-location .next/cache/eslint/
 
       # also type-checks the whole app
       - name: Build

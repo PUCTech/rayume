@@ -69,7 +69,7 @@ Check: <http://localhost:8000/health> returns `{"ok": true}`; <http://localhost:
 
 ## Deploys
 
-The API runs on Render as `rayume-api` (`https://api.rayume.com`). It builds [`backend/Dockerfile`](../../backend/Dockerfile) from `main`. After every merge, [`render-deployments.yml`](../../.github/workflows/render-deployments.yml) waits for the Backend checks, then starts the deploy through Render's API. A red build never goes live. Render's own auto-deploy stays **Off**: in "after CI checks pass" mode it would wait for that workflow, which waits for Render.
+The API runs on Render as `rayume-api` (`https://api.rayume.com`). It builds [`backend/Dockerfile`](../../backend/Dockerfile) from `main`. After every merge that touches `backend/`, the `Deploy to Render` job in [`backend.yml`](../../.github/workflows/backend.yml) waits for `Test`, then starts the deploy through Render's API. A red build never goes live, and a merge that leaves `backend/` alone doesn't redeploy. Render's own auto-deploy stays **Off**: in "after CI checks pass" mode it would wait for that job, which waits for Render.
 
 - Settings live in Render's environment, not in git ([configuration](architecture/configuration.md)).
 - **The image runs no migrations**, and the free plan has no pre-deploy step. When a PR with a migration merges, one person applies it to Supabase right away (see [`backend/README.md`](../../backend/README.md#using-the-shared-supabase-database-optional)). Until then, code that needs the new schema fails there.
