@@ -15,7 +15,7 @@ One file per resource:
 | [`renders.md`](renders.md) | PDF export and previews (async LaTeX) |
 | [`templates.md`](templates.md) | Template gallery |
 
-`GET /health` (already built) returns `200 {"ok": true}` and needs no auth.
+`GET /health` (already built) returns `200 {"ok": true}` and needs no auth. `GET /` redirects (`307`) to the Swagger docs at `/docs`, so `https://api.rayume.com` opens them; it's left out of the OpenAPI spec.
 
 Built so far: `GET /health`, `GET /templates`, `GET /templates/{slug}`, the bearer check, every route in [`auth.md`](auth.md) (email, GitHub and Google, account linking), `GET/PATCH/DELETE /me`, `GET /users/{username}`, every route in [`job-postings.md`](job-postings.md), `PUT /me/picture` (validation only, `501` until storage), `POST` and `GET /resumes/{public_id}/renders/{kind}`, `GET /files/{token}`, and the render dispatcher (its own process; see [`renders.md`](renders.md)). `/resumes` itself (create, read, versions) isn't built yet, so the demo resume comes from `python -m backend.seed`.
 
@@ -56,6 +56,7 @@ flowchart LR
 
 | Built | Method | Path | Auth | Summary |
 |:-:|--------|------|------|---------|
+| ✅ | GET | `/` | - | Redirects to the Swagger docs (`/docs`) |
 | ✅ | GET | `/health` | - | Liveness check |
 | ✅ | POST | `/auth/register` | - | Email signup |
 | ✅ | POST | `/auth/login` | - | Email login |
