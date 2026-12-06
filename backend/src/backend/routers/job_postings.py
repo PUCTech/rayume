@@ -11,7 +11,7 @@ from ..config import settings
 from ..db import get_db
 from ..dependencies import CurrentUser
 from ..job_keywords import extract_keywords
-from ..models import JobPosting, Log, LogLevel, User
+from ..models import JobPosting, Log, LogLevel, Resume, User
 from ..schemas import JobPostingCreate, JobPostingListItem, JobPostingOut, JobPostingUpdate
 
 router = APIRouter(prefix="/job-postings", tags=["job-postings"])
@@ -78,13 +78,15 @@ def get_job_posting(public_id: str, user: CurrentUser, db: Session = Depends(get
 
 
 @router.patch("/{public_id}", response_model=JobPostingOut, responses={
-    401: {"description": "invalid_token"}, 404: {"description": "job_posting_not_found"},
+    401: {"description": "invalid_token"}, 404: {"description": "job_posting_not_found, resume_not_found"},
+    422: {"description": "applied_on_out_of_range, not_applied"},
     429: {"description": "rate_limited"}, 502: {"description": "keyword_extraction_failed"},
 })
 def update_job_posting(public_id: str, body: JobPostingUpdate, user: CurrentUser, db: Session = Depends(get_db)):
     # Read the current description after concurrent edits finish. POST uses this same lock for AI quota.
     db.scalar(select(User.id).where(User.id == user.id).with_for_update())
     job = get_job_posting(public_id, user, db)
+    application = application_changes(body, job, user, db)  # checked first, so a 404 or 422 spends no AI call
     if "description" in body and body["description"] != job.description:
         if settings.rate_limits_enabled:
             since = datetime.now(timezone.utc) - timedelta(minutes=1)
@@ -112,11 +114,43 @@ def update_job_posting(public_id: str, body: JobPostingUpdate, user: CurrentUser
         job.keywords = keywords
 
     for field, value in body.items():
-        setattr(job, field, str(value) if field == "url" and value is not None else value)
+        if field not in ("applied_on", "sent_resume"):
+            setattr(job, field, str(value) if field == "url" and value is not None else value)
+    for field, value in application.items():
+        setattr(job, field, value)
     db.flush()
     snapshot = JobPostingOut.model_validate(job)
     db.commit()
     return snapshot
+
+
+def application_changes(body: JobPostingUpdate, job: JobPosting, user: User, db: Session) -> dict:
+    """applied_on and sent_resume from a PATCH body, validated, as attributes to set on the job."""
+    changes = {}
+    if "applied_on" in body:
+        applied_on = body["applied_on"]
+        if applied_on is None:
+            changes = {"applied_on": None, "sent_resume": None}  # back to saved
+        else:
+            # A day of slack each way: the user's calendar day can differ from UTC's.
+            today = datetime.now(timezone.utc).date()
+            if not job.created_at.date() - timedelta(days=1) <= applied_on <= today + timedelta(days=1):
+                raise HTTPException(422, "applied_on_out_of_range")
+            changes["applied_on"] = applied_on
+    if "sent_resume" in body:
+        ref = body["sent_resume"]
+        if ref is None:
+            changes["sent_resume"] = None
+        else:
+            if changes.get("applied_on", job.applied_on) is None:
+                raise HTTPException(422, "not_applied")
+            query = select(Resume).where(Resume.public_id == ref.public_id, Resume.user_id == user.id)
+            query = query.where(Resume.version == ref.version) if ref.version else query.order_by(Resume.version.desc())
+            resume = db.scalars(query.limit(1)).first()
+            if resume is None:
+                raise HTTPException(404, "resume_not_found")
+            changes["sent_resume"] = resume
+    return changes
 
 
 @router.delete("/{public_id}", status_code=204, response_class=Response, responses={

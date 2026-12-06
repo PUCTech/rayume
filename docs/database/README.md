@@ -30,6 +30,7 @@ erDiagram
   USERS ||--o{ REFRESH_TOKENS : has
   USERS |o--o{ LOGS : triggers
   JOB_POSTINGS |o--o{ RESUMES : tailors
+  RESUMES |o--o{ JOB_POSTINGS : "sent with"
   TEMPLATES ||--o{ RESUMES : renders
   RESUMES ||--o{ RESUME_RENDERS : compiles
   TEMPLATES ||--o{ RESUME_RENDERS : "rendered with"
@@ -76,6 +77,8 @@ erDiagram
     text url
     text description
     jsonb keywords
+    date applied_on
+    uuid sent_resume_id FK
     timestamptz created_at
     timestamptz updated_at
   }
@@ -197,7 +200,7 @@ The Master Resume owner. One row per person.
 - `phone` is **text** (keeps the leading `+` and zeros). `summary` is the "about me" text, not an experience.
 - `language` is the UI preference: `en` | `pt-BR`.
 - `links` is a JSON array: `[{ "label": "GitHub", "url": "https://..." }]`.
-- `picture_url` points to object storage; files never go in the DB.
+- `picture_url` holds whichever picture comes first: the provider's avatar URL from a GitHub or Google sign-up (linking another provider later doesn't replace it), or an upload, which points to object storage and replaces any earlier value. Files never go in the DB. Renders only ever use an upload: the worker has no network, so it never fetches a provider URL.
 - No `age` column, on purpose (risk of age discrimination).
 - **`disabled_at` (soft delete)**: null means active. Disabling a user sets it to `now()` and revokes all their refresh tokens in the same transaction. Their rows stay in place (nothing is cascaded or deleted), login and JWT validation reject them, and reactivating means setting it back to null. A timestamp instead of a boolean, so we also know *when* it happened.
   - `email`, `github_id` and `google_id` stay unique while disabled, so a disabled user can't sign up again with the same email; they must be reactivated. A hard delete (e.g. a LGPD erasure request) is a separate, explicit operation.
@@ -214,6 +217,8 @@ A job captured by the browser extension or pasted in the app (feature 3, job tai
 - `title`, `company` and `url` are what the extension captures; `url` is nullable for pasted jobs.
 - `description` is the raw job text; `keywords` is the AI-extracted list (jsonb array of strings) used for tailoring.
 - One posting can be used by several resumes. Replaces Raul's `resumes.job_description` column.
+- `applied_on date null`: the day the user says they applied (the UI picks a day and never shows a time, so it's a `date`, not a timestamp). Null means saved, not applied.
+- `sent_resume_id uuid null references resumes(id) on delete set null`: the exact resume version sent with the application. Deleting the resume keeps the application. A check (`ck_job_postings_sent_needs_applied`) keeps it null while `applied_on` is null.
 
 ### resumes
 A generated resume. **Each row is one version**; old versions are kept.
@@ -268,7 +273,7 @@ An append-only record of what happened in the app: security events, user actions
 - The login rate limit reads this table: it counts recent `auth.login_failed` rows (and signup's `auth.login` rows) per `ip`, which is why `logs (event, created_at)` matters.
 - `entity_type` + `entity_id` point to the row the event is about (e.g. `resume` + its `id`). No FK, since it can point to any table and must outlive deleted rows.
 - `data` holds event-specific details as JSON.
-- `ip` is the client IP (`inet`), for security events.
+- `ip` is the client IP (`inet`), for security events: the visitor's, read from `CLIENT_IP_HEADER` behind the hosting proxy (see [configuration](../backend/architecture/configuration.md)), never the proxy's.
 - **Never log** passwords, tokens (raw or hashed), JWTs, or resume / job content. Log ids and metadata only; logs are read far more widely than user data.
 - Retention: delete rows older than a fixed period (e.g. 90 days) in a cleanup job. Debug output and stack traces still go to application logging, not here.
 
@@ -276,7 +281,7 @@ An append-only record of what happened in the app: security events, user actions
 
 Beyond PKs and the `UK` columns in the diagram:
 - `unique (lower(username))` on `users`, instead of a plain unique on `username`.
-- Index every FK: `experiences.user_id`, `job_postings.user_id`, `resumes.user_id`, `resumes.template_id`, `resumes.job_posting_id`, `resume_renders.resume_id`, `resume_renders.template_id`, `refresh_tokens.user_id`, `refresh_tokens.family_id`.
+- Index every FK: `experiences.user_id`, `job_postings.user_id`, `resumes.user_id`, `resumes.template_id`, `resumes.job_posting_id`, `job_postings.sent_resume_id`, `resume_renders.resume_id`, `resume_renders.template_id`, `refresh_tokens.user_id`, `refresh_tokens.family_id`.
 - `unique (public_id, version)` on `resumes` (also serves "latest version" lookups).
 - `unique (resume_id, kind, template_id, content_hash)` on `resume_renders`.
 - `resume_renders (status, created_at)` for the worker's queue.

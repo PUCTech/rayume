@@ -78,7 +78,7 @@ Queues a compile, or returns the existing one for identical input. No body.
 - `200` Render already `queued`, `running` or `ok` for this exact input: nothing new is queued.
 - `400` `template` sent with `kind = pdf`.
 - `404` resume, version or template.
-- `429` too many queued renders for this user.
+- `429` `{"detail": "render_queue_full"}`: the user already has `RENDER_QUEUE_LIMIT_PER_USER` renders queued. Applies to new rows and to resetting a `failed` one; only the `200` case above is exempt.
 
 Gallery: the frontend calls `POST .../renders/preview?template=<slug>` once per template, then polls each.
 

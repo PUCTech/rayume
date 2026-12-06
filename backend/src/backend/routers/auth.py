@@ -27,7 +27,7 @@ import jwt
 from pydantic import BaseModel, EmailStr, HttpUrl
 
 from ..config import settings
-from ..dependencies import get_current_user
+from ..dependencies import client_ip, get_current_user
 from ..db import get_db
 from ..models import User, RefreshToken, Log, LogLevel
 from ..schemas import LoginRequest, TokenResponse, UserOut, RegisterRequest, RESERVED_USERNAMES
@@ -42,7 +42,7 @@ OAUTH_STATE_AUDIENCE = "rayume-oauth-state"
 DUMMY_PASSWORD_HASH = hash_password(secrets.token_urlsafe(32))
 
 # Per client IP, counted from logs so every API instance shares them.
-# Behind a proxy this needs the real client IP: docs/todo/security-proxy-client-ip.md
+# Keyed by the visitor IP from dependencies.client_ip (CLIENT_IP_HEADER behind the hosting proxy)
 LOGIN_FAILURES_LIMIT = 10, timedelta(minutes=15)
 REGISTER_LIMIT = 5, timedelta(hours=1)
 
@@ -63,8 +63,8 @@ def check_rate_limit(db: Session, event: str, ip: str | None, limit: tuple[int, 
 @router.post("/login", response_model=TokenResponse, responses={401: {"description": "invalid_credentials"}, 429: {"description": "rate_limited"}})
 def login(body: LoginRequest, https_response: Response, request: Request, db: Session = Depends(get_db)):
     """Log in with email and password. Returns an access token and sets the refresh cookie."""
-    client_ip = request.client.host if request.client else None
-    check_rate_limit(db, "auth.login_failed", client_ip, LOGIN_FAILURES_LIMIT)
+    ip = client_ip(request)
+    check_rate_limit(db, "auth.login_failed", ip, LOGIN_FAILURES_LIMIT)
 
     user = db.scalar(select(User).where(User.email == body.email.lower()))
 
@@ -84,7 +84,7 @@ def login(body: LoginRequest, https_response: Response, request: Request, db: Se
                 user_id = user.id if user is not None else None,
                 level = LogLevel.warning,
                 event = "auth.login_failed",
-                ip = client_ip,
+                ip = ip,
             )
         )
         db.commit()
@@ -99,9 +99,9 @@ def login(body: LoginRequest, https_response: Response, request: Request, db: Se
 @router.post("/register", status_code=201, response_model=TokenResponse, responses={409: {"description": "email_taken or username_taken"}, 429: {"description": "rate_limited"}})
 def register(body: RegisterRequest, https_response: Response, request: Request, db: Session = Depends(get_db),) -> TokenResponse:
     """Create an account and log it in. Returns an access token and sets the refresh cookie."""
-    client_ip = request.client.host if request.client else None
+    ip = client_ip(request)
     # only register's auth.login row carries an ip, so this counts accounts created, not logins
-    check_rate_limit(db, "auth.login", client_ip, REGISTER_LIMIT)
+    check_rate_limit(db, "auth.login", ip, REGISTER_LIMIT)
     email = body.email.lower()
     username = body.username.lower()
 
@@ -128,7 +128,7 @@ def register(body: RegisterRequest, https_response: Response, request: Request, 
         db.flush()
 
         token_response = start_session(db, user, https_response)
-        db.add(Log(user_id=user.id, level=LogLevel.info, event="auth.login", ip=client_ip))
+        db.add(Log(user_id=user.id, level=LogLevel.info, event="auth.login", ip=ip))
         db.commit()
     except IntegrityError as exc:
         db.rollback()

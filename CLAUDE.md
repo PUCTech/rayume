@@ -27,7 +27,7 @@ This file loads at the start of every session, including after `/clear`. Before 
 
 - PUCTech university project by Raul Kolaric, Lorenzo Cunha and Thierry Nadjarian, with a ~2-month MVP window. Ship a focused MVP rather than breadth.
 - **What it does:** generates ATS-friendly LaTeX resumes for tech students and early-career devs (Gen Z). AI writes and tailors the content, and the user never touches LaTeX.
-- **MVP:** in-house JWT auth (GitHub, Google, email; the directors require that no auth library is used), the Master Resume, job tailoring (web + browser extension), a template gallery with live previews of the user's own data, and PDF export.
+- **MVP:** in-house JWT auth (GitHub, Google, email; the directors require that no auth library is used), the Master Resume, job tailoring (web + browser extension, plus a `/jobs` notebook of saved and applied jobs), a template gallery with live previews of the user's own data, and PDF export.
 - **AI** (Gemini via `google-genai`) always uses structured JSON outputs. It does three jobs: refine/extract skills, tailor to a job, and map data to templates.
 - **Out of scope:** job board, recruiter tools, ATS scoring, pricing, scrapers/alerts, auto-apply. Flag the drift if a task heads toward these; don't build them.
 - **Language:** user copy is English first with pt-BR. Code, commits and docs are in English. Weekly report issues are in pt-BR.

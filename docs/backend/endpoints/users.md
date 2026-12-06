@@ -28,7 +28,7 @@ Returned by `GET /me`, `PATCH /me` and inside `TokenResponse`.
 ```
 
 - `has_password`, `github_connected`, `google_connected` are derived from `password_hash`, `github_id`, `google_id`. Those columns are never returned.
-- `picture_url` is the stored value as is: null, or the provider's avatar URL for an OAuth signup. Signed URLs come with picture storage (see `PUT /me/picture`). `links` is `[]` when empty.
+- `picture_url` is the stored value as is: null, or the first picture the account got, the provider's avatar URL for an OAuth signup (a provider linked later doesn't replace it). Signed URLs come with picture storage (see `PUT /me/picture`). `links` is `[]` when empty.
 - `disabled_at` is never returned: a disabled user can't get a token.
 
 ### GET /me

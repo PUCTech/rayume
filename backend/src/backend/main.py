@@ -1,4 +1,5 @@
 from fastapi import FastAPI
+from fastapi.responses import RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
@@ -25,6 +26,12 @@ app.include_router(auth.router)
 app.include_router(renders.router)
 
 app.include_router(files.router)
+
+@app.get("/", include_in_schema=False)
+def root():
+    """The bare API address opens the Swagger docs."""
+    return RedirectResponse("/docs")
+
 
 @app.get("/health")
 def health():

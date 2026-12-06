@@ -1,6 +1,6 @@
 $kind: http-request
 description: |-
-  Partial edit: send only the fields to change; `"url": null` clears the link. Changing `description` re-extracts the keywords with Gemini, so only then can it answer 429 or 502 (and on 502 nothing changes).
+  Partial edit: send only the fields to change; `"url": null` clears the link. Changing `description` re-extracts the keywords with Gemini, so only then can it answer 429 or 502 (and on 502 nothing changes). `applied_on` (a day) marks the job applied, `sent_resume` (`{"public_id"}`, optional `version`) records the resume sent with it, and `"applied_on": null` moves it back to saved; see the Marked applied example.
 url: "{{baseUrl}}/job-postings/{{jobPostingPublicId}}"
 method: PATCH
 headers:

@@ -53,7 +53,7 @@ const and = (words: string[]) => (words.length < 2 ? words.join("") : `${words.s
 // bullets whose rewrite says what the job asks for, and leaves the job's missing skills unclaimed.
 // current is a bullet's text in this resume now, which a proposal starts from.
 // shortcut: scripted from the canned rewrites (data.ts refined); POST /resumes with job_posting_id replaces it,
-// returning per-bullet proposals (docs/todo/scope-application-tracking.md)
+// returning per-bullet proposals (docs/todo/missing-endpoint-tailoring-proposals.md)
 export function tailoring(job: Posting, list: Entry[], current: (bulletId: string) => string): Reply {
   if (!job.keywords.length)
     return { text: `I haven't read what ${job.company} asks for yet: this job has no requirements extracted, so there's nothing honest to tailor to. Open it in the editor and make it yours.` };

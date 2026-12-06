@@ -3,11 +3,11 @@
 import enum
 import secrets
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import Enum, ForeignKey, Index, Text, UniqueConstraint, func, text
+from sqlalchemy import CheckConstraint, Enum, ForeignKey, Index, Text, UniqueConstraint, func, text
 from sqlalchemy.dialects.postgresql import ARRAY, INET, JSONB
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
 
@@ -108,6 +108,15 @@ class JobPosting(Timestamps, Base):
     url: Mapped[str | None]
     description: Mapped[str]
     keywords: Mapped[list] = mapped_column(JSONB)
+    # The day the user says they applied (they pick a day, never a time); null means saved, not applied.
+    applied_on: Mapped[date | None]
+    # The exact resume version sent with the application.
+    sent_resume_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("resumes.id", ondelete="SET NULL"), index=True)
+    sent_resume: Mapped["Resume | None"] = relationship(foreign_keys=[sent_resume_id], lazy="joined")
+
+    __table_args__ = (
+        CheckConstraint("sent_resume_id IS NULL OR applied_on IS NOT NULL", name="ck_job_postings_sent_needs_applied"),
+    )
 
 
 class Template(Timestamps, Base):

@@ -33,6 +33,10 @@ class Settings(BaseSettings):
     frontend_url: str = "http://localhost:3000"
     # per-IP limits on login failures and registrations; set false only on a local machine (Postman reruns)
     rate_limits_enabled: bool = True
+    # header the hosting proxy writes the visitor's IP into (Render: CF-Connecting-IP), for those limits and
+    # logs.ip. Empty means the direct connection, for local runs. Set it only where every request passes through
+    # that proxy, which overwrites the header; anywhere else a client could forge it.
+    client_ip_header: str = ""
     # renders a user may have waiting in the queue (status queued) at once; more returns 429
     render_queue_limit_per_user: int = 10
     # LaTeX worker (docs/backend/architecture/render-worker.md): the dispatcher calls it with the shared token.

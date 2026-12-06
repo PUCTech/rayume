@@ -13,4 +13,4 @@
 
 ## Proposed change
 
-Decide whether OAuth sign-ups count towards the 5-per-hour limit (write `ip` on the callback's sign-up row, or a separate `auth.oauth_signup` event), and add a coarse per-IP limit on the callback and refresh. Document the numbers in `auth.md`. Depends on [`security-proxy-client-ip.md`](security-proxy-client-ip.md) for a real client IP.
+Decide whether OAuth sign-ups count towards the 5-per-hour limit (write `ip` on the callback's sign-up row, or a separate `auth.oauth_signup` event), and add a coarse per-IP limit on the callback and refresh. Document the numbers in `auth.md`. Use `dependencies.client_ip` for the IP.

@@ -55,7 +55,7 @@ export function Frame({ eyebrow, children, picture }: { eyebrow?: string; childr
         <div style={{ display: "flex", flexDirection: "column", flex: 1, justifyContent: "center" }}>{children}</div>
         <div style={{ display: "flex", alignItems: "center", gap: 16, fontSize: 22, color: "rgba(22, 27, 34, 0.55)" }}>
           <span style={{ display: "flex", padding: "8px 16px", borderRadius: 999, backgroundColor: accent, color: "#fff", fontWeight: 500 }}>Free while in beta</span>
-          rayume.vercel.app
+          rayume.com
         </div>
       </div>
       {picture}

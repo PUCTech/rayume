@@ -1,6 +1,6 @@
 """Pydantic shapes for the jsonb columns and the HTTP bodies, from docs/backend/endpoints/."""
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Literal, TypedDict
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, EmailStr, field_validator, with_config
@@ -17,17 +17,20 @@ class Link(BaseModel):
     url: HttpUrl
 
 
-class ExperienceData(BaseModel):
-    """experiences.data: the AI's structured output for one entry."""
+Skills = Annotated[list[Annotated[str, Field(min_length=1, max_length=40)]], Field(max_length=30)]
 
-    title: str
-    organization: str | None = None
+
+class ExperienceData(BaseModel):
+    """experiences.data: the AI's structured output for one entry. The caps bound model output too (security doc)."""
+
+    title: str = Field(min_length=1, max_length=200)
+    organization: str | None = Field(None, max_length=200)
     start: YearMonth | None = None
     end: YearMonth | None = None  # null means current
-    location: str | None = None
-    bullets: list[str] = []
-    hard_skills: list[str] = []
-    soft_skills: list[str] = []
+    location: str | None = Field(None, max_length=100)
+    bullets: list[Annotated[str, Field(min_length=1, max_length=300)]] = Field([], max_length=8)
+    hard_skills: Skills = []
+    soft_skills: Skills = []
 
 
 class ResumeEntry(ExperienceData):
@@ -211,11 +214,30 @@ class JobPostingCreate(BaseModel):
 JobKeywords = Annotated[list[Annotated[str, Field(max_length=40)]], Field(max_length=30)]
 
 
+class SentResume(BaseModel):
+    """The resume version sent with an application, by its public id (never the uuid)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    public_id: str
+    version: int
+    title: str
+
+
+class SentResumeRef(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    public_id: str
+    version: int | None = Field(None, ge=1)  # null means the current version
+
+
 class JobPostingOut(JobPostingCreate):
     model_config = ConfigDict(from_attributes=True)
 
     public_id: str
     keywords: JobKeywords
+    applied_on: date | None
+    sent_resume: SentResume | None
     created_at: datetime
     updated_at: datetime
 
@@ -228,6 +250,8 @@ class JobPostingListItem(BaseModel):
     company: str
     url: HttpUrl | None
     keywords: JobKeywords
+    applied_on: date | None
+    sent_resume: SentResume | None
     created_at: datetime
     updated_at: datetime
 
@@ -238,3 +262,5 @@ class JobPostingUpdate(TypedDict, total=False):
     company: Annotated[str, Field(min_length=1, max_length=200)]
     url: HttpUrl | None
     description: Annotated[str, Field(min_length=1, max_length=20000)]
+    applied_on: date | None
+    sent_resume: SentResumeRef | None

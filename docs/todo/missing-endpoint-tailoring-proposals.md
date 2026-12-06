@@ -13,4 +13,4 @@
 
 ## Proposed change
 
-Team decision: A) the AI call returns proposals (bullet id, before, after) and a second call saves the accepted ones as a version, or B) `POST /resumes` stays as written and the frontend diffs the result against the master to show proposals. Related: [`scope-application-tracking.md`](scope-application-tracking.md).
+Team decision: A) the AI call returns proposals (bullet id, before, after) and a second call saves the accepted ones as a version, or B) `POST /resumes` stays as written and the frontend diffs the result against the master to show proposals.

@@ -21,6 +21,8 @@ response:
             "FastAPI",
             "PostgreSQL"
           ],
+          "applied_on": null,
+          "sent_resume": null,
           "created_at": "2026-12-05T00:30:06.706959Z",
           "updated_at": "2026-12-05T00:30:06.706959Z"
         },
@@ -34,6 +36,8 @@ response:
             "FastAPI",
             "PostgreSQL"
           ],
+          "applied_on": null,
+          "sent_resume": null,
           "created_at": "2026-12-05T00:30:06.702140Z",
           "updated_at": "2026-12-05T00:30:06.702140Z"
         },
@@ -47,6 +51,8 @@ response:
             "FastAPI",
             "PostgreSQL"
           ],
+          "applied_on": null,
+          "sent_resume": null,
           "created_at": "2026-12-05T00:30:06.691073Z",
           "updated_at": "2026-12-05T00:30:06.691073Z"
         }
