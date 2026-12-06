@@ -153,8 +153,8 @@ What the compose file guarantees: uid 10001, a read-only root, a `noexec` `/tmp`
 
 - **Image:** the GHCR package is private, and making it public needs an org admin, so the VM builds the image itself from a shallow clone in `src/`, tagged `rayume-latex-worker:local` (`LATEX_WORKER_IMAGE` in `.env`).
 - **Update:** `git -C src pull && sudo docker build -f src/latex-worker/Dockerfile -t rayume-latex-worker:local src && sudo docker compose up -d`.
-- **Exposed** at `https://latex.rkolaric.com` through the VM's existing Cloudflare Tunnel, whose ingress rule points at the socket file (`unix:/home/raul/rayume-latex-worker/run/worker.sock`). The container keeps `network_mode: none`, the VM opens no port, and every `/compile` needs the bearer `COMPILE_TOKEN`. `/health` is open.
-- **Callers** use `RENDER_WORKER_URL=https://latex.rkolaric.com` and the token from `latex-worker.env` on the VM.
+- **Exposed** at `https://latex.rayume.com` through the VM's existing Cloudflare Tunnel, whose ingress rule points at the socket file (`unix:/home/raul/rayume-latex-worker/run/worker.sock`). The container keeps `network_mode: none`, the VM opens no port, and every `/compile` needs the bearer `COMPILE_TOKEN`. `/health` is open.
+- **Callers** use `RENDER_WORKER_URL=https://latex.rayume.com` and the token from `latex-worker.env` on the VM.
 
 The Fly option stays in the repo: [`latex-worker/fly.toml`](../../../latex-worker/fly.toml) builds the same image for Fly's `gru` region, with one `shared-cpu-2x` machine of 1 GB and `min_machines_running = 1`. There Fly's VM is the isolation and the seccomp profile does not apply, so the jail is the only guard.
 
