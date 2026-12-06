@@ -37,6 +37,7 @@ This file loads at the start of every session, including after `/clear`. Before 
   - Frontend built: landing, `/templates`, auth forms (wired to the API), `/legal`, `/resumes` home, the `/resumes/[id]` editor (writes on the real PDF, chat panel, Code mode).
   - Everything signed-in past the account menu is a localStorage demo.
   - Backend built: `/health`, templates, JWT auth (email, GitHub, Google), `/me`, `/users/{username}`, renders, all models, `seed.py`. Alembic migrations (baseline `initial schema`).
+  - Deployed: frontend on Vercel (`rayume.com`), API on Render (`api.rayume.com`), Postgres on Supabase, LaTeX worker and dispatcher on the VM (worker at `latex.rayume.com` via Cloudflare Tunnel), render PDFs in private R2 (`rayume-renders`, 90-day expiry).
   - **Next:** `PATCH /me` behind Personal information, then the `/experiences` and `/resumes` routes.
 
 ### Database (`docs/database/README.md`, accepted)
@@ -71,11 +72,12 @@ This file loads at the start of every session, including after `/clear`. Before 
 
 - A route PR is done only when the code, its tests, its endpoint doc and its Postman request agree.
 - **Every route has a request** in `postman/collections/Rayume API/<Resource>/<Verb noun>.request.yaml`: the ones you add or change, and any you find missing, even if someone else added them. Never hand-edit the generated `FastAPI` collection or `postman/specs/`.
+- CI skips `Test` / `Lint and build` when their folder is untouched; the Render deploy is the `Deploy to Render` job in `backend.yml`.
 - Run `uv run pytest -q` before pushing; say which tests need Postgres instead of skipping them.
 
 ### Backend architecture (`docs/backend/README.md`, `docs/backend/architecture/`)
 
-- **Layout:** `src/backend/` holds `main.py` (app, CORS, routers), `routers/<resource>.py` (one `APIRouter` each, mirroring the endpoint docs), `config.py` (settings), `db.py` (engine, `Base`, `get_db`), `models.py` (tables), `schemas.py` (Pydantic shapes for jsonb columns and HTTP bodies), auth helpers (`security.py`, `auth_session.py`, `dependencies.py`) and the render pipeline (`dispatcher.py`, `compile_client.py`, `latex.py`, `signing.py`, `storage.py`). Imports only go downward.
+- **Layout:** `src/backend/` holds `main.py` (app, CORS, routers), `routers/<resource>.py` (one `APIRouter` each, mirroring the endpoint docs), `config.py` (settings), `db.py` (engine, `Base`, `get_db`), `models.py` (tables), `schemas.py` (Pydantic shapes for jsonb columns and HTTP bodies), auth helpers (`security.py`, `auth_session.py`, `dependencies.py`) and the render pipeline (`dispatcher.py`, `compile_client.py`, `latex.py`, `signing.py`, `storage.py`: R2 when `R2_BUCKET` is set, else local disk). Imports only go downward.
 - **Run:**
   ```
   docker compose up -d --wait
@@ -88,10 +90,10 @@ This file loads at the start of every session, including after `/clear`. Before 
   - Use `text("lower(username)")` for expression indexes, not `func.lower`.
   - Schema changes go through an Alembic migration (`uv run alembic revision --autogenerate`, then read it) committed with the model change. Never edit a migration that is in `main`.
   - When adding a column, update `docs/database/README.md` in the same PR.
-- **Render worker** (worker and dispatcher built; production preview forwarding not built):
+- **Render worker** (worker and dispatcher deployed on the VM; production preview forwarding not built):
   - LaTeX compiles in `latex-worker/`, a sandbox that holds no secrets and has no egress. Each compile runs in a `bwrap` jail with `tectonic --untrusted -C` and prlimits.
   - `/api/render` should forward to it for live preview (~0.3 s per keystroke); not built yet.
-  - The dispatcher (`python -m backend.dispatcher`, DB access) claims queued renders, calls the worker and stores the PDFs behind signed `/files/{token}` URLs.
+  - The dispatcher (`python -m backend.dispatcher`, DB access) claims queued renders, calls the worker and stores the PDFs (R2 in production) behind signed `/files/{token}` URLs. In production both run on the VM (`backend/deploy/`); the worker is `https://latex.rayume.com`, and the dispatcher reaches it through its socket.
   - Today `/api/render` is **dev-only** (404 outside `next dev`) and must never be deployed as is.
 
 ### Design system (`docs/design/README.md`, accepted)

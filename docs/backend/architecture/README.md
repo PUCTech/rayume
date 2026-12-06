@@ -8,7 +8,27 @@
 |-----|-----------------|
 | [`data-layer.md`](data-layer.md) | `db.py`, `models.py`, `schemas.py`: how data gets from Postgres to JSON, and why "schema" means two things |
 | [`configuration.md`](configuration.md) | Settings, `.env`, environment variables, CORS |
-| [`render-worker.md`](render-worker.md) | How LaTeX is compiled in production: the compile sandbox, its isolation, keeping it fast (design, not built) |
+| [`render-worker.md`](render-worker.md) | How LaTeX is compiled in production: the compile sandbox, its isolation, keeping it fast |
+
+## Production
+
+```mermaid
+flowchart LR
+  user[Browser] --> fe[Frontend, Vercel<br/>rayume.com]
+  fe --> api[API, Render<br/>api.rayume.com]
+  api --> db[(Postgres, Supabase)]
+  api --> r2[(R2 bucket<br/>rayume-renders)]
+  subgraph vm[VM openbot-vm]
+    disp[Render dispatcher]
+    worker[LaTeX worker<br/>no network]
+    disp -- socket file --> worker
+  end
+  disp --> db
+  disp --> r2
+  tunnel[Cloudflare Tunnel<br/>latex.rayume.com] -- socket file --> worker
+```
+
+The API only queues renders and serves signed `/files/{token}` URLs. The dispatcher claims queued rows, compiles through the worker's socket and writes PDFs to R2. The worker is also reachable at `https://latex.rayume.com` through the tunnel. The live preview (`/api/render` forwarding to the worker) is not built.
 
 ## Code layout
 
@@ -27,7 +47,7 @@ backend/
 │   ├── security.py       argon2 password hashes, access token encode/decode
 │   ├── auth_session.py   refresh token families: start a session, rotate, revoke, set the cookie
 │   ├── signing.py        HMAC-signed render URLs: make and verify the token (GET /files/{token})
-│   ├── storage.py        where compiled PDFs live: the RenderStorage interface, local-disk backend
+│   ├── storage.py        where compiled PDFs live: the RenderStorage interface, with an R2 backend (when `R2_BUCKET` is set) and a local-disk one
 │   ├── latex.py          LaTeX text for the templates: tex_escape and the resume body builder
 │   ├── compile_client.py HTTP client for the LaTeX worker (render-worker.md)
 │   ├── dispatcher.py     the render queue worker, a separate process: claims queued renders, compiles, stores

@@ -1,7 +1,7 @@
 """PDF and preview renders, docs/backend/endpoints/renders.md.
 
 This router only queues and reports. The compile (LaTeX in the sandbox) and the storage upload are the
-dispatcher's job, in a later PR, so `url` stays null here.
+dispatcher's job (dispatcher.py); `url` is a signed link to GET /files/{token} once a render is `ok`.
 """
 
 import hashlib

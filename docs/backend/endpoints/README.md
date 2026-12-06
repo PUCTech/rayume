@@ -49,7 +49,8 @@ flowchart LR
   templates -. renders .-> res
   res --> ver
   res --> rend
-  rend -. queue .-> worker[[LaTeX worker]]
+  rend -. queue .-> disp[[Dispatcher]]
+  disp -. compile .-> worker[[LaTeX worker]]
 ```
 
 ## All routes

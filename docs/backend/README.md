@@ -60,7 +60,7 @@ Check: <http://localhost:8000/health> returns `{"ok": true}`; <http://localhost:
 | New migration after a model change | `cd backend && uv run alembic revision --autogenerate -m "what changed"` |
 | Run the tests | `cd backend && uv run pytest` |
 | Seed templates and the demo user | `cd backend && uv run python -m backend.seed --demo-password demo-password-local` |
-| Render queue worker (needs `RENDER_WORKER_URL`, `COMPILE_TOKEN`) | `cd backend && uv run python -m backend.dispatcher` |
+| Render dispatcher (needs `RENDER_WORKER_URL`, `COMPILE_TOKEN`; point it at the real worker with `RENDER_WORKER_URL=https://latex.rayume.com`) | `cd backend && uv run python -m backend.dispatcher` |
 | The whole backend in Docker (Postgres, migrations, API; `--profile render` adds the dispatcher and worker, x86-64 only) | `docker compose --profile app up -d --wait --build`, see [`backend/README.md`](../../backend/README.md#running-everything-in-docker-optional) |
 | SQL shell | `docker compose exec db psql -U rayume` |
 | Database logs | `docker compose logs db` |
@@ -71,6 +71,8 @@ Check: <http://localhost:8000/health> returns `{"ok": true}`; <http://localhost:
 
 The API runs on Render as `rayume-api` (`https://api.rayume.com`). It builds [`backend/Dockerfile`](../../backend/Dockerfile) from `main`. After every merge that touches `backend/`, the `Deploy to Render` job in [`backend.yml`](../../.github/workflows/backend.yml) waits for `Test`, then starts the deploy through Render's API. A red build never goes live, and a merge that leaves `backend/` alone doesn't redeploy. Render's own auto-deploy stays **Off**: in "after CI checks pass" mode it would wait for that job, which waits for Render.
 
-- Settings live in Render's environment, not in git ([configuration](architecture/configuration.md)).
+- The rest of production: frontend on Vercel (`rayume.com`), Postgres on Supabase, the LaTeX worker on the VM `openbot-vm` at `https://latex.rayume.com` (Cloudflare Tunnel to the worker's socket). The render dispatcher runs on that VM too, from [`backend/deploy/`](../../backend/deploy/compose.yaml) (setup steps in its header), and stores PDFs in the private R2 bucket `rayume-renders`. See [render-worker](architecture/render-worker.md#deploy).
+- CI skips `Test` (and the frontend's `Lint and build`) when their folder is untouched. Both are required checks, and a skipped job reports success.
+- Settings live in Render's environment, not in git ([configuration](architecture/configuration.md)). The R2 settings are `R2_BUCKET`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and `RENDER_RETENTION_DAYS`.
 - **The image runs no migrations**, and the free plan has no pre-deploy step. When a PR with a migration merges, one person applies it to Supabase right away (see [`backend/README.md`](../../backend/README.md#using-the-shared-supabase-database-optional)). Until then, code that needs the new schema fails there.
 - Each deploy shows on GitHub under **Deployments → API**. The workflow needs the `RENDER_API_KEY` repo secret. Vercel's frontend deploys show as **Production** and **Preview**.
