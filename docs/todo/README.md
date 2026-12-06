@@ -50,7 +50,6 @@ Only when the code might be what's wrong: A) change the doc ... B) change the co
 |------|------|--------|
 | [`contradiction-status-colours.md`](contradiction-status-colours.md) | `contradiction` | Nothing; recolours the frontend's error, warning and destructive states to the status scheme |
 | [`security-proxy-client-ip.md`](security-proxy-client-ip.md) | `security` | Deploying the API publicly (the auth rate limits count per IP) |
-| [`security-render-queue-limit-requeue.md`](security-render-queue-limit-requeue.md) | `security` | Nothing; fix before renders are public |
 | [`security-oauth-rate-limits.md`](security-oauth-rate-limits.md) | `security` | Deploying the API publicly |
 | [`contradiction-render-storage-dir-relative.md`](contradiction-render-storage-dir-relative.md) | `contradiction` | Nothing; bites anyone who runs the API or dispatcher from another folder |
 | [`contradiction-cleanup-jobs.md`](contradiction-cleanup-jobs.md) | `contradiction` | Nothing for the MVP; needed before real users accumulate data |

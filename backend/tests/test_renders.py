@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from backend.config import settings
 from backend.db import engine, get_db
 from backend.main import app
-from backend.models import RenderStatus, Resume, ResumeRender, Template, User
+from backend.models import RenderKind, RenderStatus, Resume, ResumeRender, Template, User
 from backend.routers import renders
 from backend.security import create_access_token
 
@@ -206,6 +206,17 @@ def test_queue_cap_counts_only_queued_and_identical_input_is_not_refused(client,
     # once it is ok it no longer counts as queued, so the cap is free again
     set_status(db, world.resume, RenderStatus.ok)
     assert post(client, world.alice, "preview", template=world.other.slug).status_code == 202
+
+
+def test_queue_cap_applies_to_requeuing_a_failed_render(client, db, world, monkeypatch):
+    monkeypatch.setattr(settings, "render_queue_limit_per_user", 1)
+    post(client, world.alice, "pdf")
+    set_status(db, world.resume, RenderStatus.failed, error="boom")
+    assert post(client, world.alice, "preview", template=world.other.slug).status_code == 202  # fills the cap
+    res = post(client, world.alice, "pdf")
+    assert res.status_code == 429 and res.json() == {"detail": "render_queue_full"}
+    failed = [r for r in rows(db, world.resume) if r.kind == RenderKind.pdf]
+    assert [(r.status, r.error) for r in failed] == [(RenderStatus.failed, "boom")]
 
 
 def test_queue_cap_is_per_user(client, db, world, monkeypatch):

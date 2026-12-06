@@ -139,6 +139,7 @@ def queue_render(
         if existing.status != RenderStatus.failed:
             response.status_code = 200
             return to_out(existing, resume, tpl)
+        enforce_queue_limit(db, user)  # a re-queued failure counts like a new render
         existing.status = RenderStatus.queued
         existing.error = None
         db.commit()
