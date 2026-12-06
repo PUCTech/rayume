@@ -17,17 +17,20 @@ class Link(BaseModel):
     url: HttpUrl
 
 
-class ExperienceData(BaseModel):
-    """experiences.data: the AI's structured output for one entry."""
+Skills = Annotated[list[Annotated[str, Field(min_length=1, max_length=40)]], Field(max_length=30)]
 
-    title: str
-    organization: str | None = None
+
+class ExperienceData(BaseModel):
+    """experiences.data: the AI's structured output for one entry. The caps bound model output too (security doc)."""
+
+    title: str = Field(min_length=1, max_length=200)
+    organization: str | None = Field(None, max_length=200)
     start: YearMonth | None = None
     end: YearMonth | None = None  # null means current
-    location: str | None = None
-    bullets: list[str] = []
-    hard_skills: list[str] = []
-    soft_skills: list[str] = []
+    location: str | None = Field(None, max_length=100)
+    bullets: list[Annotated[str, Field(min_length=1, max_length=300)]] = Field([], max_length=8)
+    hard_skills: Skills = []
+    soft_skills: Skills = []
 
 
 class ResumeEntry(ExperienceData):

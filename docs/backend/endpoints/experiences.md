@@ -27,6 +27,7 @@ Table: `experiences`. The Master Resume entries. Always the live, editable state
 
 - `type`: `professional | education | project | certification | volunteering`.
 - `data` follows the backend's Pydantic schema. `start` / `end` are `YYYY-MM`; `end: null` means current. Templates render from `data`, never `raw_text`.
+- Caps on `data` (`ExperienceData`), the same for the AI's output, a `PATCH` and resume snapshots; past them, `422`: `title` 1 to 200 characters, `organization` up to 200, `location` up to 100, up to 8 `bullets` of 1 to 300 characters (inline `<b>`, `<i>`, `<u>` tags count), up to 30 `hard_skills` and 30 `soft_skills` of 1 to 40 characters. The refine call's JSON schema reuses these limits.
 
 ```mermaid
 flowchart LR
