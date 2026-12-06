@@ -247,7 +247,8 @@ One row per LaTeX compilation of a resume version (the PDF export or a gallery p
   ALTER TABLE resume_renders DROP CONSTRAINT resume_renders_resume_id_kind_content_hash_key;
   ALTER TABLE resume_renders ADD CONSTRAINT resume_renders_resume_id_kind_template_id_content_hash_key UNIQUE (resume_id, kind, template_id, content_hash);
   ```
-- `file_url` is the path in object storage (private bucket, served through short-lived signed URLs); null until `ok`.
+- `file_url` is the storage key `renders/<render uuid>.pdf` in the private R2 bucket `rayume-renders` (a path on the local disk in dev, when `R2_BUCKET` is empty); null until `ok`. The API never returns it: files are served through short-lived signed `/files/{token}` URLs.
+- The bucket's lifecycle rule deletes `renders/` after 90 days (`RENDER_RETENTION_DAYS`). The row stays; from day 89 the API reads an `ok` row as `failed` ("The file expired. Render it again."), and a new `POST` re-queues it.
 - `error` holds the failure message and the compile log when `status = failed`.
 - `created_at` is when it was queued; `updated_at` changes with each status change, so `updated_at - created_at` on an `ok` row is the compile time.
 

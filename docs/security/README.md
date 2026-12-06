@@ -86,14 +86,37 @@ The worker that claims jobs holds the database credentials, so it must **not** b
 
 ```mermaid
 flowchart LR
-  db[("Postgres")] <--> w["Worker<br/>(has DB + storage creds)"]
-  w -- "main.tex, template, picture" --> c
-  subgraph c["Per-job container"]
-    e["tectonic / xelatex"]
+  db[("Postgres")] <--> d["Dispatcher<br/>(has DB + R2 creds, runs no TeX)"]
+  d -- "main.tex, template, picture" --> c
+  subgraph c["Compile worker: no secrets, no network"]
+    e["tectonic in a bwrap jail"]
   end
-  c -- "PDF or log" --> w
-  w --> s[("Object storage")]
+  c -- "PDF or log" --> d
+  d --> s[("R2 bucket, private")]
 ```
+
+#### Who holds what
+
+| Process | Where | Holds | Runs TeX |
+|---------|-------|-------|----------|
+| API | Render | DB URL, JWT and file-URL secrets, R2 key | no |
+| Dispatcher | `openbot-vm`, container | DB URL, R2 key, `COMPILE_TOKEN`; `JWT_SECRET` and `FILE_URL_SECRET` are random values it never uses (`Settings` requires them) | no |
+| Compile worker | `openbot-vm`, container | `COMPILE_TOKEN` only | yes |
+
+- **Dispatcher** (`backend/deploy/compose.yaml`): uid 10001, read-only root, all capabilities dropped, `no-new-privileges`, 512 MB. It reaches the worker only through a socket file.
+- **Worker:** `network_mode: none`, served on a socket file. It is public at `https://latex.rayume.com` through the VM's Cloudflare Tunnel, which points at that socket, so no port is open on the VM. The bearer `COMPILE_TOKEN` (64 characters, generated on the VM, file mode 600) is the only gate on `/compile`. `/health` is open. If the token leaks, put a new one in `latex-worker.env`, run `docker compose up -d` and update the callers.
+- `RENDER_API_KEY` is a Render account-wide key. It lives only in GitHub secrets (the deploy job in `.github/workflows/backend.yml`) and the API never reads it.
+
+### Stored files
+
+Render PDFs live in the private Cloudflare R2 bucket `rayume-renders` (`storage.py`, `routers/files.py`).
+
+- **No public path in.** No `r2.dev` URL, no custom domain, no CORS. An anonymous request gets `400`.
+- **One key, narrow.** Only the API and the dispatcher hold it: an R2 API token with Object Read & Write on that one bucket. Another bucket and listing buckets answer `AccessDenied` (checked live). Only the S3 key pair is stored; the token's own value is not kept anywhere.
+- **Flat keys.** Keys are `renders/<render uuid>.pdf`. `check_key` refuses anything else before any request goes out.
+- **One way out.** A file leaves the bucket only through `GET /files/{token}`: HMAC-signed, 5 minutes, naming the render id and never the key. Render routes filter by the bearer's user, so someone else's resume is `404`.
+- **Expiry.** A lifecycle rule deletes `renders/` after 90 days (`RENDER_RETENTION_DAYS` must match it).
+- **Proof.** `backend/tests/test_files.py::test_each_user_gets_only_their_own_pdf_end_to_end` shows two users each get only their own PDF, and that swapping the id in a signed link fails. Tests force `R2_BUCKET=""` (`tests/conftest.py`), so they never touch the real bucket.
 
 | Limit | Value | Stops |
 |-------|-------|-------|
@@ -161,7 +184,7 @@ Most of these are already specified in [`database/README.md`](../database/README
 | Forged OAuth callback | `oauth_state` is a signed, HttpOnly, Secure, `SameSite=Lax` cookie scoped to `/auth/<provider>/callback`, valid 10 min, holding the state and the PKCE verifier (S256); the callback compares state in constant time, and `redirect_to` is a normalized path on our frontend | backend/endpoints/auth |
 | XSS through resume text or AI output | React escapes by default; never `dangerouslySetInnerHTML` with user or model text, except the editor's field behind `safe` (see [What exists today](#what-exists-today)) | frontend |
 | Malicious upload | Type checked from bytes with Pillow (JPEG, PNG, WebP), 2 MB and pixel caps; stored outside the DB and served by signed URL once picture storage exists | backend/endpoints/users |
-| SSRF (server-side request forgery) | The backend never fetches job `url`s or other user-supplied URLs. Its only outbound calls are the fixed OAuth provider endpoints and the compile worker; the worker has no network | this doc |
+| SSRF (server-side request forgery) | The backend never fetches job `url`s or other user-supplied URLs. Its only outbound calls are the fixed OAuth provider endpoints, the compile worker and R2 (fixed bucket, validated keys); the worker has no network | this doc |
 | AI cost abuse | Rate limits on AI routes, input caps (5,000 and 20,000 characters), output token cap | backend/endpoints |
 | Data leaking through logs | Never log tokens or resume or job content; 90-day retention | database, logs |
 | Long-lived file links | HMAC-signed `/files/{token}` URLs (own secret, 5 min default) that carry the render id, not the storage key; every failure is the same `404`; `Cache-Control: private, no-store` (`signing.py`, `routers/files.py`) | backend/endpoints/renders |
@@ -177,6 +200,17 @@ Most of these are already specified in [`database/README.md`](../database/README
 - [ ] Shell escape off and `openin_any = p` (or Tectonic without `-Z shell-escape`).
 - [ ] Compile logs are never returned by the API.
 - [ ] Tests: every payload in the attack table renders as literal text.
+- [ ] The process that runs TeX holds no secrets but the compile token; the process with DB or R2 credentials runs no TeX.
+- [ ] The worker has no network and no open port; the tunnel points at its socket, and `/compile` needs the bearer token.
+
+**PR that touches file storage**
+- [ ] Keys are built from a render uuid and checked (`check_key`) before any request to the bucket.
+- [ ] The bucket stays private: no public URL, no custom domain, no CORS.
+- [ ] The key is limited to that one bucket; the app refuses to start with `R2_BUCKET` set and the rest missing.
+- [ ] Files leave only through `GET /files/{token}`; the token names the render id, not the key, and every failure is the same `404`.
+- [ ] A render route for another user's resume answers `404`, and a test covers it.
+- [ ] Tests never use the real bucket (`R2_BUCKET=""`).
+- [ ] The lifecycle rule and `RENDER_RETENTION_DAYS` still agree.
 
 **PR that adds an AI call**
 - [ ] No tools; the prompt holds one user's data and no secrets.

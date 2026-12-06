@@ -84,6 +84,7 @@ Monorepo:
 | `frontend/` | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4 (theme tokens and glass utilities in `app/globals.css`), Geist Sans + Geist Serif (`geist`). `pdfjs-dist` for the PDF viewer and editor; `@base-ui/react`, `react-resizable-panels`, `motion` and `lucide-react` in the editor. No test runner yet. |
 | `frontend/resumes/` | LaTeX sources of the sample resumes shown on the site, built with Tectonic and rendered by `render.py` (`uv`, PyMuPDF) into `frontend/public/resumes/`. In development, `app/api/render` compiles them on request with the local Tectonic (404 outside `next dev`). |
 | `latex-worker/` | The sandboxed LaTeX compile server (image, `fly.toml`, VM deploy files). Holds no secrets and is reached with a compile token; see [`backend/architecture/render-worker.md`](backend/architecture/render-worker.md). |
+| `backend/deploy/` | Compose file and env examples that run the render dispatcher on the VM beside the LaTeX worker. |
 | `postman/` | API collection plus local environment. |
 | `docs/` | Agent-facing docs (see the docs map above). |
 
@@ -101,7 +102,8 @@ Local dev: Next on `:3000`, FastAPI on `:8000` (CORS is already configured for t
   - **Backend / Test**: `uv sync --locked`, create the tables in a Postgres 18 service, `uv run pytest`;
   - **LaTeX worker** (only when `latex-worker/` changes): builds the worker image and runs its tests;
   - **Frontend / Lint and build**: `npm ci`, `npm run lint` (only errors fail it), `npm run build` (also type-checks).
-  - Deploys are not in CI: the frontend deploys through Vercel's git integration (a preview per PR); the backend has no deploy yet.
+  - Each folder's job is skipped when its folder is untouched (a `changes` job). They are required checks, and a skipped job reports success.
+  - The backend deploys from CI: the `Deploy to Render` job in `backend.yml` runs after `Test` on pushes to `main` that touch `backend/`. Render's own auto-deploy stays Off. The frontend deploys through Vercel's git integration (a preview per PR).
 - **Weekly report:** at the end of each week, a GitHub issue in **pt-BR** summarizes what reached `main` (merged PRs, key diagrams and designs, next steps). The first one is [#6](https://github.com/PUCTech/rayume/issues/6) (2 to 8 November 2026).
 
 ## Current state
@@ -121,6 +123,8 @@ Local dev: Next on `:3000`, FastAPI on `:8000` (CORS is already configured for t
   - Dark mode behind the developer flag `NEXT_PUBLIC_FLAG_DARK_MODE` (off by default; follows the system, no toggle): see [the design doc](design/README.md#dark-mode-flagged).
   - Everything signed-in is a demo: resumes and edits live in localStorage and the chat is scripted, until the API has the routes.
 - **Built, backend:** `GET /health`, `GET /templates`, `GET /templates/{slug}`; in-house JWT auth (email, GitHub, Google, refresh rotation with reuse detection); `GET/PATCH/DELETE /me` and `GET /users/{username}`; renders (`POST` and `GET /resumes/{id}/renders/{kind}`, queued and compiled by the dispatcher through the LaTeX worker) and signed file URLs (`GET /files/{token}`); SQLAlchemy models for the whole schema; templates seeded by `seed.py`. Alembic migrations (the baseline `initial schema` creates all 8 tables).
+- **Deployed:** frontend on Vercel (`rayume.com`); the API `rayume-api` on Render (`https://api.rayume.com`, Docker, Virginia); Postgres on Supabase; the LaTeX worker on the VM `openbot-vm`, exposed at `https://latex.rayume.com` through the VM's Cloudflare Tunnel to the worker's socket (no port opened, the container has no network); the render dispatcher on the same VM (`backend/deploy/`), reaching the worker through that socket; render PDFs in the private Cloudflare R2 bucket `rayume-renders`, deleted after 90 days (an expired render reads as failed and is queued again on POST).
+- **Not built:** `/api/render` forwarding to the worker for the live preview. Today `/api/render` is dev-only.
 - **Next:** wire Personal information to `GET/PATCH /me`, then the `/experiences` and `/resumes` routes, so the frontend can drop localStorage.
 
 AI calls, job tailoring, the `/experiences`, `/job-postings` and `/resumes` routes and the browser extension are still to be built.

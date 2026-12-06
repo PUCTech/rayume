@@ -8,35 +8,43 @@ sequenceDiagram
   participant C as Client
   participant A as API
   participant DB as Postgres
+  participant D as Dispatcher
   participant W as LaTeX worker
-  participant S as Object storage
+  participant R as R2 (rayume-renders)
 
   C->>A: POST /resumes/{id}/renders/pdf
   A->>A: content_hash = hash(content + template source)
-  A->>DB: row for (resume_id, kind, content_hash)?
+  A->>DB: row for (resume_id, kind, template_id, content_hash)?
   alt already ok
     A-->>C: 200 {status: ok, url}
   else none or failed
     A->>DB: insert / reset status = queued
     A-->>C: 202 {status: queued}
   end
-  loop worker poll
-    W->>DB: claim oldest queued FOR UPDATE SKIP LOCKED, set running
-    W->>W: POST /compile to the sandbox
-    W->>S: upload file
-    W->>DB: set ok + file_url (or failed + error)
+  loop dispatcher poll
+    D->>DB: claim oldest queued FOR UPDATE SKIP LOCKED, set running
+    D->>W: POST /compile (bearer token)
+    W-->>D: PDF (or error)
+    D->>R: put renders/{render id}.pdf
+    D->>DB: set ok + file_url (or failed + error)
   end
   loop every 1-2 s until ok / failed
     C->>A: GET /resumes/{id}/renders/pdf
     A-->>C: {status, url?}
   end
+  C->>A: GET /files/{token} (url from the render)
+  A->>R: get renders/{render id}.pdf
+  R-->>A: PDF bytes
+  A-->>C: 200 application/pdf
 ```
+
+The worker never touches Postgres or R2: it only compiles what the dispatcher sends. If the file is older than the retention minus one day, `GET` reads the row as `failed` (see [Expired files](#expired-files)) and a new `POST` queues it again.
 
 ```mermaid
 stateDiagram-v2
   [*] --> queued: POST
-  queued --> running: worker claims
-  running --> ok: compiled + uploaded
+  queued --> running: dispatcher claims
+  running --> ok: compiled + stored in R2
   running --> failed: LaTeX error / timeout
   failed --> queued: POST again
   ok --> queued: POST after the file expired
@@ -51,7 +59,7 @@ stateDiagram-v2
   "version": 3,
   "template": "classic-ats",
   "status": "ok",
-  "url": "https://storage.../signed?expires=...",
+  "url": "https://api.rayume.com/files/<token>",
   "error": null,
   "queued_at": "2026-11-06T18:25:00Z",
   "updated_at": "2026-11-06T18:25:04Z"
@@ -59,7 +67,7 @@ stateDiagram-v2
 ```
 
 - `status`: `queued | running | ok | failed`.
-- `url` is a fresh short-lived signed URL, only when `ok`. `file_url` (the storage path) is never returned.
+- `url` is a fresh short-lived signed URL to `GET /files/{token}`, only when `ok`. `file_url` (the storage key) is never returned.
 - `error` is a short, user-safe message when `failed`. The full compile log stays in the DB.
 
 ## Params shared by both routes

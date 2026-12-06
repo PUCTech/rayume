@@ -55,6 +55,18 @@ A required field with no value stops the app at startup with a validation error,
 | `API_PUBLIC_URL` | no | `http://localhost:8000` | Public base URL of the API, for the absolute signed URLs in responses |
 | `RENDER_QUEUE_LIMIT_PER_USER` | no | `10` | Renders one user may have `queued` at once. A `POST .../renders/{kind}` for new input beyond that returns `429 render_queue_full`; identical input never counts. See [`renders.md`](../endpoints/renders.md) |
 
+### Where each process gets its settings in production
+
+| Process | Where it runs | Settings come from |
+|---------|---------------|--------------------|
+| API | Render, service `rayume-api` | Environment variables on the service. There is no `.env` |
+| Dispatcher | `openbot-vm`, container | `backend/deploy/dispatcher.env` (the app settings) and `backend/deploy/.env` (compose only: where the worker's socket is). Both are git-ignored. `RENDER_WORKER_URL` is set in `compose.yaml` |
+| LaTeX worker | `openbot-vm`, container | `latex-worker.env` |
+
+The dispatcher still needs `JWT_SECRET` and `FILE_URL_SECRET` because `Settings` requires them. It never uses them, so they hold random values.
+
+`RENDER_API_KEY` is not a setting. It is a GitHub secret for the deploy job in `.github/workflows/backend.yml`, and the API never reads it: a Render account-wide key should not sit in the service's environment.
+
 Never commit real secrets. The password in `compose.yaml` and `.env.example` is for the local database only.
 
 ## CORS

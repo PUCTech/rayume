@@ -1,6 +1,6 @@
 # Render worker
 
-> Status: **built in [`latex-worker/`](../../../latex-worker/): server, tests, image, CI, compose and `fly.toml`; and the dispatcher in the backend. Not built: forwarding from `/api/render` to the worker, and exposing the worker to Vercel**. Today `POST /api/render` ([`route.ts`](../../../frontend/app/api/render/route.ts)) compiles on the developer's machine and answers `404` outside `next dev`; it never reads `RENDER_WORKER_URL` or `COMPILE_TOKEN`, and its body is `{file, tex, body}`, not the worker's `{template, tex, body, session}`. This is the plan for compiling in production. Threats it answers: [`../../security/README.md`](../../security/README.md#1-latex-injection). Stored renders' contract: [`../endpoints/renders.md`](../endpoints/renders.md).
+> Status: **built in [`latex-worker/`](../../../latex-worker/): server, tests, image, CI, compose and `fly.toml`; and the dispatcher in the backend. Deployed on `openbot-vm` (2026-12-06): the worker, exposed at `https://latex.rayume.com` through a Cloudflare Tunnel, and the dispatcher, with deploy files in [`backend/deploy/`](../../../backend/deploy/), storing PDFs in Cloudflare R2. Not built: forwarding from `/api/render` to the worker**. Today `POST /api/render` ([`route.ts`](../../../frontend/app/api/render/route.ts)) compiles on the developer's machine and answers `404` outside `next dev`; it never reads `RENDER_WORKER_URL` or `COMPILE_TOKEN`, and its body is `{file, tex, body}`, not the worker's `{template, tex, body, session}`. This is the plan for compiling in production. Threats it answers: [`../../security/README.md`](../../security/README.md#1-latex-injection). Stored renders' contract: [`../endpoints/renders.md`](../endpoints/renders.md).
 
 ## Why it isn't just `/api/render` deployed
 
@@ -17,15 +17,19 @@ One small service, the **compile sandbox**, does nothing but turn LaTeX into a P
 ```mermaid
 flowchart LR
   B["Browser<br/>(editor, Code mode)"] -- "tex, on each keystroke" --> N["Next.js /api/render<br/>(Vercel)"]
-  N -- "POST /compile + token" --> S
-  subgraph S["LaTeX worker (this VM, Docker, 127.0.0.1)"]
-    H["HTTP server<br/>cache, queue"] --> J1["bwrap jail<br/>tectonic"]
-    H --> J2["bwrap jail<br/>tectonic"]
+  N -. "not built yet:<br/>POST /compile + token<br/>via latex.rayume.com" .-> T
+  subgraph VM["openbot-vm (Docker)"]
+    T["Cloudflare Tunnel<br/>latex.rayume.com"] --> S
+    subgraph S["LaTeX worker<br/>(network_mode none)"]
+      H["HTTP server<br/>cache, queue"] --> J1["bwrap jail<br/>tectonic"]
+      H --> J2["bwrap jail<br/>tectonic"]
+    end
+    D["Render dispatcher<br/>(DB + R2 creds)"] -- "POST /compile + token<br/>(socket file worker.sock)" --> S
   end
-  A["FastAPI"] -- "queue row" --> DB[("Postgres")]
-  D["Render dispatcher<br/>(DB + storage creds)"] -- "claim job" --> DB
-  D -- "POST /compile + token" --> S
-  D -- "PDF" --> O[("Object storage")]
+  A["FastAPI<br/>(Render)"] -- "queue row" --> DB[("Postgres<br/>(Supabase)")]
+  D -- "claim job" --> DB
+  D -- "PDF" --> O[("R2 bucket<br/>rayume-renders")]
+  A -- "GET /files/token" --> O
 ```
 
 - **Live preview** (the editor, Code mode): synchronous. The browser posts to `/api/render` as today, and in production that route forwards to the sandbox instead of running Tectonic locally. The target is the ~200 ms we measured locally, plus one network hop.
@@ -140,7 +144,7 @@ It compiles on x86-64 hosts only. On Apple silicon the image runs under emulatio
 
 ### Deploy
 
-On this VM the worker runs as the published image, under [`latex-worker/deploy/compose.yaml`](../../../latex-worker/deploy/compose.yaml). Nothing here installs Docker or opens a port: that is Leader's job, after Raul approves.
+On the VM the worker runs under [`latex-worker/deploy/compose.yaml`](../../../latex-worker/deploy/compose.yaml). Nothing in the repo installs Docker or opens a port. The steps below are what the compose file expects; what is deployed is listed after them.
 
 1. Copy the two examples and fill them in (both copies are git-ignored): `.env.example` → `.env`, with the absolute path of `latex-worker/seccomp.json`; `latex-worker.env.example` → `latex-worker.env`, with a fresh `COMPILE_TOKEN` (32+ random characters). The container reads only `latex-worker.env`.
 2. In `latex-worker/deploy`, make the socket's directory, owned by the worker's uid: `mkdir -p run && sudo chown 10001:10001 run`.
@@ -154,7 +158,15 @@ What the compose file guarantees: uid 10001, a read-only root, a `noexec` `/tmp`
 - **Image:** the GHCR package is private, and making it public needs an org admin, so the VM builds the image itself from a shallow clone in `src/`, tagged `rayume-latex-worker:local` (`LATEX_WORKER_IMAGE` in `.env`).
 - **Update:** `git -C src pull && sudo docker build -f src/latex-worker/Dockerfile -t rayume-latex-worker:local src && sudo docker compose up -d`.
 - **Exposed** at `https://latex.rayume.com` through the VM's existing Cloudflare Tunnel, whose ingress rule points at the socket file (`unix:/home/raul/rayume-latex-worker/run/worker.sock`). The container keeps `network_mode: none`, the VM opens no port, and every `/compile` needs the bearer `COMPILE_TOKEN`. `/health` is open.
-- **Callers** use `RENDER_WORKER_URL=https://latex.rayume.com` and the token from `latex-worker.env` on the VM.
+- **Callers** off the VM (the future `/api/render` on Vercel) use `RENDER_WORKER_URL=https://latex.rayume.com` and the token from `latex-worker.env`. The dispatcher is on the VM and uses the socket instead.
+
+**The dispatcher on the VM.** Files in [`backend/deploy/`](../../../backend/deploy/): `compose.yaml`, `.env.example`, `dispatcher.env.example`. It runs from the same clone (`~/rayume-latex-worker/src/backend/deploy`), built from [`backend/Dockerfile`](../../../backend/Dockerfile), as uid 10001 (the worker's: the socket directory is `0700`), with a read-only root, no capabilities, `no-new-privileges` and 512 MB. It mounts the worker's `run/` directory and sets `RENDER_WORKER_URL=unix:/run/latex-worker/worker.sock`. It keeps egress, which it needs for Postgres and R2. The pooler URL goes in `DATABASE_URL` (Supabase's direct host is IPv6-only and Docker's default network has none).
+
+1. In `backend/deploy`: `cp .env.example .env` (set `LATEX_WORKER_RUN` to the worker's `run/` directory) and `cp dispatcher.env.example dispatcher.env` (set `DATABASE_URL`, the same `COMPILE_TOKEN` as the worker, and the `R2_*` values). Both copies are git-ignored.
+2. `docker compose up -d --build`.
+3. `docker compose logs -f` shows `dispatcher started`.
+
+**Updating** either one: `git -C ~/rayume-latex-worker/src pull`, then rebuild and restart. For the worker, the command in **Update** above. For the dispatcher, `docker compose up -d --build` in `backend/deploy`.
 
 The Fly option stays in the repo: [`latex-worker/fly.toml`](../../../latex-worker/fly.toml) builds the same image for Fly's `gru` region, with one `shared-cpu-2x` machine of 1 GB and `min_machines_running = 1`. There Fly's VM is the isolation and the seccomp profile does not apply, so the jail is the only guard.
 
@@ -179,6 +191,8 @@ The Fly option stays in the repo: [`latex-worker/fly.toml`](../../../latex-worke
 2. Security tests: every payload in the [attack table](../../security/README.md#1-latex-injection), sent as raw `tex`, must fail to read files (`\input{/etc/passwd}`, `\input{/proc/self/environ}`, a neighbouring job's `main.tex`) and stop within the limits. Run them in CI against the image.
 3. **Not built:** `/api/render` in production: forward to `RENDER_WORKER_URL` with `COMPILE_TOKEN` when set; keep compiling locally under `next dev`.
 4. **Done (PR 3, `feat/render-dispatcher`):** the dispatcher for stored renders. It claims queued rows, calls `POST /compile` with the shared token, stores the PDF and sets the row `ok` or `failed`. See [The dispatcher](#the-dispatcher) below.
+5. **Done (2026-12-06):** the worker on `openbot-vm`, exposed at `https://latex.rayume.com` through the Cloudflare Tunnel; the PDFs in a private R2 bucket (`rayume-renders`, 90-day lifecycle rule); the dispatcher's deploy files, running on the same VM through the worker's socket. See [Deploy](#deploy).
+6. **Not built:** the preview path from Vercel (step 3), and publishing the worker image to a public GHCR package (needs an org admin; the VM builds it itself).
 
 ## Open questions
 
@@ -213,6 +227,6 @@ The rest of the `error` column holds the worker's error lines (`422`) or the sta
 5. **Stale rows.** A row still `running` after `RENDER_STALE_SECONDS` (default 300; measured on `updated_at`, which the claim bumps) goes back to `queued`, checked on every pass. Idle passes sleep `RENDER_POLL_SECONDS` (default 1).
 6. **Logs.** Each outcome is a `logs` row (`render.ok`, `render.layout_error`, `render.timeout`, ...) with the user id, the render id, kind, template slug and status code. Never resume text, LaTeX, the worker's lines, the token or a storage key.
 
-**Storage** is behind one interface ([`storage.py`](../../../backend/src/backend/storage.py)): `put(key, bytes)` and `path_for(key)`. Only the local-disk backend exists (`RENDER_STORAGE_DIR`). Keys are `renders/<render id>.pdf` (a lowercase uuid; written to a temp name and renamed); anything else is refused, so a key can't leave the root. The production provider is still open.
+**Storage** is behind one interface ([`storage.py`](../../../backend/src/backend/storage.py)): `put(key, bytes)` and `get(key)`. With `R2_BUCKET` set (plus `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`), PDFs go to the private Cloudflare R2 bucket `rayume-renders`; otherwise to local disk (`RENDER_STORAGE_DIR`, dev and tests). Keys are `renders/<render id>.pdf` (a lowercase uuid); anything else is refused, so a key can't leave the root. The bucket's lifecycle rule deletes `renders/` after 90 days (`RENDER_RETENTION_DAYS`). The API reads the bytes back through `GET /files/{token}`.
 
 **Signed URLs.** The render response's `url` is `API_PUBLIC_URL/files/<token>`, where the token is `<render id>.<expires>.<HMAC-SHA256>` under `FILE_URL_SECRET`, valid for `FILE_URL_TTL_SECONDS` (300). `API_PUBLIC_URL` sets the base. The response carries `Cache-Control: private, no-store`. `GET /files/{token}` looks the render up by id, so the storage key never leaves the server. Every failure is the same 404.
