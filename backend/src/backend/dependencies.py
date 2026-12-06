@@ -1,18 +1,33 @@
 """Route dependencies shared by the bearer routes (docs/database/README.md, "Access token")."""
 
+import ipaddress
 from typing import Annotated
 
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .config import settings
 from .db import get_db
 from .models import User
 from .security import decode_access_token
 
 # auto_error off: a missing or non-bearer header is our 401, not FastAPI's 403
 bearer = HTTPBearer(auto_error=False)
+
+
+def client_ip(request: Request) -> str | None:
+    """The visitor's IP: from settings.client_ip_header behind the hosting proxy, else the direct connection.
+
+    Never X-Forwarded-For: a client can prepend anything to it.
+    """
+    if settings.client_ip_header:
+        try:
+            return str(ipaddress.ip_address(request.headers.get(settings.client_ip_header, "").strip()))
+        except ValueError:
+            pass  # missing or not an IP (logs.ip is inet): fall back to the connection
+    return request.client.host if request.client else None
 
 
 def unauthorized() -> HTTPException:

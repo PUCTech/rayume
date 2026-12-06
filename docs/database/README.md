@@ -273,7 +273,7 @@ An append-only record of what happened in the app: security events, user actions
 - The login rate limit reads this table: it counts recent `auth.login_failed` rows (and signup's `auth.login` rows) per `ip`, which is why `logs (event, created_at)` matters.
 - `entity_type` + `entity_id` point to the row the event is about (e.g. `resume` + its `id`). No FK, since it can point to any table and must outlive deleted rows.
 - `data` holds event-specific details as JSON.
-- `ip` is the client IP (`inet`), for security events.
+- `ip` is the client IP (`inet`), for security events: the visitor's, read from `CLIENT_IP_HEADER` behind the hosting proxy (see [configuration](../backend/architecture/configuration.md)), never the proxy's.
 - **Never log** passwords, tokens (raw or hashed), JWTs, or resume / job content. Log ids and metadata only; logs are read far more widely than user data.
 - Retention: delete rows older than a fixed period (e.g. 90 days) in a cleanup job. Debug output and stack traces still go to application logging, not here.
 
