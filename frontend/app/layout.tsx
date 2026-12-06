@@ -21,7 +21,7 @@ const geistMono = Geist_Mono({
 // absolute, as previews need, on the production address even from a preview deployment.
 const description = "Turn class projects, hackathons and internships into LaTeX resumes tailored to every job.";
 export const metadata: Metadata = {
-  metadataBase: new URL(`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL ?? "rayume.vercel.app"}`),
+  metadataBase: new URL(`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL ?? "rayume.com"}`),
   applicationName: site,
   ...share("Rayume", description),
   openGraph: { type: "website", siteName: site, locale: "en_US", url: "/", title: "Rayume: your day to day tool to jobhunt", description },
