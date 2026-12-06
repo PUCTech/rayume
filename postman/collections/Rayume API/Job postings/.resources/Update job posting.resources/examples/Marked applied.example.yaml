@@ -1,0 +1,47 @@
+$kind: http-example
+request:
+  url: "{{baseUrl}}/job-postings/{{jobPostingPublicId}}"
+  method: PATCH
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "applied_on": "2026-12-05",
+        "sent_resume": { "public_id": "demoresume001" }
+      }
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "title": "Backend Engineer Intern",
+        "company": "Example Corp",
+        "url": "https://jobs.example.com/backend-intern",
+        "description": "Example Corp is hiring a backend engineering intern to help build REST APIs with Python, FastAPI and PostgreSQL. You will write tests with pytest, review pull requests and ship small features with a mentor. Nice to have: Docker, CI pipelines and some SQL tuning.",
+        "public_id": "demojob00001",
+        "keywords": [
+          "Python",
+          "FastAPI",
+          "PostgreSQL",
+          "REST APIs",
+          "pytest",
+          "Docker",
+          "CI",
+          "code review"
+        ],
+        "applied_on": "2026-12-05",
+        "sent_resume": {
+          "public_id": "demoresume001",
+          "version": 1,
+          "title": "Demo resume"
+        },
+        "created_at": "2026-12-05T00:37:00.443649Z",
+        "updated_at": "2026-12-06T03:11:05.419251Z"
+      }
+order: 1500

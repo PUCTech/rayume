@@ -60,8 +60,8 @@ export const useResumes = resumes.use;
 export const save = resumes.save;
 
 // The jobs: the demo postings plus what's been saved, edited, applied to or removed on /jobs.
-// shortcut: localStorage until the API serves GET/POST/PATCH/DELETE /job-postings, and the applied date and
-// the resume sent, which the schema can't hold yet (docs/todo/missing-schema-job-applications.md).
+// shortcut: localStorage until this is wired to /job-postings, which serves the jobs, the applied day and the
+// resume sent (applied_on, sent_resume).
 const jobs = stored<Posting[]>("rayume:jobs", postings, (list) => {
   if (!list.every((p) => typeof p.id === "string" && typeof p.title === "string" && typeof p.company === "string" && typeof p.saved === "string")) throw list;
   // a job kept without keywords is still a posting the editor and the chat can read

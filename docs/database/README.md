@@ -30,6 +30,7 @@ erDiagram
   USERS ||--o{ REFRESH_TOKENS : has
   USERS |o--o{ LOGS : triggers
   JOB_POSTINGS |o--o{ RESUMES : tailors
+  RESUMES |o--o{ JOB_POSTINGS : "sent with"
   TEMPLATES ||--o{ RESUMES : renders
   RESUMES ||--o{ RESUME_RENDERS : compiles
   TEMPLATES ||--o{ RESUME_RENDERS : "rendered with"
@@ -76,6 +77,8 @@ erDiagram
     text url
     text description
     jsonb keywords
+    date applied_on
+    uuid sent_resume_id FK
     timestamptz created_at
     timestamptz updated_at
   }
@@ -214,6 +217,8 @@ A job captured by the browser extension or pasted in the app (feature 3, job tai
 - `title`, `company` and `url` are what the extension captures; `url` is nullable for pasted jobs.
 - `description` is the raw job text; `keywords` is the AI-extracted list (jsonb array of strings) used for tailoring.
 - One posting can be used by several resumes. Replaces Raul's `resumes.job_description` column.
+- `applied_on date null`: the day the user says they applied (the UI picks a day and never shows a time, so it's a `date`, not a timestamp). Null means saved, not applied.
+- `sent_resume_id uuid null references resumes(id) on delete set null`: the exact resume version sent with the application. Deleting the resume keeps the application. A check (`ck_job_postings_sent_needs_applied`) keeps it null while `applied_on` is null.
 
 ### resumes
 A generated resume. **Each row is one version**; old versions are kept.
@@ -276,7 +281,7 @@ An append-only record of what happened in the app: security events, user actions
 
 Beyond PKs and the `UK` columns in the diagram:
 - `unique (lower(username))` on `users`, instead of a plain unique on `username`.
-- Index every FK: `experiences.user_id`, `job_postings.user_id`, `resumes.user_id`, `resumes.template_id`, `resumes.job_posting_id`, `resume_renders.resume_id`, `resume_renders.template_id`, `refresh_tokens.user_id`, `refresh_tokens.family_id`.
+- Index every FK: `experiences.user_id`, `job_postings.user_id`, `resumes.user_id`, `resumes.template_id`, `resumes.job_posting_id`, `job_postings.sent_resume_id`, `resume_renders.resume_id`, `resume_renders.template_id`, `refresh_tokens.user_id`, `refresh_tokens.family_id`.
 - `unique (public_id, version)` on `resumes` (also serves "latest version" lookups).
 - `unique (resume_id, kind, template_id, content_hash)` on `resume_renders`.
 - `resume_renders (status, created_at)` for the worker's queue.

@@ -188,8 +188,8 @@ export const refined: Record<string, string> = {
 
 // Job postings, shaped like the API's JobPosting (docs/backend/endpoints/job-postings.md); logo is a demo asset
 // in public/logos/, not part of the schema. saved is created_at. applied (a day, YYYY-MM-DD) and sent (the id
-// of the resume that went with it) are the user's own record of applying, which the schema can't hold yet
-// (docs/todo/missing-schema-job-applications.md). The companies are real names used as demo data; the postings,
+// of the resume that went with it) are the user's own record of applying: the API's applied_on and
+// sent_resume (a public id and version there). The companies are real names used as demo data; the postings,
 // their text and the dates are invented. Dates agree with resumes/data.ts: a job is saved before its
 // resume was last edited and applied on or after that.
 export type Posting = {

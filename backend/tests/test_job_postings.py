@@ -37,7 +37,8 @@ def test_create(client, db, generate, url):
         assert res.status_code == 201
         data = res.json()
         assert data == dict(body, public_id=data["public_id"], created_at=data["created_at"],
-                            updated_at=data["updated_at"], keywords=["Python"])
+                            updated_at=data["updated_at"], keywords=["Python"],
+                            applied_on=None, sent_resume=None)
         ids.add(data["public_id"])
         job = db.scalars(select(JobPosting).where(JobPosting.public_id == data["public_id"])).one()
         assert job.user_id == user.id and job.keywords == ["Python"]
@@ -123,7 +124,7 @@ def test_list_returns_own_jobs_newest_first(client, db):
     assert response.json() == [
         {"public_id": f"job-{day}", "title": "Engineer", "company": "Acme", "url": None,
          "keywords": ["Python"], "created_at": f"2026-01-0{day}T00:00:00Z",
-         "updated_at": f"2026-02-0{4-day}T00:00:00Z"}
+         "updated_at": f"2026-02-0{4-day}T00:00:00Z", "applied_on": None, "sent_resume": None}
         for day in (2, 1)
     ]
 
@@ -153,7 +154,8 @@ def test_get_job_returns_full_object(client, owned_job):
     assert response.status_code == 200
     data = response.json()
     assert data == {**BODY, "url": job.url, "keywords": ["Python"], "public_id": job.public_id,
-                    "created_at": data["created_at"], "updated_at": data["updated_at"]}
+                    "created_at": data["created_at"], "updated_at": data["updated_at"],
+                    "applied_on": None, "sent_resume": None}
     assert datetime.fromisoformat(data["created_at"]) == job.created_at
     assert datetime.fromisoformat(data["updated_at"]) == job.updated_at
 
@@ -320,3 +322,63 @@ def test_response_survives_deletion_after_commit(client, db, owned_job, generate
     assert response.status_code == status
     assert response.json()["title"] == body["title"]
     assert response.json()["description"] == body["description"]
+
+
+def applied_job(db, world):
+    job = JobPosting(user_id=world.alice.id, **BODY, keywords=["Python"])
+    db.add(job)
+    db.flush()
+    return job
+
+
+def test_apply_with_resume_then_back_to_saved(client, db, world, generate):
+    job = applied_job(db, world)
+    make_resume(db, world.alice, world.tpl, version=2)
+    path, today = f"{PATH}/{job.public_id}", datetime.now(timezone.utc).date().isoformat()
+
+    response = client.patch(path, headers=auth(world.alice), json={
+        "applied_on": today, "sent_resume": {"public_id": "zzresume00001"}})
+    assert response.status_code == 200
+    sent = {"public_id": "zzresume00001", "version": 2, "title": "Zz resume"}
+    assert response.json()["applied_on"] == today and response.json()["sent_resume"] == sent
+    listed = client.get(PATH, headers=auth(world.alice)).json()[0]
+    assert listed["applied_on"] == today and listed["sent_resume"] == sent
+
+    response = client.patch(path, headers=auth(world.alice), json={"sent_resume": {"public_id": "zzresume00001", "version": 1}})
+    assert response.json()["sent_resume"]["version"] == 1
+
+    response = client.patch(path, headers=auth(world.alice), json={"applied_on": None})
+    assert response.json()["applied_on"] is None and response.json()["sent_resume"] is None
+    generate.assert_not_called()
+
+
+@pytest.mark.parametrize("changes, status, detail", [
+    ({"sent_resume": {"public_id": "zzresume00001"}}, 422, "not_applied"),
+    ({"applied_on": None, "sent_resume": {"public_id": "zzresume00001"}}, 422, "not_applied"),
+    ({"applied_on": "2999-01-01"}, 422, "applied_on_out_of_range"),
+    ({"applied_on": "2000-01-01"}, 422, "applied_on_out_of_range"),
+    ({"applied_on": "TODAY", "sent_resume": {"public_id": "zzresume00001", "version": 9}}, 404, "resume_not_found"),
+    ({"applied_on": "TODAY", "sent_resume": {"public_id": "bobsresume01"}}, 404, "resume_not_found"),
+])
+def test_application_errors_change_nothing_and_skip_ai(client, db, world, generate, changes, status, detail):
+    make_resume(db, world.bob, world.tpl, public_id="bobsresume01")
+    job = applied_job(db, world)
+    if changes.get("applied_on") == "TODAY":
+        changes["applied_on"] = datetime.now(timezone.utc).date().isoformat()
+    response = client.patch(f"{PATH}/{job.public_id}", headers=auth(world.alice),
+                            json={**changes, "description": "Changed"})
+    assert (response.status_code, response.json()) == (status, {"detail": detail})
+    generate.assert_not_called()
+    db.refresh(job)
+    assert (job.applied_on, job.sent_resume_id, job.description) == (None, None, BODY["description"])
+
+
+def test_deleting_sent_resume_keeps_application(client, db, world):
+    job = applied_job(db, world)
+    job.applied_on, job.sent_resume_id = datetime.now(timezone.utc).date(), world.resume.id
+    db.flush()
+    db.delete(world.resume)
+    db.flush()
+    db.expire_all()
+    assert job.sent_resume_id is None and job.applied_on is not None
+    assert client.get(f"{PATH}/{job.public_id}", headers=auth(world.alice)).json()["sent_resume"] is None
