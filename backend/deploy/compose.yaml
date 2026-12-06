@@ -1,0 +1,39 @@
+# Render dispatcher on the VM, beside the LaTeX worker (docs/backend/architecture/render-worker.md, "Deploy").
+# It claims queued renders from Postgres, compiles them through the worker's socket and stores the PDFs in R2.
+# Run from backend/deploy/ in the VM's clone:
+#   cp .env.example .env                           # compose settings: where the worker's socket is
+#   cp dispatcher.env.example dispatcher.env       # the container's settings; fill in, both are git-ignored
+#   docker compose up -d --build                   # builds backend/Dockerfile from this clone
+#   docker compose logs -f                         # "dispatcher started, worker unix:..."
+
+name: rayume-dispatcher
+
+services:
+  dispatcher:
+    build: ..
+    image: rayume-dispatcher:local
+    container_name: rayume-dispatcher
+    command: ["python", "-m", "backend.dispatcher"]
+    restart: unless-stopped
+    # a compile is never cut off by a stop; a row left `running` goes back to `queued` after RENDER_STALE_SECONDS
+    stop_grace_period: 45s
+
+    env_file: dispatcher.env
+    environment:
+      RENDER_WORKER_URL: unix:/run/latex-worker/worker.sock
+
+    # the worker's uid: its socket directory is 0700 and belongs to 10001
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    pids_limit: 64
+
+    # the dispatcher needs egress (Postgres, R2); it reaches the worker only through the socket file
+    volumes:
+      - ${LATEX_WORKER_RUN:?set LATEX_WORKER_RUN in .env to the worker's run/ directory}:/run/latex-worker
