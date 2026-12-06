@@ -14,7 +14,7 @@ from base64 import urlsafe_b64encode
 
 from urllib.parse import quote, unquote, urlencode
 
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Response, Request
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Path, Query, Response, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 
 from sqlalchemy import select, func
@@ -34,7 +34,10 @@ from ..schemas import LoginRequest, TokenResponse, UserOut, RegisterRequest, RES
 from ..security import create_access_token, hash_password, verify_password
 from ..auth_session import start_session, revoke_token_family, find_and_lock_refresh_token, set_refresh_cookie
 
-router = APIRouter(prefix="/auth", tags=["auth"])
+ProviderParam = Annotated[str, Path(description="`github` or `google`.")]
+RedirectParam = Annotated[str, Query(description="Frontend path to land on after sign-in, e.g. `/resumes`.")]
+
+router = APIRouter(prefix="/auth", tags=["Auth"])
 OAUTH_STATE_TTL_SECONDS = 600
 OAUTH_STATE_AUDIENCE = "rayume-oauth-state"
 
@@ -60,7 +63,7 @@ def check_rate_limit(db: Session, event: str, ip: str | None, limit: tuple[int, 
         raise HTTPException(status_code=429, detail="rate_limited", headers={"Retry-After": str(int(window.total_seconds()))})
 
 
-@router.post("/login", response_model=TokenResponse, responses={401: {"description": "invalid_credentials"}, 429: {"description": "rate_limited"}})
+@router.post("/login", summary="Login", response_model=TokenResponse, responses={401: {"description": "invalid_credentials"}, 429: {"description": "rate_limited"}})
 def login(body: LoginRequest, https_response: Response, request: Request, db: Session = Depends(get_db)):
     """Log in with email and password. Returns an access token and sets the refresh cookie."""
     ip = client_ip(request)
@@ -96,7 +99,7 @@ def login(body: LoginRequest, https_response: Response, request: Request, db: Se
     return tokens_response
 
 
-@router.post("/register", status_code=201, response_model=TokenResponse, responses={409: {"description": "email_taken or username_taken"}, 429: {"description": "rate_limited"}})
+@router.post("/register", summary="Register", status_code=201, response_model=TokenResponse, responses={409: {"description": "email_taken or username_taken"}, 429: {"description": "rate_limited"}})
 def register(body: RegisterRequest, https_response: Response, request: Request, db: Session = Depends(get_db),) -> TokenResponse:
     """Create an account and log it in. Returns an access token and sets the refresh cookie."""
     ip = client_ip(request)
@@ -148,7 +151,7 @@ def register(body: RegisterRequest, https_response: Response, request: Request, 
     return token_response
 
 
-@router.post("/refresh", response_model=TokenResponse, responses={401: {"description": "invalid_credentials"}})
+@router.post("/refresh", summary="Refresh", response_model=TokenResponse, responses={401: {"description": "invalid_credentials"}})
 def refresh(
     http_response: Response,
     db: Session = Depends(get_db),
@@ -235,7 +238,7 @@ def rotate_refresh_token(token: str, db: Session):
     return token_response, new_refresh_token, expires_at
 
 
-@router.post("/logout", status_code=204)
+@router.post("/logout", summary="Logout", status_code=204, response_class=Response)
 def logout(
     db: Session = Depends(get_db),
     received_token: Annotated[str | None, Cookie(alias="refresh_token")] = None,
@@ -352,14 +355,22 @@ def start_oauth(provider: str, redirect_to: str, link_user: User | None = None) 
     return response
 
 
-@router.get("/{provider}", status_code=302, response_class=RedirectResponse, responses={400: {"description": "invalid_redirect_to"}, 404: {"description": "unknown_provider"}, 503: {"description": "<provider>_oauth_not_configured"}})
-def oauth_sign_in(provider: str, redirect_to: str = "/") -> Response:
+@router.get("/{provider}", summary="OAuth sign in", status_code=302, response_class=RedirectResponse, responses={400: {"description": "invalid_redirect_to"}, 404: {"description": "unknown_provider"}, 503: {"description": "<provider>_oauth_not_configured"}})
+def oauth_sign_in(provider: ProviderParam, redirect_to: RedirectParam = "/") -> Response:
+    """Start GitHub or Google sign-in: redirects to the provider, which comes back to the callback.
+
+    Open it in a browser; Swagger can't follow the provider's login page. 503 when the provider's client id and secret aren't set.
+    """
     return start_oauth(provider, redirect_to)
 
 
-@router.post("/{provider}/link", responses={400: {"description": "invalid_redirect_to"}, 404: {"description": "unknown_provider"}, 503: {"description": "<provider>_oauth_not_configured"}})
-def oauth_link(provider: str, current_user: Annotated[User, Depends(get_current_user)],
-               redirect_to: str = "/") -> Response:
+@router.post("/{provider}/link", summary="Link provider", responses={401: {"description": "invalid_token"}, 400: {"description": "invalid_redirect_to"}, 404: {"description": "unknown_provider"}, 503: {"description": "<provider>_oauth_not_configured"}})
+def oauth_link(provider: ProviderParam, current_user: Annotated[User, Depends(get_current_user)],
+               redirect_to: RedirectParam = "/") -> Response:
+    """Connect GitHub or Google to the signed-in account.
+
+    Returns the provider URL as JSON instead of redirecting, so the frontend can send its bearer token first.
+    """
     return start_oauth(provider, redirect_to, current_user)
 
 
@@ -517,15 +528,16 @@ def resolve_oauth_user(db: Session, client: httpx.Client, provider: str, link_us
     raise ValueError("username_unavailable")
 
 
-@router.get("/{provider}/callback", status_code=302, response_class=RedirectResponse)
+@router.get("/{provider}/callback", summary="OAuth callback", status_code=302, response_class=RedirectResponse)
 def oauth_callback(
-    provider: str,
+    provider: ProviderParam,
     db: Session = Depends(get_db),
     code: str | None = None,
     state: str | None = None,
     error: str | None = None,
     oauth_state: Annotated[str | None, Cookie()] = None,
 ) -> RedirectResponse:
+    """The provider calls this, not the frontend. Redirects to the frontend signed in, or to `/login?error=oauth_failed`."""
     provider_config(provider)
     frontend_url = settings.frontend_url.rstrip("/")
 

@@ -10,14 +10,14 @@ from ..db import get_db
 from ..models import Template
 from ..schemas import TemplateDetail, TemplateOut
 
-router = APIRouter(prefix="/templates", tags=["templates"])
+router = APIRouter(prefix="/templates", tags=["Templates"])
 
 
-@router.get("", response_model=list[TemplateOut])
+@router.get("", summary="List templates", response_model=list[TemplateOut])
 def list_templates(
     db: Annotated[Session, Depends(get_db)],
-    q: str | None = None,
-    tag: Annotated[list[str], Query()] = [],
+    q: Annotated[str | None, Query(description="Name contains this text.")] = None,
+    tag: Annotated[list[str], Query(description="Has this tag; repeat the param to require several.")] = [],
 ):
     """List gallery templates, filtered by name (`q`) and tags (`tag`, all must match)."""
     stmt = select(Template).order_by(Template.name)
@@ -29,7 +29,7 @@ def list_templates(
     return db.scalars(stmt).all()
 
 
-@router.get("/{slug}", response_model=TemplateDetail)
+@router.get("/{slug}", summary="Get template", response_model=TemplateDetail, responses={404: {"description": "Template not found"}})
 def get_template(slug: str, db: Annotated[Session, Depends(get_db)]):
     """One template with its LaTeX source."""
     template = db.scalar(select(Template).where(Template.slug == slug))

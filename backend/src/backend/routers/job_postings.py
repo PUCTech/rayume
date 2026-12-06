@@ -14,15 +14,16 @@ from ..job_keywords import extract_keywords
 from ..models import JobPosting, Log, LogLevel, Resume, User
 from ..schemas import JobPostingCreate, JobPostingListItem, JobPostingOut, JobPostingUpdate
 
-router = APIRouter(prefix="/job-postings", tags=["job-postings"])
+router = APIRouter(prefix="/job-postings", tags=["Job postings"])
 AI_CALLS_PER_MINUTE = 10
 
 
-@router.post("", status_code=201, response_model=JobPostingOut, responses={
+@router.post("", summary="Create job posting", status_code=201, response_model=JobPostingOut, responses={
     401: {"description": "invalid_token"}, 429: {"description": "rate_limited"},
     502: {"description": "keyword_extraction_failed"},
 })
 def create_job_posting(body: JobPostingCreate, user: CurrentUser, db: Session = Depends(get_db)):
+    """Save a job and extract its keywords with Gemini (synchronous). On 502 nothing is saved."""
     if settings.rate_limits_enabled:
         # Serialize this user's quota check and call across API instances.
         db.scalar(select(User.id).where(User.id == user.id).with_for_update())
@@ -58,8 +59,9 @@ def create_job_posting(body: JobPostingCreate, user: CurrentUser, db: Session = 
     return snapshot
 
 
-@router.get("", response_model=list[JobPostingListItem], responses={401: {"description": "invalid_token"}})
+@router.get("", summary="List job postings", response_model=list[JobPostingListItem], responses={401: {"description": "invalid_token"}})
 def list_job_postings(user: CurrentUser, db: Session = Depends(get_db)):
+    """The signed-in user's jobs, newest first, without `description`."""
     query = (select(JobPosting)
              .options(defer(JobPosting.description))
              .where(JobPosting.user_id == user.id)
@@ -67,22 +69,29 @@ def list_job_postings(user: CurrentUser, db: Session = Depends(get_db)):
     return db.scalars(query).all()
 
 
-@router.get("/{public_id}", response_model=JobPostingOut, responses={
+@router.get("/{public_id}", summary="Get job posting", response_model=JobPostingOut, responses={
     401: {"description": "invalid_token"}, 404: {"description": "job_posting_not_found"},
 })
 def get_job_posting(public_id: str, user: CurrentUser, db: Session = Depends(get_db)):
+    """One job with its `description`."""
     job = db.scalar(select(JobPosting).where(JobPosting.public_id == public_id, JobPosting.user_id == user.id))
     if job is None:
         raise HTTPException(404, "job_posting_not_found")
     return job
 
 
-@router.patch("/{public_id}", response_model=JobPostingOut, responses={
+@router.patch("/{public_id}", summary="Update job posting", response_model=JobPostingOut, responses={
     401: {"description": "invalid_token"}, 404: {"description": "job_posting_not_found, resume_not_found"},
     422: {"description": "applied_on_out_of_range, not_applied"},
     429: {"description": "rate_limited"}, 502: {"description": "keyword_extraction_failed"},
 })
 def update_job_posting(public_id: str, body: JobPostingUpdate, user: CurrentUser, db: Session = Depends(get_db)):
+    """Partial edit: send only the fields to change; `"url": null` clears the link.
+
+    Changing `description` re-extracts the keywords with Gemini, so only then can it answer 429 or 502 (on 502 nothing changes).
+    `applied_on` (a day) marks the job applied, `sent_resume` (`{"public_id"}`, optional `version`) records the resume sent with it,
+    and `"applied_on": null` moves it back to saved.
+    """
     # Read the current description after concurrent edits finish. POST uses this same lock for AI quota.
     db.scalar(select(User.id).where(User.id == user.id).with_for_update())
     job = get_job_posting(public_id, user, db)
@@ -153,10 +162,11 @@ def application_changes(body: JobPostingUpdate, job: JobPosting, user: User, db:
     return changes
 
 
-@router.delete("/{public_id}", status_code=204, response_class=Response, responses={
+@router.delete("/{public_id}", summary="Delete job posting", status_code=204, response_class=Response, responses={
     401: {"description": "invalid_token"}, 404: {"description": "job_posting_not_found"},
 })
 def delete_job_posting(public_id: str, user: CurrentUser, db: Session = Depends(get_db)):
+    """Delete a job. 204 has no body. Resumes tailored to it stay, unlinked."""
     # Serialize with PATCH and other deletes before checking ownership and existence.
     db.scalar(select(User.id).where(User.id == user.id).with_for_update())
     job = get_job_posting(public_id, user, db)

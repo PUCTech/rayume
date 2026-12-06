@@ -5,7 +5,24 @@ from fastapi.middleware.cors import CORSMiddleware
 from .config import settings
 from .routers import templates, auth, renders, files, users, job_postings
 
-app = FastAPI(title="Rayume API", version="0.1.0")
+app = FastAPI(
+    title="Rayume API",
+    version="0.1.0",
+    description=(
+        "ATS-friendly LaTeX resumes, written and tailored by AI.\n\n"
+        "Private routes take `Authorization: Bearer <access token>` (Authorize, top right). "
+        "Log in or register to get one; `POST /auth/refresh` swaps the `refresh_token` cookie for a new one. "
+        'Errors are `{"detail": "<code>"}`.'
+    ),
+    openapi_tags=[
+        {"name": "Auth", "description": "Email and password, GitHub and Google sign-in, and the refresh cookie."},
+        {"name": "Users", "description": "The signed-in account (`/me`) and public profiles."},
+        {"name": "Job postings", "description": "Saved and applied jobs, with keywords extracted by Gemini."},
+        {"name": "Templates", "description": "The public template gallery. No auth."},
+        {"name": "Renders", "description": "Queued PDF and preview compiles, and the signed URLs to download them."},
+        {"name": "Health", "description": "Liveness."},
+    ],
+)
 
 # the frontend runs on another origin (:3000 locally), so browser calls here need CORS
 app.add_middleware(
@@ -33,7 +50,7 @@ def root():
     return RedirectResponse("/docs")
 
 
-@app.get("/health")
+@app.get("/health", tags=["Health"], summary="Health")
 def health():
     """Liveness check for the API process."""
     return {"ok": True}
