@@ -15,11 +15,14 @@ from ..db import get_db
 from ..models import RenderStatus, ResumeRender
 from ..storage import get_storage
 
-router = APIRouter(tags=["renders"])
+router = APIRouter(tags=["Renders"])
 
 
-@router.get("/files/{token}", responses={404: {"description": "file_not_found"}})
+@router.get("/files/{token}", summary="Download render", response_class=Response, responses={
+    200: {"content": {"application/pdf": {}}, "description": "The PDF"}, 404: {"description": "file_not_found"},
+})
 def get_file(token: str, db: Annotated[Session, Depends(get_db)]):
+    """The PDF behind the signed `url` from Get render. No bearer token: the signature is the authorization, and it expires."""
     render_id = signing.verify(token)
     render = db.get(ResumeRender, render_id) if render_id else None
     if render is None or render.status != RenderStatus.ok or not render.file_url:

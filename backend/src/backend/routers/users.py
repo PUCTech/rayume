@@ -16,18 +16,20 @@ from ..models import User, LogLevel, Log, RefreshToken
 from ..schemas import UserOut, UserUpdate, PublicUserOut
 from ..db import get_db
 
-router = APIRouter(tags=["users"])
+router = APIRouter(tags=["Users"])
 MAX_PICTURE_BYTES = 2 * 1024 * 1024
 MAX_PICTURE_PIXELS = 4096 * 4096
 PICTURE_FORMATS = ("JPEG", "PNG", "WEBP")
 
 
-@router.get("/me", response_model=UserOut)
+@router.get("/me", summary="Get me", response_model=UserOut, responses={401: {"description": "invalid_token"}})
 def get_me(current_user: Annotated[User, Depends(get_current_user)]) -> User:
+    """The signed-in account, with its private fields."""
     return current_user
 
-@router.patch("/me", response_model=UserOut, responses={409: {"description": "username_taken"}})
+@router.patch("/me", summary="Update me", response_model=UserOut, responses={401: {"description": "invalid_token"}, 409: {"description": "username_taken"}})
 def update_me(body: UserUpdate, current_user: Annotated[User, Depends(get_current_user)], db: Annotated[Session, Depends(get_db)]) -> User:
+    """Partial edit of the signed-in account: send only the fields to change."""
     changes = body.model_dump(exclude_unset=True, mode="json")
     if not changes:
         return current_user
@@ -53,8 +55,9 @@ def update_me(body: UserUpdate, current_user: Annotated[User, Depends(get_curren
     return current_user
 
 
-@router.get("/users/{username}", response_model=PublicUserOut, responses={404: {"description": "user_not_found"}})
+@router.get("/users/{username}", summary="Get user", response_model=PublicUserOut, responses={404: {"description": "user_not_found"}})
 def get_user(username: str, db: Annotated[Session, Depends(get_db)])-> User:
+    """A public profile, by username (any case). No auth; no email, phone or address."""
     user = db.scalar(
         select(User).where(
             func.lower(User.username) == username.lower(),
@@ -68,9 +71,9 @@ def get_user(username: str, db: Annotated[Session, Depends(get_db)])-> User:
     return user
 
 
-@router.put("/me/picture", response_model=UserOut, responses={413: {"description": "picture_too_large"}, 422: {"description": "invalid_picture"}, 501: {"description": "picture_storage_pending"}})
+@router.put("/me/picture", summary="Upload picture", response_model=UserOut, responses={401: {"description": "invalid_token"}, 413: {"description": "picture_too_large"}, 422: {"description": "invalid_picture"}, 501: {"description": "picture_storage_pending"}})
 def update_picture(file: UploadFile, current_user: Annotated[User, Depends(get_current_user)]) -> User:
-
+    """Profile picture: JPEG, PNG or WebP, up to 2 MB and 4096×4096. Storage isn't built yet, so a valid image gets 501."""
     contents = file.file.read(MAX_PICTURE_BYTES + 1)
 
     if len(contents) > MAX_PICTURE_BYTES:
@@ -93,8 +96,9 @@ def update_picture(file: UploadFile, current_user: Annotated[User, Depends(get_c
 
 
 # Soft delete, and sign out every device by revoking all refresh tokens
-@router.delete("/me", status_code=204)
+@router.delete("/me", summary="Delete me", status_code=204, response_class=Response, responses={401: {"description": "invalid_token"}})
 def disable_user(current_user: Annotated[User, Depends(get_current_user)], db: Annotated[Session, Depends(get_db)]) -> Response:
+    """Disable the signed-in account and sign it out on every device. 204 has no body."""
     now = datetime.now(timezone.utc)
     current_user.disabled_at = now
 

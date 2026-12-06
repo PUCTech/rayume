@@ -9,7 +9,7 @@ import json
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -21,7 +21,11 @@ from ..models import RenderKind, RenderStatus, Resume, ResumeRender, Template
 from ..schemas import RenderOut
 from .. import signing
 
-router = APIRouter(prefix="/resumes", tags=["renders"])
+VersionParam = Annotated[int | None, Query(description="Resume version. Default: the current version.")]
+KindParam = Annotated[str, Path(description="`pdf` or `preview`.")]
+TemplateParam = Annotated[str | None, Query(description="Template slug, preview only. Leave it off for a PDF.")]
+
+router = APIRouter(prefix="/resumes", tags=["Renders"])
 DbSession = Annotated[Session, Depends(get_db)]
 
 
@@ -126,19 +130,20 @@ RENDER_ERRORS = {
 @router.post(
     "/{public_id}/renders/{kind}",
     status_code=202,
+    summary="Queue render",
     response_model=RenderOut,
     responses={**RENDER_ERRORS, 429: {"description": "render_queue_full"}},
 )
 def queue_render(
     public_id: str,
-    kind: str,
+    kind: KindParam,
     user: CurrentUser,
     db: DbSession,
     response: Response,
-    version: int | None = None,
-    template: str | None = None,
+    version: VersionParam = None,
+    template: TemplateParam = None,
 ):
-    """Queue a PDF or preview compile, or return the existing one for identical input.
+    """Queue a PDF or a gallery preview of a resume version, or return the existing render for identical input.
 
     202 when a row is queued (new, or a failed one reset); 200 when the same input is already queued, running or ok.
     """
@@ -177,18 +182,22 @@ def queue_render(
 
 @router.get(
     "/{public_id}/renders/{kind}",
+    summary="Get render",
     response_model=RenderOut,
     responses={**RENDER_ERRORS, 404: {"description": "render_not_found, resume_not_found or template_not_found"}},
 )
 def get_render(
     public_id: str,
-    kind: str,
+    kind: KindParam,
     user: CurrentUser,
     db: DbSession,
-    version: int | None = None,
-    template: str | None = None,
+    version: VersionParam = None,
+    template: TemplateParam = None,
 ):
-    """The latest render for this version (and template, for previews). 404 when nothing was queued for it yet."""
+    """The latest render for this resume version (and template, for previews). 404 when nothing was queued for this input yet.
+
+    Poll it until `status` is `ok`, then download `url` (signed, expires after a few minutes).
+    """
     render_kind = parse_kind(kind)
     check_template_param(render_kind, template)
     resume = find_resume(db, user, public_id, version)
