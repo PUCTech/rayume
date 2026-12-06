@@ -45,7 +45,11 @@ A required field with no value stops the app at startup with a validation error,
 | `RENDER_TIMEOUT_SECONDS` | no | `40` | How long the dispatcher waits for one compile. Longer than the worker's own 25 s kill |
 | `RENDER_STALE_SECONDS` | no | `300` | A render stuck in `running` this long (its dispatcher died) goes back to `queued` |
 | `RENDER_POLL_SECONDS` | no | `1.0` | Seconds the dispatcher sleeps when the queue is empty |
-| `RENDER_STORAGE_DIR` | no | `backend/storage` | Where compiled PDFs are kept (local disk). Git-ignored. A relative value resolves from the working directory, so run from `backend/` |
+| `RENDER_STORAGE_DIR` | no | `backend/storage` | Where compiled PDFs are kept (local disk) when `R2_BUCKET` is empty. Git-ignored. A relative value resolves from the working directory, so run from `backend/` |
+| `R2_BUCKET` | API and dispatcher, in production | `""` | Cloudflare R2 bucket for compiled PDFs (`rayume-renders`). When set, it replaces `RENDER_STORAGE_DIR`, and the three below are required: the app refuses to start without them |
+| `R2_ACCOUNT_ID` | with `R2_BUCKET` | `""` | The Cloudflare account id; the endpoint is `https://<id>.r2.cloudflarestorage.com` |
+| `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | with `R2_BUCKET` | `""` | An R2 API token limited to that one bucket, with Object Read & Write. Secret |
+| `RENDER_RETENTION_DAYS` | no | `90` | Days a stored PDF is kept. Must match the bucket's lifecycle rule. An `ok` render older than this minus one day reads as expired, see [`renders.md`](../endpoints/renders.md#expired-files) |
 | `FILE_URL_SECRET` | yes | - | HMAC key for signed render URLs. 32+ characters, separate from `JWT_SECRET`. The app refuses to start without it |
 | `FILE_URL_TTL_SECONDS` | no | `300` | How long a signed render URL stays valid |
 | `API_PUBLIC_URL` | no | `http://localhost:8000` | Public base URL of the API, for the absolute signed URLs in responses |

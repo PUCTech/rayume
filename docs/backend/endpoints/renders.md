@@ -39,6 +39,7 @@ stateDiagram-v2
   running --> ok: compiled + uploaded
   running --> failed: LaTeX error / timeout
   failed --> queued: POST again
+  ok --> queued: POST after the file expired
   ok --> [*]
 ```
 
@@ -96,7 +97,7 @@ A render is addressed by **resume version + kind + template + content**. The row
 
 ## Implementation status
 
-Built: both routes; the queue cap; the dispatcher ([architecture: The dispatcher](../architecture/render-worker.md#the-dispatcher)) that compiles queued rows; the local-disk storage; signed URLs with `GET /files/{token}`. Code: [`routers/renders.py`](../../../backend/src/backend/routers/renders.py), [`routers/files.py`](../../../backend/src/backend/routers/files.py), [`dispatcher.py`](../../../backend/src/backend/dispatcher.py), [`signing.py`](../../../backend/src/backend/signing.py). The bearer check is [`dependencies.py`](../../../backend/src/backend/dependencies.py).
+Built: both routes; the queue cap; the dispatcher ([architecture: The dispatcher](../architecture/render-worker.md#the-dispatcher)) that compiles queued rows; storage in the private R2 bucket `rayume-renders` (or the local disk when `R2_BUCKET` is empty, [`storage.py`](../../../backend/src/backend/storage.py)); expired files; signed URLs with `GET /files/{token}`. Code: [`routers/renders.py`](../../../backend/src/backend/routers/renders.py), [`routers/files.py`](../../../backend/src/backend/routers/files.py), [`dispatcher.py`](../../../backend/src/backend/dispatcher.py), [`signing.py`](../../../backend/src/backend/signing.py). The bearer check is [`dependencies.py`](../../../backend/src/backend/dependencies.py).
 
 ## Signed URLs
 
@@ -110,6 +111,20 @@ No bearer token: the signature is the authorization.
 - `404` `file_not_found` for everything else: a forged, tampered or expired token, a render that isn't `ok`, a missing file. A caller can't tell which.
 
 The token carries the render's id, never its storage key, so a leaked URL shows only its own file, and only until it expires.
+
+## Expired files
+
+Stored PDFs are deleted after `RENDER_RETENTION_DAYS` (90) by the bucket's lifecycle rule on `renders/`, like `logs`. Old versions can be rendered again. The database row stays `ok`, so the API decides from its `updated_at` (when the file was written):
+
+- From `RENDER_RETENTION_DAYS - 1` days on, the render reads as `status: failed`, `url: null`, `error: "The file expired. Render it again."`. One day early, because R2 deletes within a day of the deadline, so no URL outlives its file.
+- A `POST` on it resets it to `queued` and returns `202`, exactly like a failed render (it counts against the queue cap). The dispatcher writes the same key again, which restarts the 90 days.
+- `GET /files/{token}` answers `404 file_not_found` for a file that's gone, as for any other missing file.
+
+## Who can read a file
+
+- The bucket is private: no `r2.dev` URL, no custom domain, no CORS. Only the API and the dispatcher hold a key, and that key is limited to this bucket.
+- A file leaves the bucket only through `GET /files/{token}`, and a token is only handed out in a render response. Render responses need the owner's bearer token: someone else's resume is `404`. So a user only ever gets URLs for their own resumes.
+- A URL expires after `FILE_URL_TTL_SECONDS`, and it names the render's id, never the storage key.
 
 ## Failures
 

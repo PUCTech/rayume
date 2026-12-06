@@ -15,7 +15,7 @@ from backend.config import settings
 from backend.db import engine, get_db
 from backend.main import app
 from backend.models import RenderStatus, Resume, ResumeRender, Template, User
-from backend.storage import LocalStorage, render_key
+from backend.storage import LocalStorage, R2Storage, render_key
 
 PDF = b"%PDF-1.7 zz render"
 
@@ -119,6 +119,71 @@ def test_storage_leaves_no_temp_file_behind(tmp_path):
     assert not [p for p in tmp_path.rglob("*") if p.name.endswith(".tmp")]
 
 
+def test_local_storage_get_returns_none_for_a_missing_file(tmp_path):
+    assert LocalStorage(tmp_path).get(render_key(uuid.uuid4())) is None
+
+
+@pytest.fixture
+def r2():
+    """An R2Storage over a real boto3 client whose calls are stubbed: no network, every request checked."""
+    import boto3
+    from botocore.stub import Stubber
+    client = boto3.client("s3", endpoint_url="https://acct.r2.cloudflarestorage.com", region_name="auto",
+                          aws_access_key_id="k", aws_secret_access_key="s")
+    with Stubber(client) as stub:
+        yield R2Storage(client, "rayume-renders"), stub
+        stub.assert_no_pending_responses()
+
+
+def test_r2_put_writes_a_pdf_to_the_bucket_under_its_key(r2):
+    store, stub = r2
+    key = render_key(uuid.uuid4())
+    stub.add_response("put_object", {}, {"Bucket": "rayume-renders", "Key": key, "Body": PDF,
+                                         "ContentType": "application/pdf"})
+    store.put(key, PDF)
+
+
+def test_r2_get_returns_the_bytes_or_none_when_missing(r2):
+    import io
+    from botocore.response import StreamingBody
+    store, stub = r2
+    key = render_key(uuid.uuid4())
+    stub.add_response("get_object", {"Body": StreamingBody(io.BytesIO(PDF), len(PDF))},
+                      {"Bucket": "rayume-renders", "Key": key})
+    stub.add_client_error("get_object", "NoSuchKey", http_status_code=404)
+    assert store.get(key) == PDF
+    assert store.get(key) is None  # expired by the lifecycle rule
+
+
+def test_r2_refuses_bad_keys_before_any_request(r2):
+    store, _ = r2  # the stub has no responses queued: any request would raise
+    for bad in ["../x.pdf", "resumes/secret.json", f"renders/{uuid.uuid4()}.txt"]:
+        with pytest.raises(ValueError):
+            store.get(bad)
+        with pytest.raises(ValueError):
+            store.put(bad, PDF)
+
+
+def test_get_storage_uses_r2_only_when_a_bucket_is_set(monkeypatch, tmp_path):
+    from backend import storage
+    monkeypatch.setattr(settings, "render_storage_dir", tmp_path)
+    assert isinstance(storage.get_storage(), LocalStorage)
+    monkeypatch.setattr(settings, "r2_bucket", "rayume-renders")
+    monkeypatch.setattr(storage, "r2_client", lambda: "client")
+    chosen = storage.get_storage()
+    assert isinstance(chosen, R2Storage) and chosen.bucket == "rayume-renders"
+
+
+def test_a_bucket_without_its_credentials_refuses_to_start(monkeypatch):
+    from pydantic import ValidationError
+    from backend.config import Settings
+    monkeypatch.setenv("R2_BUCKET", "rayume-renders")
+    for name in ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY"]:
+        monkeypatch.delenv(name, raising=False)
+    with pytest.raises(ValidationError, match="R2_BUCKET needs"):
+        Settings(_env_file=None, database_url="postgresql+psycopg://x@localhost/x")
+
+
 # --- GET /files/{token} ------------------------------------------------------
 
 def test_valid_token_serves_the_pdf(db, ok_render):
@@ -176,3 +241,47 @@ def test_render_response_url_is_present_only_when_ok(db, ok_render):
     assert renders.to_out(ok_render.render, resume, tpl).url.startswith("http://localhost:8000/files/")
     ok_render.render.status = RenderStatus.failed
     assert renders.to_out(ok_render.render, resume, tpl).url is None
+
+
+# --- one user never reaches another user's file --------------------------------------------------
+
+def test_each_user_gets_only_their_own_pdf_end_to_end(db, storage_dir):
+    from backend.routers.renders import content_hash
+    from backend.security import create_access_token
+    suffix = secrets.token_hex(4)
+    tpl = Template(slug=f"zz-{suffix}", name="Zz", tags=[], tex_source="x")
+    db.add(tpl)
+    db.flush()
+    people = {}
+    for name in ["alice", "bob"]:
+        user = User(name=name, email=f"{name}-{suffix}@example.com", username=f"{name}_{suffix}")
+        db.add(user)
+        db.flush()
+        content = {"profile": {"name": name, "email": f"{name}@example.com"}, "entries": []}
+        resume = Resume(public_id=f"{name[:4]}{suffix}", version=1, user_id=user.id, template_id=tpl.id,
+                        title=name, content=content)
+        db.add(resume)
+        db.flush()
+        render = ResumeRender(resume_id=resume.id, template_id=tpl.id, kind="pdf",
+                              content_hash=content_hash(content, tpl.tex_source), status=RenderStatus.ok)
+        db.add(render)
+        db.flush()
+        render.file_url = render_key(render.id)
+        LocalStorage(storage_dir).put(render.file_url, f"%PDF {name}".encode())
+        db.flush()
+        people[name] = SimpleNamespace(
+            pid=resume.public_id, render=render,
+            auth={"Authorization": f"Bearer {create_access_token(user.public_id)}"})
+
+    c = client()
+    alice, bob = people["alice"], people["bob"]
+    # each user's URL serves exactly their own bytes
+    for me, mine in ((alice, b"%PDF alice"), (bob, b"%PDF bob")):
+        url = c.get(f"/resumes/{me.pid}/renders/pdf", headers=me.auth).json()["url"]
+        assert c.get(url.removeprefix("http://localhost:8000")).content == mine
+    # bob can't read, queue or get a URL for alice's resume: the same 404 as a resume that doesn't exist
+    assert c.get(f"/resumes/{alice.pid}/renders/pdf", headers=bob.auth).status_code == 404
+    assert c.post(f"/resumes/{alice.pid}/renders/pdf", headers=bob.auth).status_code == 404
+    # bob's valid signed link, with alice's render id swapped in, is refused: the signature covers the id
+    _, expires, mac = signing.sign(bob.render.id, int(time.time()) + 60).split(".")
+    assert c.get(f"/files/{alice.render.id}.{expires}.{mac}").status_code == 404

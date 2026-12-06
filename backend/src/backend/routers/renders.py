@@ -6,6 +6,7 @@ dispatcher's job, in a later PR, so `url` stays null here.
 
 import hashlib
 import json
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Response
@@ -74,16 +75,29 @@ def find_render(db: Session, resume: Resume, kind: RenderKind, template: Templat
     return db.scalar(stmt.with_for_update() if lock else stmt)
 
 
+EXPIRED = "The file expired. Render it again."
+
+
+def is_expired(render: ResumeRender) -> bool:
+    # a day early: R2 deletes within a day of the lifecycle deadline, so no URL outlives its file
+    deadline = timedelta(days=settings.render_retention_days - 1)
+    return render.status == RenderStatus.ok and render.updated_at < datetime.now(UTC) - deadline
+
+
 def to_out(render: ResumeRender, resume: Resume, template: Template) -> RenderOut:
+    # an expired file reads as failed, so the client's usual retry (POST again) re-renders it
+    expired = is_expired(render)
+    status = RenderStatus.failed if expired else render.status
+    error = EXPIRED if expired else render.error
     # error is the first line only: the full compile log is never returned
-    first_line = render.error.splitlines()[0][:200] if render.error else None
+    first_line = error.splitlines()[0][:200] if error else None
     # a fresh signed URL only when the file exists; the storage key itself is never returned
-    url = signing.file_url(render.id) if render.status == RenderStatus.ok and render.file_url else None
+    url = signing.file_url(render.id) if status == RenderStatus.ok and render.file_url else None
     return RenderOut(
         kind=render.kind,
         version=resume.version,
         template=template.slug,
-        status=render.status,
+        status=status,
         url=url,
         error=first_line,
         queued_at=render.created_at,
@@ -136,12 +150,13 @@ def queue_render(
 
     existing = find_render(db, resume, render_kind, tpl, key, lock=True)
     if existing is not None:
-        if existing.status != RenderStatus.failed:
+        if existing.status != RenderStatus.failed and not is_expired(existing):
             response.status_code = 200
             return to_out(existing, resume, tpl)
-        enforce_queue_limit(db, user)  # a re-queued failure counts like a new render
+        enforce_queue_limit(db, user)  # a re-queued failure or expired file counts like a new render
         existing.status = RenderStatus.queued
         existing.error = None
+        existing.file_url = None
         db.commit()
         db.refresh(existing)
         return to_out(existing, resume, tpl)
