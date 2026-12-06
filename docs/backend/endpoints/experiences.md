@@ -38,6 +38,22 @@ flowchart LR
   raw -.->|POST /refine| ai
 ```
 
+## From the master editor's demo state
+
+The editor at `/resumes/[id]` keeps its demo state as a `Doc` (`frontend/app/resumes/tex.ts`): edits laid over the sample LaTeX, not structured data. Moving it to the API needs no new `ExperienceData` field. Each part maps to an existing place:
+
+| `Doc` field | Goes to |
+|-------------|---------|
+| `jobs` | An experience of type `professional`. Same fields as `ExperienceData` already (`start`/`end` `YYYY-MM`, `end` null while current). |
+| `projects` (`title`, `stack`, `bullets`) | An experience of type `project`: `title`, `bullets`, and `stack` split on commas into `hard_skills`. `organization` null. |
+| `lines` in Education (`Degree`, `School`, `Dates`) | Type `education`: `title`, `organization`, and the dates as `start`/`end`. The form has to ask for months with the same pills as jobs, since `YearMonth` needs one. |
+| `lines` in Certifications (`Name`, `Issuer`, `Year`) | Type `certification`: `title`, `organization`, the month issued in `start`, `end` null (still valid) or the month it expires. Same month pills. |
+| `lines` in Technical Skills (`Label`, `Skills`) | No experience. The skills section is built from every entry's `hard_skills`, and grouping them under labels is the map-to-templates AI call's job. The user's own labels aren't kept. |
+| `bullets`, `added`, `runs` | Edits to an entry become a `PATCH` of its `data` (`bullets`, `title`, `organization`...). Bold, italic and underline stay inline as `<b>`, `<i>`, `<u>`, which `tex_text` in both escapers already accepts. Runs in the header (name, email, phone) go to `PATCH /me`. |
+| `order`, `hidden`, `dropped` | `PUT /experiences/order` and `DELETE`. In the master there's no hiding: taking an entry off deletes it. A resume leaves entries out of its own snapshot instead. |
+| `links`, `newLinks`, `unlinked` | `users.links` (`Link`: the underlined text as `label`, at most 40 characters, and its `url`), through `PATCH /me`. |
+| `setup` (font, size, margins) | Not an experience. It belongs to a resume, and `ResumeContent` has no place for it yet: [`todo/missing-schema-resume-setup.md`](../../todo/missing-schema-resume-setup.md). |
+
 ### GET /experiences
 
 | Param | In | Rules |
