@@ -27,6 +27,7 @@ jobs:
 
     steps:
       - name: Start Render's deploy of this commit and record it
+        shell: bash  # adds pipefail: the default `bash -e` let a failed curl pass through jq
         env:
           GH_TOKEN: ${{ github.token }}
           RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
@@ -35,10 +36,13 @@ jobs:
           URL: https://api.rayume.com
         run: |
           [ -n "$RENDER_API_KEY" ] || { echo "::error::RENDER_API_KEY is not set"; exit 1; }
-          render() { curl -fsS -H "Authorization: Bearer $RENDER_API_KEY" -H "Content-Type: application/json" "$@"; }
+          # --fail-with-body prints Render's reason on a 4xx/5xx instead of hiding it
+          render() { curl -sS --fail-with-body -H "Authorization: Bearer $RENDER_API_KEY" -H "Content-Type: application/json" "$@"; }
           api=https://api.render.com/v1/services/$SERVICE/deploys
 
-          deploy=$(jq -n --arg sha "$SHA" '{commitId: $sha}' | render -X POST "$api" --data @- | jq -r .id)
+          deploy=$(jq -n --arg sha "$SHA" '{commitId: $sha}' | render -X POST "$api" --data @- | jq -r '.id // empty')
+          # an empty id would make the poll below hit the list endpoint and spin for 18 min
+          [[ $deploy == dep-* ]] || { echo "::error::Render did not start a deploy (got '$deploy')"; exit 1; }
           id=$(jq -n --arg ref "$SHA" \
                  '{ref: $ref, environment: "API", auto_merge: false, required_contexts: [], description: "Render"}' \
                | gh api "repos/$GITHUB_REPOSITORY/deployments" --input - --jq .id)
@@ -46,7 +50,8 @@ jobs:
 
           state=error  # stays if the build outlasts the loop (~18 min)
           for _ in $(seq 72); do
-            case "$(render "$api/$deploy" | jq -r .status)" in
+            status=$(render "$api/$deploy" | jq -r .status) || break  # a failed poll ends as error, not a silent spin
+            case "$status" in
               live) state=success; break ;;
               build_failed|update_failed|pre_deploy_failed) state=failure; break ;;
               canceled|deactivated) state=inactive; break ;;
