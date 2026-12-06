@@ -149,7 +149,12 @@ On this VM the worker runs as the published image, under [`latex-worker/deploy/c
 
 What the compose file guarantees: uid 10001, a read-only root, a `noexec` `/tmp`, no capabilities, `no-new-privileges`, the seccomp profile, 2 GB with a 2 GB swap limit, 1.5 CPUs, 128 pids and `network_mode: none`. The container has no interface but loopback, so a compile that escapes the jail can't reach this VM's other services or the internet. The server listens on `run/worker.sock` (mode `0666`, like a loopback port: the token decides).
 
-Exposing the worker to Vercel is a separate step, after Raul approves: this VM is not reachable from Vercel as it is, and the choice (a private tunnel, or an authenticated TLS endpoint) is Leader's. Until then it serves this VM only.
+**As deployed (2026-12-06, approved by Raul):** the worker runs on `openbot-vm` from `~/rayume-latex-worker` (the compose file, `seccomp.json`, the env files and `run/`). The AppArmor profile is installed at `/etc/apparmor.d/latex-worker`, so it loads again after a reboot.
+
+- **Image:** the GHCR package is private, and making it public needs an org admin, so the VM builds the image itself from a shallow clone in `src/`, tagged `rayume-latex-worker:local` (`LATEX_WORKER_IMAGE` in `.env`).
+- **Update:** `git -C src pull && sudo docker build -f src/latex-worker/Dockerfile -t rayume-latex-worker:local src && sudo docker compose up -d`.
+- **Exposed** at `https://latex.rkolaric.com` through the VM's existing Cloudflare Tunnel, whose ingress rule points at the socket file (`unix:/home/raul/rayume-latex-worker/run/worker.sock`). The container keeps `network_mode: none`, the VM opens no port, and every `/compile` needs the bearer `COMPILE_TOKEN`. `/health` is open.
+- **Callers** use `RENDER_WORKER_URL=https://latex.rkolaric.com` and the token from `latex-worker.env` on the VM.
 
 The Fly option stays in the repo: [`latex-worker/fly.toml`](../../../latex-worker/fly.toml) builds the same image for Fly's `gru` region, with one `shared-cpu-2x` machine of 1 GB and `min_machines_running = 1`. There Fly's VM is the isolation and the seccomp profile does not apply, so the jail is the only guard.
 
