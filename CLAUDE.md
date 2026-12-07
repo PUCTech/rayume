@@ -16,6 +16,7 @@ This file loads at the start of every session, including after `/clear`. Before 
 | Backend feature | `docs/database/README.md` → `docs/backend/endpoints/<resource>.md` → `docs/backend/architecture/` → `docs/backend/rules.md` |
 | A page or UI | `docs/design/README.md` |
 | LaTeX rendering, AI calls, auth, uploads | `docs/security/README.md` (+ `docs/backend/architecture/render-worker.md` for rendering) |
+| The browser extension | `docs/extension/README.md` (+ `docs/security/README.md` for page capture) |
 | Writing a guide or blog post | `docs/resources/README.md` |
 | Resuming work | newest `docs/sessions/YYYY-MM-DD-HHMM/README.md` |
 
@@ -132,6 +133,12 @@ This file loads at the start of every session, including after `/clear`. Before 
   - Rate-limit AI routes and set `max_output_tokens`.
 - **Usual web threats:** 404 against IDOR, a strict JWT, cookie-only refresh tokens, `oauth_state` checks, no `dangerouslySetInnerHTML` (except the editor field behind `safe`), byte-checked uploads, no fetching of user URLs (SSRF), signed URLs.
 - Review checklists for render-worker PRs and AI-call PRs are at the end of the doc.
+
+### Browser extension (`docs/extension/README.md`, draft)
+
+- `extension/`: Vite, React 19, Tailwind 4, Manifest V3, 400 px popup. On a LinkedIn job: job card → Save for later or Tailor my resume → working animation → preview, Download PDF and a chat for changes.
+- Built on demo data only: no LinkedIn capture, no auth, no API calls. Open items are the `extension` rows in `docs/todo/`.
+- Tokens are copied from `frontend/app/globals.css` into `extension/src/styles.css`; change both. Released as a GitHub Release on an `extension-v<version>` tag that must match `manifest.json`.
 
 ### Docs to-do (`docs/todo/README.md`)
 

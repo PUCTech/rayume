@@ -1,0 +1,81 @@
+# Browser extension
+
+> Status: **draft**. The popup's look and flow are built in [`extension/`](../../extension/) on demo data; nothing reads LinkedIn or calls the API yet. Product context: feature 3, job tailoring, in [`../PROJECT.md`](../PROJECT.md). Open work: [`../todo/`](../todo/README.md) (the `extension` items).
+
+The extension is the fast way into tailoring: on a LinkedIn job, one click opens Rayume on that job, already filled in. No form to fill, no copy and paste. The web app's `/jobs` page keeps a manual path for jobs saved anywhere else.
+
+## The flow
+
+```mermaid
+flowchart LR
+  L["LinkedIn job page"] --> O["Open the popup"]
+  O --> J["Job card<br/>logo, title, company, description, link"]
+  J -->|Save for later| S["Saved<br/>Open my jobs · Tailor it now"]
+  J -->|Tailor my resume| W["Working<br/>the resume writes itself"]
+  S -->|Tailor it now| W
+  W --> R["Result<br/>preview, Download PDF, chat"]
+  R -->|Ask for a change| R
+```
+
+| Screen | `?state=` | What it shows |
+|--------|-----------|---------------|
+| Job | `job` | What was picked up from the listing, in a white card: logo, title, company and place, the description (faded after a few lines, Show the full description expands it), Open on LinkedIn. Buttons: **Save for later** (secondary) and **Tailor my resume** (primary). |
+| Working | `working` | The job in one row, the resume blurred under a band of light moving down it, and the current step shimmering below (`tw-shimmer`), like a chatbot thinking: Reading the posting, Picking your strongest projects, Rewriting bullets for {company}, Compiling the PDF. |
+| Saved | `saved` | A success tick, "Saved to your jobs", **Open my jobs** and **Tailor it now**. |
+| Result | `result` | A thumbnail of the page (opens a full-size preview inside the popup), **Download PDF** and **Preview**, then a chat: Rayume's note on what changed, and an "Ask for a change" box. Each change shows "Updating your resume" shimmering, then redraws the thumbnail from blurred to sharp. |
+| No job | `none` | "Open a job on LinkedIn", with a link to LinkedIn Jobs. |
+| Signed out | `signed-out` | "Sign in to save jobs": Sign in and Create an account open `rayume.com` in a tab. |
+
+`?state=` only exists for designing in `npm run dev`; the real popup will pick its screen from the tab and the session.
+
+## Design
+
+It follows [`../design/README.md`](../design/README.md): paper, ink and one ultramarine, Geist Serif headings, every action a pill, `accent-deep` primary buttons, navy shadows. Specific to the popup:
+
+- **Size:** 400 px wide, and never past Chrome's 600 px popup height. The result screen is a fixed 548 px column where only the chat scrolls.
+- **No glass.** The popup is flat paper, and glass needs colour behind it.
+- **The real thing:** the working and result screens show a real compiled resume (today the landing page's `classic.png`), never grey bars.
+- **Motion** answers the user: the scan and shimmer say Rayume is working, the blur-to-sharp says the page changed. With `prefers-reduced-motion` the scan is hidden and the shimmer holds still.
+- **Light only** for now; the site's dark mode is behind a developer flag.
+- The tokens are a copy of the light ones in `frontend/app/globals.css` (in `extension/src/styles.css`): change both together. The manta mark, the demo logo and the resume are imported from `frontend/`, not copied.
+
+## How it's built
+
+Vite, React 19, TypeScript and Tailwind 4, Manifest V3. `npm run build` type-checks and writes `dist/`, which is what the browser loads.
+
+| File | Role |
+|------|------|
+| `public/manifest.json` | MV3 manifest: the popup and the icons. No permissions yet. |
+| `popup.html`, `src/main.tsx` | The popup page |
+| `src/popup.tsx` | Every screen, with the demo job and timers |
+| `src/styles.css` | Tailwind, `tw-shimmer`, the tokens, Geist from the npm package (bundled, no font CDN), the `scan` animation |
+| `public/icons/` | 16 to 128 px PNGs made from `frontend/app/icon.svg` (MV3 icons can't be SVG) |
+
+`tsconfig.json` maps `react` to this package's types, because `frontend/app/logo.tsx` is compiled here too and CI doesn't install `frontend/node_modules`.
+
+## Contracts it must follow
+
+- **Saving a job:** `POST /job-postings`, the route the web app uses ([`job-postings.md`](../backend/endpoints/job-postings.md)), with `title`, `company`, `url` and `description`.
+- **Tailoring:** `POST /resumes` with `job_posting_id` ([`resumes.md`](../backend/endpoints/resumes.md)), then the PDF from `POST` / `GET /resumes/{id}/renders/pdf` and its signed `/files/{token}` URL ([`renders.md`](../backend/endpoints/renders.md)). The chat has no route yet.
+- **Auth:** the refresh cookie on `Path=/auth`, sent with `credentials: "include"` (host permission for the API), and one refresh at a time per browser ([`auth.md`](../backend/endpoints/auth.md)).
+- **Capture only what the user sees:** the job container's `innerText`, hidden elements skipped, zero-width characters stripped, and everything captured shown before saving ([`../security/README.md`](../security/README.md#2-prompt-injection), defence 5). The job card is that review.
+- **The logo stays in the browser.** The popup shows LinkedIn's logo image; the API never stores or fetches it (no fetching of user URLs).
+
+## CI and release
+
+[`.github/workflows/extension.yml`](../../.github/workflows/extension.yml):
+
+- **PRs** touching `extension/` (or the `frontend/` files it imports) run `npm ci` and `npm run build`. Not a required check.
+- **Release:** a GitHub Release, not a package, since people install it and no code pulls it. Bump `version` in `public/manifest.json`, merge, then push a tag `extension-v<version>`. The job fails if the tag and the manifest disagree, otherwise it builds and attaches `rayume-extension-<version>.zip` (with `manifest.json` at its root) and install steps. Only that job can write to the repo.
+- Testers install the zip with **Load unpacked** in `chrome://extensions`. Real users will need the Chrome Web Store (same zip, Google's review, a one-time developer fee).
+
+## Not built
+
+In the order they unblock each other:
+
+1. **Auth in the extension:** how it signs in and refreshes without racing the site's tabs. [`../todo/missing-doc-extension-auth.md`](../todo/missing-doc-extension-auth.md)
+2. **Reading LinkedIn:** a content script on job pages and its host permissions. [`../todo/security-extension-linkedin-capture.md`](../todo/security-extension-linkedin-capture.md)
+3. **Saving and tailoring for real:** the buttons call `POST /job-postings` and `POST /resumes`, once those routes exist (the `/job-postings` and `/resumes` routes are next in [`../PROJECT.md`](../PROJECT.md#current-state)).
+4. **The chat:** asking for a change needs a route. [`../todo/missing-endpoint-resume-change-request.md`](../todo/missing-endpoint-resume-change-request.md)
+5. **A real PDF preview** in place of the PNG, like `/templates`' pdf.js viewer, once real PDFs come back.
+6. **The Chrome Web Store** listing.

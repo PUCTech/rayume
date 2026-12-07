@@ -1,0 +1,58 @@
+@import "tailwindcss";
+@import "tw-shimmer";
+
+/* Geist from the npm package, bundled: a popup never waits on a font CDN */
+@font-face {
+  font-family: "Geist";
+  src: url("../node_modules/geist/dist/fonts/geist-sans/Geist-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+}
+@font-face {
+  font-family: "Geist Serif";
+  src: url("../node_modules/geist/dist/fonts/geist-serif/GeistSerif-Regular.woff2") format("woff2");
+}
+
+/* the light tokens of frontend/app/globals.css; keep them in step (docs/design/README.md, Colour) */
+@theme {
+  --font-sans: "Geist", sans-serif;
+  --font-serif: "Geist Serif", serif;
+  --color-paper: #f4f0ea;
+  --color-ink: #161b22;
+  --color-mist: #e9e3d9;
+  --color-accent: #4338f5;
+  --color-accent-deep: #271bf4;
+  --color-accent-text: #180bea;
+  --color-error: #c2362b;
+  --color-error-text: #9a1f1a;
+  --color-success: #1e7b52;
+  --color-success-text: #135c3c;
+  --color-surface: #fff;
+  --color-on-ink: #fff;
+  /* a band of light moving down the resume while Rayume writes it */
+  --animate-scan: scan 1.8s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+
+  @keyframes scan {
+    from { translate: 0 -100%; }
+    to { translate: 0 300%; }
+  }
+}
+
+html,
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-accent-text);
+    outline-offset: 3px;
+  }
+  h1, h2 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "name": "rayume-extension",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build"
+  },
+  "dependencies": {
+    "geist": "^1.9.2",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "tw-shimmer": "^0.4.14"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@vitejs/plugin-react": "^6.3.1",
+    "tailwindcss": "^4",
+    "typescript": "^5",
+    "vite": "^8.4.1"
+  }
+}
