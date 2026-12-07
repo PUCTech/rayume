@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Rayume",
+  "description": "Save a job posting to Rayume and tailor your resume to it.",
+  "version": "0.1.0",
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" }
+  },
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" }
+}
