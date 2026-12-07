@@ -1,0 +1,104 @@
+name: Extension
+
+# PRs check that the popup builds. A tag like extension-v0.2.0 builds it again and publishes the zip as a GitHub
+# Release (extension/README.md, "Release"). Not a required check, so a paths filter is fine. The popup imports a
+# few files from frontend/, which are listed too.
+on:
+  pull_request:
+    paths:
+      - "extension/**"
+      - "frontend/app/logo.tsx"
+      - "frontend/public/logos/**"
+      - "frontend/public/resumes/classic.*"
+      - ".github/workflows/extension.yml"
+  push:
+    tags: ["extension-v*"]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# read-only everywhere; the release job raises contents: write for itself
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: extension
+    steps:
+      - name: Check out
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+
+      # fails if package-lock.json is out of date
+      - name: Install dependencies
+        run: npm ci
+
+      # type-checks too
+      - name: Build
+        run: npm run build
+
+  release:
+    name: Publish the GitHub Release
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: extension
+    steps:
+      - name: Check out
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+
+      # the browser shows manifest.json's version, so a tag that disagrees with it would ship a mislabelled zip
+      - name: Check the tag matches manifest.json
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=$(jq -r .version public/manifest.json)
+          [ "$TAG" = "extension-v$version" ] || { echo "::error::tag $TAG but manifest.json says $version"; exit 1; }
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      # zipped from inside dist/, so manifest.json sits at the zip's root (what Load unpacked and the Web Store expect)
+      - name: Zip and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          zip="rayume-extension-$VERSION.zip"
+          (cd dist && zip -qr "../$zip" .)
+          gh release create "$TAG" "$zip" --repo "$GITHUB_REPOSITORY" --title "Extension $VERSION" --notes "$(cat <<EOF
+          Install: download \`$zip\`, unzip it, open \`chrome://extensions\`, turn on Developer mode and click **Load unpacked** on the unzipped folder.
+
+          Built from ${GITHUB_SHA::7}.
+          EOF
+          )"
