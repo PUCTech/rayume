@@ -96,8 +96,9 @@ export const copyEdits = (from: string, to: string) => {
 };
 
 // the changes this browser kept for a resume, or none; only read in the browser (see Open), and kept again
-// by whichever page changes them: the master's editor and the experience settings write the same ones
-// shortcut: two tabs open on the master overwrite each other's changes; the API's PATCH /experiences ends that.
+// by the page that changes them, the editor
+// shortcut: two tabs open on the master overwrite each other's changes, and the master's edits stay here while
+// /settings/experience edits the API's experiences; moving the master onto /experiences ends both.
 export const kept = (id: string): Doc => {
   try {
     const d = JSON.parse(localStorage.getItem(editsOf(id)) ?? "null") as Doc | null;

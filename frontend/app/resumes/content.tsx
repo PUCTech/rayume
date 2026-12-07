@@ -9,9 +9,9 @@ import { entries } from "../app/data";
 import { blank, dates, kinds, mark, months, outline, projectBullets, strip, tidy, undates, settle, withBullet, withJob, withLine, withLink, withoutEntry, withoutJob, withoutLink, withProject, type Doc, type Field, type Group, type Job } from "./tex";
 
 // rounded-2xl: a one-line field is a pill, a bullet's box keeps soft corners (the sign-in form's fields)
-const input =
+export const input =
   "w-full rounded-2xl bg-surface px-3 py-1.5 text-base text-ink ring-1 ring-ink/10 outline-none transition placeholder:text-ink/35 hover:ring-ink/25 focus:ring-2 focus:ring-accent-text disabled:opacity-40 sm:text-[13px] pointer-coarse:py-2.5";
-const quiet = "flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium text-ink/60 transition hover:bg-ink/5 hover:text-ink";
+export const quiet = "flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium text-ink/60 transition hover:bg-ink/5 hover:text-ink";
 const originals = entries.flatMap((e) => e.bullets);
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 // what a header link is, by its text: an email, a phone number, or anything else, with the address it takes
@@ -24,7 +24,7 @@ const linkKind = (text: string) =>
 
 // A field's name, always shown above it: a placeholder goes once the field is filled, and then nothing says
 // which box is the company and which the place.
-function Labeled({ label, className = "", children }: { label: string; className?: string; children: ReactNode }) {
+export function Labeled({ label, className = "", children }: { label: string; className?: string; children: ReactNode }) {
   return (
     <label className={`block ${className}`}>
       <span className="mb-1 block text-xs font-medium text-ink/55">{label}</span>
@@ -69,8 +69,8 @@ function Month({ label, value, min, present, onChange }: { label: string; value:
         if (o) setYear(Number((value ?? min ?? thisMonth()).slice(0, 4)));
       }}
     >
-      <Popover.Trigger aria-label={`${label}, ${value ? long(value) : "Present"}`} className={`${input} text-left tabular-nums data-popup-open:ring-2 data-popup-open:ring-accent-text`}>
-        {value ? short(value) : "Present"}
+      <Popover.Trigger aria-label={`${label}, ${value ? long(value) : present ? "Present" : "not set"}`} className={`${input} text-left tabular-nums data-popup-open:ring-2 data-popup-open:ring-accent-text`}>
+        {value ? short(value) : present ? "Present" : "Pick a month"}
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner sideOffset={6} align="start" collisionPadding={8} className="z-[70] outline-none">
@@ -121,15 +121,16 @@ function Month({ label, value, min, present, onChange }: { label: string; value:
 
 // A job's dates: from, to, or still there (end null, like the API's ExperienceData), as two pills with a dash
 // between, the way the resume writes them. An end before the start can't be picked, and a start moved past
-// the end takes the end with it.
-function Dates({ start, end, onChange }: { start: string; end: string | null; onChange: (start: string, end: string | null) => void }) {
+// the end takes the end with it. A start can be unset (the API's start: null) until a month is picked.
+export function Dates({ start, end, onChange }: { start: string | null; end: string | null; onChange: (start: string, end: string | null) => void }) {
   return (
     <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1.5">
       <Month label="Start date" value={start} onChange={(s) => s && onChange(s, end && end < s ? s : end)} />
       <span aria-hidden className="text-ink/40">
         –
       </span>
-      <Month label="End date" value={end} min={start} present onChange={(e) => onChange(start, e)} />
+      {/* with no start yet, an end month starts it too; Present waits for a start */}
+      <Month label="End date" value={end} min={start ?? undefined} present onChange={(e) => (start ? onChange(start, e) : e && onChange(e, e))} />
     </div>
   );
 }
@@ -172,7 +173,7 @@ function NewEntry({ title, fields, submit, onAdd, onCancel }: { title: string; f
 }
 const placeholders: Record<string, string> = { Degree: "B.S. in Computer Science", School: "University", Dates: "2022 -- 2026", Name: "AWS Certified Developer", Issuer: "Amazon Web Services", Year: "2025", Label: "Languages", Skills: "TypeScript, Python, SQL" };
 // the dashed row that opens a new entry's form
-const addRow = "flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-ink/20 px-3 py-2.5 text-[13px] font-medium text-ink/70 transition hover:border-accent-text/50 hover:bg-surface hover:text-accent-text pointer-coarse:min-h-11";
+export const addRow = "flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-ink/20 px-3 py-2.5 text-[13px] font-medium text-ink/70 transition hover:border-accent-text/50 hover:bg-surface hover:text-accent-text pointer-coarse:min-h-11";
 
 // A job that isn't on the resume yet, as a short form: it goes in, in its place by date, only once it has
 // what a \role line needs (title, company, place, dates) and a first bullet; after that it's edited like the rest.
@@ -233,7 +234,7 @@ function NewJob({ onAdd, onCancel }: { onAdd: (j: Job) => void; onCancel: () => 
 // saves on leaving even unchanged (a split-off bullet's text); empty lets an emptied field save (a link's
 // address, taken off). A bullet's keys, each saying whether it took the edit (it then saves nothing itself):
 // Enter splits it at the caret (onEnter), Backspace in an empty one removes it (onEmpty), ⌥↑ ⌥↓ move it (onMove).
-function Text({
+export function Text({
   value,
   label,
   placeholder,
@@ -241,6 +242,7 @@ function Text({
   late,
   empty,
   autoFocus,
+  maxLength,
   className = "",
   onSave,
   onLive,
@@ -255,6 +257,7 @@ function Text({
   late?: boolean;
   empty?: boolean;
   autoFocus?: boolean;
+  maxLength?: number;
   className?: string;
   onSave: (text: string) => void;
   // each keystroke's text, for a live preview, ahead of the save on a pause
@@ -291,6 +294,7 @@ function Text({
     title: label,
     placeholder: placeholder ?? label,
     autoFocus,
+    maxLength,
     onFocus: () => setFocused(true),
     onBlur: () => {
       setFocused(false);
@@ -331,8 +335,7 @@ function Text({
 }
 
 // What the form (Content) shows and writes for a document, given how the document changes: the editor's change (undo
-// and typesetting with it) or the experience settings' (kept, no more). Both pages pass the master resume's
-// document when they edit it, so what either writes is what the other opens with. A text is found whatever
+// and typesetting with it). /settings/experience no longer uses it: it edits the API's experiences. A text is found whatever
 // its capitals: the page reads the name in the capitals the template sets it in, the form as the LaTeX has it.
 function form(body: string, doc: Doc, change: (d: Doc) => void, preview?: (d: Doc) => void) {
   const runKey = (f: Field) => Object.keys(doc.runs).find((k) => k.toLowerCase() === f.key.toLowerCase());
