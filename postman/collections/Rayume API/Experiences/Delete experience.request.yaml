@@ -1,5 +1,5 @@
 $kind: http-request
-description: Deletes the entry Create made. 204 has no body. Saved resume versions keep their copy; the other entries' positions aren't renumbered.
+description: Deletes the entry Create made (a soft delete, `deleted_at`; the row stays but every route answers 404 for it). 204 has no body. Saved resume versions keep their copy; the other entries' positions aren't renumbered.
 url: "{{baseUrl}}/experiences/{{experiencePublicId}}"
 method: DELETE
 scripts:

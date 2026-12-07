@@ -81,12 +81,37 @@ def test_create_first_entry_gets_position_zero(client, generate, alice):
     {"type": "job", "raw_text": RAW},
     {"type": "professional", "raw_text": ""},
     {"type": "professional", "raw_text": "x" * 5001},
-    {"type": "professional", "raw_text": RAW, "data": DATA},
+    {"type": "professional"},
+    {"type": "professional", "raw_text": None, "data": None},
+    {"type": "professional", "data": dict(DATA, title="")},
+    {"type": "professional", "data": dict(DATA, bullets=["b"] * 9)},
+    {"type": "professional", "data": DATA, "position": 3},
 ])
 def test_create_rejects_invalid_body(client, db, generate, alice, body):
     assert client.post(PATH, json=body, headers=auth(alice)).status_code == 422
     generate.assert_not_called()
     assert count(db, alice) == 0
+
+
+def test_create_from_data_skips_the_ai(client, db, generate, monkeypatch, alice):
+    # no quota either: a user past it can still fill in the fields
+    monkeypatch.setattr(settings, "rate_limits_enabled", True)
+    monkeypatch.setattr(experiences, "AI_CALLS_PER_MINUTE", 0)
+    make_experience(db, alice, position=2)
+    data = dict(DATA, bullets=["<b>Led</b> the migration"])
+    res = client.post(PATH, json={"type": "professional", "data": data}, headers=auth(alice))
+    assert res.status_code == 201
+    body = res.json()
+    assert body["data"] == data and body["raw_text"] == "" and body["position"] == 3
+    generate.assert_not_called()
+    assert logs(db, alice, "ai.call") == []
+
+
+def test_create_with_data_and_raw_text_keeps_both_without_the_ai(client, generate, alice):
+    res = client.post(PATH, json={"type": "project", "raw_text": RAW, "data": DATA}, headers=auth(alice))
+    assert res.status_code == 201
+    assert res.json()["raw_text"] == RAW and res.json()["data"] == DATA
+    generate.assert_not_called()
 
 
 def test_create_requires_auth(client, generate):
@@ -242,6 +267,16 @@ def test_refine_failure_keeps_data(client, db, generate, alice):
     assert logs(db, alice, "experience.updated") == []
 
 
+def test_refine_with_no_raw_text_is_422_and_spends_no_call(client, db, generate, alice):
+    experience = make_experience(db, alice)
+    experience.raw_text = ""
+    db.flush()
+    res = client.post(f"{PATH}/{experience.public_id}/refine", headers=auth(alice))
+    assert res.status_code == 422 and res.json() == {"detail": "nothing_to_refine"}
+    generate.assert_not_called()
+    assert logs(db, alice, "ai.call") == []
+
+
 def test_refine_someone_elses_is_404_and_spends_no_call(client, db, generate, alice):
     theirs = make_experience(db, make_user(db))
     assert client.post(f"{PATH}/{theirs.public_id}/refine", headers=auth(alice)).status_code == 404
@@ -259,18 +294,41 @@ def test_refine_is_rate_limited(client, db, generate, monkeypatch, alice):
 
 # --- DELETE /experiences/{public_id} -------------------------------------------
 
-def test_delete_keeps_other_positions(client, db, alice):
+def test_delete_is_soft_and_keeps_other_positions(client, db, alice):
     first, second, third = (make_experience(db, alice, position=i) for i in range(3))
     res = client.delete(f"{PATH}/{second.public_id}", headers=auth(alice))
     assert res.status_code == 204 and res.content == b""
     assert [e["position"] for e in client.get(PATH, headers=auth(alice)).json()] == [0, 2]
+    # the row stays, marked deleted, and the delete is logged
+    db.refresh(second)
+    assert second.deleted_at is not None and second.data["title"] == "Old title"
+    [log] = logs(db, alice, "experience.deleted")
+    assert log.entity_id == second.id and log.data is None
     assert client.delete(f"{PATH}/{second.public_id}", headers=auth(alice)).status_code == 404
+
+
+def test_a_deleted_experience_is_gone_from_every_route(client, db, generate, alice):
+    kept = make_experience(db, alice, position=0)
+    gone = make_experience(db, alice, position=5)
+    client.delete(f"{PATH}/{gone.public_id}", headers=auth(alice))
+    one = f"{PATH}/{gone.public_id}"
+    assert client.get(one, headers=auth(alice)).status_code == 404
+    assert client.patch(one, json={"raw_text": "back"}, headers=auth(alice)).status_code == 404
+    assert client.post(f"{one}/refine", headers=auth(alice)).status_code == 404
+    generate.assert_not_called()
+    # the order is the live set: a deleted id is foreign, and leaving it out is enough
+    assert client.put(f"{PATH}/order", json={"ids": [kept.public_id, gone.public_id]}, headers=auth(alice)).status_code == 400
+    assert client.put(f"{PATH}/order", json={"ids": [kept.public_id]}, headers=auth(alice)).status_code == 200
+    # a new entry goes after the live ones, not after the deleted one's position
+    res = client.post(PATH, json={"type": "professional", "data": DATA}, headers=auth(alice))
+    assert res.json()["position"] == 1
 
 
 def test_delete_someone_elses_is_404(client, db, alice):
     theirs = make_experience(db, make_user(db))
     assert client.delete(f"{PATH}/{theirs.public_id}", headers=auth(alice)).status_code == 404
-    assert db.get(Experience, theirs.id) is not None
+    db.refresh(theirs)
+    assert theirs.deleted_at is None
 
 
 # --- PUT /experiences/order ----------------------------------------------------

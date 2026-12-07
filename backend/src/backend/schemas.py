@@ -3,7 +3,7 @@
 from datetime import date, datetime
 from typing import Annotated, Literal, TypedDict
 
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl, EmailStr, field_validator, with_config
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, EmailStr, field_validator, model_validator, with_config
 
 from .models import ExperienceType, RenderKind, RenderStatus
 
@@ -37,12 +37,20 @@ RawText = Annotated[str, Field(min_length=1, max_length=5000)]
 
 
 class ExperienceCreate(BaseModel):
-    """POST /experiences: what the user typed. The AI turns raw_text into data."""
+    """POST /experiences: the fields filled in (data, saved as is, no AI), or what the user typed (raw_text, which
+    the AI turns into data). With both, data is saved and raw_text kept for a later /refine."""
 
     model_config = ConfigDict(extra="forbid")
 
     type: ExperienceType
-    raw_text: RawText
+    raw_text: RawText | None = None
+    data: ExperienceData | None = None
+
+    @model_validator(mode="after")
+    def data_or_raw_text(self) -> "ExperienceCreate":
+        if self.data is None and self.raw_text is None:
+            raise ValueError("data_or_raw_text_required")
+        return self
 
 
 @with_config(ConfigDict(extra="forbid"))

@@ -65,15 +65,18 @@ The editor at `/resumes/[id]` keeps its demo state as a `Doc` (`frontend/app/res
 
 ### POST /experiences
 
-Creates an entry and runs the AI refine call on it (synchronous).
+Creates an entry, either from the fields the user filled in (`data`, saved as is, **no AI call**) or from what they typed (`raw_text`, which the AI structures first, synchronously). The settings page fills in the fields, so adding an entry there spends no tokens.
 
 | Body field | Type | Rules |
 |------------|------|-------|
 | `type` | string | required, one of the enum |
-| `raw_text` | string | required, 1 to 5000 chars |
+| `data` | object | the entry's fields, validated against the schema (caps above). With it, no AI call and no quota |
+| `raw_text` | string | 1 to 5000 chars. Without `data`, the AI turns it into `data`. With `data`, it's only kept for a later `/refine` |
 
-- `201` Experience. `position` = end of the list. Logs `ai.call`.
-- `422` validation. `429` `rate_limited`: 10 AI calls a minute per user, shared with `/refine` and `/job-postings`.
+At least one of `data` and `raw_text` is required. Without `raw_text` the entry keeps `""` (the column is not null) until a `PATCH` gives it some.
+
+- `201` Experience. `position` = end of the list. Logs `ai.call` only when the AI ran.
+- `422` validation, including neither `data` nor `raw_text` (`data_or_raw_text_required`). `429` `rate_limited` (AI only): 10 AI calls a minute per user, shared with `/refine` and `/job-postings`.
 - `502` `refine_failed`: the AI failed or returned data past the caps; nothing is saved, the client can retry.
 - URLs, emails and phone numbers the model writes that aren't in `raw_text` are removed (security doc, 2.2); the `ai.call` log flags it as `contacts_removed`.
 
@@ -99,12 +102,12 @@ Manual edit. Does **not** call the AI; use `/refine` for that.
 Re-runs the AI on the current `raw_text` and replaces `data`. No body.
 
 - `200` Experience. Logs `ai.call` and `experience.updated`.
-- `404` (checked before the AI, so it spends no call), `429` `rate_limited`, `502` `refine_failed` (on failure `data` is unchanged).
+- `404` (checked before the AI, so it spends no call), `422` `nothing_to_refine` when `raw_text` is empty (an entry filled in by hand; also spends no call), `429` `rate_limited`, `502` `refine_failed` (on failure `data` is unchanged).
 
 ### DELETE /experiences/{public_id}
 
-- `204`. Hard delete; saved resume versions keep their copy. The remaining `position`s are not renumbered (gaps are fine, order is still correct).
-- `404`.
+- `204`. Soft delete: sets `deleted_at` (see the [database doc](../../database/README.md#experiences)); from then on every route answers `404` for it and it's left out of `GET /experiences` and `PUT /experiences/order`. Logs `experience.deleted`. Saved resume versions keep their copy. The remaining `position`s are not renumbered (gaps are fine, order is still correct).
+- `404`, also for an entry already deleted.
 
 ### PUT /experiences/order
 

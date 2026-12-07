@@ -1,6 +1,6 @@
 $kind: http-request
 description: |-
-  Save an entry and structure `raw_text` with Gemini (synchronous). 201 with the entry at the end of the list (`position` = last + 1).
+  Save an entry and structure `raw_text` with Gemini (synchronous). 201 with the entry at the end of the list (`position` = last + 1). To skip the AI (what the settings page does), send `data` with the fields filled in instead of, or along with, `raw_text`: no Gemini call and no quota.
 
   429 `rate_limited` after 10 AI calls in a minute, shared with Refine and Job postings (only with RATE_LIMITS_ENABLED=true). 502 `refine_failed` when Gemini fails or returns invalid data: nothing is saved.
 url: "{{baseUrl}}/experiences"

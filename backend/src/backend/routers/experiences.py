@@ -22,6 +22,11 @@ NOT_FOUND = {404: {"description": "experience_not_found"}}
 AI = {429: {"description": "rate_limited"}, 502: {"description": "refine_failed"}}
 
 
+def mine(user: User):
+    """The user's live experiences: every route filters out soft-deleted ones (deleted_at), so they read as 404."""
+    return (Experience.user_id == user.id, Experience.deleted_at.is_(None))
+
+
 def lock_user(user: User, db: Session) -> None:
     """Serialize this user's writes across API instances: AI quota, new positions and reorders."""
     db.scalar(select(User.id).where(User.id == user.id).with_for_update())
@@ -73,7 +78,7 @@ def updated_log(user: User, experience: Experience, fields: list[str]) -> Log:
 def reorder_experiences(body: ExperienceOrder, user: CurrentUser, db: Session = Depends(get_db)):
     """Set the whole order at once: `ids` holds every one of the user's experiences, once each. `position` becomes the index."""
     lock_user(user, db)
-    owned = {e.public_id: e for e in db.scalars(select(Experience).where(Experience.user_id == user.id))}
+    owned = {e.public_id: e for e in db.scalars(select(Experience).where(*mine(user)))}
     # the length check catches duplicates, the set check missing, extra and foreign ids
     if len(body.ids) != len(owned) or set(body.ids) != owned.keys():
         raise HTTPException(400, "invalid_order")
@@ -88,26 +93,33 @@ def reorder_experiences(body: ExperienceOrder, user: CurrentUser, db: Session = 
 @router.get("", summary="List experiences", response_model=list[ExperienceOut], responses=AUTH)
 def list_experiences(user: CurrentUser, type: ExperienceType | None = None, db: Session = Depends(get_db)):
     """The signed-in user's entries, ordered by `position`. `?type=` filters by one type."""
-    query = select(Experience).where(Experience.user_id == user.id)
+    query = select(Experience).where(*mine(user))
     if type is not None:
         query = query.where(Experience.type == type)
     return db.scalars(query.order_by(Experience.position, Experience.id)).all()
 
 
 @router.post("", summary="Create experience", status_code=201, response_model=ExperienceOut,
-             responses={**AUTH, **AI})
+             responses={**AUTH, **AI, 422: {"description": "data_or_raw_text_required, or a field past its cap"}})
 def create_experience(body: ExperienceCreate, user: CurrentUser, db: Session = Depends(get_db)):
-    """Save an entry and structure `raw_text` with Gemini (synchronous). It goes to the end of the list. On 502 nothing is saved."""
+    """Save an entry at the end of the list. With `data` (the fields filled in) it's saved as is: no AI, no quota.
+    With only `raw_text`, Gemini structures it first (synchronous); on 429 or 502 nothing is saved."""
     lock_user(user, db)
-    check_ai_quota(user, db)
-    data, audit = refine(body.type, body.raw_text, user, db)
+    audit = None
+    if body.data is not None:
+        data = body.data.model_dump(mode="json")
+    else:
+        check_ai_quota(user, db)
+        data, audit = refine(body.type, body.raw_text, user, db)
     position = db.scalar(select(func.coalesce(func.max(Experience.position) + 1, 0))
-                         .where(Experience.user_id == user.id))
-    experience = Experience(user_id=user.id, type=body.type, raw_text=body.raw_text, data=data, position=position)
+                         .where(*mine(user)))
+    # raw_text is NOT NULL: an entry filled in by hand keeps "" until the user writes something to /refine from
+    experience = Experience(user_id=user.id, type=body.type, raw_text=body.raw_text or "", data=data, position=position)
     db.add(experience)
     db.flush()
-    audit.entity_id = experience.id
-    db.add(audit)
+    if audit is not None:
+        audit.entity_id = experience.id
+        db.add(audit)
     snapshot = ExperienceOut.model_validate(experience)
     db.commit()
     return snapshot
@@ -116,8 +128,7 @@ def create_experience(body: ExperienceCreate, user: CurrentUser, db: Session = D
 @router.get("/{public_id}", summary="Get experience", response_model=ExperienceOut, responses={**AUTH, **NOT_FOUND})
 def get_experience(public_id: str, user: CurrentUser, db: Session = Depends(get_db)):
     """One entry. 404 when it doesn't exist or belongs to someone else."""
-    experience = db.scalar(select(Experience).where(Experience.public_id == public_id,
-                                                    Experience.user_id == user.id))
+    experience = db.scalar(select(Experience).where(Experience.public_id == public_id, *mine(user)))
     if experience is None:
         raise HTTPException(404, "experience_not_found")
     return experience
@@ -141,11 +152,14 @@ def update_experience(public_id: str, body: ExperienceUpdate, user: CurrentUser,
 
 
 @router.post("/{public_id}/refine", summary="Refine experience", response_model=ExperienceOut,
-             responses={**AUTH, **NOT_FOUND, **AI})
+             responses={**AUTH, **NOT_FOUND, **AI, 422: {"description": "nothing_to_refine"}})
 def refine_experience(public_id: str, user: CurrentUser, db: Session = Depends(get_db)):
-    """Re-run Gemini on the current `raw_text` and replace `data`. No body. On 502 `data` is unchanged."""
+    """Re-run Gemini on the current `raw_text` and replace `data`. No body. On 502 `data` is unchanged.
+    An entry filled in by hand has no `raw_text` until a PATCH gives it one: until then, 422 `nothing_to_refine`."""
     lock_user(user, db)
     experience = get_experience(public_id, user, db)  # checked first, so a 404 spends no AI call
+    if not experience.raw_text.strip():
+        raise HTTPException(422, "nothing_to_refine")
     check_ai_quota(user, db)
     data, audit = refine(experience.type, experience.raw_text, user, db)
     audit.entity_id = experience.id
@@ -160,8 +174,11 @@ def refine_experience(public_id: str, user: CurrentUser, db: Session = Depends(g
 @router.delete("/{public_id}", summary="Delete experience", status_code=204, response_class=Response,
                responses={**AUTH, **NOT_FOUND})
 def delete_experience(public_id: str, user: CurrentUser, db: Session = Depends(get_db)):
-    """Hard delete. 204 has no body. Saved resume versions keep their copy; other positions aren't renumbered."""
+    """Soft delete: sets `deleted_at`, and from then on every route answers 404 for it. 204 has no body.
+    Saved resume versions keep their copy; other positions aren't renumbered."""
     lock_user(user, db)
     experience = get_experience(public_id, user, db)
-    db.delete(experience)
+    experience.deleted_at = datetime.now(timezone.utc)
+    db.add(Log(user_id=user.id, level=LogLevel.info, event="experience.deleted", entity_type="experience",
+               entity_id=experience.id))
     db.commit()
