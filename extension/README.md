@@ -14,8 +14,10 @@ Vite, React and Tailwind 4, with the design tokens copied from `frontend/app/glo
 
 ```
 cd extension && npm install
-npm run dev     # http://localhost:5173/popup.html?state=review (or signed-out, empty, saved, error)
+npm run dev     # http://localhost:5173/popup.html?state=job (or none, signed-out, working, saved, result)
 npm run build   # then load dist/ unpacked: chrome://extensions → Developer mode → Load unpacked
 ```
 
-Today it's the popup's look only: the job is demo data, nothing reads the page and nothing calls the API.
+Today it's the popup's look only: the LinkedIn job is demo data, tailoring is a timer and the resume is the landing page's render. Nothing reads the page and nothing calls the API.
+
+The flow: on a LinkedIn job, the popup opens on the job it picked up (logo, title, company, description, link) with **Save for later** and **Tailor my resume**. Tailoring shows the resume being written, then the result: a preview, the PDF download and a chat to ask for changes.
