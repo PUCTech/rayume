@@ -1,0 +1,28 @@
+$kind: collection
+order: 7000
+# private routes inherit Bearer {{accessToken}} from the collection. Create and Refine call Gemini: set GEMINI_API_KEY
+# in backend/.env or they answer 502 refine_failed. Run the folder in order: Create saves experiencePublicId, List
+# saves experienceOrder (the current ids, reversed) for Reorder, and Delete removes the entry Create made.
+scripts:
+  - type: http:beforeRequest
+    code: |-
+      // any signed-in user works; with no token (a fresh environment, after Auth > Logout) sign up a throwaway account
+      if (!pm.environment.get('accessToken')) {
+        const run = Date.now().toString(36);
+        const email = `postman-${run}@example.com`;
+        const username = `postman_${run}`;
+        pm.sendRequest({
+          url: pm.environment.get('baseUrl') + '/auth/register',
+          method: 'POST',
+          header: { 'Content-Type': 'application/json' },
+          body: { mode: 'raw', raw: JSON.stringify({ email, username, password: pm.environment.get('password'), name: pm.environment.get('name') }) },
+        }, (err, res) => {
+          if (err || res.code !== 201) throw new Error(`sign-up failed (${err || res.code}); is RATE_LIMITS_ENABLED=false set for reruns?`);
+          pm.environment.set('email', email);
+          pm.environment.set('username', username);
+          pm.environment.set('accessToken', res.json().access_token);
+          const cookie = (res.headers.get('Set-Cookie') || '').match(/refresh_token=([^;]*)/);
+          if (cookie) pm.environment.set('refreshToken', cookie[1]);
+        });
+      }
+    language: text/javascript

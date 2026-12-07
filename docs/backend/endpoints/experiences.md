@@ -61,7 +61,7 @@ The editor at `/resumes/[id]` keeps its demo state as a `Doc` (`frontend/app/res
 |-------|----|-------|
 | `type` | query | optional, filter by one type |
 
-- `200` `[Experience]` ordered by `position`.
+- `200` `[Experience]` ordered by `position`. `422` unknown `type`.
 
 ### POST /experiences
 
@@ -73,12 +73,13 @@ Creates an entry and runs the AI refine call on it (synchronous).
 | `raw_text` | string | required, 1 to 5000 chars |
 
 - `201` Experience. `position` = end of the list. Logs `ai.call`.
-- `422` validation. `429` AI rate limit.
-- `502` AI failed: nothing is saved, the client can retry.
+- `422` validation. `429` `rate_limited`: 10 AI calls a minute per user, shared with `/refine` and `/job-postings`.
+- `502` `refine_failed`: the AI failed or returned data past the caps; nothing is saved, the client can retry.
+- URLs, emails and phone numbers the model writes that aren't in `raw_text` are removed (security doc, 2.2); the `ai.call` log flags it as `contacts_removed`.
 
 ### GET /experiences/{public_id}
 
-- `200` Experience. `404` unknown or not yours.
+- `200` Experience. `404` `experience_not_found`: unknown or not yours (every `{public_id}` route answers the same).
 
 ### PATCH /experiences/{public_id}
 
@@ -90,15 +91,15 @@ Manual edit. Does **not** call the AI; use `/refine` for that.
 | `raw_text` | string | optional, 1 to 5000 |
 | `data` | object | optional, full replacement, validated against the schema |
 
-- `200` Experience. Logs `experience.updated`.
-- `404`, `422`.
+- `200` Experience. Logs `experience.updated` with the names of the changed fields, never their content. An empty body changes nothing and logs nothing.
+- `404`, `422` (also for `null` in any field).
 
 ### POST /experiences/{public_id}/refine
 
 Re-runs the AI on the current `raw_text` and replaces `data`. No body.
 
 - `200` Experience. Logs `ai.call` and `experience.updated`.
-- `404`, `429`, `502` (on failure `data` is unchanged).
+- `404` (checked before the AI, so it spends no call), `429` `rate_limited`, `502` `refine_failed` (on failure `data` is unchanged).
 
 ### DELETE /experiences/{public_id}
 
@@ -114,4 +115,6 @@ Sets the whole order at once (drag and drop).
 | `ids` | string[] | required, every `public_id` of the user's experiences, each once, in the new order |
 
 - `200` `[Experience]` in the new order; `position` = index in `ids`.
-- `400` `ids` is not exactly the user's set (missing, extra, duplicate or foreign ids).
+- `400` `invalid_order`: `ids` is not exactly the user's set (missing, extra, duplicate or foreign ids). Nothing changes.
+
+Every route answers `401` `invalid_token` without a valid access token.

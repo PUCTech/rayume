@@ -5,7 +5,7 @@ Rayume has two attack surfaces that most web apps don't have:
 1. It **compiles text into LaTeX**, and LaTeX is a programming language that can read files and run shell commands.
 2. It **sends text from strangers to an LLM**. Job postings come from any web page, and the browser extension makes capturing them one click.
 
-This page covers both in depth, then lists the ordinary web threats in one table. Built so far: auth (JWT, refresh rotation, GitHub and Google OAuth), `PUT /me/picture` validation, the render queue with its dispatcher and the compile worker (`latex-worker/`), signed file URLs and the backend `tex_escape`. Not built: any AI call, so section 2 is still a requirement for the PR that adds one. What the frontend does with LaTeX is in [What exists today](#what-exists-today). The checklists at the end are what reviewers should look for.
+This page covers both in depth, then lists the ordinary web threats in one table. Built so far: auth (JWT, refresh rotation, GitHub and Google OAuth), `PUT /me/picture` validation, the render queue with its dispatcher and the compile worker (`latex-worker/`), signed file URLs and the backend `tex_escape`. AI calls built: keyword extraction (`job_keywords.py`) and experience structuring (`experience_refine.py`), both under section 2; tailoring isn't built yet. What the frontend does with LaTeX is in [What exists today](#what-exists-today). The checklists at the end are what reviewers should look for.
 
 ## Where untrusted text goes
 

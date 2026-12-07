@@ -33,6 +33,49 @@ class ExperienceData(BaseModel):
     soft_skills: Skills = []
 
 
+RawText = Annotated[str, Field(min_length=1, max_length=5000)]
+
+
+class ExperienceCreate(BaseModel):
+    """POST /experiences: what the user typed. The AI turns raw_text into data."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    type: ExperienceType
+    raw_text: RawText
+
+
+@with_config(ConfigDict(extra="forbid"))
+class ExperienceUpdate(TypedDict, total=False):
+    """PATCH /experiences/{public_id}: only the keys sent change. No field accepts null; data is a full replacement."""
+
+    type: ExperienceType
+    raw_text: RawText
+    data: ExperienceData
+
+
+class ExperienceOut(BaseModel):
+    """One Master Resume entry. Never the uuid or user_id."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    public_id: str
+    type: ExperienceType
+    raw_text: str
+    data: ExperienceData
+    position: int
+    created_at: datetime
+    updated_at: datetime
+
+
+class ExperienceOrder(BaseModel):
+    """PUT /experiences/order: every public_id of the user's experiences, once each, in the new order."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ids: list[str]
+
+
 class ResumeEntry(ExperienceData):
     type: ExperienceType
 

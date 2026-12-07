@@ -1,0 +1,21 @@
+$kind: http-request
+description: |-
+  Set the whole order at once: `ids` must hold every one of the user's entries, once each. `position` becomes each id's index. 400 `invalid_order` for a missing, extra, duplicate or foreign id. The body comes from List (the ids reversed), so run List first.
+url: "{{baseUrl}}/experiences/order"
+method: PUT
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "ids": {{experienceOrder}}
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 200', () => pm.response.to.have.status(200));
+      const experiences = pm.response.json();
+      pm.test('in the order sent', () => pm.expect(experiences.map(e => e.public_id)).to.eql(JSON.parse(pm.environment.get('experienceOrder'))));
+      pm.test('position is the index', () => experiences.forEach((e, i) => pm.expect(e.position).to.eql(i)));
+order: 6000

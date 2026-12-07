@@ -1,0 +1,10 @@
+$kind: http-request
+description: One entry. 404 `experience_not_found` when it doesn't exist or belongs to someone else.
+url: "{{baseUrl}}/experiences/{{experiencePublicId}}"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 200', () => pm.response.to.have.status(200));
+      pm.test('returns the requested entry', () => pm.expect(pm.response.json().public_id).to.eql(pm.environment.get('experiencePublicId')));
+order: 3000

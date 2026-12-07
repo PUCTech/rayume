@@ -1,0 +1,9 @@
+$kind: http-request
+description: Deletes the entry Create made. 204 has no body. Saved resume versions keep their copy; the other entries' positions aren't renumbered.
+url: "{{baseUrl}}/experiences/{{experiencePublicId}}"
+method: DELETE
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 204', () => pm.response.to.have.status(204));
+order: 7000

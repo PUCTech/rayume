@@ -37,9 +37,9 @@ This file loads at the start of every session, including after `/clear`. Before 
 - **Current state:**
   - Frontend built: landing, `/templates`, auth forms (wired to the API), `/legal`, `/resumes` home, the `/resumes/[id]` editor (writes on the real PDF, chat panel, Code mode).
   - Everything signed-in past the account menu is a localStorage demo.
-  - Backend built: `/health`, templates, JWT auth (email, GitHub, Google), `/me`, `/users/{username}`, renders, all models, `seed.py`. Alembic migrations (baseline `initial schema`).
+  - Backend built: `/health`, templates, JWT auth (email, GitHub, Google), `/me`, `/users/{username}`, `/experiences` (Gemini refine), renders, all models, `seed.py`. Alembic migrations (baseline `initial schema`).
   - Deployed: frontend on Vercel (`rayume.com`), API on Render (`api.rayume.com`), Postgres on Supabase, LaTeX worker and dispatcher on the VM (worker at `latex.rayume.com` via Cloudflare Tunnel), render PDFs in private R2 (`rayume-renders`, 90-day expiry).
-  - **Next:** `PATCH /me` behind Personal information, then the `/experiences` and `/resumes` routes.
+  - **Next:** `PATCH /me` behind Personal information, then the `/resumes` routes, and the editor's entries onto `/experiences`.
 
 ### Database (`docs/database/README.md`, accepted)
 

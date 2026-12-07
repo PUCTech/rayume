@@ -1,0 +1,27 @@
+$kind: http-request
+description: |-
+  Save an entry and structure `raw_text` with Gemini (synchronous). 201 with the entry at the end of the list (`position` = last + 1).
+
+  429 `rate_limited` after 10 AI calls in a minute, shared with Refine and Job postings (only with RATE_LIMITS_ENABLED=true). 502 `refine_failed` when Gemini fails or returns invalid data: nothing is saved.
+url: "{{baseUrl}}/experiences"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "type": "professional",
+      "raw_text": "Backend developer intern at Example Corp since March 2024, remote. Built the payments API in Python and FastAPI, cut its p95 latency by half with query tuning in PostgreSQL, and wrote the pytest suite that now runs in CI."
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 201', () => pm.response.to.have.status(201));
+      const experience = pm.response.json();
+      pm.test('returns a 12-char public_id', () => pm.expect(experience.public_id).to.have.lengthOf(12));
+      pm.test('the AI filled data.title', () => pm.expect(experience.data.title).to.be.a('string').that.is.not.empty);
+      pm.test('no internal ids in the response', () => pm.expect(experience).to.not.have.any.keys('id', 'user_id'));
+      // Get, Update, Refine and Delete read this
+      if (pm.response.code === 201) pm.environment.set('experiencePublicId', experience.public_id);
+order: 1000
