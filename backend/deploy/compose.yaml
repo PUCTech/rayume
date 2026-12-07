@@ -3,15 +3,15 @@
 # Run from backend/deploy/ in the VM's clone:
 #   cp .env.example .env                           # compose settings: where the worker's socket is
 #   cp dispatcher.env.example dispatcher.env       # the container's settings; fill in, both are git-ignored
-#   docker compose up -d --build                   # builds backend/Dockerfile from this clone
+#   docker login ghcr.io                           # once: the package is private (a PAT with read:packages)
+#   docker compose pull && docker compose up -d    # start or update from the GHCR image
 #   docker compose logs -f                         # "dispatcher started, worker unix:..."
 
 name: rayume-dispatcher
 
 services:
   dispatcher:
-    build: ..
-    image: rayume-dispatcher:local
+    image: ${DISPATCHER_IMAGE:-ghcr.io/puctech/rayume-backend:latest}
     container_name: rayume-dispatcher
     command: ["python", "-m", "backend.dispatcher"]
     restart: unless-stopped

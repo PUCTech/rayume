@@ -84,6 +84,44 @@ jobs:
       - name: Run tests
         run: uv run pytest
 
+  # Publishes backend/Dockerfile to GHCR after Test passes on main; the VM's dispatcher pulls it (backend/deploy/).
+  # Skipped with Test when backend/ is unchanged. This job alone may write packages.
+  publish:
+    name: Publish the image to GHCR
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Log in to GHCR
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build and push the image, tagged with the commit and latest
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: backend
+          tags: |
+            ghcr.io/puctech/rayume-backend:${{ github.sha }}
+            ghcr.io/puctech/rayume-backend:latest
+          push: true
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,scope=backend,mode=max
+
   # Deploys the API to Render after Test passes on main, and records the deploy as a GitHub deployment
   # (Render only reports deploys for Blueprint services and PR previews). Skipped with Test when backend/ is unchanged.
   # Render's own auto-deploy must be Off: its "after CI checks pass" mode waits for this job, which waits for Render.
