@@ -81,7 +81,7 @@ Monorepo:
 | Path | What |
 |------|------|
 | `backend/` | Python ≥3.14, FastAPI, SQLAlchemy 2, Alembic (migrations), psycopg 3 (PostgreSQL), pydantic-settings, `google-genai` (Gemini as the LLM provider). Managed with `uv`. Tests: pytest. |
-| `frontend/` | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4 (theme tokens and glass utilities in `app/globals.css`), Geist Sans + Geist Serif (`geist`). `pdfjs-dist` for the PDF viewer and editor; `@base-ui/react`, `react-resizable-panels`, `motion` and `lucide-react` in the editor. No test runner yet. |
+| `frontend/` | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4 (theme tokens and glass utilities in `app/globals.css`), Geist Sans + Geist Serif (`geist`). `pdfjs-dist` for the PDF viewer and editor; `@base-ui/react`, `react-resizable-panels`, `motion` and `lucide-react` in the editor. Vitest for unit tests (`npm test`, run in CI). |
 | `frontend/resumes/` | LaTeX sources of the sample resumes shown on the site, built with Tectonic and rendered by `render.py` (`uv`, PyMuPDF) into `frontend/public/resumes/`. In development, `app/api/render` compiles them on request with the local Tectonic (404 outside `next dev`). |
 | `latex-worker/` | The sandboxed LaTeX compile server (image, `fly.toml`, VM deploy files). Holds no secrets and is reached with a compile token; see [`backend/architecture/render-worker.md`](backend/architecture/render-worker.md). |
 | `backend/deploy/` | Compose file and env examples that run the render dispatcher on the VM beside the LaTeX worker. |

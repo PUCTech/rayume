@@ -30,10 +30,10 @@ colima start                    # Colima only, once after each reboot
 docker compose up -d --wait     # returns when Postgres is healthy
 ```
 
-First run, or after a model changed (see "Reset the database" below), create the tables and seed the data, from `backend/`:
+First run, and after every `git pull` that brings a new migration, create or update the tables, then seed the data, from `backend/`:
 
 ```bash
-uv run python -c "import backend.models; from backend.db import Base, engine; Base.metadata.create_all(engine)"
+uv run alembic upgrade head                                          # creates or updates the tables
 uv run python -m backend.seed                                        # templates and the demo user's resume
 uv run python -m backend.seed --demo-password demo-password-local    # lets Postman sign in as the demo user
 ```
@@ -101,6 +101,7 @@ The CLI labels every script-side request (the auto-refresh, the demo sign-in) `[
 
 ```bash
 cd backend && uv run pytest -q        # needs the database running with the tables created
+cd frontend && npm test               # Vitest, no database or browser needed
 ```
 
 The LaTeX worker's tests (`latex-worker/tests`) mostly need Linux (bubblewrap, AppArmor) and run in CI. On a Mac only the unit tests run:
@@ -121,7 +122,7 @@ The worker is a Linux container (`latex-worker/`, see `docs/backend/architecture
 
 ## Reset the database
 
-There are no migrations yet, so `create_all` never changes a table that already exists. When a model changes (for example a new column), a request can fail with `500` and `UndefinedColumn` in the API log. Fix it by recreating the tables:
+A database made with the old `create_all` command, or one that fell behind, can fail with `500` and `UndefinedColumn` in the API log. Run `uv run alembic upgrade head` first; if that doesn't fix it, recreate the database:
 
 ```bash
 docker compose down -v && docker compose up -d --wait   # deletes all local data
@@ -136,5 +137,5 @@ Then run the table, seed and `--demo-password` commands from step 1 again.
 | `401 invalid_token` | No token, an expired one, or a token for a user that's gone | Run Auth → Register (or Login); for Renders, run the `--demo-password` seed |
 | `429 rate_limited` | The per-IP limits | `RATE_LIMITS_ENABLED=false` in `backend/.env`, then restart the API |
 | `404 resume_not_found` on Renders | The request used a non-demo user's token | Let the Renders folder sign in (don't paste a token by hand) |
-| `500`, `UndefinedColumn` in the log | Stale tables | Reset the database |
+| `500`, `UndefinedColumn` in the log | Stale tables | `uv run alembic upgrade head`, else reset the database |
 | The API won't start | Missing `JWT_SECRET` or `FILE_URL_SECRET` | Copy them from `backend/.env.example` |
