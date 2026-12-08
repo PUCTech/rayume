@@ -218,14 +218,14 @@ function blocksOf(body: string, doc: Doc) {
 // The header's items with its links taken off and added, each on its own line as the body sets them, the
 // separators between them only. Lines keep their place in the body as i (an added link is tagged by its id),
 // so rekey still finds where an edit was.
-// shortcut: a header written on one line keeps its links as they are; the body's isn't
+// A header on one line (a new account's: its name and email only) is the first and last item at once.
 function header(pre: string[], doc: Doc): Tagged[] {
   const lines = pre.map((line, i) => ({ line, tag: "pre", i }));
   if (!doc.unlinked?.length && !doc.newLinks?.length) return lines;
   const at = lines.findIndex((l) => l.line.startsWith("\\resheader{"));
   let end = at;
   while (end >= 0 && end < lines.length && !lines[end].line.endsWith("}}")) end++;
-  if (at < 0 || end >= lines.length || end === at) return lines;
+  if (at < 0 || end >= lines.length) return lines;
   const open = lines[at].line.match(/^\\resheader\{[^}]*\}\{/)![0];
   const items = lines.slice(at, end + 1).map((l, k) => ({ ...l, line: l.line.slice(k ? 0 : open.length).replace(k === end - at ? /\}$/ : / \$\\bullet\$$/, "") }));
   const kept = [
@@ -372,7 +372,7 @@ export const jobOrder = (body: string, doc: Doc) => blocksOf(body, doc).blocks.m
 // which bullet an "\item" line is, by what it says
 const idOf = (line: string, bullets: { id: string; text: string }[]) => {
   const said = plain(fromTex(line.slice(6)));
-  return bullets.find((b) => said.includes(plain(b.text).slice(0, 30)))?.id;
+  return bullets.find((b) => said.includes(plain(strip(b.text)).slice(0, 30)))?.id;
 };
 
 export function withDoc(body: string, doc: Doc, bullets: { id: string; text: string }[]) {

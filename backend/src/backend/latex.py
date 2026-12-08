@@ -141,7 +141,8 @@ def _certification(entry) -> str:
     head = f"\\textbf{{{tex_text(entry.title)}}}"
     if entry.organization:
         head += f" -- {tex_text(entry.organization)}"
-    return f"{head}\\hfill {tex_text(dates(entry.start, None))}\\\\"
+    when = _month(entry.start) if entry.start else ""  # the month it was issued: a certification has no "Present"
+    return f"{head}\\hfill {tex_text(when)}\\\\"
 
 
 # (entry type, section title, how one entry is written), in the order the sections appear

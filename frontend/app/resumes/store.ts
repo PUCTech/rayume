@@ -1,138 +1,221 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
-import { master, resumes as seed, type Saved } from "./data";
-import { postings, profile, type Posting } from "../app/data";
-import { blank, type Doc } from "./tex";
-import type { Reply } from "../app/chat";
+import { useMemo, useSyncExternalStore } from "react";
+import { api, type Experience, type ExperienceData, type JobPosting, type Resume, type ResumeContent, type ResumeItem } from "@/lib/api";
+import type { User } from "@/lib/auth";
+import type { Posting } from "../app/data";
+import { master as masterCard, type Saved } from "./data";
+import type { Folded } from "./model";
 
-// A list as this browser has it: the demo list, plus what's been changed here. The server and the first
-// render see the demo list; the browser's copy takes over right after, and every page using it updates when
-// another changes it (or another tab does, through "storage"). fix() checks what was kept and fixes it up;
-// it throws on garbage, and then the demo list stands in.
-function stored<T>(key: string, seed: T, fix: (kept: T) => T) {
-  let raw: string | null = null;
-  let cached = seed;
-  const read = () => {
-    let now: string | null = null;
-    try {
-      now = localStorage.getItem(key);
-    } catch {}
-    if (now !== raw) {
-      raw = now;
-      try {
-        cached = now ? fix(JSON.parse(now) as T) : seed;
-      } catch {
-        cached = seed;
-      }
-    }
-    return cached;
+// What the signed-in pages read from the API, one list per resource, fetched the first time a page asks and
+// shared by every page after; each action writes through the API and updates its list. The server and the first
+// render see undefined (still loading); error is set when a load failed.
+type Snap<T> = { data?: T; error?: unknown };
+function remote<T>(load: () => Promise<T>) {
+  let snap: Snap<T> = {};
+  let loading: Promise<void> | null = null;
+  const subs = new Set<() => void>();
+  const emit = (next: Snap<T>) => {
+    snap = next;
+    subs.forEach((f) => f());
   };
-  const subscribe = (on: () => void) => {
-    window.addEventListener("storage", on);
-    window.addEventListener(key, on);
-    return () => {
-      window.removeEventListener("storage", on);
-      window.removeEventListener(key, on);
-    };
+  const reload = () =>
+    (loading ??= load()
+      .then((data) => emit({ data }), (error) => emit({ data: snap.data, error }))
+      .finally(() => (loading = null)));
+  const subscribe = (f: () => void) => {
+    subs.add(f);
+    if (!snap.data && !loading) reload();
+    return () => void subs.delete(f);
   };
-  const save = (value: T) => {
-    try {
-      localStorage.setItem(key, JSON.stringify(value));
-    } catch {}
-    window.dispatchEvent(new Event(key));
+  const none: Snap<T> = {};
+  return {
+    read: () => snap.data,
+    set: (data: T) => emit({ data }),
+    reload,
+    use: () => useSyncExternalStore(subscribe, () => snap, () => none),
   };
-  return { read, save, use: () => useSyncExternalStore(subscribe, read, () => seed) };
 }
 
-// The resumes: the demo ones plus what's been created, duplicated, renamed or deleted here.
-// shortcut: localStorage until the API serves GET/POST/PATCH/DELETE /resumes; swap list() and save() for it.
-// A list kept before the demo jobs became real companies names logos that are gone: those resumes keep
-// their title and lose the logo.
-const logos = new Set(postings.map((p) => p.logo));
-const resumes = stored<Saved[]>("rayume:resumes", seed, (kept) => {
-  const list = kept.map(({ company, ...r }) => (company && !logos.has(company.logo) ? r : { ...r, company }));
-  // a list kept before the master resume existed had a "main" resume (r3) in its place
-  return list.some((r) => r.id === master.id) ? list : [master, ...list.filter((r) => r.id !== "r3")];
+const me = remote(() => api<User>("/me"));
+const resumes = remote(() => api<ResumeItem[]>("/resumes"));
+const jobs = remote(() => api<JobPosting[]>("/job-postings"));
+const experiences = remote(() => api<Experience[]>("/experiences"));
+
+export const useMe = () => me.use().data;
+export const useExperiences = () => experiences.use().data;
+export const reloadExperiences = experiences.reload;
+
+// The logos the site has for a few companies (public/logos/), matched by name; any other company gets its initial.
+const logos = new Set(["ifood", "nubank", "spotify", "stripe", "vercel", "vtex"]);
+const logoOf = (company: string) => {
+  const slug = company.toLowerCase().replace(/[^a-z0-9]/g, "");
+  return logos.has(slug) ? slug : undefined;
+};
+
+// A job as the pages show it: saved is when it was saved, applied the day the user says they applied and sent
+// the resume that went with it. missing stays empty: the API doesn't say which keywords a resume lacks.
+const toPosting = (j: JobPosting): Posting => ({
+  id: j.public_id,
+  title: j.title,
+  company: j.company,
+  url: j.url ?? undefined,
+  description: j.description ?? "",
+  keywords: j.keywords,
+  missing: [],
+  logo: logoOf(j.company),
+  saved: j.created_at,
+  applied: j.applied_on ?? undefined,
+  sent: j.sent_resume?.public_id,
 });
-const read = resumes.read;
-export const useResumes = resumes.use;
-export const save = resumes.save;
 
-// The jobs: the demo postings plus what's been saved, edited, applied to or removed on /jobs.
-// shortcut: localStorage until this is wired to /job-postings, which serves the jobs, the applied day and the
-// resume sent (applied_on, sent_resume).
-const jobs = stored<Posting[]>("rayume:jobs", postings, (list) => {
-  if (!list.every((p) => typeof p.id === "string" && typeof p.title === "string" && typeof p.company === "string" && typeof p.saved === "string")) throw list;
-  // a job kept without keywords is still a posting the editor and the chat can read
-  return list.map((p) => ({ ...p, keywords: p.keywords ?? [], missing: p.missing ?? [] }));
+export function useJobs(): Posting[] | undefined {
+  const { data } = jobs.use();
+  return useMemo(() => data?.map(toPosting), [data]);
+}
+export const useJobsError = () => jobs.use().error;
+
+// The resumes as the pages show them, the Master Resume first: it isn't a row in resumes but your experience
+// rendered whole, edited when it was last changed.
+export function useResumes(): Saved[] | undefined {
+  const list = resumes.use().data;
+  const posted = jobs.use().data;
+  const exp = experiences.use().data;
+  return useMemo(() => {
+    if (!list) return undefined;
+    const updated = exp?.reduce((a, e) => (e.updated_at > a ? e.updated_at : a), "") || masterCard.updated;
+    return [
+      { ...masterCard, updated },
+      ...list.map((r) => {
+        const job = posted?.find((j) => j.public_id === r.job_posting_id);
+        const logo = job && logoOf(job.company);
+        return { id: r.public_id, title: r.title, template: r.template, job: r.job_posting_id ?? undefined, company: job && logo ? { name: job.company, logo } : undefined, updated: r.updated_at, version: r.version };
+      }),
+    ];
+  }, [list, posted, exp]);
+}
+export const useResumesError = () => resumes.use().error;
+
+// --- resumes
+
+// A new resume, written by the AI from your experience (and tailored when a job is given): takes a while.
+export async function createResume(body: { title: string; template: string; job_posting_id?: string }) {
+  const r = await api<Resume>("/resumes", { method: "POST", body });
+  resumes.reload();
+  return r;
+}
+export async function renameResume(id: string, title: string) {
+  const r = await api<Resume>(`/resumes/${id}`, { method: "PATCH", body: { title } });
+  const list = resumes.read();
+  if (list) resumes.set([r, ...list.filter((x) => x.public_id !== id)]);
+  return r;
+}
+export async function deleteResume(id: string) {
+  await api(`/resumes/${id}`, { method: "DELETE" });
+  const list = resumes.read();
+  if (list) resumes.set(list.filter((x) => x.public_id !== id));
+  // a job that recorded it as sent keeps the application, with no resume
+  jobs.reload();
+}
+export const getResume = (id: string) => api<Resume>(`/resumes/${id}`);
+// a new version from an edit or a template switch; base is the version it was edited from (409 when stale)
+export async function saveVersion(id: string, base: number, body: { content?: ResumeContent; template?: string }) {
+  const r = await api<Resume>(`/resumes/${id}/versions`, { method: "POST", body: { base_version: base, ...body } });
+  const list = resumes.read();
+  if (list) resumes.set([r, ...list.filter((x) => x.public_id !== id)]);
+  return r;
+}
+export async function regenerate(id: string) {
+  const r = await api<Resume>(`/resumes/${id}/regenerate`, { method: "POST", body: {} });
+  resumes.reload();
+  return r;
+}
+
+// --- jobs
+
+export type JobFields = { title: string; company: string; url?: string; description: string };
+export async function saveJob(v: JobFields) {
+  const j = await api<JobPosting>("/job-postings", { method: "POST", body: { ...v, url: v.url ?? null } });
+  jobs.set([j, ...(jobs.read() ?? [])]);
+  return toPosting(j);
+}
+type JobPatch = Partial<JobFields> & { applied_on?: string | null; sent_resume?: { public_id: string } | null };
+export async function updateJob(id: string, patch: JobPatch) {
+  const body = "url" in patch ? { ...patch, url: patch.url ?? null } : patch;
+  const j = await api<JobPosting>(`/job-postings/${id}`, { method: "PATCH", body });
+  jobs.set((jobs.read() ?? []).map((x) => (x.public_id === id ? j : x)));
+  return toPosting(j);
+}
+export async function deleteJob(id: string) {
+  await api(`/job-postings/${id}`, { method: "DELETE" });
+  jobs.set((jobs.read() ?? []).filter((x) => x.public_id !== id));
+  // resumes tailored to it stay, tailored to nothing (on delete set null)
+  resumes.reload();
+}
+// one job with its description, which the list leaves out
+export async function loadJob(id: string) {
+  const j = await api<JobPosting>(`/job-postings/${id}`);
+  jobs.set((jobs.read() ?? []).map((x) => (x.public_id === id ? j : x)));
+  return toPosting(j);
+}
+
+// --- you
+
+export type MePatch = Partial<Pick<User, "name" | "username" | "profession" | "summary" | "phone" | "address" | "language" | "links">>;
+export async function updateMe(patch: MePatch) {
+  const u = await api<User>("/me", { method: "PATCH", body: patch });
+  me.set(u);
+  return u;
+}
+
+// --- the Master Resume: your profile and experiences, as a resume's content
+
+export type Master = { content: ResumeContent; ids: string[] };
+export const masterOf = (u: User, list: Experience[]): Master => ({
+  content: {
+    profile: { name: u.name, profession: u.profession, summary: u.summary, email: u.email, phone: u.phone, address: u.address, links: u.links },
+    entries: list.map((e) => ({ type: e.type, ...e.data })),
+  },
+  ids: list.map((e) => e.public_id),
 });
-export const useJobs = jobs.use;
-export const saveJobs = jobs.save;
-export const readJobs = jobs.read;
+export async function loadMaster(): Promise<Master> {
+  const [u, list] = await Promise.all([api<User>("/me"), api<Experience[]>("/experiences")]);
+  me.set(u);
+  experiences.set(list);
+  return masterOf(u, list);
+}
 
-// You, as GET /me returns you: what Personal information edits. It's yours, not a resume's: a resume keeps the
-// contact details it was made with (each version is a snapshot), as PATCH /me leaves saved resumes alone.
-// shortcut: localStorage until the API serves GET/PATCH /me; the email changes nowhere (the API can't yet).
-export type Me = { name: string; username: string; email: string; profession: string; phone: string; address: string; language: "en" | "pt-BR" };
-const me = stored<Me>("rayume:me", { name: profile.name, username: "lucasmendes", email: profile.email, profession: profile.profession, phone: profile.phone, address: profile.address, language: "en" }, (kept) => {
-  if (typeof kept.name !== "string" || typeof kept.username !== "string") throw kept;
-  return kept;
-});
-export const useMe = me.use;
-export const saveMe = me.save;
-
-// the full time, not just the day: "changed since" compares two edits that can fall on the same day
-export const today = () => new Date().toISOString();
-export const newId = () => `r${Date.now()}`;
-
-// each resume's changes, kept by the editor; a new resume starts from a copy of the master's
-export const editsOf = (id: string) => `rayume:edits:${id}`;
-export const copyEdits = (from: string, to: string) => {
-  try {
-    const d = localStorage.getItem(editsOf(from));
-    if (d) localStorage.setItem(editsOf(to), d);
-  } catch {}
-};
-
-// the changes this browser kept for a resume, or none; only read in the browser (see Open), and kept again
-// by the page that changes them, the editor
-// shortcut: two tabs open on the master overwrite each other's changes, and the master's edits stay here while
-// /settings/experience edits the API's experiences; moving the master onto /experiences ends both.
-export const kept = (id: string): Doc => {
-  try {
-    const d = JSON.parse(localStorage.getItem(editsOf(id)) ?? "null") as Doc | null;
-    const some = (o?: object) => !!o && Object.values(o).some(Boolean);
-    if (d && (some(d.bullets) || some(d.runs) || d.added.length || d.projects?.length || d.jobs?.length || some(d.links) || some(d.setup))) return d;
-  } catch {}
-  return blank;
-};
-export const keep = (id: string, d: Doc) => {
-  try {
-    localStorage.setItem(editsOf(id), JSON.stringify(d));
-  } catch {}
-};
-
-// A tailoring's review, per resume: Rayume's opening (its summary and proposals, kept as the API would return
-// them, so a reload shows the same ones) and what was done with each. No opening means it hasn't run, and
-// coming back shows the loading screen; with one, it shows the chat.
-// shortcut: localStorage until POST /resumes with job_posting_id returns the proposals.
-export type Review = { opening?: Reply; decided: Record<string, "accepted" | "skipped"> };
-const reviewOf = (id: string) => `rayume:tailor:${id}`;
-export const review = (id: string): Review => {
-  try {
-    const r = JSON.parse(localStorage.getItem(reviewOf(id)) ?? "null") as Review | null;
-    if (r && typeof r.decided === "object" && r.decided && (!r.opening || typeof r.opening.text === "string")) return r;
-  } catch {}
-  return { decided: {} };
-};
-export const keepReview = (id: string, r: Review) => {
-  try {
-    localStorage.setItem(reviewOf(id), JSON.stringify(r));
-  } catch {}
-};
-
-// an edited resume moves to the top of "Last edited"
-export const touch = (id: string) => save(read().map((r) => (r.id === id ? { ...r, updated: today() } : r)));
-// a renamed resume moves to the top of "Last edited" too
-export const rename = (id: string, title: string) => save(read().map((r) => (r.id === id ? { ...r, title, updated: today() } : r)));
+// Writes what the master's editor (or the experience settings) folded out of the page: the profile through
+// PATCH /me, each experience through POST, PATCH or DELETE, and the order. synced is what the API has: each
+// entry's key (model.ts's fold) and its public id, as last written; it's updated as each call lands, so a save
+// after a failed one picks up where it stopped and never adds an entry twice.
+export type Synced = { content: ResumeContent; keys: string[]; ids: Map<string, string> };
+export const syncedOf = (m: Master): Synced => ({ content: m.content, keys: m.content.entries.map((_, i) => `e${i}`), ids: new Map(m.ids.map((id, i) => [`e${i}`, id])) });
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+export async function saveMaster(synced: Synced, next: Folded) {
+  const p = next.content.profile;
+  const was = synced.content.profile;
+  const patch = Object.fromEntries((["name", "phone", "address", "summary", "links"] as const).filter((k) => !same(p[k], was[k])).map((k) => [k, p[k]]));
+  if (Object.keys(patch).length) {
+    await updateMe(patch);
+    synced.content = { ...synced.content, profile: { ...was, ...patch } };
+  }
+  const before = new Map(synced.keys.map((k, i) => [k, synced.content.entries[i]]));
+  for (const k of synced.keys)
+    if (!next.keys.includes(k)) {
+      const id = synced.ids.get(k);
+      if (id) await api(`/experiences/${id}`, { method: "DELETE" });
+      synced.ids.delete(k);
+    }
+  for (const [i, k] of next.keys.entries()) {
+    const { type, ...data } = next.content.entries[i];
+    const id = synced.ids.get(k);
+    if (!id) synced.ids.set(k, (await api<Experience>("/experiences", { method: "POST", body: { type, data: data satisfies ExperienceData } })).public_id);
+    else if (!same(before.get(k), next.content.entries[i])) await api(`/experiences/${id}`, { method: "PATCH", body: { type, data } });
+  }
+  const order = next.keys.map((k) => synced.ids.get(k)!);
+  if (!same(order, synced.keys.map((k) => synced.ids.get(k)))) await api("/experiences/order", { method: "PUT", body: { ids: order } });
+  synced.content = next.content;
+  synced.keys = next.keys;
+  experiences.reload();
+}

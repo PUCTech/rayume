@@ -1,0 +1,249 @@
+import type { Link } from "@/lib/auth";
+import type { ExperienceType, ResumeContent, ResumeEntry } from "@/lib/api";
+import type { Entry } from "../app/data";
+import { dates, esc, fromTex, linkKey, months, outline, projectBullets, tidy, toTex, undates, type Doc, type Field, type Group } from "./tex";
+
+// A resume as the API keeps it (ResumeContent) and as the editor works on it. The editor's machinery (tex.ts)
+// lays edits over a fixed LaTeX body; here that body is written from the content (the same lines the backend's
+// build_body writes, backend/src/backend/latex.py), the editor edits it for as long as it's open, and fold
+// reads the content back out of the body and the edits. So a save is always fold(base, doc): the content the
+// editor opened with plus everything done since, and undo stays a step through the edits.
+// Every section heading is written, even an empty one: the PDF leaves it out (tex.ts's sourceOf), and the form
+// keeps it so an entry can be added there.
+
+const sections: [ExperienceType, string][] = [
+  ["professional", "Experience"],
+  ["project", "Projects"],
+  ["education", "Education"],
+  ["certification", "Certifications"],
+  ["volunteering", "Volunteering"],
+];
+const t = toTex;
+const month = (ym: string | null) => (ym ? `${months[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}` : "");
+const datesOf = (e: { start: string | null; end: string | null }) => (e.start ? dates(e.start, e.end) : "");
+
+// A bullet as the editor keeps it: its own "&" and "<" spelled &amp; and &lt; (tex.ts's mark), its bold and
+// italic tags kept. The API keeps them bare: the backend's escaper reads its text as is.
+const markup = (s: string) => s.replace(/&/g, "&amp;").replace(/<(?!\/?[biu]>)/g, "&lt;");
+const unmark = (s: string) => s.replace(/&(amp|lt);/g, (_, e) => (e === "amp" ? "&" : "<"));
+
+// the entries in the order the body writes them, each with its index in content.entries
+const ordered = (c: ResumeContent) => sections.flatMap(([type]) => c.entries.flatMap((e, i) => (e.type === type ? [{ e, i }] : [])));
+const bulletId = (i: number, j: number) => `b${i}-${j}`;
+const skillsOf = (c: ResumeContent, k: "hard_skills" | "soft_skills") => [...new Set(c.entries.flatMap((e) => e[k]))];
+
+const bulletLines = (b: string[]) => (b.length ? ["\\begin{itemize}", ...b.map((x) => `\\item ${t(x)}`), "\\end{itemize}"] : [""]);
+const role = (e: ResumeEntry) => `\\role{${t(e.organization ?? "")}}{${t(e.location ?? "")}}{${t(e.title)}}{${t(datesOf(e))}}`;
+const heads: Record<ExperienceType, (e: ResumeEntry) => string> = {
+  professional: role,
+  volunteering: role,
+  project: (e) => `\\textbf{${t(e.title)}}${e.hard_skills.length ? ` $\\bullet$ ${t(e.hard_skills.join(", "))}` : ""}`,
+  education: (e) => `\\textbf{${t(e.title)}}${e.organization ? ` -- ${t(e.organization)}` : ""}\\hfill ${t(datesOf(e))}`,
+  certification: (e) => `\\textbf{${t(e.title)}}${e.organization ? ` -- ${t(e.organization)}` : ""}\\hfill ${t(month(e.start))}\\\\`,
+};
+
+// The body.tex the classic and modern templates \input. Header links are plain underlined texts: their URLs go
+// in the document's links (startDoc), as the editor keeps a link's address, so the page can change them.
+export function buildBody(c: ResumeContent): string {
+  const p = c.profile;
+  const items = [...(p.address ? [t(p.address)] : []), `\\underline{${esc(p.email)}}`, ...(p.phone ? [`\\underline{${esc(p.phone)}}`] : []), ...p.links.map((l) => `\\underline{${t(l.label)}}`)];
+  const lines = [`\\resheader{${t(p.name)}}{${items.join(" $\\bullet$\n")}}`];
+  if (p.summary) lines.push(`\\par ${t(p.summary)}`);
+  const list = ordered(c);
+  for (const [type, title] of sections) {
+    const own = list.filter((x) => x.e.type === type);
+    if (type === "volunteering" && !own.length) continue;
+    lines.push(`\\ressection{${title}}`);
+    for (const { e } of own) lines.push(heads[type](e), ...(type === "certification" ? [] : bulletLines(e.bullets)), "\\vspace{3pt}");
+  }
+  lines.push("\\ressection{Technical Skills}");
+  const hard = skillsOf(c, "hard_skills");
+  const soft = skillsOf(c, "soft_skills");
+  if (hard.length) lines.push(`\\textbf{Hard skills:} ${t(hard.join(", "))}\\\\`);
+  if (soft.length) lines.push(`\\textbf{Soft skills:} ${t(soft.join(", "))}\\\\`);
+  return lines.join("\n") + "\n";
+}
+
+// The entries as the editor's page and form find them (the overlay's regions, the bullets by id), in body order.
+export const entriesOf = (c: ResumeContent): Entry[] =>
+  ordered(c).map(({ e, i }) => ({
+    id: `e${i}`,
+    type: e.type,
+    title: e.title,
+    organization: e.organization ?? "",
+    start: e.start ?? "",
+    end: e.end,
+    location: e.location ?? undefined,
+    stack: e.hard_skills.join(", ") || undefined,
+    bullets: e.bullets.map((text, j) => ({ id: bulletId(i, j), text: markup(text) })),
+    hard_skills: e.hard_skills,
+    soft_skills: e.soft_skills,
+  }));
+
+// The document a resume opens with: no edits, its header links' addresses in place, the email's as mailto.
+export const startDoc = (c: ResumeContent): Doc => ({
+  bullets: {},
+  runs: {},
+  added: [],
+  projects: [],
+  links: Object.fromEntries([[linkKey(c.profile.email), `mailto:${c.profile.email}`], ...c.profile.links.map((l) => [linkKey(l.label), l.url])]),
+});
+
+// "March 2025", "2025", "March 2025 – Present", "2022 – 2026": the start and end a typed date says, or null
+function loose(s: string): { start: string | null; end: string | null } | null {
+  const d = undates(s);
+  if (d) return d;
+  const one = (x: string) => {
+    const [a, b] = x.trim().split(/\s+/);
+    const i = months.findIndex((m) => m.toLowerCase().startsWith((b ? a : "").toLowerCase().slice(0, 3)) && b);
+    const year = (b ?? a).match(/^\d{4}$/)?.[0];
+    return year ? `${year}-${String(i >= 0 ? i + 1 : 1).padStart(2, "0")}` : null;
+  };
+  const [a, b] = s.split(/\s*[–-]+\s*/);
+  const start = a ? one(a) : null;
+  if (!start) return null;
+  if (b === undefined) return { start, end: start };
+  return { start, end: /present|now|current/i.test(b) ? null : (one(b) ?? start) };
+}
+const split = (s: string) => [...new Set(s.split(",").map((x) => x.trim()).filter(Boolean))];
+
+const fieldsOf: Record<ExperienceType, (e: ResumeEntry) => [string, string][]> = {
+  professional: (e) => [["organization", e.organization ?? ""], ["location", e.location ?? ""], ["title", e.title], ["dates", datesOf(e)]],
+  volunteering: (e) => fieldsOf.professional(e),
+  project: (e) => [["title", e.title], ["stack", e.hard_skills.join(", ")]],
+  education: (e) => [["title", e.title], ["organization", e.organization ?? ""], ["dates", datesOf(e)]],
+  certification: (e) => [["title", e.title], ["organization", e.organization ?? ""], ["date", month(e.start)]],
+};
+// an entry with its texts as the page now has them: the form's fields in the order the body writes them,
+// the empty ones left out (outline skips them too); a text that doesn't read back leaves its field as it was
+function written(e: ResumeEntry, fields: string[]): ResumeEntry {
+  const names = fieldsOf[e.type](e).filter(([, v]) => fromTex(t(v)));
+  if (names.length !== fields.length) return e;
+  const next = { ...e };
+  names.forEach(([name], k) => {
+    // " -- School" reads back with its dash
+    const v = fields[k].replace(/^[–-]\s*/, "");
+    if (name === "dates" || name === "date") {
+      const d = loose(v);
+      if (d) Object.assign(next, name === "date" ? { start: d.start, end: null } : d);
+    } else if (name === "stack") next.hard_skills = split(v);
+    else if (name === "title") next.title = v || e.title;
+    else (next as Record<string, unknown>)[name] = v || null;
+  });
+  return next;
+}
+
+const empty = (type: ExperienceType, title: string): ResumeEntry => ({ type, title, organization: null, start: null, end: null, location: null, bullets: [], hard_skills: [], soft_skills: [] });
+
+// The content the page shows now: base (what the editor opened) with every edit in doc read back out of
+// outline (tex.ts), entry by entry. keys names each entry the same way across saves: "e<n>" for base.entries[n],
+// the document's own id for one added since, so the master can tell which experience changed and never adds
+// one twice. Sections come out in body order.
+export type Folded = { content: ResumeContent; keys: string[] };
+export function fold(base: ResumeContent, body: string, doc: Doc): Folded {
+  const list = entriesOf(base);
+  const originals = list.flatMap((e) => e.bullets);
+  const out = outline(body, doc, originals);
+  const run = (f: Field) => {
+    const k = Object.keys(doc.runs).find((x) => x.toLowerCase() === f.key.toLowerCase());
+    return tidy(k ? doc.runs[k] : f.was);
+  };
+  const text = (id: string) => doc.added.find((a) => a.id === id)?.text ?? doc.bullets[id] ?? [...originals, ...projectBullets(doc)].find((b) => b.id === id)?.text ?? "";
+  // a bullet and the ones added after it, as the page sets them (the latest added sits closest)
+  const chain = (id: string): string[] => [
+    ...(text(id) ? [text(id)] : []),
+    ...doc.added
+      .filter((a) => a.after === id)
+      .reverse()
+      .flatMap((a) => chain(a.id)),
+  ];
+  const withBullets = (e: ResumeEntry, ids: string[]) => ({ ...e, bullets: ids.flatMap(chain).map((b) => unmark(tidy(b))).filter(Boolean) });
+
+  const nth = (type: ExperienceType) => ordered(base).filter((x) => x.e.type === type);
+  const entries: ResumeEntry[] = [];
+  const keys: string[] = [];
+  const push = (e: ResumeEntry, key: string) => (entries.push(e), keys.push(key));
+  // an entry of the base, by its place among its type: its fields and its bullets as the page has them
+  const own = (type: ExperienceType, n: number, g: Group) => {
+    const at = nth(type)[n];
+    if (!at) return;
+    push(withBullets(written(at.e, g.fields.map(run)), at.e.bullets.map((_, j) => bulletId(at.i, j))), `e${at.i}`);
+  };
+  const ids = (id: string, n: number) => Array.from({ length: n }, (_, k) => `${id}-${k}`);
+
+  let skillsShown: { hard: string[]; soft: string[] } | null = null;
+  for (const s of out) {
+    const type = sections.find(([, title]) => title === s.title)?.[0];
+    if (s.title === "Contact") continue;
+    if (s.title === "Technical Skills") {
+      skillsShown = { hard: [], soft: [] };
+      for (const g of s.groups) {
+        const [label, values] = g.fields.length > 1 ? [run(g.fields[0]), run(g.fields.at(-1)!)] : ["", run(g.fields[0] ?? { key: "", was: "" })];
+        skillsShown[/soft/i.test(label) ? "soft" : "hard"].push(...split(values));
+      }
+      continue;
+    }
+    if (!type) continue;
+    s.groups.forEach((g, k) => {
+      const id = g.job ?? g.entry;
+      const job = doc.jobs?.find((j) => j.id === id);
+      const project = doc.projects?.find((p) => p.id === id);
+      const line = doc.lines?.find((l) => l.id === id);
+      if (job) {
+        const e = { ...empty("professional", job.title), organization: job.organization || null, location: job.location || null, start: job.start, end: job.end };
+        return push(withBullets(written(e, g.fields.map(run)), ids(job.id, job.bullets.length)), job.id);
+      }
+      if (project) {
+        const e = { ...empty("project", project.title), hard_skills: split(project.stack ?? "") };
+        return push(withBullets(written(e, g.fields.map(run)), ids(project.id, project.bullets.length)), project.id);
+      }
+      if (line) {
+        const [title, organization, when] = g.fields.map(run);
+        const d = loose(when ?? "");
+        return push({ ...empty(type, (title ?? "").replace(/^[–-]\s*/, "") || "Untitled"), organization: organization?.replace(/^[–-]\s*/, "") || null, start: d?.start ?? null, end: type === "certification" ? null : (d?.end ?? null) }, line.id);
+      }
+      // the body's own: Experience's are "exp-<n>", the others "<section>/<n>"; Volunteering's go by place
+      const n = id?.startsWith("exp-") ? Number(id.slice(4)) : id?.includes("/") ? Number(id.slice(id.lastIndexOf("/") + 1)) : k;
+      own(type, n, g);
+    });
+  }
+
+  // The skills section is every entry's skills together, as the body wrote it: a skill taken off it leaves
+  // every entry, one added goes to the first entry that doesn't have it yet. Untouched, entries keep their own.
+  if (skillsShown) {
+    for (const k of ["hard", "soft"] as const) {
+      const key = `${k}_skills` as const;
+      const was = skillsOf(base, key);
+      const now = skillsShown[k];
+      const gone = was.filter((x) => !now.includes(x));
+      const extra = now.filter((x) => !was.includes(x) && !entries.some((e) => e[key].includes(x)));
+      if (gone.length) entries.forEach((e, i) => (entries[i] = { ...e, [key]: e[key].filter((x) => !gone.includes(x)) }));
+      if (extra.length && entries[0]) entries[0] = { ...entries[0], [key]: [...entries[0][key], ...extra].slice(0, 30) };
+    }
+  }
+
+  return { content: { profile: profileOf(base, out[0]?.groups[0]?.fields ?? [], run, doc), entries }, keys };
+}
+
+// The header: the name, then the city, then the underlined texts (the email, the phone and the links, each
+// with the address the document keeps for it), then the summary.
+function profileOf(base: ResumeContent, fields: Field[], run: (f: Field) => string, doc: Doc) {
+  const p = base.profile;
+  const next = { ...p, address: null as string | null, phone: null as string | null, summary: null as string | null, links: [] as Link[] };
+  let seenLink = false;
+  fields.forEach((f, k) => {
+    const v = run(f);
+    if (k === 0) return void (next.name = v || p.name);
+    if (f.link) {
+      seenLink = true;
+      if (f.was === linkKey(p.email)) next.email = v || p.email;
+      else if (p.phone && f.was === linkKey(p.phone)) next.phone = v || null;
+      else {
+        const url = doc.links?.[f.was] ?? doc.links?.[linkKey(f.was)];
+        if (v && url) next.links.push({ label: v.slice(0, 40), url });
+      }
+    } else if (!seenLink) next.address = v || null;
+    else next.summary = v || null;
+  });
+  return next;
+}

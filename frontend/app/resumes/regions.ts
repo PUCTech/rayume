@@ -26,7 +26,7 @@ export function regions(spans: Span[], entries: Entry[]): Region[] {
   const runs = spans.map((s) => ({ ...s, p: plain(s.text) }));
   const starts = entries
     .flatMap((e) => {
-      const head = plain(e.type === "professional" ? e.organization : e.title);
+      const head = plain(e.type === "professional" || e.type === "volunteering" ? e.organization || e.title : e.title);
       const i = head ? runs.findIndex((r) => r.p.startsWith(head)) : -1;
       return i < 0 ? [] : [{ e, i }];
     })

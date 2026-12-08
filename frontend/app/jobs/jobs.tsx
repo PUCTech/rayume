@@ -8,7 +8,8 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { Posting } from "../app/data";
 import { master, type Saved } from "../resumes/data";
-import { readJobs, save, saveJobs, today, useJobs, useResumes } from "../resumes/store";
+import { say } from "@/lib/api";
+import { deleteJob, loadJob, saveJob, updateJob, useJobs, useJobsError, useResumes } from "../resumes/store";
 import { AppBar, Logo, More, day, item, localDay, menuPanel, primary, serif, tabButton, tabTrack, useMenu, useTailor } from "../resumes/shared";
 import { sheetSizes } from "../precache";
 import { templates } from "../templates/data";
@@ -33,11 +34,17 @@ const byEdited = (a: Saved, b: Saved) => Number(a.id === master.id) - Number(b.i
 // covers the row, under the row's own controls.
 // A resume is attached to a job when it was tailored to it (Saved.job); an applied job shows the one that was
 // sent, recorded when it was marked, which may since have been deleted.
-// shortcut: a job saved here has no keywords: the API extracts them with AI (POST /job-postings), so none are
-// made up; the editor's job chip only knows the demo postings until it reads this list.
+// Every change goes to /job-postings; saving a job waits for Rayume to read its requirements (AI keywords).
 export function Jobs() {
-  const jobs = useJobs();
-  const list = useResumes();
+  const loaded = useJobs();
+  const failed = useJobsError();
+  const jobs = loaded ?? [];
+  // the resumes a job can be sent with: the master isn't one the API keeps
+  const all = useResumes() ?? [];
+  const list = all;
+  const sendable = all.filter((r) => r.id !== master.id);
+  const [note, setNote] = useState("");
+  const oops = (e: unknown) => setNote(say(e));
   const tailor = useTailor();
   const router = useRouter();
   const path = usePathname();
@@ -65,11 +72,14 @@ export function Jobs() {
     if (job) p.set("job", job);
     return p.size ? `${path}?${p}` : path;
   };
-  // a job that isn't here (removed, or a bad link) opens nothing and leaves the URL. Read from the browser's
-  // own list: during hydration useJobs still gives the demo one, without the jobs saved here
+  // a job that isn't here (removed, or a bad link) opens nothing and leaves the URL; one that is gets its
+  // description, which the list leaves out
   useEffect(() => {
-    if (jobId && !readJobs().some((j) => j.id === jobId)) router.replace(path + (tab === "applied" ? "?tab=applied" : ""), { scroll: false });
-  }, [jobId, tab, path, router]);
+    if (!jobId || !loaded) return;
+    const j = loaded.find((x) => x.id === jobId);
+    if (!j) router.replace(path + (tab === "applied" ? "?tab=applied" : ""), { scroll: false });
+    else if (!j.description) loadJob(jobId).catch(oops);
+  }, [jobId, loaded, tab, path, router]);
   const detail = jobId ? jobs.find((j) => j.id === jobId) : undefined;
   // the job stays in the dialog while it closes
   const [last, setLast] = useState(detail);
@@ -101,34 +111,36 @@ export function Jobs() {
     .sort((a, b) => (tab === "applied" ? b.applied!.localeCompare(a.applied!) : 0) || b.saved.localeCompare(a.saved));
 
   const setTab = (t: keyof typeof tabs) => router.replace(href(t), { scroll: false });
-  const change = (id: string, to: (j: Posting) => Posting) => saveJobs(jobs.map((j) => (j.id === id ? to(j) : j)));
+
   const open = (job: Posting | undefined, from: Element | null) => {
     // focus goes back to what opened it: the ••• button of a row's menu, Save a job, or the job's title
     back.current = (from?.closest("[data-menu]")?.querySelector("button") ?? from) as HTMLElement | null;
     setMenu(null);
     setDialog((d) => ({ open: true, job, n: d.n + 1 }));
   };
-  const store = (v: JobFields) => {
+  // the dialog stays open until the API has it (a new job waits for its keywords); a failure says so in it
+  const store = async (v: JobFields) => {
     const job = dialog.job;
-    if (job) change(job.id, (j) => ({ ...j, ...v }));
-    else saveJobs([{ id: `j${Date.now()}`, ...v, keywords: [], missing: [], saved: today() }, ...jobs]);
+    if (job) await updateJob(job.id, { ...v, ...(v.description === job.description ? { description: undefined } : {}) });
+    else await saveJob(v);
     setDialog((d) => ({ ...d, open: false }));
   };
-  const apply = (j: Posting, applied: string, sent: string) => {
+  // the day applied and the resume sent ("" for none); undo puts back what the job said before
+  const applied = (day: string | null, sent?: string) => ({ applied_on: day, ...(day ? { sent_resume: sent ? { public_id: sent } : null } : {}) });
+  const apply = (j: Posting, day: string, sent: string) => {
     setMenu(null);
-    change(j.id, (x) => ({ ...x, applied, sent }));
-    if (!j.applied) setUndo(j);
+    updateJob(j.id, applied(day, sent))
+      .then(() => !j.applied && setUndo(j))
+      .catch(oops);
   };
   const unapply = (j: Posting) => {
     setMenu(null);
-    change(j.id, (x) => ({ ...x, applied: undefined, sent: undefined }));
+    updateJob(j.id, { applied_on: null }).catch(oops);
   };
   const remove = (j: Posting) => {
     setMenu(null);
     if (!confirm(`Remove "${j.company}, ${j.title}"? Resumes tailored to it stay.`)) return;
-    saveJobs(jobs.filter((x) => x.id !== j.id));
-    // as the API does (on delete set null): the resumes stay, no longer tailored to anything
-    if (list.some((r) => r.job === j.id)) save(list.map(({ job, ...r }) => (job === j.id ? r : { ...r, job })));
+    deleteJob(j.id).catch(oops);
   };
   const saveButton = (label: string) => (
     <button type="button" onClick={(e) => open(undefined, e.currentTarget)} className={`${primary} shrink-0 pointer-coarse:py-3`}>
@@ -158,7 +170,11 @@ export function Jobs() {
         </dl>
         {jobs.length > 0 && <Activity jobs={jobs} list={list} />}
 
-        {jobs.length === 0 ? (
+        {!loaded ? (
+          <p role="status" className="mt-10 text-sm text-ink/55">
+            {failed ? say(failed) : "Loading your jobs…"}
+          </p>
+        ) : jobs.length === 0 ? (
           <div className="mt-10 rounded-[28px] bg-mist px-6 py-16 text-center">
             <p className="mx-auto max-w-md text-ink/70">Save the jobs you&apos;re going for, tailor a resume to each, and keep track of which one went where.</p>
             <div className="mt-5 flex justify-center">{saveButton("empty")}</div>
@@ -244,7 +260,7 @@ export function Jobs() {
                             >
                               Mark as applied
                             </button>
-                            {menu === `apply:${j.id}` && <Apply j={j} list={list} preset={(mine[0] ?? master).id} onDone={(d, r) => apply(j, d, r)} />}
+                            {menu === `apply:${j.id}` && <Apply j={j} list={sendable} preset={(mine[0] ?? sendable[0])?.id ?? ""} onDone={(d, r) => apply(j, d, r)} />}
                           </div>
                         )}
                         <div data-menu className="relative">
@@ -255,11 +271,6 @@ export function Jobs() {
                                 <a href={url} target="_blank" rel="noreferrer noopener" onClick={() => setMenu(null)} className={item}>
                                   Open posting
                                 </a>
-                              )}
-                              {mine[0] && (
-                                <Link href={`/resumes/${mine[0].id}/tailor`} className={item}>
-                                  Review tailoring
-                                </Link>
                               )}
                               {j.applied ? (
                                 <>
@@ -280,7 +291,7 @@ export function Jobs() {
                               </button>
                             </div>
                           )}
-                          {menu === `details:${j.id}` && <Apply j={j} list={list} preset={sent?.id ?? (mine[0] ?? master).id} onDone={(d, r) => apply(j, d, r)} />}
+                          {menu === `details:${j.id}` && <Apply j={j} list={sendable} preset={sent?.id ?? (mine[0] ?? sendable[0])?.id ?? ""} onDone={(d, r) => apply(j, d, r)} />}
                         </div>
                       </div>
                     </li>
@@ -309,6 +320,7 @@ export function Jobs() {
           open={!!detail}
           j={last}
           list={list}
+          sendable={sendable}
           onClose={unview}
           onTailor={() => tailor(last)}
           onApply={(d, r) => apply(last, d, r)}
@@ -323,14 +335,22 @@ export function Jobs() {
       <JobDialog key={dialog.n} open={dialog.open} job={dialog.job} back={back} onClose={() => setDialog((d) => ({ ...d, open: false }))} onSave={store} />
 
       {/* mounted all along, so a screen reader hears it when the text arrives */}
-      <div role="status" className="pointer-events-none fixed inset-x-0 bottom-4 z-[60] flex justify-center px-4">
+      <div role="status" className="pointer-events-none fixed inset-x-0 bottom-4 z-[60] flex flex-col items-center gap-2 px-4">
+        {note && (
+          <p className="pointer-events-auto flex items-center gap-3 rounded-full bg-surface py-1.5 pl-4 pr-1.5 text-sm text-error-text shadow-[0_12px_32px_-12px_rgb(22_27_34/0.35)] ring-1 ring-ink/10">
+            {note}
+            <button type="button" onClick={() => setNote("")} className="rounded-full px-3 py-1 font-medium text-ink/70 transition hover:bg-ink/5 pointer-coarse:py-2.5">
+              Dismiss
+            </button>
+          </p>
+        )}
         {undo && (
           <p className="pointer-events-auto flex items-center gap-3 rounded-full bg-surface py-1.5 pl-4 pr-1.5 text-sm text-ink/70 shadow-[0_12px_32px_-12px_rgb(22_27_34/0.35)] ring-1 ring-ink/10 transition duration-200 starting:translate-y-1 starting:opacity-0">
             Marked as applied
             <button
               type="button"
               onClick={() => {
-                change(undo.id, () => undo);
+                updateJob(undo.id, applied(undo.applied ?? null, undo.sent)).catch(oops);
                 setUndo(null);
               }}
               className="rounded-full px-3 py-1 font-medium text-accent-text transition hover:bg-ink/5 pointer-coarse:py-2.5"
@@ -405,6 +425,7 @@ function Apply({ j, list, preset, onDone, inline }: { j: Posting; list: Saved[];
       <label className="block text-sm font-medium">
         Which resume did you send
         <select value={resume} onChange={(e) => setResume(e.target.value)} className="mt-1.5 block w-full rounded-full bg-surface px-3 py-2 text-base font-normal ring-1 ring-ink/10 outline-none focus:ring-2 focus:ring-accent-text sm:text-sm">
+          <option value="">None of these</option>
           {[...list].sort(byEdited).map((r) => (
             <option key={r.id} value={r.id}>
               {r.title}
@@ -425,13 +446,13 @@ function Apply({ j, list, preset, onDone, inline }: { j: Posting; list: Saved[];
 // resume as a page (the one sent, or the latest tailored), which opens the editor, or a blank sheet. Each side
 // scrolls on its own; below lg it's one column, the page first. The same actions as the row; marking as
 // applied opens the popover's fields here, and the dialog stays on the job.
-// shortcut: the page is the template's sample render (public/resumes/), as on /resumes' cards, so edits made in
-// the editor don't show in it until the API serves each resume's own render (resume_renders).
-function JobView({ open, j, list, onClose, onTailor, onApply, onUnapply, onEdit }: { open: boolean; j: Posting; list: Saved[]; onClose: () => void; onTailor: () => void; onApply: (day: string, resume: string) => void; onUnapply: () => void; onEdit: () => void }) {
+// shortcut: the page is the template's sample picture (public/resumes/), as on /resumes' cards, not the resume's
+// own page: there are no preview renders yet.
+function JobView({ open, j, list, sendable, onClose, onTailor, onApply, onUnapply, onEdit }: { open: boolean; j: Posting; list: Saved[]; sendable: Saved[]; onClose: () => void; onTailor: () => void; onApply: (day: string, resume: string) => void; onUnapply: () => void; onEdit: () => void }) {
   const [applying, setApplying] = useState(false);
   const url = safeUrl(j.url);
   const r = j.applied ? list.find((x) => x.id === j.sent) : tailored(list, j)[0];
-  const preset = list.find((x) => x.id === j.sent)?.id ?? (tailored(list, j)[0] ?? master).id;
+  const preset = list.find((x) => x.id === j.sent)?.id ?? (tailored(list, j)[0] ?? sendable[0])?.id ?? "";
   const button = "rounded-full px-4 py-2 text-sm font-medium text-ink/75 ring-1 ring-ink/10 transition hover:text-ink hover:ring-ink/25 pointer-coarse:py-3";
   // the sheet: as wide as the column, up to the page's own 816px; on a phone short enough to see what's below
   const sheet = "relative mx-auto block aspect-[8.5/11] w-[min(100%,calc(60dvh*8.5/11))] lg:w-full lg:max-w-[816px]";
@@ -507,7 +528,7 @@ function JobView({ open, j, list, onClose, onTailor, onApply, onUnapply, onEdit 
                 <Apply
                   inline
                   j={j}
-                  list={list}
+                  list={sendable}
                   preset={preset}
                   onDone={(d, x) => {
                     onApply(d, x);
@@ -536,11 +557,6 @@ function JobView({ open, j, list, onClose, onTailor, onApply, onUnapply, onEdit 
                   </button>
                 </>
               )}
-              {tailored(list, j)[0] && (
-                <Link href={`/resumes/${tailored(list, j)[0].id}/tailor`} className={button}>
-                  Review tailoring
-                </Link>
-              )}
               {url && (
                 <a href={url} target="_blank" rel="noreferrer noopener" className={button}>
                   Open posting
@@ -557,8 +573,8 @@ function JobView({ open, j, list, onClose, onTailor, onApply, onUnapply, onEdit 
 }
 
 // What a job asks: the requirements Rayume took from it (none for a job saved by hand: they come from the API's
-// AI) and the description as plain text. The job's dialog and the tailoring page both show it.
-export function JobDetails({ j }: { j: Posting }) {
+// AI) and the description as plain text.
+function JobDetails({ j }: { j: Posting }) {
   const heading = "text-sm font-medium text-ink/60";
   return (
     <>
@@ -576,7 +592,7 @@ export function JobDetails({ j }: { j: Posting }) {
       )}
       <section>
         <h3 className={heading}>Description</h3>
-        <p className="mt-2 whitespace-pre-wrap break-words text-[15px] leading-relaxed">{j.description}</p>
+        <p className="mt-2 whitespace-pre-wrap break-words text-[15px] leading-relaxed">{j.description || <span className="text-ink/50">Loading…</span>}</p>
       </section>
     </>
   );
