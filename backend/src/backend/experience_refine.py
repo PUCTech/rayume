@@ -57,21 +57,29 @@ def refine_experience(kind: ExperienceType, raw_text: str) -> tuple[dict, int | 
     return clean.model_dump(mode="json"), tokens, stripped
 
 
+def remove_new_contacts(text: str, source: str) -> tuple[str, bool]:
+    """text without the URLs, emails and phone numbers missing from source, and whether any were removed."""
+    removed = False
+
+    def drop(match) -> str:
+        nonlocal removed
+        if match[0] in source:
+            return match[0]
+        removed = True
+        return ""
+
+    return " ".join(CONTACT.sub(drop, text).split()), removed
+
+
 def strip_new_contacts(data: ExperienceData, raw_text: str) -> tuple[ExperienceData, bool]:
     """Remove URLs, emails and phone numbers the model wrote that aren't in the user's own text (security doc, 2.2)."""
     removed = False
 
     def clean(text: str) -> str:
         nonlocal removed
-
-        def drop(match) -> str:
-            nonlocal removed
-            if match[0] in raw_text:
-                return match[0]
-            removed = True
-            return ""
-
-        return " ".join(CONTACT.sub(drop, text).split())
+        text, dropped = remove_new_contacts(text, raw_text)
+        removed = removed or dropped
+        return text
 
     fields = data.model_dump()
     for name in ("title", "organization", "location"):

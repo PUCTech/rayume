@@ -1,0 +1,240 @@
+"""Resumes and their versions, docs/backend/endpoints/resumes.md. Renders of them are in renders.py.
+
+Every row is one immutable version; all versions of a resume share its public_id and the highest is current.
+Writes take the user lock, so two saves can't both claim the next version number.
+"""
+
+from datetime import datetime, timezone
+from time import monotonic
+from typing import Annotated
+
+import httpx
+from fastapi import APIRouter, Depends, HTTPException, Path, Response
+from google.genai.errors import APIError
+from sqlalchemy import delete, select, update
+from sqlalchemy.dialects.postgresql import distinct_on
+from sqlalchemy.orm import Session
+
+from .. import resume_tailor
+from ..config import settings
+from ..db import get_db
+from ..dependencies import CurrentUser
+from ..models import Experience, JobPosting, Log, LogLevel, Resume, Template, User
+from ..schemas import (ResumeCreate, ResumeListItem, ResumeOut, ResumeRegenerate, ResumeRename, ResumeVersionCreate,
+                       VersionSummary)
+from .experiences import check_ai_quota, lock_user, mine
+from .renders import find_resume
+
+router = APIRouter(prefix="/resumes", tags=["Resumes"])
+DbSession = Annotated[Session, Depends(get_db)]
+VersionNumber = Annotated[int, Path(ge=1)]
+
+AUTH = {401: {"description": "invalid_token"}}
+NOT_FOUND = {404: {"description": "resume_not_found"}}
+AI = {400: {"description": "no_experiences"}, 429: {"description": "rate_limited"},
+      502: {"description": "tailor_failed"}}
+
+
+def to_out(resume: Resume, model=ResumeOut):
+    """The public shape: the template's slug and the posting's public id, never a uuid."""
+    return model.model_validate({
+        "public_id": resume.public_id, "version": resume.version, "title": resume.title,
+        "template": resume.template.slug,
+        "job_posting_id": resume.job_posting.public_id if resume.job_posting else None,
+        "content": resume.content, "created_at": resume.created_at, "updated_at": resume.updated_at,
+    })
+
+
+def find_template(db: Session, slug: str) -> Template:
+    template = db.scalar(select(Template).where(Template.slug == slug))
+    if template is None:
+        raise HTTPException(404, "template_not_found")
+    return template
+
+
+def pick_experiences(db: Session, user: User, ids: list[str] | None) -> list[Experience]:
+    """The live entries the AI may choose from: all of them, or only `ids` (each must be the user's)."""
+    rows = db.scalars(select(Experience).where(*mine(user)).order_by(Experience.position, Experience.id)).all()
+    if not rows:
+        raise HTTPException(400, "no_experiences")
+    if ids is None:
+        return list(rows)
+    by_id = {e.public_id: e for e in rows}
+    if any(i not in by_id for i in ids):
+        raise HTTPException(404, "experience_not_found")
+    return [by_id[i] for i in dict.fromkeys(ids)]
+
+
+def tailor(db: Session, user: User, experiences: list[Experience], job: JobPosting | None) -> tuple[dict, Log]:
+    """Run the AI. Returns the content and its ai.call log, for the caller to add once it has the row.
+
+    On failure, logs the failed call, commits it (it counts toward the quota) and answers 502, saving nothing else.
+    """
+    audit = Log(user_id=user.id, level=LogLevel.info, event="ai.call", entity_type="resume",
+                created_at=datetime.now(timezone.utc), data={"model": settings.gemini_model, "tokens": None})
+    started = monotonic()
+    try:
+        content, tokens, stripped = resume_tailor.tailor_resume(user, experiences, job)
+    except (APIError, httpx.HTTPError, ValueError):
+        audit.level = LogLevel.error
+        audit.data.update(success=False, latency_ms=round((monotonic() - started) * 1000))
+        db.add(audit)
+        db.commit()
+        raise HTTPException(502, "tailor_failed") from None
+    audit.data.update(success=True, tokens=tokens, contacts_removed=stripped,
+                      latency_ms=round((monotonic() - started) * 1000))
+    return content, audit
+
+
+def save_version(db: Session, user: User, resume: Resume, audit: Log | None = None) -> ResumeOut:
+    """Insert a version, log it (never its content) and commit. Returns the response, built before the commit."""
+    db.add(resume)
+    db.flush()
+    if audit is not None:
+        audit.entity_id = resume.id
+        db.add(audit)
+    db.add(Log(user_id=user.id, level=LogLevel.info, event="resume.version_created", entity_type="resume",
+               entity_id=resume.id, data={"version": resume.version}))
+    db.flush()
+    snapshot = to_out(resume)
+    db.commit()
+    return snapshot
+
+
+def next_version(current: Resume, **changes) -> Resume:
+    """current + 1, with its title, posting, template and content unless changed."""
+    fields = {"title": current.title, "job_posting_id": current.job_posting_id, "template_id": current.template_id,
+              "content": current.content} | changes
+    return Resume(public_id=current.public_id, version=current.version + 1, user_id=current.user_id, **fields)
+
+
+@router.get("", summary="List resumes", response_model=list[ResumeListItem], responses=AUTH)
+def list_resumes(user: CurrentUser, db: DbSession, job_posting_id: str | None = None):
+    """The current version of each resume, without `content`, newest `updated_at` first. `?job_posting_id=` keeps the
+    ones tailored to that posting (an unknown id gives an empty list)."""
+    query = (select(Resume).where(Resume.user_id == user.id)
+             .ext(distinct_on(Resume.public_id)).order_by(Resume.public_id, Resume.version.desc()))
+    if job_posting_id is not None:
+        query = query.join(JobPosting, JobPosting.id == Resume.job_posting_id).where(
+            JobPosting.public_id == job_posting_id)
+    rows = sorted(db.scalars(query), key=lambda r: r.updated_at, reverse=True)
+    return [to_out(r, ResumeListItem) for r in rows]
+
+
+@router.post("", summary="Create resume", status_code=201, response_model=ResumeOut, responses={
+    **AUTH, **AI, 404: {"description": "template_not_found, job_posting_not_found or experience_not_found"},
+})
+def create_resume(body: ResumeCreate, user: CurrentUser, db: DbSession):
+    """Version 1, written by Gemini from the current Master Resume (synchronous). With `job_posting_id` it's tailored to
+    that posting. `experience_ids` limits the entries the AI may pick from. On 429 or 502 nothing is saved."""
+    lock_user(user, db)
+    template = find_template(db, body.template)
+    job = None
+    if body.job_posting_id is not None:
+        job = db.scalar(select(JobPosting).where(JobPosting.public_id == body.job_posting_id,
+                                                 JobPosting.user_id == user.id))
+        if job is None:
+            raise HTTPException(404, "job_posting_not_found")
+    experiences = pick_experiences(db, user, body.experience_ids)  # every check before the AI spends no call
+    check_ai_quota(user, db)
+    content, audit = tailor(db, user, experiences, job)
+    resume = Resume(user_id=user.id, template_id=template.id, job_posting_id=job.id if job else None,
+                    title=body.title, content=content, version=1)
+    return save_version(db, user, resume, audit)
+
+
+@router.get("/{public_id}", summary="Get resume", response_model=ResumeOut, responses={**AUTH, **NOT_FOUND})
+def get_resume(public_id: str, user: CurrentUser, db: DbSession):
+    """The current version, with `content`."""
+    return to_out(find_resume(db, user, public_id, None))
+
+
+@router.patch("/{public_id}", summary="Rename resume", response_model=ResumeOut, responses={**AUTH, **NOT_FOUND})
+def rename_resume(public_id: str, body: ResumeRename, user: CurrentUser, db: DbSession):
+    """Rename only: sets `title` on every version, without making a new one."""
+    lock_user(user, db)
+    resume = find_resume(db, user, public_id, None)
+    db.execute(update(Resume).where(Resume.user_id == user.id, Resume.public_id == public_id)
+               .values(title=body.title))
+    db.refresh(resume)
+    snapshot = to_out(resume)
+    db.commit()
+    return snapshot
+
+
+@router.delete("/{public_id}", summary="Delete resume", status_code=204, response_class=Response,
+               responses={**AUTH, **NOT_FOUND})
+def delete_resume(public_id: str, user: CurrentUser, db: DbSession):
+    """Deletes every version and, by cascade, their renders. 204 has no body. A job that recorded it as sent keeps
+    the application, without the resume."""
+    lock_user(user, db)
+    find_resume(db, user, public_id, None)
+    # shortcut: the renders' PDFs stay in storage until R2's 90-day rule deletes them; a cleanup job would free them sooner
+    db.execute(delete(Resume).where(Resume.user_id == user.id, Resume.public_id == public_id))
+    db.commit()
+
+
+@router.get("/{public_id}/versions", summary="List versions", response_model=list[VersionSummary],
+            responses={**AUTH, **NOT_FOUND})
+def list_versions(public_id: str, user: CurrentUser, db: DbSession):
+    """Every version, newest first, without `content`."""
+    rows = db.execute(select(Resume.version, Template.slug.label("template"), Resume.created_at)
+                      .join(Template, Template.id == Resume.template_id)
+                      .where(Resume.user_id == user.id, Resume.public_id == public_id)
+                      .order_by(Resume.version.desc())).all()
+    if not rows:
+        raise HTTPException(404, "resume_not_found")
+    return [row._asdict() for row in rows]
+
+
+@router.post("/{public_id}/versions", summary="Save version", status_code=201, response_model=ResumeOut, responses={
+    **AUTH, 400: {"description": "nothing_to_save"}, 404: {"description": "resume_not_found or template_not_found"},
+    409: {"description": "version_conflict"},
+})
+def save_resume_version(public_id: str, body: ResumeVersionCreate, user: CurrentUser, db: DbSession):
+    """Save a user edit (`content`) and/or a template switch (`template`) as a new version. No AI call.
+
+    `base_version` is the version the client edited from: 409 `version_conflict` when it's no longer the current one
+    (another tab saved first), so the client reloads instead of overwriting."""
+    lock_user(user, db)
+    current = find_resume(db, user, public_id, None)
+    if body.content is None and body.template is None:
+        raise HTTPException(400, "nothing_to_save")
+    if body.base_version != current.version:
+        raise HTTPException(409, "version_conflict")
+    changes = {}
+    if body.content is not None:
+        changes["content"] = body.content.model_dump(mode="json")
+    if body.template is not None:
+        changes["template_id"] = find_template(db, body.template).id
+    return save_version(db, user, next_version(current, **changes))
+
+
+@router.get("/{public_id}/versions/{n}", summary="Get version", response_model=ResumeOut,
+            responses={**AUTH, **NOT_FOUND})
+def get_version(public_id: str, n: VersionNumber, user: CurrentUser, db: DbSession):
+    """One version, current or old, with `content`."""
+    return to_out(find_resume(db, user, public_id, n))
+
+
+@router.post("/{public_id}/versions/{n}/restore", summary="Restore version", status_code=201, response_model=ResumeOut,
+             responses={**AUTH, **NOT_FOUND})
+def restore_version(public_id: str, n: VersionNumber, user: CurrentUser, db: DbSession):
+    """Copy version `n`'s `content` and template into a new version. No body. The versions in between stay."""
+    lock_user(user, db)
+    current = find_resume(db, user, public_id, None)
+    old = find_resume(db, user, public_id, n)
+    return save_version(db, user, next_version(current, content=old.content, template_id=old.template_id))
+
+
+@router.post("/{public_id}/regenerate", summary="Regenerate resume", status_code=201, response_model=ResumeOut,
+             responses={**AUTH, **AI, 404: {"description": "resume_not_found or experience_not_found"}})
+def regenerate_resume(public_id: str, user: CurrentUser, db: DbSession, body: ResumeRegenerate | None = None):
+    """A new AI version from the current Master Resume and the linked job posting (if it still exists), with the
+    current template. The body is optional: `experience_ids` works as on create. On 429 or 502 nothing is saved."""
+    lock_user(user, db)
+    current = find_resume(db, user, public_id, None)
+    experiences = pick_experiences(db, user, body.experience_ids if body else None)
+    check_ai_quota(user, db)
+    content, audit = tailor(db, user, experiences, current.job_posting)
+    return save_version(db, user, next_version(current, content=content), audit)

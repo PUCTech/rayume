@@ -40,7 +40,11 @@ Table: `resumes`. Each row is one **version**; all versions of a resume share it
 }
 ```
 
+- Caps (`ResumeContent`); past them, `422`: `profile` like `PATCH /me` (`name` 1 to 100, `profession` 100, `summary` 2000, `email` 254, `phone` 30, `address` 200, up to 10 `links`), up to 50 `entries`, each with the [experience caps](experiences.md#experience-object) and a `type`.
+
 `VersionSummary` (history list, no `content`): `{ "version", "template", "created_at" }`.
+
+Every write takes the user's row lock (as `/experiences` does), so two saves can't race for the same version number.
 
 ## How versions grow
 
@@ -63,7 +67,7 @@ gitGraph
 |-------|----|-------|
 | `job_posting_id` | query | optional, only resumes tailored to this posting |
 
-- `200` `[Resume]` without `content`: the latest row per `public_id`, newest `updated_at` first.
+- `200` `[Resume]` without `content`: the latest row per `public_id`, newest `updated_at` first. An unknown `job_posting_id` gives `[]`.
 
 ### POST /resumes
 
@@ -76,16 +80,24 @@ Generates version 1 with the AI from the current Master Resume (synchronous).
 | `job_posting_id` | string \| null | optional; when set, the AI tailors to it (keywords, summary, entry choice) |
 | `experience_ids` | string[] | optional, restrict to these experiences; default: the AI picks from all |
 
-Flow: load user + experiences (+ job posting) → AI tailor/map call → validate as `ResumeContent` → insert `version = 1`.
+Flow: load user + live experiences (+ job posting) → AI call → copy the facts → validate as `ResumeContent` → insert `version = 1`.
 
-- `201` Resume. Logs `ai.call` and `resume.version_created`.
-- `404` template, job posting or an experience id not found (or not yours).
-- `400` the user has no experiences.
-- `422`, `429`, `502` (nothing saved).
+The AI call (`resume_tailor.py`) follows the [security doc, 2](../../security/README.md#2-prompt-injection):
+
+- The model gets the entries' `data` with their `public_id`s, the user's `profession` and `summary`, and the posting's title, company and description, each inside its own delimiter (`<master_resume>`, `<profile>`, `<job_posting>`). It never sees contacts.
+- It returns only `{summary, entries: [{experience_id, bullets}]}`: which entries, in which order, with rewritten bullets. The schema sent to Gemini lists the offered ids as an enum. Gemini refuses the nested length caps ("too many states"), so Pydantic applies them to the output instead.
+- Everything else is copied from the database: the profile (`name`, `profession`, `email`, `phone`, `address`, `links`) from `users`, and each entry's `title`, `organization`, dates, `location` and skills from `experiences.data`. An entry the model returns no bullets for keeps the master's.
+- URLs, emails and phone numbers in model text that aren't in the user's own data are removed; `ai.call` flags it as `contacts_removed`.
+
+- `201` Resume. Logs `ai.call` and `resume.version_created` (`{"version": n}`, never content).
+- `404` `template_not_found`, `job_posting_not_found`, or `experience_not_found` (an id that isn't one of the user's live entries). All checked before the AI, so they spend no call.
+- `400` `no_experiences`: the user has no live entries.
+- `422` validation. `429` `rate_limited`: 10 AI calls a minute per user, shared with `/experiences` and `/job-postings`.
+- `502` `tailor_failed`: the AI failed, returned invalid JSON, an id it wasn't offered, the same id twice, or data past the caps. Nothing is saved; the failed call still counts toward the limit.
 
 ### GET /resumes/{public_id}
 
-- `200` Resume, current version, with `content`. `404`.
+- `200` Resume, current version, with `content`. `404` `resume_not_found`: unknown or not yours (every `{public_id}` route answers the same).
 
 ### PATCH /resumes/{public_id}
 
@@ -95,11 +107,12 @@ Rename only. Updates `title` on **every** version row; no new version.
 |------------|------|-------|
 | `title` | string | required, 1 to 200 |
 
-- `200` Resume (current version). `404`, `422`.
+- `200` Resume (current version; its `updated_at` moves). `404`, `422`.
 
 ### DELETE /resumes/{public_id}
 
-- `204`. Deletes every version and, by cascade, their renders. Stored files are cleaned up by a job.
+- `204`. Deletes every version and, by cascade, their renders. A job posting that recorded one of them as sent keeps the application, with `sent_resume` null.
+- Their PDFs stay in R2 until its 90-day rule deletes them; no cleanup job exists yet ([`todo/contradiction-cleanup-jobs.md`](../../todo/contradiction-cleanup-jobs.md)). Nothing can reach them meanwhile: the signed URLs name render ids that are gone.
 - `404`.
 
 ## Versions
@@ -121,8 +134,8 @@ Saves a user edit and/or a template switch as a new version. No AI call.
 At least one of `content` / `template` must be sent.
 
 - `201` Resume (`version = current + 1`, `title` and `job_posting_id` copied). Logs `resume.version_created`.
-- `409` `base_version` is no longer the current version (someone saved in between, e.g. another tab). The client reloads instead of overwriting. Concurrent inserts racing on `unique (public_id, version)` are retried by the backend first.
-- `404` resume or template. `400` neither field sent. `422` invalid `content`.
+- `409` `version_conflict`: `base_version` is no longer the current version (someone saved in between, e.g. another tab). The client reloads instead of overwriting.
+- `404` `resume_not_found` or `template_not_found`. `400` `nothing_to_save`: neither field sent. `422` invalid `content`.
 
 ### GET /resumes/{public_id}/versions/{n}
 
@@ -130,7 +143,7 @@ At least one of `content` / `template` must be sent.
 |-------|----|-------|
 | `n` | path | int ≥ 1 |
 
-- `200` Resume at version `n`, with `content`. `404`.
+- `200` Resume at version `n`, with `content`. `404`. `422` for `n` below 1.
 
 ### POST /resumes/{public_id}/versions/{n}/restore
 
@@ -147,4 +160,6 @@ Runs the AI again from the **current** Master Resume and the linked job posting 
 | `experience_ids` | string[] | optional, same as on create |
 
 - `201` Resume (new version). Logs `ai.call` and `resume.version_created`.
-- `404` resume, or an experience id not found (or not yours). `400` the user has no experiences. `422`, `429`, `502` (nothing saved).
+- `404` `resume_not_found` or `experience_not_found`. `400` `no_experiences`. `422`, `429` `rate_limited`, `502` `tailor_failed` (nothing saved). The same AI call and rules as create.
+
+Every route answers `401` `invalid_token` without a valid access token.

@@ -1,0 +1,18 @@
+$kind: http-request
+description: The current version of each resume, without `content`, newest `updated_at` first. Add `?job_posting_id=` to keep only the resumes tailored to that posting (an unknown id gives an empty list).
+url: "{{baseUrl}}/resumes"
+method: GET
+queryParams:
+  - key: job_posting_id
+    value: "{{jobPostingPublicId}}"
+    disabled: true
+    description: Only resumes tailored to this job posting
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 200', () => pm.response.to.have.status(200));
+      const resumes = pm.response.json();
+      pm.test('returns a list', () => pm.expect(resumes).to.be.an('array'));
+      pm.test('one row per resume', () => pm.expect(new Set(resumes.map(r => r.public_id)).size).to.eql(resumes.length));
+      pm.test('no content in the list', () => resumes.forEach(r => pm.expect(r).to.not.have.property('content')));
+order: 1000

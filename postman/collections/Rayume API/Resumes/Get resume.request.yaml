@@ -1,0 +1,13 @@
+$kind: http-request
+description: The current version, with `content`. 404 `resume_not_found` when it doesn't exist or belongs to someone else.
+url: "{{baseUrl}}/resumes/{{newResumePublicId}}"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 200', () => pm.response.to.have.status(200));
+      const resume = pm.response.json();
+      pm.test('returns the requested resume', () => pm.expect(resume.public_id).to.eql(pm.environment.get('newResumePublicId')));
+      pm.test('with content', () => pm.expect(resume.content).to.have.all.keys('profile', 'entries'));
+      pm.environment.set('newResumeVersion', resume.version);
+order: 3000

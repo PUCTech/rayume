@@ -1,0 +1,9 @@
+$kind: http-request
+description: Deletes the resume Create made, every version, and by cascade their renders. 204 has no body. A job that recorded it as sent keeps the application, without the resume. 404.
+url: "{{baseUrl}}/resumes/{{newResumePublicId}}"
+method: DELETE
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 204', () => pm.response.to.have.status(204));
+order: 10000

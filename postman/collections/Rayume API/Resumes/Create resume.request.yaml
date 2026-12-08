@@ -1,0 +1,32 @@
+$kind: http-request
+description: |-
+  Version 1, written by Gemini from the current Master Resume (synchronous). With `job_posting_id` it's tailored to that posting; `experience_ids` limits the entries the AI may pick from. Name, contacts, links, employers, dates and skills are copied from the database; the AI only picks and orders entries and rewrites their bullets and the summary.
+
+  400 `no_experiences`. 404 `template_not_found`, `job_posting_not_found` or `experience_not_found`. 429 `rate_limited` after 10 AI calls in a minute, shared with Experiences and Job postings (only with RATE_LIMITS_ENABLED=true). 502 `tailor_failed`: nothing is saved.
+url: "{{baseUrl}}/resumes"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "title": "Example Corp backend internship",
+      "template": "classic",
+      "job_posting_id": "{{jobPostingPublicId}}"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 201', () => pm.response.to.have.status(201));
+      const resume = pm.response.json();
+      pm.test('version 1', () => pm.expect(resume.version).to.eql(1));
+      pm.test('tailored to the posting', () => pm.expect(resume.job_posting_id).to.eql(pm.environment.get('jobPostingPublicId')));
+      pm.test('has entries', () => pm.expect(resume.content.entries).to.be.an('array').that.is.not.empty);
+      pm.test('no internal ids in the response', () => pm.expect(resume).to.not.have.any.keys('id', 'user_id', 'template_id'));
+      // every later request in the folder works on this resume
+      if (pm.response.code === 201) {
+        pm.environment.set('newResumePublicId', resume.public_id);
+        pm.environment.set('newResumeVersion', resume.version);
+      }
+order: 2000
