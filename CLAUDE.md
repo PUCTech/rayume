@@ -36,7 +36,7 @@ This file loads at the start of every session, including after `/clear`. Before 
 - **Workflow:** `main` is protected (PR + 1 approval, merge commits only, no force push).
 - **Current state:**
   - Frontend built: landing, `/templates`, auth forms (wired to the API), `/legal`, `/resumes` home, the `/resumes/[id]` editor (writes on the real PDF, chat panel, Code mode).
-  - Everything signed-in past the account menu is a localStorage demo.
+  - `/settings/experience` reads and writes `/experiences`; everything else signed-in past the account menu is a localStorage demo.
   - Backend built: `/health`, templates, JWT auth (email, GitHub, Google), `/me`, `/users/{username}`, `/experiences` (Gemini refine), `/resumes` (Gemini tailoring, versions), renders, all models, `seed.py`. Alembic migrations (baseline `initial schema`).
   - Deployed: frontend on Vercel (`rayume.com`), API on Render (`api.rayume.com`), Postgres on Supabase, LaTeX worker and dispatcher on the VM (worker at `latex.rayume.com` via Cloudflare Tunnel), render PDFs in private R2 (`rayume-renders`, 90-day expiry).
   - **Next:** `PATCH /me` behind Personal information, then the `/resumes` pages and the editor onto `/resumes` and `/experiences`.

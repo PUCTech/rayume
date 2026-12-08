@@ -16,11 +16,13 @@ export class ApiError extends Error {
 let token: { value: string; until: number; user: User } | null = null;
 let refreshing: Promise<User | null> | null = null;
 
-async function post<T>(path: string, body?: object, headers?: Record<string, string>): Promise<T> {
+const post = <T,>(path: string, body?: object, headers?: Record<string, string>) => send<T>("POST", path, body, headers);
+
+async function send<T>(method: string, path: string, body?: object, headers?: Record<string, string>): Promise<T> {
   let res: Response;
   try {
     res = await fetch(api + path, {
-      method: "POST",
+      method,
       credentials: "include",
       headers: body ? { "Content-Type": "application/json", ...headers } : headers,
       body: body && JSON.stringify(body),
@@ -62,6 +64,21 @@ const fresh = () => token && Date.now() < token.until;
 export async function currentUser() {
   if (!fresh()) await refresh();
   return token?.user ?? null;
+}
+
+// A request as the signed-in user, with the bearer token. Refreshes first when the token is missing or about to
+// expire, and once more on a 401 (revoked, or a clock that's off); a second 401 means signed out.
+export async function authed<T>(method: string, path: string, body?: object): Promise<T> {
+  for (const retry of [false, true]) {
+    if (retry || !fresh()) await refresh();
+    if (!token) break;
+    try {
+      return await send<T>(method, path, body, { Authorization: `Bearer ${token.value}` });
+    } catch (e) {
+      if (retry || !(e instanceof ApiError && e.status === 401)) throw e;
+    }
+  }
+  throw new ApiError(401);
 }
 
 // Always clears the session here, even if the API can't be reached: the cookie then expires on its own.
