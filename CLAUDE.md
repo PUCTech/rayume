@@ -137,7 +137,7 @@ This file loads at the start of every session, including after `/clear`. Before 
 ### Browser extension (`docs/extension/README.md`, draft)
 
 - `extension/`: Vite, React 19, Tailwind 4, Manifest V3, 400 px popup. On a LinkedIn job: job card → Save for later or Tailor my resume → working animation → preview, Download PDF and a chat for changes.
-- Built on demo data only: no LinkedIn capture, no auth, no API calls. Open items are the `extension` rows in `docs/todo/`.
+- Reads the job from the open LinkedIn tab (`src/capture.ts`, `activeTab` + `scripting`, visible text only); no auth, no API calls yet. Open items are the `extension` rows in `docs/todo/`.
 - Tokens are copied from `frontend/app/globals.css` into `extension/src/styles.css`; change both. Released as a GitHub Release on an `extension-v<version>` tag that must match `manifest.json`.
 
 ### Docs to-do (`docs/todo/README.md`)

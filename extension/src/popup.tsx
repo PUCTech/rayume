@@ -1,18 +1,19 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { capture, type Captured } from "./capture";
 import { Mark } from "../../frontend/app/logo";
 import nubank from "../../frontend/public/logos/nubank.svg";
 import resumePdf from "../../frontend/public/resumes/classic.pdf?url";
 import resumePng from "../../frontend/public/resumes/classic.png";
 
-// Appearance only: nothing reads the page or calls the API yet. The job is demo data, the "tailoring" is a timer
-// and the resume is the landing page's real render. ?state= in popup.html opens a screen while designing:
-// job, none, signed-out, working, saved, result.
+// The job is read from the open LinkedIn tab (capture.ts); nothing calls the API yet: the "tailoring" is a timer and
+// the resume is the landing page's real render. ?state= in popup.html opens a screen on the demo job while designing
+// (npm run dev, outside the extension): job, none, signed-out, working, saved, result.
 type Screen = "job" | "none" | "signed-out" | "working" | "saved" | "result";
-type Job = { title: string; company: string; place: string; logo: string; url: string; description: string };
+type Job = Omit<Captured, "html"> & { html?: string };
 type Message = { from: "you" | "rayume"; text: string };
 
 const SITE = "https://rayume.com";
-const job: Job = {
+const demo: Job = {
   title: "Software Engineer Intern",
   company: "Nubank",
   place: "São Paulo, hybrid",
@@ -21,7 +22,7 @@ const job: Job = {
   description:
     "You'll ship features in our mobile banking app with Kotlin and Clojure, pair with senior engineers every week, and own one service end to end by the end of the internship.\n\nWhat we look for\nStudents graduating in 2027 or 2028. Something you built on your own, in any language. Clear writing in pull requests and design docs. Comfort asking questions early.\n\nNice to have\nExperience with functional programming, mobile apps or distributed systems.",
 };
-const steps = ["Reading the posting", "Picking your strongest projects", `Rewriting bullets for ${job.company}`, "Compiling the PDF"];
+const steps = (job: Job) => ["Reading the posting", "Picking your strongest projects", `Rewriting bullets for ${job.company}`, "Compiling the PDF"];
 const replies = ["Done. Your summary is two lines now.", "Done. Kotlin and Clojure lead your skills.", "Done. The Trilha bullet leads with the 40% drop in load time."];
 
 // the app's class strings (frontend/app/resumes/shared.tsx), so the popup reads as Rayume
@@ -34,7 +35,24 @@ const sheet = "overflow-hidden rounded-xl bg-white ring-1 ring-ink/10 shadow-[0_
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export function Popup() {
-  const [screen, setScreen] = useState<Screen>((new URLSearchParams(location.search).get("state") as Screen) ?? "job");
+  const designing = new URLSearchParams(location.search).get("state") as Screen | null;
+  const [screen, setScreen] = useState<Screen | null>(designing);
+  const [job, setJob] = useState<Job>(demo);
+
+  // activeTab: clicking the toolbar icon grants this one tab, so the extension has no standing access to LinkedIn
+  useEffect(() => {
+    if (designing) return;
+    (async () => {
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      if (!tab?.id || !/^https:\/\/www\.linkedin\.com\/jobs\//.test(tab.url ?? "")) return setScreen("none");
+      const [res] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: capture });
+      const found = res?.result as Captured | null | undefined;
+      if (!found) return setScreen("none");
+      console.debug("[rayume] captured", found);
+      setJob(found);
+      setScreen("job");
+    })().catch(() => setScreen("none"));
+  }, [designing]);
 
   return (
     <div className="relative flex max-h-[600px] w-[400px] flex-col">
@@ -50,29 +68,30 @@ export function Popup() {
         )}
       </header>
 
-      {screen === "job" && <JobScreen onSave={() => setScreen("saved")} onTailor={() => setScreen("working")} />}
+      {screen === "job" && <JobScreen job={job} onSave={() => setScreen("saved")} onTailor={() => setScreen("working")} />}
       {screen === "none" && <NoJob />}
       {screen === "signed-out" && <SignedOut />}
-      {screen === "working" && <Working onDone={() => setScreen("result")} />}
-      {screen === "saved" && <Saved onTailor={() => setScreen("working")} />}
-      {screen === "result" && <Result />}
+      {screen === "working" && <Working job={job} onDone={() => setScreen("result")} />}
+      {screen === "saved" && <Saved job={job} onTailor={() => setScreen("working")} />}
+      {screen === "result" && <Result job={job} />}
     </div>
   );
 }
 
-function Logo({ size = "size-11" }: { size?: string }) {
+// LinkedIn's image, shown from its URL and never sent to the API; the company's initial when there's none
+function Logo({ job, size = "size-11" }: { job: Job; size?: string }) {
   return (
-    <span className={`grid ${size} shrink-0 place-items-center rounded-xl bg-white ring-1 ring-ink/10`}>
-      <img src={job.logo} alt="" className="w-1/2" />
+    <span className={`grid ${size} shrink-0 place-items-center overflow-hidden rounded-xl bg-white ring-1 ring-ink/10`}>
+      {job.logo ? <img src={job.logo} alt="" className={job.logo === demo.logo ? "w-1/2" : "size-full object-cover"} /> : <span className="font-serif text-lg text-ink/60">{job.company.charAt(0)}</span>}
     </span>
   );
 }
 
 // the job in one line, kept on top while Rayume works and on the result
-function JobRow() {
+function JobRow({ job }: { job: Job }) {
   return (
     <div className="flex items-center gap-3">
-      <Logo size="size-9" />
+      <Logo job={job} size="size-9" />
       <div className="min-w-0">
         <p className="truncate text-sm font-medium">{job.title}</p>
         <p className="truncate text-[13px] text-ink/60">{job.company}</p>
@@ -83,18 +102,18 @@ function JobRow() {
 
 // Everything Rayume picked up from the listing, shown before anything is saved: hidden text on the page can't
 // ride along unseen (docs/security/README.md, prompt injection).
-function JobScreen({ onSave, onTailor }: { onSave: () => void; onTailor: () => void }) {
+function JobScreen({ job, onSave, onTailor }: { job: Job; onSave: () => void; onTailor: () => void }) {
   const [open, setOpen] = useState(false);
 
   return (
     <main className="flex min-h-0 flex-col px-5 pb-5 pt-4">
       <article className="flex min-h-0 flex-col rounded-[26px] bg-white p-5 shadow-[0_12px_32px_-16px_rgb(22_27_34/0.3)]">
         <div className="flex items-start gap-3">
-          <Logo />
+          <Logo job={job} />
           <div className="min-w-0">
             <h1 className="font-serif text-[1.35rem] leading-[1.1] tracking-[-0.02em]">{job.title}</h1>
             <p className="mt-1 text-sm text-ink/60">
-              {job.company}, {job.place}
+              {[job.company, job.place].filter(Boolean).join(", ")}
             </p>
           </div>
         </div>
@@ -156,20 +175,21 @@ function SignedOut() {
 
 // The resume under frosted glass while a band of light runs down it, and the current step shimmering below, the
 // way a chatbot shows it's thinking. Reduced motion: no band, the step text holds still.
-function Working({ onDone }: { onDone: () => void }) {
+function Working({ job, onDone }: { job: Job; onDone: () => void }) {
   const [step, setStep] = useState(0);
+  const lines = steps(job);
 
   useEffect(() => {
     const t = setInterval(() => setStep((s) => s + 1), reduced() ? 600 : 1300);
     return () => clearInterval(t);
   }, []);
   useEffect(() => {
-    if (step >= steps.length) onDone();
-  }, [step, onDone]);
+    if (step >= lines.length) onDone();
+  }, [step, lines.length, onDone]);
 
   return (
     <main className="flex flex-col px-5 pb-5 pt-4">
-      <JobRow />
+      <JobRow job={job} />
       <div className={`${sheet} relative mt-4 h-[380px]`}>
         <img src={resumePng} alt="" className="w-full scale-[1.02] opacity-50 blur-[5px]" />
         <span aria-hidden className="absolute inset-x-0 top-0 h-1/3 animate-scan bg-linear-to-b from-transparent via-accent/20 to-transparent motion-reduce:hidden" />
@@ -177,17 +197,17 @@ function Working({ onDone }: { onDone: () => void }) {
       <p role="status" className="mt-4 flex items-center gap-2 text-[15px] font-medium">
         <Mark className="h-4 w-auto shrink-0 text-accent-deep" />
         <span key={step} className="shimmer text-ink/45 transition-opacity duration-300 starting:opacity-0">
-          {steps[Math.min(step, steps.length - 1)]}
+          {lines[Math.min(step, lines.length - 1)]}
         </span>
       </p>
     </main>
   );
 }
 
-function Saved({ onTailor }: { onTailor: () => void }) {
+function Saved({ job, onTailor }: { job: Job; onTailor: () => void }) {
   return (
     <main className="px-5 pb-5 pt-4">
-      <JobRow />
+      <JobRow job={job} />
       <span className="mt-6 grid size-10 place-items-center rounded-full bg-success/15">
         <svg aria-hidden viewBox="0 0 16 16" className="size-5 text-success">
           <path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
@@ -209,7 +229,7 @@ function Saved({ onTailor }: { onTailor: () => void }) {
 
 // The tailored resume: a preview that opens full size, the download, and a chat to ask for changes. Each change
 // redraws the page from blurred to sharp, so it's clear something happened.
-function Result() {
+function Result({ job }: { job: Job }) {
   const [messages, setMessages] = useState<Message[]>([
     { from: "rayume", text: `Tailored to ${job.title} at ${job.company}. Kotlin moved to the top of your skills, and two bullets now lead with mobile work.` },
   ]);
@@ -248,7 +268,7 @@ function Result() {
           </span>
         </button>
         <div className="flex min-w-0 flex-1 flex-col">
-          <JobRow />
+          <JobRow job={job} />
           <div className="mt-auto grid gap-2">
             <a href={resumePdf} download={`Resume - ${job.company}.pdf`} className={`${primary} py-2.5`}>
               Download PDF
@@ -299,13 +319,13 @@ function Result() {
         </button>
       </form>
 
-      {preview && <Preview onClose={() => setPreview(false)} />}
+      {preview && <Preview job={job} onClose={() => setPreview(false)} />}
     </main>
   );
 }
 
 // the page at full width over the popup; Escape or Close returns to the chat
-function Preview({ onClose }: { onClose: () => void }) {
+function Preview({ job, onClose }: { job: Job; onClose: () => void }) {
   const close = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     close.current?.focus();

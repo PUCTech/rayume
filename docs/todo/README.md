@@ -58,5 +58,4 @@ Only when the code might be what's wrong: A) change the doc ... B) change the co
 | Decide how an empty `experience_ids` list behaves on [resume creation](../backend/endpoints/resumes.md) | `missing-doc` | Building `POST /resumes` |
 | [`missing-doc-design-new-pages.md`](missing-doc-design-new-pages.md) | `missing-doc` | Nothing; new pages copy from existing ones meanwhile |
 | [`missing-doc-extension-auth.md`](missing-doc-extension-auth.md) | `missing-doc` | The extension calling any private route |
-| [`security-extension-linkedin-capture.md`](security-extension-linkedin-capture.md) | `security` | The extension's Job screen on real LinkedIn pages |
 | [`missing-endpoint-resume-change-request.md`](missing-endpoint-resume-change-request.md) | `missing-endpoint` | The extension's chat (and the editor's) asking for a change |

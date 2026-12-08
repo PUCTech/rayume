@@ -1,6 +1,6 @@
 # Browser extension
 
-> Status: **draft**. The popup's look and flow are built in [`extension/`](../../extension/) on demo data; nothing reads LinkedIn or calls the API yet. Product context: feature 3, job tailoring, in [`../PROJECT.md`](../PROJECT.md). Open work: [`../todo/`](../todo/README.md) (the `extension` items).
+> Status: **draft**. The popup's look and flow are built in [`extension/`](../../extension/). It reads the job from the open LinkedIn tab; nothing calls the API yet, so saving and tailoring are still demo. Product context: feature 3, job tailoring, in [`../PROJECT.md`](../PROJECT.md). Open work: [`../todo/`](../todo/README.md) (the `extension` items).
 
 The extension is the fast way into tailoring: on a LinkedIn job, one click opens Rayume on that job, already filled in. No form to fill, no copy and paste. The web app's `/jobs` page keeps a manual path for jobs saved anywhere else.
 
@@ -26,7 +26,7 @@ flowchart LR
 | No job | `none` | "Open a job on LinkedIn", with a link to LinkedIn Jobs. |
 | Signed out | `signed-out` | "Sign in to save jobs": Sign in and Create an account open `rayume.com` in a tab. |
 
-`?state=` only exists for designing in `npm run dev`; the real popup will pick its screen from the tab and the session.
+`?state=` only exists for designing in `npm run dev` (it shows a demo job); the real popup picks Job or No job from the tab. Signed out comes with auth.
 
 ## Design
 
@@ -45,13 +45,24 @@ Vite, React 19, TypeScript and Tailwind 4, Manifest V3. `npm run build` type-che
 
 | File | Role |
 |------|------|
-| `public/manifest.json` | MV3 manifest: the popup and the icons. No permissions yet. |
+| `public/manifest.json` | MV3 manifest: the popup, the icons, and `activeTab` + `scripting` for the capture |
 | `popup.html`, `src/main.tsx` | The popup page |
-| `src/popup.tsx` | Every screen, with the demo job and timers |
+| `src/popup.tsx` | Every screen; runs the capture on open, keeps the demo job for `?state=` and the timers |
+| `src/capture.ts` | `capture()`, run inside the LinkedIn tab: the job, or `null` for No job (see [Reading LinkedIn](#reading-linkedin)) |
 | `src/styles.css` | Tailwind, `tw-shimmer`, the tokens, Geist from the npm package (bundled, no font CDN), the `scan` animation |
 | `public/icons/` | 16 to 128 px PNGs made from `frontend/app/icon.svg` (MV3 icons can't be SVG) |
 
 `tsconfig.json` maps `react` to this package's types, because `frontend/app/logo.tsx` is compiled here too and CI doesn't install `frontend/node_modules`.
+
+## Reading LinkedIn
+
+Opening the popup runs `capture()` in the active tab with `chrome.scripting.executeScript`. `activeTab` grants that one tab only when the user clicks the toolbar icon: no content script, no standing access to LinkedIn and no install warning about reading the site.
+
+- **Which pages:** `https://www.linkedin.com/jobs/*` with a job id, from `/jobs/view/<id>` or `?currentJobId=<id>` (search, collections). The saved `url` is rebuilt as `https://www.linkedin.com/jobs/view/<id>/`, without tracking parameters.
+- **Selectors:** signed-in class names first, then the signed-out page's, then structure (the `h1`, the section under an "About the job" / "Sobre a vaga" heading, a `/company/` link, then the tab title `Title | Company | LinkedIn`). No title or description found means No job, never a half-filled card.
+- **Description:** the description element's `innerText`, read once with everything the user can't see hidden: `display:none`, `visibility:hidden`, opacity 0, boxes of 1 px or less, off-screen boxes, type under 6 px, `aria-hidden`, and buttons ("See more"). Zero-width characters are stripped and it's capped at 20,000 characters. Text coloured like its background still gets through, and the job card is where the user sees it.
+- **`html`:** the job pane's raw `outerHTML`, captured too (for now it's only logged to the popup's console as `[rayume] captured`). It includes the hidden parts, so it must never go to the AI: send the `description`.
+- **Checked** against fixtures with hidden payloads, zero-width text, a page with no job and a class-free page. Not against live LinkedIn by CI: load `dist/` unpacked and open a job to check after LinkedIn changes its markup.
 
 ## Contracts it must follow
 
@@ -74,8 +85,7 @@ Vite, React 19, TypeScript and Tailwind 4, Manifest V3. `npm run build` type-che
 In the order they unblock each other:
 
 1. **Auth in the extension:** how it signs in and refreshes without racing the site's tabs. [`../todo/missing-doc-extension-auth.md`](../todo/missing-doc-extension-auth.md)
-2. **Reading LinkedIn:** a content script on job pages and its host permissions. [`../todo/security-extension-linkedin-capture.md`](../todo/security-extension-linkedin-capture.md)
-3. **Saving and tailoring for real:** the buttons call `POST /job-postings` and `POST /resumes`, once those routes exist (the `/job-postings` and `/resumes` routes are next in [`../PROJECT.md`](../PROJECT.md#current-state)).
-4. **The chat:** asking for a change needs a route. [`../todo/missing-endpoint-resume-change-request.md`](../todo/missing-endpoint-resume-change-request.md)
-5. **A real PDF preview** in place of the PNG, like `/templates`' pdf.js viewer, once real PDFs come back.
-6. **The Chrome Web Store** listing.
+2. **Saving and tailoring for real:** the buttons call `POST /job-postings` and `POST /resumes`, once those routes exist (the `/job-postings` and `/resumes` routes are next in [`../PROJECT.md`](../PROJECT.md#current-state)).
+3. **The chat:** asking for a change needs a route. [`../todo/missing-endpoint-resume-change-request.md`](../todo/missing-endpoint-resume-change-request.md)
+4. **A real PDF preview** in place of the PNG, like `/templates`' pdf.js viewer, once real PDFs come back.
+5. **The Chrome Web Store** listing.
