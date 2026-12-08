@@ -227,7 +227,8 @@ function Saved({ job, onTailor }: { job: Job; onTailor: () => void }) {
   );
 }
 
-// The tailored resume: a preview that opens full size, the download, and a chat to ask for changes. Each change
+// The tailored resume: a thumbnail and Preview that open the PDF in a new tab (a popup can't grow past ~800x600, a tab
+// gets the browser's PDF viewer), the download, and a chat to ask for changes. Each change
 // redraws the page from blurred to sharp, so it's clear something happened.
 function Result({ job }: { job: Job }) {
   const [messages, setMessages] = useState<Message[]>([
@@ -236,7 +237,6 @@ function Result({ job }: { job: Job }) {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [version, setVersion] = useState(0);
-  const [preview, setPreview] = useState(false);
   const end = useRef<HTMLDivElement>(null);
 
   // braces: scrollIntoView returns a Promise in newer Chrome, and an effect may only return its clean-up
@@ -261,21 +261,21 @@ function Result({ job }: { job: Job }) {
   return (
     <main className="flex h-[548px] flex-col px-5 pb-4 pt-4">
       <div className="flex shrink-0 gap-4">
-        <button type="button" onClick={() => setPreview(true)} aria-label="Preview the resume" className={`${sheet} group relative h-[168px] w-[130px] shrink-0 cursor-zoom-in`}>
+        <a href={resumePdf} target="_blank" rel="noreferrer" aria-label="Open the resume in a new tab" className={`${sheet} group relative h-[168px] w-[130px] shrink-0 cursor-zoom-in`}>
           <img key={version} src={resumePng} alt="" className={`w-full transition-[filter,opacity] duration-700 starting:opacity-50 starting:blur-[5px] ${busy ? "opacity-50 blur-[3px]" : ""}`} />
           <span className="absolute inset-x-2 bottom-2 rounded-full bg-ink/80 py-1 text-xs font-medium text-on-ink opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100">
             Preview
           </span>
-        </button>
+        </a>
         <div className="flex min-w-0 flex-1 flex-col">
           <JobRow job={job} />
           <div className="mt-auto grid gap-2">
             <a href={resumePdf} download={`Resume - ${job.company}.pdf`} className={`${primary} py-2.5`}>
               Download PDF
             </a>
-            <button type="button" onClick={() => setPreview(true)} className={`${secondary} py-2.5`}>
+            <a href={resumePdf} target="_blank" rel="noreferrer" className={`${secondary} py-2.5`}>
               Preview
-            </button>
+            </a>
           </div>
         </div>
       </div>
@@ -318,38 +318,6 @@ function Result({ job }: { job: Job }) {
           </svg>
         </button>
       </form>
-
-      {preview && <Preview job={job} onClose={() => setPreview(false)} />}
     </main>
-  );
-}
-
-// the page at full width over the popup; Escape or Close returns to the chat
-function Preview({ job, onClose }: { job: Job; onClose: () => void }) {
-  const close = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    close.current?.focus();
-    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    addEventListener("keydown", key);
-    return () => removeEventListener("keydown", key);
-  }, [onClose]);
-
-  return (
-    <div role="dialog" aria-modal aria-label="Resume preview" className="absolute inset-0 z-10 flex flex-col bg-paper transition-opacity duration-200 starting:opacity-0">
-      <div className="flex shrink-0 items-center justify-between px-5 py-3">
-        <span className="text-sm font-medium">Resume for {job.company}</span>
-        <div className="flex gap-2">
-          <a href={resumePdf} download={`Resume - ${job.company}.pdf`} className="rounded-full bg-accent-deep px-3.5 py-1.5 text-[13px] font-medium text-white transition hover:bg-[color-mix(in_oklab,var(--color-accent)_45%,var(--color-accent-deep))]">
-            Download
-          </a>
-          <button ref={close} type="button" onClick={onClose} className="rounded-full px-3.5 py-1.5 text-[13px] font-medium text-ink/80 ring-1 ring-ink/10 transition hover:text-ink hover:ring-ink/25">
-            Close
-          </button>
-        </div>
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 [scrollbar-width:thin]">
-        <img src={resumePng} alt={`Your resume tailored to ${job.title} at ${job.company}`} className={`${sheet} w-full`} />
-      </div>
-    </div>
   );
 }

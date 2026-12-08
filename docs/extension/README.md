@@ -22,7 +22,7 @@ flowchart LR
 | Job | `job` | What was picked up from the listing, in a white card: logo, title, company and place, the description (faded after a few lines, Show the full description expands it), Open on LinkedIn. Buttons: **Save for later** (secondary) and **Tailor my resume** (primary). |
 | Working | `working` | The job in one row, the resume blurred under a band of light moving down it, and the current step shimmering below (`tw-shimmer`), like a chatbot thinking: Reading the posting, Picking your strongest projects, Rewriting bullets for {company}, Compiling the PDF. |
 | Saved | `saved` | A success tick, "Saved to your jobs", **Open my jobs** and **Tailor it now**. |
-| Result | `result` | A thumbnail of the page (opens a full-size preview inside the popup), **Download PDF** and **Preview**, then a chat: Rayume's note on what changed, and an "Ask for a change" box. Each change shows "Updating your resume" shimmering, then redraws the thumbnail from blurred to sharp. |
+| Result | `result` | A thumbnail of the page, **Download PDF** and **Preview**. The thumbnail and Preview open the PDF in a new tab, since a popup can't grow past about 800×600 and a tab gets the browser's PDF viewer, then a chat: Rayume's note on what changed, and an "Ask for a change" box. Each change shows "Updating your resume" shimmering, then redraws the thumbnail from blurred to sharp. |
 | No job | `none` | "Open a job on LinkedIn", with a link to LinkedIn Jobs. |
 | Signed out | `signed-out` | "Sign in to save jobs": Sign in and Create an account open `rayume.com` in a tab. |
 
@@ -87,5 +87,5 @@ In the order they unblock each other:
 1. **Auth in the extension:** how it signs in and refreshes without racing the site's tabs. [`../todo/missing-doc-extension-auth.md`](../todo/missing-doc-extension-auth.md)
 2. **Saving and tailoring for real:** the buttons call `POST /job-postings` and `POST /resumes`, once those routes exist (the `/job-postings` and `/resumes` routes are next in [`../PROJECT.md`](../PROJECT.md#current-state)).
 3. **The chat:** asking for a change needs a route. [`../todo/missing-endpoint-resume-change-request.md`](../todo/missing-endpoint-resume-change-request.md)
-4. **A real PDF preview** in place of the PNG, like `/templates`' pdf.js viewer, once real PDFs come back.
+4. **The real PDF:** the thumbnail and the new tab show the tailored resume's signed `/files/{token}` URL instead of the landing page's sample, once real PDFs come back.
 5. **The Chrome Web Store** listing.
