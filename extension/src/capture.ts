@@ -8,7 +8,9 @@ export function capture(): Captured | null {
   const id = location.pathname.match(/\/jobs\/view\/(\d+)/)?.[1] ?? new URLSearchParams(location.search).get("currentJobId");
   if (!id || !/^\d+$/.test(id)) return null;
 
-  // LinkedIn changes its markup often: signed-in class names first, then the signed-out page's, then structure
+  // LinkedIn changes its markup often. The 2026 signed-in UI has scrambled class names, so it's found by structure:
+  // the "About the job" heading, its section's expandable-text-box, the pane's /jobs/view/<id> link and /company/ link.
+  // The older signed-in and signed-out class names follow as fallbacks.
   const first = (root: ParentNode, selectors: string[]) => {
     for (const s of selectors) {
       const el = root.querySelector<HTMLElement>(s);
@@ -17,24 +19,40 @@ export function capture(): Captured | null {
     return null;
   };
   const aboutHeading = [...document.querySelectorAll<HTMLElement>("h2, h3")].find((h) => /^(about the job|sobre a vaga)$/i.test(h.innerText.trim()));
+  const aboutSection = aboutHeading?.closest<HTMLElement>("[componentkey]") ?? null;
   const describe =
     first(document, ["#job-details", ".jobs-description__content", ".jobs-box__html-content", ".show-more-less-html__markup", ".description__text"]) ??
-    (aboutHeading?.parentElement as HTMLElement | null);
-  const titleEl = first(document, [".job-details-jobs-unified-top-card__job-title h1", ".job-details-jobs-unified-top-card__job-title", ".top-card-layout__title", "main h1", "h1"]);
-  if (!describe || !titleEl) return null;
+    (aboutSection && first(aboutSection, ["[data-testid='expandable-text-box']"])) ??
+    aboutSection;
+  if (!describe) return null;
 
-  // the pane that holds the job, for `html` and to look for the company and logo near the title
+  // the pane that holds the job, for `html` and to look for the title, company and logo
   const pane =
-    describe.closest<HTMLElement>(".jobs-search__job-details--container, .jobs-details, .job-view-layout, .decorated-job-posting__details, main") ?? document.body;
-  const companyEl = first(pane, [".job-details-jobs-unified-top-card__company-name", ".topcard__org-name-link", "a[href*='/company/']:not(:has(img))"]);
-  const placeEl = first(pane, [
-    ".job-details-jobs-unified-top-card__tertiary-description-container .tvm__text",
-    ".job-details-jobs-unified-top-card__primary-description-container .tvm__text",
-    ".topcard__flavor--bullet",
+    describe.closest<HTMLElement>("[data-testid='lazy-column'], .jobs-search__job-details--container, .jobs-details, .job-view-layout, .decorated-job-posting__details, main") ??
+    document.body;
+  const titleEl = first(pane, [
+    ".job-details-jobs-unified-top-card__job-title h1",
+    ".job-details-jobs-unified-top-card__job-title",
+    ".top-card-layout__title",
+    `a[href*='/jobs/view/${id}']`,
   ]);
+  const companyEl = first(pane, [".job-details-jobs-unified-top-card__company-name", ".topcard__org-name-link", "a[href*='/company/']"]);
   const logo = pane.querySelector<HTMLImageElement>(
     ".job-details-jobs-unified-top-card__container--two-pane img, .jobs-company img, .top-card-layout__entity-image, a[href*='/company/'] img",
   );
+  // The tab title is "Title | Company | LinkedIn" for the open job on both the job's page and search results; it comes
+  // first because the pane's /jobs/view/<id> links also wrap chips like "Full-time".
+  const tab = document.title.replace(/^\(\d+\)\s*/, "").split(" | ");
+  const [tabTitle, tabCompany] = tab.length >= 3 ? tab : [];
+  const title = tabTitle || titleEl?.innerText || "";
+  // place: the old UIs' metadata line, else the line under the title ("Greater São Paulo Area · Reposted 2 days ago · …")
+  const lines = pane.innerText.split("\n").map((l) => l.trim()).filter(Boolean);
+  const placeLine =
+    first(pane, [
+      ".job-details-jobs-unified-top-card__tertiary-description-container .tvm__text",
+      ".job-details-jobs-unified-top-card__primary-description-container .tvm__text",
+      ".topcard__flavor--bullet",
+    ])?.innerText ?? lines.find((l, i) => i > 0 && lines[i - 1] === title.trim() && l.includes("·"));
 
   // Hide, for one read, whatever the user can't see but innerText would still return: opacity 0, zero or 1px boxes,
   // off-screen boxes, tiny type, aria-hidden. innerText already drops display:none and visibility:hidden.
@@ -62,19 +80,19 @@ export function capture(): Captured | null {
   hidden.forEach((el) => el.removeAttribute("data-rayume-hidden"));
   style.remove();
 
-  const clean = (s: string | undefined) => (s ?? "").replace(/[​-‍⁠﻿­]/g, "").trim();
+  const clean = (s: string | undefined) => (s ?? "").replace(/[\u200B-\u200D\u2060\uFEFF\u00AD]/g, "").trim();
   const description = clean(read)
     .replace(/^(about the job|sobre a vaga)\s*/i, "")
     .replace(/\n{3,}/g, "\n\n")
     .slice(0, 20000); // the API's cap on job-postings.description
-  // signed-in pages put "São Paulo, Brazil · 2 weeks ago · 40 applicants" in one line: keep the place
-  const place = clean(placeEl?.innerText).split("·")[0].trim();
-  // the tab title is "Title | Company | LinkedIn" on a job's own page, a fallback for the company
-  const company = clean(companyEl?.innerText) || clean(document.title.split(" | ")[1]);
-  if (!description) return null;
+  // "São Paulo, Brazil · 2 weeks ago · 40 applicants": keep the place
+  const place = clean(placeLine).split("·")[0].trim();
+  // a company link can hold more lines ("Amazon\n37,902,760 followers"): keep the name
+  const company = clean(companyEl?.innerText.split("\n")[0]) || clean(tabCompany);
+  if (!description || !clean(title)) return null;
 
   return {
-    title: clean(titleEl.innerText),
+    title: clean(title),
     company,
     place,
     logo: logo?.src.startsWith("https://") ? logo.src : "",
