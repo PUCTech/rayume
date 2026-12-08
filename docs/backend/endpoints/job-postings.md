@@ -46,7 +46,7 @@ Used by both the web app and the extension. Runs the AI keyword extraction (sync
 
 - `201` JobPosting. Logs `job_posting.created` and `ai.call`.
 - `422`, `429` `rate_limited`.
-- `502` `{"detail": "keyword_extraction_failed"}`: the model failed, timed out (30 s) or returned output that doesn't fit the schema. Nothing is saved except the failed `ai.call` log row.
+- `502` `{"detail": "keyword_extraction_failed"}`: the model failed (after up to 3 retries on a 5xx), timed out (30 s per attempt) or returned output that doesn't fit the schema. Nothing is saved except the failed `ai.call` log row.
 
 Saving the same `url` twice creates two rows (no unique constraint in the schema).
 

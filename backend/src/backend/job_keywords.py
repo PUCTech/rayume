@@ -8,6 +8,7 @@ from google.genai import types
 from pydantic import TypeAdapter
 
 from .config import settings
+from .experience_refine import GEMINI_RETRY
 from .schemas import JobKeywords
 
 KEYWORDS = TypeAdapter(JobKeywords)
@@ -27,7 +28,7 @@ def extract_keywords(description: str) -> tuple[list[str], int | None, bool]:
         max_output_tokens=2048,
     )
     with genai.Client(
-        api_key=settings.gemini_api_key, http_options=types.HttpOptions(timeout=30_000),
+        api_key=settings.gemini_api_key, http_options=types.HttpOptions(timeout=30_000, retry_options=GEMINI_RETRY),
     ) as client:
         result = client.models.generate_content(
             model=settings.gemini_model, config=config,

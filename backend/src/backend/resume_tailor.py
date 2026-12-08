@@ -13,7 +13,7 @@ from google.genai import types
 from pydantic import BaseModel, Field
 
 from .config import settings
-from .experience_refine import remove_new_contacts
+from .experience_refine import GEMINI_RETRY, remove_new_contacts
 from .models import Experience, JobPosting, User
 from .schemas import ResumeContent
 
@@ -72,7 +72,7 @@ def tailor_resume(user: User, experiences: list[Experience], job: JobPosting | N
         max_output_tokens=8192,
     )
     with genai.Client(
-        api_key=settings.gemini_api_key, http_options=types.HttpOptions(timeout=60_000),
+        api_key=settings.gemini_api_key, http_options=types.HttpOptions(timeout=60_000, retry_options=GEMINI_RETRY),
     ) as client:
         result = client.models.generate_content(model=settings.gemini_model, config=config, contents=contents)
     if not result.text:
