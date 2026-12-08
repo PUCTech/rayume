@@ -1,6 +1,6 @@
 # Browser extension
 
-> Status: **draft**. The popup's look and flow are built in [`extension/`](../../extension/). It reads the job from the open LinkedIn tab; nothing calls the API yet, so saving and tailoring are still demo. Product context: feature 3, job tailoring, in [`../PROJECT.md`](../PROJECT.md). Open work: [`../todo/`](../todo/README.md) (the `extension` items).
+> Status: **draft**. Built in [`extension/`](../../extension/) and working end to end against the API: it reads the job from the open LinkedIn tab, saves it, tailors a resume with Gemini, shows the real PDF and changes it through the chat. Not published to the Chrome Web Store. Product context: feature 3, job tailoring, in [`../PROJECT.md`](../PROJECT.md). Open work: [`../todo/`](../todo/README.md) (the `extension` items).
 
 The extension is the fast way into tailoring: on a LinkedIn job, one click opens Rayume on that job, already filled in. No form to fill, no copy and paste. The web app's `/jobs` page keeps a manual path for jobs saved anywhere else.
 
@@ -17,37 +17,41 @@ flowchart LR
   R -->|Ask for a change| R
 ```
 
-| Screen | `?state=` | What it shows |
-|--------|-----------|---------------|
-| Job | `job` | What was picked up from the listing, in a white card: logo, title, company and place, the description (faded after a few lines, Show the full description expands it), Open on LinkedIn. Buttons: **Save for later** (secondary) and **Tailor my resume** (primary). |
-| Working | `working` | The job in one row, the resume blurred under a band of light moving down it, and the current step shimmering below (`tw-shimmer`), like a chatbot thinking: Reading the posting, Picking your strongest projects, Rewriting bullets for {company}, Compiling the PDF. |
-| Saved | `saved` | A success tick, "Saved to your jobs", **Open my jobs** and **Tailor it now**. |
-| Result | `result` | A thumbnail of the page, **Download PDF** and **Preview**. The thumbnail and Preview open the PDF in a new tab, since a popup can't grow past about 800×600 and a tab gets the browser's PDF viewer, then a chat: Rayume's note on what changed, and an "Ask for a change" box. Each change shows "Updating your resume" shimmering, then redraws the thumbnail from blurred to sharp. |
-| No job | `none` | "Open a job on LinkedIn", with a link to LinkedIn Jobs. |
-| Signed out | `signed-out` | "Sign in to save jobs": Sign in and Create an account open `rayume.com` in a tab. |
+| Screen | What it shows |
+|--------|---------------|
+| Job | What was picked up from the listing, in a white card: logo, title, company and place, the description (faded after a few lines, Show the full description expands it), Open on LinkedIn. Buttons: **Save for later** (secondary) and **Tailor my resume** (primary). |
+| Working | The job in one row, the resume blurred under a band of light moving down it, and the worker's real step shimmering below (`tw-shimmer`): Saving the job, Writing your resume, Compiling the PDF. Under it: you can close this, Rayume keeps going. |
+| Saved | A success tick, "Saved to your jobs", **Open my jobs** and **Tailor it now**. |
+| Result | Page 1 of the real PDF (pdf.js), **Download PDF** and **Preview**. The thumbnail and Preview open the PDF in a new tab, since a popup can't grow past about 800×600 and a tab gets the browser's PDF viewer. Then the chat: each message goes to `POST /resumes/{id}/changes`, "Updating your resume" and "Compiling the PDF" shimmer, the model's one-line reply lands in the chat and the thumbnail redraws from blurred to sharp. |
+| No job | "Open a job on LinkedIn", with a link to LinkedIn Jobs. |
+| Signed out | The job in one row, "Sign in to tailor this job": Sign in and Create an account open the site in a tab. |
 
-`?state=` only exists for designing in `npm run dev` (it shows a demo job); the real popup picks Job or No job from the tab. Signed out comes with auth.
+Errors show under the screen they happened on, in the user's words: offline, `429` (wait a moment), `502` (the AI didn't come through, try again), and `no_experiences` with a link to add experience. A step that was cut off (the browser closed mid-call, so its phase is older than 3 minutes) falls back a screen and offers a retry.
 
 ## Design
 
 It follows [`../design/README.md`](../design/README.md): paper, ink and one ultramarine, Geist Serif headings, every action a pill, `accent-deep` primary buttons, navy shadows. Specific to the popup:
 
-- **Size:** 400 px wide, and never past Chrome's 600 px popup height. The result screen is a fixed 548 px column where only the chat scrolls.
-- **No glass.** The popup is flat paper, and glass needs colour behind it.
-- **The real thing:** the working and result screens show a real compiled resume (today the landing page's `classic.png`), never grey bars.
+- **The auth pages' look** ([`frontend/app/(auth)/`](../../frontend/app/(auth)/)): a band with a manta photo on top, the wordmark and My jobs as `glass glass-dark` pills over it, then the screen on a paper sheet with a 28 px top radius that slides over the photo's bottom edge. The photo is `src/manta.jpg`, `frontend/public/auth/manta-signup.jpg` resized to 800 px (31 KB, so the zip stays small).
+- **Glass only over the photo**, where there's colour behind it. The sheet itself is flat paper. `glass` and `glass-dark` are copied into `src/styles.css` without the cursor glow and refraction filter.
+- **Size:** 400 px wide, and never past Chrome's 600 px popup height. The result screen is a fixed column where only the chat scrolls.
+- **The real thing:** the result shows page 1 of the tailored PDF. While it's being written, the working screen blurs the landing page's sample `classic.png`, never grey bars.
 - **Motion** answers the user: the scan and shimmer say Rayume is working, the blur-to-sharp says the page changed. With `prefers-reduced-motion` the scan is hidden and the shimmer holds still.
 - **Light only** for now; the site's dark mode is behind a developer flag.
-- The tokens are a copy of the light ones in `frontend/app/globals.css` (in `extension/src/styles.css`): change both together. The manta mark, the demo logo and the resume are imported from `frontend/`, not copied.
+- The tokens are a copy of the light ones in `frontend/app/globals.css` (in `extension/src/styles.css`): change both together. The manta mark and the sample resume are imported from `frontend/`, not copied.
 
 ## How it's built
 
-Vite, React 19, TypeScript and Tailwind 4, Manifest V3. `npm run build` type-checks and writes `dist/`, which is what the browser loads.
+Vite, React 19, TypeScript and Tailwind 4, Manifest V3. `npm run build` type-checks and writes `dist/`, which is what the browser loads. It talks to `https://api.rayume.com` and links to `https://rayume.com`; `VITE_API_URL` and `VITE_SITE_URL` point a build elsewhere, and the manifest's host permission follows `VITE_API_URL` (a plugin in `vite.config.ts`), so a release never asks for localhost.
 
 | File | Role |
 |------|------|
-| `public/manifest.json` | MV3 manifest: the popup, the icons, and `activeTab` + `scripting` for the capture |
+| `public/manifest.json` | MV3 manifest: the popup, the worker, the icons; `activeTab` + `scripting` for the capture, `storage` for the state, and the API as the one host permission |
 | `popup.html`, `src/main.tsx` | The popup page |
-| `src/popup.tsx` | Every screen; runs the capture on open, keeps the demo job for `?state=` and the timers |
+| `src/popup.tsx` | Every screen. Runs the capture on open, reads the job's state from `chrome.storage.local` and sends commands to the worker. Never calls the API |
+| `src/background.ts` | The service worker: sign-in and refresh, every API call, the job's state (see [The worker and its state](#the-worker-and-its-state)) |
+| `src/state.ts` | The state's types, the commands, the API and site URLs |
+| `src/thumb.tsx` | Page 1 of a PDF on a canvas, with `pdfjs-dist` (its worker bundled: MV3 runs no remote code) |
 | `src/capture.ts` | `capture()`, run inside the LinkedIn tab: the job, or `null` for No job (see [Reading LinkedIn](#reading-linkedin)) |
 | `src/styles.css` | Tailwind, `tw-shimmer`, the tokens, Geist from the npm package (bundled, no font CDN), the `scan` animation |
 | `public/icons/` | 16 to 128 px PNGs made from `frontend/app/icon.svg` (MV3 icons can't be SVG) |
@@ -61,14 +65,32 @@ Opening the popup runs `capture()` in the active tab with `chrome.scripting.exec
 - **Which pages:** `https://www.linkedin.com/jobs/*` with a job id, from `/jobs/view/<id>` or `?currentJobId=<id>` (search, collections). The saved `url` is rebuilt as `https://www.linkedin.com/jobs/view/<id>/`, without tracking parameters.
 - **Selectors:** LinkedIn's 2026 signed-in UI (search results and a job's own page) has scrambled class names and no `h1`, so it's read by structure: the description is the `data-testid="expandable-text-box"` in the section (`[componentkey]`) under the "About the job" / "Sobre a vaga" `h2`. The pane is the `data-testid="lazy-column"` around it. The company and logo come from the pane's first `/company/` link, and the place from the line under the title. The title comes from the tab title (`Title | Company | LinkedIn`), because the pane's `/jobs/view/<id>` links also wrap chips like "Full-time". The older signed-in and signed-out class names stay as fallbacks. No title or description means No job, never a half-filled card. That includes a job pane that hasn't loaded yet: open the popup again once it has.
 - **Description:** the description element's `innerText`, read once with everything the user can't see hidden: `display:none`, `visibility:hidden`, opacity 0, boxes of 1 px or less, off-screen boxes, type under 6 px, `aria-hidden`, and buttons ("See more"). Zero-width characters are stripped and it's capped at 20,000 characters. Text coloured like its background still gets through, and the job card is where the user sees it.
-- **`html`:** the job pane's raw `outerHTML`, captured too (for now it's only logged to the popup's console as `[rayume] captured`). It includes the hidden parts, so it must never go to the AI: send the `description`.
+- **`html`:** the job pane's raw `outerHTML`, captured too, and only logged to the popup's console as `[rayume] captured`: the popup drops it before storing or sending anything. It includes the hidden parts, so it must never go to the AI: the API gets the `description`.
 - **Checked** on live signed-in LinkedIn (December 2026: search results with a job open, and `/jobs/view/<id>`), and against fixtures with hidden payloads, zero-width text, a page with no job and a class-free page. CI doesn't check live LinkedIn: when it changes its markup, load `dist/` unpacked, open a job and compare the card with the page.
+
+## Signing in
+
+The extension has no login form: it uses the session the user has on the site.
+
+- **The cookie.** The site's sign-in sets the `refresh_token` cookie on the API's domain (`HttpOnly`, `SameSite=Lax`, `Path=/auth`). The worker calls `POST /auth/refresh` with `credentials: "include"`, and Chrome sends that cookie because the extension holds a host permission for the API (checked in a real build against a local API). The same permission exempts the worker's calls from CORS, so `CORS_ORIGINS` doesn't list the extension.
+- **The access token** lives in `chrome.storage.session`: in memory, shared across the worker's restarts, gone when the browser closes. A token with under 30 seconds left is refreshed first; a `401` drops it and retries once.
+- **The race with the site.** Refreshes inside the extension queue behind a Web Lock. The site's tabs hold their own lock, which the extension can't take (locks are per origin), so a site tab and the extension can still send the same cookie at the same moment. The API's grace window covers that: a just-rotated cookie still gets an access token for 10 seconds while its family is live ([`auth.md`](../backend/endpoints/auth.md#post-authrefresh)).
+- **Signed out** (the refresh answers `401`): the Signed out screen opens the site's login in a tab. After signing in there, the next popup open just works.
+
+## The worker and its state
+
+The popup closes on every click outside it, and a Gemini call takes 10 to 30 seconds, so the popup does no work itself. It sends commands (`save`, `tailor`, `change`, `pdf`) to the service worker, which calls the API and writes the job's progress to `chrome.storage.local` under `job:<linkedin id>`: the job, its `phase` (`idle`, `saving`, `saved`, `tailoring`, `ready`, `changing`), the current step, the last error, the posting and resume ids, the version and the chat. The popup reads that entry and listens for changes, so it can close and reopen at any point and pick up where things are.
+
+- **Tailor:** `POST /job-postings` (skipped when the job was already saved) → `POST /resumes` with `template: "classic"` and the posting → `POST` then `GET /resumes/{id}/renders/pdf?version=n` every 1.5 s until `ok`.
+- **Change:** `POST /resumes/{id}/changes` with the message ([`resumes.md`](../backend/endpoints/resumes.md#post-resumespublic_idchanges)), then the same render poll. The reply joins the chat.
+- **The PDF** comes from a signed `/files/{token}` URL that lasts 5 minutes, so the popup asks the worker for a fresh one for the thumbnail, each Preview and each Download. Download fetches it into a blob URL with a file name.
+- **Staying alive.** Chrome stops an idle worker after 30 seconds, so during a call it calls an extension API every 20 seconds. If the browser closes mid-call, the phase stays behind; the popup treats a phase older than 3 minutes as cut off.
 
 ## Contracts it must follow
 
-- **Saving a job:** `POST /job-postings`, the route the web app uses ([`job-postings.md`](../backend/endpoints/job-postings.md)), with `title`, `company`, `url` and `description`.
-- **Tailoring:** `POST /resumes` with `job_posting_id` ([`resumes.md`](../backend/endpoints/resumes.md)), then the PDF from `POST` / `GET /resumes/{id}/renders/pdf` and its signed `/files/{token}` URL ([`renders.md`](../backend/endpoints/renders.md)). The chat has no route yet.
-- **Auth:** the refresh cookie on `Path=/auth`, sent with `credentials: "include"` (host permission for the API), and one refresh at a time per browser ([`auth.md`](../backend/endpoints/auth.md)).
+- **Saving a job:** `POST /job-postings`, the route the web app uses ([`job-postings.md`](../backend/endpoints/job-postings.md)), with `title`, `company` (or "Unknown company" when the page gave none), `url` and `description`.
+- **Tailoring and changes:** `POST /resumes` with `job_posting_id` and `POST /resumes/{id}/changes` ([`resumes.md`](../backend/endpoints/resumes.md)), then the PDF from `POST` / `GET /resumes/{id}/renders/pdf` and its signed `/files/{token}` URL ([`renders.md`](../backend/endpoints/renders.md)).
+- **Auth:** see [Signing in](#signing-in).
 - **Capture only what the user sees:** the job container's `innerText`, hidden elements skipped, zero-width characters stripped, and everything captured shown before saving ([`../security/README.md`](../security/README.md#2-prompt-injection), defence 5). The job card is that review.
 - **The logo stays in the browser.** The popup shows LinkedIn's logo image; the API never stores or fetches it (no fetching of user URLs).
 
@@ -80,12 +102,16 @@ Opening the popup runs `capture()` in the active tab with `chrome.scripting.exec
 - **Release:** a GitHub Release, not a package, since people install it and no code pulls it. Bump `version` in `public/manifest.json`, merge, then push a tag `extension-v<version>`. The job fails if the tag and the manifest disagree, otherwise it builds and attaches `rayume-extension-<version>.zip` (with `manifest.json` at its root) and install steps. Only that job can write to the repo.
 - Testers install the zip with **Load unpacked** in `chrome://extensions`. Real users will need the Chrome Web Store (same zip, Google's review, a one-time developer fee).
 
+## Trying it locally
+
+1. Run the API (`backend/README.md`) and the site (`npm run dev` in `frontend/`), and sign in on `localhost:3000`.
+2. Build against them: `VITE_API_URL=http://localhost:8000 VITE_SITE_URL=http://localhost:3000 npm run build`, then **Load unpacked** `extension/dist`. Cookies ignore the port, so the site's sign-in on `localhost` is the extension's too.
+3. Tailoring needs the render pipeline for the PDF (`docker compose --profile app --profile render`, x86-64 only). On Apple silicon the LaTeX sandbox can't start; the rest works, and the PDF stays queued.
+
 ## Not built
 
 In the order they unblock each other:
 
-1. **Auth in the extension:** how it signs in and refreshes without racing the site's tabs. [`../todo/missing-doc-extension-auth.md`](../todo/missing-doc-extension-auth.md)
-2. **Saving and tailoring for real:** the buttons call `POST /job-postings` and `POST /resumes`, once those routes exist (the `/job-postings` and `/resumes` routes are next in [`../PROJECT.md`](../PROJECT.md#current-state)).
-3. **The chat:** asking for a change needs a route. [`../todo/missing-endpoint-resume-change-request.md`](../todo/missing-endpoint-resume-change-request.md)
-4. **The real PDF:** the thumbnail and the new tab show the tailored resume's signed `/files/{token}` URL instead of the landing page's sample, once real PDFs come back.
-5. **The Chrome Web Store** listing.
+1. **The Chrome Web Store** listing. Before it: a fixed extension id (`key` in the manifest) if anything ever needs to recognise it.
+2. **Opening the resume on the site:** a link from the result to `/resumes/{id}` in the editor, once the editor reads the API.
+3. **Choosing the template:** tailoring always uses `classic`.

@@ -57,4 +57,3 @@ Only when the code might be what's wrong: A) change the doc ... B) change the co
 | [`missing-endpoint-tailoring-proposals.md`](missing-endpoint-tailoring-proposals.md) | `missing-endpoint` | Building `POST /resumes` with `job_posting_id` |
 | Decide how an empty `experience_ids` list behaves on [resume creation](../backend/endpoints/resumes.md) | `missing-doc` | Building `POST /resumes` |
 | [`missing-doc-design-new-pages.md`](missing-doc-design-new-pages.md) | `missing-doc` | Nothing; new pages copy from existing ones meanwhile |
-| [`missing-doc-extension-auth.md`](missing-doc-extension-auth.md) | `missing-doc` | The extension calling any private route |

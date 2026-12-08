@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "geist": "^1.9.2",
+    "pdfjs-dist": "^6.4.299",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "tw-shimmer": "^0.4.14"
@@ -15,6 +16,7 @@
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
     "@types/chrome": "^0.3.10",
+    "@types/node": "^24.19.4",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^6.3.1",
