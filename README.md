@@ -1,4 +1,4 @@
-<img width="1200" height="400" alt="Rayume turns rough notes like 'made a discord bot for my uni' into a clean resume line: 'Built a Discord bot used by 2,000+ students'." src="docs/assets/banner.gif" />
+<img width="1200" height="400" alt="Rough notes like 'made an app with the bandejão menu, ~2k students use it' turn into a real Rayume resume, written line by line." src="docs/assets/banner.gif" />
 
 # Rayume
 
