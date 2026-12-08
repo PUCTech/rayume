@@ -1,7 +1,7 @@
 [project]
 name = "backend"
 version = "0.1.0"
-description = "Add your description here"
+description = "Rayume API: auth, resumes, AI tailoring and LaTeX renders"
 readme = "README.md"
 authors = [
     { name = "raulkolaric", email = "raul.kolaric@gmail.com" }

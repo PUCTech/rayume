@@ -1,0 +1,13 @@
+$kind: http-request
+description: Copies version 1's `content` and template into a new version. No body. The versions in between stay in the history. 404.
+url: "{{baseUrl}}/resumes/{{newResumePublicId}}/versions/1/restore"
+method: POST
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 201', () => pm.response.to.have.status(201));
+      const resume = pm.response.json();
+      pm.test('a new version on top', () => pm.expect(resume.version).to.eql(Number(pm.environment.get('newResumeVersion')) + 1));
+      pm.test("version 1's template", () => pm.expect(resume.template).to.eql('classic'));
+      if (pm.response.code === 201) pm.environment.set('newResumeVersion', resume.version);
+order: 8000

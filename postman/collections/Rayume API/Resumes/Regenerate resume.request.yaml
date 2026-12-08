@@ -1,0 +1,16 @@
+$kind: http-request
+description: |-
+  A new AI version from the current Master Resume and the linked job posting (if it still exists), with the current template. The body is optional: `{"experience_ids": [...]}` works as on Create.
+
+  400 `no_experiences`. 404 `resume_not_found` or `experience_not_found`. 429 `rate_limited`. 502 `tailor_failed`: nothing is saved.
+url: "{{baseUrl}}/resumes/{{newResumePublicId}}/regenerate"
+method: POST
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 201', () => pm.response.to.have.status(201));
+      const resume = pm.response.json();
+      pm.test('a new version on top', () => pm.expect(resume.version).to.eql(Number(pm.environment.get('newResumeVersion')) + 1));
+      pm.test('still tailored to the posting', () => pm.expect(resume.job_posting_id).to.eql(pm.environment.get('jobPostingPublicId')));
+      if (pm.response.code === 201) pm.environment.set('newResumeVersion', resume.version);
+order: 9000

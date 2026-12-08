@@ -36,4 +36,8 @@ values:
     value: ''
   - key: experienceOrder
     value: '[]'
+  - key: newResumePublicId
+    value: ''
+  - key: newResumeVersion
+    value: '1'
 color: 0

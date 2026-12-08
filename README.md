@@ -1,55 +1,88 @@
-## Rayume
-<img width="1200" height="400" alt="v0Artboard 6 copy@2x (2)" src="https://github.com/user-attachments/assets/f4e4519a-f396-4f0e-a03c-02e58d3fa346" />
+<img width="1200" height="400" alt="Rough notes like 'made an app with the bandejão menu, ~2k students use it' turn into a real Rayume resume, written line by line." src="docs/assets/banner.gif" />
 
-### Qual o problema que vocês querem resolver?
+# Rayume
 
-A dificuldade de estudantes e profissionais da área de tecnologia em apresentar suas experiências, projetos e competências em currículos claros e profissionais. Além disso, habilidades interpessoais (soft skills), como comunicação, colaboração e liderança, podem ficar pouco evidentes quando o currículo se limita a listar conhecimentos técnicos.
+**Tell it what you did. Get a resume that reads like it matters.**
 
-### Qual a solução de vocês?
+Rayume writes resumes for tech students and early-career developers. You describe your projects and jobs the way you'd tell a friend. AI rewrites them into strong resume lines, tailors them to the job you want, and sets them in a clean, professional layout you can download as a PDF.
 
-O Rayume utilizará inteligência artificial para criar currículos organizados e alinhados ao objetivo profissional do usuário. Gerados em LaTeX, os documentos terão formatação profissional e personalizável, valorizando tanto as competências técnicas (hard skills) quanto as habilidades interpessoais (soft skills), com base em experiências e projetos.
+Try it at [rayume.com](https://rayume.com).
 
-A plataforma também contará com uma galeria de templates com busca e pré-visualização, exibindo os modelos já preenchidos com os dados do usuário para facilitar a comparação e a escolha.
+## Why we built it
 
-### Que outras soluções existem e por que a de vocês é melhor ou diferente?
+Most students have done more than their resume shows. The Discord bot half the campus uses, the hackathon you helped run, the group project you quietly carried. It all ends up as "Python, React, teamwork" on a page that looks like everyone else's.
 
-As soluções atuais forçam o profissional de tecnologia a escolher entre praticidade e qualidade técnica. Ferramentas visuais como Canva e Word dificultam a leitura por sistemas de triagem (ATS) e exigem redação manual; plataformas em LaTeX como o Overleaf entregam qualidade impecável, mas exigem conhecimento de código e não ajudam no conteúdo; e IAs genéricas (ChatGPT) criam textos despadronizados que ainda precisam ser formatados do zero.
+Today you pick one of three bad options:
 
-O Rayume se diferencia por unir a qualidade tipográfica do LaTeX (sem necessidade de programar) a uma IA especializada na área de TI, capaz de extrair tanto hard skills quanto soft skills a partir de projetos reais. Além disso, nossa pré-visualização dinâmica aplica os dados do próprio usuário em toda a galeria de templates simultaneamente, eliminando o retrabalho na hora de testar e comparar diferentes formatos.
+- **Word or Canva.** Easy, but you write everything yourself, and the fancy layouts often confuse the software companies use to screen applicants.
+- **Overleaf.** Beautiful output, as long as you're happy to learn LaTeX first.
+- **ChatGPT.** Fast, but generic, and you still have to format it all yourself.
 
-### Qual o escopo da solução de vocês?
+Rayume puts the three together. You bring the facts, AI does the writing, and a real typesetting engine handles the layout. You never touch any code.
 
-Para garantir uma entrega focada e de alta qualidade, o escopo inicial (MVP) do Rayume está delimitado da seguinte forma:
+## How it works
 
-- O que está dentro do escopo: Plataforma web responsiva e extensão de navegador complementar; cadastro e estruturação de perfil técnico (Currículo Mestre); módulo de IA generativa parametrizado para redação e adaptação de currículos de TI (foco em hard e soft skills); galeria com busca e pré-visualização dinâmica preenchida com os dados do usuário; e compilação transparente em LaTeX com exportação em PDF pronto para filtros ATS.
-- Limites do escopo (O que o Rayume não é no momento): A plataforma não atuará como portal de vagas, rede social profissional ou sistema de recrutamento para empresas. O foco é 100% voltado ao candidato e à excelência na construção, personalização e apresentação do seu currículo.
+1. **Write your Master Resume.** Add everything you've done, in your own words. AI turns it into resume bullets and pulls out your skills, including soft skills like leadership that usually get lost.
+2. **Pick a job.** Paste a job description, or save it straight from LinkedIn with our browser extension. Rayume builds a version of your resume aimed at that job.
+3. **Pick a look.** Browse the template gallery. Every template shows your own resume, not lorem ipsum.
+4. **Download the PDF.** It's clean and easy for screening software to read.
 
-### Quais as features?
+Your facts stay yours: names, dates, employers and links always come from what you entered, never from the AI.
 
-- Autenticação ágil para devs: Login integrado via GitHub, Google e e-mail.
-- Currículo Mestre (Master Resume) assistido por IA: Cadastro centralizado de experiências, formação e projetos, onde a IA auxilia a extrair e redigir tanto hard skills quanto soft skills.
-- Personalização inteligente por vaga (via Extensão e Web): Funcionalidade que captura a descrição da vaga aberta no navegador e gera uma versão do currículo adaptada especificamente para aquela oportunidade a partir do Currículo Mestre do usuário.
-- Galeria de templates LaTeX com Live Preview: Sistema de busca e visualização dinâmica dos modelos já renderizados com as informações reais do candidato.
-- Exportação em PDF (Padrão ATS): Compilação transparente do código LaTeX em segundo plano, gerando um PDF limpo, padronizado e otimizado para sistemas de triagem.
+## Words you'll see around here
 
-### Como vocês vão incorporar IA via API na solução?
+| Term | What it means |
+|------|---------------|
+| **ATS** | Applicant Tracking System. The software that reads and filters resumes before a person sees them. Fancy layouts with columns and graphics often confuse it, so Rayume's templates keep things readable. |
+| **LaTeX** | The typesetting system scientists and engineers use for papers. It produces sharp, consistent documents but is written like code. Rayume writes the LaTeX for you. |
+| **Master Resume** | Your full record: every job, project and skill. Each tailored resume is built from it. |
+| **Tailoring** | Rewriting and reordering your resume for one specific job, so the most relevant work comes first and uses the job's own terms. |
+| **Template** | A layout for the resume. The content stays the same; only the design changes. |
+| **Structured output** | We ask the AI to answer in a fixed format (JSON) instead of free text, so its answers can be checked before anything is saved. |
+| **Render** | Turning the LaTeX into a PDF. This happens on our server, inside a locked-down sandbox. |
+| **Sandbox** | An isolated box with no internet and no secrets. If someone tried to sneak harmful commands into a resume, they'd hit a wall there. |
+| **JWT** | JSON Web Token. A short-lived signed pass that proves you're signed in. We built our own sign-in system instead of using a library. |
+| **Browser extension** | A small add-on for your browser that grabs the job you're looking at on LinkedIn, so you don't have to copy and paste it. |
 
-A integração com LLMs via API (utilizando saídas estruturadas / Structured Outputs) atuará em três frentes principais:
+## Where it stands
 
-- Refinamento de experiências e extração de Hard e Soft Skills: Ao cadastrar um projeto ou experiência bruta, a IA processa o relato do usuário para reescrevê-lo com foco em impacto e resultados, evidenciando competências técnicas e interpessoais (liderança, comunicação, resolução de problemas) que costumam passar despercebidas.
-- Currículo personalizado por vaga (Tailoring): A partir dos atributos e keywords de uma vaga específica (capturados via extensão ou inseridos na plataforma), a IA cruza os requisitos com o "Currículo Mestre" da pessoa, selecionando os projetos mais relevantes e ajustando o resumo e os termos técnicos para maximizar a aderência à vaga.
-- Mapeamento automático para múltiplos templates LaTeX: Como diferentes templates possuem seções e limites de espaço distintos, a IA adapta e sintetiza as informações do usuário em estruturas padronizadas (JSON), permitindo que o motor do sistema preencha e compile diferentes layouts de LaTeX automaticamente sem quebrar a formatação.
+This is a university project at PUCTech, built over about two months by **Raul Kolaric, Lorenzo Cunha and Thierry Nadjarian**. Sign-in, the API, the template gallery and PDF rendering run in production. The signed-in pages (the resume editor, the jobs notebook) still run on demo data while we connect them to the API. The original course proposal, in Portuguese, is in [`docs/legacy.md`](docs/legacy.md).
 
-### O que pode ou vai ficar para o futuro?
+On purpose, Rayume is not a job board, a recruiting tool or an auto-apply bot. It does one thing: help you show what you've done.
 
-- ATS interno (Resume Scoring): Sistema para pontuar e ranquear a compatibilidade do currículo frente a uma vaga antes do envio.
-- Modelo SaaS e precificação: Planos de assinatura para cobrir o custo de processamento de usuários com alto volume de candidaturas (heavy job hunting).
-- Scraper e alertas de vagas (Job Alerts): Monitoramento e coleta ativa de oportunidades alinhadas ao perfil técnico do usuário.
-- Aplicação automática em vagas (Auto-apply): Preenchimento automatizado de formulários de candidatura em plataformas de recrutamento.
-- Classificador preditivo de sucesso: Modelo analítico (teórico) treinado com base no histórico de currículos que converteram em entrevistas reais para otimizar futuras gerações.
+---
 
-### Como vocês garantem que vão entregar esse projeto dentro de 2 meses?
+## For developers
 
-Escolhemos esse tema pela alta escalabilidade e pela clara lacuna de mercado (market gap), já que faltam ferramentas eficientes voltadas à jornada de candidatura (job hunting) em tecnologia. Embora seja um desafio técnico relevante, garantimos a entrega, por meio de divisão de tarefas, comunicação assíncrona, seguimento rígido ao cronograma estipulado pelos docs. 
+| Folder | What it is |
+|--------|------------|
+| `frontend/` | The web app: Next.js 16, React 19, Tailwind 4 |
+| `backend/` | The API: Python, FastAPI, PostgreSQL, Gemini for the AI |
+| `latex-worker/` | The sandboxed LaTeX compiler (Tectonic in bubblewrap, seccomp and AppArmor) |
+| `extension/` | The browser extension: Vite, React, Manifest V3 |
+| `postman/` | Requests for every API route, plus the local setup guide |
+| `docs/` | Architecture, API, database, design system and security, written down |
 
-#### - Raul Kolaric, Lorenzo Cunha, Thierry Nadjarian.
+### Quick start
+
+You need [uv](https://docs.astral.sh/uv/), Node 24 and Docker (Docker Desktop or Colima).
+
+```bash
+docker compose up -d --wait                       # Postgres on :5432
+
+cd backend
+cp .env.example .env
+uv sync
+uv run alembic upgrade head                       # create the tables
+uv run python -m backend.seed                     # templates and a demo resume
+uv run fastapi dev src/backend/main.py            # API on :8000, docs at /docs
+
+cd ../frontend                                    # in a second terminal
+cp .env.example .env.local
+npm ci
+npm run dev                                       # app on :3000
+```
+
+Tests: `cd backend && uv run pytest -q` and `cd frontend && npm test`.
+
+The full guide (ports, Postman, the render dispatcher, troubleshooting) is [`postman/documents/Local Docs.md`](postman/documents/Local%20Docs.md). Start with [`docs/PROJECT.md`](docs/PROJECT.md) for the scope and stack.

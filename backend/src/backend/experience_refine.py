@@ -1,12 +1,12 @@
 """Structured Gemini call that turns what the user typed about one experience into ExperienceData."""
 
+import re
 from html import escape
 
 from google import genai
 from google.genai import types
 
 from .config import settings
-from .job_keywords import CONTACT
 from .models import ExperienceType
 from .schemas import ExperienceData
 
@@ -18,6 +18,15 @@ INSTRUCTION = (
     "bullets: at most 8, each under 300 characters, starting with a verb, keeping the text's results. "
     "hard_skills and soft_skills: at most 30 each, each under 40 characters. "
     "Write in the language of the text."
+)
+
+# Narrower than job_keywords.CONTACT: free text has "Node.js/Express", "2019-2023" and "1.500.000".
+# A link needs a scheme or www.; a phone needs a leading +, an (area code) or 10+ digits split only by spaces or hyphens.
+# shortcut: a bare "evil.com" or a local 8-9 digit number gets through; tighten if one shows up in a real output.
+CONTACT = re.compile(
+    r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+|\bwww\.\S+|(?:\b[a-z][a-z0-9+.-]*://|\bmailto:|\btel:)\S+"
+    r"|\+\d(?:[\s().-]*\d){7,}|\(\d{2,3}\)[\s-]*\d(?:[\s.-]*\d){6,}|\b\d(?:[\s-]?\d){9,}\b",
+    re.I,
 )
 
 
@@ -48,21 +57,29 @@ def refine_experience(kind: ExperienceType, raw_text: str) -> tuple[dict, int | 
     return clean.model_dump(mode="json"), tokens, stripped
 
 
+def remove_new_contacts(text: str, source: str) -> tuple[str, bool]:
+    """text without the URLs, emails and phone numbers missing from source, and whether any were removed."""
+    removed = False
+
+    def drop(match) -> str:
+        nonlocal removed
+        if match[0] in source:
+            return match[0]
+        removed = True
+        return ""
+
+    return " ".join(CONTACT.sub(drop, text).split()), removed
+
+
 def strip_new_contacts(data: ExperienceData, raw_text: str) -> tuple[ExperienceData, bool]:
     """Remove URLs, emails and phone numbers the model wrote that aren't in the user's own text (security doc, 2.2)."""
     removed = False
 
     def clean(text: str) -> str:
         nonlocal removed
-
-        def drop(match) -> str:
-            nonlocal removed
-            if match[0] in raw_text:
-                return match[0]
-            removed = True
-            return ""
-
-        return " ".join(CONTACT.sub(drop, text).split())
+        text, dropped = remove_new_contacts(text, raw_text)
+        removed = removed or dropped
+        return text
 
     fields = data.model_dump()
     for name in ("title", "organization", "location"):

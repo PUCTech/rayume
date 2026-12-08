@@ -17,7 +17,7 @@ One file per resource:
 
 `GET /health` (already built) returns `200 {"ok": true}` and needs no auth. `GET /` redirects (`307`) to the Swagger docs at `/docs`, so `https://api.rayume.com` opens them; it's left out of the OpenAPI spec.
 
-Built so far: `GET /health`, `GET /templates`, `GET /templates/{slug}`, the bearer check, every route in [`auth.md`](auth.md) (email, GitHub and Google, account linking), `GET/PATCH/DELETE /me`, `GET /users/{username}`, every route in [`job-postings.md`](job-postings.md), `PUT /me/picture` (validation only, `501` until storage), `POST` and `GET /resumes/{public_id}/renders/{kind}`, `GET /files/{token}`, and the render dispatcher (its own process; see [`renders.md`](renders.md)). `/resumes` itself (create, read, versions) isn't built yet, so the demo resume comes from `python -m backend.seed`.
+Built so far: `GET /health`, `GET /templates`, `GET /templates/{slug}`, the bearer check, every route in [`auth.md`](auth.md) (email, GitHub and Google, account linking), `GET/PATCH/DELETE /me`, `GET /users/{username}`, every route in [`experiences.md`](experiences.md), [`job-postings.md`](job-postings.md) and [`resumes.md`](resumes.md), `PUT /me/picture` (validation only, `501` until storage), `POST` and `GET /resumes/{public_id}/renders/{kind}`, `GET /files/{token}`, and the render dispatcher (its own process; see [`renders.md`](renders.md)). `python -m backend.seed` gives the demo user an experience, a resume and three jobs for Postman.
 
 ## Route map
 
@@ -71,28 +71,28 @@ flowchart LR
 | 🟡 | PUT | `/me/picture` | bearer | Upload profile picture |
 | ✅ | DELETE | `/me` | bearer | Disable own account |
 | ✅ | GET | `/users/{username}` | - | Public profile |
-|  | GET | `/experiences` | bearer | List Master Resume entries |
-|  | POST | `/experiences` | bearer | Create entry (AI refines it) |
-|  | GET | `/experiences/{public_id}` | bearer | One entry |
-|  | PATCH | `/experiences/{public_id}` | bearer | Edit entry |
-|  | POST | `/experiences/{public_id}/refine` | bearer | Re-run AI on `raw_text` |
-|  | DELETE | `/experiences/{public_id}` | bearer | Delete entry |
-|  | PUT | `/experiences/order` | bearer | Reorder entries |
+| ✅ | GET | `/experiences` | bearer | List Master Resume entries |
+| ✅ | POST | `/experiences` | bearer | Create entry (from fields, or AI structures `raw_text`) |
+| ✅ | GET | `/experiences/{public_id}` | bearer | One entry |
+| ✅ | PATCH | `/experiences/{public_id}` | bearer | Edit entry |
+| ✅ | POST | `/experiences/{public_id}/refine` | bearer | Re-run AI on `raw_text` |
+| ✅ | DELETE | `/experiences/{public_id}` | bearer | Delete entry |
+| ✅ | PUT | `/experiences/order` | bearer | Reorder entries |
 | ✅ | GET | `/job-postings` | bearer | List saved jobs |
 | ✅ | POST | `/job-postings` | bearer | Save job (AI extracts keywords) |
 | ✅ | GET | `/job-postings/{public_id}` | bearer | One job |
 | ✅ | PATCH | `/job-postings/{public_id}` | bearer | Edit job, mark it applied |
 | ✅ | DELETE | `/job-postings/{public_id}` | bearer | Delete job |
-|  | GET | `/resumes` | bearer | List resumes (current versions) |
-|  | POST | `/resumes` | bearer | Generate a resume (AI) |
-|  | GET | `/resumes/{public_id}` | bearer | Current version |
-|  | PATCH | `/resumes/{public_id}` | bearer | Rename |
-|  | DELETE | `/resumes/{public_id}` | bearer | Delete resume and all versions |
-|  | GET | `/resumes/{public_id}/versions` | bearer | Version history |
-|  | POST | `/resumes/{public_id}/versions` | bearer | Save an edit or template switch |
-|  | GET | `/resumes/{public_id}/versions/{n}` | bearer | One old version |
-|  | POST | `/resumes/{public_id}/versions/{n}/restore` | bearer | Copy an old version on top |
-|  | POST | `/resumes/{public_id}/regenerate` | bearer | New AI version from the current Master Resume |
+| ✅ | GET | `/resumes` | bearer | List resumes (current versions) |
+| ✅ | POST | `/resumes` | bearer | Generate a resume (AI) |
+| ✅ | GET | `/resumes/{public_id}` | bearer | Current version |
+| ✅ | PATCH | `/resumes/{public_id}` | bearer | Rename |
+| ✅ | DELETE | `/resumes/{public_id}` | bearer | Delete resume and all versions |
+| ✅ | GET | `/resumes/{public_id}/versions` | bearer | Version history |
+| ✅ | POST | `/resumes/{public_id}/versions` | bearer | Save an edit or template switch |
+| ✅ | GET | `/resumes/{public_id}/versions/{n}` | bearer | One old version |
+| ✅ | POST | `/resumes/{public_id}/versions/{n}/restore` | bearer | Copy an old version on top |
+| ✅ | POST | `/resumes/{public_id}/regenerate` | bearer | New AI version from the current Master Resume |
 | ✅ | POST | `/resumes/{public_id}/renders/{kind}` | bearer | Queue a PDF or preview |
 | ✅ | GET | `/resumes/{public_id}/renders/{kind}` | bearer | Render status and signed URL |
 | ✅ | GET | `/files/{token}` | signed token | The PDF behind a signed render URL (404 for anything wrong with the token) |

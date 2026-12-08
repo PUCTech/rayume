@@ -89,20 +89,81 @@ class ResumeEntry(ExperienceData):
 
 
 class ResumeProfile(BaseModel):
-    name: str
-    profession: str | None = None
-    summary: str | None = None
-    email: str
-    phone: str | None = None
-    address: str | None = None
-    links: list[Link] = []
+    """The caps match PATCH /me: a client-saved version (POST /versions) can't hold more than the profile can."""
+
+    name: str = Field(min_length=1, max_length=100)
+    profession: str | None = Field(None, max_length=100)
+    summary: str | None = Field(None, max_length=2000)
+    email: str = Field(max_length=254)
+    phone: str | None = Field(None, max_length=30)
+    address: str | None = Field(None, max_length=200)
+    links: list[Link] = Field([], max_length=10)
 
 
 class ResumeContent(BaseModel):
     """resumes.content: a full snapshot, so rendering never reads users or experiences."""
 
     profile: ResumeProfile
-    entries: list[ResumeEntry]
+    entries: list[ResumeEntry] = Field(max_length=50)
+
+
+Title = Annotated[str, Field(min_length=1, max_length=200)]
+ExperienceIds = Annotated[list[str], Field(min_length=1, max_length=50)]
+
+
+class ResumeCreate(BaseModel):
+    """POST /resumes: version 1, written by the AI from the Master Resume (tailored when job_posting_id is set)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    title: Title
+    template: str  # slug
+    job_posting_id: str | None = None
+    experience_ids: ExperienceIds | None = None  # null: the AI picks from all of them
+
+
+class ResumeRegenerate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    experience_ids: ExperienceIds | None = None
+
+
+class ResumeRename(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: Title
+
+
+class ResumeVersionCreate(BaseModel):
+    """POST /resumes/{public_id}/versions: a user edit and/or a template switch. Sending neither is a 400 in the route."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    base_version: int = Field(ge=1)
+    content: ResumeContent | None = None
+    template: str | None = None
+
+
+class ResumeListItem(BaseModel):
+    """A resume's current version without content. template is the slug, job_posting_id the posting's public id."""
+
+    public_id: str
+    version: int
+    title: str
+    template: str
+    job_posting_id: str | None
+    created_at: datetime  # when this version was made
+    updated_at: datetime
+
+
+class ResumeOut(ResumeListItem):
+    content: ResumeContent
+
+
+class VersionSummary(BaseModel):
+    version: int
+    template: str
+    created_at: datetime
 
 
 class TemplateOut(BaseModel):

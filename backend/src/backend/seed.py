@@ -1,4 +1,4 @@
-"""Loads the frontend's template gallery and one fake demo user with a resume and saved jobs. Safe to re-run.
+"""Loads the frontend's template gallery and one fake demo user with an experience, a resume and saved jobs. Safe to re-run.
 
 Run from backend/: uv run python -m backend.seed
 Add --demo-token to print an access token for the demo user (no password exists for it).
@@ -13,7 +13,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from .db import engine
-from .models import ExperienceType, JobPosting, Resume, Template, User
+from .models import Experience, ExperienceType, JobPosting, Resume, Template, User
 from .schemas import ResumeContent
 from .security import create_access_token, hash_password
 
@@ -88,6 +88,11 @@ def seed_demo(db: Session) -> None:
         template = db.scalar(select(Template).where(Template.slug == "classic"))
         db.add(Resume(public_id=DEMO_RESUME_PUBLIC_ID, version=1, user_id=user.id, template_id=template.id,
                       title="Demo resume", content=DEMO_CONTENT.model_dump(mode="json")))
+    # one Master Resume entry, so Postman's Create resume and Regenerate have something to write from
+    if db.scalar(select(Experience.id).where(Experience.user_id == user.id, Experience.deleted_at.is_(None))) is None:
+        entry = DEMO_CONTENT.entries[0]
+        db.add(Experience(user_id=user.id, type=entry.type, raw_text="", position=0,
+                          data=entry.model_dump(mode="json", exclude={"type"})))
     # recreates any job a Postman Delete removed; edited ones stay as they are
     existing = set(db.scalars(select(JobPosting.public_id).where(JobPosting.user_id == user.id)))
     for public_id, title, company, url, description, keywords in DEMO_JOBS:
@@ -135,7 +140,7 @@ def main():
     with Session(engine) as db, db.begin():
         db.execute(stmt, rows)
         seed_demo(db)
-    print(f"seeded {len(rows)} templates and the demo user with one resume and {len(DEMO_JOBS)} jobs")
+    print(f"seeded {len(rows)} templates and the demo user with one experience, one resume and {len(DEMO_JOBS)} jobs")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,25 @@
+$kind: http-request
+description: |-
+  Saves a user edit (`content`, a full ResumeContent) and/or a template switch (`template`) as a new version. No AI call. This one switches to the `modern` template and keeps the content.
+
+  `base_version` is the version the client edited from: 409 `version_conflict` when another save got in first (reload, don't overwrite). 400 `nothing_to_save` without `content` or `template`. 404 `resume_not_found` or `template_not_found`. 422 invalid `content`.
+url: "{{baseUrl}}/resumes/{{newResumePublicId}}/versions"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "base_version": {{newResumeVersion}},
+      "template": "modern"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 201', () => pm.response.to.have.status(201));
+      const resume = pm.response.json();
+      pm.test('one version up', () => pm.expect(resume.version).to.eql(Number(pm.environment.get('newResumeVersion')) + 1));
+      pm.test('template switched', () => pm.expect(resume.template).to.eql('modern'));
+      if (pm.response.code === 201) pm.environment.set('newResumeVersion', resume.version);
+order: 5000

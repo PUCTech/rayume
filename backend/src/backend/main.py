@@ -3,7 +3,7 @@ from fastapi.responses import RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
-from .routers import templates, auth, renders, files, users, job_postings, experiences
+from .routers import templates, auth, renders, resumes, files, users, job_postings, experiences
 
 app = FastAPI(
     title="Rayume API",
@@ -19,6 +19,7 @@ app = FastAPI(
         {"name": "Users", "description": "The signed-in account (`/me`) and public profiles."},
         {"name": "Experiences", "description": "The Master Resume entries, structured by Gemini from what the user typed."},
         {"name": "Job postings", "description": "Saved and applied jobs, with keywords extracted by Gemini."},
+        {"name": "Resumes", "description": "Resumes written and tailored by Gemini, and their immutable versions."},
         {"name": "Templates", "description": "The public template gallery. No auth."},
         {"name": "Renders", "description": "Queued PDF and preview compiles, and the signed URLs to download them."},
         {"name": "Health", "description": "Liveness."},
@@ -42,6 +43,7 @@ app.include_router(templates.router)
 
 app.include_router(auth.router)
 
+app.include_router(resumes.router)
 app.include_router(renders.router)
 
 app.include_router(files.router)

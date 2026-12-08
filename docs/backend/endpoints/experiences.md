@@ -78,7 +78,7 @@ At least one of `data` and `raw_text` is required. Without `raw_text` the entry 
 - `201` Experience. `position` = end of the list. Logs `ai.call` only when the AI ran.
 - `422` validation, including neither `data` nor `raw_text` (`data_or_raw_text_required`). `429` `rate_limited` (AI only): 10 AI calls a minute per user, shared with `/refine` and `/job-postings`.
 - `502` `refine_failed`: the AI failed or returned data past the caps; nothing is saved, the client can retry.
-- URLs, emails and phone numbers the model writes that aren't in `raw_text` are removed (security doc, 2.2); the `ai.call` log flags it as `contacts_removed`.
+- URLs, emails and phone numbers the model writes that aren't in `raw_text` are removed (security doc, 2.2). Free text needs a narrower match than keywords, so `Node.js/Express`, `2019-2023` and `R$ 1.500.000` survive: a link needs a scheme or `www.`, a phone a leading `+`, an `(area code)` or 10+ digits. A bare `evil.com` or a local 8-9 digit number gets through; the `ai.call` log flags it as `contacts_removed`.
 
 ### GET /experiences/{public_id}
 

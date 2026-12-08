@@ -71,6 +71,9 @@ jobs:
       - name: Lint
         run: npm run lint -- --cache --cache-strategy content --cache-location .next/cache/eslint/
 
+      - name: Test
+        run: npm test
+
       # also type-checks the whole app
       - name: Build
         run: npm run build
