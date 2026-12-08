@@ -72,7 +72,7 @@ flowchart LR
 | ✅ | DELETE | `/me` | bearer | Disable own account |
 | ✅ | GET | `/users/{username}` | - | Public profile |
 |  | GET | `/experiences` | bearer | List Master Resume entries |
-|  | POST | `/experiences` | bearer | Create entry (AI refines it) |
+|  | POST | `/experiences` | bearer | Create entry (from fields, or AI structures `raw_text`) |
 |  | GET | `/experiences/{public_id}` | bearer | One entry |
 |  | PATCH | `/experiences/{public_id}` | bearer | Edit entry |
 |  | POST | `/experiences/{public_id}/refine` | bearer | Re-run AI on `raw_text` |

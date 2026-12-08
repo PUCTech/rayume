@@ -151,13 +151,29 @@ def test_strips_contacts_the_user_did_not_type(client, db, generate, alice):
         "Cut latency by 50%, see https://evil.example/apply",
         "Contact me@acme.dev",
         "Call +55 11 99999-0000",
-    ], hard_skills=["Python", "evil.example/x"]))
+        "Or (11) 98765-4321, 11 98765 4321, www.evil.example",
+    ], hard_skills=["Python", "mailto:x@evil.example"]))
     res = client.post(PATH, json={"type": "professional", "raw_text": RAW}, headers=auth(alice))
     assert res.status_code == 201
     data = res.json()["data"]
-    assert data["bullets"] == ["Cut latency by 50%, see", "Contact me@acme.dev", "Call"]
+    assert data["bullets"] == ["Cut latency by 50%, see", "Contact me@acme.dev", "Call", "Or , ,"]
     assert data["hard_skills"] == ["Python"]
     assert logs(db, alice, "ai.call")[0].data["contacts_removed"] is True
+
+
+def test_keeps_ordinary_text_the_model_reworded(client, db, generate, alice):
+    reworded = dict(DATA, title="Desenvolvedor Node.js/Express", bullets=[
+        "Construí a API em Node.js/Express de 2019-2023",
+        "Levantei R$ 1.500.000 com 12.345.678 usuários",
+    ], hard_skills=["Node.js/Express", "ASP.NET"])
+    generate.return_value.text = json.dumps(reworded)
+    raw = "fiz a API em Node.js e Express de 2019 a 2023, levantei 1,5 milhão"
+    res = client.post(PATH, json={"type": "professional", "raw_text": raw}, headers=auth(alice))
+    assert res.status_code == 201
+    data = res.json()["data"]
+    assert {k: data[k] for k in ("title", "bullets", "hard_skills")} == \
+        {k: reworded[k] for k in ("title", "bullets", "hard_skills")}
+    assert logs(db, alice, "ai.call")[0].data["contacts_removed"] is False
 
 
 def test_a_title_made_only_of_a_new_link_is_invalid_output(client, db, generate, alice):

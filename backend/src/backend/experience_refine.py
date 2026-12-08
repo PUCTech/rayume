@@ -1,12 +1,12 @@
 """Structured Gemini call that turns what the user typed about one experience into ExperienceData."""
 
+import re
 from html import escape
 
 from google import genai
 from google.genai import types
 
 from .config import settings
-from .job_keywords import CONTACT
 from .models import ExperienceType
 from .schemas import ExperienceData
 
@@ -18,6 +18,15 @@ INSTRUCTION = (
     "bullets: at most 8, each under 300 characters, starting with a verb, keeping the text's results. "
     "hard_skills and soft_skills: at most 30 each, each under 40 characters. "
     "Write in the language of the text."
+)
+
+# Narrower than job_keywords.CONTACT: free text has "Node.js/Express", "2019-2023" and "1.500.000".
+# A link needs a scheme or www.; a phone needs a leading +, an (area code) or 10+ digits split only by spaces or hyphens.
+# shortcut: a bare "evil.com" or a local 8-9 digit number gets through; tighten if one shows up in a real output.
+CONTACT = re.compile(
+    r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+|\bwww\.\S+|(?:\b[a-z][a-z0-9+.-]*://|\bmailto:|\btel:)\S+"
+    r"|\+\d(?:[\s().-]*\d){7,}|\(\d{2,3}\)[\s-]*\d(?:[\s.-]*\d){6,}|\b\d(?:[\s-]?\d){9,}\b",
+    re.I,
 )
 
 
