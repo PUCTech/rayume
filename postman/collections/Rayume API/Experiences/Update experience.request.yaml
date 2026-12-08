@@ -1,0 +1,28 @@
+$kind: http-request
+description: |-
+  Manual edit: send only the fields to change (`type`, `raw_text`, `data`). `data` replaces the whole object and follows the same caps as the AI's output (422 past them). Never calls the AI; Refine does.
+url: "{{baseUrl}}/experiences/{{experiencePublicId}}"
+method: PATCH
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "data": {
+        "title": "Backend Developer Intern",
+        "organization": "Example Corp",
+        "start": "2024-03",
+        "end": null,
+        "location": "Remote",
+        "bullets": ["Cut payments API p95 latency by <b>50%</b> by tuning PostgreSQL queries"],
+        "hard_skills": ["Python", "FastAPI", "PostgreSQL", "pytest"],
+        "soft_skills": []
+      }
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 200', () => pm.response.to.have.status(200));
+      pm.test('saves the change', () => pm.expect(pm.response.json().data.title).to.eql('Backend Developer Intern'));
+order: 4000

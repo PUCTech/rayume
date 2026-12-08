@@ -64,6 +64,7 @@ erDiagram
     text raw_text
     jsonb data
     int position
+    timestamptz deleted_at
     timestamptz created_at
     timestamptz updated_at
   }
@@ -208,8 +209,9 @@ The Master Resume owner. One row per person.
 ### experiences
 Every entry of the Master Resume: jobs, education, projects, certifications, volunteering.
 - `raw_text` is what the user typed, kept as is.
-- `data` is the AI's **structured output**, validated by a Pydantic schema in the backend (title, organization, start/end, location, bullets, hard_skills, soft_skills). Templates render from `data`, never from `raw_text`.
+- `data` is the **structured entry**: the fields the user filled in, or the AI's output from `raw_text`, validated by a Pydantic schema in the backend (title, organization, start/end, location, bullets, hard_skills, soft_skills). Templates render from `data`, never from `raw_text`.
 - `position` sets the order within a user's list.
+- **`deleted_at` (soft delete)**: null means live. `DELETE /experiences/{public_id}` sets it to `now()`; the row stays, and every route filters it out (lists, reorders and new positions count only live entries, and the deleted one answers 404). Like `users.disabled_at`, a timestamp so we know when. Nothing purges these rows yet, and no route restores one.
 - Experiences are always the live, editable state. Their history lives in the resume snapshots (`resumes.content`), not here.
 
 ### job_postings

@@ -3,7 +3,7 @@
 from datetime import date, datetime
 from typing import Annotated, Literal, TypedDict
 
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl, EmailStr, field_validator, with_config
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, EmailStr, field_validator, model_validator, with_config
 
 from .models import ExperienceType, RenderKind, RenderStatus
 
@@ -31,6 +31,57 @@ class ExperienceData(BaseModel):
     bullets: list[Annotated[str, Field(min_length=1, max_length=300)]] = Field([], max_length=8)
     hard_skills: Skills = []
     soft_skills: Skills = []
+
+
+RawText = Annotated[str, Field(min_length=1, max_length=5000)]
+
+
+class ExperienceCreate(BaseModel):
+    """POST /experiences: the fields filled in (data, saved as is, no AI), or what the user typed (raw_text, which
+    the AI turns into data). With both, data is saved and raw_text kept for a later /refine."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    type: ExperienceType
+    raw_text: RawText | None = None
+    data: ExperienceData | None = None
+
+    @model_validator(mode="after")
+    def data_or_raw_text(self) -> "ExperienceCreate":
+        if self.data is None and self.raw_text is None:
+            raise ValueError("data_or_raw_text_required")
+        return self
+
+
+@with_config(ConfigDict(extra="forbid"))
+class ExperienceUpdate(TypedDict, total=False):
+    """PATCH /experiences/{public_id}: only the keys sent change. No field accepts null; data is a full replacement."""
+
+    type: ExperienceType
+    raw_text: RawText
+    data: ExperienceData
+
+
+class ExperienceOut(BaseModel):
+    """One Master Resume entry. Never the uuid or user_id."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    public_id: str
+    type: ExperienceType
+    raw_text: str
+    data: ExperienceData
+    position: int
+    created_at: datetime
+    updated_at: datetime
+
+
+class ExperienceOrder(BaseModel):
+    """PUT /experiences/order: every public_id of the user's experiences, once each, in the new order."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ids: list[str]
 
 
 class ResumeEntry(ExperienceData):

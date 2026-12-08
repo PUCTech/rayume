@@ -96,6 +96,8 @@ class Experience(Timestamps, Base):
     raw_text: Mapped[str]
     data: Mapped[dict] = mapped_column(JSONB)
     position: Mapped[int]
+    # Soft delete, like users.disabled_at: null means live. A deleted entry stays as a row but no route serves it.
+    deleted_at: Mapped[datetime | None]
 
 
 class JobPosting(Timestamps, Base):

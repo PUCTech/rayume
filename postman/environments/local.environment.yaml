@@ -32,4 +32,8 @@ values:
     value: github
   - key: jobPostingPublicId
     value: demojob00001
+  - key: experiencePublicId
+    value: ''
+  - key: experienceOrder
+    value: '[]'
 color: 0
