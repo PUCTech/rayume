@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     jwt_secret: str = Field(min_length=32)
     access_token_ttl_seconds: int = 900 # 15 minutes
     refresh_token_ttl_days: int = 30
+    refresh_reuse_grace_seconds: int = 10  # a rotated refresh token still works this long (two clients racing)
     # signing algorithm; the decoder only accepts this one, never the token's own `alg`
     jwt_algorithm: Literal["HS256", "HS384", "HS512"] = "HS256"
     # `iss` claim: who issued the token

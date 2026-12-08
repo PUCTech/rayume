@@ -177,8 +177,9 @@ def refresh(
         error_response.delete_cookie("refresh_token", path="/auth")
         return error_response
 
-    remaining_seconds = int((expires_at - datetime.now(timezone.utc)).total_seconds())
-    set_refresh_cookie(http_response, new_refresh_token, max(0, remaining_seconds))
+    if new_refresh_token is not None:  # None inside the grace window: the browser already holds the newer cookie
+        remaining_seconds = int((expires_at - datetime.now(timezone.utc)).total_seconds())
+        set_refresh_cookie(http_response, new_refresh_token, max(0, remaining_seconds))
     return token_response
 
 def rotate_refresh_token(token: str, db: Session):
@@ -201,7 +202,24 @@ def rotate_refresh_token(token: str, db: Session):
     if user is None or user.disabled_at is not None:
         raise HTTPException(status_code=401, detail="invalid_credentials")
 
+    token_response = TokenResponse(
+        access_token=create_access_token(user.public_id),
+        token_type="bearer",
+        expires_in=settings.access_token_ttl_seconds,
+        user=UserOut.model_validate(user),
+    )
+
     if stored_token.revoked_at is not None:
+        # Two clients sharing the cookie (a site tab and the extension) can refresh at the same moment: the slower one
+        # sends the token the faster one just rotated. Inside the grace window, while the family still has a live
+        # token (so not after logout or a detected reuse), answer with an access token and leave the cookie alone.
+        revoked_at = stored_token.revoked_at.replace(tzinfo=stored_token.revoked_at.tzinfo or timezone.utc)
+        if now - revoked_at <= timedelta(seconds=settings.refresh_reuse_grace_seconds) and db.scalar(
+            select(RefreshToken.id).where(RefreshToken.family_id == stored_token.family_id,
+                                          RefreshToken.revoked_at.is_(None)).limit(1)
+        ):
+            db.commit()
+            return token_response, None, expires_at
         revoke_token_family(db, stored_token.family_id, now)
         db.add(
             Log(
@@ -225,13 +243,6 @@ def rotate_refresh_token(token: str, db: Session):
             token_hash=new_token_hash,
             expires_at=stored_token.expires_at,
         )
-    )
-
-    token_response = TokenResponse(
-        access_token=create_access_token(user.public_id),
-        token_type="bearer",
-        expires_in=settings.access_token_ttl_seconds,
-        user=UserOut.model_validate(user),
     )
 
     db.commit()

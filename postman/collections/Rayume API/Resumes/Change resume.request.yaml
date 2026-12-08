@@ -1,0 +1,24 @@
+$kind: http-request
+description: |-
+  A change asked for in words: one AI call on the current version, under the same rules as tailoring (facts copied from the database, no new links or contacts), saved as a new version. `reply` is the model's one line for the chat. The message is never logged.
+
+  404 `resume_not_found`. 400 `no_experiences`. 422 an empty message or one over 500 characters. 429 `rate_limited`. 502 `tailor_failed`: nothing is saved.
+url: "{{baseUrl}}/resumes/{{newResumePublicId}}/changes"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "message": "Make the summary two lines"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 201', () => pm.response.to.have.status(201));
+      const resume = pm.response.json();
+      pm.test('a new version on top', () => pm.expect(resume.version).to.eql(Number(pm.environment.get('newResumeVersion')) + 1));
+      pm.test('a reply for the chat', () => pm.expect(resume.reply).to.be.a('string').and.not.empty);
+      if (pm.response.code === 201) pm.environment.set('newResumeVersion', resume.version);
+order: 9500

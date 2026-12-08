@@ -11,7 +11,7 @@ In-house JWT, as specified in [`../../database/README.md#auth-in-house-jwt`](../
 
 What this asks of clients and of the deploy:
 
-- **One refresh at a time per browser.** A refresh sent with a cookie that was already rotated looks like reuse and revokes the whole family, which signs the user out on every device. Two tabs refreshing at the same moment would do exactly that. The frontend (`frontend/lib/auth.ts`) shares one in-flight refresh per tab and queues tabs behind a Web Lock (`navigator.locks`, name `rayume:refresh`), so the next tab sends the rotated cookie. Any other client (the extension) must do the same.
+- **One refresh at a time per browser.** A refresh sent with a cookie that was already rotated looks like reuse and revokes the whole family, which signs the user out on every device. The frontend (`frontend/lib/auth.ts`) shares one in-flight refresh per tab and queues tabs behind a Web Lock (`navigator.locks`, name `rayume:refresh`), so the next tab sends the rotated cookie. The extension can't take the site's lock (locks are per origin), so the API also accepts a just-rotated cookie for `refresh_reuse_grace_seconds` (10) while its family is live (see `POST /auth/refresh`). Past that window a reuse still revokes the family.
 - **The API and the frontend must be same-site** (e.g. `rayume.app` and `api.rayume.app`; `localhost:3000` and `localhost:8000` count as same-site). A `SameSite=Lax` cookie isn't sent on a cross-site `fetch`, so a Vercel domain calling a Fly domain would never refresh. The same goes for the `oauth_state` cookie that `GET /auth/{provider}` and `POST /auth/{provider}/link` set.
 
 `TokenResponse`, returned by register, login, refresh and used by the OAuth flow:
@@ -92,7 +92,8 @@ No body. Reads the `refresh_token` cookie.
 Responses:
 - `200` `TokenResponse` + rotated refresh cookie. The new row keeps the family's `expires_at`.
 - `401` `{"detail": "invalid_credentials"}` for a cookie that is missing, unknown, expired, or whose user is missing or disabled. Clears the cookie.
-- `401` same body, cookie already revoked (and not expired, user active): **reuse detected**, the whole family is revoked and `auth.refresh_reuse_detected` is logged. Clears the cookie.
+- `200` `TokenResponse` **without** a new cookie: the cookie was rotated less than `refresh_reuse_grace_seconds` (10) ago and its family still has a live token. That's two clients sharing the cookie and refreshing at the same moment (a site tab and the extension). The browser already holds the newer cookie, so nothing is set or cleared.
+- `401` same body, cookie already revoked past that window, or after logout or a detected reuse (the family has no live token left): **reuse detected**, the whole family is revoked and `auth.refresh_reuse_detected` is logged. Clears the cookie.
 
 ### POST /auth/logout
 

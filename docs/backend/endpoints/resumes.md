@@ -162,4 +162,17 @@ Runs the AI again from the **current** Master Resume and the linked job posting 
 - `201` Resume (new version). Logs `ai.call` and `resume.version_created`.
 - `404` `resume_not_found` or `experience_not_found`. `400` `no_experiences`. `422`, `429` `rate_limited`, `502` `tailor_failed` (nothing saved). The same AI call and rules as create.
 
+### POST /resumes/{public_id}/changes
+
+A change asked for in words, like "make the summary shorter" or "lead with the Python project": one AI call on the **current** version, saved as a new one. The extension's chat and (later) the editor's use it.
+
+| Body field | Type | Rules |
+|------------|------|-------|
+| `message` | string | required, 1 to 500 |
+
+The same call and rules as create (`resume_tailor.py`, [security doc, 2](../../security/README.md#2-prompt-injection)), plus two delimited inputs: `<current_resume>` (the current summary and entries, each entry with its experience's `public_id` when its title, organization and start match one) and `<change_request>` (the message). The model keeps what the request doesn't touch and may add an entry only from the Master Resume. The facts are copied from the database again, so an edit the user made by hand to an entry's title, organization or dates goes back to the Master Resume's. The message is the user's wish, never a source of facts.
+
+- `201` Resume plus `reply`: the model's one line for the chat ("Shortened your summary to two lines."), with new links, emails and phone numbers removed like the rest. Logs `ai.call` and `resume.version_created`, never the message.
+- `404` `resume_not_found`. `400` `no_experiences`. `422` validation. `429` `rate_limited`. `502` `tailor_failed` (nothing saved).
+
 Every route answers `401` `invalid_token` without a valid access token.

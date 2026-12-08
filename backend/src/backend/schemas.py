@@ -128,6 +128,14 @@ class ResumeRegenerate(BaseModel):
     experience_ids: ExperienceIds | None = None
 
 
+class ResumeChange(BaseModel):
+    """POST /resumes/{public_id}/changes: a change in the user's words."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    message: str = Field(min_length=1, max_length=500)
+
+
 class ResumeRename(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -158,6 +166,10 @@ class ResumeListItem(BaseModel):
 
 class ResumeOut(ResumeListItem):
     content: ResumeContent
+
+
+class ResumeChangeOut(ResumeOut):
+    reply: str  # the model's one line for the chat
 
 
 class VersionSummary(BaseModel):
