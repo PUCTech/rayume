@@ -1,0 +1,10 @@
+$kind: http-request
+description: One version, current or old, with `content`. Version 1 here. 404 when it doesn't exist; 422 for a version below 1.
+url: "{{baseUrl}}/resumes/{{newResumePublicId}}/versions/1"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 200', () => pm.response.to.have.status(200));
+      pm.test('version 1', () => pm.expect(pm.response.json().version).to.eql(1));
+order: 7000

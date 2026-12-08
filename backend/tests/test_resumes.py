@@ -1,0 +1,387 @@
+"""/resumes and their versions: success and every documented error, against Postgres (rolled back per test)."""
+
+import json
+import secrets
+from unittest.mock import MagicMock
+
+import pytest
+from sqlalchemy import func, select
+
+from backend import resume_tailor
+from backend.config import settings
+from backend.models import Experience, ExperienceType, JobPosting, Log, Resume, ResumeRender, Template
+from backend.routers import experiences
+from test_renders import auth, client, db, make_user, new_slug
+
+DATA = {
+    "title": "Backend Developer", "organization": "Acme", "start": "2024-03", "end": None,
+    "location": "Remote", "bullets": ["Built the payments API"], "hard_skills": ["Python"], "soft_skills": [],
+}
+
+
+@pytest.fixture
+def world(db):
+    alice, bob = make_user(db), make_user(db)
+    alice.phone, alice.links = "+55 11 99999-0000", [{"label": "GitHub", "url": "https://github.com/zz"}]
+    classic = Template(slug=new_slug(), name="Zz classic", tags=[], tex_source="% a")
+    modern = Template(slug=new_slug(), name="Zz modern", tags=[], tex_source="% b")
+    db.add_all([classic, modern])
+    db.flush()
+    first = make_experience(db, alice, 0, title="Backend Developer")
+    second = make_experience(db, alice, 1, title="Data Intern", type=ExperienceType.project)
+    job = JobPosting(user_id=alice.id, title="Backend Intern", company="Example", description="Python and FastAPI",
+                     keywords=["Python"])
+    db.add(job)
+    db.flush()
+    return dict(alice=alice, bob=bob, classic=classic, modern=modern, first=first, second=second, job=job)
+
+
+def make_experience(db, user, position, title, type=ExperienceType.professional):
+    experience = Experience(user_id=user.id, type=type, raw_text="raw", position=position, data=dict(DATA, title=title))
+    db.add(experience)
+    db.flush()
+    return experience
+
+
+def make_resume(db, user, template, version=1, title="Zz resume", public_id=None, job=None):
+    resume = Resume(public_id=public_id or secrets.token_urlsafe(9), version=version, user_id=user.id,
+                    template_id=template.id, title=title, job_posting_id=job.id if job else None,
+                    content={"profile": {"name": f"v{version}", "email": "zz@example.com", "links": []},
+                             "entries": []})
+    db.add(resume)
+    db.flush()
+    return resume
+
+
+@pytest.fixture
+def generate(monkeypatch, world):
+    """Gemini picks the second entry, then the first, with rewritten bullets."""
+    client_factory = MagicMock()
+    call = client_factory.return_value.__enter__.return_value.models.generate_content
+    call.return_value.text = json.dumps({"summary": "Backend developer. Mail evil@example.com", "entries": [
+        {"experience_id": world["second"].public_id, "bullets": ["Shipped ETL jobs, see https://evil.example"]},
+        {"experience_id": world["first"].public_id, "bullets": []},
+    ]})
+    call.return_value.usage_metadata.total_token_count = 99
+    monkeypatch.setattr(resume_tailor.genai, "Client", client_factory)
+    return call
+
+
+def logs(db, user, event):
+    return db.scalars(select(Log).where(Log.user_id == user.id, Log.event == event)).all()
+
+
+def versions(db, public_id):
+    return db.scalar(select(func.count()).select_from(Resume).where(Resume.public_id == public_id))
+
+
+def create(client, world, **body):
+    return client.post("/resumes", json={"title": "Acme application", "template": world["classic"].slug, **body},
+                       headers=auth(world["alice"]))
+
+
+# --- POST /resumes -----------------------------------------------------------------
+
+def test_create_copies_facts_from_the_db_and_text_from_the_ai(client, db, world, generate):
+    res = create(client, world, job_posting_id=world["job"].public_id)
+    assert res.status_code == 201
+    body = res.json()
+    assert body["version"] == 1 and body["title"] == "Acme application"
+    assert body["template"] == world["classic"].slug and body["job_posting_id"] == world["job"].public_id
+    alice = world["alice"]
+    profile = body["content"]["profile"]
+    assert profile["name"] == alice.name and profile["email"] == alice.email and profile["phone"] == alice.phone
+    assert profile["links"] == alice.links
+    # contacts the user never wrote are stripped from model text
+    assert profile["summary"] == "Backend developer. Mail"
+    project, job = body["content"]["entries"]
+    assert project == dict(DATA, title="Data Intern", type="project", bullets=["Shipped ETL jobs, see"])
+    assert job["bullets"] == DATA["bullets"]  # no bullets back keeps the master's
+    contents = generate.call_args.kwargs["contents"]
+    assert "<job_posting>" in contents and "<master_resume>" in contents
+    [audit] = logs(db, alice, "ai.call")
+    assert audit.data["success"] and audit.data["contacts_removed"] and audit.data["tokens"] == 99
+    [created] = logs(db, alice, "resume.version_created")
+    assert created.data == {"version": 1} and audit.entity_id == created.entity_id
+
+
+def test_create_without_a_job_posting(client, world, generate):
+    res = create(client, world)
+    assert res.status_code == 201 and res.json()["job_posting_id"] is None
+    assert "<job_posting>" not in generate.call_args.kwargs["contents"]
+
+
+def test_create_offers_only_the_experience_ids_sent(client, world, generate):
+    generate.return_value.text = json.dumps({"entries": [{"experience_id": world["first"].public_id, "bullets": []}]})
+    res = create(client, world, experience_ids=[world["first"].public_id])
+    assert res.status_code == 201
+    contents = generate.call_args.kwargs["contents"]
+    assert world["first"].public_id in contents and world["second"].public_id not in contents
+
+
+@pytest.mark.parametrize("field", ["template", "job_posting_id", "experience_ids"])
+def test_create_unknown_or_foreign_reference_is_404(client, db, world, generate, field):
+    bob = world["bob"]
+    foreign = {
+        "template": "zz-missing",
+        "job_posting_id": JobPosting(user_id=bob.id, title="t", company="c", description="d", keywords=[]),
+        "experience_ids": make_experience(db, bob, 0, "Bob's"),
+    }[field]
+    if isinstance(foreign, JobPosting):
+        db.add(foreign)
+        db.flush()
+    value = foreign if isinstance(foreign, str) else foreign.public_id
+    res = create(client, world, **{field: [value] if field == "experience_ids" else value})
+    assert res.status_code == 404
+    assert res.json()["detail"] == {"template": "template_not_found", "job_posting_id": "job_posting_not_found",
+                                    "experience_ids": "experience_not_found"}[field]
+    generate.assert_not_called()
+
+
+def test_create_without_experiences_is_400(client, db, world, generate):
+    for e in (world["first"], world["second"]):
+        db.delete(e)
+    db.flush()
+    res = create(client, world)
+    assert res.status_code == 400 and res.json()["detail"] == "no_experiences"
+    generate.assert_not_called()
+
+
+@pytest.mark.parametrize("body", [
+    {"title": ""}, {"title": "x" * 201}, {"template": None}, {"experience_ids": []}, {"version": 2},
+])
+def test_create_rejects_invalid_body(client, world, generate, body):
+    assert create(client, world, **body).status_code == 422
+    generate.assert_not_called()
+
+
+@pytest.mark.parametrize("output", [
+    "not json",
+    json.dumps({"entries": []}),
+    json.dumps({"entries": [{"experience_id": "zzunknown001", "bullets": []}]}),
+    "repeat",
+])
+def test_create_bad_ai_output_is_502_and_saves_nothing(client, db, world, generate, output):
+    if output == "repeat":
+        entry = {"experience_id": world["first"].public_id, "bullets": []}
+        output = json.dumps({"entries": [entry, entry]})
+    generate.return_value.text = output
+    res = create(client, world)
+    assert res.status_code == 502 and res.json()["detail"] == "tailor_failed"
+    assert db.scalar(select(func.count()).select_from(Resume).where(Resume.user_id == world["alice"].id)) == 0
+    [audit] = logs(db, world["alice"], "ai.call")
+    assert audit.data["success"] is False
+
+
+def test_create_rate_limited(client, world, generate, monkeypatch):
+    monkeypatch.setattr(settings, "rate_limits_enabled", True)
+    monkeypatch.setattr(experiences, "AI_CALLS_PER_MINUTE", 0)
+    res = create(client, world)
+    assert res.status_code == 429 and res.json()["detail"] == "rate_limited"
+    generate.assert_not_called()
+
+
+# --- reads ---------------------------------------------------------------------
+
+def test_list_returns_current_versions_without_content(client, db, world):
+    alice, classic = world["alice"], world["classic"]
+    old = make_resume(db, alice, classic, title="Old")
+    tailored = make_resume(db, alice, classic, job=world["job"])
+    make_resume(db, alice, world["modern"], version=2, public_id=tailored.public_id, job=world["job"])
+    make_resume(db, world["bob"], classic)
+    res = client.get("/resumes", headers=auth(alice))
+    assert res.status_code == 200
+    rows = res.json()
+    assert {(r["public_id"], r["version"]) for r in rows} == {(old.public_id, 1), (tailored.public_id, 2)}
+    assert all("content" not in r for r in rows)
+    filtered = client.get("/resumes", params={"job_posting_id": world["job"].public_id}, headers=auth(alice)).json()
+    assert [r["public_id"] for r in filtered] == [tailored.public_id]
+    assert filtered[0]["template"] == world["modern"].slug
+
+
+def test_get_current_version_and_old_ones(client, db, world):
+    alice = world["alice"]
+    resume = make_resume(db, alice, world["classic"])
+    make_resume(db, alice, world["modern"], version=2, public_id=resume.public_id)
+    current = client.get(f"/resumes/{resume.public_id}", headers=auth(alice)).json()
+    assert current["version"] == 2 and current["content"]["profile"]["name"] == "v2"
+    first = client.get(f"/resumes/{resume.public_id}/versions/1", headers=auth(alice)).json()
+    assert first["version"] == 1 and first["template"] == world["classic"].slug
+    history = client.get(f"/resumes/{resume.public_id}/versions", headers=auth(alice)).json()
+    assert [(v["version"], v["template"]) for v in history] == [(2, world["modern"].slug), (1, world["classic"].slug)]
+
+
+@pytest.mark.parametrize("path", ["", "/versions", "/versions/1", "/versions/9"])
+def test_someone_elses_or_missing_resume_is_404(client, db, world, path):
+    resume = make_resume(db, world["bob"], world["classic"])
+    res = client.get(f"/resumes/{resume.public_id}{path}", headers=auth(world["alice"]))
+    assert res.status_code == 404 and res.json()["detail"] == "resume_not_found"
+
+
+def test_version_zero_is_422(client, db, world):
+    resume = make_resume(db, world["alice"], world["classic"])
+    assert client.get(f"/resumes/{resume.public_id}/versions/0", headers=auth(world["alice"])).status_code == 422
+
+
+def test_routes_require_auth(client):
+    assert client.get("/resumes").status_code == 401
+    assert client.post("/resumes", json={}).status_code == 401
+
+
+# --- PATCH and DELETE -------------------------------------------------------------
+
+def test_rename_sets_every_version_without_a_new_one(client, db, world):
+    alice = world["alice"]
+    resume = make_resume(db, alice, world["classic"])
+    make_resume(db, alice, world["classic"], version=2, public_id=resume.public_id)
+    res = client.patch(f"/resumes/{resume.public_id}", json={"title": "Renamed"}, headers=auth(alice))
+    assert res.status_code == 200 and res.json()["title"] == "Renamed" and res.json()["version"] == 2
+    titles = db.scalars(select(Resume.title).where(Resume.public_id == resume.public_id)).all()
+    assert titles == ["Renamed", "Renamed"]
+
+
+def test_rename_errors(client, db, world):
+    resume = make_resume(db, world["bob"], world["classic"])
+    assert client.patch(f"/resumes/{resume.public_id}", json={"title": "x"},
+                        headers=auth(world["alice"])).status_code == 404
+    mine = make_resume(db, world["alice"], world["classic"])
+    for body in ({"title": ""}, {}, {"title": "x", "content": {}}):
+        assert client.patch(f"/resumes/{mine.public_id}", json=body, headers=auth(world["alice"])).status_code == 422
+
+
+def test_delete_removes_every_version_and_its_renders(client, db, world):
+    alice, job = world["alice"], world["job"]
+    resume = make_resume(db, alice, world["classic"])
+    latest = make_resume(db, alice, world["classic"], version=2, public_id=resume.public_id)
+    db.add(ResumeRender(resume_id=latest.id, template_id=world["classic"].id, kind="pdf", content_hash="zz"))
+    job.applied_on, job.sent_resume_id = job.created_at.date(), latest.id
+    db.flush()
+    assert client.delete(f"/resumes/{resume.public_id}", headers=auth(alice)).status_code == 204
+    db.expire_all()
+    assert versions(db, resume.public_id) == 0
+    assert db.scalar(select(func.count()).select_from(ResumeRender).where(ResumeRender.content_hash == "zz")) == 0
+    assert job.sent_resume_id is None and job.applied_on is not None  # the application stays
+    assert client.delete(f"/resumes/{resume.public_id}", headers=auth(alice)).status_code == 404
+
+
+def test_delete_someone_elses_is_404(client, db, world):
+    resume = make_resume(db, world["bob"], world["classic"])
+    assert client.delete(f"/resumes/{resume.public_id}", headers=auth(world["alice"])).status_code == 404
+    assert versions(db, resume.public_id) == 1
+
+
+# --- versions -----------------------------------------------------------------------
+
+def test_save_version_with_new_content(client, db, world):
+    alice = world["alice"]
+    resume = make_resume(db, alice, world["classic"], job=world["job"], title="Kept")
+    content = {"profile": {"name": "Edited", "email": "zz@example.com", "links": []},
+               "entries": [dict(DATA, type="professional", bullets=["<b>Led</b> the API"])]}
+    res = client.post(f"/resumes/{resume.public_id}/versions", json={"base_version": 1, "content": content},
+                      headers=auth(alice))
+    assert res.status_code == 201
+    body = res.json()
+    assert body["version"] == 2 and body["title"] == "Kept" and body["job_posting_id"] == world["job"].public_id
+    assert body["content"]["entries"][0]["bullets"] == ["<b>Led</b> the API"]
+    assert body["template"] == world["classic"].slug
+    [created] = logs(db, alice, "resume.version_created")
+    assert created.data == {"version": 2}
+
+
+def test_save_version_switches_template_and_keeps_content(client, db, world):
+    resume = make_resume(db, world["alice"], world["classic"])
+    res = client.post(f"/resumes/{resume.public_id}/versions",
+                      json={"base_version": 1, "template": world["modern"].slug}, headers=auth(world["alice"]))
+    assert res.status_code == 201
+    assert res.json()["template"] == world["modern"].slug and res.json()["content"]["profile"]["name"] == "v1"
+
+
+@pytest.mark.parametrize("body, status, detail", [
+    ({"base_version": 1}, 400, "nothing_to_save"),
+    ({"base_version": 1, "template": "zz-missing"}, 404, "template_not_found"),
+    ({"base_version": 2, "template": None, "content": None}, 400, "nothing_to_save"),
+])
+def test_save_version_errors(client, db, world, body, status, detail):
+    resume = make_resume(db, world["alice"], world["classic"])
+    res = client.post(f"/resumes/{resume.public_id}/versions", json=body, headers=auth(world["alice"]))
+    assert (res.status_code, res.json()["detail"]) == (status, detail)
+    assert versions(db, resume.public_id) == 1
+
+
+def test_save_version_from_a_stale_base_is_409(client, db, world):
+    alice = world["alice"]
+    resume = make_resume(db, alice, world["classic"])
+    make_resume(db, alice, world["classic"], version=2, public_id=resume.public_id)
+    res = client.post(f"/resumes/{resume.public_id}/versions",
+                      json={"base_version": 1, "template": world["modern"].slug}, headers=auth(alice))
+    assert res.status_code == 409 and res.json()["detail"] == "version_conflict"
+    assert versions(db, resume.public_id) == 2
+
+
+@pytest.mark.parametrize("content", [
+    {"profile": {"name": "", "email": "zz@example.com"}, "entries": []},
+    {"profile": {"name": "Zz", "email": "zz@example.com"}, "entries": [dict(DATA, type="job")]},
+    {"profile": {"name": "Zz", "email": "zz@example.com",
+                 "links": [{"label": "x", "url": "javascript:alert(1)"}]}, "entries": []},
+])
+def test_save_version_rejects_invalid_content(client, db, world, content):
+    resume = make_resume(db, world["alice"], world["classic"])
+    res = client.post(f"/resumes/{resume.public_id}/versions", json={"base_version": 1, "content": content},
+                      headers=auth(world["alice"]))
+    assert res.status_code == 422
+
+
+def test_save_version_on_someone_elses_is_404(client, db, world):
+    resume = make_resume(db, world["bob"], world["classic"])
+    res = client.post(f"/resumes/{resume.public_id}/versions",
+                      json={"base_version": 1, "template": world["modern"].slug}, headers=auth(world["alice"]))
+    assert res.status_code == 404
+
+
+def test_restore_copies_an_old_version_on_top(client, db, world):
+    alice = world["alice"]
+    resume = make_resume(db, alice, world["classic"])
+    make_resume(db, alice, world["modern"], version=2, public_id=resume.public_id)
+    res = client.post(f"/resumes/{resume.public_id}/versions/1/restore", headers=auth(alice))
+    assert res.status_code == 201
+    body = res.json()
+    assert body["version"] == 3 and body["template"] == world["classic"].slug
+    assert body["content"]["profile"]["name"] == "v1"
+    assert client.post(f"/resumes/{resume.public_id}/versions/7/restore", headers=auth(alice)).status_code == 404
+
+
+# --- regenerate ----------------------------------------------------------------
+
+def test_regenerate_adds_an_ai_version_with_the_linked_job(client, db, world, generate):
+    alice = world["alice"]
+    resume = make_resume(db, alice, world["modern"], job=world["job"], title="Kept")
+    res = client.post(f"/resumes/{resume.public_id}/regenerate", headers=auth(alice))
+    assert res.status_code == 201
+    body = res.json()
+    assert body["version"] == 2 and body["title"] == "Kept" and body["template"] == world["modern"].slug
+    assert len(body["content"]["entries"]) == 2
+    assert "Python and FastAPI" in generate.call_args.kwargs["contents"]
+    assert len(logs(db, alice, "ai.call")) == 1
+
+
+def test_regenerate_errors(client, db, world, generate):
+    alice = world["alice"]
+    foreign = make_resume(db, world["bob"], world["classic"])
+    assert client.post(f"/resumes/{foreign.public_id}/regenerate", headers=auth(alice)).status_code == 404
+    resume = make_resume(db, alice, world["classic"])
+    res = client.post(f"/resumes/{resume.public_id}/regenerate", json={"experience_ids": ["zzunknown001"]},
+                      headers=auth(alice))
+    assert res.status_code == 404 and res.json()["detail"] == "experience_not_found"
+    generate.assert_not_called()
+    generate.return_value.text = "not json"
+    assert client.post(f"/resumes/{resume.public_id}/regenerate", headers=auth(alice)).status_code == 502
+    assert versions(db, resume.public_id) == 1
+
+
+def test_gemini_gets_a_schema_without_caps_and_only_the_offered_ids(client, world, generate):
+    # Gemini answers 400 "too many states" to the nested length caps; Pydantic enforces them afterwards instead
+    create(client, world)
+    schema = generate.call_args.kwargs["config"].response_json_schema
+    assert "maxItems" not in json.dumps(schema) and "maxLength" not in json.dumps(schema)
+    offered = schema["properties"]["entries"]["items"]["properties"]["experience_id"]["enum"]
+    assert offered == [world["first"].public_id, world["second"].public_id]

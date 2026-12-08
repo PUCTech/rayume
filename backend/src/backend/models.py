@@ -145,6 +145,9 @@ class Resume(Timestamps, Base):
     )
     title: Mapped[str]
     content: Mapped[dict] = mapped_column(JSONB)
+    template: Mapped[Template] = relationship()
+    # foreign_keys: job_postings.sent_resume_id is a second path between the two tables
+    job_posting: Mapped[JobPosting | None] = relationship(foreign_keys=[job_posting_id])
 
 
 class ResumeRender(Timestamps, Base):

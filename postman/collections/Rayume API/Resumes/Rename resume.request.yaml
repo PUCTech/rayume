@@ -1,0 +1,20 @@
+$kind: http-request
+description: Rename only. Sets `title` on every version without making a new one. 404, 422.
+url: "{{baseUrl}}/resumes/{{newResumePublicId}}"
+method: PATCH
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "title": "Example Corp application (renamed)"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 200', () => pm.response.to.have.status(200));
+      const resume = pm.response.json();
+      pm.test('renamed', () => pm.expect(resume.title).to.eql('Example Corp application (renamed)'));
+      pm.test('no new version', () => pm.expect(resume.version).to.eql(Number(pm.environment.get('newResumeVersion'))));
+order: 4000
