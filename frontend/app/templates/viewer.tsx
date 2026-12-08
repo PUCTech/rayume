@@ -50,7 +50,7 @@ export function Viewer({
     setShownTex(tex);
     if (code === shownTex) setCode(tex);
   }
-  const [pdf, setPdf] = useState(`/resumes/${file}.pdf`);
+  const [pdf, setPdf] = useState(src ?? `/resumes/${file}.pdf`);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [theme, setTheme] = useState<Theme>("GitHub Light");

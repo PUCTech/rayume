@@ -1,12 +1,16 @@
 "use client";
 
-import { useState, useSyncExternalStore, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import Link from "next/link";
+import { ApiError, say } from "@/lib/api";
+import type { User } from "@/lib/auth";
 import { FieldError, input } from "../../(auth)/form";
 import { primary, serif } from "../../resumes/shared";
-import { saveMe, useMe, type Me } from "../../resumes/store";
+import { updateMe, useMe } from "../../resumes/store";
 
-const noop = () => () => {};
+// the form's fields, as text: null comes in as ""
+type Me = { name: string; username: string; email: string; profession: string; phone: string; address: string; language: "en" | "pt-BR" };
+const asForm = (u: User): Me => ({ name: u.name, username: u.username, email: u.email, profession: u.profession ?? "", phone: u.phone ?? "", address: u.address ?? "", language: u.language });
 // the backend's RESERVED_USERNAMES (schemas.py)
 const reserved = new Set(["admin", "api", "login", "settings"]);
 // PATCH /me's limits (docs/backend/endpoints/users.md)
@@ -23,9 +27,9 @@ const check = (v: Me): Partial<Record<keyof Me, string>> => {
 
 // Personal information (/settings/profile): who you are on Rayume, the fields PATCH /me takes. Changing them
 // leaves the resumes you've made as they are; new ones start from your experience (/settings/experience).
-// The email shows but doesn't change here: the API has no way to verify a new one yet.
+// The email shows but doesn't change here: the API has no way to verify a new one yet. Saved with PATCH /me.
 export function Profile() {
-  const browser = useSyncExternalStore(noop, () => true, () => false);
+  const me = useMe();
   return (
     <div className="min-h-dvh bg-paper text-ink">
       <header className="sticky top-0 z-30 border-b border-ink/10 bg-paper/95">
@@ -38,20 +42,22 @@ export function Profile() {
           <h1 className={`${serif} truncate text-xl leading-tight tracking-[-0.01em]`}>Personal information</h1>
         </div>
       </header>
-      <main className="mx-auto max-w-2xl px-4 pb-24 pt-8 sm:px-6">{browser && <Form />}</main>
+      <main className="mx-auto max-w-2xl px-4 pb-24 pt-8 sm:px-6">{me && <Form me={asForm(me)} />}</main>
     </div>
   );
 }
 
-function Form() {
-  const me = useMe();
+function Form({ me }: { me: Me }) {
   const [v, setV] = useState(me);
   const [errors, setErrors] = useState<ReturnType<typeof check>>({});
   const [saved, setSaved] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState("");
   const set = (k: keyof Me, value: string) => {
     setV({ ...v, [k]: k === "username" ? value.toLowerCase() : value });
     setErrors({ ...errors, [k]: undefined });
     setSaved(false);
+    setFailed("");
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -59,8 +65,18 @@ function Form() {
     setErrors(found);
     const first = Object.keys(found)[0];
     if (first) return document.getElementById(`me-${first}`)?.focus();
-    saveMe({ ...v, name: v.name.trim(), profession: v.profession.trim(), phone: v.phone.trim(), address: v.address.trim() });
-    setSaved(true);
+    // empty texts clear their field; the email isn't the API's to change here
+    const t = (s: string) => s.trim() || null;
+    setBusy(true);
+    updateMe({ name: v.name.trim(), username: v.username, profession: t(v.profession), phone: t(v.phone), address: t(v.address), language: v.language })
+      .then(() => setSaved(true))
+      .catch((e) => {
+        if (e instanceof ApiError && e.detail === "username_taken") {
+          setErrors({ username: "That one's taken. Try another." });
+          document.getElementById("me-username")?.focus();
+        } else setFailed(say(e));
+      })
+      .finally(() => setBusy(false));
   };
   const field = (k: Exclude<keyof Me, "language">, label: string, extra: { hint?: string; type?: string; autoComplete?: string; disabled?: boolean } = {}) => (
     <label className="block text-sm font-medium">
@@ -112,11 +128,11 @@ function Form() {
         </label>
       </section>
       <div className="flex flex-wrap items-center gap-4">
-        <button type="submit" className={`${primary} pointer-coarse:py-3`}>
-          Save changes
+        <button type="submit" disabled={busy} className={`${primary} pointer-coarse:py-3 disabled:opacity-60`}>
+          {busy ? "Saving…" : "Save changes"}
         </button>
-        <p role="status" className="text-sm text-success-text">
-          {saved && "Saved. Resumes you've already made keep their old details."}
+        <p role="status" className={`text-sm ${failed ? "text-error-text" : "text-success-text"}`}>
+          {failed || (saved && "Saved. Resumes you've already made keep their old details.")}
         </p>
       </div>
     </form>

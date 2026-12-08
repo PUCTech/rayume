@@ -5,9 +5,10 @@ import Image from "next/image";
 import Link from "next/link";
 import { sheetSizes } from "../precache";
 import { templates } from "../templates/data";
-import { save, useJobs, useResumes } from "./store";
+import { renderPdf, say } from "@/lib/api";
+import { deleteResume, useJobs, useResumes, useResumesError } from "./store";
 import { master, type Saved } from "./data";
-import { AppBar, Logo, More, copy, date, item, menuPanel, primary, serif, tabButton, tabTrack, useMenu, useTailor } from "./shared";
+import { AppBar, Logo, More, date, day, item, menuPanel, primary, serif, tabButton, tabTrack, useMenu, useTailor } from "./shared";
 
 const templateName = (slug: string) => templates.find((t) => t.file === slug)?.name ?? slug;
 const tabs = { all: "All", tailored: "Tailored", general: "General" } as const;
@@ -15,11 +16,15 @@ const sorts = { edited: "Last edited", name: "Name" } as const;
 
 // The signed-in home: an app bar (no marketing nav), the saved jobs that have no resume yet, then every resume
 // as a small card, the Master Resume first: it holds everything you've done, and every new resume starts from
-// it. A card opens its editor (/resumes/[id]); its menu downloads, duplicates or deletes it (not the master).
-// New resume starts from the master, as it is or tailored to a saved job, and opens it (shared.tsx's useTailor).
+// it. A card opens its editor (/resumes/[id]); its menu downloads or deletes it (not the master).
+// New resume is written from the master, as it is or tailored to a saved job, and opens it (shared.tsx's useTailor).
+// shortcut: a card shows its template's sample picture, not the resume's own page (no preview renders yet).
 export function Home() {
-  const list = useResumes();
-  const postings = useJobs();
+  const list = useResumes() ?? [];
+  const loading = !useResumes();
+  const failed = useResumesError();
+  const postings = useJobs() ?? [];
+  const [note, setNote] = useState("");
   const tailor = useTailor();
   const [tab, setTab] = useState<keyof typeof tabs>("all");
   const [sort, setSort] = useState<keyof typeof sorts>("edited");
@@ -38,10 +43,23 @@ export function Home() {
     setMenu(null);
     tailor(job);
   };
-  const act = (r: Saved, what: "duplicate" | "delete") => {
+  const remove = (r: Saved) => {
     setMenu(null);
-    if (what === "duplicate") save([...list, copy(r, { title: `${r.title} (copy)` })]);
-    if (what === "delete" && confirm(`Delete "${r.title}"?`)) save(list.filter((x) => x.id !== r.id));
+    if (confirm(`Delete "${r.title}" and every version of it?`)) deleteResume(r.id).catch((e) => setNote(say(e)));
+  };
+  // the API's PDF of its current version: queued, typeset, then saved
+  const download = async (r: Saved) => {
+    setMenu(null);
+    setNote("Getting the PDF ready…");
+    try {
+      const a = document.createElement("a");
+      a.href = await renderPdf(r.id);
+      a.download = `${r.title}.pdf`;
+      a.click();
+      setNote("");
+    } catch (e) {
+      setNote(say(e));
+    }
   };
   return (
     <>
@@ -152,7 +170,11 @@ export function Home() {
           </div>
         </div>
 
-        {shown.length ? (
+        {loading ? (
+          <p role="status" className="mt-8 text-sm text-ink/55">
+            {failed ? say(failed) : "Loading your resumes…"}
+          </p>
+        ) : shown.length ? (
           <ul className="mt-8 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4 xl:grid-cols-5">
             {shown.map((r) => (
               <li key={r.id} className="group relative">
@@ -176,7 +198,7 @@ export function Home() {
                       {r.title}
                     </h2>
                     <p className="mt-0.5 truncate text-[13px] text-ink/55">
-                      {r.id === master.id ? "Everything you've done" : `Edited ${date.format(new Date(r.updated))}`} · {templateName(r.template)}
+                      {r.id === master.id ? "Everything you've done" : `Edited ${day(r.updated)}`} · {templateName(r.template)}
                     </p>
                   </div>
                   <div data-menu className="relative shrink-0">
@@ -186,15 +208,12 @@ export function Home() {
                         <Link href={`/resumes/${r.id}`} className={item}>
                           Open
                         </Link>
-                        <a href={`/resumes/${r.template}.pdf`} download={`${r.title}.pdf`} onClick={() => setMenu(null)} className={item}>
-                          Download PDF
-                        </a>
                         {r.id !== master.id && (
                           <>
-                            <button type="button" onClick={() => act(r, "duplicate")} className={item}>
-                              Duplicate
+                            <button type="button" onClick={() => download(r)} className={item}>
+                              Download PDF
                             </button>
-                            <button type="button" onClick={() => act(r, "delete")} className={`${item} text-error-text hover:text-error-text`}>
+                            <button type="button" onClick={() => remove(r)} className={`${item} text-error-text hover:text-error-text`}>
                               Delete
                             </button>
                           </>
@@ -214,6 +233,9 @@ export function Home() {
             </button>
           </div>
         )}
+      </div>
+      <div role="status" className="pointer-events-none fixed inset-x-0 bottom-4 z-[60] flex justify-center px-4">
+        {note && <p className="pointer-events-auto rounded-full bg-surface px-4 py-2 text-sm text-ink/70 shadow-[0_12px_32px_-12px_rgb(22_27_34/0.35)] ring-1 ring-ink/10">{note}</p>}
       </div>
     </>
   );

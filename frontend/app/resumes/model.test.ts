@@ -1,0 +1,91 @@
+import { describe, expect, it } from "vitest";
+import type { ResumeContent } from "@/lib/api";
+import { buildBody, entriesOf, fold, startDoc } from "./model";
+import { outline, withDoc, withJob, withLine, withLink, withoutEntry, withoutJob, withProject, type Doc } from "./tex";
+
+const base: ResumeContent = {
+  profile: {
+    name: "Ana Souza",
+    profession: "Backend Developer",
+    summary: "Backend developer who likes queues & caches.",
+    email: "ana_s@example.com",
+    phone: "+55 11 99999-0000",
+    address: "São Paulo, BR",
+    links: [{ label: "GitHub", url: "https://github.com/ana" }],
+  },
+  entries: [
+    { type: "professional", title: "Backend Developer", organization: "Acme", start: "2024-03", end: null, location: "São Paulo, BR", bullets: ["Cut p95 latency by 50% with <b>Redis</b> & caching", "Owned the billing API"], hard_skills: ["Python", "Redis"], soft_skills: ["Mentoring"] },
+    { type: "professional", title: "Intern", organization: "Beta", start: "2023-01", end: "2023-12", location: null, bullets: ["Built dashboards in React for the sales team"], hard_skills: ["React"], soft_skills: [] },
+    { type: "project", title: "pix-kit", organization: null, start: null, end: null, location: null, bullets: ["Published an npm library for Pix QR codes"], hard_skills: ["TypeScript"], soft_skills: [] },
+    { type: "education", title: "B.S. in Computer Science", organization: "PUC-SP", start: "2022-02", end: "2026-12", location: null, bullets: [], hard_skills: [], soft_skills: [] },
+    { type: "certification", title: "AWS Cloud Practitioner", organization: "Amazon", start: "2025-05", end: null, location: null, bullets: [], hard_skills: [], soft_skills: [] },
+  ],
+};
+const body = buildBody(base);
+const bullets = entriesOf(base).flatMap((e) => e.bullets);
+const doc0 = startDoc(base);
+const fields = (d: Doc = doc0) => outline(body, d, bullets);
+const read = (d: Doc) => fold(base, body, d);
+
+describe("fold", () => {
+  it("gives the content back when nothing changed", () => {
+    const { content, keys } = read(doc0);
+    expect(content).toEqual(base);
+    expect(keys).toEqual(["e0", "e1", "e2", "e3", "e4"]);
+  });
+
+  it("reads an edited text back into its field", () => {
+    const title = fields().find((s) => s.title === "Experience")!.groups[0].fields.find((f) => f.was === "Backend Developer")!;
+    const { content } = read({ ...doc0, runs: { [title.key]: "Senior Backend Developer" } });
+    expect(content.entries[0].title).toBe("Senior Backend Developer");
+    expect(content.entries[1]).toEqual(base.entries[1]);
+  });
+
+  it("reads edited, added and deleted bullets, keeping their bold", () => {
+    const d: Doc = { ...doc0, bullets: { "b0-1": "", "b1-0": "Built <i>live</i> dashboards &amp; alerts" }, added: [{ id: "new-1", after: "b0-0", text: "Mentored two interns" }] };
+    const { content } = read(d);
+    expect(content.entries[0].bullets).toEqual(["Cut p95 latency by 50% with <b>Redis</b> & caching", "Mentored two interns"]);
+    expect(content.entries[1].bullets).toEqual(["Built <i>live</i> dashboards & alerts"]);
+  });
+
+  it("adds and drops entries from the form", () => {
+    let d = withJob(body, doc0, { id: "job-1", title: "Staff Engineer", organization: "Gamma", location: "Remote", start: "2025-06", end: null, bullets: ["Led the platform team"] });
+    d = withoutJob(body, d, "exp-1");
+    d = withProject(body, d, { id: "new-p", title: "Rota", stack: "FastAPI, PostGIS", bullets: ["Routes by street light"] });
+    d = withoutEntry(body, d, "Certifications/0");
+    d = withLine(body, d, { id: "line-1", section: "Education", fields: ["MBA", "FGV", "2027 – 2028"] });
+    const { content, keys } = read(d);
+    expect(content.entries.map((e) => e.title)).toEqual(["Staff Engineer", "Backend Developer", "Rota", "pix-kit", "B.S. in Computer Science", "MBA"]);
+    expect(keys).toEqual(["job-1", "e0", "new-p", "e2", "e3", "line-1"]);
+    expect(content.entries[0]).toMatchObject({ type: "professional", organization: "Gamma", start: "2025-06", end: null, bullets: ["Led the platform team"] });
+    expect(content.entries[2]).toMatchObject({ type: "project", hard_skills: ["FastAPI", "PostGIS"] });
+    expect(content.entries[5]).toMatchObject({ type: "education", organization: "FGV", start: "2027-01", end: "2028-01" });
+  });
+
+  it("reads the header: name, links added and the summary", () => {
+    const contact = fields().find((s) => s.title === "Contact")!.groups[0].fields;
+    const name = contact[0];
+    let d: Doc = { ...doc0, runs: { [name.key]: "Ana S. Souza" } };
+    d = withLink(body, d, "Portfolio", "https://ana.dev");
+    const { profile } = read(d).content;
+    expect(profile.name).toBe("Ana S. Souza");
+    expect(profile.links).toEqual([{ label: "GitHub", url: "https://github.com/ana" }, { label: "Portfolio", url: "https://ana.dev" }]);
+    expect(profile.summary).toBe(base.profile.summary);
+    expect(profile.address).toBe(base.profile.address);
+    expect(profile.phone).toBe(base.profile.phone);
+  });
+
+  it("takes a link on a header that's only the email", () => {
+    const bare: ResumeContent = { profile: { ...base.profile, address: null, phone: null, summary: null, links: [] }, entries: [] };
+    const b = buildBody(bare);
+    const d = withLink(b, startDoc(bare), "GitHub", "https://github.com/ana");
+    expect(withDoc(b, d, [])).toContain("\\underline{GitHub}");
+    expect(fold(bare, b, d).content.profile.links).toEqual([{ label: "GitHub", url: "https://github.com/ana" }]);
+  });
+
+  it("moves a skill taken off the skills line out of every entry", () => {
+    const hard = fields().find((s) => s.title === "Technical Skills")!.groups[0].fields.at(-1)!;
+    const { content } = read({ ...doc0, runs: { [hard.key]: "Python, React, Go" } });
+    expect(content.entries.map((e) => e.hard_skills)).toEqual([["Python", "Go"], ["React"], [], [], []]);
+  });
+});

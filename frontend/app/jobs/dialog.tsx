@@ -4,9 +4,11 @@ import { useId, useState, type RefObject } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { FieldError, input } from "../(auth)/form";
 import type { Posting } from "../app/data";
+import { say } from "@/lib/api";
 import { primary, serif } from "../resumes/shared";
 
-export type JobFields = Pick<Posting, "title" | "company" | "url" | "description">;
+export type { JobFields } from "../resumes/store";
+import type { JobFields } from "../resumes/store";
 
 const LIMIT = { title: 200, company: 200, description: 20000 };
 
@@ -22,8 +24,11 @@ export const safeUrl = (url?: string) => {
 
 // Saving a job, or editing one: the API's own fields and limits (docs/backend/endpoints/job-postings.md).
 // Checked on submit, each message under its field and focus on the first one wrong; nothing typed is cleared.
-// The link is stored and shown, never fetched; the description is plain text.
-export function JobDialog({ open, job, onClose, onSave, back }: { open: boolean; job?: Posting; onClose: () => void; onSave: (v: JobFields) => void; back: RefObject<HTMLElement | null> }) {
+// The link is stored and shown, never fetched; the description is plain text. Saving waits for the API, which
+// reads the requirements out of the description with AI; a failure is said under the buttons, nothing cleared.
+export function JobDialog({ open, job, onClose, onSave, back }: { open: boolean; job?: Posting; onClose: () => void; onSave: (v: JobFields) => Promise<void>; back: RefObject<HTMLElement | null> }) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState("");
   const [v, setV] = useState({ title: job?.title ?? "", company: job?.company ?? "", url: job?.url ?? "", description: job?.description ?? "" });
   const [errors, setErrors] = useState<Partial<Record<keyof typeof v, string>>>({});
   const id = useId();
@@ -43,7 +48,13 @@ export function JobDialog({ open, job, onClose, onSave, back }: { open: boolean;
     setErrors(found);
     const first = Object.keys(found)[0];
     if (first) (form.elements.namedItem(first) as HTMLElement).focus();
-    else onSave({ title, company, url: safeUrl(v.url.trim()), description });
+    else {
+      setBusy(true);
+      setFailed("");
+      onSave({ title, company, url: safeUrl(v.url.trim()), description })
+        .catch((e) => setFailed(say(e)))
+        .finally(() => setBusy(false));
+    }
   };
   const bind = (k: keyof typeof v) => ({
     name: k,
@@ -103,10 +114,13 @@ export function JobDialog({ open, job, onClose, onSave, back }: { open: boolean;
             </label>
             <div className="mt-2 flex justify-end gap-3">
               <Dialog.Close className="rounded-full px-5 py-2 text-sm font-medium text-ink/70 ring-1 ring-ink/10 transition hover:text-ink hover:ring-ink/25 pointer-coarse:py-3">Cancel</Dialog.Close>
-              <button type="submit" className={`${primary} pointer-coarse:py-3`}>
-                {job ? "Save changes" : "Save job"}
+              <button type="submit" disabled={busy} className={`${primary} pointer-coarse:py-3 disabled:opacity-60`}>
+                {busy ? "Reading the job…" : job ? "Save changes" : "Save job"}
               </button>
             </div>
+            <p role="status" className="text-right text-sm text-error-text">
+              {failed}
+            </p>
           </form>
         </Dialog.Popup>
       </Dialog.Portal>

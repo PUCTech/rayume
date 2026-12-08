@@ -6,7 +6,7 @@
 export type Bullet = { id: string; text: string };
 export type Entry = {
   id: string;
-  type: "professional" | "project" | "education" | "certification";
+  type: "professional" | "project" | "education" | "certification" | "volunteering";
   title: string;
   organization: string;
   start: string; // YYYY-MM, like the API

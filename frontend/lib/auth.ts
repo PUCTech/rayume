@@ -3,7 +3,19 @@
 const api = process.env.NEXT_PUBLIC_API_URL;
 
 export type Provider = "github" | "google";
-export type User = { public_id: string; name: string; username: string; email: string; language: "en" | "pt-BR"; profession: string | null; phone: string | null; address: string | null };
+export type Link = { label: string; url: string };
+export type User = {
+  public_id: string;
+  name: string;
+  username: string;
+  email: string;
+  language: "en" | "pt-BR";
+  profession: string | null;
+  summary: string | null;
+  phone: string | null;
+  address: string | null;
+  links: Link[];
+};
 type Session = { access_token: string; expires_in: number; user: User };
 
 // detail is the API's code ("invalid_credentials", "email_taken", ...); status 0 means the API wasn't reached

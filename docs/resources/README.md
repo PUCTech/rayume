@@ -314,7 +314,7 @@ From [`design/README.md`](../design/README.md#voice-and-copy), applied to long f
   ```
 
   In JSX text, write `{" "}` between the words. Check the result at both 1440 and 375.
-- **Rayume only as it is.** Check the current state in [`PROJECT.md`](../PROJECT.md#current-state) before writing a sentence about Rayume. Today the AI, tailoring, PDF export and the extension are **not built**; the signed-in app is a localStorage demo. Describe what is shipped (the template gallery, the LaTeX templates and what we measured on them) as fact, and anything else as design or intent ("We designed tailoring so that…"), never as a feature the reader can use today. One mention of Rayume per piece, where it's relevant; every page already ends with the call to try it.
+- **Rayume only as it is.** Check the current state in [`PROJECT.md`](../PROJECT.md#current-state) before writing a sentence about Rayume. Today the signed-in app runs on the API (AI-written and tailored resumes, the editor, PDF export, the jobs notebook), with no review step before a tailored resume is written and a scripted chat; the extension isn't connected yet. Describe what is shipped (the template gallery, the LaTeX templates and what we measured on them) as fact, and anything else as design or intent ("We designed tailoring so that…"), never as a feature the reader can use today. One mention of Rayume per piece, where it's relevant; every page already ends with the call to try it.
 
 ## Scope guardrails
 

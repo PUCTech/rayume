@@ -9,9 +9,8 @@ import { Menu } from "@base-ui/react/menu";
 import { BriefcaseBusiness, FileText, LifeBuoy, LogOut, UserRound } from "lucide-react";
 import { Mark } from "../logo";
 import type { Posting } from "../app/data";
-import { copyEdits, newId, save, saveMe, today, useMe, useResumes } from "./store";
-import { currentUser, logout } from "@/lib/auth";
-import { master, type Saved } from "./data";
+import { useMe } from "./store";
+import { logout } from "@/lib/auth";
 
 // What the signed-in pages share: the app bar, the class strings, a company's logo, the dates, the menus,
 // and starting a resume from the master.
@@ -90,33 +89,11 @@ export function useMenu() {
   return [menu, setMenu] as const;
 }
 
-// a copy of a resume, its edits included
-export const copy = (from: Saved, extra: Partial<Saved>): Saved => {
-  const fresh = { ...from, id: newId(), updated: today(), ...extra };
-  copyEdits(from.id, fresh.id);
-  return fresh;
-};
-
-// A new resume from the master, opened in the editor; or tailored to a job: the master's copy linked to it,
-// opened on Rayume's tailoring (/resumes/[id]/tailor), which proposes the changes to review.
-// shortcut: the copy stands in for POST /resumes with job_posting_id, which makes the tailored version itself.
+// A new resume written from your experience, tailored to a job when one is given (/resumes/new, which calls
+// POST /resumes and opens the editor on what it returns).
 export function useTailor() {
-  const list = useResumes();
   const router = useRouter();
-  // links to a route share one prefetched shell (partialPrefetching), so warming any id makes the click on a
-  // fresh one instant instead of waiting on the server
-  useEffect(() => {
-    router.prefetch("/resumes/_/tailor");
-    router.prefetch("/resumes/_");
-  }, [router]);
-  return (job?: Posting) => {
-    const from = list.find((r) => r.id === master.id) ?? master;
-    const fresh = job
-      ? copy(from, { title: `${job.company}, ${job.title}`, job: job.id, company: job.logo ? { name: job.company, logo: job.logo } : undefined })
-      : copy(from, { title: "Untitled resume" });
-    save([...list, fresh]);
-    router.push(job ? `/resumes/${fresh.id}/tailor` : `/resumes/${fresh.id}`);
-  };
+  return (job?: Posting) => router.push(job ? `/resumes/new?job=${encodeURIComponent(job.id)}` : "/resumes/new");
 }
 
 const sections = [
@@ -134,17 +111,10 @@ const menuItem = "flex cursor-default items-center gap-2.5 rounded-lg px-2.5 py-
 
 // Your account, under your initials: who's signed in, then your personal information and your experience
 // (what every resume is made from), help and the legal pages, and signing out.
-// Signed in, the menu shows the account the API returns; a visit without a session keeps the demo person.
-// shortcut: Personal information still edits the local copy (PATCH /me isn't wired), so the next page load
-// puts the account's own values back; wire that page to GET/PATCH /me to end it.
+// The account is GET /me's (signed out, lib/api.ts sends the page to sign-in).
 function Account() {
-  const me = useMe();
+  const me = useMe() ?? { name: "", email: "" };
   const router = useRouter();
-  useEffect(() => {
-    currentUser()
-      .then((u) => u && saveMe({ name: u.name, username: u.username, email: u.email, profession: u.profession ?? "", phone: u.phone ?? "", address: u.address ?? "", language: u.language }))
-      .catch(() => {});
-  }, []);
   const links = [
     { href: "/settings/profile", label: "Personal information", Icon: UserRound },
     { href: "/settings/experience", label: "Experience", Icon: BriefcaseBusiness },
