@@ -62,6 +62,14 @@ class ExperienceUpdate(TypedDict, total=False):
     data: ExperienceData
 
 
+class ExperienceImport(BaseModel):
+    """POST /experiences/import: the text of the user's CV (the browser reads a PDF to text; files never reach the API)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    text: str = Field(min_length=1, max_length=20000)
+
+
 class ExperienceOut(BaseModel):
     """One Master Resume entry. Never the uuid or user_id."""
 
@@ -388,3 +396,10 @@ class JobPostingUpdate(TypedDict, total=False):
     description: Annotated[str, Field(min_length=1, max_length=20000)]
     applied_on: date | None
     sent_resume: SentResumeRef | None
+
+
+class ExperienceImportOut(BaseModel):
+    """What an import saved: the new entries in order, and which empty profile fields it filled."""
+
+    experiences: list[ExperienceOut]
+    profile: list[str]

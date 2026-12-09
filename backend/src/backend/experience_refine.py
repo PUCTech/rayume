@@ -3,15 +3,9 @@
 import re
 from html import escape
 
-from google import genai
-from google.genai import types
-
-from .config import settings
+from . import ai
 from .models import ExperienceType
 from .schemas import ExperienceData
-
-# Gemini's free tier often answers 503 "high demand"; retry transient 5xx a few times. Never 429: a spent quota stays spent.
-GEMINI_RETRY = types.HttpRetryOptions(attempts=4, http_status_codes=[500, 502, 503, 504])
 
 INSTRUCTION = (
     "Turn the user's own description of one resume entry into structured data for an ATS-friendly resume. "
@@ -38,25 +32,15 @@ def refine_experience(kind: ExperienceType, raw_text: str) -> tuple[dict, int | 
 
     Raises ValueError (pydantic's ValidationError included) when the output is missing or invalid.
     """
-    config = types.GenerateContentConfig(
-        system_instruction=INSTRUCTION,
-        response_mime_type="application/json",
-        response_json_schema=ExperienceData.model_json_schema(),
-        max_output_tokens=4096,
+    text, tokens = ai.generate_json(
+        system=INSTRUCTION, schema=ExperienceData.model_json_schema(), max_tokens=4096, timeout_s=30,
+        contents=f'<experience type="{kind.value}">{escape(raw_text)}</experience>',
     )
-    with genai.Client(
-        api_key=settings.gemini_api_key, http_options=types.HttpOptions(timeout=30_000, retry_options=GEMINI_RETRY),
-    ) as client:
-        result = client.models.generate_content(
-            model=settings.gemini_model, config=config,
-            contents=f'<experience type="{kind.value}">{escape(raw_text)}</experience>',
-        )
-    if not result.text:
+    if not text:
         raise ValueError("Missing refine output")
-    data = ExperienceData.model_validate_json(result.text)
+    data = ExperienceData.model_validate_json(text)
 
     clean, stripped = strip_new_contacts(data, raw_text)
-    tokens = result.usage_metadata.total_token_count if result.usage_metadata else None
     return clean.model_dump(mode="json"), tokens, stripped
 
 

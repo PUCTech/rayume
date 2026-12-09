@@ -11,6 +11,10 @@ class Settings(BaseSettings):
     database_url: str
     gemini_api_key: str = ""
     gemini_model: str = "gemini-2.5-flash"
+    # tried first when set (OpenAI-compatible, billed from the OpenCode balance); Gemini is the fallback
+    opencode_api_key: str = ""
+    opencode_model: str = "deepseek-v4.1-flash"
+    opencode_url: str = "https://opencode.ai/inference/openai/v1/chat/completions"
     # frontend origins allowed by CORS; in env as JSON: CORS_ORIGINS='["https://rayume.app"]'
     cors_origins: list[str] = ["http://localhost:3000"]
     jwt_secret: str = Field(min_length=32)

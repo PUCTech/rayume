@@ -1,0 +1,24 @@
+$kind: http-request
+description: |-
+  Turn a whole CV's text (max 20,000 characters) into Master Resume entries with one Gemini call (synchronous). 201 with the entries saved, in the CV's order after the existing ones, and `profile`: the empty profile fields it filled (`profession`, `summary`, `phone`, `address`, `links`). Phones and links are kept only when the CV has them.
+
+  429 `rate_limited` after 10 AI calls in a minute, shared with Create, Refine and Job postings (only with RATE_LIMITS_ENABLED=true). 502 `import_failed` when Gemini fails or returns invalid data: nothing is saved. Each run adds new entries, so sending it twice imports twice.
+url: "{{baseUrl}}/experiences/import"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "text": "Alex Example\nCuritiba, Brazil | github.com/alex-example\n\nExperience\nBackend Intern, Example Corp, Mar 2025 - Present\n- Built an internal FastAPI service used by 3 teams\n\nEducation\nB.Sc. Computer Science, Example University, Feb 2022 - Dec 2026\n\nSkills: Python, FastAPI, PostgreSQL"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 201', () => pm.response.to.have.status(201));
+      const body = pm.response.json();
+      pm.test('returns the saved entries', () => pm.expect(body.experiences).to.be.an('array').that.is.not.empty);
+      pm.test('lists the profile fields it filled', () => pm.expect(body.profile).to.be.an('array'));
+      pm.test('no internal ids in the response', () => body.experiences.forEach((e) => pm.expect(e).to.not.have.any.keys('id', 'user_id')));
+order: 7500

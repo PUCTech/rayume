@@ -41,3 +41,6 @@ export const refineExperience = (id: string) => authed<Experience>("POST", `${on
 export const deleteExperience = (id: string) => authed<void>("DELETE", one(id));
 // every id the user has, once each, in the new order
 export const reorderExperiences = (ids: string[]) => authed<Experience[]>("PUT", "/experiences/order", { ids });
+// One AI call over a whole CV's text (max 20,000): entries saved after the existing ones, and the empty profile
+// fields it could fill. 429 past the minute's quota, 502 when it fails (nothing saved)
+export const importCv = (text: string) => authed<{ experiences: Experience[]; profile: string[] }>("POST", "/experiences/import", { text });

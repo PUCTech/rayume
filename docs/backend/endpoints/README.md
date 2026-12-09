@@ -73,6 +73,7 @@ flowchart LR
 | ✅ | GET | `/users/{username}` | - | Public profile |
 | ✅ | GET | `/experiences` | bearer | List Master Resume entries |
 | ✅ | POST | `/experiences` | bearer | Create entry (from fields, or AI structures `raw_text`) |
+| ✅ | POST | `/experiences/import` | bearer | AI turns a whole CV's text into entries and fills the empty profile |
 | ✅ | GET | `/experiences/{public_id}` | bearer | One entry |
 | ✅ | PATCH | `/experiences/{public_id}` | bearer | Edit entry |
 | ✅ | POST | `/experiences/{public_id}/refine` | bearer | Re-run AI on `raw_text` |

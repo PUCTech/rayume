@@ -7,7 +7,7 @@ from unittest.mock import MagicMock
 import pytest
 from sqlalchemy import func, select
 
-from backend import resume_tailor
+from backend import ai, resume_tailor
 from backend.config import settings
 from backend.models import Experience, ExperienceType, JobPosting, Log, Resume, ResumeRender, Template
 from backend.routers import experiences
@@ -63,7 +63,7 @@ def generate(monkeypatch, world):
         {"experience_id": world["first"].public_id, "bullets": []},
     ]})
     call.return_value.usage_metadata.total_token_count = 99
-    monkeypatch.setattr(resume_tailor.genai, "Client", client_factory)
+    monkeypatch.setattr(ai.genai, "Client", client_factory)
     return call
 
 

@@ -7,6 +7,7 @@ from google.genai.errors import APIError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, defer
 
+from .. import ai
 from ..config import settings
 from ..db import get_db
 from ..dependencies import CurrentUser
@@ -40,12 +41,12 @@ def create_job_posting(body: JobPostingCreate, user: CurrentUser, db: Session = 
     try:
         keywords, tokens, stripped = extract_keywords(body.description)
     except (APIError, httpx.HTTPError, ValueError):
-        metadata["latency_ms"] = round((monotonic() - started) * 1000)
+        metadata.update(model=ai.used(), latency_ms=round((monotonic() - started) * 1000))
         db.add(Log(user_id=user.id, level=LogLevel.error, event="ai.call", created_at=call_started_at, data=metadata))
         db.commit()
         raise HTTPException(502, "keyword_extraction_failed") from None
 
-    metadata.update(tokens=tokens, contacts_removed=stripped, success=True,
+    metadata.update(model=ai.used(), tokens=tokens, contacts_removed=stripped, success=True,
                     latency_ms=round((monotonic() - started) * 1000))
     job = JobPosting(user_id=user.id, keywords=keywords, **body.model_dump(mode="json"))
     db.add(job)
@@ -113,11 +114,11 @@ def update_job_posting(public_id: str, body: JobPostingUpdate, user: CurrentUser
             keywords, tokens, stripped = extract_keywords(body["description"])
         except (APIError, httpx.HTTPError, ValueError):
             audit.level = LogLevel.error
-            audit.data.update(success=False, latency_ms=round((monotonic() - started) * 1000))
+            audit.data.update(success=False, model=ai.used(), latency_ms=round((monotonic() - started) * 1000))
             db.add(audit)
             db.commit()
             raise HTTPException(502, "keyword_extraction_failed") from None
-        audit.data.update(success=True, tokens=tokens, contacts_removed=stripped,
+        audit.data.update(success=True, model=ai.used(), tokens=tokens, contacts_removed=stripped,
                           latency_ms=round((monotonic() - started) * 1000))
         db.add(audit)
         job.keywords = keywords

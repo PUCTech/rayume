@@ -15,7 +15,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session
 
-from .. import resume_tailor
+from .. import ai, resume_tailor
 from ..config import settings
 from ..db import get_db
 from ..dependencies import CurrentUser
@@ -79,11 +79,11 @@ def tailor(db: Session, user: User, experiences: list[Experience], job: JobPosti
         content, tokens, stripped, reply = resume_tailor.tailor_resume(user, experiences, job, change)
     except (APIError, httpx.HTTPError, ValueError):
         audit.level = LogLevel.error
-        audit.data.update(success=False, latency_ms=round((monotonic() - started) * 1000))
+        audit.data.update(success=False, model=ai.used(), latency_ms=round((monotonic() - started) * 1000))
         db.add(audit)
         db.commit()
         raise HTTPException(502, "tailor_failed") from None
-    audit.data.update(success=True, tokens=tokens, contacts_removed=stripped,
+    audit.data.update(success=True, model=ai.used(), tokens=tokens, contacts_removed=stripped,
                       latency_ms=round((monotonic() - started) * 1000))
     return content, audit, reply
 
