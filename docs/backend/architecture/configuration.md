@@ -49,9 +49,7 @@ A required field with no value stops the app at startup with a validation error,
 | `R2_BUCKET` | API and dispatcher, in production | `""` | Cloudflare R2 bucket for compiled PDFs (`rayume-renders`). When set, it replaces `RENDER_STORAGE_DIR`, and the three below are required: the app refuses to start without them |
 | `R2_ACCOUNT_ID` | with `R2_BUCKET` | `""` | The Cloudflare account id; the endpoint is `https://<id>.r2.cloudflarestorage.com` |
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | with `R2_BUCKET` | `""` | An R2 API token limited to that one bucket, with Object Read & Write. Secret |
-| `GEMINI_API_KEY`, `GEMINI_MODEL` | API | `""`, `gemini-2.5-flash` | Google's LLM: the only provider when `OPENCODE_API_KEY` is empty, the fallback when it's set. Key is secret |
-| `OPENCODE_API_KEY` | no | `""` | An [OpenCode](https://opencode.ai/docs/console/api/inference) console key. When set, every AI call tries `OPENCODE_MODEL` first and falls back to Gemini on any failure (no balance `402`, timeout, cut-off or non-JSON answer). It's billed from the pay-as-you-go balance: a Go plan's models are only for coding agents and refuse other clients. Secret. Tests force it empty |
-| `OPENCODE_MODEL`, `OPENCODE_URL` | no | `deepseek-v4.1-flash`, `https://opencode.ai/inference/openai/v1/chat/completions` | The model and the OpenAI-compatible endpoint |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | API | `""`, `gemini-2.5-flash` | Google's LLM, used by every AI call through `ai.py`. Key is secret |
 | `RENDER_RETENTION_DAYS` | no | `90` | Days a stored PDF is kept. Must match the bucket's lifecycle rule. An `ok` render older than this minus one day reads as expired, see [`renders.md`](../endpoints/renders.md#expired-files) |
 | `FILE_URL_SECRET` | yes | - | HMAC key for signed render URLs. 32+ characters, separate from `JWT_SECRET`. The app refuses to start without it |
 | `FILE_URL_TTL_SECONDS` | no | `300` | How long a signed render URL stays valid |

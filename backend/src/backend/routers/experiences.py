@@ -7,7 +7,7 @@ from google.genai.errors import APIError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import ai, experience_import, experience_refine
+from .. import experience_import, experience_refine
 from ..config import settings
 from ..db import get_db
 from ..dependencies import CurrentUser
@@ -57,11 +57,11 @@ def refine(kind: ExperienceType, raw_text: str, user: User, db: Session) -> tupl
         data, tokens, stripped = experience_refine.refine_experience(kind, raw_text)
     except (APIError, httpx.HTTPError, ValueError):
         audit.level = LogLevel.error
-        audit.data.update(success=False, model=ai.used(), latency_ms=round((monotonic() - started) * 1000))
+        audit.data.update(success=False, latency_ms=round((monotonic() - started) * 1000))
         db.add(audit)
         db.commit()
         raise HTTPException(502, "refine_failed") from None
-    audit.data.update(success=True, model=ai.used(), tokens=tokens, contacts_removed=stripped,
+    audit.data.update(success=True, tokens=tokens, contacts_removed=stripped,
                       latency_ms=round((monotonic() - started) * 1000))
     return data, audit
 
@@ -108,11 +108,11 @@ def import_experiences(body: ExperienceImport, user: CurrentUser, db: Session = 
         entries, profile, tokens, stripped = experience_import.import_cv(body.text)
     except (APIError, httpx.HTTPError, ValueError):
         audit.level = LogLevel.error
-        audit.data.update(success=False, model=ai.used(), latency_ms=round((monotonic() - started) * 1000))
+        audit.data.update(success=False, latency_ms=round((monotonic() - started) * 1000))
         db.add(audit)
         db.commit()
         raise HTTPException(502, "import_failed") from None
-    audit.data.update(success=True, model=ai.used(), tokens=tokens, contacts_removed=stripped,
+    audit.data.update(success=True, tokens=tokens, contacts_removed=stripped,
                       latency_ms=round((monotonic() - started) * 1000))
 
     position = db.scalar(select(func.coalesce(func.max(Experience.position) + 1, 0)).where(*mine(user)))
