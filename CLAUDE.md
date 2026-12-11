@@ -39,7 +39,8 @@ This file loads at the start of every session, including after `/clear`. Before 
   - Signed-in pages run on the API (`lib/api.ts`, `app/resumes/store.ts`); the editor folds its edits back into `ResumeContent` (`app/resumes/model.ts`). The chat is still scripted.
   - Backend built: `/health`, templates, JWT auth (email, GitHub, Google, LinkedIn), `/me`, `/users/{username}`, `/experiences` (Gemini refine), `/resumes` (Gemini tailoring, versions), renders, all models, `seed.py`. Alembic migrations (baseline `initial schema`).
   - Deployed: frontend on Vercel (`rayume.com`), API on Render (`api.rayume.com`), Postgres on Supabase, LaTeX worker and dispatcher on the VM (worker at `latex.rayume.com` via Cloudflare Tunnel), render PDFs in private R2 (`rayume-renders`, 90-day expiry).
-  - **Next:** `/api/render` forwarding to the worker (production live preview), preview renders for cards and gallery, extension API calls.
+  - Live preview in production: `POST /renders/live` passes the editor's LaTeX to the worker (needs `RENDER_WORKER_URL` and `COMPILE_TOKEN` on Render). All six templates set the shared body, so font, size and margins work on each.
+  - **Next:** saving font, size and margins with each version, preview renders for cards and gallery, extension API calls.
 
 ### Database (`docs/database/README.md`, accepted)
 
@@ -91,9 +92,9 @@ This file loads at the start of every session, including after `/clear`. Before 
   - Use `text("lower(username)")` for expression indexes, not `func.lower`.
   - Schema changes go through an Alembic migration (`uv run alembic revision --autogenerate`, then read it) committed with the model change. Never edit a migration that is in `main`.
   - When adding a column, update `docs/database/README.md` in the same PR.
-- **Render worker** (worker and dispatcher deployed on the VM; production preview forwarding not built):
+- **Render worker** (worker and dispatcher deployed on the VM; the live preview goes through the API):
   - LaTeX compiles in `latex-worker/`, a sandbox that holds no secrets and has no egress. Each compile runs in a `bwrap` jail with `tectonic --untrusted -C` and prlimits.
-  - `/api/render` should forward to it for live preview (~0.3 s per keystroke); not built yet.
+  - The editor's live preview (~0.3 s per keystroke) is `POST /renders/live` in the API, which checks the user and their rate and passes the LaTeX to the worker. Its fonts and sizes come from `frontend/resumes/setup.json`, which the worker image caches at build (`latex-worker/warm/variants.py`).
   - The dispatcher (`python -m backend.dispatcher`, DB access) claims queued renders, calls the worker and stores the PDFs (R2 in production) behind signed `/files/{token}` URLs. In production both run on the VM (`backend/deploy/`); the worker is `https://latex.rayume.com`, and the dispatcher reaches it through its socket.
   - Today `/api/render` is **dev-only** (404 outside `next dev`) and must never be deployed as is.
 

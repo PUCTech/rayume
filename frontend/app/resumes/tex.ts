@@ -1,4 +1,5 @@
 import { plain } from "./regions";
+import setupChoices from "../../resumes/setup.json";
 
 // Every change written on the page, applied to the pristine LaTeX each time it's typeset:
 // bullets by id ("" deletes one), added bullets after the bullet they follow, any other run of text
@@ -104,6 +105,8 @@ export const toTex = (s: string) => {
 // "São Paulo, Brazil (Hybrid)".
 // every character esc spells, as esc spells it, so a text typed with braces or a backslash is found again
 const spelled: Record<string, string> = {
+  // a hyphen as a font maps it (U+2011, NFKC U+2010), typed as "-"
+  "‐": "[-‐]",
   "–": "(?:--|–)",
   "—": "(?:---|—)",
   "’": "['’]",
@@ -142,19 +145,29 @@ export const href = (u: string) => {
 };
 
 // The template with the document's setup: its type size in the class options, its font and margins set
-// last in the preamble, over the template's own.
-export const fonts: Record<string, { label: string; tex: string }> = {
-  times: { label: "Times", tex: "\\usepackage{mathptmx}\\renewcommand{\\familydefault}{\\rmdefault}" },
-  palatino: { label: "Palatino", tex: "\\usepackage{mathpazo}\\renewcommand{\\familydefault}{\\rmdefault}" },
-  charter: { label: "Charter", tex: "\\usepackage{charter}\\renewcommand{\\familydefault}{\\rmdefault}" },
-  modern: { label: "Latin Modern", tex: "\\usepackage{lmodern}\\renewcommand{\\familydefault}{\\rmdefault}" },
-  helvetica: { label: "Helvetica", tex: "\\usepackage[scaled=0.92]{helvet}\\renewcommand{\\familydefault}{\\sfdefault}" },
-};
-export const sizes = ["10", "11", "12"];
-export const margins: Record<string, string> = { narrow: "0.3in", wide: "0.7in" };
+// last in the preamble, over the template's own. The choices are in resumes/setup.json, which the LaTeX
+// worker's image also reads, to have every font and size in its offline cache (latex-worker/warm/).
+// Every template works under XeTeX (Tectonic), and two of them (jake, moderncv) set no font encoding, so a
+// font is set with fontspec from its OpenType files, as both main and sans font: some templates set their
+// text in the sans family. Margins go through geometry, loaded when the template doesn't have it.
+export const fonts: Record<string, { label: string; tex: string }> = Object.fromEntries(
+  Object.entries(setupChoices.fonts).map(([value, f]) => {
+    const [up, bold, italic, both] = f.faces;
+    const family = `{${f.file}}[Extension=.otf,UprightFont=*${up},BoldFont=*${bold},ItalicFont=*${italic},BoldItalicFont=*${both}]`;
+    return [value, { label: f.label, tex: `\\usepackage{fontspec}\\setmainfont${family}\\setsansfont${family}` }];
+  }),
+);
+export const sizes: string[] = setupChoices.sizes;
+export const margins: Record<string, string> = setupChoices.margins;
+const marginTex = (m: string) => `\\makeatletter\\@ifpackageloaded{geometry}{\\geometry{margin=${m}}}{\\usepackage[margin=${m}]{geometry}}\\makeatother`;
+// the size replaces the class's own, wherever it sits among the options; a class with none gets it first
+const sizedTo = (template: string, size: string) =>
+  /\\documentclass\[[^\]]*?\b\d+pt\b/.test(template)
+    ? template.replace(/(\\documentclass\[[^\]]*?)\b\d+pt\b/, `$1${size}pt`)
+    : template.replace(/\\documentclass(\[?)/, (_, open: string) => `\\documentclass[${size}pt${open ? "," : "]"}`);
 export function styled(template: string, setup: Setup = {}) {
-  const extra = [fonts[setup.font ?? ""]?.tex, margins[setup.margin ?? ""] && `\\geometry{margin=${margins[setup.margin!]}}`].filter(Boolean);
-  const sized = sizes.includes(setup.size ?? "") ? template.replace(/(\\documentclass\[)\d+pt/, `$1${setup.size}pt`) : template;
+  const extra = [fonts[setup.font ?? ""]?.tex, margins[setup.margin ?? ""] && marginTex(margins[setup.margin!])].filter(Boolean);
+  const sized = sizes.includes(setup.size ?? "") ? sizedTo(template, setup.size!) : template;
   return extra.length ? sized.replace("\\begin{document}", () => `${extra.join("\n")}\n\\begin{document}`) : sized;
 }
 

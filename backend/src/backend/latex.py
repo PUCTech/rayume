@@ -1,7 +1,7 @@
 """LaTeX text for the templates: the backend's own escaper and body builder.
 
 Mirrors frontend/app/resumes/tex.ts (esc, toTex, href) and the macros of frontend/resumes/body.tex
-(\\resheader, \\ressection, \\role from common.tex), which the classic and modern templates \\input.
+(\\resheader, \\ressection, \\role), which every template \\inputs and defines in its own style.
 Every string from the database or the model goes through here before it reaches a template
 (docs/security/README.md, "LaTeX injection"). The browser's escaper is not a trust boundary.
 """
@@ -163,7 +163,7 @@ def _unique(items: list[str]) -> list[str]:
 
 
 def build_body(content: ResumeContent) -> str:
-    """The body.tex for a resume: what the classic and modern templates \\input{body}."""
+    """The body.tex for a resume: what every template \\input{body}s."""
     profile = content.profile
     lines = [f"\\resheader{{{tex_text(profile.name)}}}{{{_contact(content)}}}"]
     if profile.summary:
@@ -185,5 +185,7 @@ def build_body(content: ResumeContent) -> str:
     return "\n".join(lines) + "\n"
 
 
-# templates whose body macros are the ones build_body writes; others are not rendered yet
-BODY_TEMPLATES = {"classic": build_body, "modern": build_body}
+# templates whose body macros are the ones build_body writes: all six define \resheader, \ressection and \role
+# (frontend/resumes/*.tex). A template added without them has no builder, and its renders fail "can't be
+# rendered yet".
+BODY_TEMPLATES = {slug: build_body for slug in ("classic", "modern", "jake", "awesome", "altacv", "moderncv")}

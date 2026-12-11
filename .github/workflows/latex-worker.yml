@@ -2,10 +2,10 @@ name: LaTeX worker
 
 on:
   pull_request:
-    paths: ["latex-worker/**", ".github/workflows/latex-worker.yml"]
+    paths: ["latex-worker/**", "frontend/resumes/**", ".github/workflows/latex-worker.yml"]
   push:
     branches: [main]
-    paths: ["latex-worker/**", ".github/workflows/latex-worker.yml"]
+    paths: ["latex-worker/**", "frontend/resumes/**", ".github/workflows/latex-worker.yml"]
 
 # a new push to the same branch cancels the run it replaces
 concurrency:

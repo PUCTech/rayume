@@ -43,9 +43,11 @@ A required field with no value stops the app at startup with a validation error,
 | `FRONTEND_URL` | no | `http://localhost:3000` | Where the OAuth callback sends the browser: `{FRONTEND_URL}{redirect_to}` on success, `{FRONTEND_URL}/login?error=...` on failure. No trailing slash needed |
 | `RATE_LIMITS_ENABLED` | no | `true` | Per-IP limits on login failures (10 per 15 min) and registrations (5 per hour). `false` turns both off: only on a local machine, e.g. to rerun the Postman collection. Never in production |
 | `CLIENT_IP_HEADER` | no | empty | The header the hosting proxy writes the visitor's IP into, read by `dependencies.client_ip` for those limits and `logs.ip`. Empty uses the direct connection (local runs). On Render: `CF-Connecting-IP`, which Render's Cloudflare edge overwrites on every request, so a client can't forge it. `X-Forwarded-For` is never read: a client can prepend anything to it. A missing or non-IP value falls back to the connection |
-| `RENDER_WORKER_URL` | dispatcher only | `""` | Where the LaTeX worker answers: `http://127.0.0.1:8080`, or `unix:/path/to/run/worker.sock` for the VM's worker, which has no network. The dispatcher refuses to start without it |
-| `COMPILE_TOKEN` | dispatcher only | `""` | Bearer token the worker checks. 32+ characters, the same value as the worker's. Never committed |
+| `RENDER_WORKER_URL` | dispatcher; API for the live preview | `""` | Where the LaTeX worker answers: `http://127.0.0.1:8080`, `unix:/path/to/run/worker.sock` for the VM's worker, which has no network, or `https://latex.rayume.com` for the API on Render (through the Cloudflare Tunnel). The dispatcher refuses to start without it; without it the API's `POST /renders/live` answers `503 preview_unavailable` |
+| `COMPILE_TOKEN` | dispatcher; API for the live preview | `""` | Bearer token the worker checks. 32+ characters, the same value as the worker's. Never committed. Without it the live preview answers `503` |
 | `RENDER_TIMEOUT_SECONDS` | no | `40` | How long the dispatcher waits for one compile. Longer than the worker's own 25 s kill |
+| `LIVE_PREVIEW_PER_SECOND`, `LIVE_PREVIEW_BURST` | no | `10`, `20` | Live previews one user may ask for each second, and at once. Counted in the API process's memory (one process on Render); off with `RATE_LIMITS_ENABLED=false`. Over it: `429 rate_limited` |
+| `LIVE_PREVIEW_TIMEOUT_SECONDS` | no | `30` | How long the API waits for one live preview. Longer than the worker's own 25 s kill |
 | `RENDER_STALE_SECONDS` | no | `300` | A render stuck in `running` this long (its dispatcher died) goes back to `queued` |
 | `RENDER_POLL_SECONDS` | no | `1.0` | Seconds the dispatcher sleeps when the queue is empty |
 | `RENDER_STORAGE_DIR` | no | `backend/storage` | Where compiled PDFs are kept (local disk) when `R2_BUCKET` is empty. Git-ignored. A relative value resolves from the working directory, so run from `backend/` |
@@ -62,7 +64,7 @@ A required field with no value stops the app at startup with a validation error,
 
 | Process | Where it runs | Settings come from |
 |---------|---------------|--------------------|
-| API | Render, service `rayume-api` | Environment variables on the service. There is no `.env` |
+| API | Render, service `rayume-api` | Environment variables on the service. There is no `.env`. For the live preview: `RENDER_WORKER_URL=https://latex.rayume.com` and the worker's `COMPILE_TOKEN` |
 | Dispatcher | `openbot-vm`, container | `backend/deploy/dispatcher.env` (the app settings) and `backend/deploy/.env` (compose only: where the worker's socket is). Both are git-ignored. `RENDER_WORKER_URL` is set in `compose.yaml` |
 | LaTeX worker | `openbot-vm`, container | `latex-worker.env` |
 
