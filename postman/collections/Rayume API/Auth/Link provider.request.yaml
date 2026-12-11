@@ -15,7 +15,9 @@ scripts:
         return;
       }
       pm.test('status 200', () => pm.response.to.have.status(200));
-      pm.test('returns the provider URL', () => pm.expect(pm.response.json().url).to.include('code_challenge_method=S256'));
+      // PKCE for GitHub and Google; LinkedIn's web flow refuses it (docs/backend/endpoints/auth.md)
+      const pkce = pm.environment.get('oauthProvider') !== 'linkedin';
+      pm.test('returns the provider URL', () => pm.expect(pm.response.json().url.includes('code_challenge_method=S256')).to.eql(pkce));
       pm.test('sets the oauth_state cookie', () => pm.expect(pm.response.headers.get('Set-Cookie') || '').to.include('oauth_state='));
 settings:
   disableCookies: true

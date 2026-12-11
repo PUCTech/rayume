@@ -29,6 +29,9 @@ class Settings(BaseSettings):
     google_client_id: str = ""
     google_client_secret: str = ""
     google_redirect_uri: str = "http://localhost:8000/auth/google/callback"
+    linkedin_client_id: str = ""
+    linkedin_client_secret: str = ""
+    linkedin_redirect_uri: str = "http://localhost:8000/auth/linkedin/callback"
     # where the OAuth callback sends the browser back to (redirect_to is a path under it)
     frontend_url: str = "http://localhost:3000"
     # per-IP limits on login failures and registrations; set false only on a local machine (Postman reruns)

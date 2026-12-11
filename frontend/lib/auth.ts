@@ -2,7 +2,7 @@
 // in storage); the refresh token is an HttpOnly cookie on /auth that the browser sends by itself.
 const api = process.env.NEXT_PUBLIC_API_URL;
 
-export type Provider = "github" | "google";
+export type Provider = "github" | "google" | "linkedin";
 export type Link = { label: string; url: string };
 export type User = {
   public_id: string;

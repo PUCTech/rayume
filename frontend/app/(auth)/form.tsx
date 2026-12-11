@@ -71,7 +71,7 @@ function failure(e: unknown) {
   return "Something broke on our side. Try again in a moment.";
 }
 
-// GitHub from Simple Icons (CC0); Google's four-colour G, as its sign-in branding asks
+// GitHub from Simple Icons (CC0); Google's four-colour G and LinkedIn's blue "in", as their sign-in branding asks
 function GitHub() {
   return (
     <svg aria-hidden viewBox="0 0 24 24" fill="currentColor" className="size-5">
@@ -91,6 +91,17 @@ function Google() {
   );
 }
 
+function LinkedIn() {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" className="size-5">
+      <path
+        fill="#0A66C2"
+        d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"
+      />
+    </svg>
+  );
+}
+
 const provider =
   "flex w-full items-center justify-center gap-2.5 rounded-full bg-surface px-5 py-3 text-[15px] font-medium ring-1 ring-ink/10 transition hover:ring-ink/25 active:scale-[0.98]";
 
@@ -99,7 +110,7 @@ const submit =
 
 const serif = GeistSerifRegular.className;
 
-// plain links: the API redirects to the provider and back, then sets the refresh cookie (docs/backend/endpoints/auth.md#oauth-github-google)
+// plain links: the API redirects to the provider and back, then sets the refresh cookie (docs/backend/endpoints/auth.md#oauth-github-google-linkedin)
 function Providers({ redirectTo = "/resumes" }: { redirectTo?: string }) {
   return (
     <>
@@ -111,6 +122,10 @@ function Providers({ redirectTo = "/resumes" }: { redirectTo?: string }) {
         <a href={signInUrl("google", redirectTo)} className={provider}>
           <Google />
           Continue with Google
+        </a>
+        <a href={signInUrl("linkedin", redirectTo)} className={provider}>
+          <LinkedIn />
+          Continue with LinkedIn
         </a>
       </div>
       <div className="mt-5 flex items-center gap-4 text-xs text-ink/45 lg:mt-7">
@@ -138,7 +153,7 @@ const subscribeEmail = (l: () => void) => {
   return () => emailListeners.delete(l);
 };
 
-const names: Record<Provider, string> = { github: "GitHub", google: "Google" };
+const names: Record<Provider, string> = { github: "GitHub", google: "Google", linkedin: "LinkedIn" };
 
 // The API sends the browser back here with ?error=oauth_failed (bad state, cancelled, disabled user, or a
 // provider account already on someone else), or with ?error=account_link_required when the provider's email

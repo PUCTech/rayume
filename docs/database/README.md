@@ -43,6 +43,7 @@ erDiagram
     text password_hash
     text github_id UK
     text google_id UK
+    text linkedin_id UK
     text name
     text profession
     text summary
@@ -185,7 +186,7 @@ The directors asked us to implement JWT auth ourselves (for learning), so there 
 
 ### Logins
 - **Email/password**: hashed with argon2 into `users.password_hash`. Never store plain passwords.
-- **GitHub/Google**: the backend runs the OAuth flow, matches the provider's user id to `github_id` / `google_id`, then issues our own tokens.
+- **GitHub/Google/LinkedIn**: the backend runs the OAuth flow, matches the provider's user id to `github_id` / `google_id` / `linkedin_id`, then issues our own tokens.
 
 ## Tables
 
@@ -197,14 +198,14 @@ The Master Resume owner. One row per person.
   - Validated in the backend: 3 to 30 characters, `^[a-z0-9_-]+$`, not in a reserved list (`api`, `admin`, `login`, `settings`, ...) so it can't collide with app routes.
   - Email signups choose it; OAuth signups get a suggestion (GitHub login, or the email's local part) with a number added on collision, which the user can change later.
   - Changing it breaks old profile links; we don't keep redirects for the MVP. A disabled user keeps their username, like their email.
-- `github_id` / `google_id`: the provider's user id, unique and nullable. Columns instead of an `accounts` table, since there are two fixed providers.
+- `github_id` / `google_id` / `linkedin_id`: the provider's user id (LinkedIn's OpenID `sub`), unique and nullable. Columns instead of an `accounts` table, since there are three fixed providers.
 - `phone` is **text** (keeps the leading `+` and zeros). `summary` is the "about me" text, not an experience.
 - `language` is the UI preference: `en` | `pt-BR`.
 - `links` is a JSON array: `[{ "label": "GitHub", "url": "https://..." }]`.
 - `picture_url` holds whichever picture comes first: the provider's avatar URL from a GitHub or Google sign-up (linking another provider later doesn't replace it), or an upload, which points to object storage and replaces any earlier value. Files never go in the DB. Renders only ever use an upload: the worker has no network, so it never fetches a provider URL.
 - No `age` column, on purpose (risk of age discrimination).
 - **`disabled_at` (soft delete)**: null means active. Disabling a user sets it to `now()` and revokes all their refresh tokens in the same transaction. Their rows stay in place (nothing is cascaded or deleted), login and JWT validation reject them, and reactivating means setting it back to null. A timestamp instead of a boolean, so we also know *when* it happened.
-  - `email`, `github_id` and `google_id` stay unique while disabled, so a disabled user can't sign up again with the same email; they must be reactivated. A hard delete (e.g. a LGPD erasure request) is a separate, explicit operation.
+  - `email`, `github_id`, `google_id` and `linkedin_id` stay unique while disabled, so a disabled user can't sign up again with the same email; they must be reactivated. A hard delete (e.g. a LGPD erasure request) is a separate, explicit operation.
 
 ### experiences
 Every entry of the Master Resume: jobs, education, projects, certifications, volunteering.

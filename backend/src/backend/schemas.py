@@ -234,6 +234,7 @@ class UserOut(BaseModel):
     has_password: bool
     github_connected: bool
     google_connected: bool
+    linkedin_connected: bool
 
     created_at: datetime
     updated_at: datetime

@@ -13,7 +13,7 @@ export const metadata: Metadata = share("Sign in · Rayume", "Sign in to Rayume 
 // and the plain form stays in the prerendered shell meanwhile.
 async function Form({ searchParams }: { searchParams: PageProps<"/login">["searchParams"] }) {
   const { error, provider, redirect_to } = await searchParams;
-  const linking = error === "account_link_required" && (provider === "github" || provider === "google") ? provider : undefined;
+  const linking = error === "account_link_required" && (provider === "github" || provider === "google" || provider === "linkedin") ? provider : undefined;
   return <LoginForm oauthFailed={error === "oauth_failed"} linking={linking} redirectTo={safePath(redirect_to)} />;
 }
 
