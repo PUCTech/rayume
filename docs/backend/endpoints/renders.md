@@ -1,5 +1,7 @@
 # Renders (PDF and previews)
 
+Two ways to a PDF. **Stored renders** (below) are queued, compiled by the dispatcher and kept in R2: downloads, and the PDF a saved version keeps. The **live preview** ([`POST /renders/live`](#post-renderslive)) is the editor's page as it's written: the LaTeX goes to the same sandbox and the PDF comes straight back, with nothing stored.
+
 Table: `resume_renders`. LaTeX can't run on the API host, so compilation is asynchronous: the API queues a row, a dispatcher claims it and has the compile sandbox (Tectonic, isolated, no secrets) compile it. How the sandbox works: [`../architecture/render-worker.md`](../architecture/render-worker.md). Render rows have no public id; the API addresses them by **resume + version + kind (+ template)**.
 
 ```mermaid
@@ -103,9 +105,37 @@ Same params. Returns the latest render for the input.
 
 A render is addressed by **resume version + kind + template + content**. The row stores `resume_id` (the version's row), `kind`, `template_id` (the template it compiles with) and `content_hash`. The hash is the sha256 of the canonical JSON `[content, template source]`, so the same input always finds the same row, and a changed template source or version content starts a new render. `GET` recomputes the hash and looks the row up; nothing is stored in the URL.
 
+## Live preview
+
+### POST /renders/live
+
+The editor's page as it's written, typeset now. The browser builds the whole document (the template with the resume's body written in, and its font, size and margins; or whatever Code mode holds) and the API passes it to the compile sandbox with `COMPILE_TOKEN`. The PDF comes back in the response. Nothing is stored, queued or logged on success. Code: [`routers/live.py`](../../../backend/src/backend/routers/live.py).
+
+```json
+{ "template": "classic", "tex": "\\documentclass[10pt,letterpaper]{article}..." }
+```
+
+| Field | Rules |
+|-------|-------|
+| `template` | A template slug: the class and support files (`common.tex`, `.cls`) the sandbox compiles with |
+| `tex` | The whole document, 1 to 100,000 characters. Raw LaTeX: it can't be escaped (Code mode), so the sandbox is its only defence ([security](../../security/README.md#1-latex-injection)) |
+
+- `200` `application/pdf`, `Cache-Control: private, no-store`.
+- `401` `invalid_token`.
+- `404` `template_not_found`: not in `templates`, or not in the sandbox's image.
+- `413` `too_large`: the sandbox refused the size.
+- `422` `{"detail": "latex_error", "lines": [...]}`: it didn't compile. `lines` holds only the compiler's `error: file.tex:LINE: message` lines (at most 20), never its transcript. A body that fails validation is the usual `422`.
+- `429` `rate_limited` (`Retry-After: 1`): more than `LIVE_PREVIEW_PER_SECOND` a second (burst `LIVE_PREVIEW_BURST`) for this user. `preview_busy`: the sandbox's compile slots are full. The editor tries the same page again a second later, unless a newer one was asked for.
+- `502` `preview_failed`: the sandbox didn't answer, timed out (`LIVE_PREVIEW_TIMEOUT_SECONDS`) or answered anything else. Logged as `render.live_unavailable` with the template and the reason only.
+- `503` `preview_unavailable`: the API has no `RENDER_WORKER_URL` or `COMPILE_TOKEN`.
+
+Each user and template gets a warm directory in the sandbox (`session`, a hash that names neither), so repeated compiles reuse the last one's `.aux`. The sandbox also answers repeats from its cache.
+
+The editor uses it off the dev server (`next dev` keeps compiling with the local Tectonic through `/api/render`). When it answers `502` or `503`, the editor falls back to the stored render of the last saved version, and turns its font, size and margins off: those aren't saved yet ([to-do](../../todo/missing-schema-resume-setup.md)).
+
 ## Implementation status
 
-Built: both routes; the queue cap; the dispatcher ([architecture: The dispatcher](../architecture/render-worker.md#the-dispatcher)) that compiles queued rows; storage in the private R2 bucket `rayume-renders` (or the local disk when `R2_BUCKET` is empty, [`storage.py`](../../../backend/src/backend/storage.py)); expired files; signed URLs with `GET /files/{token}`. Code: [`routers/renders.py`](../../../backend/src/backend/routers/renders.py), [`routers/files.py`](../../../backend/src/backend/routers/files.py), [`dispatcher.py`](../../../backend/src/backend/dispatcher.py), [`signing.py`](../../../backend/src/backend/signing.py). The bearer check is [`dependencies.py`](../../../backend/src/backend/dependencies.py).
+Built: the live preview; both stored-render routes; the queue cap; the dispatcher ([architecture: The dispatcher](../architecture/render-worker.md#the-dispatcher)) that compiles queued rows; storage in the private R2 bucket `rayume-renders` (or the local disk when `R2_BUCKET` is empty, [`storage.py`](../../../backend/src/backend/storage.py)); expired files; signed URLs with `GET /files/{token}`. Code: [`routers/renders.py`](../../../backend/src/backend/routers/renders.py), [`routers/files.py`](../../../backend/src/backend/routers/files.py), [`dispatcher.py`](../../../backend/src/backend/dispatcher.py), [`signing.py`](../../../backend/src/backend/signing.py). The bearer check is [`dependencies.py`](../../../backend/src/backend/dependencies.py).
 
 ## Signed URLs
 

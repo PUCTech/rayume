@@ -12,12 +12,12 @@ One file per resource:
 | [`experiences.md`](experiences.md) | Master Resume entries, AI refinement, ordering |
 | [`job-postings.md`](job-postings.md) | Captured jobs, keyword extraction |
 | [`resumes.md`](resumes.md) | Generated resumes, versions, restore, regenerate |
-| [`renders.md`](renders.md) | PDF export and previews (async LaTeX) |
+| [`renders.md`](renders.md) | PDF export and previews (async LaTeX), and the editor's live preview |
 | [`templates.md`](templates.md) | Template gallery |
 
 `GET /health` (already built) returns `200 {"ok": true}` and needs no auth. `GET /` redirects (`307`) to the Swagger docs at `/docs`, so `https://api.rayume.com` opens them; it's left out of the OpenAPI spec.
 
-Built so far: `GET /health`, `GET /templates`, `GET /templates/{slug}`, the bearer check, every route in [`auth.md`](auth.md) (email, GitHub and Google, account linking), `GET/PATCH/DELETE /me`, `GET /users/{username}`, every route in [`experiences.md`](experiences.md), [`job-postings.md`](job-postings.md) and [`resumes.md`](resumes.md), `PUT /me/picture` (validation only, `501` until storage), `POST` and `GET /resumes/{public_id}/renders/{kind}`, `GET /files/{token}`, and the render dispatcher (its own process; see [`renders.md`](renders.md)). `python -m backend.seed` gives the demo user an experience, a resume and three jobs for Postman.
+Built so far: `GET /health`, `GET /templates`, `GET /templates/{slug}`, the bearer check, every route in [`auth.md`](auth.md) (email, GitHub and Google, account linking), `GET/PATCH/DELETE /me`, `GET /users/{username}`, every route in [`experiences.md`](experiences.md), [`job-postings.md`](job-postings.md) and [`resumes.md`](resumes.md), `PUT /me/picture` (validation only, `501` until storage), `POST` and `GET /resumes/{public_id}/renders/{kind}`, `POST /renders/live`, `GET /files/{token}`, and the render dispatcher (its own process; see [`renders.md`](renders.md)). `python -m backend.seed` gives the demo user an experience, a resume and three jobs for Postman.
 
 ## Route map
 
@@ -40,6 +40,7 @@ flowchart LR
     res["/resumes"]
     ver["/resumes/{id}/versions"]
     rend["/resumes/{id}/renders/{kind}"]
+    live["/renders/live"]
   end
 
   client --> public
@@ -51,6 +52,7 @@ flowchart LR
   res --> rend
   rend -. queue .-> disp[[Dispatcher]]
   disp -. compile .-> worker[[LaTeX worker]]
+  live -. compile now .-> worker
 ```
 
 ## All routes
@@ -95,6 +97,7 @@ flowchart LR
 | ✅ | POST | `/resumes/{public_id}/regenerate` | bearer | New AI version from the current Master Resume |
 | ✅ | POST | `/resumes/{public_id}/renders/{kind}` | bearer | Queue a PDF or preview |
 | ✅ | GET | `/resumes/{public_id}/renders/{kind}` | bearer | Render status and signed URL |
+| ✅ | POST | `/renders/live` | bearer | The editor's live preview: LaTeX in, PDF out, nothing stored |
 | ✅ | GET | `/files/{token}` | signed token | The PDF behind a signed render URL (404 for anything wrong with the token) |
 | ✅ | GET | `/templates` | - | Gallery list and search |
 | ✅ | GET | `/templates/{slug}` | - | One template |
@@ -124,9 +127,9 @@ FastAPI's default shape: `{"detail": "<message>"}`, or a list of field errors fo
 | 401 | Missing, expired or invalid access token; failed login; invalid refresh token |
 | 404 | Resource doesn't exist or isn't yours |
 | 409 | Unique conflict (email, username) or concurrent version save after retries |
-| 413 | Upload too large |
-| 422 | Body or query fails validation |
-| 429 | Rate limit hit (auth and AI routes), or too many queued renders (`render_queue_full`) |
+| 413 | Upload too large, or a live preview the compile sandbox calls too large |
+| 422 | Body or query fails validation; a live preview that doesn't compile (`latex_error`, with the compiler's lines) |
+| 429 | Rate limit hit (auth, AI and live preview routes), too many queued renders (`render_queue_full`), or the compile sandbox's slots full (`preview_busy`) |
 | 501 | Valid profile-picture upload while picture storage is pending |
-| 502 | The LLM provider failed or returned output that doesn't fit the schema |
-| 503 | OAuth sign-in or account linking is missing the selected provider’s client ID or secret |
+| 502 | The LLM provider failed or returned output that doesn't fit the schema, or the compile sandbox didn't answer a live preview (`preview_failed`) |
+| 503 | OAuth sign-in or account linking is missing the selected provider’s client ID or secret, or the live preview has no compile sandbox configured (`preview_unavailable`) |

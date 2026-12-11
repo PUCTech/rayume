@@ -1,6 +1,6 @@
 # Render worker
 
-> Status: **built in [`latex-worker/`](../../../latex-worker/): server, tests, image, CI, compose and `fly.toml`; and the dispatcher in the backend. Deployed on `openbot-vm` (2026-12-06): the worker, exposed at `https://latex.rayume.com` through a Cloudflare Tunnel, and the dispatcher, with deploy files in [`backend/deploy/`](../../../backend/deploy/), storing PDFs in Cloudflare R2. Not built: forwarding from `/api/render` to the worker**. Today `POST /api/render` ([`route.ts`](../../../frontend/app/api/render/route.ts)) compiles on the developer's machine and answers `404` outside `next dev`; it never reads `RENDER_WORKER_URL` or `COMPILE_TOKEN`, and its body is `{file, tex, body}`, not the worker's `{template, tex, body, session}`. This is the plan for compiling in production. Threats it answers: [`../../security/README.md`](../../security/README.md#1-latex-injection). Stored renders' contract: [`../endpoints/renders.md`](../endpoints/renders.md).
+> Status: **built in [`latex-worker/`](../../../latex-worker/): server, tests, image, CI, compose and `fly.toml`; and the dispatcher in the backend. Deployed on `openbot-vm` (2026-12-06): the worker, exposed at `https://latex.rayume.com` through a Cloudflare Tunnel, and the dispatcher, with deploy files in [`backend/deploy/`](../../../backend/deploy/), storing PDFs in Cloudflare R2; and the live preview, `POST /renders/live` in the API, which passes the editor's LaTeX to the worker**. `POST /api/render` ([`route.ts`](../../../frontend/app/api/render/route.ts)) stays a dev-only stand-in: it compiles on the developer's machine and answers `404` outside `next dev`. This is how compiling works in production. Threats it answers: [`../../security/README.md`](../../security/README.md#1-latex-injection). Stored renders' contract: [`../endpoints/renders.md`](../endpoints/renders.md).
 
 ## Why it isn't just `/api/render` deployed
 
@@ -16,8 +16,8 @@ One small service, the **compile sandbox**, does nothing but turn LaTeX into a P
 
 ```mermaid
 flowchart LR
-  B["Browser<br/>(editor, Code mode)"] -- "tex, on each keystroke" --> N["Next.js /api/render<br/>(Vercel)"]
-  N -. "not built yet:<br/>POST /compile + token<br/>via latex.rayume.com" .-> T
+  B["Browser<br/>(editor, Code mode)"] -- "tex, on each keystroke<br/>(bearer token)" --> L["FastAPI POST /renders/live<br/>(Render)"]
+  L -- "POST /compile + token<br/>via latex.rayume.com" --> T
   subgraph VM["openbot-vm (Docker)"]
     T["Cloudflare Tunnel<br/>latex.rayume.com"] --> S
     subgraph S["LaTeX worker<br/>(network_mode none)"]
@@ -32,7 +32,7 @@ flowchart LR
   A -- "GET /files/token" --> O
 ```
 
-- **Live preview** (the editor, Code mode): synchronous. The browser posts to `/api/render` as today, and in production that route forwards to the sandbox instead of running Tectonic locally. The target is the ~200 ms we measured locally, plus one network hop.
+- **Live preview** (the editor, Code mode): synchronous. In production the browser posts the document to the API's `POST /renders/live` ([`renders.md`](../endpoints/renders.md#live-preview)), which checks the bearer token and the user's rate and passes it to the sandbox; under `next dev` it still posts to `/api/render`, which runs the local Tectonic. The target is the ~200 ms we measured locally, plus the hops to the API and through the tunnel. It goes through the API rather than a Next.js route on Vercel so the user's token is checked where it's issued, and `COMPILE_TOKEN` stays with the API instead of being copied to Vercel with `JWT_SECRET`.
 - **Stored renders** (downloads, the PDF a resume version keeps): asynchronous, exactly as [`renders.md`](../endpoints/renders.md) describes. The difference is in who compiles. The process that claims queued rows holds the database and storage credentials, so it must not run TeX. It becomes a **dispatcher** that calls the same sandbox and uploads what comes back.
 
 The sandbox never sees a database URL, a storage key or a user id it could act on. Whatever a malicious document manages to read inside it, there is nothing there worth reading.
@@ -109,7 +109,7 @@ Content-Type: application/json
 | `413` / `429` | Input too large / the machine's compile slots are full |
 | `401` | Missing or wrong token |
 
-The token is shared by `/api/render` and the dispatcher only, stored as a secret in Vercel and Fly. `/api/render` stays the browser's only door, which keeps auth and rate limits in one place: per user, about 10 compiles a second, burst 20.
+The token is shared by the API (for the live preview) and the dispatcher only: environment variables on the Render service and in `dispatcher.env`. `POST /renders/live` is the browser's only door, which keeps auth and rate limits in one place: per user, 10 compiles a second, burst 20 (`LIVE_PREVIEW_PER_SECOND`, `LIVE_PREVIEW_BURST`), counted in the API process.
 
 ## Image
 
@@ -118,6 +118,7 @@ The token is shared by `/api/render` and the dispatcher only, stored as a secret
 - Base `debian:trixie-slim`, pinned by digest (bubblewrap 0.12). The bubblewrap version wasn't the cause of the jail failure, despite the first reading: the jail never bound `/lib64`, so the ELF interpreter of a dynamically linked binary was missing (ENOENT, reported as `execvp` failing). Tectonic is static, so the compile never needed it; the probes did. Trixie stays as the newer base. `bubblewrap`, `util-linux`, `python3`. User `tex` (10001).
 - Tectonic 0.17.0 in `/opt/tectonic/bin`, its checksum checked against the GitHub release digest.
 - The bundle and format caches are filled at build time, with the six templates and [`warm/body.tex`](../../../latex-worker/warm/body.tex), a sample body using the features the builder writes. The server runs Tectonic with `-C`, so a font missing from the cache fails the compile. The warm-up sample is what fetches them: it found the italic font missing when the first version warmed only the templates.
+- Each template is also compiled once per editor setting: every font, type size and margin in [`frontend/resumes/setup.json`](../../../frontend/resumes/setup.json), written into it by [`warm/variants.py`](../../../latex-worker/warm/variants.py) as the editor's `styled` ([`tex.ts`](../../../frontend/app/resumes/tex.ts)) does. So the live preview finds each font's OpenType files and each size's class files offline. A setting added to `setup.json` is cached by the next image build; the image must be rebuilt (and the VM updated) before the editor offers it in production.
 - Stages: `base`; `test` (pytest and the tests, for CI); `runtime`, the last stage and so the default target, which is what gets published.
 
 ### Seccomp and AppArmor
@@ -158,7 +159,7 @@ What the compose file guarantees: uid 10001, a read-only root, a `noexec` `/tmp`
 - **Image:** the GHCR package is private, and making it public needs an org admin, so the VM builds the image itself from a shallow clone in `src/`, tagged `rayume-latex-worker:local` (`LATEX_WORKER_IMAGE` in `.env`).
 - **Update:** `git -C src pull && sudo docker build -f src/latex-worker/Dockerfile -t rayume-latex-worker:local src && sudo docker compose up -d`.
 - **Exposed** at `https://latex.rayume.com` through the VM's existing Cloudflare Tunnel, whose ingress rule points at the socket file (`unix:/home/raul/rayume-latex-worker/run/worker.sock`). The container keeps `network_mode: none`, the VM opens no port, and every `/compile` needs the bearer `COMPILE_TOKEN`. `/health` is open.
-- **Callers** off the VM (the future `/api/render` on Vercel) use `RENDER_WORKER_URL=https://latex.rayume.com` and the token from `latex-worker.env`. The dispatcher is on the VM and uses the socket instead.
+- **Callers** off the VM (the API on Render, for the live preview) use `RENDER_WORKER_URL=https://latex.rayume.com` and the token from `latex-worker.env`. The dispatcher is on the VM and uses the socket instead.
 
 **The dispatcher on the VM.** Files in [`backend/deploy/`](../../../backend/deploy/): `compose.yaml`, `.env.example`, `dispatcher.env.example`. It runs from the same clone (`~/rayume-latex-worker/src/backend/deploy`), pulling `ghcr.io/puctech/rayume-backend` ([`backend/Dockerfile`](../../../backend/Dockerfile), published by the `publish` job in [`backend.yml`](../../../.github/workflows/backend.yml) on pushes to main that touch `backend/`, tagged with the commit SHA and `latest`; `DISPATCHER_IMAGE` in `.env` picks the tag). The package is private, so the VM needs `docker login ghcr.io` once, with a token that has `read:packages`. It runs as uid 10001 (the worker's: the socket directory is `0700`), with a read-only root, no capabilities, `no-new-privileges` and 512 MB. It mounts the worker's `run/` directory and sets `RENDER_WORKER_URL=unix:/run/latex-worker/worker.sock`. It keeps egress, which it needs for Postgres and R2. The pooler URL goes in `DATABASE_URL` (Supabase's direct host is IPv6-only and Docker's default network has none).
 
@@ -189,10 +190,10 @@ The Fly option stays in the repo: [`latex-worker/fly.toml`](../../../latex-worke
 
 1. **Done:** `latex-worker/`, in three stacked PRs: **1a** the server and tests; **1b** the image and its CI workflow; **1c** the deploy files for this VM (`compose.yaml`, plus `fly.toml`).
 2. Security tests: every payload in the [attack table](../../security/README.md#1-latex-injection), sent as raw `tex`, must fail to read files (`\input{/etc/passwd}`, `\input{/proc/self/environ}`, a neighbouring job's `main.tex`) and stop within the limits. Run them in CI against the image.
-3. **Not built:** `/api/render` in production: forward to `RENDER_WORKER_URL` with `COMPILE_TOKEN` when set; keep compiling locally under `next dev`.
+3. **Built:** the live preview in production, as `POST /renders/live` in the API (not `/api/render` on Vercel, see [Shape](#shape)): it calls `RENDER_WORKER_URL` with `COMPILE_TOKEN`, and `next dev` keeps compiling locally. Needs both set on the Render service, and the worker image rebuilt with the editor's fonts (see [Image](#image)).
 4. **Done (PR 3, `feat/render-dispatcher`):** the dispatcher for stored renders. It claims queued rows, calls `POST /compile` with the shared token, stores the PDF and sets the row `ok` or `failed`. See [The dispatcher](#the-dispatcher) below.
 5. **Done (2026-12-06):** the worker on `openbot-vm`, exposed at `https://latex.rayume.com` through the Cloudflare Tunnel; the PDFs in a private R2 bucket (`rayume-renders`, 90-day lifecycle rule); the dispatcher's deploy files, running on the same VM through the worker's socket. See [Deploy](#deploy).
-6. **Not built:** the preview path from Vercel (step 3), and publishing the worker image to a public GHCR package (needs an org admin; the VM builds it itself).
+6. **Not built:** publishing the worker image to a public GHCR package (needs an org admin; the VM builds it itself).
 
 ## Open questions
 
@@ -206,7 +207,7 @@ The Fly option stays in the repo: [`latex-worker/fly.toml`](../../../latex-worke
 [`backend/src/backend/dispatcher.py`](../../../backend/src/backend/dispatcher.py), with [`compile_client.py`](../../../backend/src/backend/compile_client.py) for the call and [`latex.py`](../../../backend/src/backend/latex.py) for the text.
 
 1. **Claim.** `SELECT ... WHERE status = 'queued' ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED`, then `running`, committed at once. Several dispatchers never take the same row.
-2. **Build.** `latex.build_body` turns the version's `content` into `body.tex`; the template's own `tex_source` is the main document. Every string goes through `tex_escape` first. Only the templates whose macros the builder writes have a builder (`classic`, `modern`); others fail with "can't be rendered yet", before anything is sent.
+2. **Build.** `latex.build_body` turns the version's `content` into `body.tex`; the template's own `tex_source` is the main document. Every string goes through `tex_escape` first. Every template defines the macros the builder writes (`\resheader`, `\ressection`, `\role`) in its own style and `\input{body}`s, so all six have one; a template added without them fails with "can't be rendered yet", before anything is sent.
 3. **Compile.** `POST {RENDER_WORKER_URL}/compile` (an `http://` URL, or `unix:/path/to/worker.sock`) with `{template, tex, body}` and `Authorization: Bearer COMPILE_TOKEN`, under `RENDER_TIMEOUT_SECONDS` (default 40). It sends no `session`. The worker's own kill is at 25 s, so the dispatcher's timeout is longer. The dispatcher refuses to start without `RENDER_WORKER_URL` and a 32+ character `COMPILE_TOKEN`.
 4. **Outcome.**
 

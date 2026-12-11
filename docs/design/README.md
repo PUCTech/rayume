@@ -503,10 +503,8 @@ Written for an English-speaking Gen Z developer hunting their first tech job.
 
 ```mermaid
 flowchart LR
-  B["body.tex<br/>(shared content)"] --> C["classic.tex · modern.tex"]
-  O["jake.tex · awesome.tex<br/>moderncv.tex · altacv.tex"]
+  B["body.tex<br/>(shared content)"] --> C["classic.tex · modern.tex<br/>jake.tex · awesome.tex<br/>moderncv.tex · altacv.tex"]
   C --> T["tectonic<br/>(XeTeX)"]
-  O --> T
   T --> P["public/resumes/*.pdf"]
   P --> R["render.py<br/>(PyMuPDF)"]
   R --> PNG["*.png<br/>gallery thumbnails"]
@@ -515,7 +513,7 @@ flowchart LR
   SVG --> I
 ```
 
-Rebuild everything with `frontend/resumes/build.sh` (needs `brew install tectonic` and `uv`). Third-party classes keep their licences: AltaCV ships unmodified; `rayume-awesome-cv.cls` is a renamed, modified copy of Awesome CV, as the LPPL requires.
+Rebuild everything with `frontend/resumes/build.sh` (needs `brew install tectonic` and `uv`). Every template sets the same `body.tex` through three commands it defines in its own style (`\resheader`, `\ressection`, `\role`), so an edit in the editor reaches all six; a new template must define them too. Third-party classes keep their licences: AltaCV ships unmodified; `rayume-awesome-cv.cls` is a renamed, modified copy of Awesome CV, as the LPPL requires.
 
 ---
 
