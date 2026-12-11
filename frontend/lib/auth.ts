@@ -18,9 +18,10 @@ export type User = {
 };
 type Session = { access_token: string; expires_in: number; user: User };
 
-// detail is the API's code ("invalid_credentials", "email_taken", ...); status 0 means the API wasn't reached
+// detail is the API's code ("invalid_credentials", "email_taken", ...); status 0 means the API wasn't reached;
+// body is the whole error body, for the routes that say more than a code (POST /renders/live's lines)
 export class ApiError extends Error {
-  constructor(readonly status: number, readonly detail?: unknown) {
+  constructor(readonly status: number, readonly detail?: unknown, readonly body?: Record<string, unknown>) {
     super(typeof detail === "string" ? detail : `HTTP ${status}`);
   }
 }
@@ -30,7 +31,8 @@ let refreshing: Promise<User | null> | null = null;
 
 const post = <T,>(path: string, body?: object, headers?: Record<string, string>) => send<T>("POST", path, body, headers);
 
-async function send<T>(method: string, path: string, body?: object, headers?: Record<string, string>): Promise<T> {
+// read: how a successful response is read, JSON unless a route answers a file
+async function send<T>(method: string, path: string, body?: object, headers?: Record<string, string>, read: (res: Response) => Promise<T> = (res) => res.json()): Promise<T> {
   let res: Response;
   try {
     res = await fetch(api + path, {
@@ -42,8 +44,11 @@ async function send<T>(method: string, path: string, body?: object, headers?: Re
   } catch {
     throw new ApiError(0);
   }
-  if (!res.ok) throw new ApiError(res.status, (await res.json().catch(() => ({}))).detail);
-  return res.status === 204 ? (undefined as T) : res.json();
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new ApiError(res.status, data.detail, data);
+  }
+  return res.status === 204 ? (undefined as T) : read(res);
 }
 
 // a minute early, so a token never expires between the check and the request
@@ -80,12 +85,13 @@ export async function currentUser() {
 
 // A request as the signed-in user, with the bearer token. Refreshes first when the token is missing or about to
 // expire, and once more on a 401 (revoked, or a clock that's off); a second 401 means signed out.
-export async function authed<T>(method: string, path: string, body?: object): Promise<T> {
+// read is as send's: a route that answers a file passes (res) => res.blob().
+export async function authed<T>(method: string, path: string, body?: object, read?: (res: Response) => Promise<T>): Promise<T> {
   for (const retry of [false, true]) {
     if (retry || !fresh()) await refresh();
     if (!token) break;
     try {
-      return await send<T>(method, path, body, { Authorization: `Bearer ${token.value}` });
+      return await send<T>(method, path, body, { Authorization: `Bearer ${token.value}` }, read);
     } catch (e) {
       if (retry || !(e instanceof ApiError && e.status === 401)) throw e;
     }

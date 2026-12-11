@@ -37,10 +37,10 @@ export type Render = { kind: "pdf" | "preview"; version: number; template: strin
 
 const signIn = () => window.location.assign(`/login?redirect_to=${encodeURIComponent(location.pathname + location.search)}`);
 
-// detail is the API's code, as in lib/auth.ts; 204 resolves to undefined
-export async function api<T>(path: string, init: { method?: string; body?: object } = {}): Promise<T> {
+// detail is the API's code, as in lib/auth.ts; 204 resolves to undefined; read reads a file instead of JSON
+export async function api<T>(path: string, init: { method?: string; body?: object; read?: (res: Response) => Promise<T> } = {}): Promise<T> {
   try {
-    return await authed<T>(init.method ?? "GET", path, init.body);
+    return await authed<T>(init.method ?? "GET", path, init.body, init.read);
   } catch (e) {
     if (e instanceof ApiError && e.status === 401) signIn();
     throw e;
@@ -62,6 +62,12 @@ export async function renderPdf(id: string, version?: number, signal?: AbortSign
   if (!res.ok) throw new ApiError(res.status);
   return URL.createObjectURL(await res.blob());
 }
+
+// The page as written, typeset now by the compile sandbox (POST /renders/live), as a blob URL: the editor's live
+// preview off the dev server. tex is the whole document; nothing is stored. A LaTeX error is an ApiError 422
+// whose body.lines are the compiler's "error: file.tex:LINE: message" lines; 429 asks to wait a second.
+export const livePdf = (template: string, tex: string) =>
+  api<Blob>("/renders/live", { method: "POST", body: { template, tex }, read: (res) => res.blob() }).then((blob) => URL.createObjectURL(blob));
 
 // what an API error means to the person, for a status line
 export const say = (e: unknown) =>

@@ -14,7 +14,7 @@ import { Chat, type Mode } from "../app/chat";
 import { answer } from "../app/workspace";
 import type { Quote } from "../app/resume";
 import type { ResumeContent } from "@/lib/api";
-import { say } from "@/lib/api";
+import { ApiError, livePdf, say } from "@/lib/api";
 import { master as masterCard, type Saved } from "./data";
 import { renameResume, useJobs, useResumes } from "./store";
 import { buildBody, entriesOf as entriesIn, fold as foldDoc, startDoc, type Folded } from "./model";
@@ -25,16 +25,26 @@ import { blank, fonts, inline, margins, projectBullets, sizes, strip, settle, st
 
 const serif = GeistSerifRegular.className;
 const only: Mode[] = ["refine", "add"];
+// On the dev server the page is typeset by the local Tectonic (/api/render), which needs no API; anywhere else by
+// the compile sandbox, through the API's live preview (POST /renders/live). Both answer a PDF as you type.
+const local = process.env.NODE_ENV === "development";
+async function localPdf(file: string, tex: string) {
+  const res = await fetch("/api/render", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ file, tex }) });
+  if (!res.ok) throw new Error(await res.text());
+  return URL.createObjectURL(await res.blob());
+}
+
 // toolbar buttons take the press without taking the caret out of the text
 const tool = "grid size-8 place-items-center rounded-full text-ink/70 transition hover:bg-ink/5 hover:text-ink disabled:pointer-events-none disabled:opacity-30 aria-pressed:bg-accent/15 aria-pressed:text-accent-text pointer-coarse:size-10";
 // the line between two panels: a hairline that lights up under the pointer, dragged to resize them
 const handle = "w-px bg-ink/10 outline-none transition-colors data-[separator=hover]:bg-accent data-[separator=active]:bg-accent focus-visible:bg-accent";
 
 // One of the document's settings in the toolbar (font, size, margins). "" is the template's own.
-function Pick({ label, value, items, disabled, onChange }: { label: string; value: string; items: { value: string; label: string }[]; disabled: boolean; onChange: (v: string) => void }) {
+// why, when it's off, says so in its tooltip
+function Pick({ label, value, items, disabled, why, onChange }: { label: string; value: string; items: { value: string; label: string }[]; disabled: boolean; why?: string; onChange: (v: string) => void }) {
   return (
     <Select.Root items={items} value={value} disabled={disabled} onValueChange={(v) => onChange(v ?? "")}>
-      <Select.Trigger aria-label={label} title={label} className="flex h-8 items-center gap-1 rounded-full px-2.5 text-[13px] text-ink/75 transition hover:bg-ink/5 hover:text-ink data-disabled:pointer-events-none data-disabled:opacity-30 data-popup-open:bg-ink/5">
+      <Select.Trigger aria-label={label} title={disabled && why ? `${label}: ${why}` : label} className="flex h-8 items-center gap-1 rounded-full px-2.5 text-[13px] text-ink/75 transition hover:bg-ink/5 hover:text-ink data-disabled:pointer-events-none data-disabled:opacity-30 data-popup-open:bg-ink/5">
         <Select.Value />
         <Select.Icon>
           <ChevronDown aria-hidden className="size-3.5 text-ink/40" />
@@ -93,9 +103,11 @@ const key = (t: Target | null) => (!t ? "" : t.kind === "run" ? `run:${t.key}` :
 // panel on the right that folds away, under a bar with the way back, the title and the download.
 // You write on the PDF itself (overlay.tsx): any text, bullets included; Enter splits a bullet into a new one,
 // Backspace in an empty bullet removes it. Each change goes into the document (tex.ts), laid over the LaTeX body
-// written from the content the page opened with (model.ts), and the PDF is typeset again with every change
-// (dev only, through /api/render, in well under a second). Off the dev server the page is the API's render of
-// the last saved version, fetched again after each save, and edits not in it yet are drawn over it.
+// written from the content the page opened with (model.ts), and the PDF is typeset again with every change, in
+// well under a second: by /api/render on the dev server, by the compile sandbox (POST /renders/live) elsewhere.
+// When neither can (no sandbox configured, or it's down), the page is the API's render of the last saved
+// version, fetched again after each save, and edits not in it yet are drawn over it; font, size and margins,
+// which that render doesn't have, are then off.
 // Left of the page is the content as a form (content.tsx), right of it the chat; both are panels that resize
 // and fold away (the bar's Rayume button folds the chat). The page is shown at its real size, as a document's
 // is, fitted to the width on opening and then kept whatever the panels do (pdf.tsx). A toolbar under the bar
@@ -176,6 +188,8 @@ export function Editor({
   const [mode, setMode] = useState<Mode>("refine");
   // set once a render fails: the PDF can't be typeset here, so the page is the API's render of the last save
   const [offline, setOffline] = useState(false);
+  // the newest page asked for, so a retry after "busy" never typesets over a newer one
+  const wanted = useRef<Doc | null>(null);
   const away = useRef(false);
   // what saving says: "" saved (or nothing to save yet), "saving", or what went wrong
   const [saving, setSaving] = useState("");
@@ -236,34 +250,41 @@ export function Editor({
       .catch(() => {})
       .finally(() => n === asked.current && setBusy(false));
   };
+  // the whole document as LaTeX, typeset into a PDF: locally on the dev server, by the sandbox elsewhere
+  const compile = (tex: string) => (local ? localPdf(r.template, tex) : livePdf(r.template, tex));
   // typesets the LaTeX with the document's changes; the newest render wins if several overlap
   // One render at a time: what's asked for meanwhile waits, the newest replacing anything older, and goes as
   // soon as the page in flight lands. The typesetter never works on a page that's already out of date.
-  // The first one that fails (any server but the dev one, where /api/render is a 404) turns to the API's renders.
+  // "Busy" (429: the user's rate or the sandbox's slots) tries the same page again a second later, unless a newer
+  // one was asked for; a page that can't be typeset as written (422) keeps the last PDF, with the edits drawn
+  // over it. Any other failure (no sandbox, or it's down) turns to the API's renders of the saved versions.
   const render = async (next: Doc) => {
     if (away.current) return;
+    wanted.current = next;
     if (flight.current.busy) return void (flight.current.next = next);
     flight.current.busy = true;
     setBusy(true);
+    let again = false;
     try {
-      const res = await fetch("/api/render", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ file: r.template, tex: inline(styled(template, next.setup), withDoc(body, next, originals)) }),
-      });
-      if (!res.ok) throw new Error(await res.text());
+      const url = await compile(inline(styled(template, next.setup), withDoc(body, next, originals)));
       landing.current = next;
-      setSrc(URL.createObjectURL(await res.blob()));
-    } catch {
-      away.current = true;
-      setOffline(true);
-      // the page as last saved; with no save yet, as it opened
-      typeset(saved.current.doc, saved.current.version);
+      setSrc(url);
+    } catch (e) {
+      const status = e instanceof ApiError ? e.status : undefined;
+      if (status === 429) again = true;
+      else if (status !== 422) {
+        away.current = true;
+        setOffline(true);
+        // the page as last saved; with no save yet, as it opened
+        typeset(saved.current.doc, saved.current.version);
+      }
     } finally {
       flight.current.busy = false;
       const queued = flight.current.next;
       flight.current.next = null;
       if (queued && !away.current) render(queued);
+      // a newer page asked for meanwhile has its own render, which keeps the status until it lands
+      else if (again && !away.current) timers.current.push(window.setTimeout(() => wanted.current === next && render(next), 1000));
       else setBusy(false);
     }
   };
@@ -577,9 +598,11 @@ export function Editor({
   // the resume's LaTeX with its changes; a job's keyword counts as said when the text has it
   const latex = withDoc(body, doc, originals);
   const covered = job ? job.keywords.filter((k) => latex.toLowerCase().includes(k.toLowerCase())) : [];
-  // Classic and Modern set the shared content (resumes/body.tex); the Overleaf templates carry their own copy
-  // of the text, which the document's changes can't reach
+  // Every template sets the shared content (resumes/body.tex) in its own style. One added with its own copy of
+  // the text, which the document's changes can't reach, says so
   const wired = template.includes("\\input{body}");
+  // font, size and margins aren't in the saved version the API renders: they show only in the live preview
+  const setupOff = offline ? "shows only while the PDF is typeset as you write, and that is off" : undefined;
   const stale = wired && !isMaster && !!regenerate && master.updated > r.updated;
   const failed = !!saving && saving !== "saving";
   const [rewriting, setRewriting] = useState(false);
@@ -717,9 +740,9 @@ export function Editor({
         {/* the page's look waits for a wider screen: on a phone the toolbar keeps to writing, without scrolling sideways */}
         <div className="flex items-center max-sm:hidden">
         <span aria-hidden className="mx-1.5 h-4 w-px bg-ink/15" />
-        <Pick label="Font" value={doc.setup?.font ?? ""} items={fontItems} disabled={!wired} onChange={(font) => setup({ font })} />
-        <Pick label="Type size" value={doc.setup?.size ?? ""} items={sizeItems} disabled={!wired} onChange={(size) => setup({ size })} />
-        <Pick label="Margins" value={doc.setup?.margin ?? ""} items={marginItems} disabled={!wired} onChange={(margin) => setup({ margin })} />
+        <Pick label="Font" value={doc.setup?.font ?? ""} items={fontItems} disabled={!wired || !!setupOff} why={setupOff} onChange={(font) => setup({ font })} />
+        <Pick label="Type size" value={doc.setup?.size ?? ""} items={sizeItems} disabled={!wired || !!setupOff} why={setupOff} onChange={(size) => setup({ size })} />
+        <Pick label="Margins" value={doc.setup?.margin ?? ""} items={marginItems} disabled={!wired || !!setupOff} why={setupOff} onChange={(margin) => setup({ margin })} />
         </div>
         <span aria-hidden className="mx-1.5 h-4 w-px bg-ink/15" />
         <button type="button" aria-label="Bold" title={rich ? "Bold (⌘B)" : "Bold: click into a bullet first"} aria-pressed={rich && fmt.bold} disabled={!rich} onClick={() => document.execCommand("bold")} className={`${tool} ${serif} text-[17px] font-bold`}>
@@ -759,7 +782,7 @@ export function Editor({
       </div>
       {!wired && (
         <div role="status" className="shrink-0 border-b border-ink/10 bg-error/15 px-4 py-2 text-sm text-ink/75">
-          This template keeps its own copy of the text, so changes made here don&apos;t reach its PDF yet. Classic and Modern are wired up.
+          This template keeps its own copy of the text, so changes made here don&apos;t reach its PDF.
         </div>
       )}
       {stale && (
@@ -790,12 +813,12 @@ export function Editor({
               // min-h-0 down to the viewer: otherwise Code grows to the whole LaTeX and pushes Preview off the panel
               className="flex min-h-0 min-w-0 flex-1 flex-col *:min-h-0"
             >
-              {/* a blank sheet until the first PDF is typeset; the master off the dev server has none (it isn't a
-                  resume the API renders), so the content panel is where it's changed */}
+              {/* a blank sheet until the first PDF is typeset; with the live preview off the master has none (it isn't
+                  a resume the API renders), so the content panel is where it's changed */}
               {!src ? (
                 <div className="grid flex-1 place-items-center overflow-auto bg-mist p-6">
                   <div className="grid aspect-[8.5/11] w-full max-w-[560px] place-content-center rounded-sm bg-white p-8 text-center text-sm text-ink/55 shadow-[0_1px_2px_rgb(22_27_34/0.08),0_12px_32px_-16px_rgb(22_27_34/0.3)] ring-1 ring-ink/10">
-                    {offline && !pdf ? "Your master resume's PDF shows only on the dev server for now. Change it in the content panel: every new resume starts from it." : "Typesetting your resume…"}
+                    {offline && !pdf ? "Your master resume's PDF can't be typeset right now. Change it in the content panel: every new resume starts from it." : "Typesetting your resume…"}
                   </div>
                 </div>
               ) : (
@@ -804,6 +827,7 @@ export function Editor({
                 name={r.title}
                 tex={inline(styled(template, doc.setup), latex)}
                 src={src}
+                compile={offline ? undefined : (tex) => compile(tex)}
                 overlay={(page) => (
                   <Overlay
                     page={page}
