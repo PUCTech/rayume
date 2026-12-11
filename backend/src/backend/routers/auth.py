@@ -288,6 +288,8 @@ class OAuthProvider(NamedTuple):
     authorize_url: str
     token_url: str
     scope: str
+    # LinkedIn's web flow takes only the five documented token fields; with PKCE added it answers 401 invalid_client
+    pkce: bool = True
 
 
 def provider_config(provider: str) -> OAuthProvider:
@@ -302,7 +304,7 @@ def provider_config(provider: str) -> OAuthProvider:
     if provider == "linkedin":
         return OAuthProvider(settings.linkedin_client_id, settings.linkedin_client_secret, settings.linkedin_redirect_uri,
                              "https://www.linkedin.com/oauth/v2/authorization", "https://www.linkedin.com/oauth/v2/accessToken",
-                             "openid profile email")
+                             "openid profile email", pkce=False)
     raise HTTPException(status_code=404, detail="unknown_provider")
 
 
@@ -335,15 +337,16 @@ def start_oauth(provider: str, redirect_to: str, link_user: User | None = None) 
         algorithm=settings.jwt_algorithm,
     )
 
-    params = urlencode({
+    query = {
         "client_id": config.client_id,
         "redirect_uri": config.redirect_uri,
         "response_type": "code",
         "scope": config.scope,
         "state": state,
-        "code_challenge": code_challenge,
-        "code_challenge_method": "S256",
-    })
+    }
+    if config.pkce:
+        query.update(code_challenge=code_challenge, code_challenge_method="S256")
+    params = urlencode(query)
     url = f"{config.authorize_url}?{params}"
     response = JSONResponse({"url": url}) if link_user else RedirectResponse(url, status_code=302)
     response.set_cookie(
@@ -434,10 +437,13 @@ class LinkedInProfile(BaseModel):
 
 def exchange_code(client: httpx.Client, provider: str, code: str, verifier: str) -> None:
     config = provider_config(provider)
-    response = client.post(config.token_url, data={
+    data = {
         "client_id": config.client_id, "client_secret": config.secret, "redirect_uri": config.redirect_uri,
-        "code": code, "code_verifier": verifier, "grant_type": "authorization_code",
-    }, headers={"Accept": "application/json"})
+        "code": code, "grant_type": "authorization_code",
+    }
+    if config.pkce:
+        data["code_verifier"] = verifier
+    response = client.post(config.token_url, data=data, headers={"Accept": "application/json"})
     response.raise_for_status()
     payload = response.json()
     token = payload.get("access_token") if isinstance(payload, dict) else None

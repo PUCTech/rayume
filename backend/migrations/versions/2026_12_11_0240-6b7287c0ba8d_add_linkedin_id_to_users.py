@@ -19,7 +19,7 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    op.add_column("users", sa.Column("linkedin_id", sa.String(), nullable=True))
+    op.add_column("users", sa.Column("linkedin_id", sa.Text(), nullable=True))
     op.create_unique_constraint("uq_users_linkedin_id", "users", ["linkedin_id"])
 
 

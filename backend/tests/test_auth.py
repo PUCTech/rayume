@@ -230,7 +230,9 @@ def test_oauth_callback_creates_rayume_session(client, monkeypatch, provider):
         if request.url.path in ("/login/oauth/access_token", "/token", "/oauth/v2/accessToken"):
             form = parse_qs(request.content.decode())
             assert form["code"] == ["test-code"]
-            assert form["code_verifier"][0]
+            assert form["client_secret"] == ["test-secret"]
+            # PKCE for GitHub and Google; LinkedIn's web flow refuses it (401 invalid_client)
+            assert ("code_verifier" in form) == (provider != "linkedin")
             return httpx.Response(200, json={"access_token": "test-github-token"})
 
         assert request.headers["Authorization"] == "Bearer test-github-token"
@@ -262,7 +264,9 @@ def test_oauth_callback_creates_rayume_session(client, monkeypatch, provider):
     start = client.get(f"/auth/{provider}", params={"redirect_to": "/resumes"},
                        follow_redirects=False)
     assert start.status_code == 302
-    state = parse_qs(urlsplit(start.headers["location"]).query)["state"][0]
+    query = parse_qs(urlsplit(start.headers["location"]).query)
+    state = query["state"][0]
+    assert ("code_challenge" in query) == (provider != "linkedin")
 
     callback = client.get(f"/auth/{provider}/callback",
                           params={"code": "test-code", "state": state},
