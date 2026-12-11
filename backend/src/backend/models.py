@@ -64,6 +64,7 @@ class User(Timestamps, Base):
     password_hash: Mapped[str | None]
     github_id: Mapped[str | None] = mapped_column(unique=True)
     google_id: Mapped[str | None] = mapped_column(unique=True)
+    linkedin_id: Mapped[str | None] = mapped_column(unique=True)
     name: Mapped[str]
     profession: Mapped[str | None]
     summary: Mapped[str | None]
@@ -85,6 +86,10 @@ class User(Timestamps, Base):
     @property
     def google_connected(self) -> bool:
         return self.google_id is not None
+
+    @property
+    def linkedin_connected(self) -> bool:
+        return self.linkedin_id is not None
 
 
 class Experience(Timestamps, Base):
