@@ -299,6 +299,10 @@ def provider_config(provider: str) -> OAuthProvider:
         return OAuthProvider(settings.google_client_id, settings.google_client_secret, settings.google_redirect_uri,
                 "https://accounts.google.com/o/oauth2/v2/auth", "https://oauth2.googleapis.com/token",
                 "openid email profile")
+    if provider == "linkedin":
+        return OAuthProvider(settings.linkedin_client_id, settings.linkedin_client_secret, settings.linkedin_redirect_uri,
+                             "https://www.linkedin.com/oauth/v2/authorization", "https://www.linkedin.com/oauth/v2/accessToken",
+                             "openid profile email")
     raise HTTPException(status_code=404, detail="unknown_provider")
 
 
@@ -420,6 +424,14 @@ class GoogleProfile(BaseModel):
     picture: HttpUrl | None = None
 
 
+class LinkedInProfile(BaseModel):
+    sub: str
+    email: EmailStr | None = None
+    email_verified: bool = False
+    name: str | None = None
+    picture: HttpUrl | None = None
+
+
 def exchange_code(client: httpx.Client, provider: str, code: str, verifier: str) -> None:
     config = provider_config(provider)
     response = client.post(config.token_url, data={
@@ -459,7 +471,7 @@ def resolve_oauth_user(db: Session, client: httpx.Client, provider: str, link_us
         subject, login, name, picture = str(profile.id), profile.login, profile.name, profile.avatar_url
         column = User.github_id
         email = None
-    else:
+    elif provider == "google":
         response = client.get("https://openidconnect.googleapis.com/v1/userinfo")
         response.raise_for_status()
         google = GoogleProfile.model_validate(response.json())
@@ -468,6 +480,20 @@ def resolve_oauth_user(db: Session, client: httpx.Client, provider: str, link_us
         email = google.email.lower()
         subject, login, name, picture = google.sub, email.split("@")[0], google.name, google.picture
         column = User.google_id
+    elif provider == "linkedin":
+        response = client.get("https://api.linkedin.com/v2/userinfo")
+        response.raise_for_status()
+        linkedin = LinkedInProfile.model_validate(response.json())
+        if not linkedin.sub.strip():
+            raise ValueError("invalid_linkedin_profile")
+
+        email = linkedin.email.lower() if linkedin.email and linkedin.email_verified else None
+        subject = linkedin.sub
+        login = email.split("@")[0] if email else ""
+        name, picture = linkedin.name, linkedin.picture
+        column = User.linkedin_id
+    else:
+        raise ValueError("unknown_provider")
 
     by_subject = select(User).where(column == subject)
     user = db.scalar(by_subject)
@@ -476,7 +502,11 @@ def resolve_oauth_user(db: Session, client: httpx.Client, provider: str, link_us
             raise ValueError("identity_already_linked")
         return user
 
-    email = email or github_email(client)
+    if provider == "github":
+        email = github_email(client)
+    if not email:
+        raise ValueError("verified_email_missing")
+    
     by_email = select(User).where(func.lower(User.email) == email)
     if link_user:
         user = db.scalar(by_email.where(User.public_id == link_user).with_for_update())

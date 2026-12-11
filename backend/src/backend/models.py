@@ -64,6 +64,7 @@ class User(Timestamps, Base):
     password_hash: Mapped[str | None]
     github_id: Mapped[str | None] = mapped_column(unique=True)
     google_id: Mapped[str | None] = mapped_column(unique=True)
+    linkedin_id: Mapped[str | None] = mapped_column(unique=True)
     name: Mapped[str]
     profession: Mapped[str | None]
     summary: Mapped[str | None]
