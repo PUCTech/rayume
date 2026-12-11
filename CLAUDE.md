@@ -28,7 +28,7 @@ This file loads at the start of every session, including after `/clear`. Before 
 
 - PUCTech university project by Raul Kolaric, Lorenzo Cunha and Thierry Nadjarian, with a ~2-month MVP window. Ship a focused MVP rather than breadth.
 - **What it does:** generates ATS-friendly LaTeX resumes for tech students and early-career devs (Gen Z). AI writes and tailors the content, and the user never touches LaTeX.
-- **MVP:** in-house JWT auth (GitHub, Google, email; the directors require that no auth library is used), the Master Resume, job tailoring (web + browser extension, plus a `/jobs` notebook of saved and applied jobs), a template gallery with live previews of the user's own data, and PDF export.
+- **MVP:** in-house JWT auth (GitHub, Google, LinkedIn, email; the directors require that no auth library is used), the Master Resume, job tailoring (web + browser extension, plus a `/jobs` notebook of saved and applied jobs), a template gallery with live previews of the user's own data, and PDF export.
 - **AI** (Gemini via `google-genai`) always uses structured JSON outputs. It does three jobs: refine/extract skills, tailor to a job, and map data to templates.
 - **Out of scope:** job board, recruiter tools, ATS scoring, pricing, scrapers/alerts, auto-apply. Flag the drift if a task heads toward these; don't build them.
 - **Language:** user copy is English first with pt-BR. Code, commits and docs are in English. Weekly report issues are in pt-BR.
@@ -37,7 +37,7 @@ This file loads at the start of every session, including after `/clear`. Before 
 - **Current state:**
   - Frontend built: landing, `/templates`, auth forms (wired to the API), `/legal`, `/resumes` home, the `/resumes/[id]` editor (writes on the real PDF, chat panel, Code mode).
   - Signed-in pages run on the API (`lib/api.ts`, `app/resumes/store.ts`); the editor folds its edits back into `ResumeContent` (`app/resumes/model.ts`). The chat is still scripted.
-  - Backend built: `/health`, templates, JWT auth (email, GitHub, Google), `/me`, `/users/{username}`, `/experiences` (Gemini refine), `/resumes` (Gemini tailoring, versions), renders, all models, `seed.py`. Alembic migrations (baseline `initial schema`).
+  - Backend built: `/health`, templates, JWT auth (email, GitHub, Google, LinkedIn), `/me`, `/users/{username}`, `/experiences` (Gemini refine), `/resumes` (Gemini tailoring, versions), renders, all models, `seed.py`. Alembic migrations (baseline `initial schema`).
   - Deployed: frontend on Vercel (`rayume.com`), API on Render (`api.rayume.com`), Postgres on Supabase, LaTeX worker and dispatcher on the VM (worker at `latex.rayume.com` via Cloudflare Tunnel), render PDFs in private R2 (`rayume-renders`, 90-day expiry).
   - **Next:** `/api/render` forwarding to the worker (production live preview), preview renders for cards and gallery, extension API calls.
 

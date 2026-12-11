@@ -37,6 +37,9 @@ A required field with no value stops the app at startup with a validation error,
 | `GOOGLE_CLIENT_ID` | no | `""` | Google OAuth client (type Web application). Empty means `503 google_oauth_not_configured`, like GitHub |
 | `GOOGLE_CLIENT_SECRET` | no | `""` | That client's secret. Real secret: only in `backend/.env` |
 | `GOOGLE_REDIRECT_URI` | no | `http://localhost:8000/auth/google/callback` | Sent to Google as `redirect_uri`. Must be listed under the client's authorized redirect URIs |
+| `LINKEDIN_CLIENT_ID` | no | `""` | LinkedIn app (developer portal, with the "Sign In with LinkedIn using OpenID Connect" product). Empty means `503 linkedin_oauth_not_configured` |
+| `LINKEDIN_CLIENT_SECRET` | no | `""` | That app's Primary Client Secret. Real secret: only in `backend/.env` |
+| `LINKEDIN_REDIRECT_URI` | no | `http://localhost:8000/auth/linkedin/callback` | Sent to LinkedIn as `redirect_uri`. Must be listed under the app's Authorized redirect URLs, exactly |
 | `FRONTEND_URL` | no | `http://localhost:3000` | Where the OAuth callback sends the browser: `{FRONTEND_URL}{redirect_to}` on success, `{FRONTEND_URL}/login?error=...` on failure. No trailing slash needed |
 | `RATE_LIMITS_ENABLED` | no | `true` | Per-IP limits on login failures (10 per 15 min) and registrations (5 per hour). `false` turns both off: only on a local machine, e.g. to rerun the Postman collection. Never in production |
 | `CLIENT_IP_HEADER` | no | empty | The header the hosting proxy writes the visitor's IP into, read by `dependencies.client_ip` for those limits and `logs.ip`. Empty uses the direct connection (local runs). On Render: `CF-Connecting-IP`, which Render's Cloudflare edge overwrites on every request, so a client can't forge it. `X-Forwarded-For` is never read: a client can prepend anything to it. A missing or non-IP value falls back to the connection |

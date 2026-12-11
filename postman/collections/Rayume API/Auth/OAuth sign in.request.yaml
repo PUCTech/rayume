@@ -1,5 +1,5 @@
 $kind: http-request
-description: Starts GitHub or Google sign-in (oauthProvider in the environment). Needs that provider's client id and secret in backend/.env; without them the API answers 503. Finish the flow in a browser, Postman can't follow the provider's login page.
+description: Starts GitHub, Google or LinkedIn sign-in (oauthProvider in the environment: github, google or linkedin). Needs that provider's client id and secret in backend/.env; without them the API answers 503. Finish the flow in a browser, Postman can't follow the provider's login page.
 url: "{{baseUrl}}/auth/{{oauthProvider}}?redirect_to=/resumes"
 method: GET
 scripts:

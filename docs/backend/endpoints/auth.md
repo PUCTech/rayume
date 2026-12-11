@@ -101,14 +101,14 @@ No body, no bearer token needed (it works even after the access token expired). 
 - `204` always. If the cookie matches a token, its family gets `revoked_at = now()` and `auth.logout` is logged. The cookie is cleared.
 - Other devices (other families) stay logged in. The access token in hand stays valid until its `exp`; the client drops it.
 
-## OAuth (GitHub, Google)
+## OAuth (GitHub, Google, LinkedIn)
 
 ```mermaid
 sequenceDiagram
   autonumber
   participant B as Browser
   participant A as API
-  participant P as GitHub / Google
+  participant P as GitHub / Google / LinkedIn
   participant F as Frontend
 
   B->>A: GET /auth/github?redirect_to=/resumes
@@ -129,12 +129,12 @@ sequenceDiagram
 
 | Param | In | Type | Rules |
 |-------|----|------|-------|
-| `provider` | path | string | `github` or `google`, else `404` `{"detail": "unknown_provider"}` |
+| `provider` | path | string | `github`, `google` or `linkedin`, else `404` `{"detail": "unknown_provider"}` |
 | `redirect_to` | query | string | optional frontend path to land on, must start with `/` (no open redirects); default `/` |
 
 - `302` to the provider's authorize URL with a random `state` and a PKCE `code_challenge` (S256). The `state`, `redirect_to` and PKCE verifier are kept in a signed `oauth_state` cookie: `HttpOnly; Secure; SameSite=Lax; Path=/auth/{provider}/callback; Max-Age=600`.
 - `400` `{"detail": "invalid_redirect_to"}` if `redirect_to` doesn't start with `/` or starts with `//`, contains a backslash or non-printable characters. Checked before the 503.
-- `503` with JSON detail `github_oauth_not_configured` or `google_oauth_not_configured` if the selected provider is missing its client ID or secret. Opening the sign-in URL in a browser displays this JSON response.
+- `503` with JSON detail `github_oauth_not_configured`, `google_oauth_not_configured` or `linkedin_oauth_not_configured` if the selected provider is missing its client ID or secret. Opening the sign-in URL in a browser displays this JSON response.
 
 ### POST /auth/{provider}/link
 
@@ -146,19 +146,21 @@ Called by the provider, not by our code.
 
 | Param | In | Type | Rules |
 |-------|----|------|-------|
-| `provider` | path | string | `github` or `google` |
+| `provider` | path | string | `github`, `google` or `linkedin` |
 | `code` | query | string | from the provider |
 | `state` | query | string | must equal the `oauth_state` cookie |
 | `error` | query | string | set by the provider when the user cancels |
 
+LinkedIn ("Sign In with LinkedIn using OpenID Connect", scopes `openid profile email`, profile from `https://api.linkedin.com/v2/userinfo`) gets **no PKCE**: its web flow takes only the five documented token fields (`grant_type`, `code`, `client_id`, `client_secret`, `redirect_uri`), and with `code_challenge`/`code_verifier` added it answered `401 invalid_client` (found testing, December 2026). GitHub and Google keep PKCE; `state` protects all three.
+
 Account resolution, in order:
-1. A user with this `github_id` / `google_id` exists: log them in (in a link request, only if it is the account being linked, else `oauth_failed`).
-2. An active user with the provider's **verified** email and an available provider slot exists: request sign-in to the existing account (`account_link_required`). An authenticated link request attaches the identity when the provider's verified email equals the linked account's email, the account is active and the provider slot is free. GitHub's verified email is its primary one; Google needs `email_verified`.
+1. A user with this `github_id` / `google_id` / `linkedin_id` exists: log them in (in a link request, only if it is the account being linked, else `oauth_failed`).
+2. An active user with the provider's **verified** email and an available provider slot exists: request sign-in to the existing account (`account_link_required`). An authenticated link request attaches the identity when the provider's verified email equals the linked account's email, the account is active and the provider slot is free. GitHub's verified email is its primary one; Google and LinkedIn need `email_verified`. LinkedIn may leave the email out entirely: a returning user (step 1) still signs in, but a first sign-in without a verified email fails with `oauth_failed`.
 3. Otherwise create a user: `username` suggested from the GitHub login or the email's local part (number appended on collision), `name` and `picture_url` from the provider, `password_hash` null.
 
 Responses:
 - `302` to `{FRONTEND_URL}{redirect_to}` with the refresh cookie set (new token family, `auth.login` logged without `ip`). The frontend then calls `POST /auth/refresh` to get an access token.
-- `302` to `{FRONTEND_URL}/login?error=account_link_required&provider={provider}&redirect_to={encoded_path}` when an existing account requires linking. `provider` is `github` or `google`. `redirect_to` carries the original frontend path as a URL-encoded query parameter. Ask the user to sign in with their existing method, then call `POST /auth/{provider}/link` with their bearer token and the same destination.
+- `302` to `{FRONTEND_URL}/login?error=account_link_required&provider={provider}&redirect_to={encoded_path}` when an existing account requires linking. `provider` is `github`, `google` or `linkedin`. `redirect_to` carries the original frontend path as a URL-encoded query parameter. Ask the user to sign in with their existing method, then call `POST /auth/{provider}/link` with their bearer token and the same destination.
 - `302` to `{FRONTEND_URL}/login?error=oauth_failed` on bad `state`, provider error, cancelled login, a disabled user, or a conflicting provider identity. Logs `auth.login_failed` (no user, no `ip`), also for `account_link_required`.
 - `404` `unknown_provider` for any other provider.
 
