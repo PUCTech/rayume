@@ -104,7 +104,7 @@ Local dev: Next on `:3000`, FastAPI on `:8000` (CORS is already configured for t
   - **Frontend / Lint and build**: `npm ci`, `npm run lint` (only errors fail it), `npm run build` (also type-checks).
   - **Extension / Build** (only when `extension/` changes, not required): `npm ci`, `npm run build`. A tag `extension-v<version>` publishes the zip as a GitHub Release ([`extension/README.md`](extension/README.md#ci-and-release)).
   - Each folder's job is skipped when its folder is untouched (a `changes` job). They are required checks, and a skipped job reports success.
-  - The backend deploys from CI: the `Deploy to Render` job in `backend.yml` runs after `Test` on pushes to `main` that touch `backend/`. Render's own auto-deploy stays Off. The frontend deploys through Vercel's git integration (a preview per PR).
+  - The backend deploys from CI: the `Deploy to Render` job in `backend.yml` runs after `Test` on pushes to `main` that touch `backend/`. It migrates Supabase (`alembic upgrade head`, secret `PRODUCTION_DATABASE_URL`) before starting Render's deploy, so a migration must work with the code still running. Render's own auto-deploy stays Off. The frontend deploys through Vercel's git integration (a preview per PR).
 - **Weekly report:** at the end of each week, a GitHub issue in **pt-BR** summarizes what reached `main` (merged PRs, key diagrams and designs, next steps). The first one is [#6](https://github.com/PUCTech/rayume/issues/6) (2 to 8 November 2026).
 
 ## Current state

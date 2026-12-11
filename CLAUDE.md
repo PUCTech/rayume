@@ -73,7 +73,7 @@ This file loads at the start of every session, including after `/clear`. Before 
 
 - A route PR is done only when the code, its tests, its endpoint doc and its Postman request agree.
 - **Every route has a request** in `postman/collections/Rayume API/<Resource>/<Verb noun>.request.yaml`: the ones you add or change, and any you find missing, even if someone else added them. Never hand-edit the generated `FastAPI` collection or `postman/specs/`.
-- CI skips `Test` / `Lint and build` when their folder is untouched; the Render deploy is the `Deploy to Render` job in `backend.yml`.
+- CI skips `Test` / `Lint and build` when their folder is untouched; the Render deploy is the `Deploy to Render` job in `backend.yml`, which migrates Supabase first (secret `PRODUCTION_DATABASE_URL`). Migrations must work with the old code still running: add first, drop later.
 - Run `uv run pytest -q` before pushing; say which tests need Postgres instead of skipping them.
 
 ### Backend architecture (`docs/backend/README.md`, `docs/backend/architecture/`)
