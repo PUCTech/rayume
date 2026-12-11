@@ -275,12 +275,71 @@ def test_oauth_callback_creates_rayume_session(client, monkeypatch, provider):
     assert refresh.status_code == 200
     assert refresh.json()["user"][f"{provider}_connected"]
 
-@pytest.mark.parametrize("provider", ["github", "google"])
+
+@pytest.fixture
+def linkedin_login(client, monkeypatch):
+    monkeypatch.setattr(auth.settings, "linkedin_client_id", "test-client")
+    monkeypatch.setattr(auth.settings, "linkedin_client_secret", "test-secret")
+
+    def login_with_profile(profile):
+        def provider_response(request):
+            if request.url.path == "/oauth/v2/accessToken":
+                return httpx.Response(200, json={"access_token": "token"})
+            assert request.url.path == "/v2/userinfo"
+            assert request.headers["Authorization"] == "Bearer token"
+            return httpx.Response(200, json=profile)
+
+        transport = httpx.MockTransport(provider_response)
+        monkeypatch.setattr(auth, "httpx", SimpleNamespace(
+            Client=lambda **kw: httpx.Client(transport=transport, **kw), HTTPError=httpx.HTTPError,
+        ))
+        start = client.get("/auth/linkedin", follow_redirects=False)
+        assert start.status_code == 302
+        state = parse_qs(urlsplit(start.headers["location"]).query)["state"][0]
+        return client.get("/auth/linkedin/callback", params={"code": "code", "state": state},
+                          follow_redirects=False)
+
+    return login_with_profile
+
+
+def test_linkedin_returning_user_without_email(client, linkedin_login):
+    sub = "zz-linkedin-returning"
+    public_ids = []
+    for profile in ({"sub": sub, "email": "zz-returning@example.com", "email_verified": True},
+                    {"sub": sub}):
+        client.cookies.clear()
+        callback = linkedin_login(profile)
+        assert callback.status_code == 302
+        assert callback.cookies.get("refresh_token")
+        refreshed = client.post("/auth/refresh")
+        assert refreshed.status_code == 200
+        public_ids.append(refreshed.json()["user"]["public_id"])
+
+    assert public_ids[0] == public_ids[1]
+
+
+@pytest.mark.parametrize("email_claims", [
+    pytest.param({}, id="missing-email"),
+    pytest.param({"email": "zz-unverified@example.com", "email_verified": False}, id="unverified-email"),
+])
+def test_linkedin_new_user_requires_verified_email(db, linkedin_login, email_claims):
+    sub = "zz-linkedin-unseen"
+    callback = linkedin_login({"sub": sub, **email_claims})
+    assert callback.status_code == 302
+    assert callback.headers["location"].endswith("/login?error=oauth_failed")
+    assert "refresh_token" not in callback.cookies
+    assert db.scalar(select(User.id).where(User.linkedin_id == sub)) is None
+    if "email" in email_claims:
+        assert db.scalar(select(User.id).where(User.email == email_claims["email"])) is None
+
+
+@pytest.mark.parametrize("provider", ["github", "google", "linkedin"])
 def test_oauth_link_requires_existing_account_and_creates_session(client, db, monkeypatch, provider):
     email = f"zz-{provider}-link@example.com"
     registered = register(client, email=email, username=f"zz_{provider}_link")
     assert registered.status_code == 201
     account = registered.json()
+    client.cookies.clear()
     monkeypatch.setattr(auth.settings, f"{provider}_client_id", "client")
     monkeypatch.setattr(auth.settings, f"{provider}_client_secret", "secret")
     replies = {
@@ -288,6 +347,8 @@ def test_oauth_link_requires_existing_account_and_creates_session(client, db, mo
         "/login/oauth/access_token": {"access_token": "token"},
         "/user": {"id": 12345, "login": "zz-oauth"},
         "/user/emails": [{"email": email, "primary": True, "verified": True}],
+        "/oauth/v2/accessToken": {"access_token": "token"},
+        "/v2/userinfo": {"sub": "12345", "email": email, "email_verified": True},
         "/v1/userinfo": {"sub": "12345", "email": email, "email_verified": True},
     }
 
@@ -306,6 +367,7 @@ def test_oauth_link_requires_existing_account_and_creates_session(client, db, mo
         return client.get(start + "/callback", params={"code": "code", "state": state}, follow_redirects=False)
 
     result = finish(client.get(start, follow_redirects=False).headers["location"])
+    assert result.status_code == 302
     assert "error=account_link_required" in result.headers["location"]
     assert "refresh_token" not in result.cookies
     client.get(start, follow_redirects=False)
@@ -323,6 +385,7 @@ def test_oauth_link_requires_existing_account_and_creates_session(client, db, mo
 
     # A different identity with the same verified email cannot replace this link.
     replies["/user"]["id"] = 67890
+    replies["/v2/userinfo"]["sub"] = "67890"
     replies["/v1/userinfo"]["sub"] = "67890"
     conflict = finish(client.get(start, follow_redirects=False).headers["location"])
     assert conflict.headers["location"].endswith("/login?error=oauth_failed")
