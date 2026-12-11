@@ -506,7 +506,7 @@ def resolve_oauth_user(db: Session, client: httpx.Client, provider: str, link_us
         email = github_email(client)
     if not email:
         raise ValueError("verified_email_missing")
-    
+
     by_email = select(User).where(func.lower(User.email) == email)
     if link_user:
         user = db.scalar(by_email.where(User.public_id == link_user).with_for_update())

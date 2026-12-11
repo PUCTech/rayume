@@ -220,20 +220,27 @@ def test_register_is_limited_after_five_accounts(limited, db):
     assert res.headers["retry-after"] == "3600"
 
 
-@pytest.mark.parametrize("provider", ["github", "google"])
+@pytest.mark.parametrize("provider", ["github", "google", "linkedin"])
 def test_oauth_callback_creates_rayume_session(client, monkeypatch, provider):
     monkeypatch.setattr(auth.settings, f"{provider}_client_id", "test-client")
     monkeypatch.setattr(auth.settings, f"{provider}_client_secret", "test-secret")
     monkeypatch.setattr(auth.settings, "frontend_url", "http://localhost:3000")
 
     def fake_provider(request):
-        if request.url.path in ("/login/oauth/access_token", "/token"):
+        if request.url.path in ("/login/oauth/access_token", "/token", "/oauth/v2/accessToken"):
             form = parse_qs(request.content.decode())
             assert form["code"] == ["test-code"]
             assert form["code_verifier"][0]
             return httpx.Response(200, json={"access_token": "test-github-token"})
 
         assert request.headers["Authorization"] == "Bearer test-github-token"
+        if provider == "linkedin":
+            assert str(request.url) == "https://api.linkedin.com/v2/userinfo"
+            return httpx.Response(200, json={
+                "sub": "zz-linkedin-sub",
+                "email": "zz-linkedin@example.com",
+                "email_verified": True,
+            })
         if provider == "google":
             assert request.url.path == "/v1/userinfo"
             return httpx.Response(200, json={"sub": "zz-google-sub", "email": "zz-google@example.com",

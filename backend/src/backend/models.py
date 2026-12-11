@@ -87,6 +87,10 @@ class User(Timestamps, Base):
     def google_connected(self) -> bool:
         return self.google_id is not None
 
+    @property
+    def linkedin_connected(self) -> bool:
+        return self.linkedin_id is not None
+
 
 class Experience(Timestamps, Base):
     __tablename__ = "experiences"
