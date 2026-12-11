@@ -46,7 +46,7 @@ export const templates = [
     author: "Byungjin Park",
     license: "LaTeX Project Public License 1.3c",
     abstract:
-      "A modern CV class with a large light-and-bold name, colored section titles and right-aligned dates. Ours is a renamed copy that builds with XeTeX and draws its icons from fontawesome5.",
+      "A modern CV class with a large Roboto name, colored section titles and right-aligned places and dates. Ours is a renamed copy that builds with XeTeX.",
   },
   {
     name: "AltaCV",
