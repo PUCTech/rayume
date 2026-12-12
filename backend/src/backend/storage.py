@@ -13,7 +13,8 @@ from typing import Protocol
 
 from .config import settings
 
-KEY = re.compile(r"^renders/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.pdf$")
+# a render's PDF, or an imported template's sample PDF (templates/ isn't under the renders/ expiry rule)
+KEY = re.compile(r"^(renders/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|templates/[a-z0-9-]{1,120})\.pdf$")
 
 
 def check_key(key: str) -> str:
@@ -86,6 +87,10 @@ def r2_client():
 def render_key(render_id: uuid.UUID) -> str:
     # one key per render row: a failed or expired row that is queued again overwrites the same file
     return f"renders/{render_id}.pdf"
+
+
+def template_pdf_key(slug: str) -> str:
+    return f"templates/{slug}.pdf"
 
 
 def get_storage() -> RenderStorage:

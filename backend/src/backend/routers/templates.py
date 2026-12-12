@@ -2,13 +2,14 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..models import Template
 from ..schemas import TemplateDetail, TemplateOut
+from ..storage import get_storage, template_pdf_key
 
 router = APIRouter(prefix="/templates", tags=["Templates"])
 
@@ -36,3 +37,23 @@ def get_template(slug: str, db: Annotated[Session, Depends(get_db)]):
     if template is None:
         raise HTTPException(404, "Template not found")
     return template
+
+
+@router.get(
+    "/{slug}/pdf",
+    summary="Get template PDF",
+    response_class=Response,
+    responses={200: {"content": {"application/pdf": {}}}, 404: {"description": "Template or its PDF not found"}},
+)
+def get_template_pdf(slug: str, db: Annotated[Session, Depends(get_db)]):
+    """An imported template's sample PDF, kept in storage (the six team templates' PDFs are the frontend's)."""
+    if db.scalar(select(Template.id).where(Template.slug == slug)) is None:
+        raise HTTPException(404, "Template not found")
+    try:
+        pdf = get_storage().get(template_pdf_key(slug))
+    except ValueError:  # a slug the storage key can't hold has no PDF
+        pdf = None
+    if pdf is None:
+        raise HTTPException(404, "Template PDF not found")
+    # the sample never changes for a slug; a day in the browser and the CDN keeps the API out of the way
+    return Response(pdf, media_type="application/pdf", headers={"Cache-Control": "public, max-age=86400"})

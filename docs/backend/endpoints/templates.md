@@ -4,7 +4,7 @@ Table: `templates`. Written by the team, read-only through the API (seeded by mi
 
 ## Template object
 
-> **Seeded:** the six gallery templates (`classic`, `modern`, `jake`, `awesome`, `altacv`, `moderncv`) come from [`seed.py`](../../../backend/src/backend/seed.py), run with `uv run python -m backend.seed`. Their `preview_url` is the frontend's `/resumes/<slug>.png` until renders go to object storage. Their `pdf_url` is `/resumes/<slug>.pdf`. The Overleaf imports (`load_overleaf.py`) point `preview_url` at `/previews/<overleaf id>.jpg`, Overleaf's own preview downloaded by `scripts/overleaf/previews.py`, and `pdf_url` at `/overleaf/<slug>/<id>.pdf`, which `frontend/next.config.ts` rewrites to Overleaf's stable sample PDF (pdf.js needs it same-origin). Their `layout`, `color`, `density`, `language` and `ats` come from `scripts/overleaf/shapes.json`, tagged from the preview by Gemini (`backend.classify_overleaf`) and corrected by hand; `popular` stays 0, so they rank after the team's six.
+> **Seeded:** the six gallery templates (`classic`, `modern`, `jake`, `awesome`, `altacv`, `moderncv`) come from [`seed.py`](../../../backend/src/backend/seed.py), run with `uv run python -m backend.seed`. Their `preview_url` is the frontend's `/resumes/<slug>.png` until renders go to object storage. Their `pdf_url` is `/resumes/<slug>.pdf`. The Overleaf imports (`load_overleaf.py`) point `preview_url` at `/previews/<overleaf id>.jpg`, Overleaf's own preview downloaded by `scripts/overleaf/previews.py`, and `pdf_url` at this API's `GET /templates/{slug}/pdf` (absolute, from `API_PUBLIC_URL`): the loader uploads Overleaf's sample PDF to storage under `templates/<slug>.pdf` (R2 in production, not under the `renders/` expiry rule). Proxying Overleaf directly got rate-limited (429). Their `layout`, `color`, `density`, `language` and `ats` come from `scripts/overleaf/shapes.json`, tagged from the preview by Gemini (`backend.classify_overleaf`) and corrected by hand; `popular` stays 0, so they rank after the team's six.
 
 ```json
 {
@@ -45,3 +45,10 @@ Every template is open source (ours are MIT, the Overleaf ones keep their own li
 
 - `200` Template, with `tex_source`.
 - `404` `{"detail": "Template not found"}` (a plain message, not a snake_case code).
+
+### GET /templates/{slug}/pdf
+
+An imported template's sample PDF, read from storage. No auth; the gallery's viewer fetches it cross-origin (CORS allows the frontend).
+
+- `200` `application/pdf`, `Cache-Control: public, max-age=86400`.
+- `404` `{"detail": "Template not found"}`, or `{"detail": "Template PDF not found"}` when nothing is stored for it (the six team templates' PDFs are the frontend's `/resumes/<slug>.pdf`).
