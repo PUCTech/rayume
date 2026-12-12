@@ -139,6 +139,17 @@ class Template(Timestamps, Base):
     tex_source: Mapped[str]
     preview_url: Mapped[str | None]
     tags: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
+    # gallery metadata (docs/backend/endpoints/templates.md): who made it, what it's like, how it ranks.
+    # Moved here from the frontend's hardcoded data.ts so the API is the single source of truth.
+    author: Mapped[str | None]
+    license: Mapped[str | None]
+    abstract: Mapped[str | None]
+    source: Mapped[str | None]  # "Rayume" or "Overleaf"
+    layout: Mapped[str | None]  # "One column" | "Two column"
+    color: Mapped[str | None]  # "Black & white" | "Color"
+    density: Mapped[str | None]  # "Compact" | "Roomy"
+    ats: Mapped[bool] = mapped_column(server_default="false")
+    popular: Mapped[int] = mapped_column(server_default="0")
 
 
 class Resume(Timestamps, Base):

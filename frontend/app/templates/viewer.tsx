@@ -39,6 +39,7 @@ export function Viewer({
   overlay,
   src,
   compile,
+  rendered = true,
 }: {
   file: string;
   name: string;
@@ -46,9 +47,11 @@ export function Viewer({
   overlay?: (page: Page) => ReactNode;
   src?: string;
   compile?: (tex: string) => Promise<string>;
+  // false: there's no compiled PDF for this template (an imported one); show only the source
+  rendered?: boolean;
 }) {
   const canRender = devRender || !!compile;
-  const [mode, setMode] = useState<"pdf" | "code">("pdf");
+  const [mode, setMode] = useState<"pdf" | "code">(rendered ? "pdf" : "code");
   const [code, setCode] = useState(tex);
   // a new tex from outside (the resume editor's latest changes) replaces the code, unless you've edited it
   const [shownTex, setShownTex] = useState(tex);
@@ -138,14 +141,18 @@ export function Viewer({
             Preview
           </button>
         </Reveal>
-        <div className="relative grid grid-cols-2">
-          <span
-            aria-hidden
-            className={`absolute inset-y-0 left-0 w-1/2 rounded-full bg-ink transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${mode === "code" ? "translate-x-full" : ""}`}
-          />
-          {tab("pdf", "PDF")}
-          {tab("code", "Code")}
-        </div>
+        {rendered ? (
+          <div className="relative grid grid-cols-2">
+            <span
+              aria-hidden
+              className={`absolute inset-y-0 left-0 w-1/2 rounded-full bg-ink transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${mode === "code" ? "translate-x-full" : ""}`}
+            />
+            {tab("pdf", "PDF")}
+            {tab("code", "Code")}
+          </div>
+        ) : (
+          <span className="px-3.5 py-1.5 text-sm font-medium text-ink/70">Code</span>
+        )}
       </div>
 
       {mode === "pdf" ? (
