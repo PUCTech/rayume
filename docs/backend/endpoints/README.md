@@ -18,7 +18,7 @@ One file per resource:
 
 `GET /health` (already built) returns `200 {"ok": true}` and needs no auth. `GET /` redirects (`307`) to the Swagger docs at `/docs`, so `https://api.rayume.com` opens them; it's left out of the OpenAPI spec.
 
-Built so far: `GET /health`, `GET /templates`, `GET /templates/{slug}`, the bearer check, every route in [`auth.md`](auth.md) (email, GitHub and Google, account linking), `GET/PATCH/DELETE /me`, `GET /users/{username}`, every route in [`experiences.md`](experiences.md), [`job-postings.md`](job-postings.md), [`resumes.md`](resumes.md) and [`chat.md`](chat.md), `PUT /me/picture` (validation only, `501` until storage), `POST` and `GET /resumes/{public_id}/renders/{kind}`, `POST /renders/live`, `GET /files/{token}`, and the render dispatcher (its own process; see [`renders.md`](renders.md)). `python -m backend.seed` gives the demo user an experience, a resume and three jobs for Postman.
+Built so far: `GET /health`, `GET /templates`, `GET /templates/{slug}`, `GET /templates/{slug}/pdf`, the bearer check, every route in [`auth.md`](auth.md) (email, GitHub and Google, account linking), `GET/PATCH/DELETE /me`, `GET /users/{username}`, every route in [`experiences.md`](experiences.md), [`job-postings.md`](job-postings.md), [`resumes.md`](resumes.md) and [`chat.md`](chat.md), `PUT /me/picture` (validation only, `501` until storage), `POST` and `GET /resumes/{public_id}/renders/{kind}`, `POST /renders/live`, `GET /files/{token}`, and the render dispatcher (its own process; see [`renders.md`](renders.md)). `python -m backend.seed` gives the demo user an experience, a resume and three jobs for Postman.
 
 ## Route map
 
@@ -104,6 +104,7 @@ flowchart LR
 | ✅ | GET | `/files/{token}` | signed token | The PDF behind a signed render URL (404 for anything wrong with the token) |
 | ✅ | GET | `/templates` | - | Gallery list and search |
 | ✅ | GET | `/templates/{slug}` | - | One template |
+| ✅ | GET | `/templates/{slug}/pdf` | - | An imported template's sample PDF |
 
 ✅ built, 🟡 built but incomplete (`PUT /me/picture` validates, then answers `501` until picture storage exists), blank not built yet.
 

@@ -16,6 +16,8 @@ values:
     value: ''
   - key: templateSlug
     value: ''
+  - key: overleafTemplateSlug
+    value: a-designer-cv
   - key: demoEmail
     value: demo@example.com
   - key: demoPassword

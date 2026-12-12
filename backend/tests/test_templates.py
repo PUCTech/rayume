@@ -4,7 +4,9 @@ from sqlalchemy.orm import Session
 
 from backend.db import engine, get_db
 from backend.main import app
+from backend.config import settings
 from backend.models import Template
+from backend.storage import LocalStorage, check_key, template_pdf_key
 
 
 @pytest.fixture
@@ -60,3 +62,28 @@ def test_detail_includes_tex_source(client):
 
 def test_unknown_slug_is_404(client):
     assert client.get("/templates/nope").status_code == 404
+
+
+def test_pdf_is_served_from_storage(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, "r2_bucket", "")
+    monkeypatch.setattr(settings, "render_storage_dir", tmp_path)
+    LocalStorage(tmp_path).put(template_pdf_key("zz-alpha"), b"%PDF-1.7 sample")
+    res = client.get("/templates/zz-alpha/pdf")
+    assert res.status_code == 200
+    assert res.headers["content-type"] == "application/pdf"
+    assert res.content == b"%PDF-1.7 sample"
+    assert "max-age" in res.headers["cache-control"]
+
+
+def test_pdf_missing_or_unknown_template_is_404(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, "r2_bucket", "")
+    monkeypatch.setattr(settings, "render_storage_dir", tmp_path)
+    assert client.get("/templates/zz-beta/pdf").status_code == 404  # template exists, no PDF stored
+    assert client.get("/templates/nope/pdf").status_code == 404
+
+
+def test_storage_keys_hold_template_pdfs_but_nothing_else():
+    assert check_key("templates/a-designer-cv-2.pdf")
+    for bad in ("templates/../x.pdf", "templates/A.pdf", "templates/x.png", "other/x.pdf"):
+        with pytest.raises(ValueError):
+            check_key(bad)

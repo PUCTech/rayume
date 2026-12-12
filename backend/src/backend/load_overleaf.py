@@ -29,7 +29,9 @@ from sqlalchemy import func
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from .config import settings
 from .db import engine
+from .storage import get_storage, template_pdf_key
 from .models import Template
 from .seed import TEMPLATES as TEAM_TEMPLATES
 
@@ -41,13 +43,16 @@ DEFAULT_MANIFEST = REPO_ROOT / "scripts" / "overleaf" / "data" / "manifest.jsonl
 # the slugs the team owns and adapts by hand; never clobber them with a raw Overleaf source
 RESERVED = {t["slug"] for t in TEAM_TEMPLATES}
 OVERLEAF_TEMPLATES = "https://www.overleaf.com/latex/templates/"
+# the sample PDFs scripts/overleaf/previews.py downloaded, at <slug>/<id>.pdf; --write uploads them to storage
+PDFS = REPO_ROOT / "scripts" / "overleaf" / "data" / "pdfs"
 
 
-def overleaf_pdf(url: str | None) -> str | None:
-    """Overleaf's https://www.overleaf.com/latex/templates/<slug>/<id>.pdf as the frontend's /overleaf/<slug>/<id>.pdf."""
+def local_pdf(url: str | None) -> Path | None:
+    """Overleaf's .../latex/templates/<slug>/<id>.pdf as the downloaded copy, if there is one."""
     if not url or not url.startswith(OVERLEAF_TEMPLATES) or not url.endswith(".pdf"):
         return None
-    return "/overleaf/" + url.removeprefix(OVERLEAF_TEMPLATES)
+    path = PDFS / url.removeprefix(OVERLEAF_TEMPLATES)
+    return path if path.exists() else None
 
 
 def load(manifest: Path, write: bool, limit: int, allow_gaps: bool = False) -> None:
@@ -84,9 +89,10 @@ def load(manifest: Path, write: bool, limit: int, allow_gaps: bool = False) -> N
                 "tex_source": tex,
                 # downloaded by scripts/overleaf/previews.py under the Overleaf id (slugs repeat, ids don't)
                 "preview_url": f"/previews/{item['id']}.jpg" if (PREVIEWS / f"{item['id']}.jpg").exists() else None,
-                # Overleaf's own sample PDF, stable and unsigned; the frontend proxies /overleaf/ to it
-                # (next.config.ts) because pdf.js can't read a cross-origin PDF
-                "pdf_url": overleaf_pdf(item.get("pdf_url")),
+                # the sample PDF, uploaded to storage on --write and served by GET /templates/{slug}/pdf
+                # (proxying Overleaf got rate-limited, and the files don't belong in the frontend)
+                "pdf_url": f"{settings.api_public_url}/templates/{slug}/pdf" if local_pdf(item.get("pdf_url")) else None,
+                "_pdf": local_pdf(item.get("pdf_url")),
                 # the manifest records these; the columns exist since the gallery-metadata migration
                 "author": item.get("author"),
                 "license": item.get("license"),
@@ -119,6 +125,14 @@ def load(manifest: Path, write: bool, limit: int, allow_gaps: bool = False) -> N
         return
     if gaps and not allow_gaps:
         sys.exit("refusing to write rows with gaps; fix them or pass --allow-gaps")
+
+    # upload before the rows, so no pdf_url ever points at a file that isn't there yet
+    storage = get_storage()
+    for row in rows:
+        if row["_pdf"]:
+            storage.put(template_pdf_key(row["slug"]), row["_pdf"].read_bytes())
+    print(f"uploaded {sum(bool(r['_pdf']) for r in rows)} PDFs")
+    rows = [{k: v for k, v in r.items() if k != "_pdf"} for r in rows]
 
     stmt = insert(Template)
     stmt = stmt.on_conflict_do_update(

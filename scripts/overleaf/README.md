@@ -39,12 +39,14 @@ cards whose PDF and buttons were broken.
    split the previews across a few Claude agents that look at them, which is how the current file was
    made. Then **check every `"ats": true` by eye**, since that label is a promise to the user: one column,
    no photo or logo, no tables or boxes holding the body. `shapes.json` is committed; re-runs keep edits.
-3. **Merge and wait for Vercel** to serve `frontend/public/previews/` and the `/overleaf/` PDF rewrite
-   (`curl -I https://rayume.com/previews/<id>.jpg`). Pointing rows at files that aren't deployed yet
-   shows broken images.
+3. **Merge and wait for both deploys**: Vercel serving `frontend/public/previews/`
+   (`curl -I https://rayume.com/previews/<id>.jpg`) and Render serving `GET /templates/{slug}/pdf`.
+   Pointing rows at files or routes that aren't live yet breaks the gallery. The same goes the other way:
+   never rename or remove files the live rows point at; add the new ones, reload, then clean up.
 4. **Dry run, then `--write`** against the target `DATABASE_URL`. The dry run is the gate: zero gaps.
-5. **Check the site, not just the API**: open a card, the PDF view, Code, and Download PDF on a team
-   template and on an imported one.
+5. **Check the site, not just the API**: request every `preview_url` and `pdf_url` the API returns
+   (one at a time), then open a card, the PDF view, Code, and Download PDF on a team template and an
+   imported one.
 
 ## What it does and does not do
 
@@ -75,8 +77,10 @@ depends on those is not a complete, compilable project here.
    the six team slugs, and it never deletes rows. Re-running is idempotent (upsert on `slug`).
 5. **Previews and PDFs.** Overleaf's preview images are S3 URLs signed for ~4 hours, so `previews.py`
    refetches each page and downloads the image to `frontend/public/previews/<id>.jpg` (600px,
-   macOS `sips`). The sample PDF (`…/<slug>/<id>.pdf`) is stable, so it isn't copied: `pdf_url` is
-   `/overleaf/<slug>/<id>.pdf`, which `frontend/next.config.ts` rewrites to Overleaf.
+   macOS `sips`). It also downloads each sample PDF to `data/pdfs/<slug>/<id>.pdf` (git-ignored, ~60 MB):
+   `load_overleaf --write` uploads them to storage (R2 `templates/<slug>.pdf` in production) and sets
+   `pdf_url` to `GET /templates/{slug}/pdf`. Don't link or proxy Overleaf's PDFs: proxying got our
+   servers rate-limited (429), and PDFs don't belong in `frontend/public`.
 6. **A preview isn't a render.** An import shows its sample PDF and source, but only the six in
    `frontend/app/templates/data.ts` can be used with someone's resume (see caveat 1).
 
