@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "test": "vitest run"
+    "test": "vitest run",
+    "build:local": "tsc --noEmit && vite build --mode development"
   },
   "dependencies": {
     "geist": "^1.9.2",
