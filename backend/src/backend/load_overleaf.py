@@ -38,9 +38,17 @@ PREVIEWS = REPO_ROOT / "frontend" / "public" / "previews"
 DEFAULT_MANIFEST = REPO_ROOT / "scripts" / "overleaf" / "data" / "manifest.jsonl"
 # the slugs the team owns and adapts by hand; never clobber them with a raw Overleaf source
 RESERVED = {t["slug"] for t in TEAM_TEMPLATES}
+OVERLEAF_TEMPLATES = "https://www.overleaf.com/latex/templates/"
 
 
-def load(manifest: Path, write: bool, limit: int) -> None:
+def overleaf_pdf(url: str | None) -> str | None:
+    """Overleaf's https://www.overleaf.com/latex/templates/<slug>/<id>.pdf as the frontend's /overleaf/<slug>/<id>.pdf."""
+    if not url or not url.startswith(OVERLEAF_TEMPLATES) or not url.endswith(".pdf"):
+        return None
+    return "/overleaf/" + url.removeprefix(OVERLEAF_TEMPLATES)
+
+
+def load(manifest: Path, write: bool, limit: int, allow_gaps: bool = False) -> None:
     rows: list[dict] = []
     skipped_reserved: list[str] = []
     skipped_no_source: list[str] = []
@@ -71,9 +79,11 @@ def load(manifest: Path, write: bool, limit: int) -> None:
                 "name": item.get("name") or slug,
                 "tags": ["overleaf"],
                 "tex_source": tex,
-                # downloaded by scripts/overleaf/previews.py, served by the frontend like /resumes/*.png
-                # a renamed duplicate (slug-2) is a different template, so it can't borrow base's image
-                "preview_url": f"/previews/{slug}.jpg" if (PREVIEWS / f"{slug}.jpg").exists() else None,
+                # downloaded by scripts/overleaf/previews.py under the Overleaf id (slugs repeat, ids don't)
+                "preview_url": f"/previews/{item['id']}.jpg" if (PREVIEWS / f"{item['id']}.jpg").exists() else None,
+                # Overleaf's own sample PDF, stable and unsigned; the frontend proxies /overleaf/ to it
+                # (next.config.ts) because pdf.js can't read a cross-origin PDF
+                "pdf_url": overleaf_pdf(item.get("pdf_url")),
                 # the manifest records these; the columns exist since the gallery-metadata migration
                 "author": item.get("author"),
                 "license": item.get("license"),
@@ -85,6 +95,10 @@ def load(manifest: Path, write: bool, limit: int) -> None:
         rows = rows[:limit]
 
     print(f"{len(rows)} templates to load from {manifest}")
+    # the gate: every row the gallery shows needs an image and a PDF, or its card and page come out broken
+    gaps = [r["slug"] for r in rows if not (r["preview_url"] and r["pdf_url"])]
+    if gaps:
+        print(f"  {len(gaps)} missing a preview or PDF (run scripts/overleaf/previews.py): {', '.join(gaps)}")
     if skipped_reserved:
         print(f"  skipped {len(skipped_reserved)} reserved team slugs: {', '.join(skipped_reserved)}")
     if skipped_no_source:
@@ -97,11 +111,13 @@ def load(manifest: Path, write: bool, limit: int) -> None:
     if not write:
         print("\ndry run: pass --write to upsert these into the templates table.")
         return
+    if gaps and not allow_gaps:
+        sys.exit("refusing to write rows with gaps; fix them or pass --allow-gaps")
 
     stmt = insert(Template)
     stmt = stmt.on_conflict_do_update(
         index_elements=["slug"],
-        set_={c: stmt.excluded[c] for c in ("name", "tags", "tex_source", "preview_url", "author", "license", "abstract", "source")}
+        set_={c: stmt.excluded[c] for c in ("name", "tags", "tex_source", "preview_url", "pdf_url", "author", "license", "abstract", "source")}
         | {"updated_at": func.now()},
     )
     with Session(engine) as db, db.begin():
@@ -114,6 +130,7 @@ def main() -> None:
     ap.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
     ap.add_argument("--limit", type=int, default=0, help="load at most this many")
     ap.add_argument("--write", action="store_true", help="actually upsert (default is dry run)")
+    ap.add_argument("--allow-gaps", action="store_true", help="write even rows missing a preview or PDF")
     args = ap.parse_args()
 
     if not args.manifest.exists():
@@ -121,7 +138,7 @@ def main() -> None:
         print("run scripts/overleaf/scrape.py first.", file=sys.stderr)
         raise SystemExit(1)
 
-    load(args.manifest, write=args.write, limit=args.limit)
+    load(args.manifest, write=args.write, limit=args.limit, allow_gaps=args.allow_gaps)
 
 
 if __name__ == "__main__":

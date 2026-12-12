@@ -4,13 +4,14 @@ Table: `templates`. Written by the team, read-only through the API (seeded by mi
 
 ## Template object
 
-> **Seeded:** the six gallery templates (`classic`, `modern`, `jake`, `awesome`, `altacv`, `moderncv`) come from [`seed.py`](../../../backend/src/backend/seed.py), run with `uv run python -m backend.seed`. Their `preview_url` is the frontend's `/resumes/<slug>.png` until renders go to object storage. The Overleaf imports (`load_overleaf.py`) point at `/previews/<slug>.jpg`, Overleaf's own preview downloaded by `scripts/overleaf/previews.py`.
+> **Seeded:** the six gallery templates (`classic`, `modern`, `jake`, `awesome`, `altacv`, `moderncv`) come from [`seed.py`](../../../backend/src/backend/seed.py), run with `uv run python -m backend.seed`. Their `preview_url` is the frontend's `/resumes/<slug>.png` until renders go to object storage. Their `pdf_url` is `/resumes/<slug>.pdf`. The Overleaf imports (`load_overleaf.py`) point `preview_url` at `/previews/<overleaf id>.jpg`, Overleaf's own preview downloaded by `scripts/overleaf/previews.py`, and `pdf_url` at `/overleaf/<slug>/<id>.pdf`, which `frontend/next.config.ts` rewrites to Overleaf's stable sample PDF (pdf.js needs it same-origin).
 
 ```json
 {
   "slug": "classic",
   "name": "Classic",
   "preview_url": "/resumes/classic.png",
+  "pdf_url": "/resumes/classic.pdf",
   "tags": ["one-column", "rayume"],
   "author": "Rayume",
   "license": "MIT",

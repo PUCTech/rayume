@@ -138,6 +138,7 @@ class Template(Timestamps, Base):
     name: Mapped[str]
     tex_source: Mapped[str]
     preview_url: Mapped[str | None]
+    pdf_url: Mapped[str | None]  # the sample PDF the gallery opens; null: none yet
     tags: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
     # gallery metadata (docs/backend/endpoints/templates.md): who made it, what it's like, how it ranks.
     # Moved here from the frontend's hardcoded data.ts so the API is the single source of truth.

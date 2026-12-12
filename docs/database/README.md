@@ -119,6 +119,7 @@ erDiagram
     text name
     text tex_source
     text preview_url
+    text pdf_url
     text[] tags
     timestamptz created_at
     timestamptz updated_at
@@ -261,7 +262,7 @@ One row per LaTeX compilation of a resume version (the PDF export or a gallery p
 ### templates
 The LaTeX template gallery, written by the team (not uploaded by users).
 - `slug` is the stable public identifier. `tags` power the gallery search.
-- `tex_source` holds the LaTeX source; `preview_url` points to the preview image in object storage.
+- `tex_source` holds the LaTeX source; `preview_url` points to the preview image and `pdf_url` (nullable) to the sample PDF the gallery opens: the six team templates' `/resumes/<slug>.pdf`, an Overleaf import's `/overleaf/<slug>/<id>.pdf`, which the frontend proxies to Overleaf. A template can show a preview and PDF without being usable: only the six in the frontend's `data.ts` typeset someone's resume.
 - Gallery metadata, served by `GET /templates` so the API is the single source of truth (moved here from the frontend's hardcoded `data.ts`): `author`, `license`, `abstract` and `source` (who made it and the credit), and `layout`, `color`, `density`, `ats`, `popular` (what it's like and how it ranks). All nullable except `ats` (default false) and `popular` (default 0); a template imported but not yet curated leaves them null.
 - Templates aren't versioned: fixing a template affects every resume that uses it. If that becomes a problem, add a `template_versions` table later.
 

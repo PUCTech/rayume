@@ -158,13 +158,14 @@ def main():
             "tex_source": (RESUMES / f"{t['slug']}.tex").read_text(),
             # shortcut: served by the Next.js app from public/, move to object storage once renders exist
             "preview_url": f"/resumes/{t['slug']}.png",
+            "pdf_url": f"/resumes/{t['slug']}.pdf",
         }
         for t in TEMPLATES
     ]
     stmt = insert(Template)
     stmt = stmt.on_conflict_do_update(
         index_elements=["slug"],
-        set_={c: stmt.excluded[c] for c in ("name", "tags", "tex_source", "preview_url",
+        set_={c: stmt.excluded[c] for c in ("name", "tags", "tex_source", "preview_url", "pdf_url",
                                             "author", "license", "abstract", "source", "layout", "color",
                                             "density", "ats", "popular")} | {"updated_at": func.now()},
     )

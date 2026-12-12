@@ -15,7 +15,10 @@ export const fonts = async () => [
   { name: "Geist", data: await font("Geist-Medium.ttf"), weight: 500 as const, style: "normal" as const },
 ];
 // a template's real render (public/resumes), as the image's <img> takes it
-export const render = async (file: string) => `data:image/png;base64,${await readFile(join(process.cwd(), "public/resumes", `${file}.png`), "base64")}`;
+export const render = (file: string) => picture(`/resumes/${file}.png`);
+// any image under public/ (a template's preview_url), as a data URL; PNGs and the Overleaf JPEGs
+export const picture = async (path: string) =>
+  `data:image/${path.endsWith(".png") ? "png" : "jpeg"};base64,${await readFile(join(process.cwd(), "public", path), "base64")}`;
 
 export const ink = "#161b22";
 export const paper = "#f4f0ea";

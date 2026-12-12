@@ -1,4 +1,4 @@
-"""Downloads each Overleaf template's preview image into frontend/public/previews/<slug>.jpg.
+"""Downloads each Overleaf template's preview image into frontend/public/previews/<overleaf id>.jpg.
 
 Run from the repo root: python3 scripts/overleaf/previews.py   (macOS: resizes with `sips`)
 
@@ -29,7 +29,7 @@ def main() -> int:
     failed = []
     for line in MANIFEST.read_text().splitlines():
         item = json.loads(line)
-        dest = OUT / f"{item['slug']}.jpg"
+        dest = OUT / f"{item['id']}.jpg"  # slugs repeat across templates, ids don't
         if dest.exists():
             continue
         m = PREVIEW_RE.search(fetch(item["url"]))

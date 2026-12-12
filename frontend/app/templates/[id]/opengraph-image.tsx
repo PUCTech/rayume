@@ -1,5 +1,5 @@
 import { ImageResponse } from "next/og";
-import { Frame, Sheet, contentType, fonts, render, size } from "../../banner";
+import { Frame, Sheet, contentType, fonts, picture, size } from "../../banner";
 import type { TemplateDetail } from "../api";
 
 const api = process.env.NEXT_PUBLIC_API_URL;
@@ -39,7 +39,8 @@ export default async function Image({ params }: { params: Promise<{ id: string }
   const credit = t.source === "Rayume"
     ? `By Rayume${license ? ` · ${license}` : ""}`
     : [t.author ? `By ${t.author}` : "", t.source ? `on ${t.source}` : "", license].filter(Boolean).join(" · ");
-  const src = t.preview_url ? await render(t.slug) : null;
+  // only a same-origin path is a file under public/; anything else gets no picture
+  const src = t.preview_url?.startsWith("/") ? await picture(t.preview_url).catch(() => null) : null;
 
   return new ImageResponse(
     (
