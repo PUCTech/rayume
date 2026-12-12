@@ -98,6 +98,8 @@ function Banner({ signedIn, me, onSignOut }: { signedIn?: boolean; me?: Me; onSi
             My jobs
           </a>
           {me && <Account me={me} onSignOut={onSignOut} />}
+          {/* while the worker says who's signed in: the avatar's place, so My jobs doesn't jump when it lands */}
+          {signedIn !== false && !me && <span aria-hidden className="glass glass-dark size-11 rounded-full" />}
           {signedIn === false && (
             <button type="button" onClick={() => tab(`${SITE}/login`)} className="glass glass-dark inline-flex h-11 items-center rounded-full px-4 text-[14px] font-medium text-white focus-visible:outline-white">
               Sign in

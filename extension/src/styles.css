@@ -1,15 +1,18 @@
 @import "tailwindcss";
 @import "tw-shimmer";
 
-/* Geist from the npm package, bundled: a popup never waits on a font CDN */
+/* Geist from the npm package, bundled: a popup never waits on a font CDN. main.tsx waits for both before the first
+   paint, and block keeps any late text from drawing in a fallback first */
 @font-face {
   font-family: "Geist";
   src: url("../node_modules/geist/dist/fonts/geist-sans/Geist-Variable.woff2") format("woff2");
   font-weight: 100 900;
+  font-display: block;
 }
 @font-face {
   font-family: "Geist Serif";
   src: url("../node_modules/geist/dist/fonts/geist-serif/GeistSerif-Regular.woff2") format("woff2");
+  font-display: block;
 }
 
 /* the light tokens of frontend/app/globals.css; keep them in step (docs/design/README.md, Colour) */

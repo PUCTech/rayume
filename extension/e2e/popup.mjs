@@ -46,8 +46,19 @@ try {
   });
   check("site sign-in", true, opened.url());
 
-  // 3. the popup now knows who you are
-  await popup.reload();
+  // 3. the popup now knows who you are; while it asks, My jobs must not move (the avatar's place is held)
+  await popup.reload({ waitUntil: "commit" });
+  const xs = await popup.evaluate(() => new Promise((done) => {
+    const seen = [];
+    const t0 = performance.now();
+    const tick = () => {
+      const a = [...document.querySelectorAll("a")].find((e) => e.textContent === "My jobs");
+      if (a) seen.push(Math.round(a.getBoundingClientRect().x));
+      performance.now() - t0 < 1500 ? requestAnimationFrame(tick) : done(seen);
+    };
+    requestAnimationFrame(tick);
+  }));
+  check("My jobs holds its place while the popup loads", xs.length > 0 && new Set(xs).size === 1, `x over ${xs.length} frames: ${[...new Set(xs)].join(", ")}`);
   const account = popup.getByRole("button", { name: /Your account, Marina Okabe/ });
   await account.waitFor({ timeout: 15000 });
   check("avatar shows when signed in", true);
