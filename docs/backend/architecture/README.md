@@ -47,7 +47,7 @@ backend/
 │   ├── security.py       argon2 password hashes, access token encode/decode
 │   ├── auth_session.py   refresh token families: start a session, rotate, revoke, set the cookie
 │   ├── signing.py        HMAC-signed render URLs: make and verify the token (GET /files/{token})
-│   ├── storage.py        where compiled PDFs live: the RenderStorage interface, with an R2 backend (when `R2_BUCKET` is set) and a local-disk one
+│   ├── storage.py        where PDFs live (renders, and imported templates' samples): the RenderStorage interface, with an R2 backend (when `R2_BUCKET` is set) and a local-disk one
 │   ├── latex.py          LaTeX text for the templates: tex_escape and the resume body builder
 │   ├── compile_client.py HTTP client for the LaTeX worker (render-worker.md)
 │   ├── dispatcher.py     the render queue worker, a separate process: claims queued renders, compiles, stores

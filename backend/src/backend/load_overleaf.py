@@ -14,8 +14,10 @@ Guards and caveats:
   - These are raw Overleaf sources: they do not conform to the shared body contract
     (frontend/resumes/*.tex) and are not in latex.BODY_TEMPLATES, so their renders answer
     "can't be rendered yet" until each one is adapted. The gallery list and source view still work.
-  - `preview_url` points at frontend/public/previews/<slug>.jpg when scripts/overleaf/previews.py
-    downloaded it (Overleaf's own links are signed S3 URLs that expire), else null.
+  - `preview_url` points at frontend/public/previews/<overleaf id>.jpg, and `pdf_url` at
+    GET /templates/{slug}/pdf, when scripts/overleaf/previews.py downloaded them (Overleaf's preview
+    links expire, and proxying its PDFs got rate-limited); --write uploads the PDFs to storage first.
+  - Shapes (layout, color, density, language, ats) come from scripts/overleaf/shapes.json.
 """
 
 from __future__ import annotations
