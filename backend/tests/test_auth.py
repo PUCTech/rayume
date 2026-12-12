@@ -355,7 +355,7 @@ def test_linkedin_new_user_requires_verified_email(db, linkedin_login, email_cla
     sub = "zz-linkedin-unseen"
     callback = linkedin_login({"sub": sub, **email_claims})
     assert callback.status_code == 302
-    assert callback.headers["location"].endswith("/login?error=oauth_failed")
+    assert callback.headers["location"].endswith("/login?error=oauth_failed&provider=linkedin&reason=email_missing")
     assert "refresh_token" not in callback.cookies
     assert db.scalar(select(User.id).where(User.linkedin_id == sub)) is None
     if "email" in email_claims:
@@ -401,7 +401,12 @@ def test_oauth_link_requires_existing_account_and_creates_session(client, db, mo
     assert "refresh_token" not in result.cookies
     client.get(start, follow_redirects=False)
     denied = client.get(start + "/callback", params={"code": "unused", "state": "wrong"}, follow_redirects=False)
-    assert denied.headers["location"].endswith("/login?error=oauth_failed")
+    assert denied.headers["location"].endswith(f"/login?error=oauth_failed&provider={provider}")
+    # LinkedIn can call back twice with one state: the second finds the cookie spent
+    spent = client.get(start + "/callback", params={"code": "again", "state": "wrong"}, follow_redirects=False)
+    assert spent.headers["location"].endswith(f"/login?error=oauth_failed&provider={provider}&reason=expired")
+    cancelled = client.get(start + "/callback", params={"error": "access_denied"}, follow_redirects=False)
+    assert cancelled.headers["location"].endswith("&reason=cancelled")
     assert "refresh_token" not in denied.cookies
     assert client.post(start + "/link").status_code == 401
     linked = client.post(start + "/link", headers={"Authorization": "Bearer " + account["access_token"]})
@@ -417,7 +422,19 @@ def test_oauth_link_requires_existing_account_and_creates_session(client, db, mo
     replies["/v2/userinfo"]["sub"] = "67890"
     replies["/v1/userinfo"]["sub"] = "67890"
     conflict = finish(client.get(start, follow_redirects=False).headers["location"])
-    assert conflict.headers["location"].endswith("/login?error=oauth_failed")
+    assert conflict.headers["location"].endswith(f"/login?error=oauth_failed&provider={provider}")
     assert "refresh_token" not in conflict.cookies
     user = db.scalar(select(User).where(User.email == email))
     assert getattr(user, f"{provider}_id") == "12345"
+
+    # Linking from another account: an identity already on the first one, then one whose email isn't this account's.
+    other = register(client, email=f"zz-{provider}-other@example.com", username=f"zz_{provider}_other").json()
+    bearer = {"Authorization": "Bearer " + other["access_token"]}
+    replies["/user"]["id"] = 12345
+    replies["/v2/userinfo"]["sub"] = replies["/v1/userinfo"]["sub"] = "12345"
+    taken = finish(client.post(start + "/link", headers=bearer).json()["url"])
+    assert taken.headers["location"].endswith("&reason=identity_taken")
+    replies["/user"]["id"] = 67890
+    replies["/v2/userinfo"]["sub"] = replies["/v1/userinfo"]["sub"] = "67890"
+    mismatch = finish(client.post(start + "/link", headers=bearer).json()["url"])
+    assert mismatch.headers["location"].endswith("&reason=email_mismatch")

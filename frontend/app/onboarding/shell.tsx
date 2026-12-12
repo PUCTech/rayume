@@ -4,7 +4,7 @@ import { createContext, use, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { X } from "lucide-react";
-import { ApiError, currentUser, type User } from "@/lib/auth";
+import { ApiError, authed, currentUser, type User } from "@/lib/auth";
 import { Mark } from "../logo";
 import { steps } from "./store";
 
@@ -22,7 +22,7 @@ export function Signed({ children }: { children: ReactNode }) {
 }
 
 // Story-style: one bar per step across the top, the done ones full, the current one filling as it opens.
-// Signed out, it sends you to sign in and back here.
+// Signed out, it sends you to sign in and back here; already onboarded, on to your resumes.
 export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const router = useRouter();
@@ -31,6 +31,13 @@ export function Shell({ children }: { children: ReactNode }) {
   // which way the step came from, worked out while rendering (React's "adjust state on a prop change")
   const [was, setWas] = useState({ at, back: false });
   if (was.at !== at) setWas({ at, back: at < was.at });
+
+  // An account that already has resumes came in through signup's GitHub, Google or LinkedIn button: it has
+  // been onboarded. Checked once, on entering, so the resume the last step creates doesn't bounce anyone.
+  // authed, not api: a 401 is the effect below's to handle.
+  useEffect(() => {
+    authed<unknown[]>("GET", "/resumes").then((r) => r.length > 0 && router.replace("/resumes"), () => {});
+  }, [router]);
 
   useEffect(() => {
     currentUser()

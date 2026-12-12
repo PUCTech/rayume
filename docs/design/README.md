@@ -356,6 +356,8 @@ stateDiagram-v2
 
 The hysteresis (32 px down, 120 px up) is deliberate: small trackpad flicks never toggle it.
 
+Signed in, the user's photo (`picture_url`, or their initials) replaces "Sign in" and "Start free" and opens `/resumes`; the mobile menu drops "Sign in". The app bar's account menu uses the same photo (`app/user-photo.tsx`).
+
 ### Buttons
 
 ![Primary and dark glass buttons in the closing panel](images/cta.png)

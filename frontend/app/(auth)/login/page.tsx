@@ -12,9 +12,10 @@ export const metadata: Metadata = share("Sign in · Rayume", "Sign in to Rayume 
 // The query (an OAuth error, where to go next) is only known per request, so it's read inside Suspense
 // and the plain form stays in the prerendered shell meanwhile.
 async function Form({ searchParams }: { searchParams: PageProps<"/login">["searchParams"] }) {
-  const { error, provider, redirect_to } = await searchParams;
-  const linking = error === "account_link_required" && (provider === "github" || provider === "google" || provider === "linkedin") ? provider : undefined;
-  return <LoginForm oauthFailed={error === "oauth_failed"} linking={linking} redirectTo={safePath(redirect_to)} />;
+  const { error, provider, reason, redirect_to } = await searchParams;
+  const known = provider === "github" || provider === "google" || provider === "linkedin" ? provider : undefined;
+  const linking = error === "account_link_required" ? known : undefined;
+  return <LoginForm oauthFailed={error === "oauth_failed"} reason={typeof reason === "string" ? reason : undefined} provider={known} linking={linking} redirectTo={safePath(redirect_to)} />;
 }
 
 export default function Login({ searchParams }: PageProps<"/login">) {
@@ -22,7 +23,7 @@ export default function Login({ searchParams }: PageProps<"/login">) {
     <>
       <h1 className={`${serif} text-[clamp(2.25rem,10vw,2.6rem)] leading-[1.05] tracking-[-0.03em]`}>Welcome back</h1>
       <p className="mt-3 text-ink/65">Sign in to pick up your resumes where you left them.</p>
-      <Suspense fallback={<LoginForm redirectTo="/resumes" />}>
+      <Suspense fallback={<LoginForm redirectTo="/resumes" idle />}>
         <Form searchParams={searchParams} />
       </Suspense>
     </>
