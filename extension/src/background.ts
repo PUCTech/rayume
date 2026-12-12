@@ -52,12 +52,32 @@ async function api<T>(path: string, init: RequestInit = {}, retry = true): Promi
 }
 
 // ---- state ----
+// Who's signed in, cached beside the token. A job's entry belongs to one account: read() ignores another's, and write()
+// starts it over, so switching accounts on one browser never shows or reuses someone else's jobs and resumes.
+async function whoami(): Promise<string> {
+  const { user } = (await chrome.storage.session.get("user")) as { user?: string };
+  if (user) return user;
+  const me = await api<Me>("/me");
+  await chrome.storage.session.set({ user: me.public_id });
+  return me.public_id;
+}
 async function read(key: string): Promise<Entry | undefined> {
-  return (await chrome.storage.local.get(key))[key] as Entry | undefined;
+  const entry = (await chrome.storage.local.get(key))[key] as Entry | undefined;
+  return entry?.user === (await whoami()) ? entry : undefined;
 }
 async function write(key: string, change: Partial<Entry>) {
   const current = await read(key);
-  await chrome.storage.local.set({ [key]: { messages: [], phase: "idle", ...current, ...change } });
+  await chrome.storage.local.set({ [key]: { messages: [], phase: "idle", ...current, ...change, user: await whoami() } });
+}
+async function forgetJobs() {
+  const all = await chrome.storage.local.get(null);
+  await chrome.storage.local.remove(Object.keys(all).filter((k) => k.startsWith("job:")));
+}
+
+// A finished job while the popup is closed: a tick (or ! when it failed) on the toolbar icon. The popup clears it.
+function badge(ok: boolean) {
+  void chrome.action.setBadgeBackgroundColor({ color: ok ? "#1E7B52" : "#C2362B" }); // success / error tokens
+  void chrome.action.setBadgeText({ text: ok ? "✓" : "!" });
 }
 
 // Chrome stops an idle worker after 30 s; a Gemini call takes longer. Any extension API call resets that timer.
@@ -77,6 +97,9 @@ function explain(error: unknown): string {
   if (error.status === 429) return "That's a lot of requests in a minute. Wait a moment and try again.";
   if (error.detail === "no_experiences") return "no_experiences";
   if (error.status === 502) return "The AI didn't come through this time. Try again.";
+  if (error.status === 404) return "That's no longer on your Rayume. It may have been deleted on the site.";
+  if (error.status === 413 || error.status === 422) return "Rayume couldn't read this job. Reload it on LinkedIn and try again.";
+  if (error.detail === "render_failed" || error.detail === "render_timeout") return "The PDF didn't compile. Try again.";
   return "Something went wrong on our side. Try again.";
 }
 
@@ -85,13 +108,20 @@ async function savePosting(key: string, job: Job): Promise<string> {
   const entry = await read(key);
   if (entry?.postingId) return entry.postingId;
   await write(key, { step: "Saving the job" });
-  const posting = await api<{ public_id: string }>("/job-postings", {
-    method: "POST",
-    body: JSON.stringify({ title: job.title, company: job.company || "Unknown company", url: job.url, description: job.description }),
-  });
+  // already saved (on the site, in another browser, before a reinstall): use it instead of saving a second copy
+  const id = linkedinId(job.url);
+  const saved = (await api<{ public_id: string; url: string | null }[]>("/job-postings")).find((p) => p.url && linkedinId(p.url) === id);
+  const posting =
+    saved ??
+    (await api<{ public_id: string }>("/job-postings", {
+      method: "POST",
+      // the API's caps; a page can hold a longer title
+      body: JSON.stringify({ title: job.title.slice(0, 200), company: (job.company || "Unknown company").slice(0, 200), url: job.url, description: job.description }),
+    }));
   await write(key, { postingId: posting.public_id });
   return posting.public_id;
 }
+const linkedinId = (url: string) => url.match(/linkedin\.com\/jobs\/view\/(\d+)/)?.[1] ?? url;
 
 type Render = { status: "queued" | "running" | "ok" | "failed"; url: string | null; error: string | null };
 
@@ -100,7 +130,8 @@ async function pdfUrl(resumeId: string, version: number): Promise<string> {
   const path = `/resumes/${resumeId}/renders/pdf?version=${version}`;
   let render = await api<Render>(path, { method: "POST" });
   for (let i = 0; render.status !== "ok"; i++) {
-    if (render.status === "failed" || i > 60) throw new ApiError(500, render.error ?? "render_failed");
+    if (render.status === "failed") throw new ApiError(500, "render_failed");
+    if (i > 60) throw new ApiError(500, "render_timeout");
     await new Promise((r) => setTimeout(r, 1500));
     render = await api<Render>(path);
   }
@@ -120,22 +151,37 @@ async function save(key: string, job: Job) {
 async function tailor(key: string, job: Job) {
   await write(key, { job, phase: "tailoring", startedAt: Date.now(), error: undefined });
   try {
-    const postingId = await savePosting(key, job);
-    await write(key, { step: "Writing your resume" });
-    const resume = await api<{ public_id: string; version: number }>("/resumes", {
-      method: "POST",
-      body: JSON.stringify({ title: `${job.company}, ${job.title}`.slice(0, 200), template: "classic", job_posting_id: postingId }),
-    });
-    await write(key, { resumeId: resume.public_id, version: resume.version, step: "Compiling the PDF" });
+    // a retry after the PDF failed: the resume is written, so only compile it again (no second AI call)
+    let resume = await read(key).then((e) => (e?.resumeId && e.version ? { public_id: e.resumeId, version: e.version } : null));
+    if (!resume) {
+      const create = async () => {
+        const postingId = await savePosting(key, job);
+        await write(key, { step: "Writing your resume" });
+        return api<{ public_id: string; version: number }>("/resumes", {
+          method: "POST",
+          body: JSON.stringify({ title: `${job.company}, ${job.title}`.slice(0, 200), template: "classic", job_posting_id: postingId }),
+        });
+      };
+      resume = await create().catch(async (e) => {
+        // the job was deleted on the site since it was saved here: save it again, once
+        if (!(e instanceof ApiError && e.detail === "job_posting_not_found")) throw e;
+        await write(key, { postingId: undefined });
+        return create();
+      });
+      await write(key, { resumeId: resume.public_id, version: resume.version });
+    }
+    await write(key, { step: "Compiling the PDF" });
     await pdfUrl(resume.public_id, resume.version);
     await write(key, {
       phase: "ready",
       step: undefined,
       messages: [{ from: "rayume", text: `Your resume for ${job.company || "this job"} is ready. Ask me for any change, like "make the summary shorter".` }],
     });
+    badge(true);
   } catch (e) {
-    const entry = await read(key);
+    const entry = await read(key).catch(() => undefined);
     await write(key, { phase: entry?.postingId ? "saved" : "idle", step: undefined, error: explain(e) });
+    badge(false);
   }
 }
 
@@ -152,8 +198,12 @@ async function change(key: string, message: string) {
     await write(key, { step: "Compiling the PDF", version: resume.version });
     await pdfUrl(entry.resumeId, resume.version);
     await write(key, { phase: "ready", step: undefined, messages: [...messages, { from: "rayume", text: resume.reply }] });
+    badge(true);
   } catch (e) {
-    await write(key, { phase: "ready", step: undefined, error: explain(e) });
+    // the resume was deleted on the site: back to the saved job, so Tailor can write a new one
+    const gone = e instanceof ApiError && e.status === 404;
+    await write(key, gone ? { phase: "saved", step: undefined, resumeId: undefined, version: undefined, messages: [], error: explain(e) } : { phase: "ready", step: undefined, error: explain(e) });
+    badge(false);
   }
 }
 
@@ -164,7 +214,10 @@ chrome.runtime.onMessage.addListener((command: Command, _sender, reply) => {
         // with no experience to write from, the popup hides Tailor instead of letting it fail
         return accessToken().then(
           () => Promise.all([api<Me>("/me"), api<unknown[]>("/experiences")]).then(
-            ([me, list]) => ({ signedIn: true, hasExperience: list.length > 0, me }),
+            async ([me, list]) => {
+              await chrome.storage.session.set({ user: me.public_id }); // the site may have switched accounts since
+              return { signedIn: true, hasExperience: list.length > 0, me };
+            },
             (e) => ({ signedIn: !(e instanceof SignedOut) }), // unknown: keep Tailor, its own call explains a failure
           ),
           () => ({ signedIn: false }),
@@ -172,7 +225,8 @@ chrome.runtime.onMessage.addListener((command: Command, _sender, reply) => {
       case "logout":
         // the site's session too: the extension has none of its own (it signs in with the site's refresh cookie)
         await fetch(`${API}/auth/logout`, { method: "POST", credentials: "include" }).catch(() => undefined);
-        await chrome.storage.session.remove("token");
+        await chrome.storage.session.remove(["token", "user"]);
+        await forgetJobs();
         return null;
       case "save":
         return void busy(() => save(command.key, command.job));

@@ -24,8 +24,12 @@ export function Popup() {
   const [signedIn, setSignedIn] = useState<boolean>();
   const [noExperience, setNoExperience] = useState(false);
   const [me, setMe] = useState<Me>();
-  const [entry, setEntry] = useState<Entry>();
+  const [stored, setEntry] = useState<Entry>();
+  const entry = stored?.user === me?.public_id ? stored : undefined; // another account's work on this browser stays hidden
   const key = job ? keyFor(job) : "";
+
+  // opening the popup reads whatever the toolbar badge announced
+  useEffect(() => void chrome.action.setBadgeText({ text: "" }), [stored?.phase]);
 
   // activeTab: clicking the toolbar icon grants this one tab, so the extension has no standing access to LinkedIn
   useEffect(() => {
@@ -61,7 +65,7 @@ export function Popup() {
 
   return (
     <div className="relative flex max-h-[600px] w-[400px] flex-col">
-      <Banner me={signedIn ? me : undefined} onSignOut={() => send({ type: "logout" }).then(() => (setSignedIn(false), setMe(undefined)))} />
+      <Banner signedIn={signedIn} me={signedIn ? me : undefined} onSignOut={() => send({ type: "logout" }).then(() => (setSignedIn(false), setMe(undefined)))} />
       <main className="relative -mt-7 flex min-h-0 flex-1 flex-col rounded-t-[28px] bg-paper px-5 pb-5 pt-5 shadow-[0_-12px_32px_-16px_rgb(22_27_34/0.3)]">
         {job === undefined || (job && signedIn === undefined) ? (
           <p className="shimmer py-6 text-[15px] font-medium text-ink/45">Reading the job</p>
@@ -78,7 +82,7 @@ export function Popup() {
 }
 
 // the auth pages' look (frontend/app/(auth)/banner.tsx): a manta over open water, the wordmark in dark glass
-function Banner({ me, onSignOut }: { me?: Me; onSignOut: () => void }) {
+function Banner({ signedIn, me, onSignOut }: { signedIn?: boolean; me?: Me; onSignOut: () => void }) {
   return (
     // no z-index or overflow here: the account menu (z-20) has to land over the paper sheet below
     <header className="relative h-[116px] shrink-0 bg-accent">
@@ -94,6 +98,11 @@ function Banner({ me, onSignOut }: { me?: Me; onSignOut: () => void }) {
             My jobs
           </a>
           {me && <Account me={me} onSignOut={onSignOut} />}
+          {signedIn === false && (
+            <button type="button" onClick={() => tab(`${SITE}/login`)} className="glass glass-dark inline-flex h-11 items-center rounded-full px-4 text-[14px] font-medium text-white focus-visible:outline-white">
+              Sign in
+            </button>
+          )}
         </div>
       </div>
     </header>
@@ -376,8 +385,8 @@ function Result({ job, entry, jobKey, busy, error }: { job: Job; entry: Entry; j
             <button type="button" onClick={download} disabled={busy} className={primary}>
               Download PDF
             </button>
-            <button type="button" onClick={preview} disabled={busy} className={secondary}>
-              Preview
+            <button type="button" onClick={() => tab(`${SITE}/resumes/${entry.resumeId}`)} disabled={busy} className={secondary}>
+              Open in editor
             </button>
           </div>
         </div>

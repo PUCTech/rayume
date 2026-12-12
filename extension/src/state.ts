@@ -7,6 +7,7 @@ export type Job = Omit<Captured, "html">;
 export type Message = { from: "you" | "rayume"; text: string };
 export type Phase = "idle" | "saving" | "saved" | "tailoring" | "ready" | "changing";
 export type Entry = {
+  user: string; // the account's public_id: another account on this browser never sees it
   job: Job;
   phase: Phase;
   step?: string; // what the worker is doing now, while saving / tailoring / changing
@@ -25,7 +26,7 @@ export type Command =
   | { type: "change"; key: string; message: string }
   | { type: "pdf"; key: string }
   | { type: "logout" };
-export type Me = { name: string; email: string; picture_url: string | null };
+export type Me = { public_id: string; name: string; email: string; picture_url: string | null };
 export type Session = { signedIn: boolean; hasExperience?: boolean; me?: Me };
 
 export const STALE = 3 * 60_000;
