@@ -14,7 +14,8 @@ Guards and caveats:
   - These are raw Overleaf sources: they do not conform to the shared body contract
     (frontend/resumes/*.tex) and are not in latex.BODY_TEMPLATES, so their renders answer
     "can't be rendered yet" until each one is adapted. The gallery list and source view still work.
-  - `preview_url` is left null: Overleaf's preview images are signed S3 URLs that expire.
+  - `preview_url` points at frontend/public/previews/<slug>.jpg when scripts/overleaf/previews.py
+    downloaded it (Overleaf's own links are signed S3 URLs that expire), else null.
 """
 
 from __future__ import annotations
@@ -33,6 +34,7 @@ from .models import Template
 from .seed import TEMPLATES as TEAM_TEMPLATES
 
 REPO_ROOT = Path(__file__).parents[3]
+PREVIEWS = REPO_ROOT / "frontend" / "public" / "previews"
 DEFAULT_MANIFEST = REPO_ROOT / "scripts" / "overleaf" / "data" / "manifest.jsonl"
 # the slugs the team owns and adapts by hand; never clobber them with a raw Overleaf source
 RESERVED = {t["slug"] for t in TEAM_TEMPLATES}
@@ -69,7 +71,8 @@ def load(manifest: Path, write: bool, limit: int) -> None:
                 "name": item.get("name") or slug,
                 "tags": ["overleaf"],
                 "tex_source": tex,
-                "preview_url": None,
+                # downloaded by scripts/overleaf/previews.py, served by the frontend like /resumes/*.png
+                "preview_url": f"/previews/{base}.jpg" if (PREVIEWS / f"{base}.jpg").exists() else None,
                 # the manifest records these; the columns exist since the gallery-metadata migration
                 "author": item.get("author"),
                 "license": item.get("license"),
