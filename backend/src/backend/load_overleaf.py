@@ -72,7 +72,8 @@ def load(manifest: Path, write: bool, limit: int) -> None:
                 "tags": ["overleaf"],
                 "tex_source": tex,
                 # downloaded by scripts/overleaf/previews.py, served by the frontend like /resumes/*.png
-                "preview_url": f"/previews/{base}.jpg" if (PREVIEWS / f"{base}.jpg").exists() else None,
+                # a renamed duplicate (slug-2) is a different template, so it can't borrow base's image
+                "preview_url": f"/previews/{slug}.jpg" if (PREVIEWS / f"{slug}.jpg").exists() else None,
                 # the manifest records these; the columns exist since the gallery-metadata migration
                 "author": item.get("author"),
                 "license": item.get("license"),
