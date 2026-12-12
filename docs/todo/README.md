@@ -55,6 +55,7 @@ Only when the code might be what's wrong: A) change the doc ... B) change the co
 | [`contradiction-code-nits.md`](contradiction-code-nits.md) | `contradiction` | Nothing |
 | [`missing-schema-resume-setup.md`](missing-schema-resume-setup.md) | `missing-schema` | Moving the editor's font, size and margins off localStorage |
 | [`missing-schema-year-only-dates.md`](missing-schema-year-only-dates.md) | `missing-schema` | Nothing; imported CVs with years only get invented months meanwhile |
+| [`missing-schema-job-logos.md`](missing-schema-job-logos.md) | `missing-schema` | Nothing; saved jobs show the company's initial instead of its logo |
 | [`missing-endpoint-tailoring-proposals.md`](missing-endpoint-tailoring-proposals.md) | `missing-endpoint` | Building `POST /resumes` with `job_posting_id` |
 | Decide how an empty `experience_ids` list behaves on [resume creation](../backend/endpoints/resumes.md) | `missing-doc` | Building `POST /resumes` |
 | [`missing-doc-design-new-pages.md`](missing-doc-design-new-pages.md) | `missing-doc` | Nothing; new pages copy from existing ones meanwhile |
