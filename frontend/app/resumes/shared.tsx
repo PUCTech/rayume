@@ -1,19 +1,20 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { GeistSerifRegular } from "geist/font/serif/regular";
+import { Dialog } from "@base-ui/react/dialog";
 import { Menu } from "@base-ui/react/menu";
-import { BriefcaseBusiness, FileText, LifeBuoy, LogOut, UserRound } from "lucide-react";
+import { BriefcaseBusiness, ChevronsUpDown, FileText, Layers, LifeBuoy, LogOut, Menu as MenuIcon, UserRound, X } from "lucide-react";
 import { Mark } from "../logo";
 import type { Posting } from "../app/data";
 import { useMe } from "./store";
 import { UserPhoto } from "../user-photo";
 import { logout } from "@/lib/auth";
 
-// What the signed-in pages share: the app bar, the class strings, a company's logo, the dates, the menus,
+// What the signed-in pages share: the app shell and page header, the class strings, a company's logo, the dates, the menus,
 // and starting a resume from the master.
 
 export const serif = GeistSerifRegular.className;
@@ -101,41 +102,36 @@ const sections = [
   { href: "/resumes", name: "Resumes", Icon: FileText },
   { href: "/jobs", name: "Jobs", Icon: BriefcaseBusiness },
 ] as const;
+// what every resume is built from
+const profile = [
+  { href: "/settings/experience", name: "Experience", Icon: Layers },
+  { href: "/settings/profile", name: "Personal information", Icon: UserRound },
+] as const;
 const menuItem = "flex cursor-default items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-ink/80 outline-none select-none data-highlighted:bg-ink/5 data-highlighted:text-ink pointer-coarse:py-3";
+const navItem = (on: boolean) =>
+  `flex h-10 items-center gap-2.5 rounded-full px-3.5 text-sm transition pointer-coarse:h-11 ${on ? "bg-ink font-medium text-on-ink" : "text-ink/65 hover:bg-ink/5 hover:text-ink"}`;
 
-// Your account, under your photo (or initials): who's signed in, then your personal information and your experience
-// (what every resume is made from), help and the legal pages, and signing out.
-// The account is GET /me's (signed out, lib/api.ts sends the page to sign-in).
+// Your account, at the foot of the sidebar: your photo (or initials), name and email, opening help and the
+// legal pages, and signing out. The account is GET /me's (signed out, lib/api.ts sends the page to sign-in).
 function Account() {
   const me = useMe() ?? { name: "", email: "", picture_url: null };
   const router = useRouter();
-  const links = [
-    { href: "/settings/profile", label: "Personal information", Icon: UserRound },
-    { href: "/settings/experience", label: "Experience", Icon: BriefcaseBusiness },
-  ];
   return (
     <Menu.Root>
-      <Menu.Trigger aria-label={`Your account, ${me.name}`} className="size-9 shrink-0 rounded-full transition hover:opacity-85 data-popup-open:ring-2 data-popup-open:ring-accent-text data-popup-open:ring-offset-2 data-popup-open:ring-offset-paper pointer-coarse:size-11">
-        <UserPhoto name={me.name} src={me.picture_url} className="size-full" />
+      <Menu.Trigger
+        aria-label={`Your account, ${me.name}`}
+        className="flex w-full items-center gap-3 rounded-full p-1.5 pr-3 text-left transition hover:bg-ink/5 data-popup-open:bg-ink/5 pointer-coarse:py-2"
+      >
+        <UserPhoto name={me.name} src={me.picture_url} className="size-9" />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-medium">{me.name}</span>
+          <span className="block truncate text-xs text-ink/55">{me.email}</span>
+        </span>
+        <ChevronsUpDown aria-hidden className="size-4 shrink-0 text-ink/45" />
       </Menu.Trigger>
       <Menu.Portal>
-        <Menu.Positioner side="bottom" align="end" sideOffset={8} className="z-50 outline-none">
-          <Menu.Popup className="w-64 origin-(--transform-origin) rounded-2xl bg-surface p-1.5 shadow-[0_16px_40px_-14px_rgb(22_27_34/0.4)] ring-1 ring-ink/10 outline-none transition-[scale,opacity] duration-150 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none">
-            <div className="flex items-center gap-3 px-2.5 pb-3 pt-2">
-              <UserPhoto name={me.name} src={me.picture_url} className="size-9" />
-              <div className="min-w-0">
-                <p className="truncate text-sm font-medium">{me.name}</p>
-                <p className="truncate text-xs text-ink/55">{me.email}</p>
-              </div>
-            </div>
-            <Menu.Separator className="mx-1 mb-1 h-px bg-ink/10" />
-            {links.map(({ href, label, Icon }) => (
-              <Menu.Item key={href} render={<Link href={href} />} className={menuItem}>
-                <Icon aria-hidden className="size-4 text-ink/50" />
-                {label}
-              </Menu.Item>
-            ))}
-            <Menu.Separator className="mx-1 my-1 h-px bg-ink/10" />
+        <Menu.Positioner side="top" align="start" sideOffset={8} className="z-60 outline-none">
+          <Menu.Popup className="w-56 origin-(--transform-origin) rounded-2xl bg-surface p-1.5 shadow-[0_16px_40px_-14px_rgb(22_27_34/0.4)] ring-1 ring-ink/10 outline-none transition-[scale,opacity] duration-150 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none">
             <Menu.Item render={<Link href="/legal" />} className={menuItem}>
               <LifeBuoy aria-hidden className="size-4 text-ink/50" />
               Help and legal
@@ -151,47 +147,110 @@ function Account() {
   );
 }
 
-// The signed-in pages' bar (no marketing nav): the brand, the two sections, the page's own search and main
-// action, then your account. On a phone the sections are icons, named for screen readers.
-export function AppBar({ current, label, query, onQuery, children }: { current: "/resumes" | "/jobs"; label: string; query: string; onQuery: (q: string) => void; children: ReactNode }) {
-  return (
-    <header className="sticky top-0 z-30 border-b border-ink/10 bg-paper/95">
-      <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-4 sm:gap-4 sm:px-6">
-        <Link href="/" className="inline-flex shrink-0 items-center gap-2" aria-label="Rayume home">
-          <Mark className="h-6 w-auto" />
-          <span className={`${serif} hidden text-[22px] leading-none sm:inline`}>Rayume</span>
+// The brand, the sections, your profile, then your account. onNavigate closes the phone sheet.
+function Sidebar({ current, onNavigate }: { current: string; onNavigate?: () => void }) {
+  const group = useId();
+  const links = (list: typeof sections | typeof profile) =>
+    list.map(({ href, name, Icon }) => (
+      <li key={href}>
+        <Link href={href} onClick={onNavigate} aria-current={href === current ? "page" : undefined} className={navItem(href === current)}>
+          <Icon aria-hidden className="size-4 shrink-0" />
+          {name}
         </Link>
-        <nav aria-label="Sections" className="flex shrink-0 gap-0.5 sm:gap-1">
-          {sections.map(({ href, name, Icon }) => (
-            <Link
-              key={href}
-              href={href}
-              aria-current={href === current ? "page" : undefined}
-              className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-full text-sm transition max-sm:w-9 sm:px-3.5 pointer-coarse:h-11 max-sm:pointer-coarse:w-10 ${href === current ? "bg-ink font-medium text-on-ink" : "text-ink/60 hover:bg-ink/5 hover:text-ink"}`}
-            >
-              <Icon aria-hidden className="size-4 sm:hidden" />
-              <span className="max-sm:sr-only">{name}</span>
+      </li>
+    ));
+  return (
+    <div className="flex h-full flex-col gap-8 px-3 py-5">
+      <Link href="/" className="inline-flex w-fit items-center gap-2 rounded-full px-2.5" aria-label="Rayume home">
+        <Mark className="h-6 w-auto" />
+        <span className={`${serif} text-[22px] leading-none`}>Rayume</span>
+      </Link>
+      <nav aria-label="App" className="flex flex-col gap-6">
+        <ul className="flex flex-col gap-0.5">{links(sections)}</ul>
+        <div>
+          <p id={group} className="px-3.5 pb-1.5 text-xs font-medium text-ink/55">
+            Your profile
+          </p>
+          <ul aria-labelledby={group} className="flex flex-col gap-0.5">
+            {links(profile)}
+          </ul>
+        </div>
+      </nav>
+      <div className="mt-auto">
+        <Account />
+      </div>
+    </div>
+  );
+}
+
+const shellRoutes: string[] = [...sections, ...profile].map((s) => s.href);
+
+// The signed-in app's frame, for /resumes, /jobs and the two profile pages: a fixed sidebar from lg, and on a
+// phone a slim bar whose menu button opens the same sidebar as a sheet from the left. Any other page under these
+// layouts (the editor, /resumes/new) brings its own bars, so it gets the bare paper.
+export function AppShell({ children }: { children: ReactNode }) {
+  const current = usePathname();
+  const [open, setOpen] = useState(false);
+  const shell = shellRoutes.includes(current);
+  return (
+    <div className={`min-h-dvh bg-paper font-sans text-ink antialiased ${shell ? "lg:pl-64" : ""}`}>
+      {shell && (
+        <>
+          <aside className="fixed inset-y-0 left-0 w-64 border-r border-ink/10 max-lg:hidden">
+            <Sidebar current={current} />
+          </aside>
+          <div className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-ink/10 bg-paper/95 pl-4 pr-2 lg:hidden">
+            <Link href="/" className="inline-flex items-center gap-2" aria-label="Rayume home">
+              <Mark className="h-6 w-auto" />
+              <span className={`${serif} text-[22px] leading-none`}>Rayume</span>
             </Link>
-          ))}
-        </nav>
-        <div role="search" className="mx-auto flex w-full min-w-0 max-w-md items-center gap-2.5 rounded-full bg-surface px-4 ring-1 ring-ink/10 focus-within:ring-2 focus-within:ring-accent-text max-sm:gap-1.5 max-sm:px-3">
+            <Dialog.Root open={open} onOpenChange={setOpen}>
+              <Dialog.Trigger aria-label="Open menu" className="grid size-11 place-items-center rounded-full text-ink/70 transition hover:bg-ink/5 hover:text-ink">
+                <MenuIcon aria-hidden className="size-5" />
+              </Dialog.Trigger>
+              <Dialog.Portal>
+                <Dialog.Backdrop className="fixed inset-0 z-50 bg-ink/30 transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none" />
+                <Dialog.Popup className="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] bg-paper shadow-[0_12px_32px_-16px_rgb(22_27_34/0.3)] outline-none transition-transform duration-200 ease-out data-[ending-style]:-translate-x-full data-[starting-style]:-translate-x-full motion-reduce:transition-none">
+                  <Dialog.Title className="sr-only">Menu</Dialog.Title>
+                  <Dialog.Close aria-label="Close menu" className="absolute right-2 top-3 grid size-11 place-items-center rounded-full text-ink/70 transition hover:bg-ink/5 hover:text-ink">
+                    <X aria-hidden className="size-5" />
+                  </Dialog.Close>
+                  <Sidebar current={current} onNavigate={() => setOpen(false)} />
+                </Dialog.Popup>
+              </Dialog.Portal>
+            </Dialog.Root>
+          </div>
+        </>
+      )}
+      {children}
+    </div>
+  );
+}
+
+// A shell page's header row: its title on the left, its search and main action on the right. On a phone the
+// search drops to its own full-width row under the title.
+export function PageHeader({ title, label, query, onQuery, className = "max-w-7xl", children }: { title: string; label?: string; query?: string; onQuery?: (q: string) => void; className?: string; children?: ReactNode }) {
+  return (
+    <header className={`mx-auto flex flex-wrap items-center gap-x-4 gap-y-3 px-4 pt-8 sm:px-6 ${className}`}>
+      <h1 className={`${serif} mr-auto text-[2rem] leading-none tracking-[-0.02em]`}>{title}</h1>
+      {onQuery && (
+        <div role="search" className="flex w-full items-center gap-2.5 rounded-full bg-surface px-4 ring-1 ring-ink/10 focus-within:ring-2 focus-within:ring-accent-text max-sm:order-last sm:w-72">
           <svg aria-hidden viewBox="0 0 20 20" className="size-4 shrink-0 text-ink/45" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
             <circle cx="8.5" cy="8.5" r="5.5" />
             <path d="m13 13 4 4" />
           </svg>
-          <label htmlFor="bar-search" className="sr-only">{label}</label>
+          <label htmlFor="page-search" className="sr-only">{label}</label>
           <input
-            id="bar-search"
+            id="page-search"
             type="search"
             value={query}
             onChange={(e) => onQuery(e.target.value)}
             placeholder={label}
-            className="min-w-0 flex-1 bg-transparent py-2 text-base outline-none placeholder:text-ink/45 sm:text-sm [&::-webkit-search-cancel-button]:hidden"
+            className="min-w-0 flex-1 bg-transparent py-2 text-base outline-none placeholder:text-ink/45 sm:text-sm pointer-coarse:py-3 [&::-webkit-search-cancel-button]:hidden"
           />
         </div>
-        {children}
-        <Account />
-      </div>
+      )}
+      {children}
     </header>
   );
 }

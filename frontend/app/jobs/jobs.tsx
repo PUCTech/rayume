@@ -10,7 +10,7 @@ import type { Posting } from "../app/data";
 import { master, type Saved } from "../resumes/data";
 import { say } from "@/lib/api";
 import { deleteJob, loadJob, saveJob, updateJob, useJobs, useJobsError, useResumes } from "../resumes/store";
-import { AppBar, Logo, More, day, item, localDay, menuPanel, primary, serif, tabButton, tabTrack, useMenu, useTailor } from "../resumes/shared";
+import { Logo, More, PageHeader, day, item, localDay, menuPanel, primary, serif, tabButton, tabTrack, useMenu, useTailor } from "../resumes/shared";
 import { sheetSizes } from "../precache";
 import { templates } from "../templates/data";
 import { Activity } from "./charts";
@@ -153,14 +153,12 @@ export function Jobs() {
 
   return (
     <>
-      <AppBar current="/jobs" label="Search jobs" query={query} onQuery={setQuery}>
+      <PageHeader title="Jobs" label="Search jobs" query={query} onQuery={setQuery}>
         {saveButton("bar")}
-      </AppBar>
+      </PageHeader>
 
       <div className="mx-auto max-w-7xl px-4 pb-24 pt-8 sm:px-6">
-        <h1 className={`${serif} text-[2rem] leading-none tracking-[-0.02em]`}>Jobs</h1>
-
-        <dl className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <dl className=" grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           {counts.map(([label, n]) => (
             <div key={label} className="flex items-baseline justify-between gap-3 rounded-[22px] bg-mist px-5 py-4">
               <dt className="text-sm text-ink/65">{label}</dt>

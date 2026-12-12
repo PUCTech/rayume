@@ -79,20 +79,15 @@ export const useJobsError = () => jobs.use().error;
 // rendered whole, edited when it was last changed.
 export function useResumes(): Saved[] | undefined {
   const list = resumes.use().data;
-  const posted = jobs.use().data;
   const exp = experiences.use().data;
   return useMemo(() => {
     if (!list) return undefined;
     const updated = exp?.reduce((a, e) => (e.updated_at > a ? e.updated_at : a), "") || masterCard.updated;
     return [
       { ...masterCard, updated },
-      ...list.map((r) => {
-        const job = posted?.find((j) => j.public_id === r.job_posting_id);
-        const logo = job && logoOf(job.company);
-        return { id: r.public_id, title: r.title, template: r.template, job: r.job_posting_id ?? undefined, company: job && logo ? { name: job.company, logo } : undefined, updated: r.updated_at, version: r.version };
-      }),
+      ...list.map((r) => ({ id: r.public_id, title: r.title, template: r.template, job: r.job_posting_id ?? undefined, updated: r.updated_at, version: r.version })),
     ];
-  }, [list, posted, exp]);
+  }, [list, exp]);
 }
 export const useResumesError = () => resumes.use().error;
 

@@ -6,17 +6,20 @@ import Link from "next/link";
 import { sheetSizes } from "../precache";
 import { templates } from "../templates/data";
 import { renderPdf, say } from "@/lib/api";
-import { deleteResume, useJobs, useResumes, useResumesError } from "./store";
+import { deleteResume, useExperiences, useJobs, useResumes, useResumesError } from "./store";
 import { master, type Saved } from "./data";
-import { AppBar, Logo, More, date, day, item, menuPanel, primary, serif, tabButton, tabTrack, useMenu, useTailor } from "./shared";
+import { Logo, More, PageHeader, date, day, item, menuPanel, primary, tabButton, tabTrack, useMenu, useTailor } from "./shared";
 
 const templateName = (slug: string) => templates.find((t) => t.file === slug)?.name ?? slug;
 const tabs = { all: "All", tailored: "Tailored", general: "General" } as const;
 const sorts = { edited: "Last edited", name: "Name" } as const;
 
-// The signed-in home: an app bar (no marketing nav), the saved jobs that have no resume yet, then every resume
+// The signed-in home, in the app shell's sidebar (no marketing nav): the saved jobs that have no resume yet, then every resume
 // as a small card, the Master Resume first: it holds everything you've done, and every new resume starts from
-// it. A card opens its editor (/resumes/[id]); its menu downloads or deletes it (not the master).
+// it. A card opens its editor (/resumes/[id]); its menu downloads or deletes it (not the master). The master's card
+// says what it's built from and links to it (/settings/experience, /settings/profile); a tailored one links to its
+// job (/jobs?job=). With only the master, a card beside it points at the next step: your experience while there
+// is none (tailoring needs it), else saving a job to tailor to (unless saved jobs already wait above).
 // New resume is written from the master, as it is or tailored to a saved job, and opens it (shared.tsx's useTailor).
 // shortcut: a card shows its template's sample picture, not the resume's own page (no preview renders yet).
 export function Home() {
@@ -24,6 +27,7 @@ export function Home() {
   const loading = !useResumes();
   const failed = useResumesError();
   const postings = useJobs() ?? [];
+  const experiences = useExperiences();
   const [note, setNote] = useState("");
   const tailor = useTailor();
   const [tab, setTab] = useState<keyof typeof tabs>("all");
@@ -38,6 +42,8 @@ export function Home() {
     .sort((a, b) => Number(b.id === master.id) - Number(a.id === master.id) || (sort === "name" ? a.title.localeCompare(b.title) : b.updated.localeCompare(a.updated)));
   // saved jobs nothing has been tailored to yet
   const waiting = postings.filter((p) => !list.some((r) => r.job === p.id));
+  // the next step, while the master is all there is: experience first (tailoring needs it), then a job
+  const next = loading || q || list.length > 1 ? null : experiences?.length === 0 ? "experience" : experiences && !waiting.length ? "job" : null;
 
   const create: typeof tailor = (job) => {
     setMenu(null);
@@ -63,7 +69,7 @@ export function Home() {
   };
   return (
     <>
-      <AppBar current="/resumes" label="Search resumes" query={query} onQuery={setQuery}>
+      <PageHeader title="Resumes" label="Search resumes" query={query} onQuery={setQuery}>
         <div data-menu className="relative shrink-0">
           <button type="button" aria-expanded={menu === "new"} onClick={() => setMenu(menu === "new" ? null : "new")} className={primary}>
             <svg aria-hidden viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
@@ -89,7 +95,7 @@ export function Home() {
             </div>
           )}
         </div>
-      </AppBar>
+      </PageHeader>
 
       <div className="mx-auto max-w-7xl px-4 pb-24 pt-8 sm:px-6">
         {waiting.length > 0 && !q && (
@@ -144,7 +150,6 @@ export function Home() {
           </section>
         )}
         <div className="flex flex-wrap items-end justify-between gap-4">
-          <h1 className={`${serif} text-[2rem] leading-none tracking-[-0.02em]`}>Resumes</h1>
           <div className="flex flex-wrap items-center gap-3">
             <div role="group" aria-label="Show" className={tabTrack}>
               {Object.entries(tabs).map(([k, v]) => (
@@ -176,7 +181,9 @@ export function Home() {
           </p>
         ) : shown.length ? (
           <ul className="mt-8 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4 xl:grid-cols-5">
-            {shown.map((r) => (
+            {shown.map((r) => {
+              const p = r.job ? postings.find((x) => x.id === r.job) : undefined;
+              return (
               <li key={r.id} className="group relative">
                 <Link href={`/resumes/${r.id}`} className="block rounded-xl" aria-label={`Open ${r.title}`}>
                   <div className="relative aspect-[8.5/11] overflow-hidden rounded-xl bg-white shadow-[0_1px_2px_rgb(22_27_34/0.08),0_12px_32px_-16px_rgb(22_27_34/0.3)] ring-1 ring-ink/10 transition duration-300 group-hover:-translate-y-1 group-hover:shadow-[0_2px_4px_rgb(22_27_34/0.08),0_24px_48px_-20px_rgb(22_27_34/0.4)] motion-reduce:group-hover:translate-y-0">
@@ -192,14 +199,33 @@ export function Home() {
                   </div>
                 </Link>
                 <div className="mt-3 flex items-start gap-2.5 px-0.5">
-                  {r.company && <Image src={`/logos/${r.company.logo}.svg`} alt={`${r.company.name} logo`} width={24} height={24} unoptimized className="mt-0.5 size-6 shrink-0 rounded-md" />}
+                  {p && <Logo p={p} className="mt-0.5 size-6" />}
                   <div className="min-w-0 flex-1">
                     <h2 className="truncate text-[15px] font-medium" title={r.title}>
                       {r.title}
                     </h2>
-                    <p className="mt-0.5 truncate text-[13px] text-ink/55">
-                      {r.id === master.id ? "Everything you've done" : `Edited ${day(r.updated)}`} · {templateName(r.template)}
-                    </p>
+                    {r.id === master.id ? (
+                      <p className="mt-0.5 truncate text-[13px] text-ink/55">
+                        {experiences ? (
+                          <Link href="/settings/experience" className={experiences.length ? "transition hover:text-ink" : "font-medium text-accent-text"}>
+                            {experiences.length ? `Built from ${experiences.length === 1 ? "1 experience" : `${experiences.length} experiences`}` : "Add your experience"}
+                          </Link>
+                        ) : (
+                          "Everything you've done"
+                        )}{" "}
+                        · {templateName(r.template)}
+                      </p>
+                    ) : (
+                      <p className="mt-0.5 truncate text-[13px] text-ink/55">
+                        Edited {day(r.updated)} · {templateName(r.template)}
+                      </p>
+                    )}
+                    {p && (
+                      <Link href={`/jobs?job=${p.id}`} className="block truncate text-[13px] text-ink/60 transition hover:text-ink pointer-coarse:py-2.5" title={`${p.title} at ${p.company}`}>
+                        For {p.company} · {p.title}
+                        {p.sent === r.id && p.applied && `, sent ${day(p.applied)}`}
+                      </Link>
+                    )}
                   </div>
                   <div data-menu className="relative shrink-0">
                     <More label={`More for ${r.title}`} open={menu === r.id} onClick={() => setMenu(menu === r.id ? null : r.id)} />
@@ -208,8 +234,22 @@ export function Home() {
                         <Link href={`/resumes/${r.id}`} className={item}>
                           Open
                         </Link>
-                        {r.id !== master.id && (
+                        {r.id === master.id ? (
                           <>
+                            <Link href="/settings/experience" className={item}>
+                              Edit experience
+                            </Link>
+                            <Link href="/settings/profile" className={item}>
+                              Edit personal information
+                            </Link>
+                          </>
+                        ) : (
+                          <>
+                            {p && (
+                              <Link href={`/jobs?job=${p.id}`} className={item}>
+                                Read the job
+                              </Link>
+                            )}
                             <button type="button" onClick={() => download(r)} className={item}>
                               Download PDF
                             </button>
@@ -223,7 +263,20 @@ export function Home() {
                   </div>
                 </div>
               </li>
-            ))}
+              );
+            })}
+            {next && (
+              <li className="flex aspect-[8.5/11] flex-col justify-end rounded-xl bg-mist p-4">
+                <p className="text-[13px] leading-snug text-ink/70">
+                  {next === "experience"
+                    ? "Every resume is written from your jobs, projects and school. Add them once."
+                    : "Save a job you want and Rayume rewrites your master for it."}
+                </p>
+                <Link href={next === "experience" ? "/settings/experience" : "/jobs"} className={`${primary} mt-3 self-start pointer-coarse:py-3`}>
+                  {next === "experience" ? "Add experience" : "Save a job"}
+                </Link>
+              </li>
+            )}
           </ul>
         ) : (
           <div className="mt-8 rounded-[28px] bg-mist px-6 py-20 text-center">

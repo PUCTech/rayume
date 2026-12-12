@@ -1,5 +1,7 @@
-// The signed-in app: its pages bring their own bars (the resumes home, each resume's editor), so no
-// marketing nav or footer here.
+import { AppShell } from "./shared";
+
+// The signed-in app: no marketing nav or footer. The home gets the sidebar; the editor and /resumes/new bring
+// their own bars (AppShell leaves them bare).
 export default function ResumesLayout({ children }: LayoutProps<"/resumes">) {
-  return <div className="min-h-dvh bg-paper font-sans text-ink antialiased">{children}</div>;
+  return <AppShell>{children}</AppShell>;
 }

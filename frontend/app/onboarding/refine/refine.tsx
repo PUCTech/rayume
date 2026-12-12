@@ -15,8 +15,8 @@ import { readOnboarding, saveOnboarding } from "../store";
 
 const secondary = "inline-flex items-center rounded-full px-4 py-2 text-sm font-medium text-ink/75 ring-1 ring-ink/10 transition hover:text-ink hover:ring-ink/25 pointer-coarse:py-3";
 
-// what to tell the user when a call fails; "empty" means there's nothing to write a resume from
-function explain(e: unknown): string {
+// what to tell the user when a call fails; "empty" means there's nothing to write a resume from (the CV step uses it too)
+export function explain(e: unknown): string {
   if (e instanceof ApiError) {
     if (e.status === 0) return "We couldn't reach Rayume. Check your connection and try again.";
     if (e.status === 429) return "That's a lot of tries in a minute. Wait a moment and try again.";
