@@ -213,6 +213,7 @@ class TemplateOut(BaseModel):
     layout: str | None
     color: str | None
     density: str | None
+    language: str | None
     ats: bool
     popular: int
     created_at: datetime

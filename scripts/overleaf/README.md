@@ -19,7 +19,10 @@ python3 scripts/overleaf/scrape.py
 # download every preview right away (Overleaf's links expire in ~4 hours); re-runs fetch only what's missing
 python3 scripts/overleaf/previews.py
 
-# dry run: lists every row missing a preview or PDF; --write refuses while any are
+# tag each one's layout/color/density/language/ats from its preview with Gemini, into shapes.json (free tier: ~25 min)
+cd backend && uv run python -m backend.classify_overleaf
+
+# dry run: lists every row missing a preview, PDF or shape; --write refuses while any are
 cd backend && uv run python -m backend.load_overleaf
 ```
 
@@ -31,6 +34,11 @@ cards whose PDF and buttons were broken.
 1. **Migrate** the target database first (`uv run alembic upgrade head`), so every column the loader
    writes exists. Production migrates on merge (`Deploy to Render`); don't load before that.
 2. **Scrape, then `previews.py`** in the same sitting. Files are named by Overleaf id, since slugs repeat.
+   Then tag each one's layout, colour, density, language and ATS-friendliness into `shapes.json`
+   (keyed by Overleaf id): `backend.classify_overleaf` does it with Gemini (free tier: 15 a minute), or
+   split the previews across a few Claude agents that look at them, which is how the current file was
+   made. Then **check every `"ats": true` by eye**, since that label is a promise to the user: one column,
+   no photo or logo, no tables or boxes holding the body. `shapes.json` is committed; re-runs keep edits.
 3. **Merge and wait for Vercel** to serve `frontend/public/previews/` and the `/overleaf/` PDF rewrite
    (`curl -I https://rayume.com/previews/<id>.jpg`). Pointing rows at files that aren't deployed yet
    shows broken images.

@@ -149,6 +149,7 @@ class Template(Timestamps, Base):
     layout: Mapped[str | None]  # "One column" | "Two column"
     color: Mapped[str | None]  # "Black & white" | "Color"
     density: Mapped[str | None]  # "Compact" | "Roomy"
+    language: Mapped[str | None]  # the sample's language, by English name: "English", "Chinese"...
     ats: Mapped[bool] = mapped_column(server_default="false")
     popular: Mapped[int] = mapped_column(server_default="0")
 

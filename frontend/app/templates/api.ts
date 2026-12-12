@@ -18,6 +18,7 @@ export type Template = {
   layout: string | null;
   color: string | null;
   density: string | null;
+  language: string | null;
   ats: boolean;
   popular: number;
   created_at: string;

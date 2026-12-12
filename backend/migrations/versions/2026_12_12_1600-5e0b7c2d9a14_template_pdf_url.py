@@ -1,4 +1,4 @@
-"""template pdf url
+"""template pdf url and language
 
 Revision ID: 5e0b7c2d9a14
 Revises: c1d9e2a7b3f4
@@ -21,8 +21,10 @@ depends_on: Union[str, Sequence[str], None] = None
 def upgrade() -> None:
     """Upgrade schema."""
     op.add_column('templates', sa.Column('pdf_url', sa.Text(), nullable=True))
+    op.add_column('templates', sa.Column('language', sa.Text(), nullable=True))
 
 
 def downgrade() -> None:
     """Downgrade schema."""
+    op.drop_column('templates', 'language')
     op.drop_column('templates', 'pdf_url')

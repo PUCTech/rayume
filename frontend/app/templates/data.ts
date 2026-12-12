@@ -11,3 +11,6 @@ export const templates = [
   { file: "moderncv", name: "moderncv", layout: "One column", color: "Black & white" },
   { file: "modern", name: "Modern", layout: "One column", color: "Color" },
 ];
+
+// the gallery offers "Use this template" only on these; an imported one shows its sample PDF alone
+export const usable = new Set<string>(templates.map((t) => t.file));

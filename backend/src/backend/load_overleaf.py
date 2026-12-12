@@ -35,6 +35,8 @@ from .seed import TEMPLATES as TEAM_TEMPLATES
 
 REPO_ROOT = Path(__file__).parents[3]
 PREVIEWS = REPO_ROOT / "frontend" / "public" / "previews"
+# each template's layout/color/density/ats, tagged by classify_overleaf.py and reviewable by hand
+SHAPES = REPO_ROOT / "scripts" / "overleaf" / "shapes.json"
 DEFAULT_MANIFEST = REPO_ROOT / "scripts" / "overleaf" / "data" / "manifest.jsonl"
 # the slugs the team owns and adapts by hand; never clobber them with a raw Overleaf source
 RESERVED = {t["slug"] for t in TEAM_TEMPLATES}
@@ -53,6 +55,7 @@ def load(manifest: Path, write: bool, limit: int, allow_gaps: bool = False) -> N
     skipped_reserved: list[str] = []
     skipped_no_source: list[str] = []
     used: set[str] = set(RESERVED)  # slugs already taken: the team's, plus each slug we assign below
+    shapes = json.loads(SHAPES.read_text()) if SHAPES.exists() else {}
     for line in manifest.read_text(encoding="utf-8").splitlines():
         if not line.strip():
             continue
@@ -89,6 +92,8 @@ def load(manifest: Path, write: bool, limit: int, allow_gaps: bool = False) -> N
                 "license": item.get("license"),
                 "abstract": item.get("abstract"),
                 "source": "Overleaf",
+                # layout, color, density, language, ats; null until classify_overleaf.py tags it
+                **(shapes.get(item["id"]) or {"layout": None, "color": None, "density": None, "language": None, "ats": False}),
             }
         )
     if limit:
@@ -96,9 +101,10 @@ def load(manifest: Path, write: bool, limit: int, allow_gaps: bool = False) -> N
 
     print(f"{len(rows)} templates to load from {manifest}")
     # the gate: every row the gallery shows needs an image and a PDF, or its card and page come out broken
-    gaps = [r["slug"] for r in rows if not (r["preview_url"] and r["pdf_url"])]
+    gaps = [r["slug"] for r in rows if not (r["preview_url"] and r["pdf_url"] and r["layout"])]
     if gaps:
-        print(f"  {len(gaps)} missing a preview or PDF (run scripts/overleaf/previews.py): {', '.join(gaps)}")
+        print(f"  {len(gaps)} missing a preview, PDF or shape (run scripts/overleaf/previews.py, then "
+              f"backend.classify_overleaf): {', '.join(gaps)}")
     if skipped_reserved:
         print(f"  skipped {len(skipped_reserved)} reserved team slugs: {', '.join(skipped_reserved)}")
     if skipped_no_source:
@@ -117,7 +123,8 @@ def load(manifest: Path, write: bool, limit: int, allow_gaps: bool = False) -> N
     stmt = insert(Template)
     stmt = stmt.on_conflict_do_update(
         index_elements=["slug"],
-        set_={c: stmt.excluded[c] for c in ("name", "tags", "tex_source", "preview_url", "pdf_url", "author", "license", "abstract", "source")}
+        set_={c: stmt.excluded[c] for c in ("name", "tags", "tex_source", "preview_url", "pdf_url", "author", "license", "abstract", "source",
+                                            "layout", "color", "density", "language", "ats")}
         | {"updated_at": func.now()},
     )
     with Session(engine) as db, db.begin():
@@ -130,7 +137,7 @@ def main() -> None:
     ap.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
     ap.add_argument("--limit", type=int, default=0, help="load at most this many")
     ap.add_argument("--write", action="store_true", help="actually upsert (default is dry run)")
-    ap.add_argument("--allow-gaps", action="store_true", help="write even rows missing a preview or PDF")
+    ap.add_argument("--allow-gaps", action="store_true", help="write even rows missing a preview, PDF or shape")
     args = ap.parse_args()
 
     if not args.manifest.exists():

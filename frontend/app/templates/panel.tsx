@@ -1,13 +1,10 @@
 import { GeistSerifRegular } from "geist/font/serif/regular";
 import Link from "next/link";
 import type { Template } from "./api";
-import { templates } from "./data";
+import { usable } from "./data";
 import { Viewer } from "./viewer";
 
 const serif = GeistSerifRegular.className;
-
-// the six the backend can typeset with someone's own data (data.ts); only these can be used
-const usable = new Set(templates.map((t) => t.file));
 
 // a template's PDF/code viewer and its details, led by the one thing to do here: use it; the full page and
 // the grid's drawer both render it. An imported template shows its sample PDF (or only its source, without
