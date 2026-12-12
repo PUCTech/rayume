@@ -22,6 +22,7 @@ const tab = (url: string) => chrome.tabs.create({ url });
 export function Popup() {
   const [job, setJob] = useState<Job | null>(); // undefined while reading the tab, null when it shows no job
   const [signedIn, setSignedIn] = useState<boolean>();
+  const [noExperience, setNoExperience] = useState(false);
   const [entry, setEntry] = useState<Entry>();
   const key = job ? keyFor(job) : "";
 
@@ -37,7 +38,10 @@ export function Popup() {
       const { html: _html, ...rest } = found;
       setJob(rest);
     })().catch(() => setJob(null));
-    send<Session>({ type: "session" }).then((s) => setSignedIn(s.signedIn));
+    send<Session>({ type: "session" }).then((s) => {
+      setSignedIn(s.signedIn);
+      setNoExperience(s.hasExperience === false);
+    });
   }, []);
 
   // the job's progress, live: the worker writes it, even while the popup was closed
@@ -64,7 +68,7 @@ export function Popup() {
         ) : !signedIn ? (
           <SignedOut job={job} />
         ) : (
-          <Flow job={job} entry={entry} jobKey={key} />
+          <Flow job={job} entry={entry} jobKey={key} noExperience={noExperience} />
         )}
       </main>
     </div>
@@ -91,12 +95,13 @@ function Banner() {
 }
 
 // Which screen a job is on. A phase older than STALE was cut off (the browser closed mid-call): fall back and say so.
-function Flow({ job, entry, jobKey }: { job: Job; entry?: Entry; jobKey: string }) {
+function Flow({ job, entry, jobKey, noExperience }: { job: Job; entry?: Entry; jobKey: string; noExperience: boolean }) {
   const working = entry && ["saving", "tailoring", "changing"].includes(entry.phase);
   const stale = working && Date.now() - (entry.startedAt ?? 0) > STALE;
   const phase = !entry ? "idle" : stale ? (entry.phase === "changing" ? "ready" : entry.postingId ? "saved" : "idle") : entry.phase;
-  const error = stale ? "That was cut off before it finished. Try again." : entry?.error;
-  const tailor = () => send({ type: "tailor", key: jobKey, job });
+  // no experience: no Tailor button, the note says why. Checked on every open, so adding one brings Tailor back.
+  const error = noExperience ? "no_experiences" : stale ? "That was cut off before it finished. Try again." : entry?.error === "no_experiences" ? undefined : entry?.error;
+  const tailor = noExperience ? undefined : () => send({ type: "tailor", key: jobKey, job });
 
   if (phase === "tailoring") return <Working job={job} step={entry?.step} />;
   if ((phase === "ready" || phase === "changing") && entry) return <Result job={job} entry={entry} jobKey={jobKey} busy={phase === "changing"} error={error} />;
@@ -145,7 +150,7 @@ function JobRow({ job }: { job: Job }) {
 
 // Everything Rayume picked up from the listing, shown before anything is saved: hidden text on the page can't
 // ride along unseen (docs/security/README.md, prompt injection).
-function JobScreen({ job, saving, onSave, onTailor, error }: { job: Job; saving: boolean; onSave: () => void; onTailor: () => void; error?: string }) {
+function JobScreen({ job, saving, onSave, onTailor, error }: { job: Job; saving: boolean; onSave: () => void; onTailor?: () => void; error?: string }) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -172,13 +177,15 @@ function JobScreen({ job, saving, onSave, onTailor, error }: { job: Job; saving:
         </div>
       </article>
       <Problem error={error} />
-      <div className="mt-4 grid shrink-0 grid-cols-[auto_1fr] gap-2.5">
+      <div className={`mt-4 grid shrink-0 gap-2.5 ${onTailor ? "grid-cols-[auto_1fr]" : ""}`}>
         <button type="button" onClick={onSave} disabled={saving} className={secondary}>
           {saving ? "Saving" : "Save for later"}
         </button>
-        <button type="button" onClick={onTailor} disabled={saving} className={primary}>
-          Tailor my resume
-        </button>
+        {onTailor && (
+          <button type="button" onClick={onTailor} disabled={saving} className={primary}>
+            Tailor my resume
+          </button>
+        )}
       </div>
     </>
   );
@@ -235,7 +242,7 @@ function Working({ job, step }: { job: Job; step?: string }) {
   );
 }
 
-function Saved({ job, onTailor, error }: { job: Job; onTailor: () => void; error?: string }) {
+function Saved({ job, onTailor, error }: { job: Job; onTailor?: () => void; error?: string }) {
   return (
     <div>
       <JobRow job={job} />
@@ -247,13 +254,15 @@ function Saved({ job, onTailor, error }: { job: Job; onTailor: () => void; error
       <h1 className={`${heading} mt-4`}>Saved to your jobs</h1>
       <p className="mt-2 text-[15px] leading-relaxed text-ink/70">It's in My jobs whenever you want to tailor your resume to it.</p>
       <Problem error={error} />
-      <div className="mt-5 grid grid-cols-[auto_1fr] gap-2.5">
+      <div className={`mt-5 grid gap-2.5 ${onTailor ? "grid-cols-[auto_1fr]" : ""}`}>
         <button type="button" onClick={() => tab(`${SITE}/jobs`)} className={secondary}>
           Open my jobs
         </button>
-        <button type="button" onClick={onTailor} className={primary}>
-          Tailor it now
-        </button>
+        {onTailor && (
+          <button type="button" onClick={onTailor} className={primary}>
+            Tailor it now
+          </button>
+        )}
       </div>
     </div>
   );

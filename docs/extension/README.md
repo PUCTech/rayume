@@ -26,7 +26,7 @@ flowchart LR
 | No job | "Open a job on LinkedIn", with a link to LinkedIn Jobs. |
 | Signed out | The job in one row, "Sign in to tailor this job": Sign in and Create an account open the site in a tab. |
 
-Errors show under the screen they happened on, in the user's words: offline, `429` (wait a moment), `502` (the AI didn't come through, try again), and `no_experiences` with a link to add experience. A step that was cut off (the browser closed mid-call, so its phase is older than 3 minutes) falls back a screen and offers a retry.
+Errors show under the screen they happened on, in the user's words: offline, `429` (wait a moment), `502` (the AI didn't come through, try again), and `no_experiences` with a link to add experience. The popup also checks `GET /experiences` each time it opens: with none, it hides Tailor and shows that note up front. A step that was cut off (the browser closed mid-call, so its phase is older than 3 minutes) falls back a screen and offers a retry.
 
 ## Design
 

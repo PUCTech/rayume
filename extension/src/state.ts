@@ -24,7 +24,7 @@ export type Command =
   | { type: "tailor"; key: string; job: Job }
   | { type: "change"; key: string; message: string }
   | { type: "pdf"; key: string };
-export type Session = { signedIn: boolean };
+export type Session = { signedIn: boolean; hasExperience?: boolean };
 
 export const STALE = 3 * 60_000;
 export const API = import.meta.env.VITE_API_URL ?? "https://api.rayume.com";

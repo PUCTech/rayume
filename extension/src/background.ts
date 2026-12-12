@@ -161,7 +161,14 @@ chrome.runtime.onMessage.addListener((command: Command, _sender, reply) => {
   const run = async () => {
     switch (command.type) {
       case "session":
-        return accessToken().then(() => ({ signedIn: true }), () => ({ signedIn: false }));
+        // with no experience to write from, the popup hides Tailor instead of letting it fail
+        return accessToken().then(
+          () => api<unknown[]>("/experiences").then(
+            (list) => ({ signedIn: true, hasExperience: list.length > 0 }),
+            (e) => ({ signedIn: !(e instanceof SignedOut) }), // unknown: keep Tailor, its own call explains a failure
+          ),
+          () => ({ signedIn: false }),
+        );
       case "save":
         return void busy(() => save(command.key, command.job));
       case "tailor":
