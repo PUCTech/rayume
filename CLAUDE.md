@@ -139,7 +139,7 @@ This file loads at the start of every session, including after `/clear`. Before 
 
 - `extension/`: Vite, React 19, Tailwind 4, Manifest V3, 600 px popup. On a LinkedIn job: job card → Save for later or Tailor my resume → working animation → preview, Download PDF and a chat for changes.
 - Reads the job from the open LinkedIn tab (`src/capture.ts`, `activeTab` + `scripting`, visible text only), then saves, tailors and changes resumes through the API. A service worker (`src/background.ts`) does every call and keeps each job's state in `chrome.storage.local`, so closing the popup loses nothing. It signs in with the site's refresh cookie; the API's 10 s refresh grace window covers racing a site tab. Open items are the `extension` rows in `docs/todo/`.
-- Tokens are copied from `frontend/app/globals.css` into `extension/src/styles.css`; change both. Released as a GitHub Release on an `extension-v<version>` tag that must match `manifest.json`.
+- Tokens are copied from `frontend/app/globals.css` into `extension/src/styles.css`; change both. Released as a GitHub Release on an `extension-v<version>` tag that must match `manifest.json`. **A PR that changes the extension bumps that version, and the merger pushes the tag right after; never leave merged extension work unreleased.**
 
 ### Docs to-do (`docs/todo/README.md`)
 
