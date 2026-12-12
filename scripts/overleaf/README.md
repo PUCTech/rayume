@@ -49,8 +49,9 @@ depends on those is not a complete, compilable project here.
    real User-Agent).
 4. **Team templates are protected.** The loader skips any Overleaf slug that collides with one of
    the six team slugs, and it never deletes rows. Re-running is idempotent (upsert on `slug`).
-5. **Previews.** `preview_url` is left null: Overleaf's preview images are signed S3 URLs that
-   expire in ~4 hours.
+5. **Previews.** Overleaf's preview images are S3 URLs signed for ~4 hours, so `previews.py`
+   refetches each page and downloads the image to `frontend/public/previews/<slug>.jpg` (600px,
+   macOS `sips`). Run it before the loader, which sets `preview_url` to `/previews/<slug>.jpg`.
 
 ## Data
 
