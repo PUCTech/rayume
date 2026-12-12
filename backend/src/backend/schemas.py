@@ -196,7 +196,8 @@ class ChatMessageOut(BaseModel):
 
 
 class TemplateOut(BaseModel):
-    """A gallery card in GET /templates. The spec's author and license have no column yet (open team question)."""
+    """A gallery card in GET /templates. The author, license, abstract and shape fields moved here from
+    the frontend's hardcoded data.ts (a null value means the template isn't curated yet)."""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -204,6 +205,15 @@ class TemplateOut(BaseModel):
     name: str
     preview_url: str | None
     tags: list[str]
+    author: str | None
+    license: str | None
+    abstract: str | None
+    source: str | None
+    layout: str | None
+    color: str | None
+    density: str | None
+    ats: bool
+    popular: int
     created_at: datetime
     updated_at: datetime
 

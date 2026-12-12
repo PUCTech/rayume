@@ -7,8 +7,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { sheetSizes } from "../precache";
 import { Drawer } from "./drawer";
-import { Detail } from "./panel";
-import { templates, type Template } from "./data";
+import { OpenDetail } from "./open";
+import type { Template } from "./api";
 
 // Each chip group lists the values present in the data; nothing ticked in a group means it doesn't filter.
 // ATS-friendly is a toggle of its own: it only ever narrows.
@@ -18,7 +18,8 @@ const groups = [
   { key: "density", label: "Density" },
 ] as const;
 type Key = (typeof groups)[number]["key"];
-const values = (k: Key) => [...new Set(templates.map((t) => t[k]))];
+// a null shape field (a template imported but not curated) isn't a value to filter by
+const values = (templates: Template[], k: Key) => [...new Set(templates.map((t) => t[k]).filter((v): v is string => Boolean(v)))];
 const none: Record<Key, string[]> = { layout: [], color: [], density: [] };
 const sorts = { popular: "Most popular", name: "Name" } as const;
 type Sort = keyof typeof sorts;
@@ -34,12 +35,12 @@ function transition(update: () => void) {
   document.startViewTransition(() => flushSync(update));
 }
 
-// Opening a card pushes /templates/{id} onto the history and shows it in a drawer over the grid; Back
+// Opening a card pushes /templates/{slug} onto the history and shows it in a drawer over the grid; Back
 // or closing pops it. A direct visit or refresh renders [id]/page.tsx. This replaced an intercepting
 // route, because next dev 16.4 re-adds interception rewrites on every rebuild until the click 404s.
 // The heading comes in as children, with the search beside it; the filters stick under the nav as you
 // scroll, so a dense grid (four across on wide screens, two on phones) starts high on the page.
-export function Browser({ tex, children }: { tex: Record<string, string>; children: ReactNode }) {
+export function Browser({ templates, children }: { templates: Template[]; children: ReactNode }) {
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState(none);
   const [ats, setAts] = useState(false);
@@ -47,7 +48,7 @@ export function Browser({ tex, children }: { tex: Record<string, string>; childr
   const bar = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const pathname = usePathname();
-  const open = templates.find((t) => pathname === `/templates/${t.file}`);
+  const open = templates.find((t) => pathname === `/templates/${t.slug}`);
   // the server renders the Mac hint; other platforms swap to Ctrl after hydration
   const mod = useSyncExternalStore(noop, () => (/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl "), () => "⌘");
 
@@ -67,8 +68,10 @@ export function Browser({ tex, children }: { tex: Record<string, string>; childr
 
   const q = query.trim().toLowerCase();
   const matches = (t: Template) =>
-    t.name.toLowerCase().includes(q) && (!ats || t.ats) && groups.every(({ key }) => !picked[key].length || picked[key].includes(t[key]));
-  const shown = templates.filter(matches).sort((a, b) => (sort === "name" ? a.name.localeCompare(b.name) : a.popular - b.popular));
+    t.name.toLowerCase().includes(q) && (!ats || t.ats) && groups.every(({ key }) => !picked[key].length || picked[key].includes(t[key] ?? ""));
+  // unranked templates (popular 0) sort after the ranked ones
+  const rank = (t: Template) => t.popular || Number.MAX_SAFE_INTEGER;
+  const shown = templates.filter(matches).sort((a, b) => (sort === "name" ? a.name.localeCompare(b.name) : rank(a) - rank(b)));
   const filtered = q || ats || groups.some(({ key }) => picked[key].length);
 
   const toggle = (k: Key, v: string) =>
@@ -83,7 +86,7 @@ export function Browser({ tex, children }: { tex: Record<string, string>; childr
     // a plain click opens the drawer; modifier clicks still open the full page in a new tab
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
-    history.pushState(null, "", `/templates/${t.file}`);
+    history.pushState(null, "", `/templates/${t.slug}`);
   };
 
   return (
@@ -126,7 +129,7 @@ export function Browser({ tex, children }: { tex: Record<string, string>; childr
               <fieldset key={key} className="contents">
                 <legend className="sr-only">{label}</legend>
                 <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-ink/15" />
-                {values(key).map((v) => {
+                {values(templates, key).map((v) => {
                   const on = picked[key].includes(v);
                   return (
                     <button key={v} type="button" aria-pressed={on} onClick={() => toggle(key, v)} className={`${chip} ${on ? "bg-ink text-on-ink" : "text-ink/70 hover:bg-surface hover:text-ink"}`}>
@@ -163,22 +166,32 @@ export function Browser({ tex, children }: { tex: Record<string, string>; childr
         {shown.length ? (
           <ul className="mt-8 grid grid-cols-2 gap-x-4 gap-y-9 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4">
             {shown.map((t, i) => (
-              <li key={t.file} style={{ viewTransitionName: `tpl-${t.file}` }} className="group">
+              <li key={t.slug} style={{ viewTransitionName: `tpl-${t.slug}` }} className="group">
                 <div className="relative aspect-[8.5/11] overflow-hidden rounded-xl bg-white shadow-[0_1px_2px_rgb(22_27_34/0.08),0_12px_32px_-16px_rgb(22_27_34/0.3)] ring-1 ring-ink/10 transition duration-300 group-hover:-translate-y-1 group-hover:shadow-[0_2px_4px_rgb(22_27_34/0.08),0_24px_48px_-20px_rgb(22_27_34/0.4)] motion-reduce:group-hover:translate-y-0">
-                  <Image
-                    src={`/resumes/${t.file}.png`}
-                    alt={`Lucas Mendes's resume in the ${t.name} template`}
-                    fill
-                    draggable={false}
-                    loading={i < 4 ? "eager" : undefined}
-                    sizes={sheetSizes.gallery}
-                    className="object-cover"
-                  />
+                  {t.preview_url ? (
+                    <Image
+                      src={t.preview_url}
+                      alt={`Lucas Mendes's resume in the ${t.name} template`}
+                      fill
+                      draggable={false}
+                      loading={i < 4 ? "eager" : undefined}
+                      sizes={sheetSizes.gallery}
+                      className="object-cover"
+                    />
+                  ) : (
+                    // a template without a render (imported, not yet typeset) shows its source, not a page
+                    <div className="flex h-full w-full items-center justify-center bg-mist">
+                      <svg aria-hidden viewBox="0 0 24 24" className="size-8 text-ink/25" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M6 3h9l4 4v14H6z" />
+                        <path d="M14 3v4h4M9 12h6M9 16h6" />
+                      </svg>
+                    </div>
+                  )}
                   {/* the whole preview opens it; the button sits above that link, not inside it */}
-                  <Link href={`/templates/${t.file}`} onClick={(e) => preview(e, t)} aria-label={`Preview ${t.name}`} className="absolute inset-0 rounded-xl" />
+                  <Link href={`/templates/${t.slug}`} onClick={(e) => preview(e, t)} aria-label={`Preview ${t.name}`} className="absolute inset-0 rounded-xl" />
                   <div data-theme="light" className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center bg-gradient-to-t from-ink/25 to-transparent p-3 pt-10 opacity-0 transition duration-300 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
                     <Link
-                      href={`/signup?template=${t.file}`}
+                      href={`/signup?template=${t.slug}`}
                       className="pointer-events-auto rounded-full bg-accent-deep px-4 py-2 text-[13px] font-medium text-white shadow-[0_8px_24px_-8px_color-mix(in_srgb,var(--color-accent)_70%,transparent)] transition hover:bg-[color-mix(in_oklab,var(--color-accent)_45%,var(--color-accent-deep))] active:scale-[0.97]"
                     >
                       Use this template
@@ -187,7 +200,7 @@ export function Browser({ tex, children }: { tex: Record<string, string>; childr
                 </div>
                 <div className="mt-3 px-1">
                   <h2 className="text-[15px] font-medium">{t.name}</h2>
-                  <p className="mt-0.5 text-[13px] text-ink/55">{facts(t)}</p>
+                  {facts(t) && <p className="mt-0.5 text-[13px] text-ink/55">{facts(t)}</p>}
                 </div>
               </li>
             ))}
@@ -203,8 +216,8 @@ export function Browser({ tex, children }: { tex: Record<string, string>; childr
       </div>
 
       {open && (
-        <Drawer key={open.file}>
-          <Detail t={open} tex={tex[open.file]} />
+        <Drawer key={open.slug}>
+          <OpenDetail t={open} />
         </Drawer>
       )}
     </>

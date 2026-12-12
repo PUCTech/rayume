@@ -19,14 +19,45 @@ from .security import create_access_token, hash_password
 
 RESUMES = Path(__file__).parents[3] / "frontend" / "resumes"
 
-# mirrors frontend/app/templates/data.ts; its author, license and abstract have no column yet (open team question)
+# the gallery's six templates, with the metadata the API now serves (docs/backend/endpoints/templates.md).
+# Kept in sync with frontend/app/templates/data.ts, which still lists the same six for the signed-in app.
 TEMPLATES = [
-    ("classic", "Classic", ["one-column", "rayume"]),
-    ("jake", "Jake's Resume", ["one-column", "overleaf"]),
-    ("awesome", "Awesome CV", ["one-column", "overleaf"]),
-    ("altacv", "AltaCV", ["two-column", "overleaf"]),
-    ("moderncv", "moderncv", ["one-column", "overleaf"]),
-    ("modern", "Modern", ["one-column", "rayume"]),
+    {
+        "slug": "classic", "name": "Classic", "tags": ["one-column", "rayume"],
+        "source": "Rayume", "author": "Rayume", "license": "MIT",
+        "layout": "One column", "color": "Black & white", "density": "Compact", "ats": True, "popular": 5,
+        "abstract": "Our own one-column template: a Times serif, uppercase name, bold section titles over a thin rule, and 0.45 inch margins so a full first job fits on one page.",
+    },
+    {
+        "slug": "jake", "name": "Jake's Resume", "tags": ["one-column", "overleaf"],
+        "source": "Overleaf", "author": "Jake Gutierrez", "license": "MIT",
+        "layout": "One column", "color": "Black & white", "density": "Compact", "ats": True, "popular": 1,
+        "abstract": "A one-column resume based on sb2nov/resume, and one of the most used resume templates on Overleaf. Small caps section titles, a dense, scannable layout and nothing a parser can trip on.",
+    },
+    {
+        "slug": "awesome", "name": "Awesome CV", "tags": ["one-column", "overleaf"],
+        "source": "Overleaf", "author": "Byungjin Park", "license": "LaTeX Project Public License 1.3c",
+        "layout": "One column", "color": "Color", "density": "Roomy", "ats": True, "popular": 2,
+        "abstract": "A modern CV class with a large Roboto name, colored section titles and right-aligned places and dates. Ours is a renamed copy that builds with XeTeX.",
+    },
+    {
+        "slug": "altacv", "name": "AltaCV", "tags": ["two-column", "overleaf"],
+        "source": "Overleaf", "author": "LianTze Lim", "license": "LaTeX Project Public License 1.3c",
+        "layout": "Two column", "color": "Color", "density": "Compact", "ats": False, "popular": 4,
+        "abstract": "This is a bare bones CV created using altacv.cls (v1.7.4, 30 Jul 2025), which is based on the style of Marissa Mayer's CV created by BusinessInsider using enhancv.",
+    },
+    {
+        "slug": "moderncv", "name": "moderncv", "tags": ["one-column", "overleaf"],
+        "source": "Overleaf", "author": "Xavier Danaus", "license": "LaTeX Project Public License 1.3c",
+        "layout": "One column", "color": "Black & white", "density": "Roomy", "ats": True, "popular": 3,
+        "abstract": "One of the most used CV classes on CTAN and Overleaf, here in its banking style: a centered header with the contact line under it, and section titles set over a full-width rule.",
+    },
+    {
+        "slug": "modern", "name": "Modern", "tags": ["one-column", "rayume"],
+        "source": "Rayume", "author": "Rayume", "license": "MIT",
+        "layout": "One column", "color": "Color", "density": "Compact", "ats": True, "popular": 6,
+        "abstract": "Classic's content in Helvetica, with a larger left-aligned name and vermilion section titles and rules. Same margins, same one page.",
+    },
 ]
 
 
@@ -122,20 +153,20 @@ def main():
 
     rows = [
         {
-            "slug": slug,
-            "name": name,
-            "tags": tags,
+            **t,
             # shortcut: stored as-is, so its \input{common} / \input{body} still need frontend/resumes/ to compile
-            "tex_source": (RESUMES / f"{slug}.tex").read_text(),
+            "tex_source": (RESUMES / f"{t['slug']}.tex").read_text(),
             # shortcut: served by the Next.js app from public/, move to object storage once renders exist
-            "preview_url": f"/resumes/{slug}.png",
+            "preview_url": f"/resumes/{t['slug']}.png",
         }
-        for slug, name, tags in TEMPLATES
+        for t in TEMPLATES
     ]
     stmt = insert(Template)
     stmt = stmt.on_conflict_do_update(
         index_elements=["slug"],
-        set_={c: stmt.excluded[c] for c in ("name", "tags", "tex_source", "preview_url")} | {"updated_at": func.now()},
+        set_={c: stmt.excluded[c] for c in ("name", "tags", "tex_source", "preview_url",
+                                            "author", "license", "abstract", "source", "layout", "color",
+                                            "density", "ats", "popular")} | {"updated_at": func.now()},
     )
     with Session(engine) as db, db.begin():
         db.execute(stmt, rows)

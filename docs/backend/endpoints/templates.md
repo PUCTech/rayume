@@ -4,20 +4,29 @@ Table: `templates`. Written by the team, read-only through the API (seeded by mi
 
 ## Template object
 
-> **Built without `author` and `license`:** the `templates` table has no columns for them yet. Whether to add them is an open team question; until then the API leaves them out.
->
 > **Seeded:** the six gallery templates (`classic`, `modern`, `jake`, `awesome`, `altacv`, `moderncv`) come from [`seed.py`](../../../backend/src/backend/seed.py), run with `uv run python -m backend.seed`. Their `preview_url` is the frontend's `/resumes/<slug>.png` until renders go to object storage.
 
 ```json
 {
-  "slug": "classic-ats",
-  "name": "Classic ATS",
+  "slug": "classic",
+  "name": "Classic",
   "preview_url": "/resumes/classic.png",
-  "tags": ["ats", "one-column", "minimal"],
+  "tags": ["one-column", "rayume"],
+  "author": "Rayume",
+  "license": "MIT",
+  "abstract": "Our own one-column template: a Times serif, uppercase name, bold section titles over a thin rule, and 0.45 inch margins so a full first job fits on one page.",
+  "source": "Rayume",
+  "layout": "One column",
+  "color": "Black & white",
+  "density": "Compact",
+  "ats": true,
+  "popular": 5,
   "created_at": "2026-11-06T18:25:00Z",
   "updated_at": "2026-11-06T18:25:00Z"
 }
 ```
+
+The `author`, `license`, `abstract` and `source` fields are the credit (who made it and how it's licensed); `layout`, `color`, `density`, `ats` and `popular` are the gallery's shape and ranking. All are nullable except `ats` and `popular`: a template imported but not yet curated leaves them null, and the gallery treats a null as "not listed under that filter".
 
 Every template is open source (ours are MIT, the Overleaf ones keep their own licenses), so `GET /templates/{slug}` adds `tex_source` (the list leaves it out): the template page shows it and lets people edit and re-render it. `preview_url` (nullable) is stored as is, not signed: the generic sample preview; previews with the user's data come from [`renders.md`](renders.md).
 

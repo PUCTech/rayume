@@ -1,21 +1,21 @@
 import type { Metadata } from "next";
 import { share } from "../../share";
 import Link from "next/link";
-import { templates } from "../data";
-import { TemplateDetail, load } from "../detail";
+import { TemplateDetail } from "../detail";
+import { getTemplate } from "../api";
 
-export function generateStaticParams() {
-  return templates.map((t) => ({ id: t.file }));
-}
+// the gallery reads the database live, so this page blocks instead of prerendering (see page.tsx).
+export const instant = false;
 
 export async function generateMetadata({ params }: PageProps<"/templates/[id]">): Promise<Metadata> {
-  const { t } = await load((await params).id);
+  const t = await getTemplate((await params).id);
   // a sentence for whoever the link is sent to; the page itself shows the template's own abstract
-  const by = t.source === "Rayume" ? "" : ` by ${t.author}`;
-  return share(`${t.name} · Rayume templates`, `${t.name}, a ${t.layout.toLowerCase()} LaTeX resume template${by}, shown filled in with a real resume. Make yours with Rayume.`, {
+  const kind = t.layout ? `a ${t.layout.toLowerCase()} ` : "a ";
+  const by = t.source === "Rayume" ? "" : t.author ? ` by ${t.author}` : "";
+  return share(`${t.name} · Rayume templates`, `${t.name}, ${kind}LaTeX resume template${by}, shown filled in with a real resume. Make yours with Rayume.`, {
     // its own banner (opengraph-image.tsx here, the "card" its generateImageMetadata names)
-    og: `/templates/${t.file}/opengraph-image/card`,
-    x: `/templates/${t.file}/twitter-image/card`,
+    og: `/templates/${t.slug}/opengraph-image/card`,
+    x: `/templates/${t.slug}/twitter-image/card`,
     alt: `The ${t.name} resume template, filled in with a real resume, on Rayume`,
   });
 }

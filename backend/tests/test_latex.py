@@ -163,7 +163,8 @@ def test_body_writes_the_sections_the_classic_template_expects():
 
 def test_every_template_that_inputs_the_body_has_a_builder():
     # each template defines \resheader, \ressection and \role in its own style and \input{body}s
-    for slug, _name, _tags in TEMPLATES:
+    for t in TEMPLATES:
+        slug = t["slug"]
         source = (RESUMES / f"{slug}.tex").read_text()
         assert "\\input{body}" in source, slug
         for macro in ("\\resheader", "\\ressection", "\\role"):
