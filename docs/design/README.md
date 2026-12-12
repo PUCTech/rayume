@@ -438,7 +438,7 @@ The landing page no longer has a gallery section; the templates live on their ow
 
 ![Footer with brand column and four link columns](images/footer.png)
 
-Brand column (mark, wordmark, tagline) plus four columns. Entries are plain text until their pages exist.
+Brand column (mark, wordmark, tagline) plus four columns. Entries are plain text until their pages exist. The Company column goes to `/about` (an open letter from the team: one US Letter page at its real size, 816 × 1056 like the editor's 100%, from `xl`, and five small Letter-shaped pages numbered like a PDF below it; a postage stamp from `(company)/stamp.tsx`), `/about#team` (its signatures), `/contact` (three postcards) and the GitHub repo.
 
 ---
 
@@ -449,6 +449,7 @@ Brand column (mark, wordmark, tagline) plus four columns. Entries are plain text
 | Ocean (`ocean.tsx`) | Mantas glide and beat their wings, a fish school passes, god rays sway, caustics shimmer, seagrass bends, specks drift and bubbles rise | SVG + SMIL only (no per-frame JS), loops of 20 to 90 s with negative `begin` so it never visibly restarts; paused while off screen | Frozen on a calm frame |
 | Steps (`steps.tsx`) | Progress bars fill in turn, the note types out, keywords light up, the PDF compiles and prints | Once, when the row's top passes 65% of the screen height (a stacked row on a short phone never reaches "35% visible"); CSS transitions staggered by `--d` (0.9 s per card) | Final state, no transitions |
 | Phone hero (`hero-phone.tsx`) | Rayume asks, he rants (lines fly up with a blur), "thats about it", Rayume answers, his card compiles, then a camera move over his new resume and his reaction | One loop of about 24 s; timers for the typing, Web Animations for the camera (eased holds, motion blur mid-move) | Final frame: the finished resume, still |
+| About letter (`(company)/letter.css`, `tilt.tsx`) | The letter slides off its pile, the stamp is pressed on, the cliché bullet is struck out and the real line highlighted; afterwards the letter's shadow and the sheets under it follow a mouse | Once on load (about 2.8 s in all), pure CSS; the pointer moves only the shadow and the sheets below, never the letter, so its text stays sharp | The finished letter, still |
 | Auth slogan (`(auth)/slogan.tsx`) | "Glide through the job hunt." types out, then its ending is deleted and retyped twice before landing back on it | Once per visit, about 15 s, then stops (it is not a loop); the full line is always in an `sr-only` span | The full line, still (pure CSS, so no hydration mismatch) |
 | Lens drift | Lens wanders over the page until the visitor moves the mouse | `requestAnimationFrame`, slow sine path | Static |
 | Lens toggle | Radius and zoom open to the full page | 700 ms `cubic-bezier(0.2,0.8,0.2,1)` | Instant |
