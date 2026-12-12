@@ -438,7 +438,7 @@ The landing page no longer has a gallery section; the templates live on their ow
 
 ![Footer with brand column and four link columns](images/footer.png)
 
-Brand column (mark, wordmark, tagline) plus four columns. Entries are plain text until their pages exist.
+Brand column (mark, wordmark, tagline) plus four columns. Entries are plain text until their pages exist. The Company column goes to `/about` (an open letter from the team on a white sheet, with a postage stamp from `(company)/stamp.tsx`), `/about#team` (its signatures), `/contact` (three postcards) and the GitHub repo.
 
 ---
 
@@ -449,6 +449,7 @@ Brand column (mark, wordmark, tagline) plus four columns. Entries are plain text
 | Ocean (`ocean.tsx`) | Mantas glide and beat their wings, a fish school passes, god rays sway, caustics shimmer, seagrass bends, specks drift and bubbles rise | SVG + SMIL only (no per-frame JS), loops of 20 to 90 s with negative `begin` so it never visibly restarts; paused while off screen | Frozen on a calm frame |
 | Steps (`steps.tsx`) | Progress bars fill in turn, the note types out, keywords light up, the PDF compiles and prints | Once, when the row's top passes 65% of the screen height (a stacked row on a short phone never reaches "35% visible"); CSS transitions staggered by `--d` (0.9 s per card) | Final state, no transitions |
 | Phone hero (`hero-phone.tsx`) | Rayume asks, he rants (lines fly up with a blur), "thats about it", Rayume answers, his card compiles, then a camera move over his new resume and his reaction | One loop of about 24 s; timers for the typing, Web Animations for the camera (eased holds, motion blur mid-move) | Final frame: the finished resume, still |
+| About letter (`(company)/letter.css`) | The cliché bullet is struck out, then the real line is highlighted | Once on load, 0.7 s then 0.6 s, pure CSS | The edit already made, still |
 | Auth slogan (`(auth)/slogan.tsx`) | "Glide through the job hunt." types out, then its ending is deleted and retyped twice before landing back on it | Once per visit, about 15 s, then stops (it is not a loop); the full line is always in an `sr-only` span | The full line, still (pure CSS, so no hydration mismatch) |
 | Lens drift | Lens wanders over the page until the visitor moves the mouse | `requestAnimationFrame`, slow sine path | Static |
 | Lens toggle | Radius and zoom open to the full page | 700 ms `cubic-bezier(0.2,0.8,0.2,1)` | Instant |
