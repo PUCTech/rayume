@@ -103,6 +103,45 @@ try {
     for (let i = 0; i < 40 && (await entry())?.phase !== "saved"; i++) await popup.waitForTimeout(500);
     const again = await entry();
     check("no duplicate after reinstall", again?.postingId === saved?.postingId, `${saved?.postingId} vs ${again?.postingId}`);
+
+    // tailor it: the AI writes the resume, the dispatcher compiles it, and the PDF downloads as a real PDF
+    const started = Date.now();
+    await send({ type: "tailor", key, job: captured });
+    let done;
+    for (let i = 0; i < 150; i++) {
+      done = await entry();
+      if (done?.phase !== "tailoring") break;
+      await popup.waitForTimeout(1000);
+    }
+    const took = ((Date.now() - started) / 1000).toFixed(1);
+    check("tailor reaches the result", done?.phase === "ready" && !!done.resumeId, `phase ${done?.phase}, ${took}s, error: ${done?.error ?? "none"}, step: ${done?.step ?? "-"}`);
+    if (done?.phase === "ready") {
+      const url = await send({ type: "pdf", key });
+      const head = url && (await popup.evaluate(async (u) => {
+        const r = await fetch(u);
+        return `${r.status} ${new TextDecoder().decode((await r.arrayBuffer()).slice(0, 5))}`;
+      }, url));
+      check("the PDF downloads", head === "200 %PDF-", `${head ?? "no url"}`);
+
+      // the popup as you'd see it on that LinkedIn tab. Chromium can't click the toolbar icon, so only the tab lookup
+      // is stubbed (it answers with the job captured above); storage, the worker, the API and the PDF are real
+      const shown = await ctx.newPage();
+      await shown.setViewportSize({ width: 400, height: 600 });
+      await shown.addInitScript((job) => {
+        chrome.tabs.query = async () => [{ id: 1, url: job.url }];
+        chrome.scripting.executeScript = async () => [{ result: { ...job, html: "" } }];
+      }, captured);
+      await shown.goto(popupUrl);
+      await shown.getByRole("button", { name: "Download PDF" }).waitFor({ timeout: 15000 });
+      const drawn = await shown.waitForFunction(() => {
+        const c = document.querySelector("canvas");
+        return c && c.width > 0 && c.getContext("2d").getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 !== 3 && v < 200);
+      }, null, { timeout: 20000 }).then(() => true, () => false);
+      await shown.waitForTimeout(1500); // the thumbnail eases from blurred to sharp
+      await shown.screenshot({ path: `${OUT}/5-result.png` });
+      check("result screen shows the PDF's first page", drawn);
+      await shown.close();
+    }
   }
 
   // 6. sign out: back to the Sign in pill, and local jobs forgotten
