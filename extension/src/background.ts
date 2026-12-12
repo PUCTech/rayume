@@ -1,4 +1,4 @@
-import { API, type Command, type Entry, type Job, type Me } from "./state";
+import { API, diffResume, type Change, type Command, type Entry, type Job, type Me } from "./state";
 
 // The service worker: signs in with the site's refresh cookie, calls the API and writes each job's progress to
 // chrome.storage.local, where the popup reads it. It outlives the popup, so a tailoring keeps going after a click away.
@@ -160,6 +160,20 @@ async function save(key: string, job: Job) {
   }
 }
 
+// What the rewrite changed, for the chat: a tailoring against the Master Resume (your experiences and summary), a
+// change or a Tailor again against the version before. Only a nicety: if reading fails, the chat just has no diff.
+type Content = { profile: { summary: string | null }; entries: { title: string; organization: string | null; start: string | null; bullets: string[] }[] };
+const asSide = (c: Content) => ({ summary: c.profile.summary, entries: c.entries });
+async function changesFrom(resumeId: string, version: number): Promise<Change[] | undefined> {
+  const side = (n: number) => api<{ content: Content }>(`/resumes/${resumeId}/versions/${n}`).then((r) => asSide(r.content));
+  if (version > 1) {
+    const [before, now] = await Promise.all([side(version - 1), side(version)]);
+    return diffResume(before, now);
+  }
+  const [me, experiences, now] = await Promise.all([api<{ summary: string | null }>("/me"), api<{ data: Content["entries"][number] }[]>("/experiences"), side(version)]);
+  return diffResume({ summary: me.summary, entries: experiences.map((e) => e.data) }, now);
+}
+
 async function tailor(key: string, job: Job) {
   await write(key, { job, phase: "tailoring", startedAt: Date.now(), error: undefined });
   try {
@@ -183,11 +197,11 @@ async function tailor(key: string, job: Job) {
       await write(key, { resumeId: resume.public_id, version: resume.version });
     }
     await write(key, { step: "Compiling the PDF" });
-    await pdfUrl(resume.public_id, resume.version);
+    const [, changes] = await Promise.all([pdfUrl(resume.public_id, resume.version), changesFrom(resume.public_id, resume.version).catch(() => undefined)]);
     await write(key, {
       phase: "ready",
       step: undefined,
-      messages: [{ from: "rayume", text: `Your resume for ${job.company || "this job"} is ready. Ask me for any change, like "make the summary shorter".` }],
+      messages: [{ from: "rayume", text: `Your resume for ${job.company || "this job"} is ready. Ask me for any change, like "make the summary shorter".`, changes }],
     });
     badge(true);
   } catch (e) {
@@ -208,8 +222,8 @@ async function change(key: string, message?: string) {
       ? await api<{ version: number; reply: string }>(`/resumes/${entry.resumeId}/changes`, { method: "POST", body: JSON.stringify({ message }) })
       : { ...(await api<{ version: number }>(`/resumes/${entry.resumeId}/regenerate`, { method: "POST", body: "{}" })), reply: "Tailored it again from your Master Resume, as it is now." };
     await write(key, { step: "Compiling the PDF", version: resume.version });
-    await pdfUrl(entry.resumeId, resume.version);
-    await write(key, { phase: "ready", step: undefined, messages: [...messages, { from: "rayume", text: resume.reply }] });
+    const [, changes] = await Promise.all([pdfUrl(entry.resumeId, resume.version), changesFrom(entry.resumeId, resume.version).catch(() => undefined)]);
+    await write(key, { phase: "ready", step: undefined, messages: [...messages, { from: "rayume", text: resume.reply, changes }] });
     badge(true);
   } catch (e) {
     // the resume was deleted on the site: back to the saved job, so Tailor can write a new one

@@ -3,7 +3,7 @@ import { Mark } from "../../frontend/app/logo";
 import resumePng from "../../frontend/public/resumes/classic.png";
 import manta from "./manta.jpg";
 import { capture } from "./capture";
-import { keyFor, send, SITE, STALE, type Entry, type Job, type Me, type Session } from "./state";
+import { keyFor, send, SITE, STALE, type Change, type Entry, type Job, type Me, type Session } from "./state";
 import { Thumb } from "./thumb";
 
 // The popup shows the open LinkedIn job and whatever the service worker (background.ts) is doing with it, from
@@ -64,7 +64,7 @@ export function Popup() {
   }, [entry?.error]);
 
   return (
-    <div className="relative flex max-h-[600px] w-[400px] flex-col">
+    <div className="relative flex max-h-[600px] w-[600px] flex-col">
       <Banner signedIn={signedIn} me={signedIn ? me : undefined} onSignOut={() => send({ type: "logout" }).then(() => (setSignedIn(false), setMe(undefined)))} />
       <main className="relative -mt-7 flex min-h-0 flex-1 flex-col rounded-t-[28px] bg-paper px-5 pb-5 pt-5 shadow-[0_-12px_32px_-16px_rgb(22_27_34/0.3)]">
         {job === undefined || (job && signedIn === undefined) ? (
@@ -340,7 +340,8 @@ function Saved({ job, onTailor, error }: { job: Job; onTailor?: () => void; erro
 function Result({ job, entry, jobKey, busy, error }: { job: Job; entry: Entry; jobKey: string; busy: boolean; error?: string }) {
   const [draft, setDraft] = useState("");
   const [url, setUrl] = useState<string | null>(null);
-  const end = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const last = useRef<HTMLDivElement>(null);
   // a signed URL lasts 5 minutes: ask for one per version, and a fresh one for each click
   const fresh = () => send<string | null>({ type: "pdf", key: jobKey });
 
@@ -348,9 +349,13 @@ function Result({ job, entry, jobKey, busy, error }: { job: Job; entry: Entry; j
     if (!busy) fresh().then(setUrl);
   }, [entry.version, busy]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // braces: scrollIntoView returns a Promise in newer Chrome, and an effect may only return its clean-up
+  // Only the chat scrolls (scrollIntoView would move the whole popup too): to the newest message's top, so a long list
+  // of changes is read from its first line, or to the end while Rayume is working.
   useEffect(() => {
-    end.current?.scrollIntoView({ behavior: reduced() ? "auto" : "smooth", block: "end" });
+    const el = box.current;
+    if (!el) return;
+    const top = busy || !last.current ? el.scrollHeight : last.current.offsetTop - 8; // the box is relative, so this is the message's place in it
+    el.scrollTo({ top, behavior: reduced() ? "auto" : "smooth" });
   }, [entry.messages.length, busy]);
 
   const submit = (e: FormEvent) => {
@@ -375,34 +380,36 @@ function Result({ job, entry, jobKey, busy, error }: { job: Job; entry: Entry; j
   return (
     <div className="flex h-[452px] flex-col">
       <div className="flex shrink-0 gap-4">
-        <button type="button" onClick={preview} aria-label="Open the resume in a new tab" className={`${sheet} group relative h-[168px] w-[130px] shrink-0 cursor-zoom-in`}>
+        <button type="button" onClick={preview} aria-label="Open the resume in a new tab" className={`${sheet} group relative h-[150px] w-[116px] shrink-0 cursor-zoom-in`}>
           <Thumb url={url} busy={busy} />
           <span className="absolute inset-x-2 bottom-2 rounded-full bg-ink/80 py-1 text-xs font-medium text-on-ink opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100">
             Preview
           </span>
         </button>
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex min-w-0 flex-1 flex-col py-1">
           <JobRow job={job} />
-          <div className="mt-auto grid gap-2">
-            <button type="button" onClick={download} disabled={busy} className={primary}>
+          <div className="mt-auto flex gap-2">
+            <button type="button" onClick={download} disabled={busy} className={`${primary} flex-1`}>
               Download PDF
             </button>
             <button type="button" onClick={() => tab(`${SITE}/resumes/${entry.resumeId}`)} disabled={busy} className={secondary}>
               Open in editor
             </button>
-            <button type="button" onClick={() => send({ type: "regenerate", key: jobKey })} disabled={busy} className="rounded-full text-[13px] font-medium text-accent-text hover:underline disabled:opacity-60">
-              Tailor again from my Master Resume
-            </button>
           </div>
+          <button type="button" onClick={() => send({ type: "regenerate", key: jobKey })} disabled={busy} className="mt-2 self-start rounded-full px-1 text-[13px] font-medium text-accent-text hover:underline disabled:opacity-60">
+            Tailor again from my Master Resume
+          </button>
         </div>
       </div>
 
-      <div className="mt-4 min-h-0 flex-1 overflow-y-auto border-t border-ink/10 pt-4 [scrollbar-width:thin]" aria-live="polite">
+      <div ref={box} className="relative mt-4 min-h-0 flex-1 overflow-y-auto border-t border-ink/10 pt-4 [scrollbar-width:thin]" aria-live="polite">
         <div className="grid gap-3">
           {entry.messages.map((m, i) => (
-            <Bubble key={i} from={m.from}>
-              {m.text}
-            </Bubble>
+            <div key={i} ref={i === entry.messages.length - 1 ? last : undefined} className="scroll-mt-1">
+              <Bubble from={m.from} changes={m.changes}>
+                {m.text}
+              </Bubble>
+            </div>
           ))}
           {busy && (
             <p className="flex items-center gap-2 text-sm font-medium">
@@ -410,7 +417,6 @@ function Result({ job, entry, jobKey, busy, error }: { job: Job; entry: Entry; j
               <span className="shimmer text-ink/45">{entry.step ?? "Updating your resume"}</span>
             </p>
           )}
-          <div ref={end} />
         </div>
       </div>
       <Problem error={error} />
@@ -434,13 +440,39 @@ function Result({ job, entry, jobKey, busy, error }: { job: Job; entry: Entry; j
   );
 }
 
-function Bubble({ from, children }: { from: "you" | "rayume"; children: ReactNode }) {
+function Bubble({ from, changes, children }: { from: "you" | "rayume"; changes?: Change[]; children: ReactNode }) {
   return from === "you" ? (
     <p className="ml-auto max-w-[85%] rounded-[20px] rounded-br-md bg-ink px-4 py-2.5 text-sm text-on-ink">{children}</p>
   ) : (
-    <p className="flex max-w-[92%] gap-2 text-sm leading-relaxed text-ink/80">
+    <div className="flex gap-2 text-sm leading-relaxed text-ink/80">
       <Mark className="mt-1 h-3.5 w-auto shrink-0 text-accent-deep" />
-      <span>{children}</span>
-    </p>
+      <div className="min-w-0 flex-1">
+        <p>{children}</p>
+        {!!changes?.length && <Changes changes={changes} />}
+      </div>
+    </div>
+  );
+}
+
+// What the rewrite changed, like a GitHub diff: per entry, each old bullet in red right before the one that replaced
+// it in green. The − and + (and the screen reader's words) say it too, so colour is never the only cue.
+function Changes({ changes }: { changes: Change[] }) {
+  return (
+    <div className="mt-2.5 overflow-hidden rounded-xl bg-surface text-[13px] leading-snug ring-1 ring-ink/10">
+      {changes.map((c, i) => (
+        <section key={i} className={i ? "border-t border-ink/10" : ""}>
+          <h3 className="bg-mist/60 px-3 py-1.5 text-xs font-medium text-ink/65">{c.title}</h3>
+          <ul>
+            {c.lines.map((l, j) => (
+              <li key={j} className={`flex gap-2 px-3 py-1.5 ${l.kind === "removed" ? "bg-error/8 text-error-text" : "bg-success/8 text-success-text"}`}>
+                <span aria-hidden className="w-2 shrink-0 font-medium">{l.kind === "removed" ? "−" : "+"}</span>
+                <span className="sr-only">{l.kind === "removed" ? "Removed:" : "Added:"}</span>
+                <span>{l.text}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
   );
 }

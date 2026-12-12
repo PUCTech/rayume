@@ -25,7 +25,7 @@ try {
 
   // 1. signed out: the banner's Sign in goes to the LOCAL site
   let popup = await ctx.newPage();
-  await popup.setViewportSize({ width: 400, height: 600 });
+  await popup.setViewportSize({ width: 600, height: 600 });
   await popup.goto(popupUrl);
   const signIn = popup.getByRole("button", { name: "Sign in" });
   await signIn.waitFor({ timeout: 15000 });
@@ -114,6 +114,8 @@ try {
       await popup.waitForTimeout(1000);
     }
     const took = ((Date.now() - started) / 1000).toFixed(1);
+    const diff = done?.messages?.[0]?.changes;
+    check("tailoring lists what it rewrote", Array.isArray(diff) && diff.length > 0 && diff.every((c) => c.lines.length), `${diff?.length ?? 0} entries, ${diff?.flatMap((c) => c.lines).length ?? 0} lines`);
     check("tailor reaches the result", done?.phase === "ready" && !!done.resumeId, `phase ${done?.phase}, ${took}s, error: ${done?.error ?? "none"}, step: ${done?.step ?? "-"}`);
     if (done?.phase === "ready") {
       const url = await send({ type: "pdf", key });
@@ -126,7 +128,7 @@ try {
       // the popup as you'd see it on that LinkedIn tab. Chromium can't click the toolbar icon, so only the tab lookup
       // is stubbed (it answers with the job captured above); storage, the worker, the API and the PDF are real
       const shown = await ctx.newPage();
-      await shown.setViewportSize({ width: 400, height: 600 });
+      await shown.setViewportSize({ width: 600, height: 600 });
       await shown.addInitScript((job) => {
         chrome.tabs.query = async () => [{ id: 1, url: job.url }];
         chrome.scripting.executeScript = async () => [{ result: { ...job, html: "" } }];
