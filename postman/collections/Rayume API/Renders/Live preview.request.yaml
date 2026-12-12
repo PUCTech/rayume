@@ -1,0 +1,23 @@
+$kind: http-request
+description: |-
+  The editor's live preview: compiles the whole LaTeX document in the compile sandbox and returns the PDF at once. Nothing is stored or queued. This one sends a tiny document with the `classic` template's support files.
+
+  `template` is a template slug (its class and support files). `tex` is the document, up to 100,000 characters. 404 `template_not_found`. 422 `latex_error` with `lines` (the compiler's error lines only). 429 `rate_limited` (about 10 a second per user) or `preview_busy` (the sandbox's slots are full). 502 `preview_failed` (the sandbox didn't answer). 503 `preview_unavailable` (the API has no RENDER_WORKER_URL or COMPILE_TOKEN).
+url: "{{baseUrl}}/renders/live"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "template": "classic",
+      "tex": "\\documentclass[10pt,letterpaper]{article}\n\\begin{document}\nHello from the live preview.\n\\end{document}\n"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 200', () => pm.response.to.have.status(200));
+      pm.test('a PDF', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf'));
+      pm.test('not cached', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));
+order: 4000

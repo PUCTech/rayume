@@ -1,11 +1,11 @@
 # The tailoring screen expects proposals; POST /resumes returns a finished resume
 
 > Kind: `missing-endpoint`. Found: 2026-12-01 by the doc review on `feat/github-signup-frontend` (`7831a43`).
-> Blocks: wiring the tailoring screen to the API. `POST /resumes` is built as the doc says (option B below); option A would add a route, not change it.
+> Blocks: a review step before a tailored resume is written. `POST /resumes` is built as the doc says (option B below); option A would add a route, not change it.
 
 ## What the code does
 
-`frontend/app/resumes/store.ts:114-119` (`Review`) and `frontend/app/resumes/[id]/tailor/`: the demo shows bullet-by-bullet proposals (before and after) to accept or skip, then saves only the accepted ones.
+`frontend/app/resumes/new/new.tsx` calls `POST /resumes` and opens the editor on the finished resume (option B's first half, without the diff). The old scripted review screen (`/resumes/[id]/tailor`, bullet-by-bullet proposals to accept or skip) was removed when the pages moved onto the API (2026-12-08); the editor's undo and the version history stand in for it.
 
 ## What the docs say
 

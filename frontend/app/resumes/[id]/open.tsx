@@ -1,20 +1,20 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useResumes } from "../store";
+import { ApiError, renderPdf, say, type Resume } from "@/lib/api";
+import { getResume, loadMaster, regenerate, saveMaster, saveVersion, syncedOf, useResumes, type Master } from "../store";
 import { Editor } from "../editor";
-import { master } from "../data";
+import { master as masterCard } from "../data";
+import type { Folded } from "../model";
 
-const noop = () => () => {};
-
-// a resume id the browser's list doesn't have; the tailoring page says the same
-export function Missing() {
+// what a page says while it can't show the resume: not found, or a load that failed
+export function Missing({ text = "This resume isn't here." }: { text?: string }) {
   return (
     <div className="grid min-h-screen place-items-center px-4 text-center">
       <div>
-        <p className="font-medium">This resume isn&apos;t here.</p>
+        <p className="font-medium">{text}</p>
         <Link href="/resumes" className="mt-3 inline-block text-sm font-medium text-accent-text">
           Back to your resumes
         </Link>
@@ -23,14 +23,54 @@ export function Missing() {
   );
 }
 
-// The resume in the URL, from the browser's list, in the editor. Nothing renders on the server: the list
-// (and the edits the editor brings back) only exist in the browser.
-export function Open({ tex, body }: { tex: Record<string, string>; body: string }) {
+// The resume in the URL, loaded from the API, in the editor: a resume's current version (each save a new
+// version), or the Master Resume (your profile and experiences, each save written back to them).
+export function Open({ tex }: { tex: Record<string, string> }) {
   const { id } = useParams<{ id: string }>();
   const list = useResumes();
-  const browser = useSyncExternalStore(noop, () => true, () => false);
-  if (!browser) return null;
-  const r = list.find((x) => x.id === id);
-  if (!r) return <Missing />;
-  return <Editor key={r.id} r={r} master={list.find((x) => x.id === master.id) ?? master} template={tex[r.template]} body={body} />;
+  const [loaded, setLoaded] = useState<{ resume?: Resume; master?: Master; error?: string }>();
+  useEffect(() => {
+    let gone = false;
+    const done = (v: typeof loaded) => !gone && setLoaded(v);
+    (id === masterCard.id ? loadMaster().then((master) => done({ master })) : getResume(id).then((resume) => done({ resume }))).catch((e) =>
+      done({ error: e instanceof ApiError && e.status === 404 ? "This resume isn't here." : say(e) }),
+    );
+    return () => {
+      gone = true;
+    };
+  }, [id]);
+  if (!loaded) return null;
+  if (loaded.error) return <Missing text={loaded.error} />;
+  if (loaded.master) return <MasterEditor m={loaded.master} tex={tex} />;
+  const r = loaded.resume!;
+  // the card from the list, so a rename shows; until the list loads, the resume's own
+  const card = list?.find((x) => x.id === r.public_id) ?? { id: r.public_id, title: r.title, template: r.template, job: r.job_posting_id ?? undefined, updated: r.updated_at, version: r.version };
+  return <ResumeEditor key={r.version} r={r} card={card} tex={tex} onReplaced={(resume) => setLoaded({ resume })} />;
+}
+
+function ResumeEditor({ r, card, tex, onReplaced }: { r: Resume; card: Parameters<typeof Editor>[0]["r"]; tex: Record<string, string>; onReplaced: (r: Resume) => void }) {
+  // the version the next save builds on, and what it saved, so a save that changes nothing isn't a version
+  const last = useRef({ version: r.version, content: JSON.stringify(r.content) });
+  const save = async (f: Folded) => {
+    const content = JSON.stringify(f.content);
+    if (content === last.current.content) return last.current.version;
+    const saved = await saveVersion(r.public_id, last.current.version, { content: f.content });
+    last.current = { version: saved.version, content };
+    return saved.version;
+  };
+  return (
+    <Editor
+      r={card}
+      base={r.content}
+      template={tex[r.template]}
+      save={save}
+      pdf={(version) => renderPdf(r.public_id, version)}
+      regenerate={() => regenerate(r.public_id).then(onReplaced)}
+    />
+  );
+}
+
+function MasterEditor({ m, tex }: { m: Master; tex: Record<string, string> }) {
+  const [synced] = useState(() => syncedOf(m));
+  return <Editor r={masterCard} base={m.content} template={tex[masterCard.template]} save={(f) => saveMaster(synced, f)} />;
 }

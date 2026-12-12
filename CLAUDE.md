@@ -28,7 +28,7 @@ This file loads at the start of every session, including after `/clear`. Before 
 
 - PUCTech university project by Raul Kolaric, Lorenzo Cunha and Thierry Nadjarian, with a ~2-month MVP window. Ship a focused MVP rather than breadth.
 - **What it does:** generates ATS-friendly LaTeX resumes for tech students and early-career devs (Gen Z). AI writes and tailors the content, and the user never touches LaTeX.
-- **MVP:** in-house JWT auth (GitHub, Google, email; the directors require that no auth library is used), the Master Resume, job tailoring (web + browser extension, plus a `/jobs` notebook of saved and applied jobs), a template gallery with live previews of the user's own data, and PDF export.
+- **MVP:** in-house JWT auth (GitHub, Google, LinkedIn, email; the directors require that no auth library is used), the Master Resume, job tailoring (web + browser extension, plus a `/jobs` notebook of saved and applied jobs), a template gallery with live previews of the user's own data, and PDF export.
 - **AI** (Gemini via `google-genai`, behind `backend/src/backend/ai.py`) always uses structured JSON outputs. It does three jobs: refine/extract skills, tailor to a job, and map data to templates.
 - **Out of scope:** job board, recruiter tools, ATS scoring, pricing, scrapers/alerts, auto-apply. Flag the drift if a task heads toward these; don't build them.
 - **Language:** user copy is English first with pt-BR. Code, commits and docs are in English. Weekly report issues are in pt-BR.
@@ -36,10 +36,11 @@ This file loads at the start of every session, including after `/clear`. Before 
 - **Workflow:** `main` is protected (PR + 1 approval, merge commits only, no force push).
 - **Current state:**
   - Frontend built: landing, `/templates`, auth forms (wired to the API), `/legal`, `/resumes` home, the `/resumes/[id]` editor (writes on the real PDF, chat panel, Code mode).
-  - `/settings/experience` reads and writes `/experiences`; everything else signed-in past the account menu is a localStorage demo.
-  - Backend built: `/health`, templates, JWT auth (email, GitHub, Google), `/me`, `/users/{username}`, `/experiences` (Gemini refine), `/resumes` (Gemini tailoring, versions), renders, all models, `seed.py`. Alembic migrations (baseline `initial schema`).
+  - Signed-in pages run on the API (`lib/api.ts`, `app/resumes/store.ts`); the editor folds its edits back into `ResumeContent` (`app/resumes/model.ts`). The chat is still scripted.
+  - Backend built: `/health`, templates, JWT auth (email, GitHub, Google, LinkedIn), `/me`, `/users/{username}`, `/experiences` (Gemini refine), `/resumes` (Gemini tailoring, versions), renders, all models, `seed.py`. Alembic migrations (baseline `initial schema`).
   - Deployed: frontend on Vercel (`rayume.com`), API on Render (`api.rayume.com`), Postgres on Supabase, LaTeX worker and dispatcher on the VM (worker at `latex.rayume.com` via Cloudflare Tunnel), render PDFs in private R2 (`rayume-renders`, 90-day expiry).
-  - **Next:** `PATCH /me` behind Personal information, then the `/resumes` pages and the editor onto `/resumes` and `/experiences`.
+  - Live preview in production: `POST /renders/live` passes the editor's LaTeX to the worker (needs `RENDER_WORKER_URL` and `COMPILE_TOKEN` on Render). All six templates set the shared body, so font, size and margins work on each.
+  - **Next:** saving font, size and margins with each version, preview renders for cards and gallery, extension API calls.
 
 ### Database (`docs/database/README.md`, accepted)
 
@@ -73,7 +74,7 @@ This file loads at the start of every session, including after `/clear`. Before 
 
 - A route PR is done only when the code, its tests, its endpoint doc and its Postman request agree.
 - **Every route has a request** in `postman/collections/Rayume API/<Resource>/<Verb noun>.request.yaml`: the ones you add or change, and any you find missing, even if someone else added them. Never hand-edit the generated `FastAPI` collection or `postman/specs/`.
-- CI skips `Test` / `Lint and build` when their folder is untouched; the Render deploy is the `Deploy to Render` job in `backend.yml`.
+- CI skips `Test` / `Lint and build` when their folder is untouched; the Render deploy is the `Deploy to Render` job in `backend.yml`, which migrates Supabase first (secret `PRODUCTION_DATABASE_URL`). Migrations must work with the old code still running: add first, drop later.
 - Run `uv run pytest -q` before pushing; say which tests need Postgres instead of skipping them.
 
 ### Backend architecture (`docs/backend/README.md`, `docs/backend/architecture/`)
@@ -91,9 +92,9 @@ This file loads at the start of every session, including after `/clear`. Before 
   - Use `text("lower(username)")` for expression indexes, not `func.lower`.
   - Schema changes go through an Alembic migration (`uv run alembic revision --autogenerate`, then read it) committed with the model change. Never edit a migration that is in `main`.
   - When adding a column, update `docs/database/README.md` in the same PR.
-- **Render worker** (worker and dispatcher deployed on the VM; production preview forwarding not built):
+- **Render worker** (worker and dispatcher deployed on the VM; the live preview goes through the API):
   - LaTeX compiles in `latex-worker/`, a sandbox that holds no secrets and has no egress. Each compile runs in a `bwrap` jail with `tectonic --untrusted -C` and prlimits.
-  - `/api/render` should forward to it for live preview (~0.3 s per keystroke); not built yet.
+  - The editor's live preview (~0.3 s per keystroke) is `POST /renders/live` in the API, which checks the user and their rate and passes the LaTeX to the worker. Its fonts and sizes come from `frontend/resumes/setup.json`, which the worker image caches at build (`latex-worker/warm/variants.py`).
   - The dispatcher (`python -m backend.dispatcher`, DB access) claims queued renders, calls the worker and stores the PDFs (R2 in production) behind signed `/files/{token}` URLs. In production both run on the VM (`backend/deploy/`); the worker is `https://latex.rayume.com`, and the dispatcher reaches it through its socket.
   - Today `/api/render` is **dev-only** (404 outside `next dev`) and must never be deployed as is.
 

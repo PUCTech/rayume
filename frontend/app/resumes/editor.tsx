@@ -12,11 +12,12 @@ import { Viewer } from "../templates/viewer";
 import type { Page } from "../templates/pdf";
 import { Chat, type Mode } from "../app/chat";
 import { answer } from "../app/workspace";
-import { entries, postings, profile } from "../app/data";
 import type { Quote } from "../app/resume";
-import type { Saved } from "./data";
-import { editsOf, kept, rename, touch } from "./store";
-import { master as masterSeed } from "./data";
+import type { ResumeContent } from "@/lib/api";
+import { ApiError, livePdf, say } from "@/lib/api";
+import { master as masterCard, type Saved } from "./data";
+import { renameResume, useJobs, useResumes } from "./store";
+import { buildBody, entriesOf as entriesIn, fold as foldDoc, startDoc, type Folded } from "./model";
 import { Overlay, type Target } from "./overlay";
 import { plain } from "./regions";
 import { Content } from "./content";
@@ -24,27 +25,26 @@ import { blank, fonts, inline, margins, projectBullets, sizes, strip, settle, st
 
 const serif = GeistSerifRegular.className;
 const only: Mode[] = ["refine", "add"];
-const originals = entries.flatMap((e) => e.bullets);
+// On the dev server the page is typeset by the local Tectonic (/api/render), which needs no API; anywhere else by
+// the compile sandbox, through the API's live preview (POST /renders/live). Both answer a PDF as you type.
+const local = process.env.NODE_ENV === "development";
+async function localPdf(file: string, tex: string) {
+  const res = await fetch("/api/render", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ file, tex }) });
+  if (!res.ok) throw new Error(await res.text());
+  return URL.createObjectURL(await res.blob());
+}
 
-
-// a target's text in a document: what was written, or what the PDF started with
-const textIn = (d: Doc, t: Target, draft = "") => {
-  if (t.kind === "run") return d.runs[t.key] ?? t.key.slice(t.key.indexOf(":") + 1);
-  const added = d.added.find((a) => a.id === t.id);
-  if (added) return added.text;
-  if (t.kind === "new") return draft;
-  return d.bullets[t.id] ?? [...originals, ...projectBullets(d)].find((b) => b.id === t.id)?.text ?? "";
-};
 // toolbar buttons take the press without taking the caret out of the text
 const tool = "grid size-8 place-items-center rounded-full text-ink/70 transition hover:bg-ink/5 hover:text-ink disabled:pointer-events-none disabled:opacity-30 aria-pressed:bg-accent/15 aria-pressed:text-accent-text pointer-coarse:size-10";
 // the line between two panels: a hairline that lights up under the pointer, dragged to resize them
 const handle = "w-px bg-ink/10 outline-none transition-colors data-[separator=hover]:bg-accent data-[separator=active]:bg-accent focus-visible:bg-accent";
 
 // One of the document's settings in the toolbar (font, size, margins). "" is the template's own.
-function Pick({ label, value, items, disabled, onChange }: { label: string; value: string; items: { value: string; label: string }[]; disabled: boolean; onChange: (v: string) => void }) {
+// why, when it's off, says so in its tooltip
+function Pick({ label, value, items, disabled, why, onChange }: { label: string; value: string; items: { value: string; label: string }[]; disabled: boolean; why?: string; onChange: (v: string) => void }) {
   return (
     <Select.Root items={items} value={value} disabled={disabled} onValueChange={(v) => onChange(v ?? "")}>
-      <Select.Trigger aria-label={label} title={label} className="flex h-8 items-center gap-1 rounded-full px-2.5 text-[13px] text-ink/75 transition hover:bg-ink/5 hover:text-ink data-disabled:pointer-events-none data-disabled:opacity-30 data-popup-open:bg-ink/5">
+      <Select.Trigger aria-label={label} title={disabled && why ? `${label}: ${why}` : label} className="flex h-8 items-center gap-1 rounded-full px-2.5 text-[13px] text-ink/75 transition hover:bg-ink/5 hover:text-ink data-disabled:pointer-events-none data-disabled:opacity-30 data-popup-open:bg-ink/5">
         <Select.Value />
         <Select.Icon>
           <ChevronDown aria-hidden className="size-3.5 text-ink/40" />
@@ -76,7 +76,7 @@ const marginItems = [{ value: "", label: "Template margins" }, ...Object.entries
 // old one back, and an emptied name keeps the old one. Keyed by the name, so a rename elsewhere shows here.
 function Title({ r }: { r: Saved }) {
   const [text, setText] = useState(r.title);
-  const done = () => (text.trim() && text.trim() !== r.title ? rename(r.id, text.trim()) : setText(r.title));
+  const done = () => (text.trim() && text.trim() !== r.title ? renameResume(r.id, text.trim().slice(0, 200)).catch(() => setText(r.title)) : setText(r.title));
   return (
     <input
       value={text}
@@ -102,32 +102,68 @@ const key = (t: Target | null) => (!t ? "" : t.kind === "run" ? `run:${t.key}` :
 // A resume's own page (/resumes/[id]): the templates' PDF/Code viewer across the width, with Rayume's chat in a
 // panel on the right that folds away, under a bar with the way back, the title and the download.
 // You write on the PDF itself (overlay.tsx): any text, bullets included; Enter splits a bullet into a new one,
-// Backspace in an empty bullet removes it. Each change goes into the document (tex.ts), and the PDF is typeset
-// again from the pristine LaTeX with every change (dev only, through /api/render), in well under a second.
+// Backspace in an empty bullet removes it. Each change goes into the document (tex.ts), laid over the LaTeX body
+// written from the content the page opened with (model.ts), and the PDF is typeset again with every change, in
+// well under a second: by /api/render on the dev server, by the compile sandbox (POST /renders/live) elsewhere.
+// When neither can (no sandbox configured, or it's down), the page is the API's render of the last saved
+// version, fetched again after each save, and edits not in it yet are drawn over it; font, size and margins,
+// which that render doesn't have, are then off.
 // Left of the page is the content as a form (content.tsx), right of it the chat; both are panels that resize
 // and fold away (the bar's Rayume button folds the chat). The page is shown at its real size, as a document's
 // is, fitted to the width on opening and then kept whatever the panels do (pdf.tsx). A toolbar under the bar
 // has undo and redo, the document's font, type size and margins (tex.ts's styled), and bold, italic,
 // underline, symbols and Ask Rayume (bullets only).
-// ⌘Z and ⇧⌘Z step through the changes, they're kept in this browser across reloads, Code shows the whole
-// LaTeX with them written in, and the bar says when the resume no longer fits on one page.
+// ⌘Z and ⇧⌘Z step through the changes, each change is saved (save: a new version, or the master's experiences,
+// from model.ts's fold), Code shows the whole LaTeX with them written in, and the bar says when the resume no
+// longer fits on one page.
 // The name in the bar renames the resume where it stands, and says beside it when changes are saved, once.
 // ⌘S saves at once, and typing not saved yet is saved when the tab is hidden or closed or the editor left,
 // so nothing typed is lost to the pause before a save. In a bullet on the page ⌥↑ ⌥↓ move it, as in the form.
 // Text selected in the PDF or the code gets a "Send to chat" button, which quotes it in the composer (opening
 // the chat if it's folded); Ask Rayume (⌘J) does the same with the bullet the caret is in, no selecting
 // needed. Rayume's suggestions go into the document like your own edits.
-// shortcut: the chat is scripted (app/workspace.tsx's answer); changes live in localStorage until the API
-// saves versions (POST /resumes/{id}/versions); edits made in Code and rendered there aren't part of the
-// document, so the next edit on the page typesets over them.
+// shortcut: the chat is scripted (app/workspace.tsx's answer) until the API has a chat route; edits made in Code
+// and rendered there aren't part of the document, so the next edit on the page typesets over them; the
+// document's font, size and margins aren't saved (todo/missing-schema-resume-setup.md).
 // On the Master Resume (everything you've done) changes are what every new resume starts from; on any other
-// resume they're that resume's alone. One the master has changed since gets a bar offering to update it from
-// the master (POST /resumes/{id}/regenerate in the API), and one tailored to a job shows the job's keywords,
-// each marked by whether the resume says it.
-// shortcut: the master's changes go to localStorage like the rest; with the API they're PATCH /experiences.
-export function Editor({ r, master, template, body }: { r: Saved; master: Saved; template: string; body: string }) {
-  const isMaster = r.id === masterSeed.id;
-  const job = postings.find((p) => p.id === r.job);
+// resume they're that resume's alone. One the master has changed since gets a bar offering to rewrite it from
+// the master (regenerate), and one tailored to a job shows the job's keywords, each marked by whether the
+// resume says it.
+export function Editor({
+  r,
+  base,
+  template,
+  save: persistTo,
+  pdf,
+  regenerate,
+}: {
+  r: Saved;
+  // the content the page opened with: every edit is laid over it, and every save folds them out of it
+  base: ResumeContent;
+  template: string;
+  // writes what the page now says; resolves to the saved version, when there is one
+  save: (f: Folded) => Promise<number | void>;
+  // the API's PDF of a saved version (none for the master, which isn't a resume row)
+  pdf?: (version?: number) => Promise<string>;
+  // rewrites the resume from the master with the AI; the page then opens on the new version
+  regenerate?: () => Promise<void>;
+}) {
+  const isMaster = r.id === masterCard.id;
+  const job = useJobs()?.find((p) => p.id === r.job);
+  const master = useResumes()?.[0] ?? masterCard;
+  // the body and the entries the page was opened with, fixed for as long as it's open (see save)
+  const [{ body, entries, originals, start }] = useState(() => {
+    const entries = entriesIn(base);
+    return { body: buildBody(base), entries, originals: entries.flatMap((e) => e.bullets), start: startDoc(base) };
+  });
+  // a target's text in a document: what was written, or what the PDF started with
+  const textIn = (d: Doc, t: Target, draft = "") => {
+    if (t.kind === "run") return d.runs[t.key] ?? t.key.slice(t.key.indexOf(":") + 1);
+    const added = d.added.find((a) => a.id === t.id);
+    if (added) return added.text;
+    if (t.kind === "new") return draft;
+    return d.bullets[t.id] ?? [...originals, ...projectBullets(d)].find((b) => b.id === t.id)?.text ?? "";
+  };
   const [jobOpen, setJobOpen] = useState(false);
   // the panels either side of the page: the content form and the chat. Both fold away, from their buttons or
   // by dragging them shut; on a narrow screen they start folded
@@ -150,8 +186,13 @@ export function Editor({ r, master, template, body }: { r: Saved; master: Saved;
   // the symbols menu under the toolbar
   const [sym, setSym] = useState(false);
   const [mode, setMode] = useState<Mode>("refine");
-  // set once a render fails: the PDF can't be typeset here, so changes are only drawn over it
+  // set once a render fails: the PDF can't be typeset here, so the page is the API's render of the last save
   const [offline, setOffline] = useState(false);
+  // the newest page asked for, so a retry after "busy" never typesets over a newer one
+  const wanted = useRef<Doc | null>(null);
+  const away = useRef(false);
+  // what saving says: "" saved (or nothing to save yet), "saving", or what went wrong
+  const [saving, setSaving] = useState("");
   // quotes on their way to the chat's composer, which takes them from here
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [pick, setPick] = useState<{ text: string; x: number; y: number } | null>(null);
@@ -165,7 +206,7 @@ export function Editor({ r, master, template, body }: { r: Saved; master: Saved;
   // being swapped underneath
   const [live, setLive] = useState<{ key: string; text: string; at: number } | null>(null);
   // the document as written, and as the PDF on screen has it; the difference is drawn over the page
-  const [doc, setDoc] = useState<Doc>(() => kept(r.id));
+  const [doc, setDoc] = useState<Doc>(start);
   const [inPdf, setInPdf] = useState<Doc>(blank);
   const past = useRef<Doc[]>([]);
   const future = useRef<Doc[]>([]);
@@ -186,7 +227,6 @@ export function Editor({ r, master, template, body }: { r: Saved; master: Saved;
   // true while a drag is selecting: the button waits for the release, or it covers text the drag is heading to
   const dragging = useRef(false);
   const timers = useRef<number[]>([]);
-  const store = editsOf(r.id);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
   // the live text, while it's for the field being edited
@@ -194,45 +234,90 @@ export function Editor({ r, master, template, body }: { r: Saved; master: Saved;
   // typing the document doesn't have yet
   const dirty = !!editing && !!mine && tidy(mine.text) !== tidy(textIn(doc, editing, fresh));
 
-  // typesets the pristine LaTeX with the document's changes; the newest render wins if several overlap
+  // The API's PDF of a saved version, swapped in once it's typeset: what the page shows off the dev server.
+  // The newest asked for wins; one that lands after a newer one was asked for is dropped.
+  const asked = useRef(0);
+  const typeset = (d: Doc, version?: number) => {
+    if (!pdf) return;
+    const n = ++asked.current;
+    setBusy(true);
+    pdf(version)
+      .then((url) => {
+        if (n !== asked.current) return URL.revokeObjectURL(url);
+        landing.current = d;
+        setSrc(url);
+      })
+      .catch(() => {})
+      .finally(() => n === asked.current && setBusy(false));
+  };
+  // the whole document as LaTeX, typeset into a PDF: locally on the dev server, by the sandbox elsewhere
+  const compile = (tex: string) => (local ? localPdf(r.template, tex) : livePdf(r.template, tex));
+  // typesets the LaTeX with the document's changes; the newest render wins if several overlap
   // One render at a time: what's asked for meanwhile waits, the newest replacing anything older, and goes as
   // soon as the page in flight lands. The typesetter never works on a page that's already out of date.
+  // "Busy" (429: the user's rate or the sandbox's slots) tries the same page again a second later, unless a newer
+  // one was asked for; a page that can't be typeset as written (422) keeps the last PDF, with the edits drawn
+  // over it. Any other failure (no sandbox, or it's down) turns to the API's renders of the saved versions.
   const render = async (next: Doc) => {
+    if (away.current) return;
+    wanted.current = next;
     if (flight.current.busy) return void (flight.current.next = next);
     flight.current.busy = true;
     setBusy(true);
+    let again = false;
     try {
-      const res = await fetch("/api/render", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ file: r.template, tex: inline(styled(template, next.setup), withDoc(body, next, originals)) }),
-      });
-      if (!res.ok) throw new Error(await res.text());
+      const url = await compile(inline(styled(template, next.setup), withDoc(body, next, originals)));
       landing.current = next;
-      setSrc(URL.createObjectURL(await res.blob()));
-    } catch {
-      setOffline(true);
+      setSrc(url);
+    } catch (e) {
+      const status = e instanceof ApiError ? e.status : undefined;
+      if (status === 429) again = true;
+      else if (status !== 422) {
+        away.current = true;
+        setOffline(true);
+        // the page as last saved; with no save yet, as it opened
+        typeset(saved.current.doc, saved.current.version);
+      }
     } finally {
       flight.current.busy = false;
       const queued = flight.current.next;
       flight.current.next = null;
-      if (queued) render(queued);
+      if (queued && !away.current) render(queued);
+      // a newer page asked for meanwhile has its own render, which keeps the status until it lands
+      else if (again && !away.current) timers.current.push(window.setTimeout(() => wanted.current === next && render(next), 1000));
       else setBusy(false);
     }
   };
-  const keep = (d: Doc) => {
+  // Saves one at a time, the newest waiting for the one in flight; each is the whole page (fold) as a new
+  // version, so a save that fails is made good by the next. Off the dev server each save fetches its PDF.
+  const saved = useRef<{ doc: Doc; version?: number; busy: boolean; next: Doc | null }>({ doc: start, busy: false, next: null });
+  const persist = async (d: Doc) => {
+    const q = saved.current;
+    if (q.busy) return void (q.next = d);
+    q.busy = true;
+    setSaving("saving");
     try {
-      localStorage.setItem(store, JSON.stringify(d));
-    } catch {}
+      const version = await persistTo(foldDoc(base, body, d));
+      q.doc = d;
+      q.version = version ?? undefined;
+      setSaving("");
+      if (away.current) typeset(d, q.version);
+    } catch (e) {
+      setSaving(say(e));
+    } finally {
+      q.busy = false;
+      const next = q.next;
+      q.next = null;
+      if (next) persist(next);
+    }
   };
   const change = (next: Doc) => {
     past.current.push(doc);
     future.current = [];
     setSteps([past.current.length, 0]);
     setDoc(next);
-    keep(next);
+    persist(next);
     render(next);
-    touch(r.id);
   };
   const step = (back: boolean) => {
     const to = (back ? past : future).current.pop();
@@ -241,7 +326,7 @@ export function Editor({ r, master, template, body }: { r: Saved; master: Saved;
     setSteps([past.current.length, future.current.length]);
     setEditing(null);
     setDoc(to);
-    keep(to);
+    persist(to);
     render(to);
   };
   // only bullets take bold and italic: any other run is matched back to the LaTeX by its whole text
@@ -254,9 +339,9 @@ export function Editor({ r, master, template, body }: { r: Saved; master: Saved;
     landing.current = null;
   };
 
-  // the changes kept in this browser are typeset as the page opens (doc starts from them, see below)
+  // the page is typeset as it opens
   useEffect(() => {
-    if (doc !== blank) queueMicrotask(() => render(doc));
+    queueMicrotask(() => render(doc));
     // once, on opening
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -306,14 +391,23 @@ export function Editor({ r, master, template, body }: { r: Saved; master: Saved;
       .reverse()
       .flatMap((a) => [...(a.text ? [{ id: a.id, text: a.text }] : []), ...after(a.id)]);
   const added = (d.projects ?? []).map((p) => ({
-    ...entries.find((e) => e.type === "project")!,
+    type: "project" as const,
+    organization: "",
+    start: "",
+    end: null,
+    hard_skills: [],
+    soft_skills: [],
     id: p.id,
     title: d.runs[`0:${p.title}`] ?? p.title,
     bullets: p.bullets.map((text, i) => ({ id: `${p.id}-${i}`, text })),
   }));
   // jobs added from the form, like the body's own; the body's taken off the resume aren't on the page
   const jobs = (d.jobs ?? []).map((j) => ({
-    ...entries.find((e) => e.type === "professional")!,
+    type: "professional" as const,
+    start: j.start,
+    end: j.end,
+    hard_skills: [],
+    soft_skills: [],
     id: j.id,
     title: j.title,
     organization: d.runs[`0:${j.organization}`] ?? j.organization,
@@ -504,10 +598,34 @@ export function Editor({ r, master, template, body }: { r: Saved; master: Saved;
   // the resume's LaTeX with its changes; a job's keyword counts as said when the text has it
   const latex = withDoc(body, doc, originals);
   const covered = job ? job.keywords.filter((k) => latex.toLowerCase().includes(k.toLowerCase())) : [];
-  // Classic and Modern set the shared content (resumes/body.tex); the Overleaf templates carry their own copy
-  // of the text, which the document's changes can't reach
+  // Every template sets the shared content (resumes/body.tex) in its own style. One added with its own copy of
+  // the text, which the document's changes can't reach, says so
   const wired = template.includes("\\input{body}");
-  const stale = wired && !isMaster && master.updated > r.updated;
+  // font, size and margins aren't in the saved version the API renders: they show only in the live preview
+  const setupOff = offline ? "shows only while the PDF is typeset as you write, and that is off" : undefined;
+  const stale = wired && !isMaster && !!regenerate && master.updated > r.updated;
+  const failed = !!saving && saving !== "saving";
+  const [rewriting, setRewriting] = useState(false);
+  const rewrite = () => {
+    setRewriting(true);
+    regenerate!().catch((e) => {
+      setSaving(say(e));
+      setRewriting(false);
+    });
+  };
+  // the PDF as typeset here when it is (dev), else the API's render of the saved version; the master has only the first
+  const download = async () => {
+    try {
+      const url = !offline && src ? src : pdf ? await pdf(saved.current.version) : src;
+      if (!url) return;
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${r.title}.pdf`;
+      a.click();
+    } catch (e) {
+      setSaving(say(e));
+    }
+  };
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
@@ -522,21 +640,24 @@ export function Editor({ r, master, template, body }: { r: Saved; master: Saved;
             {/* the pill's inset is the heading's, not the field's: a field's negative margin made the heading
                 shrink-wrap it 8px short, and max-w-full then clipped the name to that */}
             <h1 className="-ml-2 min-w-0">
-              <Title key={r.title} r={r} />
+              {isMaster ? <span className={`${serif} block truncate px-2 text-xl leading-8 tracking-[-0.01em]`}>{r.title}</span> : <Title key={r.title} r={r} />}
             </h1>
             {/* Saved once, by the name, as a document says it. Saving is the document catching up with the typing;
                 typesetting the PDF after it isn't, so the word stays and only its icon turns. A phone shows the icon */}
             <span
               role="status"
-              title={dirty || doc === blank ? undefined : offline ? "Saved in this browser. The PDF can't be typeset here, so changes are drawn over it." : busy ? "Saved in this browser, updating the PDF" : "Saved in this browser"}
-              className="flex shrink-0 items-center gap-1.5 text-xs text-ink/50"
+              title={failed ? saving : dirty || saving ? undefined : busy ? "Saved, updating the PDF" : steps[0] ? "Saved" : undefined}
+              className={`flex shrink-0 items-center gap-1.5 text-xs ${failed ? "text-error-text" : "text-ink/50"}`}
             >
-              {(dirty || doc !== blank) && (
-                <>
-                  {dirty || busy ? <LoaderCircle aria-hidden className="size-3.5 animate-spin motion-reduce:animate-none" /> : <Check aria-hidden className="size-3.5 text-accent-text" />}
-                  <span className="max-sm:sr-only">{dirty ? "Saving…" : "Saved"}</span>
-                  {!dirty && offline && <span className="text-ink/40 max-sm:sr-only"><span className="sr-only">, </span>PDF preview is off</span>}
-                </>
+              {failed ? (
+                <span className="max-w-64 truncate">Not saved. {saving}</span>
+              ) : (
+                (dirty || saving || steps[0] > 0 || busy) && (
+                  <>
+                    {dirty || saving || busy ? <LoaderCircle aria-hidden className="size-3.5 animate-spin motion-reduce:animate-none" /> : <Check aria-hidden className="size-3.5 text-accent-text" />}
+                    <span className="max-sm:sr-only">{dirty || saving ? "Saving…" : steps[0] ? "Saved" : "Updating the PDF"}</span>
+                  </>
+                )
               )}
             </span>
           </div>
@@ -591,10 +712,10 @@ export function Editor({ r, master, template, body }: { r: Saved; master: Saved;
           </span>
         )}
         {/* on a phone too, as an icon: the PDF is what the resume is for */}
-        <a href={src ?? `/resumes/${r.template}.pdf`} download={`${r.title}.pdf`} aria-label="Download PDF" title="Download PDF" className="grid size-9 shrink-0 place-items-center rounded-full text-sm font-medium text-ink/75 ring-1 ring-ink/10 transition hover:text-ink hover:ring-ink/25 sm:inline-flex sm:size-auto sm:px-4 sm:py-2 pointer-coarse:size-11 sm:pointer-coarse:size-auto">
+        <button type="button" onClick={download} disabled={!pdf && !src} aria-label="Download PDF" title="Download PDF" className="grid size-9 shrink-0 place-items-center rounded-full text-sm font-medium text-ink/75 ring-1 ring-ink/10 transition hover:text-ink hover:ring-ink/25 sm:inline-flex sm:size-auto sm:px-4 sm:py-2 pointer-coarse:size-11 sm:pointer-coarse:size-auto">
           <Download aria-hidden className="size-4 sm:hidden" />
           <span className="max-sm:hidden">Download PDF</span>
-        </a>
+        </button>
         <button
           type="button"
           aria-pressed={chat}
@@ -619,9 +740,9 @@ export function Editor({ r, master, template, body }: { r: Saved; master: Saved;
         {/* the page's look waits for a wider screen: on a phone the toolbar keeps to writing, without scrolling sideways */}
         <div className="flex items-center max-sm:hidden">
         <span aria-hidden className="mx-1.5 h-4 w-px bg-ink/15" />
-        <Pick label="Font" value={doc.setup?.font ?? ""} items={fontItems} disabled={!wired} onChange={(font) => setup({ font })} />
-        <Pick label="Type size" value={doc.setup?.size ?? ""} items={sizeItems} disabled={!wired} onChange={(size) => setup({ size })} />
-        <Pick label="Margins" value={doc.setup?.margin ?? ""} items={marginItems} disabled={!wired} onChange={(margin) => setup({ margin })} />
+        <Pick label="Font" value={doc.setup?.font ?? ""} items={fontItems} disabled={!wired || !!setupOff} why={setupOff} onChange={(font) => setup({ font })} />
+        <Pick label="Type size" value={doc.setup?.size ?? ""} items={sizeItems} disabled={!wired || !!setupOff} why={setupOff} onChange={(size) => setup({ size })} />
+        <Pick label="Margins" value={doc.setup?.margin ?? ""} items={marginItems} disabled={!wired || !!setupOff} why={setupOff} onChange={(margin) => setup({ margin })} />
         </div>
         <span aria-hidden className="mx-1.5 h-4 w-px bg-ink/15" />
         <button type="button" aria-label="Bold" title={rich ? "Bold (⌘B)" : "Bold: click into a bullet first"} aria-pressed={rich && fmt.bold} disabled={!rich} onClick={() => document.execCommand("bold")} className={`${tool} ${serif} text-[17px] font-bold`}>
@@ -661,16 +782,16 @@ export function Editor({ r, master, template, body }: { r: Saved; master: Saved;
       </div>
       {!wired && (
         <div role="status" className="shrink-0 border-b border-ink/10 bg-error/15 px-4 py-2 text-sm text-ink/75">
-          This template keeps its own copy of the text, so changes made here don&apos;t reach its PDF yet. Classic and Modern are wired up.
+          This template keeps its own copy of the text, so changes made here don&apos;t reach its PDF.
         </div>
       )}
       {stale && (
         <div role="status" className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-ink/10 bg-mist px-4 py-2 text-sm">
           <span className="text-ink/75">Your master resume changed since this one was last edited.</span>
-          <button type="button" onClick={() => change(kept(masterSeed.id))} className="font-medium text-accent-text">
-            Update from master
+          <button type="button" disabled={rewriting} onClick={rewrite} className="font-medium text-accent-text disabled:opacity-50">
+            {rewriting ? "Rewriting…" : "Rewrite from master"}
           </button>
-          <span className="text-xs text-ink/50">replaces this resume&apos;s text; ⌘Z brings it back</span>
+          <span className="text-xs text-ink/50">Rayume writes it again from your experience; this version stays in its history</span>
         </div>
       )}
       <Group orientation="horizontal" className={`min-h-0 flex-1 ${easing ? "*:data-panel:transition-[flex-grow] *:data-panel:duration-300 *:data-panel:ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:*:data-panel:transition-none" : ""}`}>
@@ -679,7 +800,7 @@ export function Editor({ r, master, template, body }: { r: Saved; master: Saved;
               while it slides it keeps its least width, clipped, instead of rewrapping at every step */}
           <div hidden={!leftOpen && !easing} className="h-full min-w-[260px]">
           {/* the master's content is your experience: settings edits the same, from outside any resume */}
-          <Content body={body} doc={doc} change={change} preview={render} status={false} undo settings={isMaster ? { href: "/settings/experience", label: "Open in settings" } : undefined} />
+          <Content body={body} originals={originals} doc={doc} change={change} preview={render} undo settings={isMaster ? { href: "/settings/experience", label: "Open in settings" } : undefined} />
           </div>
         </Panel>
         <Separator className={handle} />
@@ -692,11 +813,21 @@ export function Editor({ r, master, template, body }: { r: Saved; master: Saved;
               // min-h-0 down to the viewer: otherwise Code grows to the whole LaTeX and pushes Preview off the panel
               className="flex min-h-0 min-w-0 flex-1 flex-col *:min-h-0"
             >
+              {/* a blank sheet until the first PDF is typeset; with the live preview off the master has none (it isn't
+                  a resume the API renders), so the content panel is where it's changed */}
+              {!src ? (
+                <div className="grid flex-1 place-items-center overflow-auto bg-mist p-6">
+                  <div className="grid aspect-[8.5/11] w-full max-w-[560px] place-content-center rounded-sm bg-white p-8 text-center text-sm text-ink/55 shadow-[0_1px_2px_rgb(22_27_34/0.08),0_12px_32px_-16px_rgb(22_27_34/0.3)] ring-1 ring-ink/10">
+                    {offline && !pdf ? "Your master resume's PDF can't be typeset right now. Change it in the content panel: every new resume starts from it." : "Typesetting your resume…"}
+                  </div>
+                </div>
+              ) : (
               <Viewer
                 file={r.template}
                 name={r.title}
                 tex={inline(styled(template, doc.setup), latex)}
                 src={src}
+                compile={offline ? undefined : (tex) => compile(tex)}
                 overlay={(page) => (
                   <Overlay
                     page={page}
@@ -718,6 +849,7 @@ export function Editor({ r, master, template, body }: { r: Saved; master: Saved;
                   />
                 )}
               />
+              )}
             </div>
         </Panel>
         <Separator className={handle} />
@@ -734,7 +866,7 @@ export function Editor({ r, master, template, body }: { r: Saved; master: Saved;
                   // a drafted experience goes in as a project, at the top of Projects
                   addEntry={(title, bullets) => change({ ...doc, projects: [{ id: `new-${Date.now()}`, title, bullets }, ...(doc.projects ?? [])] })}
                   only={only}
-                  name={profile.name.split(" ")[0]}
+                  name={base.profile.name.split(" ")[0]}
                   addedTo={isMaster ? "your master resume, under Projects" : "this resume, under Projects"}
                 />
               </div>

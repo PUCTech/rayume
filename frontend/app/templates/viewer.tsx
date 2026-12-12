@@ -5,10 +5,12 @@ import { Menu } from "@base-ui/react/menu";
 import { ChevronDown, Download } from "lucide-react";
 import { Code } from "./code";
 import { Pdf, type Page } from "./pdf";
+import { ApiError } from "@/lib/auth";
 import { Reveal, ThemeMenu } from "./theme-menu";
 
-// rendering edits needs a TeX engine; only the dev server has one until the compile worker exists
-const canRender = process.env.NODE_ENV === "development";
+// rendering edits needs a TeX engine: the dev server's, or the one a page passes in (compile: the resume editor's
+// live preview, through the API); the public gallery has none in production
+const devRender = process.env.NODE_ENV === "development";
 
 // popular light code themes, from each theme's published palette, set as CSS variables on the editor;
 // the first is the default. shortcut: light only for now, add dark ones once the site has dark mode
@@ -28,20 +30,24 @@ const located = /^error: .+?\.tex:(\d+): (.*)$/;
 const heading = /\\[A-Za-z]*section\*?\{([^}]*)\}/;
 
 // overlay is drawn over the PDF view's pages (see Pdf), not over the preview under the code; src, when it
-// changes, replaces the PDF shown (a render made outside the viewer)
+// changes, replaces the PDF shown (a render made outside the viewer); compile, when given, typesets Code's LaTeX
+// into a PDF's blob URL instead of the dev server's /api/render (a LaTeX error is an ApiError 422 with its lines)
 export function Viewer({
   file,
   name,
   tex,
   overlay,
   src,
+  compile,
 }: {
   file: string;
   name: string;
   tex: string;
   overlay?: (page: Page) => ReactNode;
   src?: string;
+  compile?: (tex: string) => Promise<string>;
 }) {
+  const canRender = devRender || !!compile;
   const [mode, setMode] = useState<"pdf" | "code">("pdf");
   const [code, setCode] = useState(tex);
   // a new tex from outside (the resume editor's latest changes) replaces the code, unless you've edited it
@@ -50,7 +56,7 @@ export function Viewer({
     setShownTex(tex);
     if (code === shownTex) setCode(tex);
   }
-  const [pdf, setPdf] = useState(`/resumes/${file}.pdf`);
+  const [pdf, setPdf] = useState(src ?? `/resumes/${file}.pdf`);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [theme, setTheme] = useState<Theme>("GitHub Light");
@@ -83,17 +89,22 @@ export function Viewer({
     setBusy(true);
     setError("");
     try {
-      const res = await fetch("/api/render", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ file, tex: code }),
-      });
-      if (!res.ok) return setError((await res.text()) || `Render failed (${res.status}).`);
-      setPdf(URL.createObjectURL(await res.blob()));
+      if (compile) {
+        setPdf(await compile(code));
+      } else {
+        const res = await fetch("/api/render", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ file, tex: code }),
+        });
+        if (!res.ok) return setError((await res.text()) || `Render failed (${res.status}).`);
+        setPdf(URL.createObjectURL(await res.blob()));
+      }
       // with the preview open the new PDF shows under the code, so stay there
       if (!preview) setMode("pdf");
-    } catch {
-      setError("Couldn't reach the renderer.");
+    } catch (e) {
+      const lines = e instanceof ApiError && Array.isArray(e.body?.lines) ? (e.body.lines as string[]) : [];
+      setError(lines.length ? lines.join("\n") : e instanceof ApiError && e.status === 429 ? "Too many renders at once. Try again in a second." : e instanceof ApiError && e.status === 422 ? "The LaTeX didn't compile." : "Couldn't reach the renderer.");
     } finally {
       setBusy(false);
     }

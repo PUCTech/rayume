@@ -1,0 +1,11 @@
+{
+  "fonts": {
+    "times": { "label": "Times", "file": "texgyretermes", "faces": ["-regular", "-bold", "-italic", "-bolditalic"] },
+    "palatino": { "label": "Palatino", "file": "texgyrepagella", "faces": ["-regular", "-bold", "-italic", "-bolditalic"] },
+    "charter": { "label": "Charter", "file": "XCharter", "faces": ["-Roman", "-Bold", "-Italic", "-BoldItalic"] },
+    "modern": { "label": "Latin Modern", "file": "lmroman10", "faces": ["-regular", "-bold", "-italic", "-bolditalic"] },
+    "helvetica": { "label": "Helvetica", "file": "texgyreheros", "faces": ["-regular", "-bold", "-italic", "-bolditalic"] }
+  },
+  "sizes": ["10", "11", "12"],
+  "margins": { "narrow": "0.3in", "wide": "0.7in" }
+}

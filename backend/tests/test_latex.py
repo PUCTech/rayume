@@ -9,6 +9,7 @@ import re
 import pytest
 
 from backend.latex import BODY_TEMPLATES, build_body, dates, href, tex_escape, tex_text
+from backend.seed import RESUMES, TEMPLATES
 from backend.schemas import ResumeContent
 
 PAYLOADS = [
@@ -160,10 +161,14 @@ def test_body_writes_the_sections_the_classic_template_expects():
         assert f"\\ressection{{{section}}}" in body
 
 
-def test_body_only_for_templates_that_define_its_macros():
-    # classic and modern \input{common} and define \resheader and \ressection; the others don't
-    assert set(BODY_TEMPLATES) == {"classic", "modern"}
-    assert BODY_TEMPLATES["classic"] is build_body
+def test_every_template_that_inputs_the_body_has_a_builder():
+    # each template defines \resheader, \ressection and \role in its own style and \input{body}s
+    for slug, _name, _tags in TEMPLATES:
+        source = (RESUMES / f"{slug}.tex").read_text()
+        assert "\\input{body}" in source, slug
+        for macro in ("\\resheader", "\\ressection", "\\role"):
+            assert macro in source or "\\input{common}" in source, (slug, macro)
+        assert BODY_TEMPLATES[slug] is build_body
 
 
 def test_empty_resume_has_only_the_header():

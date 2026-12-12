@@ -8,9 +8,10 @@ export type Region = Box & { id: string; bullets: Bullet[] };
 
 const sections = new Set(["experience", "projects", "education", "certifications", "technical skills"]);
 
-// NFKC turns the PDF's ligatures (ﬁ) back into letters; LaTeX sets curly quotes where the data has straight ones
+// NFKC turns the PDF's ligatures (ﬁ) back into letters; LaTeX sets curly quotes where the data has straight ones;
+// some fonts (Source Sans, in Awesome CV) map their hyphen to U+2011, which NFKC makes U+2010
 export const plain = (t: string) =>
-  t.normalize("NFKC").toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, " ").trim();
+  t.normalize("NFKC").toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/‐/g, "-").replace(/\s+/g, " ").trim();
 
 const union = (spans: Span[]): Box => {
   const x = Math.min(...spans.map((s) => s.x));
@@ -26,7 +27,7 @@ export function regions(spans: Span[], entries: Entry[]): Region[] {
   const runs = spans.map((s) => ({ ...s, p: plain(s.text) }));
   const starts = entries
     .flatMap((e) => {
-      const head = plain(e.type === "professional" ? e.organization : e.title);
+      const head = plain(e.type === "professional" || e.type === "volunteering" ? e.organization || e.title : e.title);
       const i = head ? runs.findIndex((r) => r.p.startsWith(head)) : -1;
       return i < 0 ? [] : [{ e, i }];
     })

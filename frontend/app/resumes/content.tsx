@@ -5,14 +5,12 @@ import Link from "next/link";
 import { Accordion } from "@base-ui/react/accordion";
 import { Popover } from "@base-ui/react/popover";
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Link2, Plus, Trash2, X } from "lucide-react";
-import { entries } from "../app/data";
-import { blank, dates, kinds, mark, months, outline, projectBullets, strip, tidy, undates, settle, withBullet, withJob, withLine, withLink, withoutEntry, withoutJob, withoutLink, withProject, type Doc, type Field, type Group, type Job } from "./tex";
+import { dates, kinds, mark, months, outline, projectBullets, strip, tidy, undates, settle, withBullet, withJob, withLine, withLink, withoutEntry, withoutJob, withoutLink, withProject, type Doc, type Field, type Group, type Job } from "./tex";
 
 // rounded-2xl: a one-line field is a pill, a bullet's box keeps soft corners (the sign-in form's fields)
 export const input =
   "w-full rounded-2xl bg-surface px-3 py-1.5 text-base text-ink ring-1 ring-ink/10 outline-none transition placeholder:text-ink/35 hover:ring-ink/25 focus:ring-2 focus:ring-accent-text disabled:opacity-40 sm:text-[13px] pointer-coarse:py-2.5";
 export const quiet = "flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium text-ink/60 transition hover:bg-ink/5 hover:text-ink";
-const originals = entries.flatMap((e) => e.bullets);
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 // what a header link is, by its text: an email, a phone number, or anything else, with the address it takes
 const linkKind = (text: string) =>
@@ -337,7 +335,7 @@ export function Text({
 // What the form (Content) shows and writes for a document, given how the document changes: the editor's change (undo
 // and typesetting with it). /settings/experience no longer uses it: it edits the API's experiences. A text is found whatever
 // its capitals: the page reads the name in the capitals the template sets it in, the form as the LaTeX has it.
-function form(body: string, doc: Doc, change: (d: Doc) => void, preview?: (d: Doc) => void) {
+function form(body: string, originals: { id: string; text: string }[], doc: Doc, change: (d: Doc) => void, preview?: (d: Doc) => void) {
   const runKey = (f: Field) => Object.keys(doc.runs).find((k) => k.toLowerCase() === f.key.toLowerCase());
   // a bullet as the document keeps it, bold and italic included, and as bare text
   const raw = (id: string) => doc.added.find((a) => a.id === id)?.text ?? doc.bullets[id] ?? [...originals, ...projectBullets(doc)].find((b) => b.id === id)?.text ?? "";
@@ -421,26 +419,28 @@ function form(body: string, doc: Doc, change: (d: Doc) => void, preview?: (d: Do
 // it by the resume's name); settings links to where else it can be edited.
 export function Content({
   body,
+  originals,
   doc,
   change,
   preview,
-  status = true,
+  status,
   undo,
   settings,
 }: {
   body: string;
+  // the resume's own bullets, by id (model.ts's entriesOf)
+  originals: { id: string; text: string }[];
   doc: Doc;
   change: (d: Doc) => void;
   // typesets a document without saving it: what a field holds while it's being typed in
   preview?: (d: Doc) => void;
-  // whether it says that changes are saved
-  status?: boolean;
+  // what it says about saving, at the top (the editor says it by the resume's name instead)
+  status?: string;
   // whether a removal can be undone, so it needn't be asked twice
   undo?: boolean;
   settings?: { href: string; label: string };
 }) {
-  const { sections, run, bullets, links, onRun, onBullet, liveRun, liveBullet, onAdd, onMove, onLink, onJob, onDrop, onLine, onProject, onEntryDrop, onLinkAdd, onLinkDrop } = form(body, doc, change, preview);
-  const saved = doc !== blank;
+  const { sections, run, bullets, links, onRun, onBullet, liveRun, liveBullet, onAdd, onMove, onLink, onJob, onDrop, onLine, onProject, onEntryDrop, onLinkAdd, onLinkDrop } = form(body, originals, doc, change, preview);
   // the bullet being written that isn't in the resume yet: its entry ("section/group"), the bullet it goes
   // under, and the text it starts with (what Enter split off)
   const [adding, setAdding] = useState<{ group: string; after: string; text: string } | null>(null);
@@ -497,8 +497,8 @@ export function Content({
     <div className="flex shrink-0 items-center justify-between gap-2 border-b border-ink/10 px-4 py-2 text-xs text-ink/55">
       {status && (
       <span role="status" className="flex items-center gap-1.5">
-        {saved && <Check aria-hidden className="size-3.5 text-accent-text" />}
-        {saved ? "Saved in this browser" : "Changes save as you type"}
+        {status === "Saved" && <Check aria-hidden className="size-3.5 text-accent-text" />}
+        {status}
       </span>
       )}
       {settings && (

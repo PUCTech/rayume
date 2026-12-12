@@ -30,6 +30,9 @@ class Settings(BaseSettings):
     google_client_id: str = ""
     google_client_secret: str = ""
     google_redirect_uri: str = "http://localhost:8000/auth/google/callback"
+    linkedin_client_id: str = ""
+    linkedin_client_secret: str = ""
+    linkedin_redirect_uri: str = "http://localhost:8000/auth/linkedin/callback"
     # where the OAuth callback sends the browser back to (redirect_to is a path under it)
     frontend_url: str = "http://localhost:3000"
     # per-IP limits on login failures and registrations; set false only on a local machine (Postman reruns)
@@ -40,10 +43,15 @@ class Settings(BaseSettings):
     client_ip_header: str = ""
     # renders a user may have waiting in the queue (status queued) at once; more returns 429
     render_queue_limit_per_user: int = 10
-    # LaTeX worker (docs/backend/architecture/render-worker.md): the dispatcher calls it with the shared token.
-    # Empty means the dispatcher refuses to start; the API doesn't need either.
+    # LaTeX worker (docs/backend/architecture/render-worker.md), called with the shared token by the dispatcher
+    # and by the API's live preview (POST /renders/live). Empty means the dispatcher refuses to start and the
+    # live preview answers 503; the rest of the API doesn't need either.
     render_worker_url: str = ""
     compile_token: str = ""
+    # live preview: compiles a user may ask for, per second and in a burst (per API process), and how long one waits
+    live_preview_per_second: float = Field(default=10, gt=0)
+    live_preview_burst: int = Field(default=20, ge=1)
+    live_preview_timeout_seconds: float = 30
     # seconds the dispatcher waits for one compile; the worker kills its own at 25 s
     render_timeout_seconds: float = 40
     # a render left `running` this long (dispatcher crashed) goes back to `queued`

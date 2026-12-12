@@ -122,10 +122,11 @@ jobs:
           cache-from: type=gha,scope=backend
           cache-to: type=gha,scope=backend,mode=max
 
-  # Deploys the API to Render after Test passes on main, and records the deploy as a GitHub deployment
-  # (Render only reports deploys for Blueprint services and PR previews). Skipped with Test when backend/ is unchanged.
-  # Render's own auto-deploy must be Off: its "after CI checks pass" mode waits for this job, which waits for Render.
-  # Needs the RENDER_API_KEY secret (Render → Account settings → API keys).
+  # Migrates the production database, then deploys the API to Render after Test passes on main, and records the deploy
+  # as a GitHub deployment (Render only reports deploys for Blueprint services and PR previews). Skipped with Test when
+  # backend/ is unchanged. Render's own auto-deploy must be Off: its "after CI checks pass" mode waits for this job,
+  # which waits for Render. Needs the RENDER_API_KEY secret (Render → Account settings → API keys) and
+  # PRODUCTION_DATABASE_URL (the same value as DATABASE_URL on the Render service).
   deploy:
     name: Deploy to Render
     needs: test
@@ -133,9 +134,38 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
+      contents: read
       deployments: write
 
     steps:
+      - name: Check out
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      # Migrations run here, before the new code is live, so a merge can't ship code that needs a column the database
+      # lacks (it took sign-in down on 2026-12-11). They must work with the code still running: add first, drop in a
+      # later PR. A failed migration stops the job, so Render keeps the old version. Postgres runs each one in a
+      # transaction, so a cancelled run rolls back.
+      - name: Migrate the production database
+        working-directory: backend
+        env:
+          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+          # Settings require these to import the models; alembic never uses them
+          JWT_SECRET: ci-only-not-a-secret-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+          FILE_URL_SECRET: ci-only-not-a-secret-yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
+        run: |
+          [ -n "$DATABASE_URL" ] || { echo "::error::PRODUCTION_DATABASE_URL is not set"; exit 1; }
+          uv sync --locked
+          uv run alembic upgrade head
+          uv run alembic current
+
       - name: Start Render's deploy of this commit and record it
         shell: bash  # adds pipefail: the default `bash -e` let a failed curl pass through jq
         env:

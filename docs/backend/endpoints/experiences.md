@@ -39,9 +39,9 @@ flowchart LR
   raw -.->|POST /refine| ai
 ```
 
-## From the master editor's demo state
+## From the master editor's edits
 
-The editor at `/resumes/[id]` keeps its demo state as a `Doc` (`frontend/app/resumes/tex.ts`): edits laid over the sample LaTeX, not structured data. Moving it to the API needs no new `ExperienceData` field. Each part maps to an existing place:
+The editor at `/resumes/[id]` keeps its edits as a `Doc` (`frontend/app/resumes/tex.ts`), laid over the LaTeX body written from the content it opened (`frontend/app/resumes/model.ts`). `fold` reads them back into `ResumeContent`, and on the Master Resume `saveMaster` (`frontend/app/resumes/store.ts`) writes them as below, no new `ExperienceData` field needed:
 
 | `Doc` field | Goes to |
 |-------------|---------|
