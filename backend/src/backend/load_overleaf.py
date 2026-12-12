@@ -1,0 +1,124 @@
+"""Loads Overleaf templates scraped by scripts/overleaf/scrape.py into the `templates` table.
+
+Run from backend/: uv run python -m backend.load_overleaf [--manifest PATH] [--write] [--limit N]
+
+Reads the manifest JSONL written by the scraper (default scripts/overleaf/data/manifest.jsonl) and
+upserts each template by `slug`, the same way seed.py seeds the six team templates. Without
+--write it only prints the plan (a dry run), so a bulk load into production is a deliberate step.
+
+Guards and caveats:
+  - The six team templates (seed.py's TEMPLATES) are never overwritten: an Overleaf slug that
+    collides with one of them is skipped with a warning.
+  - `author`, `license`, `abstract` and `source` are written and refreshed on re-runs; the shape
+    fields (layout, color, density, ats, popular) are left to hand curation.
+  - These are raw Overleaf sources: they do not conform to the shared body contract
+    (frontend/resumes/*.tex) and are not in latex.BODY_TEMPLATES, so their renders answer
+    "can't be rendered yet" until each one is adapted. The gallery list and source view still work.
+  - `preview_url` is left null: Overleaf's preview images are signed S3 URLs that expire.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from sqlalchemy import func
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import Session
+
+from .db import engine
+from .models import Template
+from .seed import TEMPLATES as TEAM_TEMPLATES
+
+REPO_ROOT = Path(__file__).parents[3]
+DEFAULT_MANIFEST = REPO_ROOT / "scripts" / "overleaf" / "data" / "manifest.jsonl"
+# the slugs the team owns and adapts by hand; never clobber them with a raw Overleaf source
+RESERVED = {t["slug"] for t in TEAM_TEMPLATES}
+
+
+def load(manifest: Path, write: bool, limit: int) -> None:
+    rows: list[dict] = []
+    skipped_reserved: list[str] = []
+    skipped_no_source: list[str] = []
+    used: set[str] = set(RESERVED)  # slugs already taken: the team's, plus each slug we assign below
+    for line in manifest.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        item = json.loads(line)
+        slug = item["slug"]
+        tex = (item.get("tex") or "").strip()
+        if slug in RESERVED:
+            skipped_reserved.append(slug)
+            continue
+        if not tex:
+            skipped_no_source.append(slug)
+            continue
+        # Overleaf slugs are not unique (e.g. four templates all named "cv-template"); append -2, -3, ...
+        # so no two templates collapse onto one row and none is silently lost.
+        base = slug
+        n = 1
+        while slug in used:
+            n += 1
+            slug = f"{base}-{n}"
+        used.add(slug)
+        rows.append(
+            {
+                "slug": slug,
+                "name": item.get("name") or slug,
+                "tags": ["overleaf"],
+                "tex_source": tex,
+                "preview_url": None,
+                # the manifest records these; the columns exist since the gallery-metadata migration
+                "author": item.get("author"),
+                "license": item.get("license"),
+                "abstract": item.get("abstract"),
+                "source": "Overleaf",
+            }
+        )
+    if limit:
+        rows = rows[:limit]
+
+    print(f"{len(rows)} templates to load from {manifest}")
+    if skipped_reserved:
+        print(f"  skipped {len(skipped_reserved)} reserved team slugs: {', '.join(skipped_reserved)}")
+    if skipped_no_source:
+        print(f"  skipped {len(skipped_no_source)} without source")
+    for row in rows[:10]:
+        print(f"  {row['slug']}  ({row['name']})")
+    if len(rows) > 10:
+        print(f"  ... and {len(rows) - 10} more")
+
+    if not write:
+        print("\ndry run: pass --write to upsert these into the templates table.")
+        return
+
+    stmt = insert(Template)
+    stmt = stmt.on_conflict_do_update(
+        index_elements=["slug"],
+        set_={c: stmt.excluded[c] for c in ("name", "tags", "tex_source", "preview_url", "author", "license", "abstract", "source")}
+        | {"updated_at": func.now()},
+    )
+    with Session(engine) as db, db.begin():
+        db.execute(stmt, rows)
+    print(f"\nloaded {len(rows)} templates.")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
+    ap.add_argument("--limit", type=int, default=0, help="load at most this many")
+    ap.add_argument("--write", action="store_true", help="actually upsert (default is dry run)")
+    args = ap.parse_args()
+
+    if not args.manifest.exists():
+        print(f"manifest not found: {args.manifest}", file=sys.stderr)
+        print("run scripts/overleaf/scrape.py first.", file=sys.stderr)
+        raise SystemExit(1)
+
+    load(args.manifest, write=args.write, limit=args.limit)
+
+
+if __name__ == "__main__":
+    main()
