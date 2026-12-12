@@ -85,6 +85,8 @@ Responses:
 - `401` `{"detail": "invalid_credentials"}` for an unknown email, wrong password, OAuth-only account (no `password_hash`) **or** a disabled user. One message for all, so emails can't be enumerated. Logs `auth.login_failed` (with `user_id` null when the email is unknown).
 - `429` `{"detail": "rate_limited"}` after 10 `auth.login_failed` from the same IP in the last 15 minutes, even with the right password. `Retry-After: 900`. Checked before the password, so a blocked attempt costs no argon2 hash and writes no log row.
 
+CORS exposes `Retry-After`, so the sign-in and sign-up forms can say how long to wait.
+
 ### POST /auth/refresh
 
 No body. Reads the `refresh_token` cookie.
@@ -101,6 +103,34 @@ No body, no bearer token needed (it works even after the access token expired). 
 
 - `204` always. If the cookie matches a token, its family gets `revoked_at = now()` and `auth.logout` is logged. The cookie is cleared.
 - Other devices (other families) stay logged in. The access token in hand stays valid until its `exp`; the client drops it.
+
+## Password reset
+
+"Forgot password?" on the login page. The email goes through [Resend](https://resend.com) (`backend/src/backend/mail.py`, a plain `httpx` call with a sending-only `RESEND_API_KEY`, from `EMAIL_FROM`). Without a key the link is printed to the API's console instead, which is how local runs and tests work. The email is `backend/src/backend/emails/password_reset.html` (email-safe HTML in the design tokens; its grey is ink faded toward white, as email can't do opacity; `{{link}}` filled in by `mail.py`), with a plain-text version in `mail.py`.
+
+### POST /auth/password/forgot
+
+| Body field | Type | Rules |
+|------------|------|-------|
+| `email` | string | required, valid email, matched lowercased |
+
+- `202`, no body, **whether or not the email has an account**, so it can't be used to find accounts. The email is sent after the response (a background task), so both cases answer equally fast.
+- For an active account it stores a token (`password_reset_tokens`, hash only, 30 minutes) and emails `{FRONTEND_URL}/reset-password#token=<token>`. The token is in the fragment: browsers never send it to a server or in a `Referer`. Resend gets `Idempotency-Key: password-reset/<row id>`.
+- At most 3 emails per account per hour, whoever asks: past that it still answers `202` and sends nothing, so nobody can flood someone's inbox.
+- Logs `auth.password_reset_requested` with the client `ip` (and the `user_id` when there is one).
+- `422` for an invalid email. `429` `{"detail": "rate_limited"}` after 5 requests from the same IP in the last hour, `Retry-After: 3600`.
+- An account without a password (OAuth only) gets the email too: resetting gives it one.
+
+### POST /auth/password/reset
+
+| Body field | Type | Rules |
+|------------|------|-------|
+| `token` | string | required, from the link, max 128 chars |
+| `password` | string | required, 8 to 128 chars |
+
+- `200` `TokenResponse` + refresh cookie: the new password is set, this token and every other unused one of the user are spent, **every refresh token of the user is revoked** (signed out everywhere: whoever knew the old password is out), and a new session starts. Logs `auth.password_reset`.
+- `400` `{"detail": "invalid_token"}` for a token that is unknown, used, expired, or whose user is disabled.
+- `422` for a short or long password.
 
 ## OAuth (GitHub, Google, LinkedIn)
 

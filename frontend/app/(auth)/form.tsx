@@ -4,8 +4,9 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore, type ChangeEv
 import { GeistSerifRegular } from "geist/font/serif/regular";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ApiError, currentUser, link, login, logout, register, signInUrl, type Provider, type User } from "@/lib/auth";
+import { ApiError, currentUser, forgotPassword, link, login, logout, register, resetPassword, signInUrl, type Provider, type User } from "@/lib/auth";
 import { saveOnboarding } from "../onboarding/store";
+import { badField, failure } from "./messages";
 import { templates } from "../templates/data";
 
 // 16px on phones, or iOS Safari zooms the page when an input takes focus
@@ -66,11 +67,14 @@ function useErrors() {
   return { errors, setErrors, check, clear };
 }
 
-// what went wrong when the API couldn't say anything more specific about the fields
-function failure(e: unknown) {
-  if (!(e instanceof ApiError) || e.status === 0) return "We couldn't reach Rayume. Check your connection and try again.";
-  if (e.status === 429) return "Too many tries from here. Wait a few minutes and try again.";
-  return "Something broke on our side. Try again in a moment.";
+// A message about the whole form, not one field, so it isn't drawn under one: a callout over the fields,
+// like the account-link notice
+function Notice({ className = "mt-6", children }: { className?: string; children: ReactNode }) {
+  return (
+    <p role="alert" className={`${className} rounded-2xl bg-error/10 px-4 py-3 text-sm text-error-text`}>
+      {children}
+    </p>
+  );
 }
 
 // GitHub from Simple Icons (CC0); Google's four-colour G and LinkedIn's blue "in", as their sign-in branding asks
@@ -189,10 +193,12 @@ function oauthMessage(reason?: string, p?: Provider) {
 // can call back twice, and the first call signed them in. `idle` is the page's fallback before the query is
 // read, which mustn't move anyone on.
 export function LoginForm({ oauthFailed, reason, provider: failed, linking, redirectTo, idle }: { oauthFailed?: boolean; reason?: string; provider?: Provider; linking?: Provider; redirectTo: string; idle?: boolean }) {
-  const { errors, check, clear } = useErrors();
+  const { errors, setErrors, check, clear } = useErrors();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(oauthFailed ? oauthMessage(reason, failed) : "");
+  // a failed OAuth sign-in, over the providers; `error` is the email form's, over its fields
+  const [notice, setNotice] = useState(oauthFailed ? oauthMessage(reason, failed) : "");
+  const [error, setError] = useState("");
   const [session, setSession] = useState<User | null>(null);
   const email = useSharedEmail();
   const back = linking && `/login?${new URLSearchParams({ error: "account_link_required", provider: linking, redirect_to: redirectTo })}`;
@@ -216,13 +222,23 @@ export function LoginForm({ oauthFailed, reason, provider: failed, linking, redi
     const { password } = form.elements as unknown as Record<string, HTMLInputElement>;
     setBusy(true);
     setError("");
+    setNotice("");
     try {
       await login(email, password.value);
       if (linking) await link(linking, redirectTo);
       else router.push(redirectTo);
     } catch (e) {
-      setError(e instanceof ApiError && e.status === 401 ? "That email and password don't match an account." : failure(e));
       setBusy(false);
+      const bad = badField(e);
+      if (bad) {
+        setErrors({ [bad[0]]: bad[1] });
+        (form.elements.namedItem(bad[0]) as HTMLInputElement | null)?.focus();
+      } else if (e instanceof ApiError && e.status === 401) {
+        // as Google and GitHub do: the wrong password goes, and the cursor waits for the next one
+        setError("That email and password don't match an account.");
+        password.value = "";
+        password.focus();
+      } else setError(failure(e));
     }
   };
 
@@ -232,7 +248,7 @@ export function LoginForm({ oauthFailed, reason, provider: failed, linking, redi
         <p role="status" className="mt-6 rounded-2xl bg-accent/10 px-4 py-3 text-sm text-accent-text">
           You&apos;re signed in as {session.email}. Connect {names[linking]} to this account?
         </p>
-        {error && <FieldError id="link-error">{error}</FieldError>}
+        {error && <Notice className="mt-4">{error}</Notice>}
         <div className="mt-6 grid gap-3">
           <button type="button" disabled={busy} onClick={connect} className={`${submit} disabled:opacity-70`}>
             {busy ? "Connecting…" : `Connect ${names[linking]}`}
@@ -246,6 +262,7 @@ export function LoginForm({ oauthFailed, reason, provider: failed, linking, redi
 
   return (
     <>
+      {notice && <Notice>{notice}</Notice>}
       {linking && (
         <p role="status" className="mt-6 rounded-2xl bg-accent/10 px-4 py-3 text-sm text-accent-text">
           You already have an account with this email. Sign in to it and we&apos;ll connect {names[linking]}.
@@ -264,9 +281,12 @@ export function LoginForm({ oauthFailed, reason, provider: failed, linking, redi
         }}
         className="mt-5 grid gap-4 lg:mt-7"
       >
+        {error && <Notice className="">{error}</Notice>}
         <Field label="Email" name="email" type="email" autoComplete="email" placeholder="you@example.com" data-message="Enter an email like you@example.com." error={errors.email} value={email} onChange={(e) => setSharedEmail(e.target.value)} />
         <Field label="Password" name="password" type="password" autoComplete="current-password" maxLength={128} data-message="Enter your password." error={errors.password} />
-        {error && <FieldError id="login-error">{error}</FieldError>}
+        <Link href="/forgot-password" className="-my-3 justify-self-end py-3 text-sm font-medium text-accent-text">
+          Forgot password?
+        </Link>
         <button type="submit" disabled={busy} className={`${submit} mt-2 disabled:opacity-70`}>
           {busy ? "Signing in…" : "Sign in"}
         </button>
@@ -318,8 +338,9 @@ export function SignupForm() {
     setStep(n);
   };
   // The last step creates the account. A taken email is most likely the person's own account: the password
-  // they just typed is tried on it, and if it fits they're signed in. Otherwise (or for a taken username) they
-  // go back to step one with the field marked; anything else stays on this step with a message over the button.
+  // they just typed is tried on it, and if it fits they're signed in. Otherwise (or for a taken username, or a
+  // field the API refused) they go back to that field's step with it marked; anything else stays on this step
+  // with a message over the fields.
   const create = async () => {
     setBusy(true);
     setError("");
@@ -346,7 +367,12 @@ export function SignupForm() {
               }
             : { username: "That username is taken. Try another." },
         );
-      } else setError(e instanceof ApiError && e.status === 422 ? "Check your details and try again." : failure(e));
+      } else {
+        const bad = badField(e);
+        if (!bad) return setError(failure(e));
+        go(bad[0] === "password" ? 1 : bad[0] === "name" ? 2 : 0);
+        setErrors({ [bad[0]]: bad[1] });
+      }
     }
   };
   // each step slides in from the side it's coming from
@@ -395,6 +421,7 @@ export function SignupForm() {
         }}
         className="mt-5 grid gap-4 lg:mt-7"
       >
+        {error && <Notice className="">{error}</Notice>}
         {step === 0 && (
           <div key="account" className={enter}>
             <Field
@@ -448,7 +475,6 @@ export function SignupForm() {
             <Field label="What should we call you?" autoComplete="name" maxLength={100} placeholder="Lucas" data-message="Tell us what to call you." error={errors.name} autoFocus {...bind("name")} />
           </div>
         )}
-        {error && <FieldError id="signup-error">{error}</FieldError>}
         <div className="mt-2 flex gap-3">
           {step > 0 && (
             <button type="button" onClick={() => go(step - 1)} className="rounded-full px-5 py-3.5 text-[15px] font-medium text-ink/70 ring-1 ring-ink/10 transition hover:text-ink hover:ring-ink/25">
@@ -479,5 +505,141 @@ export function SignupForm() {
         .
       </p>
     </>
+  );
+}
+
+// Asks for a reset link. The API answers the same whether or not the email has an account, so the page
+// does too. The email typed on login comes along (useSharedEmail).
+export function ForgotForm() {
+  const { errors, setErrors, check, clear } = useErrors();
+  const email = useSharedEmail();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [sent, setSent] = useState("");
+
+  const send = async (form: HTMLFormElement) => {
+    setBusy(true);
+    setError("");
+    try {
+      await forgotPassword(email);
+      setSent(email);
+    } catch (e) {
+      const bad = badField(e);
+      if (bad) {
+        setErrors({ [bad[0]]: bad[1] });
+        (form.elements.namedItem(bad[0]) as HTMLInputElement | null)?.focus();
+      } else setError(failure(e));
+    }
+    setBusy(false);
+  };
+
+  if (sent)
+    return (
+      <>
+        <p role="status" className="mt-6 rounded-2xl bg-accent/10 px-4 py-3 text-sm text-accent-text">
+          If {sent} has a Rayume account, a link to choose a new password is on its way. It works for 30 minutes.
+        </p>
+        <p className="mt-6 text-sm text-ink/65">
+          Nothing after a few minutes? Check spam, or{" "}
+          <button type="button" onClick={() => setSent("")} className="font-medium text-accent-text">
+            try another email
+          </button>
+          .
+        </p>
+      </>
+    );
+
+  return (
+    <>
+      <form
+        method="post"
+        noValidate
+        onInput={clear}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (check(e.currentTarget)) send(e.currentTarget);
+        }}
+        className="mt-8 grid gap-4"
+      >
+        {error && <Notice className="">{error}</Notice>}
+        <Field label="Email" name="email" type="email" autoComplete="email" placeholder="you@example.com" data-message="Enter an email like you@example.com." error={errors.email} value={email} onChange={(e) => setSharedEmail(e.target.value)} />
+        <button type="submit" disabled={busy} className={`${submit} mt-2 disabled:opacity-70`}>
+          {busy ? "Sending…" : "Send the link"}
+        </button>
+      </form>
+      <p className="mt-6 text-sm text-ink/65">
+        Remembered it?{" "}
+        <Link href="/login" className="font-medium text-accent-text">
+          Sign in
+        </Link>
+      </p>
+    </>
+  );
+}
+
+// The link's token. Kept once read, since the effect below wipes the fragment and a re-render must still see
+// it; a new one replaces it on hashchange (the link pasted into a tab already on this page doesn't reload it).
+let linkToken = "";
+const readLinkToken = () => (linkToken = new URLSearchParams(location.hash.slice(1)).get("token") ?? linkToken);
+const subscribeHash = (l: () => void) => {
+  addEventListener("hashchange", l);
+  return () => removeEventListener("hashchange", l);
+};
+
+// From the email's link, /reset-password#token=...: the token is read from the fragment once, then wiped from
+// the address bar so it isn't left in history or a shared screenshot. Saving signs every other session out and
+// this one in.
+export function ResetForm() {
+  const { errors, check, clear } = useErrors();
+  const router = useRouter();
+  // null on the server and before hydration, when there's nothing to say yet
+  const token = useSyncExternalStore(subscribeHash, readLinkToken, () => null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ReactNode>("");
+  const [v, setV] = useState({ password: "", confirm: "" });
+
+  useEffect(() => {
+    if (location.hash) history.replaceState(null, "", location.pathname);
+  }, [token]);
+
+  const again = (
+    <Link href="/forgot-password" className="underline underline-offset-2">
+      Ask for a new one
+    </Link>
+  );
+
+  const save = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      await resetPassword(token!, v.password);
+      router.replace("/resumes");
+    } catch (e) {
+      setBusy(false);
+      setError(e instanceof ApiError && e.status === 400 ? <>That link has expired or was already used. {again}</> : (badField(e)?.[1] ?? failure(e)));
+    }
+  };
+
+  if (token === null) return null;
+  if (!token) return <Notice>That link is missing its code. {again}</Notice>;
+
+  return (
+    <form
+      method="post"
+      noValidate
+      onInput={clear}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (check(e.currentTarget)) save();
+      }}
+      className="mt-8 grid gap-4"
+    >
+      {error && <Notice className="">{error}</Notice>}
+      <Field label="New password" name="password" type="password" autoComplete="new-password" minLength={8} maxLength={128} hint="At least 8 characters." data-message="Use at least 8 characters." error={errors.password} autoFocus value={v.password} onChange={(e) => setV((o) => ({ ...o, password: e.target.value }))} />
+      <Field label="Confirm password" name="confirm" type="password" autoComplete="new-password" maxLength={128} data-message="The passwords don't match." error={errors.confirm} value={v.confirm} onChange={(e) => setV((o) => ({ ...o, confirm: e.target.value }))} />
+      <button type="submit" disabled={busy} className={`${submit} mt-2 disabled:opacity-70`}>
+        {busy ? "Saving…" : "Save and sign in"}
+      </button>
+    </form>
   );
 }

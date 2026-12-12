@@ -66,6 +66,8 @@ flowchart LR
 | ✅ | POST | `/auth/login` | - | Email login |
 | ✅ | POST | `/auth/refresh` | cookie | Rotate refresh token, new access token |
 | ✅ | POST | `/auth/logout` | cookie | Revoke the session's token family |
+| ✅ | POST | `/auth/password/forgot` | - | Email a reset link (202 either way) |
+| ✅ | POST | `/auth/password/reset` | - | New password from the link; signs out everywhere, signs in |
 | ✅ | GET | `/auth/{provider}` | - | Start GitHub/Google OAuth |
 | ✅ | POST | `/auth/{provider}/link` | bearer | Connect GitHub/Google to the signed-in account |
 | ✅ | GET | `/auth/{provider}/callback` | - | Finish OAuth |

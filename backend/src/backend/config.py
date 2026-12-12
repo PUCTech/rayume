@@ -35,6 +35,11 @@ class Settings(BaseSettings):
     linkedin_redirect_uri: str = "http://localhost:8000/auth/linkedin/callback"
     # where the OAuth callback sends the browser back to (redirect_to is a path under it)
     frontend_url: str = "http://localhost:3000"
+    # Resend (docs/backend/endpoints/auth.md#password-reset): a sending-only key. Empty means reset links are
+    # printed to the console instead of emailed, for local runs and tests.
+    resend_api_key: str = ""
+    # must be on a domain verified in Resend; onboarding@resend.dev only delivers to the Resend account's owner
+    email_from: str = "Rayume <onboarding@resend.dev>"
     # per-IP limits on login failures and registrations; set false only on a local machine (Postman reruns)
     rate_limits_enabled: bool = True
     # header the hosting proxy writes the visitor's IP into (Render: CF-Connecting-IP), for those limits and

@@ -14,10 +14,10 @@ from base64 import urlsafe_b64encode
 
 from urllib.parse import quote, unquote, urlencode
 
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Path, Query, Response, Request
+from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, HTTPException, Path, Query, Response, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 
-from sqlalchemy import select, func
+from sqlalchemy import select, func, update
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.dialects.postgresql import insert
@@ -29,8 +29,9 @@ from pydantic import BaseModel, EmailStr, HttpUrl
 from ..config import settings
 from ..dependencies import client_ip, get_current_user
 from ..db import get_db
-from ..models import User, RefreshToken, Log, LogLevel
-from ..schemas import LoginRequest, TokenResponse, UserOut, RegisterRequest, RESERVED_USERNAMES
+from ..mail import send_password_reset
+from ..models import User, RefreshToken, PasswordResetToken, Log, LogLevel
+from ..schemas import ForgotPasswordRequest, ResetPasswordRequest, LoginRequest, TokenResponse, UserOut, RegisterRequest, RESERVED_USERNAMES
 from ..security import create_access_token, hash_password, verify_password
 from ..auth_session import start_session, revoke_token_family, find_and_lock_refresh_token, set_refresh_cookie
 
@@ -48,6 +49,10 @@ DUMMY_PASSWORD_HASH = hash_password(secrets.token_urlsafe(32))
 # Keyed by the visitor IP from dependencies.client_ip (CLIENT_IP_HEADER behind the hosting proxy)
 LOGIN_FAILURES_LIMIT = 10, timedelta(minutes=15)
 REGISTER_LIMIT = 5, timedelta(hours=1)
+FORGOT_PASSWORD_LIMIT = 5, timedelta(hours=1)
+# reset emails one account gets per hour, whoever asks: keeps a stranger from flooding someone's inbox
+RESET_EMAILS_PER_HOUR = 3
+PASSWORD_RESET_TTL = timedelta(minutes=30)
 
 
 def check_rate_limit(db: Session, event: str, ip: str | None, limit: tuple[int, timedelta]):
@@ -247,6 +252,64 @@ def rotate_refresh_token(token: str, db: Session):
 
     db.commit()
     return token_response, new_refresh_token, expires_at
+
+
+@router.post("/password/forgot", summary="Forgot password", status_code=202, response_class=Response, responses={429: {"description": "rate_limited"}})
+def forgot_password(body: ForgotPasswordRequest, request: Request, background: BackgroundTasks, db: Session = Depends(get_db)) -> Response:
+    """Email a link to choose a new password. Answers 202 whether or not the email has an account."""
+    ip = client_ip(request)
+    check_rate_limit(db, "auth.password_reset_requested", ip, FORGOT_PASSWORD_LIMIT)
+
+    user = db.scalar(select(User).where(User.email == body.email.lower(), User.disabled_at.is_(None)))
+    recent = user is not None and db.scalar(
+        select(func.count())
+        .select_from(PasswordResetToken)
+        .where(PasswordResetToken.user_id == user.id, PasswordResetToken.created_at > func.now() - timedelta(hours=1))
+    )
+    if user is not None and recent < RESET_EMAILS_PER_HOUR:
+        token = secrets.token_urlsafe(32)
+        row = PasswordResetToken(
+            user_id=user.id,
+            token_hash=sha256(token.encode("utf-8")).hexdigest(),
+            expires_at=datetime.now(timezone.utc) + PASSWORD_RESET_TTL,
+        )
+        db.add(row)
+        db.flush()
+        # after the response, so an email with an account answers as fast as one without. The token rides in
+        # the fragment, which browsers never send to a server or put in a Referer.
+        background.add_task(send_password_reset, user.email, f"{settings.frontend_url}/reset-password#token={token}", f"password-reset/{row.id}")
+
+    db.add(Log(user_id=user.id if user else None, level=LogLevel.info, event="auth.password_reset_requested", ip=ip))
+    db.commit()
+    return Response(status_code=202)
+
+
+@router.post("/password/reset", summary="Reset password", response_model=TokenResponse, responses={400: {"description": "invalid_token"}})
+def reset_password(body: ResetPasswordRequest, https_response: Response, db: Session = Depends(get_db)) -> TokenResponse:
+    """Set a new password with the token from a reset email. Signs out every session, then starts a new one."""
+    row = db.scalar(
+        select(PasswordResetToken)
+        .where(
+            PasswordResetToken.token_hash == sha256(body.token.encode("utf-8")).hexdigest(),
+            PasswordResetToken.used_at.is_(None),
+            PasswordResetToken.expires_at > func.now(),
+        )
+        .with_for_update()
+    )
+    user = row and db.get(User, row.user_id)
+    if not user or user.disabled_at is not None:
+        raise HTTPException(status_code=400, detail="invalid_token")
+
+    now = datetime.now(timezone.utc)
+    user.password_hash = hash_password(body.password)
+    # this link and any other still out, and every session: whoever knew the old password is out
+    db.execute(update(PasswordResetToken).where(PasswordResetToken.user_id == user.id, PasswordResetToken.used_at.is_(None)).values(used_at=now))
+    db.execute(update(RefreshToken).where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None)).values(revoked_at=now))
+
+    token_response = start_session(db, user, https_response)
+    db.add(Log(user_id=user.id, level=LogLevel.info, event="auth.password_reset"))
+    db.commit()
+    return token_response
 
 
 @router.post("/logout", summary="Logout", status_code=204, response_class=Response)

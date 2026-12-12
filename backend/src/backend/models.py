@@ -201,6 +201,16 @@ class RefreshToken(Created, Base):
     revoked_at: Mapped[datetime | None]
 
 
+# A "forgot password" link: like refresh_tokens, only the SHA-256 of the token is stored
+class PasswordResetToken(Created, Base):
+    __tablename__ = "password_reset_tokens"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    token_hash: Mapped[str] = mapped_column(unique=True)
+    expires_at: Mapped[datetime]
+    used_at: Mapped[datetime | None]
+
+
 class Log(Created, Base):
     __tablename__ = "logs"
     __table_args__ = (
