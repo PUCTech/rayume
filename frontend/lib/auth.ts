@@ -15,6 +15,7 @@ export type User = {
   phone: string | null;
   address: string | null;
   links: Link[];
+  picture_url: string | null;
 };
 type Session = { access_token: string; expires_in: number; user: User };
 

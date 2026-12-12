@@ -155,14 +155,24 @@ Called by the provider, not by our code.
 LinkedIn ("Sign In with LinkedIn using OpenID Connect", scopes `openid profile email`, profile from `https://api.linkedin.com/v2/userinfo`) gets **no PKCE**: its web flow takes only the five documented token fields (`grant_type`, `code`, `client_id`, `client_secret`, `redirect_uri`), and with `code_challenge`/`code_verifier` added it answered `401 invalid_client` (found testing, December 2026). GitHub and Google keep PKCE; `state` protects all three.
 
 Account resolution, in order:
-1. A user with this `github_id` / `google_id` / `linkedin_id` exists: log them in (in a link request, only if it is the account being linked, else `oauth_failed`).
-2. An active user with the provider's **verified** email and an available provider slot exists: request sign-in to the existing account (`account_link_required`). An authenticated link request attaches the identity when the provider's verified email equals the linked account's email, the account is active and the provider slot is free. GitHub's verified email is its primary one; Google and LinkedIn need `email_verified`. LinkedIn may leave the email out entirely: a returning user (step 1) still signs in, but a first sign-in without a verified email fails with `oauth_failed`.
+1. A user with this `github_id` / `google_id` / `linkedin_id` exists: log them in (in a link request, only if it is the account being linked, else `oauth_failed` with reason `identity_taken`).
+2. An active user with the provider's **verified** email and an available provider slot exists: request sign-in to the existing account (`account_link_required`). An authenticated link request attaches the identity when the provider's verified email equals the linked account's email, the account is active and the provider slot is free. GitHub's verified email is its primary one; Google and LinkedIn need `email_verified`. LinkedIn may leave the email out entirely: a returning user (step 1) still signs in, but a first sign-in without a verified email fails with `oauth_failed` (reason `email_missing`, as for an unverified Google email).
 3. Otherwise create a user: `username` suggested from the GitHub login or the email's local part (number appended on collision), `name` and `picture_url` from the provider, `password_hash` null.
 
 Responses:
 - `302` to `{FRONTEND_URL}{redirect_to}` with the refresh cookie set (new token family, `auth.login` logged without `ip`). The frontend then calls `POST /auth/refresh` to get an access token.
 - `302` to `{FRONTEND_URL}/login?error=account_link_required&provider={provider}&redirect_to={encoded_path}` when an existing account requires linking. `provider` is `github`, `google` or `linkedin`. `redirect_to` carries the original frontend path as a URL-encoded query parameter. Ask the user to sign in with their existing method, then call `POST /auth/{provider}/link` with their bearer token and the same destination.
-- `302` to `{FRONTEND_URL}/login?error=oauth_failed` on bad `state`, provider error, cancelled login, a disabled user, or a conflicting provider identity. Logs `auth.login_failed` (no user, no `ip`), also for `account_link_required`.
+- `302` to `{FRONTEND_URL}/login?error=oauth_failed&provider={provider}[&reason={reason}]` on bad `state`, provider error, cancelled login, a disabled user, or a conflicting provider identity. Logs `auth.login_failed` (no user, no `ip`), also for `account_link_required`. `reason` is there only when the login page can say something useful:
+
+  | `reason` | When |
+  |----------|------|
+  | `cancelled` | The provider sent `error` (the user cancelled). |
+  | `expired` | No `oauth_state` cookie: older than 10 minutes, or already spent. LinkedIn can call back twice with one `state`; the first call signs the user in and the second lands here, so the login page moves a signed-in user on instead of showing the error. |
+  | `email_missing` | A new sign-in without a verified email (step 2). |
+  | `identity_taken` | A link request for a provider identity that is on another account (step 1). |
+  | `email_mismatch` | A link request whose verified provider email isn't the signed-in account's. |
+
+  Without a reason (bad `state`, provider or token errors, a disabled account, a provider slot already holding another identity) the page shows one generic message.
 - `404` `unknown_provider` for any other provider.
 
 Every callback response clears the `oauth_state` cookie and sends `Cache-Control: no-store` and `Referrer-Policy: no-referrer`.

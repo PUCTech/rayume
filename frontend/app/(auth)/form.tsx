@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type ChangeEvent, type ComponentProps, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ChangeEvent, type ComponentProps, type FormEvent, type ReactNode } from "react";
 import { GeistSerifRegular } from "geist/font/serif/regular";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ApiError, currentUser, link, login, register, signInUrl, type Provider } from "@/lib/auth";
+import { ApiError, currentUser, link, login, logout, register, signInUrl, type Provider, type User } from "@/lib/auth";
 import { saveOnboarding } from "../onboarding/store";
 import { templates } from "../templates/data";
 
@@ -13,7 +13,7 @@ export const input =
   "mt-1.5 w-full rounded-2xl bg-surface px-4 py-3 text-base ring-1 ring-ink/10 transition placeholder:text-ink/40 hover:ring-ink/20 focus:outline-none focus:ring-2 focus:ring-accent-text sm:text-[15px] aria-invalid:ring-2 aria-invalid:ring-error aria-invalid:focus:ring-error-text aria-invalid:duration-400 aria-invalid:animate-shake motion-reduce:animate-none";
 
 // a field's message, under it; the jobs page's save dialog uses it too
-export function FieldError({ id, children }: { id: string; children: string }) {
+export function FieldError({ id, children }: { id: string; children: ReactNode }) {
   return (
     <span id={id} role="alert" className="mt-2 flex items-start gap-1.5 text-xs font-medium text-error-text transition duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none starting:-translate-y-1 starting:opacity-0">
       <svg aria-hidden viewBox="0 0 16 16" className="mt-px size-3.5 shrink-0">
@@ -25,7 +25,7 @@ export function FieldError({ id, children }: { id: string; children: string }) {
   );
 }
 
-function Field({ label, hint, error, ...props }: { label: string; hint?: string; error?: string } & ComponentProps<"input">) {
+function Field({ label, hint, error, ...props }: { label: string; hint?: string; error?: ReactNode } & ComponentProps<"input">) {
   const id = useId();
   return (
     <label className="block">
@@ -44,9 +44,9 @@ function Field({ label, hint, error, ...props }: { label: string; hint?: string;
 // carries its message in data-message, one per field for both empty and malformed. check() marks every
 // invalid field on submit and focuses the first; typing in a field clears its error.
 function useErrors() {
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [errors, setErrors] = useState<Record<string, ReactNode>>({});
   const check = (form: HTMLFormElement) => {
-    const found: Record<string, string> = {};
+    const found: Record<string, ReactNode> = {};
     let first: HTMLInputElement | undefined;
     for (const el of form.querySelectorAll("input")) {
       const mismatch = el.name === "confirm" && el.value !== (form.elements.namedItem("password") as HTMLInputElement).value;
@@ -140,48 +140,84 @@ function Providers({ redirectTo = "/resumes" }: { redirectTo?: string }) {
 }
 
 // Fields from docs/backend/endpoints/auth.md: login and signup post to /auth/login and /auth/register.
-// The email typed on login, carried to signup when someone switches over. It lives in this module, so
-// it survives the client-side move between the two pages and not a reload; it never goes in the URL.
-// Only the browser writes it (in onChange), so the copy on the server stays empty. Signup subscribes
-// rather than copying once: Next keeps a visited page mounted, so a copy would go stale.
-let loginEmail = "";
+// The email typed on either page, carried over when someone switches between login and signup. It lives in
+// this module, so it survives the client-side move between the two pages and not a reload; it never goes in
+// the URL. Only the browser writes it (in onChange), so the copy on the server stays empty. Both fields
+// subscribe rather than copying once: Next keeps a visited page mounted, so a copy would go stale.
+let sharedEmail = "";
 const emailListeners = new Set<() => void>();
-const setLoginEmail = (e: string) => {
-  loginEmail = e;
+const setSharedEmail = (e: string) => {
+  sharedEmail = e;
   emailListeners.forEach((l) => l());
 };
 const subscribeEmail = (l: () => void) => {
   emailListeners.add(l);
   return () => emailListeners.delete(l);
 };
+const useSharedEmail = () => useSyncExternalStore(subscribeEmail, () => sharedEmail, () => "");
+
+// A signed-in visitor has no use for these forms: on to where they were going. Off while `skip`, when the
+// page has something to say first (a failed or pending connection).
+function useSignedInAway(to: string, skip = false) {
+  const router = useRouter();
+  useEffect(() => {
+    if (skip) return;
+    currentUser().then((user) => user && router.replace(to), () => {});
+  }, [to, skip, router]);
+}
 
 const names: Record<Provider, string> = { github: "GitHub", google: "Google", linkedin: "LinkedIn" };
 
-// The API sends the browser back here with ?error=oauth_failed (bad state, cancelled, disabled user, or a
-// provider account already on someone else), or with ?error=account_link_required when the provider's email
-// already has an account: then `linking` is that provider. Signing in to that account, by email or another
-// provider (which returns here), connects it and goes on to redirectTo.
-export function LoginForm({ oauthFailed, linking, redirectTo }: { oauthFailed?: boolean; linking?: Provider; redirectTo: string }) {
+// What a failed OAuth sign-in tells the person, from the reason the API adds to ?error=oauth_failed
+// (docs/backend/endpoints/auth.md#get-authprovidercallback). No reason: bad state, a provider error or a
+// disabled account, which all get the generic line.
+function oauthMessage(reason?: string, p?: Provider) {
+  const name = p && names[p];
+  if (reason === "cancelled") return "Sign-in was cancelled. Pick a way in when you're ready.";
+  if (reason === "expired") return "That sign-in took too long. Try again.";
+  if (name && reason === "email_missing") return `${name} didn't share a verified email with us. Verify it there, or sign in another way.`;
+  if (name && reason === "identity_taken") return `That ${name} account is connected to a different Rayume account. Sign in to that one instead.`;
+  if (name && reason === "email_mismatch") return `Your ${name} email isn't this account's email, so we couldn't connect it.`;
+  return "That sign-in didn't go through. Try again, or use your email.";
+}
+
+// The API sends the browser back here with ?error=oauth_failed (and maybe a reason), or with
+// ?error=account_link_required when the provider's email already has an account: then `linking` is that
+// provider. Signing in to that account by email connects it and goes on to redirectTo; signed in already
+// (or back from another provider), the page asks before connecting, since the session may be another account.
+// A signed-in visitor otherwise goes straight on, and so does one back from an expired callback: LinkedIn
+// can call back twice, and the first call signed them in. `idle` is the page's fallback before the query is
+// read, which mustn't move anyone on.
+export function LoginForm({ oauthFailed, reason, provider: failed, linking, redirectTo, idle }: { oauthFailed?: boolean; reason?: string; provider?: Provider; linking?: Provider; redirectTo: string; idle?: boolean }) {
   const { errors, check, clear } = useErrors();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(oauthFailed ? "That sign-in didn't go through. Try again, or use your email." : "");
+  const [error, setError] = useState(oauthFailed ? oauthMessage(reason, failed) : "");
+  const [session, setSession] = useState<User | null>(null);
+  const email = useSharedEmail();
   const back = linking && `/login?${new URLSearchParams({ error: "account_link_required", provider: linking, redirect_to: redirectTo })}`;
 
-  // already signed in to the account (or just back from signing in with the other provider): connect now
+  useSignedInAway(redirectTo, idle || !!linking || (oauthFailed && reason !== "expired"));
   useEffect(() => {
-    if (!linking) return;
-    currentUser()
-      .then((user) => user && link(linking, redirectTo))
-      .catch((e) => setError(failure(e)));
-  }, [linking, redirectTo]);
+    if (linking) currentUser().then(setSession, () => {});
+  }, [linking]);
+
+  const connect = async () => {
+    setBusy(true);
+    try {
+      await link(linking!, redirectTo);
+    } catch (e) {
+      setError(failure(e));
+      setBusy(false);
+    }
+  };
 
   const signIn = async (form: HTMLFormElement) => {
-    const { email, password } = form.elements as unknown as Record<string, HTMLInputElement>;
+    const { password } = form.elements as unknown as Record<string, HTMLInputElement>;
     setBusy(true);
     setError("");
     try {
-      await login(email.value, password.value);
+      await login(email, password.value);
       if (linking) await link(linking, redirectTo);
       else router.push(redirectTo);
     } catch (e) {
@@ -189,6 +225,24 @@ export function LoginForm({ oauthFailed, linking, redirectTo }: { oauthFailed?: 
       setBusy(false);
     }
   };
+
+  if (linking && session)
+    return (
+      <>
+        <p role="status" className="mt-6 rounded-2xl bg-accent/10 px-4 py-3 text-sm text-accent-text">
+          You&apos;re signed in as {session.email}. Connect {names[linking]} to this account?
+        </p>
+        {error && <FieldError id="link-error">{error}</FieldError>}
+        <div className="mt-6 grid gap-3">
+          <button type="button" disabled={busy} onClick={connect} className={`${submit} disabled:opacity-70`}>
+            {busy ? "Connecting…" : `Connect ${names[linking]}`}
+          </button>
+          <button type="button" onClick={() => logout().then(() => setSession(null))} className={provider}>
+            Use another account
+          </button>
+        </div>
+      </>
+    );
 
   return (
     <>
@@ -210,7 +264,7 @@ export function LoginForm({ oauthFailed, linking, redirectTo }: { oauthFailed?: 
         }}
         className="mt-5 grid gap-4 lg:mt-7"
       >
-        <Field label="Email" name="email" type="email" autoComplete="email" placeholder="you@example.com" data-message="Enter an email like you@example.com." error={errors.email} onChange={(e) => setLoginEmail(e.target.value)} />
+        <Field label="Email" name="email" type="email" autoComplete="email" placeholder="you@example.com" data-message="Enter an email like you@example.com." error={errors.email} value={email} onChange={(e) => setSharedEmail(e.target.value)} />
         <Field label="Password" name="password" type="password" autoComplete="current-password" maxLength={128} data-message="Enter your password." error={errors.password} />
         {error && <FieldError id="login-error">{error}</FieldError>}
         <button type="submit" disabled={busy} className={`${submit} mt-2 disabled:opacity-70`}>
@@ -252,9 +306,8 @@ export function SignupForm() {
   const reveal = () => {
     timer.current ??= setTimeout(() => setConfirm(true), 2000);
   };
-  // the login email until the person types their own here
-  const fromLogin = useSyncExternalStore(subscribeEmail, () => loginEmail, () => "");
-  const [ownEmail, setOwnEmail] = useState<string | null>(null);
+  const address = useSharedEmail();
+  useSignedInAway("/resumes");
   const bind = (k: keyof Values) => ({
     name: k,
     value: v[k],
@@ -264,20 +317,35 @@ export function SignupForm() {
     setBack(n < step);
     setStep(n);
   };
-  // The last step creates the account. A taken email or username sends the person back to step one, its
-  // field marked; anything else stays on this step with a message over the button.
+  // The last step creates the account. A taken email is most likely the person's own account: the password
+  // they just typed is tried on it, and if it fits they're signed in. Otherwise (or for a taken username) they
+  // go back to step one with the field marked; anything else stays on this step with a message over the button.
   const create = async () => {
     setBusy(true);
     setError("");
     try {
-      await register({ email: ownEmail ?? fromLogin, password: v.password, username: v.username, name: v.name });
+      await register({ email: address, password: v.password, username: v.username, name: v.name });
       router.push("/onboarding");
     } catch (e) {
-      setBusy(false);
       const detail = e instanceof ApiError && e.status === 409 && e.detail;
+      if (detail === "email_taken" && (await login(address, v.password).then(() => true, () => false))) return router.push("/resumes");
+      setBusy(false);
       if (detail === "email_taken" || detail === "username_taken") {
         go(0);
-        setErrors(detail === "email_taken" ? { email: "That email already has an account. Sign in instead." } : { username: "That username is taken. Try another." });
+        setErrors(
+          detail === "email_taken"
+            ? {
+                email: (
+                  <>
+                    That email already has an account.{" "}
+                    <Link href="/login" className="underline underline-offset-2">
+                      Sign in instead
+                    </Link>
+                  </>
+                ),
+              }
+            : { username: "That username is taken. Try another." },
+        );
       } else setError(e instanceof ApiError && e.status === 422 ? "Check your details and try again." : failure(e));
     }
   };
@@ -309,7 +377,7 @@ export function SignupForm() {
         className={`grid transition-[grid-template-rows,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${email ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr] opacity-100"}`}
       >
         <div className="min-h-0 overflow-hidden">
-          {/* shortcut: someone who already has an account and signs in here sees onboarding too; they can close it */}
+          {/* someone who already has an account and signs in here lands on onboarding, which sends them on to their resumes */}
           <Providers redirectTo="/onboarding" />
         </div>
       </div>
@@ -337,8 +405,8 @@ export function SignupForm() {
               placeholder="you@example.com"
               data-message="Enter an email like you@example.com."
               error={errors.email}
-              value={ownEmail ?? fromLogin}
-              onChange={(e) => setOwnEmail(e.target.value)}
+              value={address}
+              onChange={(e) => setSharedEmail(e.target.value)}
             />
             <Field
               label="Username"

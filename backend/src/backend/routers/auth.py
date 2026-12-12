@@ -480,6 +480,16 @@ class AccountLinkRequired(ValueError):
     pass
 
 
+# what the login page can tell the user; anything else (bad state, provider errors, a disabled account) stays generic
+FAILURE_REASONS = {
+    "oauth_cancelled": "cancelled",
+    "oauth_state_missing": "expired",
+    "verified_email_missing": "email_missing",
+    "identity_already_linked": "identity_taken",
+    "email_mismatch": "email_mismatch",
+}
+
+
 def resolve_oauth_user(db: Session, client: httpx.Client, provider: str, link_user: str | None) -> User:
     if provider == "github":
         response = client.get("https://api.github.com/user")
@@ -492,8 +502,10 @@ def resolve_oauth_user(db: Session, client: httpx.Client, provider: str, link_us
         response = client.get("https://openidconnect.googleapis.com/v1/userinfo")
         response.raise_for_status()
         google = GoogleProfile.model_validate(response.json())
-        if not google.sub or not google.email_verified:
+        if not google.sub:
             raise ValueError("invalid_google_profile")
+        if not google.email_verified:
+            raise ValueError("verified_email_missing")
         email = google.email.lower()
         subject, login, name, picture = google.sub, email.split("@")[0], google.name, google.picture
         column = User.google_id
@@ -527,7 +539,9 @@ def resolve_oauth_user(db: Session, client: httpx.Client, provider: str, link_us
     by_email = select(User).where(func.lower(User.email) == email)
     if link_user:
         user = db.scalar(by_email.where(User.public_id == link_user).with_for_update())
-        if user is None or user.disabled_at or getattr(user, column.key) not in (None, subject):
+        if user is None:
+            raise ValueError("email_mismatch")
+        if user.disabled_at or getattr(user, column.key) not in (None, subject):
             raise ValueError("account_unavailable")
         setattr(user, column.key, subject)
         db.flush()
@@ -589,7 +603,12 @@ def oauth_callback(
     frontend_url = settings.frontend_url.rstrip("/")
 
     try:
-        if error or not code or not state or not oauth_state:
+        if error:
+            raise ValueError("oauth_cancelled")
+        # gone after 10 minutes, or already spent: LinkedIn can call back twice with one state
+        if not oauth_state:
+            raise ValueError("oauth_state_missing")
+        if not code or not state:
             raise ValueError("incomplete_oauth_callback")
 
         claims = read_oauth_state(provider, oauth_state, state)
@@ -621,7 +640,9 @@ def oauth_callback(
         db.add(Log(level=LogLevel.warning, event="auth.login_failed"))
         db.commit()
 
-        query = {"error": "oauth_failed"}
+        query = {"error": "oauth_failed", "provider": provider}
+        if reason := FAILURE_REASONS.get(str(exc)):
+            query["reason"] = reason
         if isinstance(exc, AccountLinkRequired):
             query = {"error": "account_link_required", "provider": provider, "redirect_to": claims["redirect_to"]}
         response = RedirectResponse(
