@@ -8,6 +8,8 @@ export const legal = {
     "the Rayume team (Raul Kolaric, Lorenzo Cunha and Thierry Nadjarian), a student project developed at PUCTech, Pontifical Catholic University of São Paulo (PUC-SP), São Paulo, Brazil",
   controllerShort: "the Rayume team",
   email: "privacy@rayume.example",
+  // general questions, press and partnerships (the About and Contact pages)
+  contact: "hello@rayume.example",
   // confirm: the minimum age. 16 keeps students in, and is above COPPA's 13.
   minimumAge: 16,
   logRetentionDays: 90,
