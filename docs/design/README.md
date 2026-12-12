@@ -438,7 +438,7 @@ The landing page no longer has a gallery section; the templates live on their ow
 
 ![Footer with brand column and four link columns](images/footer.png)
 
-Brand column (mark, wordmark, tagline) plus four columns. Entries are plain text until their pages exist. The Company column goes to `/about` (an open letter from the team on a white sheet, with a postage stamp from `(company)/stamp.tsx`), `/about#team` (its signatures), `/contact` (three postcards) and the GitHub repo.
+Brand column (mark, wordmark, tagline) plus four columns. Entries are plain text until their pages exist. The Company column goes to `/about` (an open letter from the team: one US Letter page at its real size, 816 × 1056 like the editor's 100%, from `xl`, and five small Letter-shaped pages numbered like a PDF below it; a postage stamp from `(company)/stamp.tsx`), `/about#team` (its signatures), `/contact` (three postcards) and the GitHub repo.
 
 ---
 
