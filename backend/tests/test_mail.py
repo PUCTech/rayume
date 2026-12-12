@@ -18,6 +18,9 @@ def test_sends_through_resend_with_the_idempotency_key(monkeypatch):
     assert kw["headers"] == {"Authorization": "Bearer re_test", "Idempotency-Key": "password-reset/1"}
     assert kw["json"]["to"] == ["ana@example.com"]
     assert "#token=t" in kw["json"]["text"]
+    html = kw["json"]["html"]
+    assert 'href="https://rayume.com/reset-password#token=t"' in html
+    assert "{{" not in html  # every placeholder filled
 
 
 def test_a_failed_send_is_logged_not_raised(monkeypatch, caplog):

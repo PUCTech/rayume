@@ -1,10 +1,15 @@
 import logging
+from html import escape
+from pathlib import Path
 
 import httpx
 
 from .config import settings
 
 log = logging.getLogger(__name__)
+
+# the designed version; `text` below is the plain one for clients that don't show HTML
+RESET_HTML = (Path(__file__).parent / "emails" / "password_reset.html").read_text()
 
 
 def send_password_reset(to: str, link: str, idempotency_key: str) -> None:
@@ -21,7 +26,13 @@ def send_password_reset(to: str, link: str, idempotency_key: str) -> None:
         res = httpx.post(
             "https://api.resend.com/emails",
             headers={"Authorization": f"Bearer {settings.resend_api_key}", "Idempotency-Key": idempotency_key},
-            json={"from": settings.email_from, "to": [to], "subject": "Reset your Rayume password", "text": text},
+            json={
+                "from": settings.email_from,
+                "to": [to],
+                "subject": "Reset your Rayume password",
+                "html": RESET_HTML.replace("{{link}}", escape(link)),
+                "text": text,
+            },
             timeout=10,
         )
         res.raise_for_status()
