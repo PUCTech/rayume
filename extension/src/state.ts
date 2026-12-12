@@ -24,6 +24,7 @@ export type Command =
   | { type: "save"; key: string; job: Job }
   | { type: "tailor"; key: string; job: Job }
   | { type: "change"; key: string; message: string }
+  | { type: "regenerate"; key: string }
   | { type: "pdf"; key: string }
   | { type: "logout" };
 export type Me = { public_id: string; name: string; email: string; picture_url: string | null };

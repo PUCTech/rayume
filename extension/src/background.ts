@@ -185,16 +185,16 @@ async function tailor(key: string, job: Job) {
   }
 }
 
-async function change(key: string, message: string) {
+// A change asked for in the chat, or (no message) the whole resume tailored again from the current Master Resume.
+async function change(key: string, message?: string) {
   const entry = await read(key);
   if (!entry?.resumeId) return;
-  const messages = [...entry.messages, { from: "you" as const, text: message }];
-  await write(key, { phase: "changing", startedAt: Date.now(), error: undefined, messages, step: "Updating your resume" });
+  const messages = message ? [...entry.messages, { from: "you" as const, text: message }] : entry.messages;
+  await write(key, { phase: "changing", startedAt: Date.now(), error: undefined, messages, step: message ? "Updating your resume" : "Rewriting from your Master Resume" });
   try {
-    const resume = await api<{ version: number; reply: string }>(`/resumes/${entry.resumeId}/changes`, {
-      method: "POST",
-      body: JSON.stringify({ message }),
-    });
+    const resume = message
+      ? await api<{ version: number; reply: string }>(`/resumes/${entry.resumeId}/changes`, { method: "POST", body: JSON.stringify({ message }) })
+      : { ...(await api<{ version: number }>(`/resumes/${entry.resumeId}/regenerate`, { method: "POST", body: "{}" })), reply: "Tailored it again from your Master Resume, as it is now." };
     await write(key, { step: "Compiling the PDF", version: resume.version });
     await pdfUrl(entry.resumeId, resume.version);
     await write(key, { phase: "ready", step: undefined, messages: [...messages, { from: "rayume", text: resume.reply }] });
@@ -234,6 +234,8 @@ chrome.runtime.onMessage.addListener((command: Command, _sender, reply) => {
         return void busy(() => tailor(command.key, command.job));
       case "change":
         return void busy(() => change(command.key, command.message));
+      case "regenerate":
+        return void busy(() => change(command.key));
       case "pdf": {
         const entry = await read(command.key);
         return entry?.resumeId && entry.version ? pdfUrl(entry.resumeId, entry.version).catch(() => null) : null;

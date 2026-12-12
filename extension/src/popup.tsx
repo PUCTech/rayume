@@ -388,6 +388,9 @@ function Result({ job, entry, jobKey, busy, error }: { job: Job; entry: Entry; j
             <button type="button" onClick={() => tab(`${SITE}/resumes/${entry.resumeId}`)} disabled={busy} className={secondary}>
               Open in editor
             </button>
+            <button type="button" onClick={() => send({ type: "regenerate", key: jobKey })} disabled={busy} className="rounded-full text-[13px] font-medium text-accent-text hover:underline disabled:opacity-60">
+              Tailor again from my Master Resume
+            </button>
           </div>
         </div>
       </div>
