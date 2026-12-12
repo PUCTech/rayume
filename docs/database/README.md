@@ -28,6 +28,7 @@ erDiagram
   USERS ||--o{ JOB_POSTINGS : saves
   USERS ||--o{ RESUMES : owns
   USERS ||--o{ REFRESH_TOKENS : has
+  USERS ||--o{ PASSWORD_RESET_TOKENS : resets
   USERS |o--o{ LOGS : triggers
   JOB_POSTINGS |o--o{ RESUMES : tailors
   RESUMES |o--o{ JOB_POSTINGS : "sent with"
@@ -135,6 +136,15 @@ erDiagram
     timestamptz created_at
   }
 
+  PASSWORD_RESET_TOKENS {
+    uuid id PK
+    uuid user_id FK
+    text token_hash UK
+    timestamptz expires_at
+    timestamptz used_at
+    timestamptz created_at
+  }
+
   LOGS {
     uuid id PK
     uuid user_id FK
@@ -155,7 +165,7 @@ Enums:
 - `log_level`: `info | warning | error`
 - `chat_role`: `user | assistant`
 
-Result: 9 tables. That is above the "about 2 to 5" guideline from the proposal round; the extra tables come from in-scope features (job tailoring, async LaTeX compilation, the chat) and the logging requirement. `chat_messages` came after the schema was accepted (December 2026), for the extension's chat.
+Result: 10 tables. That is above the "about 2 to 5" guideline from the proposal round; the extra tables come from in-scope features (job tailoring, async LaTeX compilation, the chat) and the logging requirement. `chat_messages` came after the schema was accepted (December 2026), for the extension's chat, and `password_reset_tokens` for "Forgot password".
 
 ## Public IDs
 
@@ -164,7 +174,7 @@ Result: 9 tables. That is above the "about 2 to 5" guideline from the proposal r
 - It is `unique` on `users`, `experiences` and `job_postings`. On `resumes` it is shared by all versions of one resume, so the unique key there is `(public_id, version)` (see `resumes`).
 - `users` also have a `username` for readable profile URLs (`/u/raulkolaric`). `public_id` stays the stable id (JWT `sub`, API payloads), because a username can change.
 - `templates` don't need one: `slug` already is their stable public identifier.
-- `resume_renders`, `refresh_tokens` and `logs` are never addressed directly by the API.
+- `resume_renders`, `refresh_tokens`, `password_reset_tokens` and `logs` are never addressed directly by the API.
 
 ## Auth: in-house JWT
 
@@ -271,6 +281,13 @@ One row per issued refresh token; one `family_id` per login session (device). Se
 - `family_id` is `uuid not null` and indexed.
 - No `updated_at`: the only change is setting `revoked_at`.
 
+### password_reset_tokens
+One row per "Forgot password" email ([`POST /auth/password/forgot`](../backend/endpoints/auth.md#password-reset)).
+- Only the SHA-256 of the token is stored (`token_hash`, unique); the raw token is only in the email's link.
+- `expires_at` is 30 minutes after `created_at`. A reset sets `used_at` on this row and on every other unused row of the user.
+- `user_id` FK, `on delete cascade`, indexed. No `updated_at`: the only change is setting `used_at`.
+- Expired and used rows can go in the same cleanup job as expired refresh tokens.
+
 ### chat_messages
 Every chat in the app, one row per message, never updated (no `updated_at`). Read with [`GET /chat`](../backend/endpoints/chat.md).
 - `user_id` FK, `on delete cascade`. Indexed by `(user_id, created_at)`, which leads with it, so no separate index.
@@ -283,7 +300,7 @@ An append-only record of what happened in the app: security events, user actions
 - `user_id` is who did it; null for anonymous events (e.g. a failed login for an unknown email). `on delete set null`, so logs survive a hard delete of the user.
 - `level` is `info | warning | error`.
 - `event` is a dotted name defined in one backend module, e.g.:
-  - written today, auth: `auth.login` (also written on signup), `auth.login_failed`, `auth.logout`, `auth.refresh_reuse_detected`, `user.disabled`;
+  - written today, auth: `auth.login` (also written on signup), `auth.login_failed`, `auth.logout`, `auth.refresh_reuse_detected`, `auth.password_reset_requested` (with `ip`, for its rate limit), `auth.password_reset`, `user.disabled`;
   - written today, rendering (by the dispatcher, `entity_type = resume_render`, `data` holds ids and status codes): `render.ok`, `render.failed`, `render.timeout`, `render.unavailable`, `render.error`, `render.store_failed`, `render.layout_error`, `render.too_long`, `render.unsupported_template`;
   - planned, not written yet: `user.reactivated`, `resume.version_created`, `job_posting.created`, `experience.updated`, `ai.call` (model, tokens, latency, success).
 - The login rate limit reads this table: it counts recent `auth.login_failed` rows (and signup's `auth.login` rows) per `ip`, which is why `logs (event, created_at)` matters.
@@ -297,7 +314,7 @@ An append-only record of what happened in the app: security events, user actions
 
 Beyond PKs and the `UK` columns in the diagram:
 - `unique (lower(username))` on `users`, instead of a plain unique on `username`.
-- Index every FK: `experiences.user_id`, `job_postings.user_id`, `resumes.user_id`, `resumes.template_id`, `resumes.job_posting_id`, `job_postings.sent_resume_id`, `resume_renders.resume_id`, `resume_renders.template_id`, `refresh_tokens.user_id`, `refresh_tokens.family_id`.
+- Index every FK: `experiences.user_id`, `job_postings.user_id`, `resumes.user_id`, `resumes.template_id`, `resumes.job_posting_id`, `job_postings.sent_resume_id`, `resume_renders.resume_id`, `resume_renders.template_id`, `refresh_tokens.user_id`, `refresh_tokens.family_id`, `password_reset_tokens.user_id`.
 - `unique (public_id, version)` on `resumes` (also serves "latest version" lookups).
 - `unique (resume_id, kind, template_id, content_hash)` on `resume_renders`.
 - `resume_renders (status, created_at)` for the worker's queue.

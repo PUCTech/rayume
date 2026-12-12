@@ -438,3 +438,81 @@ def test_oauth_link_requires_existing_account_and_creates_session(client, db, mo
     replies["/v2/userinfo"]["sub"] = replies["/v1/userinfo"]["sub"] = "67890"
     mismatch = finish(client.post(start + "/link", headers=bearer).json()["url"])
     assert mismatch.headers["location"].endswith("&reason=email_mismatch")
+
+
+# Password reset (docs/backend/endpoints/auth.md#password-reset)
+
+@pytest.fixture
+def sent(monkeypatch):
+    # the reset emails the API would send, as (to, link, idempotency key)
+    mails = []
+    monkeypatch.setattr(auth, "send_password_reset", lambda *a: mails.append(a))
+    return mails
+
+
+def forgot(client, email=EMAIL):
+    return client.post("/auth/password/forgot", json={"email": email})
+
+
+def token_of(mail):
+    return mail[1].split("#token=")[1]
+
+
+def test_forgot_password_emails_a_link_only_to_an_account(client, sent):
+    assert register(client).status_code == 201
+    assert forgot(client, "zz-nobody@example.com").status_code == 202
+    assert sent == []
+    assert forgot(client, EMAIL.upper()).status_code == 202
+    to, link, key = sent[0]
+    assert to == EMAIL
+    assert link.startswith(f"{auth.settings.frontend_url}/reset-password#token=")
+    assert key.startswith("password-reset/")
+
+
+def test_forgot_password_sends_three_an_hour_per_account(client, sent):
+    assert register(client).status_code == 201
+    for _ in range(4):
+        assert forgot(client).status_code == 202  # the fourth still answers 202, it just sends nothing
+    assert len(sent) == 3
+
+
+def test_reset_password_sets_it_signs_out_everywhere_and_signs_in(client, db, sent):
+    assert register(client).status_code == 201
+    old_cookie = client.cookies["refresh_token"]
+    forgot(client)
+    res = client.post("/auth/password/reset", json={"token": token_of(sent[0]), "password": "new-password-1"})
+    assert res.status_code == 200
+    assert res.json()["user"]["email"] == EMAIL
+    assert login(client).status_code == 401
+    assert login(client, password="new-password-1").status_code == 200
+    assert refresh(client, old_cookie).status_code == 401
+    assert len(events(db, "auth.password_reset")) == 1
+
+
+def test_reset_link_works_once_and_spends_the_others(client, sent):
+    assert register(client).status_code == 201
+    forgot(client)
+    forgot(client)
+    first, second = token_of(sent[0]), token_of(sent[1])
+    assert client.post("/auth/password/reset", json={"token": first, "password": "new-password-1"}).status_code == 200
+    for token in (first, second, "made-up"):
+        res = client.post("/auth/password/reset", json={"token": token, "password": "new-password-2"})
+        assert res.status_code == 400
+        assert res.json() == {"detail": "invalid_token"}
+
+
+def test_reset_link_expires(client, db, sent):
+    assert register(client).status_code == 201
+    forgot(client)
+    db.execute(update(auth.PasswordResetToken).values(expires_at=datetime.now(timezone.utc) - timedelta(minutes=1)))
+    res = client.post("/auth/password/reset", json={"token": token_of(sent[0]), "password": "new-password-1"})
+    assert res.status_code == 400
+
+
+def test_forgot_password_is_limited_per_ip(limited, monkeypatch, sent):
+    monkeypatch.setattr(auth.settings, "rate_limits_enabled", True)
+    for _ in range(5):
+        assert forgot(limited, "zz-nobody@example.com").status_code == 202
+    res = forgot(limited, "zz-nobody@example.com")
+    assert res.status_code == 429
+    assert res.headers["retry-after"] == "3600"

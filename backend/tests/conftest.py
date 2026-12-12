@@ -7,3 +7,5 @@ os.environ.setdefault("FILE_URL_SECRET", "test-file-url-secret-" + "y" * 32)
 # Never the real bucket: an R2_BUCKET in backend/.env would send test files to production storage.
 # Env vars beat .env, so this wins; the R2 tests build their own stubbed client.
 os.environ["R2_BUCKET"] = ""
+# Same for Resend: tests never send real email
+os.environ["RESEND_API_KEY"] = ""

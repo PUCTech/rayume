@@ -50,7 +50,8 @@ async function send<T>(method: string, path: string, body?: object, headers?: Re
     const data = await res.json().catch(() => ({}));
     throw new ApiError(res.status, data.detail, data, Number(res.headers.get("Retry-After")) || undefined);
   }
-  return res.status === 204 ? (undefined as T) : read(res);
+  // 202 and 204 answer with no body
+  return res.status === 204 || res.status === 202 ? (undefined as T) : read(res);
 }
 
 // a minute early, so a token never expires between the check and the request
@@ -62,6 +63,12 @@ function keep(s: Session) {
 export const login = (email: string, password: string) => post<Session>("/auth/login", { email, password }).then(keep);
 
 export const register = (body: { email: string; password: string; username: string; name: string }) => post<Session>("/auth/register", body).then(keep);
+
+// 202 whether or not the email has an account; the link lands on /reset-password#token=...
+export const forgotPassword = (email: string) => post<void>("/auth/password/forgot", { email });
+
+// signs every other session out and this one in
+export const resetPassword = (token: string, password: string) => post<Session>("/auth/password/reset", { token, password }).then(keep);
 
 // One refresh at a time. A second refresh sent with the same cookie looks like a stolen token and signs the
 // user out on every device, so tabs share one promise and the Web Lock queues other tabs behind it; the

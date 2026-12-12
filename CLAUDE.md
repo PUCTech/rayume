@@ -44,7 +44,7 @@ This file loads at the start of every session, including after `/clear`. Before 
 
 ### Database (`docs/database/README.md`, accepted)
 
-- 9 tables: `users`, `experiences`, `job_postings`, `resumes`, `resume_renders`, `templates`, `refresh_tokens`, `logs`, `chat_messages`. Proposal history is in `docs/database/sketch/`; never edit another member's sketch.
+- 10 tables: `users`, `experiences`, `job_postings`, `resumes`, `resume_renders`, `templates`, `refresh_tokens`, `password_reset_tokens`, `logs`, `chat_messages`. Proposal history is in `docs/database/sketch/`; never edit another member's sketch.
 - **Conventions:**
   - `uuid` PKs that never leave the backend; the API uses a 12-char `public_id` instead (templates use `slug`).
   - Every timestamp is `timestamptz`. `created_at` goes on all tables, `updated_at` on mutable ones.
@@ -52,7 +52,7 @@ This file loads at the start of every session, including after `/clear`. Before 
 - **Auth:**
   - Access JWT: ~15 min, not stored. Use a fixed algorithm and validate `exp`/`iss`/`aud`, plus `sub` = `public_id` of a user that isn't disabled.
   - Refresh token: only its SHA-256 hash is stored. Families with rotation and reuse detection (reuse revokes the whole family), 30-day fixed deadline.
-  - Passwords are hashed with argon2.
+  - Passwords are hashed with argon2. "Forgot password" emails a 30-minute, single-use link through Resend (`mail.py`); only its hash is stored.
 - **users:** `username` is unique on `lower()` and matches `^[a-z0-9_-]+$` (3–30 chars, reserved names blocked). Soft delete with `disabled_at`. No age column. `links` is jsonb.
 - **experiences:** `raw_text` holds what the user typed, `data` the AI's structured output. Templates render from `data` only.
 - **resumes:** each row is one version, with `unique (public_id, version)` and the highest version as current. `content` is a complete, immutable snapshot. Every change inserts a new row.

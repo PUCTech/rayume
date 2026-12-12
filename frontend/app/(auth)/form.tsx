@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore, type ChangeEv
 import { GeistSerifRegular } from "geist/font/serif/regular";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ApiError, currentUser, link, login, logout, register, signInUrl, type Provider, type User } from "@/lib/auth";
+import { ApiError, currentUser, forgotPassword, link, login, logout, register, resetPassword, signInUrl, type Provider, type User } from "@/lib/auth";
 import { saveOnboarding } from "../onboarding/store";
 import { badField, failure } from "./messages";
 import { templates } from "../templates/data";
@@ -284,6 +284,9 @@ export function LoginForm({ oauthFailed, reason, provider: failed, linking, redi
         {error && <Notice className="">{error}</Notice>}
         <Field label="Email" name="email" type="email" autoComplete="email" placeholder="you@example.com" data-message="Enter an email like you@example.com." error={errors.email} value={email} onChange={(e) => setSharedEmail(e.target.value)} />
         <Field label="Password" name="password" type="password" autoComplete="current-password" maxLength={128} data-message="Enter your password." error={errors.password} />
+        <Link href="/forgot-password" className="-mt-1 justify-self-end text-sm font-medium text-accent-text">
+          Forgot password?
+        </Link>
         <button type="submit" disabled={busy} className={`${submit} mt-2 disabled:opacity-70`}>
           {busy ? "Signing in…" : "Sign in"}
         </button>
@@ -502,5 +505,141 @@ export function SignupForm() {
         .
       </p>
     </>
+  );
+}
+
+// Asks for a reset link. The API answers the same whether or not the email has an account, so the page
+// does too. The email typed on login comes along (useSharedEmail).
+export function ForgotForm() {
+  const { errors, setErrors, check, clear } = useErrors();
+  const email = useSharedEmail();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [sent, setSent] = useState("");
+
+  const send = async (form: HTMLFormElement) => {
+    setBusy(true);
+    setError("");
+    try {
+      await forgotPassword(email);
+      setSent(email);
+    } catch (e) {
+      const bad = badField(e);
+      if (bad) {
+        setErrors({ [bad[0]]: bad[1] });
+        (form.elements.namedItem(bad[0]) as HTMLInputElement | null)?.focus();
+      } else setError(failure(e));
+    }
+    setBusy(false);
+  };
+
+  if (sent)
+    return (
+      <>
+        <p role="status" className="mt-6 rounded-2xl bg-accent/10 px-4 py-3 text-sm text-accent-text">
+          If {sent} has a Rayume account, a link to choose a new password is on its way. It works for 30 minutes.
+        </p>
+        <p className="mt-6 text-sm text-ink/65">
+          Nothing after a few minutes? Check spam, or{" "}
+          <button type="button" onClick={() => setSent("")} className="font-medium text-accent-text">
+            try another email
+          </button>
+          .
+        </p>
+      </>
+    );
+
+  return (
+    <>
+      <form
+        method="post"
+        noValidate
+        onInput={clear}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (check(e.currentTarget)) send(e.currentTarget);
+        }}
+        className="mt-8 grid gap-4"
+      >
+        {error && <Notice className="">{error}</Notice>}
+        <Field label="Email" name="email" type="email" autoComplete="email" placeholder="you@example.com" data-message="Enter an email like you@example.com." error={errors.email} value={email} onChange={(e) => setSharedEmail(e.target.value)} />
+        <button type="submit" disabled={busy} className={`${submit} mt-2 disabled:opacity-70`}>
+          {busy ? "Sending…" : "Send the link"}
+        </button>
+      </form>
+      <p className="mt-6 text-sm text-ink/65">
+        Remembered it?{" "}
+        <Link href="/login" className="font-medium text-accent-text">
+          Sign in
+        </Link>
+      </p>
+    </>
+  );
+}
+
+// The link's token. Kept once read, since the effect below wipes the fragment and a re-render must still see
+// it; a new one replaces it on hashchange (the link pasted into a tab already on this page doesn't reload it).
+let linkToken = "";
+const readLinkToken = () => (linkToken = new URLSearchParams(location.hash.slice(1)).get("token") ?? linkToken);
+const subscribeHash = (l: () => void) => {
+  addEventListener("hashchange", l);
+  return () => removeEventListener("hashchange", l);
+};
+
+// From the email's link, /reset-password#token=...: the token is read from the fragment once, then wiped from
+// the address bar so it isn't left in history or a shared screenshot. Saving signs every other session out and
+// this one in.
+export function ResetForm() {
+  const { errors, check, clear } = useErrors();
+  const router = useRouter();
+  // null on the server and before hydration, when there's nothing to say yet
+  const token = useSyncExternalStore(subscribeHash, readLinkToken, () => null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ReactNode>("");
+  const [v, setV] = useState({ password: "", confirm: "" });
+
+  useEffect(() => {
+    if (location.hash) history.replaceState(null, "", location.pathname);
+  }, [token]);
+
+  const again = (
+    <Link href="/forgot-password" className="underline underline-offset-2">
+      Ask for a new one
+    </Link>
+  );
+
+  const save = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      await resetPassword(token!, v.password);
+      router.replace("/resumes");
+    } catch (e) {
+      setBusy(false);
+      setError(e instanceof ApiError && e.status === 400 ? <>That link has expired or was already used. {again}</> : failure(e));
+    }
+  };
+
+  if (token === null) return null;
+  if (!token) return <Notice>That link is missing its code. {again}</Notice>;
+
+  return (
+    <form
+      method="post"
+      noValidate
+      onInput={clear}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (check(e.currentTarget)) save();
+      }}
+      className="mt-8 grid gap-4"
+    >
+      {error && <Notice className="">{error}</Notice>}
+      <Field label="New password" name="password" type="password" autoComplete="new-password" minLength={8} maxLength={128} hint="At least 8 characters." data-message="Use at least 8 characters." error={errors.password} autoFocus value={v.password} onChange={(e) => setV((o) => ({ ...o, password: e.target.value }))} />
+      <Field label="Confirm password" name="confirm" type="password" autoComplete="new-password" maxLength={128} data-message="The passwords don't match." error={errors.confirm} value={v.confirm} onChange={(e) => setV((o) => ({ ...o, confirm: e.target.value }))} />
+      <button type="submit" disabled={busy} className={`${submit} mt-2 disabled:opacity-70`}>
+        {busy ? "Saving…" : "Save and sign in"}
+      </button>
+    </form>
   );
 }

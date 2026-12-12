@@ -255,6 +255,15 @@ class RegisterRequest(BaseModel):
     def lower_email(cls, v: str) -> str:
         return v.lower()
 
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr = Field(examples=["ana@example.com"])
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(min_length=1, max_length=128)
+    password: str = Field(min_length=8, max_length=128, examples=["correct-horse-battery"])
+
+
 # Class for the backend  to return to the frontend (user information)
 class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
