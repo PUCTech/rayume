@@ -186,8 +186,8 @@ function Sidebar({ current, onNavigate }: { current: string; onNavigate?: () => 
 const shellRoutes: string[] = [...sections, ...profile].map((s) => s.href);
 
 // The signed-in app's frame, for /resumes, /jobs and the two profile pages: a fixed sidebar from lg, and on a
-// phone a slim bar whose menu button opens the same sidebar as a sheet from the left. Any other page under these
-// layouts (the editor, /resumes/new) brings its own bars, so it gets the bare paper.
+// phone a slim bar whose menu button opens the same sidebar as a sheet from the left. The /jobs and /settings
+// layouts set it; the resumes home sets it itself (app/resumes/layout.tsx says why).
 export function AppShell({ children }: { children: ReactNode }) {
   const current = usePathname();
   const [open, setOpen] = useState(false);
