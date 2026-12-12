@@ -65,7 +65,7 @@ export function Activity({ jobs, list }: { jobs: Posting[]; list: Saved[] }) {
   const cols = "grid-cols-[repeat(13,minmax(0,1fr))] lg:grid-cols-[repeat(13,16px)]";
 
   return (
-    <section aria-labelledby="pulse" className="flex flex-col gap-6 border-b border-ink/10 pb-6 lg:flex-row lg:items-center lg:gap-16">
+    <section aria-labelledby="pulse" className="flex flex-col gap-6 sm:flex-row sm:items-center sm:gap-10 lg:gap-12">
       <div>
         <h2 id="pulse" className="text-sm text-ink/60">
           Last three months
