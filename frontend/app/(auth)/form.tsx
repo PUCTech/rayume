@@ -5,6 +5,8 @@ import { GeistSerifRegular } from "geist/font/serif/regular";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ApiError, currentUser, link, login, register, signInUrl, type Provider } from "@/lib/auth";
+import { saveOnboarding } from "../onboarding/store";
+import { templates } from "../templates/data";
 
 // 16px on phones, or iOS Safari zooms the page when an input takes focus
 export const input =
@@ -196,8 +198,10 @@ export function LoginForm({ oauthFailed, linking, redirectTo }: { oauthFailed?: 
         </p>
       )}
       <Providers redirectTo={back} />
-      {/* preventDefault keeps the browser from submitting by GET, which would put the password in the URL */}
+      {/* preventDefault keeps the browser from submitting by GET, which would put the password in the URL; method="post"
+          covers a submit before React has loaded, when there's no handler yet */}
       <form
+        method="post"
         noValidate
         onInput={clear}
         onSubmit={(e) => {
@@ -239,6 +243,11 @@ export function SignupForm() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [confirm, setConfirm] = useState(false);
+  // "Use this template" on /templates: onboarding opens with it picked, after email or GitHub/Google alike
+  useEffect(() => {
+    const picked = new URLSearchParams(location.search).get("template");
+    if (templates.some((t) => t.file === picked)) saveOnboarding({ template: picked! });
+  }, []);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const reveal = () => {
     timer.current ??= setTimeout(() => setConfirm(true), 2000);
@@ -262,7 +271,7 @@ export function SignupForm() {
     setError("");
     try {
       await register({ email: ownEmail ?? fromLogin, password: v.password, username: v.username, name: v.name });
-      router.push("/resumes");
+      router.push("/onboarding");
     } catch (e) {
       setBusy(false);
       const detail = e instanceof ApiError && e.status === 409 && e.detail;
@@ -300,11 +309,13 @@ export function SignupForm() {
         className={`grid transition-[grid-template-rows,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${email ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr] opacity-100"}`}
       >
         <div className="min-h-0 overflow-hidden">
-          <Providers />
+          {/* shortcut: someone who already has an account and signs in here sees onboarding too; they can close it */}
+          <Providers redirectTo="/onboarding" />
         </div>
       </div>
 
       <form
+        method="post"
         noValidate
         onInput={clear}
         onSubmit={(e) => {

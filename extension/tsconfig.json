@@ -8,7 +8,7 @@
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "types": ["vite/client"],
+    "types": ["vite/client", "chrome", "node"],
     // frontend/app/logo.tsx is imported too, and frontend/node_modules isn't installed in CI: its JSX uses this React
     "paths": { "react": ["./node_modules/@types/react"], "react/*": ["./node_modules/@types/react/*"] }
   },

@@ -127,9 +127,34 @@ def test_refresh_rotates_the_token(client, db):
     assert len({t.expires_at for t in tokens}) == 1
 
 
+def past_grace(db):
+    db.execute(update(RefreshToken).where(RefreshToken.revoked_at.is_not(None))
+               .values(revoked_at=datetime.now(timezone.utc) - timedelta(seconds=settings.refresh_reuse_grace_seconds + 1)))
+
+
+def test_racing_refresh_inside_the_grace_window_keeps_the_session(client, db):
+    r1 = register(client).cookies["refresh_token"]
+    r2 = refresh(client, r1).cookies["refresh_token"]
+    res = refresh(client, r1)  # the other client, a moment late, with the cookie just rotated
+    assert res.status_code == 200
+    assert decode_access_token(res.json()["access_token"])
+    assert "set-cookie" not in res.headers  # the jar already holds r2
+    assert not events(db, "auth.refresh_reuse_detected")
+    assert refresh(client, r2).status_code == 200
+
+
+def test_grace_window_ends_at_logout(client, db):
+    r1 = register(client).cookies["refresh_token"]
+    r2 = refresh(client, r1).cookies["refresh_token"]
+    client.cookies.clear()
+    client.post("/auth/logout", headers={"Cookie": f"refresh_token={r2}"})
+    assert refresh(client, r1).status_code == 401
+
+
 def test_reusing_a_rotated_token_revokes_the_family(client, db):
     r1 = register(client).cookies["refresh_token"]
     r2 = refresh(client, r1).cookies["refresh_token"]
+    past_grace(db)
     res = refresh(client, r1)
     assert res.status_code == 401
     assert cleared(res)

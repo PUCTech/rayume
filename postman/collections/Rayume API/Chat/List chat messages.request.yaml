@@ -1,0 +1,19 @@
+$kind: http-request
+description: One chat's messages, oldest first, as `{role, text, version, created_at}`. `resume_id` gives that resume's chat (the changes asked for in words and Rayume's replies); without it, the general chat. Someone else's or an unknown resume is 404.
+url: "{{baseUrl}}/chat"
+method: GET
+queryParams:
+  - key: resume_id
+    value: "{{resumePublicId}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 200', () => pm.response.to.have.status(200));
+      const chat = pm.response.json();
+      pm.test('a list of messages', () => pm.expect(chat).to.be.an('array'));
+      pm.test('message shape', () => chat.forEach(m => {
+        pm.expect(m).to.have.all.keys('role', 'text', 'version', 'created_at');
+        pm.expect(['user', 'assistant']).to.include(m.role);
+      }));
+      pm.test('oldest first', () => pm.expect(chat.map(m => m.created_at)).to.eql(chat.map(m => m.created_at).sort()));
+order: 1000

@@ -11,13 +11,14 @@ One file per resource:
 | [`users.md`](users.md) | The signed-in user (`/me`), public profiles |
 | [`experiences.md`](experiences.md) | Master Resume entries, AI refinement, ordering |
 | [`job-postings.md`](job-postings.md) | Captured jobs, keyword extraction |
-| [`resumes.md`](resumes.md) | Generated resumes, versions, restore, regenerate |
+| [`resumes.md`](resumes.md) | Generated resumes, versions, restore, regenerate, changes in words |
 | [`renders.md`](renders.md) | PDF export and previews (async LaTeX), and the editor's live preview |
 | [`templates.md`](templates.md) | Template gallery |
+| [`chat.md`](chat.md) | Every chat's messages (`GET /chat`), written by the routes that answer in words |
 
 `GET /health` (already built) returns `200 {"ok": true}` and needs no auth. `GET /` redirects (`307`) to the Swagger docs at `/docs`, so `https://api.rayume.com` opens them; it's left out of the OpenAPI spec.
 
-Built so far: `GET /health`, `GET /templates`, `GET /templates/{slug}`, the bearer check, every route in [`auth.md`](auth.md) (email, GitHub and Google, account linking), `GET/PATCH/DELETE /me`, `GET /users/{username}`, every route in [`experiences.md`](experiences.md), [`job-postings.md`](job-postings.md) and [`resumes.md`](resumes.md), `PUT /me/picture` (validation only, `501` until storage), `POST` and `GET /resumes/{public_id}/renders/{kind}`, `POST /renders/live`, `GET /files/{token}`, and the render dispatcher (its own process; see [`renders.md`](renders.md)). `python -m backend.seed` gives the demo user an experience, a resume and three jobs for Postman.
+Built so far: `GET /health`, `GET /templates`, `GET /templates/{slug}`, the bearer check, every route in [`auth.md`](auth.md) (email, GitHub and Google, account linking), `GET/PATCH/DELETE /me`, `GET /users/{username}`, every route in [`experiences.md`](experiences.md), [`job-postings.md`](job-postings.md), [`resumes.md`](resumes.md) and [`chat.md`](chat.md), `PUT /me/picture` (validation only, `501` until storage), `POST` and `GET /resumes/{public_id}/renders/{kind}`, `POST /renders/live`, `GET /files/{token}`, and the render dispatcher (its own process; see [`renders.md`](renders.md)). `python -m backend.seed` gives the demo user an experience, a resume and three jobs for Postman.
 
 ## Route map
 
@@ -75,6 +76,7 @@ flowchart LR
 | ✅ | GET | `/users/{username}` | - | Public profile |
 | ✅ | GET | `/experiences` | bearer | List Master Resume entries |
 | ✅ | POST | `/experiences` | bearer | Create entry (from fields, or AI structures `raw_text`) |
+| ✅ | POST | `/experiences/import` | bearer | AI turns a whole CV's text into entries and fills the empty profile |
 | ✅ | GET | `/experiences/{public_id}` | bearer | One entry |
 | ✅ | PATCH | `/experiences/{public_id}` | bearer | Edit entry |
 | ✅ | POST | `/experiences/{public_id}/refine` | bearer | Re-run AI on `raw_text` |
@@ -95,6 +97,7 @@ flowchart LR
 | ✅ | GET | `/resumes/{public_id}/versions/{n}` | bearer | One old version |
 | ✅ | POST | `/resumes/{public_id}/versions/{n}/restore` | bearer | Copy an old version on top |
 | ✅ | POST | `/resumes/{public_id}/regenerate` | bearer | New AI version from the current Master Resume |
+| ✅ | POST | `/resumes/{public_id}/changes` | bearer | New AI version from a change asked for in words |
 | ✅ | POST | `/resumes/{public_id}/renders/{kind}` | bearer | Queue a PDF or preview |
 | ✅ | GET | `/resumes/{public_id}/renders/{kind}` | bearer | Render status and signed URL |
 | ✅ | POST | `/renders/live` | bearer | The editor's live preview: LaTeX in, PDF out, nothing stored |
@@ -115,7 +118,7 @@ Not exposed: `logs`, `refresh_tokens` and `resume_renders` rows are never addres
 - **Ownership**: every query filters by the user from the token. Someone else's resource returns **404**, not 403, so ids can't be probed.
 - **PATCH** is partial: omitted fields are left unchanged; sending `null` clears a nullable field.
 - **Lists** are not paginated. A user's experiences, jobs and resumes are small. shortcut: no pagination, add `?limit`/`?cursor` when a list gets past a few hundred rows.
-- **AI calls** (refine, keyword extraction, generate, regenerate) are synchronous: the request waits for the model and returns the result. Each one writes an `ai.call` log row.
+- **AI calls** (refine, keyword extraction, generate, regenerate, changes) are synchronous: the request waits for the model and returns the result. Each one writes an `ai.call` log row.
 
 ## Errors
 

@@ -1,0 +1,41 @@
+$kind: collection
+order: 9000
+# private routes inherit Bearer {{accessToken}} from the collection
+# The resume these requests read (resumePublicId) belongs to the seeded demo user, so they sign in as that user.
+# One-time setup, from backend/: uv run python -m backend.seed --demo-password "<demoPassword from the environment>"
+scripts:
+  - type: http:beforeRequest
+    code: |-
+      // a token for another user (a fresh Register) gets 404 here, and the demo token from --demo-token can't be
+      // refreshed, so sign in as the demo user unless the current token is already theirs and still fresh
+      const demoId = pm.environment.get('demoPublicId');
+      const access = pm.environment.get('accessToken');
+
+      function claims(jwt) {
+        try {
+          const part = jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+          return JSON.parse(atob(part + '='.repeat((4 - part.length % 4) % 4)));
+        } catch (e) {
+          return {};
+        }
+      }
+
+      const c = access ? claims(access) : {};
+      if (c.sub !== demoId || c.exp - Date.now() / 1000 < 60) {
+        pm.sendRequest({
+          url: pm.environment.get('baseUrl') + '/auth/login',
+          method: 'POST',
+          header: { 'Content-Type': 'application/json' },
+          body: { mode: 'raw', raw: JSON.stringify({
+            email: pm.environment.get('demoEmail'), password: pm.environment.get('demoPassword') }) },
+        }, (err, res) => {
+          if (err || res.code !== 200) {
+            // say why instead of letting the request fail with invalid_token
+            throw new Error(`demo sign-in failed (${err || res.code}): run backend.seed --demo-password first`);
+          }
+          pm.environment.set('accessToken', res.json().access_token);
+          const cookie = (res.headers.get('Set-Cookie') || '').match(/refresh_token=([^;]*)/);
+          if (cookie) pm.environment.set('refreshToken', cookie[1]);
+        });
+      }
+    language: text/javascript

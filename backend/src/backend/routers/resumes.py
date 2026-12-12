@@ -19,9 +19,9 @@ from .. import resume_tailor
 from ..config import settings
 from ..db import get_db
 from ..dependencies import CurrentUser
-from ..models import Experience, JobPosting, Log, LogLevel, Resume, Template, User
-from ..schemas import (ResumeCreate, ResumeListItem, ResumeOut, ResumeRegenerate, ResumeRename, ResumeVersionCreate,
-                       VersionSummary)
+from ..models import ChatMessage, ChatRole, Experience, JobPosting, Log, LogLevel, Resume, Template, User
+from ..schemas import (ResumeChange, ResumeChangeOut, ResumeCreate, ResumeListItem, ResumeOut, ResumeRegenerate,
+                       ResumeRename, ResumeVersionCreate, VersionSummary)
 from .experiences import check_ai_quota, lock_user, mine
 from .renders import find_resume
 
@@ -65,8 +65,10 @@ def pick_experiences(db: Session, user: User, ids: list[str] | None) -> list[Exp
     return [by_id[i] for i in dict.fromkeys(ids)]
 
 
-def tailor(db: Session, user: User, experiences: list[Experience], job: JobPosting | None) -> tuple[dict, Log]:
-    """Run the AI. Returns the content and its ai.call log, for the caller to add once it has the row.
+def tailor(db: Session, user: User, experiences: list[Experience], job: JobPosting | None,
+           change: tuple[dict, str] | None = None) -> tuple[dict, Log, str | None]:
+    """Run the AI. Returns the content, its ai.call log (for the caller to add once it has the row) and, on a change,
+    the model's reply.
 
     On failure, logs the failed call, commits it (it counts toward the quota) and answers 502, saving nothing else.
     """
@@ -74,7 +76,7 @@ def tailor(db: Session, user: User, experiences: list[Experience], job: JobPosti
                 created_at=datetime.now(timezone.utc), data={"model": settings.gemini_model, "tokens": None})
     started = monotonic()
     try:
-        content, tokens, stripped = resume_tailor.tailor_resume(user, experiences, job)
+        content, tokens, stripped, reply = resume_tailor.tailor_resume(user, experiences, job, change)
     except (APIError, httpx.HTTPError, ValueError):
         audit.level = LogLevel.error
         audit.data.update(success=False, latency_ms=round((monotonic() - started) * 1000))
@@ -83,7 +85,7 @@ def tailor(db: Session, user: User, experiences: list[Experience], job: JobPosti
         raise HTTPException(502, "tailor_failed") from None
     audit.data.update(success=True, tokens=tokens, contacts_removed=stripped,
                       latency_ms=round((monotonic() - started) * 1000))
-    return content, audit
+    return content, audit, reply
 
 
 def save_version(db: Session, user: User, resume: Resume, audit: Log | None = None) -> ResumeOut:
@@ -137,7 +139,7 @@ def create_resume(body: ResumeCreate, user: CurrentUser, db: DbSession):
             raise HTTPException(404, "job_posting_not_found")
     experiences = pick_experiences(db, user, body.experience_ids)  # every check before the AI spends no call
     check_ai_quota(user, db)
-    content, audit = tailor(db, user, experiences, job)
+    content, audit, _ = tailor(db, user, experiences, job)
     resume = Resume(user_id=user.id, template_id=template.id, job_posting_id=job.id if job else None,
                     title=body.title, content=content, version=1)
     return save_version(db, user, resume, audit)
@@ -236,5 +238,25 @@ def regenerate_resume(public_id: str, user: CurrentUser, db: DbSession, body: Re
     current = find_resume(db, user, public_id, None)
     experiences = pick_experiences(db, user, body.experience_ids if body else None)
     check_ai_quota(user, db)
-    content, audit = tailor(db, user, experiences, current.job_posting)
+    content, audit, _ = tailor(db, user, experiences, current.job_posting)
     return save_version(db, user, next_version(current, content=content), audit)
+
+
+@router.post("/{public_id}/changes", summary="Change resume", status_code=201, response_model=ResumeChangeOut,
+             responses={**AUTH, **AI, 404: {"description": "resume_not_found"}})
+def change_resume(public_id: str, body: ResumeChange, user: CurrentUser, db: DbSession):
+    """A change asked for in words ("make the summary shorter"): one AI call on the current version, under the same
+    rules as tailoring (facts copied from the database, no new links or contacts), saved as a new version. `reply` is
+    the model's one line for the chat. The message is never logged. On 429 or 502 nothing is saved."""
+    lock_user(user, db)
+    current = find_resume(db, user, public_id, None)
+    experiences = pick_experiences(db, user, None)
+    check_ai_quota(user, db)
+    content, audit, reply = tailor(db, user, experiences, current.job_posting, (current.content, body.message))
+    version = next_version(current, content=content)
+    db.add(version)
+    db.flush()
+    # the resume's chat (GET /chat): the request and the reply, on the version they made; committed with it
+    db.add_all([ChatMessage(user_id=user.id, resume_id=version.id, role=ChatRole.user, text=body.message),
+                ChatMessage(user_id=user.id, resume_id=version.id, role=ChatRole.assistant, text=reply)])
+    return ResumeChangeOut(**save_version(db, user, version, audit).model_dump(), reply=reply)

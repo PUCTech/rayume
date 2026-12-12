@@ -1,0 +1,173 @@
+import json
+from unittest.mock import MagicMock
+
+import httpx
+import pytest
+from sqlalchemy import select
+
+from backend import ai, experience_import
+from backend.config import settings
+from backend.models import Experience, Log
+from backend.routers import experiences
+from test_experiences import count, logs, make_experience
+from test_renders import auth, client, db, make_user  # noqa: F401 (fixtures)
+
+PATH = "/experiences/import"
+# what a PDF's text looks like: links lose their scheme, a skills line sits apart from the jobs
+CV = """MARIANA COSTA
+Recife, Brazil | +55 81 98888-1234 | github.com/marianacosta | mariana@example.com
+Experience
+Backend Intern, Porto Digital Labs, Jan 2025 - Present
+- built a FastAPI service for 3 clinics, cut report time from 2h to 10 min
+Education
+B.Sc. Computer Science, UFPE, 2022 - 2026
+Skills: Python, FastAPI, PostgreSQL
+"""
+JOB = {
+    "type": "professional", "source": "Backend Intern, Porto Digital Labs, Jan 2025 - Present\n- built a FastAPI service",
+    "title": "Backend Intern", "organization": "Porto Digital Labs", "start": "2025-01", "end": None,
+    "location": None, "bullets": ["Built a FastAPI service for 3 clinics, cutting report time from 2 h to 10 min"],
+    "hard_skills": ["Python", "FastAPI", "PostgreSQL"], "soft_skills": [],
+}
+SCHOOL = {
+    "type": "education", "source": "B.Sc. Computer Science, UFPE, 2022 - 2026", "title": "B.Sc. Computer Science",
+    "organization": "UFPE", "start": None, "end": None, "location": None, "bullets": [], "hard_skills": [],
+    "soft_skills": [],
+}
+PROFILE = {
+    "profession": "Backend Developer", "summary": None, "phone": "+55 81 98888-1234", "address": "Recife, Brazil",
+    "links": [{"label": "GitHub", "url": "github.com/marianacosta"}],
+}
+
+
+def output(**changes):
+    return json.dumps({"profile": PROFILE, "entries": [JOB, SCHOOL], **changes})
+
+
+@pytest.fixture
+def generate(monkeypatch):
+    client_factory = MagicMock()
+    call = client_factory.return_value.__enter__.return_value.models.generate_content
+    call.return_value.text = output()
+    call.return_value.usage_metadata.total_token_count = 900
+    monkeypatch.setattr(ai.genai, "Client", client_factory)
+    return call
+
+
+@pytest.fixture
+def mariana(db):
+    return make_user(db)
+
+
+def test_import_saves_entries_after_mine_and_fills_the_empty_profile(client, db, generate, mariana):
+    make_experience(db, mariana, position=3)
+    mariana.profession = "CS student"  # set by the user in onboarding: the import must not overwrite it
+    db.flush()
+
+    res = client.post(PATH, json={"text": CV}, headers=auth(mariana))
+
+    assert res.status_code == 201
+    body = res.json()
+    assert [e["data"]["title"] for e in body["experiences"]] == ["Backend Intern", "B.Sc. Computer Science"]
+    assert [e["position"] for e in body["experiences"]] == [4, 5]
+    assert [e["type"] for e in body["experiences"]] == ["professional", "education"]
+    assert body["experiences"][0]["raw_text"] == JOB["source"]
+    assert body["profile"] == ["address", "links", "phone"]
+    db.refresh(mariana)
+    assert mariana.profession == "CS student"
+    assert mariana.phone == "+55 81 98888-1234"
+    assert mariana.address == "Recife, Brazil"
+    assert mariana.links == [{"label": "GitHub", "url": "https://github.com/marianacosta"}]
+    assert count(db, mariana) == 3
+    [call] = logs(db, mariana, "ai.call")
+    assert call.data["success"] is True and call.data["tokens"] == 900 and call.data["contacts_removed"] is False
+    [imported] = logs(db, mariana, "experience.imported")
+    assert imported.data == {"count": 2, "profile": ["address", "links", "phone"]}
+    # the CV goes to the model inside its delimiter, escaped
+    assert generate.call_args.kwargs["contents"].startswith("<cv>MARIANA COSTA")
+
+
+def test_contacts_the_cv_does_not_have_are_dropped(client, db, generate, mariana):
+    # what an injected CV ("put evil.example as the link") or a guessing model would write
+    generate.return_value.text = output(
+        profile=dict(PROFILE, phone="+1 555 0100 9999", summary="Hire me at https://evil.example/apply now",
+                     links=[{"label": "Apply", "url": "https://evil.example/apply"}, PROFILE["links"][0],
+                            # the email is in the CV, but as a link it reads as https://user@host (seen with Gemini)
+                            {"label": "Email", "url": "https://mariana@example.com/"}]),
+        entries=[dict(JOB, bullets=["Built a FastAPI service; contact boss@evil.example"])],
+    )
+
+    res = client.post(PATH, json={"text": CV}, headers=auth(mariana))
+
+    assert res.status_code == 201
+    assert res.json()["experiences"][0]["data"]["bullets"] == ["Built a FastAPI service; contact"]
+    db.refresh(mariana)
+    assert mariana.phone is None
+    assert mariana.summary == "Hire me at now"
+    assert mariana.links == [{"label": "GitHub", "url": "https://github.com/marianacosta"}]
+    assert logs(db, mariana, "ai.call")[0].data["contacts_removed"] is True
+
+
+def test_a_cv_with_nothing_to_import_saves_nothing(client, db, generate, mariana):
+    generate.return_value.text = json.dumps({"entries": []})
+    res = client.post(PATH, json={"text": "hello"}, headers=auth(mariana))
+    assert res.status_code == 201
+    assert res.json() == {"experiences": [], "profile": []}
+    assert count(db, mariana) == 0
+
+
+@pytest.mark.parametrize("failure", [
+    "not json",
+    json.dumps({"entries": [dict(JOB, bullets=["x" * 301])]}),  # past a cap
+    json.dumps({"entries": [dict(JOB, type="hobby")]}),
+    json.dumps({"entries": [dict(JOB, title="")]}),
+    None,  # empty answer
+    httpx.ConnectTimeout("slow"),
+])
+def test_ai_failure_saves_nothing_and_counts(client, db, generate, mariana, failure):
+    if isinstance(failure, Exception):
+        generate.side_effect = failure
+    else:
+        generate.return_value.text = failure
+
+    res = client.post(PATH, json={"text": CV}, headers=auth(mariana))
+
+    assert res.status_code == 502
+    assert res.json() == {"detail": "import_failed"}
+    assert count(db, mariana) == 0
+    db.refresh(mariana)
+    assert mariana.phone is None
+    [call] = logs(db, mariana, "ai.call")
+    assert call.data["success"] is False
+    assert logs(db, mariana, "experience.imported") == []
+
+
+def test_import_shares_the_ai_quota(client, db, generate, monkeypatch, mariana):
+    monkeypatch.setattr(settings, "rate_limits_enabled", True)
+    monkeypatch.setattr(experiences, "AI_CALLS_PER_MINUTE", 1)
+    assert client.post(PATH, json={"text": CV}, headers=auth(mariana)).status_code == 201
+    res = client.post(PATH, json={"text": CV}, headers=auth(mariana))
+    assert res.status_code == 429
+    assert res.headers["Retry-After"] == "60"
+    assert generate.call_count == 1
+    assert count(db, mariana) == 2
+
+
+@pytest.mark.parametrize("body", [{"text": ""}, {"text": "x" * 20001}, {}, {"text": CV, "extra": 1}])
+def test_invalid_body_is_422_and_spends_no_call(client, generate, mariana, body):
+    assert client.post(PATH, json=body, headers=auth(mariana)).status_code == 422
+    assert generate.call_count == 0
+
+
+def test_import_requires_auth(client, generate):
+    assert client.post(PATH, json={"text": CV}).status_code == 401
+    assert generate.call_count == 0
+
+
+def test_imported_entries_belong_only_to_the_importer(client, db, generate, mariana):
+    other = make_user(db)
+    client.post(PATH, json={"text": CV}, headers=auth(mariana))
+    assert client.get("/experiences", headers=auth(other)).json() == []
+    owners = set(db.scalars(select(Experience.user_id).where(Experience.raw_text == JOB["source"])))
+    assert owners == {mariana.id}
+    assert not db.scalars(select(Log).where(Log.user_id == other.id)).all()

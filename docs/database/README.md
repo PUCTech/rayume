@@ -34,6 +34,8 @@ erDiagram
   TEMPLATES ||--o{ RESUMES : renders
   RESUMES ||--o{ RESUME_RENDERS : compiles
   TEMPLATES ||--o{ RESUME_RENDERS : "rendered with"
+  USERS ||--o{ CHAT_MESSAGES : chats
+  RESUMES |o--o{ CHAT_MESSAGES : "about"
 
   USERS {
     uuid id PK
@@ -150,8 +152,9 @@ Enums:
 - `render_kind`: `pdf | preview`
 - `render_status`: `queued | running | ok | failed`
 - `log_level`: `info | warning | error`
+- `chat_role`: `user | assistant`
 
-Result: 8 tables. That is above the "about 2 to 5" guideline from the proposal round; the extra tables come from in-scope features (job tailoring, async LaTeX compilation) and the logging requirement.
+Result: 9 tables. That is above the "about 2 to 5" guideline from the proposal round; the extra tables come from in-scope features (job tailoring, async LaTeX compilation, the chat) and the logging requirement. `chat_messages` came after the schema was accepted (December 2026), for the extension's chat.
 
 ## Public IDs
 
@@ -265,6 +268,13 @@ The LaTeX template gallery, written by the team (not uploaded by users).
 One row per issued refresh token; one `family_id` per login session (device). See the auth section.
 - `family_id` is `uuid not null` and indexed.
 - No `updated_at`: the only change is setting `revoked_at`.
+
+### chat_messages
+Every chat in the app, one row per message, never updated (no `updated_at`). Read with [`GET /chat`](../backend/endpoints/chat.md).
+- `user_id` FK, `on delete cascade`. Indexed by `(user_id, created_at)`, which leads with it, so no separate index.
+- `resume_id` FK to the **version row** the message was about, `on delete cascade` and indexed; null for the general chat. A resume's chat is every message on any of its versions (`join resumes on public_id`), so it survives new versions and goes when the resume is deleted.
+- `role` is `chat_role` (`user | assistant`); `text` is the message, capped by the route that writes it (500 for a change request).
+- Not in `logs` on purpose: messages are resume content, which logs never hold.
 
 ### logs
 An append-only record of what happened in the app: security events, user actions and AI calls. Rows are never updated, so there is no `updated_at`.

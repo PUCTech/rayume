@@ -335,7 +335,10 @@ export function Chat({
   skip,
   acceptAll,
   placeholder,
+  log,
 }: {
+  // the conversation so far, from GET /chat (the extension's): shown before anything else
+  log?: { role: "user" | "assistant"; text: string }[];
   // Rayume's answer to what was sent: the text typed (with any text files attached) and the quotes
   reply: (text: string, quotes: Quote[]) => Reply[];
   mode: Mode;
@@ -391,7 +394,8 @@ export function Chat({
       },
     };
     const feedback: FeedbackAdapter = { submit: () => {} };
-    const initialMessages = opening ? [{ role: "assistant" as const, content: partsOf(opening, []) }] : undefined;
+    const past = (log ?? []).map((m) => ({ role: m.role, content: [{ type: "text" as const, text: m.text }] }));
+    const initialMessages = [...past, ...(opening ? [{ role: "assistant" as const, content: partsOf(opening, []) }] : [])];
     return {
       initialMessages,
       model,

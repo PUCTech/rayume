@@ -4,21 +4,30 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build"
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "build:local": "tsc --noEmit && vite build --mode development",
+    "e2e": "node e2e/popup.mjs"
   },
   "dependencies": {
     "geist": "^1.9.2",
+    "pdfjs-dist": "^6.4.299",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "tw-shimmer": "^0.4.14"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
+    "@types/chrome": "^0.3.10",
+    "@types/node": "^24.19.4",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^6.3.1",
+    "@vitest/browser-playwright": "^5.1.2",
+    "playwright": "^1.66.0",
     "tailwindcss": "^4",
     "typescript": "^5",
-    "vite": "^8.4.1"
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
   }
 }

@@ -157,7 +157,7 @@ What the compose file guarantees: uid 10001, a read-only root, a `noexec` `/tmp`
 **As deployed (2026-12-06, approved by Raul):** the worker runs on `openbot-vm` from `~/rayume-latex-worker` (the compose file, `seccomp.json`, the env files and `run/`). The AppArmor profile is installed at `/etc/apparmor.d/latex-worker`, so it loads again after a reboot.
 
 - **Image:** the GHCR package is private, and making it public needs an org admin, so the VM builds the image itself from a shallow clone in `src/`, tagged `rayume-latex-worker:local` (`LATEX_WORKER_IMAGE` in `.env`).
-- **Update:** `git -C src pull && sudo docker build -f src/latex-worker/Dockerfile -t rayume-latex-worker:local src && sudo docker compose up -d`.
+- **Update:** `git -C src pull && sudo docker build -f src/latex-worker/Dockerfile -t rayume-latex-worker:local src && sudo docker compose up -d`. `src` tracks `main`. Last updated 2026-12-12 to `d89a40f` (the six templates on the shared body, fonts cached at build); the image before it is kept as `rayume-latex-worker:pre-update`, so a rollback is `sudo docker tag rayume-latex-worker:pre-update rayume-latex-worker:local && sudo docker compose up -d`.
 - **Exposed** at `https://latex.rayume.com` through the VM's existing Cloudflare Tunnel, whose ingress rule points at the socket file (`unix:/home/raul/rayume-latex-worker/run/worker.sock`). The container keeps `network_mode: none`, the VM opens no port, and every `/compile` needs the bearer `COMPILE_TOKEN`. `/health` is open.
 - **Callers** off the VM (the API on Render, for the live preview) use `RENDER_WORKER_URL=https://latex.rayume.com` and the token from `latex-worker.env`. The dispatcher is on the VM and uses the socket instead.
 

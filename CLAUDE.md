@@ -29,7 +29,7 @@ This file loads at the start of every session, including after `/clear`. Before 
 - PUCTech university project by Raul Kolaric, Lorenzo Cunha and Thierry Nadjarian, with a ~2-month MVP window. Ship a focused MVP rather than breadth.
 - **What it does:** generates ATS-friendly LaTeX resumes for tech students and early-career devs (Gen Z). AI writes and tailors the content, and the user never touches LaTeX.
 - **MVP:** in-house JWT auth (GitHub, Google, LinkedIn, email; the directors require that no auth library is used), the Master Resume, job tailoring (web + browser extension, plus a `/jobs` notebook of saved and applied jobs), a template gallery with live previews of the user's own data, and PDF export.
-- **AI** (Gemini via `google-genai`) always uses structured JSON outputs. It does three jobs: refine/extract skills, tailor to a job, and map data to templates.
+- **AI** (Gemini via `google-genai`, behind `backend/src/backend/ai.py`) always uses structured JSON outputs. It does three jobs: refine/extract skills, tailor to a job, and map data to templates.
 - **Out of scope:** job board, recruiter tools, ATS scoring, pricing, scrapers/alerts, auto-apply. Flag the drift if a task heads toward these; don't build them.
 - **Language:** user copy is English first with pt-BR. Code, commits and docs are in English. Weekly report issues are in pt-BR.
 - **Stack:** `backend/` uses Python ≥3.14, FastAPI, SQLAlchemy 2, Alembic, psycopg 3, uv and pytest. `frontend/` uses Next.js 16 App Router, React 19, TS, Tailwind 4 and Geist, with Vitest unit tests (`npm test`, run in CI). `frontend/resumes/` holds the LaTeX sample sources (Tectonic). Dev ports: Next on `:3000`, API on `:8000`.
@@ -44,7 +44,7 @@ This file loads at the start of every session, including after `/clear`. Before 
 
 ### Database (`docs/database/README.md`, accepted)
 
-- 8 tables: `users`, `experiences`, `job_postings`, `resumes`, `resume_renders`, `templates`, `refresh_tokens`, `logs`. Proposal history is in `docs/database/sketch/`; never edit another member's sketch.
+- 9 tables: `users`, `experiences`, `job_postings`, `resumes`, `resume_renders`, `templates`, `refresh_tokens`, `logs`, `chat_messages`. Proposal history is in `docs/database/sketch/`; never edit another member's sketch.
 - **Conventions:**
   - `uuid` PKs that never leave the backend; the API uses a 12-char `public_id` instead (templates use `slug`).
   - Every timestamp is `timestamptz`. `created_at` goes on all tables, `updated_at` on mutable ones.
@@ -61,7 +61,7 @@ This file loads at the start of every session, including after `/clear`. Before 
 
 ### API (`docs/backend/endpoints/`, draft)
 
-- One file per resource: `auth`, `users`, `experiences`, `job-postings`, `resumes`, `renders`, `templates`. `README.md` has the full route table.
+- One file per resource: `auth`, `users`, `experiences`, `job-postings`, `resumes`, `renders`, `templates`, `chat`. `README.md` has the full route table.
 - **Conventions:**
   - JSON with snake_case fields and only public ids. Times are ISO 8601 UTC.
   - Bearer token on private routes. The refresh token travels in an HttpOnly cookie with `Path=/auth`.
@@ -137,8 +137,8 @@ This file loads at the start of every session, including after `/clear`. Before 
 
 ### Browser extension (`docs/extension/README.md`, draft)
 
-- `extension/`: Vite, React 19, Tailwind 4, Manifest V3, 400 px popup. On a LinkedIn job: job card → Save for later or Tailor my resume → working animation → preview, Download PDF and a chat for changes.
-- Built on demo data only: no LinkedIn capture, no auth, no API calls. Open items are the `extension` rows in `docs/todo/`.
+- `extension/`: Vite, React 19, Tailwind 4, Manifest V3, 600 px popup. On a LinkedIn job: job card → Save for later or Tailor my resume → working animation → preview, Download PDF and a chat for changes.
+- Reads the job from the open LinkedIn tab (`src/capture.ts`, `activeTab` + `scripting`, visible text only), then saves, tailors and changes resumes through the API. A service worker (`src/background.ts`) does every call and keeps each job's state in `chrome.storage.local`, so closing the popup loses nothing. It signs in with the site's refresh cookie; the API's 10 s refresh grace window covers racing a site tab. Open items are the `extension` rows in `docs/todo/`.
 - Tokens are copied from `frontend/app/globals.css` into `extension/src/styles.css`; change both. Released as a GitHub Release on an `extension-v<version>` tag that must match `manifest.json`.
 
 ### Docs to-do (`docs/todo/README.md`)

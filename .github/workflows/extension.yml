@@ -1,6 +1,6 @@
 name: Extension
 
-# PRs check that the popup builds. A tag like extension-v0.2.0 builds it again and publishes the zip as a GitHub
+# PRs check that the popup builds and that capture() still reads LinkedIn's page shapes. A tag like extension-v0.2.0 builds it again and publishes the zip as a GitHub
 # Release (extension/README.md, "Release"). Not a required check, so a paths filter is fine. The popup imports a
 # few files from frontend/, which are listed too.
 on:
@@ -24,7 +24,7 @@ permissions:
 
 jobs:
   build:
-    name: Build
+    name: Build and test
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     defaults:
@@ -50,6 +50,13 @@ jobs:
       # type-checks too
       - name: Build
         run: npm run build
+
+      # capture() reads LinkedIn's layout, so its tests run in a real headless Chromium
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Test
+        run: npm test
 
   release:
     name: Publish the GitHub Release

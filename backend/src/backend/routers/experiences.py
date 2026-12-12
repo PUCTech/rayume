@@ -7,12 +7,13 @@ from google.genai.errors import APIError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import experience_refine
+from .. import experience_import, experience_refine
 from ..config import settings
 from ..db import get_db
 from ..dependencies import CurrentUser
 from ..models import Experience, ExperienceType, Log, LogLevel, User
-from ..schemas import ExperienceCreate, ExperienceOrder, ExperienceOut, ExperienceUpdate
+from ..schemas import (ExperienceCreate, ExperienceImport, ExperienceImportOut, ExperienceOrder, ExperienceOut,
+                       ExperienceUpdate)
 
 router = APIRouter(prefix="/experiences", tags=["Experiences"])
 AI_CALLS_PER_MINUTE = 10
@@ -86,6 +87,45 @@ def reorder_experiences(body: ExperienceOrder, user: CurrentUser, db: Session = 
         owned[public_id].position = position
     db.flush()
     snapshot = [ExperienceOut.model_validate(owned[public_id]) for public_id in body.ids]
+    db.commit()
+    return snapshot
+
+
+@router.post("/import", summary="Import a CV", status_code=201, response_model=ExperienceImportOut, responses={
+    **AUTH, 429: {"description": "rate_limited"}, 502: {"description": "import_failed"},
+    422: {"description": "text empty or over 20,000 characters"},
+})
+def import_experiences(body: ExperienceImport, user: CurrentUser, db: Session = Depends(get_db)):
+    """One AI call turns the CV's text into entries, saved after the existing ones, and fills the profile fields
+    (`profession`, `summary`, `phone`, `address`, `links`) that are still empty. Synchronous; on 429 or 502 nothing is
+    saved. Phones and links are kept only when the CV has them."""
+    lock_user(user, db)
+    check_ai_quota(user, db)
+    audit = Log(user_id=user.id, level=LogLevel.info, event="ai.call", entity_type="experience",
+                created_at=datetime.now(timezone.utc), data={"model": settings.gemini_model, "tokens": None})
+    started = monotonic()
+    try:
+        entries, profile, tokens, stripped = experience_import.import_cv(body.text)
+    except (APIError, httpx.HTTPError, ValueError):
+        audit.level = LogLevel.error
+        audit.data.update(success=False, latency_ms=round((monotonic() - started) * 1000))
+        db.add(audit)
+        db.commit()
+        raise HTTPException(502, "import_failed") from None
+    audit.data.update(success=True, tokens=tokens, contacts_removed=stripped,
+                      latency_ms=round((monotonic() - started) * 1000))
+
+    position = db.scalar(select(func.coalesce(func.max(Experience.position) + 1, 0)).where(*mine(user)))
+    created = [Experience(user_id=user.id, type=kind, raw_text=source, data=data, position=position + i)
+               for i, (kind, source, data) in enumerate(entries)]
+    filled = [name for name, value in profile.items() if not getattr(user, name)]
+    for name in filled:
+        setattr(user, name, profile[name])
+    db.add_all(created)
+    db.add_all([audit, Log(user_id=user.id, level=LogLevel.info, event="experience.imported",
+                           entity_type="experience", data={"count": len(created), "profile": sorted(filled)})])
+    db.flush()
+    snapshot = ExperienceImportOut(experiences=[ExperienceOut.model_validate(e) for e in created], profile=sorted(filled))
     db.commit()
     return snapshot
 

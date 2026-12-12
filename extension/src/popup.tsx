@@ -1,78 +1,212 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Mark } from "../../frontend/app/logo";
-import nubank from "../../frontend/public/logos/nubank.svg";
-import resumePdf from "../../frontend/public/resumes/classic.pdf?url";
 import resumePng from "../../frontend/public/resumes/classic.png";
+import manta from "./manta.jpg";
+import { capture } from "./capture";
+import { keyFor, send, SITE, STALE, type Change, type Entry, type Job, type Me, type Session } from "./state";
+import { Thumb } from "./thumb";
 
-// Appearance only: nothing reads the page or calls the API yet. The job is demo data, the "tailoring" is a timer
-// and the resume is the landing page's real render. ?state= in popup.html opens a screen while designing:
-// job, none, signed-out, working, saved, result.
-type Screen = "job" | "none" | "signed-out" | "working" | "saved" | "result";
-type Job = { title: string; company: string; place: string; logo: string; url: string; description: string };
-type Message = { from: "you" | "rayume"; text: string };
-
-const SITE = "https://rayume.com";
-const job: Job = {
-  title: "Software Engineer Intern",
-  company: "Nubank",
-  place: "São Paulo, hybrid",
-  logo: nubank,
-  url: "https://www.linkedin.com/jobs/view/demo",
-  description:
-    "You'll ship features in our mobile banking app with Kotlin and Clojure, pair with senior engineers every week, and own one service end to end by the end of the internship.\n\nWhat we look for\nStudents graduating in 2027 or 2028. Something you built on your own, in any language. Clear writing in pull requests and design docs. Comfort asking questions early.\n\nNice to have\nExperience with functional programming, mobile apps or distributed systems.",
-};
-const steps = ["Reading the posting", "Picking your strongest projects", `Rewriting bullets for ${job.company}`, "Compiling the PDF"];
-const replies = ["Done. Your summary is two lines now.", "Done. Kotlin and Clojure lead your skills.", "Done. The Trilha bullet leads with the 40% drop in load time."];
+// The popup shows the open LinkedIn job and whatever the service worker (background.ts) is doing with it, from
+// chrome.storage.local. It never calls the API itself: closing it mid-tailoring loses nothing.
 
 // the app's class strings (frontend/app/resumes/shared.tsx), so the popup reads as Rayume
 const primary =
-  "inline-flex items-center justify-center gap-2 rounded-full bg-accent-deep px-5 py-3 text-[15px] font-medium text-white shadow-[0_8px_24px_-8px_color-mix(in_srgb,var(--color-accent)_70%,transparent),inset_0_1px_0_rgb(255_255_255/0.25)] transition hover:bg-[color-mix(in_oklab,var(--color-accent)_45%,var(--color-accent-deep))] active:scale-[0.97]";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-accent-deep px-5 text-[15px] font-medium text-white shadow-[0_8px_24px_-8px_color-mix(in_srgb,var(--color-accent)_70%,transparent),inset_0_1px_0_rgb(255_255_255/0.25)] transition hover:bg-[color-mix(in_oklab,var(--color-accent)_45%,var(--color-accent-deep))] active:scale-[0.97] disabled:opacity-60";
 const secondary =
-  "inline-flex items-center justify-center rounded-full px-5 py-3 text-[15px] font-medium text-ink/80 ring-1 ring-ink/10 transition hover:text-ink hover:ring-ink/25 active:scale-[0.97]";
+  "inline-flex min-h-11 items-center justify-center rounded-full px-5 text-[15px] font-medium text-ink/80 ring-1 ring-ink/10 transition hover:text-ink hover:ring-ink/25 active:scale-[0.97] disabled:opacity-60";
 const heading = "font-serif text-[1.65rem] leading-[1.05] tracking-[-0.02em]";
 const sheet = "overflow-hidden rounded-xl bg-white ring-1 ring-ink/10 shadow-[0_12px_32px_-16px_rgb(22_27_34/0.3)]";
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const tab = (url: string) => chrome.tabs.create({ url });
 
 export function Popup() {
-  const [screen, setScreen] = useState<Screen>((new URLSearchParams(location.search).get("state") as Screen) ?? "job");
+  const [job, setJob] = useState<Job | null>(); // undefined while reading the tab, null when it shows no job
+  const [signedIn, setSignedIn] = useState<boolean>();
+  const [noExperience, setNoExperience] = useState(false);
+  const [me, setMe] = useState<Me>();
+  const [stored, setEntry] = useState<Entry>();
+  const entry = stored?.user === me?.public_id ? stored : undefined; // another account's work on this browser stays hidden
+  const key = job ? keyFor(job) : "";
+
+  // opening the popup reads whatever the toolbar badge announced
+  useEffect(() => void chrome.action.setBadgeText({ text: "" }), [stored?.phase]);
+
+  // activeTab: clicking the toolbar icon grants this one tab, so the extension has no standing access to LinkedIn
+  useEffect(() => {
+    (async () => {
+      const [t] = await chrome.tabs.query({ active: true, currentWindow: true });
+      if (!t?.id || !/^https:\/\/www\.linkedin\.com\/jobs\//.test(t.url ?? "")) return setJob(null);
+      const [res] = await chrome.scripting.executeScript({ target: { tabId: t.id }, func: capture });
+      const found = res?.result;
+      if (!found) return setJob(null);
+      console.debug("[rayume] captured", found); // the raw html stops here: it's never stored or sent
+      const { html: _html, ...rest } = found;
+      setJob(rest);
+    })().catch(() => setJob(null));
+    send<Session>({ type: "session" }).then((s) => {
+      setSignedIn(s.signedIn);
+      setNoExperience(s.hasExperience === false);
+      setMe(s.me);
+    });
+  }, []);
+
+  // the job's progress, live: the worker writes it, even while the popup was closed
+  useEffect(() => {
+    if (!key) return;
+    chrome.storage.local.get(key).then((all) => setEntry(all[key] as Entry | undefined));
+    const listen = (changes: Record<string, chrome.storage.StorageChange>) => key in changes && setEntry(changes[key].newValue as Entry | undefined);
+    chrome.storage.local.onChanged.addListener(listen);
+    return () => chrome.storage.local.onChanged.removeListener(listen);
+  }, [key]);
+
+  useEffect(() => {
+    if (entry?.error === "signed_out") setSignedIn(false);
+  }, [entry?.error]);
 
   return (
-    <div className="relative flex max-h-[600px] w-[400px] flex-col">
-      <header className="flex shrink-0 items-center justify-between px-5 pt-4">
-        <a href={SITE} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-full">
-          <Mark className="h-6 w-auto text-accent-deep" />
-          <span className="font-serif text-xl tracking-[-0.02em]">Rayume</span>
-        </a>
-        {screen !== "signed-out" && (
-          <a href={`${SITE}/jobs`} target="_blank" rel="noreferrer" className="rounded-full bg-ink px-3.5 py-1.5 text-[13px] font-medium text-on-ink transition hover:bg-ink/85">
-            My jobs
-          </a>
+    <div className="relative flex max-h-[600px] w-[600px] flex-col">
+      <Banner signedIn={signedIn} me={signedIn ? me : undefined} onSignOut={() => send({ type: "logout" }).then(() => (setSignedIn(false), setMe(undefined)))} />
+      <main className="relative -mt-7 flex min-h-0 flex-1 flex-col rounded-t-[28px] bg-paper px-5 pb-5 pt-5 shadow-[0_-12px_32px_-16px_rgb(22_27_34/0.3)]">
+        {job === undefined || (job && signedIn === undefined) ? (
+          <p className="shimmer py-6 text-[15px] font-medium text-ink/45">Reading the job</p>
+        ) : job === null ? (
+          <NoJob />
+        ) : !signedIn ? (
+          <SignedOut job={job} />
+        ) : (
+          <Flow job={job} entry={entry} jobKey={key} noExperience={noExperience} />
         )}
-      </header>
-
-      {screen === "job" && <JobScreen onSave={() => setScreen("saved")} onTailor={() => setScreen("working")} />}
-      {screen === "none" && <NoJob />}
-      {screen === "signed-out" && <SignedOut />}
-      {screen === "working" && <Working onDone={() => setScreen("result")} />}
-      {screen === "saved" && <Saved onTailor={() => setScreen("working")} />}
-      {screen === "result" && <Result />}
+      </main>
     </div>
   );
 }
 
-function Logo({ size = "size-11" }: { size?: string }) {
+// the auth pages' look (frontend/app/(auth)/banner.tsx): a manta over open water, the wordmark in dark glass
+function Banner({ signedIn, me, onSignOut }: { signedIn?: boolean; me?: Me; onSignOut: () => void }) {
   return (
-    <span className={`grid ${size} shrink-0 place-items-center rounded-xl bg-white ring-1 ring-ink/10`}>
-      <img src={job.logo} alt="" className="w-1/2" />
+    // no z-index or overflow here: the account menu (z-20) has to land over the paper sheet below
+    <header className="relative h-[116px] shrink-0 bg-accent">
+      <img src={manta} alt="" className="absolute inset-0 size-full object-cover object-[45%_42%]" />
+      <div aria-hidden className="absolute inset-0 bg-linear-to-b from-ink/45 via-ink/5 to-ink/25" />
+      <div className="relative flex items-center justify-between px-4 pt-3.5">
+        <a href={SITE} target="_blank" rel="noreferrer" aria-label="Rayume home" className="glass glass-dark inline-flex h-11 items-center gap-2 rounded-full pl-3.5 pr-4 text-white focus-visible:outline-white">
+          <Mark className="h-5 w-auto" />
+          <span className="font-serif text-[20px] leading-none">Rayume</span>
+        </a>
+        <div className="flex items-center gap-2">
+          <a href={`${SITE}/jobs`} target="_blank" rel="noreferrer" className="glass glass-dark inline-flex h-11 items-center rounded-full px-4 text-[14px] font-medium text-white focus-visible:outline-white">
+            My jobs
+          </a>
+          {me && <Account me={me} onSignOut={onSignOut} />}
+          {/* while the worker says who's signed in: the avatar's place, so My jobs doesn't jump when it lands */}
+          {signedIn !== false && !me && <span aria-hidden className="glass glass-dark size-11 rounded-full" />}
+          {signedIn === false && (
+            <button type="button" onClick={() => tab(`${SITE}/login`)} className="glass glass-dark inline-flex h-11 items-center rounded-full px-4 text-[14px] font-medium text-white focus-visible:outline-white">
+              Sign in
+            </button>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}
+
+const initials = (name: string) =>
+  name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
+
+function Avatar({ me, className }: { me: Me; className: string }) {
+  const [broken, setBroken] = useState(false);
+  return me.picture_url && !broken ? (
+    <img src={me.picture_url} alt="" referrerPolicy="no-referrer" onError={() => setBroken(true)} className={`${className} rounded-full object-cover`} />
+  ) : (
+    <span aria-hidden className={`${className} grid place-items-center rounded-full bg-ink text-xs font-medium text-on-ink`}>
+      {initials(me.name)}
+    </span>
+  );
+}
+
+// who's signed in, as on the site's app bar (frontend/app/resumes/shared.tsx): the picture opens name, email and Sign out
+function Account({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => (e instanceof KeyboardEvent ? e.key === "Escape" : !root.current?.contains(e.target as Node)) && setOpen(false);
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", close);
+    return () => (document.removeEventListener("pointerdown", close), document.removeEventListener("keydown", close));
+  }, [open]);
+
+  return (
+    <div ref={root} className="relative z-20">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={`Your account, ${me.name}`} className="glass glass-dark grid size-11 place-items-center rounded-full p-1 focus-visible:outline-white">
+        <Avatar me={me} className="size-full" />
+      </button>
+      {open && (
+        <div className="absolute right-0 top-full mt-2 w-60 rounded-2xl bg-surface p-1.5 text-ink shadow-[0_16px_40px_-14px_rgb(22_27_34/0.4)] ring-1 ring-ink/10">
+          <div className="flex items-center gap-3 px-2.5 pb-3 pt-2">
+            <Avatar me={me} className="size-9 shrink-0" />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-medium">{me.name}</p>
+              <p className="truncate text-xs text-ink/55">{me.email}</p>
+            </div>
+          </div>
+          <div className="mx-1 mb-1 h-px bg-ink/10" />
+          <button type="button" onClick={onSignOut} className="flex min-h-11 w-full items-center rounded-full px-2.5 text-left text-sm text-ink/80 hover:bg-ink/5 hover:text-ink">
+            Sign out
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Which screen a job is on. A phase older than STALE was cut off (the browser closed mid-call): fall back and say so.
+function Flow({ job, entry, jobKey, noExperience }: { job: Job; entry?: Entry; jobKey: string; noExperience: boolean }) {
+  const working = entry && ["saving", "tailoring", "changing"].includes(entry.phase);
+  const stale = working && Date.now() - (entry.startedAt ?? 0) > STALE;
+  const phase = !entry ? "idle" : stale ? (entry.phase === "changing" ? "ready" : entry.postingId ? "saved" : "idle") : entry.phase;
+  // no experience: no Tailor button, the note says why. Checked on every open, so adding one brings Tailor back.
+  const error = noExperience ? "no_experiences" : stale ? "That was cut off before it finished. Try again." : entry?.error === "no_experiences" ? undefined : entry?.error;
+  const tailor = noExperience ? undefined : () => send({ type: "tailor", key: jobKey, job });
+
+  if (phase === "tailoring") return <Working job={job} step={entry?.step} />;
+  if ((phase === "ready" || phase === "changing") && entry) return <Result job={job} entry={entry} jobKey={jobKey} busy={phase === "changing"} error={error} />;
+  if (phase === "saved") return <Saved job={job} onTailor={tailor} error={error} />;
+  return <JobScreen job={job} saving={phase === "saving"} onSave={() => send({ type: "save", key: jobKey, job })} onTailor={tailor} error={error} />;
+}
+
+function Problem({ error }: { error?: string }) {
+  if (!error || error === "signed_out") return null;
+  return (
+    <p role="alert" className="mt-3 rounded-2xl bg-error/10 px-4 py-2.5 text-sm leading-relaxed text-error-text">
+      {error === "no_experiences" ? (
+        <>
+          Rayume writes from your experience, and there's none yet.{" "}
+          <button type="button" onClick={() => tab(`${SITE}/settings/experience`)} className="rounded-full font-medium underline underline-offset-2">
+            Add your experience
+          </button>
+        </>
+      ) : (
+        error
+      )}
+    </p>
+  );
+}
+
+function Logo({ job, size = "size-11" }: { job: Job; size?: string }) {
+  return (
+    <span className={`grid ${size} shrink-0 place-items-center overflow-hidden rounded-xl bg-white ring-1 ring-ink/10`}>
+      {job.logo ? <img src={job.logo} alt="" className="size-full object-cover" /> : <span className="font-serif text-lg text-ink/60">{job.company.charAt(0)}</span>}
     </span>
   );
 }
 
 // the job in one line, kept on top while Rayume works and on the result
-function JobRow() {
+function JobRow({ job }: { job: Job }) {
   return (
     <div className="flex items-center gap-3">
-      <Logo size="size-9" />
+      <Logo job={job} size="size-9" />
       <div className="min-w-0">
         <p className="truncate text-sm font-medium">{job.title}</p>
         <p className="truncate text-[13px] text-ink/60">{job.company}</p>
@@ -83,23 +217,20 @@ function JobRow() {
 
 // Everything Rayume picked up from the listing, shown before anything is saved: hidden text on the page can't
 // ride along unseen (docs/security/README.md, prompt injection).
-function JobScreen({ onSave, onTailor }: { onSave: () => void; onTailor: () => void }) {
+function JobScreen({ job, saving, onSave, onTailor, error }: { job: Job; saving: boolean; onSave: () => void; onTailor?: () => void; error?: string }) {
   const [open, setOpen] = useState(false);
 
   return (
-    <main className="flex min-h-0 flex-col px-5 pb-5 pt-4">
-      <article className="flex min-h-0 flex-col rounded-[26px] bg-white p-5 shadow-[0_12px_32px_-16px_rgb(22_27_34/0.3)]">
+    <>
+      <article className="flex min-h-0 flex-col rounded-[24px] bg-white p-5 shadow-[0_12px_32px_-16px_rgb(22_27_34/0.3)] ring-1 ring-ink/5">
         <div className="flex items-start gap-3">
-          <Logo />
+          <Logo job={job} />
           <div className="min-w-0">
-            <h1 className="font-serif text-[1.35rem] leading-[1.1] tracking-[-0.02em]">{job.title}</h1>
-            <p className="mt-1 text-sm text-ink/60">
-              {job.company}, {job.place}
-            </p>
+            <h1 className="font-serif text-[1.3rem] leading-[1.12] tracking-[-0.02em]">{job.title}</h1>
+            <p className="mt-1 text-sm text-ink/60">{[job.company, job.place].filter(Boolean).join(", ")}</p>
           </div>
         </div>
-
-        <div className={`relative mt-4 min-h-0 ${open ? "overflow-y-auto [scrollbar-width:thin]" : "max-h-32 overflow-hidden"}`}>
+        <div className={`relative mt-4 min-h-0 ${open ? "max-h-56 overflow-y-auto [scrollbar-width:thin]" : "max-h-28 overflow-hidden"}`}>
           <p className="whitespace-pre-line text-sm leading-relaxed text-ink/75">{job.description}</p>
           {!open && <span aria-hidden className="absolute inset-x-0 bottom-0 h-12 bg-linear-to-t from-white" />}
         </div>
@@ -112,82 +243,76 @@ function JobScreen({ onSave, onTailor }: { onSave: () => void; onTailor: () => v
           </a>
         </div>
       </article>
-
-      <div className="mt-4 grid shrink-0 grid-cols-[auto_1fr] gap-2.5">
-        <button type="button" onClick={onSave} className={secondary}>
-          Save for later
+      <Problem error={error} />
+      <div className={`mt-4 grid shrink-0 gap-2.5 ${onTailor ? "grid-cols-[auto_1fr]" : ""}`}>
+        <button type="button" onClick={onSave} disabled={saving} className={secondary}>
+          {saving ? "Saving" : "Save for later"}
         </button>
-        <button type="button" onClick={onTailor} className={primary}>
-          Tailor my resume
-        </button>
+        {onTailor && (
+          <button type="button" onClick={onTailor} disabled={saving} className={primary}>
+            Tailor my resume
+          </button>
+        )}
       </div>
-    </main>
+    </>
   );
 }
 
 function NoJob() {
   return (
-    <main className="px-5 pb-5 pt-5">
+    <div className="pb-1">
       <h1 className={heading}>Open a job on LinkedIn</h1>
       <p className="mt-2 text-[15px] leading-relaxed text-ink/70">Open the extension on a job listing and Rayume picks up the title, company and description for you.</p>
       <a href="https://www.linkedin.com/jobs/" target="_blank" rel="noreferrer" className={`${primary} mt-5 w-full`}>
         Find jobs on LinkedIn
       </a>
-    </main>
+    </div>
   );
 }
 
-function SignedOut() {
+function SignedOut({ job }: { job: Job }) {
   return (
-    <main className="px-5 pb-5 pt-5">
-      <h1 className={heading}>Sign in to save jobs</h1>
-      <p className="mt-2 text-[15px] leading-relaxed text-ink/70">Save a LinkedIn job in one click, then tailor your resume to it.</p>
+    <div>
+      <JobRow job={job} />
+      <h1 className={`${heading} mt-5`}>Sign in to tailor this job</h1>
+      <p className="mt-2 text-[15px] leading-relaxed text-ink/70">Sign in on Rayume in a tab, then open the extension again. It uses the same session.</p>
       <div className="mt-5 grid gap-2.5">
-        <a href={`${SITE}/login`} target="_blank" rel="noreferrer" className={primary}>
+        <button type="button" onClick={() => tab(`${SITE}/login`)} className={primary}>
           Sign in
-        </a>
-        <a href={`${SITE}/signup`} target="_blank" rel="noreferrer" className={secondary}>
+        </button>
+        <button type="button" onClick={() => tab(`${SITE}/signup`)} className={secondary}>
           Create an account
-        </a>
+        </button>
       </div>
-    </main>
+    </div>
   );
 }
 
-// The resume under frosted glass while a band of light runs down it, and the current step shimmering below, the
-// way a chatbot shows it's thinking. Reduced motion: no band, the step text holds still.
-function Working({ onDone }: { onDone: () => void }) {
-  const [step, setStep] = useState(0);
-
-  useEffect(() => {
-    const t = setInterval(() => setStep((s) => s + 1), reduced() ? 600 : 1300);
-    return () => clearInterval(t);
-  }, []);
-  useEffect(() => {
-    if (step >= steps.length) onDone();
-  }, [step, onDone]);
-
+// The resume under frosted glass while a band of light runs down it, and the worker's real step shimmering below.
+// Reduced motion: no band, the step text holds still.
+function Working({ job, step }: { job: Job; step?: string }) {
   return (
-    <main className="flex flex-col px-5 pb-5 pt-4">
-      <JobRow />
-      <div className={`${sheet} relative mt-4 h-[380px]`}>
+    <div className="flex flex-col">
+      <JobRow job={job} />
+      <div className={`${sheet} relative mt-4 h-[300px]`}>
         <img src={resumePng} alt="" className="w-full scale-[1.02] opacity-50 blur-[5px]" />
         <span aria-hidden className="absolute inset-x-0 top-0 h-1/3 animate-scan bg-linear-to-b from-transparent via-accent/20 to-transparent motion-reduce:hidden" />
       </div>
       <p role="status" className="mt-4 flex items-center gap-2 text-[15px] font-medium">
         <Mark className="h-4 w-auto shrink-0 text-accent-deep" />
         <span key={step} className="shimmer text-ink/45 transition-opacity duration-300 starting:opacity-0">
-          {steps[Math.min(step, steps.length - 1)]}
+          {step ?? "Starting"}
         </span>
       </p>
-    </main>
+      <p className="mt-1.5 text-[13px] text-ink/55">You can close this. Rayume keeps going and has it ready when you come back.</p>
+    </div>
   );
 }
 
-function Saved({ onTailor }: { onTailor: () => void }) {
+function Saved({ job, onTailor, error }: { job: Job; onTailor?: () => void; error?: string }) {
   return (
-    <main className="px-5 pb-5 pt-4">
-      <JobRow />
+    <div>
+      <JobRow job={job} />
       <span className="mt-6 grid size-10 place-items-center rounded-full bg-success/15">
         <svg aria-hidden viewBox="0 0 16 16" className="size-5 text-success">
           <path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
@@ -195,99 +320,112 @@ function Saved({ onTailor }: { onTailor: () => void }) {
       </span>
       <h1 className={`${heading} mt-4`}>Saved to your jobs</h1>
       <p className="mt-2 text-[15px] leading-relaxed text-ink/70">It's in My jobs whenever you want to tailor your resume to it.</p>
-      <div className="mt-5 grid grid-cols-[auto_1fr] gap-2.5">
-        <a href={`${SITE}/jobs`} target="_blank" rel="noreferrer" className={secondary}>
+      <Problem error={error} />
+      <div className={`mt-5 grid gap-2.5 ${onTailor ? "grid-cols-[auto_1fr]" : ""}`}>
+        <button type="button" onClick={() => tab(`${SITE}/jobs`)} className={secondary}>
           Open my jobs
-        </a>
-        <button type="button" onClick={onTailor} className={primary}>
-          Tailor it now
         </button>
+        {onTailor && (
+          <button type="button" onClick={onTailor} className={primary}>
+            Tailor it now
+          </button>
+        )}
       </div>
-    </main>
+    </div>
   );
 }
 
-// The tailored resume: a preview that opens full size, the download, and a chat to ask for changes. Each change
-// redraws the page from blurred to sharp, so it's clear something happened.
-function Result() {
-  const [messages, setMessages] = useState<Message[]>([
-    { from: "rayume", text: `Tailored to ${job.title} at ${job.company}. Kotlin moved to the top of your skills, and two bullets now lead with mobile work.` },
-  ]);
+// The tailored resume: page 1 of the real PDF, Preview (a new tab: a popup can't grow past ~800x600, a tab gets the
+// browser's PDF viewer), the download, and a chat that asks the API for changes.
+function Result({ job, entry, jobKey, busy, error }: { job: Job; entry: Entry; jobKey: string; busy: boolean; error?: string }) {
   const [draft, setDraft] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [version, setVersion] = useState(0);
-  const [preview, setPreview] = useState(false);
-  const end = useRef<HTMLDivElement>(null);
+  const [url, setUrl] = useState<string | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const last = useRef<HTMLDivElement>(null);
+  // a signed URL lasts 5 minutes: ask for one per version, and a fresh one for each click
+  const fresh = () => send<string | null>({ type: "pdf", key: jobKey });
 
-  // braces: scrollIntoView returns a Promise in newer Chrome, and an effect may only return its clean-up
   useEffect(() => {
-    end.current?.scrollIntoView({ behavior: reduced() ? "auto" : "smooth", block: "end" });
-  }, [messages, busy]);
+    if (!busy) fresh().then(setUrl);
+  }, [entry.version, busy]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const send = (e: FormEvent) => {
+  // Only the chat scrolls (scrollIntoView would move the whole popup too): to the newest message's top, so a long list
+  // of changes is read from its first line, or to the end while Rayume is working.
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const top = busy || !last.current ? el.scrollHeight : last.current.offsetTop - 8; // the box is relative, so this is the message's place in it
+    el.scrollTo({ top, behavior: reduced() ? "auto" : "smooth" });
+  }, [entry.messages.length, busy]);
+
+  const submit = (e: FormEvent) => {
     e.preventDefault();
-    const text = draft.trim();
-    if (!text || busy) return;
-    setMessages((m) => [...m, { from: "you", text }]);
+    const message = draft.trim();
+    if (!message || busy) return;
+    send({ type: "change", key: jobKey, message });
     setDraft("");
-    setBusy(true);
-    setTimeout(() => {
-      setMessages((m) => [...m, { from: "rayume", text: replies[m.length % replies.length] }]);
-      setVersion((v) => v + 1);
-      setBusy(false);
-    }, 1800);
+  };
+  const preview = async () => {
+    const u = await fresh();
+    if (u) tab(u);
+  };
+  const download = async () => {
+    const u = await fresh();
+    if (!u) return;
+    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(await (await fetch(u)).blob()), download: `Resume - ${job.company}.pdf` });
+    a.click();
+    URL.revokeObjectURL(a.href);
   };
 
   return (
-    <main className="flex h-[548px] flex-col px-5 pb-4 pt-4">
+    <div className="flex h-[452px] flex-col">
       <div className="flex shrink-0 gap-4">
-        <button type="button" onClick={() => setPreview(true)} aria-label="Preview the resume" className={`${sheet} group relative h-[168px] w-[130px] shrink-0 cursor-zoom-in`}>
-          <img key={version} src={resumePng} alt="" className={`w-full transition-[filter,opacity] duration-700 starting:opacity-50 starting:blur-[5px] ${busy ? "opacity-50 blur-[3px]" : ""}`} />
+        <button type="button" onClick={preview} aria-label="Open the resume in a new tab" className={`${sheet} group relative h-[150px] w-[116px] shrink-0 cursor-zoom-in`}>
+          <Thumb url={url} busy={busy} />
           <span className="absolute inset-x-2 bottom-2 rounded-full bg-ink/80 py-1 text-xs font-medium text-on-ink opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100">
             Preview
           </span>
         </button>
-        <div className="flex min-w-0 flex-1 flex-col">
-          <JobRow />
-          <div className="mt-auto grid gap-2">
-            <a href={resumePdf} download={`Resume - ${job.company}.pdf`} className={`${primary} py-2.5`}>
+        <div className="flex min-w-0 flex-1 flex-col py-1">
+          <JobRow job={job} />
+          <div className="mt-auto flex gap-2">
+            <button type="button" onClick={download} disabled={busy} className={`${primary} flex-1`}>
               Download PDF
-            </a>
-            <button type="button" onClick={() => setPreview(true)} className={`${secondary} py-2.5`}>
-              Preview
+            </button>
+            <button type="button" onClick={() => tab(`${SITE}/resumes/${entry.resumeId}`)} disabled={busy} className={secondary}>
+              Open in editor
             </button>
           </div>
+          <button type="button" onClick={() => send({ type: "regenerate", key: jobKey })} disabled={busy} className="mt-2 self-start rounded-full px-1 text-[13px] font-medium text-accent-text hover:underline disabled:opacity-60">
+            Tailor again from my Master Resume
+          </button>
         </div>
       </div>
 
-      <div className="mt-4 min-h-0 flex-1 overflow-y-auto border-t border-ink/10 pt-4 [scrollbar-width:thin]" aria-live="polite">
+      <div ref={box} className="relative mt-4 min-h-0 flex-1 overflow-y-auto border-t border-ink/10 pt-4 [scrollbar-width:thin]" aria-live="polite">
         <div className="grid gap-3">
-          {messages.map((m, i) =>
-            m.from === "you" ? (
-              <p key={i} className="ml-auto max-w-[85%] rounded-[20px] rounded-br-md bg-ink px-4 py-2.5 text-sm text-on-ink">
+          {entry.messages.map((m, i) => (
+            <div key={i} ref={i === entry.messages.length - 1 ? last : undefined} className="scroll-mt-1">
+              <Bubble from={m.from} changes={m.changes}>
                 {m.text}
-              </p>
-            ) : (
-              <p key={i} className="flex max-w-[92%] gap-2 text-sm leading-relaxed text-ink/80">
-                <Mark className="mt-1 h-3.5 w-auto shrink-0 text-accent-deep" />
-                {m.text}
-              </p>
-            ),
-          )}
+              </Bubble>
+            </div>
+          ))}
           {busy && (
             <p className="flex items-center gap-2 text-sm font-medium">
               <Mark className="h-3.5 w-auto shrink-0 text-accent-deep" />
-              <span className="shimmer text-ink/45">Updating your resume</span>
+              <span className="shimmer text-ink/45">{entry.step ?? "Updating your resume"}</span>
             </p>
           )}
-          <div ref={end} />
         </div>
       </div>
+      <Problem error={error} />
 
-      <form onSubmit={send} className="mt-3 flex shrink-0 items-center gap-2 rounded-full bg-surface p-1.5 pl-4 ring-1 ring-ink/10 transition focus-within:ring-2 focus-within:ring-accent-text">
+      <form onSubmit={submit} className="mt-3 flex shrink-0 items-center gap-2 rounded-full bg-surface p-1.5 pl-4 ring-1 ring-ink/10 transition focus-within:ring-2 focus-within:ring-accent-text">
         <input
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
+          maxLength={500}
           placeholder="Ask for a change"
           aria-label="Ask for a change"
           className="min-w-0 flex-1 bg-transparent text-[15px] placeholder:text-ink/40 focus:outline-none"
@@ -298,38 +436,43 @@ function Result() {
           </svg>
         </button>
       </form>
-
-      {preview && <Preview onClose={() => setPreview(false)} />}
-    </main>
+    </div>
   );
 }
 
-// the page at full width over the popup; Escape or Close returns to the chat
-function Preview({ onClose }: { onClose: () => void }) {
-  const close = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    close.current?.focus();
-    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    addEventListener("keydown", key);
-    return () => removeEventListener("keydown", key);
-  }, [onClose]);
+function Bubble({ from, changes, children }: { from: "you" | "rayume"; changes?: Change[]; children: ReactNode }) {
+  return from === "you" ? (
+    <p className="ml-auto max-w-[85%] rounded-[20px] rounded-br-md bg-ink px-4 py-2.5 text-sm text-on-ink">{children}</p>
+  ) : (
+    <div className="flex gap-2 text-sm leading-relaxed text-ink/80">
+      <Mark className="mt-1 h-3.5 w-auto shrink-0 text-accent-deep" />
+      <div className="min-w-0 flex-1">
+        <p>{children}</p>
+        {!!changes?.length && <Changes changes={changes} />}
+      </div>
+    </div>
+  );
+}
 
+// What the rewrite changed, like a GitHub diff: per entry, each old bullet in red right before the one that replaced
+// it in green. The − and + (and the screen reader's words) say it too, so colour is never the only cue.
+function Changes({ changes }: { changes: Change[] }) {
   return (
-    <div role="dialog" aria-modal aria-label="Resume preview" className="absolute inset-0 z-10 flex flex-col bg-paper transition-opacity duration-200 starting:opacity-0">
-      <div className="flex shrink-0 items-center justify-between px-5 py-3">
-        <span className="text-sm font-medium">Resume for {job.company}</span>
-        <div className="flex gap-2">
-          <a href={resumePdf} download={`Resume - ${job.company}.pdf`} className="rounded-full bg-accent-deep px-3.5 py-1.5 text-[13px] font-medium text-white transition hover:bg-[color-mix(in_oklab,var(--color-accent)_45%,var(--color-accent-deep))]">
-            Download
-          </a>
-          <button ref={close} type="button" onClick={onClose} className="rounded-full px-3.5 py-1.5 text-[13px] font-medium text-ink/80 ring-1 ring-ink/10 transition hover:text-ink hover:ring-ink/25">
-            Close
-          </button>
-        </div>
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 [scrollbar-width:thin]">
-        <img src={resumePng} alt={`Your resume tailored to ${job.title} at ${job.company}`} className={`${sheet} w-full`} />
-      </div>
+    <div className="mt-2.5 overflow-hidden rounded-xl bg-surface text-[13px] leading-snug ring-1 ring-ink/10">
+      {changes.map((c, i) => (
+        <section key={i} className={i ? "border-t border-ink/10" : ""}>
+          <h3 className="bg-mist/60 px-3 py-1.5 text-xs font-medium text-ink/65">{c.title}</h3>
+          <ul>
+            {c.lines.map((l, j) => (
+              <li key={j} className={`flex gap-2 px-3 py-1.5 ${l.kind === "removed" ? "bg-error/8 text-error-text" : "bg-success/8 text-success-text"}`}>
+                <span aria-hidden className="w-2 shrink-0 font-medium">{l.kind === "removed" ? "−" : "+"}</span>
+                <span className="sr-only">{l.kind === "removed" ? "Removed:" : "Added:"}</span>
+                <span>{l.text}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
     </div>
   );
 }

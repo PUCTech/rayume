@@ -1,0 +1,55 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// the API as renderPdf sees it: every call goes through auth.ts's authed, mocked here
+const calls: string[] = [];
+let status = "queued";
+vi.mock("./auth", () => ({
+  ApiError: class ApiError extends Error {
+    constructor(readonly status: number, readonly detail?: unknown) {
+      super(String(detail));
+    }
+  },
+  authed: async (method: string, path: string) => {
+    calls.push(`${method} ${path}`);
+    return { status, url: status === "ok" ? "https://api.test/files/t" : null, error: null };
+  },
+}));
+const { renderPdf, RENDER_TIMEOUT } = await import("./api");
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  calls.length = 0;
+  status = "queued";
+  vi.stubGlobal("fetch", async () => new Response("%PDF"));
+  vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:pdf" }));
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe("renderPdf", () => {
+  it("shares one poll between callers asking for the same version", async () => {
+    const a = renderPdf("r1", 1);
+    const b = renderPdf("r1", 1);
+    await vi.advanceTimersByTimeAsync(800);
+    status = "ok";
+    await vi.advanceTimersByTimeAsync(1200);
+    await expect(Promise.all([a, b])).resolves.toEqual(["blob:pdf", "blob:pdf"]);
+    expect(calls.filter((c) => c.startsWith("POST"))).toHaveLength(1);
+  });
+
+  it("gives up on a render nothing picks up, and stops polling", async () => {
+    const pdf = renderPdf("r2", 1);
+    const failed = expect(pdf).rejects.toMatchObject({ status: 504, detail: "render_timeout" });
+    await vi.advanceTimersByTimeAsync(RENDER_TIMEOUT + 5_000);
+    await failed;
+    const made = calls.length;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(calls.length).toBe(made); // no loop left behind
+    // and a later ask starts a fresh poll instead of joining the dead one
+    renderPdf("r2", 1).catch(() => {});
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls.length).toBe(made + 1);
+  });
+});

@@ -6,7 +6,7 @@ import httpx
 import pytest
 from sqlalchemy import delete, func, select
 
-from backend import job_keywords
+from backend import ai, job_keywords
 from backend.config import settings
 from backend.models import JobPosting, Log
 from backend.routers import job_postings
@@ -23,7 +23,7 @@ def generate(monkeypatch):
     call = client_factory.return_value.__enter__.return_value.models.generate_content
     call.return_value.text = '["Python"]'
     call.return_value.usage_metadata.total_token_count = 17
-    monkeypatch.setattr(job_keywords.genai, "Client", client_factory)
+    monkeypatch.setattr(ai.genai, "Client", client_factory)
     return call
 
 

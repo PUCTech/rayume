@@ -5,7 +5,7 @@ from typing import Annotated, Literal, TypedDict
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, EmailStr, field_validator, model_validator, with_config
 
-from .models import ExperienceType, RenderKind, RenderStatus
+from .models import ChatRole, ExperienceType, RenderKind, RenderStatus
 
 # "2024-03"
 YearMonth = Annotated[str, Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")]
@@ -60,6 +60,14 @@ class ExperienceUpdate(TypedDict, total=False):
     type: ExperienceType
     raw_text: RawText
     data: ExperienceData
+
+
+class ExperienceImport(BaseModel):
+    """POST /experiences/import: the text of the user's CV (the browser reads a PDF to text; files never reach the API)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    text: str = Field(min_length=1, max_length=20000)
 
 
 class ExperienceOut(BaseModel):
@@ -128,6 +136,14 @@ class ResumeRegenerate(BaseModel):
     experience_ids: ExperienceIds | None = None
 
 
+class ResumeChange(BaseModel):
+    """POST /resumes/{public_id}/changes: a change in the user's words."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    message: str = Field(min_length=1, max_length=500)
+
+
 class ResumeRename(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -160,9 +176,22 @@ class ResumeOut(ResumeListItem):
     content: ResumeContent
 
 
+class ResumeChangeOut(ResumeOut):
+    reply: str  # the model's one line for the chat
+
+
 class VersionSummary(BaseModel):
     version: int
     template: str
+    created_at: datetime
+
+
+class ChatMessageOut(BaseModel):
+    """GET /chat: one message. version is the resume version it was about (null in the general chat)."""
+
+    role: ChatRole
+    text: str
+    version: int | None
     created_at: datetime
 
 
@@ -377,3 +406,10 @@ class JobPostingUpdate(TypedDict, total=False):
     description: Annotated[str, Field(min_length=1, max_length=20000)]
     applied_on: date | None
     sent_resume: SentResumeRef | None
+
+
+class ExperienceImportOut(BaseModel):
+    """What an import saved: the new entries in order, and which empty profile fields it filled."""
+
+    experiences: list[ExperienceOut]
+    profile: list[str]

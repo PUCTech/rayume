@@ -50,17 +50,34 @@ export async function api<T>(path: string, init: { method?: string; body?: objec
 // A resume version's PDF, as a blob URL: queues the render (or finds it done) and polls until it's typeset.
 // The signed URL lives five minutes, so the file is fetched at once and kept as a blob.
 export async function renderPdf(id: string, version?: number, signal?: AbortSignal): Promise<string> {
-  const q = version ? `?version=${version}` : "";
-  let r = await api<Render>(`/resumes/${id}/renders/pdf${q}`, { method: "POST" });
-  for (let wait = 800; r.status === "queued" || r.status === "running"; wait = Math.min(wait * 1.5, 3000)) {
-    await new Promise((ok) => setTimeout(ok, wait));
-    if (signal?.aborted) throw new DOMException("aborted", "AbortError");
-    r = await api<Render>(`/resumes/${id}/renders/pdf${q}`);
-  }
-  if (r.status !== "ok" || !r.url) throw new ApiError(500, r.error ?? "render_failed");
-  const res = await fetch(r.url, { signal });
+  const url = await renderUrl(`/resumes/${id}/renders/pdf${version ? `?version=${version}` : ""}`);
+  if (signal?.aborted) throw new DOMException("aborted", "AbortError");
+  const res = await fetch(url, { signal });
   if (!res.ok) throw new ApiError(res.status);
   return URL.createObjectURL(await res.blob());
+}
+
+// One poll per render, shared by every caller (the editor asks again after each save), given up after 90 s: a render
+// nothing compiles (no dispatcher or worker running) would otherwise be polled forever, once per save.
+const polls = new Map<string, Promise<string>>();
+export const RENDER_TIMEOUT = 90_000;
+function renderUrl(path: string): Promise<string> {
+  let poll = polls.get(path);
+  if (!poll) {
+    poll = (async () => {
+      const until = Date.now() + RENDER_TIMEOUT;
+      let r = await api<Render>(path, { method: "POST" });
+      for (let wait = 800; r.status === "queued" || r.status === "running"; wait = Math.min(wait * 1.5, 3000)) {
+        if (Date.now() + wait > until) throw new ApiError(504, "render_timeout");
+        await new Promise((ok) => setTimeout(ok, wait));
+        r = await api<Render>(path);
+      }
+      if (r.status !== "ok" || !r.url) throw new ApiError(500, r.error ?? "render_failed");
+      return r.url;
+    })().finally(() => polls.delete(path));
+    polls.set(path, poll);
+  }
+  return poll;
 }
 
 // The page as written, typeset now by the compile sandbox (POST /renders/live), as a blob URL: the editor's live
@@ -82,5 +99,7 @@ export const say = (e: unknown) =>
             ? "This changed in another tab. Reload to see it."
             : e.status === 422
               ? "Something here is too long or missing."
-              : "Something went wrong. Try again."
+              : e.detail === "render_timeout"
+                ? "The PDF is taking longer than usual. Try again in a minute."
+                : "Something went wrong. Try again."
     : "Something went wrong. Try again.";

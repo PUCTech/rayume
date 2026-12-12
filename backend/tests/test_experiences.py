@@ -5,7 +5,7 @@ import httpx
 import pytest
 from sqlalchemy import func, select
 
-from backend import experience_refine
+from backend import ai, experience_refine
 from backend.config import settings
 from backend.models import Experience, ExperienceType, Log
 from backend.routers import experiences
@@ -27,7 +27,7 @@ def generate(monkeypatch):
     call = client_factory.return_value.__enter__.return_value.models.generate_content
     call.return_value.text = json.dumps(DATA)
     call.return_value.usage_metadata.total_token_count = 42
-    monkeypatch.setattr(experience_refine.genai, "Client", client_factory)
+    monkeypatch.setattr(ai.genai, "Client", client_factory)
     return call
 
 
