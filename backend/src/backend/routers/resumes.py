@@ -179,8 +179,9 @@ def delete_resume(public_id: str, user: CurrentUser, db: DbSession):
 @router.get("/{public_id}/versions", summary="List versions", response_model=list[VersionSummary],
             responses={**AUTH, **NOT_FOUND})
 def list_versions(public_id: str, user: CurrentUser, db: DbSession):
-    """Every version, newest first, without `content`."""
-    rows = db.execute(select(Resume.version, Template.slug.label("template"), Resume.created_at)
+    """Every version, newest first, without `content`. A version POST /changes made has its `message` and `reply`."""
+    rows = db.execute(select(Resume.version, Template.slug.label("template"), Resume.created_at,
+                             Resume.change_message.label("message"), Resume.change_reply.label("reply"))
                       .join(Template, Template.id == Resume.template_id)
                       .where(Resume.user_id == user.id, Resume.public_id == public_id)
                       .order_by(Resume.version.desc())).all()
@@ -253,5 +254,5 @@ def change_resume(public_id: str, body: ResumeChange, user: CurrentUser, db: DbS
     experiences = pick_experiences(db, user, None)
     check_ai_quota(user, db)
     content, audit, reply = tailor(db, user, experiences, current.job_posting, (current.content, body.message))
-    return ResumeChangeOut(**save_version(db, user, next_version(current, content=content), audit).model_dump(),
-                           reply=reply)
+    version = next_version(current, content=content, change_message=body.message, change_reply=reply)
+    return ResumeChangeOut(**save_version(db, user, version, audit).model_dump(), reply=reply)

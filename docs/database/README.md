@@ -94,6 +94,8 @@ erDiagram
     uuid job_posting_id FK
     text title
     jsonb content
+    text change_message
+    text change_reply
     timestamptz created_at
     timestamptz updated_at
   }
@@ -234,6 +236,7 @@ A generated resume. **Each row is one version**; old versions are kept.
 - `content` and `template_id` are never updated after insert. `title` is the one exception: renaming updates it on every row of that `public_id`, which is what `updated_at` tracks.
 - `template_id` is per version, so the old version still renders as it was after a template switch. Rendering an existing `content` with another template doesn't need a new AI call.
 - `job_posting_id` is the job it's tailored to; null for a generic resume. `on delete set null`, so deleting a posting doesn't delete resumes.
+- `change_message` and `change_reply` are set only on a version `POST /resumes/{id}/changes` made: what the user asked for in words and the model's one-line reply. In version order they are the resume's chat history, which the extension writes and the site's editor shows. Null on every other version; never copied to the next one.
 - No `pdf_url`: compiled files live in `resume_renders`.
 
 ### resume_renders

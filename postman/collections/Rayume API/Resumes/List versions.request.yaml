@@ -1,5 +1,5 @@
 $kind: http-request
-description: Every version of the resume, newest first, as `{version, template, created_at}` (no `content`). 404.
+description: Every version of the resume, newest first, as `{version, template, created_at, message, reply}` (no `content`; `message` and `reply` only on a version Change resume made). 404.
 url: "{{baseUrl}}/resumes/{{newResumePublicId}}/versions"
 method: GET
 scripts:
@@ -8,5 +8,5 @@ scripts:
       pm.test('status 200', () => pm.response.to.have.status(200));
       const history = pm.response.json();
       pm.test('newest first', () => pm.expect(history.map(v => v.version)).to.eql(history.map(v => v.version).sort((a, b) => b - a)));
-      pm.test('summaries only', () => history.forEach(v => pm.expect(v).to.have.all.keys('version', 'template', 'created_at')));
+      pm.test('summaries only', () => history.forEach(v => pm.expect(v).to.have.all.keys('version', 'template', 'created_at', 'message', 'reply')));
 order: 6000

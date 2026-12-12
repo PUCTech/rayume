@@ -402,6 +402,13 @@ def test_change_applies_a_request_as_a_new_version(client, db, world, generate):
     assert "reply" in sent["config"].response_json_schema["required"]
     [audit] = logs(db, alice, "ai.call")
     assert audit.data["success"] is True and message not in json.dumps(audit.data)
+    # the chat's history: the version it made keeps the request and the (cleaned) reply; others have none
+    versions = client.get(f"/resumes/{resume.public_id}/versions", headers=auth(alice)).json()
+    assert versions[0] == versions[0] | {"version": 2, "message": message, "reply": body["reply"]}
+    assert versions[1]["message"] is None and versions[1]["reply"] is None
+    # a later version made another way doesn't carry the request along
+    assert client.post(f"/resumes/{resume.public_id}/versions/1/restore", headers=auth(alice)).status_code == 201
+    assert client.get(f"/resumes/{resume.public_id}/versions", headers=auth(alice)).json()[0]["message"] is None
 
 
 def test_change_errors(client, db, world, generate):

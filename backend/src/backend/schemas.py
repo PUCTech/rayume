@@ -184,6 +184,8 @@ class VersionSummary(BaseModel):
     version: int
     template: str
     created_at: datetime
+    message: str | None = None  # a change asked for in words (POST /changes), and the model's reply to it
+    reply: str | None = None
 
 
 class TemplateOut(BaseModel):

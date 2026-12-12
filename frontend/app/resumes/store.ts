@@ -125,6 +125,12 @@ export async function saveVersion(id: string, base: number, body: { content?: Re
   if (list) resumes.set([r, ...list.filter((x) => x.public_id !== id)]);
   return r;
 }
+// the changes asked for in words (the extension's chat, POST /changes) and Rayume's replies, oldest first
+export async function chatHistory(id: string): Promise<History> {
+  const versions = await api<{ message: string | null; reply: string | null }[]>(`/resumes/${id}/versions`);
+  return versions.toReversed().flatMap((v) => (v.message && v.reply ? [{ from: "you" as const, text: v.message }, { from: "rayume" as const, text: v.reply }] : []));
+}
+export type History = { from: "you" | "rayume"; text: string }[];
 export async function regenerate(id: string) {
   const r = await api<Resume>(`/resumes/${id}/regenerate`, { method: "POST", body: {} });
   resumes.reload();

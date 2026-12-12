@@ -150,6 +150,9 @@ class Resume(Timestamps, Base):
     )
     title: Mapped[str]
     content: Mapped[dict] = mapped_column(JSONB)
+    # on a version POST /changes made: what the user asked and the model's one-line reply, the chat's history
+    change_message: Mapped[str | None]
+    change_reply: Mapped[str | None]
     template: Mapped[Template] = relationship()
     # foreign_keys: job_postings.sent_resume_id is a second path between the two tables
     job_posting: Mapped[JobPosting | None] = relationship(foreign_keys=[job_posting_id])
