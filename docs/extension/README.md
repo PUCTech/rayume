@@ -101,7 +101,8 @@ The popup closes on every click outside it, and a Gemini call takes 10 to 30 sec
 
 [`.github/workflows/extension.yml`](../../.github/workflows/extension.yml):
 
-- **PRs** touching `extension/` (or the `frontend/` files it imports) run `npm ci` and `npm run build`. Not a required check.
+- **PRs** touching `extension/` (or the `frontend/` files it imports) run `npm ci`, `npm run build` and `npm test`. Not a required check.
+- **Tests** (`npm test`, [`src/capture.test.ts`](../../extension/src/capture.test.ts)): Vitest in a headless Chromium (Playwright), because `capture()` reads layout that jsdom doesn't have. Made-up pages in LinkedIn's shapes (the 2026 UI on a job page and in search results, "Sobre a vaga", the older class names) check the title, company, place, logo, clean URL and description; others check that hidden payloads (opacity, `display`, `visibility`, tiny type, 1 px boxes, off screen, `aria-hidden`, zero-width characters) never reach the description, the 20,000-character cap, and No job. When LinkedIn changes its markup, add its new shape there first. Locally: `npx playwright install chromium` once.
 - **Release:** a GitHub Release, not a package, since people install it and no code pulls it. Bump `version` in `public/manifest.json`, merge, then push a tag `extension-v<version>`. The job fails if the tag and the manifest disagree, otherwise it builds and attaches `rayume-extension-<version>.zip` (with `manifest.json` at its root) and install steps. Only that job can write to the repo.
 - Testers install the zip with **Load unpacked** in `chrome://extensions`. Real users will need the Chrome Web Store (same zip, Google's review, a one-time developer fee).
 
