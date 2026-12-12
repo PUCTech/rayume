@@ -1,11 +1,10 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import Link from "next/link";
 import { ApiError, say } from "@/lib/api";
 import type { User } from "@/lib/auth";
 import { FieldError, input } from "../../(auth)/form";
-import { primary, serif } from "../../resumes/shared";
+import { PageHeader, primary } from "../../resumes/shared";
 import { updateMe, useMe } from "../../resumes/store";
 
 // the form's fields, as text: null comes in as ""
@@ -32,16 +31,7 @@ export function Profile() {
   const me = useMe();
   return (
     <div className="min-h-dvh bg-paper text-ink">
-      <header className="sticky top-0 z-30 border-b border-ink/10 bg-paper/95">
-        <div className="mx-auto flex h-16 max-w-2xl items-center gap-3 px-4 sm:px-6">
-          <Link href="/resumes" aria-label="Back to your resumes" className="grid size-9 shrink-0 place-items-center rounded-full text-ink/60 transition hover:bg-ink/5 hover:text-ink pointer-coarse:size-11">
-            <svg aria-hidden viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M12 5 7 10l5 5" />
-            </svg>
-          </Link>
-          <h1 className={`${serif} truncate text-xl leading-tight tracking-[-0.01em]`}>Personal information</h1>
-        </div>
-      </header>
+      <PageHeader title="Personal information" className="max-w-2xl" />
       <main className="mx-auto max-w-2xl px-4 pb-24 pt-8 sm:px-6">{me && <Form me={asForm(me)} />}</main>
     </div>
   );

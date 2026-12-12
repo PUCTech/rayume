@@ -55,7 +55,7 @@ export function Template() {
           })}
         </div>
       </fieldset>
-      <Actions back="/onboarding/cv">
+      <Actions back="/onboarding/about">
         <button type="button" onClick={next} className={button}>
           Continue
         </button>

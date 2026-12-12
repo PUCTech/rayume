@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Home } from "./home";
+import { AppShell } from "./shared";
 
 export const metadata: Metadata = {
   title: "Your resumes · Rayume",
@@ -8,5 +9,9 @@ export const metadata: Metadata = {
 };
 
 export default function Resumes() {
-  return <Home />;
+  return (
+    <AppShell>
+      <Home />
+    </AppShell>
+  );
 }

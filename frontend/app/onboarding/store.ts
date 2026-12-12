@@ -1,6 +1,6 @@
 
-// What onboarding keeps between its steps, in this tab only. The CV's text goes to the API only on the last step.
-// imported: the CV text already imported, so coming back to Refine doesn't import it twice.
+// What onboarding keeps between its steps, in this tab only. The CV's text goes to the API when it leaves the CV step.
+// imported: the CV text already imported, so going back over the CV step or into Refine doesn't import it twice.
 // resume: the one Refine made, reused while the template is the same.
 export type Onboarding = { cv: string; template: string; imported: string; resume: { id: string; version: number; template: string } | null };
 
@@ -33,8 +33,8 @@ export function saveOnboarding(changes: Partial<Onboarding>) {
 }
 
 export const steps = [
-  { path: "/onboarding/about", label: "About you" },
   { path: "/onboarding/cv", label: "Your CV" },
+  { path: "/onboarding/about", label: "About you" },
   { path: "/onboarding/template", label: "Template" },
   { path: "/onboarding/refine", label: "Your resume" },
 ] as const;

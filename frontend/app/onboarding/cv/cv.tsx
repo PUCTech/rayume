@@ -1,10 +1,13 @@
 "use client";
 
 import { useState, type ChangeEvent, type DragEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FileUp } from "lucide-react";
+import { importCv } from "@/lib/experiences";
 import { FieldError, input } from "../../(auth)/form";
 import { serif } from "../../resumes/shared";
+import { explain } from "../refine/refine";
 import { Actions, heading, next as button } from "../shell";
 import { readOnboarding, saveOnboarding } from "../store";
 
@@ -34,7 +37,9 @@ async function pdfText(file: File) {
   return text.slice(0, MAX_CHARS);
 }
 
-// Your current CV, as a PDF or pasted, for Rayume to start from. Optional: Skip starts from a blank resume.
+// The first step: your current CV, as a PDF or pasted. Continue imports it (POST /experiences/import), which also
+// fills the profile's empty fields, so the About step after it opens with them for the user to check.
+// No CV: Start from scratch goes on to About with nothing imported.
 export function Cv() {
   const router = useRouter();
   const [text, setText] = useState(() => readOnboarding().cv);
@@ -42,6 +47,7 @@ export function Cv() {
   const [reading, setReading] = useState(false);
   const [over, setOver] = useState(false);
   const [error, setError] = useState("");
+  const [importing, setImporting] = useState(false);
 
   const take = async (f: File | undefined) => {
     if (!f) return;
@@ -60,15 +66,32 @@ export function Cv() {
     setOver(false);
     take(e.dataTransfer.files[0]);
   };
-  const next = () => {
-    saveOnboarding({ cv: text.trim() });
-    router.push("/onboarding/template");
+  const next = async () => {
+    const cv = text.trim();
+    saveOnboarding({ cv });
+    // imported already (back from a later step, or found empty below): never twice, it would duplicate the entries
+    if (readOnboarding().imported !== cv) {
+      setImporting(true);
+      setError("");
+      try {
+        const { experiences } = await importCv(cv);
+        saveOnboarding({ imported: cv });
+        if (!experiences.length) {
+          setImporting(false);
+          return setError("Rayume found no jobs, projects or schools in that. Add more, or continue and fill them in later.");
+        }
+      } catch (e) {
+        setImporting(false);
+        return setError(explain(e));
+      }
+    }
+    router.push("/onboarding/about");
   };
 
   return (
     <div className="flex flex-1 flex-col">
       <h1 className={`${serif} ${heading}`}>Bring your current CV</h1>
-      <p className="mt-3 text-ink/65">Rayume starts from what you already have.</p>
+      <p className="mt-3 text-ink/65">Rayume starts from what you already have. No CV yet? Start from scratch.</p>
 
       <label
         onDragOver={(e) => {
@@ -77,12 +100,12 @@ export function Cv() {
         }}
         onDragLeave={() => setOver(false)}
         onDrop={drop}
-        className={`mt-7 flex cursor-pointer flex-col items-center gap-2 rounded-[26px] border-2 border-dashed px-6 py-8 text-center transition ${over ? "border-accent bg-accent/10" : "border-ink/15 hover:border-ink/30"} has-focus-visible:outline-2 has-focus-visible:outline-offset-3 has-focus-visible:outline-accent-text`}
+        className={`mt-7 flex cursor-pointer flex-col items-center gap-2 rounded-[26px] border-2 border-dashed px-6 py-6 text-center lg:py-8 transition ${over ? "border-accent bg-accent/10" : "border-ink/15 hover:border-ink/30"} has-focus-visible:outline-2 has-focus-visible:outline-offset-3 has-focus-visible:outline-accent-text`}
       >
         <FileUp aria-hidden className="size-7 text-accent-text" />
         <span className="text-[15px] font-medium">{reading ? "Reading your CV…" : file ? `Read ${file}` : "Drop a PDF or choose one"}</span>
         <span className="text-xs text-ink/55">{file ? "Drop or choose another to replace it" : "Up to 5 MB, read on this device"}</span>
-        <input type="file" accept="application/pdf,.pdf" className="sr-only" disabled={reading} onChange={(e: ChangeEvent<HTMLInputElement>) => take(e.target.files?.[0])} />
+        <input type="file" accept="application/pdf,.pdf" className="sr-only" disabled={reading || importing} onChange={(e: ChangeEvent<HTMLInputElement>) => take(e.target.files?.[0])} />
       </label>
       {error && <FieldError id="cv-error">{error}</FieldError>}
 
@@ -92,16 +115,27 @@ export function Cv() {
           value={text}
           maxLength={MAX_CHARS}
           onChange={(e) => setText(e.target.value)}
-          rows={7}
+          readOnly={importing}
+          rows={5}
           placeholder="Paste your CV, or a few lines about your jobs, projects and school"
           className={`${input} resize-y font-normal`}
         />
       </label>
 
-      <Actions back="/onboarding/about" skip={text.trim() ? undefined : "/onboarding/template"}>
-        <button type="button" onClick={next} disabled={reading || !text.trim()} className={`${button} disabled:opacity-50`}>
-          Continue
-        </button>
+      <p role="status" className="mt-3 text-sm text-ink/65">
+        {importing && "Reading your CV. This takes about half a minute."}
+      </p>
+
+      <Actions>
+        {text.trim() ? (
+          <button type="button" onClick={next} disabled={reading || importing} className={`${button} disabled:opacity-70`}>
+            {importing ? "Reading…" : "Continue"}
+          </button>
+        ) : (
+          <Link href="/onboarding/about" className={button}>
+            Start from scratch
+          </Link>
+        )}
       </Actions>
     </div>
   );

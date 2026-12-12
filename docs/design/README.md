@@ -356,7 +356,16 @@ stateDiagram-v2
 
 The hysteresis (32 px down, 120 px up) is deliberate: small trackpad flicks never toggle it.
 
-Signed in, the user's photo (`picture_url`, or their initials) replaces "Sign in" and "Start free" and opens `/resumes`; the mobile menu drops "Sign in". The app bar's account menu uses the same photo (`app/user-photo.tsx`).
+Signed in, the user's photo (`picture_url`, or their initials) replaces "Sign in" and "Start free" and opens `/resumes`; the mobile menu drops "Sign in". The app sidebar's account uses the same photo (`app/user-photo.tsx`).
+
+### App shell (`resumes/shared.tsx`)
+
+The signed-in pages (`/resumes`, `/jobs`, `/settings/experience`, `/settings/profile`) share `AppShell`, set by their layouts. The editor and `/resumes/new` keep their own bars.
+
+- **Sidebar:** the brand, Resumes and Jobs, then Experience and Personal information under "Your profile" (what every resume is built from), and the account at the bottom: photo, name and email, opening Help and legal and Sign out. Flat paper with a `border-ink/10` edge, no glass. Items are pills; the current one is an ink pill with `aria-current="page"`.
+- **Desktop (`lg` and up):** the sidebar is fixed at `w-64`, the page sits to its right.
+- **Phones and tablets:** a slim sticky bar with the brand and a 44 px menu button, which opens the same sidebar as a sheet from the left (Base UI `Dialog`: Escape and the backdrop close it, focus returns to the button).
+- **Page header (`PageHeader`):** the page's title (Geist Serif) on the left, its search and main action on the right. On phones the search drops to a full-width row under the title. Never put a page's search or action in the sidebar.
 
 ### Buttons
 
