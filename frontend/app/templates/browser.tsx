@@ -9,6 +9,8 @@ import { sheetSizes } from "../precache";
 import { Drawer } from "./drawer";
 import { OpenDetail } from "./open";
 import type { Template } from "./api";
+import { usable } from "./data";
+import { matchesQuery } from "./search";
 
 // Each chip group lists the values present in the data; nothing ticked in a group means it doesn't filter.
 // ATS-friendly is a toggle of its own: it only ever narrows.
@@ -16,11 +18,17 @@ const groups = [
   { key: "layout", label: "Layout" },
   { key: "color", label: "Colour" },
   { key: "density", label: "Density" },
+  { key: "language", label: "Language" },
 ] as const;
 type Key = (typeof groups)[number]["key"];
 // a null shape field (a template imported but not curated) isn't a value to filter by
-const values = (templates: Template[], k: Key) => [...new Set(templates.map((t) => t[k]).filter((v): v is string => Boolean(v)))];
-const none: Record<Key, string[]> = { layout: [], color: [], density: [] };
+// most common first, so English leads the languages
+const values = (templates: Template[], k: Key) => {
+  const counts = new Map<string, number>();
+  for (const t of templates) if (t[k]) counts.set(t[k], (counts.get(t[k]) ?? 0) + 1);
+  return [...counts.keys()].sort((a, b) => counts.get(b)! - counts.get(a)!);
+};
+const none: Record<Key, string[]> = { layout: [], color: [], density: [], language: [] };
 const sorts = { popular: "Most popular", name: "Name" } as const;
 type Sort = keyof typeof sorts;
 
@@ -68,7 +76,7 @@ export function Browser({ templates, children }: { templates: Template[]; childr
 
   const q = query.trim().toLowerCase();
   const matches = (t: Template) =>
-    t.name.toLowerCase().includes(q) && (!ats || t.ats) && groups.every(({ key }) => !picked[key].length || picked[key].includes(t[key] ?? ""));
+    matchesQuery(t, q) && (!ats || t.ats) && groups.every(({ key }) => !picked[key].length || picked[key].includes(t[key] ?? ""));
   // unranked templates (popular 0) sort after the ranked ones
   const rank = (t: Template) => t.popular || Number.MAX_SAFE_INTEGER;
   const shown = templates.filter(matches).sort((a, b) => (sort === "name" ? a.name.localeCompare(b.name) : rank(a) - rank(b)));
@@ -189,6 +197,7 @@ export function Browser({ templates, children }: { templates: Template[]; childr
                   )}
                   {/* the whole preview opens it; the button sits above that link, not inside it */}
                   <Link href={`/templates/${t.slug}`} onClick={(e) => preview(e, t)} aria-label={`Preview ${t.name}`} className="absolute inset-0 rounded-xl" />
+                  {usable.has(t.slug) && (
                   <div data-theme="light" className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center bg-gradient-to-t from-ink/25 to-transparent p-3 pt-10 opacity-0 transition duration-300 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
                     <Link
                       href={`/signup?template=${t.slug}`}
@@ -197,6 +206,7 @@ export function Browser({ templates, children }: { templates: Template[]; childr
                       Use this template
                     </Link>
                   </div>
+                  )}
                 </div>
                 <div className="mt-3 px-1">
                   <h2 className="text-[15px] font-medium">{t.name}</h2>

@@ -8,6 +8,8 @@ export type Template = {
   slug: string;
   name: string;
   preview_url: string | null;
+  // the sample PDF the viewer opens; null when there's none yet
+  pdf_url: string | null;
   tags: string[];
   author: string | null;
   license: string | null;
@@ -16,6 +18,7 @@ export type Template = {
   layout: string | null;
   color: string | null;
   density: string | null;
+  language: string | null;
   ats: boolean;
   popular: number;
   created_at: string;

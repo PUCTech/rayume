@@ -12,7 +12,7 @@ from .config import settings
 GEMINI_RETRY = types.HttpRetryOptions(attempts=4, http_status_codes=[500, 502, 503, 504])
 
 
-def generate_json(*, system: str, contents: str, schema: dict, max_tokens: int, timeout_s: float) -> tuple[str | None, int | None]:
+def generate_json(*, system: str, contents: str | list, schema: dict, max_tokens: int, timeout_s: float) -> tuple[str | None, int | None]:
     """The model's JSON text and the tokens used. Errors (APIError, httpx errors) propagate for the route's 502."""
     config = types.GenerateContentConfig(
         system_instruction=system,

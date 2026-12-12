@@ -16,10 +16,35 @@ python3 scripts/overleaf/scrape.py --pages 1 --limit 5
 # the whole cv tag (~36 pages, ~320 templates). Sequential + polite (0.5s between pages)
 python3 scripts/overleaf/scrape.py
 
-# review, then load into the database (needs DATABASE_URL, see backend/.env)
-cd backend && uv run python -m backend.load_overleaf            # dry run
-cd backend && uv run python -m backend.load_overleaf --write    # upsert into templates
+# download every preview right away (Overleaf's links expire in ~4 hours); re-runs fetch only what's missing
+python3 scripts/overleaf/previews.py
+
+# tag each one's layout/color/density/language/ats from its preview with Gemini, into shapes.json (free tier: ~25 min)
+cd backend && uv run python -m backend.classify_overleaf
+
+# dry run: lists every row missing a preview, PDF or shape; --write refuses while any are
+cd backend && uv run python -m backend.load_overleaf
 ```
+
+## Shipping an import (in this order)
+
+Each step depends on the one before; skipping one is how the gallery ended up with blank cards, then
+cards whose PDF and buttons were broken.
+
+1. **Migrate** the target database first (`uv run alembic upgrade head`), so every column the loader
+   writes exists. Production migrates on merge (`Deploy to Render`); don't load before that.
+2. **Scrape, then `previews.py`** in the same sitting. Files are named by Overleaf id, since slugs repeat.
+   Then tag each one's layout, colour, density, language and ATS-friendliness into `shapes.json`
+   (keyed by Overleaf id): `backend.classify_overleaf` does it with Gemini (free tier: 15 a minute), or
+   split the previews across a few Claude agents that look at them, which is how the current file was
+   made. Then **check every `"ats": true` by eye**, since that label is a promise to the user: one column,
+   no photo or logo, no tables or boxes holding the body. `shapes.json` is committed; re-runs keep edits.
+3. **Merge and wait for Vercel** to serve `frontend/public/previews/` and the `/overleaf/` PDF rewrite
+   (`curl -I https://rayume.com/previews/<id>.jpg`). Pointing rows at files that aren't deployed yet
+   shows broken images.
+4. **Dry run, then `--write`** against the target `DATABASE_URL`. The dry run is the gate: zero gaps.
+5. **Check the site, not just the API**: open a card, the PDF view, Code, and Download PDF on a team
+   template and on an imported one.
 
 ## What it does and does not do
 
@@ -41,17 +66,19 @@ depends on those is not a complete, compilable project here.
    source to the body contract and register it in `latex.py` (`BODY_TEMPLATES`), `seed.py`,
    `frontend/app/templates/data.ts`, and rebuild the worker image.
 2. **Licensing.** Overleaf templates carry their own licenses (MIT, LPPL, CC BY, and some
-   unlicensed). The license and author are recorded in the manifest but have **no column yet**
-   (open team question — see `docs/backend/endpoints/templates.md`). Review each license before
-   republishing anything.
+   unlicensed). Author and license are stored and shown on each template's page. Review each license
+   before republishing anything.
 3. **Terms of Service.** Scraping Overleaf is against their ToS. Use this for a one-off import of
    templates you have the right to reuse, and keep the scraper polite (it is: sequential, delays,
    real User-Agent).
 4. **Team templates are protected.** The loader skips any Overleaf slug that collides with one of
    the six team slugs, and it never deletes rows. Re-running is idempotent (upsert on `slug`).
-5. **Previews.** Overleaf's preview images are S3 URLs signed for ~4 hours, so `previews.py`
-   refetches each page and downloads the image to `frontend/public/previews/<slug>.jpg` (600px,
-   macOS `sips`). Run it before the loader, which sets `preview_url` to `/previews/<slug>.jpg`.
+5. **Previews and PDFs.** Overleaf's preview images are S3 URLs signed for ~4 hours, so `previews.py`
+   refetches each page and downloads the image to `frontend/public/previews/<id>.jpg` (600px,
+   macOS `sips`). The sample PDF (`…/<slug>/<id>.pdf`) is stable, so it isn't copied: `pdf_url` is
+   `/overleaf/<slug>/<id>.pdf`, which `frontend/next.config.ts` rewrites to Overleaf.
+6. **A preview isn't a render.** An import shows its sample PDF and source, but only the six in
+   `frontend/app/templates/data.ts` can be used with someone's resume (see caveat 1).
 
 ## Data
 

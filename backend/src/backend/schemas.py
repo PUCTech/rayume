@@ -204,6 +204,7 @@ class TemplateOut(BaseModel):
     slug: str
     name: str
     preview_url: str | None
+    pdf_url: str | None
     tags: list[str]
     author: str | None
     license: str | None
@@ -212,6 +213,7 @@ class TemplateOut(BaseModel):
     layout: str | None
     color: str | None
     density: str | None
+    language: str | None
     ats: bool
     popular: int
     created_at: datetime

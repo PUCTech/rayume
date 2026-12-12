@@ -55,7 +55,7 @@ def test_detail_includes_tex_source(client):
     res = client.get("/templates/zz-beta")
     assert res.status_code == 200
     assert res.json()["tex_source"].endswith("zz-beta")
-    assert {"slug", "name", "preview_url", "tags", "created_at", "updated_at"} <= res.json().keys()
+    assert {"slug", "name", "preview_url", "pdf_url", "tags", "created_at", "updated_at"} <= res.json().keys()
 
 
 def test_unknown_slug_is_404(client):
