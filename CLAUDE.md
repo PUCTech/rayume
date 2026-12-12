@@ -44,7 +44,7 @@ This file loads at the start of every session, including after `/clear`. Before 
 
 ### Database (`docs/database/README.md`, accepted)
 
-- 8 tables: `users`, `experiences`, `job_postings`, `resumes`, `resume_renders`, `templates`, `refresh_tokens`, `logs`. Proposal history is in `docs/database/sketch/`; never edit another member's sketch.
+- 9 tables: `users`, `experiences`, `job_postings`, `resumes`, `resume_renders`, `templates`, `refresh_tokens`, `logs`, `chat_messages`. Proposal history is in `docs/database/sketch/`; never edit another member's sketch.
 - **Conventions:**
   - `uuid` PKs that never leave the backend; the API uses a 12-char `public_id` instead (templates use `slug`).
   - Every timestamp is `timestamptz`. `created_at` goes on all tables, `updated_at` on mutable ones.
@@ -61,7 +61,7 @@ This file loads at the start of every session, including after `/clear`. Before 
 
 ### API (`docs/backend/endpoints/`, draft)
 
-- One file per resource: `auth`, `users`, `experiences`, `job-postings`, `resumes`, `renders`, `templates`. `README.md` has the full route table.
+- One file per resource: `auth`, `users`, `experiences`, `job-postings`, `resumes`, `renders`, `templates`, `chat`. `README.md` has the full route table.
 - **Conventions:**
   - JSON with snake_case fields and only public ids. Times are ISO 8601 UTC.
   - Bearer token on private routes. The refresh token travels in an HttpOnly cookie with `Path=/auth`.

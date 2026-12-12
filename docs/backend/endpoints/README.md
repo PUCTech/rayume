@@ -14,10 +14,11 @@ One file per resource:
 | [`resumes.md`](resumes.md) | Generated resumes, versions, restore, regenerate, changes in words |
 | [`renders.md`](renders.md) | PDF export and previews (async LaTeX), and the editor's live preview |
 | [`templates.md`](templates.md) | Template gallery |
+| [`chat.md`](chat.md) | Every chat's messages (`GET /chat`), written by the routes that answer in words |
 
 `GET /health` (already built) returns `200 {"ok": true}` and needs no auth. `GET /` redirects (`307`) to the Swagger docs at `/docs`, so `https://api.rayume.com` opens them; it's left out of the OpenAPI spec.
 
-Built so far: `GET /health`, `GET /templates`, `GET /templates/{slug}`, the bearer check, every route in [`auth.md`](auth.md) (email, GitHub and Google, account linking), `GET/PATCH/DELETE /me`, `GET /users/{username}`, every route in [`experiences.md`](experiences.md), [`job-postings.md`](job-postings.md) and [`resumes.md`](resumes.md), `PUT /me/picture` (validation only, `501` until storage), `POST` and `GET /resumes/{public_id}/renders/{kind}`, `POST /renders/live`, `GET /files/{token}`, and the render dispatcher (its own process; see [`renders.md`](renders.md)). `python -m backend.seed` gives the demo user an experience, a resume and three jobs for Postman.
+Built so far: `GET /health`, `GET /templates`, `GET /templates/{slug}`, the bearer check, every route in [`auth.md`](auth.md) (email, GitHub and Google, account linking), `GET/PATCH/DELETE /me`, `GET /users/{username}`, every route in [`experiences.md`](experiences.md), [`job-postings.md`](job-postings.md), [`resumes.md`](resumes.md) and [`chat.md`](chat.md), `PUT /me/picture` (validation only, `501` until storage), `POST` and `GET /resumes/{public_id}/renders/{kind}`, `POST /renders/live`, `GET /files/{token}`, and the render dispatcher (its own process; see [`renders.md`](renders.md)). `python -m backend.seed` gives the demo user an experience, a resume and three jobs for Postman.
 
 ## Route map
 

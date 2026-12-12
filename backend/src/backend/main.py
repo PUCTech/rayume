@@ -3,7 +3,7 @@ from fastapi.responses import RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
-from .routers import templates, auth, renders, resumes, files, users, job_postings, experiences, live
+from .routers import templates, auth, renders, resumes, files, users, job_postings, experiences, live, chat
 
 app = FastAPI(
     title="Rayume API",
@@ -44,6 +44,7 @@ app.include_router(templates.router)
 app.include_router(auth.router)
 
 app.include_router(resumes.router)
+app.include_router(chat.router)
 app.include_router(renders.router)
 app.include_router(live.router)
 

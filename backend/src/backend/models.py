@@ -42,6 +42,11 @@ class LogLevel(enum.StrEnum):
     error = "error"
 
 
+class ChatRole(enum.StrEnum):
+    user = "user"
+    assistant = "assistant"
+
+
 class Id:
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
 
@@ -150,9 +155,6 @@ class Resume(Timestamps, Base):
     )
     title: Mapped[str]
     content: Mapped[dict] = mapped_column(JSONB)
-    # on a version POST /changes made: what the user asked and the model's one-line reply, the chat's history
-    change_message: Mapped[str | None]
-    change_reply: Mapped[str | None]
     template: Mapped[Template] = relationship()
     # foreign_keys: job_postings.sent_resume_id is a second path between the two tables
     job_posting: Mapped[JobPosting | None] = relationship(foreign_keys=[job_posting_id])
@@ -201,3 +203,17 @@ class Log(Created, Base):
     entity_id: Mapped[uuid.UUID | None]  # no FK: may point at any table and outlive the row
     data: Mapped[dict | None] = mapped_column(JSONB)
     ip: Mapped[str | None] = mapped_column(INET)
+
+
+class ChatMessage(Created, Base):
+    """Every chat in the app, one row per message: a resume's (resume_id, the version it was about) or the general one
+    (resume_id null). Written by the AI routes that answer in words; never updated."""
+
+    __tablename__ = "chat_messages"
+    __table_args__ = (Index("ix_chat_messages_user_created", "user_id", "created_at"),)
+
+    # user_id is indexed by ix_chat_messages_user_created, which leads with it
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    resume_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("resumes.id", ondelete="CASCADE"), index=True)
+    role: Mapped[ChatRole] = mapped_column(Enum(ChatRole, name="chat_role"))
+    text: Mapped[str]

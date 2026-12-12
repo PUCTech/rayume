@@ -16,7 +16,7 @@ import type { Quote } from "../app/resume";
 import type { ResumeContent } from "@/lib/api";
 import { ApiError, livePdf, say } from "@/lib/api";
 import { master as masterCard, type Saved } from "./data";
-import { chatHistory, renameResume, useJobs, useResumes, type History } from "./store";
+import { chatLog, renameResume, useJobs, useResumes, type ChatLog } from "./store";
 import { buildBody, entriesOf as entriesIn, fold as foldDoc, startDoc, type Folded } from "./model";
 import { Overlay, type Target } from "./overlay";
 import { plain } from "./regions";
@@ -229,10 +229,10 @@ export function Editor({
   const timers = useRef<number[]>([]);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
-  // the changes asked for from the extension's chat, shown at the top of this chat (none on the master)
-  const [chatLog, setChatLog] = useState<History>();
+  // the resume's chat so far (the extension's), shown at the top of this one; the master has none
+  const [log, setLog] = useState<ChatLog>();
   useEffect(() => {
-    if (!isMaster) chatHistory(r.id).then(setChatLog, () => setChatLog([]));
+    if (!isMaster) chatLog(r.id).then(setLog, () => setLog([]));
   }, [r.id, isMaster]);
 
   // the live text, while it's for the field being edited
@@ -863,9 +863,9 @@ export function Editor({
             <aside hidden={!chat && !easing} className="flex h-full min-w-[300px] flex-col">
               <div className="min-h-0 flex-1">
                 <Chat
-                  // the chat seeds its messages once: start it again when the history arrives
-                  key={chatLog ? "history" : "empty"}
-                  history={chatLog}
+                  // the chat seeds its messages once: start it again when the log arrives
+                  key={log ? "log" : "empty"}
+                  log={log}
                   reply={reply}
                   mode={mode}
                   setMode={setMode}

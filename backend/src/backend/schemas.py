@@ -5,7 +5,7 @@ from typing import Annotated, Literal, TypedDict
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, EmailStr, field_validator, model_validator, with_config
 
-from .models import ExperienceType, RenderKind, RenderStatus
+from .models import ChatRole, ExperienceType, RenderKind, RenderStatus
 
 # "2024-03"
 YearMonth = Annotated[str, Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")]
@@ -184,8 +184,15 @@ class VersionSummary(BaseModel):
     version: int
     template: str
     created_at: datetime
-    message: str | None = None  # a change asked for in words (POST /changes), and the model's reply to it
-    reply: str | None = None
+
+
+class ChatMessageOut(BaseModel):
+    """GET /chat: one message. version is the resume version it was about (null in the general chat)."""
+
+    role: ChatRole
+    text: str
+    version: int | None
+    created_at: datetime
 
 
 class TemplateOut(BaseModel):

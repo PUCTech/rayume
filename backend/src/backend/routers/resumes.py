@@ -19,7 +19,7 @@ from .. import resume_tailor
 from ..config import settings
 from ..db import get_db
 from ..dependencies import CurrentUser
-from ..models import Experience, JobPosting, Log, LogLevel, Resume, Template, User
+from ..models import ChatMessage, ChatRole, Experience, JobPosting, Log, LogLevel, Resume, Template, User
 from ..schemas import (ResumeChange, ResumeChangeOut, ResumeCreate, ResumeListItem, ResumeOut, ResumeRegenerate,
                        ResumeRename, ResumeVersionCreate, VersionSummary)
 from .experiences import check_ai_quota, lock_user, mine
@@ -179,9 +179,8 @@ def delete_resume(public_id: str, user: CurrentUser, db: DbSession):
 @router.get("/{public_id}/versions", summary="List versions", response_model=list[VersionSummary],
             responses={**AUTH, **NOT_FOUND})
 def list_versions(public_id: str, user: CurrentUser, db: DbSession):
-    """Every version, newest first, without `content`. A version POST /changes made has its `message` and `reply`."""
-    rows = db.execute(select(Resume.version, Template.slug.label("template"), Resume.created_at,
-                             Resume.change_message.label("message"), Resume.change_reply.label("reply"))
+    """Every version, newest first, without `content`."""
+    rows = db.execute(select(Resume.version, Template.slug.label("template"), Resume.created_at)
                       .join(Template, Template.id == Resume.template_id)
                       .where(Resume.user_id == user.id, Resume.public_id == public_id)
                       .order_by(Resume.version.desc())).all()
@@ -254,5 +253,10 @@ def change_resume(public_id: str, body: ResumeChange, user: CurrentUser, db: DbS
     experiences = pick_experiences(db, user, None)
     check_ai_quota(user, db)
     content, audit, reply = tailor(db, user, experiences, current.job_posting, (current.content, body.message))
-    version = next_version(current, content=content, change_message=body.message, change_reply=reply)
+    version = next_version(current, content=content)
+    db.add(version)
+    db.flush()
+    # the resume's chat (GET /chat): the request and the reply, on the version they made; committed with it
+    db.add_all([ChatMessage(user_id=user.id, resume_id=version.id, role=ChatRole.user, text=body.message),
+                ChatMessage(user_id=user.id, resume_id=version.id, role=ChatRole.assistant, text=reply)])
     return ResumeChangeOut(**save_version(db, user, version, audit).model_dump(), reply=reply)
