@@ -23,8 +23,10 @@ export type Command =
   | { type: "save"; key: string; job: Job }
   | { type: "tailor"; key: string; job: Job }
   | { type: "change"; key: string; message: string }
-  | { type: "pdf"; key: string };
-export type Session = { signedIn: boolean; hasExperience?: boolean };
+  | { type: "pdf"; key: string }
+  | { type: "logout" };
+export type Me = { name: string; email: string; picture_url: string | null };
+export type Session = { signedIn: boolean; hasExperience?: boolean; me?: Me };
 
 export const STALE = 3 * 60_000;
 export const API = import.meta.env.VITE_API_URL ?? "https://api.rayume.com";

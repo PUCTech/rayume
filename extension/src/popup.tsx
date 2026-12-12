@@ -3,7 +3,7 @@ import { Mark } from "../../frontend/app/logo";
 import resumePng from "../../frontend/public/resumes/classic.png";
 import manta from "./manta.jpg";
 import { capture } from "./capture";
-import { keyFor, send, SITE, STALE, type Entry, type Job, type Session } from "./state";
+import { keyFor, send, SITE, STALE, type Entry, type Job, type Me, type Session } from "./state";
 import { Thumb } from "./thumb";
 
 // The popup shows the open LinkedIn job and whatever the service worker (background.ts) is doing with it, from
@@ -23,6 +23,7 @@ export function Popup() {
   const [job, setJob] = useState<Job | null>(); // undefined while reading the tab, null when it shows no job
   const [signedIn, setSignedIn] = useState<boolean>();
   const [noExperience, setNoExperience] = useState(false);
+  const [me, setMe] = useState<Me>();
   const [entry, setEntry] = useState<Entry>();
   const key = job ? keyFor(job) : "";
 
@@ -41,6 +42,7 @@ export function Popup() {
     send<Session>({ type: "session" }).then((s) => {
       setSignedIn(s.signedIn);
       setNoExperience(s.hasExperience === false);
+      setMe(s.me);
     });
   }, []);
 
@@ -59,7 +61,7 @@ export function Popup() {
 
   return (
     <div className="relative flex max-h-[600px] w-[400px] flex-col">
-      <Banner />
+      <Banner me={signedIn ? me : undefined} onSignOut={() => send({ type: "logout" }).then(() => (setSignedIn(false), setMe(undefined)))} />
       <main className="relative -mt-7 flex min-h-0 flex-1 flex-col rounded-t-[28px] bg-paper px-5 pb-5 pt-5 shadow-[0_-12px_32px_-16px_rgb(22_27_34/0.3)]">
         {job === undefined || (job && signedIn === undefined) ? (
           <p className="shimmer py-6 text-[15px] font-medium text-ink/45">Reading the job</p>
@@ -76,9 +78,10 @@ export function Popup() {
 }
 
 // the auth pages' look (frontend/app/(auth)/banner.tsx): a manta over open water, the wordmark in dark glass
-function Banner() {
+function Banner({ me, onSignOut }: { me?: Me; onSignOut: () => void }) {
   return (
-    <header className="relative h-[116px] shrink-0 overflow-hidden bg-accent">
+    // no z-index or overflow here: the account menu (z-20) has to land over the paper sheet below
+    <header className="relative h-[116px] shrink-0 bg-accent">
       <img src={manta} alt="" className="absolute inset-0 size-full object-cover object-[45%_42%]" />
       <div aria-hidden className="absolute inset-0 bg-linear-to-b from-ink/45 via-ink/5 to-ink/25" />
       <div className="relative flex items-center justify-between px-4 pt-3.5">
@@ -86,11 +89,64 @@ function Banner() {
           <Mark className="h-5 w-auto" />
           <span className="font-serif text-[20px] leading-none">Rayume</span>
         </a>
-        <a href={`${SITE}/jobs`} target="_blank" rel="noreferrer" className="glass glass-dark inline-flex h-11 items-center rounded-full px-4 text-[14px] font-medium text-white focus-visible:outline-white">
-          My jobs
-        </a>
+        <div className="flex items-center gap-2">
+          <a href={`${SITE}/jobs`} target="_blank" rel="noreferrer" className="glass glass-dark inline-flex h-11 items-center rounded-full px-4 text-[14px] font-medium text-white focus-visible:outline-white">
+            My jobs
+          </a>
+          {me && <Account me={me} onSignOut={onSignOut} />}
+        </div>
       </div>
     </header>
+  );
+}
+
+const initials = (name: string) =>
+  name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
+
+function Avatar({ me, className }: { me: Me; className: string }) {
+  const [broken, setBroken] = useState(false);
+  return me.picture_url && !broken ? (
+    <img src={me.picture_url} alt="" referrerPolicy="no-referrer" onError={() => setBroken(true)} className={`${className} rounded-full object-cover`} />
+  ) : (
+    <span aria-hidden className={`${className} grid place-items-center rounded-full bg-ink text-xs font-medium text-on-ink`}>
+      {initials(me.name)}
+    </span>
+  );
+}
+
+// who's signed in, as on the site's app bar (frontend/app/resumes/shared.tsx): the picture opens name, email and Sign out
+function Account({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => (e instanceof KeyboardEvent ? e.key === "Escape" : !root.current?.contains(e.target as Node)) && setOpen(false);
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", close);
+    return () => (document.removeEventListener("pointerdown", close), document.removeEventListener("keydown", close));
+  }, [open]);
+
+  return (
+    <div ref={root} className="relative z-20">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={`Your account, ${me.name}`} className="glass glass-dark grid size-11 place-items-center rounded-full p-1 focus-visible:outline-white">
+        <Avatar me={me} className="size-full" />
+      </button>
+      {open && (
+        <div className="absolute right-0 top-full mt-2 w-60 rounded-2xl bg-surface p-1.5 text-ink shadow-[0_16px_40px_-14px_rgb(22_27_34/0.4)] ring-1 ring-ink/10">
+          <div className="flex items-center gap-3 px-2.5 pb-3 pt-2">
+            <Avatar me={me} className="size-9 shrink-0" />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-medium">{me.name}</p>
+              <p className="truncate text-xs text-ink/55">{me.email}</p>
+            </div>
+          </div>
+          <div className="mx-1 mb-1 h-px bg-ink/10" />
+          <button type="button" onClick={onSignOut} className="flex min-h-11 w-full items-center rounded-full px-2.5 text-left text-sm text-ink/80 hover:bg-ink/5 hover:text-ink">
+            Sign out
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 

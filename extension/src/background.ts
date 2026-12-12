@@ -1,4 +1,4 @@
-import { API, type Command, type Entry, type Job } from "./state";
+import { API, type Command, type Entry, type Job, type Me } from "./state";
 
 // The service worker: signs in with the site's refresh cookie, calls the API and writes each job's progress to
 // chrome.storage.local, where the popup reads it. It outlives the popup, so a tailoring keeps going after a click away.
@@ -163,12 +163,17 @@ chrome.runtime.onMessage.addListener((command: Command, _sender, reply) => {
       case "session":
         // with no experience to write from, the popup hides Tailor instead of letting it fail
         return accessToken().then(
-          () => api<unknown[]>("/experiences").then(
-            (list) => ({ signedIn: true, hasExperience: list.length > 0 }),
+          () => Promise.all([api<Me>("/me"), api<unknown[]>("/experiences")]).then(
+            ([me, list]) => ({ signedIn: true, hasExperience: list.length > 0, me }),
             (e) => ({ signedIn: !(e instanceof SignedOut) }), // unknown: keep Tailor, its own call explains a failure
           ),
           () => ({ signedIn: false }),
         );
+      case "logout":
+        // the site's session too: the extension has none of its own (it signs in with the site's refresh cookie)
+        await fetch(`${API}/auth/logout`, { method: "POST", credentials: "include" }).catch(() => undefined);
+        await chrome.storage.session.remove("token");
+        return null;
       case "save":
         return void busy(() => save(command.key, command.job));
       case "tailor":
