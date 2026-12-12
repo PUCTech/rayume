@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Rayume",
   "description": "Save a job posting to Rayume and tailor your resume to it.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "permissions": ["activeTab", "scripting", "storage"],
   "host_permissions": ["https://api.rayume.com/*"],
   "background": {
