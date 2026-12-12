@@ -50,6 +50,18 @@ grep -rhE '^(url|method):' "postman/collections/Rayume API" | paste - -
 - Use fake values only (see [`configuration.md`](architecture/configuration.md)). Never commit `.env`.
 - Run `uv run pytest -q` in `backend/` before you push. Tests that need Postgres fail without Docker: say so in the PR, don't skip or fake them.
 
+## Changing production data
+
+Bulk loads, seeds and anything that writes files rows point at (the Overleaf import, `seed.py`, template PDFs in R2). The gallery broke four times in one day by skipping these; see [the 2026-12-12 session](../sessions/2026-12-12-1349/README.md).
+
+1. **Plan the order before the first PR.** Code, stored files and rows ship separately, so every step must leave production working: migrate → deploy the files and routes → load the rows → clean up. A row must never point at a file or route that isn't live yet.
+2. **Never rename or delete what live rows point at.** Add the new files, reload the rows, then remove the old ones in a later PR.
+3. **Dry run first.** The loader's dry run must report zero gaps (no missing preview, PDF or shape) before `--write`.
+4. **Host what we serve.** Don't link or proxy third-party files (signed links expire, proxies get rate-limited). Images the frontend shows go in `frontend/public/`; PDFs and other large files go in storage (R2) behind an API route, never in the repo.
+5. **One field, one meaning.** Don't infer a capability from an unrelated field (a preview image is not "has a PDF", and neither is "can be used"). Add the field you need.
+6. **Verify the real thing.** After a write, request every URL the API returns (one at a time, so you don't get rate-limited), then open the pages in a browser: a team template and an imported one, PDF view, Code, Download, search and each filter. A correct API response is not a working site.
+7. **Labels are promises.** A tag users filter by (ATS-friendly above all) is checked by a person before it ships, whoever or whatever proposed it.
+
 ## The PR
 
 - One focused change, conventional commit messages (`feat(auth): …`), English.
