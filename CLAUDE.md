@@ -28,17 +28,17 @@ This file loads at the start of every session, including after `/clear`. Before 
 
 - PUCTech university project by Raul Kolaric, Lorenzo Cunha and Thierry Nadjarian, with a ~2-month MVP window. Ship a focused MVP rather than breadth.
 - **What it does:** generates ATS-friendly LaTeX resumes for tech students and early-career devs (Gen Z). AI writes and tailors the content, and the user never touches LaTeX.
-- **MVP:** in-house JWT auth (GitHub, Google, LinkedIn, email; the directors require that no auth library is used), the Master Resume, job tailoring (web + browser extension, plus a `/jobs` notebook of saved and applied jobs), a template gallery with live previews of the user's own data, and PDF export.
+- **MVP:** in-house JWT auth (GitHub, Google, LinkedIn, email, forgot-password reset by email; the directors require that no auth library is used), the Master Resume, job tailoring (web + browser extension, plus a `/jobs` notebook of saved and applied jobs), a template gallery with live previews of the user's own data, and PDF export.
 - **AI** (Gemini via `google-genai`, behind `backend/src/backend/ai.py`) always uses structured JSON outputs. It does three jobs: refine/extract skills, tailor to a job, and map data to templates.
 - **Out of scope:** job board, recruiter tools, ATS scoring, pricing, scrapers/alerts, auto-apply. Flag the drift if a task heads toward these; don't build them.
 - **Language:** user copy is English first with pt-BR. Code, commits and docs are in English. Weekly report issues are in pt-BR.
 - **Stack:** `backend/` uses Python ≥3.14, FastAPI, SQLAlchemy 2, Alembic, psycopg 3, uv and pytest. `frontend/` uses Next.js 16 App Router, React 19, TS, Tailwind 4 and Geist, with Vitest unit tests (`npm test`, run in CI). `frontend/resumes/` holds the LaTeX sample sources (Tectonic). Dev ports: Next on `:3000`, API on `:8000`.
 - **Workflow:** `main` is protected (PR + 1 approval, merge commits only, no force push).
 - **Current state:**
-  - Frontend built: landing, `/templates`, auth forms (wired to the API), `/legal`, `/resumes` home, the `/resumes/[id]` editor (writes on the real PDF, chat panel, Code mode).
+  - Frontend built: landing, `/templates`, auth forms (wired to the API, with forgot and reset password), `/legal`, `/resumes` home, the `/resumes/[id]` editor (writes on the real PDF, chat panel, Code mode).
   - Signed-in pages run on the API (`lib/api.ts`, `app/resumes/store.ts`); the editor folds its edits back into `ResumeContent` (`app/resumes/model.ts`). The chat is still scripted.
-  - Backend built: `/health`, templates, JWT auth (email, GitHub, Google, LinkedIn), `/me`, `/users/{username}`, `/experiences` (Gemini refine), `/resumes` (Gemini tailoring, versions), renders, all models, `seed.py`. Alembic migrations (baseline `initial schema`).
-  - Deployed: frontend on Vercel (`rayume.com`), API on Render (`api.rayume.com`), Postgres on Supabase, LaTeX worker and dispatcher on the VM (worker at `latex.rayume.com` via Cloudflare Tunnel), render PDFs in private R2 (`rayume-renders`, 90-day expiry).
+  - Backend built: `/health`, templates, JWT auth (email, GitHub, Google, LinkedIn), forgot and reset password (reset emails through Resend), `/me`, `/users/{username}`, `/experiences` (Gemini refine), `/resumes` (Gemini tailoring, versions), renders, all models, `seed.py`. Alembic migrations (baseline `initial schema`).
+  - Deployed: frontend on Vercel (`rayume.com`), API on Render (`api.rayume.com`), Postgres on Supabase, email through Resend (`mail.rayume.com`), LaTeX worker and dispatcher on the VM (worker at `latex.rayume.com` via Cloudflare Tunnel), render PDFs in private R2 (`rayume-renders`, 90-day expiry).
   - Live preview in production: `POST /renders/live` passes the editor's LaTeX to the worker (needs `RENDER_WORKER_URL` and `COMPILE_TOKEN` on Render). All six templates set the shared body, so font, size and margins work on each.
   - **Next:** saving font, size and margins with each version, preview renders for cards and gallery, extension API calls.
 

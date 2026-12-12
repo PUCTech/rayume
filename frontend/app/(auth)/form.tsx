@@ -284,7 +284,7 @@ export function LoginForm({ oauthFailed, reason, provider: failed, linking, redi
         {error && <Notice className="">{error}</Notice>}
         <Field label="Email" name="email" type="email" autoComplete="email" placeholder="you@example.com" data-message="Enter an email like you@example.com." error={errors.email} value={email} onChange={(e) => setSharedEmail(e.target.value)} />
         <Field label="Password" name="password" type="password" autoComplete="current-password" maxLength={128} data-message="Enter your password." error={errors.password} />
-        <Link href="/forgot-password" className="-mt-1 justify-self-end text-sm font-medium text-accent-text">
+        <Link href="/forgot-password" className="-my-3 justify-self-end py-3 text-sm font-medium text-accent-text">
           Forgot password?
         </Link>
         <button type="submit" disabled={busy} className={`${submit} mt-2 disabled:opacity-70`}>
@@ -616,7 +616,7 @@ export function ResetForm() {
       router.replace("/resumes");
     } catch (e) {
       setBusy(false);
-      setError(e instanceof ApiError && e.status === 400 ? <>That link has expired or was already used. {again}</> : failure(e));
+      setError(e instanceof ApiError && e.status === 400 ? <>That link has expired or was already used. {again}</> : (badField(e)?.[1] ?? failure(e)));
     }
   };
 

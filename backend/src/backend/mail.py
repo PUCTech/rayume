@@ -15,7 +15,11 @@ RESET_HTML = (Path(__file__).parent / "emails" / "password_reset.html").read_tex
 def send_password_reset(to: str, link: str, idempotency_key: str) -> None:
     """Email a reset link through Resend. Runs as a background task, so it logs a failure instead of raising."""
     if not settings.resend_api_key:
-        log.warning("RESEND_API_KEY is unset, so the reset link goes here: %s", link)
+        # the link only on a local run: anywhere else it's a live token in the host's logs
+        if settings.frontend_url.startswith(("http://localhost", "http://127.0.0.1")):
+            log.warning("RESEND_API_KEY is unset, so the reset link goes here: %s", link)
+        else:
+            log.error("RESEND_API_KEY is unset: reset email not sent")
         return
     text = (
         "Someone asked to reset the password of your Rayume account.\n\n"

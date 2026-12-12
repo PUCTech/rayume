@@ -30,8 +30,14 @@ def test_a_failed_send_is_logged_not_raised(monkeypatch, caplog):
     assert "failed" in caplog.text
 
 
-def test_without_a_key_the_link_goes_to_the_console(monkeypatch, caplog):
+def test_without_a_key_the_link_goes_to_the_console_only_locally(monkeypatch, caplog):
     monkeypatch.setattr(mail.settings, "resend_api_key", "")
     monkeypatch.setattr(mail.httpx, "post", lambda *a, **kw: (_ for _ in ()).throw(AssertionError("sent")))
+    monkeypatch.setattr(mail.settings, "frontend_url", "http://localhost:3000")
     mail.send_password_reset("ana@example.com", "the-link", "k")
     assert "the-link" in caplog.text
+    caplog.clear()
+    monkeypatch.setattr(mail.settings, "frontend_url", "https://rayume.com")
+    mail.send_password_reset("ana@example.com", "the-live-link", "k")
+    assert "the-live-link" not in caplog.text
+    assert "not sent" in caplog.text

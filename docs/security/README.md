@@ -192,6 +192,18 @@ Most of these are already specified in [`database/README.md`](../database/README
 | Long-lived file links | HMAC-signed `/files/{token}` URLs (own secret, 5 min default) that carry the render id, not the storage key; every failure is the same `404`; `Cache-Control: private, no-store` (`signing.py`, `routers/files.py`) | backend/endpoints/renders |
 | Cross-origin calls | CORS origins come from settings (`cors_origins`), never `*`, with credentials allowed (`main.py`, `config.py`) | backend/README |
 
+## 4. Password reset
+
+The reset is the one place where a stranger can send a secret to an address they typed. Code: [`routers/auth.py`](../../backend/src/backend/routers/auth.py) (`forgot_password`, `reset_password`) and [`mail.py`](../../backend/src/backend/mail.py). Endpoints are in [`backend/endpoints/auth.md`](../backend/endpoints/auth.md#password-reset).
+
+- **No account enumeration.** `POST /auth/password/forgot` answers `202` either way, and the email goes out after the response. The database write for a real account still happens before the reply, so the timing gap is small but not zero. Signup's `409 email_taken` already reveals whether an email has an account, so reset does not hide that.
+- **Token.** 32 random bytes (`secrets.token_urlsafe`). Only its SHA-256 is stored, in `password_reset_tokens`. It expires after 30 minutes and works once. A successful reset spends every other unused token of the user too.
+- **Link.** `{FRONTEND_URL}/reset-password#token=<token>`. The token is in the URL fragment, so browsers never send it to a server or in a `Referer`. The page reads it once, wipes it from the address bar, and sets `referrer: no-referrer`.
+- **After a reset.** Every refresh token of the user is revoked, so they are signed out everywhere, and a new session starts. Whoever knew the old password loses their sessions too.
+- **Flood limits.** 5 forgot requests per IP per hour (`429`, `Retry-After: 3600`). At most 3 emails per account per hour; past that the endpoint still answers `202` and sends nothing.
+- **Email.** Sent through Resend with a sending-only key (`RESEND_API_KEY`, a secret). Each token row sends its own `Idempotency-Key`. Click and open tracking are off for the sending domain, because tracking redirects would rewrite the link (a Resend dashboard setting, not in the code).
+- **Logs.** `auth.password_reset_requested` (client IP, and the user id when the account exists) and `auth.password_reset`. Tokens and email addresses stay out of logs, except that the link is logged when `RESEND_API_KEY` is unset and `FRONTEND_URL` is localhost. Unset anywhere else, the API logs an error without the link and sends nothing.
+
 ## Review checklists
 
 **PR that adds the render worker**

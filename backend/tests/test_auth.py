@@ -516,3 +516,20 @@ def test_forgot_password_is_limited_per_ip(limited, monkeypatch, sent):
     res = forgot(limited, "zz-nobody@example.com")
     assert res.status_code == 429
     assert res.headers["retry-after"] == "3600"
+
+
+def test_password_reset_validates_its_bodies(client, sent):
+    assert forgot(client, "not-an-email").status_code == 422
+    res = client.post("/auth/password/reset", json={"token": "x", "password": "short"})
+    assert res.status_code == 422
+    assert sent == []
+
+
+def test_disabled_account_gets_no_email_and_cannot_reset(client, db, sent):
+    assert register(client).status_code == 201
+    forgot(client)
+    db.execute(update(User).where(User.email == EMAIL).values(disabled_at=datetime.now(timezone.utc)))
+    assert forgot(client).status_code == 202
+    assert len(sent) == 1  # only the one from before
+    res = client.post("/auth/password/reset", json={"token": token_of(sent[0]), "password": "new-password-1"})
+    assert res.status_code == 400
