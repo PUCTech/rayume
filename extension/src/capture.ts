@@ -30,13 +30,14 @@ export function capture(): Captured | null {
   const pane =
     describe.closest<HTMLElement>("[data-testid='lazy-column'], .jobs-search__job-details--container, .jobs-details, .job-view-layout, .decorated-job-posting__details, main") ??
     document.body;
-  const titleEl = first(pane, [
-    ".job-details-jobs-unified-top-card__job-title h1",
-    ".job-details-jobs-unified-top-card__job-title",
-    ".top-card-layout__title",
-    `a[href*='/jobs/view/${id}']`,
-  ]);
-  const companyEl = first(pane, [".job-details-jobs-unified-top-card__company-name", ".topcard__org-name-link", "a[href*='/company/']"]);
+  // the signed-out page keeps its top card (title, company, place) outside the description's pane: those class names
+  // are specific enough to look for in the whole page when the pane doesn't have them
+  const topCard = (selectors: string[]) => first(pane, selectors) ?? first(document, selectors);
+  const titleEl =
+    topCard([".job-details-jobs-unified-top-card__job-title h1", ".job-details-jobs-unified-top-card__job-title", ".top-card-layout__title"]) ??
+    first(pane, [`a[href*='/jobs/view/${id}']`]);
+  const companyEl =
+    topCard([".job-details-jobs-unified-top-card__company-name", ".topcard__org-name-link"]) ?? first(pane, ["a[href*='/company/']"]);
   const logo = pane.querySelector<HTMLImageElement>(
     ".job-details-jobs-unified-top-card__container--two-pane img, .jobs-company img, .top-card-layout__entity-image, a[href*='/company/'] img",
   );
@@ -48,7 +49,7 @@ export function capture(): Captured | null {
   // place: the old UIs' metadata line, else the line under the title ("Greater São Paulo Area · Reposted 2 days ago · …")
   const lines = pane.innerText.split("\n").map((l) => l.trim()).filter(Boolean);
   const placeLine =
-    first(pane, [
+    topCard([
       ".job-details-jobs-unified-top-card__tertiary-description-container .tvm__text",
       ".job-details-jobs-unified-top-card__primary-description-container .tvm__text",
       ".topcard__flavor--bullet",

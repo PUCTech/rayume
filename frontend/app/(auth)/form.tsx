@@ -198,8 +198,10 @@ export function LoginForm({ oauthFailed, linking, redirectTo }: { oauthFailed?: 
         </p>
       )}
       <Providers redirectTo={back} />
-      {/* preventDefault keeps the browser from submitting by GET, which would put the password in the URL */}
+      {/* preventDefault keeps the browser from submitting by GET, which would put the password in the URL; method="post"
+          covers a submit before React has loaded, when there's no handler yet */}
       <form
+        method="post"
         noValidate
         onInput={clear}
         onSubmit={(e) => {
@@ -313,6 +315,7 @@ export function SignupForm() {
       </div>
 
       <form
+        method="post"
         noValidate
         onInput={clear}
         onSubmit={(e) => {

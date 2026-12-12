@@ -6,7 +6,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
-    "build:local": "tsc --noEmit && vite build --mode development"
+    "build:local": "tsc --noEmit && vite build --mode development",
+    "e2e": "node e2e/popup.mjs"
   },
   "dependencies": {
     "geist": "^1.9.2",

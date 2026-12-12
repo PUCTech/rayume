@@ -90,6 +90,32 @@ describe("capture", () => {
     expect(capture()).toMatchObject({ title: "Frontend Developer", company: "Trilha", description: "Build React apps." });
   });
 
+  it("reads the signed-out job page, whose top card sits outside the description's pane", () => {
+    open(
+      "/jobs/view/4499789193/",
+      "Intern - Cloud Platform Engineer at Docusign — São Paulo, São Paulo, Brazil | LinkedIn Jobs",
+      `<main>
+        <section class="top-card-layout">
+          <h1 class="top-card-layout__title">Intern - Cloud Platform Engineer</h1>
+          <a class="topcard__org-name-link" href="https://www.linkedin.com/company/docusign">Docusign</a>
+          <span class="topcard__flavor topcard__flavor--bullet">São Paulo, São Paulo, Brazil</span>
+        </section>
+        <div class="decorated-job-posting__details">
+          <div class="description__text description__text--rich">
+            <div class="show-more-less-html__markup">Company Overview<br>Docusign brings agreements to life.</div>
+            <button>Show more</button>
+          </div>
+        </div>
+      </main>`,
+    );
+    expect(capture()).toMatchObject({
+      title: "Intern - Cloud Platform Engineer",
+      company: "Docusign",
+      place: "São Paulo, São Paulo, Brazil",
+      description: "Company Overview\nDocusign brings agreements to life.",
+    });
+  });
+
   it("finds no job without one", () => {
     open("/jobs/view/4123456789/", "Backend Developer Intern | Lumen Labs | LinkedIn", "<main><p>Loading</p></main>");
     expect(capture()).toBeNull(); // a pane that hasn't loaded yet

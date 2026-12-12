@@ -103,13 +103,14 @@ The popup closes on every click outside it, and a Gemini call takes 10 to 30 sec
 
 - **PRs** touching `extension/` (or the `frontend/` files it imports) run `npm ci`, `npm run build` and `npm test`. Not a required check.
 - **Tests** (`npm test`, [`src/capture.test.ts`](../../extension/src/capture.test.ts)): Vitest in a headless Chromium (Playwright), because `capture()` reads layout that jsdom doesn't have. Made-up pages in LinkedIn's shapes (the 2026 UI on a job page and in search results, "Sobre a vaga", the older class names) check the title, company, place, logo, clean URL and description; others check that hidden payloads (opacity, `display`, `visibility`, tiny type, 1 px boxes, off screen, `aria-hidden`, zero-width characters) never reach the description, the 20,000-character cap, and No job. When LinkedIn changes its markup, add its new shape there first. Locally: `npx playwright install chromium` once.
+- **End to end** (`npm run e2e`, [`e2e/popup.mjs`](../../extension/e2e/popup.mjs), not in CI: it needs the local API, the site and the test account): loads `dist/` from `build:local` in Chromium, checks that Sign in opens the local site, signs in there, checks the account button and its menu, runs `capture()` on a live public LinkedIn job, saves it through the worker and saves it again after forgetting it locally (no duplicate), then signs out and checks the stored jobs are gone. LinkedIn sometimes walls automated visits; that check then says SKIP. Needs `npx playwright install chromium --no-shell` once.
 - **Release:** a GitHub Release, not a package, since people install it and no code pulls it. Bump `version` in `public/manifest.json`, merge, then push a tag `extension-v<version>`. The job fails if the tag and the manifest disagree, otherwise it builds and attaches `rayume-extension-<version>.zip` (with `manifest.json` at its root) and install steps. Only that job can write to the repo.
 - Testers install the zip with **Load unpacked** in `chrome://extensions`. Real users will need the Chrome Web Store (same zip, Google's review, a one-time developer fee).
 
 ## Trying it locally
 
 1. Run the API (`backend/README.md`) and the site (`npm run dev` in `frontend/`), and sign in on `localhost:3000`.
-2. Build against them: `VITE_API_URL=http://localhost:8000 VITE_SITE_URL=http://localhost:3000 npm run build`, then **Load unpacked** `extension/dist`. Cookies ignore the port, so the site's sign-in on `localhost` is the extension's too.
+2. Build against them with `npm run build:local` (reads `.env.development`: the API on `:8000`, the site on `:3000`), then **Load unpacked** `extension/dist`. A plain `npm run build` is the release build: it points at `api.rayume.com` and `rayume.com`, so a dev build made with it sends you to production. Cookies ignore the port, so the site's sign-in on `localhost` is the extension's too.
 3. Tailoring needs the render pipeline for the PDF (`docker compose --profile app --profile render`, x86-64 only). On Apple silicon the LaTeX sandbox can't start; the rest works, and the PDF stays queued.
 
 ## Not built
