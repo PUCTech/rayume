@@ -283,22 +283,23 @@ export function Jobs() {
             No jobs match <q>{query.trim()}</q>
           </p>
         ) : (
-          <div className="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-3 lg:gap-6">
+          // empty lanes shrink to their note from lg, so the full ones take the width and their cards wrap
+          <div className="mt-8 flex flex-col gap-10 lg:flex-row lg:items-start lg:gap-6">
             {(Object.keys(lanes) as Lane[]).map((lane) => {
               const here = shown.filter((j) => laneOf(j) === lane);
               return (
-                <section key={lane} aria-labelledby={`lane-${lane}`} className="min-w-0">
+                <section key={lane} aria-labelledby={`lane-${lane}`} className={`min-w-0 ${here.length ? "lg:flex-1" : "lg:w-52 lg:shrink-0"}`}>
                   {/* the lane's name on a rule; the accent dot marks where the next step is */}
                   <h2 id={`lane-${lane}`} className="flex items-center gap-2 border-b border-ink/15 pb-2.5 text-sm font-medium">
                     {lane !== "applied" && here.length > 0 && <span aria-hidden className="size-1.5 rounded-full bg-accent" />}
                     {lanes[lane]}
                   </h2>
                   {here.length ? (
-                    <ul className="mt-3 grid gap-3">
+                    <ul className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] gap-3">
                       {here.map((j) => card(j, lane))}
                     </ul>
                   ) : (
-                    <p className="mt-3 rounded-[22px] border border-dashed border-ink/15 px-4 py-6 text-center text-[13px] text-ink/50">{q ? "No matches here" : empty[lane]}</p>
+                    <p className="mt-3 rounded-[22px] border border-dashed border-ink/15 px-4 py-5 text-[13px] text-ink/50">{q ? "No matches here" : empty[lane]}</p>
                   )}
                 </section>
               );
@@ -360,7 +361,7 @@ export function Jobs() {
 const tailored = (list: Saved[], j: Posting) => list.filter((r) => r.job === j.id).sort(byEdited);
 
 // The row's word on its resume: the one sent or tailored, by name, opening the editor (above the row's link);
-// a sent one since deleted says so; an applied job sent with none of these says nothing; a saved job with none
+// a sent one since deleted says so; an applied job sent with none of these says no resume was recorded; a saved job with none
 // gets a way to tailor one.
 function ResumeNote({ j, list, onTailor }: { j: Posting; list: Saved[]; onTailor: () => void }) {
   const r = j.applied ? list.find((x) => x.id === j.sent) : tailored(list, j)[0];
@@ -371,7 +372,7 @@ function ResumeNote({ j, list, onTailor }: { j: Posting; list: Saved[]; onTailor
         <span className="block truncate text-ink/80 hover:underline">{r.title}</span>
       </Link>
     );
-  if (j.applied) return j.sent ? <span className="text-[13px] text-ink/55">Resume deleted</span> : null;
+  if (j.applied) return <span className="text-[13px] text-ink/55">{j.sent ? "Resume deleted" : "No resume recorded"}</span>;
   return (
     <button type="button" onClick={onTailor} className="relative z-10 -mx-1 rounded-full px-1 py-1 text-[13px] font-medium text-accent-text transition hover:underline pointer-coarse:py-3">
       Tailor a resume

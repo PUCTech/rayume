@@ -61,15 +61,16 @@ export function Activity({ jobs, list }: { jobs: Posting[]; list: Saved[] }) {
     const first = days[w * 7];
     return !w || first.slice(5, 7) !== days[(w - 1) * 7].slice(5, 7) ? new Date(first + "T12:00").toLocaleDateString("en-US", { month: "short" }) : "";
   });
-  const cols = { gridTemplateColumns: `repeat(${WEEKS}, minmax(0, 1fr))` };
+  // fluid squares on a phone, 16px ones from lg, so the band stays short and the page doesn't stretch it
+  const cols = "grid-cols-[repeat(13,minmax(0,1fr))] lg:grid-cols-[repeat(13,16px)]";
 
   return (
-    <section aria-labelledby="pulse" className="grid gap-6 border-b border-ink/10 pb-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-12">
+    <section aria-labelledby="pulse" className="flex flex-col gap-6 border-b border-ink/10 pb-6 lg:flex-row lg:items-center lg:gap-16">
       <div>
         <h2 id="pulse" className="text-sm text-ink/60">
           Last three months
         </h2>
-        <p className={`${serif} mt-2 text-[3.5rem] leading-none tracking-[-0.03em]`}>
+        <p className={`${serif} mt-1.5 text-[3rem] leading-none tracking-[-0.03em]`}>
           {applied} <span className="text-[1.5rem] tracking-[-0.02em] text-ink/70">{applied === 1 ? "application" : "applications"} sent</span>
         </p>
         <p className="mt-3 text-sm text-ink/65">
@@ -78,8 +79,8 @@ export function Activity({ jobs, list }: { jobs: Posting[]; list: Saved[] }) {
         </p>
       </div>
 
-      <figure className="w-full lg:w-[19rem]">
-        <div aria-hidden className="grid gap-1 text-[11px] text-ink/50" style={cols}>
+      <figure className="w-full lg:w-auto">
+        <div aria-hidden className={`grid gap-1 text-[11px] text-ink/50 lg:gap-[3px] ${cols}`}>
           {months.map((m, i) => (
             <span key={i} className="h-4 overflow-visible whitespace-nowrap">
               {m}
@@ -89,8 +90,7 @@ export function Activity({ jobs, list }: { jobs: Posting[]; list: Saved[] }) {
         <div
           role="img"
           aria-label={`${plural(applied, "application")} sent in the last three months, ${thisWeek} this week`}
-          className="grid grid-flow-col grid-rows-7 gap-1"
-          style={cols}
+          className={`grid grid-flow-col grid-rows-7 gap-1 lg:gap-[3px] ${cols}`}
           onMouseLeave={() => setHover(undefined)}
         >
           {days.map((d) =>
@@ -100,20 +100,20 @@ export function Activity({ jobs, list }: { jobs: Posting[]; list: Saved[] }) {
               <span
                 key={d}
                 onMouseEnter={() => setHover(`${day(d)}: ${said(tallies.get(d))}`)}
-                className={`aspect-square rounded-[4px] transition hover:ring-2 hover:ring-ink/40 ${shade(sum(tallies.get(d)))} ${d === end ? "ring-1 ring-ink/40" : ""}`}
+                className={`aspect-square rounded-[3px] transition hover:ring-2 hover:ring-ink/40 ${shade(sum(tallies.get(d)))} ${d === end ? "ring-1 ring-ink/40" : ""}`}
               />
             ),
           )}
         </div>
         {/* each week's applications, under its column; nothing for an empty week */}
-        <div aria-hidden className="mt-1.5 grid gap-1 text-center text-[11px] font-medium text-accent-text" style={cols}>
+        <div aria-hidden className={`mt-1 grid gap-1 text-center text-[11px] font-medium text-accent-text lg:gap-[3px] ${cols}`}>
           {perWeek.map((n, i) => (
             <span key={i} className="h-4">
               {n || ""}
             </span>
           ))}
         </div>
-        <figcaption aria-live="polite" className="mt-2 min-h-4 text-[12px] text-ink/60">
+        <figcaption aria-live="polite" className="mt-1 min-h-4 max-w-[13rem] text-[12px] text-ink/60 max-lg:max-w-none">
           {hover ?? "A square a day, darker for more done. Under each week, applications sent."}
         </figcaption>
       </figure>
