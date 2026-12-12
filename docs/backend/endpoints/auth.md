@@ -85,6 +85,8 @@ Responses:
 - `401` `{"detail": "invalid_credentials"}` for an unknown email, wrong password, OAuth-only account (no `password_hash`) **or** a disabled user. One message for all, so emails can't be enumerated. Logs `auth.login_failed` (with `user_id` null when the email is unknown).
 - `429` `{"detail": "rate_limited"}` after 10 `auth.login_failed` from the same IP in the last 15 minutes, even with the right password. `Retry-After: 900`. Checked before the password, so a blocked attempt costs no argon2 hash and writes no log row.
 
+CORS exposes `Retry-After`, so the sign-in and sign-up forms can say how long to wait.
+
 ### POST /auth/refresh
 
 No body. Reads the `refresh_token` cookie.

@@ -22,7 +22,8 @@ type Session = { access_token: string; expires_in: number; user: User };
 // detail is the API's code ("invalid_credentials", "email_taken", ...); status 0 means the API wasn't reached;
 // body is the whole error body, for the routes that say more than a code (POST /renders/live's lines)
 export class ApiError extends Error {
-  constructor(readonly status: number, readonly detail?: unknown, readonly body?: Record<string, unknown>) {
+  // retryAfter: seconds, from a 429's Retry-After header
+  constructor(readonly status: number, readonly detail?: unknown, readonly body?: Record<string, unknown>, readonly retryAfter?: number) {
     super(typeof detail === "string" ? detail : `HTTP ${status}`);
   }
 }
@@ -47,7 +48,7 @@ async function send<T>(method: string, path: string, body?: object, headers?: Re
   }
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new ApiError(res.status, data.detail, data);
+    throw new ApiError(res.status, data.detail, data, Number(res.headers.get("Retry-After")) || undefined);
   }
   return res.status === 204 ? (undefined as T) : read(res);
 }

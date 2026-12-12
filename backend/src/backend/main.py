@@ -34,6 +34,8 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    # the sign-in forms say how long to wait after a 429
+    expose_headers=["Retry-After"],
 )
 
 app.include_router(users.router)

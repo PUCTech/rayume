@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ApiError, currentUser, link, login, logout, register, signInUrl, type Provider, type User } from "@/lib/auth";
 import { saveOnboarding } from "../onboarding/store";
+import { badField, failure } from "./messages";
 import { templates } from "../templates/data";
 
 // 16px on phones, or iOS Safari zooms the page when an input takes focus
@@ -66,11 +67,14 @@ function useErrors() {
   return { errors, setErrors, check, clear };
 }
 
-// what went wrong when the API couldn't say anything more specific about the fields
-function failure(e: unknown) {
-  if (!(e instanceof ApiError) || e.status === 0) return "We couldn't reach Rayume. Check your connection and try again.";
-  if (e.status === 429) return "Too many tries from here. Wait a few minutes and try again.";
-  return "Something broke on our side. Try again in a moment.";
+// A message about the whole form, not one field, so it isn't drawn under one: a callout over the fields,
+// like the account-link notice
+function Notice({ className = "mt-6", children }: { className?: string; children: ReactNode }) {
+  return (
+    <p role="alert" className={`${className} rounded-2xl bg-error/10 px-4 py-3 text-sm text-error-text`}>
+      {children}
+    </p>
+  );
 }
 
 // GitHub from Simple Icons (CC0); Google's four-colour G and LinkedIn's blue "in", as their sign-in branding asks
@@ -189,10 +193,12 @@ function oauthMessage(reason?: string, p?: Provider) {
 // can call back twice, and the first call signed them in. `idle` is the page's fallback before the query is
 // read, which mustn't move anyone on.
 export function LoginForm({ oauthFailed, reason, provider: failed, linking, redirectTo, idle }: { oauthFailed?: boolean; reason?: string; provider?: Provider; linking?: Provider; redirectTo: string; idle?: boolean }) {
-  const { errors, check, clear } = useErrors();
+  const { errors, setErrors, check, clear } = useErrors();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(oauthFailed ? oauthMessage(reason, failed) : "");
+  // a failed OAuth sign-in, over the providers; `error` is the email form's, over its fields
+  const [notice, setNotice] = useState(oauthFailed ? oauthMessage(reason, failed) : "");
+  const [error, setError] = useState("");
   const [session, setSession] = useState<User | null>(null);
   const email = useSharedEmail();
   const back = linking && `/login?${new URLSearchParams({ error: "account_link_required", provider: linking, redirect_to: redirectTo })}`;
@@ -216,13 +222,23 @@ export function LoginForm({ oauthFailed, reason, provider: failed, linking, redi
     const { password } = form.elements as unknown as Record<string, HTMLInputElement>;
     setBusy(true);
     setError("");
+    setNotice("");
     try {
       await login(email, password.value);
       if (linking) await link(linking, redirectTo);
       else router.push(redirectTo);
     } catch (e) {
-      setError(e instanceof ApiError && e.status === 401 ? "That email and password don't match an account." : failure(e));
       setBusy(false);
+      const bad = badField(e);
+      if (bad) {
+        setErrors({ [bad[0]]: bad[1] });
+        (form.elements.namedItem(bad[0]) as HTMLInputElement | null)?.focus();
+      } else if (e instanceof ApiError && e.status === 401) {
+        // as Google and GitHub do: the wrong password goes, and the cursor waits for the next one
+        setError("That email and password don't match an account.");
+        password.value = "";
+        password.focus();
+      } else setError(failure(e));
     }
   };
 
@@ -232,7 +248,7 @@ export function LoginForm({ oauthFailed, reason, provider: failed, linking, redi
         <p role="status" className="mt-6 rounded-2xl bg-accent/10 px-4 py-3 text-sm text-accent-text">
           You&apos;re signed in as {session.email}. Connect {names[linking]} to this account?
         </p>
-        {error && <FieldError id="link-error">{error}</FieldError>}
+        {error && <Notice className="mt-4">{error}</Notice>}
         <div className="mt-6 grid gap-3">
           <button type="button" disabled={busy} onClick={connect} className={`${submit} disabled:opacity-70`}>
             {busy ? "Connecting…" : `Connect ${names[linking]}`}
@@ -246,6 +262,7 @@ export function LoginForm({ oauthFailed, reason, provider: failed, linking, redi
 
   return (
     <>
+      {notice && <Notice>{notice}</Notice>}
       {linking && (
         <p role="status" className="mt-6 rounded-2xl bg-accent/10 px-4 py-3 text-sm text-accent-text">
           You already have an account with this email. Sign in to it and we&apos;ll connect {names[linking]}.
@@ -264,9 +281,9 @@ export function LoginForm({ oauthFailed, reason, provider: failed, linking, redi
         }}
         className="mt-5 grid gap-4 lg:mt-7"
       >
+        {error && <Notice className="">{error}</Notice>}
         <Field label="Email" name="email" type="email" autoComplete="email" placeholder="you@example.com" data-message="Enter an email like you@example.com." error={errors.email} value={email} onChange={(e) => setSharedEmail(e.target.value)} />
         <Field label="Password" name="password" type="password" autoComplete="current-password" maxLength={128} data-message="Enter your password." error={errors.password} />
-        {error && <FieldError id="login-error">{error}</FieldError>}
         <button type="submit" disabled={busy} className={`${submit} mt-2 disabled:opacity-70`}>
           {busy ? "Signing in…" : "Sign in"}
         </button>
@@ -318,8 +335,9 @@ export function SignupForm() {
     setStep(n);
   };
   // The last step creates the account. A taken email is most likely the person's own account: the password
-  // they just typed is tried on it, and if it fits they're signed in. Otherwise (or for a taken username) they
-  // go back to step one with the field marked; anything else stays on this step with a message over the button.
+  // they just typed is tried on it, and if it fits they're signed in. Otherwise (or for a taken username, or a
+  // field the API refused) they go back to that field's step with it marked; anything else stays on this step
+  // with a message over the fields.
   const create = async () => {
     setBusy(true);
     setError("");
@@ -346,7 +364,12 @@ export function SignupForm() {
               }
             : { username: "That username is taken. Try another." },
         );
-      } else setError(e instanceof ApiError && e.status === 422 ? "Check your details and try again." : failure(e));
+      } else {
+        const bad = badField(e);
+        if (!bad) return setError(failure(e));
+        go(bad[0] === "password" ? 1 : bad[0] === "name" ? 2 : 0);
+        setErrors({ [bad[0]]: bad[1] });
+      }
     }
   };
   // each step slides in from the side it's coming from
@@ -395,6 +418,7 @@ export function SignupForm() {
         }}
         className="mt-5 grid gap-4 lg:mt-7"
       >
+        {error && <Notice className="">{error}</Notice>}
         {step === 0 && (
           <div key="account" className={enter}>
             <Field
@@ -448,7 +472,6 @@ export function SignupForm() {
             <Field label="What should we call you?" autoComplete="name" maxLength={100} placeholder="Lucas" data-message="Tell us what to call you." error={errors.name} autoFocus {...bind("name")} />
           </div>
         )}
-        {error && <FieldError id="signup-error">{error}</FieldError>}
         <div className="mt-2 flex gap-3">
           {step > 0 && (
             <button type="button" onClick={() => go(step - 1)} className="rounded-full px-5 py-3.5 text-[15px] font-medium text-ink/70 ring-1 ring-ink/10 transition hover:text-ink hover:ring-ink/25">
