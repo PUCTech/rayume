@@ -99,7 +99,9 @@ function explain(error: unknown): string {
   if (error.status === 502) return "The AI didn't come through this time. Try again.";
   if (error.status === 404) return "That's no longer on your Rayume. It may have been deleted on the site.";
   if (error.status === 413 || error.status === 422) return "Rayume couldn't read this job. Reload it on LinkedIn and try again.";
-  if (error.detail === "render_failed" || error.detail === "render_timeout") return "The PDF didn't compile. Try again.";
+  if (error.detail === "render_failed") return "The PDF didn't compile. Try again.";
+  // nothing picked the render up in 90 s: the resume is written, Try again only waits for its PDF again
+  if (error.detail === "render_timeout") return "Your resume is written, but its PDF is taking longer than usual. Try again in a minute.";
   return "Something went wrong on our side. Try again.";
 }
 
@@ -125,9 +127,19 @@ const linkedinId = (url: string) => url.match(/linkedin\.com\/jobs\/view\/(\d+)/
 
 type Render = { status: "queued" | "running" | "ok" | "failed"; url: string | null; error: string | null };
 
-// the PDF of a version: queue it (or find it), then poll until it compiles; returns a signed URL good for 5 minutes
-async function pdfUrl(resumeId: string, version: number): Promise<string> {
+// the PDF of a version: queue it (or find it), then poll until it compiles; returns a signed URL good for 5 minutes.
+// One poll per version, shared: a retry or the popup asking while one is running joins it instead of adding another.
+const polls = new Map<string, Promise<string>>();
+function pdfUrl(resumeId: string, version: number): Promise<string> {
   const path = `/resumes/${resumeId}/renders/pdf?version=${version}`;
+  let poll = polls.get(path);
+  if (!poll) {
+    poll = pollRender(path).finally(() => polls.delete(path));
+    polls.set(path, poll);
+  }
+  return poll;
+}
+async function pollRender(path: string): Promise<string> {
   let render = await api<Render>(path, { method: "POST" });
   for (let i = 0; render.status !== "ok"; i++) {
     if (render.status === "failed") throw new ApiError(500, "render_failed");
