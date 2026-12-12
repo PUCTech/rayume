@@ -1,7 +1,7 @@
 name: Extension
 
-# PRs check that the popup builds and that capture() still reads LinkedIn's page shapes. A tag like extension-v0.2.0 builds it again and publishes the zip as a GitHub
-# Release (extension/README.md, "Release"). Not a required check, so a paths filter is fine. The popup imports a
+# PRs check that the popup builds and that capture() still reads LinkedIn's page shapes. A merge to main that changes
+# public/manifest.json's version tags extension-v<version> and publishes the zip as a GitHub Release (docs/extension/README.md). Not a required check, so a paths filter is fine. The popup imports a
 # few files from frontend/, which are listed too.
 on:
   pull_request:
@@ -12,11 +12,15 @@ on:
       - "frontend/public/resumes/classic.*"
       - ".github/workflows/extension.yml"
   push:
-    tags: ["extension-v*"]
+    branches: [main]
+    paths:
+      - "extension/public/manifest.json"
+      - ".github/workflows/extension.yml"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # a release on main runs to the end
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # read-only everywhere; the release job raises contents: write for itself
 permissions:
@@ -80,30 +84,38 @@ jobs:
           cache: npm
           cache-dependency-path: extension/package-lock.json
 
-      # the browser shows manifest.json's version, so a tag that disagrees with it would ship a mislabelled zip
-      - name: Check the tag matches manifest.json
+      # the manifest's version is the release; one that already has a tag was released before (or the push changed something else)
+      - name: Read the version
+        id: version
         env:
-          TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           version=$(jq -r .version public/manifest.json)
-          [ "$TAG" = "extension-v$version" ] || { echo "::error::tag $TAG but manifest.json says $version"; exit 1; }
           echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "TAG=extension-v$version" >> "$GITHUB_ENV"
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/extension-v$version" --silent 2>/dev/null; then
+            echo "extension-v$version already exists, nothing to release"
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Install dependencies
+        if: steps.version.outputs.new
         run: npm ci
 
       - name: Build
+        if: steps.version.outputs.new
         run: npm run build
 
-      # zipped from inside dist/, so manifest.json sits at the zip's root (what Load unpacked and the Web Store expect)
+      # zipped from inside dist/, so manifest.json sits at the zip's root (what Load unpacked and the Web Store expect); gh creates the tag on this commit
       - name: Zip and publish
+        if: steps.version.outputs.new
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
         run: |
           zip="rayume-extension-$VERSION.zip"
           (cd dist && zip -qr "../$zip" .)
-          gh release create "$TAG" "$zip" --repo "$GITHUB_REPOSITORY" --title "Extension $VERSION" --notes "$(cat <<EOF
+          gh release create "$TAG" "$zip" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Extension $VERSION" --notes "$(cat <<EOF
           Install: download \`$zip\`, unzip it, open \`chrome://extensions\`, turn on Developer mode and click **Load unpacked** on the unzipped folder.
 
           Built from ${GITHUB_SHA::7}.

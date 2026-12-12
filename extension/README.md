@@ -10,4 +10,4 @@ npm run dev     # http://localhost:5173/popup.html?state=job (or none, signed-ou
 npm run build   # then load dist/ unpacked: chrome://extensions → Developer mode → Load unpacked
 ```
 
-Release: bump `version` in `public/manifest.json`, merge, then `git tag extension-v<version> && git push origin extension-v<version>`.
+Release: bump `version` in `public/manifest.json` in your PR. Merging it publishes `extension-v<version>` as a GitHub Release.
