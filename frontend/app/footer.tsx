@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Mark } from "./logo";
+import { Status } from "./status";
 
 // shortcut: entries without an href are plain text until their pages exist, then they become links
 const columns: [string, [string, string?][]][] = [
@@ -19,6 +20,7 @@ export function Footer({ serif }: { serif: string }) {
             <span className={`${serif} text-[22px] leading-none`}>Rayume</span>
           </Link>
           <p className="mt-4 max-w-60 leading-relaxed text-ink/60">Your day to day tool to jobhunt.</p>
+          <Status />
         </div>
         {columns.map(([title, items]) => (
           <div key={title}>
