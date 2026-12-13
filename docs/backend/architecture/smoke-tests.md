@@ -8,7 +8,7 @@ Unit, integration and end-to-end tests ([`frontend/e2e/`](../../../frontend/e2e/
 
 | Check | Every 5 min | :07 and :37 | Daily (09:15 UTC) | After an API deploy | After a site deploy |
 |-------|:-:|:-:|:-:|:-:|:-:|
-| **Worker** ([`latex-worker/smoke.py`](../../../latex-worker/smoke.py)): every template and editor setting compiles through `latex.rayume.com`; tokens, `422` lines, `\input{/etc/passwd}`. Every 5 minutes only its `/health` | `/health` | ✓ | ✓ | ✓ | ✓ |
+| **Worker** ([`latex-worker/smoke.py`](../../../latex-worker/smoke.py)): every template and editor setting compiles through `latex.rayume.com`; tokens, `422` lines, `\input{/etc/passwd}`. A `429` (both compile slots busy, as when the site and the API deploy at once and two of these run side by side) is retried after 2, 4 and 8 s before it counts as a failure. Every 5 minutes only its `/health` | `/health` | ✓ | ✓ | ✓ | ✓ |
 | **API** ([`backend/smoke.py`](../../../backend/smoke.py)): `/health`, templates (the database), sign in as the smoke account, `/me`, a live preview (`POST /renders/live`, the worker over the tunnel, uncached), sign out | ✓ | ✓ | ✓ | ✓ | ✓ |
 | **API, full** (`--full`): a resume written by Gemini (`POST /resumes`), its stored PDF (`renders/pdf`: the dispatcher, the worker over its socket, R2), the signed `/files/` URL returns a PDF, the resume deleted, a forgot-password request answers `202` | | | ✓ | ✓ | |
 | **Site** ([`frontend/e2e/production.smoke.ts`](../../../frontend/e2e/production.smoke.ts)): the landing renders; the smoke account signs in at `rayume.com/login` and sees `/resumes`; signs out | ✓ | ✓ | ✓ | ✓ | ✓ |
