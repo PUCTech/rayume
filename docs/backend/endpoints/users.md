@@ -19,6 +19,7 @@ Returned by `GET /me`, `PATCH /me` and inside `TokenResponse`.
   "picture_url": "https://storage.../signed",
   "language": "en",
   "links": [{ "label": "GitHub", "url": "https://github.com/raulkolaric" }],
+  "onboarded": true,
   "has_password": true,
   "github_connected": true,
   "google_connected": false,
@@ -30,6 +31,7 @@ Returned by `GET /me`, `PATCH /me` and inside `TokenResponse`.
 
 - `has_password`, `github_connected`, `google_connected`, `linkedin_connected` are derived from `password_hash`, `github_id`, `google_id`, `linkedin_id`. Those columns are never returned.
 - `picture_url` is the stored value as is: null, or the first picture the account got, the provider's avatar URL for an OAuth signup (a provider linked later doesn't replace it). Signed URLs come with picture storage (see `PUT /me/picture`). `links` is `[]` when empty.
+- `onboarded` is `onboarded_at IS NOT NULL`: the user has finished onboarding, and `/onboarding` sends them to `/resumes`. The time itself isn't returned.
 - `disabled_at` is never returned: a disabled user can't get a token.
 
 ### GET /me
@@ -51,6 +53,7 @@ Every field optional. Email and password changes are not covered here (see "Not 
 | `address` | string \| null | max 200 |
 | `language` | string | `en` or `pt-BR`, not null |
 | `links` | array \| null | max 10 items of `{label: string (1-40), url: http(s) URL}` |
+| `onboarded` | `true` | Marks onboarding done: sets `onboarded_at` to now the first time, keeps it after. One way only: `false` or `null` is a `422` |
 
 - `200` updated User object.
 - `409` `username_taken`.

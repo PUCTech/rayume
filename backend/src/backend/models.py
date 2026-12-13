@@ -79,6 +79,12 @@ class User(Timestamps, Base):
     language: Mapped[str] = mapped_column(server_default="en")
     links: Mapped[list | None] = mapped_column(JSONB)
     disabled_at: Mapped[datetime | None]
+    # when the user finished onboarding (PATCH /me {"onboarded": true}); null until then. A timestamp, like disabled_at
+    onboarded_at: Mapped[datetime | None]
+
+    @property
+    def onboarded(self) -> bool:
+        return self.onboarded_at is not None
 
     @property
     def has_password(self) -> bool:

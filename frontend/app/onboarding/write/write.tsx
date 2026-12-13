@@ -13,7 +13,7 @@ import { dates } from "../../resumes/tex";
 import { templates } from "../../templates/data";
 import { Tick } from "../cv/cv";
 import { explain, heading, lede, next as button, useSlow } from "../shell";
-import { clearOnboarding, readOnboarding, saveOnboarding } from "../store";
+import { clearOnboarding, markOnboarded, readOnboarding, saveOnboarding } from "../store";
 
 const STEP_MS = 1600;
 // how long "Your resume is ready" stays before the sheet drops into /resumes
@@ -55,7 +55,7 @@ export function Write() {
     // written already (a reload after it answered): onboarding is over
     if (written) {
       clearOnboarding();
-      router.replace("/resumes");
+      markOnboarded().then(() => router.replace("/resumes"));
       return;
     }
     const key = `${template}:${attempt}`;
@@ -65,6 +65,7 @@ export function Write() {
       (r) => {
         if (gone) return;
         saveOnboarding({ resume: r.public_id });
+        markOnboarded();
         setDone({ profile: r.content.profile, entries: r.content.entries });
       },
       (e) => !gone && setError(explain(e)),

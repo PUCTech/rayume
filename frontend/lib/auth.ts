@@ -16,6 +16,8 @@ export type User = {
   address: string | null;
   links: Link[];
   picture_url: string | null;
+  // finished onboarding (PATCH /me {onboarded: true}); never set back
+  onboarded: boolean;
 };
 type Session = { access_token: string; expires_in: number; user: User };
 

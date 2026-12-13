@@ -1,3 +1,4 @@
+import { authed } from "@/lib/auth";
 import { templates } from "../templates/data";
 
 // What onboarding keeps between its steps, in this tab only. The CV's text goes to the API when it leaves the CV step.
@@ -23,6 +24,12 @@ export function saveOnboarding(changes: Partial<Onboarding>) {
   try {
     sessionStorage.setItem(key, JSON.stringify({ ...readOnboarding(), ...changes }));
   } catch {}
+}
+
+// Onboarding is over: marked on the account (users.onboarded_at), so /onboarding sends them on from now on.
+// A failure only means they could see onboarding again; nothing waits for it.
+export function markOnboarded() {
+  return authed("PATCH", "/me", { onboarded: true }).catch(() => {});
 }
 
 // done: onboarding is over, so a later signup in this tab starts clean

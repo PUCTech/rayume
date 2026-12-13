@@ -1,0 +1,18 @@
+$kind: http-request
+url: "{{baseUrl}}/me"
+method: PATCH
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "onboarded": true
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 200', () => pm.response.to.have.status(200));
+      // one way only: false or null is a 422
+      pm.test('marks onboarding done', () => pm.expect(pm.response.json().onboarded).to.eql(true));
+order: 2100
