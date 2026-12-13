@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { cacheLife } from "next/cache";
+import { connection } from "next/server";
 
 // The footer's link to status.rayume.com (Better Stack, docs/services/README.md), saying what the page says.
 // Calm is plain ink, no colour (design doc: status colour is absent from a calm screen); trouble gets its status
@@ -29,7 +30,11 @@ async function current(): Promise<State | null> {
 
 const link = "mt-4 inline-flex items-center gap-2 transition hover:text-ink";
 
+// Read per request, after the shell: kept out of the prerender and the router's prefetch of every page that links
+// here (a cached status in that prefetch left it pending in the browser on the next navigation). The data itself is
+// cached for a minute in current().
 async function Live() {
+  await connection();
   const state = await current();
   if (!state) return <Plain />;
   const { text, tone, dot } = states[state];
