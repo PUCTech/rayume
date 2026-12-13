@@ -18,6 +18,7 @@ This file loads at the start of every session, including after `/clear`. Before 
 | LaTeX rendering, AI calls, auth, uploads | `docs/security/README.md` (+ `docs/backend/architecture/render-worker.md` for rendering) |
 | The browser extension | `docs/extension/README.md` (+ `docs/security/README.md` for page capture) |
 | Writing a guide or blog post | `docs/resources/README.md` |
+| Adding, changing or dropping an outside service, account or secret | `docs/services/README.md` (every service we use and where its secrets live) |
 | Resuming work | newest `docs/sessions/YYYY-MM-DD-HHMM/README.md` |
 
 ---

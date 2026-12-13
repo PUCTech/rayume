@@ -9,15 +9,19 @@ on:
 
 permissions:
   deployments: write
+  contents: read
 
 jobs:
   record:
     name: Record the Vercel deploy
     runs-on: ubuntu-latest
     timeout-minutes: 2
+    outputs:
+      environment: ${{ steps.record.outputs.environment }}
 
     steps:
       - name: Create the GitHub deployment and mark it successful
+        id: record
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -38,3 +42,18 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" \
             -f state=success -f environment_url="$url" -F auto_inactive=true --jq .state
           echo "deployment $id: $env at $url (${sha:0:7})"
+          echo "environment=$env" >> "$GITHUB_OUTPUT"
+
+  # a new production site: the production check, without the Gemini call (the API didn't change)
+  # (docs/backend/architecture/smoke-tests.md)
+  smoke:
+    name: Production health after the deploy
+    needs: record
+    if: needs.record.outputs.environment == 'Production'
+    uses: ./.github/workflows/worker-health.yml
+    with:
+      full: false
+    secrets: inherit
+    permissions:
+      contents: read
+      issues: write

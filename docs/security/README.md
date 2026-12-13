@@ -106,6 +106,7 @@ flowchart LR
 
 - **Dispatcher** (`backend/deploy/compose.yaml`): uid 10001, read-only root, all capabilities dropped, `no-new-privileges`, 512 MB. It reaches the worker only through a socket file.
 - **Worker:** `network_mode: none`, served on a socket file. It is public at `https://latex.rayume.com` through the VM's Cloudflare Tunnel, which points at that socket, so no port is open on the VM. The bearer `COMPILE_TOKEN` (64 characters, generated on the VM, file mode 600) is the only gate on `/compile`. `/health` is open. If the token leaks, put a new one in `latex-worker.env`, run `docker compose up -d` and update the callers: `dispatcher.env` and the API's `COMPILE_TOKEN` on Render.
+- **The VM host.** The user that runs both containers (`raul`) has passwordless `sudo` (`NOPASSWD: ALL`) and is in the `docker` group, so that user is root on `openbot-vm`. Its SSH key reaches every secret above but `RENDER_API_KEY`, and `latex-worker/deploy/update.sh` runs from `main` as that user every 10 minutes, so a merge to `main` runs as root there. Details and the open fixes: [`render-worker.md`](../backend/architecture/render-worker.md#deploy) and [`security-vm-root-access.md`](../todo/security-vm-root-access.md).
 - `RENDER_API_KEY` is a Render account-wide key. It lives only in GitHub secrets (the deploy job in `.github/workflows/backend.yml`) and the API never reads it.
 
 ### Stored files

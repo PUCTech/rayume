@@ -1,0 +1,48 @@
+# Outside services
+
+> Status: **current**. Every service Rayume runs on or calls, what it's for, and where its settings and secrets live. Add a row in the same PR that starts using a service; remove it in the PR that stops. Product context: [`../PROJECT.md`](../PROJECT.md).
+
+Shared logins and the team inbox are `rayume.app@gmail.com` unless a row says otherwise. Secrets are never written here: only where they're kept.
+
+## Hosting and data
+
+| Service | What we use it for | Where it's set up | Secrets / settings |
+|---------|-------------------|-------------------|--------------------|
+| **Vercel** | The site (`rayume.com`, `www.rayume.com`), preview deploys for every PR | Project `rayume`, Git integration on `PUCTech/rayume` | `NEXT_PUBLIC_API_URL` in the project's env vars. Each production deploy calls back into GitHub (`vercel-deployments.yml`) |
+| **Render** | The API `rayume-api` (`api.rayume.com`, Docker, Virginia, free plan: sleeps after 15 idle minutes) | Service `srv-dc85mceq1p3s73cms8cg`, auto-deploy **off**: `backend.yml` deploys it | App settings in the service's environment ([configuration](../backend/architecture/configuration.md)); repo secret `RENDER_API_KEY` |
+| **Supabase** | Production Postgres | One project; the API connects through the session pooler | `DATABASE_URL` on Render and in the VM's `dispatcher.env`; repo secret `PRODUCTION_DATABASE_URL` (migrations in `backend.yml`) |
+| **The VM `openbot-vm`** | The LaTeX worker and the render dispatcher, kept in step with `main` by `latex-worker/deploy/update.sh` from cron ([render-worker](../backend/architecture/render-worker.md#deploy)) | Hosted on **Azure** (a Linux VM). SSH as `raul` through Cloudflare Access ([root access to-do](../todo/security-vm-root-access.md)) | `latex-worker.env`, `backend/deploy/dispatcher.env`, a GHCR read token |
+| **Cloudflare** | The registrar of `rayume.com`, and its DNS; the Tunnel that serves `latex.rayume.com` from the VM's socket; Access in front of the VM's SSH; Email Routing; **R2** bucket `rayume-renders` for stored PDFs (private, 90-day expiry) | The `rayume.com` zone and the account it sits in | `R2_*` settings on Render and the dispatcher (a token for that one bucket) |
+| **GitHub Container Registry** | Images `ghcr.io/puctech/rayume-backend` (the dispatcher) and `ghcr.io/puctech/rayume-latex-worker` | `PUCTech` org packages, pushed by `backend.yml` and `latex-worker.yml` | The workflows' own token to push; a read token on the VM to pull |
+
+## Services the app calls
+
+| Service | What we use it for | Where it's set up | Secrets / settings |
+|---------|-------------------|-------------------|--------------------|
+| **Google Gemini** (`google-genai`) | Every AI call: CV import, refine, tailoring, job keywords ([`ai.py`](../../backend/src/backend/ai.py)) | An API key from Google AI Studio | `GEMINI_API_KEY`, `GEMINI_MODEL` on Render |
+| **Resend** | Password-reset emails from `no-reply@mail.rayume.com` ([`mail.py`](../../backend/src/backend/mail.py)); click and open tracking off | Domain `mail.rayume.com` verified there | `RESEND_API_KEY` (sending only), `EMAIL_FROM` on Render |
+| **GitHub OAuth** | "Continue with GitHub" | An OAuth app (`rayume-dev` for local) | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_REDIRECT_URI` |
+| **Google OAuth** | "Continue with Google" | A web client in Google Cloud console → APIs & Services → Credentials; branding verification still open | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` |
+| **LinkedIn** | "Continue with LinkedIn" (OpenID Connect) | An app on linkedin.com/developers with Sign In with LinkedIn | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET`, `LINKEDIN_REDIRECT_URI` |
+
+## Email
+
+| Service | What we use it for | Where it's set up |
+|---------|-------------------|-------------------|
+| **Cloudflare Email Routing** | Forwards `no-reply@mail.rayume.com`, `dmarc@`, `privacy@` and `hello@rayume.com` to the team inbox ([PROJECT](../PROJECT.md)) | The `rayume.com` and `mail.rayume.com` zones |
+| **Gmail** | The team inbox `rayume.app@gmail.com`, where every address above lands | Google account |
+
+## Development, CI and monitoring
+
+| Service | What we use it for | Where it's set up | Secrets / settings |
+|---------|-------------------|-------------------|--------------------|
+| **GitHub** | The repo `PUCTech/rayume`, Actions (CI, deploys, production checks; free on a public repo), Releases (the extension's zip), Dependabot, CodeQL, secret scanning with push protection ([security](../security/README.md#5-dependencies-and-scanning)) | Org `PUCTech` | Repo secrets: `RENDER_API_KEY`, `PRODUCTION_DATABASE_URL`, `LATEX_WORKER_TOKEN`, `SMOKE_EMAIL`, `SMOKE_PASSWORD`, `HEARTBEAT_URL` |
+| **healthchecks.io** | The dead-man's switch for the production checks: emails when no passing scheduled run pings it for 15 minutes ([smoke tests](../backend/architecture/smoke-tests.md)) | Check "rayume production health": 5-minute period, 10-minute grace, alerting the account's email | Repo secret `HEARTBEAT_URL` (its ping URL) |
+| **Resend's test inbox** | The smoke account's address, `delivered+rayume-smoke@resend.dev`, so its reset emails go nowhere real | Nothing to set up | `SMOKE_EMAIL`, `SMOKE_PASSWORD` |
+| **Postman** | The API's request collection, kept in `postman/` in the repo ([rules](../backend/rules.md)) | The repo is the source; the generated `FastAPI` collection comes from the API's OpenAPI | none |
+
+## Not a service, but easy to forget
+
+- **The domain `rayume.com`** is registered at Cloudflare (Registrar), in the same account as its DNS. Keep auto-renew on and the card on that account current: if it lapses, everything above goes with it.
+- **The browser extension** is released as GitHub Releases. The Chrome Web Store is planned, not set up ([extension](../extension/README.md#not-built)).
+- **Photos** on the sign-in pages come from Unsplash, credited on the page. There's no account and nothing to renew.
