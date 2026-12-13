@@ -42,8 +42,8 @@ Never give it real data, and never use it to sign in by hand: a session it doesn
 
 GitHub's schedule runs at best every 5 minutes, often late, so the fast "is it up" signal comes from outside it: **Better Stack**.
 
-- **Monitors**, every 3 minutes (free plan), alerting after 2 failures in a row: `https://rayume.com`, `https://api.rayume.com/health`, `https://latex.rayume.com/health`. An outage reaches someone in about 5 to 10 minutes. They also keep the free Render instance awake.
-- **Status page** at `status.rayume.com` (a CNAME in Cloudflare to the page Better Stack gives), showing the three monitors as Site, API and PDF rendering.
+- **Monitors**, every 3 minutes from 4 regions (free plan), each re-checking for 60 seconds before it opens an incident and emails: `rayume.com`, `api.rayume.com/health`, `latex.rayume.com/health`. An outage reaches someone in about 5 minutes. They also keep the free Render instance awake. SSL-certificate and domain-expiry alerts need a paid plan, so neither is on.
+- **Status page** at `status.rayume.com` (CNAME `status` → `statuspage.betteruptime.com` in Cloudflare, proxy off; also served at `rayume.betteruptime.com`), showing the three monitors as Website, API and PDF rendering.
 - Its alerts go to the team inbox. The checks above stay the deep signal (signed in, the dispatcher, R2, Gemini); Better Stack is the fast one.
 
 ## Incident reports
