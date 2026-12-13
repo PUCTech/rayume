@@ -70,7 +70,7 @@ export function Team({ serif }: { serif: string }) {
         More about ourselves
       </h2>
 
-      <ul className="relative mt-10 grid grid-cols-1 gap-4 lg:mt-12 lg:grid-cols-3 lg:gap-5">
+      <ul className="relative mt-10 grid grid-cols-1 gap-6 lg:mt-12 lg:grid-cols-3 lg:gap-8">
         {team.map((m) => (
           <li key={m.github}>
             {/* leans toward the pointer, with a light following it across the glass (letter.css) */}
