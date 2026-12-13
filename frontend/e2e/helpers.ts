@@ -1,0 +1,61 @@
+import { expect, type Page } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+
+// the forms are client components: a click before hydration is lost, so wait until the page's first calls are done
+export const open = (page: Page, path: string) => page.goto(path, { waitUntil: "networkidle" });
+
+export const CV = "Software engineering intern, Acme, 2024. Built an internal dashboard in React.";
+
+// a fresh account per test, so specs run in parallel on one database
+export function newUser() {
+  const id = crypto.randomUUID().replaceAll("-", "").slice(0, 12);
+  return { email: `e2e-${id}@example.com`, username: `e2e${id}`, password: "correct-horse-battery", name: "Test User" };
+}
+
+export async function signUp(page: Page, user = newUser()) {
+  await open(page, "/signup");
+  await page.getByRole("textbox", { name: "Email" }).fill(user.email);
+  await page.getByRole("textbox", { name: /^Username/ }).fill(user.username);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("textbox", { name: /^Password/ }).fill(user.password);
+  await page.getByRole("textbox", { name: "Confirm password" }).fill(user.password);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("textbox", { name: "What should we call you?" }).fill(user.name);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/onboarding\/cv$/);
+  return user;
+}
+
+export async function logIn(page: Page, user: { email: string; password: string }) {
+  await open(page, "/login");
+  await page.getByRole("textbox", { name: "Email" }).fill(user.email);
+  await page.getByRole("textbox", { name: "Password" }).fill(user.password);
+  await page.getByRole("button", { name: /^(Sign in|Log in)$/ }).click();
+}
+
+// sign-up, then onboarding from a pasted CV to its first resume, typeset
+export async function onboard(page: Page) {
+  const user = await signUp(page);
+  await page.getByRole("textbox", { name: "Or paste it" }).fill(CV);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { name: "The top of your resume" })).toBeVisible();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { name: "Pick a look" })).toBeVisible();
+  await page.getByRole("button", { name: "Continue" }).click();
+  // Gemini writes it (faked), then the dispatcher typesets it through the fake worker
+  await expect(page.getByRole("status").filter({ hasText: "Your resume is ready" })).toBeVisible({ timeout: 30_000 });
+  return user;
+}
+
+// the API logs the reset link when RESEND_API_KEY is unset on localhost (playwright.config.ts)
+export async function resetLink(after: number): Promise<string> {
+  for (let i = 0; i < 50; i++) {
+    const log = (await readFile(".e2e/api.log", "utf8")).slice(after);
+    const links = [...log.matchAll(/reset link goes here: (\S+)/g)];
+    if (links.length) return links.at(-1)![1];
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  throw new Error("no reset link in .e2e/api.log");
+}
+
+export const logSize = async () => (await readFile(".e2e/api.log", "utf8")).length;

@@ -1,0 +1,40 @@
+# End-to-end tests
+
+Playwright Test against the built site (`next build && next start`), the real API (and its dispatcher) and Postgres. Only the outside services are faked: Gemini and the LaTeX worker by [`fake-upstream.py`](fake-upstream.py), and Resend by leaving `RESEND_API_KEY` empty, so the API logs the reset link to `.e2e/api.log`, where `helpers.ts` reads it. CI runs them in the **End-to-end** job of `.github/workflows/frontend.yml` on any change under `frontend/` or `backend/`.
+
+## Run them
+
+```bash
+docker compose up -d --wait                                                   # Postgres, from the repo root
+docker compose exec db psql -U rayume -c "create database rayume_e2e"     # once
+npx playwright install chromium                                               # once
+npm run e2e                                    # builds the site, starts everything, runs every spec
+npx playwright test editor --project desktop   # one file
+npx playwright show-report                      # after a failure: traces with DOM, network and console
+```
+
+`playwright.config.ts` starts three servers on ports next to the dev ones, so `npm run dev` and the API on `:8000` keep running: the fake on `:8200`, the API on `:8100` (migrated and seeded first) and the site on `:3100`. Every API setting is set there, so your `backend/.env` (real keys, R2) never reaches a test. Locally, a server already on its port is reused: stop the `:3100` one after changing frontend code, or it serves the old build.
+
+## Writing a spec
+
+- One file per flow, named `<flow>.e2e.ts` (Vitest owns `*.test.ts`). `phone.e2e.ts` runs on a phone viewport, the rest on desktop Chrome.
+- Each test signs up its own user (`newUser`, `signUp`, `onboard` in `helpers.ts`), so specs run in parallel on one database and never depend on each other.
+- Open pages with `open(page, path)`: it waits for the page's first calls, since a click before hydration is lost.
+- Select by role and accessible name, as a screen reader would. A selector that needs a class or test id usually means a missing label.
+- A new AI call needs a canned answer in `fake-upstream.py`; until then it answers 500, so the test fails instead of passing on nonsense.
+- **A PR that changes a flow updates its spec.**
+
+## What's covered
+
+| Spec | Flow |
+|------|------|
+| `auth` | Sign-up, a reload on the refresh cookie, sign-out, sign-in; a wrong password is refused |
+| `password-reset` | The emailed link sets a new password; the old one stops working; a spent link fails |
+| `onboarding` | A pasted CV → about you → template → a typeset resume, downloadable and listed in `/resumes` |
+| `editor` | An edit saves a new version and gets a live preview; Code mode shows it; it survives a reload |
+| `jobs` | Save a job (keywords), tailor a resume to it, mark it applied |
+| `privacy` | Someone else's resume URL is a 404 and shows none of their data |
+| `phone` | No sideways scroll on the public pages; the landing hero fits the first screen |
+| `a11y` | axe (WCAG 2.1 A and AA) on the public and signed-in pages, minus two rules [still failing](../../docs/todo/contradiction-muted-text-contrast.md) |
+
+OAuth sign-in stays manual: it needs the real providers.

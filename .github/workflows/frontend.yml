@@ -18,6 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       frontend: ${{ steps.diff.outputs.hit }}
+      e2e: ${{ steps.diff.outputs.e2e }}
     steps:
       - id: diff
         env:
@@ -30,6 +31,9 @@ jobs:
                     --jq 'if (.files | length) < 300 then .files[].filename else "*" end') || files='*'
           if grep -qE '^(\*|frontend/|\.github/workflows/frontend\.yml)' <<<"$files"; then hit=true; else hit=false; fi
           echo "hit=$hit" | tee -a "$GITHUB_OUTPUT"
+          # the end-to-end tests run the API too, so a backend change reruns them
+          if grep -qE '^(\*|frontend/|backend/|\.github/workflows/frontend\.yml)' <<<"$files"; then e2e=true; else e2e=false; fi
+          echo "e2e=$e2e" | tee -a "$GITHUB_OUTPUT"
 
   build:
     name: Lint and build
@@ -81,3 +85,79 @@ jobs:
       # also type-checks the whole app
       - name: Build
         run: npm run build
+
+  # The built site against the real API and Postgres, with Gemini and the LaTeX worker faked (frontend/e2e/README.md).
+  # Playwright starts the fake, the API (plus the dispatcher) and next start itself (playwright.config.ts).
+  # Not a required check yet.
+  e2e:
+    name: End-to-end
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    services:
+      db:
+        image: postgres:18
+        env:
+          POSTGRES_USER: rayume
+          POSTGRES_PASSWORD: rayume
+          POSTGRES_DB: rayume_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U rayume -d rayume_e2e"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 15
+
+    env:
+      CI: true
+      NEXT_TELEMETRY_DISABLED: 1
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - name: Install dependencies
+        run: |
+          npm ci
+          (cd ../backend && uv sync --locked)
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run the end-to-end tests
+        run: npx playwright test
+
+      # the HTML report holds a trace (DOM, network, console) of every failed test
+      - name: Upload the report
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: playwright-report
+          path: |
+            frontend/playwright-report
+            frontend/.e2e/api.log
+          retention-days: 7

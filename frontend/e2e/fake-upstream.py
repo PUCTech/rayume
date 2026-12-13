@@ -1,0 +1,76 @@
+"""The API's outside services, faked for the end-to-end tests: the LaTeX worker and Gemini. Stdlib only.
+
+    python3 e2e/fake-upstream.py [port]      (default 8200)
+
+Point the API at it with RENDER_WORKER_URL=http://127.0.0.1:<port> and GOOGLE_GEMINI_BASE_URL=http://127.0.0.1:<port>.
+- POST /compile answers with a real PDF (the classic template's sample), so the editor's viewer has pages to draw.
+- POST /v1beta/models/<model>:generateContent answers by the shape of the JSON schema the API asks for: CV import,
+  refine, tailoring (one entry per id the schema allows) or job keywords. Anything else is a 500, so a new AI call
+  fails loudly here instead of passing with nonsense.
+Resend needs no fake: with RESEND_API_KEY empty and FRONTEND_URL on localhost, the API logs the reset link.
+"""
+
+import json
+import sys
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+PDF = (Path(__file__).parents[1] / "public" / "resumes" / "classic.pdf").read_bytes()
+
+ENTRY = {
+    "title": "Software engineering intern", "organization": "Acme", "start": "2024-01", "end": "2024-12",
+    "location": "Remote", "bullets": ["Built an internal dashboard in React used by 40 people"],
+    "hard_skills": ["React", "TypeScript"], "soft_skills": ["Teamwork"],
+}
+
+
+def answer(schema: dict) -> object:
+    props = schema.get("properties", {})
+    if schema.get("type") == "array":
+        return ["Python", "React", "PostgreSQL"]
+    item = props.get("entries", {}).get("items", {}).get("properties", {})
+    if "experience_id" in item:
+        ids = item["experience_id"]["enum"]
+        out = {"summary": "Developer who ships tested web apps.",
+               "entries": [{"experience_id": i, "bullets": ["Shipped a React dashboard used by 40 people"]} for i in ids]}
+        return out | ({"reply": "Done."} if "reply" in props else {})
+    if "type" in item:
+        return {"profile": {"profession": "Software engineer", "summary": "Student who builds web apps."},
+                "entries": [ENTRY | {"type": item["type"]["enum"][0], "source": "Software engineering intern, Acme"}]}
+    if "bullets" in props and "title" in props:
+        return ENTRY
+    raise ValueError(f"no canned answer for schema with {sorted(props)}")
+
+
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send(200, b'{"ok": true}', "application/json")
+
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+        if self.path == "/compile":
+            return self.send(200, PDF, "application/pdf")
+        if ":generateContent" in self.path:
+            config = body.get("generationConfig", {})
+            schema = config.get("responseJsonSchema") or config.get("responseSchema") or {}
+            try:
+                text = json.dumps(answer(schema))
+            except ValueError as e:
+                return self.send(500, json.dumps({"error": {"code": 500, "message": str(e)}}).encode(), "application/json")
+            out = {"candidates": [{"content": {"role": "model", "parts": [{"text": text}]}, "finishReason": "STOP"}],
+                   "usageMetadata": {"totalTokenCount": 42}}
+            return self.send(200, json.dumps(out).encode(), "application/json")
+        self.send(404, b"{}", "application/json")
+
+    def send(self, status: int, data: bytes, kind: str):
+        self.send_response(status)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+
+if __name__ == "__main__":
+    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8200
+    print(f"fake upstream on 127.0.0.1:{port}", flush=True)
+    ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
