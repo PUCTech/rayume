@@ -18,6 +18,7 @@ docs/todo/<kind>-<short-slug>.md
 | `missing-doc` | New behaviour no doc describes |
 | `scope` | Drifts toward out-of-scope features (`PROJECT.md`) |
 | `security` | Misses a requirement from `security/README.md` |
+| `ci` | Missing tests, scanning or production checks |
 
 ## Template
 
@@ -58,3 +59,8 @@ Only when the code might be what's wrong: A) change the doc ... B) change the co
 | [`missing-endpoint-tailoring-proposals.md`](missing-endpoint-tailoring-proposals.md) | `missing-endpoint` | Building `POST /resumes` with `job_posting_id` |
 | Decide how an empty `experience_ids` list behaves on [resume creation](../backend/endpoints/resumes.md) | `missing-doc` | Building `POST /resumes` |
 | [`missing-doc-design-new-pages.md`](missing-doc-design-new-pages.md) | `missing-doc` | Nothing; new pages copy from existing ones meanwhile |
+| [`ci-production-smoke-tests.md`](ci-production-smoke-tests.md) | `ci` | Nothing; the only check after a deploy today is the worker's |
+| [`ci-security-scanning.md`](ci-security-scanning.md) | `ci` | Nothing; matters more once real users' data is in |
+| [`ci-frontend-e2e.md`](ci-frontend-e2e.md) | `ci` | Nothing; site flows are only checked by hand |
+| [`ci-extension-integration.md`](ci-extension-integration.md) | `ci` | Nothing; the extension auto-releases without its API flows tested |
+| [`ci-backend-coverage.md`](ci-backend-coverage.md) | `ci` | Nothing |
