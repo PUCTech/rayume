@@ -1,6 +1,6 @@
 from pathlib import Path
 from typing import Literal
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -79,6 +79,13 @@ class Settings(BaseSettings):
     file_url_ttl_seconds: int = 300
     # the API's public base URL, for the absolute signed URLs in responses
     api_public_url: str = "http://localhost:8000"
+
+    # Values that go into HTTP headers or URLs: a newline pasted into a dashboard with the value makes httpx refuse
+    # the header ("Illegal header value"), so every live preview fails before it leaves the API.
+    @field_validator("compile_token", "render_worker_url", "resend_api_key")
+    @classmethod
+    def strip_pasted_whitespace(cls, v: str) -> str:
+        return v.strip()
 
     @model_validator(mode="after")
     def r2_is_complete(self):

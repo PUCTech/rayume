@@ -169,7 +169,7 @@ def test_502_when_the_worker_does_not_answer_and_the_log_holds_no_content(world,
     assert log is not None
     assert log.data["template"] == world.tpl.slug
     # a timeout is just that; anything else names the failure (class and message), for finding what blocks the worker
-    want = "timeout" if error is httpx.ReadTimeout else "connection: ConnectError: down"
+    want = "timeout" if error is httpx.ReadTimeout else "connection: ConnectError"
     assert log.data["reason"] == want
 
 
@@ -184,3 +184,15 @@ def test_token_bucket_refills_at_its_rate():
     assert b.take("u", rate=2, burst=2, now=0.5)  # one token back after half a second at 2/s
     assert not b.take("u", rate=2, burst=2, now=0.5)
     assert b.take("other", rate=2, burst=2, now=0.5)  # each user has their own
+
+
+def test_the_log_never_quotes_the_failure_message(world, db):
+    # httpx puts header values in some messages ("Illegal header value b'Bearer ...'"), so only the class is kept
+    def fail(request):
+        raise httpx.LocalProtocolError("Illegal header value b'Bearer secret-token\\n'")
+
+    world.answer = fail
+    assert post(world).status_code == 502
+    log = db.scalar(select(Log).where(Log.user_id == world.user.id, Log.event == "render.live_unavailable"))
+    assert log.data["reason"] == "connection: LocalProtocolError"
+    assert "secret" not in str(log.data)

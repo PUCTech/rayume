@@ -126,7 +126,7 @@ The editor's page as it's written, typeset now. The browser builds the whole doc
 - `413` `too_large`: the sandbox refused the size.
 - `422` `{"detail": "latex_error", "lines": [...]}`: it didn't compile. `lines` holds only the compiler's `error: file.tex:LINE: message` lines (at most 20), never its transcript. A body that fails validation is the usual `422`.
 - `429` `rate_limited` (`Retry-After: 1`): more than `LIVE_PREVIEW_PER_SECOND` a second (burst `LIVE_PREVIEW_BURST`) for this user. `preview_busy`: the sandbox's compile slots are full. The editor tries the same page again a second later, unless a newer one was asked for.
-- `502` `preview_failed`: the sandbox didn't answer, timed out (`LIVE_PREVIEW_TIMEOUT_SECONDS`) or answered anything else. Logged as `render.live_unavailable` with the template and the reason only: `timeout`, `status <code>`, or `connection: <error class>: <message>` (which names the worker's host, never the token or the LaTeX), also printed to the app log so it shows on Render.
+- `502` `preview_failed`: the sandbox didn't answer, timed out (`LIVE_PREVIEW_TIMEOUT_SECONDS`) or answered anything else. Logged as `render.live_unavailable` with the template and the reason only: `timeout`, `status <code>`, or `connection: <error class>` (the class only: httpx messages can quote request headers, the compile token among them), also printed to the app log so it shows on Render.
 - `503` `preview_unavailable`: the API has no `RENDER_WORKER_URL` or `COMPILE_TOKEN`.
 
 Each user and template gets a warm directory in the sandbox (`session`, a hash that names neither), so repeated compiles reuse the last one's `.aux`. The sandbox also answers repeats from its cache.

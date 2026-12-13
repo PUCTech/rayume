@@ -137,8 +137,9 @@ def live_preview(body: LivePreviewIn, user: CurrentUser, db: DbSession):
     except httpx.TimeoutException:
         raise unavailable(db, user, body.template, "timeout") from None
     except httpx.HTTPError as exc:
-        # which failure it was (DNS, TLS, refused, reset...): the class and message name the host, never the token
-        reason = f"connection: {type(exc).__name__}: {exc}"[:300]
+        # which failure it was (ConnectError, ConnectTimeout, RemoteProtocolError...), by class only: the message
+        # can quote the request's headers, the compile token among them
+        reason = f"connection: {type(exc).__name__}"
         log.warning("live preview: worker unreachable: %s", reason)
         raise unavailable(db, user, body.template, reason) from None
 
