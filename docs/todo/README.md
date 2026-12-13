@@ -67,7 +67,10 @@ Only when the code might be what's wrong: A) change the doc ... B) change the co
 | [`security-write-count-caps.md`](security-write-count-caps.md) | `security` | Nothing |
 | [`security-frontend-csp.md`](security-frontend-csp.md) | `security` | Nothing |
 | [`security-reset-email-lockout.md`](security-reset-email-lockout.md) | `security` | Nothing |
-| [`ci-actions-pinning.md`](ci-actions-pinning.md) | `ci` | Nothing |
 | [`ci-production-smoke-tests.md`](ci-production-smoke-tests.md) | `ci` | Nothing; the only check after a deploy today is the worker's |
+<<<<<<< HEAD
 | [`ci-security-scanning.md`](ci-security-scanning.md) | `ci` | Nothing; matters more once real users' data is in |
 | [`ci-backend-coverage.md`](ci-backend-coverage.md) | `ci` | Nothing |
+=======
+| [`ci-extension-integration.md`](ci-extension-integration.md) | `ci` | Nothing; the extension auto-releases without its API flows tested |
+>>>>>>> ci/frontend-e2e

@@ -22,7 +22,7 @@ export type Job = { title: string; company: string; url: string; description: st
 
 // an account with one experience, made through the API, so the popup can tailor
 export async function account() {
-  const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  const id = crypto.randomUUID().replaceAll("-", "").slice(0, 12);
   const user = { email: `ext-${id}@example.com`, username: `ext${id}`, password: "correct-horse-battery", name: "Ext User" };
   const res = await fetch(`${api}/auth/register`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(user) });
   if (!res.ok) throw new Error(`register: ${res.status}`);
