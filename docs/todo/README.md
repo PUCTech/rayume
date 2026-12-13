@@ -53,6 +53,7 @@ Only when the code might be what's wrong: A) change the doc ... B) change the co
 | [`contradiction-render-storage-dir-relative.md`](contradiction-render-storage-dir-relative.md) | `contradiction` | Nothing; bites anyone who runs the API or dispatcher from another folder |
 | [`contradiction-cleanup-jobs.md`](contradiction-cleanup-jobs.md) | `contradiction` | Nothing for the MVP; needed before real users accumulate data |
 | [`contradiction-code-nits.md`](contradiction-code-nits.md) | `contradiction` | Nothing |
+| [`contradiction-muted-text-contrast.md`](contradiction-muted-text-contrast.md) | `contradiction` | Nothing; the axe pass skips contrast until it's fixed |
 | [`missing-schema-resume-setup.md`](missing-schema-resume-setup.md) | `missing-schema` | Moving the editor's font, size and margins off localStorage |
 | [`missing-schema-year-only-dates.md`](missing-schema-year-only-dates.md) | `missing-schema` | Nothing; imported CVs with years only get invented months meanwhile |
 | [`missing-endpoint-tailoring-proposals.md`](missing-endpoint-tailoring-proposals.md) | `missing-endpoint` | Building `POST /resumes` with `job_posting_id` |
@@ -69,6 +70,5 @@ Only when the code might be what's wrong: A) change the doc ... B) change the co
 | [`ci-actions-pinning.md`](ci-actions-pinning.md) | `ci` | Nothing |
 | [`ci-production-smoke-tests.md`](ci-production-smoke-tests.md) | `ci` | Nothing; the only check after a deploy today is the worker's |
 | [`ci-security-scanning.md`](ci-security-scanning.md) | `ci` | Nothing; matters more once real users' data is in |
-| [`ci-frontend-e2e.md`](ci-frontend-e2e.md) | `ci` | Nothing; site flows are only checked by hand |
 | [`ci-extension-integration.md`](ci-extension-integration.md) | `ci` | Nothing; the extension auto-releases without its API flows tested |
 | [`ci-backend-coverage.md`](ci-backend-coverage.md) | `ci` | Nothing |
