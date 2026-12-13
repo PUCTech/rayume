@@ -36,7 +36,7 @@ Never give it real data, and never use it to sign in by hand: a session it doesn
 
 - **A scheduled run** that fails opens one issue labelled `incident` (or comments on the open one) with the run's link and which check failed. The next passing run closes it. GitHub notifies the repo's watchers of new issues, so watch the repo (at least Issues).
 - **A deploy's check** is a red check on that commit, seen by whoever merged.
-- **The dead-man's switch:** a passing scheduled run pings `HEARTBEAT_URL` (a repo secret), a free cron monitor such as healthchecks.io set to expect a ping every 30 minutes with a 30-minute grace period, emailing the team when pings stop. This catches the failure nothing else can: GitHub not starting the schedule at all, which happened on 2026-12-13 (zero runs in 10 hours, fixed with `gh workflow disable/enable`). Without the secret, the run warns and carries on.
+- **The dead-man's switch:** a passing scheduled run pings `HEARTBEAT_URL` (a repo secret), a free cron monitor such as healthchecks.io set to expect a ping every 30 minutes with a 30-minute grace period, emailing the team when pings stop. This catches the failure nothing else can: GitHub not starting the schedule at all, which happened on 2026-12-13 (zero runs in 10 hours; `gh workflow disable/enable` didn't bring it back, so the cron line was changed to `7,37 * * * *`, since a commit that edits the schedule makes GitHub register it again). Without the secret, the run warns and carries on.
 
 ## Load on production
 
