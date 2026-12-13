@@ -11,8 +11,8 @@ Shared logins and the team inbox are `rayume.app@gmail.com` unless a row says ot
 | **Vercel** | The site (`rayume.com`, `www.rayume.com`), preview deploys for every PR | Project `rayume`, Git integration on `PUCTech/rayume` | `NEXT_PUBLIC_API_URL` in the project's env vars. Each production deploy calls back into GitHub (`vercel-deployments.yml`) |
 | **Render** | The API `rayume-api` (`api.rayume.com`, Docker, Virginia, free plan: sleeps after 15 idle minutes) | Service `srv-dc85mceq1p3s73cms8cg`, auto-deploy **off**: `backend.yml` deploys it | App settings in the service's environment ([configuration](../backend/architecture/configuration.md)); repo secret `RENDER_API_KEY` |
 | **Supabase** | Production Postgres | One project; the API connects through the session pooler | `DATABASE_URL` on Render and in the VM's `dispatcher.env`; repo secret `PRODUCTION_DATABASE_URL` (migrations in `backend.yml`) |
-| **The VM `openbot-vm`** | The LaTeX worker and the render dispatcher, kept in step with `main` by `latex-worker/deploy/update.sh` from cron ([render-worker](../backend/architecture/render-worker.md#deploy)) | Host: _not recorded yet, fill in_. SSH as `raul` through Cloudflare Access ([root access to-do](../todo/security-vm-root-access.md)) | `latex-worker.env`, `backend/deploy/dispatcher.env`, a GHCR read token |
-| **Cloudflare** | DNS for `rayume.com`; the Tunnel that serves `latex.rayume.com` from the VM's socket; Access in front of the VM's SSH; Email Routing; **R2** bucket `rayume-renders` for stored PDFs (private, 90-day expiry) | The `rayume.com` zone and the account it sits in | `R2_*` settings on Render and the dispatcher (a token for that one bucket) |
+| **The VM `openbot-vm`** | The LaTeX worker and the render dispatcher, kept in step with `main` by `latex-worker/deploy/update.sh` from cron ([render-worker](../backend/architecture/render-worker.md#deploy)) | Hosted on **Azure** (a Linux VM). SSH as `raul` through Cloudflare Access ([root access to-do](../todo/security-vm-root-access.md)) | `latex-worker.env`, `backend/deploy/dispatcher.env`, a GHCR read token |
+| **Cloudflare** | The registrar of `rayume.com`, and its DNS; the Tunnel that serves `latex.rayume.com` from the VM's socket; Access in front of the VM's SSH; Email Routing; **R2** bucket `rayume-renders` for stored PDFs (private, 90-day expiry) | The `rayume.com` zone and the account it sits in | `R2_*` settings on Render and the dispatcher (a token for that one bucket) |
 | **GitHub Container Registry** | Images `ghcr.io/puctech/rayume-backend` (the dispatcher) and `ghcr.io/puctech/rayume-latex-worker` | `PUCTech` org packages, pushed by `backend.yml` and `latex-worker.yml` | The workflows' own token to push; a read token on the VM to pull |
 
 ## Services the app calls
@@ -43,6 +43,6 @@ Shared logins and the team inbox are `rayume.app@gmail.com` unless a row says ot
 
 ## Not a service, but easy to forget
 
-- **The domain `rayume.com`.** Registrar and renewal date: _not recorded yet, fill in_. If it lapses, everything above goes with it.
+- **The domain `rayume.com`** is registered at Cloudflare (Registrar), in the same account as its DNS. Keep auto-renew on and the card on that account current: if it lapses, everything above goes with it.
 - **The browser extension** is released as GitHub Releases. The Chrome Web Store is planned, not set up ([extension](../extension/README.md#not-built)).
 - **Photos** on the sign-in pages come from Unsplash, credited on the page. There's no account and nothing to renew.
