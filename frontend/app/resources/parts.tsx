@@ -3,13 +3,15 @@ import { Ticks } from "./checklist";
 import { PlayOnce } from "./motion-article/play-once";
 
 // What the writing may use beyond plain elements. The design pass owns how these look; their props stay.
-// They render inside the article's prose, whose descendant rules (p, ul, li margins, list markers) outrank
-// plain classes, hence the `!` overrides below.
+// They render inside the article's prose (Tailwind Typography), whose descendant rules (p, ul, li margins, list
+// markers, li padding) would otherwise win, hence the `!` overrides below. Like the legal pages, they're plain:
+// hairline rules, not cards.
 
-// shared by every box: a white panel on the paper with a hairline navy shadow, and flush first paragraphs
-const panel = "mt-6 rounded-2xl bg-surface shadow-[0_1px_2px_rgb(22_27_34/0.08),0_8px_24px_-16px_rgb(22_27_34/0.25)]";
-const flush = "[&>p:first-child]:mt-0!";
+// shared by every block: ruled above and below, and flush first paragraphs
+const panel = "mt-6 border-y border-ink/10";
+const flush = "[&>p:first-child]:mt-0! [&>p:last-child]:mb-0!";
 const bare = "mt-0! list-none! pl-0!";
+const item = "mt-0! mb-0! ps-0!";
 
 function Check({ className = "" }: { className?: string }) {
   return (
@@ -42,10 +44,10 @@ export function Example({
   beforeLabel?: ReactNode;
   afterLabel?: ReactNode;
 }) {
-  const row = "grid gap-1.5 px-5 py-4 sm:grid-cols-[5.5rem_minmax(0,1fr)] sm:gap-4";
+  const row = "grid gap-1.5 py-4 sm:grid-cols-[5.5rem_minmax(0,1fr)] sm:gap-4";
   const label = "flex items-center gap-1.5 text-[13px] font-medium sm:pt-0.5";
   // played once on the way in (PlayOnce): the weak line dims and gets struck through in reading order, then the
-  // strong one slides in and its bar draws down. The finished state is the resting look, so no JS shows it as is
+  // strong one slides in. The finished state is the resting look, so no JS shows it as is
   return (
     <PlayOnce className={`${panel} group/ex overflow-hidden text-[15px] leading-relaxed`}>
       <div className={row}>
@@ -60,17 +62,15 @@ export function Example({
           </span>
         </div>
       </div>
-      {/* the strong line carries the weight: full ink, and a short ultramarine bar at its edge */}
-      <div
-        className={`${row} relative border-t border-ink/10 transition delay-900 duration-500 ease-out before:absolute before:inset-y-3 before:left-0 before:w-[3px] before:origin-top before:rounded-r-full before:bg-accent before:transition-transform before:delay-1100 before:duration-500 group-data-[play=wait]/ex:translate-y-2 group-data-[play=wait]/ex:opacity-0 group-data-[play=wait]/ex:before:scale-y-0`}
-      >
+      {/* the strong line carries the weight: full ink, under its ultramarine label */}
+      <div className={`${row} border-t border-ink/10 transition delay-900 duration-500 ease-out group-data-[play=wait]/ex:translate-y-2 group-data-[play=wait]/ex:opacity-0`}>
         <span className={`${label} text-accent-text`}>
           <Check />
           {afterLabel}
         </span>
         <div className={`text-ink ${flush}`}>{after}</div>
       </div>
-      {note && <figcaption className={`bg-mist/60 px-5 py-3 text-sm leading-relaxed text-ink/75 ${flush}`}>{note}</figcaption>}
+      {note && <figcaption className={`border-t border-ink/10 py-3 text-sm leading-relaxed text-ink/65 ${flush}`}>{note}</figcaption>}
     </PlayOnce>
   );
 }
@@ -78,13 +78,11 @@ export function Example({
 // a side note worth stopping for: a tip, or a warning about a common mistake. `title` renames the label
 export function Note({ kind = "tip", title, children }: { kind?: "tip" | "warning"; title?: ReactNode; children: ReactNode }) {
   const warning = kind === "warning";
-  // a white card on the paper, coloured only in its icon, label and edge: a tinted fill turns ochre to mud.
-  // The label is always words ("Tip", "Watch out"), so the colour is never the only signal
+  // ruled like every block, coloured only in its icon and label: a tinted fill turns ochre to mud. The label is
+  // always words ("Tip", "Watch out"), so the colour is never the only signal
   return (
-    <aside
-      className={`${panel} relative overflow-hidden px-5 py-4 text-ink ring-1 before:absolute before:inset-y-0 before:left-0 before:w-[3px] ${warning ? "ring-warning/35 before:bg-warning" : "ring-accent/20 before:bg-accent"}`}
-    >
-      <p className={`mt-0! flex items-center gap-2 text-[13px] font-medium ${warning ? "text-warning-text" : "text-accent-text"}`}>
+    <aside className={`${panel} py-4 text-ink`}>
+      <p className={`mt-0! mb-0! flex items-center gap-2 text-[13px] font-medium ${warning ? "text-warning-text" : "text-accent-text"}`}>
         <svg viewBox="0 0 20 20" aria-hidden className={`size-4 shrink-0 ${warning ? "text-warning" : ""}`} fill="currentColor">
           {warning ? (
             <path d="M10 2.5 18.5 17h-17L10 2.5Zm-.9 5v4.6h1.8V7.5H9.1Zm0 6.1V15h1.8v-1.4H9.1Z" />
@@ -102,13 +100,13 @@ export function Note({ kind = "tip", title, children }: { kind?: "tip" | "warnin
 // the section or article in a few lines, for readers who skim: put it first or last, not both
 export function Takeaways({ title = "In short", items }: { title?: ReactNode; items: ReactNode[] }) {
   return (
-    <aside className="mt-6 rounded-2xl bg-mist px-5 py-5 text-ink sm:px-6">
-      <p className="mt-0! font-medium">{title}</p>
+    <aside className={`${panel} py-5 text-ink`}>
+      <p className="mt-0! mb-0! font-medium">{title}</p>
       <ul className={`${bare} mt-3! space-y-2.5`}>
         {items.map((it, i) => (
-          <li key={i} className="mt-0! flex gap-3 text-[15px] leading-relaxed">
-            <span className="mt-[0.3em] grid size-5 shrink-0 place-items-center rounded-full bg-accent-deep text-white">
-              <Check className="size-3" />
+          <li key={i} className={`${item} flex gap-3 text-[15px] leading-relaxed`}>
+            <span className="mt-[0.4em] text-accent-text">
+              <Check />
             </span>
             <span className="min-w-0">{it}</span>
           </li>
@@ -123,11 +121,11 @@ export function Steps({ items }: { items: { title: ReactNode; detail?: ReactNode
   return (
     <ol className={`${bare} mt-6! space-y-5`}>
       {items.map((it, i) => (
-        <li key={i} className="mt-0! grid grid-cols-[2.25rem_minmax(0,1fr)] gap-3">
-          <span aria-hidden className="grid size-9 place-items-center rounded-full bg-mist text-[15px] font-medium tabular-nums text-accent-text">
-            {i + 1}
+        <li key={i} className={`${item} grid grid-cols-[1.75rem_minmax(0,1fr)] gap-2`}>
+          <span aria-hidden className="font-medium tabular-nums text-ink/40">
+            {i + 1}.
           </span>
-          <div className="min-w-0 pt-1.5">
+          <div className="min-w-0">
             <span className="block font-medium text-ink">{it.title}</span>
             {it.detail && <div className={`mt-1 text-[15px] leading-relaxed text-ink/70 ${flush}`}>{it.detail}</div>}
           </div>
@@ -144,13 +142,13 @@ export function DoDont({ do: yes, dont: no }: { do: ReactNode[]; dont: ReactNode
     { label: "Don’t", items: no, icon: <Cross className="text-ink/45" />, head: "text-ink/60", text: "text-ink/70" },
   ];
   return (
-    <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2">
       {cols.map((c) => (
-        <div key={c.label} className={`${panel} mt-0! px-5 py-4`}>
-          <p className={`mt-0! text-[13px] font-medium ${c.head}`}>{c.label}</p>
+        <div key={c.label} className="border-t border-ink/15 pt-3">
+          <p className={`mt-0! mb-0! text-[13px] font-medium ${c.head}`}>{c.label}</p>
           <ul className={`${bare} mt-2! space-y-2`}>
             {c.items.map((it, i) => (
-              <li key={i} className={`mt-0! flex gap-2.5 text-[15px] leading-relaxed ${c.text}`}>
+              <li key={i} className={`${item} flex gap-2.5 text-[15px] leading-relaxed ${c.text}`}>
                 <span className="mt-[0.4em]">{c.icon}</span>
                 <span className="min-w-0">{it}</span>
               </li>

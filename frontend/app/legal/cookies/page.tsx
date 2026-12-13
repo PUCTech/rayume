@@ -54,10 +54,8 @@ const sections: Section[] = [
     body: (
       <>
         <p>
-          Strictly necessary cookies don&apos;t require consent. Under the LGPD, and following the ANPD&apos;s guidance on cookies, we rely
-          on the performance of our contract with you and our legitimate interest in keeping your account secure (LGPD Art. 7, V and IX).
-          US state privacy laws don&apos;t require consent for them either, and because we don&apos;t sell or share data for advertising,
-          there is nothing to opt out of.
+          Strictly necessary cookies don&apos;t require consent: they only keep you signed in and your account secure. US state privacy laws
+          don&apos;t require consent for them, and because we don&apos;t sell or share data for advertising, there is nothing to opt out of.
         </p>
         <p>
           If we ever add cookies that aren&apos;t strictly necessary, such as analytics, we will update this policy first and ask for your

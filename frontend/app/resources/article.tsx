@@ -1,14 +1,15 @@
 import Link from "next/link";
 import { GeistSerifRegular } from "geist/font/serif/regular";
-import { prose as base } from "../prose";
 import type { Article } from "./content";
 import { Toc } from "./toc";
 import { FollowGlow } from "./motion-article/follow-glow";
 
 const serif = GeistSerifRegular.className;
 
-// the legal pages' long-form style, plus the elements guides use and legal text doesn't
-export const prose = `${base} [&_em]:italic [&_blockquote]:mt-6 [&_blockquote]:border-l-2 [&_blockquote]:border-ink/20 [&_blockquote]:pl-5 [&_blockquote]:text-ink [&_code]:rounded-md [&_code]:bg-mist [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[0.88em] [&_code]:text-ink [&_table]:mt-6 [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto [&_table]:text-sm [&_th]:border-b [&_th]:border-ink/15 [&_th]:py-2 [&_th]:pr-5 [&_th]:text-left [&_th]:align-bottom [&_th]:font-medium [&_th]:text-ink [&_td]:border-b [&_td]:border-ink/5 [&_td]:py-2 [&_td]:pr-5 [&_td]:align-top`;
+// Tailwind Typography in the tokens (prose-rayume in globals.css), as on the legal pages: a plain, mature document
+// quotes stay upright and use the marks the writing already has, so the plugin's own quote marks are off
+export const prose =
+  "prose prose-rayume max-w-none wrap-break-word prose-blockquote:font-normal prose-blockquote:not-italic [&_blockquote_p]:before:content-none [&_blockquote_p]:after:content-none";
 
 const btn = "inline-flex items-center justify-center rounded-full px-6 py-3.5 text-[15px] font-medium transition active:scale-[0.97]";
 export const primary = `${btn} bg-accent-deep text-white shadow-[0_8px_24px_-8px_color-mix(in_srgb,var(--color-accent)_70%,transparent),inset_0_1px_0_rgb(255_255_255/0.25)] hover:bg-[color-mix(in_oklab,var(--color-accent)_45%,var(--color-accent-deep))]`;
@@ -79,19 +80,19 @@ export function ArticlePage({ article: a, trail, prev, next }: { article: Articl
 
         {a.sections.map((s) => (
           // the section is named by the title alone, so the anchor's label doesn't end up in it
-          <section key={s.id} id={s.id} aria-labelledby={`${s.id}-h`} className="group/s mt-14 scroll-mt-28">
-            <h2 className={`${serif} relative text-[1.75rem] leading-tight tracking-[-0.02em]`}>
+          <section key={s.id} id={s.id} aria-labelledby={`${s.id}-h`} className={`group/s mt-12 scroll-mt-28 ${prose}`}>
+            <h2 className="relative">
               <span id={`${s.id}-h`}>{s.title}</span>
               {/* a link to share this section, in the margin on desktop (hover or focus) so it never wraps the title; touch has no hover */}
               <a
                 href={`#${s.id}`}
                 aria-label={`Link to ${s.title}`}
-                className="absolute -left-7 top-0.5 hidden font-sans text-xl text-ink/30 opacity-0 lg:block transition hover:text-accent-text focus-visible:opacity-100 group-hover/s:opacity-100 print:hidden"
+                className="absolute -left-6 top-0 hidden font-normal text-ink/30 no-underline opacity-0 lg:block transition hover:text-accent-text focus-visible:opacity-100 group-hover/s:opacity-100 print:hidden"
               >
                 #
               </a>
             </h2>
-            <div className={prose}>{s.body}</div>
+            {s.body}
           </section>
         ))}
 
@@ -114,15 +115,15 @@ export function ArticlePage({ article: a, trail, prev, next }: { article: Articl
         ) : null}
 
         {(prev || next) && (
-          <nav aria-label="Keep reading" className="mt-16 grid grid-cols-1 gap-3 sm:grid-cols-2 print:hidden">
+          <nav aria-label="Keep reading" className="mt-16 grid grid-cols-1 gap-6 sm:grid-cols-2 print:hidden">
             {[prev, next].map(
               (n, i) =>
                 n && (
                   <Link
                     key={n.href}
                     href={n.href}
-                    // lifts on hover, and the title leans the way the link goes (back for previous, on for next)
-                    className={`group rounded-[26px] bg-mist p-5 ring-1 ring-transparent transition duration-300 hover:-translate-y-1 hover:shadow-[0_16px_32px_-20px_rgb(22_27_34/0.35)] hover:ring-ink/15 motion-reduce:hover:translate-y-0 sm:p-6 ${i === 1 ? "sm:col-start-2 sm:text-right" : ""}`}
+                    // the rule darkens on hover, and the title leans the way the link goes (back for previous, on for next)
+                    className={`group border-t border-ink/15 pt-4 pb-2 transition hover:border-ink/40 ${i === 1 ? "sm:col-start-2 sm:text-right" : ""}`}
                   >
                     <span className="block text-sm text-ink/55">{n.label}</span>
                     <span

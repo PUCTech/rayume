@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { GeistSerifRegular } from "geist/font/serif/regular";
 import { legal } from "./info";
-import { prose } from "../prose";
 
 const serif = GeistSerifRegular.className;
 
@@ -42,60 +41,58 @@ export function LegalDoc({
       <div className="min-w-0 max-w-[44rem]">
         <p className="text-sm text-ink/50">Last updated {legal.updated}</p>
         <h1 className={`${serif} mt-3 text-[clamp(2.6rem,5vw,4rem)] leading-[1.02] tracking-[-0.03em]`}>{title}</h1>
-        <div className={`${prose} mt-6 text-lg leading-relaxed`}>{intro}</div>
+        {/* a plain document: Tailwind Typography's prose, in the tokens (prose-rayume in globals.css) */}
+        <div className="prose prose-rayume mt-8 max-w-none wrap-break-word">
+          <div className="text-lg">{intro}</div>
 
-        <aside aria-label="The short version" className="mt-10 rounded-[28px] bg-mist p-6 sm:p-7">
-          <h2 className="font-medium">The short version</h2>
-          <ul className="mt-4 space-y-3 text-[15px] leading-relaxed text-ink/80">
+          <h2>The short version</h2>
+          <ul>
             {summary.map((line) => (
-              <li key={line} className="flex gap-3">
-                <span aria-hidden className="mt-2.5 size-1.5 shrink-0 rounded-full bg-accent" />
-                {line}
-              </li>
+              <li key={line}>{line}</li>
             ))}
           </ul>
-        </aside>
 
-        {/* the side contents is desktop only, so smaller screens get it folded here */}
-        <details className="group mt-6 rounded-[28px] ring-1 ring-ink/10 lg:hidden">
+          {/* the side contents is desktop only, so smaller screens get it folded here */}
+          <details className="not-prose group mt-8 rounded-[28px] ring-1 ring-ink/10 lg:hidden">
           <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-6 font-medium [&::-webkit-details-marker]:hidden">
             On this page
             <span aria-hidden className="text-ink/45 transition group-open:rotate-45">+</span>
           </summary>
-          <ol className="px-6 pb-4 text-[15px]">
-            {sections.map((s, i) => (
-              <li key={s.id}>
-                <a href={`#${s.id}`} className="block py-2 text-ink/70 transition hover:text-ink">
-                  {i + 1}. {s.title}
-                </a>
-              </li>
-            ))}
-          </ol>
-        </details>
+            <ol className="px-6 pb-4 text-[15px]">
+              {sections.map((s, i) => (
+                <li key={s.id}>
+                  <a href={`#${s.id}`} className="block py-2 text-ink/70 transition hover:text-ink">
+                    {i + 1}. {s.title}
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </details>
 
-        {sections.map((s, i) => (
-          <section key={s.id} id={s.id} aria-labelledby={`${s.id}-h`} className="mt-14 scroll-mt-28">
-            <h2 id={`${s.id}-h`} className={`${serif} text-[1.75rem] leading-tight tracking-[-0.02em]`}>
-              <span className="mr-3 text-accent">{i + 1}</span>
-              {s.title}
-            </h2>
-            <div className={prose}>{s.body}</div>
-          </section>
-        ))}
+          {sections.map((s, i) => (
+            <section key={s.id} id={s.id} aria-labelledby={`${s.id}-h`} className="scroll-mt-28">
+              <h2 id={`${s.id}-h`}>
+                {i + 1}. {s.title}
+              </h2>
+              {s.body}
+            </section>
+          ))}
+        </div>
       </div>
     </article>
   );
 }
 
-// A plain, readable table for data inventories.
+// A table for data inventories: prose rules its lines; it scrolls sideways on its own on a phone. The first
+// column names the row.
 export function Table({ head, rows }: { head: string[]; rows: ReactNode[][] }) {
   return (
-    <div className="mt-6 overflow-x-auto rounded-2xl bg-surface shadow-[0_1px_2px_rgb(22_27_34/0.08)]">
-      <table className="w-full min-w-[36rem] border-collapse text-left text-sm leading-relaxed">
+    <div className="overflow-x-auto">
+      <table className="min-w-[36rem]">
         <thead>
-          <tr className="border-b border-ink/10 text-ink">
+          <tr>
             {head.map((h) => (
-              <th key={h} scope="col" className="px-4 py-3 font-medium">
+              <th key={h} scope="col">
                 {h}
               </th>
             ))}
@@ -103,12 +100,16 @@ export function Table({ head, rows }: { head: string[]; rows: ReactNode[][] }) {
         </thead>
         <tbody>
           {rows.map((r, i) => (
-            <tr key={i} className="border-b border-ink/5 align-top last:border-0">
-              {r.map((c, j) => (
-                <td key={j} className={`px-4 py-3 ${j === 0 ? "font-medium text-ink" : "text-ink/75"}`}>
-                  {c}
-                </td>
-              ))}
+            <tr key={i}>
+              {r.map((c, j) =>
+                j === 0 ? (
+                  <th key={j} scope="row" className="text-left font-medium text-ink">
+                    {c}
+                  </th>
+                ) : (
+                  <td key={j}>{c}</td>
+                ),
+              )}
             </tr>
           ))}
         </tbody>

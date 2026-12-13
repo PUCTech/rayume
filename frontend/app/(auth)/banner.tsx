@@ -1,11 +1,11 @@
 import { Suspense } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { connection } from "next/server";
 import { GeistSerifRegular } from "geist/font/serif/regular";
 import { Mark } from "../logo";
 import { Slogan } from "./slogan";
 import { photos, photoSizes } from "./photos";
+import { PhotoFade } from "./photo-fade";
 
 const serif = GeistSerifRegular.className;
 
@@ -20,15 +20,7 @@ async function Photo() {
   const p = await pickPhoto();
   return (
     <>
-      <Image
-        src={p.src}
-        alt={p.alt}
-        fill
-        priority
-        placeholder="blur"
-        sizes={photoSizes(p.src)}
-        className={`object-cover ${p.crop}`}
-      />
+      <PhotoFade src={p.src} alt={p.alt} sizes={photoSizes(p.src)} className={p.crop} />
       {/* darkens the bottom for the slogan and the top for the wordmark and credit, over the bright water;
           light tokens keep it navy in dark mode */}
       <div aria-hidden data-theme="light" className="absolute inset-0 bg-linear-to-t from-ink/75 via-ink/5 to-ink/40 lg:to-ink/20" />

@@ -7,6 +7,7 @@ import { share } from "../../share";
 import { BrandMark, type Brand } from "../../brands";
 import { Stamp } from "../stamp";
 import { Tilt } from "../tilt";
+import { Team } from "./team";
 import "../letter.css";
 
 const serif = GeistSerifRegular.className;
@@ -65,11 +66,11 @@ function Para({
   );
 }
 
-// The letter in five parts. From xl they share one US Letter page; below it each is a small page of its own.
+// The letter in five parts. From xl they share one US Letter page; below it they run on as plain text.
 const parts: ReactNode[] = [
   <>
-    <Stamp className="letter-stamp absolute right-5 top-5 xl:right-8 xl:top-8" />
-    <p className="pt-[5.5rem] text-sm text-ink/55 xl:pt-0">
+    <Stamp className="letter-stamp absolute right-0 top-0 xl:right-8 xl:top-8" />
+    <p className="pt-[7rem] text-sm text-ink/55 xl:pt-0">
       PUCTech, PUC-SP. December 2026.
     </p>
     <h1
@@ -143,10 +144,7 @@ const parts: ReactNode[] = [
   <>
     <p>See you on the other side of the interview,</p>
     {/* signed with polaroids taped to the page */}
-    <ul
-      id="team"
-      className="mt-6 grid max-w-[30rem] scroll-mt-28 grid-cols-3 gap-3 sm:gap-5"
-    >
+    <ul className="mt-6 grid max-w-[30rem] grid-cols-3 gap-3 sm:gap-5">
       {team.map((p, i) => (
         <li
           key={p.github}
@@ -220,20 +218,17 @@ export default function About() {
             {parts.map((part, i) => (
               <div
                 key={i}
-                className={`letter-part max-xl:relative max-xl:mb-5 max-xl:flex max-xl:aspect-[8.5/11] max-xl:flex-col max-xl:rounded-2xl max-xl:px-6 max-xl:pb-4 max-xl:pt-7 xl:mt-4 xl:first:mt-0 ${i === parts.length - 1 ? "xl:flex xl:flex-1 xl:flex-col xl:pt-4" : ""}`}
+                className={`letter-part max-xl:relative mt-6 first:mt-0 xl:mt-4 ${i === parts.length - 1 ? "xl:flex xl:flex-1 xl:flex-col xl:pt-4" : ""}`}
               >
                 {part}
-                <p
-                  aria-hidden
-                  className="mt-auto pt-3 text-right text-xs text-ink/40 xl:hidden"
-                >
-                  {i + 1} of {parts.length}
-                </p>
               </div>
             ))}
           </article>
         </Tilt>
       </div>
+
+      {/* the footer's Team link (/about#team) lands here */}
+      <Team serif={serif} />
     </section>
   );
 }

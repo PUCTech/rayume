@@ -86,7 +86,7 @@ export function Ticks({ id, items }: { id: string; items: { label: ReactNode; de
         {items.map((it, i) => {
           const on = done.has(i);
           return (
-            <li key={i} className="mt-0!">
+            <li key={i} className="mt-0! mb-0! ps-0!">
               <label className="-mx-3 flex min-h-11 cursor-pointer gap-4 rounded-2xl px-3 py-4 transition hover:bg-mist/50">
                 <span className="relative mt-0.5 grid size-6 shrink-0 place-items-center">
                   <input

@@ -15,7 +15,7 @@ const docs = [
   {
     href: "/legal/privacy",
     title: "Privacy Policy",
-    body: "What we collect, who processes it with us, how long we keep it, and your rights under the LGPD and US state laws.",
+    body: "What we collect, who processes it with us, how long we keep it, and your rights under US state privacy laws.",
   },
   {
     href: "/legal/terms",

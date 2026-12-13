@@ -10,6 +10,7 @@ import { Footer } from "./footer";
 import { OceanScene } from "./ocean";
 import { Steps } from "./steps";
 import { PhoneHero } from "./hero-phone";
+import { Extension, Tailoring } from "./features";
 
 const serif = GeistSerifRegular.className;
 
@@ -251,6 +252,10 @@ export default function Landing() {
         </div>
       </section>
 
+      {/* job tailoring and the browser extension: the footer's Product links land here */}
+      <Tailoring serif={serif} />
+      <Extension serif={serif} />
+
       {/* comparison */}
       <section id="why" aria-labelledby="why-h" className="mx-auto max-w-6xl px-4 py-28 sm:px-6 lg:py-36">
         <h2 id="why-h" className={`${serif} max-w-2xl text-[clamp(2.4rem,4.6vw,3.8rem)] leading-[1] tracking-[-0.03em]`}>
@@ -315,7 +320,8 @@ export default function Landing() {
           </p>
           <div className="relative mt-10 flex flex-col justify-center gap-3 sm:flex-row">
             <Link href="/signup" className={primary}>Build my resume</Link>
-            <a href="#" className={`glass glass-dark glass-prism ${btn} text-white hover:bg-white/15`}>Get the extension</a>
+            {/* shortcut: GitHub's newest release, where every release is an extension one (released on a manifest version bump); point at the Chrome Web Store once it's listed there */}
+            <a href="https://github.com/PUCTech/rayume/releases/latest" className={`glass glass-dark glass-prism ${btn} text-white hover:bg-white/15`}>Get the extension</a>
           </div>
         </div>
       </section>

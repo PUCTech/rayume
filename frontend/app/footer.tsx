@@ -3,7 +3,7 @@ import { Mark } from "./logo";
 
 // shortcut: entries without an href are plain text until their pages exist, then they become links
 const columns: [string, [string, string?][]][] = [
-  ["Product", [["How it works", "/#how"], ["Templates", "/templates"], ["Browser extension"], ["Job tailoring"]]],
+  ["Product", [["How it works", "/#how"], ["Templates", "/templates"], ["Browser extension", "/#extension"], ["Job tailoring", "/#tailoring"]]],
   ["Resources", [["Resume guide", "/resources/resume-guide"], ["ATS checklist", "/resources/ats-checklist"], ["Interview prep", "/resources/interview-prep"], ["Blog", "/resources/blog"]]],
   ["Company", [["About", "/about"], ["Team", "/about#team"], ["Contact", "/contact"], ["GitHub", "https://github.com/PUCTech/rayume"]]],
   ["Legal", [["Privacy", "/legal/privacy"], ["Terms", "/legal/terms"], ["Cookies", "/legal/cookies"]]],

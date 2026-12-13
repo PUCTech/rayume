@@ -172,8 +172,8 @@ const sections: Section[] = [
         </p>
         <p>
           <strong>Your statutory rights come first.</strong> Nothing in these Terms limits rights you have as a consumer that cannot be waived
-          by contract, including under the Brazilian Consumer Defense Code (Law No. 8,078/1990) and the consumer protection laws of your US
-          state, or our liability for fraud, gross negligence or wilful misconduct.
+          by contract, including under the consumer protection laws of your state, or our liability for fraud, gross negligence or wilful
+          misconduct.
         </p>
       </>
     ),
@@ -184,8 +184,8 @@ const sections: Section[] = [
     body: (
       <>
         <p>
-          These Terms are governed by the laws of Brazil. If you are a consumer, you may bring a claim in the courts of the place where you
-          live, and you keep the protection of the mandatory laws of your country or state. There is no arbitration agreement and no class
+          These Terms are governed by the laws of the United States and of the state where you live. You may bring a claim in the courts
+          where you live, and you keep the protection of your state&apos;s consumer laws. There is no arbitration agreement and no class
           action waiver in these Terms.
         </p>
         <p>Before going to court, please write to {mail}: most problems can be solved quickly that way.</p>
@@ -221,8 +221,7 @@ export default function Terms() {
       title="Terms of Service"
       intro={
         <p>
-          The rules for using Rayume, written to be read. They apply to users in Brazil, the United States and everywhere else, and they
-          never take away the consumer rights the law where you live gives you.
+          The rules for using Rayume, written to be read. They never take away the consumer rights the law where you live gives you.
         </p>
       }
       summary={[
@@ -230,7 +229,7 @@ export default function Terms() {
         "Your content and the resumes made from it are yours. We use them only to run the Service for you.",
         "AI drafts text; you check it. Only claim what's true, and we can't promise interviews or offers.",
         "Rayume is a free beta, provided as is, and your consumer rights always come first.",
-        "Brazilian law applies, and you can go to court where you live.",
+        "The law of your state applies, and you can go to court where you live.",
       ]}
       sections={sections}
     />
