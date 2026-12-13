@@ -10,6 +10,7 @@ import { Footer } from "./footer";
 import { OceanScene } from "./ocean";
 import { Steps } from "./steps";
 import { PhoneHero } from "./hero-phone";
+import { Extension, Tailoring } from "./features";
 
 const serif = GeistSerifRegular.className;
 
@@ -250,6 +251,10 @@ export default function Landing() {
           </figure>
         </div>
       </section>
+
+      {/* job tailoring and the browser extension: the footer's Product links land here */}
+      <Tailoring serif={serif} />
+      <Extension serif={serif} />
 
       {/* comparison */}
       <section id="why" aria-labelledby="why-h" className="mx-auto max-w-6xl px-4 py-28 sm:px-6 lg:py-36">
