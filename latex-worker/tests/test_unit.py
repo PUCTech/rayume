@@ -459,6 +459,7 @@ def test_a_stalled_client_times_out_and_frees_its_slot(fake_root, tmp_path, monk
     monkeypatch.setattr(server, "WORK", tmp_path / "work")
     monkeypatch.setattr(server.Handler, "timeout", 0.5)
     srv = server.make_server(TOKEN, host="127.0.0.1", port=0, slots=2, max_connections=1)
+    srv.sandbox.compile_ok_at = time.monotonic()
     port = start(srv)
     try:
         stalled = _stalled(port)
@@ -510,6 +511,7 @@ def test_the_server_answers_on_a_socket_file(fake_root, tmp_path, monkeypatch):
     path = pathlib.Path(tempfile.mkdtemp(dir="/tmp")) / "worker.sock"  # socket paths are capped near 100 bytes
     path.write_text("left over from a previous run")
     srv = server.make_server(TOKEN, slots=2, socket_path=str(path))
+    srv.sandbox.compile_ok_at = time.monotonic()
     start(srv)
     try:
         assert stat.S_IMODE(path.stat().st_mode) == 0o666
@@ -517,3 +519,25 @@ def test_the_server_answers_on_a_socket_file(fake_root, tmp_path, monkeypatch):
         assert status == 200 and json.loads(body) == {"status": "ok"}
     finally:
         stop(srv)
+
+
+# --- /health runs a real compile in the background ----------------------------
+
+def test_health_is_503_until_a_compile_succeeds_and_again_when_it_goes_stale(fake_server):
+    sandbox = fake_server["srv"].sandbox
+    sandbox.compile_ok_at = None
+    assert request(fake_server["port"], "GET", "/health")[0] == 503
+    sandbox.check_compile()
+    assert fake_server["calls"][-1]["tex"] == server.HEALTH_TEX  # a fresh job, not the result cache
+    assert request(fake_server["port"], "GET", "/health")[0] == 200
+    assert not sandbox.healthy(now=sandbox.compile_ok_at + server.HEALTH_STALE)
+
+
+def test_a_failed_health_compile_keeps_the_last_good_time(fake_server, monkeypatch):
+    sandbox = fake_server["srv"].sandbox
+    sandbox.compile_ok_at = 5.0
+    monkeypatch.setattr(server, "HEALTH_TEX", "FAIL")
+    sandbox.check_compile()
+    monkeypatch.setattr(server, "compile_in", lambda *a: 1 / 0)
+    sandbox.check_compile()
+    assert sandbox.compile_ok_at == 5.0

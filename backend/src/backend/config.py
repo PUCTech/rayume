@@ -63,6 +63,9 @@ class Settings(BaseSettings):
     render_stale_seconds: int = 300
     # idle sleep between queue polls
     render_poll_seconds: float = 1.0
+    # the dispatcher's dead-man's switch (Better Stack heartbeat): pinged at most once a minute while its loop runs
+    # and reaches the database; empty means no pings
+    dispatcher_heartbeat_url: str = ""
     # where compiled PDFs are kept when R2_BUCKET is empty (the local-disk storage backend)
     render_storage_dir: Path = Path(__file__).parents[2] / "storage"
     # Cloudflare R2 (docs/backend/architecture/configuration.md): set R2_BUCKET and PDFs go there instead.
@@ -82,7 +85,7 @@ class Settings(BaseSettings):
 
     # Values that go into HTTP headers or URLs: a newline pasted into a dashboard with the value makes httpx refuse
     # the header ("Illegal header value"), so every live preview fails before it leaves the API.
-    @field_validator("compile_token", "render_worker_url", "resend_api_key")
+    @field_validator("compile_token", "render_worker_url", "resend_api_key", "dispatcher_heartbeat_url")
     @classmethod
     def strip_pasted_whitespace(cls, v: str) -> str:
         return v.strip()

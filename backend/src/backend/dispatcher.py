@@ -36,6 +36,8 @@ MSG_NO_TEMPLATE = "This template can't be rendered yet."
 MSG_STORE = "The PDF couldn't be saved. Try again."
 MSG_ERROR = "The render failed. Try again."
 
+HEARTBEAT_EVERY_SECONDS = 60
+
 
 def claim_next(db: Session) -> ResumeRender | None:
     row = db.scalars(
@@ -145,12 +147,25 @@ def process_one(db: Session) -> str:
                           "render.failed", level=level, status_code=result.status_code, **base)
 
 
+def ping_heartbeat(last: float, now: float) -> float:
+    """Tells the dead-man's switch the loop is alive and reached the database. Returns the time of the last ping."""
+    if not settings.dispatcher_heartbeat_url or now - last < HEARTBEAT_EVERY_SECONDS:
+        return last
+    try:
+        httpx.get(settings.dispatcher_heartbeat_url, timeout=5)
+    except httpx.HTTPError as exc:  # a missed ping alerts by itself; never stop rendering over it
+        log.warning("heartbeat ping failed: %s", type(exc).__name__)
+    return now
+
+
 def run_forever() -> None:
+    last_ping = float("-inf")
     while True:
         with Session(engine) as db:
             requeued = requeue_stale(db, datetime.now(timezone.utc))
             if requeued:
                 log.warning("requeued %d stale renders", requeued)
+        last_ping = ping_heartbeat(last_ping, time.monotonic())
         with Session(engine) as db:
             outcome = process_one(db)
         if outcome != "done":

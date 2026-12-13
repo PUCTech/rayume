@@ -48,6 +48,9 @@ SESSION_BYTES = 1024 * 1024          # what a warm session may keep after a comp
 SUPPORT_NAMES = ("common.tex", "body.tex")
 SUPPORT_SUFFIXES = (".cls", ".sty")
 BUSY = object()
+HEALTH_TEX = "\\documentclass{article}\n\\begin{document}\nhealth\n\\end{document}\n"
+HEALTH_EVERY = 60                     # seconds between the background compiles /health reports on
+HEALTH_STALE = 150                    # /health fails when the last good one is older: two missed, plus slack
 
 
 def _jail_filter():
@@ -268,6 +271,24 @@ class Sandbox:
         self.cache = ResultCache(CACHE_BYTES)
         self.sessions = {}
         self.lock = threading.Lock()
+        self.compile_ok_at = None  # monotonic time of the last good health compile
+
+    def check_compile(self):
+        """A real, uncached compile for /health, from the background loop only, so callers can't trigger compiles.
+        Both slots busy counts as working."""
+        try:
+            outcome = self._slot(lambda: _fresh_job(HEALTH_TEX, None))
+        except Exception as e:
+            print(f"health compile failed: {type(e).__name__}", file=sys.stderr)
+            return
+        if outcome is BUSY or outcome[0] is not None:
+            self.compile_ok_at = time.monotonic()
+        else:
+            print("health compile failed: no PDF", file=sys.stderr)
+
+    def healthy(self, now=None):
+        now = time.monotonic() if now is None else now
+        return self.compile_ok_at is not None and now - self.compile_ok_at < HEALTH_STALE
 
     def authorized(self, header):
         scheme, _, token = header.partition(" ")
@@ -363,7 +384,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/health":
-            self._reply(200, b'{"status":"ok"}', "application/json")
+            if self.server.sandbox.healthy():
+                self._reply(200, b'{"status":"ok"}', "application/json")
+            else:
+                self._reply(503, b'{"status":"not compiling"}', "application/json")
         else:
             self._reply(404, b"not found")
 
@@ -442,10 +466,11 @@ def make_server(token, host="127.0.0.1", port=8080, slots=2, max_connections=MAX
     return srv
 
 
-def _expire_loop(sandbox):
+def _background_loop(sandbox):
     while True:
-        time.sleep(60)
+        time.sleep(HEALTH_EVERY)
         sandbox.expire()
+        sandbox.check_compile()
 
 
 def main(argv=None):
@@ -470,7 +495,8 @@ def main(argv=None):
     (WORK / "jobs").mkdir(); (WORK / "sessions").mkdir()
     bundle_digest(ROOT)  # hash the bundle once, before the first request
     srv = make_server(token, host=args.host, port=port, slots=slots, socket_path=args.socket)
-    threading.Thread(target=_expire_loop, args=(srv.sandbox,), daemon=True).start()
+    srv.sandbox.check_compile()  # /health is real from the first request
+    threading.Thread(target=_background_loop, args=(srv.sandbox,), daemon=True).start()
     print(f"latex worker listening on {args.socket or f'{args.host}:{port}'}", file=sys.stderr)
     srv.serve_forever()
 
