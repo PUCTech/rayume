@@ -1,10 +1,10 @@
 import { Signed } from "../shell";
-import { About } from "./about";
+import { Review } from "./review";
 
 export default function Page() {
   return (
     <Signed>
-      <About />
+      <Review />
     </Signed>
   );
 }

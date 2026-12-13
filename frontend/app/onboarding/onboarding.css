@@ -1,0 +1,57 @@
+/* Onboarding's motion (docs/design/README.md, Motion): each one answers what the user did or shows what Rayume is
+   doing with their CV. Every animation stops under prefers-reduced-motion, leaving its final, readable state. */
+
+/* the CV step: a band passes down the sheet while the AI reads it */
+@keyframes ob-scan {
+  from { transform: translateY(-40%); }
+  to { transform: translateY(100%); }
+}
+.ob-scan {
+  animation: ob-scan 2.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+/* the last step: a line of the resume inks in from the left, as if typeset */
+@keyframes ob-ink {
+  from { clip-path: inset(0 100% 0 0); opacity: 0.4; }
+  to { clip-path: inset(0 0 0 0); opacity: 1; }
+}
+.ob-ink {
+  animation: ob-ink 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: var(--d, 0s);
+}
+
+/* a placeholder line still to be written breathes, so the sheet reads as in progress */
+@keyframes ob-breathe {
+  50% { opacity: 0.45; }
+}
+.ob-breathe {
+  animation: ob-breathe 1.6s ease-in-out infinite;
+  animation-delay: var(--d, 0s);
+}
+
+/* the tick when a resume or a picked template is done: overshoots a little, then settles */
+@keyframes ob-pop {
+  0% { transform: scale(0.4); opacity: 0; }
+  60% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); }
+}
+.ob-pop {
+  animation: ob-pop 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* the finished resume drops into the pile on /resumes */
+@keyframes ob-file {
+  0% { transform: translateY(0) scale(1); opacity: 1; }
+  30% { transform: translateY(-10px) scale(1.01); opacity: 1; }
+  100% { transform: translateY(70px) scale(0.86); opacity: 0; }
+}
+.ob-file {
+  animation: ob-file 0.75s cubic-bezier(0.55, 0, 0.75, 0.2) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ob-scan { animation: none; opacity: 0; }
+  .ob-breathe, .ob-ink, .ob-pop { animation: none; }
+  /* the resume still leaves, without the drop */
+  .ob-file { animation: none; opacity: 0; transition: opacity 0.2s; }
+}

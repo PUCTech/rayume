@@ -1,10 +1,10 @@
 import { Signed } from "../shell";
-import { Refine } from "./refine";
+import { Write } from "./write";
 
 export default function Page() {
   return (
     <Signed>
-      <Refine />
+      <Write />
     </Signed>
   );
 }
