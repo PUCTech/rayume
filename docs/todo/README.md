@@ -69,4 +69,3 @@ Only when the code might be what's wrong: A) change the doc ... B) change the co
 | [`ci-production-smoke-tests.md`](ci-production-smoke-tests.md) | `ci` | Nothing; the only check after a deploy today is the worker's |
 | [`ci-frontend-e2e.md`](ci-frontend-e2e.md) | `ci` | Nothing; site flows are only checked by hand |
 | [`ci-extension-integration.md`](ci-extension-integration.md) | `ci` | Nothing; the extension auto-releases without its API flows tested |
-| [`ci-backend-coverage.md`](ci-backend-coverage.md) | `ci` | Nothing |
