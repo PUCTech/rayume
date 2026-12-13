@@ -38,7 +38,8 @@ const team: Member[] = [
     github: "ThieNadjarian",
     stops: [
       { place: "Elitte Tecnologia", logo: "elitte", role: "IT Support Intern", years: "2026–now" },
-      { place: "Hamburgada do Bem", logo: "hamburgada", role: "Volunteer", years: "2025" },
+      // not on his LinkedIn yet, so no start year
+      { place: "PUC TECH", logo: "puctech", role: "Member", years: "now" },
       // his profile lists the school without a course
       { place: "PUC-SP", logo: "puc-sp", role: "Undergraduate", years: "2025–2029" },
     ],
@@ -66,7 +67,7 @@ export function Team({ serif }: { serif: string }) {
       <div aria-hidden className="pointer-events-none absolute -bottom-1/3 left-1/2 size-[44rem] -translate-x-1/2 rounded-full bg-accent/60 blur-[110px]" />
 
       <h2 id="team-title" className={`${serif} relative text-[clamp(2.4rem,5vw,3.6rem)] leading-[1] tracking-[-0.03em]`}>
-        The team
+        More about ourselves
       </h2>
 
       <ul className="relative mt-10 grid grid-cols-1 gap-4 lg:mt-12 lg:grid-cols-3 lg:gap-5">
