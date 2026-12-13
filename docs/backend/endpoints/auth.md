@@ -14,7 +14,7 @@ What this asks of clients and of the deploy:
 - **One refresh at a time per browser.** A refresh sent with a cookie that was already rotated looks like reuse and revokes the whole family, which signs the user out on every device. The frontend (`frontend/lib/auth.ts`) shares one in-flight refresh per tab and queues tabs behind a Web Lock (`navigator.locks`, name `rayume:refresh`), so the next tab sends the rotated cookie. The extension can't take the site's lock (locks are per origin), so the API also accepts a just-rotated cookie for `refresh_reuse_grace_seconds` (10) while its family is live (see `POST /auth/refresh`). Past that window a reuse still revokes the family.
 - **The API and the frontend must be same-site** (e.g. `rayume.app` and `api.rayume.app`; `localhost:3000` and `localhost:8000` count as same-site). A `SameSite=Lax` cookie isn't sent on a cross-site `fetch`, so a Vercel domain calling a Fly domain would never refresh. The same goes for the `oauth_state` cookie that `GET /auth/{provider}` and `POST /auth/{provider}/link` set.
 
-`TokenResponse`, returned by register, login, refresh and used by the OAuth flow:
+`TokenResponse`, returned by register, login, refresh and used by the OAuth flow. Every response that carries one sends `Cache-Control: no-store`:
 
 ```json
 {

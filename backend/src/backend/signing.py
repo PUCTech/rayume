@@ -30,7 +30,8 @@ def verify(token: str, now: int | None = None) -> uuid.UUID | None:
         expires_at = int(expires)
     except ValueError:
         return None
-    if not hmac.compare_digest(mac, _mac(f"{render_id}.{expires}")):
+    # bytes: compare_digest raises TypeError on a non-ASCII str, which would be a 500 instead of a 404
+    if not hmac.compare_digest(mac.encode(), _mac(f"{render_id}.{expires}").encode()):
         return None
     if expires_at <= now:
         return None

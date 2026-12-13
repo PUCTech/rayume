@@ -13,6 +13,7 @@ from .schemas import TokenResponse, UserOut
 from .security import create_access_token
 
 def set_refresh_cookie(response: Response, token: str, max_age: int) -> None:
+    response.headers["Cache-Control"] = "no-store"  # the body carries an access token
     response.set_cookie(
         key="refresh_token",
         value=token,

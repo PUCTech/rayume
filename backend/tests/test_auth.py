@@ -587,3 +587,15 @@ def test_refresh_is_limited_after_thirty_failures(db, limited):
     res = refresh(limited, "not-a-real-token")
     assert res.status_code == 429
     assert res.headers["retry-after"] == "900"
+
+
+def test_token_responses_are_never_cached(client):
+    res = register(client)
+    assert res.headers["cache-control"] == "no-store"
+    assert login(client).headers["cache-control"] == "no-store"
+    assert refresh(client, res.cookies["refresh_token"]).headers["cache-control"] == "no-store"
+
+
+@pytest.mark.parametrize("username", ["resumes", "templates", "me"])
+def test_route_names_are_reserved(client, username):
+    assert register(client, username=username).status_code == 422

@@ -198,6 +198,7 @@ def refresh(
     if new_refresh_token is not None:  # None inside the grace window: the browser already holds the newer cookie
         remaining_seconds = int((expires_at - datetime.now(timezone.utc)).total_seconds())
         set_refresh_cookie(http_response, new_refresh_token, max(0, remaining_seconds))
+    http_response.headers["Cache-Control"] = "no-store"
     return token_response
 
 def rotate_refresh_token(token: str, db: Session):

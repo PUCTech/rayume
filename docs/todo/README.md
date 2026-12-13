@@ -58,6 +58,15 @@ Only when the code might be what's wrong: A) change the doc ... B) change the co
 | [`missing-endpoint-tailoring-proposals.md`](missing-endpoint-tailoring-proposals.md) | `missing-endpoint` | Building `POST /resumes` with `job_posting_id` |
 | Decide how an empty `experience_ids` list behaves on [resume creation](../backend/endpoints/resumes.md) | `missing-doc` | Building `POST /resumes` |
 | [`missing-doc-design-new-pages.md`](missing-doc-design-new-pages.md) | `missing-doc` | Nothing; new pages copy from existing ones meanwhile |
+| [`security-ai-lock-pool-exhaustion.md`](security-ai-lock-pool-exhaustion.md) | `security` | Nothing; but one account can make every route answer 500 |
+| [`security-login-limit-race.md`](security-login-limit-race.md) | `security` | Nothing |
+| [`security-live-preview-per-user.md`](security-live-preview-per-user.md) | `security` | Nothing; matters once many people edit at once |
+| [`security-contact-stripping-gaps.md`](security-contact-stripping-gaps.md) | `security` | Nothing |
+| [`security-ai-daily-cap.md`](security-ai-daily-cap.md) | `security` | Nothing on the free tier; needed before a paid key |
+| [`security-write-count-caps.md`](security-write-count-caps.md) | `security` | Nothing |
+| [`security-frontend-csp.md`](security-frontend-csp.md) | `security` | Nothing |
+| [`security-reset-email-lockout.md`](security-reset-email-lockout.md) | `security` | Nothing |
+| [`ci-actions-pinning.md`](ci-actions-pinning.md) | `ci` | Nothing |
 | [`ci-production-smoke-tests.md`](ci-production-smoke-tests.md) | `ci` | Nothing; the only check after a deploy today is the worker's |
 | [`ci-security-scanning.md`](ci-security-scanning.md) | `ci` | Nothing; matters more once real users' data is in |
 | [`ci-frontend-e2e.md`](ci-frontend-e2e.md) | `ci` | Nothing; site flows are only checked by hand |

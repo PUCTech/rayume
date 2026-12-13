@@ -2,3 +2,8 @@
 .DS_Store
 scripts/overleaf/data/
 __pycache__/
+
+# secrets: every .env file except the committed examples
+.env
+.env.*
+!.env.example
