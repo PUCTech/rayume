@@ -17,3 +17,13 @@ def test_experience_data_accepts_the_caps():
 def test_experience_data_rejects_past_the_caps(over):
     with pytest.raises(ValidationError):
         ExperienceData(**{"title": "t", **over})
+
+
+def test_header_settings_lose_pasted_whitespace(monkeypatch):
+    from backend.config import Settings
+
+    monkeypatch.setenv("COMPILE_TOKEN", "abc123\n")
+    monkeypatch.setenv("RENDER_WORKER_URL", " https://latex.example.com\n")
+    s = Settings()
+    assert s.compile_token == "abc123"
+    assert s.render_worker_url == "https://latex.example.com"
