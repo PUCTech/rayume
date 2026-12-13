@@ -224,8 +224,8 @@ function Page({ sheet, final, leaving }: { sheet: Sheet | null; final: boolean; 
                         {e.bullets.slice(0, 2).map((b, j) => (
                           <p key={j} className="ob-ink line-clamp-2 pl-3 -indent-2" style={at()}>
                             {"• "}
-                            {/* bullets may carry <b>, <i>, <u>; the sheet shows their text */}
-                            {b.replace(/<[^>]*>/g, "")}
+                            {/* bullets carry only <b>, <i> and <u> (the API's rule): drop those three; React escapes the rest as text */}
+                            {b.replace(/<\/?[biu]>/g, "")}
                           </p>
                         ))}
                       </div>
