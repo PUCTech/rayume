@@ -70,5 +70,4 @@ Only when the code might be what's wrong: A) change the doc ... B) change the co
 | [`ci-actions-pinning.md`](ci-actions-pinning.md) | `ci` | Nothing |
 | [`ci-production-smoke-tests.md`](ci-production-smoke-tests.md) | `ci` | Nothing; the only check after a deploy today is the worker's |
 | [`ci-security-scanning.md`](ci-security-scanning.md) | `ci` | Nothing; matters more once real users' data is in |
-| [`ci-extension-integration.md`](ci-extension-integration.md) | `ci` | Nothing; the extension auto-releases without its API flows tested |
 | [`ci-backend-coverage.md`](ci-backend-coverage.md) | `ci` | Nothing |

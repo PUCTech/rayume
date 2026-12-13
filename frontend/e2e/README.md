@@ -21,7 +21,8 @@ npx playwright show-report                      # after a failure: traces with D
 - Each test signs up its own user (`newUser`, `signUp`, `onboard` in `helpers.ts`), so specs run in parallel on one database and never depend on each other.
 - Open pages with `open(page, path)`: it waits for the page's first calls, since a click before hydration is lost.
 - Select by role and accessible name, as a screen reader would. A selector that needs a class or test id usually means a missing label.
-- A new AI call needs a canned answer in `fake-upstream.py`; until then it answers 500, so the test fails instead of passing on nonsense.
+- A new AI call needs a canned answer in `fake-upstream.py`; until then it answers 500, so the test fails instead of passing on nonsense. A prompt holding `[slow]` (in a job description, say) is answered after 3 s, to look at a step halfway.
+- The servers are in `stack.ts`, which `extension/playwright.config.ts` starts too ([extension end-to-end tests](../../docs/extension/README.md#ci-and-release)): a change there runs both suites.
 - **A PR that changes a flow updates its spec.**
 
 ## What's covered
