@@ -205,6 +205,23 @@ The reset is the one place where a stranger can send a secret to an address they
 - **Email.** Sent through Resend with a sending-only key (`RESEND_API_KEY`, a secret). Each token row sends its own `Idempotency-Key`. Click and open tracking are off for the sending domain, because tracking redirects would rewrite the link (a Resend dashboard setting, not in the code).
 - **Logs.** `auth.password_reset_requested` (client IP, and the user id when the account exists) and `auth.password_reset`. Tokens and email addresses stay out of logs, except that the link is logged when `RESEND_API_KEY` is unset and `FRONTEND_URL` is localhost. Unset anywhere else, the API logs an error without the link and sends nothing.
 
+## 5. Dependencies and scanning
+
+Everything below runs on its own; the repo settings are on Settings → Code security (an org admin changes them).
+
+| What | Where | Fails on |
+|------|-------|----------|
+| Dependabot version updates: weekly, one grouped PR per ecosystem for minor and patch, majors one by one (`uv`, both `npm` folders, the backend and worker Dockerfiles, Actions) | `.github/dependabot.yml` | nothing; it opens PRs |
+| Dependabot alerts and security updates: a PR as soon as an advisory hits a locked dependency | repo settings | nothing; it opens PRs |
+| Secret scanning with push protection: a push holding a known token format is refused. `backend/.env.prod` and `.env.production` sit untracked in working copies, which is why it matters | repo settings | the push |
+| CodeQL (Python, TypeScript, the workflows): PRs, `main` and weekly | `.github/workflows/codeql.yml` | nothing yet; findings show under Security → Code scanning |
+| `pip-audit` on what production installs (`uv export --no-dev`) | `backend.yml`, Test job | any known vulnerability |
+| `npm audit --omit=dev --audit-level=high` | `frontend.yml`, `extension.yml` | high or critical |
+| Trivy on the images: the worker's on every PR, the backend's before it's pushed to GHCR | `latex-worker.yml`, `backend.yml` | a critical CVE that has a fix |
+| Every action pinned by commit SHA, tag in a comment; Dependabot bumps both | `.github/workflows/` | — |
+
+**Triage.** Whoever opens or reviews the next PR in that folder handles a red audit step; it's never skipped or silenced without a comment saying why and until when. Dependabot PRs are reviewed like any other (one approval) and merged within a week; a security update or a critical alert within two days. A CodeQL finding is fixed, or dismissed in the Security tab with the reason.
+
 ## Review checklists
 
 **PR that adds the render worker**

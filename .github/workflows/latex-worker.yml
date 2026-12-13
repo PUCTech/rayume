@@ -129,6 +129,15 @@ jobs:
           load: true
           cache-from: type=gha,scope=latex-worker
 
+      # fails on a critical CVE that has a fix; the base image is pinned by digest, so Dependabot's bump is the fix
+      - name: Scan the runtime image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}:ci
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
       - name: Check the runtime image starts
         run: |
           docker rm -f "$CONTAINER" >/dev/null

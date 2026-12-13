@@ -59,6 +59,10 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # high and critical advisories in what ships; lower ones would train us to ignore the step
+      - name: Audit dependencies
+        run: npm audit --omit=dev --audit-level=high
+
       # Turbopack's build cache and ESLint's; their entries are keyed by content, so an older one only saves work
       - name: Restore the Next.js and ESLint caches
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
