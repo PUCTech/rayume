@@ -38,6 +38,26 @@ Never give it real data, and never use it to sign in by hand: a session it doesn
 - **A deploy's check** is a red check on that commit, seen by whoever merged.
 - **The dead-man's switch:** a passing scheduled run pings `HEARTBEAT_URL` (a repo secret): a healthchecks.io check with a 5-minute period and a 10-minute grace, which emails when no ping arrives for 15 minutes. GitHub sometimes starts a scheduled run late or drops one, which a 10-minute grace absorbs. This catches the failure nothing else can: GitHub not starting the schedule at all, which happened on 2026-12-13 (zero runs in 10 hours; `gh workflow disable/enable` didn't bring it back, so the cron line was changed, since a commit that edits the schedule makes GitHub register it again). Without the secret, the run warns and carries on.
 
+## Uptime monitoring and the status page
+
+GitHub's schedule runs at best every 5 minutes, often late, so the fast "is it up" signal comes from outside it: **Better Stack**.
+
+- **Monitors**, every 3 minutes from 4 regions (free plan), each re-checking for 60 seconds before it opens an incident and emails: `rayume.com`, `api.rayume.com/health`, `latex.rayume.com/health`. An outage reaches someone in about 5 minutes. They also keep the free Render instance awake. SSL-certificate and domain-expiry alerts need a paid plan, so neither is on.
+- **Status page** at `status.rayume.com` (CNAME `status` → `statuspage.betteruptime.com` in Cloudflare, proxy off; also served at `rayume.betteruptime.com`), showing the three monitors as Website, API and PDF rendering.
+- Its alerts go to the team inbox. The checks above stay the deep signal (signed in, the dispatcher, R2, Gemini); Better Stack is the fast one.
+
+## Incident reports
+
+When Production health opens an `incident` issue, its `report` job runs [`incident-report.yml`](../../../.github/workflows/incident-report.yml): Claude Code (through `anthropics/claude-code-action`) reads the failing run's log, when the checks last passed, the merges and deploys just before, and Better Stack's monitors and incident timeline through Better Stack's MCP server. It then posts one comment on the issue: what failed, a UTC timeline, the likely cause with its evidence (or "unknown"), what to check first, and a short text for users.
+
+- **Why a job and not an issue trigger:** an issue opened with a workflow's own token starts no other workflow, so `worker-health.yml` calls the report directly.
+- **By hand:** Actions → Incident report → Run workflow, with the issue's number (it must be labelled `incident`).
+- **What it may do:** read GitHub (runs, issues, merges, deployments) and Better Stack; write only one comment on that issue. Better Stack is reached read-only (`mcp.betterstack.com/readonly`) unless the repo variable `INCIDENT_STATUS_PAGE` is `post`, which lets it publish its user-facing text to the status page as an "investigating" report. Leave it off until a few reports have proved accurate.
+- **Untrusted input:** logs and incident data are treated as data, never instructions, and the report must not quote secrets or personal data.
+- **Secrets:** `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) or `ANTHROPIC_API_KEY`, and `BETTERSTACK_API_TOKEN` (a global API token, Better Stack → Settings → API tokens). Without the Better Stack token the report uses GitHub only.
+
+The report is a first pass for whoever picks the issue up, not a postmortem: a person confirms the cause, fixes it, and closes the loop on the status page.
+
 ## Load on production
 
 The worker check compiles one document at a time, and the API check one live preview, so the live preview always keeps a free slot. The full run's stored render goes through the same queue as a user's. The site check is three page loads. In all, a few seconds of work every 5 minutes. It also keeps the API awake around the clock, which a single service can afford: 744 hours a month, inside Render's free 750. Actions minutes are free on a public repo.

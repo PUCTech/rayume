@@ -138,8 +138,11 @@ jobs:
     timeout-minutes: 5
     permissions:
       issues: write
+    outputs:
+      opened: ${{ steps.incident.outputs.opened }}
     steps:
       - name: Open or close the incident issue
+        id: incident
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -155,8 +158,9 @@ jobs:
             before=$(gh run list --workflow worker-health.yml --event schedule --status completed --limit 1 --json conclusion --jq '.[0].conclusion // empty')
             if [ "$before" != failure ]; then echo "first failure: an incident opens if the next run fails too"; exit 0; fi
             gh label create incident --color C2362B --description "Production health check failing" 2>/dev/null || true
-            gh issue create --label incident --title "Production health check failing" \
-              --body "Two scheduled production checks in a row failed (this one: $RESULTS): $RUN. This issue closes itself when a run passes. What each check covers: docs/backend/architecture/smoke-tests.md."
+            url=$(gh issue create --label incident --title "Production health check failing" \
+              --body "Two scheduled production checks in a row failed (this one: $RESULTS): $RUN. This issue closes itself when a run passes. What each check covers: docs/backend/architecture/smoke-tests.md.")
+            echo "opened=${url##*/}" >> "$GITHUB_OUTPUT"
           elif [ -n "$open" ]; then
             gh issue close "$open" --comment "Passing again: $RUN"
           fi
@@ -170,3 +174,19 @@ jobs:
         run: |
           [ -n "$HEARTBEAT_URL" ] || { echo "::warning::HEARTBEAT_URL is not set: nothing notices if these runs stop"; exit 0; }
           curl -fsS --max-time 10 --retry 3 "$HEARTBEAT_URL" > /dev/null
+
+  # A new incident gets its write-up from Claude: a job here, because an issue opened with the workflow's own token
+  # starts no other workflow (incident-report.yml, docs/backend/architecture/smoke-tests.md#incident-reports).
+  report:
+    name: Write the incident report
+    needs: alert
+    if: ${{ needs.alert.outputs.opened != '' }}
+    uses: ./.github/workflows/incident-report.yml
+    with:
+      issue: ${{ needs.alert.outputs.opened }}
+    secrets: inherit
+    permissions:
+      contents: read
+      issues: write
+      actions: read
+      deployments: read
