@@ -53,6 +53,7 @@ Only when the code might be what's wrong: A) change the doc ... B) change the co
 | [`contradiction-render-storage-dir-relative.md`](contradiction-render-storage-dir-relative.md) | `contradiction` | Nothing; bites anyone who runs the API or dispatcher from another folder |
 | [`contradiction-cleanup-jobs.md`](contradiction-cleanup-jobs.md) | `contradiction` | Nothing for the MVP; needed before real users accumulate data |
 | [`contradiction-code-nits.md`](contradiction-code-nits.md) | `contradiction` | Nothing |
+| [`contradiction-crash-reads-as-offline.md`](contradiction-crash-reads-as-offline.md) | `contradiction` | Nothing; meanwhile every API crash tells people to check their connection |
 | [`contradiction-muted-text-contrast.md`](contradiction-muted-text-contrast.md) | `contradiction` | Nothing; the axe pass skips contrast until it's fixed |
 | [`missing-schema-resume-setup.md`](missing-schema-resume-setup.md) | `missing-schema` | Moving the editor's font, size and margins off localStorage |
 | [`missing-schema-year-only-dates.md`](missing-schema-year-only-dates.md) | `missing-schema` | Nothing; imported CVs with years only get invented months meanwhile |
