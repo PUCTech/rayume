@@ -79,7 +79,7 @@ jobs:
           echo "LW_TOKEN=$token" >> "$GITHUB_ENV"
           # no network: the server answers on a socket file in a directory shared with the runner
           sudo install -d -o 10001 -g 10001 "$LW_RUN"
-          docker run -d --name "$CONTAINER" \
+          docker run -d --name "$CONTAINER" --init \
             --user 10001:10001 --read-only \
             --tmpfs /tmp:rw,nosuid,nodev,noexec,size=512m,uid=10001,gid=10001,mode=700 \
             --cap-drop ALL --security-opt no-new-privileges \
@@ -112,6 +112,13 @@ jobs:
             -e LATEX_WORKER_WORK=/tmp/latex-worker-work \
             "$CONTAINER" python3 -m pytest -q -p no:cacheprovider /srv/latex-worker/tests
 
+      # every compile above leaves bwrap orphans; PID 1 (--init) must reap them, or as zombies they fill each
+      # compile's --nproc and the worker stops compiling (production, 2026-12-13)
+      - name: No zombies are left after the tests
+        run: |
+          zombies=$(docker exec "$CONTAINER" python3 -c "import glob; print(sum(1 for p in glob.glob('/proc/[0-9]*/stat') if open(p).read().rsplit(')', 1)[1].split()[0] == 'Z'))")
+          if [ "$zombies" != "0" ]; then echo "::error::$zombies zombie processes in the container"; exit 1; fi
+
       # the base layers come from the test stage's build above
       - name: Build the runtime image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -125,7 +132,7 @@ jobs:
       - name: Check the runtime image starts
         run: |
           docker rm -f "$CONTAINER" >/dev/null
-          docker run -d --name "$CONTAINER" \
+          docker run -d --name "$CONTAINER" --init \
             --user 10001:10001 --read-only \
             --tmpfs /tmp:rw,nosuid,nodev,noexec,size=512m,uid=10001,gid=10001,mode=700 \
             --cap-drop ALL --security-opt no-new-privileges \

@@ -94,6 +94,7 @@ services:
     profiles: [render]
     environment:
       COMPILE_TOKEN: *compile-token
+    init: true  # reaps bwrap's orphans (latex-worker/deploy/compose.yaml)
     user: "10001:10001"
     read_only: true
     tmpfs:

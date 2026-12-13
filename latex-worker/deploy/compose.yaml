@@ -19,6 +19,9 @@ services:
     container_name: latex-worker
     command: ["/srv/latex-worker/server", "--socket", "/run/latex-worker/worker.sock"]
     restart: unless-stopped
+    # PID 1 must reap orphans: bwrap leaves some, and as zombies they count toward each compile's --nproc,
+    # so without an init the worker stops compiling after ~50 compiles (2026-12-13)
+    init: true
     stop_grace_period: 30s
 
     # the token, and nothing else, goes into the container
