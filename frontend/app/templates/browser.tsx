@@ -123,8 +123,8 @@ export function Browser({ templates, children }: { templates: Template[]; childr
         </div>
       </div>
 
-      {/* sticks under the floating nav; one row that scrolls sideways on phones instead of wrapping */}
-      <div className="sticky top-[4.5rem] z-20 -mx-4 mt-6 border-b border-ink/10 bg-paper/95 px-4 py-3 sm:-mx-6 sm:px-6">
+      {/* scrolls away with the page; one row that scrolls sideways on phones instead of wrapping */}
+      <div className="-mx-4 mt-6 border-b border-ink/10 px-4 py-3 sm:-mx-6 sm:px-6">
         <div className="flex items-center gap-4">
           <div role="group" aria-label="Filter templates" className="-my-1 flex min-w-0 flex-1 items-center gap-2 overflow-x-auto py-1 [scrollbar-width:none]">
             <button type="button" aria-pressed={ats} onClick={() => transition(() => setAts((a) => !a))} className={`${chip} inline-flex items-center gap-1.5 ${ats ? "bg-ink text-on-ink" : "bg-surface text-ink/75 ring-1 ring-ink/10 hover:text-ink"}`}>
