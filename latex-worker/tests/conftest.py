@@ -22,6 +22,7 @@ import shutil
 import socket
 import tempfile
 import threading
+import time
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
@@ -158,6 +159,7 @@ def fake_server(fake_root, tmp_path, monkeypatch):
 
     monkeypatch.setattr(server, "compile_in", fake_compile_in)
     srv = server.make_server(TOKEN, host="127.0.0.1", port=0, slots=2)
+    srv.sandbox.compile_ok_at = time.monotonic()  # main() runs the first health compile; tests start healthy
     port = start(srv)
     yield {"srv": srv, "port": port, "calls": calls, "gate": gate, "work": work}
     gate["event"] and gate["event"].set()

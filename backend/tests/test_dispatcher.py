@@ -268,3 +268,21 @@ def test_the_dispatcher_refuses_to_start_without_its_settings(monkeypatch):
     monkeypatch.setattr(settings, "render_worker_url", "")
     with pytest.raises(SystemExit):
         dispatcher.main()
+
+
+def test_heartbeat_pings_at_most_once_a_minute_and_survives_a_failed_ping(monkeypatch):
+    calls = []
+
+    def fake_get(url, timeout):
+        calls.append(url)
+        raise httpx.ConnectError("down")
+
+    monkeypatch.setattr(dispatcher.httpx, "get", fake_get)
+    monkeypatch.setattr(settings, "dispatcher_heartbeat_url", "")
+    assert dispatcher.ping_heartbeat(float("-inf"), 100.0) == float("-inf") and calls == []
+
+    monkeypatch.setattr(settings, "dispatcher_heartbeat_url", "https://hb.test/x")
+    last = dispatcher.ping_heartbeat(float("-inf"), 100.0)
+    assert last == 100.0 and calls == ["https://hb.test/x"]
+    assert dispatcher.ping_heartbeat(last, 159.0) == 100.0 and len(calls) == 1
+    assert dispatcher.ping_heartbeat(last, 160.0) == 160.0 and len(calls) == 2

@@ -85,7 +85,7 @@ Latency budget for one keystroke, new input: browser â†’ Vercel ~30 ms, Vercel â
 
 ## API
 
-`POST /compile` is the sandbox's only route, plus `GET /health`.
+`POST /compile` is the sandbox's only route, plus `GET /health`. `/health` reports a real compile: a background thread compiles a tiny document every 60 seconds (`HEALTH_EVERY`) as a fresh job, never from the result cache, and `/health` answers `200` while the last good one is under 150 seconds old (`HEALTH_STALE`), else `503 {"status":"not compiling"}`. Both slots busy counts as working. The server runs the first one before it starts listening. Requests never start a compile, so the open route costs nothing to call.
 
 ```http
 POST /compile
@@ -174,7 +174,7 @@ What the compose file guarantees: an init as PID 1 (`init: true`), which reaps t
 
 **The dispatcher on the VM.** Files in [`backend/deploy/`](../../../backend/deploy/): `compose.yaml`, `.env.example`, `dispatcher.env.example`. It runs from the same clone (`~/rayume-latex-worker/src/backend/deploy`), pulling `ghcr.io/puctech/rayume-backend` ([`backend/Dockerfile`](../../../backend/Dockerfile), published by the `publish` job in [`backend.yml`](../../../.github/workflows/backend.yml) on pushes to main that touch `backend/`, tagged with the commit SHA and `latest`; `DISPATCHER_IMAGE` in `.env` picks the tag; `latest`, so `update.sh` above updates it within 10 minutes of CI publishing). Until 2026-12-13 it ran `rayume-dispatcher:local`, built by hand on 2026-12-06, which no job updated: PDF exports used render code four commits behind the live preview's. `update.sh` (above) keeps it and its compose file current. The package is private, so the VM needs `docker login ghcr.io` once, with a token that has `read:packages`. It runs as uid 10001 (the worker's: the socket directory is `0700`), with a read-only root, no capabilities, `no-new-privileges` and 512 MB. It mounts the worker's `run/` directory and sets `RENDER_WORKER_URL=unix:/run/latex-worker/worker.sock`. It keeps egress, which it needs for Postgres and R2. The pooler URL goes in `DATABASE_URL` (Supabase's direct host is IPv6-only and Docker's default network has none).
 
-1. In `backend/deploy`: `cp .env.example .env` (set `LATEX_WORKER_RUN` to the worker's `run/` directory) and `cp dispatcher.env.example dispatcher.env` (set `DATABASE_URL`, the same `COMPILE_TOKEN` as the worker, and the `R2_*` values). Both copies are git-ignored.
+1. In `backend/deploy`: `cp .env.example .env` (set `LATEX_WORKER_RUN` to the worker's `run/` directory) and `cp dispatcher.env.example dispatcher.env` (set `DATABASE_URL`, the same `COMPILE_TOKEN` as the worker, the `R2_*` values and `DISPATCHER_HEARTBEAT_URL`, the Better Stack heartbeat's URL). Both copies are git-ignored.
 2. `docker login ghcr.io`, then `docker compose pull && docker compose up -d`.
 3. `docker compose logs -f` shows `dispatcher started`.
 
