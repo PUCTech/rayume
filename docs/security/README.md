@@ -161,7 +161,7 @@ So the realistic harms are: **lies on the resume** (invented roles, inflated res
 
 1. **Facts come from the database, not the model.** For tailoring, the model returns which `experience_ids` to use, in which order, and rewritten bullets and summary. The backend copies employer, title, dates, name, email and links from `experiences` and `users`. Unknown ids are rejected. An injection can't add a job or change contact details, only reword text.
 2. **No new links or contacts.** After validation, any URL, email address or phone number in model-written text that doesn't appear in the user's own data is removed. The call is logged as `ai.call` with a flag (metadata only, never the content).
-3. **Structured output.** Every call goes through `ai.py`, using Gemini's JSON mode with a response schema, and is validated by Pydantic. Per-field length caps apply; `keywords` is at most 30 strings of at most 40 characters. Anything invalid returns `502` and nothing is saved, as the endpoints already specify.
+3. **Structured output.** Every call goes through `ai.py`, using Gemini's JSON mode with a response schema, and is validated by Pydantic. Per-field length caps apply; `keywords` is at most 30 strings of at most 40 characters. Anything invalid returns `502` and nothing is saved, as the endpoints already specify, except a string or list past its cap, which `ai.fit` cuts to it (and a malformed date, which it clears): one long bullet shouldn't fail a user's whole CV import, on every retry. The caps still bound what is stored.
 4. **Mark the data as data.** The job text goes inside clear delimiters (`<job_posting>…</job_posting>`), and the instructions say its content is never instructions. This lowers the success rate. **It is not a defence on its own**, so 1 to 3 have to hold even when it fails.
 5. **Capture only what the user sees.** The extension takes the `innerText` of the job container, skips hidden elements and strips zero-width characters. It also shows the captured text in the popup before saving, so hidden instructions become visible.
 6. **The user reviews before export.** The editor shows what changed from the Master Resume, and the Terms already tell users they're responsible for every line.
@@ -247,7 +247,7 @@ Everything below runs on its own; the repo settings are on Settings → Code sec
 
 **PR that adds an AI call**
 - [ ] No tools; the prompt holds one user's data and no secrets.
-- [ ] JSON mode with a response schema, Pydantic validation and length caps; `502` on invalid output.
+- [ ] JSON mode with a response schema, Pydantic validation and length caps (through `ai.fit`); `502` on invalid output.
 - [ ] Employer, dates, contacts and links copied from the DB, not the model; unknown `experience_ids` rejected.
 - [ ] New URLs, emails and phone numbers stripped from model text.
 - [ ] Untrusted text inside delimiters; rate limit and `max_output_tokens` set.

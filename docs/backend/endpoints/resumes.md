@@ -85,7 +85,7 @@ Flow: load user + live experiences (+ job posting) → AI call → copy the fact
 The AI call (`resume_tailor.py`) follows the [security doc, 2](../../security/README.md#2-prompt-injection):
 
 - The model gets the entries' `data` with their `public_id`s, the user's `profession` and `summary`, and the posting's title, company and description, each inside its own delimiter (`<master_resume>`, `<profile>`, `<job_posting>`). It never sees contacts.
-- It returns only `{summary, entries: [{experience_id, bullets}]}`: which entries, in which order, with rewritten bullets. The schema sent to Gemini lists the offered ids as an enum. Gemini refuses the nested length caps ("too many states"), so Pydantic applies them to the output instead.
+- It returns only `{summary, entries: [{experience_id, bullets}]}`: which entries, in which order, with rewritten bullets. The schema sent to Gemini lists the offered ids as an enum. Gemini refuses the nested length caps ("too many states"), so they are applied to the output instead: `ai.fit` cuts what is past them.
 - Everything else is copied from the database: the profile (`name`, `profession`, `email`, `phone`, `address`, `links`) from `users`, and each entry's `title`, `organization`, dates, `location` and skills from `experiences.data`. An entry the model returns no bullets for keeps the master's.
 - URLs, emails and phone numbers in model text that aren't in the user's own data are removed; `ai.call` flags it as `contacts_removed`.
 
@@ -93,7 +93,7 @@ The AI call (`resume_tailor.py`) follows the [security doc, 2](../../security/RE
 - `404` `template_not_found`, `job_posting_not_found`, or `experience_not_found` (an id that isn't one of the user's live entries). All checked before the AI, so they spend no call.
 - `400` `no_experiences`: the user has no live entries.
 - `422` validation. `429` `rate_limited`: 10 AI calls a minute per user, shared with `/experiences` and `/job-postings`.
-- `502` `tailor_failed`: the AI failed, returned invalid JSON, an id it wasn't offered, the same id twice, or data past the caps. Nothing is saved; the failed call still counts toward the limit.
+- `502` `tailor_failed`: the AI failed, returned invalid JSON, an id it wasn't offered or the same id twice (bullets past their caps are cut instead, `ai.fit`). Nothing is saved; the failed call still counts toward the limit.
 
 ### GET /resumes/{public_id}
 

@@ -180,6 +180,26 @@ What the compose file guarantees: an init as PID 1 (`init: true`), which reaps t
 
 **Updating:** the worker updates itself (**Update** above). For the dispatcher, `docker compose pull && docker compose up -d` in `backend/deploy` (a `git pull` is needed only when the compose file changes).
 
+### Dev stack
+
+Development renders run on the same VM as production but share nothing with it (2026-12-13). A dispatcher on a laptop used to compile on the production worker, with production's token, and when nobody started it, onboarding's PDF waited 90 s and failed. [`backend/deploy/dev/compose.yaml`](../../../backend/deploy/dev/compose.yaml) runs, from `~/rayume-dev`:
+
+- `rayume-dev-postgres`: the team's shared dev database, on the VM's loopback only (`127.0.0.1:5433`).
+- `rayume-dev-latex-worker` and `rayume-dev-dispatcher`: they *extend* production's two compose files, so the sandbox's limits can't drift apart. The worker has its own token (`latex-worker.env`) and socket (`run/`); the dispatcher reaches it through that socket.
+- `migrate` (profile `tools`): `alembic upgrade head` with main's image.
+
+`~/rayume-dev` holds `.env` (`LATEX_WORKER_SECCOMP_PROFILE`, and `LATEX_WORKER_RUN` pointing at `~/rayume-dev/run`), `dev.env` (the Postgres password, `DATABASE_URL`, the dev `COMPILE_TOKEN` and the dev R2 bucket) and `latex-worker.env`, all `0600`. `update.sh` keeps it current with production's: pull, `up -d`, then migrate, so **the dev database follows main's schema**. A branch with a new migration runs against a local database until it merges.
+
+Laptops reach the database through the tunnel as `db-dev.rayume.com` (ingress `tcp://localhost:5433` in `/etc/cloudflared/config.yml`; a proxied CNAME to the tunnel; the Access application's `Team` policy lists who may connect). PDFs go to their own R2 bucket, `rayume-renders-dev`, with a token for that bucket only (Object Read & Write), which the laptop's API reads too for `/files/{token}`. Its 90-day expiry rule on `renders/` is set in the dashboard, since that token can't.
+
+**Using it from a laptop:**
+
+1. Ask Raul to add your email to the Access policy, and for the dev Postgres password and the dev R2 values.
+2. `brew install cloudflared`, then keep this running (again after each reboot); the first time it opens the browser for a one-time code:
+   `cloudflared access tcp --hostname db-dev.rayume.com --url localhost:5433`
+3. In `backend/.env`: `DATABASE_URL=postgresql+psycopg://rayume:<password>@localhost:5433/rayume` and the four `R2_*` values with `R2_BUCKET=rayume-renders-dev`. Don't run a dispatcher: the VM's drains this database.
+4. Restart the API. Renders compile with `main`'s backend code, not your branch's.
+
 The Fly option stays in the repo: [`latex-worker/fly.toml`](../../../latex-worker/fly.toml) builds the same image for Fly's `gru` region, with one `shared-cpu-2x` machine of 1 GB and `min_machines_running = 1`. There Fly's VM is the isolation and the seccomp profile does not apply, so the jail is the only guard.
 
 ## As built: the server

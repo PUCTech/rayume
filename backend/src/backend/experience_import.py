@@ -104,7 +104,7 @@ def import_cv(cv: str) -> tuple[list[tuple[ExperienceType, str, dict]], dict, in
     )
     if not text:
         raise ValueError("Missing import output")
-    out = Imported.model_validate_json(text)
+    out = ai.fit(Imported, text)
 
     stripped = False
     entries = []
@@ -123,8 +123,10 @@ def import_cv(cv: str) -> tuple[list[tuple[ExperienceType, str, dict]], dict, in
             if value:
                 profile[name] = value
     if out.profile.phone:
-        if out.profile.phone.strip() in cv:
-            profile["phone"] = out.profile.phone.strip()
+        # "+55 11 9999-9999 / +1 415 555-0100": the first number, not the 30 characters fit() cut it to
+        phone = re.split(r"\s*[/,;|]\s*", out.profile.phone.strip())[0]
+        if phone and phone in cv:
+            profile["phone"] = phone
         else:
             stripped = True
     if links := _links(out.profile.links, cv):

@@ -116,9 +116,28 @@ def test_a_cv_with_nothing_to_import_saves_nothing(client, db, generate, mariana
     assert count(db, mariana) == 0
 
 
+def test_output_past_a_cap_or_pattern_is_repaired_not_refused(client, db, generate, mariana):
+    # what real CVs got back from Gemini and turned into a 502, on every retry, in production
+    generate.return_value.text = output(
+        profile=dict(PROFILE, phone="+55 81 98888-1234 / +1 415 555-0100"),
+        entries=[dict(JOB, bullets=["x" * 301] * 9, hard_skills=[f"skill {i}" for i in range(31)]),
+                 dict(SCHOOL, start="2022", end="2026")],
+    )
+    cv = CV.replace("+55 81 98888-1234", "+55 81 98888-1234 / +1 415 555-0100")
+
+    res = client.post(PATH, json={"text": cv}, headers=auth(mariana))
+
+    assert res.status_code == 201
+    job, school = (e["data"] for e in res.json()["experiences"])
+    assert job["bullets"] == ["x" * 300] * 8
+    assert len(job["hard_skills"]) == 30
+    assert (school["start"], school["end"]) == (None, None)  # not "– Present", which a null end alone would print
+    db.refresh(mariana)
+    assert mariana.phone == "+55 81 98888-1234"
+
+
 @pytest.mark.parametrize("failure", [
     "not json",
-    json.dumps({"entries": [dict(JOB, bullets=["x" * 301])]}),  # past a cap
     json.dumps({"entries": [dict(JOB, type="hobby")]}),
     json.dumps({"entries": [dict(JOB, title="")]}),
     None,  # empty answer

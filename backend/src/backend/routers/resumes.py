@@ -77,9 +77,10 @@ def tailor(db: Session, user: User, experiences: list[Experience], job: JobPosti
     started = monotonic()
     try:
         content, tokens, stripped, reply = resume_tailor.tailor_resume(user, experiences, job, change)
-    except (APIError, httpx.HTTPError, ValueError):
+    except (APIError, httpx.HTTPError, ValueError) as e:
         audit.level = LogLevel.error
-        audit.data.update(success=False, latency_ms=round((monotonic() - started) * 1000))
+        # the kind of failure only (a Gemini 429 or 503, a timeout, output that fails validation), never its text
+        audit.data.update(success=False, error=type(e).__name__, status=getattr(e, "code", None), latency_ms=round((monotonic() - started) * 1000))
         db.add(audit)
         db.commit()
         raise HTTPException(502, "tailor_failed") from None

@@ -1,7 +1,7 @@
 # A date with only a year can't be stored, so the AI invents a month
 
 > Kind: `missing-schema`. Found: 2026-12-09 testing onboarding with a real CV on `feat/extension-capture`.
-> Blocks: nothing. Until it's fixed, an entry the CV dates by year alone ("2022 – 2026") is saved with made-up months.
+> Blocks: nothing. Until it's fixed, an entry the CV dates by year alone ("2022 – 2026") is saved with made-up months, or, when the model writes the bare years, with no dates at all (`ai.fit` clears them; before 2026-12-13 that answer failed the whole import with a 502, and production users hit it).
 
 ## What the code does
 

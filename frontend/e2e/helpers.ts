@@ -33,17 +33,18 @@ export async function logIn(page: Page, user: { email: string; password: string 
   await page.getByRole("button", { name: /^(Sign in|Log in)$/ }).click();
 }
 
-// sign-up, then onboarding from a pasted CV to its first resume, typeset
+// sign-up, then onboarding from a pasted CV to its first resume, which ends on /resumes
 export async function onboard(page: Page) {
   const user = await signUp(page);
   await page.getByRole("textbox", { name: "Or paste it" }).fill(CV);
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByRole("heading", { name: "The top of your resume" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Here's what we found" })).toBeVisible();
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("heading", { name: "Pick a look" })).toBeVisible();
-  await page.getByRole("button", { name: "Continue" }).click();
-  // Gemini writes it (faked), then the dispatcher typesets it through the fake worker
+  await page.getByRole("button", { name: /^Write it in / }).click();
+  // Gemini writes it (faked); the sheet gets its tick, then drops into /resumes
   await expect(page.getByRole("status").filter({ hasText: "Your resume is ready" })).toBeVisible({ timeout: 30_000 });
+  await expect(page).toHaveURL(/\/resumes$/, { timeout: 10_000 });
   return user;
 }
 

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import { Shell } from "./shell";
+import "./onboarding.css";
 
 export const metadata: Metadata = { title: "Set up your resume · Rayume", robots: { index: false } };
 

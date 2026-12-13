@@ -8,11 +8,40 @@ import { ApiError, authed, currentUser, type User } from "@/lib/auth";
 import { Mark } from "../logo";
 import { steps } from "./store";
 
-export const heading = "text-[clamp(2rem,8vw,2.4rem)] leading-[1.05] tracking-[-0.03em]";
+export const heading = "text-[clamp(2rem,8vw,2.4rem)] leading-[1.05] tracking-[-0.03em] text-balance";
+export const lede = "mt-3 text-pretty text-ink/65";
 // the design doc's primary button, at the auth forms' size
 export const next =
-  "inline-flex items-center justify-center rounded-full bg-accent-deep px-6 py-3.5 text-[15px] font-medium text-white shadow-[0_8px_24px_-8px_color-mix(in_srgb,var(--color-accent)_70%,transparent),inset_0_1px_0_rgb(255_255_255/0.25)] transition hover:bg-[color-mix(in_oklab,var(--color-accent)_45%,var(--color-accent-deep))] active:scale-[0.97]";
-const secondary = "rounded-full bg-paper lg:bg-surface px-5 py-3.5 text-[15px] font-medium text-ink/70 ring-1 ring-ink/10 transition hover:text-ink hover:ring-ink/25";
+  "inline-flex items-center justify-center gap-2 rounded-full bg-accent-deep px-6 py-3.5 text-[15px] font-medium text-white shadow-[0_8px_24px_-8px_color-mix(in_srgb,var(--color-accent)_70%,transparent),inset_0_1px_0_rgb(255_255_255/0.25)] transition hover:bg-[color-mix(in_oklab,var(--color-accent)_45%,var(--color-accent-deep))] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-70";
+const secondary = "rounded-full bg-paper px-5 py-3.5 text-[15px] font-medium text-ink/70 ring-1 ring-ink/10 transition hover:text-ink hover:ring-ink/25 active:scale-[0.97] lg:bg-surface";
+
+// what to tell the user when a call fails; "empty" means there's nothing to write a resume from
+export function explain(e: unknown): string {
+  if (e instanceof ApiError) {
+    if (e.status === 0) return "We couldn't reach Rayume. Check your connection and try again.";
+    if (e.status === 429) return "That's a lot of tries in a minute. Wait a moment and try again.";
+    if (e.status === 400 && e.detail === "no_experiences") return "empty";
+    if (e.status === 401) return "Your session ended. Sign in again to carry on.";
+    return "Rayume stumbled on that one. Try again; it usually works the second time.";
+  }
+  return e instanceof Error ? e.message : "Something broke. Try again.";
+}
+
+// Gemini's free tier sometimes answers "busy" and the API retries with backoff for up to a minute or so: after this
+// long a step says so instead of spinning silently
+export const SLOW_MS = 20_000;
+export function useSlow(waiting: boolean) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!waiting) return;
+    const id = setTimeout(() => setSlow(true), SLOW_MS);
+    return () => {
+      clearTimeout(id);
+      setSlow(false);
+    };
+  }, [waiting]);
+  return waiting && slow;
+}
 
 const SignedIn = createContext(false);
 
@@ -33,9 +62,10 @@ export function Shell({ children }: { children: ReactNode }) {
   if (was.at !== at) setWas({ at, back: at < was.at });
 
   // An account that already has resumes came in through signup's GitHub, Google or LinkedIn button: it has
-  // been onboarded. Checked once, on entering, so the resume the last step creates doesn't bounce anyone.
+  // been onboarded. Checked once, on entering, so the resume the last step writes doesn't bounce anyone.
   // authed, not api: a 401 is the effect below's to handle.
   useEffect(() => {
+    if (location.pathname === steps.at(-1)!.path) return;
     authed<unknown[]>("GET", "/resumes").then((r) => r.length > 0 && router.replace("/resumes"), () => {});
   }, [router]);
 
@@ -46,7 +76,7 @@ export function Shell({ children }: { children: ReactNode }) {
   }, [path, router]);
 
   return (
-    <div className="relative flex min-h-dvh w-full flex-col bg-paper px-4 pt-3 pb-6 sm:px-6 lg:h-[min(54rem,calc(100dvh-4rem))] lg:min-h-0 lg:w-[28rem] lg:rounded-[36px] lg:bg-surface lg:px-7 lg:pt-4 lg:shadow-[0_24px_64px_-24px_rgb(22_27_34/0.35)]">
+    <div className="relative flex min-h-dvh w-full flex-col bg-paper px-4 pt-3 pb-6 sm:px-6 lg:h-[min(48rem,calc(100dvh-4rem))] lg:min-h-0 lg:w-[30rem] lg:rounded-[36px] lg:bg-surface lg:px-8 lg:pt-4 lg:shadow-[0_32px_80px_-32px_rgb(22_27_34/0.45),0_1px_2px_rgb(22_27_34/0.06)] lg:ring-1 lg:ring-ink/5">
       {/* a done bar goes back to its step, as tapping back does in a story; py-3 makes each a usable target */}
       <nav aria-label="Steps" className="-my-3 flex gap-1.5">
         {steps.map((s, i) => {
@@ -60,7 +90,8 @@ export function Shell({ children }: { children: ReactNode }) {
               )}
             </span>
           );
-          return i < at ? (
+          // the last step writes the resume: going back from it would leave it half done
+          return i < at && at < steps.length - 1 ? (
             <Link key={s.path} href={s.path} aria-label={`Back to ${s.label}`} className="group flex-1 py-3">
               {bar}
             </Link>
@@ -77,14 +108,17 @@ export function Shell({ children }: { children: ReactNode }) {
       <div className="mt-3 flex items-center justify-between">
         <span className="flex items-center gap-2 text-sm text-ink/60">
           <Mark className="h-5 w-auto text-ink" />
-          {steps[at].label}
+          {/* keyed: the label slides in with its step */}
+          <span key={path} className="transition duration-500 ease-out motion-reduce:transition-none starting:translate-y-1 starting:opacity-0">
+            {steps[at].label}
+          </span>
         </span>
         <Link href="/resumes" aria-label="Finish later" className="-mr-2 grid size-10 place-items-center rounded-full text-ink/60 transition hover:bg-ink/5 hover:text-ink pointer-coarse:size-11">
           <X aria-hidden className="size-5" />
         </Link>
       </div>
       {/* -mx-1 px-1: room for the selected card's ring and focus rings inside the scroller */}
-      <main className="mt-6 -mx-1 flex min-h-0 flex-1 flex-col px-1 lg:overflow-y-auto">
+      <main className="mt-6 -mx-1 flex min-h-0 flex-1 flex-col px-1 lg:overflow-y-auto lg:[scrollbar-width:thin]">
         <div
           key={path}
           className={`flex flex-1 flex-col transition duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none starting:opacity-0 ${was.back ? "starting:-translate-x-6" : "starting:translate-x-6"}`}
