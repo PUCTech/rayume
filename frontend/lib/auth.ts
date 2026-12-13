@@ -50,8 +50,10 @@ async function send<T>(method: string, path: string, body?: object, headers?: Re
     const data = await res.json().catch(() => ({}));
     throw new ApiError(res.status, data.detail, data, Number(res.headers.get("Retry-After")) || undefined);
   }
-  // 202 and 204 answer with no body
-  return res.status === 204 || res.status === 202 ? (undefined as T) : read(res);
+  if (res.status === 204) return undefined as T;
+  // 202 has a body on a queued render (renders.md) and none on forgot-password
+  if (res.status === 202) return res.text().then((t) => (t ? JSON.parse(t) : undefined));
+  return read(res);
 }
 
 // a minute early, so a token never expires between the check and the request
