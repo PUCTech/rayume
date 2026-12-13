@@ -156,8 +156,8 @@ What the compose file guarantees: uid 10001, a read-only root, a `noexec` `/tmp`
 
 **As deployed (2026-12-06, approved by Raul):** the worker runs on `openbot-vm` from `~/rayume-latex-worker` (the compose file, `seccomp.json`, the env files and `run/`). The AppArmor profile is installed at `/etc/apparmor.d/latex-worker`, so it loads again after a reboot.
 
-- **Image:** the GHCR package is private, and making it public needs an org admin, so the VM builds the image itself from a shallow clone in `src/`, tagged `rayume-latex-worker:local` (`LATEX_WORKER_IMAGE` in `.env`).
-- **Update:** `git -C src pull && sudo docker build -f src/latex-worker/Dockerfile -t rayume-latex-worker:local src && sudo docker compose up -d`. `src` tracks `main`. Last updated 2026-12-12 to `d89a40f` (the six templates on the shared body, fonts cached at build); the image before it is kept as `rayume-latex-worker:pre-update`, so a rollback is `sudo docker tag rayume-latex-worker:pre-update rayume-latex-worker:local && sudo docker compose up -d`.
+- **Image:** `ghcr.io/puctech/rayume-latex-worker:latest`, the image CI publishes after its tests pass on main (`LATEX_WORKER_IMAGE` in `.env`). The package is private, so root on the VM needs `sudo docker login ghcr.io` once, with a token that has `read:packages` (the dispatcher's login works if it was made with `sudo`). Until the timer below is installed, the VM still builds `rayume-latex-worker:local` from the shallow clone in `src/`.
+- **Update:** automatic. [`update.timer`](../../../latex-worker/deploy/update.timer) runs [`update.service`](../../../latex-worker/deploy/update.service) every 10 minutes: `docker compose pull`, then `docker compose up -d`, which restarts the container only when the image changed. So a merge that touches `frontend/resumes/setup.json` or a template reaches production about 10 minutes after CI publishes it. The VM pulls rather than GitHub pushing, so GitHub holds no SSH key and the VM opens no port. Install: copy both files to `/etc/systemd/system/` as `latex-worker-update.service` and `.timer`, then `sudo systemctl enable --now latex-worker-update.timer`; `journalctl -u latex-worker-update` shows each run. A rollback pins `LATEX_WORKER_IMAGE` to an earlier commit's SHA tag in `.env` (the timer then keeps that tag). A change to the compose file itself still needs copying by hand. Before the timer, the manual build was `git -C src pull && sudo docker build -f src/latex-worker/Dockerfile -t rayume-latex-worker:local src && sudo docker compose up -d`. The last manual build was 2026-12-12, `d89a40f`; the image before it is kept as `rayume-latex-worker:pre-update`.
 - **Exposed** at `https://latex.rayume.com` through the VM's existing Cloudflare Tunnel, whose ingress rule points at the socket file (`unix:/home/raul/rayume-latex-worker/run/worker.sock`). The container keeps `network_mode: none`, the VM opens no port, and every `/compile` needs the bearer `COMPILE_TOKEN`. `/health` is open.
 - **Callers** off the VM (the API on Render, for the live preview) use `RENDER_WORKER_URL=https://latex.rayume.com` and the token from `latex-worker.env`. The dispatcher is on the VM and uses the socket instead.
 
@@ -167,7 +167,7 @@ What the compose file guarantees: uid 10001, a read-only root, a `noexec` `/tmp`
 2. `docker login ghcr.io`, then `docker compose pull && docker compose up -d`.
 3. `docker compose logs -f` shows `dispatcher started`.
 
-**Updating:** for the worker, `git -C ~/rayume-latex-worker/src pull`, then the command in **Update** above. For the dispatcher, `docker compose pull && docker compose up -d` in `backend/deploy` (a `git pull` is needed only when the compose file changes).
+**Updating:** the worker updates itself (**Update** above). For the dispatcher, `docker compose pull && docker compose up -d` in `backend/deploy` (a `git pull` is needed only when the compose file changes).
 
 The Fly option stays in the repo: [`latex-worker/fly.toml`](../../../latex-worker/fly.toml) builds the same image for Fly's `gru` region, with one `shared-cpu-2x` machine of 1 GB and `min_machines_running = 1`. There Fly's VM is the isolation and the seccomp profile does not apply, so the jail is the only guard.
 
@@ -193,7 +193,8 @@ The Fly option stays in the repo: [`latex-worker/fly.toml`](../../../latex-worke
 3. **Built:** the live preview in production, as `POST /renders/live` in the API (not `/api/render` on Vercel, see [Shape](#shape)): it calls `RENDER_WORKER_URL` with `COMPILE_TOKEN`, and `next dev` keeps compiling locally. Needs both set on the Render service, and the worker image rebuilt with the editor's fonts (see [Image](#image)).
 4. **Done (PR 3, `feat/render-dispatcher`):** the dispatcher for stored renders. It claims queued rows, calls `POST /compile` with the shared token, stores the PDF and sets the row `ok` or `failed`. See [The dispatcher](#the-dispatcher) below.
 5. **Done (2026-12-06):** the worker on `openbot-vm`, exposed at `https://latex.rayume.com` through the Cloudflare Tunnel; the PDFs in a private R2 bucket (`rayume-renders`, 90-day lifecycle rule); the dispatcher's deploy files, running on the same VM through the worker's socket. See [Deploy](#deploy).
-6. **Not built:** publishing the worker image to a public GHCR package (needs an org admin; the VM builds it itself).
+6. **Built:** the VM pulls the private GHCR image on a timer instead of building it (see **Update** under [Deploy](#deploy)).
+7. **Built:** [`worker-health.yml`](../../../.github/workflows/worker-health.yml) calls `https://latex.rayume.com/health` every 30 minutes, three tries; a failed run emails whoever last edited its schedule. It lives in GitHub, not the API, because the API is on Render's free plan and sleeps after 15 idle minutes.
 
 ## Open questions
 

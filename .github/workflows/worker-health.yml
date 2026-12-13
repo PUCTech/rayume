@@ -1,0 +1,22 @@
+name: Worker health
+
+# Every 30 minutes, checks that the LaTeX worker answers through the same path the API uses
+# (latex.rayume.com → Cloudflare Tunnel → socket → worker). A failed run emails whoever last edited the
+# schedule below; GitHub may start a scheduled run a few minutes late. The API can't do this itself: it's on
+# Render's free plan and sleeps after 15 idle minutes (render-worker.md, "Deploy").
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    name: GET /health
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Ping latex.rayume.com
+        # three tries 10 s apart, so one dropped connection doesn't page anyone
+        run: curl -sS --fail --max-time 10 --retry 3 --retry-delay 10 --retry-all-errors https://latex.rayume.com/health
