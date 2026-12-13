@@ -54,6 +54,10 @@ jobs:
     with:
       full: false
     secrets: inherit
+    # the most it may use: worker-health's own jobs, and incident-report.yml it calls when an incident opens.
+    # A called workflow never gets more than its caller grants; asking for more fails the whole run at startup.
     permissions:
       contents: read
       issues: write
+      actions: read
+      deployments: read
