@@ -12,7 +12,8 @@ name: Production health
 # The API can't run this itself: it's on Render's free plan and sleeps after 15 idle minutes.
 on:
   schedule:
-    - cron: "*/30 * * * *"
+    # off :00 and :30; the */30 line merged on 2026-12-13 never started a run
+    - cron: "7,37 * * * *"
     - cron: "15 9 * * *" # the daily full run, 06:15 in São Paulo
   workflow_dispatch:
     inputs:

@@ -6,7 +6,7 @@ Unit, integration and end-to-end tests ([`frontend/e2e/`](../../../frontend/e2e/
 
 ## What runs when
 
-| Check | Every 30 min | Daily (09:15 UTC) | After an API deploy | After a site deploy |
+| Check | Every 30 min (:07, :37) | Daily (09:15 UTC) | After an API deploy | After a site deploy |
 |-------|:-:|:-:|:-:|:-:|
 | **Worker** ([`latex-worker/smoke.py`](../../../latex-worker/smoke.py)): every template and editor setting compiles through `latex.rayume.com`; tokens, `422` lines, `\input{/etc/passwd}` | ✓ | ✓ | ✓ | ✓ |
 | **API** ([`backend/smoke.py`](../../../backend/smoke.py)): `/health`, templates (the database), sign in as the smoke account, `/me`, a live preview (`POST /renders/live`, the worker over the tunnel, uncached), sign out | ✓ | ✓ | ✓ | ✓ |
