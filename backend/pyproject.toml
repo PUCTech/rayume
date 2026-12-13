@@ -31,4 +31,16 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "pytest>=9.1.1",
+    "pytest-cov>=7.1.0",
 ]
+
+# `uv run pytest --cov` measures; plain `uv run pytest` doesn't. CI fails below fail_under, set a few points under
+# the real number (86% on 2026-12-13) so it stops regressions, not new code; raise it as tests are added.
+[tool.coverage.run]
+source = ["backend"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 83
+skip_covered = true
+show_missing = true
