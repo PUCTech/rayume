@@ -8,7 +8,7 @@ export const CV = "Software engineering intern, Acme, 2024. Built an internal da
 
 // a fresh account per test, so specs run in parallel on one database
 export function newUser() {
-  const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  const id = crypto.randomUUID().replaceAll("-", "").slice(0, 12);
   return { email: `e2e-${id}@example.com`, username: `e2e${id}`, password: "correct-horse-battery", name: "Test User" };
 }
 
