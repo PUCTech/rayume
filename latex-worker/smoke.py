@@ -33,7 +33,8 @@ RESUMES = HERE.parent / "frontend" / "resumes"
 sys.path.insert(0, str(HERE / "warm"))
 from variants import TEMPLATES, font_tex, margin_tex, preamble, sized  # noqa: E402
 
-ERROR_LINE = re.compile(r"^error: .+$")
+# a TeX error names the file and line; a bare "error: compile failed" means the jail itself failed
+ERROR_LINE = re.compile(r"^error: [\w./-]+\.tex:\d+: .*$")
 failures = []
 
 
