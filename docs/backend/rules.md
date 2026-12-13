@@ -48,7 +48,7 @@ grep -rhE '^(url|method):' "postman/collections/Rayume API" | paste - -
 
 - Each new route gets pytest tests for its success case and every documented error.
 - Use fake values only (see [`configuration.md`](architecture/configuration.md)). Never commit `.env`.
-- Run `uv run pytest -q` in `backend/` before you push. Tests that need Postgres fail without Docker: say so in the PR, don't skip or fake them.
+- Run `uv run pytest -q` in `backend/` before you push. CI runs `uv run pytest --cov` (branch coverage, table in the job summary) and fails below `fail_under` in `pyproject.toml` (83%; 86% measured on 2026-12-13). Run the same locally to see the lines a change left untested. Raise the floor when coverage goes up; never lower it to merge. Tests that need Postgres fail without Docker: say so in the PR, don't skip or fake them.
 
 ## Changing production data
 
