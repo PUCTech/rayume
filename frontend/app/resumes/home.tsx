@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { sheetSizes } from "../precache";
@@ -34,6 +34,20 @@ export function Home() {
   const [sort, setSort] = useState<keyof typeof sorts>("edited");
   const [query, setQuery] = useState("");
   const [menu, setMenu] = useMenu();
+  // ?new=<id>, from onboarding: once the sheet has landed as its card (a View Transition named resume-<id>), the card
+  // says it's new for a few seconds. The URL is cleaned at once, so a reload doesn't say it again.
+  const [fresh, setFresh] = useState("");
+  useEffect(() => {
+    const id = new URLSearchParams(location.search).get("new");
+    if (!id) return;
+    history.replaceState(history.state, "", location.pathname);
+    const on = setTimeout(() => setFresh(id), 650);
+    const off = setTimeout(() => setFresh(""), 4000);
+    return () => {
+      clearTimeout(on);
+      clearTimeout(off);
+    };
+  }, []);
 
   const q = query.trim().toLowerCase();
   const shown = list
@@ -186,7 +200,11 @@ export function Home() {
               return (
               <li key={r.id} className="group relative">
                 <Link href={`/resumes/${r.id}`} className="block rounded-xl" aria-label={`Open ${r.title}`}>
-                  <div className="relative aspect-[8.5/11] overflow-hidden rounded-xl bg-white shadow-[0_1px_2px_rgb(22_27_34/0.08),0_12px_32px_-16px_rgb(22_27_34/0.3)] ring-1 ring-ink/10 transition duration-300 group-hover:-translate-y-1 group-hover:shadow-[0_2px_4px_rgb(22_27_34/0.08),0_24px_48px_-20px_rgb(22_27_34/0.4)] motion-reduce:group-hover:translate-y-0">
+                  <div
+                    data-resume-card={r.id}
+                    style={{ viewTransitionName: `resume-${r.id}`, viewTransitionClass: "resume" } as CSSProperties}
+                    className={`relative aspect-[8.5/11] overflow-hidden rounded-xl bg-white transition duration-500 group-hover:-translate-y-1 group-hover:shadow-[0_2px_4px_rgb(22_27_34/0.08),0_24px_48px_-20px_rgb(22_27_34/0.4)] motion-reduce:group-hover:translate-y-0 ${fresh === r.id ? "shadow-[0_18px_40px_-16px_color-mix(in_srgb,var(--color-accent)_60%,transparent)] ring-2 ring-accent-deep" : "shadow-[0_1px_2px_rgb(22_27_34/0.08),0_12px_32px_-16px_rgb(22_27_34/0.3)] ring-1 ring-ink/10"}`}
+                  >
                     <Image src={`/resumes/${r.template}.png`} alt="" fill draggable={false} sizes={sheetSizes.card} className="object-cover" />
                     {r.id === master.id && (
                       <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-ink px-2 py-0.5 text-[11px] font-medium text-on-ink">
@@ -194,6 +212,11 @@ export function Home() {
                           <path d="M10.5 1.5 14.5 5.5 12 6.5 9.5 9l.5 3.5-1 1-3-3L2.5 14 2 13.5l3.5-3.5-3-3 1-1L7 6.5 9.5 4z" />
                         </svg>
                         Master
+                      </span>
+                    )}
+                    {fresh === r.id && (
+                      <span className="absolute right-2 top-2 rounded-full bg-accent-deep px-2 py-0.5 text-[11px] font-medium text-white transition duration-300 motion-reduce:transition-none starting:scale-50 starting:opacity-0">
+                        New
                       </span>
                     )}
                   </div>

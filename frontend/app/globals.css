@@ -266,3 +266,11 @@ body {
   --tw-prose-th-borders: color-mix(in srgb, var(--color-ink) 20%, transparent);
   --tw-prose-td-borders: color-mix(in srgb, var(--color-ink) 10%, transparent);
 }
+
+/* A resume sheet becoming its card (onboarding's last step → /resumes, both named resume-<id>, class resume): a
+   slower, settling move than the default crossfade, so the eye can follow it. Here, not in onboarding.css: the
+   old page's CSS may be gone by the time the transition runs. */
+::view-transition-group(.resume) {
+  animation-duration: 0.7s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}

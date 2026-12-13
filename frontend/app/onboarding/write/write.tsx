@@ -41,6 +41,7 @@ export function Write() {
   const [draft, setDraft] = useState<Sheet | null>(null);
   const [done, setDone] = useState<Sheet | null>(null);
   const [leaving, setLeaving] = useState(false);
+  const [id, setId] = useState("");
   const slow = useSlow(!done && !error);
 
   // the sheet starts from what the user has: their profile and entries as imported, before the AI touches them
@@ -66,6 +67,7 @@ export function Write() {
         if (gone) return;
         saveOnboarding({ resume: r.public_id });
         markOnboarded();
+        setId(r.public_id);
         setDone({ profile: r.content.profile, entries: r.content.entries });
       },
       (e) => !gone && setError(explain(e)),
@@ -83,23 +85,41 @@ export function Write() {
   }, [paced, error, done, steps.length]);
   const step = done ? steps.length : paced;
 
-  // ready: a beat to see it, then it drops into the pile and /resumes opens
+  // Ready: a beat to see it, then /resumes opens with ?new= so the card says it's new. Where the browser has View
+  // Transitions, this sheet becomes that card: both are named resume-<id>, and the browser morphs one into the other
+  // while the rest of the page crossfades. Elsewhere, or with reduced motion, the sheet drops away first.
   useEffect(() => {
     if (!done) return;
+    const url = `/resumes?${new URLSearchParams({ new: id })}`;
     const quick = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const drop = setTimeout(() => setLeaving(true), quick ? 900 : READY_MS);
-    const go = setTimeout(
-      () => {
-        clearOnboarding();
-        router.replace("/resumes");
-      },
-      (quick ? 900 : READY_MS) + LEAVE_MS,
-    );
-    return () => {
-      clearTimeout(drop);
-      clearTimeout(go);
+    const morph = !quick && !!document.startViewTransition;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const go = () => {
+      clearOnboarding();
+      if (!morph) return router.replace(url);
+      // The new page is captured once its card is in the DOM (the list is cached, so that's a few ms); 1.5 s at most,
+      // then it goes as is. A MutationObserver, not requestAnimationFrame: a transition pauses rendering while this
+      // runs, so frames never come, and the browser gives up after 4 s with the page frozen.
+      const card = `[data-resume-card="${CSS.escape(id)}"]`;
+      document.startViewTransition(
+        () =>
+          new Promise<void>((done) => {
+            const watch = new MutationObserver(() => document.querySelector(card) && finish());
+            const limit = setTimeout(() => finish(), 1500);
+            const finish = () => {
+              watch.disconnect();
+              clearTimeout(limit);
+              done();
+            };
+            watch.observe(document.body, { childList: true, subtree: true });
+            router.replace(url);
+          }),
+      );
     };
-  }, [done, router]);
+    if (morph) timers.push(setTimeout(go, READY_MS));
+    else timers.push(setTimeout(() => setLeaving(true), quick ? 900 : READY_MS), setTimeout(go, (quick ? 900 : READY_MS) + LEAVE_MS));
+    return () => timers.forEach(clearTimeout);
+  }, [done, id, router]);
 
   const empty = error === "empty";
   const retry = () => {
@@ -123,7 +143,7 @@ export function Write() {
                 : `From your experience, in ${t.name}. This takes about ten seconds.`}
       </p>
 
-      {!empty && <Page sheet={done ?? draft} final={!!done} leaving={leaving} />}
+      {!empty && <Page sheet={done ?? draft} final={!!done} leaving={leaving} id={id} />}
 
       {!empty && (
         <ol className="mt-6 grid gap-3">
@@ -177,7 +197,7 @@ export function Write() {
 
 // The resume being set: the top of a real white sheet (a print stays white in dark mode), its lines inking in one
 // after another. Before the API answers it shows the user's own entries; after, what the AI wrote, faster.
-function Page({ sheet, final, leaving }: { sheet: Sheet | null; final: boolean; leaving: boolean }) {
+function Page({ sheet, final, leaving, id }: { sheet: Sheet | null; final: boolean; leaving: boolean; id: string }) {
   let n = 0;
   // each line's turn to ink in: slow while writing, quick for the finished version
   const at = () => ({ "--d": `${(final ? 0.05 : 0.32) * n++ + 0.1}s` }) as CSSProperties;
@@ -186,7 +206,7 @@ function Page({ sheet, final, leaving }: { sheet: Sheet | null; final: boolean; 
   const groups = sheet ? kinds.filter((k) => sheet.entries.some((e) => e.type === k)) : [];
 
   return (
-    <div className={`relative mt-6 ${leaving ? "ob-file" : ""}`} data-theme="light">
+    <div className={`relative mt-6 ${leaving ? "ob-file" : ""}`} data-theme="light" style={final && id ? { viewTransitionName: `resume-${id}`, viewTransitionClass: "resume" } as CSSProperties : undefined}>
       <div
         aria-hidden
         className={`overflow-hidden rounded-xl bg-white ring-1 transition duration-500 ${final ? "shadow-[0_18px_40px_-16px_color-mix(in_srgb,var(--color-accent)_55%,transparent)] ring-accent-deep/40" : "shadow-[0_1px_2px_rgb(22_27_34/0.08),0_12px_32px_-16px_rgb(22_27_34/0.3)] ring-ink/10"}`}
