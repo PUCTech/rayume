@@ -14,7 +14,7 @@ What this asks of clients and of the deploy:
 - **One refresh at a time per browser.** A refresh sent with a cookie that was already rotated looks like reuse and revokes the whole family, which signs the user out on every device. The frontend (`frontend/lib/auth.ts`) shares one in-flight refresh per tab and queues tabs behind a Web Lock (`navigator.locks`, name `rayume:refresh`), so the next tab sends the rotated cookie. The extension can't take the site's lock (locks are per origin), so the API also accepts a just-rotated cookie for `refresh_reuse_grace_seconds` (10) while its family is live (see `POST /auth/refresh`). Past that window a reuse still revokes the family.
 - **The API and the frontend must be same-site** (e.g. `rayume.app` and `api.rayume.app`; `localhost:3000` and `localhost:8000` count as same-site). A `SameSite=Lax` cookie isn't sent on a cross-site `fetch`, so a Vercel domain calling a Fly domain would never refresh. The same goes for the `oauth_state` cookie that `GET /auth/{provider}` and `POST /auth/{provider}/link` set.
 
-`TokenResponse`, returned by register, login, refresh and used by the OAuth flow:
+`TokenResponse`, returned by register, login, refresh and used by the OAuth flow. Every response that carries one sends `Cache-Control: no-store`:
 
 ```json
 {
@@ -68,7 +68,7 @@ Email signup. Creates the user and logs them in.
 | `language` | string | optional, `en` (default) or `pt-BR` |
 
 Responses:
-- `201` `TokenResponse` + refresh cookie. Logs `auth.login` with the client `ip` (login's `auth.login` has none, which is how the limit below counts only sign-ups).
+- `201` `TokenResponse` + refresh cookie. Logs `auth.login` with the client `ip`. Only sign-ups log it with an `ip` (here and in the OAuth callback; a login's `auth.login` has none), which is how the limit below counts accounts created, whichever way they sign up.
 - `409` email or username taken (`{"detail": "email_taken"}` / `"username_taken"`). A disabled account still holds its email.
 - `422` validation (a reserved username fails here, not as `409`).
 - `429` `{"detail": "rate_limited"}` after 5 sign-ups from the same IP in the last hour. `Retry-After: 3600`. Checked before anything else.
@@ -93,7 +93,8 @@ No body. Reads the `refresh_token` cookie.
 
 Responses:
 - `200` `TokenResponse` + rotated refresh cookie. The new row keeps the family's `expires_at`.
-- `401` `{"detail": "invalid_credentials"}` for a cookie that is missing, unknown, expired, or whose user is missing or disabled. Clears the cookie.
+- `401` `{"detail": "invalid_credentials"}` for a cookie that is missing, unknown, expired, or whose user is missing or disabled. Clears the cookie. When a cookie was sent, logs `auth.refresh_failed` with the client `ip` (a missing cookie is a signed-out visitor and logs nothing).
+- `429` `{"detail": "rate_limited"}` after 30 `auth.refresh_failed` from the same IP in the last 15 minutes. `Retry-After: 900`. Leaves the cookie alone. A refresh token can't be guessed, so this only caps the lookups one IP can make with dead tokens.
 - `200` `TokenResponse` **without** a new cookie: the cookie was rotated less than `refresh_reuse_grace_seconds` (10) ago and its family still has a live token. That's two clients sharing the cookie and refreshing at the same moment (a site tab and the extension). The browser already holds the newer cookie, so nothing is set or cleared.
 - `401` same body, cookie already revoked past that window, or after logout or a detected reuse (the family has no live token left): **reuse detected**, the whole family is revoked and `auth.refresh_reuse_detected` is logged. Clears the cookie.
 
@@ -166,6 +167,7 @@ sequenceDiagram
 - `302` to the provider's authorize URL with a random `state` and a PKCE `code_challenge` (S256). The `state`, `redirect_to` and PKCE verifier are kept in a signed `oauth_state` cookie: `HttpOnly; Secure; SameSite=Lax; Path=/auth/{provider}/callback; Max-Age=600`.
 - `400` `{"detail": "invalid_redirect_to"}` if `redirect_to` doesn't start with `/` or starts with `//`, contains a backslash or non-printable characters. Checked before the 503.
 - `503` with JSON detail `github_oauth_not_configured`, `google_oauth_not_configured` or `linkedin_oauth_not_configured` if the selected provider is missing its client ID or secret. Opening the sign-in URL in a browser displays this JSON response.
+- No rate limit: it touches neither the database nor the provider, so the limits sit on the callback, which does.
 
 ### POST /auth/{provider}/link
 
@@ -187,12 +189,12 @@ LinkedIn ("Sign In with LinkedIn using OpenID Connect", scopes `openid profile e
 Account resolution, in order:
 1. A user with this `github_id` / `google_id` / `linkedin_id` exists: log them in (in a link request, only if it is the account being linked, else `oauth_failed` with reason `identity_taken`).
 2. An active user with the provider's **verified** email and an available provider slot exists: request sign-in to the existing account (`account_link_required`). An authenticated link request attaches the identity when the provider's verified email equals the linked account's email, the account is active and the provider slot is free. GitHub's verified email is its primary one; Google and LinkedIn need `email_verified`. LinkedIn may leave the email out entirely: a returning user (step 1) still signs in, but a first sign-in without a verified email fails with `oauth_failed` (reason `email_missing`, as for an unverified Google email).
-3. Otherwise create a user: `username` suggested from the GitHub login or the email's local part (number appended on collision), `name` and `picture_url` from the provider, `password_hash` null.
+3. Otherwise create a user, unless the client IP already made 5 accounts in the last hour (the register limit, counted from the same `auth.login` rows): `oauth_failed` with reason `rate_limited`. `username` suggested from the GitHub login or the email's local part (number appended on collision), `name` and `picture_url` from the provider, `password_hash` null.
 
 Responses:
-- `302` to `{FRONTEND_URL}{redirect_to}` with the refresh cookie set (new token family, `auth.login` logged without `ip`). The frontend then calls `POST /auth/refresh` to get an access token.
+- `302` to `{FRONTEND_URL}{redirect_to}` with the refresh cookie set (new token family). Logs `auth.login`, with the client `ip` only when step 3 created the account. The frontend then calls `POST /auth/refresh` to get an access token.
 - `302` to `{FRONTEND_URL}/login?error=account_link_required&provider={provider}&redirect_to={encoded_path}` when an existing account requires linking. `provider` is `github`, `google` or `linkedin`. `redirect_to` carries the original frontend path as a URL-encoded query parameter. Ask the user to sign in with their existing method, then call `POST /auth/{provider}/link` with their bearer token and the same destination.
-- `302` to `{FRONTEND_URL}/login?error=oauth_failed&provider={provider}[&reason={reason}]` on bad `state`, provider error, cancelled login, a disabled user, or a conflicting provider identity. Logs `auth.login_failed` (no user, no `ip`), also for `account_link_required`. `reason` is there only when the login page can say something useful:
+- `302` to `{FRONTEND_URL}/login?error=oauth_failed&provider={provider}[&reason={reason}]` on bad `state`, provider error, cancelled login, a disabled user, or a conflicting provider identity. Logs `auth.login_failed` (no user, with the client `ip`), also for `account_link_required`. These count towards `POST /auth/login`'s limit: after 10 from the same IP in 15 minutes the callback answers `oauth_failed` with reason `rate_limited` before calling the provider, and that blocked attempt logs nothing. `reason` is there only when the login page can say something useful:
 
   | `reason` | When |
   |----------|------|
@@ -201,6 +203,7 @@ Responses:
   | `email_missing` | A new sign-in without a verified email (step 2). |
   | `identity_taken` | A link request for a provider identity that is on another account (step 1). |
   | `email_mismatch` | A link request whose verified provider email isn't the signed-in account's. |
+  | `rate_limited` | Too many failed sign-ins from this IP (10 in 15 minutes), or a new account past 5 sign-ups from this IP in an hour. |
 
   Without a reason (bad `state`, provider or token errors, a disabled account, a provider slot already holding another identity) the page shows one generic message.
 - `404` `unknown_provider` for any other provider.

@@ -205,7 +205,8 @@ def past(db, event, n, ago=timedelta(0)):
 
 
 @pytest.fixture
-def limited(db):
+def limited(db, monkeypatch):
+    monkeypatch.setattr(settings, "rate_limits_enabled", True)  # a local .env may switch them off
     return TestClient(app, base_url="https://testserver", client=(LIMITED_IP, 50000))
 
 
@@ -310,7 +311,7 @@ def linkedin_login(client, monkeypatch):
     monkeypatch.setattr(auth.settings, "linkedin_client_id", "test-client")
     monkeypatch.setattr(auth.settings, "linkedin_client_secret", "test-secret")
 
-    def login_with_profile(profile):
+    def login_with_profile(profile, via=client):
         def provider_response(request):
             if request.url.path == "/oauth/v2/accessToken":
                 return httpx.Response(200, json={"access_token": "token"})
@@ -322,11 +323,11 @@ def linkedin_login(client, monkeypatch):
         monkeypatch.setattr(auth, "httpx", SimpleNamespace(
             Client=lambda **kw: httpx.Client(transport=transport, **kw), HTTPError=httpx.HTTPError,
         ))
-        start = client.get("/auth/linkedin", follow_redirects=False)
+        start = via.get("/auth/linkedin", follow_redirects=False)
         assert start.status_code == 302
         state = parse_qs(urlsplit(start.headers["location"]).query)["state"][0]
-        return client.get("/auth/linkedin/callback", params={"code": "code", "state": state},
-                          follow_redirects=False)
+        return via.get("/auth/linkedin/callback", params={"code": "code", "state": state},
+                       follow_redirects=False)
 
     return login_with_profile
 
@@ -533,3 +534,68 @@ def test_disabled_account_gets_no_email_and_cannot_reset(client, db, sent):
     assert len(sent) == 1  # only the one from before
     res = client.post("/auth/password/reset", json={"token": token_of(sent[0]), "password": "new-password-1"})
     assert res.status_code == 400
+
+
+def linkedin_profile(name):
+    return {"sub": f"zz-{name}", "email": f"zz-{name}@example.com", "email_verified": True}
+
+
+def ips(db, event):
+    return [str(row.ip) if row.ip else None for row in events(db, event)]
+
+
+def test_oauth_sign_up_logs_its_ip_and_a_login_does_not(db, limited, linkedin_login):
+    assert linkedin_login(linkedin_profile("oauth-ip"), via=limited).status_code == 302
+    limited.cookies.clear()
+    assert linkedin_login(linkedin_profile("oauth-ip"), via=limited).status_code == 302
+    assert ips(db, "auth.login") == [LIMITED_IP, None]
+
+
+def test_oauth_sign_up_shares_the_register_limit(db, client, limited, linkedin_login):
+    assert linkedin_login(linkedin_profile("oauth-old")).status_code == 302  # from another IP
+    past(db, "auth.login", 5)
+    callback = linkedin_login(linkedin_profile("oauth-new"), via=limited)
+    assert callback.headers["location"].endswith("/login?error=oauth_failed&provider=linkedin&reason=rate_limited")
+    assert db.scalar(select(User.id).where(User.linkedin_id == "zz-oauth-new")) is None
+    # signing in to an existing account isn't a sign-up
+    assert linkedin_login(linkedin_profile("oauth-old"), via=limited).cookies.get("refresh_token")
+
+
+def test_oauth_callback_is_limited_after_ten_failures(db, limited, linkedin_login):
+    past(db, "auth.login_failed", 10)
+    db.commit()  # the callback's rollback would otherwise undo these test rows
+    callback = linkedin_login(linkedin_profile("oauth-blocked"), via=limited)
+    assert callback.headers["location"].endswith("&reason=rate_limited")
+    assert "refresh_token" not in callback.cookies
+    # by ip, not events(): past() stamps rows with this machine's clock, which can trail the database's
+    count = db.scalar(select(func.count()).select_from(Log).where(Log.event == "auth.login_failed", Log.ip == LIMITED_IP))
+    assert count == 10  # the blocked attempt adds no row
+
+
+def test_failed_oauth_callback_counts_towards_the_limit(db, limited, linkedin_login):
+    linkedin_login({"sub": "zz-no-email"}, via=limited)
+    assert ips(db, "auth.login_failed") == [LIMITED_IP]
+
+
+def test_refresh_is_limited_after_thirty_failures(db, limited):
+    limited.cookies.clear()
+    assert limited.post("/auth/refresh").status_code == 401
+    assert events(db, "auth.refresh_failed") == []  # no cookie: a signed-out visitor
+    assert refresh(limited, "not-a-real-token").status_code == 401
+    assert ips(db, "auth.refresh_failed") == [LIMITED_IP]
+    past(db, "auth.refresh_failed", 29)
+    res = refresh(limited, "not-a-real-token")
+    assert res.status_code == 429
+    assert res.headers["retry-after"] == "900"
+
+
+def test_token_responses_are_never_cached(client):
+    res = register(client)
+    assert res.headers["cache-control"] == "no-store"
+    assert login(client).headers["cache-control"] == "no-store"
+    assert refresh(client, res.cookies["refresh_token"]).headers["cache-control"] == "no-store"
+
+
+@pytest.mark.parametrize("username", ["resumes", "templates", "me"])
+def test_route_names_are_reserved(client, username):
+    assert register(client, username=username).status_code == 422

@@ -9,7 +9,12 @@ from .models import ChatRole, ExperienceType, RenderKind, RenderStatus
 
 # "2024-03"
 YearMonth = Annotated[str, Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")]
-RESERVED_USERNAMES = frozenset({"admin", "api", "login", "settings"})
+# the frontend's top-level routes, plus names that read as official
+RESERVED_USERNAMES = frozenset({
+    "admin", "api", "app", "auth", "forgot-password", "jobs", "legal", "login", "logout", "me", "onboarding",
+    "rayume", "reset-password", "resources", "resumes", "root", "settings", "signup", "support", "system",
+    "templates", "users",
+})
 
 
 class Link(BaseModel):

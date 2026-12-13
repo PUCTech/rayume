@@ -70,7 +70,7 @@ def test_a_signed_token_verifies_to_its_render_until_it_expires():
     assert signing.verify(token, now=now + 61) is None
 
 
-@pytest.mark.parametrize("tamper", ["id", "expiry", "mac", "extra", "empty"])
+@pytest.mark.parametrize("tamper", ["id", "expiry", "mac", "non-ascii", "extra", "empty"])
 def test_a_tampered_or_malformed_token_is_refused(tamper):
     rid = uuid.uuid4()
     now = int(time.time())
@@ -79,6 +79,7 @@ def test_a_tampered_or_malformed_token_is_refused(tamper):
         "id": f"{uuid.uuid4()}.{expires}.{mac}",
         "expiry": f"{render_id}.{now + 9999}.{mac}",
         "mac": f"{render_id}.{expires}.{'0' * 64}",
+        "non-ascii": f"{render_id}.{expires}.{'é' * 64}",
         "extra": f"{render_id}.{expires}.{mac}.x",
         "empty": "",
     }[tamper]
