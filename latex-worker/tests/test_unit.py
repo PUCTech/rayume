@@ -530,7 +530,9 @@ def test_health_is_503_until_a_compile_succeeds_and_again_when_it_goes_stale(fak
     sandbox.check_compile()
     assert fake_server["calls"][-1]["tex"] == server.HEALTH_TEX  # a fresh job, not the result cache
     assert request(fake_server["port"], "GET", "/health")[0] == 200
-    assert not sandbox.healthy(now=sandbox.compile_ok_at + server.HEALTH_STALE)
+    # a second past the limit: exactly at it, (t + 150) - t can round to 149.99999999999997 (flaked on CI, 2026-12-13)
+    assert not sandbox.healthy(now=sandbox.compile_ok_at + server.HEALTH_STALE + 1)
+    assert sandbox.healthy(now=sandbox.compile_ok_at + server.HEALTH_STALE - 1)
 
 
 def test_a_failed_health_compile_keeps_the_last_good_time(fake_server, monkeypatch):
