@@ -8,7 +8,7 @@ name: Production health
 # - Once a day, and after every API or site deploy (they call this workflow): also one Gemini call, a stored render
 #   through the dispatcher and R2, and a forgot-password request (backend/smoke.py --full).
 # - A failed scheduled run opens (or comments on) the open `incident` issue; the next passing one closes it, and pings
-#   the dead-man's switch (HEARTBEAT_URL), which alerts when no passing run has arrived for an hour.
+#   the dead-man's switch (HEARTBEAT_URL), which alerts after about 90 minutes without a passing run.
 # The API can't run this itself: it's on Render's free plan and sleeps after 15 idle minutes.
 on:
   schedule:
