@@ -10,6 +10,7 @@ The route is the browser's only door to the sandbox: it checks the bearer token,
 limits each user to LIVE_PREVIEW_PER_SECOND compiles a second (burst LIVE_PREVIEW_BURST), and keeps
 COMPILE_TOKEN on the server.
 """
+import logging
 
 import hashlib
 import threading
@@ -70,6 +71,7 @@ class TokenBuckets:
 buckets = TokenBuckets()
 
 _client: httpx.Client | None = None
+log = logging.getLogger(__name__)
 _client_lock = threading.Lock()
 
 
@@ -134,8 +136,11 @@ def live_preview(body: LivePreviewIn, user: CurrentUser, db: DbSession):
         )
     except httpx.TimeoutException:
         raise unavailable(db, user, body.template, "timeout") from None
-    except httpx.HTTPError:
-        raise unavailable(db, user, body.template, "connection") from None
+    except httpx.HTTPError as exc:
+        # which failure it was (DNS, TLS, refused, reset...): the class and message name the host, never the token
+        reason = f"connection: {type(exc).__name__}: {exc}"[:300]
+        log.warning("live preview: worker unreachable: %s", reason)
+        raise unavailable(db, user, body.template, reason) from None
 
     if result.status_code == 200:
         return Response(result.pdf, media_type="application/pdf", headers={"Cache-Control": "private, no-store"})

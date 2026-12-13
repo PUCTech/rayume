@@ -167,7 +167,10 @@ def test_502_when_the_worker_does_not_answer_and_the_log_holds_no_content(world,
     assert res.status_code == 502 and res.json() == {"detail": "preview_failed"}
     log = db.scalar(select(Log).where(Log.user_id == world.user.id, Log.event == "render.live_unavailable"))
     assert log is not None
-    assert log.data == {"template": world.tpl.slug, "reason": "timeout" if error is httpx.ReadTimeout else "connection"}
+    assert log.data["template"] == world.tpl.slug
+    # a timeout is just that; anything else names the failure (class and message), for finding what blocks the worker
+    want = "timeout" if error is httpx.ReadTimeout else "connection: ConnectError: down"
+    assert log.data["reason"] == want
 
 
 def test_502_on_any_other_worker_status(world):
