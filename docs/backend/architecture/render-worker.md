@@ -152,7 +152,7 @@ On the VM the worker runs under [`latex-worker/deploy/compose.yaml`](../../../la
 3. Still there: `docker compose up -d`.
 4. Check it answers: `curl --unix-socket run/worker.sock http://latex-worker/health`. The dispatcher on this VM uses `RENDER_WORKER_URL=unix:<absolute path>/run/worker.sock`.
 
-What the compose file guarantees: uid 10001, a read-only root, a `noexec` `/tmp`, no capabilities, `no-new-privileges`, the seccomp profile, 2 GB with a 2 GB swap limit, 1.5 CPUs, 128 pids and `network_mode: none`. The container has no interface but loopback, so a compile that escapes the jail can't reach this VM's other services or the internet. The server listens on `run/worker.sock` (mode `0666`, like a loopback port: the token decides).
+What the compose file guarantees: an init as PID 1 (`init: true`), which reaps the orphans bwrap leaves (without it they stay as zombies, count toward each compile's `--nproc`, and after about 50 compiles every compile fails at once, as production did on 2026-12-13; CI checks no zombie is left after its tests), uid 10001, a read-only root, a `noexec` `/tmp`, no capabilities, `no-new-privileges`, the seccomp profile, 2 GB with a 2 GB swap limit, 1.5 CPUs, 128 pids and `network_mode: none`. The container has no interface but loopback, so a compile that escapes the jail can't reach this VM's other services or the internet. The server listens on `run/worker.sock` (mode `0666`, like a loopback port: the token decides).
 
 **As deployed (2026-12-06, approved by Raul):** the worker runs on `openbot-vm` from `~/rayume-latex-worker` (the compose file, `seccomp.json`, the env files and `run/`). The AppArmor profile is installed at `/etc/apparmor.d/latex-worker`, so it loads again after a reboot.
 
