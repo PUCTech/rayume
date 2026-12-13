@@ -1,23 +1,48 @@
-name: Worker health
+name: Production health
 
-# Every 30 minutes, checks production end to end: the LaTeX worker through the same path the API uses
-# (latex.rayume.com → Cloudflare Tunnel → socket → worker), that it really compiles every template and editor
-# setting (latex-worker/smoke.py lists the checks), and that the API answers. A failed scheduled run emails
-# whoever last edited the schedule below; GitHub may start a scheduled run a few minutes late.
+# Checks production end to end (docs/backend/architecture/smoke-tests.md). Kept in worker-health.yml, its old name,
+# so GitHub keeps the schedule it already runs.
+# - Every 30 minutes: the LaTeX worker through the path the API uses (latex.rayume.com → Cloudflare Tunnel → socket →
+#   worker; latex-worker/smoke.py compiles every template and editor setting); the API signed in as the smoke account,
+#   with a live preview (backend/smoke.py); the site on Vercel, signed in (frontend/e2e/production.smoke.ts).
+# - Once a day, and after every API or site deploy (they call this workflow): also one Gemini call, a stored render
+#   through the dispatcher and R2, and a forgot-password request (backend/smoke.py --full).
+# - A failed scheduled run opens (or comments on) the open `incident` issue; the next passing one closes it, and pings
+#   the dead-man's switch (HEARTBEAT_URL), which alerts when no passing run has arrived for an hour.
 # The API can't run this itself: it's on Render's free plan and sleeps after 15 idle minutes.
 on:
   schedule:
     - cron: "*/30 * * * *"
+    - cron: "15 9 * * *" # the daily full run, 06:15 in São Paulo
   workflow_dispatch:
+    inputs:
+      full:
+        description: Also call Gemini, store a render and request a password reset
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      full:
+        type: boolean
+        default: true
   pull_request:
-    paths: ["latex-worker/smoke.py", "latex-worker/warm/variants.py", ".github/workflows/worker-health.yml"]
+    paths:
+      - "latex-worker/smoke.py"
+      - "latex-worker/warm/variants.py"
+      - "backend/smoke.py"
+      - "frontend/e2e/production.smoke.ts"
+      - "frontend/playwright.production.config.ts"
+      - ".github/workflows/worker-health.yml"
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: production-health-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
+
+env:
+  FULL: ${{ github.event.schedule == '15 9 * * *' || inputs.full == true }}
 
 jobs:
   worker:
@@ -44,10 +69,94 @@ jobs:
         run: python3 latex-worker/smoke.py https://latex.rayume.com
 
   api:
-    name: API answers
+    name: API, signed in
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the check
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          sparse-checkout: backend/smoke.py
+          sparse-checkout-cone-mode: false
+
+      - name: Run the smoke checks
+        env:
+          SMOKE_EMAIL: ${{ secrets.SMOKE_EMAIL }}
+          SMOKE_PASSWORD: ${{ secrets.SMOKE_PASSWORD }}
+        run: |
+          if [ "$FULL" = true ]; then python3 backend/smoke.py https://api.rayume.com --full
+          else python3 backend/smoke.py https://api.rayume.com; fi
+
+  site:
+    name: Site, signed in
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Check out
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # Playwright only: the site itself is the one on Vercel
+      - name: Install Playwright
+        run: |
+          npm ci --ignore-scripts
+          npx playwright install --with-deps chromium
+
+      - name: Run the smoke checks
+        env:
+          SMOKE_EMAIL: ${{ secrets.SMOKE_EMAIL }}
+          SMOKE_PASSWORD: ${{ secrets.SMOKE_PASSWORD }}
+        run: npx playwright test -c playwright.production.config.ts
+
+  # Scheduled runs only: a PR or a deploy already shows its own red check to whoever started it.
+  alert:
+    name: Open or close the incident
+    needs: [worker, api, site]
+    if: ${{ !cancelled() && github.event_name == 'schedule' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      issues: write
     steps:
-      # a sleeping free instance takes up to a minute to wake
-      - name: GET api.rayume.com/health
-        run: curl -sS --fail --max-time 90 --retry 2 --retry-delay 10 --retry-all-errors https://api.rayume.com/health
+      - name: Open, comment on or close the incident issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          FAILED: ${{ contains(needs.*.result, 'failure') }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RESULTS: "worker: ${{ needs.worker.result }}, api: ${{ needs.api.result }}, site: ${{ needs.site.result }}"
+        run: |
+          open=$(gh issue list --label incident --state open --json number --jq '.[0].number // empty')
+          if [ "$FAILED" = true ]; then
+            if [ -n "$open" ]; then
+              gh issue comment "$open" --body "Still failing: $RESULTS. $RUN"
+            else
+              gh label create incident --color C2362B --description "Production health check failing" 2>/dev/null || true
+              gh issue create --label incident --title "Production health check failing" \
+                --body "The scheduled production check failed ($RESULTS): $RUN. This issue closes itself when a run passes. What each check covers: docs/backend/architecture/smoke-tests.md."
+            fi
+          elif [ -n "$open" ]; then
+            gh issue close "$open" --comment "Passing again: $RUN"
+          fi
+
+      # the dead-man's switch: an outside monitor that alerts when these pings stop (a schedule GitHub never starts
+      # looks the same as a passing one otherwise)
+      - name: Ping the dead-man's switch
+        if: ${{ !contains(needs.*.result, 'failure') }}
+        env:
+          HEARTBEAT_URL: ${{ secrets.HEARTBEAT_URL }}
+        run: |
+          [ -n "$HEARTBEAT_URL" ] || { echo "::warning::HEARTBEAT_URL is not set: nothing notices if these runs stop"; exit 0; }
+          curl -fsS --max-time 10 --retry 3 "$HEARTBEAT_URL" > /dev/null

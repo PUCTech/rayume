@@ -203,3 +203,16 @@ jobs:
             -f state="$state" -f environment_url="$URL" -F auto_inactive=true --jq .state
           echo "deployment $id: $state (${SHA:0:7})"
           [ "$state" = success ]
+
+  # Production, signed in, after Render reports the new version live: the full smoke run, with one Gemini call and a
+  # stored render (docs/backend/architecture/smoke-tests.md). A failure here is the deploy's red check.
+  smoke:
+    name: Production health after the deploy
+    needs: deploy
+    uses: ./.github/workflows/worker-health.yml
+    with:
+      full: true
+    secrets: inherit
+    permissions:
+      contents: read
+      issues: write
