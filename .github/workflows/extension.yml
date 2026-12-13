@@ -66,9 +66,8 @@ jobs:
       - name: Test
         run: npm test
 
-<<<<<<< HEAD
   # The built extension in Chromium against the real API and site, with Gemini and the worker faked and LinkedIn a
-  # saved page (extension/e2e/). On PRs, and before a release: the release job waits for it.
+  # saved page (extension/e2e/). On PRs, and before a release: the package job waits for it.
   e2e:
     name: End-to-end
     runs-on: ubuntu-latest
@@ -137,14 +136,10 @@ jobs:
             frontend/.e2e/api.log
           retention-days: 7
 
-  release:
-    name: Publish the GitHub Release
-    needs: e2e
-=======
   # Builds the zip with read-only rights: npm ci runs install scripts, so it never shares a job with contents: write.
   package:
     name: Build the release zip
->>>>>>> ci/frontend-e2e
+    needs: e2e
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     outputs:
