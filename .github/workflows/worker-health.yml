@@ -2,17 +2,22 @@ name: Production health
 
 # Checks production end to end (docs/backend/architecture/smoke-tests.md). Kept in worker-health.yml, its old name,
 # so GitHub keeps the schedule it already runs.
-# - Every 30 minutes: the LaTeX worker through the path the API uses (latex.rayume.com → Cloudflare Tunnel → socket →
-#   worker; latex-worker/smoke.py compiles every template and editor setting); the API signed in as the smoke account,
-#   with a live preview (backend/smoke.py); the site on Vercel, signed in (frontend/e2e/production.smoke.ts).
+# - Every 5 minutes (GitHub's shortest schedule; free on a public repo): the API signed in as the smoke account, with a
+#   live preview that compiles through the worker (backend/smoke.py); the site on Vercel, signed in
+#   (frontend/e2e/production.smoke.ts); the worker's /health.
+# - At :07 and :37, also every template and editor setting through the worker (latex-worker/smoke.py), which holds a
+#   compile slot too long to run every 5 minutes.
 # - Once a day, and after every API or site deploy (they call this workflow): also one Gemini call, a stored render
 #   through the dispatcher and R2, and a forgot-password request (backend/smoke.py --full).
-# - A failed scheduled run opens (or comments on) the open `incident` issue; the next passing one closes it, and pings
-#   the dead-man's switch (HEARTBEAT_URL), which alerts after about 90 minutes without a passing run.
-# The API can't run this itself: it's on Render's free plan and sleeps after 15 idle minutes.
+# - Two failed scheduled runs in a row open the `incident` issue (one blip doesn't); the next passing run closes it and
+#   pings the dead-man's switch (HEARTBEAT_URL), which alerts when no passing run arrives for 15 minutes.
+# The API can't run this itself: it's on Render's free plan and sleeps after 15 idle minutes (these runs keep it awake:
+# 744 hours a month, inside the free 750).
 on:
   schedule:
-    # off :00 and :30; the */30 line merged on 2026-12-13 never started a run
+    # off :00 and :30; the */30 line merged on 2026-12-13 never started a run. Every 5 minutes, and the worker's
+    # full set at :07 and :37 (WORKER_FULL below)
+    - cron: "2,12,17,22,27,32,42,47,52,57 * * * *"
     - cron: "7,37 * * * *"
     - cron: "15 9 * * *" # the daily full run, 06:15 in São Paulo
   workflow_dispatch:
@@ -44,6 +49,8 @@ permissions:
 
 env:
   FULL: ${{ github.event.schedule == '15 9 * * *' || inputs.full == true }}
+  # the every-5-minutes runs only ask the worker for /health; the API's live preview compiles through it anyway
+  WORKER_FULL: ${{ github.event.schedule != '2,12,17,22,27,32,42,47,52,57 * * * *' }}
 
 jobs:
   worker:
@@ -64,6 +71,7 @@ jobs:
         run: curl -sS --fail --max-time 10 --retry 3 --retry-delay 10 --retry-all-errors https://latex.rayume.com/health
 
       - name: Run the smoke checks
+        if: env.WORKER_FULL == 'true'
         env:
           # the worker's COMPILE_TOKEN (the VM's latex-worker.env); fork PRs don't get it and fail here
           LATEX_WORKER_TOKEN: ${{ secrets.LATEX_WORKER_TOKEN }}
@@ -131,7 +139,7 @@ jobs:
     permissions:
       issues: write
     steps:
-      - name: Open, comment on or close the incident issue
+      - name: Open or close the incident issue
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -141,13 +149,14 @@ jobs:
         run: |
           open=$(gh issue list --label incident --state open --json number --jq '.[0].number // empty')
           if [ "$FAILED" = true ]; then
-            if [ -n "$open" ]; then
-              gh issue comment "$open" --body "Still failing: $RESULTS. $RUN"
-            else
-              gh label create incident --color C2362B --description "Production health check failing" 2>/dev/null || true
-              gh issue create --label incident --title "Production health check failing" \
-                --body "The scheduled production check failed ($RESULTS): $RUN. This issue closes itself when a run passes. What each check covers: docs/backend/architecture/smoke-tests.md."
-            fi
+            # an open incident already says so: no comment every 5 minutes
+            [ -z "$open" ] || exit 0
+            # two failures in a row, like an uptime monitor: one dropped connection or late cold start doesn't page
+            before=$(gh run list --workflow worker-health.yml --event schedule --status completed --limit 1 --json conclusion --jq '.[0].conclusion // empty')
+            if [ "$before" != failure ]; then echo "first failure: an incident opens if the next run fails too"; exit 0; fi
+            gh label create incident --color C2362B --description "Production health check failing" 2>/dev/null || true
+            gh issue create --label incident --title "Production health check failing" \
+              --body "Two scheduled production checks in a row failed (this one: $RESULTS): $RUN. This issue closes itself when a run passes. What each check covers: docs/backend/architecture/smoke-tests.md."
           elif [ -n "$open" ]; then
             gh issue close "$open" --comment "Passing again: $RUN"
           fi
