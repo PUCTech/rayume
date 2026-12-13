@@ -193,6 +193,8 @@ sed -n '/sections:/,/sources:/p' frontend/app/resources/articles/<slug>.tsx | se
 
 ## Elements and parts
 
+Articles render through Tailwind Typography (`prose prose-rayume`, coloured from the tokens in `globals.css`), the same plain document look as the legal pages. The parts below follow it: ruled with hairlines, never cards, fills or coloured side bars.
+
 **Plain elements**, as listed in `content.ts`: `p`, `h3`, `ul`, `ol`, `li`, `strong`, `em`, `a`, `blockquote`, `table` (with `thead`, `tbody`, `tr`, `th`, `td`), `code`. The section title is the `h2`; inside a body, use `h3` only (the prose styles nothing deeper). Wrap a body in a fragment `<>…</>`.
 
 - **Never set `className` or `style`** in the writing. If something needs a new look, it needs a new part, which is a design change, not a writing one.
