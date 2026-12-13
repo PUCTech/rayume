@@ -66,9 +66,80 @@ jobs:
       - name: Test
         run: npm test
 
+  # The built extension in Chromium against the real API and site, with Gemini and the worker faked and LinkedIn a
+  # saved page (extension/e2e/). On PRs, and before a release: the package job waits for it.
+  e2e:
+    name: End-to-end
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      db:
+        image: postgres:18
+        env:
+          POSTGRES_USER: rayume
+          POSTGRES_PASSWORD: rayume
+          POSTGRES_DB: rayume_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U rayume -d rayume_e2e"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 15
+    env:
+      CI: true
+      NEXT_TELEMETRY_DISABLED: 1
+    defaults:
+      run:
+        working-directory: extension
+    steps:
+      - name: Check out
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            extension/package-lock.json
+            frontend/package-lock.json
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - name: Install dependencies
+        run: |
+          npm ci
+          (cd ../frontend && npm ci)
+          (cd ../backend && uv sync --locked)
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      # builds dist/ against :8100 and :3100; Playwright starts the stack (frontend/e2e/stack.ts)
+      - name: Run the end-to-end tests
+        run: npm run e2e
+
+      - name: Upload the report
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: extension-playwright-report
+          path: |
+            extension/playwright-report
+            frontend/.e2e/api.log
+          retention-days: 7
+
   # Builds the zip with read-only rights: npm ci runs install scripts, so it never shares a job with contents: write.
   package:
     name: Build the release zip
+    needs: e2e
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     outputs:

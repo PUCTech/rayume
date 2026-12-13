@@ -1,6 +1,7 @@
 // End to end: loads extension/dist (npm run build:local) in Chromium, signs in on the local site as the local test
 // account, drives the popup and the worker against the local API, and runs capture() on a live LinkedIn job page.
-// Needs the API on :8000 and the site on :3000. From extension/: OUT=<folder for screenshots> npm run e2e
+// Needs the API on :8000 and the site on :3000. From extension/: OUT=<folder for screenshots> npm run e2e:live
+// (CI runs the fixture-based e2e/*.e2e.ts instead; run this one by hand before a release, docs/extension/README.md)
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

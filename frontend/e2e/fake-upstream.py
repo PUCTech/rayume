@@ -6,12 +6,14 @@ Point the API at it with RENDER_WORKER_URL=http://127.0.0.1:<port> and GOOGLE_GE
 - POST /compile answers with a real PDF (the classic template's sample), so the editor's viewer has pages to draw.
 - POST /v1beta/models/<model>:generateContent answers by the shape of the JSON schema the API asks for: CV import,
   refine, tailoring (one entry per id the schema allows) or job keywords. Anything else is a 500, so a new AI call
-  fails loudly here instead of passing with nonsense.
+  fails loudly here instead of passing with nonsense. A prompt holding "[slow]" (put it in a job description) waits
+  3 s first, so a test can look at a step halfway.
 Resend needs no fake: with RESEND_API_KEY empty and FRONTEND_URL on localhost, the API logs the reset link.
 """
 
 import json
 import sys
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -51,6 +53,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/compile":
             return self.send(200, PDF, "application/pdf")
         if ":generateContent" in self.path:
+            if "[slow]" in json.dumps(body.get("contents")):
+                time.sleep(3)
             config = body.get("generationConfig", {})
             schema = config.get("responseJsonSchema") or config.get("responseSchema") or {}
             try:
