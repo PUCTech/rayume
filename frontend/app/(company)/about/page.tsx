@@ -7,6 +7,7 @@ import { share } from "../../share";
 import { BrandMark, type Brand } from "../../brands";
 import { Stamp } from "../stamp";
 import { Tilt } from "../tilt";
+import { Team } from "./team";
 import "../letter.css";
 
 const serif = GeistSerifRegular.className;
@@ -143,10 +144,7 @@ const parts: ReactNode[] = [
   <>
     <p>See you on the other side of the interview,</p>
     {/* signed with polaroids taped to the page */}
-    <ul
-      id="team"
-      className="mt-6 grid max-w-[30rem] scroll-mt-28 grid-cols-3 gap-3 sm:gap-5"
-    >
+    <ul className="mt-6 grid max-w-[30rem] grid-cols-3 gap-3 sm:gap-5">
       {team.map((p, i) => (
         <li
           key={p.github}
@@ -234,6 +232,9 @@ export default function About() {
           </article>
         </Tilt>
       </div>
+
+      {/* the footer's Team link (/about#team) lands here */}
+      <Team serif={serif} />
     </section>
   );
 }
