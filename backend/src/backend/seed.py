@@ -2,7 +2,8 @@
 
 Run from backend/: uv run python -m backend.seed
 Add --demo-token to print an access token for the demo user (no password exists for it).
-Add --demo-password PASSWORD to let the demo user log in, so Postman can refresh its session. Local databases only.
+Add --demo-password PASSWORD to let the demo user log in, so Postman can refresh its session.
+The demo user is only written to a local database (LOCAL_HOSTS); against any other host, only the templates are.
 """
 
 import sys
@@ -59,6 +60,14 @@ TEMPLATES = [
         "abstract": "Classic's content in Helvetica, with a larger left-aligned name and vermilion section titles and rules. Same margins, same one page.",
     },
 ]
+
+
+# Compose's db service, CI and a local Postgres. Anything else (Supabase) is treated as production.
+LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "db"}
+
+
+def is_local() -> bool:
+    return engine.url.host in LOCAL_HOSTS
 
 
 # fake data only: nothing here is a real person or a real credential
@@ -133,6 +142,8 @@ def seed_demo(db: Session) -> None:
 
 
 def main():
+    if ("--demo-password" in sys.argv or "--demo-token" in sys.argv) and not is_local():
+        sys.exit(f"refusing to create the demo user on {engine.url.host}: local databases only")
     if "--demo-password" in sys.argv:
         password = sys.argv[sys.argv.index("--demo-password") + 1]
         with Session(engine) as db:
@@ -171,8 +182,12 @@ def main():
     )
     with Session(engine) as db, db.begin():
         db.execute(stmt, rows)
-        seed_demo(db)
-    print(f"seeded {len(rows)} templates and the demo user with one experience, one resume and {len(DEMO_JOBS)} jobs")
+        if is_local():
+            seed_demo(db)
+    if is_local():
+        print(f"seeded {len(rows)} templates and the demo user with one experience, one resume and {len(DEMO_JOBS)} jobs")
+    else:
+        print(f"seeded {len(rows)} templates; skipped the demo user ({engine.url.host} isn't a local database)")
 
 
 if __name__ == "__main__":

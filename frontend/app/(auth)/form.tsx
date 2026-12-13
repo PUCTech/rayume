@@ -179,6 +179,7 @@ function oauthMessage(reason?: string, p?: Provider) {
   const name = p && names[p];
   if (reason === "cancelled") return "Sign-in was cancelled. Pick a way in when you're ready.";
   if (reason === "expired") return "That sign-in took too long. Try again.";
+  if (reason === "rate_limited") return "Too many sign-in attempts from your network. Try again in 15 minutes.";
   if (name && reason === "email_missing") return `${name} didn't share a verified email with us. Verify it there, or sign in another way.`;
   if (name && reason === "identity_taken") return `That ${name} account is connected to a different Rayume account. Sign in to that one instead.`;
   if (name && reason === "email_mismatch") return `Your ${name} email isn't this account's email, so we couldn't connect it.`;

@@ -50,21 +50,28 @@ DUMMY_PASSWORD_HASH = hash_password(secrets.token_urlsafe(32))
 LOGIN_FAILURES_LIMIT = 10, timedelta(minutes=15)
 REGISTER_LIMIT = 5, timedelta(hours=1)
 FORGOT_PASSWORD_LIMIT = 5, timedelta(hours=1)
+# a refresh token can't be guessed; this only caps the lookups one IP can make with dead ones
+REFRESH_FAILURES_LIMIT = 30, timedelta(minutes=15)
 # reset emails one account gets per hour, whoever asks: keeps a stranger from flooding someone's inbox
 RESET_EMAILS_PER_HOUR = 3
 PASSWORD_RESET_TTL = timedelta(minutes=30)
 
 
-def check_rate_limit(db: Session, event: str, ip: str | None, limit: tuple[int, timedelta]):
+def over_limit(db: Session, event: str, ip: str | None, limit: tuple[int, timedelta]) -> bool:
     max_events, window = limit
     if ip is None or not settings.rate_limits_enabled:
-        return
+        return False
     count = db.scalar(
         select(func.count())
         .select_from(Log)
         .where(Log.event == event, Log.ip == ip, Log.created_at > func.now() - window)
     )
-    if count >= max_events:
+    return count >= max_events
+
+
+def check_rate_limit(db: Session, event: str, ip: str | None, limit: tuple[int, timedelta]):
+    if over_limit(db, event, ip, limit):
+        window = limit[1]
         raise HTTPException(status_code=429, detail="rate_limited", headers={"Retry-After": str(int(window.total_seconds()))})
 
 
@@ -108,7 +115,7 @@ def login(body: LoginRequest, https_response: Response, request: Request, db: Se
 def register(body: RegisterRequest, https_response: Response, request: Request, db: Session = Depends(get_db),) -> TokenResponse:
     """Create an account and log it in. Returns an access token and sets the refresh cookie."""
     ip = client_ip(request)
-    # only register's auth.login row carries an ip, so this counts accounts created, not logins
+    # only sign-ups (here and in the OAuth callback) log auth.login with an ip, so this counts accounts, not logins
     check_rate_limit(db, "auth.login", ip, REGISTER_LIMIT)
     email = body.email.lower()
     username = body.username.lower()
@@ -156,17 +163,20 @@ def register(body: RegisterRequest, https_response: Response, request: Request, 
     return token_response
 
 
-@router.post("/refresh", summary="Refresh", response_model=TokenResponse, responses={401: {"description": "invalid_credentials"}})
+@router.post("/refresh", summary="Refresh", response_model=TokenResponse, responses={401: {"description": "invalid_credentials"}, 429: {"description": "rate_limited"}})
 def refresh(
     http_response: Response,
+    request: Request,
     db: Session = Depends(get_db),
     received_token: Annotated[str | None, Cookie(alias="refresh_token")] = None,
 ):
     """Swap the refresh cookie for a new access token. Rotates the cookie; reusing an old one revokes the session."""
 
+    ip = client_ip(request)
     try:
         if not received_token:
             raise HTTPException(status_code=401, detail="invalid_credentials")
+        check_rate_limit(db, "auth.refresh_failed", ip, REFRESH_FAILURES_LIMIT)
 
         token_response, new_refresh_token, expires_at = rotate_refresh_token(
             received_token, db
@@ -174,6 +184,9 @@ def refresh(
     except HTTPException as exc:
         if exc.status_code != 401:
             raise
+        if received_token:  # no cookie means a signed-out visitor, not a failed refresh
+            db.add(Log(level=LogLevel.warning, event="auth.refresh_failed", ip=ip))
+            db.commit()
 
         error_response = JSONResponse(
             status_code=401,
@@ -550,10 +563,13 @@ FAILURE_REASONS = {
     "verified_email_missing": "email_missing",
     "identity_already_linked": "identity_taken",
     "email_mismatch": "email_mismatch",
+    "rate_limited": "rate_limited",
 }
 
 
-def resolve_oauth_user(db: Session, client: httpx.Client, provider: str, link_user: str | None) -> User:
+def resolve_oauth_user(db: Session, client: httpx.Client, provider: str, link_user: str | None,
+                       ip: str | None) -> tuple[User, bool]:
+    """The user to sign in, and whether this call created it."""
     if provider == "github":
         response = client.get("https://api.github.com/user")
         response.raise_for_status()
@@ -592,7 +608,7 @@ def resolve_oauth_user(db: Session, client: httpx.Client, provider: str, link_us
     if user is not None:
         if link_user and user.public_id != link_user:
             raise ValueError("identity_already_linked")
-        return user
+        return user, False
 
     if provider == "github":
         email = github_email(client)
@@ -608,7 +624,7 @@ def resolve_oauth_user(db: Session, client: httpx.Client, provider: str, link_us
             raise ValueError("account_unavailable")
         setattr(user, column.key, subject)
         db.flush()
-        return user
+        return user, False
 
     base = re.sub(r"[^a-z0-9_-]", "_", login.lower())[:30]
     if len(base) < 3 or base in RESERVED_USERNAMES:
@@ -621,8 +637,11 @@ def resolve_oauth_user(db: Session, client: httpx.Client, provider: str, link_us
             if existing.disabled_at is not None or linked_id not in (None, subject):
                 raise ValueError("account_unavailable")
             if linked_id == subject:
-                return existing
+                return existing, False
             raise AccountLinkRequired()
+        # shares register's 5 sign-ups per IP per hour
+        if over_limit(db, "auth.login", ip, REGISTER_LIMIT):
+            raise ValueError("rate_limited")
 
         suffix = str(attempt) if attempt else ""
         username = base[: 30 - len(suffix)] + suffix
@@ -642,12 +661,12 @@ def resolve_oauth_user(db: Session, client: httpx.Client, provider: str, link_us
         )
         user = db.scalar(statement)
         if user is not None:
-            return user
+            return user, True
 
         # Another callback may have created this provider account first.
         user = db.scalar(by_subject)
         if user is not None:
-            return user
+            return user, False
 
     raise ValueError("username_unavailable")
 
@@ -655,6 +674,7 @@ def resolve_oauth_user(db: Session, client: httpx.Client, provider: str, link_us
 @router.get("/{provider}/callback", summary="OAuth callback", status_code=302, response_class=RedirectResponse)
 def oauth_callback(
     provider: ProviderParam,
+    request: Request,
     db: Session = Depends(get_db),
     code: str | None = None,
     state: str | None = None,
@@ -664,8 +684,12 @@ def oauth_callback(
     """The provider calls this, not the frontend. Redirects to the frontend signed in, or to `/login?error=oauth_failed`."""
     provider_config(provider)
     frontend_url = settings.frontend_url.rstrip("/")
+    ip = client_ip(request)
 
     try:
+        # shares /auth/login's 10 failures per IP per 15 minutes; checked before any call to the provider
+        if over_limit(db, "auth.login_failed", ip, LOGIN_FAILURES_LIMIT):
+            raise ValueError("rate_limited")
         if error:
             raise ValueError("oauth_cancelled")
         # gone after 10 minutes, or already spent: LinkedIn can call back twice with one state
@@ -678,7 +702,7 @@ def oauth_callback(
 
         with httpx.Client(timeout=5.0) as client:
             exchange_code(client, provider, code, claims["code_verifier"])
-            user = resolve_oauth_user(db, client, provider, claims.get("link_user"))
+            user, created = resolve_oauth_user(db, client, provider, claims.get("link_user"), ip)
 
         # Lock the row and read its current disabled_at before opening a session.
         user = db.scalar(
@@ -695,13 +719,15 @@ def oauth_callback(
             status_code=302,
         )
         start_session(db, user, response)
-        db.add(Log(user_id=user.id, level=LogLevel.info, event="auth.login"))
+        # an ip only on sign-ups, like register's, so REGISTER_LIMIT counts accounts
+        db.add(Log(user_id=user.id, level=LogLevel.info, event="auth.login", ip=ip if created else None))
         db.commit()
 
     except (jwt.InvalidTokenError, httpx.HTTPError, IntegrityError, ValueError) as exc:
         db.rollback()
-        db.add(Log(level=LogLevel.warning, event="auth.login_failed"))
-        db.commit()
+        if str(exc) != "rate_limited":  # like /auth/login, a blocked attempt writes no row
+            db.add(Log(level=LogLevel.warning, event="auth.login_failed", ip=ip))
+            db.commit()
 
         query = {"error": "oauth_failed", "provider": provider}
         if reason := FAILURE_REASONS.get(str(exc)):

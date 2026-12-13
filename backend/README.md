@@ -113,7 +113,7 @@ Then fill the `templates` table with the gallery from the frontend (the six LaTe
 uv run python -m backend.seed
 ```
 
-This is also safe to run again: it updates the templates that already exist instead of duplicating them. It also adds a fake demo user with one resume and three made-up job postings (`demojob00001` to `demojob00003`) for the Postman requests; a deleted demo job comes back on the next run. The other tables stay empty until the app writes to them.
+This is also safe to run again: it updates the templates that already exist instead of duplicating them. It also adds a fake demo user with one resume and three made-up job postings (`demojob00001` to `demojob00003`) for the Postman requests; a deleted demo job comes back on the next run. The demo user goes only into a local database (host `localhost`, `127.0.0.1`, `::1` or Compose's `db`): against Supabase the seed loads the templates and skips it, and `--demo-password` and `--demo-token` refuse to run. The other tables stay empty until the app writes to them.
 
 ## 5. Run the API
 
