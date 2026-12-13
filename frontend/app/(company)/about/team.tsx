@@ -38,8 +38,7 @@ const team: Member[] = [
     github: "ThieNadjarian",
     stops: [
       { place: "Elitte Tecnologia", logo: "elitte", role: "IT Support Intern", years: "2026–now" },
-      // not on his LinkedIn yet, so no start year
-      { place: "PUC TECH", logo: "puctech", role: "Member", years: "now" },
+      { place: "PUC TECH", logo: "puctech", role: "Member", years: "2026–now" },
       // his profile lists the school without a course
       { place: "PUC-SP", logo: "puc-sp", role: "Undergraduate", years: "2025–2029" },
     ],
@@ -64,7 +63,7 @@ export function Team({ serif }: { serif: string }) {
       className="relative mt-28 scroll-mt-28 overflow-hidden rounded-[36px] bg-ink px-4 py-16 text-white sm:px-8 sm:py-20 lg:mt-36 lg:px-12"
     >
       {/* the colour the glass cards bend */}
-      <div aria-hidden className="pointer-events-none absolute -bottom-1/3 left-1/2 size-[44rem] -translate-x-1/2 rounded-full bg-accent/60 blur-[110px]" />
+      <div aria-hidden className="pointer-events-none absolute -bottom-1/2 left-1/2 size-[40rem] -translate-x-1/2 rounded-full bg-accent/35 blur-[120px]" />
 
       <h2 id="team-title" className={`${serif} relative text-[clamp(2.4rem,5vw,3.6rem)] leading-[1] tracking-[-0.03em]`}>
         More about ourselves
@@ -72,7 +71,7 @@ export function Team({ serif }: { serif: string }) {
 
       <ul className="relative mt-10 grid grid-cols-1 gap-4 lg:mt-12 lg:grid-cols-3 lg:gap-5">
         {team.map((m) => (
-          <li key={m.github} className="glass glass-dark flex flex-col rounded-[28px] p-6 sm:p-7">
+          <li key={m.github} className="glass glass-dark glass-prism flex flex-col rounded-[28px] p-6 sm:p-7">
             <div className="flex items-center gap-4">
               <Image
                 src={`/team/${m.photo}.jpg`}

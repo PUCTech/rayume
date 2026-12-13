@@ -309,7 +309,7 @@ flowchart LR
 ```
 
 - **Refraction** comes from `<Refraction />` in `lens.tsx`: it injects the SVG filter `#lg-refract` and sets `data-refract` on `<html>` in Chromium, where `backdrop-filter: url()` works. Safari and Firefox keep the plain blur instead of losing the backdrop.
-- **Prism glass** (`glass-prism`, in `prism.css`) goes over `glass` on the nav pill and its phone menu, the four band cards, the hero's "See the templates", the lens toggle and "Get the extension": an uneven rainbow rim, pink light from the top left and cyan from the bottom right, a lighter 4px blur (bent through `#lg-refract` in Chromium) and no cursor light. Only there: everywhere it read as too much. On paper it keeps the white frosting so text stays readable.
+- **Prism glass** (`glass-prism`, in `prism.css`) goes over `glass` on the nav pill and its phone menu, the four band cards, the About page's team cards, the hero's "See the templates", the lens toggle and "Get the extension": an uneven rainbow rim, pink light from the top left and cyan from the bottom right, a lighter 4px blur (bent through `#lg-refract` in Chromium) and no cursor light. Only there: everywhere it read as too much. On paper it keeps the white frosting so text stays readable.
 - **Readability over busy colour:** when glass carries text over ultramarine or ink (the compact nav), raise the tint: `bg-paper/75!`.
 
 | Use glass | Don't use glass |
