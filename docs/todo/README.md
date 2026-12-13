@@ -71,4 +71,3 @@ Only when the code might be what's wrong: A) change the doc ... B) change the co
 | [`ci-security-scanning.md`](ci-security-scanning.md) | `ci` | Nothing; matters more once real users' data is in |
 | [`ci-frontend-e2e.md`](ci-frontend-e2e.md) | `ci` | Nothing; site flows are only checked by hand |
 | [`ci-extension-integration.md`](ci-extension-integration.md) | `ci` | Nothing; the extension auto-releases without its API flows tested |
-| [`ci-backend-coverage.md`](ci-backend-coverage.md) | `ci` | Nothing |

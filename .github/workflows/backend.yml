@@ -81,8 +81,14 @@ jobs:
       - name: Migrate
         run: uv run alembic upgrade head && uv run alembic check
 
-      - name: Run tests
-        run: uv run pytest
+      # fails under [tool.coverage.report] fail_under in pyproject.toml
+      - name: Run tests with coverage
+        run: uv run pytest --cov
+
+      - name: Coverage in the job summary
+        if: ${{ !cancelled() }}
+        run: |
+          { echo "### Backend coverage"; uv run coverage report --format=markdown; } >> "$GITHUB_STEP_SUMMARY"
 
   # Publishes backend/Dockerfile to GHCR after Test passes on main; the VM's dispatcher pulls it (backend/deploy/).
   # Skipped with Test when backend/ is unchanged. This job alone may write packages.
