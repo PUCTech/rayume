@@ -4,7 +4,7 @@ import Link from "next/link";
 import { LegalDoc, Table, type Section } from "../doc";
 import { legal } from "../info";
 
-export const metadata: Metadata = share("Privacy Policy · Rayume", "What Rayume collects, why, who processes it, how long it is kept and your rights in Brazil and the United States.");
+export const metadata: Metadata = share("Privacy Policy · Rayume", "What Rayume collects, why, who processes it, how long it is kept and your privacy rights.");
 
 const mail = <a href={`mailto:${legal.email}`}>{legal.email}</a>;
 
@@ -15,10 +15,8 @@ const sections: Section[] = [
     body: (
       <>
         <p>
-          Rayume is operated by {legal.controller} (&ldquo;Rayume&rdquo;, &ldquo;we&rdquo;, &ldquo;us&rdquo;). For the purposes of
-          Brazil&apos;s General Data Protection Law (Lei Geral de Proteção de Dados, Law No. 13,709/2018, the &ldquo;LGPD&rdquo;) and
-          US state privacy laws, we are the <strong>controller</strong> of the personal data described here: we decide why and how it is
-          processed.
+          Rayume is operated by {legal.controller} (&ldquo;Rayume&rdquo;, &ldquo;we&rdquo;, &ldquo;us&rdquo;). We are responsible for
+          the personal information described here: we decide why and how it is processed.
         </p>
         <p>
           This policy covers the Rayume website, web app, API and browser extension (the &ldquo;Service&rdquo;). It does not cover
@@ -70,8 +68,8 @@ const sections: Section[] = [
           <li>We don&apos;t use advertising, analytics or tracking cookies, and we don&apos;t build advertising profiles.</li>
           <li>We don&apos;t ask for payment details. Rayume is free during its beta.</li>
           <li>
-            We don&apos;t ask for sensitive personal data, such as health, religion, ethnicity, political opinions, sex life or biometric data
-            (LGPD Art. 5, II). Resumes rarely need it, so please don&apos;t include it. If you choose to, it is processed only to produce the
+            We don&apos;t ask for sensitive personal information, such as health, religion, racial or ethnic origin, sexual orientation,
+            immigration status or biometric data. Resumes rarely need it, so please don&apos;t include it. If you choose to, it is processed only to produce the
             resume you asked for.
           </li>
           <li>Our security logs never contain your passwords, tokens or the content of your resumes and job postings.</li>
@@ -81,53 +79,31 @@ const sections: Section[] = [
   },
   {
     id: "use",
-    title: "How we use it, and our legal bases",
+    title: "How we use it",
     body: (
       <>
-        <p>
-          The LGPD requires a legal basis for every use of personal data (Art. 7). This is what we do with your data and the basis we
-          rely on for each:
-        </p>
+        <p>This is what we do with your information, and what each use needs:</p>
         <Table
-          head={["Purpose", "Data used", "Legal basis (LGPD)"]}
+          head={["Purpose", "Information used"]}
           rows={[
-            [
-              "Create and run your account, including sign-in with GitHub or Google",
-              "Account, sign-in, session cookies",
-              "Performance of a contract (Art. 7, V)",
-            ],
+            ["Create and run your account, including sign-in with GitHub or Google", "Account, sign-in, session cookies"],
             [
               "Write, structure and tailor your resume content with AI, compile it in LaTeX and keep its version history",
               "Profile, career content, job postings",
-              "Performance of a contract (Art. 7, V)",
             ],
-            [
-              "Show your public profile page, if you fill it in",
-              "Username, name, profession, summary, picture, links",
-              "Performance of a contract (Art. 7, V)",
-            ],
+            ["Show your public profile page, if you fill it in", "Username, name, profession, summary, picture, links"],
             [
               "Keep the Service and your account secure: detect stolen sessions, abuse and failed sign-ins",
               "Security and usage records, session cookies",
-              "Legitimate interests (Art. 7, IX)",
             ],
-            [
-              "Fix bugs and keep AI costs and quality under control",
-              "Security and usage records (never your content)",
-              "Legitimate interests (Art. 7, IX)",
-            ],
-            ["Answer you when you contact us", "Your message and contact details", "Performance of a contract or legitimate interests"],
-            [
-              "Comply with the law and respond to valid legal requests",
-              "Whatever the request lawfully requires",
-              "Compliance with a legal obligation (Art. 7, II) and exercise of rights in proceedings (Art. 7, VI)",
-            ],
+            ["Fix bugs and keep AI costs and quality under control", "Security and usage records (never your content)"],
+            ["Answer you when you contact us", "Your message and contact details"],
+            ["Comply with the law and respond to valid legal requests", "Whatever the request lawfully requires"],
           ]}
         />
         <p>
-          Where we rely on legitimate interests, we have weighed them against your rights, we use the minimum data needed, and you can
-          object (see <a href="#rights">Your rights</a>). We don&apos;t use your career content to market to you, we don&apos;t sell it, and
-          we don&apos;t use it to train AI models.
+          We use the minimum information each purpose needs. We don&apos;t use your career content to market to you, we don&apos;t sell
+          it, and we don&apos;t use it to train AI models.
         </p>
       </>
     ),
@@ -150,8 +126,7 @@ const sections: Section[] = [
           </li>
           <li>
             Nothing Rayume&apos;s AI does produces a legal or similarly significant decision about you: it drafts text that you review, edit
-            or discard. You can always change or delete what it wrote, and under LGPD Art. 20 you can ask us to explain or review any
-            automated processing that affects your interests.
+            or discard. You can always change or delete what it wrote, and you can write to us to ask how any result was produced.
           </li>
           <li>AI output can be wrong. Check every line before you send a resume to an employer.</li>
         </ul>
@@ -193,16 +168,12 @@ const sections: Section[] = [
   },
   {
     id: "transfers",
-    title: "International transfers",
+    title: "Where your data is stored",
     body: (
-      <>
-        <p>
-          Our providers may process data in the United States and other countries, so your data may be transferred out of Brazil. We make
-          these transfers only as the LGPD allows (Art. 33), relying on contractual safeguards such as the standard contractual clauses
-          approved by Brazil&apos;s National Data Protection Authority (ANPD), and we require providers to protect your data to a standard
-          compatible with the LGPD.
-        </p>
-      </>
+      <p>
+        Our providers may store and process your information in the United States and in other countries where they operate. Wherever
+        that happens, they are bound by contract to protect it as this policy describes.
+      </p>
     ),
   },
   {
@@ -244,8 +215,8 @@ const sections: Section[] = [
           <li>Every request only ever reads the data of the signed-in user, and access to production systems is limited to the team.</li>
         </ul>
         <p>
-          No system is perfectly secure. If a security incident creates a relevant risk or damage to you, we will notify you and, where
-          required, the ANPD (LGPD Art. 48) and US state authorities, within the timeframes the law sets.
+          No system is perfectly secure. If a security breach affects your personal information, we will notify you and, where required,
+          state authorities, within the timeframes the law sets.
         </p>
       </>
     ),
@@ -255,31 +226,13 @@ const sections: Section[] = [
     title: "Your rights",
     body: (
       <>
-        <h3>Everyone</h3>
         <p>
-          Wherever you live, you can ask us to tell you what data we hold about you, give you a copy, correct it, export it, or erase it.
+          You can ask us to tell you what data we hold about you, give you a copy, correct it, export it, or erase it.
           You can edit or delete most of your data yourself in the app. For anything else, write to {mail}. We may ask you to confirm your
           identity, usually by replying from your account&apos;s email address. We won&apos;t charge you or treat you differently for
           exercising your rights.
         </p>
-        <h3>Brazil (LGPD)</h3>
-        <p>Under LGPD Art. 18 you have the right to:</p>
-        <ol>
-          <li>confirmation that we process your data, and access to it;</li>
-          <li>correction of incomplete, inaccurate or outdated data;</li>
-          <li>anonymization, blocking or deletion of unnecessary or excessive data, or data processed unlawfully;</li>
-          <li>portability of your data to another provider;</li>
-          <li>deletion of data processed with your consent;</li>
-          <li>information about the entities we share your data with;</li>
-          <li>information about the possibility of not giving consent, and its consequences;</li>
-          <li>withdrawal of consent; and</li>
-          <li>objection to processing based on legitimate interests, if it doesn&apos;t comply with the LGPD.</li>
-        </ol>
-        <p>
-          We answer access requests within 15 days (Art. 19). You can also complain to the National Data Protection Authority (Autoridade
-          Nacional de Proteção de Dados, ANPD) at <a href="https://www.gov.br/anpd">gov.br/anpd</a>, and to consumer protection bodies.
-        </p>
-        <h3>United States</h3>
+        <h3>State privacy laws</h3>
         <p>
           Depending on your state (including California under the CCPA as amended by the CPRA, and states such as Virginia, Colorado,
           Connecticut, Utah, Texas and Oregon), you may have the right to know what personal information we collect, use and disclose; to
@@ -306,6 +259,10 @@ const sections: Section[] = [
             replying to our answer. We respond within 45 days, as US state laws require.
           </li>
         </ul>
+        <p>
+          If you&apos;re not satisfied with our answer, you can contact your state attorney general or, in California, the California
+          Privacy Protection Agency.
+        </p>
       </>
     ),
   },
@@ -315,9 +272,8 @@ const sections: Section[] = [
     body: (
       <p>
         Rayume is for people aged {legal.minimumAge} and over, and is not directed to children under 13 (US Children&apos;s Online Privacy
-        Protection Act). If you are under 18, you may need a parent or guardian&apos;s permission where you live. We process teenagers&apos;
-        data only in their best interest, as LGPD Art. 14 requires. If we learn we hold data from someone under {legal.minimumAge}, we
-        delete it. Parents or guardians can contact us at {mail}.
+        Protection Act). If you are under 18, you may need a parent or guardian&apos;s permission where you live. If we learn we hold
+        information from someone under {legal.minimumAge}, we delete it. Parents or guardians can contact us at {mail}.
       </p>
     ),
   },
@@ -334,13 +290,10 @@ const sections: Section[] = [
   },
   {
     id: "contact",
-    title: "Contact and data protection officer",
+    title: "Contact",
     body: (
       <>
-        <p>
-          For any privacy question or request, write to {mail}. This address also reaches our data protection officer (encarregado), who
-          handles requests from data subjects and the ANPD (LGPD Art. 41).
-        </p>
+        <p>For any privacy question or request, write to {mail}.</p>
         <p>
           See also our <Link href="/legal/terms">Terms of Service</Link> and <Link href="/legal/cookies">Cookie Policy</Link>.
         </p>
@@ -356,7 +309,7 @@ export default function Privacy() {
       intro={
         <p>
           Rayume turns your experience into resumes, so it holds some of the most personal information you have: your career. This policy
-          explains exactly what we collect, why, and how to control it, for users in Brazil, the United States and everywhere else.
+          explains exactly what we collect, why, and how to control it.
         </p>
       }
       summary={[
