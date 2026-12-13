@@ -111,9 +111,10 @@ def update_job_posting(public_id: str, body: JobPostingUpdate, user: CurrentUser
                     data={"model": settings.gemini_model, "tokens": None})
         try:
             keywords, tokens, stripped = extract_keywords(body["description"])
-        except (APIError, httpx.HTTPError, ValueError):
+        except (APIError, httpx.HTTPError, ValueError) as e:
             audit.level = LogLevel.error
-            audit.data.update(success=False, latency_ms=round((monotonic() - started) * 1000))
+            # the kind of failure only (a Gemini 429 or 503, a timeout, output that fails validation), never its text
+            audit.data.update(success=False, error=type(e).__name__, status=getattr(e, "code", None), latency_ms=round((monotonic() - started) * 1000))
             db.add(audit)
             db.commit()
             raise HTTPException(502, "keyword_extraction_failed") from None

@@ -38,7 +38,7 @@ def refine_experience(kind: ExperienceType, raw_text: str) -> tuple[dict, int | 
     )
     if not text:
         raise ValueError("Missing refine output")
-    data = ExperienceData.model_validate_json(text)
+    data = ai.fit(ExperienceData, text)
 
     clean, stripped = strip_new_contacts(data, raw_text)
     return clean.model_dump(mode="json"), tokens, stripped

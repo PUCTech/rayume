@@ -94,7 +94,7 @@ def tailor_resume(user: User, experiences: list[Experience], job: JobPosting | N
     )
     if not text:
         raise ValueError("Missing tailor output")
-    tailored = Tailored.model_validate_json(text)
+    tailored = ai.fit(Tailored, text)
 
     by_id = {e.public_id: e for e in experiences}
     ids = [entry.experience_id for entry in tailored.entries]

@@ -55,9 +55,10 @@ def refine(kind: ExperienceType, raw_text: str, user: User, db: Session) -> tupl
     started = monotonic()
     try:
         data, tokens, stripped = experience_refine.refine_experience(kind, raw_text)
-    except (APIError, httpx.HTTPError, ValueError):
+    except (APIError, httpx.HTTPError, ValueError) as e:
         audit.level = LogLevel.error
-        audit.data.update(success=False, latency_ms=round((monotonic() - started) * 1000))
+        # the kind of failure only (a Gemini 429 or 503, a timeout, output that fails validation), never its text
+        audit.data.update(success=False, error=type(e).__name__, status=getattr(e, "code", None), latency_ms=round((monotonic() - started) * 1000))
         db.add(audit)
         db.commit()
         raise HTTPException(502, "refine_failed") from None
@@ -106,9 +107,10 @@ def import_experiences(body: ExperienceImport, user: CurrentUser, db: Session = 
     started = monotonic()
     try:
         entries, profile, tokens, stripped = experience_import.import_cv(body.text)
-    except (APIError, httpx.HTTPError, ValueError):
+    except (APIError, httpx.HTTPError, ValueError) as e:
         audit.level = LogLevel.error
-        audit.data.update(success=False, latency_ms=round((monotonic() - started) * 1000))
+        # the kind of failure only (a Gemini 429 or 503, a timeout, output that fails validation), never its text
+        audit.data.update(success=False, error=type(e).__name__, status=getattr(e, "code", None), latency_ms=round((monotonic() - started) * 1000))
         db.add(audit)
         db.commit()
         raise HTTPException(502, "import_failed") from None

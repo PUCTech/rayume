@@ -137,5 +137,5 @@ FastAPI's default shape: `{"detail": "<message>"}`, or a list of field errors fo
 | 422 | Body or query fails validation; a live preview that doesn't compile (`latex_error`, with the compiler's lines) |
 | 429 | Rate limit hit (auth, AI and live preview routes), too many queued renders (`render_queue_full`), or the compile sandbox's slots full (`preview_busy`) |
 | 501 | Valid profile-picture upload while picture storage is pending |
-| 502 | The LLM provider failed or returned output that doesn't fit the schema, or the compile sandbox didn't answer a live preview (`preview_failed`) |
+| 502 | The LLM provider failed or returned output that doesn't fit the schema (past a length cap is cut, not refused: `ai.fit`), or the compile sandbox didn't answer a live preview (`preview_failed`) |
 | 503 | OAuth sign-in or account linking is missing the selected provider’s client ID or secret, or the live preview has no compile sandbox configured (`preview_unavailable`) |

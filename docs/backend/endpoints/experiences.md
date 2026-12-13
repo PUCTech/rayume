@@ -77,7 +77,7 @@ At least one of `data` and `raw_text` is required. Without `raw_text` the entry 
 
 - `201` Experience. `position` = end of the list. Logs `ai.call` only when the AI ran.
 - `422` validation, including neither `data` nor `raw_text` (`data_or_raw_text_required`). `429` `rate_limited` (AI only): 10 AI calls a minute per user, shared with `/refine` and `/job-postings`.
-- `502` `refine_failed`: the AI failed or returned data past the caps; nothing is saved, the client can retry.
+- `502` `refine_failed`: the AI failed or returned invalid data; nothing is saved, the client can retry. Output past a length cap is cut to it, and a date that isn't `YYYY-MM` clears both dates of its entry (`ai.fit`), so one long bullet or a year-only date no longer fails the whole call.
 - URLs, emails and phone numbers the model writes that aren't in `raw_text` are removed (security doc, 2.2). Free text needs a narrower match than keywords, so `Node.js/Express`, `2019-2023` and `R$ 1.500.000` survive: a link needs a scheme or `www.`, a phone a leading `+`, an `(area code)` or 10+ digits. A bare `evil.com` or a local 8-9 digit number gets through; the `ai.call` log flags it as `contacts_removed`.
 
 ### POST /experiences/import
@@ -95,7 +95,7 @@ The call (`experience_import.py`) follows the [security doc, 2](../../security/R
 - `profile` fills only the user's **empty** fields: `profession`, `summary`, `address` (contacts stripped the same way), `phone` (kept only when the CV has it verbatim) and `links` (kept only when the CV has the link; a PDF's text often drops the scheme, so they're saved as `https://`). Email never changes.
 - `201` `{"experiences": [Experience], "profile": ["phone", ...]}`: the new entries in order, `position` after the existing ones, and the profile fields it filled. An empty `experiences` means the model found nothing to import; nothing is saved then.
 - Logs `ai.call` (with `contacts_removed`) and `experience.imported` (`{"count", "profile"}`, field names only, never content).
-- `422` validation. `429` `rate_limited`, shared with the other AI routes. `502` `import_failed`: the AI failed or returned invalid data (an unknown `type`, a field past its cap); nothing is saved, the failed call still counts toward the limit.
+- `422` validation. `429` `rate_limited`, shared with the other AI routes. `502` `import_failed`: the AI failed or returned invalid data (an unknown `type`, an empty title); nothing is saved, the failed call still counts toward the limit. Output past a length cap is cut to it, and a date that isn't `YYYY-MM` clears both dates of its entry (`ai.fit`), so one long bullet or a year-only date no longer fails the whole call. A phone listing several numbers keeps the first.
 - Each call adds entries: importing the same CV twice duplicates them. The onboarding page remembers what it imported so a retry doesn't.
 
 ### GET /experiences/{public_id}

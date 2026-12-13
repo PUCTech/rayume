@@ -119,8 +119,19 @@ def test_create_requires_auth(client, generate):
     generate.assert_not_called()
 
 
-@pytest.mark.parametrize("output", [None, "", "null", "not json", json.dumps(dict(DATA, title="t" * 201)),
-                                    json.dumps(dict(DATA, bullets=["b"] * 9)), json.dumps(dict(DATA, start="2024-13"))])
+@pytest.mark.parametrize("output, repaired", [
+    (dict(DATA, title="t" * 201), {"title": "t" * 200}),
+    (dict(DATA, bullets=["b"] * 9), {"bullets": ["b"] * 8}),
+    (dict(DATA, start="2024-13"), {"start": None, "end": None}),
+])
+def test_create_repairs_output_past_a_cap_or_pattern(client, generate, alice, output, repaired):
+    generate.return_value.text = json.dumps(output)
+    res = client.post(PATH, json={"type": "professional", "raw_text": RAW}, headers=auth(alice))
+    assert res.status_code == 201
+    assert res.json()["data"] == dict(output, **repaired)
+
+
+@pytest.mark.parametrize("output", [None, "", "null", "not json", json.dumps(dict(DATA, title=""))])
 def test_create_ai_failure_saves_nothing(client, db, generate, alice, output):
     if output is None:
         generate.side_effect = httpx.ReadTimeout("upstream")
