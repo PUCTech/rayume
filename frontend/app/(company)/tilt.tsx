@@ -5,6 +5,7 @@ import { useRef, type ReactNode } from "react";
 // The pile answers a fine pointer: the letter's shadow swings away from it and the sheets underneath drift, so the
 // stack reads as layers.
 // Touch and reduced motion get the sheet lying still (the CSS vars stay 0).
+// The About page's team cards use it too: --tx/--ty lean each card and move its light (letter.css).
 export function Tilt({ className = "", children }: { className?: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const frame = useRef(0);

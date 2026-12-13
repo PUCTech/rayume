@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { Tilt } from "../tilt";
 
 // Who builds Rayume, from each member's LinkedIn (December 2026), shortened and in English. Logos are LinkedIn's,
 // saved in public/companies/ since its links expire. Update by hand when someone's profile changes.
@@ -71,56 +72,60 @@ export function Team({ serif }: { serif: string }) {
 
       <ul className="relative mt-10 grid grid-cols-1 gap-4 lg:mt-12 lg:grid-cols-3 lg:gap-5">
         {team.map((m) => (
-          <li key={m.github} className="glass glass-dark glass-prism flex flex-col rounded-[28px] p-6 sm:p-7">
-            <div className="flex items-center gap-4">
-              <Image
-                src={`/team/${m.photo}.jpg`}
-                alt=""
-                width={128}
-                height={128}
-                className="size-16 shrink-0 rounded-2xl object-cover ring-1 ring-white/20"
-              />
-              <h3 className={`${serif} text-[26px] leading-[1.05] tracking-[-0.01em]`}>{m.name}</h3>
-            </div>
+          <li key={m.github}>
+            {/* leans toward the pointer, with a light following it across the glass (letter.css) */}
+            <Tilt className="team-card glass glass-dark glass-prism flex h-full flex-col rounded-[28px] p-6 sm:p-7">
+              <span aria-hidden className="team-sheen pointer-events-none absolute inset-0 rounded-[inherit]" />
+              <div className="flex items-center gap-4">
+                <Image
+                  src={`/team/${m.photo}.jpg`}
+                  alt=""
+                  width={128}
+                  height={128}
+                  className="size-16 shrink-0 rounded-2xl object-cover ring-1 ring-white/20"
+                />
+                <h3 className={`${serif} text-[26px] leading-[1.05] tracking-[-0.01em]`}>{m.name}</h3>
+              </div>
 
-            {/* a timeline: the logos are the stops, a hairline joins them */}
-            <ol className="relative mt-8 grid gap-5">
-              <span aria-hidden className="absolute bottom-5 left-[17px] top-5 w-px bg-white/15" />
-              {m.stops.map((s) => (
-                <li key={s.place + s.role} className="relative flex items-center gap-3.5">
-                  <Image
-                    src={`/companies/${s.logo}.jpg`}
-                    alt=""
-                    width={72}
-                    height={72}
-                    className="size-9 shrink-0 rounded-xl object-cover ring-2 ring-ink"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="flex items-baseline justify-between gap-3">
-                      <span className="truncate font-medium">{s.place}</span>
-                      <span className="shrink-0 text-xs tabular-nums text-white/55">{s.years}</span>
-                    </p>
-                    <p className="truncate text-sm text-white/70">{s.role}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
+              {/* a timeline: the logos are the stops, a hairline joins them */}
+              <ol className="relative mt-8 grid gap-5">
+                <span aria-hidden className="absolute bottom-5 left-[17px] top-5 w-px bg-white/15" />
+                {m.stops.map((s) => (
+                  <li key={s.place + s.role} className="relative flex items-center gap-3.5">
+                    <Image
+                      src={`/companies/${s.logo}.jpg`}
+                      alt=""
+                      width={72}
+                      height={72}
+                      className="size-9 shrink-0 rounded-xl object-cover ring-2 ring-ink"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="flex items-baseline justify-between gap-3">
+                        <span className="truncate font-medium">{s.place}</span>
+                        <span className="shrink-0 text-xs tabular-nums text-white/55">{s.years}</span>
+                      </p>
+                      <p className="truncate text-sm text-white/70">{s.role}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
 
-            <div className="mt-auto flex gap-2 pt-8">
-              {(["LinkedIn", "GitHub"] as const).map((k) => (
-                <a
-                  key={k}
-                  href={k === "LinkedIn" ? `https://www.linkedin.com/in/${m.linkedin}/` : `https://github.com/${m.github}`}
-                  className="inline-flex min-h-11 items-center gap-2 rounded-full bg-white/8 px-4 text-sm font-medium text-white/85 ring-1 ring-white/15 transition hover:bg-white/15 hover:text-white focus-visible:outline-white"
-                >
-                  <svg aria-hidden viewBox="0 0 24 24" fill="currentColor" className="size-4">
-                    <path d={icons[k]} />
-                  </svg>
-                  {k}
-                  <span className="sr-only">: {m.name}</span>
-                </a>
-              ))}
-            </div>
+              <div className="mt-auto flex gap-2 pt-8">
+                {(["LinkedIn", "GitHub"] as const).map((k) => (
+                  <a
+                    key={k}
+                    href={k === "LinkedIn" ? `https://www.linkedin.com/in/${m.linkedin}/` : `https://github.com/${m.github}`}
+                    className="inline-flex min-h-11 items-center gap-2 rounded-full bg-white/8 px-4 text-sm font-medium text-white/85 ring-1 ring-white/15 transition hover:bg-white/15 hover:text-white focus-visible:outline-white"
+                  >
+                    <svg aria-hidden viewBox="0 0 24 24" fill="currentColor" className="size-4">
+                      <path d={icons[k]} />
+                    </svg>
+                    {k}
+                    <span className="sr-only">: {m.name}</span>
+                  </a>
+                ))}
+              </div>
+            </Tilt>
           </li>
         ))}
       </ul>

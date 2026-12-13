@@ -59,3 +59,18 @@
 @keyframes letter-stamp { from { transform: scale(1.5) rotate(-8deg); opacity: 0; } }
 @keyframes letter-sweep-line { from { background-size: 0% 1.5px; } }
 @keyframes letter-sweep-fill { from { background-size: 0% 100%; } }
+
+/* the team cards (about/team.tsx): a few degrees of lean toward the pointer (--tx/--ty from tilt.tsx), and a soft
+   light that follows it. Touch and reduced motion leave the vars at 0, so the cards lie flat. */
+.team-card {
+  transform: perspective(1000px) rotateX(calc(var(--ty) * -4deg)) rotateY(calc(var(--tx) * 5deg));
+  transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.team-sheen {
+  background: radial-gradient(260px circle at calc(50% + var(--tx) * 50%) calc(50% + var(--ty) * 50%), rgb(255 255 255 / 0.1), transparent 70%);
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+.team-card:hover .team-sheen {
+  opacity: 1;
+}
