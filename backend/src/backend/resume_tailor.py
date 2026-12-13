@@ -25,7 +25,8 @@ INSTRUCTION = (
     "starting with a verb in the past tense (present tense only when the entry's end is null), keeping only facts "
     "the entry states. Never invent employers, titles, dates, numbers "
     "or skills. When a job_posting is given, choose and word the entries for it, using its keywords where the "
-    "entry supports them. summary: 2 or 3 sentences under 600 characters, from the profile and entries. "
+    "entry supports them. Without a job_posting, include every entry: a general resume never drops a degree or a "
+    "job.summary: 2 or 3 sentences under 600 characters, from the profile and entries. "
     "Write in the language of the master_resume."
 )
 
