@@ -180,6 +180,18 @@ What the compose file guarantees: an init as PID 1 (`init: true`), which reaps t
 
 **Updating:** the worker updates itself (**Update** above). For the dispatcher, `docker compose pull && docker compose up -d` in `backend/deploy` (a `git pull` is needed only when the compose file changes).
 
+### Dev stack
+
+Development renders run on the same VM as production but share nothing with it (2026-12-13). A dispatcher on a laptop used to compile on the production worker, with production's token, and when nobody started it, onboarding's PDF waited 90 s and failed. [`backend/deploy/dev/compose.yaml`](../../../backend/deploy/dev/compose.yaml) runs, from `~/rayume-dev`:
+
+- `rayume-dev-postgres`: the team's shared dev database, on the VM's loopback only (`127.0.0.1:5433`).
+- `rayume-dev-latex-worker` and `rayume-dev-dispatcher`: they *extend* production's two compose files, so the sandbox's limits can't drift apart. The worker has its own token (`latex-worker.env`) and socket (`run/`); the dispatcher reaches it through that socket.
+- `migrate` (profile `tools`): `alembic upgrade head` with main's image.
+
+`~/rayume-dev` holds `.env` (`LATEX_WORKER_SECCOMP_PROFILE`, and `LATEX_WORKER_RUN` pointing at `~/rayume-dev/run`), `dev.env` (the Postgres password, `DATABASE_URL`, the dev `COMPILE_TOKEN` and the dev R2 bucket) and `latex-worker.env`, all `0600`. `update.sh` keeps it current with production's: pull, `up -d`, then migrate, so **the dev database follows main's schema**. A branch with a new migration runs against a local database until it merges.
+
+Not done yet: laptops reach the database through the tunnel as `db-dev.rayume.com` (an ingress rule `tcp://localhost:5433`, its DNS record and an Access policy for the team, then `cloudflared access tcp --hostname db-dev.rayume.com --url localhost:5433` on each laptop); and PDFs go to their own R2 bucket `rayume-renders-dev`, which a laptop's API must also read for `/files/{token}`. Until then `dev.env` sets `RENDER_STORAGE_DIR=/tmp/renders` and the PDFs stay inside the container.
+
 The Fly option stays in the repo: [`latex-worker/fly.toml`](../../../latex-worker/fly.toml) builds the same image for Fly's `gru` region, with one `shared-cpu-2x` machine of 1 GB and `min_machines_running = 1`. There Fly's VM is the isolation and the seccomp profile does not apply, so the jail is the only guard.
 
 ## As built: the server

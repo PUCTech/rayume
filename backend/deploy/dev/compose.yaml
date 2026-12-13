@@ -1,0 +1,60 @@
+# The shared dev stack on openbot-vm, beside production and apart from it: its own Postgres, LaTeX worker and
+# dispatcher, with their own data, socket, token and bucket (render-worker.md, "Dev stack").
+# The worker and the dispatcher extend production's compose files, so the sandbox's limits never drift apart.
+# Run from ~/rayume-dev on the VM, which holds .env, dev.env, latex-worker.env and run/ (all git-ignored):
+#   docker compose -f <clone>/backend/deploy/dev/compose.yaml --project-directory ~/rayume-dev up -d
+#   ... run --rm migrate                          # after a migration lands on main
+
+name: rayume-dev
+
+services:
+  postgres:
+    image: postgres:18
+    container_name: rayume-dev-postgres
+    restart: unless-stopped
+    env_file: dev.env  # POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB
+    # the VM's loopback only: laptops come in through the Cloudflare Tunnel (db-dev.rayume.com), behind Access
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  latex-worker:
+    extends:
+      file: ../../../latex-worker/deploy/compose.yaml
+      service: latex-worker
+    container_name: rayume-dev-latex-worker
+    env_file: !override latex-worker.env  # its own token, not production's
+    volumes: !override
+      - ./run:/run/latex-worker
+
+  dispatcher:
+    extends:
+      file: ../compose.yaml
+      service: dispatcher
+    container_name: rayume-dev-dispatcher
+    env_file: !override dev.env
+    # its socket: .env sets LATEX_WORKER_RUN to this folder's run/, the dev worker's
+    depends_on:
+      postgres:
+        condition: service_healthy
+      latex-worker:
+        condition: service_healthy
+
+  # one-shot: brings the dev database to main's schema
+  migrate:
+    image: ${DISPATCHER_IMAGE:-ghcr.io/puctech/rayume-backend:latest}
+    profiles: [tools]
+    command: ["alembic", "upgrade", "head"]
+    env_file: dev.env
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres:
