@@ -30,6 +30,9 @@ from ..db import get_db
 from ..dependencies import CurrentUser
 from ..models import Log, LogLevel, Template
 
+# slugs seen to exist: templates are only ever added, so a hit skips a database round trip on every keystroke
+known_templates: set[str] = set()
+
 router = APIRouter(prefix="/renders", tags=["Renders"])
 DbSession = Annotated[Session, Depends(get_db)]
 
@@ -118,11 +121,17 @@ def live_preview(body: LivePreviewIn, user: CurrentUser, db: DbSession):
     only, never its transcript."""
     if not (settings.render_worker_url and settings.compile_token):
         raise HTTPException(status_code=503, detail="preview_unavailable")
-    if db.scalar(select(Template.id).where(Template.slug == body.template)) is None:
-        raise HTTPException(status_code=404, detail="template_not_found")
+    if body.template not in known_templates:
+        if db.scalar(select(Template.id).where(Template.slug == body.template)) is None:
+            raise HTTPException(status_code=404, detail="template_not_found")
+        known_templates.add(body.template)
     if settings.rate_limits_enabled and not buckets.take(user.id, settings.live_preview_per_second, settings.live_preview_burst):
         raise HTTPException(status_code=429, detail="rate_limited", headers={"Retry-After": "1"})
 
+    # end the transaction so the connection goes back to the pool for the compile (up to
+    # live_preview_timeout_seconds); only a failure log takes one again
+    session = session_for(user.id, body.template)
+    db.commit()
     try:
         result = compile_pdf(
             url=settings.render_worker_url,
@@ -131,7 +140,7 @@ def live_preview(body: LivePreviewIn, user: CurrentUser, db: DbSession):
             tex=body.tex,
             body=None,
             timeout=settings.live_preview_timeout_seconds,
-            session=session_for(user.id, body.template),
+            session=session,
             client=client(),
         )
     except httpx.TimeoutException:

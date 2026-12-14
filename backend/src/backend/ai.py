@@ -4,6 +4,7 @@ Callers still validate the text with Pydantic and treat everything coming back a
 """
 
 import json
+from functools import cache
 from typing import TypeVar
 
 from google import genai
@@ -18,6 +19,15 @@ M = TypeVar("M", bound=BaseModel)
 GEMINI_RETRY = types.HttpRetryOptions(attempts=4, http_status_codes=[500, 502, 503, 504])
 
 
+@cache
+def gemini(timeout_s: float) -> genai.Client:
+    """A shared client per timeout, so calls reuse its connections instead of a new TLS handshake each."""
+    return genai.Client(
+        api_key=settings.gemini_api_key,
+        http_options=types.HttpOptions(timeout=int(timeout_s * 1000), retry_options=GEMINI_RETRY),
+    )
+
+
 def generate_json(*, system: str, contents: str | list, schema: dict, max_tokens: int, timeout_s: float) -> tuple[str | None, int | None]:
     """The model's JSON text and the tokens used. Errors (APIError, httpx errors) propagate for the route's 502."""
     config = types.GenerateContentConfig(
@@ -26,11 +36,7 @@ def generate_json(*, system: str, contents: str | list, schema: dict, max_tokens
         response_json_schema=schema,
         max_output_tokens=max_tokens,
     )
-    with genai.Client(
-        api_key=settings.gemini_api_key,
-        http_options=types.HttpOptions(timeout=int(timeout_s * 1000), retry_options=GEMINI_RETRY),
-    ) as client:
-        result = client.models.generate_content(model=settings.gemini_model, config=config, contents=contents)
+    result = gemini(timeout_s).models.generate_content(model=settings.gemini_model, config=config, contents=contents)
     tokens = result.usage_metadata.total_token_count if result.usage_metadata else None
     return result.text, tokens
 

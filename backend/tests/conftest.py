@@ -9,3 +9,14 @@ os.environ.setdefault("FILE_URL_SECRET", "test-file-url-secret-" + "y" * 32)
 os.environ["R2_BUCKET"] = ""
 # Same for Resend: tests never send real email
 os.environ["RESEND_API_KEY"] = ""
+
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def fresh_gemini_client():
+    """ai.gemini keeps one client per timeout; each test mocks genai.Client, so it starts without one."""
+    from backend import ai
+    ai.gemini.cache_clear()
+    yield
+    ai.gemini.cache_clear()

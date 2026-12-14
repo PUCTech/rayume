@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 
 import httpx
 from sqlalchemy import func, select, update
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, undefer
 
 from .compile_client import compile_pdf
 from .config import settings
@@ -99,7 +99,7 @@ def process_one(db: Session) -> str:
     if row is None:
         return "idle"
     resume = db.get(Resume, row.resume_id)
-    template = db.get(Template, row.template_id)
+    template = db.get(Template, row.template_id, options=[undefer(Template.tex_source)])
     base = {"kind": row.kind.value, "template": template.slug}
     try:
         builder = BODY_TEMPLATES.get(template.slug)

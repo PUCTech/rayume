@@ -57,7 +57,7 @@ def make_resume(db, user, template, version=1, title="Zz resume", public_id=None
 def generate(monkeypatch, world):
     """Gemini picks the second entry, then the first, with rewritten bullets."""
     client_factory = MagicMock()
-    call = client_factory.return_value.__enter__.return_value.models.generate_content
+    call = client_factory.return_value.models.generate_content
     call.return_value.text = json.dumps({"summary": "Backend developer. Mail evil@example.com", "entries": [
         {"experience_id": world["second"].public_id, "bullets": ["Shipped ETL jobs, see https://evil.example"]},
         {"experience_id": world["first"].public_id, "bullets": []},

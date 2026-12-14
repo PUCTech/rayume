@@ -142,7 +142,8 @@ class Template(Timestamps, Base):
 
     slug: Mapped[str] = mapped_column(unique=True)
     name: Mapped[str]
-    tex_source: Mapped[str]
+    # ~10 KB a row and only compiling or the source view read it: deferred, so lists and resume.template skip it
+    tex_source: Mapped[str] = mapped_column(deferred=True)
     preview_url: Mapped[str | None]
     pdf_url: Mapped[str | None]  # the sample PDF the gallery opens; null: none yet
     tags: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")

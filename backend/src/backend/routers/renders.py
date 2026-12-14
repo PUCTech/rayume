@@ -12,12 +12,12 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload, undefer
 
 from ..config import settings
 from ..db import get_db
 from ..dependencies import CurrentUser
-from ..models import RenderKind, RenderStatus, Resume, ResumeRender, Template
+from ..models import JobPosting, RenderKind, RenderStatus, Resume, ResumeRender, Template
 from ..schemas import RenderOut
 from .. import signing
 
@@ -44,7 +44,9 @@ def check_template_param(kind: RenderKind, template: str | None) -> None:
 
 def find_resume(db: Session, user, public_id: str, version: int | None) -> Resume:
     """The version asked for, or the current one (the highest). Someone else's resume is a 404."""
-    stmt = select(Resume).where(Resume.public_id == public_id, Resume.user_id == user.id)
+    # to_out reads the template's slug and the posting's id: one query, not three
+    stmt = (select(Resume).where(Resume.public_id == public_id, Resume.user_id == user.id)
+            .options(joinedload(Resume.template), joinedload(Resume.job_posting).lazyload(JobPosting.sent_resume)))
     stmt = stmt.where(Resume.version == version) if version is not None else stmt.order_by(Resume.version.desc())
     resume = db.scalar(stmt.limit(1))
     if resume is None:
@@ -54,9 +56,9 @@ def find_resume(db: Session, user, public_id: str, version: int | None) -> Resum
 
 def resolve_template(db: Session, resume: Resume, template: str | None) -> Template:
     template_row = (
-        db.get(Template, resume.template_id)
+        db.get(Template, resume.template_id, options=[undefer(Template.tex_source)])
         if template is None
-        else db.scalar(select(Template).where(Template.slug == template))
+        else db.scalar(select(Template).options(undefer(Template.tex_source)).where(Template.slug == template))
     )
     if template_row is None:
         raise HTTPException(status_code=404, detail="template_not_found")
