@@ -16,6 +16,129 @@ import { sheetSizes } from "../precache";
 import { templates } from "../templates/data";
 import { Activity } from "./charts";
 import { JobDialog, safeUrl, type JobFields } from "./dialog";
+import { copy } from "@/lib/i18n";
+import { useLang } from "../lang";
+
+const text = copy({
+  en: {
+    lanes: { todo: "To tailor", ready: "Ready to send", applied: "Applied" },
+    layouts: { board: "Board", list: "List" },
+    empty: { todo: "Saved jobs without a resume wait here.", ready: "Jobs with a tailored resume wait here to be sent.", applied: "Mark a job as applied and it moves here." },
+    removeAsk: (what: string) => `Remove "${what}"? Resumes tailored to it stay.`,
+    saveJob: "Save a job",
+    appliedOn: "Applied ",
+    savedOn: "Saved ",
+    asksFor: "Asks for",
+    markApplied: "Mark as applied",
+    more: (what: string) => `More for ${what}`,
+    openPosting: "Open posting",
+    changeDetails: "Change details",
+    moveBack: "Move back to saved",
+    edit: "Edit",
+    remove: "Remove",
+    title: "Jobs",
+    search: "Search jobs",
+    none: "Save the jobs you're going for, tailor a resume to each, and keep track of which one went where.",
+    noMatch: "No jobs match",
+    tailorFor: (company: string) => `Tailor a resume for ${company}`,
+    markCompany: (company: string) => `Mark ${company} as applied`,
+    applied: "Applied",
+    noMatchHere: "No matches here",
+    dismiss: "Dismiss",
+    marked: "Marked as applied",
+    undo: "Undo",
+    sent: "Sent",
+    tailored: "Tailored",
+    deleted: "Resume deleted",
+    notRecorded: "No resume recorded",
+    tailor: "Tailor a resume",
+    upToToday: "Pick a day up to today.",
+    fromSaved: (when: string) => `Pick a day from ${when}, when you saved it.`,
+    when: "When did you apply",
+    which: "Which resume did you send",
+    noneOfThese: "None of these",
+    saveDetails: "Save details",
+    saved: "Saved",
+    close: "Close",
+    resumeSent: "Resume sent",
+    tailoredResume: "Tailored resume",
+    openIn: (title: string) => `Open ${title} in the editor`,
+    sentDeleted: "The resume you sent was deleted",
+    noResume: "No resume for this job yet",
+    requirements: "Requirements",
+    description: "Description",
+    loading: "Loading…",
+    notes: "Your notes",
+    saving: "Saving…",
+    savedNote: "Saved",
+    retry: "Couldn't save. Keep typing to retry.",
+    notesPlaceholder: "Who you talked to, the interview day, what to follow up on",
+    since: (n: number) => (n < 1 ? "today" : n === 1 ? "yesterday" : `${n} days ago`),
+    upNext: "Up next",
+    waited: (company: string, ready: boolean, since: string) => `${company}, ${ready ? "tailored" : "saved"} ${since}`,
+    nothing: "Nothing waiting. Save the next job you want and it shows up here.",
+    view: "View",
+  },
+  "pt-BR": {
+    lanes: { todo: "Para adaptar", ready: "Pronto para enviar", applied: "Candidatura enviada" },
+    layouts: { board: "Quadro", list: "Lista" },
+    empty: { todo: "As vagas salvas sem currículo esperam aqui.", ready: "As vagas com um currículo adaptado esperam aqui para serem enviadas.", applied: "Registre a candidatura de uma vaga e ela vem para cá." },
+    removeAsk: (what: string) => `Remover "${what}"? Os currículos adaptados a ela continuam.`,
+    saveJob: "Salvar uma vaga",
+    appliedOn: "Candidatura em ",
+    savedOn: "Salva em ",
+    asksFor: "Pede",
+    markApplied: "Registrar candidatura",
+    more: (what: string) => `Mais opções para ${what}`,
+    openPosting: "Abrir a vaga",
+    changeDetails: "Mudar detalhes",
+    moveBack: "Voltar para salvas",
+    edit: "Editar",
+    remove: "Remover",
+    title: "Vagas",
+    search: "Buscar vagas",
+    none: "Salve as vagas que você quer, adapte um currículo para cada uma e acompanhe qual foi para onde.",
+    noMatch: "Nenhuma vaga encontrada para",
+    tailorFor: (company: string) => `Adaptar um currículo: ${company}`,
+    markCompany: (company: string) => `Registrar candidatura: ${company}`,
+    applied: "Candidatura enviada",
+    noMatchHere: "Nada encontrado aqui",
+    dismiss: "Fechar",
+    marked: "Candidatura registrada",
+    undo: "Desfazer",
+    sent: "Enviado",
+    tailored: "Adaptado",
+    deleted: "Currículo apagado",
+    notRecorded: "Nenhum currículo registrado",
+    tailor: "Adaptar um currículo",
+    upToToday: "Escolha um dia até hoje.",
+    fromSaved: (when: string) => `Escolha um dia a partir de ${when}, quando você salvou a vaga.`,
+    when: "Quando você se candidatou",
+    which: "Qual currículo você enviou",
+    noneOfThese: "Nenhum destes",
+    saveDetails: "Salvar detalhes",
+    saved: "Salva em",
+    close: "Fechar",
+    resumeSent: "Currículo enviado",
+    tailoredResume: "Currículo adaptado",
+    openIn: (title: string) => `Abrir ${title} no editor`,
+    sentDeleted: "O currículo que você enviou foi apagado",
+    noResume: "Nenhum currículo para esta vaga ainda",
+    requirements: "Requisitos",
+    description: "Descrição",
+    loading: "Carregando…",
+    notes: "Suas anotações",
+    saving: "Salvando…",
+    savedNote: "Salvo",
+    retry: "Não deu para salvar. Continue digitando para tentar de novo.",
+    notesPlaceholder: "Com quem você falou, o dia da entrevista, o que acompanhar",
+    since: (n: number) => (n < 1 ? "hoje" : n === 1 ? "ontem" : `há ${n} dias`),
+    upNext: "A seguir",
+    waited: (company: string, ready: boolean, since: string) => `${company}, ${ready ? "adaptada" : "salva"} ${since}`,
+    nothing: "Nada esperando. Salve a próxima vaga que você quer e ela aparece aqui.",
+    view: "Visualização",
+  },
+});
 
 // a day as YYYY-MM-DD in the person's own time zone, n days from today
 const fromToday = (n = 0) => {
@@ -24,21 +147,16 @@ const fromToday = (n = 0) => {
   return d.toLocaleDateString("en-CA");
 };
 // the hunt's three stages, left to right: a job moves along as you tailor a resume to it and then send it
-const lanes = { todo: "To tailor", ready: "Ready to send", applied: "Applied" } as const;
-type Lane = keyof typeof lanes;
+const lanes = ["todo", "ready", "applied"] as const;
+type Lane = (typeof lanes)[number];
 // each stage's pill: words always, the colour only backs them up (ink to start, accent while ready, success once sent)
 const stage: Record<Lane, string> = {
   todo: "bg-ink/[0.07] text-ink/75",
   ready: "bg-accent/[0.12] text-accent-text",
   applied: "bg-success/15 text-success-text",
 };
-const layouts = { board: "Board", list: "List" } as const;
-type Layout = keyof typeof layouts;
-const empty: Record<Lane, string> = {
-  todo: "Saved jobs without a resume wait here.",
-  ready: "Jobs with a tailored resume wait here to be sent.",
-  applied: "Mark a job as applied and it moves here.",
-};
+const layouts = ["board", "list"] as const;
+type Layout = (typeof layouts)[number];
 const templateName = (slug: string) => templates.find((t) => t.file === slug)?.name ?? slug;
 // most recently edited first, the master last: a tailored resume is the likelier one to have been sent
 const byEdited = (a: Saved, b: Saved) => Number(a.id === master.id) - Number(b.id === master.id) || b.updated.localeCompare(a.updated);
@@ -56,6 +174,7 @@ const byEdited = (a: Saved, b: Saved) => Number(a.id === master.id) - Number(b.i
 export function Jobs() {
   const loaded = useJobs();
   const failed = useJobsError();
+  const t = text[useLang()];
   const jobs = loaded ?? [];
   // the resumes a job can be sent with: the master isn't one the API keeps
   const all = useResumes() ?? [];
@@ -94,8 +213,8 @@ export function Jobs() {
   // the undo line goes after a few seconds
   useEffect(() => {
     if (!undo) return;
-    const t = setTimeout(() => setUndo(null), 6000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setUndo(null), 6000);
+    return () => clearTimeout(timer);
   }, [undo]);
 
   // the URL with a job open over it, or without
@@ -179,13 +298,13 @@ export function Jobs() {
 
   const remove = (j: Posting) => {
     setMenu(null);
-    if (!confirm(`Remove "${j.company}, ${j.title}"? Resumes tailored to it stay.`)) return;
+    if (!confirm(t.removeAsk(`${j.company}, ${j.title}`))) return;
     deleteJob(j.id).catch(oops);
   };
   const saveButton = (label: string) => (
     <button type="button" onClick={(e) => open(undefined, e.currentTarget)} className={`${primary} shrink-0 pointer-coarse:py-3`}>
       <Plus aria-hidden weight="bold" className="size-4" />
-      <span className={label === "bar" ? "max-sm:sr-only" : ""}>Save a job</span>
+      <span className={label === "bar" ? "max-sm:sr-only" : ""}>{t.saveJob}</span>
     </button>
   );
 
@@ -229,12 +348,12 @@ export function Jobs() {
           <p className="shrink-0 pt-0.5 text-[12px] text-ink/50">
             {j.applied ? (
               <>
-                <span className="sr-only">Applied </span>
+                <span className="sr-only">{t.appliedOn}</span>
                 <time dateTime={j.applied}>{day(j.applied)}</time>
               </>
             ) : (
               <>
-                <span className="sr-only">Saved </span>
+                <span className="sr-only">{t.savedOn}</span>
                 <time dateTime={j.saved}>{day(j.saved)}</time>
               </>
             )}
@@ -242,7 +361,7 @@ export function Jobs() {
         </div>
 
         {j.keywords.length > 0 && (
-          <ul aria-label="Asks for" className="mt-3 flex flex-wrap gap-1.5">
+          <ul aria-label={t.asksFor} className="mt-3 flex flex-wrap gap-1.5">
             {j.keywords.slice(0, 3).map((k) => (
               <li key={k} className="rounded-full bg-mist px-2.5 py-0.5 text-[12px] text-ink/70">
                 {k}
@@ -257,25 +376,25 @@ export function Jobs() {
           </div>
           {lane === "ready" && (
             <button type="button" onClick={() => send(j)} className="rounded-full bg-ink px-3.5 py-1.5 text-[13px] font-medium text-on-ink transition hover:bg-ink/85 pointer-coarse:py-3">
-              Mark as applied
+              {t.markApplied}
             </button>
           )}
           <div data-menu className="relative">
-            <More label={`More for ${j.company}, ${j.title}`} open={menu === j.id} onClick={() => setMenu(menu === j.id ? null : j.id)} />
+            <More label={t.more(`${j.company}, ${j.title}`)} open={menu === j.id} onClick={() => setMenu(menu === j.id ? null : j.id)} />
             {menu === j.id && (
               <div className={menuPanel}>
                 {url && (
                   <a href={url} target="_blank" rel="noreferrer noopener" onClick={() => setMenu(null)} className={item}>
-                    Open posting
+                    {t.openPosting}
                   </a>
                 )}
                 {j.applied ? (
                   <>
                     <button type="button" onClick={() => setMenu(`details:${j.id}`)} className={item}>
-                      Change details
+                      {t.changeDetails}
                     </button>
                     <button type="button" onClick={() => unapply(j)} className={item}>
-                      Move back to saved
+                      {t.moveBack}
                     </button>
                   </>
                 ) : (
@@ -283,16 +402,16 @@ export function Jobs() {
                     {/* applied without tailoring here first: still possible, from the menu */}
                     {lane === "todo" && (
                       <button type="button" onClick={() => send(j)} className={item}>
-                        Mark as applied
+                        {t.markApplied}
                       </button>
                     )}
                     <button type="button" onClick={(e) => open(j, e.currentTarget)} className={item}>
-                      Edit
+                      {t.edit}
                     </button>
                   </>
                 )}
                 <button type="button" onClick={() => remove(j)} className={`${item} text-error-text hover:text-error-text`}>
-                  Remove
+                  {t.remove}
                 </button>
               </div>
             )}
@@ -305,7 +424,7 @@ export function Jobs() {
 
   return (
     <>
-      <PageHeader title="Jobs" label="Search jobs" query={query} onQuery={setQuery}>
+      <PageHeader title={t.title} label={t.search} query={query} onQuery={setQuery}>
         {saveButton("bar")}
       </PageHeader>
 
@@ -328,19 +447,19 @@ export function Jobs() {
           )
         ) : jobs.length === 0 ? (
           <div className="rounded-[28px] bg-mist px-6 py-16 text-center">
-            <p className="mx-auto max-w-md text-ink/70">Save the jobs you&apos;re going for, tailor a resume to each, and keep track of which one went where.</p>
+            <p className="mx-auto max-w-md text-ink/70">{t.none}</p>
             <div className="mt-5 flex justify-center">{saveButton("empty")}</div>
           </div>
         ) : q && !shown.length ? (
           <p className="mt-8 text-sm text-ink/55">
-            No jobs match <q>{query.trim()}</q>
+            {t.noMatch} <q>{query.trim()}</q>
           </p>
         ) : layout === "list" ? (
           <>
             <LayoutToggle layout={layout} onChange={setLayout} />
             <ul className="mt-4 divide-y divide-ink/10 overflow-hidden rounded-[22px] bg-surface ring-1 ring-ink/10">
               {[...shown]
-                .sort((a, b) => (["todo", "ready", "applied"] as Lane[]).indexOf(laneOf(a)) - (["todo", "ready", "applied"] as Lane[]).indexOf(laneOf(b)) || b.saved.localeCompare(a.saved))
+                .sort((a, b) => lanes.indexOf(laneOf(a)) - lanes.indexOf(laneOf(b)) || b.saved.localeCompare(a.saved))
                 .map((j, i) => {
                   const lane = laneOf(j);
                   return (
@@ -361,24 +480,24 @@ export function Jobs() {
                         </button>
                         <p className="truncate text-[13px] text-ink/60">
                           {j.company}
-                          <span className="sm:hidden"> · {lanes[lane]}</span>
+                          <span className="sm:hidden"> · {t.lanes[lane]}</span>
                         </p>
                       </div>
-                      <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[12px] max-sm:hidden ${stage[lane]}`}>{lanes[lane]}</span>
+                      <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[12px] max-sm:hidden ${stage[lane]}`}>{t.lanes[lane]}</span>
                       <time dateTime={j.applied ?? j.saved} className="w-14 shrink-0 text-right text-[12px] text-ink/50 max-md:hidden">
                         {day(j.applied ?? j.saved)}
                       </time>
                       <div className="relative z-10 shrink-0">
                         {lane === "todo" ? (
-                          <button type="button" onClick={() => tailor(j)} aria-label={`Tailor a resume for ${j.company}`} className="grid size-9 place-items-center rounded-full text-accent-text transition hover:bg-accent/10 pointer-coarse:size-11">
+                          <button type="button" onClick={() => tailor(j)} aria-label={t.tailorFor(j.company)} className="grid size-9 place-items-center rounded-full text-accent-text transition hover:bg-accent/10 pointer-coarse:size-11">
                             <Sparkle aria-hidden weight="fill" className="size-4" />
                           </button>
                         ) : lane === "ready" ? (
-                          <button type="button" onClick={() => send(j)} aria-label={`Mark ${j.company} as applied`} className="grid size-9 place-items-center rounded-full text-ink/70 transition hover:bg-ink/5 pointer-coarse:size-11">
+                          <button type="button" onClick={() => send(j)} aria-label={t.markCompany(j.company)} className="grid size-9 place-items-center rounded-full text-ink/70 transition hover:bg-ink/5 pointer-coarse:size-11">
                             <CheckCircle aria-hidden className="size-5" />
                           </button>
                         ) : (
-                          <CheckCircle aria-label="Applied" weight="fill" className="m-2 size-5 text-success" />
+                          <CheckCircle aria-label={t.applied} weight="fill" className="m-2 size-5 text-success" />
                         )}
                       </div>
                     </li>
@@ -391,7 +510,7 @@ export function Jobs() {
           <LayoutToggle layout={layout} onChange={setLayout} />
           {/* empty lanes shrink to their note from lg, so the full ones take the width and their cards wrap */}
           <div className="mt-8 flex flex-col gap-10 lg:flex-row lg:items-start lg:gap-6">
-            {(Object.keys(lanes) as Lane[]).map((lane) => {
+            {lanes.map((lane) => {
               const here = shown.filter((j) => laneOf(j) === lane);
               return (
                 <section
@@ -414,7 +533,7 @@ export function Jobs() {
                 >
                   {/* the lane's name on a rule; the accent dot marks where the next step is */}
                   <h2 id={`lane-${lane}`} className="flex items-center gap-2 border-b border-ink/15 pb-2.5 text-sm font-medium">
-                    <span className={`rounded-full px-2.5 py-0.5 text-[13px] ${stage[lane]}`}>{lanes[lane]}</span>
+                    <span className={`rounded-full px-2.5 py-0.5 text-[13px] ${stage[lane]}`}>{t.lanes[lane]}</span>
                     <span className="text-[13px] font-normal tabular-nums text-ink/50">{here.length}</span>
                   </h2>
                   {here.length ? (
@@ -422,7 +541,7 @@ export function Jobs() {
                       {here.map((j) => card(j, lane))}
                     </ul>
                   ) : (
-                    <p className="mt-3 rounded-[22px] border border-dashed border-ink/15 px-4 py-5 text-[13px] text-ink/50">{q ? "No matches here" : empty[lane]}</p>
+                    <p className="mt-3 rounded-[22px] border border-dashed border-ink/15 px-4 py-5 text-[13px] text-ink/50">{q ? t.noMatchHere : t.empty[lane]}</p>
                   )}
                 </section>
               );
@@ -457,13 +576,13 @@ export function Jobs() {
           <p className="pointer-events-auto flex items-center gap-3 rounded-full bg-surface py-1.5 pl-4 pr-1.5 text-sm text-error-text shadow-[0_12px_32px_-12px_rgb(22_27_34/0.35)] ring-1 ring-ink/10">
             {note}
             <button type="button" onClick={() => setNote("")} className="rounded-full px-3 py-1 font-medium text-ink/70 transition hover:bg-ink/5 pointer-coarse:py-2.5">
-              Dismiss
+              {t.dismiss}
             </button>
           </p>
         )}
         {undo && (
           <p className="pointer-events-auto flex items-center gap-3 rounded-full bg-surface py-1.5 pl-4 pr-1.5 text-sm text-ink/70 shadow-[0_12px_32px_-12px_rgb(22_27_34/0.35)] ring-1 ring-ink/10 transition duration-200 starting:translate-y-1 starting:opacity-0">
-            Marked as applied
+            {t.marked}
             <button
               type="button"
               onClick={() => {
@@ -472,7 +591,7 @@ export function Jobs() {
               }}
               className="rounded-full px-3 py-1 font-medium text-accent-text transition hover:bg-ink/5 pointer-coarse:py-2.5"
             >
-              Undo
+              {t.undo}
             </button>
           </p>
         )}
@@ -488,18 +607,19 @@ const tailored = (list: Saved[], j: Posting) => list.filter((r) => r.job === j.i
 // a sent one since deleted says so; an applied job sent with none of these says no resume was recorded; a saved job with none
 // gets a way to tailor one.
 function ResumeNote({ j, list, onTailor }: { j: Posting; list: Saved[]; onTailor: () => void }) {
+  const t = text[useLang()];
   const r = j.applied ? list.find((x) => x.id === j.sent) : tailored(list, j)[0];
   if (r)
     return (
       <Link href={`/resumes/${r.id}`} onPointerEnter={() => prefetchResume(r.id)} onFocus={() => prefetchResume(r.id)} title={r.title} className="relative z-10 min-w-0 text-[13px] leading-snug text-ink/55 transition hover:text-ink">
-        {j.applied ? "Sent" : "Tailored"}
+        {j.applied ? t.sent : t.tailored}
         <span className="block truncate text-ink/80 hover:underline">{r.title}</span>
       </Link>
     );
-  if (j.applied) return <span className="text-[13px] text-ink/55">{j.sent ? "Resume deleted" : "No resume recorded"}</span>;
+  if (j.applied) return <span className="text-[13px] text-ink/55">{j.sent ? t.deleted : t.notRecorded}</span>;
   return (
     <button type="button" onClick={onTailor} className="relative z-10 -mx-1 rounded-full px-1 py-1 text-[13px] font-medium text-accent-text transition hover:underline pointer-coarse:py-3">
-      Tailor a resume
+      {t.tailor}
     </button>
   );
 }
@@ -507,6 +627,7 @@ function ResumeNote({ j, list, onTailor }: { j: Posting; list: Saved[]; onTailor
 // Marking a job as applied, or correcting it: the day (today unless said otherwise, never in the future or
 // before it was saved) and the resume that was sent. A popover on the row; Escape or a click outside closes it.
 function Apply({ j, list, preset, onDone, inline }: { j: Posting; list: Saved[]; preset: string; onDone: (day: string, resume: string) => void; inline?: boolean }) {
+  const t = text[useLang()];
   const max = fromToday();
   const min = localDay(j.saved) < max ? localDay(j.saved) : max;
   const [when, setWhen] = useState(j.applied ?? max);
@@ -517,14 +638,14 @@ function Apply({ j, list, preset, onDone, inline }: { j: Posting; list: Saved[];
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
-        if (!when || when > max) setError("Pick a day up to today.");
-        else if (when < min) setError(`Pick a day from ${day(min)}, when you saved it.`);
+        if (!when || when > max) setError(t.upToToday);
+        else if (when < min) setError(t.fromSaved(day(min)));
         else onDone(when, resume);
       }}
       className={`grid gap-3 rounded-2xl bg-surface p-4 text-left ring-1 ring-ink/10 ${inline ? "sm:grid-cols-2 sm:items-start" : "absolute right-0 top-full z-30 mt-2 w-[min(20rem,calc(100vw-3rem))] shadow-[0_16px_40px_-14px_rgb(22_27_34/0.4)] transition duration-200 ease-out starting:-translate-y-1 starting:opacity-0"}`}
     >
       <label className="block text-sm font-medium">
-        When did you apply
+        {t.when}
         <input
           type="date"
           autoFocus
@@ -541,9 +662,9 @@ function Apply({ j, list, preset, onDone, inline }: { j: Posting; list: Saved[];
         {error && <span role="alert" className="mt-1.5 block text-xs font-medium text-error-text">{error}</span>}
       </label>
       <label className="block text-sm font-medium">
-        Which resume did you send
+        {t.which}
         <select value={resume} onChange={(e) => setResume(e.target.value)} className="mt-1.5 block w-full rounded-full bg-surface px-3 py-2 text-base font-normal ring-1 ring-ink/10 outline-none focus:ring-2 focus:ring-accent-text sm:text-sm">
-          <option value="">None of these</option>
+          <option value="">{t.noneOfThese}</option>
           {[...list].sort(byEdited).map((r) => (
             <option key={r.id} value={r.id}>
               {r.title}
@@ -552,7 +673,7 @@ function Apply({ j, list, preset, onDone, inline }: { j: Posting; list: Saved[];
         </select>
       </label>
       <button type="submit" className={`rounded-full bg-ink px-4 py-2 text-sm font-medium text-on-ink transition hover:bg-ink/85 pointer-coarse:py-3 ${inline ? "sm:col-span-2 sm:justify-self-start" : ""}`}>
-        {j.applied ? "Save details" : "Mark as applied"}
+        {j.applied ? t.saveDetails : t.markApplied}
       </button>
     </form>
   );
@@ -568,6 +689,7 @@ function Apply({ j, list, preset, onDone, inline }: { j: Posting; list: Saved[];
 // own page: there are no preview renders yet.
 function JobView({ open, j, list, sendable, onClose, onTailor, onApply, onUnapply, onEdit }: { open: boolean; j: Posting; list: Saved[]; sendable: Saved[]; onClose: () => void; onTailor: () => void; onApply: (day: string, resume: string) => void; onUnapply: () => void; onEdit: () => void }) {
   const [applying, setApplying] = useState(false);
+  const t = text[useLang()];
   const url = safeUrl(j.url);
   const r = j.applied ? list.find((x) => x.id === j.sent) : tailored(list, j)[0];
   const preset = list.find((x) => x.id === j.sent)?.id ?? (tailored(list, j)[0] ?? sendable[0])?.id ?? "";
@@ -588,18 +710,19 @@ function JobView({ open, j, list, sendable, onClose, onTailor, onApply, onUnappl
               <Dialog.Title className={`${serif} break-words text-[1.75rem] leading-tight tracking-[-0.02em]`}>{j.title}</Dialog.Title>
               <p className="mt-0.5 break-words text-[15px] text-ink/65">{j.company}</p>
               <p className="mt-2 text-[13px] text-ink/60">
-                Saved <time dateTime={j.saved}>{day(j.saved)}</time>
+                {t.saved} <time dateTime={j.saved}>{day(j.saved)}</time>
                 {j.applied && (
                   <>
                     <span className="sr-only">,</span>
                     <span className="ml-4">
-                      Applied <time dateTime={j.applied}>{day(j.applied)}</time>
+                      {t.appliedOn}
+                      <time dateTime={j.applied}>{day(j.applied)}</time>
                     </span>
                   </>
                 )}
               </p>
             </div>
-            <Dialog.Close aria-label="Close" className="-mr-2 -mt-1 grid size-10 shrink-0 place-items-center rounded-full text-ink/55 transition hover:bg-ink/5 hover:text-ink max-lg:hidden">
+            <Dialog.Close aria-label={t.close} className="-mr-2 -mt-1 grid size-10 shrink-0 place-items-center rounded-full text-ink/55 transition hover:bg-ink/5 hover:text-ink max-lg:hidden">
               <X aria-hidden className="size-5" />
             </Dialog.Close>
           </div>
@@ -613,7 +736,7 @@ function JobView({ open, j, list, sendable, onClose, onTailor, onApply, onUnappl
               {r ? (
                 <>
                   <p className="mx-auto mb-3 max-w-[816px] text-[13px] text-ink/60">
-                    {j.applied ? "Resume sent" : "Tailored resume"}
+                    {j.applied ? t.resumeSent : t.tailoredResume}
                     <span className="block truncate text-[15px] font-medium text-ink" title={r.title}>
                       {r.title}
                     </span>
@@ -623,7 +746,7 @@ function JobView({ open, j, list, sendable, onClose, onTailor, onApply, onUnappl
                     href={`/resumes/${r.id}`}
                     onPointerEnter={() => prefetchResume(r.id)}
                     onFocus={() => prefetchResume(r.id)}
-                    aria-label={`Open ${r.title} in the editor`}
+                    aria-label={t.openIn(r.title)}
                     className={`${sheet} overflow-hidden rounded-sm bg-white shadow-[0_1px_2px_rgb(22_27_34/0.08),0_12px_32px_-16px_rgb(22_27_34/0.3)] ring-1 ring-ink/10 transition duration-300 hover:-translate-y-1 hover:shadow-[0_2px_4px_rgb(22_27_34/0.08),0_24px_48px_-20px_rgb(22_27_34/0.4)] motion-reduce:hover:translate-y-0`}
                   >
                     <Image src={`/resumes/${r.template}.png`} alt="" fill sizes={sheetSizes.job} className="object-cover object-top" />
@@ -631,10 +754,10 @@ function JobView({ open, j, list, sendable, onClose, onTailor, onApply, onUnappl
                 </>
               ) : (
                 <div className={`${sheet} grid place-content-center justify-items-center gap-2 rounded-sm bg-paper/70 p-6 text-center ring-1 ring-ink/15`}>
-                  <p className="text-sm text-ink/60">{j.applied ? "The resume you sent was deleted" : "No resume for this job yet"}</p>
+                  <p className="text-sm text-ink/60">{j.applied ? t.sentDeleted : t.noResume}</p>
                   {!j.applied && (
                     <button type="button" onClick={onTailor} className="rounded-full px-2 py-1 text-sm font-medium text-accent-text transition hover:underline pointer-coarse:py-3">
-                      Tailor a resume
+                      {t.tailor}
                     </button>
                   )}
                 </div>
@@ -661,29 +784,29 @@ function JobView({ open, j, list, sendable, onClose, onTailor, onApply, onUnappl
               {j.applied ? (
                 <>
                   <button type="button" aria-expanded={applying} onClick={() => setApplying((a) => !a)} className={button}>
-                    Change details
+                    {t.changeDetails}
                   </button>
                   <button type="button" onClick={onUnapply} className={button}>
-                    Move back to saved
+                    {t.moveBack}
                   </button>
                 </>
               ) : (
                 <>
                   <button type="button" onClick={() => onApply(fromToday(), tailored(list, j)[0]?.id ?? "")} className={`${primary} pointer-coarse:py-3`}>
-                    Mark as applied
+                    {t.markApplied}
                   </button>
                   <button type="button" onClick={onEdit} className={button}>
-                    Edit
+                    {t.edit}
                   </button>
                 </>
               )}
               {url && (
                 <a href={url} target="_blank" rel="noreferrer noopener" className={button}>
-                  Open posting
+                  {t.openPosting}
                 </a>
               )}
               {/* on a phone the sheet closes from down here, where the thumb is */}
-              <Dialog.Close className={`${button} ml-auto lg:hidden`}>Close</Dialog.Close>
+              <Dialog.Close className={`${button} ml-auto lg:hidden`}>{t.close}</Dialog.Close>
             </div>
           </div>
         </Dialog.Popup>
@@ -695,12 +818,13 @@ function JobView({ open, j, list, sendable, onClose, onTailor, onApply, onUnappl
 // What a job asks: the requirements Rayume took from it (none for a job saved by hand: they come from the API's
 // AI) and the description as plain text.
 function JobDetails({ j }: { j: Posting }) {
+  const t = text[useLang()];
   const heading = "text-sm font-medium text-ink/60";
   return (
     <>
       {j.keywords.length > 0 && (
         <section className="mb-6">
-          <h3 className={heading}>Requirements</h3>
+          <h3 className={heading}>{t.requirements}</h3>
           <ul className="mt-2 flex flex-wrap gap-1.5">
             {j.keywords.map((k) => (
               <li key={k} className="rounded-full bg-mist px-2.5 py-1 text-[13px] text-ink/80">
@@ -713,8 +837,8 @@ function JobDetails({ j }: { j: Posting }) {
       {/* the notes come with the full job: once its description is here, they are too */}
       {j.description ? <Notes key={j.id} j={j} /> : null}
       <section>
-        <h3 className={heading}>Description</h3>
-        <p className="mt-2 whitespace-pre-wrap break-words text-[15px] leading-relaxed">{j.description || <span className="text-ink/50">Loading…</span>}</p>
+        <h3 className={heading}>{t.description}</h3>
+        <p className="mt-2 whitespace-pre-wrap break-words text-[15px] leading-relaxed">{j.description || <span className="text-ink/50">{t.loading}</span>}</p>
       </section>
     </>
   );
@@ -723,6 +847,7 @@ function JobDetails({ j }: { j: Posting }) {
 // Your notes on a job (who you talked to, the interview day), saved as you type: a moment after you stop, and when
 // you leave the field. Never sent to the AI.
 function Notes({ j }: { j: Posting }) {
+  const t = text[useLang()];
   const [v, setV] = useState(j.notes ?? "");
   const [state, setState] = useState<"" | "saving" | "saved" | "failed">("");
   const saved = useRef(j.notes ?? "");
@@ -741,10 +866,10 @@ function Notes({ j }: { j: Posting }) {
     <section className="mb-6">
       <div className="flex items-baseline justify-between gap-3">
         <label htmlFor={`notes-${j.id}`} className="text-sm font-medium text-ink/60">
-          Your notes
+          {t.notes}
         </label>
         <span role="status" className={`text-xs transition-opacity duration-300 ${state === "failed" ? "text-error-text" : "text-ink/45"} ${state ? "opacity-100" : "opacity-0"}`}>
-          {state === "saving" ? "Saving…" : state === "saved" ? "Saved" : state === "failed" ? "Couldn't save. Keep typing to retry." : ""}
+          {state === "saving" ? t.saving : state === "saved" ? t.savedNote : state === "failed" ? t.retry : ""}
         </span>
       </div>
       <textarea
@@ -752,7 +877,7 @@ function Notes({ j }: { j: Posting }) {
         value={v}
         maxLength={5000}
         rows={3}
-        placeholder="Who you talked to, the interview day, what to follow up on"
+        placeholder={t.notesPlaceholder}
         onChange={(e) => {
           setV(e.target.value);
           setState("");
@@ -771,6 +896,7 @@ function Notes({ j }: { j: Posting }) {
 // done: jobs with a resume ready to send first (oldest first), then saved ones with none. Three at most, each
 // with its step as one click. Nothing waiting says so.
 function UpNext({ jobs, list, laneOf, onView, onSend, onTailor }: { jobs: Posting[]; list: Saved[]; laneOf: (j: Posting) => Lane; onView: (j: Posting) => void; onSend: (j: Posting) => void; onTailor: (j: Posting) => void }) {
+  const t = text[useLang()];
   const waiting = jobs
     .filter((j) => !j.applied)
     .sort((a, b) => Number(laneOf(a) === "todo") - Number(laneOf(b) === "todo") || a.saved.localeCompare(b.saved))
@@ -778,12 +904,12 @@ function UpNext({ jobs, list, laneOf, onView, onSend, onTailor }: { jobs: Postin
   const since = (d: string) => {
     // whole days between the two local dates, so "yesterday" turns over at midnight, not 24 hours later
     const n = Math.round((Date.parse(fromToday()) - Date.parse(localDay(d))) / 864e5);
-    return n < 1 ? "today" : n === 1 ? "yesterday" : `${n} days ago`;
+    return t.since(n);
   };
   return (
     <section aria-labelledby="up-next" className="min-w-0 lg:only:w-full lg:only:max-w-3xl lg:not-only:ml-auto lg:not-only:w-[26rem]">
       <h2 id="up-next" className="text-sm text-ink/60">
-        Up next
+        {t.upNext}
       </h2>
       {waiting.length ? (
         <ul className="mt-2 divide-y divide-ink/10">
@@ -797,16 +923,16 @@ function UpNext({ jobs, list, laneOf, onView, onSend, onTailor }: { jobs: Postin
                     {j.title}
                   </span>
                   <span className="block truncate text-[12px] text-ink/55">
-                    {j.company}, {ready ? "tailored" : "saved"} {since(ready ? (tailored(list, j)[0]?.updated ?? j.saved) : j.saved)}
+                    {t.waited(j.company, ready, since(ready ? (tailored(list, j)[0]?.updated ?? j.saved) : j.saved))}
                   </span>
                 </button>
                 {ready ? (
                   <button type="button" onClick={() => onSend(j)} className="shrink-0 rounded-full bg-ink px-3.5 py-1.5 text-[13px] font-medium text-on-ink transition hover:bg-ink/85 pointer-coarse:py-3">
-                    Mark as applied
+                    {t.markApplied}
                   </button>
                 ) : (
                   <button type="button" onClick={() => onTailor(j)} className="shrink-0 rounded-full px-3 py-1.5 text-[13px] font-medium text-accent-text ring-1 ring-ink/10 transition hover:ring-ink/25 pointer-coarse:py-3">
-                    Tailor a resume
+                    {t.tailor}
                   </button>
                 )}
               </li>
@@ -814,7 +940,7 @@ function UpNext({ jobs, list, laneOf, onView, onSend, onTailor }: { jobs: Postin
           })}
         </ul>
       ) : (
-        <p className="mt-2 text-[14px] text-ink/65">Nothing waiting. Save the next job you want and it shows up here.</p>
+        <p className="mt-2 text-[14px] text-ink/65">{t.nothing}</p>
       )}
     </section>
   );
@@ -822,9 +948,10 @@ function UpNext({ jobs, list, laneOf, onView, onSend, onTailor }: { jobs: Postin
 
 // Board (lanes you can drag between) or List (one dense row per job, by stage), like a tracker's views
 function LayoutToggle({ layout, onChange }: { layout: Layout; onChange: (l: Layout) => void }) {
+  const t = text[useLang()];
   return (
-    <div role="group" aria-label="View" className="mt-8 flex w-fit rounded-full bg-ink/5 p-1">
-      {(Object.keys(layouts) as Layout[]).map((k) => {
+    <div role="group" aria-label={t.view} className="mt-8 flex w-fit rounded-full bg-ink/5 p-1">
+      {layouts.map((k) => {
         const Icon = k === "board" ? SquaresFour : Rows;
         return (
           <button
@@ -835,7 +962,7 @@ function LayoutToggle({ layout, onChange }: { layout: Layout; onChange: (l: Layo
             className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm transition duration-200 pointer-coarse:py-2.5 ${layout === k ? "bg-surface font-medium text-ink shadow-sm" : "text-ink/60 hover:text-ink"}`}
           >
             <Icon aria-hidden weight={layout === k ? "fill" : "regular"} className="size-4" />
-            {layouts[k]}
+            {t.layouts[k]}
           </button>
         );
       })}

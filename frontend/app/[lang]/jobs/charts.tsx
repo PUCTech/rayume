@@ -4,19 +4,42 @@ import { useState } from "react";
 import type { Posting } from "../app/data";
 import type { Saved } from "../resumes/data";
 import { day, localDay, serif } from "../resumes/shared";
+import { copy, intl } from "@/lib/i18n";
+import { useLang } from "../lang";
+
+const text = copy({
+  en: {
+    day: (t: { saved: number; applied: number; tailored: number }) =>
+      [t.saved && `${t.saved} saved`, t.applied && `${t.applied} applied`, t.tailored && `${t.tailored} ${t.tailored === 1 ? "resume" : "resumes"} tailored`].filter(Boolean).join(", "),
+    nothing: "nothing",
+    last: "Last three months",
+    sent: (n: number) => `${n === 1 ? "application" : "applications"} sent`,
+    week: (n: number) => (n ? `${n} this week` : "None yet this week"),
+    tailored: (n: number) => `, ${n} ${n === 1 ? "resume" : "resumes"} tailored`,
+    summary: (n: number, week: number) => `${n} ${n === 1 ? "application" : "applications"} sent in the last three months, ${week} this week`,
+    legend: "A square a day, darker for more done. Under each week, applications sent.",
+  },
+  "pt-BR": {
+    day: (t: { saved: number; applied: number; tailored: number }) =>
+      [t.saved && `${t.saved} ${t.saved === 1 ? "salva" : "salvas"}`, t.applied && `${t.applied} ${t.applied === 1 ? "candidatura" : "candidaturas"}`, t.tailored && `${t.tailored} ${t.tailored === 1 ? "currículo adaptado" : "currículos adaptados"}`].filter(Boolean).join(", "),
+    nothing: "nada",
+    last: "Últimos três meses",
+    sent: (n: number) => (n === 1 ? "candidatura enviada" : "candidaturas enviadas"),
+    week: (n: number) => (n ? `${n} nesta semana` : "Nenhuma ainda nesta semana"),
+    tailored: (n: number) => `, ${n} ${n === 1 ? "currículo adaptado" : "currículos adaptados"}`,
+    summary: (n: number, week: number) => `${n} ${n === 1 ? "candidatura enviada" : "candidaturas enviadas"} nos últimos três meses, ${week} nesta semana`,
+    legend: "Um quadrado por dia, mais escuro quanto mais coisa feita. Embaixo de cada semana, as candidaturas enviadas.",
+  },
+});
 
 // about three months: a hunt is weeks long, so a year of empty squares said nothing
 const WEEKS = 13;
 // a day as YYYY-MM-DD in the person's own time zone
 const iso = (d: Date) => d.toLocaleDateString("en-CA");
-const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 // one hue, light to dark, by how much happened that day (tints by opacity, as the design system does)
 const shade = (n: number) => (n === 0 ? "bg-ink/[0.07]" : n === 1 ? "bg-accent/30" : n === 2 ? "bg-accent/55" : n === 3 ? "bg-accent/80" : "bg-accent");
 type Tally = { saved: number; applied: number; tailored: number };
 const sum = (t?: Tally) => (t ? t.saved + t.applied + t.tailored : 0);
-// "1 saved, 1 applied" for a day's readout
-const said = (t?: Tally) =>
-  (t && [t.saved && `${t.saved} saved`, t.applied && `${t.applied} applied`, t.tailored && `${plural(t.tailored, "resume")} tailored`].filter(Boolean).join(", ")) || "nothing";
 
 // The last three months of the hunt, worked out from the list, nothing stored or scored. On the left the
 // number that matters, applications sent, in the display face; on the right a square a day, a column a week
@@ -25,6 +48,10 @@ const said = (t?: Tally) =>
 // Hovering or focusing a square says what happened that day. Thirteen columns fit a phone, so nothing scrolls.
 export function Activity({ jobs, list }: { jobs: Posting[]; list: Saved[] }) {
   const [hover, setHover] = useState<string>();
+  const lang = useLang();
+  const w = text[lang];
+  // "1 saved, 1 applied" for a day's readout
+  const said = (t?: Tally) => (t && w.day(t)) || w.nothing;
 
   const tallies = new Map<string, Tally>();
   const add = (d: string | undefined, k: keyof Tally) => {
@@ -59,7 +86,7 @@ export function Activity({ jobs, list }: { jobs: Posting[]; list: Saved[] }) {
   // a month's name over the week it starts in
   const months = Array.from({ length: WEEKS }, (_, w) => {
     const first = days[w * 7];
-    return !w || first.slice(5, 7) !== days[(w - 1) * 7].slice(5, 7) ? new Date(first + "T12:00").toLocaleDateString("en-US", { month: "short" }) : "";
+    return !w || first.slice(5, 7) !== days[(w - 1) * 7].slice(5, 7) ? new Date(first + "T12:00").toLocaleDateString(intl[lang], { month: "short" }).replace(".", "") : "";
   });
   // fluid squares on a phone, 16px ones from lg, so the band stays short and the page doesn't stretch it
   const cols = "grid-cols-[repeat(13,minmax(0,1fr))] lg:grid-cols-[repeat(13,16px)]";
@@ -68,14 +95,14 @@ export function Activity({ jobs, list }: { jobs: Posting[]; list: Saved[] }) {
     <section aria-labelledby="pulse" className="flex flex-col gap-6 sm:flex-row sm:items-center sm:gap-10 lg:gap-12">
       <div>
         <h2 id="pulse" className="text-sm text-ink/60">
-          Last three months
+          {w.last}
         </h2>
         <p className={`${serif} mt-1.5 text-[3rem] leading-none tracking-[-0.03em]`}>
-          {applied} <span className="text-[1.5rem] tracking-[-0.02em] text-ink/70">{applied === 1 ? "application" : "applications"} sent</span>
+          {applied} <span className="text-[1.5rem] tracking-[-0.02em] text-ink/70">{w.sent(applied)}</span>
         </p>
         <p className="mt-3 text-sm text-ink/65">
-          {thisWeek ? `${thisWeek} this week` : "None yet this week"}
-          {tailored > 0 && `, ${plural(tailored, "resume")} tailored`}
+          {w.week(thisWeek)}
+          {tailored > 0 && w.tailored(tailored)}
         </p>
       </div>
 
@@ -89,7 +116,7 @@ export function Activity({ jobs, list }: { jobs: Posting[]; list: Saved[] }) {
         </div>
         <div
           role="img"
-          aria-label={`${plural(applied, "application")} sent in the last three months, ${thisWeek} this week`}
+          aria-label={w.summary(applied, thisWeek)}
           className={`grid grid-flow-col grid-rows-7 gap-1 lg:gap-[3px] ${cols}`}
           onMouseLeave={() => setHover(undefined)}
         >
@@ -114,7 +141,7 @@ export function Activity({ jobs, list }: { jobs: Posting[]; list: Saved[] }) {
           ))}
         </div>
         <figcaption aria-live="polite" className="mt-1 min-h-4 max-w-[13rem] text-[12px] text-ink/60 max-lg:max-w-none">
-          {hover ?? "A square a day, darker for more done. Under each week, applications sent."}
+          {hover ?? w.legend}
         </figcaption>
       </figure>
     </section>
