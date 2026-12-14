@@ -33,7 +33,8 @@ export const viewport: Viewport = { themeColor: "#f4f0ea" };
 
 // Dark mode (developer flag): sets <html data-theme> from the system before the first paint and follows it.
 // A fixed string, no user text in it.
-const themeScript = `(function(){var d=document.documentElement,m=matchMedia("(prefers-color-scheme: dark)");function a(){d.dataset.theme=m.matches?"dark":"light"}a();m.addEventListener("change",a)})()`;
+// The person's choice (Account and data, Appearance) wins over the system: "light", "dark", or nothing to follow it.
+const themeScript = `(function(){var d=document.documentElement,m=matchMedia("(prefers-color-scheme: dark)");function a(){var p;try{p=localStorage.getItem("rayume:theme")}catch(e){}d.dataset.theme=p==="light"||p==="dark"?p:m.matches?"dark":"light"}a();m.addEventListener("change",a);addEventListener("rayume:theme",a)})()`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

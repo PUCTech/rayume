@@ -204,6 +204,8 @@ export type Posting = {
   saved: string;
   applied?: string;
   sent?: string;
+  // the user's own notes on the job (GET /job-postings/{id} carries them)
+  notes?: string;
 };
 export const postings: Posting[] = [
   {

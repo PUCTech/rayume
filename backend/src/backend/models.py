@@ -131,6 +131,8 @@ class JobPosting(Timestamps, Base):
     # The exact resume version sent with the application.
     sent_resume_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("resumes.id", ondelete="SET NULL"), index=True)
     sent_resume: Mapped["Resume | None"] = relationship(foreign_keys=[sent_resume_id], lazy="joined")
+    # The user's own notes (who they talked to, interview days); never sent to the AI.
+    notes: Mapped[str | None]
 
     __table_args__ = (
         CheckConstraint("sent_resume_id IS NULL OR applied_on IS NOT NULL", name="ck_job_postings_sent_needs_applied"),
@@ -216,6 +218,44 @@ class PasswordResetToken(Created, Base):
     token_hash: Mapped[str] = mapped_column(unique=True)
     expires_at: Mapped[datetime]
     used_at: Mapped[datetime | None]
+
+
+# A personal API token for the MCP server (docs/backend/endpoints/mcp.md): like refresh_tokens, only the SHA-256 of
+# the token is stored; it's shown once when created. Revoked tokens stay, so the list can say when they stopped.
+class ApiToken(Created, Base):
+    __tablename__ = "api_tokens"
+
+    public_id: Mapped[str] = mapped_column(unique=True, default=new_public_id)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str]
+    token_hash: Mapped[str] = mapped_column(unique=True)
+    last_used_at: Mapped[datetime | None]
+    revoked_at: Mapped[datetime | None]
+
+
+# An app registered for "Connect Rayume" (OAuth dynamic client registration, docs/backend/endpoints/mcp.md).
+# Public clients only: no secret, PKCE on every code.
+class OAuthClient(Created, Base):
+    __tablename__ = "oauth_clients"
+
+    client_id: Mapped[str] = mapped_column(unique=True)
+    name: Mapped[str]
+    redirect_uris: Mapped[list] = mapped_column(JSONB)
+
+
+# A one-time authorization code: only its SHA-256 is stored, it lives 60 s, and a second use revokes the token the
+# first one produced.
+class OAuthCode(Created, Base):
+    __tablename__ = "oauth_codes"
+
+    code_hash: Mapped[str] = mapped_column(unique=True)
+    client_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("oauth_clients.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    redirect_uri: Mapped[str]
+    code_challenge: Mapped[str]
+    expires_at: Mapped[datetime]
+    used_at: Mapped[datetime | None]
+    token_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("api_tokens.id", ondelete="SET NULL"), index=True)
 
 
 class Log(Created, Base):

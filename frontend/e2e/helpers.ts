@@ -51,7 +51,11 @@ export async function onboard(page: Page) {
 // the API logs the reset link when RESEND_API_KEY is unset on localhost (playwright.config.ts)
 export async function resetLink(after: number): Promise<string> {
   for (let i = 0; i < 50; i++) {
-    const log = (await readFile(".e2e/api.log", "utf8")).slice(after);
+    // the CLI's logger colours the URL and marks it as a terminal link: strip those codes before reading it
+    const log = (await readFile(".e2e/api.log", "utf8"))
+      .slice(after)
+      .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, "")
+      .replace(/\x1b\[[0-9;]*m/g, "");
     const links = [...log.matchAll(/reset link goes here: (\S+)/g)];
     if (links.length) return links.at(-1)![1];
     await new Promise((r) => setTimeout(r, 200));

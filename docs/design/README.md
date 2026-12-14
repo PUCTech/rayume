@@ -360,12 +360,79 @@ Signed in, the user's photo (`picture_url`, or their initials) replaces "Sign in
 
 ### App shell (`resumes/shared.tsx`)
 
-The signed-in pages (`/resumes`, `/jobs`, `/settings/experience`, `/settings/profile`) share `AppShell`, set by their layouts. The editor and `/resumes/new` keep their own bars.
+The signed-in pages (`/resumes`, `/jobs`, `/settings/experience`, `/settings/profile`, `/settings/apps`, `/settings/account`) share `AppShell`, set by their layouts. The editor and `/resumes/new` keep their own bars. Rebuilt on 2026-12-14 from the signed-in screens of 20 unicorns ([the references](#dashboard-references-20-unicorns)).
 
-- **Sidebar:** the brand, Resumes and Jobs, then Experience and Personal information under "Your profile" (what every resume is built from), and the account at the bottom: photo, name and email, opening Help and legal and Sign out. Flat paper with a `border-ink/10` edge, no glass. Items are pills; the current one is an ink pill with `aria-current="page"`.
-- **Desktop (`lg` and up):** the sidebar is fixed at `w-64`, the page sits to its right.
-- **Phones and tablets:** a slim sticky bar with the brand and a 44 px menu button, which opens the same sidebar as a sheet from the left (Base UI `Dialog`: Escape and the backdrop close it, focus returns to the button).
+- **Frame:** the sidebar sits on paper, and the page on a raised white panel beside it (`rounded-[22px]`, a faint ink ring and a long soft shadow), the frame Linear, Notion and Vercel use. On a phone the panel is the whole screen.
+- **Sidebar, top to bottom:** you (photo, name and email, opening Personal information, Account and data, Sign out), then Search (opens the command menu, shows `⌘K`) beside a square New resume button, then Resumes, Jobs and Experience with a count each (resumes, jobs not applied to yet, experiences), then Settings (Personal information, Connected apps, Account and data), then a card for the browser extension and Help (Keyboard shortcuts, Get the browser extension, Contact us, Terms and privacy). No border, no glass. Items are rounded rectangles; the current one is the accent fill (`bg-accent-deep`, white text, its icon filled, its count on a white tint) with `aria-current="page"`, the rest ease to a light wash on hover.
+- **Command menu (`app/command.tsx`):** ⌘K or Ctrl+K anywhere in the app, or Search. With nothing typed it lists the actions (New resume, Save a job) and every page; typing searches pages, resumes and jobs too. ↑ ↓ and Enter, Esc closes; it scales in over a blurred backdrop.
+- **Toasts (`app/toast.tsx`):** an ink pill at the bottom centre after an action (deleted, downloaded, restored, copied), with an icon in a lightened success or error tint, an optional action (Undo) and Dismiss; three at most, gone after 3.5 s (7 s with an action). They rise in and are announced by the status region.
+- **Keyboard shortcuts:** a dialog from Help listing ⌘K and the editor's keys.
+- **Desktop (`lg` and up):** the sidebar is fixed at `w-64`, the panel fills the rest with an 8 px margin.
+- **Phones and tablets:** a slim sticky bar (blurred paper) with the brand, Search and a 44 px menu button, which opens the same sidebar as a sheet from the left (Base UI `Dialog`: Escape and the backdrop close it, focus returns to the button).
 - **Page header (`PageHeader`):** the page's title (Geist Serif) on the left, its search and main action on the right. On phones the search drops to a full-width row under the title. Never put a page's search or action in the sidebar.
+
+### Icons (`components/icons.ts`)
+
+Phosphor (`@phosphor-icons/react`, MIT), chosen over Lucide in [the product review](../proposals/product-review.md#3-icon-libraries). Pages import icons from `components/icons.ts`, never from the library, so a later swap is one file.
+
+- **Weights:** `regular` in the UI; `fill` for the current or toggled thing (the sidebar's current page, the board/list toggle, Tailor's sparkle, an applied tick); `duotone` for empty states.
+- **Sizes:** `size-4` beside text, `size-[18px]` in the sidebar, `size-5` for a lone icon button. Every icon is `aria-hidden` unless it's the only thing that says what a button does, and then the button carries `aria-label`.
+- The logo and the brand marks stay custom. Every signed-in page (the dashboard, the editor, `/resumes/new`, onboarding) is on Phosphor; the public pages' few icons (contact, the template viewer) and the unused `components/assistant-ui` kit still import Lucide.
+
+### Logo tiles (`Logo` in `resumes/shared.tsx`)
+
+A company the site has a logo for shows it (`public/logos/`). Any other gets its initial on a coloured tile, picked from its name so the same company keeps the same colour on every page. The six tiles are mixes of the accent and ink tokens (light accent, mid accent, accent-deep, ink, light ink, accent-on-ink), each with a letter that passes AA on it. They're the one place colour sits on content that isn't status: approved with the redesign (2026-12-14).
+
+### Resumes home (`resumes/home.tsx`)
+
+- **Header:** the day and a greeting with your first name (Geist Serif), New resume on the right (from the master, or tailored to a saved job).
+
+- **Today:** up to four rows, the jobs that need you next (a tailored resume not sent yet first, then saved jobs with no resume), each with its company tile, the step in words and one action (Tailor, or Mark as sent). Two on a phone, the action as a 44 px round button. Rows ease in 50 ms apart.
+- **Resumes:** a toolbar with the count, a search, All / Tailored / General, the sort and a Grid / List toggle (remembered on the device). List is one row per resume with a small sheet, the title, its meta, the job it went to and its menu.
+- **Duplicate:** a resume's menu copies its current version as a new resume (no AI call); a toast offers to open it.
+- **Version history:** a resume's menu opens its versions in a panel that slides in from the right (newest first, the current one marked); Restore puts an old one back on top as a new version, with a toast.
+- **Resume cards:** each card is a small page drawn from that resume's own content (`resumes/sheet.tsx`): the name, the contact line, each section with up to three entries and two bullets, and the skills, in serif, sized in container units (`cqw`) so it scales with the card. It's a sketch of the content, not the typeset template (that needs a preview render per card). While a card's content loads, the page shows bone lines; it fades in when it lands. Cards ease in 40 ms apart. The master's badge sits at the card's foot.
+
+### Jobs (`jobs/jobs.tsx`)
+
+- **Stages:** each lane's heading is a pill with its count: To tailor (ink tint), Ready to send (accent tint, `text-accent-text`), Applied (success tint, `text-success-text`). The words always say the stage; colour only backs them up.
+- **Board or List:** a toggle above the jobs. Board is the three lanes (drag between them); List is one dense row per job sorted by stage, with its pill, its date and the next step as an icon button. The choice is remembered on the device (`localStorage`, a convenience only).
+- Cards lift 2 px on hover and ease in. The three-month activity shows only once something has been applied to; before that, Up next takes its place.
+
+### Account and data (`settings/account/`)
+
+Profile photo lives on Personal information (Upload, Change, Remove; the API keeps a clean 512 px WebP). Here: Password (change it with the current one, or set one on a provider-only account; other devices are signed out), Sign-in methods (email and password, then GitHub, Google and LinkedIn: Connected, or a Connect button), Devices (how many other devices are signed in, and Sign out everywhere else), Appearance (Match my device, Light, Dark: only while dark mode is behind its flag, kept on the device and read before the first paint), then Download your data (one JSON file: profile, experience, jobs with their descriptions, every resume with its content) and Delete account (type your username; `DELETE /me` closes the account and signs out everywhere; erasing the data is a request by email).
+
+### Not found and errors (`app/not-found.tsx`, `app/error.tsx`)
+
+Both are a centred note on paper with the mark: what happened in plain words and two ways on (your resumes, or home; Try again on an error, which re-renders the page). The error's digest shows as a reference; its message never does.
+
+### Dashboard references (20 unicorns)
+
+The overhaul took one idea from each of 20 companies valued at $1B or more (or bought for that much), from where each shows its own signed-in app: 18 are screenshots in their help centres or docs, Notion's is its help centre's video of the app, Mercury's an app screenshot on its product page. Captured 2026-12-14; the screenshots aren't committed (they're the vendors'). Valuations are the latest found that day, each with its source. The longer list with smaller companies is in [the proposal](../proposals/product-review.md#4-ui-references-31-products).
+
+| Company | Their signed-in screen | Valuation (source) | What Rayume took |
+|---|---|---|---|
+| Stripe | [Invoices, docs](https://docs.stripe.com/invoicing/dashboard) | $159B, Feb 2026 ([TechCrunch](https://techcrunch.com/2026/02/24/stripes-valuation-soars-74-to-159-billion/)) | Stage pills, a dense list with a row menu (Download PDF, Duplicate, Version history) |
+| Vercel | [Observability, docs](https://vercel.com/docs/observability) | $9.3B, Sep 2025 ([Value Add VC](https://valueaddvc.com/blog/vercel-nextjs-cloud-platform-company-deep-dive)) | The inset panel and its restraint: one accent, thin rings |
+| Linear | [Dashboards, docs](https://linear.app/docs/dashboards) | $2.5B, Aug 2026 ([VC Beast](https://vcbeast.com/companies/linear)) | You at the top of the sidebar, counts beside sections, keyboard first |
+| Retool | [Apps, docs](https://docs.retool.com/classic-apps/concepts/intro) | $3.2B, Jul 2022 ([TechCrunch](https://techcrunch.com/2022/07/28/retool-raises-45m-at-a-3-2b-valuation-to-make-building-custom-software-as-easy-as-buying-off-the-shelf)) | Dense list rows that stay readable (the jobs and resumes lists) |
+| Postman | [Navigating Postman, docs](https://learning.postman.com/docs/getting-started/basics/navigating-postman/) | $5.6B, Aug 2021 ([Wikipedia](https://en.wikipedia.org/wiki/Postman_(software))) | Search at the top of the sidebar, Help with shortcuts at its foot |
+| Plaid | [Account, docs](https://plaid.com/docs/account/) | $8B, Feb 2026 ([Wikipedia](https://en.wikipedia.org/wiki/Plaid_Inc.)) | Account and data as its own settings page; API access as Connected apps |
+| GitHub | [Project layouts, docs](https://docs.github.com/en/issues/planning-and-tracking-with-projects/customizing-views-in-your-project/changing-the-layout-of-a-view) | Bought for $7.5B, 2018 ([Microsoft](https://news.microsoft.com/source/2018/06/04/microsoft-to-acquire-github-for-7-5-billion/)) | One dataset, several layouts: Board / List on jobs, Grid / List on resumes |
+| Slack | [Quick start, help](https://slack.com/help/articles/360059928654) | Bought for $27.7B, 2020 ([TechCrunch](https://techcrunch.com/2020/12/01/salesforce-buys-slack/)) | Sidebar sections that teach the app's structure (sections, then settings) |
+| Sentry | [Issues, docs](https://docs.sentry.io/product/issues/) | $3B, May 2022 ([Bloomberg](https://www.bloomberg.com/news/articles/2022-05-04/developer-software-maker-sentry-triples-valuation-to-3-billion)) | Counts beside each section and list |
+| PostHog | [Dashboards, docs](https://posthog.com/docs/product-analytics/dashboards) | $1.4B, Sep 2025 ([AIM](https://aimmediahouse.com/stories/ai-startups/posthog-enters-new-growth-phase-with-75-million-series-e-at-1-4-billion-valuation)) | Titled cards with one figure each (the jobs activity) |
+| Calendly | [Embed options, help](https://calendly.com/help/embed-options-overview) | $3B, Jan 2021 ([Wikipedia](https://en.wikipedia.org/wiki/Calendly)) | Pill choices and clean toggles (tabs, view switches, Appearance) |
+| Grammarly | [Editor guide, support](https://support.grammarly.com/hc/en-us/articles/360003474732) | $13B, Nov 2021 ([Business Wire](https://www.businesswire.com/news/home/20211118005487/en/Grammarly-Reaches-13B-Valuation-With-New-Funding-Round-to-Accelerate-Communication-Assistance-Market-Leadership)) | Panels that slide in beside the work (version history) |
+| Miro | [Sticky notes, help](https://help.miro.com/hc/en-us/articles/360017572054) | $17.5B, Jan 2022; sold for $1.36B, 2026 ([TechCrunch](https://techcrunch.com/2026/09/10/bending-spoons-to-buy-collaboration-tools-maker-miro-for-1-36b-90-less-than-its-2022-valuation/)) | Colour on content: the company tiles, the stage pills |
+| Netlify | [Deploys, docs](https://docs.netlify.com/deploy/deploy-overview/) | $2B, Nov 2021 ([Bex](https://bex.co/blog/2026/09/07/vercel-netlify-revenue-gap-self-hosting)) | One row per thing, its state and one next action (Today) |
+| Discord | [Beginner's guide, support](https://support.discord.com/hc/en-us/articles/360045138571) | $15B, Sep 2021 ([Bloomberg](https://www.bloomberg.com/news/articles/2021-09-15/chat-app-discord-is-worth-15-billion-after-new-funding)) | A quick switcher on Ctrl/⌘K: the command menu |
+| Webflow | [Intro to Webflow, help](https://help.webflow.com/hc/en-us/articles/33961260162323) | $4B ([TechCrunch via Forbes](https://techcrunch.com/?p=2285709)) | A canvas between tool panels: the editor's form, page and chat |
+| Figma | [What is Figma, help](https://help.figma.com/hc/en-us/articles/14563969806359) | $19.3B at its July 2025 IPO ([Fortune](https://fortune.com/2025/07/31/figma-ipo-stock-pop-triple-valuation-dylan-field/)) | Files as their own thumbnails: each resume card is its own page |
+| Grafana Labs | [Dashboards overview, docs](https://grafana.com/docs/grafana/latest/fundamentals/dashboards-overview/) | $6B, Aug 2024 ([TechCrunch](https://techcrunch.com/2024/08/21/grafana-labs-is-now-valued-at-6b/)) | Panels that keep their frame while loading: the skeletons |
+| Notion | [Creating a database, help (video of the app)](https://www.notion.com/help/guides/creating-a-database) | $11B, Jan 2026 ([NewsBytes](https://www.newsbytesapp.com/news/business/notions-valuation-hits-11b-as-ai-revenue-skyrockets/tldr)) | The page on a raised panel beside a quiet sidebar |
+| Mercury | [Home (product page app screenshot)](https://mercury.com) | $5.2B, May 2026 ([Wikipedia](https://en.wikipedia.org/wiki/Mercury_Technologies)) | A calm home with the date and a greeting, the big serif heading |
 
 ### Loading skeletons (`app/skeletons.tsx`)
 
@@ -478,6 +545,7 @@ Brand column (mark, wordmark, tagline, and a link to `status.rayume.com` that sa
 | Buttons | Press shrinks to 97% | `active:scale-[0.97]` | Kept (it is feedback) |
 
 Rules:
+- **Every new page or component ships with its smooth animations and its skeletons from the start, and is checked responsive before it's done.** Animations: state changes (opening, adding, removing, moving between lanes, saving) ease in 150 to 300 ms (`ease-out`, transform and opacity only), with `motion-reduce` fallbacks. Skeletons: anything that waits on the network shows the page's real frame in bones (`app/skeletons.tsx`), never blank space or "Loading…". Responsive: drive it at 390 px and 1440 px (Playwright) before calling it done: no sideways scroll, 44 px touch targets, a phone layout of its own where desktop doesn't fit.
 - Every moving thing either answers the user or tells part of the story (the ocean sets the mood of the band, the step demos explain the product). No generic fade-in-on-scroll on every section.
 - Ambient motion stays in the ocean: monochrome ultramarine shades, low contrast, dark creatures kept to open space or behind glass so the white text stays readable.
 - Everything animated checks `prefers-reduced-motion` and pauses when off screen.

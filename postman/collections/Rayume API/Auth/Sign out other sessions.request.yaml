@@ -1,0 +1,11 @@
+$kind: http-request
+description: Signs out every other device; the session behind this request's refresh cookie stays.
+url: "{{baseUrl}}/auth/sessions/others"
+method: DELETE
+headers:
+  Authorization: "Bearer {{accessToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 204', () => pm.response.to.have.status(204));
+order: 8900

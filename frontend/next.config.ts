@@ -4,6 +4,8 @@ const nextConfig: NextConfig = {
   /* config options here */
   experimental: {
     agentFeedback: true,
+    // only the icons a page uses end up in its bundle
+    optimizePackageImports: ["@phosphor-icons/react"],
   },
   cacheComponents: true,
   // nothing frames the site, so no other site may (clickjacking); a full CSP is in docs/todo/

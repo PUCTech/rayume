@@ -43,6 +43,8 @@ const jobs = remote(() => api<JobPosting[]>("/job-postings"));
 const experiences = remote(() => api<Experience[]>("/experiences"));
 
 export const useMe = () => me.use().data;
+// the account as an answer just returned it (a picture upload)
+export const setMe = (u: User) => me.set(u);
 export const useExperiences = () => experiences.use().data;
 export const reloadExperiences = experiences.reload;
 
@@ -67,6 +69,7 @@ const toPosting = (j: JobPosting): Posting => ({
   saved: j.created_at,
   applied: j.applied_on ?? undefined,
   sent: j.sent_resume?.public_id,
+  notes: j.notes ?? undefined,
 });
 
 export function useJobs(): Posting[] | undefined {
@@ -112,6 +115,23 @@ export async function deleteResume(id: string) {
   // a job that recorded it as sent keeps the application, with no resume
   jobs.reload();
 }
+// A copy of a resume's current version, as a new resume (no AI call)
+export async function duplicateResume(id: string) {
+  const r = await api<Resume>(`/resumes/${id}/duplicate`, { method: "POST" });
+  const list = resumes.read();
+  if (list) resumes.set([r, ...list]);
+  return r;
+}
+// A resume's history: every version, newest first, and putting an old one back on top (a new version, so nothing
+// is lost: docs/backend/endpoints/resumes.md)
+export type VersionSummary = { version: number; template: string; created_at: string };
+export const listVersions = (id: string) => api<VersionSummary[]>(`/resumes/${id}/versions`);
+export async function restoreVersion(id: string, n: number) {
+  const r = await api<Resume>(`/resumes/${id}/versions/${n}/restore`, { method: "POST" });
+  const list = resumes.read();
+  if (list) resumes.set([r, ...list.filter((x) => x.public_id !== id)]);
+  return r;
+}
 // A resume fetched when its link is hovered or focused, so the editor opens on it instead of a fresh round trip.
 // Used once, and only if it started in the last 30 s; a save still sends its base version, so a stale one is a 409.
 const ahead = new Map<string, { at: number; resume: Promise<Resume> }>();
@@ -152,7 +172,7 @@ export async function saveJob(v: JobFields) {
   jobs.set([j, ...(jobs.read() ?? [])]);
   return toPosting(j);
 }
-type JobPatch = Partial<JobFields> & { applied_on?: string | null; sent_resume?: { public_id: string } | null };
+type JobPatch = Partial<JobFields> & { applied_on?: string | null; sent_resume?: { public_id: string } | null; notes?: string | null };
 export async function updateJob(id: string, patch: JobPatch) {
   const body = "url" in patch ? { ...patch, url: patch.url ?? null } : patch;
   const j = await api<JobPosting>(`/job-postings/${id}`, { method: "PATCH", body });

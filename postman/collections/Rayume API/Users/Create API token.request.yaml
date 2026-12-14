@@ -1,0 +1,19 @@
+$kind: http-request
+description: A personal token for the MCP server (/mcp). Its value is in this response only; the next requests use it.
+url: "{{baseUrl}}/me/tokens"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "name": "Postman"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 201', () => pm.response.to.have.status(201));
+      pm.test('shows the token once', () => pm.expect(pm.response.json().token).to.match(/^rym_/));
+      pm.environment.set('apiTokenId', pm.response.json().public_id);
+order: 2200

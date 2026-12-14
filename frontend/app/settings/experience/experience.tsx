@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Accordion } from "@base-ui/react/accordion";
-import { AlertCircle, ArrowDown, ArrowUp, Check, ChevronDown, LoaderCircle, Plus, Sparkles, Trash2, X } from "lucide-react";
+import { WarningCircle as AlertCircle, ArrowDown, ArrowUp, Check, CaretDown as ChevronDown, CircleNotch as LoaderCircle, Plus, Sparkle as Sparkles, Trash as Trash2, X } from "@/components/icons";
 import { ApiError, currentUser } from "@/lib/auth";
 import { caps, createExperience, deleteExperience, kinds, listExperiences, refineExperience, reorderExperiences, updateExperience, type Experience as Entry, type ExperienceData, type Kind } from "@/lib/experiences";
 import { addRow, Dates, input, Labeled, quiet, Text } from "../../resumes/content";
@@ -72,7 +72,7 @@ export function Experience() {
     };
   }, [router, attempt]);
   return (
-    <div className="min-h-dvh bg-paper font-sans text-ink antialiased">
+    <div className="text-ink">
       <PageHeader title="Your experience" className="max-w-3xl">
         <Link href={`/resumes/${master.id}`} className="shrink-0 rounded-full bg-ink px-4 py-2 text-sm font-medium text-on-ink transition hover:bg-ink/85 pointer-coarse:py-3">
           Open master resume

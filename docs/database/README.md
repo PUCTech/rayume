@@ -29,6 +29,10 @@ erDiagram
   USERS ||--o{ RESUMES : owns
   USERS ||--o{ REFRESH_TOKENS : has
   USERS ||--o{ PASSWORD_RESET_TOKENS : resets
+  USERS ||--o{ API_TOKENS : "connects apps with"
+  OAUTH_CLIENTS ||--o{ OAUTH_CODES : "asks for"
+  USERS ||--o{ OAUTH_CODES : approves
+  API_TOKENS |o--o{ OAUTH_CODES : "issued from"
   USERS |o--o{ LOGS : triggers
   JOB_POSTINGS |o--o{ RESUMES : tailors
   RESUMES |o--o{ JOB_POSTINGS : "sent with"
@@ -166,7 +170,7 @@ Enums:
 - `log_level`: `info | warning | error`
 - `chat_role`: `user | assistant`
 
-Result: 10 tables. That is above the "about 2 to 5" guideline from the proposal round; the extra tables come from in-scope features (job tailoring, async LaTeX compilation, the chat) and the logging requirement. `chat_messages` came after the schema was accepted (December 2026), for the extension's chat, and `password_reset_tokens` for "Forgot password".
+Result: 13 tables. That is above the "about 2 to 5" guideline from the proposal round; the extra tables come from in-scope features (job tailoring, async LaTeX compilation, the chat) and the logging requirement. `chat_messages` came after the schema was accepted (December 2026), for the extension's chat, `password_reset_tokens` for "Forgot password", and `api_tokens`, `oauth_clients` and `oauth_codes` for the MCP server.
 
 ## Public IDs
 
@@ -237,6 +241,7 @@ A job captured by the browser extension or pasted in the app (feature 3, job tai
 - `description` is the raw job text; `keywords` is the AI-extracted list (jsonb array of strings) used for tailoring.
 - One posting can be used by several resumes. Replaces Raul's `resumes.job_description` column.
 - `applied_on date null`: the day the user says they applied (the UI picks a day and never shows a time, so it's a `date`, not a timestamp). Null means saved, not applied.
+- `notes text null`: the user's own notes on the job (up to 5000 characters, checked by the API), never sent to the AI.
 - `sent_resume_id uuid null references resumes(id) on delete set null`: the exact resume version sent with the application. Deleting the resume keeps the application. A check (`ck_job_postings_sent_needs_applied`) keeps it null while `applied_on` is null.
 
 ### resumes
@@ -290,6 +295,24 @@ One row per "Forgot password" email ([`POST /auth/password/forgot`](../backend/e
 - `user_id` FK, `on delete cascade`, indexed. No `updated_at`: the only change is setting `used_at`.
 - Expired and used rows can go in the same cleanup job as expired refresh tokens.
 
+### api_tokens
+Personal tokens that let an AI app use the MCP server ([`mcp.md`](../backend/endpoints/mcp.md)), managed at `/me/tokens` and on Settings → Connected apps.
+- `public_id` (12-char nanoid) is how the API and the page address a token. `name` is the user's label for the app (1 to 60 chars).
+- Only the SHA-256 of the token is stored (`token_hash`, unique); the raw token (`rym_` + 43 url-safe chars) is shown once, in the create response.
+- `last_used_at` is written at most once a minute per token; `revoked_at` ends it at once and the row stays, so the list can say when.
+- `user_id` FK, `on delete cascade`, indexed. No `updated_at`: only `last_used_at` and `revoked_at` change. At most 10 active per user.
+
+### oauth_clients
+Apps registered for Connect Rayume ([`mcp.md`](../backend/endpoints/mcp.md#connect-rayume-oauth)), by themselves (`POST /oauth/register`). Public clients: no secret.
+- `client_id` is `rc_` + 24 url-safe chars, unique; `name` is what the consent page and Connected apps show; `redirect_uris` is jsonb, 1 to 5 checked URIs.
+- No `user_id`: an app is registered once and used by anyone who allows it. No `updated_at`: never changed.
+
+### oauth_codes
+One row per Allow on the consent page.
+- Only the SHA-256 of the code is stored (`code_hash`, unique). `expires_at` is 60 s after `created_at`; `used_at` is set on the first swap, good or bad.
+- `redirect_uri` and `code_challenge` (PKCE S256) are checked on the swap. `token_id` is the API token the swap gave, so a second use can revoke it (`on delete set null`).
+- `client_id` FK to `oauth_clients` and `user_id` FK to `users`, both `on delete cascade`; every FK indexed. Used and expired rows can go in the same cleanup job as expired refresh tokens.
+
 ### chat_messages
 Every chat in the app, one row per message, never updated (no `updated_at`). Read with [`GET /chat`](../backend/endpoints/chat.md).
 - `user_id` FK, `on delete cascade`. Indexed by `(user_id, created_at)`, which leads with it, so no separate index.
@@ -316,7 +339,7 @@ An append-only record of what happened in the app: security events, user actions
 
 Beyond PKs and the `UK` columns in the diagram:
 - `unique (lower(username))` on `users`, instead of a plain unique on `username`.
-- Index every FK: `experiences.user_id`, `job_postings.user_id`, `resumes.user_id`, `resumes.template_id`, `resumes.job_posting_id`, `job_postings.sent_resume_id`, `resume_renders.resume_id`, `resume_renders.template_id`, `refresh_tokens.user_id`, `refresh_tokens.family_id`, `password_reset_tokens.user_id`.
+- Index every FK: `experiences.user_id`, `job_postings.user_id`, `resumes.user_id`, `resumes.template_id`, `resumes.job_posting_id`, `job_postings.sent_resume_id`, `resume_renders.resume_id`, `resume_renders.template_id`, `refresh_tokens.user_id`, `refresh_tokens.family_id`, `password_reset_tokens.user_id`, `api_tokens.user_id`, `oauth_codes.client_id`, `oauth_codes.user_id`, `oauth_codes.token_id`.
 - `unique (public_id, version)` on `resumes` (also serves "latest version" lookups).
 - `unique (resume_id, kind, template_id, content_hash)` on `resume_renders`.
 - `resume_renders (status, created_at)` for the worker's queue.

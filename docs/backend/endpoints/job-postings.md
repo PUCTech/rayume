@@ -63,6 +63,7 @@ Saving the same `url` twice creates two rows (no unique constraint in the schema
 | `company` | string | optional, 1 to 200, not null |
 | `url` | string \| null | optional HTTP(S) URL of up to 2,083 characters, or null to clear it |
 | `description` | string | optional, 1 to 20000, not null; when it differs from the stored one, `keywords` are re-extracted |
+| `notes` | string \| null | optional, up to 5000 characters: the user's own notes (who they talked to, interview days); never sent to the AI. Returned on `GET /job-postings/{id}` and every write, not in the list |
 | `applied_on` | string \| null | optional `YYYY-MM-DD`, from the day before the job was saved to tomorrow (a day of slack each way for time zones); null moves the job back to saved and clears `sent_resume` too |
 | `sent_resume` | object \| null | optional `{"public_id", "version"}`, one of the user's resumes; `version` is optional and defaults to the current one; null clears it. Needs `applied_on`, stored or in the same body |
 

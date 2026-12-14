@@ -3,7 +3,7 @@
 import { useEffect, useState, type ChangeEvent, type DragEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FileText, FileUp, Loader2 } from "lucide-react";
+import { FileText, FileArrowUp as FileUp, CircleNotch as Loader2 } from "@/components/icons";
 import { importCv } from "@/lib/experiences";
 import { FieldError, input } from "../../(auth)/form";
 import { serif } from "../../resumes/shared";

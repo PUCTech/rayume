@@ -3,7 +3,7 @@
 import { createContext, use, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { X } from "lucide-react";
+import { X } from "@/components/icons";
 import { ApiError, authed, currentUser, type User } from "@/lib/auth";
 import { Mark } from "../logo";
 import { steps } from "./store";

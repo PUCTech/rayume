@@ -38,7 +38,7 @@ def test_create(client, db, generate, url):
         data = res.json()
         assert data == dict(body, public_id=data["public_id"], created_at=data["created_at"],
                             updated_at=data["updated_at"], keywords=["Python"],
-                            applied_on=None, sent_resume=None)
+                            applied_on=None, sent_resume=None, notes=None)
         ids.add(data["public_id"])
         job = db.scalars(select(JobPosting).where(JobPosting.public_id == data["public_id"])).one()
         assert job.user_id == user.id and job.keywords == ["Python"]
@@ -155,7 +155,7 @@ def test_get_job_returns_full_object(client, owned_job):
     data = response.json()
     assert data == {**BODY, "url": job.url, "keywords": ["Python"], "public_id": job.public_id,
                     "created_at": data["created_at"], "updated_at": data["updated_at"],
-                    "applied_on": None, "sent_resume": None}
+                    "applied_on": None, "sent_resume": None, "notes": None}
     assert datetime.fromisoformat(data["created_at"]) == job.created_at
     assert datetime.fromisoformat(data["updated_at"]) == job.updated_at
 

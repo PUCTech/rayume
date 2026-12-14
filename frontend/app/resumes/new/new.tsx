@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Check } from "lucide-react";
+import { Check } from "@/components/icons";
 import { ApiError, say, type Resume } from "@/lib/api";
 import type { Posting } from "../../app/data";
 import { createResume, useJobs } from "../store";
@@ -118,7 +118,7 @@ function Steps({ title, list, step, logo }: { title: string; list: string[]; ste
                 aria-hidden
                 className={`grid size-6 shrink-0 place-items-center rounded-full transition duration-300 motion-reduce:transition-none ${i < step ? "bg-accent-deep text-white" : i === step ? "ring-2 ring-accent-deep/60 ring-inset" : "ring-1 ring-ink/15 ring-inset"}`}
               >
-                {i < step && <Check className="size-3.5" strokeWidth={3} />}
+                {i < step && <Check className="size-3.5" weight="bold" />}
               </span>
               {s}
               {i < step && <span className="sr-only">, done</span>}

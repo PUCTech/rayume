@@ -36,7 +36,8 @@ function Sheet() {
 
 // ---- the signed-in app -------------------------------------------------------------------------------------------
 
-// The sidebar frame of /resumes, /jobs and /settings (AppShell), drawn without the account it reads from the API.
+// The signed-in frame (AppShell): the sidebar (you, search and New, the sections, settings, the extension, help)
+// and the page on its raised panel, drawn without the data the real one reads from the API.
 export function ShellSkeleton({ children }: { children: ReactNode }) {
   const brand = (
     <span className="inline-flex items-center gap-2 px-2.5">
@@ -46,25 +47,37 @@ export function ShellSkeleton({ children }: { children: ReactNode }) {
   );
   return (
     <div className="min-h-dvh bg-paper font-sans text-ink antialiased lg:pl-64">
-      <aside aria-hidden className="fixed inset-y-0 left-0 flex w-64 flex-col gap-8 border-r border-ink/10 px-3 py-5 max-lg:hidden">
-        {brand}
-        <div className="flex flex-col gap-2 px-1">
-          <Skeleton className="h-9 rounded-full" />
-          <Skeleton className="h-9 w-4/5 rounded-full" />
-          <Line className="mt-5 h-3 w-1/3" />
-          <Skeleton className="h-9 w-4/5 rounded-full" />
-          <Skeleton className="h-9 w-3/4 rounded-full" />
+      <aside aria-hidden className="fixed inset-y-0 left-0 flex w-64 flex-col px-3 py-3 max-lg:hidden">
+        <div className="flex items-center gap-2.5 p-1.5">
+          <Skeleton className="size-8 rounded-full" />
+          <div className="flex-1">
+            <Line className="h-3 w-24" />
+            <Line className="mt-1.5 h-2.5 w-32" />
+          </div>
         </div>
-        <div className="mt-auto flex items-center gap-3 px-2">
-          <Skeleton className="size-9 rounded-full" />
-          <Line className="w-28" />
+        <div className="mt-3 flex gap-2">
+          <Skeleton className="h-9 flex-1 rounded-xl" />
+          <Skeleton className="size-9 rounded-xl" />
         </div>
+        <div className="mt-5 flex flex-col gap-1.5 px-1">
+          <Skeleton className="h-9 rounded-xl" />
+          <Skeleton className="h-9 w-4/5 rounded-xl" />
+          <Skeleton className="h-9 w-3/4 rounded-xl" />
+          <Line className="mt-4 h-2.5 w-1/4" />
+          <Skeleton className="h-9 w-4/5 rounded-xl" />
+          <Skeleton className="h-9 w-3/4 rounded-xl" />
+          <Skeleton className="h-9 w-4/5 rounded-xl" />
+        </div>
+        <Skeleton className="mt-auto h-20 rounded-2xl" />
+        <Skeleton className="mt-2 h-9 w-1/2 rounded-xl" />
       </aside>
       <div aria-hidden className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-ink/10 bg-paper/95 pl-1.5 pr-2 lg:hidden">
         {brand}
         <Skeleton className="size-9 rounded-full" />
       </div>
-      {children}
+      <div className="lg:py-2 lg:pr-2">
+        <div className="min-h-[calc(100dvh-3.5rem)] bg-surface pb-px lg:min-h-[calc(100dvh-1rem)] lg:rounded-[22px] lg:ring-1 lg:ring-ink/[0.07]">{children}</div>
+      </div>
     </div>
   );
 }
@@ -96,7 +109,21 @@ export function ResumesSkeleton() {
     <>
       <HeaderSkeleton />
       <div className="mx-auto max-w-7xl px-4 pb-24 pt-8 sm:px-6">
-        <Skeleton className="h-9 w-64 rounded-full" />
+        {/* Today: a couple of next steps */}
+        <Line className="h-3 w-14" />
+        <div className="mt-3 grid grid-cols-1 gap-2 lg:grid-cols-2">
+          {[0, 1].map((i) => (
+            <div key={i} className="flex items-center gap-3 rounded-2xl bg-surface p-3 ring-1 ring-ink/10">
+              <Skeleton className="size-10 shrink-0 rounded-md" />
+              <div className="min-w-0 flex-1">
+                <Line className="w-3/5" />
+                <Line className="mt-2 h-3 w-2/5" />
+              </div>
+              <Skeleton className="h-9 w-20 shrink-0 rounded-full max-sm:size-11" />
+            </div>
+          ))}
+        </div>
+        <Skeleton className="mt-12 h-9 w-64 rounded-full" />
         <CardsSkeleton />
       </div>
     </>

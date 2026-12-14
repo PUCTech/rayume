@@ -1,12 +1,15 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { ApiError, say } from "@/lib/api";
-import type { User } from "@/lib/auth";
+import { useRef, useState, type FormEvent } from "react";
+import { ApiError, api, say } from "@/lib/api";
+import { uploadPicture, type User } from "@/lib/auth";
+import { Camera } from "@/components/icons";
+import { UserPhoto } from "../../user-photo";
+import { toast } from "../../toast";
 import { FieldError, input } from "../../(auth)/form";
 import { PageHeader, primary } from "../../resumes/shared";
 import { FormSkeleton } from "../../skeletons";
-import { updateMe, useMe } from "../../resumes/store";
+import { setMe, updateMe, useMe } from "../../resumes/store";
 
 // the form's fields, as text: null comes in as ""
 type Me = { name: string; username: string; email: string; profession: string; phone: string; address: string; language: "en" | "pt-BR" };
@@ -31,9 +34,18 @@ const check = (v: Me): Partial<Record<keyof Me, string>> => {
 export function Profile() {
   const me = useMe();
   return (
-    <div className="min-h-dvh bg-paper text-ink">
+    <div className="text-ink">
       <PageHeader title="Personal information" className="max-w-2xl" />
-      <main className="mx-auto max-w-2xl px-4 pb-24 pt-8 sm:px-6">{me ? <Form me={asForm(me)} /> : <FormSkeleton />}</main>
+      <main className="mx-auto max-w-2xl px-4 pb-24 pt-8 sm:px-6">
+        {me ? (
+          <>
+            <Photo me={me} />
+            <Form me={asForm(me)} />
+          </>
+        ) : (
+          <FormSkeleton />
+        )}
+      </main>
     </div>
   );
 }
@@ -99,7 +111,7 @@ function Form({ me }: { me: Me }) {
       <section className="grid gap-5">
         <h2 className="text-sm font-medium text-ink/60">You</h2>
         {field("name", "Name", { autoComplete: "name" })}
-        {field("username", "Username", { autoComplete: "username", hint: `Your public page will be at /u/${v.username || "you"}. Changing it breaks old links to it.` })}
+        {field("username", "Username", { autoComplete: "username", hint: "Lowercase letters, numbers, - or _." })}
         {field("profession", "What you do", { autoComplete: "organization-title", hint: "Like Backend Developer or CS student" })}
       </section>
       <section className="grid gap-5">
@@ -127,5 +139,52 @@ function Form({ me }: { me: Me }) {
         </p>
       </div>
     </form>
+  );
+}
+
+// Your photo: upload one (JPEG, PNG or WebP up to 2 MB; the API stores a clean 512 px copy), change it, or go back to
+// your initials. A provider's avatar from signing up counts as a photo until you remove or replace it.
+function Photo({ me }: { me: User }) {
+  const file = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState<"" | "up" | "remove">("");
+  const pick = (f: File | undefined) => {
+    if (!f) return;
+    if (f.size > 2 * 1024 * 1024) return toast("That photo is over 2 MB. Pick a smaller one.", { tone: "error" });
+    setBusy("up");
+    uploadPicture(f)
+      .then((u) => (setMe(u), toast("Photo updated")))
+      .catch((e) => toast(e?.detail === "invalid_picture" ? "That file isn't a JPEG, PNG or WebP photo." : say(e), { tone: "error" }))
+      .finally(() => {
+        setBusy("");
+        if (file.current) file.current.value = "";
+      });
+  };
+  const remove = () => {
+    setBusy("remove");
+    api<User>("/me/picture", { method: "DELETE" })
+      .then((u) => (setMe(u), toast("Photo removed")))
+      .catch((e) => toast(say(e), { tone: "error" }))
+      .finally(() => setBusy(""));
+  };
+  return (
+    <section aria-label="Your photo" className="mb-10 flex flex-wrap items-center gap-5">
+      <div className="relative">
+        <UserPhoto name={me.name} src={me.picture_url} className={`size-20 text-lg transition duration-300 ${busy === "up" ? "opacity-50" : ""}`} />
+        {busy === "up" && <span aria-hidden className="absolute inset-0 animate-pulse rounded-full ring-2 ring-accent/40 motion-reduce:animate-none" />}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" id="photo-file" onChange={(e) => pick(e.target.files?.[0])} />
+        <label htmlFor="photo-file" className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium text-ink/80 ring-1 ring-ink/15 transition hover:bg-ink/5 active:scale-[0.97] has-[+input:focus-visible]:ring-2 pointer-coarse:min-h-11">
+          <Camera aria-hidden className="size-4" />
+          {busy === "up" ? "Uploading…" : me.picture_url ? "Change photo" : "Upload a photo"}
+        </label>
+        {me.picture_url && (
+          <button type="button" onClick={remove} disabled={!!busy} className="rounded-full px-4 py-2 text-sm font-medium text-ink/60 transition hover:bg-ink/5 hover:text-ink disabled:opacity-60 pointer-coarse:min-h-11">
+            {busy === "remove" ? "Removing…" : "Remove"}
+          </button>
+        )}
+      </div>
+      <p className="w-full text-xs text-ink/55">JPEG, PNG or WebP, up to 2 MB. It shows in the app only, never on your resumes.</p>
+    </section>
   );
 }

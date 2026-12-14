@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Award, Briefcase, FolderGit2, GraduationCap, HeartHandshake, type LucideIcon } from "lucide-react";
+import { Medal as Award, Briefcase, GitBranch as FolderGit2, GraduationCap, HandHeart as HeartHandshake, type Icon as LucideIcon } from "@/components/icons";
 import { ApiError, authed, type User } from "@/lib/auth";
 import { kinds, listExperiences, type Experience, type Kind } from "@/lib/experiences";
 import { FieldError, input } from "../../(auth)/form";

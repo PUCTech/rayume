@@ -45,7 +45,7 @@ This file loads at the start of every session, including after `/clear`. Before 
 
 ### Database (`docs/database/README.md`, accepted)
 
-- 10 tables: `users`, `experiences`, `job_postings`, `resumes`, `resume_renders`, `templates`, `refresh_tokens`, `password_reset_tokens`, `logs`, `chat_messages`. Proposal history is in `docs/database/sketch/`; never edit another member's sketch.
+- 13 tables: `users`, `experiences`, `job_postings`, `resumes`, `resume_renders`, `templates`, `refresh_tokens`, `password_reset_tokens`, `api_tokens`, `oauth_clients`, `oauth_codes`, `logs`, `chat_messages`. Proposal history is in `docs/database/sketch/`; never edit another member's sketch.
 - **Conventions:**
   - `uuid` PKs that never leave the backend; the API uses a 12-char `public_id` instead (templates use `slug`).
   - Every timestamp is `timestamptz`. `created_at` goes on all tables, `updated_at` on mutable ones.
@@ -117,6 +117,7 @@ This file loads at the start of every session, including after `/clear`. Before 
 - **Glass:** `glass`, `glass-dark` and `glass-prism` (prism only on the nav, band cards and a few buttons). Never on flat paper.
 - **Shape:** every interactive element is a pill. Shadows are tinted navy or ultramarine, never grey.
 - **Buttons:** primary uses `bg-accent-deep`. Secondary uses glass on paper or colour, dark glass on ink, and an ink pill in the nav. Labels are verbs, with no arrows.
+- **Every new page or component** ships with smooth animations and skeletons already in, and is checked responsive (390 px and 1440 px) before it's done.
 - **Motion:** it must answer the user or tell the story. Ambient motion lives only in the ocean band. Always respect `prefers-reduced-motion` and pause motion off screen.
 - **Copy:** plain and direct, a little sassy about competitors, never about the user. No exclamation marks.
 - **Accessibility:** every pair passes AA. Focus ring is 2px `accent-text`.

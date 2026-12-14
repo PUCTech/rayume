@@ -18,6 +18,11 @@ export type User = {
   picture_url: string | null;
   // finished onboarding (PATCH /me {onboarded: true}); never set back
   onboarded: boolean;
+  // how the account signs in
+  has_password: boolean;
+  github_connected: boolean;
+  google_connected: boolean;
+  linkedin_connected: boolean;
 };
 type Session = { access_token: string; expires_in: number; user: User };
 
@@ -112,6 +117,29 @@ export async function authed<T>(method: string, path: string, body?: object, rea
     }
   }
   throw new ApiError(401);
+}
+
+// Change (or, on a provider-only account, set) the password while signed in. The API signs out every other session
+// and starts a new one here: a new refresh cookie, and the access token kept below.
+export async function changePassword(current: string | null, next: string) {
+  const s = await authed<Session>("POST", "/auth/password/change", { ...(current ? { current_password: current } : {}), new_password: next });
+  return keep(s);
+}
+
+// A new profile picture (PUT /me/picture, multipart): the API re-encodes it and answers the updated user
+export async function uploadPicture(file: File): Promise<User> {
+  if (!fresh()) await refresh();
+  if (!token) throw new ApiError(401);
+  const form = new FormData();
+  form.append("file", file);
+  let res: Response;
+  try {
+    res = await fetch(api + "/me/picture", { method: "PUT", credentials: "include", headers: { Authorization: `Bearer ${token.value}` }, body: form });
+  } catch {
+    throw new ApiError(0);
+  }
+  if (!res.ok) throw new ApiError(res.status, (await res.json().catch(() => ({}))).detail);
+  return res.json();
 }
 
 // Always clears the session here, even if the API can't be reached: the cookie then expires on its own.
