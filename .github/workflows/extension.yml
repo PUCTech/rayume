@@ -183,17 +183,18 @@ jobs:
         if: steps.version.outputs.new
         run: npm run build
 
-      # zipped from inside dist/, so manifest.json sits at the zip's root (what Load unpacked and the Web Store expect)
+      # zipped from inside dist/, so manifest.json sits at the zip's root (what Load unpacked and the Web Store expect). One
+      # name for every version, so the site links to releases/latest/download/rayume-extension.zip, not the release page.
       - name: Zip
         if: steps.version.outputs.new
-        run: (cd dist && zip -qr "../rayume-extension-${{ steps.version.outputs.version }}.zip" .)
+        run: (cd dist && zip -qr ../rayume-extension.zip .)
 
       - name: Upload the zip
         if: steps.version.outputs.new
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: extension-zip
-          path: extension/rayume-extension-${{ steps.version.outputs.version }}.zip
+          path: extension/rayume-extension.zip
           if-no-files-found: error
           retention-days: 1
 
@@ -216,9 +217,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.package.outputs.version }}
         run: |
-          zip="rayume-extension-$VERSION.zip"
+          zip=rayume-extension.zip
           gh release create "extension-v$VERSION" "$zip" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Extension $VERSION" --notes "$(cat <<EOF
-          Install: download \`$zip\`, unzip it, open \`chrome://extensions\`, turn on Developer mode and click **Load unpacked** on the unzipped folder.
+          Install: download \`$zip\`, unzip it (not the "Source code" zips, which are the whole repo), open \`chrome://extensions\`, turn on Developer mode and click **Load unpacked** on the unzipped folder.
 
           Built from ${GITHUB_SHA::7}.
           EOF

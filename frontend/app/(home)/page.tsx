@@ -321,7 +321,7 @@ export default function Landing() {
           <div className="relative mt-10 flex flex-col justify-center gap-3 sm:flex-row">
             <Link href="/signup" className={primary}>Build my resume</Link>
             {/* shortcut: GitHub's newest release, where every release is an extension one (released on a manifest version bump); point at the Chrome Web Store once it's listed there */}
-            <a href="https://github.com/PUCTech/rayume/releases/latest" className={`glass glass-dark glass-prism ${btn} text-white hover:bg-white/15`}>Get the extension</a>
+            <a href="https://github.com/PUCTech/rayume/releases/latest/download/rayume-extension.zip" className={`glass glass-dark glass-prism ${btn} text-white hover:bg-white/15`}>Get the extension</a>
           </div>
         </div>
       </section>
