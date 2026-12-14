@@ -117,8 +117,8 @@ async function savePosting(key: string, job: Job): Promise<string> {
     saved ??
     (await api<{ public_id: string }>("/job-postings", {
       method: "POST",
-      // the API's caps; a page can hold a longer title
-      body: JSON.stringify({ title: job.title.slice(0, 200), company: (job.company || "Unknown company").slice(0, 200), url: job.url, description: job.description }),
+      // the API's caps; a page can hold a longer title. The logo's URL is LinkedIn's: the API keeps its own copy
+      body: JSON.stringify({ title: job.title.slice(0, 200), company: (job.company || "Unknown company").slice(0, 200), url: job.url, description: job.description, logo_source: job.logo || null }),
     }));
   await write(key, { postingId: posting.public_id });
   return posting.public_id;

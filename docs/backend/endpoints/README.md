@@ -19,7 +19,7 @@ One file per resource:
 
 `GET /health` (already built) returns `200 {"ok": true}` and needs no auth. `GET /` redirects (`307`) to the Swagger docs at `/docs`, so `https://api.rayume.com` opens them; it's left out of the OpenAPI spec.
 
-Built so far: `GET /health`, `GET /templates`, `GET /templates/{slug}`, `GET /templates/{slug}/pdf`, the bearer check, every route in [`auth.md`](auth.md) (email, GitHub and Google, account linking), `GET/PATCH/DELETE /me`, `GET /users/{username}`, every route in [`experiences.md`](experiences.md), [`job-postings.md`](job-postings.md), [`resumes.md`](resumes.md) and [`chat.md`](chat.md), `PUT` and `DELETE /me/picture` with `GET /pictures/{name}`, `POST` and `GET /resumes/{public_id}/renders/{kind}`, `POST /renders/live`, `GET /files/{token}`, and the render dispatcher (its own process; see [`renders.md`](renders.md)). `python -m backend.seed` gives the demo user an experience, a resume and three jobs for Postman.
+Built so far: `GET /health`, `GET /templates`, `GET /templates/{slug}`, `GET /templates/{slug}/pdf`, the bearer check, every route in [`auth.md`](auth.md) (email, GitHub and Google, account linking), `GET/PATCH/DELETE /me`, `GET /users/{username}`, every route in [`experiences.md`](experiences.md), [`job-postings.md`](job-postings.md), [`resumes.md`](resumes.md) and [`chat.md`](chat.md), `PUT` and `DELETE /me/picture` with `GET /pictures/{name}`, `GET /logos/{name}`, `POST` and `GET /resumes/{public_id}/renders/{kind}`, `POST /renders/live`, `GET /files/{token}`, and the render dispatcher (its own process; see [`renders.md`](renders.md)). `python -m backend.seed` gives the demo user an experience, a resume and three jobs for Postman.
 
 ## Route map
 
@@ -80,6 +80,7 @@ flowchart LR
 | ✅ | PUT | `/me/picture` | bearer | Upload profile picture (stored as a clean 512 px WebP) |
 | ✅ | DELETE | `/me/picture` | bearer | Remove the profile picture |
 | ✅ | GET | `/pictures/{name}` | - | A stored profile picture |
+| ✅ | GET | `/logos/{name}` | - | A stored company logo ([job-postings](job-postings.md#get-logosname)) |
 | ✅ | DELETE | `/me` | bearer | Disable own account |
 | ✅ | GET | `/users/{username}` | - | Public profile |
 | ✅ | GET | `/me/tokens` | bearer | List API tokens |

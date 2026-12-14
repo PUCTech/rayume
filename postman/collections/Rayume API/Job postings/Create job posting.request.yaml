@@ -1,6 +1,6 @@
 $kind: http-request
 description: |-
-  Save a job and extract its keywords with Gemini (synchronous). 201 with the full posting. The body is a real posting pasted from LinkedIn, so `url` is null.
+  Save a job and extract its keywords with Gemini (synchronous). 201 with the full posting. The body is a real posting pasted from LinkedIn, so `url` is null. `logo_source` is a LinkedIn logo URL, as the extension sends it: the API copies it into its own storage and returns `logo_url` (null when the image can't be fetched, which doesn't stop the save).
 
   429 `rate_limited` after 10 AI calls in a minute (shared with Update; only with RATE_LIMITS_ENABLED=true). 502 `keyword_extraction_failed` when Gemini fails: nothing is saved.
 url: "{{baseUrl}}/job-postings"
@@ -14,6 +14,7 @@ body:
       "title": "Software Development Engineer Intern",
       "company": "Amazon",
       "url": null,
+      "logo_source": "https://media.licdn.com/dms/image/v2/C4E0BAQHTvZwCx4p2Qg/company-logo_100_100/company-logo_100_100/0/1630640869849/amazon_logo",
       "description": "Software Development Engineer Intern (Amazon University Talent Acquisition), Greater São Paulo Area. Full-time internship.\n\nWe're seeking talented students for our Software Development Engineer (SDE) Internship program at Amazon. This is your opportunity to work alongside experienced developers, contribute to innovative projects, and grow your technical skills at one of the world's leading technology companies.\n\nKey responsibilities\n- Collaborate with experienced cross-disciplinary Amazonians to conceive, design, and bring innovative products and services to market.\n- Design and build innovative technologies in a large distributed computing environment, and help lead fundamental changes in the industry.\n- Create solutions to run predictions on distributed systems with exposure to innovative technologies at incredible scale and speed.\n- Build distributed storage, index, and query systems that are scalable, fault-tolerant, low cost, and easy to manage and use.\n- Design and code the right solutions starting with broadly defined problems.\n- Work in an agile environment to deliver high-quality software.\n\nA day in the life\n- Work 6-hour shifts (30 hours per week) between 9:00 AM and 6:00 PM, Monday through Friday.\n- Partner with your assigned manager and mentor on impactful technical projects.\n- Collaborate with experienced Software Development Engineers and take part in team meetings and technical discussions.\n- Engage in professional development activities and networking opportunities.\n\nAbout the team\nThis internship is part of Amazon's initiative to increase women's representation in technology. You'll join a supportive environment that values diversity, inclusion, and innovation.\n\nRecruiting process\nApplication, then a Technical Coding Online Assessment (coding in the language of your choice plus a work-behavioral assessment), then two final technical coding and behavioral interviews in English. System design is not evaluated.\n\nBasic qualifications\n- Currently enrolled in a Bachelor's degree in Computer Science, Computer Engineering, Information Technology, or a related field, graduating December 2027 or later.\n- Proficiency in one of: Java, Python, Ruby, Node.js, C#, or C++.\n- Knowledge of the fundamentals of networking, security, databases (relational and/or NoSQL), and operating systems (Unix, Linux, and/or Windows).\n- High intermediate proficiency in English.\n- Availability for a 12-month internship, 6 hours per day, Monday through Friday.\n\nPreferred qualifications\n- Fluent in Portuguese.\n\nCompensation: monthly salary from R$ 2,000 to R$ 3,000."
     }
 scripts:
@@ -27,6 +28,10 @@ scripts:
         job.keywords.forEach(k => pm.expect(k).to.be.a('string').with.lengthOf.at.most(40));
       });
       pm.test('no internal ids in the response', () => pm.expect(job).to.not.have.any.keys('id', 'user_id'));
+      pm.test('logo_url is ours or null, never the source', () => {
+        pm.expect(job).to.not.have.property('logo_source');
+        if (job.logo_url !== null) pm.expect(job.logo_url).to.include('/logos/');
+      });
       // Get, Update and Delete read this, so the folder runs in order without editing the id by hand
       if (pm.response.code === 201) pm.environment.set('jobPostingPublicId', job.public_id);
 examples: ./.resources/Create job posting.resources/examples

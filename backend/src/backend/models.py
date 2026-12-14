@@ -132,6 +132,7 @@ class JobPosting(Timestamps, Base):
     url: Mapped[str | None]
     description: Mapped[str]
     keywords: Mapped[list] = mapped_column(JSONB)
+    logo_url: Mapped[str | None]  # our copy of the company's logo (logos.py), or null
     # The day the user says they applied (they pick a day, never a time); null means saved, not applied.
     applied_on: Mapped[date | None]
     # The exact resume version sent with the application.

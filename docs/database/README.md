@@ -247,6 +247,7 @@ A job captured by the browser extension or pasted in the app (feature 3, job tai
 - One posting can be used by several resumes. Replaces Raul's `resumes.job_description` column.
 - `applied_on date null`: the day the user says they applied (the UI picks a day and never shows a time, so it's a `date`, not a timestamp). Null means saved, not applied.
 - `notes text null`: the user's own notes on the job (up to 5000 characters, checked by the API), never sent to the AI.
+- `logo_url text null`: the API's own copy of the company's logo (`{API}/logos/<name>`, stored as `logos/<22 random chars>.webp`), made once when the job is saved from LinkedIn. Null for pasted jobs or when the copy failed; the UI then shows the company's initial. Deleting the job deletes the file.
 - `sent_resume_id uuid null references resumes(id) on delete set null`: the exact resume version sent with the application. Deleting the resume keeps the application. A check (`ck_job_postings_sent_needs_applied`) keeps it null while `applied_on` is null.
 
 ### resumes

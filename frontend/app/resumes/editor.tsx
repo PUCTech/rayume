@@ -8,6 +8,7 @@ import { Select } from "@base-ui/react/select";
 import { Check, CaretDown as ChevronDown, DownloadSimple as Download, CircleNotch as LoaderCircle, Quotes as MessageSquareQuote, Sigma as Omega, SidebarSimple as PanelLeft, ArrowClockwise as Redo2, ArrowCounterClockwise as Undo2 } from "@/components/icons";
 import { Group, Panel, Separator, usePanelRef } from "react-resizable-panels";
 import { Mark } from "../logo";
+import { logoSrc } from "./company";
 import { Viewer } from "../templates/viewer";
 import type { Page } from "../templates/pdf";
 import { Chat, type Mode } from "../app/chat";
@@ -680,7 +681,7 @@ export function Editor({
               onClick={() => setJobOpen((o) => !o)}
               className="inline-flex items-center gap-2 rounded-full py-1.5 pl-1.5 pr-3 text-sm ring-1 ring-ink/10 transition hover:ring-ink/25"
             >
-              {job.logo ? <Image src={`/logos/${job.logo}.svg`} alt="" width={20} height={20} unoptimized className="size-5 rounded" /> : <span aria-hidden className="grid size-5 place-items-center rounded bg-ink/10 text-[10px] font-medium">{job.company[0]}</span>}
+              {job.logo ? <Image src={logoSrc(job.logo)} alt="" width={20} height={20} unoptimized className="size-5 rounded" /> : <span aria-hidden className="grid size-5 place-items-center rounded bg-ink/10 text-[10px] font-medium">{job.company[0]}</span>}
               <span className="hidden max-w-48 truncate lg:inline">
                 {job.company} · {job.title}
               </span>

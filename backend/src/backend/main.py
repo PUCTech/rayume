@@ -57,6 +57,7 @@ app.include_router(users.router)
 app.include_router(tokens.router)
 app.include_router(experiences.router)
 app.include_router(job_postings.router)
+app.include_router(job_postings.logos)
 app.include_router(templates.router)
 
 app.include_router(auth.router)
