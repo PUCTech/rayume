@@ -10,6 +10,7 @@ import { caps, createExperience, deleteExperience, kinds, listExperiences, refin
 import { addRow, Dates, input, Labeled, quiet, Text } from "../../resumes/content";
 import { master } from "../../resumes/data";
 import { PageHeader } from "../../resumes/shared";
+import { RowsSkeleton } from "../../skeletons";
 import { tidy } from "../../resumes/tex";
 
 const signIn = `/login?${new URLSearchParams({ redirect_to: "/settings/experience" })}`;
@@ -96,10 +97,9 @@ export function Experience() {
             </button>
           </div>
         ) : (
-          <p role="status" className="flex items-center gap-2 px-4 py-3 text-sm text-ink/55">
-            <LoaderCircle aria-hidden className="size-4 animate-spin motion-reduce:animate-none" />
-            Loading your experience
-          </p>
+          <div className="px-3">
+            <RowsSkeleton />
+          </div>
         )}
       </main>
     </div>

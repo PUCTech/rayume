@@ -2,15 +2,15 @@ import { Fragment } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { GeistSerifRegular } from "geist/font/serif/regular";
-import { BrandMark, type Brand } from "./brands";
-import { Mark } from "./logo";
-import { Lens, Refraction } from "./lens";
-import { Nav } from "./nav";
-import { Footer } from "./footer";
-import { OceanScene } from "./ocean";
-import { Steps } from "./steps";
-import { PhoneHero } from "./hero-phone";
-import { Extension, Tailoring } from "./features";
+import { BrandMark, type Brand } from "../brands";
+import { Mark } from "../logo";
+import { Lens, Refraction } from "../lens";
+import { Nav } from "../nav";
+import { Footer } from "../footer";
+import { OceanScene } from "../ocean";
+import { Steps } from "../steps";
+import { PhoneHero } from "../hero-phone";
+import { Extension, Tailoring } from "../features";
 
 const serif = GeistSerifRegular.className;
 

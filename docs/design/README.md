@@ -367,6 +367,14 @@ The signed-in pages (`/resumes`, `/jobs`, `/settings/experience`, `/settings/pro
 - **Phones and tablets:** a slim sticky bar with the brand and a 44 px menu button, which opens the same sidebar as a sheet from the left (Base UI `Dialog`: Escape and the backdrop close it, focus returns to the button).
 - **Page header (`PageHeader`):** the page's title (Geist Serif) on the left, its search and main action on the right. On phones the search drops to a full-width row under the title. Never put a page's search or action in the sidebar.
 
+### Loading skeletons (`app/skeletons.tsx`)
+
+Every page has a skeleton with its real frame and spacing, so nothing jumps when the content lands: text and pictures become `mist` bones (`Skeleton`, `components/ui/skeleton.tsx`), pills for lines and buttons, `rounded-xl` letter sheets for resumes. The pulse stops under `prefers-reduced-motion`. Each skeleton is one `role="status"` that says "Loading"; the bones are hidden from screen readers.
+
+- **Signed-in pages** show theirs while the session is checked (`app/gate.tsx`): signed out, they go to `/login` with a soft `replace` and never draw. Inside the page, a list still loading (resumes, jobs, experience, the profile form) shows its own bones, not "Loading…" text.
+- **`loading.tsx`** in each route group shows the same skeletons on a navigation whose page isn't ready. The static pages arrive complete from their prefetch, so this is mostly for the dynamic ones (`/templates/[id]`, the editor).
+- **Links:** every link to another page on the site is `next/link`; a plain `<a>` is only for other sites, `#section` jumps, files and the API's sign-in.
+
 ### Buttons
 
 ![Primary and dark glass buttons in the closing panel](images/cta.png)

@@ -9,6 +9,7 @@ import { renderPdf, say } from "@/lib/api";
 import { deleteResume, prefetchResume, useExperiences, useJobs, useResumes, useResumesError } from "./store";
 import { master, type Saved } from "./data";
 import { Logo, More, PageHeader, date, day, item, menuPanel, primary, tabButton, tabTrack, useMenu, useTailor } from "./shared";
+import { CardsSkeleton } from "../skeletons";
 
 const templateName = (slug: string) => templates.find((t) => t.file === slug)?.name ?? slug;
 const tabs = { all: "All", tailored: "Tailored", general: "General" } as const;
@@ -190,9 +191,13 @@ export function Home() {
         </div>
 
         {loading ? (
-          <p role="status" className="mt-8 text-sm text-ink/55">
-            {failed ? say(failed) : "Loading your resumes…"}
-          </p>
+          failed ? (
+            <p role="alert" className="mt-8 text-sm text-ink/55">
+              {say(failed)}
+            </p>
+          ) : (
+            <CardsSkeleton />
+          )
         ) : shown.length ? (
           <ul className="mt-8 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4 xl:grid-cols-5">
             {shown.map((r) => {
