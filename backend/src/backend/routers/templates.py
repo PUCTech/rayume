@@ -4,7 +4,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
 
 from ..db import get_db
 from ..models import Template
@@ -21,7 +21,8 @@ def list_templates(
     tag: Annotated[list[str], Query(description="Has this tag; repeat the param to require several.")] = [],
 ):
     """List gallery templates, filtered by name (`q`) and tags (`tag`, all must match)."""
-    stmt = select(Template).order_by(Template.name)
+    # the card has no LaTeX; loading ~10 KB of it for each of ~300 rows cost the gallery a second
+    stmt = select(Template).options(defer(Template.tex_source, raiseload=True)).order_by(Template.name)
     if q:
         # autoescape so a % or _ typed in the search box matches itself, not everything
         stmt = stmt.where(Template.name.icontains(q, autoescape=True))
