@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Detail } from "./panel";
 import type { Template } from "./api";
+import { useLang } from "../lang";
 
 // each template's source, fetched once per visit: reopening a card shows it at once
 const sources = new Map<string, Promise<string>>();
@@ -23,6 +24,7 @@ function source(slug: string) {
 // doesn't show. The full page (app/templates/[id]/page.tsx) fetches it server-side instead.
 export function OpenDetail({ t }: { t: Template }) {
   const [tex, setTex] = useState<string | null>(null);
+  const lang = useLang();
   useEffect(() => {
     let live = true;
     source(t.slug).then((s) => live && setTex(s));
@@ -32,5 +34,5 @@ export function OpenDetail({ t }: { t: Template }) {
   }, [t.slug]);
 
   if (tex === null) return <div className="min-h-[75vh] animate-pulse bg-mist lg:h-full" />;
-  return <Detail t={t} tex={tex} />;
+  return <Detail t={t} tex={tex} lang={lang} />;
 }

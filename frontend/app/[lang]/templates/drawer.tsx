@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { useLang } from "../lang";
 
 // The template opened from the grid: a panel on the right, leaving a strip of the grid to click off.
 // Closing goes back in history, so the URL returns to /templates with the grid as it was; a drawer that
@@ -10,6 +11,7 @@ export function Drawer({ children, onClose }: { children: ReactNode; onClose?: (
   const router = useRouter();
   const root = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  const closeLabel = useLang() === "en" ? "Close" : "Fechar";
 
   // fade out first, then go back in history, which unmounts the drawer
   const close = () => {
@@ -52,7 +54,7 @@ export function Drawer({ children, onClose }: { children: ReactNode; onClose?: (
         <button
           type="button"
           onClick={close}
-          aria-label="Close"
+          aria-label={closeLabel}
           // below lg the viewer's controls fill the top-right, so the close button gets its own row and stays put while the panel scrolls
           className="sticky top-3 z-20 mr-3 mt-3 ml-auto grid size-11 place-items-center rounded-full bg-paper/80 text-ink/60 backdrop-blur transition hover:bg-ink/5 hover:text-ink lg:absolute lg:right-4 lg:top-4 lg:m-0 lg:size-10 lg:bg-transparent lg:backdrop-blur-none"
         >

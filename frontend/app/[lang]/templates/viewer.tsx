@@ -7,6 +7,57 @@ import dynamic from "next/dynamic";
 import { Pdf, type Page } from "./pdf";
 import { ApiError } from "@/lib/auth";
 import { Reveal, ThemeMenu } from "./theme-menu";
+import { copy } from "@/lib/i18n";
+import { useLang } from "../lang";
+
+const text = copy({
+  en: {
+    failed: (status: number) => `Render failed (${status}).`,
+    busy: "Too many renders at once. Try again in a second.",
+    bad: "The LaTeX didn't compile.",
+    offline: "Couldn't reach the renderer.",
+    view: "View",
+    preview: "Preview",
+    code: "Code",
+    pdfTitle: (name: string) => `${name} resume PDF`,
+    previewTitle: (name: string) => `${name} resume PDF preview`,
+    source: (name: string) => `${name} LaTeX source`,
+    line: "Line",
+    sections: "Sections",
+    downloadLabel: "Download the LaTeX",
+    downloadTitle: "Download .tex",
+    reset: "Reset",
+    autoTitle: "Render after a pause in the typing",
+    auto: "Auto",
+    soon: "Rendering edits is coming soon.",
+    renderTitle: "Render (⌘↵)",
+    rendering: "Rendering…",
+    render: "Render",
+  },
+  "pt-BR": {
+    failed: (status: number) => `A renderização falhou (${status}).`,
+    busy: "Muitas renderizações ao mesmo tempo. Tente de novo em um segundo.",
+    bad: "O LaTeX não compilou.",
+    offline: "Não conseguimos falar com o renderizador.",
+    view: "Visualização",
+    preview: "Prévia",
+    code: "Código",
+    pdfTitle: (name: string) => `PDF do currículo ${name}`,
+    previewTitle: (name: string) => `Prévia do PDF do currículo ${name}`,
+    source: (name: string) => `Código LaTeX de ${name}`,
+    line: "Linha",
+    sections: "Seções",
+    downloadLabel: "Baixar o LaTeX",
+    downloadTitle: "Baixar .tex",
+    reset: "Desfazer",
+    autoTitle: "Renderizar depois de uma pausa na digitação",
+    auto: "Auto",
+    soon: "Renderizar edições chega em breve.",
+    renderTitle: "Renderizar (⌘↵)",
+    rendering: "Renderizando…",
+    render: "Renderizar",
+  },
+});
 
 // CodeMirror is the heaviest part of the viewer and only the Code tab shows it: loaded when that tab opens
 const Code = dynamic(() => import("./code").then((m) => m.Code), { ssr: false, loading: () => <div className="h-full bg-surface" /> });
@@ -54,6 +105,7 @@ export function Viewer({
   rendered?: boolean;
 }) {
   const canRender = devRender || !!compile;
+  const t = text[useLang()];
   const [mode, setMode] = useState<"pdf" | "code">(rendered ? "pdf" : "code");
   const [code, setCode] = useState(tex);
   // a new tex from outside (the resume editor's latest changes) replaces the code, unless you've edited it
@@ -103,14 +155,14 @@ export function Viewer({
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ file, tex: code }),
         });
-        if (!res.ok) return setError((await res.text()) || `Render failed (${res.status}).`);
+        if (!res.ok) return setError((await res.text()) || t.failed(res.status));
         setPdf(URL.createObjectURL(await res.blob()));
       }
       // with the preview open the new PDF shows under the code, so stay there
       if (!preview) setMode("pdf");
     } catch (e) {
       const lines = e instanceof ApiError && Array.isArray(e.body?.lines) ? (e.body.lines as string[]) : [];
-      setError(lines.length ? lines.join("\n") : e instanceof ApiError && e.status === 429 ? "Too many renders at once. Try again in a second." : e instanceof ApiError && e.status === 422 ? "The LaTeX didn't compile." : "Couldn't reach the renderer.");
+      setError(lines.length ? lines.join("\n") : e instanceof ApiError && e.status === 429 ? t.busy : e instanceof ApiError && e.status === 422 ? t.bad : t.offline);
     } finally {
       setBusy(false);
     }
@@ -132,7 +184,7 @@ export function Viewer({
   return (
     <div className="relative flex min-h-[75vh] min-w-0 flex-1 flex-col bg-mist lg:min-h-0">
       {/* anchored right with the extras on the left, so PDF/Code never move out from under the cursor */}
-      <div role="group" aria-label="View" className="glass absolute right-3 top-3 z-10 sm:right-4 sm:top-4 flex items-center rounded-full p-1">
+      <div role="group" aria-label={t.view} className="glass absolute right-3 top-3 z-10 sm:right-4 sm:top-4 flex items-center rounded-full p-1">
         <ThemeMenu themes={themes} value={theme} onChange={setTheme} hidden={mode !== "code"} />
         <Reveal show={mode === "code"}>
           <button
@@ -141,7 +193,7 @@ export function Viewer({
             onClick={() => setPreview((p) => !p)}
             className="whitespace-nowrap rounded-full px-2.5 py-1.5 text-sm pointer-coarse:py-2.5 sm:px-3.5 font-medium text-ink/70 transition hover:bg-ink/5 hover:text-ink aria-pressed:bg-ink/10 aria-pressed:text-ink"
           >
-            Preview
+            {t.preview}
           </button>
         </Reveal>
         {rendered ? (
@@ -151,15 +203,15 @@ export function Viewer({
               className={`absolute inset-y-0 left-0 w-1/2 rounded-full bg-ink transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${mode === "code" ? "translate-x-full" : ""}`}
             />
             {tab("pdf", "PDF")}
-            {tab("code", "Code")}
+            {tab("code", t.code)}
           </div>
         ) : (
-          <span className="px-3.5 py-1.5 text-sm font-medium text-ink/70">Code</span>
+          <span className="px-3.5 py-1.5 text-sm font-medium text-ink/70">{t.code}</span>
         )}
       </div>
 
       {mode === "pdf" ? (
-        <Pdf src={pdf} title={`${name} resume PDF`} overlay={overlay} />
+        <Pdf src={pdf} title={t.pdfTitle(name)} overlay={overlay} />
       ) : (
         <>
           {/* Preview splits the space: rows 1fr 0fr to 1fr 1fr opens the PDF under the code */}
@@ -167,10 +219,10 @@ export function Viewer({
             className={`grid min-h-0 flex-1 transition-[grid-template-rows] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${preview ? "grid-rows-[1fr_1fr]" : "grid-rows-[1fr_0fr]"}`}
           >
             <div style={vars(theme)} className="relative min-h-0 bg-(--c-bg) transition-colors duration-300">
-              <Code id="tpl-code" label={`${name} LaTeX source`} value={code} onChange={setCode} onRun={() => canRender && !busy && render()} jump={jump} />
+              <Code id="tpl-code" label={t.source(name)} value={code} onChange={setCode} onRun={() => canRender && !busy && render()} jump={jump} />
             </div>
             <div className={`flex min-h-0 flex-col overflow-hidden bg-surface ${preview ? "border-t border-ink/10" : ""}`}>
-              {preview && <Pdf src={pdf} title={`${name} resume PDF preview`} />}
+              {preview && <Pdf src={pdf} title={t.previewTitle(name)} />}
             </div>
           </div>
           {error && (
@@ -179,7 +231,7 @@ export function Viewer({
                 const m = l.match(located);
                 return m ? (
                   <button key={i} type="button" onClick={() => setJump({ line: +m[1] })} className="block text-left hover:underline">
-                    <span className="font-semibold">Line {m[1]}</span> · {m[2]}
+                    <span className="font-semibold">{t.line} {m[1]}</span> · {m[2]}
                   </button>
                 ) : (
                   <p key={i} className="whitespace-pre-wrap">{l}</p>
@@ -192,7 +244,7 @@ export function Viewer({
               {outline.length > 0 && (
                 <Menu.Root>
                   <Menu.Trigger className="flex items-center gap-1 rounded-full px-2.5 py-1.5 text-ink/70 transition hover:bg-ink/5 hover:text-ink data-popup-open:bg-ink/5">
-                    Sections
+                    {t.sections}
                     <ChevronDown aria-hidden className="size-3.5 text-ink/40" />
                   </Menu.Trigger>
                   <Menu.Portal>
@@ -212,33 +264,33 @@ export function Viewer({
               <a
                 href={`data:text/plain;charset=utf-8,${encodeURIComponent(code)}`}
                 download={`${file}.tex`}
-                aria-label="Download the LaTeX"
-                title="Download .tex"
+                aria-label={t.downloadLabel}
+                title={t.downloadTitle}
                 className="grid size-8 place-items-center rounded-full text-ink/60 transition hover:bg-ink/5 hover:text-ink"
               >
                 <Download aria-hidden className="size-4" />
               </a>
               {code !== tex && (
                 <button type="button" onClick={() => setCode(tex)} className="px-2 text-ink/60 hover:text-ink">
-                  Reset
+                  {t.reset}
                 </button>
               )}
             </div>
             {canRender && (
-              <label className="flex items-center gap-1.5 text-ink/65" title="Render after a pause in the typing">
+              <label className="flex items-center gap-1.5 text-ink/65" title={t.autoTitle}>
                 <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} className="accent-accent-deep" />
-                Auto
+                {t.auto}
               </label>
             )}
-            {!canRender && <span className="text-right text-ink/55">Rendering edits is coming soon.</span>}
+            {!canRender && <span className="text-right text-ink/55">{t.soon}</span>}
             <button
               type="button"
               onClick={render}
               disabled={!canRender || busy}
-              title="Render (⌘↵)"
+              title={t.renderTitle}
               className="rounded-full bg-accent-deep px-5 py-2 font-medium text-white transition hover:bg-accent-text disabled:opacity-50"
             >
-              {busy ? "Rendering…" : "Render"}
+              {busy ? t.rendering : t.render}
             </button>
           </div>
         </>

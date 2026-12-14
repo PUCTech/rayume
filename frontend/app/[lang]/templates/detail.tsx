@@ -4,6 +4,7 @@ import path from "node:path";
 import { templates } from "./data";
 import { Detail } from "./panel";
 import { getTemplate } from "./api";
+import { getLang } from "../server-lang";
 
 // The six team templates' LaTeX shells from resumes/, keyed by file. The resume editor reads these to
 // typeset (it only ever needs the six that compile); the gallery reads every template from the API.
@@ -24,5 +25,5 @@ export function TemplateDetail({ params }: { params: Promise<{ id: string }> }) 
 
 async function Loaded({ params }: { params: Promise<{ id: string }> }) {
   const t = await getTemplate((await params).id);
-  return <Detail t={t} tex={t.tex_source} />;
+  return <Detail t={t} tex={t.tex_source} lang={await getLang()} />;
 }

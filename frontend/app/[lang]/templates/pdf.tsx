@@ -3,6 +3,13 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal, flushSync } from "react-dom";
 import type { PDFDocumentProxy, PDFWorker } from "pdfjs-dist";
+import { copy } from "@/lib/i18n";
+import { useLang } from "../lang";
+
+const text = copy({
+  en: { failed: "Couldn't draw this PDF.", open: "Open it", zoom: "Zoom", out: "Zoom out", fit: "Fit to width", reset: "Reset zoom", in: "Zoom in" },
+  "pt-BR": { failed: "Não conseguimos desenhar este PDF.", open: "Abrir", zoom: "Zoom", out: "Diminuir zoom", fit: "Ajustar à largura", reset: "Redefinir zoom", in: "Aumentar zoom" },
+});
 
 // pdf.js's worker, made on the first PDF and kept: a document destroyed leaves a worker it was given running
 let worker: PDFWorker | undefined;
@@ -50,6 +57,7 @@ const zoomButton = "grid size-8 place-items-center rounded-full text-ink/70 tran
 // will land, so the editor doesn't open on an empty desk.
 export function Pdf({ src, title, overlay }: { src: string; title: string; overlay?: (page: Page) => ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
+  const t = text[useLang()];
   const [doc, setDoc] = useState<PDFDocumentProxy>();
   // the zoom the pages are drawn at, 1 filling the width of the box
   const [zoom, setZoom] = useState(start);
@@ -341,9 +349,9 @@ export function Pdf({ src, title, overlay }: { src: string; title: string; overl
   if (failed) {
     return (
       <p className="m-auto p-6 text-sm text-ink/60">
-        Couldn&apos;t draw this PDF.{" "}
+        {t.failed}{" "}
         <a href={src} target="_blank" rel="noreferrer" className="font-medium text-accent-text underline underline-offset-2">
-          Open it
+          {t.open}
         </a>
       </p>
     );
@@ -361,16 +369,16 @@ export function Pdf({ src, title, overlay }: { src: string; title: string; overl
         {vector && !pages.length && width > 0 && <div aria-hidden style={{ width: sheet * shown, height: sheet * shown * (11 / 8.5) }} className={`absolute inset-x-0 top-16 mx-auto animate-pulse bg-white ${shadow} motion-reduce:animate-none`} />}
       </div>
       {overlay && pages.map((p) => createPortal(overlay(p), p.el, `page-${p.n}`))}
-      <div role="group" aria-label="Zoom" className="glass absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center rounded-full p-1 text-sm">
-        <button type="button" aria-label="Zoom out" disabled={shown <= min} onClick={() => zoomTo(steps.findLast((z) => z < shown - 0.01) ?? min)} className={zoomButton}>
+      <div role="group" aria-label={t.zoom} className="glass absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center rounded-full p-1 text-sm">
+        <button type="button" aria-label={t.out} disabled={shown <= min} onClick={() => zoomTo(steps.findLast((z) => z < shown - 0.01) ?? min)} className={zoomButton}>
           <svg aria-hidden viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
             <path d="M5 10h10" />
           </svg>
         </button>
-        <button type="button" aria-label={vector ? "Fit to width" : "Reset zoom"} title={vector ? "Fit to width" : undefined} onClick={() => (vector ? refit() : zoomTo(start))} className="w-14 rounded-full py-1.5 font-medium tabular-nums text-ink/70 transition hover:bg-ink/5 hover:text-ink">
+        <button type="button" aria-label={vector ? t.fit : t.reset} title={vector ? t.fit : undefined} onClick={() => (vector ? refit() : zoomTo(start))} className="w-14 rounded-full py-1.5 font-medium tabular-nums text-ink/70 transition hover:bg-ink/5 hover:text-ink">
           {Math.round(shown * 100)}%
         </button>
-        <button type="button" aria-label="Zoom in" disabled={shown >= max} onClick={() => zoomTo(steps.find((z) => z > shown + 0.01) ?? max)} className={zoomButton}>
+        <button type="button" aria-label={t.in} disabled={shown >= max} onClick={() => zoomTo(steps.find((z) => z > shown + 0.01) ?? max)} className={zoomButton}>
           <svg aria-hidden viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
             <path d="M5 10h10M10 5v10" />
           </svg>
