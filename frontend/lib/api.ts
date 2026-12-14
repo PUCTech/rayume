@@ -67,7 +67,8 @@ function renderUrl(path: string): Promise<string> {
     poll = (async () => {
       const until = Date.now() + RENDER_TIMEOUT;
       let r = await api<Render>(path, { method: "POST" });
-      for (let wait = 800; r.status === "queued" || r.status === "running"; wait = Math.min(wait * 1.5, 3000)) {
+      // the dispatcher starts at once (the API notifies it), so a short render is often done in well under a second
+      for (let wait = 300; r.status === "queued" || r.status === "running"; wait = Math.min(wait * 1.5, 3000)) {
         if (Date.now() + wait > until) throw new ApiError(504, "render_timeout");
         await new Promise((ok) => setTimeout(ok, wait));
         r = await api<Render>(path);

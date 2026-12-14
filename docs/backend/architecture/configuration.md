@@ -49,7 +49,7 @@ A required field with no value stops the app at startup with a validation error,
 | `LIVE_PREVIEW_PER_SECOND`, `LIVE_PREVIEW_BURST` | no | `10`, `20` | Live previews one user may ask for each second, and at once. Counted in the API process's memory (one process on Render); off with `RATE_LIMITS_ENABLED=false`. Over it: `429 rate_limited` |
 | `LIVE_PREVIEW_TIMEOUT_SECONDS` | no | `30` | How long the API waits for one live preview. Longer than the worker's own 25 s kill |
 | `RENDER_STALE_SECONDS` | no | `300` | A render stuck in `running` this long (its dispatcher died) goes back to `queued` |
-| `RENDER_POLL_SECONDS` | no | `1.0` | Seconds the dispatcher sleeps when the queue is empty |
+| `RENDER_POLL_SECONDS` | no | `1.0` | Longest the dispatcher waits when the queue is empty; a `NOTIFY renders` from the API wakes it sooner |
 | `DISPATCHER_HEARTBEAT_URL` | no | empty | The Better Stack heartbeat "Render dispatcher": the dispatcher pings it at most once a minute while its loop runs and reaches the database. Empty sends nothing. Production: the VM's `dispatcher.env` |
 | `RENDER_STORAGE_DIR` | no | `backend/storage` | Where compiled PDFs are kept (local disk) when `R2_BUCKET` is empty. Git-ignored. A relative value resolves from the working directory, so run from `backend/` |
 | `R2_BUCKET` | API and dispatcher, in production | `""` | Cloudflare R2 bucket for compiled PDFs (`rayume-renders`). When set, it replaces `RENDER_STORAGE_DIR`, and the three below are required: the app refuses to start without them |

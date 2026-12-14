@@ -10,13 +10,14 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload, undefer
 
 from ..config import settings
 from ..db import get_db
 from ..dependencies import CurrentUser
+from ..dispatcher_channel import RENDERS_CHANNEL
 from ..models import JobPosting, RenderKind, RenderStatus, Resume, ResumeRender, Template
 from ..schemas import RenderOut
 from .. import signing
@@ -40,6 +41,11 @@ def check_template_param(kind: RenderKind, template: str | None) -> None:
     # the gallery's other templates exist for previews only; a PDF is always the version's own template
     if kind == RenderKind.pdf and template is not None:
         raise HTTPException(status_code=400, detail="template_only_for_preview")
+
+
+def wake_dispatcher(db: Session) -> None:
+    """Tells a listening dispatcher a render is queued, when this transaction commits (it polls too, as a fallback)."""
+    db.execute(text(f"NOTIFY {RENDERS_CHANNEL}"))
 
 
 def find_resume(db: Session, user, public_id: str, version: int | None) -> Resume:
@@ -164,6 +170,7 @@ def queue_render(
         existing.status = RenderStatus.queued
         existing.error = None
         existing.file_url = None
+        wake_dispatcher(db)
         db.commit()
         db.refresh(existing)
         return to_out(existing, resume, tpl)
@@ -172,6 +179,7 @@ def queue_render(
     render = ResumeRender(resume_id=resume.id, template_id=tpl.id, kind=render_kind, content_hash=key)
     db.add(render)
     try:
+        wake_dispatcher(db)  # flushes the insert first, so a concurrent duplicate lands in the except below
         db.commit()
     except IntegrityError:
         # a concurrent request queued the same input between our lookup and insert: return that row
