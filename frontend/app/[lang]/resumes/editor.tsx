@@ -22,10 +22,126 @@ import { buildBody, entriesOf as entriesIn, fold as foldDoc, startDoc, type Fold
 import { Overlay, type Target } from "./overlay";
 import { plain } from "./regions";
 import { Content } from "./content";
+import { copy } from "@/lib/i18n";
+import { useLang } from "../lang";
 import { blank, fonts, inline, margins, projectBullets, sizes, strip, settle, styled, symbols, tidy, withBullet, withDoc, type Doc, type Setup } from "./tex";
 
 const serif = GeistSerifRegular.className;
 const only: Mode[] = ["refine", "add"];
+
+const text = copy({
+  en: {
+    templateFont: "Template font",
+    size: "Size",
+    templateMargins: "Template margins",
+    margins: (name: string, size: string) => `${name[0].toUpperCase()}${name.slice(1)} margins (${size})`,
+    resumeName: "Resume name",
+    rename: "Rename",
+    setupOff: "shows only while the PDF is typeset as you write, and that is off",
+    back: "Back to your resumes",
+    masterTitle: "Master resume",
+    savedUpdating: "Saved, updating the PDF",
+    saved: "Saved",
+    notSaved: "Not saved.",
+    saving: "Saving…",
+    updating: "Updating the PDF",
+    masterHint: "Everything you've done · new resumes start from here",
+    hint: "Click any text to change it. In a bullet, Enter adds one, ⌥↑ ⌥↓ move it, ⌘B bolds, ⌘J asks Rayume",
+    says: (n: number, of: number) => `This resume says ${n} of the ${of} things the posting asks for.`,
+    covered: "(covered)",
+    missing: "(missing)",
+    pages: (n: number) => `Runs to ${n} pages`,
+    download: "Download PDF",
+    editing: "Editing",
+    content: "Content",
+    hideContent: "Hide the content panel",
+    showContent: "Show the content panel",
+    undo: "Undo",
+    undoKey: "Undo (⌘Z)",
+    redo: "Redo",
+    redoKey: "Redo (⇧⌘Z)",
+    font: "Font",
+    typeSize: "Type size",
+    marginsLabel: "Margins",
+    bold: "Bold",
+    italic: "Italic",
+    underline: "Underline",
+    withKey: (name: string, key: string) => `${name} (${key})`,
+    bulletFirst: (name: string) => `${name}: click into a bullet first`,
+    symbols: "Symbols",
+    insertSymbol: "Insert a symbol",
+    insert: (c: string) => `Insert ${c}`,
+    askBullet: "Ask Rayume about this bullet (⌘J)",
+    ask: "Ask Rayume",
+    ownCopy: "This template keeps its own copy of the text, so changes made here don't reach its PDF.",
+    stale: "Your master resume changed since this one was last edited.",
+    rewriting: "Rewriting…",
+    rewrite: "Rewrite from master",
+    rewriteHint: "Rayume writes it again from your experience; this version stays in its history",
+    openSettings: "Open in settings",
+    cantTypeset: "Your master resume's PDF can't be typeset right now. Change it in the content panel: every new resume starts from it.",
+    typesetting: "Typesetting your resume…",
+    addedMaster: "your master resume, under Projects",
+    addedResume: "this resume, under Projects",
+    sendChat: "Send to chat",
+  },
+  "pt-BR": {
+    templateFont: "Fonte do modelo",
+    size: "Tamanho",
+    templateMargins: "Margens do modelo",
+    margins: (name: string, size: string) => `Margens ${({ narrow: "estreitas", normal: "normais", wide: "largas" } as Record<string, string>)[name] ?? name} (${size})`,
+    resumeName: "Nome do currículo",
+    rename: "Renomear",
+    setupOff: "aparece só enquanto o PDF é diagramado conforme você escreve, e isso está desligado",
+    back: "Voltar para seus currículos",
+    masterTitle: "Currículo mestre",
+    savedUpdating: "Salvo, atualizando o PDF",
+    saved: "Salvo",
+    notSaved: "Não salvo.",
+    saving: "Salvando…",
+    updating: "Atualizando o PDF",
+    masterHint: "Tudo o que você já fez · os novos currículos começam daqui",
+    hint: "Clique em qualquer texto para mudar. Num tópico, Enter cria outro, ⌥↑ ⌥↓ movem, ⌘B deixa em negrito, ⌘J pergunta ao Rayume",
+    says: (n: number, of: number) => `Este currículo diz ${n} das ${of} coisas que a vaga pede.`,
+    covered: "(coberto)",
+    missing: "(faltando)",
+    pages: (n: number) => `Passou para ${n} páginas`,
+    download: "Baixar PDF",
+    editing: "Edição",
+    content: "Conteúdo",
+    hideContent: "Esconder o painel de conteúdo",
+    showContent: "Mostrar o painel de conteúdo",
+    undo: "Desfazer",
+    undoKey: "Desfazer (⌘Z)",
+    redo: "Refazer",
+    redoKey: "Refazer (⇧⌘Z)",
+    font: "Fonte",
+    typeSize: "Tamanho da letra",
+    marginsLabel: "Margens",
+    bold: "Negrito",
+    italic: "Itálico",
+    underline: "Sublinhado",
+    withKey: (name: string, key: string) => `${name} (${key})`,
+    bulletFirst: (name: string) => `${name}: clique em um tópico primeiro`,
+    symbols: "Símbolos",
+    insertSymbol: "Inserir um símbolo",
+    insert: (c: string) => `Inserir ${c}`,
+    askBullet: "Perguntar ao Rayume sobre este tópico (⌘J)",
+    ask: "Perguntar ao Rayume",
+    ownCopy: "Este modelo guarda a própria cópia do texto, então as mudanças feitas aqui não chegam ao PDF dele.",
+    stale: "Seu currículo mestre mudou desde a última edição deste.",
+    rewriting: "Reescrevendo…",
+    rewrite: "Reescrever a partir do mestre",
+    rewriteHint: "O Rayume escreve de novo a partir da sua experiência; esta versão fica no histórico",
+    openSettings: "Abrir nas configurações",
+    cantTypeset: "O PDF do seu currículo mestre não pode ser diagramado agora. Mude pelo painel de conteúdo: todo currículo novo começa dele.",
+    typesetting: "Diagramando seu currículo…",
+    addedMaster: "seu currículo mestre, na seção Projects",
+    addedResume: "este currículo, na seção Projects",
+    sendChat: "Mandar para o chat",
+  },
+});
+type Text = (typeof text)["en"];
 // On the dev server the page is typeset by the local Tectonic (/api/render), which needs no API; anywhere else by
 // the compile sandbox, through the API's live preview (POST /renders/live). Both answer a PDF as you type.
 const local = process.env.NODE_ENV === "development";
@@ -68,21 +184,22 @@ function Pick({ label, value, items, disabled, why, onChange }: { label: string;
     </Select.Root>
   );
 }
-const fontItems = [{ value: "", label: "Template font" }, ...Object.entries(fonts).map(([value, f]) => ({ value, label: f.label }))];
-const sizeItems = [{ value: "", label: "Size" }, ...sizes.map((value) => ({ value, label: `${value} pt` }))];
+const fontItems = (t: Text) => [{ value: "", label: t.templateFont }, ...Object.entries(fonts).map(([value, f]) => ({ value, label: f.label }))];
+const sizeItems = (t: Text) => [{ value: "", label: t.size }, ...sizes.map((value) => ({ value, label: `${value} pt` }))];
 // each margin says its size: "Narrow" read as a narrow column of text looked like the opposite of what it does
-const marginItems = [{ value: "", label: "Template margins" }, ...Object.entries(margins).map(([value, m]) => ({ value, label: `${value[0].toUpperCase()}${value.slice(1)} margins (${m.replace("in", " in")})` }))];
+const marginItems = (t: Text) => [{ value: "", label: t.templateMargins }, ...Object.entries(margins).map(([value, m]) => ({ value, label: t.margins(value, m.replace("in", " in")) }))];
 
 // The resume's name, renamed where it's shown, as a document's is: Enter or a click away keeps it, Esc puts the
 // old one back, and an emptied name keeps the old one. Keyed by the name, so a rename elsewhere shows here.
 function Title({ r }: { r: Saved }) {
-  const [text, setText] = useState(r.title);
-  const done = () => (text.trim() && text.trim() !== r.title ? renameResume(r.id, text.trim().slice(0, 200)).catch(() => setText(r.title)) : setText(r.title));
+  const [name, setText] = useState(r.title);
+  const t = text[useLang()];
+  const done = () => (name.trim() && name.trim() !== r.title ? renameResume(r.id, name.trim().slice(0, 200)).catch(() => setText(r.title)) : setText(r.title));
   return (
     <input
-      value={text}
-      aria-label="Resume name"
-      title="Rename"
+      value={name}
+      aria-label={t.resumeName}
+      title={t.rename}
       onChange={(e) => setText(e.target.value)}
       onBlur={done}
       onKeyDown={(e) => {
@@ -150,6 +267,7 @@ export function Editor({
   regenerate?: () => Promise<void>;
 }) {
   const isMaster = r.id === masterCard.id;
+  const t = text[useLang()];
   const job = useJobs()?.find((p) => p.id === r.job);
   const master = useResumes()?.[0] ?? masterCard;
   // the body and the entries the page was opened with, fixed for as long as it's open (see save)
@@ -609,7 +727,7 @@ export function Editor({
   // the text, which the document's changes can't reach, says so
   const wired = template.includes("\\input{body}");
   // font, size and margins aren't in the saved version the API renders: they show only in the live preview
-  const setupOff = offline ? "shows only while the PDF is typeset as you write, and that is off" : undefined;
+  const setupOff = offline ? t.setupOff : undefined;
   const stale = wired && !isMaster && !!regenerate && master.updated > r.updated;
   const failed = !!saving && saving !== "saving";
   const [rewriting, setRewriting] = useState(false);
@@ -637,7 +755,7 @@ export function Editor({
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
       <header className="flex h-14 shrink-0 items-center gap-3 border-b border-ink/10 bg-paper px-3 sm:px-4">
-        <Link href="/resumes" aria-label="Back to your resumes" className="grid size-9 shrink-0 place-items-center rounded-full text-ink/60 transition hover:bg-ink/5 hover:text-ink">
+        <Link href="/resumes" aria-label={t.back} className="grid size-9 shrink-0 place-items-center rounded-full text-ink/60 transition hover:bg-ink/5 hover:text-ink">
           <svg aria-hidden viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <path d="M12 5 7 10l5 5" />
           </svg>
@@ -647,22 +765,24 @@ export function Editor({
             {/* the pill's inset is the heading's, not the field's: a field's negative margin made the heading
                 shrink-wrap it 8px short, and max-w-full then clipped the name to that */}
             <h1 className="-ml-2 min-w-0">
-              {isMaster ? <span className={`${serif} block truncate px-2 text-xl leading-8 tracking-[-0.01em]`}>{r.title}</span> : <Title key={r.title} r={r} />}
+              {isMaster ? <span className={`${serif} block truncate px-2 text-xl leading-8 tracking-[-0.01em]`}>{t.masterTitle}</span> : <Title key={r.title} r={r} />}
             </h1>
             {/* Saved once, by the name, as a document says it. Saving is the document catching up with the typing;
                 typesetting the PDF after it isn't, so the word stays and only its icon turns. A phone shows the icon */}
             <span
               role="status"
-              title={failed ? saving : dirty || saving ? undefined : busy ? "Saved, updating the PDF" : steps[0] ? "Saved" : undefined}
+              title={failed ? saving : dirty || saving ? undefined : busy ? t.savedUpdating : steps[0] ? t.saved : undefined}
               className={`flex shrink-0 items-center gap-1.5 text-xs ${failed ? "text-error-text" : "text-ink/50"}`}
             >
               {failed ? (
-                <span className="max-w-64 truncate">Not saved. {saving}</span>
+                <span className="max-w-64 truncate">
+                  {t.notSaved} {saving}
+                </span>
               ) : (
                 (dirty || saving || steps[0] > 0 || busy) && (
                   <>
                     {dirty || saving || busy ? <LoaderCircle aria-hidden className="size-3.5 animate-spin motion-reduce:animate-none" /> : <Check aria-hidden className="size-3.5 text-accent-text" />}
-                    <span className="max-sm:sr-only">{dirty || saving ? "Saving…" : steps[0] ? "Saved" : "Updating the PDF"}</span>
+                    <span className="max-sm:sr-only">{dirty || saving ? t.saving : steps[0] ? t.saved : t.updating}</span>
                   </>
                 )
               )}
@@ -670,7 +790,7 @@ export function Editor({
           </div>
           <p className="hidden truncate text-xs text-ink/50 md:block">
             {/* the keys for a bullet: ⌥↑ ⌥↓ as in the form, with the same caveat (content.tsx's onMove) */}
-            {isMaster ? "Everything you've done · new resumes start from here" : "Click any text to change it. In a bullet, Enter adds one, ⌥↑ ⌥↓ move it, ⌘B bolds, ⌘J asks Rayume"}
+            {isMaster ? t.masterHint : t.hint}
           </p>
         </div>
         {job && (
@@ -695,7 +815,7 @@ export function Editor({
                   {job.company} · {job.title}
                 </p>
                 <p className="mt-1 text-xs text-ink/55">
-                  This resume says {covered.length} of the {job.keywords.length} things the posting asks for.
+                  {t.says(covered.length, job.keywords.length)}
                 </p>
                 <ul className="mt-3 flex flex-wrap gap-1.5">
                   {job.keywords.map((k) => (
@@ -705,7 +825,7 @@ export function Editor({
                     >
                       <span aria-hidden>{covered.includes(k) ? "✓" : "·"}</span>
                       {k}
-                      <span className="sr-only">{covered.includes(k) ? "(covered)" : "(missing)"}</span>
+                      <span className="sr-only">{covered.includes(k) ? t.covered : t.missing}</span>
                     </li>
                   ))}
                 </ul>
@@ -715,13 +835,13 @@ export function Editor({
         )}
         {pages > 1 && (
           <span role="status" className="shrink-0 rounded-full bg-error/20 px-2.5 py-1 text-xs font-medium text-error-text">
-            Runs to {pages} pages
+            {t.pages(pages)}
           </span>
         )}
         {/* on a phone too, as an icon: the PDF is what the resume is for */}
-        <button type="button" onClick={download} disabled={!pdf && !src} aria-label="Download PDF" title="Download PDF" className="grid size-9 shrink-0 place-items-center rounded-full text-sm font-medium text-ink/75 ring-1 ring-ink/10 transition hover:text-ink hover:ring-ink/25 sm:inline-flex sm:size-auto sm:px-4 sm:py-2 pointer-coarse:size-11 sm:pointer-coarse:size-auto">
+        <button type="button" onClick={download} disabled={!pdf && !src} aria-label={t.download} title={t.download} className="grid size-9 shrink-0 place-items-center rounded-full text-sm font-medium text-ink/75 ring-1 ring-ink/10 transition hover:text-ink hover:ring-ink/25 sm:inline-flex sm:size-auto sm:px-4 sm:py-2 pointer-coarse:size-11 sm:pointer-coarse:size-auto">
           <Download aria-hidden className="size-4 sm:hidden" />
-          <span className="max-sm:hidden">Download PDF</span>
+          <span className="max-sm:hidden">{t.download}</span>
         </button>
         <button
           type="button"
@@ -733,43 +853,43 @@ export function Editor({
           Rayume
         </button>
       </header>
-      <div role="toolbar" aria-label="Editing" onMouseDown={(e) => e.preventDefault()} className="flex h-10 shrink-0 items-center gap-0.5 border-b border-ink/10 bg-paper px-3 sm:px-4">
-        <button type="button" aria-label="Content" title={leftOpen ? "Hide the content panel" : "Show the content panel"} aria-pressed={leftOpen} onClick={() => fold(left)} className={tool}>
+      <div role="toolbar" aria-label={t.editing} onMouseDown={(e) => e.preventDefault()} className="flex h-10 shrink-0 items-center gap-0.5 border-b border-ink/10 bg-paper px-3 sm:px-4">
+        <button type="button" aria-label={t.content} title={leftOpen ? t.hideContent : t.showContent} aria-pressed={leftOpen} onClick={() => fold(left)} className={tool}>
           <PanelLeft aria-hidden className="size-4" />
         </button>
         <span aria-hidden className="mx-1.5 h-4 w-px bg-ink/15" />
-        <button type="button" aria-label="Undo" title="Undo (⌘Z)" disabled={!dirty && !steps[0]} onClick={() => history(true)} className={tool}>
+        <button type="button" aria-label={t.undo} title={t.undoKey} disabled={!dirty && !steps[0]} onClick={() => history(true)} className={tool}>
           <Undo2 aria-hidden className="size-4" />
         </button>
-        <button type="button" aria-label="Redo" title="Redo (⇧⌘Z)" disabled={!dirty && !steps[1]} onClick={() => history(false)} className={tool}>
+        <button type="button" aria-label={t.redo} title={t.redoKey} disabled={!dirty && !steps[1]} onClick={() => history(false)} className={tool}>
           <Redo2 aria-hidden className="size-4" />
         </button>
         {/* the page's look waits for a wider screen: on a phone the toolbar keeps to writing, without scrolling sideways */}
         <div className="flex items-center max-sm:hidden">
         <span aria-hidden className="mx-1.5 h-4 w-px bg-ink/15" />
-        <Pick label="Font" value={doc.setup?.font ?? ""} items={fontItems} disabled={!wired || !!setupOff} why={setupOff} onChange={(font) => setup({ font })} />
-        <Pick label="Type size" value={doc.setup?.size ?? ""} items={sizeItems} disabled={!wired || !!setupOff} why={setupOff} onChange={(size) => setup({ size })} />
-        <Pick label="Margins" value={doc.setup?.margin ?? ""} items={marginItems} disabled={!wired || !!setupOff} why={setupOff} onChange={(margin) => setup({ margin })} />
+        <Pick label={t.font} value={doc.setup?.font ?? ""} items={fontItems(t)} disabled={!wired || !!setupOff} why={setupOff} onChange={(font) => setup({ font })} />
+        <Pick label={t.typeSize} value={doc.setup?.size ?? ""} items={sizeItems(t)} disabled={!wired || !!setupOff} why={setupOff} onChange={(size) => setup({ size })} />
+        <Pick label={t.marginsLabel} value={doc.setup?.margin ?? ""} items={marginItems(t)} disabled={!wired || !!setupOff} why={setupOff} onChange={(margin) => setup({ margin })} />
         </div>
         <span aria-hidden className="mx-1.5 h-4 w-px bg-ink/15" />
-        <button type="button" aria-label="Bold" title={rich ? "Bold (⌘B)" : "Bold: click into a bullet first"} aria-pressed={rich && fmt.bold} disabled={!rich} onClick={() => document.execCommand("bold")} className={`${tool} ${serif} text-[17px] font-bold`}>
+        <button type="button" aria-label={t.bold} title={rich ? t.withKey(t.bold, "⌘B") : t.bulletFirst(t.bold)} aria-pressed={rich && fmt.bold} disabled={!rich} onClick={() => document.execCommand("bold")} className={`${tool} ${serif} text-[17px] font-bold`}>
           B
         </button>
-        <button type="button" aria-label="Italic" title={rich ? "Italic (⌘I)" : "Italic: click into a bullet first"} aria-pressed={rich && fmt.italic} disabled={!rich} onClick={() => document.execCommand("italic")} className={`${tool} ${serif} text-[17px] italic`}>
+        <button type="button" aria-label={t.italic} title={rich ? t.withKey(t.italic, "⌘I") : t.bulletFirst(t.italic)} aria-pressed={rich && fmt.italic} disabled={!rich} onClick={() => document.execCommand("italic")} className={`${tool} ${serif} text-[17px] italic`}>
           I
         </button>
-        <button type="button" aria-label="Underline" title={rich ? "Underline (⌘U)" : "Underline: click into a bullet first"} aria-pressed={rich && fmt.underline} disabled={!rich} onClick={() => document.execCommand("underline")} className={`${tool} ${serif} text-[17px] underline underline-offset-2`}>
+        <button type="button" aria-label={t.underline} title={rich ? t.withKey(t.underline, "⌘U") : t.bulletFirst(t.underline)} aria-pressed={rich && fmt.underline} disabled={!rich} onClick={() => document.execCommand("underline")} className={`${tool} ${serif} text-[17px] underline underline-offset-2`}>
           U
         </button>
         <div className="relative">
-          <button type="button" aria-label="Symbols" title={rich ? "Insert a symbol" : "Symbols: click into a bullet first"} aria-expanded={rich && sym} disabled={!rich} onClick={() => setSym((o) => !o)} className={tool}>
+          <button type="button" aria-label={t.symbols} title={rich ? t.insertSymbol : t.bulletFirst(t.symbols)} aria-expanded={rich && sym} disabled={!rich} onClick={() => setSym((o) => !o)} className={tool}>
             <Omega aria-hidden className="size-4" />
           </button>
           {/* plain buttons, not a menu: a menu would take the caret out of the text the symbol goes into */}
           {rich && sym && (
             <div className="absolute left-0 top-full z-40 mt-1.5 flex gap-0.5 rounded-xl bg-surface p-1 shadow-[0_16px_40px_-14px_rgb(22_27_34/0.4)] ring-1 ring-ink/10 transition duration-150 starting:-translate-y-1 starting:opacity-0">
               {symbols.map((c) => (
-                <button key={c} type="button" aria-label={`Insert ${c}`} onClick={() => document.execCommand("insertText", false, c)} className={`${tool} ${serif} text-[15px]`}>
+                <button key={c} type="button" aria-label={t.insert(c)} onClick={() => document.execCommand("insertText", false, c)} className={`${tool} ${serif} text-[15px]`}>
                   {c}
                 </button>
               ))}
@@ -778,27 +898,27 @@ export function Editor({
         </div>
         <button
           type="button"
-          title={rich ? "Ask Rayume about this bullet (⌘J)" : "Ask Rayume: click into a bullet first"}
+          title={rich ? t.askBullet : t.bulletFirst(t.ask)}
           disabled={!rich}
           onClick={ask}
           className="flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[13px] text-ink/75 transition hover:bg-ink/5 hover:text-ink disabled:pointer-events-none disabled:opacity-30 max-sm:w-8 max-sm:justify-center max-sm:px-0 pointer-coarse:h-10 max-sm:pointer-coarse:w-10"
         >
           <MessageSquareQuote aria-hidden className="size-4 shrink-0 text-accent-text" />
-          <span className="max-sm:sr-only">Ask Rayume</span>
+          <span className="max-sm:sr-only">{t.ask}</span>
         </button>
       </div>
       {!wired && (
         <div role="status" className="shrink-0 border-b border-ink/10 bg-error/15 px-4 py-2 text-sm text-ink/75">
-          This template keeps its own copy of the text, so changes made here don&apos;t reach its PDF.
+          {t.ownCopy}
         </div>
       )}
       {stale && (
         <div role="status" className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-ink/10 bg-mist px-4 py-2 text-sm">
-          <span className="text-ink/75">Your master resume changed since this one was last edited.</span>
+          <span className="text-ink/75">{t.stale}</span>
           <button type="button" disabled={rewriting} onClick={rewrite} className="font-medium text-accent-text disabled:opacity-50">
-            {rewriting ? "Rewriting…" : "Rewrite from master"}
+            {rewriting ? t.rewriting : t.rewrite}
           </button>
-          <span className="text-xs text-ink/50">Rayume writes it again from your experience; this version stays in its history</span>
+          <span className="text-xs text-ink/50">{t.rewriteHint}</span>
         </div>
       )}
       <Group orientation="horizontal" className={`min-h-0 flex-1 ${easing ? "*:data-panel:transition-[flex-grow] *:data-panel:duration-300 *:data-panel:ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:*:data-panel:transition-none" : ""}`}>
@@ -807,7 +927,7 @@ export function Editor({
               while it slides it keeps its least width, clipped, instead of rewrapping at every step */}
           <div hidden={!leftOpen && !easing} className="h-full min-w-[260px]">
           {/* the master's content is your experience: settings edits the same, from outside any resume */}
-          <Content body={body} originals={originals} doc={doc} change={change} preview={render} undo settings={isMaster ? { href: "/settings/experience", label: "Open in settings" } : undefined} />
+          <Content body={body} originals={originals} doc={doc} change={change} preview={render} undo settings={isMaster ? { href: "/settings/experience", label: t.openSettings } : undefined} />
           </div>
         </Panel>
         <Separator className={handle} />
@@ -825,7 +945,7 @@ export function Editor({
               {!src ? (
                 <div className="grid flex-1 place-items-center overflow-auto bg-mist p-6">
                   <div className="grid aspect-[8.5/11] w-full max-w-[560px] place-content-center rounded-sm bg-white p-8 text-center text-sm text-ink/55 shadow-[0_1px_2px_rgb(22_27_34/0.08),0_12px_32px_-16px_rgb(22_27_34/0.3)] ring-1 ring-ink/10">
-                    {offline && !pdf ? "Your master resume's PDF can't be typeset right now. Change it in the content panel: every new resume starts from it." : "Typesetting your resume…"}
+                    {offline && !pdf ? t.cantTypeset : t.typesetting}
                   </div>
                 </div>
               ) : (
@@ -877,7 +997,7 @@ export function Editor({
                   addEntry={(title, bullets) => change({ ...doc, projects: [{ id: `new-${Date.now()}`, title, bullets }, ...(doc.projects ?? [])] })}
                   only={only}
                   name={base.profile.name.split(" ")[0]}
-                  addedTo={isMaster ? "your master resume, under Projects" : "this resume, under Projects"}
+                  addedTo={isMaster ? t.addedMaster : t.addedResume}
                 />
               </div>
             </aside>
@@ -897,7 +1017,7 @@ export function Editor({
               className="fixed z-[60] inline-flex -translate-x-1/2 items-center gap-1.5 rounded-lg bg-surface px-2.5 py-1.5 text-[13px] font-medium text-ink shadow-[0_8px_24px_-10px_rgb(22_27_34/0.45)] ring-1 ring-ink/10 transition duration-150 ease-out hover:bg-mist starting:translate-y-1 starting:opacity-0 pointer-coarse:py-2.5"
             >
               <MessageSquareQuote aria-hidden className="size-4 text-accent-text" />
-              Send to chat
+              {t.sendChat}
             </button>
           )}
     </div>

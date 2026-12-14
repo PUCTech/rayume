@@ -3,12 +3,12 @@ import { Home } from "./home";
 import { AppShell } from "./shared";
 import { Gate } from "../gate";
 import { ResumesSkeleton, ShellSkeleton } from "../skeletons";
+import { getLang } from "../server-lang";
 
-export const metadata: Metadata = {
-  title: "Your resumes · Rayume",
-  description: "Your main resume and every version tailored to a job.",
-  robots: { index: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const en = (await getLang()) === "en";
+  return { title: en ? "Your resumes · Rayume" : "Seus currículos · Rayume", description: en ? "Your main resume and every version tailored to a job." : "Seu currículo principal e cada versão adaptada a uma vaga.", robots: { index: false } };
+}
 
 export default function Resumes() {
   return (

@@ -1,7 +1,7 @@
-import type { Metadata } from "next";
 import { AccountPage } from "./account";
+import { privateTitle } from "../../share";
 
-export const metadata: Metadata = { title: "Account and data · Rayume", robots: { index: false } };
+export const generateMetadata = privateTitle({ en: "Account and data", "pt-BR": "Conta e dados" });
 
 export default function Page() {
   return <AccountPage />;

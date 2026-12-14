@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
-import type { Metadata } from "next";
 import { Gate } from "../gate";
 import { OnboardingSkeleton } from "../skeletons";
 import { Shell } from "./shell";
 import "./onboarding.css";
+import { privateTitle } from "../share";
 
-export const metadata: Metadata = { title: "Set up your resume · Rayume", robots: { index: false } };
+export const generateMetadata = privateTitle({ en: "Set up your resume", "pt-BR": "Monte seu currículo" });
 
 // Onboarding, right after signup: a page of its own, with no app bar. Phones get the whole screen;
 // desktop gets one story-shaped card in the middle of the paper, a glow behind it.

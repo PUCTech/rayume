@@ -1,10 +1,10 @@
 import { Suspense } from "react";
-import type { Metadata } from "next";
 import { Gate } from "../gate";
 import { Connect, Skeleton } from "./connect";
 import { Sea } from "./sea";
+import { privateTitle } from "../share";
 
-export const metadata: Metadata = { title: "Connect an app · Rayume", robots: { index: false } };
+export const generateMetadata = privateTitle({ en: "Connect an app", "pt-BR": "Conectar um app" });
 
 const card = <Skeleton />;
 

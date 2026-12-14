@@ -23,3 +23,6 @@ export const shareIn = (c: Record<Lang, [title: string, description: string]>, i
   const lang = await getLang();
   return share(...c[lang], image, lang);
 };
+
+// A signed-in page's tab title, in the page's language; never indexed
+export const privateTitle = (c: Record<Lang, string>) => async (): Promise<Metadata> => ({ title: `${c[await getLang()]} · Rayume`, robots: { index: false } });

@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { mark, safe } from "./tex";
+import { useLang } from "../lang";
 
 // where the caret leaves a field for the text next to it: a line up or down, or past its start or end
 export type Dir = "up" | "down" | "left" | "right";
@@ -137,6 +138,7 @@ export function Written({
   onNav: (dir: Dir, x: number) => void;
   faces: { bold?: string; italic?: string };
 }) {
+  const en = useLang() === "en";
   const box = useRef<HTMLDivElement>(null);
   // while editing, the browser owns the text: React re-setting it under the caret would move the caret. It's
   // taken as the edit starts, which may be in the same render as the text changing (a bullet moved into this one)
@@ -222,7 +224,7 @@ export function Written({
         ref={box}
         data-overlay-ui
         role="textbox"
-        aria-label="Bullet text"
+        aria-label={en ? "Bullet text" : "Texto do tópico"}
         aria-multiline
         lang="en"
         contentEditable={editing}
@@ -248,7 +250,7 @@ export function Written({
         }`}
       />
       {busy && !editing && (
-        <span aria-label="Typesetting" style={{ left: g.left - 28, top: top + g.lh / 2 - 3 }} className="absolute size-1.5 animate-pulse rounded-full bg-accent" />
+        <span aria-label={en ? "Typesetting" : "Diagramando"} style={{ left: g.left - 28, top: top + g.lh / 2 - 3 }} className="absolute size-1.5 animate-pulse rounded-full bg-accent" />
       )}
     </>
   );
@@ -297,6 +299,7 @@ export function Run({
   onLive: (text: string, at: number) => void;
   onNav: (dir: Dir, x: number) => void;
 }) {
+  const en = useLang() === "en";
   const box = useRef<HTMLDivElement>(null);
   const handled = useRef(false);
   const [frozen, setFrozen] = useState(text);
@@ -311,7 +314,7 @@ export function Run({
       ref={box}
       data-overlay-ui
       role="textbox"
-      aria-label="Text"
+      aria-label={en ? "Text" : "Texto"}
       lang="en"
       contentEditable={editing ? "plaintext-only" : false}
       suppressContentEditableWarning

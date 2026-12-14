@@ -9,15 +9,19 @@ import { Editor } from "../editor";
 import { EditorSkeleton } from "../../skeletons";
 import { master as masterCard } from "../data";
 import type { Folded } from "../model";
+import { useLang } from "../../lang";
+
+const notHere = { en: "This resume isn't here.", "pt-BR": "Este currículo não está aqui." };
 
 // what a page says while it can't show the resume: not found, or a load that failed
-export function Missing({ text = "This resume isn't here." }: { text?: string }) {
+export function Missing({ text }: { text?: string }) {
+  const lang = useLang();
   return (
     <div className="grid min-h-screen place-items-center px-4 text-center">
       <div>
-        <p className="font-medium">{text}</p>
+        <p className="font-medium">{text ?? notHere[lang]}</p>
         <Link href="/resumes" className="mt-3 inline-block text-sm font-medium text-accent-text">
-          Back to your resumes
+          {lang === "en" ? "Back to your resumes" : "Voltar para seus currículos"}
         </Link>
       </div>
     </div>
@@ -29,17 +33,18 @@ export function Missing({ text = "This resume isn't here." }: { text?: string })
 export function Open({ tex }: { tex: Record<string, string> }) {
   const { id } = useParams<{ id: string }>();
   const list = useResumes();
+  const lang = useLang();
   const [loaded, setLoaded] = useState<{ resume?: Resume; master?: Master; error?: string }>();
   useEffect(() => {
     let gone = false;
     const done = (v: typeof loaded) => !gone && setLoaded(v);
     (id === masterCard.id ? loadMaster().then((master) => done({ master })) : getResume(id).then((resume) => done({ resume }))).catch((e) =>
-      done({ error: e instanceof ApiError && e.status === 404 ? "This resume isn't here." : say(e) }),
+      done({ error: e instanceof ApiError && e.status === 404 ? notHere[lang] : say(e) }),
     );
     return () => {
       gone = true;
     };
-  }, [id]);
+  }, [id, lang]);
   if (!loaded) return <EditorSkeleton />;
   if (loaded.error) return <Missing text={loaded.error} />;
   if (loaded.master) return <MasterEditor m={loaded.master} tex={tex} />;

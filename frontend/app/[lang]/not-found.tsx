@@ -1,11 +1,11 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { GeistSerifRegular } from "geist/font/serif/regular";
 import { Mark } from "./logo";
 import { copy, localize } from "@/lib/i18n";
 import { getLang } from "./server-lang";
+import { privateTitle } from "./share";
 
-export const metadata: Metadata = { title: "Page not found · Rayume", robots: { index: false } };
+export const generateMetadata = privateTitle({ en: "Page not found", "pt-BR": "Página não encontrada" });
 
 const text = copy({
   en: { title: "This page isn't here", body: "The link may be old, or the resume or job it pointed to was deleted.", resumes: "Go to your resumes", home: "Rayume home" },

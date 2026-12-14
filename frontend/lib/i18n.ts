@@ -52,5 +52,9 @@ export function readCookie(name: string) {
   return document.cookie.split("; ").find((c) => c.startsWith(name + "="))?.slice(name.length + 1) ?? null;
 }
 
+// The page's language, in browser code that has no hook to ask (the app's formatters, error messages): <html lang>,
+// which the root layout sets from the route. English on the server.
+export const pageLang = (): Lang => (typeof document !== "undefined" && isLang(document.documentElement.lang) ? document.documentElement.lang : "en");
+
 // Intl's tag for each language (dates, numbers)
 export const intl = { en: "en-US", "pt-BR": "pt-BR" } as const satisfies Record<Lang, string>;

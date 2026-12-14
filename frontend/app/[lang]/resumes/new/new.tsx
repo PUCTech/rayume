@@ -8,9 +8,45 @@ import { ApiError, say, type Resume } from "@/lib/api";
 import type { Posting } from "../../app/data";
 import { createResume, useJobs } from "../store";
 import { Logo, primary, serif } from "../shared";
+import { copy } from "@/lib/i18n";
+import { useLang } from "../../lang";
 
-const steps = ["Reading your experience", "Picking what fits best", "Rewriting your bullets", "Laying it out"];
-const tailorSteps = ["Reading the posting", "Picking your most relevant experience", "Rewriting bullets around what they ask for", "Laying it out"];
+const text = copy({
+  en: {
+    steps: ["Reading your experience", "Picking what fits best", "Rewriting your bullets", "Laying it out"],
+    tailorSteps: ["Reading the posting", "Picking your most relevant experience", "Rewriting bullets around what they ask for", "Laying it out"],
+    gone: "That job isn't saved anymore.",
+    untitled: "Untitled resume",
+    noExperience: "Add your experience first: a resume is written from it.",
+    back: "Back",
+    newResume: "New resume",
+    failed: "Couldn't write this one",
+    nothingSaved: "Nothing was saved.",
+    addExperience: "Add your experience",
+    retry: "Try again",
+    toResumes: "Back to your resumes",
+    tailoring: (company: string) => `Tailoring your resume to ${company}`,
+    writing: "Writing your resume",
+    done: ", done",
+  },
+  "pt-BR": {
+    steps: ["Lendo sua experiência", "Escolhendo o que combina melhor", "Reescrevendo seus tópicos", "Diagramando"],
+    tailorSteps: ["Lendo a vaga", "Escolhendo sua experiência mais relevante", "Reescrevendo os tópicos em torno do que a vaga pede", "Diagramando"],
+    gone: "Essa vaga não está mais salva.",
+    untitled: "Currículo sem título",
+    noExperience: "Adicione sua experiência primeiro: o currículo é escrito a partir dela.",
+    back: "Voltar",
+    newResume: "Novo currículo",
+    failed: "Não deu para escrever este",
+    nothingSaved: "Nada foi salvo.",
+    addExperience: "Adicionar sua experiência",
+    retry: "Tentar de novo",
+    toResumes: "Voltar para seus currículos",
+    tailoring: (company: string) => `Adaptando seu currículo: ${company}`,
+    writing: "Escrevendo seu currículo",
+    done: ", feito",
+  },
+});
 const STEP_MS = 1800;
 const secondary = "inline-flex items-center rounded-full px-4 py-2 text-sm font-medium text-ink/75 ring-1 ring-ink/10 transition hover:text-ink hover:ring-ink/25 pointer-coarse:py-3";
 
@@ -27,56 +63,59 @@ export function New() {
   const router = useRouter();
   const jobId = useSearchParams().get("job");
   const jobs = useJobs();
+  const t = text[useLang()];
   const job = jobId ? jobs?.find((j) => j.id === jobId) : undefined;
   const [attempt, setAttempt] = useState(0);
   const [failure, setError] = useState<{ text: string; empty?: boolean } | null>(null);
-  const error = failure ?? (jobId && jobs && !job ? { text: "That job isn't saved anymore." } : null);
+  const error = failure ?? (jobId && jobs && !job ? { text: t.gone } : null);
   const [step, setStep] = useState(0);
-  const list = jobId ? tailorSteps : steps;
+  const list = jobId ? t.tailorSteps : t.steps;
 
   useEffect(() => {
     if (jobId && !job) return;
     const key = `${jobId ?? ""}:${attempt}`;
-    if (!asked.has(key)) asked.set(key, createResume({ title: job ? `${job.company}, ${job.title}`.slice(0, 200) : "Untitled resume", template: "classic", ...(job ? { job_posting_id: job.id } : {}) }));
+    if (!asked.has(key)) asked.set(key, createResume({ title: job ? `${job.company}, ${job.title}`.slice(0, 200) : t.untitled, template: "classic", ...(job ? { job_posting_id: job.id } : {}) }));
     let gone = false;
     asked
       .get(key)!
       .then((r) => !gone && router.replace(`/resumes/${r.public_id}`))
-      .catch((e) => !gone && setError(e instanceof ApiError && e.detail === "no_experiences" ? { text: "Add your experience first: a resume is written from it.", empty: true } : { text: say(e) }));
+      .catch((e) => !gone && setError(e instanceof ApiError && e.detail === "no_experiences" ? { text: t.noExperience, empty: true } : { text: say(e) }));
     return () => {
       gone = true;
     };
-  }, [jobId, job, attempt, router]);
+  }, [jobId, job, attempt, router, t]);
 
   useEffect(() => {
     if (error || step >= list.length - 1) return;
-    const t = setTimeout(() => setStep(step + 1), STEP_MS);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setStep(step + 1), STEP_MS);
+    return () => clearTimeout(timer);
   }, [step, error, list.length]);
 
   return (
     <div className="flex h-dvh flex-col">
       <header className="flex h-14 shrink-0 items-center gap-2.5 border-b border-ink/10 bg-paper px-3 sm:gap-3 sm:px-4">
-        <Link href={jobId ? "/jobs" : "/resumes"} aria-label="Back" className="grid size-9 shrink-0 place-items-center rounded-full text-ink/60 transition hover:bg-ink/5 hover:text-ink pointer-coarse:size-11">
+        <Link href={jobId ? "/jobs" : "/resumes"} aria-label={t.back} className="grid size-9 shrink-0 place-items-center rounded-full text-ink/60 transition hover:bg-ink/5 hover:text-ink pointer-coarse:size-11">
           <svg aria-hidden viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <path d="M12 5 7 10l5 5" />
           </svg>
         </Link>
         {job && <Logo p={job} className="size-7" />}
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium">{job ? job.company : "New resume"}</p>
+          <p className="truncate text-sm font-medium">{job ? job.company : t.newResume}</p>
           {job && <p className="truncate text-xs text-ink/55">{job.title}</p>}
         </div>
       </header>
       {error ? (
         <main className="grid flex-1 place-items-center px-4">
           <div className="w-full max-w-md">
-            <h1 className={`${serif} text-[2rem] leading-tight tracking-[-0.02em]`}>Couldn&apos;t write this one</h1>
-            <p className="mt-3 text-ink/65">{error.text} Nothing was saved.</p>
+            <h1 className={`${serif} text-[2rem] leading-tight tracking-[-0.02em]`}>{t.failed}</h1>
+            <p className="mt-3 text-ink/65">
+              {error.text} {t.nothingSaved}
+            </p>
             <div className="mt-6 flex flex-wrap gap-3">
               {error.empty ? (
                 <Link href="/settings/experience" className={`${primary} pointer-coarse:py-3`}>
-                  Add your experience
+                  {t.addExperience}
                 </Link>
               ) : (
                 <button
@@ -88,24 +127,24 @@ export function New() {
                   }}
                   className={`${primary} pointer-coarse:py-3`}
                 >
-                  Try again
+                  {t.retry}
                 </button>
               )}
               <Link href="/resumes" className={secondary}>
-                Back to your resumes
+                {t.toResumes}
               </Link>
             </div>
           </div>
         </main>
       ) : (
-        <Steps title={job ? `Tailoring your resume to ${job.company}` : "Writing your resume"} list={list} step={step} logo={job} />
+        <Steps title={job ? t.tailoring(job.company) : t.writing} list={list} step={step} logo={job} done={t.done} />
       )}
     </div>
   );
 }
 
 // the steps Rayume works through, ticked off in turn; the current one waits for the API
-function Steps({ title, list, step, logo }: { title: string; list: string[]; step: number; logo?: Posting }) {
+function Steps({ title, list, step, logo, done }: { title: string; list: string[]; step: number; logo?: Posting; done: string }) {
   return (
     <main className="grid flex-1 place-items-center px-4 py-10">
       <div className="w-full max-w-md">
@@ -121,7 +160,7 @@ function Steps({ title, list, step, logo }: { title: string; list: string[]; ste
                 {i < step && <Check className="size-3.5" weight="bold" />}
               </span>
               {s}
-              {i < step && <span className="sr-only">, done</span>}
+              {i < step && <span className="sr-only">{done}</span>}
             </li>
           ))}
         </ol>

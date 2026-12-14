@@ -14,20 +14,90 @@ import type { Posting } from "../app/data";
 import { useExperiences, useJobs, useMe, useResumes } from "./store";
 import { UserPhoto } from "../user-photo";
 import { logout } from "@/lib/auth";
+import { copy, intl, localize, pageLang } from "@/lib/i18n";
+import { useLang } from "../lang";
+import { LangSwitch } from "../lang-switch";
+
+const text = copy({
+  en: {
+    resumes: "Resumes",
+    jobs: "Jobs",
+    experience: "Experience",
+    profile: "Personal information",
+    apps: "Connected apps",
+    account: "Account and data",
+    yourAccount: (name: string) => `Your account, ${name}`,
+    signOut: "Sign out",
+    help: "Help",
+    shortcuts: "Keyboard shortcuts",
+    extension: "Get the browser extension",
+    contact: "Contact us",
+    legal: "Terms and privacy",
+    keys: [
+      ["⌘ K", "Search and jump anywhere"],
+      ["⌘ J", "Ask Rayume about the line you're on (editor)"],
+      ["⌘ Z  ·  ⇧ ⌘ Z", "Undo and redo (editor)"],
+      ["⌥ ↑  ·  ⌥ ↓", "Move a bullet up or down (editor)"],
+      ["Esc", "Close a menu or dialog"],
+    ] as [string, string][],
+    done: "Done",
+    search: "Search",
+    newResume: "New resume",
+    app: "App",
+    settings: "Settings",
+    saveJobs: "Save jobs from LinkedIn",
+    saveJobsBody: "The browser extension saves a posting and tailors a resume in one click.",
+    home: "Rayume home",
+    openMenu: "Open menu",
+    menu: "Menu",
+  },
+  "pt-BR": {
+    resumes: "Currículos",
+    jobs: "Vagas",
+    experience: "Experiência",
+    profile: "Dados pessoais",
+    apps: "Apps conectados",
+    account: "Conta e dados",
+    yourAccount: (name: string) => `Sua conta, ${name}`,
+    signOut: "Sair",
+    help: "Ajuda",
+    shortcuts: "Atalhos de teclado",
+    extension: "Baixar a extensão do navegador",
+    contact: "Fale com a gente",
+    legal: "Termos e privacidade",
+    keys: [
+      ["⌘ K", "Buscar e ir para qualquer lugar"],
+      ["⌘ J", "Perguntar ao Rayume sobre a linha em que você está (editor)"],
+      ["⌘ Z  ·  ⇧ ⌘ Z", "Desfazer e refazer (editor)"],
+      ["⌥ ↑  ·  ⌥ ↓", "Mover um tópico para cima ou para baixo (editor)"],
+      ["Esc", "Fechar um menu ou janela"],
+    ],
+    done: "Pronto",
+    search: "Buscar",
+    newResume: "Novo currículo",
+    app: "App",
+    settings: "Configurações",
+    saveJobs: "Salve vagas do LinkedIn",
+    saveJobsBody: "A extensão do navegador salva uma vaga e adapta um currículo com um clique.",
+    home: "Início do Rayume",
+    openMenu: "Abrir menu",
+    menu: "Menu",
+  },
+});
 
 // What the signed-in pages share: the app shell and page header, the class strings, a company's logo, the dates, the menus,
 // and starting a resume from the master.
 
 export const serif = GeistSerifRegular.className;
-export const date = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-const dateYear = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+// in the page's language: the signed-in pages only draw in the browser (behind Gate), where <html lang> is set
+const formats = (year: boolean) => new Intl.DateTimeFormat(intl[pageLang()], { month: "short", day: "numeric", ...(year ? { year: "numeric" } : {}), timeZone: "UTC" });
 // the day something happened, as YYYY-MM-DD in the person's own time zone: a day is kept as it is, a full
 // time (2026-11-17T00:30Z) becomes the day it was where they are
 export const localDay = (iso: string) => (iso.length === 10 ? iso : new Date(iso).toLocaleDateString("en-CA"));
 // "Nov 12" this year, "Nov 12, 2025" another
 export const day = (iso: string) => {
   const d = localDay(iso);
-  return (d.slice(0, 4) === String(new Date().getFullYear()) ? date : dateYear).format(new Date(d));
+  return formats(d.slice(0, 4) !== String(new Date().getFullYear())).format(new Date(d));
 };
 
 export const primary =
@@ -88,14 +158,14 @@ export function useTailor() {
 
 // the app's sections, with what each count says (left out until it's known)
 const sections = [
-  { href: "/resumes", name: "Resumes", Icon: FileText },
-  { href: "/jobs", name: "Jobs", Icon: Briefcase },
-  { href: "/settings/experience", name: "Experience", Icon: Stack },
+  { href: "/resumes", name: "resumes", Icon: FileText },
+  { href: "/jobs", name: "jobs", Icon: Briefcase },
+  { href: "/settings/experience", name: "experience", Icon: Stack },
 ] as const;
 const settings = [
-  { href: "/settings/profile", name: "Personal information", Icon: User },
-  { href: "/settings/apps", name: "Connected apps", Icon: Plugs },
-  { href: "/settings/account", name: "Account and data", Icon: UserGear },
+  { href: "/settings/profile", name: "profile", Icon: User },
+  { href: "/settings/apps", name: "apps", Icon: Plugs },
+  { href: "/settings/account", name: "account", Icon: UserGear },
 ] as const;
 const menuItem = "flex cursor-default items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-ink/80 outline-none select-none data-highlighted:bg-ink/5 data-highlighted:text-ink pointer-coarse:py-3";
 const menuPopup =
@@ -111,10 +181,12 @@ const extensionUrl = "https://github.com/PUCTech/rayume/releases/latest/download
 function Account() {
   const me = useMe();
   const router = useRouter();
+  const lang = useLang();
+  const t = text[lang];
   return (
     <Menu.Root>
       <Menu.Trigger
-        aria-label={`Your account, ${me?.name ?? ""}`}
+        aria-label={t.yourAccount(me?.name ?? "")}
         className="flex w-full items-center gap-2.5 rounded-xl p-1.5 pr-2 text-left transition hover:bg-ink/[0.05] data-popup-open:bg-ink/[0.05] pointer-coarse:py-2"
       >
         {me ? <UserPhoto name={me.name} src={me.picture_url} className="size-8" /> : <span className="size-8 animate-pulse rounded-full bg-mist motion-reduce:animate-none" />}
@@ -129,16 +201,16 @@ function Account() {
           <Menu.Popup className={menuPopup}>
             <Menu.Item render={<Link href="/settings/profile" />} className={menuItem}>
               <User aria-hidden className="size-4 text-ink/50" />
-              Personal information
+              {t.profile}
             </Menu.Item>
             <Menu.Item render={<Link href="/settings/account" />} className={menuItem}>
               <UserGear aria-hidden className="size-4 text-ink/50" />
-              Account and data
+              {t.account}
             </Menu.Item>
             <div className="my-1 h-px bg-ink/10" />
-            <Menu.Item onClick={() => logout().then(() => router.push("/login"))} className={menuItem}>
+            <Menu.Item onClick={() => logout().then(() => router.push(localize(lang, "/login")))} className={menuItem}>
               <SignOut aria-hidden className="size-4 text-ink/50" />
-              Sign out
+              {t.signOut}
             </Menu.Item>
           </Menu.Popup>
         </Menu.Positioner>
@@ -149,31 +221,33 @@ function Account() {
 
 // Help at the foot of the sidebar: the keyboard shortcuts, the extension, contact and the legal pages
 function Help({ onShortcuts }: { onShortcuts: () => void }) {
+  const lang = useLang();
+  const t = text[lang];
   return (
     <Menu.Root>
       <Menu.Trigger className={`${navItem(false)} w-full data-popup-open:bg-ink/[0.05]`}>
         <Question aria-hidden className="size-[18px] shrink-0" />
-        Help
+        {t.help}
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner side="top" align="start" sideOffset={6} className="z-60 outline-none">
           <Menu.Popup className={menuPopup}>
             <Menu.Item onClick={onShortcuts} className={menuItem}>
               <Keyboard aria-hidden className="size-4 text-ink/50" />
-              Keyboard shortcuts
+              {t.shortcuts}
             </Menu.Item>
             <Menu.Item render={<a href={extensionUrl} target="_blank" rel="noreferrer noopener" />} className={menuItem}>
               <PuzzlePiece aria-hidden className="size-4 text-ink/50" />
-              Get the browser extension
+              {t.extension}
               <ArrowSquareOut aria-hidden className="ml-auto size-3.5 text-ink/40" />
             </Menu.Item>
-            <Menu.Item render={<Link href="/contact" />} className={menuItem}>
+            <Menu.Item render={<Link href={localize(lang, "/contact")} />} className={menuItem}>
               <Lifebuoy aria-hidden className="size-4 text-ink/50" />
-              Contact us
+              {t.contact}
             </Menu.Item>
-            <Menu.Item render={<Link href="/legal" />} className={menuItem}>
+            <Menu.Item render={<Link href={localize(lang, "/legal")} />} className={menuItem}>
               <FileText aria-hidden className="size-4 text-ink/50" />
-              Terms and privacy
+              {t.legal}
             </Menu.Item>
           </Menu.Popup>
         </Menu.Positioner>
@@ -182,23 +256,16 @@ function Help({ onShortcuts }: { onShortcuts: () => void }) {
   );
 }
 
-const shortcuts: [string, string][] = [
-  ["⌘ K", "Search and jump anywhere"],
-  ["⌘ J", "Ask Rayume about the line you're on (editor)"],
-  ["⌘ Z  ·  ⇧ ⌘ Z", "Undo and redo (editor)"],
-  ["⌥ ↑  ·  ⌥ ↓", "Move a bullet up or down (editor)"],
-  ["Esc", "Close a menu or dialog"],
-];
-
 function Shortcuts({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+  const t = text[useLang()];
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-[70] bg-ink/25 transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none" />
         <Dialog.Popup className="fixed left-1/2 top-1/2 z-[70] w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-[22px] bg-surface p-6 shadow-[0_32px_80px_-24px_rgb(22_27_34/0.5)] ring-1 ring-ink/10 outline-none transition duration-200 ease-out data-[ending-style]:scale-[0.97] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.97] data-[starting-style]:opacity-0 motion-reduce:transition-none">
-          <Dialog.Title className={`${serif} text-2xl`}>Keyboard shortcuts</Dialog.Title>
+          <Dialog.Title className={`${serif} text-2xl`}>{t.shortcuts}</Dialog.Title>
           <dl className="mt-4 divide-y divide-ink/10">
-            {shortcuts.map(([k, v]) => (
+            {t.keys.map(([k, v]) => (
               <div key={k} className="flex items-center justify-between gap-4 py-2.5 text-sm">
                 <dt className="text-ink/75">{v}</dt>
                 <dd>
@@ -207,7 +274,7 @@ function Shortcuts({ open, onOpenChange }: { open: boolean; onOpenChange: (o: bo
               </div>
             ))}
           </dl>
-          <Dialog.Close className="mt-5 rounded-full px-4 py-2 text-sm font-medium text-ink/70 ring-1 ring-ink/15 transition hover:bg-ink/5 pointer-coarse:min-h-11">Done</Dialog.Close>
+          <Dialog.Close className="mt-5 rounded-full px-4 py-2 text-sm font-medium text-ink/70 ring-1 ring-ink/15 transition hover:bg-ink/5 pointer-coarse:min-h-11">{t.done}</Dialog.Close>
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>
@@ -227,17 +294,18 @@ function Sidebar({ current, onNavigate, onShortcuts }: { current: string; onNavi
   const resumes = useResumes();
   const jobs = useJobs();
   const experiences = useExperiences();
+  const t = text[useLang()];
   const counts: Record<string, number | undefined> = {
     "/resumes": resumes?.length,
     // jobs still to apply to
     "/jobs": jobs?.filter((j) => !j.applied).length,
     "/settings/experience": experiences?.length,
   };
-  const link = ({ href, name, Icon }: { href: string; name: string; Icon: typeof FileText }) => (
+  const link = ({ href, name, Icon }: { href: string; name: keyof typeof t; Icon: typeof FileText }) => (
     <li key={href}>
       <Link href={href} onClick={onNavigate} aria-current={href === current ? "page" : undefined} className={navItem(href === current)}>
         <Icon aria-hidden weight={href === current ? "fill" : "regular"} className="size-[18px] shrink-0" />
-        <span className="truncate">{name}</span>
+        <span className="truncate">{t[name] as string}</span>
         <Count n={counts[href]} on={href === current} />
       </Link>
     </li>
@@ -252,18 +320,18 @@ function Sidebar({ current, onNavigate, onShortcuts }: { current: string; onNavi
           className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-xl bg-surface px-3 text-sm text-ink/55 ring-1 ring-ink/10 transition hover:text-ink hover:ring-ink/20 pointer-coarse:h-11"
         >
           <MagnifyingGlass aria-hidden className="size-4 shrink-0" />
-          <span className="flex-1 text-left">Search</span>
+          <span className="flex-1 text-left">{t.search}</span>
           <kbd className="rounded-md bg-ink/[0.06] px-1.5 font-sans text-[11px] leading-5 text-ink/50 max-lg:hidden">⌘K</kbd>
         </button>
-        <Link href="/resumes/new" onClick={onNavigate} aria-label="New resume" title="New resume" className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent-deep text-white shadow-[0_8px_20px_-10px_color-mix(in_srgb,var(--color-accent)_80%,transparent)] transition hover:bg-[color-mix(in_oklab,var(--color-accent)_45%,var(--color-accent-deep))] active:scale-95 pointer-coarse:size-11">
+        <Link href="/resumes/new" onClick={onNavigate} aria-label={t.newResume} title={t.newResume} className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent-deep text-white shadow-[0_8px_20px_-10px_color-mix(in_srgb,var(--color-accent)_80%,transparent)] transition hover:bg-[color-mix(in_oklab,var(--color-accent)_45%,var(--color-accent-deep))] active:scale-95 pointer-coarse:size-11">
           <Plus aria-hidden weight="bold" className="size-4" />
         </Link>
       </div>
-      <nav aria-label="App" className="mt-5 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto">
+      <nav aria-label={t.app} className="mt-5 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto">
         <ul className="flex flex-col gap-0.5">{sections.map(link)}</ul>
         <div>
           <p id={group} className="px-3 pb-1.5 text-[11px] font-medium uppercase tracking-wide text-ink/45">
-            Settings
+            {t.settings}
           </p>
           <ul aria-labelledby={group} className="flex flex-col gap-0.5">
             {settings.map(link)}
@@ -279,11 +347,12 @@ function Sidebar({ current, onNavigate, onShortcuts }: { current: string; onNavi
         >
           <span className="flex items-center gap-2 text-sm font-medium text-accent-text">
             <PuzzlePiece aria-hidden weight="duotone" className="size-[18px]" />
-            Save jobs from LinkedIn
+            {t.saveJobs}
           </span>
-          <span className="mt-1 block text-xs leading-snug text-ink/60">The browser extension saves a posting and tailors a resume in one click.</span>
+          <span className="mt-1 block text-xs leading-snug text-ink/60">{t.saveJobsBody}</span>
         </a>
         <Help onShortcuts={onShortcuts} />
+        <LangSwitch className="px-1 text-xs text-ink/55" />
       </div>
     </div>
   );
@@ -298,6 +367,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const current = usePathname();
   const [open, setOpen] = useState(false);
   const [keys, setKeys] = useState(false);
+  const lang = useLang();
+  const t = text[lang];
   const shell = shellRoutes.includes(current);
   return (
     <div className={`min-h-dvh bg-paper font-sans text-ink antialiased ${shell ? "lg:pl-64" : ""}`}>
@@ -307,21 +378,21 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Sidebar current={current} onShortcuts={() => setKeys(true)} />
           </aside>
           <div className="sticky top-0 z-30 flex h-14 items-center gap-1 border-b border-ink/10 bg-paper/90 pl-4 pr-2 backdrop-blur-md lg:hidden">
-            <Link href="/" className="mr-auto inline-flex items-center gap-2" aria-label="Rayume home">
+            <Link href={localize(lang, "/")} className="mr-auto inline-flex items-center gap-2" aria-label={t.home}>
               <Mark className="h-6 w-auto" />
               <span className={`${serif} text-[22px] leading-none`}>Rayume</span>
             </Link>
-            <button type="button" onClick={openCommand} aria-label="Search" className="grid size-11 place-items-center rounded-full text-ink/70 transition hover:bg-ink/5 hover:text-ink">
+            <button type="button" onClick={openCommand} aria-label={t.search} className="grid size-11 place-items-center rounded-full text-ink/70 transition hover:bg-ink/5 hover:text-ink">
               <MagnifyingGlass aria-hidden className="size-5" />
             </button>
             <Dialog.Root open={open} onOpenChange={setOpen}>
-              <Dialog.Trigger aria-label="Open menu" className="grid size-11 place-items-center rounded-full text-ink/70 transition hover:bg-ink/5 hover:text-ink">
+              <Dialog.Trigger aria-label={t.openMenu} className="grid size-11 place-items-center rounded-full text-ink/70 transition hover:bg-ink/5 hover:text-ink">
                 <MenuIcon aria-hidden className="size-5" />
               </Dialog.Trigger>
               <Dialog.Portal>
                 <Dialog.Backdrop className="fixed inset-0 z-50 bg-ink/30 transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none" />
                 <Dialog.Popup className="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] bg-paper shadow-[0_12px_32px_-16px_rgb(22_27_34/0.3)] outline-none transition-transform duration-200 ease-out data-[ending-style]:-translate-x-full data-[starting-style]:-translate-x-full motion-reduce:transition-none">
-                  <Dialog.Title className="sr-only">Menu</Dialog.Title>
+                  <Dialog.Title className="sr-only">{t.menu}</Dialog.Title>
                   <Sidebar current={current} onNavigate={() => setOpen(false)} onShortcuts={() => (setOpen(false), setKeys(true))} />
                 </Dialog.Popup>
               </Dialog.Portal>
