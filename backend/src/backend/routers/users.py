@@ -31,7 +31,10 @@ def get_me(current_user: Annotated[User, Depends(get_current_user)]) -> User:
 def update_me(body: UserUpdate, current_user: Annotated[User, Depends(get_current_user)], db: Annotated[Session, Depends(get_db)]) -> User:
     """Partial edit of the signed-in account: send only the fields to change."""
     changes = body.model_dump(exclude_unset=True, mode="json")
-    if not changes:
+    # onboarded: true stamps the time once; sending it again keeps the first
+    if changes.pop("onboarded", None) and current_user.onboarded_at is None:
+        current_user.onboarded_at = datetime.now(timezone.utc)
+    elif not changes:
         return current_user
 
     for field, value in changes.items():

@@ -18,6 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       backend: ${{ steps.diff.outputs.hit }}
+      deploy: ${{ steps.diff.outputs.deploy }}
     steps:
       - id: diff
         env:
@@ -30,6 +31,9 @@ jobs:
                     --jq 'if (.files | length) < 300 then .files[].filename else "*" end') || files='*'
           if grep -qE '^(\*|backend/|\.github/workflows/backend\.yml)' <<<"$files"; then hit=true; else hit=false; fi
           echo "hit=$hit" | tee -a "$GITHUB_OUTPUT"
+          # what goes into the image or the database (Dockerfile + .dockerignore); tests, docs and smoke.py don't redeploy
+          if grep -qE '^(\*|backend/(src/|migrations/|alembic\.ini|Dockerfile|\.dockerignore|pyproject\.toml|uv\.lock))' <<<"$files"; then deploy=true; else deploy=false; fi
+          echo "deploy=$deploy" | tee -a "$GITHUB_OUTPUT"
 
   test:
     name: Test
@@ -97,11 +101,11 @@ jobs:
           { echo "### Backend coverage"; uv run coverage report --format=markdown; } >> "$GITHUB_STEP_SUMMARY"
 
   # Publishes backend/Dockerfile to GHCR after Test passes on main; the VM's dispatcher pulls it (backend/deploy/).
-  # Skipped with Test when backend/ is unchanged. This job alone may write packages.
+  # Skipped when nothing in the image changed (see `changes`). This job alone may write packages.
   publish:
     name: Publish the image to GHCR
-    needs: test
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [changes, test]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -159,8 +163,8 @@ jobs:
   # PRODUCTION_DATABASE_URL (the same value as DATABASE_URL on the Render service).
   deploy:
     name: Deploy to Render
-    needs: test
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [changes, test]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

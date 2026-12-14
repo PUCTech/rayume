@@ -61,12 +61,17 @@ export function Shell({ children }: { children: ReactNode }) {
   const [was, setWas] = useState({ at, back: false });
   if (was.at !== at) setWas({ at, back: at < was.at });
 
-  // An account that already has resumes came in through signup's GitHub, Google or LinkedIn button: it has
-  // been onboarded. Checked once, on entering, so the resume the last step writes doesn't bounce anyone.
-  // authed, not api: a 401 is the effect below's to handle.
+  // Someone who has been through onboarding (users.onboarded_at), or who has a resume already (an account that came
+  // back through signup's GitHub, Google or LinkedIn button), goes on to their resumes. GET /me, not the session
+  // the token came with: onboarding may have ended since. Checked once, on entering, and never on the last step,
+  // which marks it done itself. authed, not api: a 401 is the effect below's to handle.
+  // shortcut: the /resumes check covers the minute a new site can run before the API's migration; drop it later
   useEffect(() => {
     if (location.pathname === steps.at(-1)!.path) return;
-    authed<unknown[]>("GET", "/resumes").then((r) => r.length > 0 && router.replace("/resumes"), () => {});
+    Promise.all([authed<User>("GET", "/me"), authed<unknown[]>("GET", "/resumes")]).then(
+      ([me, resumes]) => (me.onboarded || resumes.length > 0) && router.replace("/resumes"),
+      () => {},
+    );
   }, [router]);
 
   useEffect(() => {

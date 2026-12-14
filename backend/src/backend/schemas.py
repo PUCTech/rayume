@@ -286,6 +286,7 @@ class UserOut(BaseModel):
     picture_url: str | None
     links: list[Link]
 
+    onboarded: bool
     has_password: bool
     github_connected: bool
     google_connected: bool
@@ -333,13 +334,15 @@ class UserUpdate(BaseModel):
     address: str | None = Field(default=None, max_length=200)
     language: Literal["en", "pt-BR"] | None = None
     links: list[Link] | None = Field(default=None, max_length=10)
+    # one way only: onboarding, once done, stays done
+    onboarded: Literal[True] | None = None
 
     @field_validator("username", mode="before")
     @classmethod
     def lower_username(cls, value: object) -> object:
         return value.lower() if isinstance(value, str) else value
 
-    @field_validator("username", "name", "language")
+    @field_validator("username", "name", "language", "onboarded")
     @classmethod
     def reject_explicit_null(cls, value: str | None) -> str:
         if value is None:

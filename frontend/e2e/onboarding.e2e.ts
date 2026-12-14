@@ -30,4 +30,15 @@ test("starting from scratch skips the AI and ends on /resumes", async ({ page })
   await page.getByRole("textbox", { name: "City" }).fill("Recife, Brazil");
   await page.getByRole("button", { name: "Go to your resumes" }).click();
   await expect(page).toHaveURL(/\/resumes$/);
+  // marked onboarded (no resume to tell by): onboarding sends them straight back
+  await page.goto("/onboarding");
+  await expect(page).toHaveURL(/\/resumes$/);
+});
+
+test("closing onboarding early leaves it open to come back to", async ({ page }) => {
+  await signUp(page);
+  await page.getByRole("link", { name: "Finish later" }).click();
+  await expect(page).toHaveURL(/\/resumes$/);
+  await page.goto("/onboarding");
+  await expect(page).toHaveURL(/\/onboarding\/cv$/);
 });

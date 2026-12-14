@@ -59,7 +59,8 @@ export function Review() {
     setError("");
     try {
       // empty means none: the API takes null for each of these
-      await authed("PATCH", "/me", Object.fromEntries(Object.entries(v).map(([k, s]) => [k, s.trim() || null])));
+      // with no entries this is the end of onboarding, so it's marked done in the same call
+      await authed("PATCH", "/me", { ...Object.fromEntries(Object.entries(v).map(([k, s]) => [k, s.trim() || null])), ...(empty && { onboarded: true }) });
       if (empty) {
         clearOnboarding();
         router.push("/resumes");
