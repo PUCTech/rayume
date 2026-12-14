@@ -164,3 +164,32 @@ def test_the_address_without_a_slash_answers_directly(client, db):
     res = client.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}},
                       headers=dict(HEADERS, Authorization=f"Bearer {token}"), follow_redirects=False)
     assert res.status_code == 200 and res.json()["result"]["tools"]
+
+
+def _render(status, url=None, error=None):
+    from datetime import datetime, timezone
+    from backend.schemas import RenderOut
+    now = datetime.now(timezone.utc)
+    return RenderOut(kind="pdf", version=1, template="classic", status=status, url=url, error=error, queued_at=now, updated_at=now)
+
+
+def test_pdf_waits_for_the_render_and_returns_its_link(client, db, world, monkeypatch):
+    from backend.routers import renders
+    states = iter(["running", "ok"])
+    monkeypatch.setattr(renders, "queue_render", lambda *a, **k: _render("queued"))
+    monkeypatch.setattr(renders, "get_render", lambda *a, **k: (s := next(states), _render(s, url="https://api.example/files/t" if s == "ok" else None))[1])
+    monkeypatch.setattr(mcp_server.time, "sleep", lambda s: None)
+    token = new_token(client, world.alice)["token"]
+    out = data(call(client, token, "get_resume_pdf", resume_id=world.resume.public_id))
+    assert out == {"url": "https://api.example/files/t", "version": 1, "template": "classic"}
+
+
+@pytest.mark.parametrize("final,message", [("failed", "The renderer is unavailable."), ("queued", "render_still_running")])
+def test_pdf_says_why_when_there_is_no_file(client, db, world, monkeypatch, final, message):
+    from backend.routers import renders
+    monkeypatch.setattr(renders, "queue_render", lambda *a, **k: _render(final, error="The renderer is unavailable." if final == "failed" else None))
+    monkeypatch.setattr(renders, "get_render", lambda *a, **k: _render(final))
+    monkeypatch.setattr(mcp_server, "PDF_WAIT_SECONDS", 0)
+    token = new_token(client, world.alice)["token"]
+    result = call(client, token, "get_resume_pdf", resume_id=world.resume.public_id)
+    assert result["isError"] is True and message in result["content"][0]["text"]
