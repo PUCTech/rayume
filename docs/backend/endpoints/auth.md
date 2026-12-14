@@ -134,7 +134,7 @@ Bearer. No body.
 
 ## Password reset
 
-"Forgot password?" on the login page. The email goes through [Resend](https://resend.com) (`backend/src/backend/mail.py`, a plain `httpx` call with a sending-only `RESEND_API_KEY`, from `EMAIL_FROM`). Without a key the link is printed to the API's console instead, which is how local runs and tests work. The email is `backend/src/backend/emails/password_reset.html` (email-safe HTML in the design tokens; its grey is ink faded toward white, as email can't do opacity; `{{link}}` filled in by `mail.py`), with a plain-text version in `mail.py`.
+"Forgot password?" on the login page. The email goes through [Resend](https://resend.com) (`backend/src/backend/mail.py`, a plain `httpx` call with a sending-only `RESEND_API_KEY`, from `EMAIL_FROM`). Without a key the link is printed to the API's console instead, which is how local runs and tests work. The email is `backend/src/backend/emails/password_reset.html` (email-safe HTML in the design tokens, drawn as one of our resume sheets on paper, a layout `verify_email.html` shares; its grey is ink faded toward white, as email can't do opacity; `{{link}}` filled in by `mail.py`), with a plain-text version in `mail.py`.
 
 ### POST /auth/password/forgot
 
