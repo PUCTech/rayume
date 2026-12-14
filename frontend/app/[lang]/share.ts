@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import type { Lang } from "@/lib/i18n";
+import { getLang } from "./server-lang";
 
 // A public page's metadata with its link preview: the same title and description for the tab, Open Graph
 // (Slack, WhatsApp, LinkedIn, iMessage) and X. Metadata merges shallowly, so a page that set only its title
@@ -9,9 +11,15 @@ export const site = "Rayume";
 // otherwise: the opengraph-image route and its twitter-image twin.
 type Image = { og: string; x: string; alt: string };
 const banner: Image = { og: "/opengraph-image", x: "/twitter-image", alt: "Rayume: your day to day tool to jobhunt" };
-export const share = (title: string, description: string, image = banner): Metadata => ({
+export const share = (title: string, description: string, image = banner, lang: Lang = "en"): Metadata => ({
   title,
   description,
-  openGraph: { type: "website", siteName: site, locale: "en_US", title, description, images: [{ url: image.og, width: 1200, height: 630, alt: image.alt }] },
+  openGraph: { type: "website", siteName: site, locale: lang === "en" ? "en_US" : "pt_BR", title, description, images: [{ url: image.og, width: 1200, height: 630, alt: image.alt }] },
   twitter: { card: "summary_large_image", title, description, images: [{ url: image.x, width: 1200, height: 630, alt: image.alt }] },
 });
+
+// A page's generateMetadata in both languages: export const generateMetadata = shareIn({ en: [title, description], "pt-BR": [...] })
+export const shareIn = (c: Record<Lang, [title: string, description: string]>, image?: Image) => async (): Promise<Metadata> => {
+  const lang = await getLang();
+  return share(...c[lang], image, lang);
+};

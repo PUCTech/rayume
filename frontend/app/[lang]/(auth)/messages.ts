@@ -1,4 +1,4 @@
-import { ApiError } from "../../lib/auth";
+import { ApiError } from "../../../lib/auth";
 
 // what went wrong when the API couldn't say anything more specific about the fields
 export function failure(e: unknown) {

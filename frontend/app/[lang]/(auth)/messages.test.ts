@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ApiError } from "../../lib/auth";
+import { ApiError } from "../../../lib/auth";
 import { badField, failure } from "./messages";
 
 describe("failure", () => {

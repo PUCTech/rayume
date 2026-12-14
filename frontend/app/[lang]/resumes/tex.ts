@@ -1,5 +1,5 @@
 import { plain } from "./regions";
-import setupChoices from "../../resumes/setup.json";
+import setupChoices from "../../../resumes/setup.json";
 
 // Every change written on the page, applied to the pristine LaTeX each time it's typeset:
 // bullets by id ("" deletes one), added bullets after the bullet they follow, any other run of text

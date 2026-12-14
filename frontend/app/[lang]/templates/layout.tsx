@@ -5,7 +5,7 @@ import { Footer } from "../footer";
 
 const serif = GeistSerifRegular.className;
 
-export default function TemplatesLayout({ children }: LayoutProps<"/templates">) {
+export default function TemplatesLayout({ children }: LayoutProps<"/[lang]/templates">) {
   return (
     <div className="min-h-screen overflow-x-clip bg-paper font-sans text-ink antialiased">
       <Refraction />

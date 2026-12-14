@@ -5,7 +5,7 @@ import { share } from "../../../share";
 import { posts } from "../../posts";
 import { ArticlePage } from "../../article";
 
-type Params = PageProps<"/resources/blog/[slug]">["params"];
+type Params = PageProps<"/[lang]/resources/blog/[slug]">["params"];
 
 // Cache Components needs at least one param to validate the route, so with no posts yet a placeholder 404s
 export function generateStaticParams() {
@@ -19,13 +19,13 @@ const find = async (params: Params) => {
   return i;
 };
 
-export async function generateMetadata({ params }: PageProps<"/resources/blog/[slug]">): Promise<Metadata> {
+export async function generateMetadata({ params }: PageProps<"/[lang]/resources/blog/[slug]">): Promise<Metadata> {
   const p = posts[await find(params)];
   return share(`${p.title} · Rayume blog`, p.description);
 }
 
 // reading params outside <Suspense> would block the navigation; the posts are prerendered, so the fallback barely shows
-export default function PostPage({ params }: PageProps<"/resources/blog/[slug]">) {
+export default function PostPage({ params }: PageProps<"/[lang]/resources/blog/[slug]">) {
   return (
     <Suspense fallback={<div className="min-h-screen" />}>
       <Post params={params} />

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Mark } from "./logo";
 import { Status } from "./status";
+import { LangSwitch } from "./lang-switch";
 
 // shortcut: entries without an href are plain text until their pages exist, then they become links
 const columns: [string, [string, string?][]][] = [
@@ -43,7 +44,7 @@ export function Footer({ serif }: { serif: string }) {
       </div>
       <div className="mt-16 flex flex-col gap-3 border-t border-ink/10 pt-6 text-ink/50 sm:flex-row sm:items-center sm:justify-between">
         <p>© 2026 Rayume</p>
-        <p>English  |  Português</p>
+        <LangSwitch className="-mx-2" />
       </div>
     </footer>
   );

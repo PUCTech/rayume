@@ -1,5 +1,5 @@
 import { ImageResponse } from "next/og";
-import { Frame, Sheet, contentType, fonts, picture, size } from "../../banner";
+import { Frame, Sheet, contentType, fonts, picture, size } from "@/app/banner";
 import { findTemplate as fetchTemplate } from "../api";
 
 const faces = await fonts();

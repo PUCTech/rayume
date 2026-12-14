@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { ReactNode } from "react";
-import { MARK_D } from "./logo";
+import { MARK_D } from "./[lang]/logo";
 
 // What the link previews (opengraph-image.tsx, here and under /templates/[id]) are drawn with: the site's
 // paper, ink and ultramarine, its Geist Serif and Geist (TTFs in assets/fonts, since the image renderer reads

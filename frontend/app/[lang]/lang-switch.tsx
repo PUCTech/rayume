@@ -1,0 +1,32 @@
+"use client";
+
+import { langs, type Lang } from "@/lib/i18n";
+import { useLang } from "./lang";
+import { switchLanguage } from "./language";
+
+const names: Record<Lang, string> = { en: "English", "pt-BR": "Português" };
+
+// English | Português, each in its own language: the current one marked, the other switches (and saves to the
+// account when signed in). In the footer and the app's sidebar, so nobody has to dig through settings.
+export function LangSwitch({ className = "" }: { className?: string }) {
+  const lang = useLang();
+  return (
+    <p className={`flex items-center gap-1 ${className}`}>
+      {langs.map((l, i) => (
+        <span key={l} className="contents">
+          {i > 0 && <span aria-hidden className="text-ink/25">|</span>}
+          <button
+            type="button"
+            lang={l}
+            aria-current={l === lang ? "true" : undefined}
+            disabled={l === lang}
+            onClick={() => switchLanguage(l)}
+            className="rounded-full px-2 py-1 transition hover:text-ink disabled:text-ink disabled:font-medium pointer-coarse:py-3"
+          >
+            {names[l]}
+          </button>
+        </span>
+      ))}
+    </p>
+  );
+}

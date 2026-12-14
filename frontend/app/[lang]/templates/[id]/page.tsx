@@ -7,7 +7,7 @@ import { getTemplate } from "../api";
 // metadata reads the slug, which only exists at request time, so this page blocks (its fetch is cached for minutes)
 export const instant = false;
 
-export async function generateMetadata({ params }: PageProps<"/templates/[id]">): Promise<Metadata> {
+export async function generateMetadata({ params }: PageProps<"/[lang]/templates/[id]">): Promise<Metadata> {
   const t = await getTemplate((await params).id);
   // a sentence for whoever the link is sent to; the page itself shows the template's own abstract
   const kind = t.layout ? `a ${t.layout.toLowerCase()} ` : "a ";
@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: PageProps<"/templates/[id]">)
   });
 }
 
-export default function TemplatePage({ params }: PageProps<"/templates/[id]">) {
+export default function TemplatePage({ params }: PageProps<"/[lang]/templates/[id]">) {
   return (
     <div className="mx-auto max-w-6xl px-4 pb-24 pt-10 sm:px-6">
       <Link href="/templates" className="text-sm font-medium text-ink/60 transition hover:text-ink">

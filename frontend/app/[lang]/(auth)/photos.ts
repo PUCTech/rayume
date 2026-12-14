@@ -1,9 +1,9 @@
 import type { StaticImageData } from "next/image";
-import signupPhoto from "../../public/auth/manta-signup.jpg";
-import loginPhoto from "../../public/auth/manta-login.jpg";
-import kaimPhoto from "../../public/auth/ray-andre-kaim.jpg";
-import brucePhoto from "../../public/auth/ray-heidi-bruce.jpg";
-import feaguePhoto from "../../public/auth/ray-ty-feague.jpg";
+import signupPhoto from "../../../public/auth/manta-signup.jpg";
+import loginPhoto from "../../../public/auth/manta-login.jpg";
+import kaimPhoto from "../../../public/auth/ray-andre-kaim.jpg";
+import brucePhoto from "../../../public/auth/ray-heidi-bruce.jpg";
+import feaguePhoto from "../../../public/auth/ray-ty-feague.jpg";
 
 // the ray photos, all Unsplash License, credited on the photo (sources in docs/design/README.md#assets)
 export const photos = [
