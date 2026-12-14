@@ -1,17 +1,20 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Gate } from "../gate";
-import { Connect } from "./connect";
+import { Connect, Skeleton } from "./connect";
+import { Sea } from "./sea";
 
 export const metadata: Metadata = { title: "Connect an app · Rayume", robots: { index: false } };
 
-const card = <div className="h-80 w-full max-w-md animate-pulse rounded-[28px] bg-mist motion-reduce:animate-none" />;
+const card = <Skeleton />;
 
 // "Connect Rayume" from an AI app (docs/backend/endpoints/mcp.md): the API's /oauth/authorize sends the browser here
 // with the app's request in the query. Signed out, the gate goes to sign in and comes back with the same query.
 export default function ConnectPage() {
   return (
-    <main className="grid min-h-dvh place-items-center bg-paper px-4 py-10 font-sans text-ink antialiased">
+    // data-theme light: the water and the white words on it keep their light-mode colours, like the home band's ocean
+    <main data-theme="light" className="relative isolate grid min-h-dvh place-items-center overflow-hidden bg-accent px-6 py-12 font-sans text-white antialiased">
+      <Sea />
       <Gate fallback={card}>
         <Suspense fallback={card}>
           <Connect />
