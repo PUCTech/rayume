@@ -20,14 +20,24 @@ type App = { id: string; name: string; logo?: string; blurb: string; kind: "addr
 const apps: App[] = [
   { id: "claude", name: "Claude", logo: "/logos/apps/claude.svg", blurb: "Web and desktop", kind: "address", where: "In Claude, open Settings, then Connectors, and add a custom connector." },
   { id: "chatgpt", name: "ChatGPT", logo: "/logos/apps/openai.svg", blurb: "Custom connectors", kind: "address", where: "In ChatGPT, open Settings, then Connectors, and create a custom connector." },
+  { id: "grok", name: "Grok", logo: "/logos/apps/grok.svg", blurb: "Custom connectors", kind: "address", where: "Go to grok.com/connectors, choose New Connector, then Custom." },
   {
     id: "claude-code",
     name: "Claude Code",
-    logo: "/logos/apps/claude.svg",
+    logo: "/logos/apps/claude-code.svg",
     blurb: "In your terminal",
     kind: "token",
     where: "Run this in your terminal.",
     snippet: (t) => `claude mcp add --transport http rayume ${server} --header "Authorization: Bearer ${t}"`,
+  },
+  {
+    id: "codex",
+    name: "Codex",
+    logo: "/logos/apps/codex.svg",
+    blurb: "OpenAI's agent",
+    kind: "token",
+    where: "Run this in your terminal, and keep the export line in your shell profile so Codex finds the token next time.",
+    snippet: (t) => `export RAYUME_TOKEN=${t}\ncodex mcp add rayume --url ${server} --bearer-token-env-var RAYUME_TOKEN`,
   },
   {
     id: "cursor",
@@ -41,10 +51,11 @@ const apps: App[] = [
   { id: "other", name: "Another app", blurb: "Any MCP client", kind: "token", where: "Give the app the server address and this token as a Bearer header.", snippet: (t) => t },
 ];
 
-// a connection's logo, guessed from its name ("Claude", "ChatGPT", "Cursor" …)
+// a connection's logo, guessed from its name ("Claude", "Claude Code", "ChatGPT", "Grok" …)
 const logoFor = (name: string) => {
   const n = name.toLowerCase();
-  return n.includes("claude") ? "/logos/apps/claude.svg" : n.includes("gpt") || n.includes("openai") ? "/logos/apps/openai.svg" : n.includes("cursor") ? "/logos/apps/cursor.svg" : undefined;
+  const logo = n.includes("claude code") ? "claude-code" : n.includes("claude") ? "claude" : n.includes("codex") ? "codex" : n.includes("gpt") || n.includes("openai") ? "openai" : n.includes("grok") ? "grok" : n.includes("cursor") ? "cursor" : "";
+  return logo ? `/logos/apps/${logo}.svg` : undefined;
 };
 
 function Logo({ src, size = "size-10" }: { src?: string; size?: string }) {
