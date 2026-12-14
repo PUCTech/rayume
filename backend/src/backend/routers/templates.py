@@ -4,7 +4,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import select
-from sqlalchemy.orm import Session, defer
+from sqlalchemy.orm import Session, undefer
 
 from ..db import get_db
 from ..models import Template
@@ -21,8 +21,8 @@ def list_templates(
     tag: Annotated[list[str], Query(description="Has this tag; repeat the param to require several.")] = [],
 ):
     """List gallery templates, filtered by name (`q`) and tags (`tag`, all must match)."""
-    # the card has no LaTeX; loading ~10 KB of it for each of ~300 rows cost the gallery a second
-    stmt = select(Template).options(defer(Template.tex_source, raiseload=True)).order_by(Template.name)
+    # the card has no LaTeX (tex_source is deferred in the model); loading it for ~300 rows cost the gallery a second
+    stmt = select(Template).order_by(Template.name)
     if q:
         # autoescape so a % or _ typed in the search box matches itself, not everything
         stmt = stmt.where(Template.name.icontains(q, autoescape=True))
@@ -34,7 +34,7 @@ def list_templates(
 @router.get("/{slug}", summary="Get template", response_model=TemplateDetail, responses={404: {"description": "Template not found"}})
 def get_template(slug: str, db: Annotated[Session, Depends(get_db)]):
     """One template with its LaTeX source."""
-    template = db.scalar(select(Template).where(Template.slug == slug))
+    template = db.scalar(select(Template).options(undefer(Template.tex_source)).where(Template.slug == slug))
     if template is None:
         raise HTTPException(404, "Template not found")
     return template

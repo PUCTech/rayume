@@ -14,13 +14,15 @@ import time
 from datetime import datetime, timedelta, timezone
 
 import httpx
+import psycopg
 from sqlalchemy import func, select, update
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, undefer
 
 from .compile_client import compile_pdf
 from .config import settings
 from .db import engine
 from .latex import BODY_TEMPLATES
+from .dispatcher_channel import RENDERS_CHANNEL
 from .models import Log, LogLevel, RenderStatus, Resume, ResumeRender, Template
 from .schemas import ResumeContent
 from .storage import get_storage, render_key
@@ -99,7 +101,7 @@ def process_one(db: Session) -> str:
     if row is None:
         return "idle"
     resume = db.get(Resume, row.resume_id)
-    template = db.get(Template, row.template_id)
+    template = db.get(Template, row.template_id, options=[undefer(Template.tex_source)])
     base = {"kind": row.kind.value, "template": template.slug}
     try:
         builder = BODY_TEMPLATES.get(template.slug)
@@ -158,8 +160,37 @@ def ping_heartbeat(last: float, now: float) -> float:
     return now
 
 
+def listen() -> psycopg.Connection | None:
+    """A connection LISTENing for queued renders, or None (then the loop just polls)."""
+    try:
+        conn = psycopg.connect(engine.url.set(drivername="postgresql").render_as_string(hide_password=False), autocommit=True)
+        conn.execute(f"LISTEN {RENDERS_CHANNEL}")
+        return conn
+    except psycopg.Error as exc:
+        log.warning("can't listen for renders, polling only: %s", type(exc).__name__)
+        return None
+
+
+def wait_for_work(conn: psycopg.Connection | None, seconds: float) -> psycopg.Connection | None:
+    """Sleeps until a render is queued or `seconds` pass. Returns the listening connection, reopened if it broke."""
+    if conn is None or conn.closed:
+        conn = listen()
+        if conn is None:
+            time.sleep(seconds)
+            return None
+    try:
+        for _ in conn.notifies(timeout=seconds, stop_after=1):
+            pass
+        return conn
+    except psycopg.Error as exc:
+        log.warning("render listener dropped: %s", type(exc).__name__)
+        conn.close()
+        return None
+
+
 def run_forever() -> None:
     last_ping = float("-inf")
+    listener = listen()
     while True:
         with Session(engine) as db:
             requeued = requeue_stale(db, datetime.now(timezone.utc))
@@ -169,7 +200,7 @@ def run_forever() -> None:
         with Session(engine) as db:
             outcome = process_one(db)
         if outcome != "done":
-            time.sleep(settings.render_poll_seconds)
+            listener = wait_for_work(listener, settings.render_poll_seconds)
 
 
 def main() -> None:

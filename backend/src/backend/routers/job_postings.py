@@ -5,7 +5,7 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException, Response
 from google.genai.errors import APIError
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session, defer
+from sqlalchemy.orm import Session, defer, joinedload
 
 from ..config import settings
 from ..db import get_db
@@ -15,6 +15,9 @@ from ..models import JobPosting, Log, LogLevel, Resume, User
 from ..schemas import JobPostingCreate, JobPostingListItem, JobPostingOut, JobPostingUpdate
 
 router = APIRouter(prefix="/job-postings", tags=["Job postings"])
+
+# the sent resume is shown by public id and version only; its content stays in the database
+SENT = joinedload(JobPosting.sent_resume).load_only(Resume.public_id, Resume.version)
 AI_CALLS_PER_MINUTE = 10
 
 
@@ -63,7 +66,7 @@ def create_job_posting(body: JobPostingCreate, user: CurrentUser, db: Session = 
 def list_job_postings(user: CurrentUser, db: Session = Depends(get_db)):
     """The signed-in user's jobs, newest first, without `description`."""
     query = (select(JobPosting)
-             .options(defer(JobPosting.description))
+             .options(defer(JobPosting.description), SENT)
              .where(JobPosting.user_id == user.id)
              .order_by(JobPosting.created_at.desc(), JobPosting.id.desc()))
     return db.scalars(query).all()
@@ -74,7 +77,7 @@ def list_job_postings(user: CurrentUser, db: Session = Depends(get_db)):
 })
 def get_job_posting(public_id: str, user: CurrentUser, db: Session = Depends(get_db)):
     """One job with its `description`."""
-    job = db.scalar(select(JobPosting).where(JobPosting.public_id == public_id, JobPosting.user_id == user.id))
+    job = db.scalar(select(JobPosting).options(SENT).where(JobPosting.public_id == public_id, JobPosting.user_id == user.id))
     if job is None:
         raise HTTPException(404, "job_posting_not_found")
     return job

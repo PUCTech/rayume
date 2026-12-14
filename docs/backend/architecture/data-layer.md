@@ -57,7 +57,7 @@ schemas.py  "data" holds title, start=YYYY-MM, bullets[]    inner shape, enforce
 | Name | What it is |
 |------|------------|
 | `settings` | Imported from `config.py` (environment and `backend/.env`; see [`configuration.md`](configuration.md)) to build the engine |
-| `engine` | The connection pool to Postgres. Created once; connects lazily on the first query |
+| `engine` | The connection pool to Postgres (newest connection first). Created once; connects lazily on the first query. A connection idle for 30 s or more is pinged with `SELECT 1` before use and replaced if it's dead; one used more recently isn't, since the database is a ~70 ms round trip from the API |
 | `Base` | Every model inherits from it. `Base.metadata` is the collection of all tables |
 | `get_db` | A FastAPI dependency: one `Session` per request, closed when the request ends |
 

@@ -1,3 +1,4 @@
+import { cacheLife } from "next/cache";
 import { notFound } from "next/navigation";
 
 // The public gallery's data (docs/backend/endpoints/templates.md). GET /templates returns every template;
@@ -29,12 +30,16 @@ export type TemplateDetail = Template & { tex_source: string };
 
 const api = process.env.NEXT_PUBLIC_API_URL;
 
-// The gallery is read live, not cached at build: templates are seeded in the database and the overleaf
-// import writes to it outside of deploys, so a static or ISR page would miss them until the next build.
+// The gallery is cached for minutes, not baked in at build: templates are seeded in the database and the overleaf
+// import writes to it outside of deploys. cacheLife("minutes") serves the cached list at once and refetches it
+// in the background, so a new template shows within a few minutes without a rebuild, and no visitor waits on
+// the API (it took ~1 s on every visit when this was fetched live).
 
 export async function listTemplates(): Promise<Template[]> {
+  "use cache";
+  cacheLife("minutes");
   try {
-    const res = await fetch(`${api}/templates`, { cache: "no-store" });
+    const res = await fetch(`${api}/templates`);
     if (!res.ok) return [];
     return res.json();
   } catch {
@@ -42,15 +47,20 @@ export async function listTemplates(): Promise<Template[]> {
   }
 }
 
+// one cached fetch per slug, shared by the page, its metadata and its preview image; null when there's none
+export async function findTemplate(slug: string): Promise<TemplateDetail | null> {
+  "use cache";
+  cacheLife("minutes");
+  try {
+    const res = await fetch(`${api}/templates/${encodeURIComponent(slug)}`);
+    return res.ok ? await res.json() : null;
+  } catch {
+    return null;
+  }
+}
+
 // One template with its LaTeX source, for the detail page. An unknown slug (or an API we can't reach)
 // renders the 404 page.
 export async function getTemplate(slug: string): Promise<TemplateDetail> {
-  let res: Response | null = null;
-  try {
-    res = await fetch(`${api}/templates/${slug}`, { cache: "no-store" });
-  } catch {
-    notFound();
-  }
-  if (!res || !res.ok) notFound();
-  return res.json();
+  return (await findTemplate(slug)) ?? notFound();
 }

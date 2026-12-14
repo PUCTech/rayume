@@ -6,6 +6,7 @@ Tests run in one rolled-back transaction, like the API tests.
 
 import json
 import secrets
+import time
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
@@ -286,3 +287,34 @@ def test_heartbeat_pings_at_most_once_a_minute_and_survives_a_failed_ping(monkey
     assert last == 100.0 and calls == ["https://hb.test/x"]
     assert dispatcher.ping_heartbeat(last, 159.0) == 100.0 and len(calls) == 1
     assert dispatcher.ping_heartbeat(last, 160.0) == 160.0 and len(calls) == 2
+
+
+def test_a_queued_render_wakes_the_dispatcher_before_its_poll():
+    """The API's NOTIFY ends the dispatcher's wait at once; without one it waits the full poll. Needs Postgres."""
+    import threading
+
+    from sqlalchemy import text as sql
+
+    from backend import dispatcher
+    from backend.db import engine as eng
+    from backend.routers.renders import wake_dispatcher
+
+    conn = dispatcher.listen()
+    assert conn is not None
+    try:
+        start = time.monotonic()
+        dispatcher.wait_for_work(conn, 0.3)
+        assert time.monotonic() - start >= 0.3  # nothing queued: the full poll
+
+        def queue():
+            time.sleep(0.1)
+            with Session(eng) as db:
+                wake_dispatcher(db)
+                db.commit()
+
+        threading.Thread(target=queue).start()
+        start = time.monotonic()
+        assert dispatcher.wait_for_work(conn, 5) is conn
+        assert time.monotonic() - start < 2  # woken by the notify, not the 5 s poll
+    finally:
+        conn.close()

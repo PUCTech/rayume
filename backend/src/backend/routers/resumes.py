@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Response
 from google.genai.errors import APIError
 from sqlalchemy import delete, select, update
 from sqlalchemy.dialects.postgresql import distinct_on
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer, lazyload, selectinload
 
 from .. import resume_tailor
 from ..config import settings
@@ -41,7 +41,9 @@ def to_out(resume: Resume, model=ResumeOut):
         "public_id": resume.public_id, "version": resume.version, "title": resume.title,
         "template": resume.template.slug,
         "job_posting_id": resume.job_posting.public_id if resume.job_posting else None,
-        "content": resume.content, "created_at": resume.created_at, "updated_at": resume.updated_at,
+        "created_at": resume.created_at, "updated_at": resume.updated_at,
+        # the list item has no content, and its query doesn't load it
+        **({"content": resume.content} if "content" in model.model_fields else {}),
     })
 
 
@@ -116,6 +118,8 @@ def list_resumes(user: CurrentUser, db: DbSession, job_posting_id: str | None = 
     """The current version of each resume, without `content`, newest `updated_at` first. `?job_posting_id=` keeps the
     ones tailored to that posting (an unknown id gives an empty list)."""
     query = (select(Resume).where(Resume.user_id == user.id)
+             .options(defer(Resume.content), selectinload(Resume.template),
+                      selectinload(Resume.job_posting).lazyload(JobPosting.sent_resume))
              .ext(distinct_on(Resume.public_id)).order_by(Resume.public_id, Resume.version.desc()))
     if job_posting_id is not None:
         query = query.join(JobPosting, JobPosting.id == Resume.job_posting_id).where(

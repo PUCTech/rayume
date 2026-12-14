@@ -24,7 +24,7 @@ DATA = {
 @pytest.fixture
 def generate(monkeypatch):
     client_factory = MagicMock()
-    call = client_factory.return_value.__enter__.return_value.models.generate_content
+    call = client_factory.return_value.models.generate_content
     call.return_value.text = json.dumps(DATA)
     call.return_value.usage_metadata.total_token_count = 42
     monkeypatch.setattr(ai.genai, "Client", client_factory)
