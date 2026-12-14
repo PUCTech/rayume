@@ -1,7 +1,9 @@
 <!doctype html>
-<!-- Email verification, sent after an email sign-up by mail.py, which fills in {{link}}. Email HTML: tables, inline styles, no web
-     fonts or SVG (Gmail drops them), so the serif falls back to Georgia and the logo is the site's PNG icon.
-     Colours are the design tokens: paper, ink, mist, accent (band), accent-deep (button), accent-text (link). -->
+<!-- Email verification, sent after an email sign-up by mail.py, which fills in {{link}}. Drawn as one of our resume
+     sheets on paper: a centred serif header over a hairline rule, small-caps section labels, the accent only on the
+     button. Email HTML: tables, inline styles, no web fonts or SVG (Gmail drops them), so the serif falls back to
+     Georgia and the logo is the site's PNG icon. Colours are the design tokens: paper, ink, mist, accent-deep
+     (button), accent-text (labels, link); the greys are ink faded toward white, as email can't do opacity. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -13,77 +15,87 @@
   <body style="margin: 0; padding: 0; background-color: #f4f0ea; -webkit-text-size-adjust: 100%">
     <!-- preview line in the inbox list -->
     <div style="display: none; max-height: 0; overflow: hidden; opacity: 0; color: #f4f0ea">
-      One click and your account is set.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;
+      One click and your account is set. The link works for 24 hours.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;
     </div>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f4f0ea" style="background-color: #f4f0ea">
       <tr>
-        <td align="center" style="padding: 40px 16px 32px">
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 520px">
-            <!-- card -->
+        <td align="center" style="padding: 36px 16px 40px">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 560px">
+            <!-- wordmark, on the paper -->
             <tr>
-              <td style="border-radius: 32px; background-color: #ffffff; border: 1px solid #e9e3d9; overflow: hidden">
+              <td style="padding: 0 4px 20px">
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                  <tr>
+                    <td style="vertical-align: middle">
+                      <img src="https://rayume.com/apple-icon" width="28" height="28" alt="" style="display: block; border: 0; border-radius: 8px" />
+                    </td>
+                    <td style="vertical-align: middle; padding-left: 9px; font-family: Georgia, 'Times New Roman', serif; font-size: 20px; line-height: 1; color: #161b22">Rayume</td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            <!-- the sheet -->
+            <tr>
+              <td bgcolor="#ffffff" style="background-color: #ffffff; border: 1px solid #e9e3d9; border-radius: 6px; box-shadow: 0 18px 40px -24px rgba(22, 27, 34, 0.35)">
                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                  <!-- ultramarine band: the manta tile melts into it, leaving the white mark -->
+                  <!-- a ray over the sheet: frontend/public/email/ray.jpg, cropped from the sign-up page's photo (Unsplash License: no credit needed).
+                       Decorative, so no alt; mist shows where images are blocked -->
                   <tr>
-                    <td
-                      bgcolor="#4338f5"
-                      style="background-color: #4338f5; background-image: linear-gradient(160deg, #4338f5 0%, #271bf4 100%); border-radius: 31px 31px 0 0; padding: 32px 36px 36px"
-                    >
-                      <table role="presentation" cellpadding="0" cellspacing="0" border="0">
-                        <tr>
-                          <td style="vertical-align: middle">
-                            <img src="https://rayume.com/apple-icon" width="40" height="40" alt="" style="display: block; border: 0; border-radius: 12px" />
-                          </td>
-                          <td style="vertical-align: middle; padding-left: 10px; font-family: Georgia, 'Times New Roman', serif; font-size: 22px; line-height: 1; color: #ffffff">Rayume</td>
-                        </tr>
-                      </table>
-                      <h1 style="margin: 44px 0 0; font-family: Georgia, 'Times New Roman', serif; font-size: 34px; font-weight: normal; line-height: 1.08; letter-spacing: -0.6px; color: #ffffff">
-                        Confirm your email
-                      </h1>
+                    <td bgcolor="#e9e3d9" style="background-color: #e9e3d9; border-radius: 6px 6px 0 0; line-height: 0; font-size: 0">
+                      <img src="https://rayume.com/email/ray.jpg" width="558" alt="" style="display: block; width: 100%; max-width: 558px; height: auto; border: 0; border-radius: 5px 5px 0 0" />
                     </td>
                   </tr>
-                  <!-- body -->
+                  <!-- header, like a resume's name block -->
                   <tr>
-                    <td style="padding: 32px 36px 8px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 16px; line-height: 1.6; color: #161b22">
-                      <p style="margin: 0">You signed up for Rayume with this address. Confirm it&rsquo;s yours, so a forgotten password can always find its way back to you.</p>
+                    <td align="center" style="padding: 40px 40px 0">
+                      <h1 style="margin: 0; font-family: Georgia, 'Times New Roman', serif; font-size: 34px; font-weight: normal; line-height: 1.1; letter-spacing: -0.5px; color: #161b22">Confirm your email</h1>
+                      <p style="margin: 10px 0 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 14px; line-height: 1.5; color: #5c6066">One click and your account is set</p>
                     </td>
                   </tr>
                   <tr>
-                    <td style="padding: 24px 36px 0">
+                    <td style="padding: 28px 40px 0">
+                      <div style="height: 1px; line-height: 1px; font-size: 1px; background-color: #161b22">&nbsp;</div>
+                    </td>
+                  </tr>
+                  <!-- section: the ask -->
+                  <tr>
+                    <td style="padding: 28px 40px 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+                      <p style="margin: 0; font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: 1.6px; text-transform: uppercase; color: #180bea">Why we ask</p>
+                      <p style="margin: 12px 0 0; font-size: 16px; line-height: 1.6; color: #161b22">You signed up for Rayume with this address. Confirm it&rsquo;s yours, so a forgotten password can always find its way back to you.</p>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style="padding: 26px 40px 0">
                       <!-- bulletproof pill: the cell carries the colour, so it shows even where links lose padding -->
                       <table role="presentation" cellpadding="0" cellspacing="0" border="0">
                         <tr>
-                          <td align="center" bgcolor="#271bf4" style="border-radius: 999px; background-color: #271bf4">
+                          <td align="center" bgcolor="#271bf4" style="border-radius: 999px; background-color: #271bf4; box-shadow: 0 6px 14px -8px rgba(22, 27, 34, 0.45)">
                             <a
                               href="{{link}}"
-                              style="display: inline-block; padding: 15px 30px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 16px; font-weight: 600; line-height: 1; color: #ffffff; text-decoration: none; border-radius: 999px"
+                              style="display: inline-block; padding: 15px 32px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 16px; font-weight: 600; line-height: 1; color: #ffffff; text-decoration: none; border-radius: 999px"
                               >Confirm my email</a
                             >
                           </td>
                         </tr>
                       </table>
+                      <p style="margin: 14px 0 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 13px; line-height: 1.5; color: #5c6066">The link works for the next 24 hours.</p>
+                    </td>
+                  </tr>
+                  <!-- section: not you -->
+                  <tr>
+                    <td style="padding: 32px 40px 0">
+                      <div style="height: 1px; line-height: 1px; font-size: 1px; background-color: #e9e3d9">&nbsp;</div>
                     </td>
                   </tr>
                   <tr>
-                    <td style="padding: 14px 36px 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 13px; line-height: 1.5; color: #5a5f66">
-                      The link works for the next 24 hours.
-                    </td>
-                  </tr>
-                  <!-- not you -->
-                  <tr>
-                    <td style="padding: 28px 36px 0">
-                      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                        <tr>
-                          <td bgcolor="#f4f0ea" style="border-radius: 20px; background-color: #f4f0ea; padding: 16px 18px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 14px; line-height: 1.55; color: #161b22">
-                            <strong style="font-weight: 600">Didn&rsquo;t sign up?</strong> Ignore this email. Without this link, nobody can confirm the address.
-                          </td>
-                        </tr>
-                      </table>
+                    <td style="padding: 24px 40px 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+                      <p style="margin: 0; font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: 1.6px; text-transform: uppercase; color: #5c6066">Didn&rsquo;t sign up?</p>
+                      <p style="margin: 10px 0 0; font-size: 14px; line-height: 1.6; color: #161b22">Ignore this email. Without this link, nobody can confirm the address.</p>
                     </td>
                   </tr>
                   <!-- fallback link -->
                   <tr>
-                    <td style="padding: 24px 36px 36px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 13px; line-height: 1.5; color: #5a5f66">
+                    <td style="padding: 24px 40px 44px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 12px; line-height: 1.55; color: #5c6066">
                       Button not working? Paste this into your browser:<br />
                       <a href="{{link}}" style="color: #180bea; text-decoration: underline; word-break: break-all">{{link}}</a>
                     </td>
@@ -91,12 +103,21 @@
                 </table>
               </td>
             </tr>
-            <!-- footer -->
+            <!-- footer, after the site's: wordmark, the links that matter in an inbox, why this came, the © line -->
             <tr>
-              <td align="center" style="padding: 24px 24px 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 12px; line-height: 1.6; color: #5a5f66">
-                You&rsquo;re getting this because this address was used to sign up on
-                <a href="https://rayume.com" style="color: #5a5f66; text-decoration: underline">rayume.com</a>.<br />
-                Rayume, LaTeX resumes for the job hunt.
+              <td style="padding: 36px 4px 0">
+                <div style="height: 1px; line-height: 1px; font-size: 1px; background-color: #dcd7cf">&nbsp;</div>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding: 24px 4px 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+                <p style="margin: 0; font-family: Georgia, 'Times New Roman', serif; font-size: 18px; line-height: 1; color: #161b22">Rayume</p>
+                <p style="margin: 8px 0 0; font-size: 13px; line-height: 1.5; color: #5c6066">LaTeX resumes for the job hunt.</p>
+                <p style="margin: 16px 0 0; font-size: 13px; line-height: 1.5; color: #5c6066">
+                  <a href="https://rayume.com/templates" style="color: #5c6066; text-decoration: none">Templates</a>&nbsp;&nbsp;&middot;&nbsp;&nbsp;<a href="https://rayume.com/legal/privacy" style="color: #5c6066; text-decoration: none">Privacy</a>&nbsp;&nbsp;&middot;&nbsp;&nbsp;<a href="https://rayume.com/legal/terms" style="color: #5c6066; text-decoration: none">Terms</a>&nbsp;&nbsp;&middot;&nbsp;&nbsp;<a href="mailto:hello@rayume.com" style="color: #5c6066; text-decoration: none">Contact</a>
+                </p>
+                <p style="margin: 20px 0 0; font-size: 12px; line-height: 1.6; color: #5c6066">You&rsquo;re getting this because this address was used to sign up on Rayume.</p>
+                <p style="margin: 8px 0 0; font-size: 12px; line-height: 1.6; color: #5c6066">&copy; 2026 Rayume. Made by three students at PUCTech.</p>
               </td>
             </tr>
           </table>
