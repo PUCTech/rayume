@@ -8,7 +8,7 @@ Four parts:
 1. [What the signed-in app is missing](#1-what-the-signed-in-app-is-missing) next to a typical product's internal pages.
 2. [An MCP server](#2-an-mcp-server-so-any-ai-can-use-rayume) so Claude, ChatGPT, Cursor or any other AI client can work with a user's Rayume.
 3. [Icon libraries](#3-icon-libraries) to replace Lucide and the hand-drawn SVGs.
-4. [UI references](#4-ui-references-26-products) from 26 products (10 from their help and docs, 10 from their product pages, 6 marketing only), why ours reads as boring, and a direction.
+4. [UI references](#4-ui-references-31-products) from 31 products (15 from their help and docs, 10 from their product pages, 6 marketing only), why ours reads as boring, and a direction.
 
 At the end: [the order I'd build it in](#5-order-of-work) and [the decisions that are yours](#6-what-needs-your-approval).
 
@@ -156,7 +156,7 @@ Counts vary between sources and versions; check the package before adopting.
 
 ---
 
-## 4. UI references (26 products)
+## 4. UI references (31 products)
 
 ### Why ours reads as boring
 
@@ -169,7 +169,7 @@ Looking at the screenshots side by side:
 - **No "now".** Nothing says what to do today, what changed since last time, or what's going well.
 - **Settings are a long form.** No sections, no side navigation, no sense of the account as a place.
 
-### The 26
+### The 31
 
 I have no accounts on these products, so none of this is from a session of my own. The screens come from where each company shows its own app, and the table says which kind each is: **Help/docs** (a screenshot of the signed-in app inside the vendor's help centre, docs or academy: the closest to the real thing), **Product page** (an app screenshot the vendor shows on a product or home page, which can be polished) or **Marketing only**. To go further we'd need accounts or a gallery subscription such as Mobbin. Every page below was opened and screenshotted on 2026-12-14 (contact sheet sent with this proposal; not committed, they're the vendors' images). The descriptions say only what those screenshots show.
 
@@ -197,6 +197,16 @@ I have no accounts on these products, so none of this is from a session of my ow
 | 18 | Attio | [startup CRM page](https://attio.com/solutions/startup-crm) (product page) | A record table with coloured status chips, a sidebar of lists, view tabs | A job list as a table view with coloured stage chips |
 | 19 | Mercury | [home](https://mercury.com) (product page) | Accounts as a calm dark list with balances | One big number with a line of context for the activity block |
 | 20 | Todoist | [help, reminders](https://www.todoist.com/help/todoist/features/introduction-to-reminders-9PezfU) (help/docs) | A task's reminder popover: date and time, before the task, people | Small popovers for a job's dates (interview, follow-up) |
+
+**5 more from help centres and docs** (added after a second search; these are the vendors' own screenshots of the signed-in app)
+
+| # | Product | Source (kind) | What the screen shows | Take for Rayume |
+|---|---------|---------------|-----------------------|-----------------|
+| 27 | GitHub Projects | [docs, layouts](https://docs.github.com/en/issues/planning-and-tracking-with-projects/customizing-views-in-your-project/changing-the-layout-of-a-view) (help/docs) | A project as a table: status, assignee and labels as columns, the same data switchable to a board | One jobs dataset with Table and Board views |
+| 28 | PostHog | [docs, dashboards](https://posthog.com/docs/product-analytics/dashboards) (help/docs) | A dashboard of cards: a big number, bar charts and a table, each card titled | The jobs activity as a few titled cards, one figure each |
+| 29 | Sentry | [docs, issues](https://docs.sentry.io/product/issues/) (help/docs) | The issues feed: dense rows with counts, a sparkline per row, filters on top | A sparkline per job (activity over time) in the list view |
+| 30 | Plausible | [docs, top pages](https://plausible.io/docs/top-pages) (help/docs) | One dashboard: headline numbers across the top, a single line chart, two ranked lists | The calmest analytics layout: a few numbers, one chart, ranked lists |
+| 31 | Slack | [help, quick start](https://slack.com/help/articles/360059928654-How-to-use-Slack--your-quick-start-guide) (help/docs) | The app's sidebar with numbered parts: workspace, sections, channels, DMs | A sidebar whose sections teach the app's structure |
 
 **6 where I found only marketing images of the app** (kept for what they suggest, not as evidence of their signed-in screens)
 
