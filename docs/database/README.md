@@ -138,6 +138,9 @@ erDiagram
     text token_hash UK
     timestamptz expires_at
     timestamptz revoked_at
+    text user_agent
+    varchar2 country
+    boolean extension
     timestamptz created_at
   }
 
@@ -287,6 +290,7 @@ The LaTeX template gallery, written by the team (not uploaded by users).
 One row per issued refresh token; one `family_id` per login session (device). See the auth section.
 - `family_id` is `uuid not null` and indexed.
 - No `updated_at`: the only change is setting `revoked_at`.
+- Device list ([`GET /auth/sessions`](../backend/endpoints/auth.md#sessions)): every new row copies the caller's `user_agent` (capped at 512 chars, nullable), `country` (ISO alpha-2 from Cloudflare's `CF-IPCountry`, nullable; the IP is never stored here) and `extension` (`not null default false`: set when a refresh comes from `Origin: chrome-extension://…`, then carried by every later row of the family). The live row's `created_at` is when the device was last used.
 
 ### password_reset_tokens
 One row per "Forgot password" email ([`POST /auth/password/forgot`](../backend/endpoints/auth.md#password-reset)).

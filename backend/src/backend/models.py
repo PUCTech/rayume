@@ -5,7 +5,7 @@ import secrets
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import CheckConstraint, Enum, ForeignKey, Index, Text, UniqueConstraint, func, text
+from sqlalchemy import CheckConstraint, Enum, ForeignKey, Index, String, Text, UniqueConstraint, func, text
 from sqlalchemy.dialects.postgresql import ARRAY, INET, JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -208,6 +208,11 @@ class RefreshToken(Created, Base):
     token_hash: Mapped[str] = mapped_column(unique=True)
     expires_at: Mapped[datetime]
     revoked_at: Mapped[datetime | None]
+    # The device list in settings (GET /auth/sessions): each new token copies the browser's user agent, its country
+    # (never the IP) and whether the extension has used this session. Its created_at is when the device was last used.
+    user_agent: Mapped[str | None]
+    country: Mapped[str | None] = mapped_column(String(2))
+    extension: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
 
 
 # A "forgot password" link: like refresh_tokens, only the SHA-256 of the token is stored

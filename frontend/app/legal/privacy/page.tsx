@@ -57,7 +57,7 @@ const sections: Section[] = [
             ],
             [
               "Security and usage records",
-              "Sign-in and account events, the IP address they came from, a record of each AI request (model, size, time, success) and errors",
+              "Sign-in and account events, the IP address they came from, the browser, operating system and country of each signed-in device (shown to you under Account and data), a record of each AI request (model, size, time, success) and errors",
               "Collected automatically when you use the Service",
             ],
             ["Session cookies", "A sign-in session token and a short-lived sign-in check, both described in the Cookie Policy", "Set by the Service"],

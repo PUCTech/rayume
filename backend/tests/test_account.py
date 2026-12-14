@@ -60,11 +60,42 @@ def test_other_sessions_are_counted_and_signed_out(client):
     client.cookies.set("refresh_token", here.cookies["refresh_token"], domain="testserver.local", path="/auth")
     cookie = {"Cookie": f"refresh_token={here.cookies['refresh_token']}"}
     # the register session, a and b are the others
-    assert client.get("/auth/sessions", headers={**bearer(here), **cookie}).json() == {"others": 3}
+    assert client.get("/auth/sessions", headers={**bearer(here), **cookie}).json()["others"] == 3
     assert client.delete("/auth/sessions/others", headers={**bearer(here), **cookie}).status_code == 204
-    assert client.get("/auth/sessions", headers={**bearer(here), **cookie}).json() == {"others": 0}
+    assert client.get("/auth/sessions", headers={**bearer(here), **cookie}).json()["others"] == 0
     assert refresh(client, a).status_code == 401 and refresh(client, b).status_code == 401
     assert refresh(client, here.cookies["refresh_token"]).status_code == 200
+
+
+MAC_CHROME = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1"
+
+
+def test_sessions_list_each_device_with_its_os_country_and_the_extension(client):
+    register(client)
+    phone = client.post("/auth/login", json={"email": EMAIL, "password": PASSWORD}, headers={"User-Agent": IPHONE, "CF-IPCountry": "pt"})
+    here = client.post("/auth/login", json={"email": EMAIL, "password": PASSWORD}, headers={"User-Agent": MAC_CHROME, "CF-IPCountry": "BR"})
+    # the extension refreshes this browser's session with the same cookie
+    client.cookies.clear()
+    ext = client.post("/auth/refresh", headers={"Cookie": f"refresh_token={here.cookies['refresh_token']}", "User-Agent": MAC_CHROME,
+                                                "Origin": "chrome-extension://abcdefghijklmnop", "CF-IPCountry": "XX"})
+    cookie = {"Cookie": f"refresh_token={ext.cookies['refresh_token']}"}
+    sessions = client.get("/auth/sessions", headers={**bearer(ext), **cookie}).json()["sessions"]
+    assert len(sessions) == 3
+    first, second = sessions[0], next(s for s in sessions if s["os"] == "iOS")  # one transaction: created_at ties
+    assert {k: first[k] for k in ("current", "os", "browser", "mobile", "country", "extension")} == \
+        {"current": True, "os": "macOS", "browser": "Chrome", "mobile": False, "country": None, "extension": True}
+    assert {k: second[k] for k in ("current", "os", "browser", "mobile", "country", "extension")} == \
+        {"current": False, "os": "iOS", "browser": "Safari", "mobile": True, "country": "PT", "extension": False}
+    assert phone.status_code == 200 and second["last_used_at"]
+
+
+def test_describe_device():
+    from backend.auth_session import describe_device
+    edge = MAC_CHROME.replace("Macintosh; Intel Mac OS X 10_15_7", "Windows NT 10.0; Win64; x64") + " Edg/131.0.0.0"
+    assert describe_device(edge) == {"os": "Windows", "browser": "Edge", "mobile": False}
+    assert describe_device("Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36") == {"os": "Android", "browser": "Chrome", "mobile": True}
+    assert describe_device(None) == {"os": None, "browser": None, "mobile": False}
 
 
 def test_sessions_need_a_token(client):

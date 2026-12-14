@@ -31,9 +31,9 @@ from ..dependencies import client_ip, get_current_user
 from ..db import get_db
 from ..mail import send_password_reset
 from ..models import User, RefreshToken, PasswordResetToken, Log, LogLevel
-from ..schemas import ChangePasswordRequest, ForgotPasswordRequest, ResetPasswordRequest, LoginRequest, SessionsOut, TokenResponse, UserOut, RegisterRequest, RESERVED_USERNAMES
+from ..schemas import ChangePasswordRequest, ForgotPasswordRequest, ResetPasswordRequest, LoginRequest, SessionOut, SessionsOut, TokenResponse, UserOut, RegisterRequest, RESERVED_USERNAMES
 from ..security import create_access_token, hash_password, verify_password
-from ..auth_session import start_session, revoke_token_family, find_and_lock_refresh_token, set_refresh_cookie
+from ..auth_session import device, describe_device, start_session, revoke_token_family, find_and_lock_refresh_token, set_refresh_cookie
 
 ProviderParam = Annotated[str, Path(description="`github` or `google`.")]
 RedirectParam = Annotated[str, Query(description="Frontend path to land on after sign-in, e.g. `/resumes`.")]
@@ -106,7 +106,7 @@ def login(body: LoginRequest, https_response: Response, request: Request, db: Se
         db.commit()
         raise HTTPException(status_code=401, detail="invalid_credentials")
 
-    tokens_response = start_session(db, user, https_response)
+    tokens_response = start_session(db, user, https_response, request)
     db.add(Log(user_id=user.id, level=LogLevel.info, event="auth.login"))
     db.commit()
     return tokens_response
@@ -143,7 +143,7 @@ def register(body: RegisterRequest, https_response: Response, request: Request, 
         db.add(user)
         db.flush()
 
-        token_response = start_session(db, user, https_response)
+        token_response = start_session(db, user, https_response, request)
         db.add(Log(user_id=user.id, level=LogLevel.info, event="auth.login", ip=ip))
         db.commit()
     except IntegrityError as exc:
@@ -180,7 +180,7 @@ def refresh(
         check_rate_limit(db, "auth.refresh_failed", ip, REFRESH_FAILURES_LIMIT)
 
         token_response, new_refresh_token, expires_at = rotate_refresh_token(
-            received_token, db
+            received_token, db, request
         )
     except HTTPException as exc:
         if exc.status_code != 401:
@@ -202,7 +202,7 @@ def refresh(
     http_response.headers["Cache-Control"] = "no-store"
     return token_response
 
-def rotate_refresh_token(token: str, db: Session):
+def rotate_refresh_token(token: str, db: Session, request: Request):
     received_hash = sha256(token.encode("utf-8")).hexdigest()
     stored_token = find_and_lock_refresh_token(db, received_hash)
 
@@ -256,12 +256,15 @@ def rotate_refresh_token(token: str, db: Session):
 
     stored_token.revoked_at = now
 
+    caller = device(request)
+    caller["extension"] = caller["extension"] or stored_token.extension  # once the extension has used it, it stays marked
     db.add(
         RefreshToken(
             user_id=stored_token.user_id,
             family_id=stored_token.family_id,
             token_hash=new_token_hash,
             expires_at=stored_token.expires_at,
+            **caller,
         )
     )
 
@@ -300,7 +303,7 @@ def forgot_password(body: ForgotPasswordRequest, request: Request, background: B
 
 
 @router.post("/password/reset", summary="Reset password", response_model=TokenResponse, responses={400: {"description": "invalid_token"}})
-def reset_password(body: ResetPasswordRequest, https_response: Response, db: Session = Depends(get_db)) -> TokenResponse:
+def reset_password(body: ResetPasswordRequest, https_response: Response, request: Request, db: Session = Depends(get_db)) -> TokenResponse:
     """Set a new password with the token from a reset email. Signs out every session, then starts a new one."""
     row = db.scalar(
         select(PasswordResetToken)
@@ -321,7 +324,7 @@ def reset_password(body: ResetPasswordRequest, https_response: Response, db: Ses
     db.execute(update(PasswordResetToken).where(PasswordResetToken.user_id == user.id, PasswordResetToken.used_at.is_(None)).values(used_at=now))
     db.execute(update(RefreshToken).where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None)).values(revoked_at=now))
 
-    token_response = start_session(db, user, https_response)
+    token_response = start_session(db, user, https_response, request)
     db.add(Log(user_id=user.id, level=LogLevel.info, event="auth.password_reset"))
     db.commit()
     return token_response
@@ -329,7 +332,7 @@ def reset_password(body: ResetPasswordRequest, https_response: Response, db: Ses
 
 @router.post("/password/change", summary="Change password", response_model=TokenResponse,
              responses={400: {"description": "wrong_password"}, 401: {"description": "invalid_token"}, 429: {"description": "rate_limited"}})
-def change_password(body: ChangePasswordRequest, https_response: Response, user: Annotated[User, Depends(get_current_user)],
+def change_password(body: ChangePasswordRequest, https_response: Response, request: Request, user: Annotated[User, Depends(get_current_user)],
                     db: Session = Depends(get_db)) -> TokenResponse:
     """Change the password while signed in, or set one on an account that only signs in with a provider.
 
@@ -347,7 +350,7 @@ def change_password(body: ChangePasswordRequest, https_response: Response, user:
     now = datetime.now(timezone.utc)
     user.password_hash = hash_password(body.new_password)
     db.execute(update(RefreshToken).where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None)).values(revoked_at=now))
-    token_response = start_session(db, user, https_response)
+    token_response = start_session(db, user, https_response, request)
     db.add(Log(user_id=user.id, level=LogLevel.info, event="auth.password_changed"))
     db.commit()
     return token_response
@@ -361,17 +364,22 @@ def current_family(db: Session, received_token: str | None):
     return row.family_id if row else None
 
 
-def live_families(db: Session, user: User):
-    """Every family with an unrevoked, unexpired token: one per signed-in device."""
-    return set(db.scalars(select(RefreshToken.family_id).where(
-        RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None), RefreshToken.expires_at > func.now())).all())
+def live_tokens(db: Session, user: User) -> list[RefreshToken]:
+    """The one unrevoked, unexpired token of each family: one per signed-in device, newest use first."""
+    return list(db.scalars(select(RefreshToken).where(
+        RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None), RefreshToken.expires_at > func.now())
+        .order_by(RefreshToken.created_at.desc())).all())
 
 
-@router.get("/sessions", summary="Other sessions", response_model=SessionsOut, responses={401: {"description": "invalid_token"}})
-def other_sessions(user: Annotated[User, Depends(get_current_user)], db: Session = Depends(get_db),
-                   received_token: Annotated[str | None, Cookie(alias="refresh_token")] = None) -> SessionsOut:
-    """How many other devices are signed in to this account."""
-    return SessionsOut(others=len(live_families(db, user) - {current_family(db, received_token)}))
+@router.get("/sessions", summary="Sessions", response_model=SessionsOut, responses={401: {"description": "invalid_token"}})
+def list_sessions(user: Annotated[User, Depends(get_current_user)], db: Session = Depends(get_db),
+                  received_token: Annotated[str | None, Cookie(alias="refresh_token")] = None) -> SessionsOut:
+    """Every device signed in to this account (this one first): its OS and browser, country and last use."""
+    here = current_family(db, received_token)
+    tokens = sorted(live_tokens(db, user), key=lambda t: t.family_id != here)  # stable: keeps newest first after this one
+    sessions = [SessionOut(current=t.family_id == here, country=t.country, extension=t.extension, last_used_at=t.created_at,
+                           **describe_device(t.user_agent)) for t in tokens]
+    return SessionsOut(others=sum(not s.current for s in sessions), sessions=sessions)
 
 
 @router.delete("/sessions/others", summary="Sign out other sessions", status_code=204, response_class=Response,
@@ -381,7 +389,7 @@ def sign_out_others(user: Annotated[User, Depends(get_current_user)], db: Sessio
     """Sign out every other device; this one stays signed in. Their access tokens run out within minutes."""
     keep = current_family(db, received_token)
     now = datetime.now(timezone.utc)
-    others = live_families(db, user) - {keep}
+    others = {t.family_id for t in live_tokens(db, user)} - {keep}
     for family in others:
         revoke_token_family(db, family, now)
     db.add(Log(user_id=user.id, level=LogLevel.info, event="auth.signed_out_others", data={"sessions": len(others)}))
@@ -782,7 +790,7 @@ def oauth_callback(
             url=frontend_url + claims["redirect_to"],
             status_code=302,
         )
-        start_session(db, user, response)
+        start_session(db, user, response, request)
         # an ip only on sign-ups, like register's, so REGISTER_LIMIT counts accounts
         db.add(Log(user_id=user.id, level=LogLevel.info, event="auth.login", ip=ip if created else None))
         db.commit()
