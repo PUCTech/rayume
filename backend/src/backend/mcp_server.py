@@ -92,7 +92,9 @@ class TokenAuth:
         access = await anyio.to_thread.run_sync(_token_user, token.strip()) if scheme.lower() == "bearer" and token.startswith("rym_") else None
         if access is None:
             await send({"type": "http.response.start", "status": 401, "headers": [
-                (b"content-type", b"application/json"), (b"www-authenticate", b'Bearer realm="rayume"')]})
+                (b"content-type", b"application/json"),
+                # where an app finds how to sign in (RFC 9728): Claude, ChatGPT and others start OAuth from here
+                (b"www-authenticate", f'Bearer resource_metadata="{settings.api_public_url.rstrip("/")}/.well-known/oauth-protected-resource/mcp"'.encode())]})
             return await send({"type": "http.response.body", "body": b'{"detail":"invalid_token"}'})
         scope["user"] = AuthenticatedUser(access)
         await self.app(scope, receive, send)

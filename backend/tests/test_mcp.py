@@ -19,7 +19,7 @@ HEADERS = {"Accept": "application/json, text/event-stream", "Content-Type": "app
 def client(db, monkeypatch):
     # the MCP tools open their own sessions: hand them the test's, so they see its rows and roll back with it
     monkeypatch.setattr(mcp_server, "_session", lambda: nullcontext(db))
-    with TestClient(app) as c:  # with: runs the lifespan, which starts the MCP session manager
+    with TestClient(app, client=("127.0.0.1", 50000)) as c:  # with: runs the lifespan, which starts the MCP session manager
         yield c
 
 

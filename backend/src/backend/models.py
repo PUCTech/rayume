@@ -231,6 +231,31 @@ class ApiToken(Created, Base):
     revoked_at: Mapped[datetime | None]
 
 
+# An app registered for "Connect Rayume" (OAuth dynamic client registration, docs/backend/endpoints/mcp.md).
+# Public clients only: no secret, PKCE on every code.
+class OAuthClient(Created, Base):
+    __tablename__ = "oauth_clients"
+
+    client_id: Mapped[str] = mapped_column(unique=True)
+    name: Mapped[str]
+    redirect_uris: Mapped[list] = mapped_column(JSONB)
+
+
+# A one-time authorization code: only its SHA-256 is stored, it lives 60 s, and a second use revokes the token the
+# first one produced.
+class OAuthCode(Created, Base):
+    __tablename__ = "oauth_codes"
+
+    code_hash: Mapped[str] = mapped_column(unique=True)
+    client_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("oauth_clients.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    redirect_uri: Mapped[str]
+    code_challenge: Mapped[str]
+    expires_at: Mapped[datetime]
+    used_at: Mapped[datetime | None]
+    token_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("api_tokens.id", ondelete="SET NULL"), index=True)
+
+
 class Log(Created, Base):
     __tablename__ = "logs"
     __table_args__ = (

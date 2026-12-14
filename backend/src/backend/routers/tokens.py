@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..dependencies import CurrentUser
-from ..models import ApiToken, Log, LogLevel
+from ..models import ApiToken, Log, LogLevel, User
 from ..schemas import ApiTokenCreate, ApiTokenCreated, ApiTokenOut
 
 router = APIRouter(prefix="/me/tokens", tags=["Users"])
@@ -30,6 +30,19 @@ def hash_token(token: str) -> str:
     return sha256(token.encode("utf-8")).hexdigest()
 
 
+def issue_token(db: Session, user: User, name: str) -> tuple[ApiToken, str]:
+    """A new token for the user (flushed, not committed): from this page, or from an app's OAuth sign-in."""
+    active = db.scalar(select(func.count()).where(ApiToken.user_id == user.id, ApiToken.revoked_at.is_(None)))
+    if active >= MAX_ACTIVE:
+        raise HTTPException(status_code=409, detail="too_many_tokens")
+    token = PREFIX + secrets.token_urlsafe(32)
+    row = ApiToken(user_id=user.id, name=name, token_hash=hash_token(token))
+    db.add(row)
+    db.flush()
+    db.add(Log(user_id=user.id, level=LogLevel.info, event="api_token.created", entity_type="api_token", entity_id=row.id))
+    return row, token
+
+
 @router.get("", summary="List API tokens", response_model=list[ApiTokenOut], responses={401: {"description": "invalid_token"}})
 def list_tokens(user: CurrentUser, db: DbSession):
     """Your API tokens, newest first, revoked ones included. The tokens themselves are never shown again."""
@@ -40,14 +53,7 @@ def list_tokens(user: CurrentUser, db: DbSession):
              responses={401: {"description": "invalid_token"}, 409: {"description": "too_many_tokens"}})
 def create_token(body: ApiTokenCreate, user: CurrentUser, db: DbSession):
     """A new token for an AI app (Claude, Cursor, ...). Its value is in this response only."""
-    active = db.scalar(select(func.count()).where(ApiToken.user_id == user.id, ApiToken.revoked_at.is_(None)))
-    if active >= MAX_ACTIVE:
-        raise HTTPException(status_code=409, detail="too_many_tokens")
-    token = PREFIX + secrets.token_urlsafe(32)
-    row = ApiToken(user_id=user.id, name=body.name.strip(), token_hash=hash_token(token))
-    db.add(row)
-    db.flush()
-    db.add(Log(user_id=user.id, level=LogLevel.info, event="api_token.created", entity_type="api_token", entity_id=row.id))
+    row, token = issue_token(db, user, body.name.strip())
     db.commit()
     db.refresh(row)
     return ApiTokenCreated(**ApiTokenOut.model_validate(row).model_dump(), token=token)
