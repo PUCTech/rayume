@@ -3,10 +3,13 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { Menu } from "@base-ui/react/menu";
 import { ChevronDown, Download } from "lucide-react";
-import { Code } from "./code";
+import dynamic from "next/dynamic";
 import { Pdf, type Page } from "./pdf";
 import { ApiError } from "@/lib/auth";
 import { Reveal, ThemeMenu } from "./theme-menu";
+
+// CodeMirror is the heaviest part of the viewer and only the Code tab shows it: loaded when that tab opens
+const Code = dynamic(() => import("./code").then((m) => m.Code), { ssr: false, loading: () => <div className="h-full bg-surface" /> });
 
 // rendering edits needs a TeX engine: the dev server's, or the one a page passes in (compile: the resume editor's
 // live preview, through the API); the public gallery has none in production

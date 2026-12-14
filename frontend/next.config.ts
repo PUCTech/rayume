@@ -8,6 +8,11 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   // nothing frames the site, so no other site may (clickjacking); a full CSP is in docs/todo/
   async headers() {
+    // public/ files are served with max-age=0 by default, so every visit asked again for each preview, PDF and
+    // video. Their names aren't hashed, so a day fresh, then a week served stale while the browser rechecks.
+    // files only, by extension: /resumes is also the signed-in app's route
+    const assets = ["previews", "resumes", "demos", "auth", "logos", "companies", "team"]
+      .map((dir) => ({ source: `/${dir}/:file*.:ext(pdf|png|jpg|jpeg|svg|webp|mp4|webm)`, headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] }));
     return [{
       source: "/:path*",
       headers: [
@@ -16,8 +21,10 @@ const nextConfig: NextConfig = {
         { key: "X-Content-Type-Options", value: "nosniff" },
         { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
       ],
-    }];
+    }, ...assets];
   },
+  // optimized images keep a month in Vercel's cache (the default follows the source's max-age, a day above)
+  images: { minimumCacheTTL: 2_678_400 },
   partialPrefetching: true,
   turbopack: {
     rules: {

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { TemplateDetail } from "../detail";
 import { getTemplate } from "../api";
 
-// the gallery reads the database live, so this page blocks instead of prerendering (see page.tsx).
+// metadata reads the slug, which only exists at request time, so this page blocks (its fetch is cached for minutes)
 export const instant = false;
 
 export async function generateMetadata({ params }: PageProps<"/templates/[id]">): Promise<Metadata> {

@@ -8,10 +8,6 @@ const serif = GeistSerifRegular.className;
 
 export const metadata: Metadata = share("Templates · Rayume", "Every LaTeX resume template Rayume can typeset, shown filled in with a real resume.");
 
-// the gallery reads the database live (uncached fetch), so it blocks instead of prerendering: templates
-// can be added outside of a deploy and must show without a rebuild.
-export const instant = false;
-
 export default async function Templates() {
   const templates = await listTemplates();
   return (

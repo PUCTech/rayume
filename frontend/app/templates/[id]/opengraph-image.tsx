@@ -1,21 +1,11 @@
 import { ImageResponse } from "next/og";
 import { Frame, Sheet, contentType, fonts, picture, size } from "../../banner";
-import type { TemplateDetail } from "../api";
+import { findTemplate as fetchTemplate } from "../api";
 
-const api = process.env.NEXT_PUBLIC_API_URL;
 const faces = await fonts();
 
 // The image route is evaluated during build (to collect its metadata), when the API may not be
-// reachable; fetch with a null fallback so that never fails the build. At request time the API is up,
-// so a real slug returns its template.
-async function fetchTemplate(slug: string): Promise<TemplateDetail | null> {
-  try {
-    const res = await fetch(`${api}/templates/${slug}`);
-    return res.ok ? await res.json() : null;
-  } catch {
-    return null;
-  }
-}
+// reachable; findTemplate answers null then, so that never fails the build.
 
 export async function generateImageMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
