@@ -32,14 +32,68 @@ import { ThreadList } from "@/components/assistant-ui/elements/thread-list.aui";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Entry, Posting } from "./data";
 import type { Quote } from "./resume";
+import { copy, pageLang } from "@/lib/i18n";
+import { useLang } from "../lang";
 
-export const modes = [
-  { id: "refine", label: "Refine", hint: "Paste a line from your resume, or say what to change" },
-  { id: "add", label: "Add experience", hint: "Tell me about it in your own words" },
-  { id: "tailor", label: "Tailor to a job", hint: "Paste a job posting, or pick a saved one" },
-  { id: "skills", label: "Find skills", hint: "Ask what skills your resume shows" },
-] as const;
-export type Mode = (typeof modes)[number]["id"];
+export type Mode = "refine" | "add" | "tailor" | "skills";
+const text = copy({
+  en: {
+    modes: [
+      { id: "refine", label: "Refine", hint: "Paste a line from your resume, or say what to change" },
+      { id: "add", label: "Add experience", hint: "Tell me about it in your own words" },
+      { id: "tailor", label: "Tailor to a job", hint: "Paste a job posting, or pick a saved one" },
+      { id: "skills", label: "Find skills", hint: "Ask what skills your resume shows" },
+    ] as { id: Mode; label: string; hint: string }[],
+    reading: (n: number) => `Reading ${n === 1 ? "the line" : `the ${n} lines`} for what changed because of ${n === 1 ? "it" : "them"}, to lead with that.`,
+    replaced: "Replaced in your resume",
+    replace: "Replace in resume",
+    added: (where: string) => `Added to ${where}`,
+    addToResume: "Add to resume",
+    before: "Before",
+    after: "After",
+    skipped: "Skipped",
+    skip: "Skip",
+    acceptAll: "Accept all",
+    decided: "Every change is decided",
+    mode: "Mode",
+    newChat: "New chat",
+    yourChats: (title: string) => `Your chats: ${title}`,
+    hi: (name: string) => `Hi ${name}.`,
+    welcome: "Select any text on your resume and send it here, and I'll rewrite it around its impact. Or tell me about something you did and I'll draft it.",
+    another: "How do I rewrite another line?",
+    strong: "What makes a strong bullet?",
+    rewrite: "How do I rewrite a line?",
+    master: "your Master Resume",
+  },
+  "pt-BR": {
+    modes: [
+      { id: "refine", label: "Lapidar", hint: "Cole uma linha do seu currículo, ou diga o que mudar" },
+      { id: "add", label: "Adicionar experiência", hint: "Conte com suas palavras" },
+      { id: "tailor", label: "Adaptar a uma vaga", hint: "Cole uma vaga, ou escolha uma salva" },
+      { id: "skills", label: "Encontrar habilidades", hint: "Pergunte que habilidades seu currículo mostra" },
+    ],
+    reading: (n: number) => `Lendo ${n === 1 ? "a linha" : `as ${n} linhas`} para ver o que mudou por causa ${n === 1 ? "dela" : "delas"}, e começar por isso.`,
+    replaced: "Trocado no seu currículo",
+    replace: "Trocar no currículo",
+    added: (where: string) => `Adicionado a ${where}`,
+    addToResume: "Adicionar ao currículo",
+    before: "Antes",
+    after: "Depois",
+    skipped: "Pulado",
+    skip: "Pular",
+    acceptAll: "Aceitar tudo",
+    decided: "Todas as mudanças foram decididas",
+    mode: "Modo",
+    newChat: "Nova conversa",
+    yourChats: (title: string) => `Suas conversas: ${title}`,
+    hi: (name: string) => `Oi, ${name}.`,
+    welcome: "Selecione qualquer texto do seu currículo e mande aqui, que eu reescrevo destacando o impacto. Ou me conte algo que você fez e eu escrevo um rascunho.",
+    another: "Como reescrevo outra linha?",
+    strong: "O que faz um tópico ser forte?",
+    rewrite: "Como reescrevo uma linha?",
+    master: "seu Currículo Mestre",
+  },
+});
 
 // a reply as the scripted Rayume writes it (app/workspace.tsx's answer): its text and what it offers
 export type Message = {
@@ -87,7 +141,7 @@ const textOf = (m: ThreadMessage) => m.content.flatMap((p) => (p.type === "text"
 function partsOf(replies: Reply[], quotes: Quote[]): ThreadAssistantMessagePart[] {
   const id = () => `call-${Math.random().toString(36).slice(2)}`;
   return [
-    ...(quotes.length ? [{ type: "reasoning" as const, text: `Reading ${quotes.length === 1 ? "the line" : `the ${quotes.length} lines`} for what changed because of ${quotes.length === 1 ? "it" : "them"}, to lead with that.` }] : []),
+    ...(quotes.length ? [{ type: "reasoning" as const, text: text[pageLang()].reading(quotes.length) }] : []),
     ...replies.flatMap((r): ThreadAssistantMessagePart[] => [
       { type: "text", text: r.text },
       ...(r.suggestion
@@ -131,15 +185,16 @@ type Actions = {
 const On = createContext<Actions>(null!);
 const Rewrite: ToolCallMessagePartComponent<{ bulletId: string; text: string }, { applied: boolean }> = ({ args, result, addResult }) => {
   const on = useContext(On);
+  const t = text[useLang()];
   return (
     <div className="my-2 rounded-2xl bg-surface p-3.5 text-[14px] leading-relaxed ring-1 ring-accent/25">
       <p>{args.text}</p>
       <div className="mt-3">
         {result?.applied ? (
-          <Done>Replaced in your resume</Done>
+          <Done>{t.replaced}</Done>
         ) : (
           <button type="button" onClick={() => (on.apply(args.bulletId, args.text), addResult({ applied: true }))} className={primary}>
-            Replace in resume
+            {t.replace}
           </button>
         )}
       </div>
@@ -148,6 +203,7 @@ const Rewrite: ToolCallMessagePartComponent<{ bulletId: string; text: string }, 
 };
 const Draft: ToolCallMessagePartComponent<{ title: string; bullets: string[] }, { added: boolean }> = ({ args, result, addResult }) => {
   const on = useContext(On);
+  const t = text[useLang()];
   return (
     <div className="my-2 rounded-2xl bg-surface p-3.5 text-[14px] ring-1 ring-accent/25">
       <p className="font-medium">{args.title}</p>
@@ -158,10 +214,10 @@ const Draft: ToolCallMessagePartComponent<{ title: string; bullets: string[] }, 
       </ul>
       <div className="mt-3">
         {result?.added ? (
-          <Done>Added to {on.addedTo}</Done>
+          <Done>{t.added(on.addedTo)}</Done>
         ) : (
           <button type="button" onClick={() => (on.addEntry(args.title, args.bullets), addResult({ added: true }))} className={primary}>
-            Add to resume
+            {t.addToResume}
           </button>
         )}
       </div>
@@ -172,31 +228,32 @@ const Draft: ToolCallMessagePartComponent<{ title: string; bullets: string[] }, 
 function Marked({ text, words }: { text: string; words: string[] }) {
   if (!words.length) return <>{text}</>;
   const re = new RegExp(`(${words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`, "gi");
-  return <>{text.split(re).map((t, i) => (i % 2 ? <mark key={i} className="rounded bg-accent/15 px-0.5 text-accent-text">{t}</mark> : t))}</>;
+  return <>{text.split(re).map((part, i) => (i % 2 ? <mark key={i} className="rounded bg-accent/15 px-0.5 text-accent-text">{part}</mark> : part))}</>;
 }
 const Propose: ToolCallMessagePartComponent<Proposal, { done: "accepted" | "skipped" }> = ({ args, result, addResult }) => {
   const on = useContext(On);
+  const t = text[useLang()];
   const done = on.decided?.[args.bulletId] ?? result?.done;
   return (
     <div className="my-2 rounded-2xl bg-surface p-3.5 text-[14px] leading-relaxed ring-1 ring-accent/25">
-      <p className="text-xs font-medium text-ink/50">Before</p>
+      <p className="text-xs font-medium text-ink/50">{t.before}</p>
       <p className="text-ink/60">{args.before}</p>
-      <p className="mt-2.5 text-xs font-medium text-ink/50">After</p>
+      <p className="mt-2.5 text-xs font-medium text-ink/50">{t.after}</p>
       <p>
         <Marked text={args.after} words={args.uses} />
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {done === "accepted" ? (
-          <Done>Replaced in your resume</Done>
+          <Done>{t.replaced}</Done>
         ) : done === "skipped" ? (
-          <span className="text-[13px] font-medium text-ink/50">Skipped</span>
+          <span className="text-[13px] font-medium text-ink/50">{t.skipped}</span>
         ) : (
           <>
             <button type="button" onClick={() => (on.apply(args.bulletId, args.after), addResult({ done: "accepted" }))} className={primary}>
-              Replace in resume
+              {t.replace}
             </button>
             <button type="button" onClick={() => (on.skip?.(args.bulletId), addResult({ done: "skipped" }))} className={`${small} text-ink/70 ring-1 ring-ink/10 hover:text-ink hover:ring-ink/25`}>
-              Skip
+              {t.skip}
             </button>
           </>
         )}
@@ -206,15 +263,16 @@ const Propose: ToolCallMessagePartComponent<Proposal, { done: "accepted" | "skip
 };
 const AcceptAll: ToolCallMessagePartComponent<Record<string, never>, { done: boolean }> = () => {
   const on = useContext(On);
+  const t = text[useLang()];
   return on.acceptAll ? (
     <div className="my-2">
       <button type="button" onClick={on.acceptAll} className={primary}>
-        Accept all
+        {t.acceptAll}
       </button>
     </div>
   ) : (
     <div className="my-2">
-      <Done>Every change is decided</Done>
+      <Done>{t.decided}</Done>
     </div>
   );
 };
@@ -229,11 +287,12 @@ const toolkit = defineToolkit({
 
 // the modes, in the composer's action row
 function Modes({ mode, setMode, only }: { mode: Mode; setMode: (m: Mode) => void; only?: Mode[] }) {
+  const t = text[useLang()];
   // one mode is no choice
   if (only?.length === 1) return null;
   return (
-    <div role="group" aria-label="Mode" className="flex gap-1 overflow-x-auto">
-      {modes.filter((m) => !only || only.includes(m.id)).map((m) => (
+    <div role="group" aria-label={t.mode} className="flex gap-1 overflow-x-auto">
+      {t.modes.filter((m) => !only || only.includes(m.id)).map((m) => (
         <button
           key={m.id}
           type="button"
@@ -267,12 +326,13 @@ function Inbox({ quotes, taken }: { quotes: Quote[]; taken: () => void }) {
 // The chats above the thread: which one is open, the others (assistant-ui's ThreadList: switch, rename,
 // archive, delete, search) in a popover, and a new one
 function Header() {
-  const title = useAuiState((s) => s.threadListItem.title) || "New chat";
+  const t = text[useLang()];
+  const title = useAuiState((s) => s.threadListItem.title) || t.newChat;
   const aui = useAui();
   return (
     <div className="flex h-11 shrink-0 items-center gap-1 border-b border-ink/10 px-2">
       <Popover.Root>
-        <Popover.Trigger aria-label={`Your chats: ${title}`} className="flex min-w-0 items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[13px] font-medium text-ink/80 transition hover:bg-ink/5 hover:text-ink data-popup-open:bg-ink/5">
+        <Popover.Trigger aria-label={t.yourChats(title)} className="flex min-w-0 items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[13px] font-medium text-ink/80 transition hover:bg-ink/5 hover:text-ink data-popup-open:bg-ink/5">
           <MessagesSquare aria-hidden className="size-4 shrink-0 text-ink/50" />
           <span className="truncate">{title}</span>
           <ChevronDown aria-hidden className="size-3.5 shrink-0 text-ink/40" />
@@ -285,7 +345,7 @@ function Header() {
           </Popover.Positioner>
         </Popover.Portal>
       </Popover.Root>
-      <button type="button" aria-label="New chat" title="New chat" onClick={() => aui.threads.switchToNewThread()} className="ml-auto grid size-8 place-items-center rounded-full text-ink/60 transition hover:bg-ink/5 hover:text-ink">
+      <button type="button" aria-label={t.newChat} title={t.newChat} onClick={() => aui.threads.switchToNewThread()} className="ml-auto grid size-8 place-items-center rounded-full text-ink/60 transition hover:bg-ink/5 hover:text-ink">
         <SquarePen aria-hidden className="size-4" />
       </button>
     </div>
@@ -297,17 +357,18 @@ function Header() {
 class Chats extends InMemoryThreadListAdapter {
   override async generateTitle(_id?: string, messages?: readonly ThreadMessage[]) {
     const first = messages?.find((m) => m.role === "user");
-    const said = (first && (textOf(first) || first.attachments?.[0]?.name)) || "New chat";
+    const said = (first && (textOf(first) || first.attachments?.[0]?.name)) || text[pageLang()].newChat;
     return createAssistantStream((c) => c.appendText(said.length > 40 ? `${said.slice(0, 40).trimEnd()}…` : said));
   }
 }
 
 // what Rayume opens with, in an empty chat
 function Welcome({ name }: { name: string }) {
+  const t = text[useLang()];
   return (
     <div className="mb-6 flex flex-col gap-1.5 px-2">
-      <p className="animate-in fade-in slide-in-from-bottom-1 fill-mode-both text-xl font-medium tracking-tight duration-200">Hi {name}.</p>
-      <p className="text-[14px] leading-relaxed text-ink/60">Select any text on your resume and send it here, and I&apos;ll rewrite it around its impact. Or tell me about something you did and I&apos;ll draft it.</p>
+      <p className="animate-in fade-in slide-in-from-bottom-1 fill-mode-both text-xl font-medium tracking-tight duration-200">{t.hi(name)}</p>
+      <p className="text-[14px] leading-relaxed text-ink/60">{t.welcome}</p>
     </div>
   );
 }
@@ -329,7 +390,7 @@ export function Chat({
   addEntry,
   only,
   name,
-  addedTo = "your Master Resume",
+  addedTo,
   opening,
   decided,
   skip,
@@ -363,6 +424,7 @@ export function Chat({
   // the composer's hint, when the mode's own doesn't fit the page
   placeholder?: string;
 }) {
+  const t = text[useLang()];
   // the adapters are made once; what they call is read fresh each run
   const latest = useRef(reply);
   useEffect(() => {
@@ -390,7 +452,8 @@ export function Chat({
       async generate({ messages }) {
         const last = messages.at(-1);
         const offered = last?.content.some((p) => p.type === "tool-call" && p.toolName === "rewrite_bullet");
-        return offered ? [{ prompt: "How do I rewrite another line?" }] : [{ prompt: "What makes a strong bullet?" }];
+        const said = text[pageLang()];
+        return offered ? [{ prompt: said.another }] : [{ prompt: said.strong }];
       },
     };
     const feedback: FeedbackAdapter = { submit: () => {} };
@@ -414,11 +477,11 @@ export function Chat({
     runtimeHook: () => useLocalRuntime(adapters.model, { adapters: adapters.local, initialMessages: adapters.initialMessages }),
     adapter: adapters.list,
   });
-  const config = useMemo(() => AuiConfig({ tools: Tools({ toolkit }), suggestions: Suggestions(["What makes a strong bullet?", "How do I rewrite a line?"]) }), []);
+  const config = useMemo(() => AuiConfig({ tools: Tools({ toolkit }), suggestions: Suggestions([t.strong, t.rewrite]) }), [t]);
   return (
     <AssistantRuntimeProvider runtime={runtime} config={config}>
       <TooltipProvider>
-        <On.Provider value={{ apply, addEntry, addedTo, decided, skip, acceptAll }}>
+        <On.Provider value={{ apply, addEntry, addedTo: addedTo ?? t.master, decided, skip, acceptAll }}>
           <Inbox quotes={quotes} taken={takeQuotes} />
           <div className="flex h-full flex-col">
             <Header />
@@ -428,7 +491,7 @@ export function Chat({
                 components={{
                   Welcome: () => <Welcome name={name} />,
                   ComposerExtra: () => <Modes mode={mode} setMode={setMode} only={only} />,
-                  placeholder: placeholder ?? modes.find((m) => m.id === mode)!.hint,
+                  placeholder: placeholder ?? t.modes.find((m) => m.id === mode)!.hint,
                 }}
               />
             </div>
