@@ -145,7 +145,17 @@ Bearer. Change the password while signed in, or set one on an account that signs
 
 ### GET /auth/sessions
 
-Bearer, plus the refresh cookie (path `/auth`) to know which session is this one. `200 {"others": n}`: the other refresh-token families with a token that's neither revoked nor expired, one per signed-in device.
+Bearer, plus the refresh cookie (path `/auth`) to know which session is this one. `200 {"others": n, "sessions": [...]}`: one entry per refresh-token family with a token that's neither revoked nor expired (one per signed-in device), this one first, then most recently used.
+
+```json
+{"current": true, "os": "macOS", "browser": "Chrome", "mobile": false, "country": "BR", "extension": true, "last_used_at": "2026-12-14T18:00:00Z"}
+```
+
+- `os` and `browser` are parsed from the user agent of the last sign-in or refresh (`null` when unknown). `mobile` picks the phone icon.
+- `country` is Cloudflare's `CF-IPCountry` (ISO alpha-2, `null` locally, for unknown or Tor). No IP is returned or stored for this.
+- `extension`: the browser extension has refreshed this session (it signs in with the site's cookie, so it shows as a badge on that browser, not a device of its own).
+- `last_used_at` is the last sign-in or refresh: a session open in a tab refreshes about every 15 minutes.
+- `others` (the count of non-current sessions) stays for frontends deployed before `sessions`; drop it later.
 
 ### DELETE /auth/sessions/others
 

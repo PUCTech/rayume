@@ -273,9 +273,21 @@ class ChangePasswordRequest(BaseModel):
     new_password: str = Field(min_length=8, max_length=128)
 
 
+class SessionOut(BaseModel):
+    """One signed-in device (a refresh token family still alive)."""
+    current: bool  # the device asking
+    os: str | None
+    browser: str | None
+    mobile: bool
+    country: str | None  # ISO 3166 alpha-2, from Cloudflare
+    extension: bool  # the browser extension has used this session
+    last_used_at: datetime
+
+
 class SessionsOut(BaseModel):
-    """GET /auth/sessions: how many other devices are signed in (refresh token families still alive)."""
-    others: int
+    """GET /auth/sessions: every signed-in device, this one first."""
+    others: int  # shortcut: kept for frontends deployed before `sessions`; drop once they're gone
+    sessions: list[SessionOut]
 
 
 class ResetPasswordRequest(BaseModel):
