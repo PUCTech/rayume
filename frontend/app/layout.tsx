@@ -4,6 +4,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import "./prism.css";
 import { Precache } from "./precache";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import { darkMode } from "@/lib/flags";
 
 const geistSans = Geist({
@@ -50,6 +51,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col">
         {children}
         <Precache />
+        <SpeedInsights />
       </body>
     </html>
   );
