@@ -12,7 +12,9 @@ export function LegalDoc({
   intro,
   summary,
   sections,
+  updated = legal.updated,
 }: {
+  updated?: string;
   title: string;
   intro: ReactNode;
   summary: string[];
@@ -39,7 +41,7 @@ export function LegalDoc({
       </nav>
 
       <div className="min-w-0 max-w-[44rem]">
-        <p className="text-sm text-ink/50">Last updated {legal.updated}</p>
+        <p className="text-sm text-ink/50">Last updated {updated}</p>
         <h1 className={`${serif} mt-3 text-[clamp(2.6rem,5vw,4rem)] leading-[1.02] tracking-[-0.03em]`}>{title}</h1>
         {/* a plain document: Tailwind Typography's prose, in the tokens (prose-rayume in globals.css) */}
         <div className="prose prose-rayume mt-8 max-w-none wrap-break-word">
