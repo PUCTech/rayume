@@ -29,6 +29,7 @@ erDiagram
   USERS ||--o{ RESUMES : owns
   USERS ||--o{ REFRESH_TOKENS : has
   USERS ||--o{ PASSWORD_RESET_TOKENS : resets
+  USERS ||--o{ API_TOKENS : "connects apps with"
   USERS |o--o{ LOGS : triggers
   JOB_POSTINGS |o--o{ RESUMES : tailors
   RESUMES |o--o{ JOB_POSTINGS : "sent with"
@@ -166,7 +167,7 @@ Enums:
 - `log_level`: `info | warning | error`
 - `chat_role`: `user | assistant`
 
-Result: 10 tables. That is above the "about 2 to 5" guideline from the proposal round; the extra tables come from in-scope features (job tailoring, async LaTeX compilation, the chat) and the logging requirement. `chat_messages` came after the schema was accepted (December 2026), for the extension's chat, and `password_reset_tokens` for "Forgot password".
+Result: 11 tables. That is above the "about 2 to 5" guideline from the proposal round; the extra tables come from in-scope features (job tailoring, async LaTeX compilation, the chat) and the logging requirement. `chat_messages` came after the schema was accepted (December 2026), for the extension's chat, `password_reset_tokens` for "Forgot password", and `api_tokens` for the MCP server.
 
 ## Public IDs
 
@@ -290,6 +291,13 @@ One row per "Forgot password" email ([`POST /auth/password/forgot`](../backend/e
 - `user_id` FK, `on delete cascade`, indexed. No `updated_at`: the only change is setting `used_at`.
 - Expired and used rows can go in the same cleanup job as expired refresh tokens.
 
+### api_tokens
+Personal tokens that let an AI app use the MCP server ([`mcp.md`](../backend/endpoints/mcp.md)), managed at `/me/tokens` and on Settings → Connected apps.
+- `public_id` (12-char nanoid) is how the API and the page address a token. `name` is the user's label for the app (1 to 60 chars).
+- Only the SHA-256 of the token is stored (`token_hash`, unique); the raw token (`rym_` + 43 url-safe chars) is shown once, in the create response.
+- `last_used_at` is written at most once a minute per token; `revoked_at` ends it at once and the row stays, so the list can say when.
+- `user_id` FK, `on delete cascade`, indexed. No `updated_at`: only `last_used_at` and `revoked_at` change. At most 10 active per user.
+
 ### chat_messages
 Every chat in the app, one row per message, never updated (no `updated_at`). Read with [`GET /chat`](../backend/endpoints/chat.md).
 - `user_id` FK, `on delete cascade`. Indexed by `(user_id, created_at)`, which leads with it, so no separate index.
@@ -316,7 +324,7 @@ An append-only record of what happened in the app: security events, user actions
 
 Beyond PKs and the `UK` columns in the diagram:
 - `unique (lower(username))` on `users`, instead of a plain unique on `username`.
-- Index every FK: `experiences.user_id`, `job_postings.user_id`, `resumes.user_id`, `resumes.template_id`, `resumes.job_posting_id`, `job_postings.sent_resume_id`, `resume_renders.resume_id`, `resume_renders.template_id`, `refresh_tokens.user_id`, `refresh_tokens.family_id`, `password_reset_tokens.user_id`.
+- Index every FK: `experiences.user_id`, `job_postings.user_id`, `resumes.user_id`, `resumes.template_id`, `resumes.job_posting_id`, `job_postings.sent_resume_id`, `resume_renders.resume_id`, `resume_renders.template_id`, `refresh_tokens.user_id`, `refresh_tokens.family_id`, `password_reset_tokens.user_id`, `api_tokens.user_id`.
 - `unique (public_id, version)` on `resumes` (also serves "latest version" lookups).
 - `unique (resume_id, kind, template_id, content_hash)` on `resume_renders`.
 - `resume_renders (status, created_at)` for the worker's queue.

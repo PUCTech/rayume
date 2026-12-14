@@ -15,6 +15,7 @@ One file per resource:
 | [`renders.md`](renders.md) | PDF export and previews (async LaTeX), and the editor's live preview |
 | [`templates.md`](templates.md) | Template gallery |
 | [`chat.md`](chat.md) | Every chat's messages (`GET /chat`), written by the routes that answer in words |
+| [`mcp.md`](mcp.md) | API tokens (`/me/tokens`) and the MCP server for AI apps (`/mcp`) |
 
 `GET /health` (already built) returns `200 {"ok": true}` and needs no auth. `GET /` redirects (`307`) to the Swagger docs at `/docs`, so `https://api.rayume.com` opens them; it's left out of the OpenAPI spec.
 
@@ -76,6 +77,10 @@ flowchart LR
 | 🟡 | PUT | `/me/picture` | bearer | Upload profile picture |
 | ✅ | DELETE | `/me` | bearer | Disable own account |
 | ✅ | GET | `/users/{username}` | - | Public profile |
+| ✅ | GET | `/me/tokens` | bearer | List API tokens |
+| ✅ | POST | `/me/tokens` | bearer | Create an API token (shown once) |
+| ✅ | DELETE | `/me/tokens/{public_id}` | bearer | Revoke an API token |
+| ✅ | POST | `/mcp` | API token | The MCP server (streamable HTTP, JSON-RPC): tools over the routes below |
 | ✅ | GET | `/experiences` | bearer | List Master Resume entries |
 | ✅ | POST | `/experiences` | bearer | Create entry (from fields, or AI structures `raw_text`) |
 | ✅ | POST | `/experiences/import` | bearer | AI turns a whole CV's text into entries and fills the empty profile |

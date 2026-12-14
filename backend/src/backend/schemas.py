@@ -442,3 +442,25 @@ class ExperienceImportOut(BaseModel):
 
     experiences: list[ExperienceOut]
     profile: list[str]
+
+
+class ApiTokenCreate(BaseModel):
+    """POST /me/tokens: a name the user picks so they know which app holds it."""
+    model_config = ConfigDict(extra="forbid")
+
+    name: Annotated[str, Field(min_length=1, max_length=60)]
+
+
+class ApiTokenOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    public_id: str
+    name: str
+    created_at: datetime
+    last_used_at: datetime | None
+    revoked_at: datetime | None
+
+
+class ApiTokenCreated(ApiTokenOut):
+    # the only time the token is shown; only its hash is stored
+    token: str

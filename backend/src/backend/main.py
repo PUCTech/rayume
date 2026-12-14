@@ -1,11 +1,23 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.responses import RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
-from .routers import templates, auth, renders, resumes, files, users, job_postings, experiences, live, chat
+from .routers import templates, auth, renders, resumes, files, users, job_postings, experiences, live, chat, tokens
+from . import mcp_server
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # a mounted app's own lifespan never runs, so the MCP server is started here
+    async with mcp_server.running():
+        yield
+
 
 app = FastAPI(
+    lifespan=lifespan,
     title="Rayume API",
     version="0.1.0",
     description=(
@@ -41,6 +53,7 @@ app.add_middleware(
 )
 
 app.include_router(users.router)
+app.include_router(tokens.router)
 app.include_router(experiences.router)
 app.include_router(job_postings.router)
 app.include_router(templates.router)
@@ -53,6 +66,11 @@ app.include_router(renders.router)
 app.include_router(live.router)
 
 app.include_router(files.router)
+
+# the MCP server for AI apps (docs/backend/endpoints/mcp.md), authenticated with an API token, not the session
+app.mount("/mcp", mcp_server.asgi)
+app.add_middleware(mcp_server.ExactPath)
+
 
 @app.get("/", include_in_schema=False)
 def root():

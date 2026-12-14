@@ -7,7 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { GeistSerifRegular } from "geist/font/serif/regular";
 import { Dialog } from "@base-ui/react/dialog";
 import { Menu } from "@base-ui/react/menu";
-import { BriefcaseBusiness, ChevronsUpDown, FileText, Layers, LifeBuoy, LogOut, Menu as MenuIcon, UserRound, X } from "lucide-react";
+import { BriefcaseBusiness, Cable, ChevronsUpDown, FileText, Layers, LifeBuoy, LogOut, Menu as MenuIcon, UserRound, X } from "lucide-react";
 import { Mark } from "../logo";
 import type { Posting } from "../app/data";
 import { useMe } from "./store";
@@ -106,6 +106,7 @@ const sections = [
 const profile = [
   { href: "/settings/experience", name: "Experience", Icon: Layers },
   { href: "/settings/profile", name: "Personal information", Icon: UserRound },
+  { href: "/settings/apps", name: "Connected apps", Icon: Cable },
 ] as const;
 const menuItem = "flex cursor-default items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-ink/80 outline-none select-none data-highlighted:bg-ink/5 data-highlighted:text-ink pointer-coarse:py-3";
 const navItem = (on: boolean) =>

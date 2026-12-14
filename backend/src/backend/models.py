@@ -218,6 +218,19 @@ class PasswordResetToken(Created, Base):
     used_at: Mapped[datetime | None]
 
 
+# A personal API token for the MCP server (docs/backend/endpoints/mcp.md): like refresh_tokens, only the SHA-256 of
+# the token is stored; it's shown once when created. Revoked tokens stay, so the list can say when they stopped.
+class ApiToken(Created, Base):
+    __tablename__ = "api_tokens"
+
+    public_id: Mapped[str] = mapped_column(unique=True, default=new_public_id)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str]
+    token_hash: Mapped[str] = mapped_column(unique=True)
+    last_used_at: Mapped[datetime | None]
+    revoked_at: Mapped[datetime | None]
+
+
 class Log(Created, Base):
     __tablename__ = "logs"
     __table_args__ = (

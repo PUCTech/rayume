@@ -206,6 +206,17 @@ The reset is the one place where a stranger can send a secret to an address they
 - **Email.** Sent through Resend with a sending-only key (`RESEND_API_KEY`, a secret). Each token row sends its own `Idempotency-Key`. Click and open tracking are off for the sending domain, because tracking redirects would rewrite the link (a Resend dashboard setting, not in the code).
 - **Logs.** `auth.password_reset_requested` (client IP, and the user id when the account exists) and `auth.password_reset`. Tokens and email addresses stay out of logs, except that the link is logged when `RESEND_API_KEY` is unset and `FRONTEND_URL` is localhost. Unset anywhere else, the API logs an error without the link and sends nothing.
 
+## 4b. The MCP server (AI apps)
+
+[`/mcp`](../backend/endpoints/mcp.md) lets an outside AI app act as the user, so it gets the same guards as the site and a few of its own:
+
+- **Its own credential.** Only `rym_` API tokens open it, never the session JWT, and an API token opens nothing else (not the REST routes, not `/me/tokens`). Tokens are stored as SHA-256, shown once, revocable at once, capped at 10 active per user, and never logged.
+- **The routes do the work.** Each tool calls the matching route function, so ownership (404 for someone else's id), Pydantic limits, AI rate limits and the prompt-injection defences in section 2 apply unchanged.
+- **Untrusted text both ways.** A job description saved through `save_job` is as untrusted as one from the extension; the server's instructions and `get_job` tell the calling model that a description is data. Tool results never carry another user's data.
+- **No deletes.** Destructive actions stay on the site; tools carry `readOnlyHint`/`destructiveHint` so clients ask before writing.
+- **DNS rebinding.** The `Host` must be the API's own (or localhost); browser `Origin`s must be in `CORS_ORIGINS`.
+- **Not built yet (step 2):** OAuth for apps that connect by URL. Its client metadata documents would make the API fetch a URL a client gives, which collides with "no fetching of user URLs"; it needs a hardened fetcher and a review first ([proposal](../proposals/product-review.md#signing-in-two-steps)).
+
 ## 5. Dependencies and scanning
 
 Everything below runs on its own; the repo settings are on Settings → Code security (an org admin changes them).
