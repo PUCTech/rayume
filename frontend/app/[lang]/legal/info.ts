@@ -7,6 +7,8 @@ export const legal = {
   // 30 days later, as the Terms' own Changes section promises
   termsUpdated: "December 14, 2026",
   termsEffective: "January 13, 2027",
+  // the Cookie Policy and the Privacy Policy's cookie line changed for the language cookies
+  cookiesUpdated: "December 14, 2026",
   // confirm: the governing law. No US entity yet, so a neutral state; the consumer's own state laws still apply.
   governingState: "Delaware",
   // confirm: who is legally responsible for the Service. Today it is the project team.

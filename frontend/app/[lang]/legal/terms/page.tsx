@@ -1,10 +1,8 @@
-import type { Metadata } from "next";
-import { share } from "../../share";
 import Link from "next/link";
-import { LegalDoc, type Section } from "../doc";
+import { legalMeta, LegalDoc, type Section } from "../doc";
 import { legal } from "../info";
 
-export const metadata: Metadata = share("Terms of Service · Rayume", "The terms for using Rayume: accounts, your content, AI-written text, templates and liability.");
+export const generateMetadata = legalMeta("Terms of Service · Rayume", "The terms for using Rayume: accounts, your content, AI-written text, templates and liability.", "/legal/terms");
 
 const mail = <a href={`mailto:${legal.email}`}>{legal.email}</a>;
 

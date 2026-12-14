@@ -1,10 +1,8 @@
-import type { Metadata } from "next";
-import { share } from "../../share";
 import Link from "next/link";
-import { LegalDoc, Table, type Section } from "../doc";
+import { legalMeta, LegalDoc, Table, type Section } from "../doc";
 import { legal } from "../info";
 
-export const metadata: Metadata = share("Privacy Policy · Rayume", "What Rayume collects, why, who processes it, how long it is kept and your privacy rights.");
+export const generateMetadata = legalMeta("Privacy Policy · Rayume", "What Rayume collects, why, who processes it, how long it is kept and your privacy rights.", "/legal/privacy");
 
 const mail = <a href={`mailto:${legal.email}`}>{legal.email}</a>;
 
@@ -60,7 +58,7 @@ const sections: Section[] = [
               "Sign-in and account events, the IP address they came from, the browser, operating system and country of each signed-in device (shown to you under Account and data), a record of each AI request (model, size, time, success) and errors",
               "Collected automatically when you use the Service",
             ],
-            ["Session cookies", "A sign-in session token and a short-lived sign-in check, both described in the Cookie Policy", "Set by the Service"],
+            ["Session cookies", "A sign-in session token, a short-lived sign-in check and your language, all described in the Cookie Policy", "Set by the Service"],
           ]}
         />
         <h3>What we don&apos;t collect</h3>
@@ -305,6 +303,7 @@ const sections: Section[] = [
 export default function Privacy() {
   return (
     <LegalDoc
+      updated={legal.cookiesUpdated}
       title="Privacy Policy"
       intro={
         <p>

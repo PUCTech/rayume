@@ -1,10 +1,8 @@
-import type { Metadata } from "next";
-import { share } from "../../share";
 import Link from "next/link";
-import { LegalDoc, Table, type Section } from "../doc";
+import { legalMeta, LegalDoc, Table, type Section } from "../doc";
 import { legal } from "../info";
 
-export const metadata: Metadata = share("Cookie Policy · Rayume", "The two strictly necessary cookies Rayume uses, and why there is no cookie banner.");
+export const generateMetadata = legalMeta("Cookie Policy · Rayume", "The cookies Rayume uses to sign you in and remember your language, and why there is no cookie banner.", "/legal/cookies");
 
 const sections: Section[] = [
   {
@@ -22,7 +20,7 @@ const sections: Section[] = [
     title: "The cookies we use",
     body: (
       <>
-        <p>Rayume uses two cookies, both strictly necessary for signing in. That is the complete list.</p>
+        <p>Rayume uses four cookies: two to sign you in and two to show the site in your language. That is the complete list.</p>
         <Table
           head={["Cookie", "Purpose", "Duration", "Type"]}
           rows={[
@@ -37,6 +35,18 @@ const sections: Section[] = [
               "Protects sign-in with GitHub or Google from forged requests by checking that the response belongs to the sign-in you started.",
               "10 minutes, or until sign-in finishes",
               "First-party, strictly necessary",
+            ],
+            [
+              <code key="l">locale</code>,
+              "Remembers the language you chose (English or Portuguese), in the footer, in the language suggestion or in your account, so every page opens in it. It holds only that choice.",
+              "1 year, or until you choose again",
+              "First-party, functional",
+            ],
+            [
+              <code key="h">locale_hint</code>,
+              "Set when your browser asks for Portuguese or your connection comes from Brazil, so the site can offer the Portuguese version once. We read the country from your IP address, as our host reports it, only to decide this; we don't store it. The cookie holds only the language offered.",
+              "Until you close your browser",
+              "First-party, functional",
             ],
           ]}
         />
@@ -54,8 +64,9 @@ const sections: Section[] = [
     body: (
       <>
         <p>
-          Strictly necessary cookies don&apos;t require consent: they only keep you signed in and your account secure. US state privacy laws
-          don&apos;t require consent for them, and because we don&apos;t sell or share data for advertising, there is nothing to opt out of.
+          Strictly necessary cookies don&apos;t require consent: they only keep you signed in and your account secure. The two language
+          cookies only remember a language, which you can change at any time. US state privacy laws don&apos;t require consent for any of
+          them, and because we don&apos;t sell or share data for advertising, there is nothing to opt out of.
         </p>
         <p>
           If we ever add cookies that aren&apos;t strictly necessary, such as analytics, we will update this policy first and ask for your
@@ -69,8 +80,9 @@ const sections: Section[] = [
     title: "Controlling cookies",
     body: (
       <p>
-        You can block or delete cookies in your browser settings. If you block the two cookies above, you won&apos;t be able to stay signed
-        in, but the public pages of the site still work. Signing out deletes the <code>refresh_token</code> cookie and ends that session.
+        You can block or delete cookies in your browser settings. If you block the two sign-in cookies above, you won&apos;t be able to stay
+        signed in, but the public pages of the site still work; without the language cookies, pages open in English unless their address
+        says otherwise. Signing out deletes the <code>refresh_token</code> cookie and ends that session.
       </p>
     ),
   },
@@ -90,9 +102,10 @@ export default function Cookies() {
   return (
     <LegalDoc
       title="Cookie Policy"
-      intro={<p>Rayume keeps cookies to the minimum it needs to sign you in, and nothing more.</p>}
+      updated={legal.cookiesUpdated}
+      intro={<p>Rayume keeps cookies to the minimum it needs to sign you in and show the site in your language, and nothing more.</p>}
       summary={[
-        "We use exactly two cookies, both to keep you signed in securely.",
+        "We use four cookies: two keep you signed in securely, two remember your language.",
         "No analytics, advertising or tracking cookies, and no third-party cookies.",
         "Strictly necessary cookies don't need consent, so there's no banner.",
         "If that ever changes, we'll ask first.",

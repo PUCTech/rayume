@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLang } from "../lang";
+import { words } from "./words";
 
 type Item = { id: string; title: string };
 
@@ -11,6 +13,7 @@ const LINE = 140;
 // across the top of the window. The bar follows the scroll directly; the marker springs from item to item
 // (instant under reduced motion). Until it has been measured, the active link draws its own border instead.
 export function Toc({ items }: { items: Item[] }) {
+  const onPage = words[useLang()].onPage;
   const [active, setActive] = useState(items[0]?.id);
   const bar = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLOListElement>(null);
@@ -66,9 +69,9 @@ export function Toc({ items }: { items: Item[] }) {
           className="relative h-full -translate-x-full bg-accent opacity-0 after:absolute after:inset-y-0 after:right-0 after:w-10 after:rounded-full after:shadow-[0_0_10px_2px_color-mix(in_srgb,var(--color-accent)_70%,transparent)]"
         />
       </div>
-      <nav aria-label="On this page" className="hidden lg:block print:hidden">
+      <nav aria-label={onPage} className="hidden lg:block print:hidden">
         <div className="sticky top-28 max-h-[calc(100dvh-8rem)] overflow-y-auto">
-          <p className="text-sm text-ink/50">On this page</p>
+          <p className="text-sm text-ink/50">{onPage}</p>
           <ol ref={list} className="relative mt-4 space-y-2 border-l border-ink/10 text-sm">
             {mark && (
               <li

@@ -3,6 +3,11 @@ import { GeistSerifRegular } from "geist/font/serif/regular";
 import type { Article } from "./content";
 import { Toc } from "./toc";
 import { FollowGlow } from "./motion-article/follow-glow";
+import { localize } from "@/lib/i18n";
+import { getLang } from "../server-lang";
+import { day, words } from "./words";
+
+export { day };
 
 const serif = GeistSerifRegular.className;
 
@@ -14,22 +19,19 @@ export const prose =
 const btn = "inline-flex items-center justify-center rounded-full px-6 py-3.5 text-[15px] font-medium transition active:scale-[0.97]";
 export const primary = `${btn} bg-accent-deep text-white shadow-[0_8px_24px_-8px_color-mix(in_srgb,var(--color-accent)_70%,transparent),inset_0_1px_0_rgb(255_255_255/0.25)] hover:bg-[color-mix(in_oklab,var(--color-accent)_45%,var(--color-accent-deep))]`;
 
-// "2026-11-17" as "November 17, 2026", read as a calendar day so no time zone moves it
-export const day = (d: string) =>
-  new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "long", day: "numeric", year: "numeric" });
-
 type Crumb = { href: string; label: string };
 type Neighbour = Crumb & { title: string };
 
 // where the page sits, as links up to the resources index; the page itself isn't repeated
-export function Crumbs({ trail }: { trail: Crumb[] }) {
+export async function Crumbs({ trail }: { trail: Crumb[] }) {
+  const lang = await getLang();
   return (
-    <nav aria-label="Breadcrumb" className="print:hidden">
+    <nav aria-label={words[lang].crumbs} className="print:hidden">
       <ol className="flex flex-wrap items-center gap-x-2 text-sm font-medium text-ink/55">
         {trail.map((t, i) => (
           <li key={t.href} className="flex items-center gap-2">
             {i > 0 && <span aria-hidden className="text-ink/30">/</span>}
-            <Link href={t.href} className="inline-flex min-h-11 items-center transition hover:text-ink">
+            <Link href={localize(lang, t.href)} className="inline-flex min-h-11 items-center transition hover:text-ink">
               {t.label}
             </Link>
           </li>
@@ -40,8 +42,10 @@ export function Crumbs({ trail }: { trail: Crumb[] }) {
 }
 
 // One page for a guide or a blog post: header, contents, sections, sources, what to read next, a call to try Rayume.
-export function ArticlePage({ article: a, trail, prev, next }: { article: Article; trail: Crumb[]; prev?: Neighbour; next?: Neighbour }) {
-  const toc = [...a.sections.map((s) => ({ id: s.id, title: s.title })), ...(a.sources?.length ? [{ id: "sources", title: "Sources" }] : [])];
+export async function ArticlePage({ article: a, trail, prev, next }: { article: Article; trail: Crumb[]; prev?: Neighbour; next?: Neighbour }) {
+  const lang = await getLang();
+  const w = words[lang];
+  const toc = [...a.sections.map((s) => ({ id: s.id, title: s.title })), ...(a.sources?.length ? [{ id: "sources", title: w.sources }] : [])];
 
   return (
     <article className="mx-auto grid max-w-6xl grid-cols-1 gap-12 px-4 pb-24 pt-16 sm:px-6 lg:grid-cols-[14rem_1fr] lg:pt-24 print:block print:pt-0">
@@ -49,21 +53,22 @@ export function ArticlePage({ article: a, trail, prev, next }: { article: Articl
 
       <div className="min-w-0 max-w-[44rem]">
         <Crumbs trail={trail} />
-        <h1 className={`${serif} mt-2 text-[clamp(2.1rem,3.6vw,3rem)] leading-[1.05] tracking-[-0.03em]`}>{a.title}</h1>
-        <p className="mt-6 text-[19px] leading-[1.55] text-ink/75">{a.description}</p>
+        <h1 lang="en" className={`${serif} mt-2 text-[clamp(2.1rem,3.6vw,3rem)] leading-[1.05] tracking-[-0.03em]`}>{a.title}</h1>
+        <p lang="en" className="mt-6 text-[19px] leading-[1.55] text-ink/75">{a.description}</p>
         <p className="mt-6 flex flex-wrap gap-x-5 gap-y-1 text-sm text-ink/55">
-          <span>By {a.author}</span>
+          <span>{w.by(a.author)}</span>
           <span>
-            Updated <time dateTime={a.updated}>{day(a.updated)}</time>
+            {w.updated} <time dateTime={a.updated}>{day(a.updated, lang)}</time>
           </span>
-          <span>{a.minutes} min read</span>
+          <span>{w.minutes(a.minutes)}</span>
         </p>
+        {w.english && <p className="mt-6 rounded-2xl bg-accent/10 px-4 py-3 text-sm text-accent-text">{w.english}</p>}
 
         {/* the side contents is desktop only, so smaller screens get it folded here */}
         {toc.length > 1 && (
           <details className="group mt-10 rounded-[28px] ring-1 ring-ink/10 lg:hidden print:hidden">
             <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-6 font-medium [&::-webkit-details-marker]:hidden">
-              On this page
+              {w.onPage}
               <span aria-hidden className="text-ink/45 transition group-open:rotate-45">+</span>
             </summary>
             <ol className="px-6 pb-4 text-[15px]">
@@ -80,13 +85,13 @@ export function ArticlePage({ article: a, trail, prev, next }: { article: Articl
 
         {a.sections.map((s) => (
           // the section is named by the title alone, so the anchor's label doesn't end up in it
-          <section key={s.id} id={s.id} aria-labelledby={`${s.id}-h`} className={`group/s mt-12 scroll-mt-28 ${prose}`}>
+          <section key={s.id} id={s.id} lang="en" aria-labelledby={`${s.id}-h`} className={`group/s mt-12 scroll-mt-28 ${prose}`}>
             <h2 className="relative">
               <span id={`${s.id}-h`}>{s.title}</span>
               {/* a link to share this section, in the margin on desktop (hover or focus) so it never wraps the title; touch has no hover */}
               <a
                 href={`#${s.id}`}
-                aria-label={`Link to ${s.title}`}
+                aria-label={w.linkTo(s.title)}
                 className="absolute -left-6 top-0 hidden font-normal text-ink/30 no-underline opacity-0 lg:block transition hover:text-accent-text focus-visible:opacity-100 group-hover/s:opacity-100 print:hidden"
               >
                 #
@@ -99,7 +104,7 @@ export function ArticlePage({ article: a, trail, prev, next }: { article: Articl
         {a.sources?.length ? (
           <section id="sources" aria-labelledby="sources-h" className="mt-16 scroll-mt-28 border-t border-ink/10 pt-8">
             <h2 id="sources-h" className="font-medium">
-              Sources
+              {w.sources}
             </h2>
             <ol className="mt-4 list-decimal space-y-2 pl-5 text-sm leading-relaxed text-ink/70 marker:text-ink/45">
               {a.sources.map((s, i) => (
@@ -115,13 +120,13 @@ export function ArticlePage({ article: a, trail, prev, next }: { article: Articl
         ) : null}
 
         {(prev || next) && (
-          <nav aria-label="Keep reading" className="mt-16 grid grid-cols-1 gap-6 sm:grid-cols-2 print:hidden">
+          <nav aria-label={w.keepReading} className="mt-16 grid grid-cols-1 gap-6 sm:grid-cols-2 print:hidden">
             {[prev, next].map(
               (n, i) =>
                 n && (
                   <Link
                     key={n.href}
-                    href={n.href}
+                    href={localize(lang, n.href)}
                     // the rule darkens on hover, and the title leans the way the link goes (back for previous, on for next)
                     className={`group border-t border-ink/15 pt-4 pb-2 transition hover:border-ink/40 ${i === 1 ? "sm:col-start-2 sm:text-right" : ""}`}
                   >
@@ -129,7 +134,7 @@ export function ArticlePage({ article: a, trail, prev, next }: { article: Articl
                     <span
                       className={`mt-1 block font-medium transition-transform duration-300 group-hover:underline group-hover:underline-offset-4 ${i === 1 ? "motion-safe:group-hover:translate-x-1" : "motion-safe:group-hover:-translate-x-1"}`}
                     >
-                      {n.title}
+                      <span lang="en">{n.title}</span>
                     </span>
                   </Link>
                 ),
@@ -143,18 +148,20 @@ export function ArticlePage({ article: a, trail, prev, next }: { article: Articl
 }
 
 // the closing call to try Rayume, shared by every article and the resources index
-export function TryRayume({ className = "" }: { className?: string }) {
+export async function TryRayume({ className = "" }: { className?: string }) {
+  const lang = await getLang();
+  const w = words[lang];
   return (
     <aside aria-labelledby="try-h" data-theme="light" className={`relative overflow-hidden rounded-[28px] bg-ink px-6 py-12 text-white sm:px-10 print:hidden ${className}`}>
       <FollowGlow />
       <h2 id="try-h" className={`${serif} relative max-w-md text-[clamp(1.6rem,2.8vw,2.1rem)] leading-[1.1] tracking-[-0.02em]`}>
-        Skip the blank page.
+        {w.tryTitle}
       </h2>
       <p className="relative mt-4 max-w-md text-white/70">
-        Tell Rayume what you did, in your own words. It writes the bullets, sets them in a template that parses, and tailors them to each job.
+        {w.tryBody}
       </p>
-      <Link href="/signup" className={`${primary} relative mt-8`}>
-        Build my resume
+      <Link href={localize(lang, "/signup")} className={`${primary} relative mt-8`}>
+        {w.build}
       </Link>
     </aside>
   );

@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { share } from "../../../share";
 import { posts } from "../../posts";
 import { ArticlePage } from "../../article";
+import { getLang } from "../../../server-lang";
+import { english, words } from "../../words";
 
 type Params = PageProps<"/[lang]/resources/blog/[slug]">["params"];
 
@@ -21,7 +23,8 @@ const find = async (params: Params) => {
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/resources/blog/[slug]">): Promise<Metadata> {
   const p = posts[await find(params)];
-  return share(`${p.title} · Rayume blog`, p.description);
+  const lang = await getLang();
+  return { ...share(`${p.title} · Rayume blog`, p.description, undefined, lang), ...english(lang, `/resources/blog/${p.slug}`) };
 }
 
 // reading params outside <Suspense> would block the navigation; the posts are prerendered, so the fallback barely shows
@@ -38,15 +41,16 @@ async function Post({ params }: { params: Params }) {
   // newest first, so the previous entry in the list is the newer post
   const newer = posts[i - 1];
   const older = posts[i + 1];
+  const w = words[await getLang()];
   return (
     <ArticlePage
       article={posts[i]}
       trail={[
-        { href: "/resources", label: "Resources" },
-        { href: "/resources/blog", label: "Blog" },
+        { href: "/resources", label: w.resources },
+        { href: "/resources/blog", label: w.blog },
       ]}
-      prev={older && { href: `/resources/blog/${older.slug}`, title: older.title, label: "Older post" }}
-      next={newer && { href: `/resources/blog/${newer.slug}`, title: newer.title, label: "Newer post" }}
+      prev={older && { href: `/resources/blog/${older.slug}`, title: older.title, label: w.olderPost }}
+      next={newer && { href: `/resources/blog/${newer.slug}`, title: newer.title, label: w.newerPost }}
     />
   );
 }
