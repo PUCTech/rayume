@@ -290,6 +290,10 @@ class SessionsOut(BaseModel):
     sessions: list[SessionOut]
 
 
+class VerifyEmailRequest(BaseModel):
+    token: str = Field(min_length=1, max_length=1024)
+
+
 class ResetPasswordRequest(BaseModel):
     token: str = Field(min_length=1, max_length=128)
     password: str = Field(min_length=8, max_length=128, examples=["correct-horse-battery"])
@@ -313,6 +317,7 @@ class UserOut(BaseModel):
     links: list[Link]
 
     onboarded: bool
+    email_verified: bool
     has_password: bool
     github_connected: bool
     google_connected: bool

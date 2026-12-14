@@ -1,0 +1,19 @@
+$kind: http-request
+description: "Confirms the email with the token from the sign-up email (/verify-email#token=...). No bearer. 204, also on a second use; 400 invalid_token when it's forged, expired, or for an email the account no longer has."
+url: "{{baseUrl}}/auth/email/verify"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "token": "{{verifyToken}}"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 204', () => pm.response.to.have.status(204));
+settings:
+  disableCookies: true
+order: 8960

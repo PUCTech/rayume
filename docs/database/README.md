@@ -60,6 +60,7 @@ erDiagram
     text language
     jsonb links
     timestamptz onboarded_at
+    timestamptz email_verified_at
     timestamptz disabled_at
     timestamptz created_at
     timestamptz updated_at
@@ -227,6 +228,7 @@ The Master Resume owner. One row per person.
 - `picture_url` holds whichever picture comes first: the provider's avatar URL from a GitHub or Google sign-up (linking another provider later doesn't replace it), or an upload, which points to object storage and replaces any earlier value. Files never go in the DB. Renders only ever use an upload: the worker has no network, so it never fetches a provider URL.
 - No `age` column, on purpose (risk of age discrimination).
 - **`onboarded_at`** (`timestamptz`, null): when the user finished onboarding, set once by `PATCH /me {"onboarded": true}` and never cleared; the API returns it as the bool `onboarded`. A timestamp rather than a bool, like `disabled_at`, so we know when. Accounts from before the column were filled from their first resume (migration `d869d0c55d44`); closing onboarding early leaves it null, so `/onboarding` stays open to them.
+- **`email_verified_at`** (`timestamptz`, null): when the user proved they own `email` (the link [`POST /auth/register`](../backend/endpoints/auth.md#email-verification) sends, a provider's verified email, or a password reset). Null means unconfirmed, which blocks nothing. Accounts from before the column were set to their `created_at` (migration `b4d1e28b668b`).
 - **`disabled_at` (soft delete)**: null means active. Disabling a user sets it to `now()` and revokes all their refresh tokens in the same transaction. Their rows stay in place (nothing is cascaded or deleted), login and JWT validation reject them, and reactivating means setting it back to null. A timestamp instead of a boolean, so we also know *when* it happened.
   - `email`, `github_id`, `google_id` and `linkedin_id` stay unique while disabled, so a disabled user can't sign up again with the same email; they must be reactivated. A hard delete (e.g. a LGPD erasure request) is a separate, explicit operation.
 
@@ -329,7 +331,7 @@ An append-only record of what happened in the app: security events, user actions
 - `user_id` is who did it; null for anonymous events (e.g. a failed login for an unknown email). `on delete set null`, so logs survive a hard delete of the user.
 - `level` is `info | warning | error`.
 - `event` is a dotted name defined in one backend module, e.g.:
-  - written today, auth: `auth.login` (also written on signup), `auth.login_failed`, `auth.logout`, `auth.refresh_reuse_detected`, `auth.password_reset_requested` (with `ip`, for its rate limit), `auth.password_reset`, `user.disabled`;
+  - written today, auth: `auth.login` (also written on signup), `auth.login_failed`, `auth.logout`, `auth.refresh_reuse_detected`, `auth.password_reset_requested` (with `ip`, for its rate limit), `auth.password_reset`, `auth.email_verification_sent` (counted per user for the resend limit), `auth.email_verified`, `user.disabled`;
   - written today, rendering (by the dispatcher, `entity_type = resume_render`, `data` holds ids and status codes): `render.ok`, `render.failed`, `render.timeout`, `render.unavailable`, `render.error`, `render.store_failed`, `render.layout_error`, `render.too_long`, `render.unsupported_template`;
   - planned, not written yet: `user.reactivated`, `resume.version_created`, `job_posting.created`, `experience.updated`, `ai.call` (model, tokens, latency, success).
 - The login rate limit reads this table: it counts recent `auth.login_failed` rows (and signup's `auth.login` rows) per `ip`, which is why `logs (event, created_at)` matters.

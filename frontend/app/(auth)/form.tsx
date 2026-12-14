@@ -4,8 +4,9 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore, type ChangeEv
 import { GeistSerifRegular } from "geist/font/serif/regular";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ApiError, currentUser, forgotPassword, link, login, logout, register, resetPassword, signInUrl, type Provider, type User } from "@/lib/auth";
+import { ApiError, currentUser, forgotPassword, link, login, logout, register, resetPassword, signInUrl, verifyEmail, type Provider, type User } from "@/lib/auth";
 import { saveOnboarding } from "../onboarding/store";
+import { loadedMe, setMe } from "../resumes/store";
 import { badField, failure } from "./messages";
 import { templates } from "../templates/data";
 
@@ -642,5 +643,44 @@ export function ResetForm() {
         {busy ? "Saving…" : "Save and sign in"}
       </button>
     </form>
+  );
+}
+
+// The link from the sign-up email: confirms it as soon as the page has the token, then sends you on. Signed in
+// in this browser, the home's banner goes too.
+export function VerifyForm() {
+  const token = useSyncExternalStore(subscribeHash, readLinkToken, () => null);
+  const [state, setState] = useState<"busy" | "done" | "bad" | ReactNode>("busy");
+
+  useEffect(() => {
+    if (location.hash) history.replaceState(null, "", location.pathname);
+    if (!token) return;
+    let live = true;
+    verifyEmail(token).then(
+      () => {
+        if (!live) return;
+        const me = loadedMe();
+        if (me) setMe({ ...me, email_verified: true });
+        setState("done");
+      },
+      (e) => live && setState(e instanceof ApiError && e.status === 400 ? "bad" : failure(e)),
+    );
+    return () => {
+      live = false;
+    };
+  }, [token]);
+
+  if (token === null) return null;
+  if (!token) return <Notice>That link is missing its code. Open the one in the email again.</Notice>;
+  if (state === "busy") return <p role="status" className="mt-6 animate-pulse text-ink/65 motion-reduce:animate-none">Confirming your email…</p>;
+  if (state === "bad") return <Notice>That link has expired, or it was sent to an email the account no longer uses. Ask for a new one from your home page.</Notice>;
+  if (state !== "done") return <Notice>{state}</Notice>;
+  return (
+    <div className="mt-6 grid gap-6 transition duration-300 ease-out starting:translate-y-1 starting:opacity-0">
+      <p className="text-ink/65">Thanks. Your email is confirmed.</p>
+      <Link href="/resumes" className={submit}>
+        Go to your resumes
+      </Link>
+    </div>
   );
 }

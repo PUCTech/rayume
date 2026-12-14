@@ -1,0 +1,13 @@
+$kind: http-request
+description: "202, and sends nothing when the email is already confirmed. 429 after 3 verification emails in an hour (the sign-up's counts). Locally (no RESEND_API_KEY) the link is printed in the API's console; copy its token into the verifyToken variable for Verify email."
+url: "{{baseUrl}}/auth/email/resend"
+method: POST
+headers:
+  Authorization: "Bearer {{accessToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 202', () => pm.response.to.have.status(202));
+settings:
+  disableCookies: true
+order: 8950

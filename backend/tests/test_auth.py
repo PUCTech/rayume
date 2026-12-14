@@ -599,3 +599,69 @@ def test_token_responses_are_never_cached(client):
 @pytest.mark.parametrize("username", ["resumes", "templates", "me"])
 def test_route_names_are_reserved(client, username):
     assert register(client, username=username).status_code == 422
+
+
+# Email verification (docs/backend/endpoints/auth.md#email-verification)
+
+@pytest.fixture
+def verify_mails(monkeypatch):
+    # the verification emails the API would send, as (to, link, idempotency key)
+    mails = []
+    monkeypatch.setattr(auth, "send_email_verification", lambda *a: mails.append(a))
+    return mails
+
+
+def verify(client, mail):
+    return client.post("/auth/email/verify", json={"token": mail[1].split("#token=")[1]})
+
+
+def test_signup_is_unverified_until_the_emailed_link_is_used(client, db, verify_mails):
+    res = register(client, email=EMAIL.upper())
+    assert res.json()["user"]["email_verified"] is False
+    assert res.json()["user"]["email"] == EMAIL  # stored lowercased
+    to, link, key = verify_mails[0]
+    assert to == EMAIL
+    assert link.startswith(f"{auth.settings.frontend_url}/verify-email#token=")
+    assert key.startswith("email-verify/")
+    assert verify(client, verify_mails[0]).status_code == 204
+    assert verify(client, verify_mails[0]).status_code == 204  # a second click changes nothing
+    assert len(events(db, "auth.email_verified")) == 1
+    bearer = {"Authorization": f"Bearer {res.json()['access_token']}"}
+    assert client.get("/me", headers=bearer).json()["email_verified"] is True
+
+
+def test_verify_rejects_forged_and_stale_tokens(client, db, verify_mails):
+    register(client)
+    for token in ("made-up", verify_mails[0][1].split("#token=")[1][:-2] + "xx"):
+        res = client.post("/auth/email/verify", json={"token": token})
+        assert res.status_code == 400
+        assert res.json() == {"detail": "invalid_token"}
+    # the link names the email it was sent to: after a change it no longer verifies the new one
+    db.execute(update(User).where(User.email == EMAIL).values(email="zz-other@example.com"))
+    assert verify(client, verify_mails[0]).status_code == 400
+
+
+def test_resend_sends_until_verified_and_is_capped(client, limited, verify_mails):
+    token = register(client).json()["access_token"]
+    bearer = {"Authorization": f"Bearer {token}"}
+    assert client.post("/auth/email/resend", headers=bearer).status_code == 202
+    assert client.post("/auth/email/resend", headers=bearer).status_code == 202
+    res = client.post("/auth/email/resend", headers=bearer)  # the sign-up's email counts too
+    assert res.status_code == 429
+    assert res.headers["retry-after"] == "3600"
+    assert len(verify_mails) == 3
+    assert client.post("/auth/email/resend").status_code == 401
+
+
+def test_resend_does_nothing_once_verified(client, verify_mails):
+    token = register(client).json()["access_token"]
+    verify(client, verify_mails[0])
+    assert client.post("/auth/email/resend", headers={"Authorization": f"Bearer {token}"}).status_code == 202
+    assert len(verify_mails) == 1
+
+
+def test_a_reset_link_also_verifies_the_email(client, sent, verify_mails):
+    register(client)
+    forgot(client)
+    res = client.post("/auth/password/reset", json={"token": token_of(sent[0]), "password": "new-password-1"})
+    assert res.json()["user"]["email_verified"] is True

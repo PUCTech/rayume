@@ -81,10 +81,16 @@ class User(Timestamps, Base):
     disabled_at: Mapped[datetime | None]
     # when the user finished onboarding (PATCH /me {"onboarded": true}); null until then. A timestamp, like disabled_at
     onboarded_at: Mapped[datetime | None]
+    # when the user proved they own `email` (the link from POST /auth/register, a provider's verified email, or a reset link)
+    email_verified_at: Mapped[datetime | None]
 
     @property
     def onboarded(self) -> bool:
         return self.onboarded_at is not None
+
+    @property
+    def email_verified(self) -> bool:
+        return self.email_verified_at is not None
 
     @property
     def has_password(self) -> bool:

@@ -68,7 +68,7 @@ Email signup. Creates the user and logs them in.
 | `language` | string | optional, `en` (default) or `pt-BR` |
 
 Responses:
-- `201` `TokenResponse` + refresh cookie. Logs `auth.login` with the client `ip`. Only sign-ups log it with an `ip` (here and in the OAuth callback; a login's `auth.login` has none), which is how the limit below counts accounts created, whichever way they sign up.
+- `201` `TokenResponse` + refresh cookie, with `user.email_verified` false. Emails a confirmation link after the response (see [Email verification](#email-verification)). Logs `auth.login` with the client `ip`. Only sign-ups log it with an `ip` (here and in the OAuth callback; a login's `auth.login` has none), which is how the limit below counts accounts created, whichever way they sign up.
 - `409` email or username taken (`{"detail": "email_taken"}` / `"username_taken"`). A disabled account still holds its email.
 - `422` validation (a reserved username fails here, not as `409`).
 - `429` `{"detail": "rate_limited"}` after 5 sign-ups from the same IP in the last hour. `Retry-After: 3600`. Checked before anything else.
@@ -104,6 +104,33 @@ No body, no bearer token needed (it works even after the access token expired). 
 
 - `204` always. If the cookie matches a token, its family gets `revoked_at = now()` and `auth.logout` is logged. The cookie is cleared.
 - Other devices (other families) stay logged in. The access token in hand stays valid until its `exp`; the client drops it.
+
+## Email verification
+
+An email sign-up proves it owns its address by clicking a link. **Nothing is blocked while unconfirmed**: the account signs in and works as usual, and `/resumes` shows a "Confirm your email" banner with a resend button. `users.email_verified_at` holds when it was confirmed; the API returns it as the bool `email_verified`.
+
+- Already verified: accounts from before this existed (the migration set them to `created_at`), OAuth sign-ups (every provider path needs a verified email), an account that links a provider whose verified email is its own, and anyone who completes a password reset (the link came to their inbox).
+- The link is `{FRONTEND_URL}/verify-email#token=<token>`, sent through Resend like the reset email (`send_email_verification` in `mail.py`, template `emails/verify_email.html`), `Idempotency-Key: email-verify/<jti>`. Without a key the link goes to the API's console locally.
+- The token is a JWT signed with `JWT_SECRET`, audience `rayume-email-verify`, 24 hours, claims `sub` (the user's `public_id`) and `email`. No table: it can be used again (verifying twice changes nothing), and it dies when the account's email changes. Every email sent logs `auth.email_verification_sent` (with `user_id`).
+
+### POST /auth/email/verify
+
+| Body field | Type | Rules |
+|------------|------|-------|
+| `token` | string | required, from the link, max 1024 chars |
+
+No bearer: the link may open in another browser.
+
+- `204`: confirmed. Logs `auth.email_verified` the first time; a second use answers `204` and logs nothing.
+- `400` `{"detail": "invalid_token"}` for a token that is forged, expired, for a disabled user, or names an email the account no longer has.
+
+### POST /auth/email/resend
+
+Bearer. No body.
+
+- `202`: a new link is emailed. Already confirmed: `202` and nothing is sent.
+- `429` `{"detail": "rate_limited"}` after 3 verification emails to the account in the last hour (the sign-up's counts). `Retry-After: 3600`.
+- `401` without a valid bearer.
 
 ## Password reset
 

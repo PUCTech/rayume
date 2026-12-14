@@ -29,9 +29,9 @@ from pydantic import BaseModel, EmailStr, HttpUrl
 from ..config import settings
 from ..dependencies import client_ip, get_current_user
 from ..db import get_db
-from ..mail import send_password_reset
+from ..mail import send_email_verification, send_password_reset
 from ..models import User, RefreshToken, PasswordResetToken, Log, LogLevel
-from ..schemas import ChangePasswordRequest, ForgotPasswordRequest, ResetPasswordRequest, LoginRequest, SessionOut, SessionsOut, TokenResponse, UserOut, RegisterRequest, RESERVED_USERNAMES
+from ..schemas import ChangePasswordRequest, ForgotPasswordRequest, ResetPasswordRequest, VerifyEmailRequest, LoginRequest, SessionOut, SessionsOut, TokenResponse, UserOut, RegisterRequest, RESERVED_USERNAMES
 from ..security import create_access_token, hash_password, verify_password
 from ..auth_session import device, describe_device, start_session, revoke_token_family, find_and_lock_refresh_token, set_refresh_cookie
 
@@ -41,6 +41,8 @@ RedirectParam = Annotated[str, Query(description="Frontend path to land on after
 router = APIRouter(prefix="/auth", tags=["Auth"])
 OAUTH_STATE_TTL_SECONDS = 600
 OAUTH_STATE_AUDIENCE = "rayume-oauth-state"
+EMAIL_VERIFY_AUDIENCE = "rayume-email-verify"
+EMAIL_VERIFY_TTL = timedelta(hours=24)
 
 # Reduces timing differences that could reveal whether an email is registered
 DUMMY_PASSWORD_HASH = hash_password(secrets.token_urlsafe(32))
@@ -55,6 +57,8 @@ REFRESH_FAILURES_LIMIT = 30, timedelta(minutes=15)
 # reset emails one account gets per hour, whoever asks: keeps a stranger from flooding someone's inbox
 RESET_EMAILS_PER_HOUR = 3
 PASSWORD_RESET_TTL = timedelta(minutes=30)
+# verification emails one account gets per hour, the sign-up's included
+VERIFY_EMAILS_LIMIT = 3, timedelta(hours=1)
 PASSWORD_CHANGE_FAILURES_LIMIT = 5, timedelta(minutes=15)  # per user
 
 
@@ -113,7 +117,8 @@ def login(body: LoginRequest, https_response: Response, request: Request, db: Se
 
 
 @router.post("/register", summary="Register", status_code=201, response_model=TokenResponse, responses={409: {"description": "email_taken or username_taken"}, 429: {"description": "rate_limited"}})
-def register(body: RegisterRequest, https_response: Response, request: Request, db: Session = Depends(get_db),) -> TokenResponse:
+def register(body: RegisterRequest, https_response: Response, request: Request, background: BackgroundTasks,
+             db: Session = Depends(get_db),) -> TokenResponse:
     """Create an account and log it in. Returns an access token and sets the refresh cookie."""
     ip = client_ip(request)
     # only sign-ups (here and in the OAuth callback) log auth.login with an ip, so this counts accounts, not logins
@@ -133,7 +138,7 @@ def register(body: RegisterRequest, https_response: Response, request: Request, 
 
     user = User(
         name=body.name,
-        email=body.email,
+        email=email,
         username=username,
         language=body.language,
         password_hash=hash_password(body.password),
@@ -145,6 +150,7 @@ def register(body: RegisterRequest, https_response: Response, request: Request, 
 
         token_response = start_session(db, user, https_response, request)
         db.add(Log(user_id=user.id, level=LogLevel.info, event="auth.login", ip=ip))
+        queue_verification_email(db, user, background)
         db.commit()
     except IntegrityError as exc:
         db.rollback()
@@ -272,6 +278,57 @@ def rotate_refresh_token(token: str, db: Session, request: Request):
     return token_response, new_refresh_token, expires_at
 
 
+def queue_verification_email(db: Session, user: User, background: BackgroundTasks) -> None:
+    """Email a link that proves the user owns `user.email`. Stateless: a JWT naming the user and the email, so
+    it dies when the email changes. Logs auth.email_verification_sent, which the per-account limit counts."""
+    jti = secrets.token_urlsafe(12)
+    token = jwt.encode(
+        {"sub": user.public_id, "email": user.email, "jti": jti, "iss": settings.jwt_issuer,
+         "aud": EMAIL_VERIFY_AUDIENCE, "exp": datetime.now(timezone.utc) + EMAIL_VERIFY_TTL},
+        settings.jwt_secret,
+        algorithm=settings.jwt_algorithm,
+    )
+    db.add(Log(user_id=user.id, level=LogLevel.info, event="auth.email_verification_sent"))
+    # in the fragment, like the reset link: browsers never send it to a server or in a Referer
+    background.add_task(send_email_verification, user.email, f"{settings.frontend_url}/verify-email#token={token}", f"email-verify/{jti}")
+
+
+@router.post("/email/verify", summary="Verify email", status_code=204, response_class=Response, responses={400: {"description": "invalid_token"}})
+def verify_email(body: VerifyEmailRequest, db: Session = Depends(get_db)) -> Response:
+    """Mark the email as confirmed with the token from a verification email. No bearer: the link may open anywhere."""
+    try:
+        claims = jwt.decode(body.token, settings.jwt_secret, algorithms=[settings.jwt_algorithm], issuer=settings.jwt_issuer,
+                            audience=EMAIL_VERIFY_AUDIENCE, options={"require": ["exp", "iss", "aud", "sub", "email"]})
+    except jwt.InvalidTokenError:
+        raise HTTPException(status_code=400, detail="invalid_token")
+    user = db.scalar(select(User).where(User.public_id == claims["sub"], User.disabled_at.is_(None)).with_for_update())
+    if user is None or user.email != claims["email"]:
+        raise HTTPException(status_code=400, detail="invalid_token")
+    # a second click is fine: the link only ever says "this inbox is theirs"
+    if user.email_verified_at is None:
+        user.email_verified_at = datetime.now(timezone.utc)
+        db.add(Log(user_id=user.id, level=LogLevel.info, event="auth.email_verified"))
+        db.commit()
+    return Response(status_code=204)
+
+
+@router.post("/email/resend", summary="Resend verification email", status_code=202, response_class=Response,
+             responses={401: {"description": "invalid_token"}, 429: {"description": "rate_limited"}})
+def resend_verification(user: Annotated[User, Depends(get_current_user)], background: BackgroundTasks,
+                        db: Session = Depends(get_db)) -> Response:
+    """Send the verification email again. Nothing is sent when the email is already confirmed."""
+    if user.email_verified_at is not None:
+        return Response(status_code=202)
+    max_events, window = VERIFY_EMAILS_LIMIT
+    count = db.scalar(select(func.count()).select_from(Log).where(
+        Log.event == "auth.email_verification_sent", Log.user_id == user.id, Log.created_at > func.now() - window))
+    if settings.rate_limits_enabled and count >= max_events:
+        raise HTTPException(status_code=429, detail="rate_limited", headers={"Retry-After": str(int(window.total_seconds()))})
+    queue_verification_email(db, user, background)
+    db.commit()
+    return Response(status_code=202)
+
+
 @router.post("/password/forgot", summary="Forgot password", status_code=202, response_class=Response, responses={429: {"description": "rate_limited"}})
 def forgot_password(body: ForgotPasswordRequest, request: Request, background: BackgroundTasks, db: Session = Depends(get_db)) -> Response:
     """Email a link to choose a new password. Answers 202 whether or not the email has an account."""
@@ -320,6 +377,8 @@ def reset_password(body: ResetPasswordRequest, https_response: Response, request
 
     now = datetime.now(timezone.utc)
     user.password_hash = hash_password(body.password)
+    # the link came to their inbox, so the email is theirs too
+    user.email_verified_at = user.email_verified_at or datetime.now(timezone.utc)
     # this link and any other still out, and every session: whoever knew the old password is out
     db.execute(update(PasswordResetToken).where(PasswordResetToken.user_id == user.id, PasswordResetToken.used_at.is_(None)).values(used_at=now))
     db.execute(update(RefreshToken).where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None)).values(revoked_at=now))
@@ -695,6 +754,8 @@ def resolve_oauth_user(db: Session, client: httpx.Client, provider: str, link_us
         if user.disabled_at or getattr(user, column.key) not in (None, subject):
             raise ValueError("account_unavailable")
         setattr(user, column.key, subject)
+        # the provider verified this same email
+        user.email_verified_at = user.email_verified_at or datetime.now(timezone.utc)
         db.flush()
         return user, False
 
@@ -727,6 +788,7 @@ def resolve_oauth_user(db: Session, client: httpx.Client, provider: str, link_us
                 name=(name or login)[:100],
                 picture_url=str(picture) if picture else None,
                 password_hash=None,
+                email_verified_at=func.now(),  # every provider path above requires a verified email
             )
             .on_conflict_do_nothing()
             .returning(User)
