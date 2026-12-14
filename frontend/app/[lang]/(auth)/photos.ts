@@ -9,14 +9,14 @@ import feaguePhoto from "../../../public/auth/ray-ty-feague.jpg";
 export const photos = [
   {
     src: signupPhoto,
-    alt: "A manta ray gliding through open blue water, seen from above",
+    alt: { en: "A manta ray gliding through open blue water, seen from above", "pt-BR": "Uma raia-manta deslizando em mar aberto azul, vista de cima" },
     crop: "object-[45%_50%]",
     by: "Ishan @seefromthesky",
     href: "https://unsplash.com/photos/3rSr37wFxKQ",
   },
   {
     src: loginPhoto,
-    alt: "A manta ray with remoras under its wings, gliding through deep blue water",
+    alt: { en: "A manta ray with remoras under its wings, gliding through deep blue water", "pt-BR": "Uma raia-manta com rêmoras sob as asas, deslizando em águas azuis profundas" },
     // keeps the raised right wing whole; the left wingtip runs off the edge
     crop: "object-[72%_50%]",
     by: "Swanson Chan",
@@ -24,21 +24,21 @@ export const photos = [
   },
   {
     src: kaimPhoto,
-    alt: "A manta ray seen from below, its wing sweeping across dim blue water",
+    alt: { en: "A manta ray seen from below, its wing sweeping across dim blue water", "pt-BR": "Uma raia-manta vista de baixo, com a asa cortando a água azul escura" },
     crop: "object-[62%_50%]",
     by: "Andre Kaim",
     href: "https://unsplash.com/photos/Syzn3nfkYE4",
   },
   {
     src: brucePhoto,
-    alt: "A spotted eagle ray swimming through clear blue water",
+    alt: { en: "A spotted eagle ray swimming through clear blue water", "pt-BR": "Uma raia-pintada nadando em água azul e clara" },
     crop: "object-[50%_50%]",
     by: "Heidi Bruce",
     href: "https://unsplash.com/photos/qX_WaCWaIng",
   },
   {
     src: feaguePhoto,
-    alt: "A ray swimming towards the camera in turquoise water",
+    alt: { en: "A ray swimming towards the camera in turquoise water", "pt-BR": "Uma raia nadando em direção à câmera em água turquesa" },
     crop: "object-[68%_50%]",
     by: "Ty Feague",
     href: "https://unsplash.com/photos/MFDHmnUs7Sc",

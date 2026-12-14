@@ -9,6 +9,150 @@ import { saveOnboarding } from "../onboarding/store";
 import { loadedMe, setMe } from "../resumes/store";
 import { badField, failure } from "./messages";
 import { templates } from "../templates/data";
+import { copy, localize } from "@/lib/i18n";
+import { useLang } from "../lang";
+
+const text = copy({
+  en: {
+    check: "Check this field.",
+    github: "Continue with GitHub",
+    google: "Continue with Google",
+    linkedin: "Continue with LinkedIn",
+    orEmail: "or with email",
+    cancelled: "Sign-in was cancelled. Pick a way in when you're ready.",
+    expired: "That sign-in took too long. Try again.",
+    limited: "Too many sign-in attempts from your network. Try again in 15 minutes.",
+    emailMissing: (p: string) => `${p} didn't share a verified email with us. Verify it there, or sign in another way.`,
+    identityTaken: (p: string) => `That ${p} account is connected to a different Rayume account. Sign in to that one instead.`,
+    emailMismatch: (p: string) => `Your ${p} email isn't this account's email, so we couldn't connect it.`,
+    oauthFailed: "That sign-in didn't go through. Try again, or use your email.",
+    wrongPassword: "That email and password don't match an account.",
+    signedInAs: (email: string, p: string) => `You're signed in as ${email}. Connect ${p} to this account?`,
+    connecting: "Connecting…",
+    connect: (p: string) => `Connect ${p}`,
+    another: "Use another account",
+    linkFirst: (p: string) => `You already have an account with this email. Sign in to it and we'll connect ${p}.`,
+    email: "Email",
+    emailPlaceholder: "you@example.com",
+    emailMessage: "Enter an email like you@example.com.",
+    password: "Password",
+    passwordMessage: "Enter your password.",
+    forgot: "Forgot password?",
+    signingIn: "Signing in…",
+    signIn: "Sign in",
+    newHere: "New to Rayume?",
+    create: "Create an account",
+    steps: ["Account", "Password", "Name"],
+    step: (n: number, of: number, name: string) => `Step ${n} of ${of}: ${name}`,
+    createTitle: "Create your account",
+    createLead: "Free while you hunt. It takes a minute.",
+    emailTaken: "That email already has an account.",
+    signInInstead: "Sign in instead",
+    usernameTaken: "That username is taken. Try another.",
+    username: "Username",
+    usernameHint: "3 to 30 characters: lowercase letters, numbers, - and _.",
+    usernameMessage: "Use 3 to 30 lowercase letters, numbers, - or _.",
+    newPasswordHint: "At least 8 characters.",
+    newPasswordMessage: "Use at least 8 characters.",
+    confirm: "Confirm password",
+    mismatch: "The passwords don't match.",
+    callYou: "What should we call you?",
+    callYouMessage: "Tell us what to call you.",
+    back: "Back",
+    next: "Continue",
+    creating: "Creating your account…",
+    createAccount: "Create account",
+    haveOne: "Already have an account?",
+    agree: ["By creating an account you agree to our ", "Terms", " and ", "Privacy Policy", "."],
+    sentTo: (email: string) => `If ${email} has a Rayume account, a link to choose a new password is on its way. It works for 30 minutes.`,
+    nothing: "Nothing after a few minutes? Check spam, or ",
+    anotherEmail: "try another email",
+    sending: "Sending…",
+    sendLink: "Send the link",
+    remembered: "Remembered it?",
+    askNew: "Ask for a new one",
+    linkExpired: "That link has expired or was already used.",
+    noCode: "That link is missing its code.",
+    newPassword: "New password",
+    saving: "Saving…",
+    saveSignIn: "Save and sign in",
+    noCodeVerify: "That link is missing its code. Open the one in the email again.",
+    confirming: "Confirming your email…",
+    verifyExpired: "That link has expired, or it was sent to an email the account no longer uses. Ask for a new one from your home page.",
+    confirmed: "Thanks. Your email is confirmed.",
+    toResumes: "Go to your resumes",
+  },
+  "pt-BR": {
+    check: "Confira este campo.",
+    github: "Continuar com GitHub",
+    google: "Continuar com Google",
+    linkedin: "Continuar com LinkedIn",
+    orEmail: "ou com email",
+    cancelled: "O login foi cancelado. Escolha como entrar quando quiser.",
+    expired: "Esse login demorou demais. Tente de novo.",
+    limited: "Muitas tentativas de login da sua rede. Tente de novo em 15 minutos.",
+    emailMissing: (p: string) => `O ${p} não compartilhou um email verificado com a gente. Verifique lá, ou entre de outro jeito.`,
+    identityTaken: (p: string) => `Essa conta do ${p} está ligada a outra conta do Rayume. Entre nela.`,
+    emailMismatch: (p: string) => `Seu email do ${p} não é o email desta conta, então não conseguimos conectar.`,
+    oauthFailed: "Esse login não deu certo. Tente de novo, ou use seu email.",
+    wrongPassword: "Esse email e essa senha não batem com nenhuma conta.",
+    signedInAs: (email: string, p: string) => `Você entrou como ${email}. Conectar o ${p} a esta conta?`,
+    connecting: "Conectando…",
+    connect: (p: string) => `Conectar ${p}`,
+    another: "Usar outra conta",
+    linkFirst: (p: string) => `Você já tem uma conta com este email. Entre nela e a gente conecta o ${p}.`,
+    email: "Email",
+    emailPlaceholder: "voce@exemplo.com",
+    emailMessage: "Digite um email como voce@exemplo.com.",
+    password: "Senha",
+    passwordMessage: "Digite sua senha.",
+    forgot: "Esqueceu a senha?",
+    signingIn: "Entrando…",
+    signIn: "Entrar",
+    newHere: "Novo no Rayume?",
+    create: "Criar uma conta",
+    steps: ["Conta", "Senha", "Nome"],
+    step: (n: number, of: number, name: string) => `Passo ${n} de ${of}: ${name}`,
+    createTitle: "Crie sua conta",
+    createLead: "Grátis enquanto você procura. Leva um minuto.",
+    emailTaken: "Esse email já tem uma conta.",
+    signInInstead: "Entrar nela",
+    usernameTaken: "Esse nome de usuário já existe. Tente outro.",
+    username: "Nome de usuário",
+    usernameHint: "De 3 a 30 caracteres: letras minúsculas, números, - e _.",
+    usernameMessage: "Use de 3 a 30 letras minúsculas, números, - ou _.",
+    newPasswordHint: "Pelo menos 8 caracteres.",
+    newPasswordMessage: "Use pelo menos 8 caracteres.",
+    confirm: "Confirme a senha",
+    mismatch: "As senhas não batem.",
+    callYou: "Como devemos te chamar?",
+    callYouMessage: "Diga como devemos te chamar.",
+    back: "Voltar",
+    next: "Continuar",
+    creating: "Criando sua conta…",
+    createAccount: "Criar conta",
+    haveOne: "Já tem uma conta?",
+    agree: ["Ao criar uma conta você concorda com nossos ", "Termos", " e com a ", "Política de Privacidade", "."],
+    sentTo: (email: string) => `Se ${email} tiver uma conta no Rayume, um link para escolher uma nova senha está a caminho. Ele vale por 30 minutos.`,
+    nothing: "Nada depois de alguns minutos? Olhe o spam, ou ",
+    anotherEmail: "tente outro email",
+    sending: "Enviando…",
+    sendLink: "Enviar o link",
+    remembered: "Lembrou?",
+    askNew: "Peça um novo",
+    linkExpired: "Esse link expirou ou já foi usado.",
+    noCode: "Esse link está sem o código.",
+    newPassword: "Nova senha",
+    saving: "Salvando…",
+    saveSignIn: "Salvar e entrar",
+    noCodeVerify: "Esse link está sem o código. Abra de novo o link do email.",
+    confirming: "Confirmando seu email…",
+    verifyExpired: "Esse link expirou, ou foi enviado para um email que a conta não usa mais. Peça um novo na sua página inicial.",
+    confirmed: "Obrigado. Seu email está confirmado.",
+    toResumes: "Ir para seus currículos",
+  },
+});
+type Text = (typeof text)["en"];
 
 // 16px on phones, or iOS Safari zooms the page when an input takes focus
 export const input =
@@ -47,6 +191,7 @@ function Field({ label, hint, error, ...props }: { label: string; hint?: string;
 // invalid field on submit and focuses the first; typing in a field clears its error.
 function useErrors() {
   const [errors, setErrors] = useState<Record<string, ReactNode>>({});
+  const t = text[useLang()];
   const check = (form: HTMLFormElement) => {
     const found: Record<string, ReactNode> = {};
     let first: HTMLInputElement | undefined;
@@ -54,7 +199,7 @@ function useErrors() {
       const mismatch = el.name === "confirm" && el.value !== (form.elements.namedItem("password") as HTMLInputElement).value;
       // disabled inputs (the folded confirm field) are skipped, as the browser would
       if (!el.willValidate || (el.validity.valid && !mismatch)) continue;
-      found[el.name] = el.dataset.message ?? "Check this field.";
+      found[el.name] = el.dataset.message ?? t.check;
       first ??= el;
     }
     setErrors(found);
@@ -119,25 +264,26 @@ const serif = GeistSerifRegular.className;
 
 // plain links: the API redirects to the provider and back, then sets the refresh cookie (docs/backend/endpoints/auth.md#oauth-github-google-linkedin)
 function Providers({ redirectTo = "/resumes" }: { redirectTo?: string }) {
+  const t = text[useLang()];
   return (
     <>
       <div className="mt-6 grid gap-3 lg:mt-8">
         <a href={signInUrl("github", redirectTo)} className={provider}>
           <GitHub />
-          Continue with GitHub
+          {t.github}
         </a>
         <a href={signInUrl("google", redirectTo)} className={provider}>
           <Google />
-          Continue with Google
+          {t.google}
         </a>
         <a href={signInUrl("linkedin", redirectTo)} className={provider}>
           <LinkedIn />
-          Continue with LinkedIn
+          {t.linkedin}
         </a>
       </div>
       <div className="mt-5 flex items-center gap-4 text-xs text-ink/45 lg:mt-7">
         <span className="h-px flex-1 bg-ink/10" />
-        or with email
+        {t.orEmail}
         <span className="h-px flex-1 bg-ink/10" />
       </div>
     </>
@@ -176,15 +322,15 @@ const names: Record<Provider, string> = { github: "GitHub", google: "Google", li
 // What a failed OAuth sign-in tells the person, from the reason the API adds to ?error=oauth_failed
 // (docs/backend/endpoints/auth.md#get-authprovidercallback). No reason: bad state, a provider error or a
 // disabled account, which all get the generic line.
-function oauthMessage(reason?: string, p?: Provider) {
+function oauthMessage(t: Text, reason?: string, p?: Provider) {
   const name = p && names[p];
-  if (reason === "cancelled") return "Sign-in was cancelled. Pick a way in when you're ready.";
-  if (reason === "expired") return "That sign-in took too long. Try again.";
-  if (reason === "rate_limited") return "Too many sign-in attempts from your network. Try again in 15 minutes.";
-  if (name && reason === "email_missing") return `${name} didn't share a verified email with us. Verify it there, or sign in another way.`;
-  if (name && reason === "identity_taken") return `That ${name} account is connected to a different Rayume account. Sign in to that one instead.`;
-  if (name && reason === "email_mismatch") return `Your ${name} email isn't this account's email, so we couldn't connect it.`;
-  return "That sign-in didn't go through. Try again, or use your email.";
+  if (reason === "cancelled") return t.cancelled;
+  if (reason === "expired") return t.expired;
+  if (reason === "rate_limited") return t.limited;
+  if (name && reason === "email_missing") return t.emailMissing(name);
+  if (name && reason === "identity_taken") return t.identityTaken(name);
+  if (name && reason === "email_mismatch") return t.emailMismatch(name);
+  return t.oauthFailed;
 }
 
 // The API sends the browser back here with ?error=oauth_failed (and maybe a reason), or with
@@ -197,13 +343,15 @@ function oauthMessage(reason?: string, p?: Provider) {
 export function LoginForm({ oauthFailed, reason, provider: failed, linking, redirectTo, idle }: { oauthFailed?: boolean; reason?: string; provider?: Provider; linking?: Provider; redirectTo: string; idle?: boolean }) {
   const { errors, setErrors, check, clear } = useErrors();
   const router = useRouter();
+  const lang = useLang();
+  const t = text[lang];
   const [busy, setBusy] = useState(false);
   // a failed OAuth sign-in, over the providers; `error` is the email form's, over its fields
-  const [notice, setNotice] = useState(oauthFailed ? oauthMessage(reason, failed) : "");
+  const [notice, setNotice] = useState(oauthFailed ? oauthMessage(t, reason, failed) : "");
   const [error, setError] = useState("");
   const [session, setSession] = useState<User | null>(null);
   const email = useSharedEmail();
-  const back = linking && `/login?${new URLSearchParams({ error: "account_link_required", provider: linking, redirect_to: redirectTo })}`;
+  const back = linking && `${localize(lang, "/login")}?${new URLSearchParams({ error: "account_link_required", provider: linking, redirect_to: redirectTo })}`;
 
   useSignedInAway(redirectTo, idle || !!linking || (oauthFailed && reason !== "expired"));
   useEffect(() => {
@@ -215,7 +363,7 @@ export function LoginForm({ oauthFailed, reason, provider: failed, linking, redi
     try {
       await link(linking!, redirectTo);
     } catch (e) {
-      setError(failure(e));
+      setError(failure(e, lang));
       setBusy(false);
     }
   };
@@ -231,16 +379,16 @@ export function LoginForm({ oauthFailed, reason, provider: failed, linking, redi
       else router.push(redirectTo);
     } catch (e) {
       setBusy(false);
-      const bad = badField(e);
+      const bad = badField(e, lang);
       if (bad) {
         setErrors({ [bad[0]]: bad[1] });
         (form.elements.namedItem(bad[0]) as HTMLInputElement | null)?.focus();
       } else if (e instanceof ApiError && e.status === 401) {
         // as Google and GitHub do: the wrong password goes, and the cursor waits for the next one
-        setError("That email and password don't match an account.");
+        setError(t.wrongPassword);
         password.value = "";
         password.focus();
-      } else setError(failure(e));
+      } else setError(failure(e, lang));
     }
   };
 
@@ -248,15 +396,15 @@ export function LoginForm({ oauthFailed, reason, provider: failed, linking, redi
     return (
       <>
         <p role="status" className="mt-6 rounded-2xl bg-accent/10 px-4 py-3 text-sm text-accent-text">
-          You&apos;re signed in as {session.email}. Connect {names[linking]} to this account?
+          {t.signedInAs(session.email, names[linking])}
         </p>
         {error && <Notice className="mt-4">{error}</Notice>}
         <div className="mt-6 grid gap-3">
           <button type="button" disabled={busy} onClick={connect} className={`${submit} disabled:opacity-70`}>
-            {busy ? "Connecting…" : `Connect ${names[linking]}`}
+            {busy ? t.connecting : t.connect(names[linking])}
           </button>
           <button type="button" onClick={() => logout().then(() => setSession(null))} className={provider}>
-            Use another account
+            {t.another}
           </button>
         </div>
       </>
@@ -267,7 +415,7 @@ export function LoginForm({ oauthFailed, reason, provider: failed, linking, redi
       {notice && <Notice>{notice}</Notice>}
       {linking && (
         <p role="status" className="mt-6 rounded-2xl bg-accent/10 px-4 py-3 text-sm text-accent-text">
-          You already have an account with this email. Sign in to it and we&apos;ll connect {names[linking]}.
+          {t.linkFirst(names[linking])}
         </p>
       )}
       <Providers redirectTo={back} />
@@ -284,32 +432,34 @@ export function LoginForm({ oauthFailed, reason, provider: failed, linking, redi
         className="mt-5 grid gap-4 lg:mt-7"
       >
         {error && <Notice className="">{error}</Notice>}
-        <Field label="Email" name="email" type="email" autoComplete="email" placeholder="you@example.com" data-message="Enter an email like you@example.com." error={errors.email} value={email} onChange={(e) => setSharedEmail(e.target.value)} />
-        <Field label="Password" name="password" type="password" autoComplete="current-password" maxLength={128} data-message="Enter your password." error={errors.password} />
-        <Link href="/forgot-password" className="-my-3 justify-self-end py-3 text-sm font-medium text-accent-text">
-          Forgot password?
+        <Field label={t.email} name="email" type="email" autoComplete="email" placeholder={t.emailPlaceholder} data-message={t.emailMessage} error={errors.email} value={email} onChange={(e) => setSharedEmail(e.target.value)} />
+        <Field label={t.password} name="password" type="password" autoComplete="current-password" maxLength={128} data-message={t.passwordMessage} error={errors.password} />
+        <Link href={localize(lang, "/forgot-password")} className="-my-3 justify-self-end py-3 text-sm font-medium text-accent-text">
+          {t.forgot}
         </Link>
         <button type="submit" disabled={busy} className={`${submit} mt-2 disabled:opacity-70`}>
-          {busy ? "Signing in…" : "Sign in"}
+          {busy ? t.signingIn : t.signIn}
         </button>
       </form>
       <p className="mt-6 text-sm text-ink/65">
-        New to Rayume?{" "}
-        <Link href="/signup" className="font-medium text-accent-text">
-          Create an account
+        {t.newHere}{" "}
+        <Link href={localize(lang, "/signup")} className="font-medium text-accent-text">
+          {t.create}
         </Link>
       </p>
     </>
   );
 }
 
-const steps = ["Account", "Password", "Name"];
 type Values = { username: string; password: string; confirm: string; name: string };
 
 // Signup starts like login. Continuing with email and username folds GitHub and Google away and turns
 // the form into three steps under a progress bar: email + username, then password, then name. Only the
 // current step is mounted, so the browser checks just its fields; values live in state between steps.
 export function SignupForm() {
+  const lang = useLang();
+  const t = text[lang];
+  const steps = t.steps;
   const [email, setEmail] = useState(false);
   const [step, setStep] = useState(0);
   const [back, setBack] = useState(false);
@@ -360,18 +510,18 @@ export function SignupForm() {
             ? {
                 email: (
                   <>
-                    That email already has an account.{" "}
-                    <Link href="/login" className="underline underline-offset-2">
-                      Sign in instead
+                    {t.emailTaken}{" "}
+                    <Link href={localize(lang, "/login")} className="underline underline-offset-2">
+                      {t.signInInstead}
                     </Link>
                   </>
                 ),
               }
-            : { username: "That username is taken. Try another." },
+            : { username: t.usernameTaken },
         );
       } else {
-        const bad = badField(e);
-        if (!bad) return setError(failure(e));
+        const bad = badField(e, lang);
+        if (!bad) return setError(failure(e, lang));
         go(bad[0] === "password" ? 1 : bad[0] === "name" ? 2 : 0);
         setErrors({ [bad[0]]: bad[1] });
       }
@@ -392,12 +542,12 @@ export function SignupForm() {
           ))}
         </div>
         <p className="mt-2 text-xs text-ink/55">
-          Step {step + 1} of {steps.length}: {steps[step]}
+          {t.step(step + 1, steps.length, steps[step])}
         </p>
       </div>
 
-      <h1 className={`${serif} text-[clamp(2.25rem,10vw,2.6rem)] leading-[1.05] tracking-[-0.03em]`}>Create your account</h1>
-      <p className="mt-3 text-ink/65">Free while you hunt. It takes a minute.</p>
+      <h1 className={`${serif} text-[clamp(2.25rem,10vw,2.6rem)] leading-[1.05] tracking-[-0.03em]`}>{t.createTitle}</h1>
+      <p className="mt-3 text-ink/65">{t.createLead}</p>
 
       {/* grid rows 1fr to 0fr folds the providers away to nothing once the email route starts */}
       <div
@@ -427,25 +577,25 @@ export function SignupForm() {
         {step === 0 && (
           <div key="account" className={enter}>
             <Field
-              label="Email"
+              label={t.email}
               name="email"
               type="email"
               autoComplete="email"
-              placeholder="you@example.com"
-              data-message="Enter an email like you@example.com."
+              placeholder={t.emailPlaceholder}
+              data-message={t.emailMessage}
               error={errors.email}
               value={address}
               onChange={(e) => setSharedEmail(e.target.value)}
             />
             <Field
-              label="Username"
+              label={t.username}
               autoComplete="username"
               autoCapitalize="none"
               spellCheck={false}
               pattern="[a-z0-9_\-]{3,30}"
               placeholder="lucasmendes"
-              hint="3 to 30 characters: lowercase letters, numbers, - and _."
-              data-message="Use 3 to 30 lowercase letters, numbers, - or _."
+              hint={t.usernameHint}
+              data-message={t.usernameMessage}
               error={errors.username}
               {...bind("username")}
             />
@@ -455,7 +605,7 @@ export function SignupForm() {
           <div key="password" className={enter}>
             {/* one block, not two grid items: the grid gap would leave space under the folded field */}
             <div>
-              <Field label="Password" type="password" autoComplete="new-password" minLength={8} maxLength={128} hint="At least 8 characters." data-message="Use at least 8 characters." error={errors.password} autoFocus onFocus={reveal} {...bind("password")} />
+              <Field label={t.password} type="password" autoComplete="new-password" minLength={8} maxLength={128} hint={t.newPasswordHint} data-message={t.newPasswordMessage} error={errors.password} autoFocus onFocus={reveal} {...bind("password")} />
               {/* unfolds 2s after the password field is first focused or typed in, then stays. Rows 0fr to 1fr
                   ease the buttons down; the 1-unit padding, cancelled by negative margins, keeps the focus ring
                   and the shake from being clipped */}
@@ -465,7 +615,7 @@ export function SignupForm() {
               >
                 <div className="min-h-0 overflow-hidden">
                   <div className="px-1 pt-4 pb-1">
-                    <Field label="Confirm password" type="password" autoComplete="new-password" maxLength={128} disabled={!confirm} data-message="The passwords don't match." error={errors.confirm} {...bind("confirm")} />
+                    <Field label={t.confirm} type="password" autoComplete="new-password" maxLength={128} disabled={!confirm} data-message={t.mismatch} error={errors.confirm} {...bind("confirm")} />
                   </div>
                 </div>
               </div>
@@ -474,37 +624,37 @@ export function SignupForm() {
         )}
         {step === 2 && (
           <div key="name" className={enter}>
-            <Field label="What should we call you?" autoComplete="name" maxLength={100} placeholder="Lucas" data-message="Tell us what to call you." error={errors.name} autoFocus {...bind("name")} />
+            <Field label={t.callYou} autoComplete="name" maxLength={100} placeholder="Lucas" data-message={t.callYouMessage} error={errors.name} autoFocus {...bind("name")} />
           </div>
         )}
         <div className="mt-2 flex gap-3">
           {step > 0 && (
             <button type="button" onClick={() => go(step - 1)} className="rounded-full px-5 py-3.5 text-[15px] font-medium text-ink/70 ring-1 ring-ink/10 transition hover:text-ink hover:ring-ink/25">
-              Back
+              {t.back}
             </button>
           )}
           <button type="submit" disabled={busy} className={`${submit} flex-1 disabled:opacity-70`}>
-            {step < steps.length - 1 ? "Continue" : busy ? "Creating your account…" : "Create account"}
+            {step < steps.length - 1 ? t.next : busy ? t.creating : t.createAccount}
           </button>
         </div>
       </form>
       <p className="mt-6 text-sm text-ink/65">
-        Already have an account?{" "}
-        <Link href="/login" className="font-medium text-accent-text">
-          Sign in
+        {t.haveOne}{" "}
+        <Link href={localize(lang, "/login")} className="font-medium text-accent-text">
+          {t.signIn}
         </Link>
       </p>
 
       <p className="mt-auto pt-8 text-center text-xs leading-relaxed text-ink/55">
-        By creating an account you agree to our{" "}
-        <Link href="/legal/terms" className="underline underline-offset-2 hover:text-ink">
-          Terms
-        </Link>{" "}
-        and{" "}
-        <Link href="/legal/privacy" className="underline underline-offset-2 hover:text-ink">
-          Privacy Policy
+        {t.agree[0]}
+        <Link href={localize(lang, "/legal/terms")} className="underline underline-offset-2 hover:text-ink">
+          {t.agree[1]}
         </Link>
-        .
+        {t.agree[2]}
+        <Link href={localize(lang, "/legal/privacy")} className="underline underline-offset-2 hover:text-ink">
+          {t.agree[3]}
+        </Link>
+        {t.agree[4]}
       </p>
     </>
   );
@@ -514,6 +664,8 @@ export function SignupForm() {
 // does too. The email typed on login comes along (useSharedEmail).
 export function ForgotForm() {
   const { errors, setErrors, check, clear } = useErrors();
+  const lang = useLang();
+  const t = text[lang];
   const email = useSharedEmail();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -526,11 +678,11 @@ export function ForgotForm() {
       await forgotPassword(email);
       setSent(email);
     } catch (e) {
-      const bad = badField(e);
+      const bad = badField(e, lang);
       if (bad) {
         setErrors({ [bad[0]]: bad[1] });
         (form.elements.namedItem(bad[0]) as HTMLInputElement | null)?.focus();
-      } else setError(failure(e));
+      } else setError(failure(e, lang));
     }
     setBusy(false);
   };
@@ -539,12 +691,12 @@ export function ForgotForm() {
     return (
       <>
         <p role="status" className="mt-6 rounded-2xl bg-accent/10 px-4 py-3 text-sm text-accent-text">
-          If {sent} has a Rayume account, a link to choose a new password is on its way. It works for 30 minutes.
+          {t.sentTo(sent)}
         </p>
         <p className="mt-6 text-sm text-ink/65">
-          Nothing after a few minutes? Check spam, or{" "}
+          {t.nothing}
           <button type="button" onClick={() => setSent("")} className="font-medium text-accent-text">
-            try another email
+            {t.anotherEmail}
           </button>
           .
         </p>
@@ -564,15 +716,15 @@ export function ForgotForm() {
         className="mt-8 grid gap-4"
       >
         {error && <Notice className="">{error}</Notice>}
-        <Field label="Email" name="email" type="email" autoComplete="email" placeholder="you@example.com" data-message="Enter an email like you@example.com." error={errors.email} value={email} onChange={(e) => setSharedEmail(e.target.value)} />
+        <Field label={t.email} name="email" type="email" autoComplete="email" placeholder={t.emailPlaceholder} data-message={t.emailMessage} error={errors.email} value={email} onChange={(e) => setSharedEmail(e.target.value)} />
         <button type="submit" disabled={busy} className={`${submit} mt-2 disabled:opacity-70`}>
-          {busy ? "Sending…" : "Send the link"}
+          {busy ? t.sending : t.sendLink}
         </button>
       </form>
       <p className="mt-6 text-sm text-ink/65">
-        Remembered it?{" "}
-        <Link href="/login" className="font-medium text-accent-text">
-          Sign in
+        {t.remembered}{" "}
+        <Link href={localize(lang, "/login")} className="font-medium text-accent-text">
+          {t.signIn}
         </Link>
       </p>
     </>
@@ -593,6 +745,8 @@ const subscribeHash = (l: () => void) => {
 // this one in.
 export function ResetForm() {
   const { errors, check, clear } = useErrors();
+  const lang = useLang();
+  const t = text[lang];
   const router = useRouter();
   // null on the server and before hydration, when there's nothing to say yet
   const token = useSyncExternalStore(subscribeHash, readLinkToken, () => null);
@@ -605,8 +759,8 @@ export function ResetForm() {
   }, [token]);
 
   const again = (
-    <Link href="/forgot-password" className="underline underline-offset-2">
-      Ask for a new one
+    <Link href={localize(lang, "/forgot-password")} className="underline underline-offset-2">
+      {t.askNew}
     </Link>
   );
 
@@ -618,12 +772,12 @@ export function ResetForm() {
       router.replace("/resumes");
     } catch (e) {
       setBusy(false);
-      setError(e instanceof ApiError && e.status === 400 ? <>That link has expired or was already used. {again}</> : (badField(e)?.[1] ?? failure(e)));
+      setError(e instanceof ApiError && e.status === 400 ? <>{t.linkExpired} {again}</> : (badField(e, lang)?.[1] ?? failure(e, lang)));
     }
   };
 
   if (token === null) return null;
-  if (!token) return <Notice>That link is missing its code. {again}</Notice>;
+  if (!token) return <Notice>{t.noCode} {again}</Notice>;
 
   return (
     <form
@@ -637,10 +791,10 @@ export function ResetForm() {
       className="mt-8 grid gap-4"
     >
       {error && <Notice className="">{error}</Notice>}
-      <Field label="New password" name="password" type="password" autoComplete="new-password" minLength={8} maxLength={128} hint="At least 8 characters." data-message="Use at least 8 characters." error={errors.password} autoFocus value={v.password} onChange={(e) => setV((o) => ({ ...o, password: e.target.value }))} />
-      <Field label="Confirm password" name="confirm" type="password" autoComplete="new-password" maxLength={128} data-message="The passwords don't match." error={errors.confirm} value={v.confirm} onChange={(e) => setV((o) => ({ ...o, confirm: e.target.value }))} />
+      <Field label={t.newPassword} name="password" type="password" autoComplete="new-password" minLength={8} maxLength={128} hint={t.newPasswordHint} data-message={t.newPasswordMessage} error={errors.password} autoFocus value={v.password} onChange={(e) => setV((o) => ({ ...o, password: e.target.value }))} />
+      <Field label={t.confirm} name="confirm" type="password" autoComplete="new-password" maxLength={128} data-message={t.mismatch} error={errors.confirm} value={v.confirm} onChange={(e) => setV((o) => ({ ...o, confirm: e.target.value }))} />
       <button type="submit" disabled={busy} className={`${submit} mt-2 disabled:opacity-70`}>
-        {busy ? "Saving…" : "Save and sign in"}
+        {busy ? t.saving : t.saveSignIn}
       </button>
     </form>
   );
@@ -649,6 +803,8 @@ export function ResetForm() {
 // The link from the sign-up email: confirms it as soon as the page has the token, then sends you on. Signed in
 // in this browser, the home's banner goes too.
 export function VerifyForm() {
+  const lang = useLang();
+  const t = text[lang];
   const token = useSyncExternalStore(subscribeHash, readLinkToken, () => null);
   const [state, setState] = useState<"busy" | "done" | "bad" | ReactNode>("busy");
 
@@ -663,23 +819,23 @@ export function VerifyForm() {
         if (me) setMe({ ...me, email_verified: true });
         setState("done");
       },
-      (e) => live && setState(e instanceof ApiError && e.status === 400 ? "bad" : failure(e)),
+      (e) => live && setState(e instanceof ApiError && e.status === 400 ? "bad" : failure(e, lang)),
     );
     return () => {
       live = false;
     };
-  }, [token]);
+  }, [token, lang]);
 
   if (token === null) return null;
-  if (!token) return <Notice>That link is missing its code. Open the one in the email again.</Notice>;
-  if (state === "busy") return <p role="status" className="mt-6 animate-pulse text-ink/65 motion-reduce:animate-none">Confirming your email…</p>;
-  if (state === "bad") return <Notice>That link has expired, or it was sent to an email the account no longer uses. Ask for a new one from your home page.</Notice>;
+  if (!token) return <Notice>{t.noCodeVerify}</Notice>;
+  if (state === "busy") return <p role="status" className="mt-6 animate-pulse text-ink/65 motion-reduce:animate-none">{t.confirming}</p>;
+  if (state === "bad") return <Notice>{t.verifyExpired}</Notice>;
   if (state !== "done") return <Notice>{state}</Notice>;
   return (
     <div className="mt-6 grid gap-6 transition duration-300 ease-out starting:translate-y-1 starting:opacity-0">
-      <p className="text-ink/65">Thanks. Your email is confirmed.</p>
+      <p className="text-ink/65">{t.confirmed}</p>
       <Link href="/resumes" className={submit}>
-        Go to your resumes
+        {t.toResumes}
       </Link>
     </div>
   );

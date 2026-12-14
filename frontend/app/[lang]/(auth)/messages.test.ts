@@ -31,3 +31,11 @@ describe("badField", () => {
     expect(badField(new ApiError(409, "email_taken"))).toBeUndefined();
   });
 });
+
+describe("in pt-BR", () => {
+  it("says the same things in Portuguese", () => {
+    expect(failure(new ApiError(429, "rate_limited", {}, 900), "pt-BR")).toMatch(/em 15 minutos/);
+    expect(failure(new ApiError(0), "pt-BR")).toMatch(/Não conseguimos/);
+    expect(badField(new ApiError(422, [{ loc: ["body", "username"] }]), "pt-BR")?.[1]).toMatch(/não está disponível/);
+  });
+});
