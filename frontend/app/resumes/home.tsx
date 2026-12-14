@@ -14,6 +14,7 @@ import { Logo, More, day, item, localDay, menuPanel, primary, serif, tabButton, 
 import { ResumeSheet } from "./sheet";
 import { CardsSkeleton, RowsSkeleton } from "../skeletons";
 import { dismiss, toast } from "../toast";
+import { ApiError, resendVerification } from "@/lib/auth";
 
 const templateName = (slug: string) => templates.find((t) => t.file === slug)?.name ?? slug;
 const tabs = { all: "All", tailored: "Tailored", general: "General" } as const;
@@ -225,6 +226,8 @@ export function Home() {
           )}
         </div>
       </header>
+
+      {me && !me.email_verified && <Unverified email={me.email} />}
 
       <div className="mx-auto max-w-7xl px-4 pb-24 pt-8 sm:px-6">
         {today.length > 0 && (
@@ -548,5 +551,36 @@ function History({ r, onClose }: { r: Saved | null; onClose: () => void }) {
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>
+  );
+}
+
+// An email sign-up until its link is used (POST /auth/email/verify). Nothing is blocked; it only asks.
+function Unverified({ email }: { email: string }) {
+  const [state, setState] = useState<"" | "busy" | "sent">("");
+  const resend = () => {
+    setState("busy");
+    resendVerification().then(
+      () => setState("sent"),
+      (e) => {
+        setState("");
+        toast(e instanceof ApiError && e.status === 429 ? "That's three emails this hour. Try again in a while." : say(e), { tone: "error" });
+      },
+    );
+  };
+  return (
+    <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6">
+      <div role="status" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-accent/8 px-4 py-3 ring-1 ring-accent/20 transition duration-300 ease-out starting:-translate-y-1 starting:opacity-0">
+        <p className="mr-auto min-w-0 text-sm text-ink/80">
+          <span className="font-medium text-ink">Confirm your email.</span> We sent a link to <span className="break-all">{email}</span>.
+        </p>
+        {state === "sent" ? (
+          <span className="text-sm text-success-text">Sent. Check your inbox.</span>
+        ) : (
+          <button type="button" disabled={state === "busy"} onClick={resend} className="inline-flex items-center rounded-full px-4 py-2 text-sm font-medium text-accent-text ring-1 ring-accent/30 transition hover:bg-accent/10 active:scale-[0.97] disabled:opacity-60 pointer-coarse:min-h-11">
+            {state === "busy" ? "Sending…" : "Send it again"}
+          </button>
+        )}
+      </div>
+    </div>
   );
 }

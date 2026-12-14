@@ -20,6 +20,7 @@ Returned by `GET /me`, `PATCH /me` and inside `TokenResponse`.
   "language": "en",
   "links": [{ "label": "GitHub", "url": "https://github.com/raulkolaric" }],
   "onboarded": true,
+  "email_verified": true,
   "has_password": true,
   "github_connected": true,
   "google_connected": false,
@@ -31,6 +32,7 @@ Returned by `GET /me`, `PATCH /me` and inside `TokenResponse`.
 
 - `has_password`, `github_connected`, `google_connected`, `linkedin_connected` are derived from `password_hash`, `github_id`, `google_id`, `linkedin_id`. Those columns are never returned.
 - `picture_url` is the stored value as is: null, or the first picture the account got, the provider's avatar URL for an OAuth signup (a provider linked later doesn't replace it). An uploaded picture's URL is the API's own `/pictures/{name}` (see `PUT /me/picture`). `links` is `[]` when empty.
+- `email_verified` is `email_verified_at IS NOT NULL`: the email was confirmed ([Email verification](auth.md#email-verification)). Nothing is blocked while it's false.
 - `onboarded` is `onboarded_at IS NOT NULL`: the user has finished onboarding, and `/onboarding` sends them to `/resumes`. The time itself isn't returned.
 - `disabled_at` is never returned: a disabled user can't get a token.
 
@@ -113,5 +115,5 @@ No auth. Backs the `/u/{username}` frontend page.
 
 ## Not covered
 
-- Changing email or password, and password reset by email: no table or flow for verification codes yet.
+- Changing the email. When it's built, it should clear `email_verified_at` and send a new link (the old one already stops working, since the token names the email).
 - Disconnecting a provider from an existing account.

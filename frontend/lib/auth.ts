@@ -18,6 +18,8 @@ export type User = {
   picture_url: string | null;
   // finished onboarding (PATCH /me {onboarded: true}); never set back
   onboarded: boolean;
+  // confirmed through the link POST /auth/register emails (or a provider, or a reset link)
+  email_verified: boolean;
   // how the account signs in
   has_password: boolean;
   github_connected: boolean;
@@ -75,6 +77,10 @@ export const register = (body: { email: string; password: string; username: stri
 
 // 202 whether or not the email has an account; the link lands on /reset-password#token=...
 export const forgotPassword = (email: string) => post<void>("/auth/password/forgot", { email });
+
+// the link from the sign-up email lands on /verify-email#token=...; no bearer, it may open in another browser
+export const verifyEmail = (token: string) => post<void>("/auth/email/verify", { token });
+export const resendVerification = () => authed<void>("POST", "/auth/email/resend");
 
 // signs every other session out and this one in
 export const resetPassword = (token: string, password: string) => post<Session>("/auth/password/reset", { token, password }).then(keep);

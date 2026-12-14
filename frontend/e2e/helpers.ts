@@ -56,7 +56,8 @@ export async function resetLink(after: number): Promise<string> {
       .slice(after)
       .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, "")
       .replace(/\x1b\[[0-9;]*m/g, "");
-    const links = [...log.matchAll(/reset link goes here: (\S+)/g)];
+    // sign-ups log their verify-email link the same way; only the reset one counts here
+    const links = [...log.matchAll(/link goes here: (\S+\/reset-password#\S+)/g)];
     if (links.length) return links.at(-1)![1];
     await new Promise((r) => setTimeout(r, 200));
   }

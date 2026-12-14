@@ -45,6 +45,8 @@ const experiences = remote(() => api<Experience[]>("/experiences"));
 export const useMe = () => me.use().data;
 // the account as an answer just returned it (a picture upload)
 export const setMe = (u: User) => me.set(u);
+// the account if a page already loaded it (the verify link, opened in a signed-in browser)
+export const loadedMe = me.read;
 export const useExperiences = () => experiences.use().data;
 export const reloadExperiences = experiences.reload;
 
