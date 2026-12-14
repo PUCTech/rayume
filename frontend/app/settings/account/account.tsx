@@ -7,7 +7,7 @@ import { CheckCircle, DeviceMobile, DownloadSimple, EnvelopeSimple, Key, Laptop,
 import { FieldError, GitHub, Google, LinkedIn, input } from "../../(auth)/form";
 import { PageHeader } from "../../resumes/shared";
 import { useMe } from "../../resumes/store";
-import { FormSkeleton } from "../../skeletons";
+import { PanelsSkeleton } from "../../skeletons";
 import { darkMode } from "@/lib/flags";
 import { toast } from "../../toast";
 
@@ -15,18 +15,23 @@ export function AccountPage() {
   const me = useMe();
   return (
     <div className="text-ink">
-      <PageHeader title="Account and data" className="max-w-2xl" />
-      <main className="mx-auto grid max-w-2xl gap-14 px-4 pb-24 pt-8 sm:px-6">
+      <PageHeader title="Account and data" className="max-w-5xl" />
+      <main className="mx-auto max-w-5xl px-4 pb-24 pt-8 sm:px-6">
         {me ? (
-          <>
-            <Password hasPassword={me.has_password} />
-            <SignIn me={me} />
-            <Devices />
-            {darkMode && <Appearance />}
-            <Account username={me.username} />
-          </>
+          // two columns on a wide screen: how you sign in on the left, where you're signed in and your data on the right
+          <div className="grid grid-cols-1 items-start gap-12 lg:grid-cols-2 lg:gap-x-8">
+            <div className="grid gap-12">
+              <Password hasPassword={me.has_password} />
+              <SignIn me={me} />
+            </div>
+            <div className="grid gap-12">
+              <Devices />
+              {darkMode && <Appearance />}
+              <Account username={me.username} />
+            </div>
+          </div>
         ) : (
-          <FormSkeleton fields={4} />
+          <PanelsSkeleton />
         )}
       </main>
     </div>
@@ -347,25 +352,27 @@ function Account({ username }: { username: string }) {
       <h2 id="data-h" className={heading}>
         Your data
       </h2>
-      <div className={row}>
-        <div className="min-w-0">
-          <p className="text-[15px] font-medium">Download your data</p>
-          <p className="text-[13px] text-ink/60">Your profile, experience, jobs and every resume, as one JSON file.</p>
+      <div className="divide-y divide-ink/10 rounded-2xl bg-surface ring-1 ring-ink/10">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3.5">
+          <div className="min-w-56 flex-1">
+            <p className="text-[15px] font-medium">Download your data</p>
+            <p className="text-[13px] text-ink/60">Your profile, experience, jobs and every resume, as one JSON file.</p>
+          </div>
+          <button type="button" onClick={download} disabled={!!busy} className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium text-ink/80 ring-1 ring-ink/15 transition hover:bg-ink/5 active:scale-[0.97] disabled:opacity-60 pointer-coarse:min-h-11">
+            <DownloadSimple aria-hidden className="size-4" />
+            {busy === "data" ? "Preparing…" : "Download"}
+          </button>
         </div>
-        <button type="button" onClick={download} disabled={!!busy} className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium text-ink/80 ring-1 ring-ink/15 transition hover:bg-ink/5 active:scale-[0.97] disabled:opacity-60 pointer-coarse:min-h-11">
-          <DownloadSimple aria-hidden className="size-4" />
-          {busy === "data" ? "Preparing…" : "Download"}
-        </button>
-      </div>
-      <div className={row}>
-        <div className="min-w-0">
-          <p className="text-[15px] font-medium">Delete account</p>
-          <p className="text-[13px] text-ink/60">You can&apos;t sign in to it again. To have your data erased too, write to us (Help, Contact us).</p>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3.5">
+          <div className="min-w-56 flex-1">
+            <p className="text-[15px] font-medium">Delete account</p>
+            <p className="text-[13px] text-ink/60">You can&apos;t sign in to it again. To have your data erased too, write to us (Help, Contact us).</p>
+          </div>
+          <button type="button" onClick={remove} disabled={!!busy} className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium text-error-text ring-1 ring-error/30 transition hover:bg-error/10 active:scale-[0.97] disabled:opacity-60 pointer-coarse:min-h-11">
+            <Trash aria-hidden className="size-4" />
+            {busy === "delete" ? "Closing…" : "Delete account"}
+          </button>
         </div>
-        <button type="button" onClick={remove} disabled={!!busy} className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium text-error-text ring-1 ring-error/30 transition hover:bg-error/10 active:scale-[0.97] disabled:opacity-60 pointer-coarse:min-h-11">
-          <Trash aria-hidden className="size-4" />
-          {busy === "delete" ? "Closing…" : "Delete account"}
-        </button>
       </div>
       {failed && (
         <p role="alert" className="text-sm text-error-text">

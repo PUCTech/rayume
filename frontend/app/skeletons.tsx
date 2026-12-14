@@ -174,6 +174,46 @@ export function FormSkeleton({ fields = 5 }: { fields?: number }) {
   );
 }
 
+// /settings/account: two columns of cards, as the page lays them out on a wide screen
+export function PanelsSkeleton() {
+  const card = (rows: number) => (
+    <div>
+      <Line className="h-3 w-24" />
+      <Skeleton className="mt-3 rounded-2xl" style={{ height: rows * 60 }} />
+    </div>
+  );
+  return (
+    <Busy className="grid grid-cols-1 gap-12 lg:grid-cols-2 lg:gap-x-8">
+      <div className="grid content-start gap-12">
+        {card(1)}
+        {card(4)}
+      </div>
+      <div className="grid content-start gap-12">
+        {card(2)}
+        {card(2)}
+      </div>
+    </Busy>
+  );
+}
+
+// /settings/profile: the photo card beside a form of paired fields
+export function ProfileSkeleton() {
+  return (
+    <Busy className="grid grid-cols-1 gap-10 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-14">
+      <Skeleton className="h-32 rounded-[28px] lg:h-80" />
+      <div className="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2">
+        {Array.from({ length: 7 }, (_, i) => (
+          <div key={i} className={i === 2 ? "sm:col-span-2" : ""}>
+            <Line className="h-3 w-24" />
+            <Skeleton className="mt-2 h-11 rounded-full" />
+          </div>
+        ))}
+        <Skeleton className="h-11 w-36 rounded-full" />
+      </div>
+    </Busy>
+  );
+}
+
 // /settings: a title, then the page's form or list
 export function SettingsSkeleton() {
   return (

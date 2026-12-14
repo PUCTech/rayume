@@ -8,7 +8,7 @@ import { UserPhoto } from "../../user-photo";
 import { toast } from "../../toast";
 import { FieldError, input } from "../../(auth)/form";
 import { PageHeader, primary } from "../../resumes/shared";
-import { FormSkeleton } from "../../skeletons";
+import { ProfileSkeleton } from "../../skeletons";
 import { setMe, updateMe, useMe } from "../../resumes/store";
 
 // the form's fields, as text: null comes in as ""
@@ -18,6 +18,8 @@ const asForm = (u: User): Me => ({ name: u.name, username: u.username, email: u.
 const reserved = new Set(["admin", "api", "login", "settings"]);
 // PATCH /me's limits (docs/backend/endpoints/users.md)
 const limits = { name: 100, profession: 100, phone: 30, address: 200 } as const;
+
+const heading = "text-sm font-medium text-ink/60";
 
 const check = (v: Me): Partial<Record<keyof Me, string>> => {
   const e: Partial<Record<keyof Me, string>> = {};
@@ -35,15 +37,15 @@ export function Profile() {
   const me = useMe();
   return (
     <div className="text-ink">
-      <PageHeader title="Personal information" className="max-w-2xl" />
-      <main className="mx-auto max-w-2xl px-4 pb-24 pt-8 sm:px-6">
+      <PageHeader title="Personal information" className="max-w-5xl" />
+      <main className="mx-auto max-w-5xl px-4 pb-24 pt-8 sm:px-6">
         {me ? (
-          <>
+          <div className="grid grid-cols-1 gap-10 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-14">
             <Photo me={me} />
             <Form me={asForm(me)} />
-          </>
+          </div>
         ) : (
-          <FormSkeleton />
+          <ProfileSkeleton />
         )}
       </main>
     </div>
@@ -81,8 +83,8 @@ function Form({ me }: { me: Me }) {
       })
       .finally(() => setBusy(false));
   };
-  const field = (k: Exclude<keyof Me, "language">, label: string, extra: { hint?: string; type?: string; autoComplete?: string; disabled?: boolean } = {}) => (
-    <label className="block text-sm font-medium">
+  const field = (k: Exclude<keyof Me, "language">, label: string, extra: { hint?: string; type?: string; autoComplete?: string; disabled?: boolean; wide?: boolean } = {}) => (
+    <label className={`block text-sm font-medium ${extra.wide ? "sm:col-span-2" : ""}`}>
       {label}
       <input
         id={`me-${k}`}
@@ -107,21 +109,18 @@ function Form({ me }: { me: Me }) {
     </label>
   );
   return (
-    <form noValidate onSubmit={submit} className="grid gap-8">
-      <section className="grid gap-5">
-        <h2 className="text-sm font-medium text-ink/60">You</h2>
+    <form noValidate onSubmit={submit} className="grid gap-9">
+      <section className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2">
+        <h2 className={`${heading} sm:col-span-2`}>You</h2>
         {field("name", "Name", { autoComplete: "name" })}
         {field("username", "Username", { autoComplete: "username", hint: "Lowercase letters, numbers, - or _." })}
-        {field("profession", "What you do", { autoComplete: "organization-title", hint: "Like Backend Developer or CS student" })}
+        {field("profession", "What you do", { autoComplete: "organization-title", hint: "Like Backend Developer or CS student", wide: true })}
       </section>
-      <section className="grid gap-5">
-        <h2 className="text-sm font-medium text-ink/60">Contact</h2>
+      <section className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2">
+        <h2 className={`${heading} sm:col-span-2`}>Contact and preferences</h2>
         {field("email", "Email", { type: "email", disabled: true, hint: "Changing your email isn't possible yet." })}
         {field("phone", "Phone", { type: "tel", autoComplete: "tel" })}
         {field("address", "City", { autoComplete: "address-level2", hint: "Like São Paulo, Brazil. Recruiters want the city, not the street." })}
-      </section>
-      <section className="grid gap-5">
-        <h2 className="text-sm font-medium text-ink/60">Preferences</h2>
         <label className="block text-sm font-medium">
           Language
           <select value={v.language} onChange={(e) => set("language", e.target.value)} className={`${input} font-normal`}>
@@ -130,7 +129,7 @@ function Form({ me }: { me: Me }) {
           </select>
         </label>
       </section>
-      <div className="flex flex-wrap items-center gap-4">
+      <div className="flex flex-wrap items-center gap-4 border-t border-ink/10 pt-6">
         <button type="submit" disabled={busy} className={`${primary} pointer-coarse:py-3 disabled:opacity-60`}>
           {busy ? "Saving…" : "Save changes"}
         </button>
@@ -167,12 +166,18 @@ function Photo({ me }: { me: User }) {
       .finally(() => setBusy(""));
   };
   return (
-    <section aria-label="Your photo" className="mb-10 flex flex-wrap items-center gap-5">
+    <section aria-label="Your photo" className="flex flex-wrap items-center gap-5 self-start rounded-[28px] bg-mist/60 p-5 ring-1 ring-ink/5 lg:sticky lg:top-8 lg:flex-col lg:p-6 lg:text-center">
       <div className="relative">
-        <UserPhoto name={me.name} src={me.picture_url} className={`size-20 text-lg transition duration-300 ${busy === "up" ? "opacity-50" : ""}`} />
+        <UserPhoto name={me.name} src={me.picture_url} className={`size-20 text-lg transition duration-300 lg:size-28 lg:text-2xl ${busy === "up" ? "opacity-50" : ""}`} />
         {busy === "up" && <span aria-hidden className="absolute inset-0 animate-pulse rounded-full ring-2 ring-accent/40 motion-reduce:animate-none" />}
       </div>
-      <div className="flex flex-wrap gap-2">
+      {/* the saved details, as the app shows you */}
+      <div className="min-w-0 flex-1 lg:flex-none">
+        <p className="truncate text-[17px] font-medium">{me.name}</p>
+        <p className="truncate text-sm text-ink/60">@{me.username}</p>
+        {me.profession && <p className="mt-1 truncate text-sm text-ink/70">{me.profession}</p>}
+      </div>
+      <div className="flex w-full flex-wrap gap-2 lg:justify-center">
         <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" id="photo-file" onChange={(e) => pick(e.target.files?.[0])} />
         <label htmlFor="photo-file" className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium text-ink/80 ring-1 ring-ink/15 transition hover:bg-ink/5 active:scale-[0.97] has-[+input:focus-visible]:ring-2 pointer-coarse:min-h-11">
           <Camera aria-hidden className="size-4" />
