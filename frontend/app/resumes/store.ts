@@ -112,6 +112,16 @@ export async function deleteResume(id: string) {
   // a job that recorded it as sent keeps the application, with no resume
   jobs.reload();
 }
+// A resume's history: every version, newest first, and putting an old one back on top (a new version, so nothing
+// is lost: docs/backend/endpoints/resumes.md)
+export type VersionSummary = { version: number; template: string; created_at: string };
+export const listVersions = (id: string) => api<VersionSummary[]>(`/resumes/${id}/versions`);
+export async function restoreVersion(id: string, n: number) {
+  const r = await api<Resume>(`/resumes/${id}/versions/${n}/restore`, { method: "POST" });
+  const list = resumes.read();
+  if (list) resumes.set([r, ...list.filter((x) => x.public_id !== id)]);
+  return r;
+}
 // A resume fetched when its link is hovered or focused, so the editor opens on it instead of a fresh round trip.
 // Used once, and only if it started in the last 30 s; a save still sends its base version, so a stale one is a 409.
 const ahead = new Map<string, { at: number; resume: Promise<Resume> }>();

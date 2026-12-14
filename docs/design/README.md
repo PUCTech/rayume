@@ -360,11 +360,15 @@ Signed in, the user's photo (`picture_url`, or their initials) replaces "Sign in
 
 ### App shell (`resumes/shared.tsx`)
 
-The signed-in pages (`/resumes`, `/jobs`, `/settings/experience`, `/settings/profile`, `/settings/apps`) share `AppShell`, set by their layouts. The editor and `/resumes/new` keep their own bars.
+The signed-in pages (`/resumes`, `/jobs`, `/settings/experience`, `/settings/profile`, `/settings/apps`, `/settings/account`) share `AppShell`, set by their layouts. The editor and `/resumes/new` keep their own bars. Rebuilt on 2026-12-14 from the signed-in screens of 20 unicorns ([the references](#dashboard-references-20-unicorns)).
 
-- **Sidebar:** the brand, Resumes and Jobs, then Experience, Personal information and Connected apps under "Your profile", and the account at the bottom: photo, name and email, opening Help and legal and Sign out. Flat paper with a `border-ink/10` edge, no glass. Items are pills; the current one is the accent pill (`bg-accent-deep`, white text, its icon filled) with `aria-current="page"`, the rest ease to a light wash on hover.
-- **Desktop (`lg` and up):** the sidebar is fixed at `w-64`, the page sits to its right.
-- **Phones and tablets:** a slim sticky bar with the brand and a 44 px menu button, which opens the same sidebar as a sheet from the left (Base UI `Dialog`: Escape and the backdrop close it, focus returns to the button).
+- **Frame:** the sidebar sits on paper, and the page on a raised white panel beside it (`rounded-[22px]`, a faint ink ring and a long soft shadow), the frame Linear, Notion and Vercel use. On a phone the panel is the whole screen.
+- **Sidebar, top to bottom:** you (photo, name and email, opening Personal information, Account and data, Sign out), then Search (opens the command menu, shows `⌘K`) beside a square New resume button, then Resumes, Jobs and Experience with a count each (resumes, jobs not applied to yet, experiences), then Settings (Personal information, Connected apps, Account and data), then a card for the browser extension and Help (Keyboard shortcuts, Get the browser extension, Contact us, Terms and privacy). No border, no glass. Items are rounded rectangles; the current one is the accent fill (`bg-accent-deep`, white text, its icon filled, its count on a white tint) with `aria-current="page"`, the rest ease to a light wash on hover.
+- **Command menu (`app/command.tsx`):** ⌘K or Ctrl+K anywhere in the app, or Search. With nothing typed it lists the actions (New resume, Save a job) and every page; typing searches pages, resumes and jobs too. ↑ ↓ and Enter, Esc closes; it scales in over a blurred backdrop.
+- **Toasts (`app/toast.tsx`):** an ink pill at the bottom centre after an action (deleted, downloaded, restored, copied), with an icon in a lightened success or error tint, an optional action (Undo) and Dismiss; three at most, gone after 3.5 s (7 s with an action). They rise in and are announced by the status region.
+- **Keyboard shortcuts:** a dialog from Help listing ⌘K and the editor's keys.
+- **Desktop (`lg` and up):** the sidebar is fixed at `w-64`, the panel fills the rest with an 8 px margin.
+- **Phones and tablets:** a slim sticky bar (blurred paper) with the brand, Search and a 44 px menu button, which opens the same sidebar as a sheet from the left (Base UI `Dialog`: Escape and the backdrop close it, focus returns to the button).
 - **Page header (`PageHeader`):** the page's title (Geist Serif) on the left, its search and main action on the right. On phones the search drops to a full-width row under the title. Never put a page's search or action in the sidebar.
 
 ### Icons (`components/icons.ts`)
@@ -381,7 +385,11 @@ A company the site has a logo for shows it (`public/logos/`). Any other gets its
 
 ### Resumes home (`resumes/home.tsx`)
 
+- **Header:** the day and a greeting with your first name (Geist Serif), New resume on the right (from the master, or tailored to a saved job).
+
 - **Today:** up to four rows, the jobs that need you next (a tailored resume not sent yet first, then saved jobs with no resume), each with its company tile, the step in words and one action (Tailor, or Mark as sent). Two on a phone, the action as a 44 px round button. Rows ease in 50 ms apart.
+- **Resumes:** a toolbar with the count, a search, All / Tailored / General, the sort and a Grid / List toggle (remembered on the device). List is one row per resume with a small sheet, the title, its meta, the job it went to and its menu.
+- **Version history:** a resume's menu opens its versions in a panel that slides in from the right (newest first, the current one marked); Restore puts an old one back on top as a new version, with a toast.
 - **Resume cards:** each card is a small page drawn from that resume's own content (`resumes/sheet.tsx`): the name, the contact line, each section with up to three entries and two bullets, and the skills, in serif, sized in container units (`cqw`) so it scales with the card. It's a sketch of the content, not the typeset template (that needs a preview render per card). While a card's content loads, the page shows bone lines; it fades in when it lands. Cards ease in 40 ms apart. The master's badge sits at the card's foot.
 
 ### Jobs (`jobs/jobs.tsx`)
@@ -389,6 +397,41 @@ A company the site has a logo for shows it (`public/logos/`). Any other gets its
 - **Stages:** each lane's heading is a pill with its count: To tailor (ink tint), Ready to send (accent tint, `text-accent-text`), Applied (success tint, `text-success-text`). The words always say the stage; colour only backs them up.
 - **Board or List:** a toggle above the jobs. Board is the three lanes (drag between them); List is one dense row per job sorted by stage, with its pill, its date and the next step as an icon button. The choice is remembered on the device (`localStorage`, a convenience only).
 - Cards lift 2 px on hover and ease in. The three-month activity shows only once something has been applied to; before that, Up next takes its place.
+
+### Account and data (`settings/account/`)
+
+Download your data (one JSON file: profile, experience, jobs with their descriptions, every resume with its content) and Delete account (type your username; `DELETE /me` closes the account and signs out everywhere; erasing the data is a request by email).
+
+### Not found and errors (`app/not-found.tsx`, `app/error.tsx`)
+
+Both are a centred note on paper with the mark: what happened in plain words and two ways on (your resumes, or home; Try again on an error, which re-renders the page). The error's digest shows as a reference; its message never does.
+
+### Dashboard references (20 unicorns)
+
+The overhaul took one idea from each of 20 companies valued at $1B or more, from their own help, docs and product pages (screenshots taken 2026-12-14; not committed, they're the vendors'). The longer list with smaller companies is in [the proposal](../proposals/product-review.md#4-ui-references-31-products).
+
+| Company | Their screen | What Rayume took |
+|---|---|---|
+| Linear | [Dashboards](https://linear.app/docs/dashboards) | You at the top of the sidebar, counts beside sections, keyboard first |
+| Notion | [Board view](https://www.notion.com/help/boards) | The page on a raised panel beside a quiet sidebar; a greeting on the home |
+| Vercel | [Observability](https://vercel.com/docs/observability) | The inset panel and its restraint: one accent, thin rings, no heavy chrome |
+| Stripe | [Invoices](https://docs.stripe.com/invoicing/dashboard) | Stage pills, a dense list with a row menu (Download PDF, Version history) |
+| Figma | [What is Figma](https://help.figma.com/hc/en-us/articles/14563969806359) | Files as their own thumbnails: each resume card is its own page |
+| Airtable | [Interface designer](https://www.airtable.com/platform/interface-designer) | One dataset, several views: Grid / List on resumes, Board / List on jobs |
+| Retool | [Apps](https://docs.retool.com/classic-apps/concepts/intro) | Dense list rows that stay readable at a glance |
+| Postman | [Navigating Postman](https://learning.postman.com/docs/getting-started/basics/navigating-postman/) | Search at the top of the sidebar, Help with shortcuts at its foot |
+| GitHub | [Project layouts](https://docs.github.com/en/issues/planning-and-tracking-with-projects/customizing-views-in-your-project/changing-the-layout-of-a-view) | Board and List as two layouts of the same jobs |
+| Slack | [Quick start](https://slack.com/help/articles/360059928654) | Sidebar sections that teach the app's structure (sections, then settings) |
+| Sentry | [Issues](https://docs.sentry.io/product/issues/) | Counts beside each row and section |
+| PostHog | [Dashboards](https://posthog.com/docs/product-analytics/dashboards) | Titled cards with one figure each (the jobs activity) |
+| Mercury | [Home](https://mercury.com) | Calm home with a greeting and the date, big serif heading |
+| Ramp | [Expense management](https://ramp.com/expense-management) | "What needs you": Today lists one next step per job with one action |
+| Brex | [Expense management](https://www.brex.com/product/expense-management) | Action rows that finish a task in one click (Tailor, Mark as sent) |
+| Rippling | [HRIS](https://www.rippling.com/products/hr/hris) | Icon-led navigation with a filled icon on the current page |
+| Plaid | [Account](https://plaid.com/docs/account/) | Account and data as its own settings page; API access as Connected apps |
+| Grammarly | [Home](https://www.grammarly.com/) | Side panels that slide in over the work (version history) |
+| Miro | [Whiteboard](https://miro.com/whiteboard/) | Colour on content: coloured company tiles, stage colours |
+| Calendly | [Embed options](https://calendly.com/help/embed-options-overview) | Pill choices and clean toggles (tabs, view switches) |
 
 ### Loading skeletons (`app/skeletons.tsx`)
 

@@ -1,6 +1,6 @@
 # Product review: the signed-in app, an MCP server, icons and the look
 
-> Status: **proposal, waiting for approval** (2026-12-14). Built so far on this branch: the MCP server, both steps (part 2). Everything else waits for your yes. Each part ends with what it needs from you.
+> Status: **approved and mostly built** (2026-12-14). Built on this branch: the MCP server (part 2), Phosphor icons (part 3), and the dashboard overhaul (parts 1 and 4: see the struck-through gaps and [the design doc](../design/README.md#dashboard-references-20-unicorns)). Still open: gaps 6, 7, 9, 10, 13, 14, 18, 21 and 22.
 > Branch: `feat/product-review`. Screens were walked on the local stack as the seeded demo user, desktop (1440 px) and phone (390 px).
 
 Four parts:
@@ -22,11 +22,11 @@ What exists today: `/resumes` (jobs without a resume, then the resume grid), `/j
 
 | # | Gap | What a user sees today | What a typical product has | Size |
 |---|-----|------------------------|----------------------------|------|
-| 1 | **Resume cards show someone else** | Every card is the template's sample page ("Lucas Mendes"), so four resumes look identical and none looks like yours | Thumbnails of the real document (Notion, Google Docs, Figma, Pitch) | M: the `preview` render kind exists in the API; cards need it (already "Next" in `PROJECT.md`) |
-| 2 | **Your public page doesn't exist** | Personal information says "Your public page will be at /u/demo-user", but there's no `/u/[username]` route | A public profile, or no promise of one | S: drop the line, or build the page on `GET /users/{username}` |
-| 3 | **No 404 or error page** | No `not-found.tsx` or `error.tsx` anywhere: a bad link or a crash shows Next's default page | A branded 404 and a "something broke, try again" page | S |
-| 4 | **No version history** | The API keeps every version (`/versions`, `/restore`) but the editor has no way to see or restore one; "this version stays in its history" points at nothing | A history panel with restore (Google Docs, Notion, Figma) | M |
-| 5 | **No feedback after an action** | Saves and deletes say nothing unless they fail; only Mark as applied has Undo | A toast with Undo for every destructive or background action | S: one toast component, used everywhere |
+| 1 | ~~**Resume cards show someone else**~~ Done: each card draws its own content (`sheet.tsx`) | Every card is the template's sample page ("Lucas Mendes"), so four resumes look identical and none looks like yours | Thumbnails of the real document (Notion, Google Docs, Figma, Pitch) | M: the `preview` render kind exists in the API; cards need it (already "Next" in `PROJECT.md`) |
+| 2 | ~~**Your public page doesn't exist**~~ Done: the promise is gone | Personal information says "Your public page will be at /u/demo-user", but there's no `/u/[username]` route | A public profile, or no promise of one | S: drop the line, or build the page on `GET /users/{username}` |
+| 3 | ~~**No 404 or error page**~~ Done | No `not-found.tsx` or `error.tsx` anywhere: a bad link or a crash shows Next's default page | A branded 404 and a "something broke, try again" page | S |
+| 4 | ~~**No version history**~~ Done: a panel from a resume's menu, with Restore | The API keeps every version (`/versions`, `/restore`) but the editor has no way to see or restore one; "this version stays in its history" points at nothing | A history panel with restore (Google Docs, Notion, Figma) | M |
+| 5 | ~~**No feedback after an action**~~ Done: toasts | Saves and deletes say nothing unless they fail; only Mark as applied has Undo | A toast with Undo for every destructive or background action | S: one toast component, used everywhere |
 | 6 | **Profile picture can't be set** | `PUT /me/picture` answers `501`; there's no upload anywhere | Avatar upload | M: needs storage (R2 is already there) |
 
 ### Account and settings (a typical product has all of these)
@@ -34,10 +34,10 @@ What exists today: `/resumes` (jobs without a resume, then the resume grid), `/j
 | # | Gap | Today | Size |
 |---|-----|-------|------|
 | 7 | **Change password** while signed in | Only "forgot password" by email | S, plus an API route |
-| 8 | **Delete my account** | `DELETE /me` exists, no button | S |
+| 8 | ~~**Delete my account**~~ Done (Account and data) | `DELETE /me` exists, no button | S |
 | 9 | **Connected accounts** (GitHub, Google, LinkedIn) | `POST /auth/{provider}/link` exists, no settings page; linking only happens when sign-in collides | S |
 | 10 | **Signed-in devices**, sign out everywhere | Refresh-token families exist; no list, no "sign out other devices" | M |
-| 11 | **Export my data** | The privacy page promises a copy and an export on request; nothing self-serve | S: one JSON download from what the API already returns |
+| 11 | ~~**Export my data**~~ Done (Account and data) | The privacy page promises a copy and an export on request; nothing self-serve | S: one JSON download from what the API already returns |
 | 12 | **Connected apps and API access** | Built on this branch with part 2 (`/settings/apps`) | Done |
 | 13 | **Language** | Stored, but there's no pt-BR copy, so the setting does nothing | L (all copy) |
 | 14 | **Theme** | Dark mode exists behind a developer flag; no toggle | S once the flag is lifted |
@@ -46,17 +46,17 @@ What exists today: `/resumes` (jobs without a resume, then the resume grid), `/j
 
 | # | Gap | Today | Size |
 |---|-----|-------|------|
-| 15 | **Command menu (⌘K) and shortcuts** | None (the editor has ⌘J and undo shortcuts only) | M: jump to a resume or job, New resume, Save a job |
-| 16 | **Help inside the app** | "Help and legal" goes to legal pages; no FAQ, no "report a problem", no "what's new" | S |
-| 17 | **The extension** | Nothing in the app says it exists or how to install it | S: a card in Jobs and a menu item |
+| 15 | ~~**Command menu (⌘K) and shortcuts**~~ Done | None (the editor has ⌘J and undo shortcuts only) | M: jump to a resume or job, New resume, Save a job |
+| 16 | ~~**Help inside the app**~~ Done: Help menu and shortcuts | "Help and legal" goes to legal pages; no FAQ, no "report a problem", no "what's new" | S |
+| 17 | ~~**The extension**~~ Done: a card in the sidebar and a Help item | Nothing in the app says it exists or how to install it | S: a card in Jobs and a menu item |
 | 18 | **Limits you can see** | AI routes are rate-limited, and you only find out from a `429` | S: "3 tailorings left today" where it matters |
 
 ### Pages that could work harder
 
 | # | Gap | Today | Size |
 |---|-----|-------|------|
-| 19 | **Phone home** | The phone `/resumes` opens on three tall job cards; your resumes start below the second screen | S: resumes first, jobs as one row |
-| 20 | **Jobs on day one** | With no applications, "0 applications sent" and an empty 13-week grid take the top third | S: hide the activity until there's activity |
+| 19 | ~~**Phone home**~~ Done | The phone `/resumes` opens on three tall job cards; your resumes start below the second screen | S: resumes first, jobs as one row |
+| 20 | ~~**Jobs on day one**~~ Done | With no applications, "0 applications sent" and an empty 13-week grid take the top third | S: hide the activity until there's activity |
 | 21 | **Duplicate a resume**, copy to start a new one | Only New resume (AI) and Delete | S |
 | 22 | **Notes on a job** (who you talked to, the interview day) | Not stored | S, but check scope first: it's notebook data, not recruiting, so I think it's in scope |
 

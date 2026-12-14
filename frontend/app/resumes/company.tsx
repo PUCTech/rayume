@@ -1,0 +1,25 @@
+import Image from "next/image";
+import type { Posting } from "../app/data";
+
+// The monogram tiles, picked by the company's name so a company keeps its colour everywhere: tints of the
+// accent family and of ink, each with a letter that passes AA on it (docs/design/README.md#logo-tiles).
+const tiles = [
+  "bg-[color-mix(in_oklab,var(--color-accent)_16%,var(--color-surface))] text-accent-text",
+  "bg-[color-mix(in_oklab,var(--color-accent)_30%,var(--color-surface))] text-accent-text",
+  "bg-accent-deep text-white",
+  "bg-ink text-on-ink",
+  "bg-[color-mix(in_oklab,var(--color-ink)_12%,var(--color-surface))] text-ink",
+  "bg-[color-mix(in_oklab,var(--color-accent)_55%,var(--color-ink))] text-white",
+];
+const tileOf = (name: string) => tiles[[...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % tiles.length];
+
+// a company's logo, or its initial on a coloured tile when there is none (a job saved by hand)
+export function Logo({ p, className }: { p: Pick<Posting, "company" | "logo">; className: string }) {
+  return p.logo ? (
+    <Image src={`/logos/${p.logo}.svg`} alt="" width={24} height={24} unoptimized className={`${className} shrink-0 rounded-md`} />
+  ) : (
+    <span aria-hidden className={`${className} grid shrink-0 place-items-center rounded-md text-[0.8em] font-semibold ${tileOf(p.company)}`}>
+      <span className="text-[11px] leading-none">{p.company.trim()[0]?.toUpperCase()}</span>
+    </span>
+  );
+}

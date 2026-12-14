@@ -71,7 +71,8 @@ export function Jobs() {
   const [query, setQuery] = useState("");
   const [menu, setMenu] = useMenu();
   // the save dialog: open, and the job it edits (none for a new one); n remounts it with fresh fields
-  const [dialog, setDialog] = useState<{ open: boolean; job?: Posting; n: number }>({ open: false, n: 0 });
+  // ?save=1 (the command menu's and the home's "Save a job") starts with it open
+  const [dialog, setDialog] = useState<{ open: boolean; job?: Posting; n: number }>(() => ({ open: params.get("save") === "1", n: 0 }));
   const back = useRef<HTMLElement | null>(null);
   const [undo, setUndo] = useState<Posting | null>(null);
   // board or list, remembered on this device only (a convenience: storage may be off)
@@ -136,6 +137,11 @@ export function Jobs() {
     setMenu(null);
     setDialog((d) => ({ open: true, job, n: d.n + 1 }));
   };
+  // the dialog read ?save=1 when it started; drop it from the URL so a reload doesn't open it again
+  const saveAsked = params.get("save") === "1";
+  useEffect(() => {
+    if (saveAsked) router.replace(path, { scroll: false });
+  }, [saveAsked, path, router]);
   // the dialog stays open until the API has it (a new job waits for its keywords); a failure says so in it
   const store = async (v: JobFields) => {
     const job = dialog.job;

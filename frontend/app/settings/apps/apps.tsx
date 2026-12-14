@@ -32,7 +32,7 @@ export function Apps() {
   };
 
   return (
-    <div className="min-h-dvh bg-paper text-ink">
+    <div className="text-ink">
       <PageHeader title="Connected apps" className="max-w-2xl" />
       <main className="mx-auto grid max-w-2xl gap-10 px-4 pb-24 pt-8 sm:px-6">
         <p className="text-[15px] leading-relaxed text-ink/70">

@@ -72,7 +72,7 @@ export function Experience() {
     };
   }, [router, attempt]);
   return (
-    <div className="min-h-dvh bg-paper font-sans text-ink antialiased">
+    <div className="text-ink">
       <PageHeader title="Your experience" className="max-w-3xl">
         <Link href={`/resumes/${master.id}`} className="shrink-0 rounded-full bg-ink px-4 py-2 text-sm font-medium text-on-ink transition hover:bg-ink/85 pointer-coarse:py-3">
           Open master resume
