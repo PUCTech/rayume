@@ -360,12 +360,35 @@ Signed in, the user's photo (`picture_url`, or their initials) replaces "Sign in
 
 ### App shell (`resumes/shared.tsx`)
 
-The signed-in pages (`/resumes`, `/jobs`, `/settings/experience`, `/settings/profile`) share `AppShell`, set by their layouts. The editor and `/resumes/new` keep their own bars.
+The signed-in pages (`/resumes`, `/jobs`, `/settings/experience`, `/settings/profile`, `/settings/apps`) share `AppShell`, set by their layouts. The editor and `/resumes/new` keep their own bars.
 
-- **Sidebar:** the brand, Resumes and Jobs, then Experience and Personal information under "Your profile" (what every resume is built from), and the account at the bottom: photo, name and email, opening Help and legal and Sign out. Flat paper with a `border-ink/10` edge, no glass. Items are pills; the current one is an ink pill with `aria-current="page"`.
+- **Sidebar:** the brand, Resumes and Jobs, then Experience, Personal information and Connected apps under "Your profile", and the account at the bottom: photo, name and email, opening Help and legal and Sign out. Flat paper with a `border-ink/10` edge, no glass. Items are pills; the current one is the accent pill (`bg-accent-deep`, white text, its icon filled) with `aria-current="page"`, the rest ease to a light wash on hover.
 - **Desktop (`lg` and up):** the sidebar is fixed at `w-64`, the page sits to its right.
 - **Phones and tablets:** a slim sticky bar with the brand and a 44 px menu button, which opens the same sidebar as a sheet from the left (Base UI `Dialog`: Escape and the backdrop close it, focus returns to the button).
 - **Page header (`PageHeader`):** the page's title (Geist Serif) on the left, its search and main action on the right. On phones the search drops to a full-width row under the title. Never put a page's search or action in the sidebar.
+
+### Icons (`components/icons.ts`)
+
+Phosphor (`@phosphor-icons/react`, MIT), chosen over Lucide in [the product review](../proposals/product-review.md#3-icon-libraries). Pages import icons from `components/icons.ts`, never from the library, so a later swap is one file.
+
+- **Weights:** `regular` in the UI; `fill` for the current or toggled thing (the sidebar's current page, the board/list toggle, Tailor's sparkle, an applied tick); `duotone` for empty states.
+- **Sizes:** `size-4` beside text, `size-[18px]` in the sidebar, `size-5` for a lone icon button. Every icon is `aria-hidden` unless it's the only thing that says what a button does, and then the button carries `aria-label`.
+- The logo, the master pin's badge and the brand marks stay custom. Pages not redesigned yet (the editor, onboarding, the chat) still use Lucide until their turn.
+
+### Logo tiles (`Logo` in `resumes/shared.tsx`)
+
+A company the site has a logo for shows it (`public/logos/`). Any other gets its initial on a coloured tile, picked from its name so the same company keeps the same colour on every page. The six tiles are mixes of the accent and ink tokens (light accent, mid accent, accent-deep, ink, light ink, accent-on-ink), each with a letter that passes AA on it. They're the one place colour sits on content that isn't status: approved with the redesign (2026-12-14).
+
+### Resumes home (`resumes/home.tsx`)
+
+- **Today:** up to four rows, the jobs that need you next (a tailored resume not sent yet first, then saved jobs with no resume), each with its company tile, the step in words and one action (Tailor, or Mark as sent). Two on a phone, the action as a 44 px round button. Rows ease in 50 ms apart.
+- **Resume cards:** each card is a small page drawn from that resume's own content (`resumes/sheet.tsx`): the name, the contact line, each section with up to three entries and two bullets, and the skills, in serif, sized in container units (`cqw`) so it scales with the card. It's a sketch of the content, not the typeset template (that needs a preview render per card). While a card's content loads, the page shows bone lines; it fades in when it lands. Cards ease in 40 ms apart. The master's badge sits at the card's foot.
+
+### Jobs (`jobs/jobs.tsx`)
+
+- **Stages:** each lane's heading is a pill with its count: To tailor (ink tint), Ready to send (accent tint, `text-accent-text`), Applied (success tint, `text-success-text`). The words always say the stage; colour only backs them up.
+- **Board or List:** a toggle above the jobs. Board is the three lanes (drag between them); List is one dense row per job sorted by stage, with its pill, its date and the next step as an icon button. The choice is remembered on the device (`localStorage`, a convenience only).
+- Cards lift 2 px on hover and ease in. The three-month activity shows only once something has been applied to; before that, Up next takes its place.
 
 ### Loading skeletons (`app/skeletons.tsx`)
 
@@ -478,6 +501,7 @@ Brand column (mark, wordmark, tagline, and a link to `status.rayume.com` that sa
 | Buttons | Press shrinks to 97% | `active:scale-[0.97]` | Kept (it is feedback) |
 
 Rules:
+- **Every new page or component ships with its smooth animations and its skeletons from the start, and is checked responsive before it's done.** Animations: state changes (opening, adding, removing, moving between lanes, saving) ease in 150 to 300 ms (`ease-out`, transform and opacity only), with `motion-reduce` fallbacks. Skeletons: anything that waits on the network shows the page's real frame in bones (`app/skeletons.tsx`), never blank space or "Loading…". Responsive: drive it at 390 px and 1440 px (Playwright) before calling it done: no sideways scroll, 44 px touch targets, a phone layout of its own where desktop doesn't fit.
 - Every moving thing either answers the user or tells part of the story (the ocean sets the mood of the band, the step demos explain the product). No generic fade-in-on-scroll on every section.
 - Ambient motion stays in the ocean: monochrome ultramarine shades, low contrast, dark creatures kept to open space or behind glass so the white text stays readable.
 - Everything animated checks `prefers-reduced-motion` and pauses when off screen.

@@ -96,7 +96,21 @@ export function ResumesSkeleton() {
     <>
       <HeaderSkeleton />
       <div className="mx-auto max-w-7xl px-4 pb-24 pt-8 sm:px-6">
-        <Skeleton className="h-9 w-64 rounded-full" />
+        {/* Today: a couple of next steps */}
+        <Line className="h-3 w-14" />
+        <div className="mt-3 grid grid-cols-1 gap-2 lg:grid-cols-2">
+          {[0, 1].map((i) => (
+            <div key={i} className="flex items-center gap-3 rounded-2xl bg-surface p-3 ring-1 ring-ink/10">
+              <Skeleton className="size-10 shrink-0 rounded-md" />
+              <div className="min-w-0 flex-1">
+                <Line className="w-3/5" />
+                <Line className="mt-2 h-3 w-2/5" />
+              </div>
+              <Skeleton className="h-9 w-20 shrink-0 rounded-full max-sm:size-11" />
+            </div>
+          ))}
+        </div>
+        <Skeleton className="mt-12 h-9 w-64 rounded-full" />
         <CardsSkeleton />
       </div>
     </>

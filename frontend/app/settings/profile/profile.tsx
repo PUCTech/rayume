@@ -1,7 +1,9 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { ApiError, say } from "@/lib/api";
+import { ApiError, api, say, type Experience, type JobPosting, type Resume, type ResumeItem } from "@/lib/api";
+import { logout } from "@/lib/auth";
+import { DownloadSimple, Trash } from "@/components/icons";
 import type { User } from "@/lib/auth";
 import { FieldError, input } from "../../(auth)/form";
 import { PageHeader, primary } from "../../resumes/shared";
@@ -33,7 +35,16 @@ export function Profile() {
   return (
     <div className="min-h-dvh bg-paper text-ink">
       <PageHeader title="Personal information" className="max-w-2xl" />
-      <main className="mx-auto max-w-2xl px-4 pb-24 pt-8 sm:px-6">{me ? <Form me={asForm(me)} /> : <FormSkeleton />}</main>
+      <main className="mx-auto max-w-2xl px-4 pb-24 pt-8 sm:px-6">
+        {me ? (
+          <>
+            <Form me={asForm(me)} />
+            <Account username={me.username} />
+          </>
+        ) : (
+          <FormSkeleton />
+        )}
+      </main>
     </div>
   );
 }
@@ -99,7 +110,7 @@ function Form({ me }: { me: Me }) {
       <section className="grid gap-5">
         <h2 className="text-sm font-medium text-ink/60">You</h2>
         {field("name", "Name", { autoComplete: "name" })}
-        {field("username", "Username", { autoComplete: "username", hint: `Your public page will be at /u/${v.username || "you"}. Changing it breaks old links to it.` })}
+        {field("username", "Username", { autoComplete: "username", hint: "Lowercase letters, numbers, - or _." })}
         {field("profession", "What you do", { autoComplete: "organization-title", hint: "Like Backend Developer or CS student" })}
       </section>
       <section className="grid gap-5">
@@ -127,5 +138,76 @@ function Form({ me }: { me: Me }) {
         </p>
       </div>
     </form>
+  );
+}
+
+// Your data and the account itself: a copy of everything (the right the privacy page promises), and closing the
+// account (DELETE /me: disabled, signed out everywhere; erasing the data is still a request by email).
+function Account({ username }: { username: string }) {
+  const [busy, setBusy] = useState<"" | "data" | "delete">("");
+  const [failed, setFailed] = useState("");
+  const download = async () => {
+    setBusy("data");
+    setFailed("");
+    try {
+      const [me, experiences, jobs, items] = await Promise.all([api("/me"), api<Experience[]>("/experiences"), api<JobPosting[]>("/job-postings"), api<ResumeItem[]>("/resumes")]);
+      const resumes = await Promise.all(items.map((r) => api<Resume>(`/resumes/${r.public_id}`)));
+      const full = await Promise.all(jobs.map((j) => api<JobPosting>(`/job-postings/${j.public_id}`)));
+      const blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), me, experiences, jobs: full, resumes }, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `rayume-${username}.json`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    } catch (e) {
+      setFailed(say(e));
+    } finally {
+      setBusy("");
+    }
+  };
+  const remove = async () => {
+    if (prompt(`This closes your account and signs you out everywhere. Type your username (${username}) to confirm.`) !== username) return;
+    setBusy("delete");
+    try {
+      await api("/me", { method: "DELETE" });
+      await logout();
+      window.location.replace("/");
+    } catch (e) {
+      setFailed(say(e));
+      setBusy("");
+    }
+  };
+  const row = "flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-3.5 ring-1 ring-ink/10";
+  return (
+    <section aria-labelledby="account-h" className="mt-14 grid gap-3">
+      <h2 id="account-h" className="text-sm font-medium text-ink/60">
+        Your data and account
+      </h2>
+      <div className={row}>
+        <div className="min-w-0">
+          <p className="text-[15px] font-medium">Download your data</p>
+          <p className="text-[13px] text-ink/60">Your profile, experience, jobs and every resume, as one JSON file.</p>
+        </div>
+        <button type="button" onClick={download} disabled={!!busy} className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium text-ink/80 ring-1 ring-ink/15 transition hover:bg-ink/5 active:scale-[0.97] disabled:opacity-60 pointer-coarse:min-h-11">
+          <DownloadSimple aria-hidden className="size-4" />
+          {busy === "data" ? "Preparing…" : "Download"}
+        </button>
+      </div>
+      <div className={row}>
+        <div className="min-w-0">
+          <p className="text-[15px] font-medium">Delete account</p>
+          <p className="text-[13px] text-ink/60">You can&apos;t sign in to it again. To have your data erased too, write to us (Help and legal).</p>
+        </div>
+        <button type="button" onClick={remove} disabled={!!busy} className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium text-error-text ring-1 ring-error/30 transition hover:bg-error/10 active:scale-[0.97] disabled:opacity-60 pointer-coarse:min-h-11">
+          <Trash aria-hidden className="size-4" />
+          {busy === "delete" ? "Closing…" : "Delete account"}
+        </button>
+      </div>
+      {failed && (
+        <p role="alert" className="text-sm text-error-text">
+          {failed}
+        </p>
+      )}
+    </section>
   );
 }

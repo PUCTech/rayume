@@ -7,7 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { GeistSerifRegular } from "geist/font/serif/regular";
 import { Dialog } from "@base-ui/react/dialog";
 import { Menu } from "@base-ui/react/menu";
-import { BriefcaseBusiness, Cable, ChevronsUpDown, FileText, Layers, LifeBuoy, LogOut, Menu as MenuIcon, UserRound, X } from "lucide-react";
+import { Briefcase, CaretUpDown, DotsThree, FileText, Lifebuoy, MagnifyingGlass, MenuIcon, Plugs, SignOut, Stack, User, X } from "@/components/icons";
 import { Mark } from "../logo";
 import type { Posting } from "../app/data";
 import { useMe } from "./store";
@@ -48,22 +48,30 @@ export function More({ label, open, onClick }: { label: string; open: boolean; o
       onClick={onClick}
       className="-mr-1 grid size-8 place-items-center rounded-full text-ink/50 transition hover:bg-ink/5 hover:text-ink pointer-coarse:size-11"
     >
-      <svg aria-hidden viewBox="0 0 20 20" className="size-4" fill="currentColor">
-        <circle cx="4.5" cy="10" r="1.5" />
-        <circle cx="10" cy="10" r="1.5" />
-        <circle cx="15.5" cy="10" r="1.5" />
-      </svg>
+      <DotsThree aria-hidden weight="bold" className="size-4" />
     </button>
   );
 }
 
-// a company's logo, or its initial on a tile when there is none (a job saved by hand)
+// The monogram tiles, picked by the company's name so a company keeps its colour everywhere: tints of the
+// accent family and of ink, each with a letter that passes AA on it (docs/design/README.md#logo-tiles).
+const tiles = [
+  "bg-[color-mix(in_oklab,var(--color-accent)_16%,var(--color-surface))] text-accent-text",
+  "bg-[color-mix(in_oklab,var(--color-accent)_30%,var(--color-surface))] text-accent-text",
+  "bg-accent-deep text-white",
+  "bg-ink text-on-ink",
+  "bg-[color-mix(in_oklab,var(--color-ink)_12%,var(--color-surface))] text-ink",
+  "bg-[color-mix(in_oklab,var(--color-accent)_55%,var(--color-ink))] text-white",
+];
+const tileOf = (name: string) => tiles[[...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % tiles.length];
+
+// a company's logo, or its initial on a coloured tile when there is none (a job saved by hand)
 export function Logo({ p, className }: { p: Pick<Posting, "company" | "logo">; className: string }) {
   return p.logo ? (
     <Image src={`/logos/${p.logo}.svg`} alt="" width={24} height={24} unoptimized className={`${className} shrink-0 rounded-md`} />
   ) : (
-    <span aria-hidden className={`${className} grid shrink-0 place-items-center rounded-md bg-ink/10 text-[11px] font-medium text-ink/70`}>
-      {p.company[0]}
+    <span aria-hidden className={`${className} grid shrink-0 place-items-center rounded-md text-[0.8em] font-semibold ${tileOf(p.company)}`}>
+      <span className="text-[11px] leading-none">{p.company.trim()[0]?.toUpperCase()}</span>
     </span>
   );
 }
@@ -100,17 +108,18 @@ export function useTailor() {
 
 const sections = [
   { href: "/resumes", name: "Resumes", Icon: FileText },
-  { href: "/jobs", name: "Jobs", Icon: BriefcaseBusiness },
+  { href: "/jobs", name: "Jobs", Icon: Briefcase },
 ] as const;
 // what every resume is built from
 const profile = [
-  { href: "/settings/experience", name: "Experience", Icon: Layers },
-  { href: "/settings/profile", name: "Personal information", Icon: UserRound },
-  { href: "/settings/apps", name: "Connected apps", Icon: Cable },
+  { href: "/settings/experience", name: "Experience", Icon: Stack },
+  { href: "/settings/profile", name: "Personal information", Icon: User },
+  { href: "/settings/apps", name: "Connected apps", Icon: Plugs },
 ] as const;
 const menuItem = "flex cursor-default items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-ink/80 outline-none select-none data-highlighted:bg-ink/5 data-highlighted:text-ink pointer-coarse:py-3";
+// the current page is the accent pill (its icon filled); the rest ease to a light wash on hover
 const navItem = (on: boolean) =>
-  `flex h-10 items-center gap-2.5 rounded-full px-3.5 text-sm transition pointer-coarse:h-11 ${on ? "bg-ink font-medium text-on-ink" : "text-ink/65 hover:bg-ink/5 hover:text-ink"}`;
+  `flex h-10 items-center gap-2.5 rounded-full px-3.5 text-sm transition duration-200 ease-out pointer-coarse:h-11 ${on ? "bg-accent-deep font-medium text-white shadow-[0_8px_20px_-10px_color-mix(in_srgb,var(--color-accent)_80%,transparent)]" : "text-ink/65 hover:bg-ink/5 hover:text-ink active:scale-[0.98]"}`;
 
 // Your account, at the foot of the sidebar: your photo (or initials), name and email, opening help and the
 // legal pages, and signing out. The account is GET /me's (signed out, lib/api.ts sends the page to sign-in).
@@ -128,17 +137,17 @@ function Account() {
           <span className="block truncate text-sm font-medium">{me.name}</span>
           <span className="block truncate text-xs text-ink/55">{me.email}</span>
         </span>
-        <ChevronsUpDown aria-hidden className="size-4 shrink-0 text-ink/45" />
+        <CaretUpDown aria-hidden className="size-4 shrink-0 text-ink/45" />
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner side="top" align="start" sideOffset={8} className="z-60 outline-none">
           <Menu.Popup className="w-56 origin-(--transform-origin) rounded-2xl bg-surface p-1.5 shadow-[0_16px_40px_-14px_rgb(22_27_34/0.4)] ring-1 ring-ink/10 outline-none transition-[scale,opacity] duration-150 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none">
             <Menu.Item render={<Link href="/legal" />} className={menuItem}>
-              <LifeBuoy aria-hidden className="size-4 text-ink/50" />
+              <Lifebuoy aria-hidden className="size-4 text-ink/50" />
               Help and legal
             </Menu.Item>
             <Menu.Item onClick={() => logout().then(() => router.push("/login"))} className={menuItem}>
-              <LogOut aria-hidden className="size-4 text-ink/50" />
+              <SignOut aria-hidden className="size-4 text-ink/50" />
               Sign out
             </Menu.Item>
           </Menu.Popup>
@@ -155,7 +164,7 @@ function Sidebar({ current, onNavigate }: { current: string; onNavigate?: () => 
     list.map(({ href, name, Icon }) => (
       <li key={href}>
         <Link href={href} onClick={onNavigate} aria-current={href === current ? "page" : undefined} className={navItem(href === current)}>
-          <Icon aria-hidden className="size-4 shrink-0" />
+          <Icon aria-hidden weight={href === current ? "fill" : "regular"} className="size-[18px] shrink-0" />
           {name}
         </Link>
       </li>
@@ -236,10 +245,7 @@ export function PageHeader({ title, label, query, onQuery, className = "max-w-7x
       <h1 className={`${serif} mr-auto text-[2rem] leading-none tracking-[-0.02em]`}>{title}</h1>
       {onQuery && (
         <div role="search" className="flex w-full items-center gap-2.5 rounded-full bg-surface px-4 ring-1 ring-ink/10 focus-within:ring-2 focus-within:ring-accent-text max-sm:order-last sm:w-72">
-          <svg aria-hidden viewBox="0 0 20 20" className="size-4 shrink-0 text-ink/45" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-            <circle cx="8.5" cy="8.5" r="5.5" />
-            <path d="m13 13 4 4" />
-          </svg>
+          <MagnifyingGlass aria-hidden className="size-4 shrink-0 text-ink/45" />
           <label htmlFor="page-search" className="sr-only">{label}</label>
           <input
             id="page-search"

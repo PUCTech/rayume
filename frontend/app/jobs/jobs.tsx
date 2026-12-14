@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Dialog } from "@base-ui/react/dialog";
-import { X } from "lucide-react";
+import { CheckCircle, Plus, Rows, Sparkle, SquaresFour, X } from "@/components/icons";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -26,6 +26,14 @@ const fromToday = (n = 0) => {
 // the hunt's three stages, left to right: a job moves along as you tailor a resume to it and then send it
 const lanes = { todo: "To tailor", ready: "Ready to send", applied: "Applied" } as const;
 type Lane = keyof typeof lanes;
+// each stage's pill: words always, the colour only backs them up (ink to start, accent while ready, success once sent)
+const stage: Record<Lane, string> = {
+  todo: "bg-ink/[0.07] text-ink/75",
+  ready: "bg-accent/[0.12] text-accent-text",
+  applied: "bg-success/15 text-success-text",
+};
+const layouts = { board: "Board", list: "List" } as const;
+type Layout = keyof typeof layouts;
 const empty: Record<Lane, string> = {
   todo: "Saved jobs without a resume wait here.",
   ready: "Jobs with a tailored resume wait here to be sent.",
@@ -66,6 +74,21 @@ export function Jobs() {
   const [dialog, setDialog] = useState<{ open: boolean; job?: Posting; n: number }>({ open: false, n: 0 });
   const back = useRef<HTMLElement | null>(null);
   const [undo, setUndo] = useState<Posting | null>(null);
+  // board or list, remembered on this device only (a convenience: storage may be off)
+  // read at once: this list only renders in the browser (it reads the URL, so the server leaves it to the client)
+  const [layout, setLayoutState] = useState<Layout>(() => {
+    try {
+      return localStorage.getItem("rayume:jobs-layout") === "list" ? "list" : "board";
+    } catch {
+      return "board";
+    }
+  });
+  const setLayout = (v: Layout) => {
+    setLayoutState(v);
+    try {
+      localStorage.setItem("rayume:jobs-layout", v);
+    } catch {}
+  };
 
   // the undo line goes after a few seconds
   useEffect(() => {
@@ -155,9 +178,7 @@ export function Jobs() {
   };
   const saveButton = (label: string) => (
     <button type="button" onClick={(e) => open(undefined, e.currentTarget)} className={`${primary} shrink-0 pointer-coarse:py-3`}>
-      <svg aria-hidden viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-        <path d="M10 4.5v11M4.5 10h11" />
-      </svg>
+      <Plus aria-hidden weight="bold" className="size-4" />
       <span className={label === "bar" ? "max-sm:sr-only" : ""}>Save a job</span>
     </button>
   );
@@ -180,7 +201,7 @@ export function Jobs() {
         }}
         onDragEnd={() => (setDrag(null), setOver(null))}
         // a card with its menu or popover open sits over the cards below it
-        className={`relative min-w-0 cursor-grab rounded-[22px] bg-surface p-4 ring-1 ring-ink/10 transition duration-300 hover:shadow-[0_2px_4px_rgb(22_27_34/0.08),0_24px_48px_-20px_rgb(22_27_34/0.4)] active:cursor-grabbing ${drag?.j.id === j.id ? "opacity-40" : ""} ${menu?.split(":").pop() === j.id ? "z-20" : ""}`}
+        className={`relative min-w-0 cursor-grab rounded-[22px] bg-surface p-4 ring-1 ring-ink/10 transition duration-300 ease-out hover:-translate-y-0.5 hover:shadow-[0_2px_4px_rgb(22_27_34/0.08),0_24px_48px_-20px_rgb(22_27_34/0.4)] active:cursor-grabbing motion-reduce:transition-none motion-reduce:hover:translate-y-0 starting:translate-y-1 starting:opacity-0 ${drag?.j.id === j.id ? "opacity-40" : ""} ${menu?.split(":").pop() === j.id ? "z-20" : ""}`}
       >
         <div className="flex min-w-0 items-start gap-3">
           <Logo p={j} className="size-9" />
@@ -285,7 +306,8 @@ export function Jobs() {
       <div className="mx-auto max-w-7xl px-4 pb-24 pt-8 sm:px-6">
         {jobs.length > 0 && (
           <div className="flex flex-col gap-8 border-b border-ink/10 pb-6 lg:flex-row lg:items-center lg:gap-16">
-            <Activity jobs={jobs} list={list} />
+            {/* the three months only once there's something in them: an empty grid and a 0 only take room */}
+            {jobs.some((j) => j.applied) && <Activity jobs={jobs} list={list} />}
             <UpNext jobs={jobs} list={list} laneOf={laneOf} onView={view} onSend={send} onTailor={tailor} />
           </div>
         )}
@@ -307,8 +329,61 @@ export function Jobs() {
           <p className="mt-8 text-sm text-ink/55">
             No jobs match <q>{query.trim()}</q>
           </p>
+        ) : layout === "list" ? (
+          <>
+            <LayoutToggle layout={layout} onChange={setLayout} />
+            <ul className="mt-4 divide-y divide-ink/10 overflow-hidden rounded-[22px] bg-surface ring-1 ring-ink/10">
+              {[...shown]
+                .sort((a, b) => (["todo", "ready", "applied"] as Lane[]).indexOf(laneOf(a)) - (["todo", "ready", "applied"] as Lane[]).indexOf(laneOf(b)) || b.saved.localeCompare(a.saved))
+                .map((j, i) => {
+                  const lane = laneOf(j);
+                  return (
+                    <li
+                      key={j.id}
+                      style={{ transitionDelay: `${Math.min(i, 10) * 30}ms` }}
+                      className="relative flex items-center gap-3 px-4 py-3 transition duration-300 ease-out hover:bg-ink/[0.025] motion-reduce:transition-none starting:opacity-0"
+                    >
+                      <Logo p={j} className="size-9" />
+                      <div className="min-w-0 flex-1">
+                        <button
+                          id={`job-${j.id}`}
+                          type="button"
+                          onClick={() => view(j)}
+                          className="block max-w-full truncate text-left text-[15px] font-medium after:absolute after:inset-0 after:content-['']"
+                        >
+                          {j.title}
+                        </button>
+                        <p className="truncate text-[13px] text-ink/60">
+                          {j.company}
+                          <span className="sm:hidden"> · {lanes[lane]}</span>
+                        </p>
+                      </div>
+                      <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[12px] max-sm:hidden ${stage[lane]}`}>{lanes[lane]}</span>
+                      <time dateTime={j.applied ?? j.saved} className="w-14 shrink-0 text-right text-[12px] text-ink/50 max-md:hidden">
+                        {day(j.applied ?? j.saved)}
+                      </time>
+                      <div className="relative z-10 shrink-0">
+                        {lane === "todo" ? (
+                          <button type="button" onClick={() => tailor(j)} aria-label={`Tailor a resume for ${j.company}`} className="grid size-9 place-items-center rounded-full text-accent-text transition hover:bg-accent/10 pointer-coarse:size-11">
+                            <Sparkle aria-hidden weight="fill" className="size-4" />
+                          </button>
+                        ) : lane === "ready" ? (
+                          <button type="button" onClick={() => send(j)} aria-label={`Mark ${j.company} as applied`} className="grid size-9 place-items-center rounded-full text-ink/70 transition hover:bg-ink/5 pointer-coarse:size-11">
+                            <CheckCircle aria-hidden className="size-5" />
+                          </button>
+                        ) : (
+                          <CheckCircle aria-label="Applied" weight="fill" className="m-2 size-5 text-success" />
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+            </ul>
+          </>
         ) : (
-          // empty lanes shrink to their note from lg, so the full ones take the width and their cards wrap
+          <>
+          <LayoutToggle layout={layout} onChange={setLayout} />
+          {/* empty lanes shrink to their note from lg, so the full ones take the width and their cards wrap */}
           <div className="mt-8 flex flex-col gap-10 lg:flex-row lg:items-start lg:gap-6">
             {(Object.keys(lanes) as Lane[]).map((lane) => {
               const here = shown.filter((j) => laneOf(j) === lane);
@@ -333,8 +408,8 @@ export function Jobs() {
                 >
                   {/* the lane's name on a rule; the accent dot marks where the next step is */}
                   <h2 id={`lane-${lane}`} className="flex items-center gap-2 border-b border-ink/15 pb-2.5 text-sm font-medium">
-                    {lane !== "applied" && here.length > 0 && <span aria-hidden className="size-1.5 rounded-full bg-accent" />}
-                    {lanes[lane]}
+                    <span className={`rounded-full px-2.5 py-0.5 text-[13px] ${stage[lane]}`}>{lanes[lane]}</span>
+                    <span className="text-[13px] font-normal tabular-nums text-ink/50">{here.length}</span>
                   </h2>
                   {here.length ? (
                     <ul className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] gap-3">
@@ -347,6 +422,7 @@ export function Jobs() {
               );
             })}
           </div>
+          </>
         )}
       </div>
 
@@ -650,7 +726,7 @@ function UpNext({ jobs, list, laneOf, onView, onSend, onTailor }: { jobs: Postin
     return n < 1 ? "today" : n === 1 ? "yesterday" : `${n} days ago`;
   };
   return (
-    <section aria-labelledby="up-next" className="min-w-0 lg:ml-auto lg:w-[26rem]">
+    <section aria-labelledby="up-next" className="min-w-0 lg:only:w-full lg:only:max-w-3xl lg:not-only:ml-auto lg:not-only:w-[26rem]">
       <h2 id="up-next" className="text-sm text-ink/60">
         Up next
       </h2>
@@ -686,5 +762,28 @@ function UpNext({ jobs, list, laneOf, onView, onSend, onTailor }: { jobs: Postin
         <p className="mt-2 text-[14px] text-ink/65">Nothing waiting. Save the next job you want and it shows up here.</p>
       )}
     </section>
+  );
+}
+
+// Board (lanes you can drag between) or List (one dense row per job, by stage), like a tracker's views
+function LayoutToggle({ layout, onChange }: { layout: Layout; onChange: (l: Layout) => void }) {
+  return (
+    <div role="group" aria-label="View" className="mt-8 flex w-fit rounded-full bg-ink/5 p-1">
+      {(Object.keys(layouts) as Layout[]).map((k) => {
+        const Icon = k === "board" ? SquaresFour : Rows;
+        return (
+          <button
+            key={k}
+            type="button"
+            aria-pressed={layout === k}
+            onClick={() => onChange(k)}
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm transition duration-200 pointer-coarse:py-2.5 ${layout === k ? "bg-surface font-medium text-ink shadow-sm" : "text-ink/60 hover:text-ink"}`}
+          >
+            <Icon aria-hidden weight={layout === k ? "fill" : "regular"} className="size-4" />
+            {layouts[k]}
+          </button>
+        );
+      })}
+    </div>
   );
 }

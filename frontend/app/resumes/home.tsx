@@ -1,19 +1,25 @@
 "use client";
 
 import { useEffect, useState, type CSSProperties } from "react";
-import Image from "next/image";
 import Link from "next/link";
-import { sheetSizes } from "../precache";
 import { templates } from "../templates/data";
+import { ArrowRight, PaperPlaneTilt, Plus, PushPin, Sparkle } from "@/components/icons";
+import type { Posting } from "../app/data";
+import { ResumeSheet } from "./sheet";
 import { renderPdf, say } from "@/lib/api";
 import { deleteResume, prefetchResume, useExperiences, useJobs, useResumes, useResumesError } from "./store";
 import { master, type Saved } from "./data";
-import { Logo, More, PageHeader, date, day, item, menuPanel, primary, tabButton, tabTrack, useMenu, useTailor } from "./shared";
+import { Logo, More, PageHeader, day, item, localDay, menuPanel, primary, tabButton, tabTrack, useMenu, useTailor } from "./shared";
 import { CardsSkeleton } from "../skeletons";
 
 const templateName = (slug: string) => templates.find((t) => t.file === slug)?.name ?? slug;
 const tabs = { all: "All", tailored: "Tailored", general: "General" } as const;
 const sorts = { edited: "Last edited", name: "Name" } as const;
+// "today", "yesterday", "4 days ago"
+const ago = (iso: string) => {
+  const days = Math.round((Date.parse(localDay(new Date().toISOString())) - Date.parse(localDay(iso))) / 86_400_000);
+  return days <= 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`;
+};
 
 // The signed-in home, in the app shell's sidebar (no marketing nav): the saved jobs that have no resume yet, then every resume
 // as a small card, the Master Resume first: it holds everything you've done, and every new resume starts from
@@ -22,7 +28,7 @@ const sorts = { edited: "Last edited", name: "Name" } as const;
 // job (/jobs?job=). With only the master, a card beside it points at the next step: your experience while there
 // is none (tailoring needs it), else saving a job to tailor to (unless saved jobs already wait above).
 // New resume is written from the master, as it is or tailored to a saved job, and opens it (shared.tsx's useTailor).
-// shortcut: a card shows its template's sample picture, not the resume's own page (no preview renders yet).
+// A card shows the resume's own content as a small page (sheet.tsx), not its typeset template.
 export function Home() {
   const list = useResumes() ?? [];
   const loading = !useResumes();
@@ -57,6 +63,11 @@ export function Home() {
     .sort((a, b) => Number(b.id === master.id) - Number(a.id === master.id) || (sort === "name" ? a.title.localeCompare(b.title) : b.updated.localeCompare(a.updated)));
   // saved jobs nothing has been tailored to yet
   const waiting = postings.filter((p) => !list.some((r) => r.job === p.id));
+  // Today: what each job needs next, oldest first. A tailored resume not sent yet comes before one still to write.
+  const today: { p: Posting; step: "send" | "tailor" }[] = [
+    ...postings.filter((p) => !p.applied && list.some((r) => r.job === p.id)).map((p) => ({ p, step: "send" as const })),
+    ...waiting.filter((p) => !p.applied).map((p) => ({ p, step: "tailor" as const })),
+  ].sort((a, b) => Number(a.step === "tailor") - Number(b.step === "tailor") || a.p.saved.localeCompare(b.p.saved));
   // the next step, while the master is all there is: experience first (tailoring needs it), then a job
   const next = loading || q || list.length > 1 ? null : experiences?.length === 0 ? "experience" : experiences && !waiting.length ? "job" : null;
 
@@ -87,9 +98,7 @@ export function Home() {
       <PageHeader title="Resumes" label="Search resumes" query={query} onQuery={setQuery}>
         <div data-menu className="relative shrink-0">
           <button type="button" aria-expanded={menu === "new"} onClick={() => setMenu(menu === "new" ? null : "new")} className={primary}>
-            <svg aria-hidden viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-              <path d="M10 4.5v11M4.5 10h11" />
-            </svg>
+            <Plus aria-hidden weight="bold" className="size-4" />
             <span className="max-sm:sr-only">New resume</span>
           </button>
           {menu === "new" && (
@@ -113,54 +122,54 @@ export function Home() {
       </PageHeader>
 
       <div className="mx-auto max-w-7xl px-4 pb-24 pt-8 sm:px-6">
-        {waiting.length > 0 && !q && (
-          <section aria-labelledby="jobs-h" className="mb-12">
+        {today.length > 0 && !q && (
+          <section aria-labelledby="today-h" className="mb-12">
             <div className="flex items-baseline justify-between gap-4">
-              <h2 id="jobs-h" className="text-sm font-medium text-ink/60">
-                {waiting.length === 1 ? "1 saved job" : `${waiting.length} saved jobs`} without a resume
+              <h2 id="today-h" className="text-sm font-medium text-ink/60">
+                Today
               </h2>
-              <Link href="/jobs" className="shrink-0 text-sm text-ink/60 transition hover:text-ink">
-                See all jobs
+              <Link href="/jobs" className="group inline-flex shrink-0 items-center gap-1 text-sm text-ink/60 transition hover:text-ink">
+                All jobs
+                <ArrowRight aria-hidden className="size-3.5 transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none" />
               </Link>
             </div>
-            {/* the newest three; the rest are a click away on /jobs */}
-            <ul className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {[...waiting]
-                .sort((a, b) => b.saved.localeCompare(a.saved))
-                .slice(0, 3)
-                .map((p, i) => (
-                  <li key={p.id} className={`flex flex-col rounded-[24px] bg-surface p-4 ring-1 ring-ink/10 ${i === 2 ? "sm:max-lg:hidden" : ""}`}>
-                    <div className="flex min-w-0 items-center gap-3">
-                      <Logo p={p} className="size-9" />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-[15px] font-medium" title={p.title}>
-                          {p.title}
-                        </p>
-                        <p className="truncate text-[13px] text-ink/60">
-                          {p.company} · saved <time dateTime={p.saved}>{date.format(new Date(p.saved))}</time>
-                        </p>
-                      </div>
-                    </div>
-                    {p.keywords.length > 0 && (
-                      <ul aria-label="Asks for" className="mt-3 flex flex-wrap gap-1.5">
-                        {p.keywords.slice(0, 4).map((k) => (
-                          <li key={k} className="rounded-full bg-mist px-2.5 py-0.5 text-[12px] text-ink/75">
-                            {k}
-                          </li>
-                        ))}
-                        {p.keywords.length > 4 && <li className="px-1 py-0.5 text-[12px] text-ink/50">+{p.keywords.length - 4}</li>}
-                      </ul>
-                    )}
-                    <div className="mt-auto flex items-center justify-between gap-3 pt-4">
-                      <Link href={`/jobs?job=${p.id}`} className="-mx-1 rounded-full px-1 py-1 text-[13px] text-ink/60 transition hover:text-ink pointer-coarse:py-3">
-                        Read the job
-                      </Link>
-                      <button type="button" onClick={() => create(p)} className={`${primary} pointer-coarse:py-3`}>
-                        Tailor a resume
-                      </button>
-                    </div>
-                  </li>
-                ))}
+            {/* the four that have waited longest; the rest are on /jobs */}
+            <ul className="mt-3 grid grid-cols-1 gap-2 lg:grid-cols-2">
+              {today.slice(0, 4).map(({ p, step }, i) => (
+                <li
+                  key={p.id}
+                  style={{ transitionDelay: `${i * 50}ms` }}
+                  className={`flex items-center gap-3 rounded-2xl bg-surface p-3 pr-3.5 ring-1 ring-ink/10 transition duration-300 ease-out hover:ring-ink/20 motion-reduce:transition-none starting:translate-y-1 starting:opacity-0 ${i >= 2 ? "max-sm:hidden" : ""}`}
+                >
+                  <Logo p={p} className="size-10" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[15px] font-medium">
+                      {step === "send" ? `Send your ${p.company} resume` : `Tailor a resume for ${p.company}`}
+                    </p>
+                    <p className="truncate text-[13px] text-ink/55">
+                      <Link href={`/jobs?job=${p.id}`} className="transition hover:text-ink">
+                        {p.title}
+                      </Link>{" "}
+                      · saved {ago(p.saved)}
+                    </p>
+                  </div>
+                  {step === "tailor" ? (
+                    <button type="button" onClick={() => create(p)} aria-label={`Tailor a resume for ${p.company}`} className={`${primary} shrink-0 max-sm:size-11 max-sm:justify-center max-sm:px-0`}>
+                      <Sparkle aria-hidden weight="fill" className="size-4" />
+                      <span className="max-sm:hidden">Tailor</span>
+                    </button>
+                  ) : (
+                    <Link
+                      href={`/jobs?job=${p.id}`}
+                      aria-label={`Mark your ${p.company} resume as sent`}
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium text-accent-text ring-1 ring-accent/30 transition hover:bg-accent/5 active:scale-[0.97] max-sm:size-11 max-sm:justify-center max-sm:px-0"
+                    >
+                      <PaperPlaneTilt aria-hidden className="size-4" />
+                      <span className="max-sm:hidden">Mark as sent</span>
+                    </Link>
+                  )}
+                </li>
+              ))}
             </ul>
           </section>
         )}
@@ -200,27 +209,25 @@ export function Home() {
           )
         ) : shown.length ? (
           <ul className="mt-8 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4 xl:grid-cols-5">
-            {shown.map((r) => {
+            {shown.map((r, i) => {
               const p = r.job ? postings.find((x) => x.id === r.job) : undefined;
               return (
-              <li key={r.id} className="group relative">
+              <li key={r.id} style={{ transitionDelay: `${Math.min(i, 8) * 40}ms` }} className="group relative transition duration-500 ease-out motion-reduce:transition-none starting:translate-y-2 starting:opacity-0">
                 <Link href={`/resumes/${r.id}`} onPointerEnter={() => prefetchResume(r.id)} onFocus={() => prefetchResume(r.id)} className="block rounded-xl" aria-label={`Open ${r.title}`}>
                   <div
                     data-resume-card={r.id}
                     style={{ viewTransitionName: `resume-${r.id}`, viewTransitionClass: "resume" } as CSSProperties}
                     className={`relative aspect-[8.5/11] overflow-hidden rounded-xl bg-white transition duration-500 group-hover:-translate-y-1 group-hover:shadow-[0_2px_4px_rgb(22_27_34/0.08),0_24px_48px_-20px_rgb(22_27_34/0.4)] motion-reduce:group-hover:translate-y-0 ${fresh === r.id ? "shadow-[0_18px_40px_-16px_color-mix(in_srgb,var(--color-accent)_60%,transparent)] ring-2 ring-accent-deep" : "shadow-[0_1px_2px_rgb(22_27_34/0.08),0_12px_32px_-16px_rgb(22_27_34/0.3)] ring-1 ring-ink/10"}`}
                   >
-                    <Image src={`/resumes/${r.template}.png`} alt="" fill draggable={false} sizes={sheetSizes.card} className="object-cover" />
+                    <ResumeSheet r={r} />
                     {r.id === master.id && (
-                      <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-ink px-2 py-0.5 text-[11px] font-medium text-on-ink">
-                        <svg aria-hidden viewBox="0 0 16 16" className="size-3" fill="currentColor">
-                          <path d="M10.5 1.5 14.5 5.5 12 6.5 9.5 9l.5 3.5-1 1-3-3L2.5 14 2 13.5l3.5-3.5-3-3 1-1L7 6.5 9.5 4z" />
-                        </svg>
+                      <span className="absolute bottom-2 left-2 z-10 inline-flex items-center gap-1 rounded-full bg-ink px-2 py-0.5 text-[11px] font-medium text-on-ink">
+                        <PushPin aria-hidden weight="fill" className="size-3" />
                         Master
                       </span>
                     )}
                     {fresh === r.id && (
-                      <span className="absolute right-2 top-2 rounded-full bg-accent-deep px-2 py-0.5 text-[11px] font-medium text-white transition duration-300 motion-reduce:transition-none starting:scale-50 starting:opacity-0">
+                      <span className="absolute right-2 top-2 z-10 rounded-full bg-accent-deep px-2 py-0.5 text-[11px] font-medium text-white transition duration-300 motion-reduce:transition-none starting:scale-50 starting:opacity-0">
                         New
                       </span>
                     )}

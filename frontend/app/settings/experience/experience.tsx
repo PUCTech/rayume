@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Accordion } from "@base-ui/react/accordion";
-import { AlertCircle, ArrowDown, ArrowUp, Check, ChevronDown, LoaderCircle, Plus, Sparkles, Trash2, X } from "lucide-react";
+import { WarningCircle as AlertCircle, ArrowDown, ArrowUp, Check, CaretDown as ChevronDown, CircleNotch as LoaderCircle, Plus, Sparkle as Sparkles, Trash as Trash2, X } from "@/components/icons";
 import { ApiError, currentUser } from "@/lib/auth";
 import { caps, createExperience, deleteExperience, kinds, listExperiences, refineExperience, reorderExperiences, updateExperience, type Experience as Entry, type ExperienceData, type Kind } from "@/lib/experiences";
 import { addRow, Dates, input, Labeled, quiet, Text } from "../../resumes/content";

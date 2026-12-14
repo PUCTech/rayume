@@ -28,6 +28,9 @@ export const stack = (frontend: string): Server[] => [
         JWT_SECRET: "e2e-only-not-a-secret-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
         FILE_URL_SECRET: "e2e-only-not-a-secret-yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
         CORS_ORIGINS: JSON.stringify([site]),
+        // the CLI's logger wraps lines at the terminal's width (80 when there's none): never, so the reset link
+        // stays on the one line resetLink() reads
+        COLUMNS: "1000",
         FRONTEND_URL: site,
         API_PUBLIC_URL: api,
         // every test signs up from the same IP
