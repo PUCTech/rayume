@@ -206,7 +206,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
           SHA: ${{ github.sha }}
-          SERVICE: srv-dc85mceq1p3s73cms8cg  # rayume-api
+          SERVICE: srv-dcfm4vs0916s73bhshng  # rayume (Oregon, next to the Supabase database)
           URL: https://api.rayume.com
         run: |
           [ -n "$RENDER_API_KEY" ] || { echo "::error::RENDER_API_KEY is not set"; exit 1; }
