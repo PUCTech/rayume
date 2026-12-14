@@ -1,6 +1,6 @@
 # Product review: the signed-in app, an MCP server, icons and the look
 
-> Status: **proposal, waiting for approval** (2026-12-14). Built so far on this branch: step 1 of the MCP server (part 2). Everything else waits for your yes. Each part ends with what it needs from you.
+> Status: **proposal, waiting for approval** (2026-12-14). Built so far on this branch: the MCP server, both steps (part 2). Everything else waits for your yes. Each part ends with what it needs from you.
 > Branch: `feat/product-review`. Screens were walked on the local stack as the seeded demo user, desktop (1440 px) and phone (390 px).
 
 Four parts:
@@ -68,7 +68,7 @@ Things a typical product has that we should **not** add (out of scope in `PROJEC
 
 ## 2. An MCP server, so any AI can use Rayume
 
-**Step 1 is built on this branch:** API tokens, the `/mcp` server with the 14 tools below (13 planned plus `get_job`), and Settings → Connected apps. Docs: [`mcp.md`](../backend/endpoints/mcp.md). OAuth (step 2) is not built.
+**Both steps are built on this branch:** API tokens, the `/mcp` server with the 14 tools below (13 planned plus `get_job`), Settings → Connected apps, and Connect Rayume (OAuth with self-registration, the consent page at `/connect`). Docs: [`mcp.md`](../backend/endpoints/mcp.md). The client-document fetch below was **not** built: apps register themselves, so the API never fetches a client's URL.
 
 ### What it lets someone do
 
@@ -125,7 +125,7 @@ New tables for step 2: `oauth_clients`, `oauth_codes` (hashed, 60 s, single use)
 
 `docs/backend/endpoints/mcp.md` (new), the OAuth routes in `auth.md`, the new tables in `docs/database/README.md`, an MCP section in `docs/security/README.md`, the client setup in a short guide, pytest for every tool (ownership, 404 on others' data, scopes) and a test with the MCP Inspector. Postman can't speak MCP, so the OAuth routes get Postman requests and the tools get pytest.
 
-**Needs from you:** keep step 1 as built (or change the tools); whether to build step 2; and whether the hardened client-document fetch is acceptable or we stay with pre-registered clients plus dynamic registration.
+**Needs from you:** keep both steps as built (or change the tools), and whether we ever want client-document fetching (I'd say no).
 
 ---
 
@@ -244,12 +244,12 @@ Points 3 and 4 touch the accepted design system (`docs/design/README.md`): monog
 3. Icons (part 3), page by page.
 4. ~~MCP step 1 (API tokens and the tools) with the Connected apps page.~~ Built on this branch.
 5. The new look (part 4): `/resumes` first, then `/jobs`, then settings.
-6. MCP step 2 (OAuth), after a security review of the client-document fetch.
+6. ~~MCP step 2 (OAuth).~~ Built on this branch, without client-document fetching.
 
 ## 6. What needs your approval
 
 - [ ] Part 1: which rows, and the `/u/` page: build it or drop the promise
-- [ ] Part 2: step 1 as built; build step 2 or not; the client-document fetch
+- [ ] Part 2: both steps as built; client-document fetching stays off
 - [ ] Part 3: Phosphor, Central or Hugeicons
 - [ ] Part 4: the direction, and colour outside the tokens for logos and status
 - [ ] The order in part 5

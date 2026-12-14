@@ -151,6 +151,10 @@ function Setup() {
       <p className="text-sm text-ink/70">
         Server address: <code className="rounded bg-mist px-1.5 py-0.5 font-mono text-[13px]">{server}</code>
       </p>
+      <div className="grid gap-1">
+        <p className="text-sm font-medium">Claude, ChatGPT and apps that connect by address</p>
+        <p className="text-sm text-ink/70">Add the server address as a connector. The app sends you here to allow it, and it shows up in your tokens above, no token to copy.</p>
+      </div>
       <div className="grid gap-2">
         <p className="text-sm font-medium">Claude Code</p>
         <pre className="overflow-x-auto rounded-2xl bg-ink p-4 font-mono text-[13px] text-on-ink">{claude}</pre>

@@ -215,7 +215,7 @@ The reset is the one place where a stranger can send a secret to an address they
 - **Untrusted text both ways.** A job description saved through `save_job` is as untrusted as one from the extension; the server's instructions and `get_job` tell the calling model that a description is data. Tool results never carry another user's data.
 - **No deletes.** Destructive actions stay on the site; tools carry `readOnlyHint`/`destructiveHint` so clients ask before writing.
 - **DNS rebinding.** The `Host` must be the API's own (or localhost); browser `Origin`s must be in `CORS_ORIGINS`.
-- **Not built yet (step 2):** OAuth for apps that connect by URL. Its client metadata documents would make the API fetch a URL a client gives, which collides with "no fetching of user URLs"; it needs a hardened fetcher and a review first ([proposal](../proposals/product-review.md#signing-in-two-steps)).
+- **Connect Rayume (OAuth, [`mcp.md`](../backend/endpoints/mcp.md#connect-rayume-oauth)).** Public clients with PKCE S256 only; codes hashed, 60 s, single use (a second use revokes the token it gave); an unknown app or unregistered redirect is answered on the API, never redirected; redirects are https, loopback http or an app's own scheme, never `javascript:`/`data:`/`file:` or with a fragment; registration and the token endpoint are rate-limited per IP. The consent page shows the host it will send you back to, so an app can't hide behind a lookalike name. Client ID metadata documents are **not** offered: they'd make the API fetch a URL a client gives (SSRF), so apps register themselves instead.
 
 ## 5. Dependencies and scanning
 
