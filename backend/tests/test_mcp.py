@@ -1,6 +1,5 @@
 """API tokens (/me/tokens) and the MCP server at /mcp (docs/backend/endpoints/mcp.md). Needs Postgres."""
 
-import json
 from contextlib import nullcontext
 
 import pytest
@@ -9,8 +8,9 @@ from sqlalchemy import select
 
 from backend import mcp_server
 from backend.main import app
-from backend.models import ApiToken, Log
-from test_renders import auth, db, make_user, world  # noqa: F401 (fixtures)
+from backend.models import ApiToken, JobPosting, Log, Resume, Template
+from test_experiences import make_experience
+from test_renders import auth, db, make_resume, make_user, new_slug, world  # noqa: F401 (fixtures)
 
 HEADERS = {"Accept": "application/json, text/event-stream", "Content-Type": "application/json"}
 
@@ -41,9 +41,10 @@ def call(client, token, tool, **arguments):
 
 
 def data(result):
-    """A tool's answer: a list comes as structured content, an object as JSON text."""
+    """A tool's answer, from its structured content: a list is wrapped in {"result": [...]}, an object isn't."""
     assert result["isError"] is False, result
-    return result["structuredContent"]["result"] if "structuredContent" in result else json.loads(result["content"][0]["text"])
+    out = result["structuredContent"]
+    return out["result"] if list(out) == ["result"] else out
 
 
 # ---- tokens ---------------------------------------------------------------------------------------------------------
@@ -116,9 +117,14 @@ def test_lists_the_tools(client, db):
     assert set(tools) == {
         "get_profile", "update_profile", "list_experiences", "add_experience", "list_jobs", "get_job", "save_job",
         "mark_applied", "list_resumes", "get_resume", "create_resume", "change_resume", "get_resume_pdf", "list_templates",
+        "update_experience", "refine_experience", "reorder_experiences", "import_cv", "regenerate_resume", "rename_resume",
+        "duplicate_resume", "list_resume_versions", "get_resume_version", "restore_resume_version", "get_template",
     }
     assert tools["list_resumes"]["annotations"]["readOnlyHint"] is True
     assert tools["save_job"]["annotations"]["destructiveHint"] is False
+    assert tools["get_resume_pdf"]["annotations"]["readOnlyHint"] is False  # it may queue a render
+    assert all("outputSchema" in t for t in tools.values())
+    assert "applied_on" in tools["mark_applied"]["inputSchema"]["required"]  # the server can't know the user's day
 
 
 def test_tools_act_as_the_tokens_user_and_log_without_content(client, db, world):
@@ -135,15 +141,18 @@ def test_tools_act_as_the_tokens_user_and_log_without_content(client, db, world)
 def test_someone_elses_resume_is_not_found(client, db, world):
     token = new_token(client, world.bob)["token"]
     result = call(client, token, "get_resume", resume_id=world.resume.public_id)
-    assert result["isError"] is True and "resume_not_found" in result["content"][0]["text"]
+    assert result["isError"] is True and result["content"][0]["text"].endswith("resume_not_found: call list_resumes for ids")
     assert data(call(client, token, "list_resumes")) == []
 
 
 def test_update_profile_changes_only_what_is_given(client, db):
     user = make_user(db)
     token = new_token(client, user)["token"]
-    out = data(call(client, token, "update_profile", profession="Backend developer"))
+    out = data(call(client, token, "update_profile", profession="Backend developer", summary="Hi"))
     assert out["profession"] == "Backend developer" and out["name"] == user.name
+    links = [{"label": "GitHub", "url": "https://github.com/zz"}]
+    out = data(call(client, token, "update_profile", summary="", links=links))  # "" clears
+    assert out["summary"] is None and out["profession"] == "Backend developer" and out["links"] == links
 
 
 def test_bad_arguments_come_back_as_a_tool_error(client, db):
@@ -193,3 +202,83 @@ def test_pdf_says_why_when_there_is_no_file(client, db, world, monkeypatch, fina
     token = new_token(client, world.alice)["token"]
     result = call(client, token, "get_resume_pdf", resume_id=world.resume.public_id)
     assert result["isError"] is True and message in result["content"][0]["text"]
+
+
+# ---- tools added after testing from Claude (issue #147) ------------------------------------------------------------
+
+def test_list_templates_is_slim_paged_and_ats_first(client, db):
+    token = new_token(client, make_user(db))["token"]
+    tag = new_slug()
+    db.add_all([Template(slug=new_slug(), name=f"Zz {tag} {i}", tags=[tag], tex_source="% x", ats=i == 2, popular=i)
+                for i in range(4)])
+    db.flush()
+    page = data(call(client, token, "list_templates", tags=[tag], limit=2))
+    assert page["total"] == 4 and [t["name"][-1] for t in page["templates"]] == ["2", "3"]  # ATS, then most used
+    assert set(page["templates"][0]) == {"slug", "name", "ats", "layout", "language", "popular"}
+    assert [t["name"][-1] for t in data(call(client, token, "list_templates", tags=[tag], offset=2))["templates"]] == ["1", "0"]
+    assert data(call(client, token, "list_templates", tags=[tag], ats=True))["total"] == 1
+    detail = data(call(client, token, "get_template", slug=page["templates"][0]["slug"]))
+    assert detail["tags"] == [tag] and "tex_source" not in detail
+
+
+def test_list_experiences_leaves_out_the_raw_text_unless_asked(client, db):
+    user = make_user(db)
+    make_experience(db, user)
+    token = new_token(client, user)["token"]
+    assert data(call(client, token, "list_experiences"))[0]["raw_text"] is None
+    assert data(call(client, token, "list_experiences", include_raw_text=True))[0]["raw_text"] == "raw"
+
+
+def test_update_and_reorder_experiences(client, db):
+    user = make_user(db)
+    first, second = make_experience(db, user, 0), make_experience(db, user, 1)
+    token = new_token(client, user)["token"]
+    out = data(call(client, token, "update_experience", experience_id=first.public_id, text="New words"))
+    assert out["raw_text"] == "New words"
+    order = data(call(client, token, "reorder_experiences", experience_ids=[second.public_id, first.public_id]))
+    assert [e["public_id"] for e in order] == [second.public_id, first.public_id]
+    result = call(client, token, "reorder_experiences", experience_ids=[first.public_id])
+    assert result["isError"] is True and "invalid_order: send every id" in result["content"][0]["text"]
+
+
+def test_create_resume_returns_the_one_a_retry_already_wrote(client, db, world, monkeypatch):
+    from backend.routers import resumes
+    monkeypatch.setattr(resumes, "create_resume", lambda *a, **k: pytest.fail("a retry spent another AI call"))
+    token = new_token(client, world.alice)["token"]
+    out = data(call(client, token, "create_resume", title=world.resume.title, template=world.tpl.slug))
+    assert out["public_id"] == world.resume.public_id
+
+
+def test_create_resume_writes_a_new_one_for_another_title(client, db, world, monkeypatch):
+    from backend.routers import resumes
+    monkeypatch.setattr(resumes, "create_resume", lambda body, u, db: resumes.get_resume(world.resume.public_id, u, db))
+    token = new_token(client, world.alice)["token"]
+    called = data(call(client, token, "create_resume", title="Another title", template=world.tpl.slug))
+    assert called["public_id"] == world.resume.public_id  # the stub ran: no match, so it wrote
+
+
+def test_mark_applied_takes_the_users_day_and_null_undoes_it(client, db, world):
+    from datetime import date
+    job = JobPosting(user_id=world.alice.id, title="Zz", company="Zz", description="Zz", keywords=[])
+    db.add(job)
+    db.flush()
+    token = new_token(client, world.alice)["token"]
+    today = date.today().isoformat()
+    out = data(call(client, token, "mark_applied", job_id=job.public_id, applied_on=today, resume_id=world.resume.public_id, resume_version=1))
+    assert out["applied_on"] == today and out["sent_resume"]["version"] == 1
+    out = data(call(client, token, "mark_applied", job_id=job.public_id, applied_on=None))
+    assert out["applied_on"] is None and out["sent_resume"] is None
+
+
+def test_resume_versions_rename_and_duplicate(client, db, world):
+    make_resume(db, world.alice, world.other, version=2)
+    token = new_token(client, world.alice)["token"]
+    rid = world.resume.public_id
+    assert [v["version"] for v in data(call(client, token, "list_resume_versions", resume_id=rid))] == [2, 1]
+    assert data(call(client, token, "get_resume_version", resume_id=rid, version=1))["template"] == world.tpl.slug
+    restored = data(call(client, token, "restore_resume_version", resume_id=rid, version=1))
+    assert restored["version"] == 3 and restored["template"] == world.tpl.slug
+    assert data(call(client, token, "rename_resume", resume_id=rid, title="Zz renamed"))["title"] == "Zz renamed"
+    copy = data(call(client, token, "duplicate_resume", resume_id=rid))
+    assert copy["public_id"] != rid and copy["title"] == "Copy of Zz renamed"
+    assert db.query(Resume).filter(Resume.public_id == copy["public_id"]).count() == 1
