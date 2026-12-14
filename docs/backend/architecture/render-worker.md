@@ -190,7 +190,7 @@ Development renders run on the same VM as production but share nothing with it (
 
 `~/rayume-dev` holds `.env` (`LATEX_WORKER_SECCOMP_PROFILE`, and `LATEX_WORKER_RUN` pointing at `~/rayume-dev/run`), `dev.env` (the Postgres password, `DATABASE_URL`, the dev `COMPILE_TOKEN` and the dev R2 bucket) and `latex-worker.env`, all `0600`. `update.sh` keeps it current with production's: pull, `up -d`, then migrate, so **the dev database follows main's schema**. A branch with a new migration runs against a local database until it merges.
 
-Laptops reach the database through the tunnel as `db-dev.rayume.com` (ingress `tcp://localhost:5433` in `/etc/cloudflared/config.yml`; a proxied CNAME to the tunnel; the Access application's `Team` policy lists who may connect). PDFs go to their own R2 bucket, `rayume-renders-dev`, with a token for that bucket only (Object Read & Write), which the laptop's API reads too for `/files/{token}`. Its 90-day expiry rule on `renders/` is set in the dashboard, since that token can't.
+Laptops reach the database through the tunnel as `db-dev.rayume.com` (ingress `tcp://localhost:5433` in `/etc/cloudflared/config.yml`; a proxied CNAME to the tunnel; the Access application's `Team` policy lists who may connect). PDFs go to their own R2 bucket, `rayume-renders-dev`, with a token for that bucket only (Object Read & Write), which the laptop's API reads too for `/files/{token}`. Its 90-day expiry rule on `renders/` is set in the dashboard, since that token can't. It also holds the imported templates' sample PDFs under `templates/` (see [`GET /templates/{slug}/pdf`](../endpoints/templates.md#get-templatesslugpdf)), so the dev gallery needs those R2 values too.
 
 **Using it from a laptop:**
 
