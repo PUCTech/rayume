@@ -29,7 +29,7 @@ const greeting = () => {
   return h < 5 ? "Working late" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
 };
 const at = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-const today8601 = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric" });
+const longDate = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric" });
 
 // The signed-in home. A greeting, then Today (what each saved job needs next), then every resume: a grid of small
 // pages drawn from each resume's own content (sheet.tsx), or a list. The Master Resume comes first: it's your
@@ -195,7 +195,7 @@ export function Home() {
     <>
       <header className="mx-auto flex max-w-7xl flex-wrap items-end gap-x-4 gap-y-3 px-4 pt-8 sm:px-6 lg:pt-10">
         <div className="mr-auto min-w-0">
-          <p className="text-sm text-ink/55">{today8601.format(new Date())}</p>
+          <p className="text-sm text-ink/55">{longDate.format(new Date())}</p>
           <h1 className={`${serif} mt-1 text-[2rem] leading-tight tracking-[-0.02em] sm:text-[2.4rem]`}>
             {greeting()}
             {me ? `, ${me.name.split(" ")[0]}` : ""}
