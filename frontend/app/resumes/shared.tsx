@@ -103,7 +103,8 @@ const menuPopup =
 // the current page is the accent pill (its icon filled); the rest ease to a light wash on hover
 const navItem = (on: boolean) =>
   `group flex h-9 items-center gap-2.5 rounded-xl px-3 text-sm transition duration-200 ease-out pointer-coarse:h-11 ${on ? "bg-accent-deep font-medium text-white shadow-[0_8px_20px_-10px_color-mix(in_srgb,var(--color-accent)_80%,transparent)]" : "text-ink/70 hover:bg-ink/[0.05] hover:text-ink active:scale-[0.98]"}`;
-const extensionUrl = "https://github.com/PUCTech/rayume/releases/latest";
+// the built zip itself: the release page also lists GitHub's "Source code" zips, which people grab by mistake
+const extensionUrl = "https://github.com/PUCTech/rayume/releases/latest/download/rayume-extension.zip";
 
 // You, at the top of the sidebar (as a workspace switcher sits in Linear or Notion): your photo, name and email,
 // opening your settings, help and signing out. The account is GET /me's.

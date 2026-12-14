@@ -55,7 +55,8 @@ export function Tailoring({ serif }: { serif: string }) {
   );
 }
 
-const extensionUrl = "https://github.com/PUCTech/rayume/releases/latest";
+// the built zip itself: the release page also lists GitHub's "Source code" zips, which people grab by mistake
+const extensionUrl = "https://github.com/PUCTech/rayume/releases/latest/download/rayume-extension.zip";
 
 export function Extension({ serif }: { serif: string }) {
   return (
