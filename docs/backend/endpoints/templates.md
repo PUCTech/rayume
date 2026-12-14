@@ -50,5 +50,7 @@ Every template is open source (ours are MIT, the Overleaf ones keep their own li
 
 An imported template's sample PDF, read from storage. No auth; the gallery's viewer fetches it cross-origin (CORS allows the frontend).
 
+The PDFs live under `templates/<slug>.pdf` in the bucket `R2_BUCKET` names: `rayume-renders` for production, `rayume-renders-dev` for the dev database. [`load_overleaf --write`](../../../backend/src/backend/load_overleaf.py) uploads them to whichever bucket its environment points at, so load each database with that database's R2 values. Rows loaded without their PDFs show "Couldn't draw this PDF" in the gallery. The buckets' 90-day expiry rule covers only `renders/`, never `templates/`.
+
 - `200` `application/pdf`, `Cache-Control: public, max-age=86400`.
 - `404` `{"detail": "Template not found"}`, or `{"detail": "Template PDF not found"}` when nothing is stored for it (the six team templates' PDFs are the frontend's `/resumes/<slug>.pdf`).
