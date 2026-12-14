@@ -5,13 +5,13 @@ import Link from "next/link";
 import { Mark } from "./logo";
 import { UserPhoto } from "./user-photo";
 import { currentUser, type User } from "@/lib/auth";
+import { copy, localize } from "@/lib/i18n";
+import { useLang } from "./lang";
 
-const links = [
-  ["How it works", "/#how"],
-  ["Templates", "/templates"],
-  ["Resources", "/resources"],
-  ["Resumes", "/resumes"],
-];
+const text = copy({
+  en: { how: "How it works", templates: "Templates", resources: "Resources", resumes: "Resumes", home: "Rayume home", main: "Main", yours: (name: string) => `Your resumes, ${name}`, signIn: "Sign in", start: "Start free", menu: "Menu" },
+  "pt-BR": { how: "Como funciona", templates: "Modelos", resources: "Conteúdos", resumes: "Currículos", home: "Início do Rayume", main: "Principal", yours: (name: string) => `Seus currículos, ${name}`, signIn: "Entrar", start: "Comece grátis", menu: "Menu" },
+});
 
 const ease = "duration-300 ease-out";
 
@@ -25,6 +25,14 @@ export function Nav({ serif }: { serif: string }) {
   const toggle = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const [user, setUser] = useState<User | null>(null);
+  const lang = useLang();
+  const t = text[lang];
+  const links = [
+    [t.how, localize(lang, "/#how")],
+    [t.templates, localize(lang, "/templates")],
+    [t.resources, localize(lang, "/resources")],
+    [t.resumes, "/resumes"],
+  ];
 
   // shortcut: every visit asks POST /auth/refresh, a 401 when signed out; a readable "signed in" hint cookie would skip it
   useEffect(() => {
@@ -77,12 +85,12 @@ export function Nav({ serif }: { serif: string }) {
       className="sticky top-3 z-40 px-4"
     >
       <nav
-        aria-label="Main"
+        aria-label={t.main}
         className={`glass glass-prism mx-auto flex items-center justify-between rounded-full py-2 pr-2 transition-[max-width,padding,background-color] ${ease} ${
           compact ? "max-w-48 bg-paper/75! pl-4 md:max-w-[40rem]" : "max-w-6xl pl-5"
         }`}
       >
-        <Link href="/" className="inline-flex items-center" aria-label="Rayume home">
+        <Link href={localize(lang, "/")} className="inline-flex items-center" aria-label={t.home}>
           <Mark className="h-6 w-auto" />
           <span
             className={`${serif} overflow-hidden whitespace-nowrap text-[22px] leading-none transition-all ${ease} ${
@@ -101,22 +109,22 @@ export function Nav({ serif }: { serif: string }) {
         </div>
         <div className="flex items-center text-sm">
           {user ? (
-            <Link href="/resumes" aria-label={`Your resumes, ${user.name}`} className="rounded-full transition hover:opacity-85">
+            <Link href="/resumes" aria-label={t.yours(user.name)} className="rounded-full transition hover:opacity-85">
               <UserPhoto name={user.name} src={user.picture_url} className="size-9" />
             </Link>
           ) : (
             <>
               <Link
-                href="/login"
+                href={localize(lang, "/login")}
                 tabIndex={compact ? -1 : undefined}
                 className={`hidden overflow-hidden whitespace-nowrap rounded-full py-2 transition-all hover:bg-surface/50 sm:inline-block ${ease} ${
                   compact ? "max-w-0 px-0 opacity-0" : "mr-1 max-w-24 px-4 opacity-100"
                 }`}
               >
-                Sign in
+                {t.signIn}
               </Link>
-              <Link href="/signup" className="whitespace-nowrap rounded-full bg-ink px-4 py-2 font-medium text-on-ink transition hover:bg-ink/85">
-                Start free
+              <Link href={localize(lang, "/signup")} className="whitespace-nowrap rounded-full bg-ink px-4 py-2 font-medium text-on-ink transition hover:bg-ink/85">
+                {t.start}
               </Link>
             </>
           )}
@@ -125,7 +133,7 @@ export function Nav({ serif }: { serif: string }) {
             type="button"
             aria-expanded={open}
             aria-controls="mobile-menu"
-            aria-label="Menu"
+            aria-label={t.menu}
             onClick={() => setOpen((o) => !o)}
             className="ml-1 grid size-9 place-items-center rounded-full transition hover:bg-surface/50 md:hidden"
           >
@@ -137,7 +145,7 @@ export function Nav({ serif }: { serif: string }) {
       </nav>
       {open && (
         <div id="mobile-menu" ref={menu} className="glass glass-prism absolute inset-x-4 top-full mt-2 rounded-[28px] bg-paper/90! p-2 text-[15px] md:hidden">
-          {(user ? links : [...links, ["Sign in", "/login"]]).map(([label, href]) => (
+          {(user ? links : [...links, [t.signIn, localize(lang, "/login")]]).map(([label, href]) => (
             <Link key={label} href={href} onClick={() => setOpen(false)} className="block rounded-full px-4 py-3 text-ink/80 transition hover:bg-surface/50 hover:text-ink">
               {label}
             </Link>

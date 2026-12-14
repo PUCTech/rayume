@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { GeistSerifRegular } from "geist/font/serif/regular";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Mark } from "./logo";
+import { LoadingLabel } from "./loading-label";
 
 // What each page looks like while it loads: the same frame and spacing as the real page, its text and pictures
 // as mist bones, so nothing jumps when the content lands. loading.tsx files show them on a navigation, and the
@@ -13,7 +14,7 @@ const serif = GeistSerifRegular.className;
 function Busy({ className, children }: { className?: string; children: ReactNode }) {
   return (
     <div role="status" aria-busy="true" className={className}>
-      <span className="sr-only">Loading</span>
+      <LoadingLabel />
       <div aria-hidden className="contents">
         {children}
       </div>

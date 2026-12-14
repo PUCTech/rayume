@@ -2,6 +2,13 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
+import { copy } from "@/lib/i18n";
+import { useLang } from "./lang";
+
+const text = copy({
+  en: { alt: "Lucas Mendes's resume, typeset in LaTeX: three roles, three projects, education at PUC-SP, certifications and skills.", pdf: "The PDF Rayume compiled from those notes.", lens: "The lens shows the resume Rayume wrote from the notes.", notes: "Show the notes", show: "Show the PDF" },
+  "pt-BR": { alt: "O currículo de Lucas Mendes, diagramado em LaTeX: três empregos, três projetos, formação na PUC-SP, certificações e habilidades.", pdf: "O PDF que o Rayume compilou a partir dessas anotações.", lens: "A lente mostra o currículo que o Rayume escreveu a partir das anotações.", notes: "Mostrar as anotações", show: "Mostrar o PDF" },
+});
 
 // The bend pattern behind every filter below: smooth noise, ~100px blobs, red pushes across and green down.
 // Drawn once here, not by feTurbulence in the filters, which a browser re-runs every frame something behind
@@ -111,6 +118,7 @@ export function Lens() {
   const stage = useRef<HTMLDivElement>(null);
   const userMoved = useRef(false);
   const [full, setFull] = useState(false);
+  const t = text[useLang()];
 
   // One orchestrated moment: the lens drifts over the page until the visitor takes over.
   useEffect(() => {
@@ -159,7 +167,7 @@ export function Lens() {
           <div className="absolute inset-0 origin-[var(--x)_var(--y)] scale-(--zoom) bg-white [clip-path:circle(calc(var(--r)/var(--zoom))_at_var(--x)_var(--y))]">
             <Image
               src="/resumes/classic.svg"
-              alt="Lucas Mendes's resume, typeset in LaTeX: three roles, three projects, education at PUC-SP, certifications and skills."
+              alt={t.alt}
               fill
               priority
               unoptimized
@@ -175,14 +183,14 @@ export function Lens() {
         </div>
       </div>
       <figcaption className="mt-4 flex items-center justify-between gap-4 px-2 text-sm text-ink/60">
-        <span>{full ? "The PDF Rayume compiled from those notes." : "The lens shows the resume Rayume wrote from the notes."}</span>
+        <span>{full ? t.pdf : t.lens}</span>
         <button
           type="button"
           onClick={() => setFull((f) => !f)}
           aria-pressed={full}
           className="glass glass-prism shrink-0 rounded-full px-4 py-2 font-medium text-ink transition active:scale-95"
         >
-          {full ? "Show the notes" : "Show the PDF"}
+          {full ? t.notes : t.show}
         </button>
       </figcaption>
     </figure>

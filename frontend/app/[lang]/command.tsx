@@ -6,6 +6,13 @@ import { Dialog } from "@base-ui/react/dialog";
 import { Briefcase, FileText, MagnifyingGlass, Plugs, Plus, Stack, User, UserGear, type Icon } from "@/components/icons";
 import { useJobs, useResumes } from "./resumes/store";
 import { Logo } from "./resumes/company";
+import { copy } from "@/lib/i18n";
+import { useLang } from "./lang";
+
+const text = copy({
+  en: { actions: "Actions", go: "Go to", resumes: "Resumes", jobs: "Jobs", newResume: "New resume", fromMaster: "From your master resume", saveJob: "Save a job", experience: "Experience", profile: "Personal information", apps: "Connected apps", account: "Account and data", title: "Search Rayume", search: "Search resumes, jobs and pages", none: "Nothing matches that.", move: "to move", open: "to open" },
+  "pt-BR": { actions: "Ações", go: "Ir para", resumes: "Currículos", jobs: "Vagas", newResume: "Novo currículo", fromMaster: "A partir do seu currículo mestre", saveJob: "Salvar uma vaga", experience: "Experiência", profile: "Dados pessoais", apps: "Apps conectados", account: "Conta e dados", title: "Buscar no Rayume", search: "Busque currículos, vagas e páginas", none: "Nada encontrado.", move: "para mover", open: "para abrir" },
+});
 
 // The command menu (⌘K / Ctrl+K, or the sidebar's search): go to any page, start the main actions, or open a resume
 // or a job by typing part of its name. Keyboard first: ↑ ↓ move, Enter opens, Esc closes.
@@ -24,6 +31,7 @@ export function CommandMenu() {
   const listRef = useRef<HTMLUListElement>(null);
   const resumes = useResumes() ?? [];
   const jobs = useJobs() ?? [];
+  const t = text[useLang()];
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -43,21 +51,21 @@ export function CommandMenu() {
 
   const items = useMemo<Item[]>(() => {
     const all: Item[] = [
-      { id: "new-resume", group: "Actions", label: "New resume", hint: "From your master resume", icon: icon(Plus), go: "/resumes/new" },
-      { id: "save-job", group: "Actions", label: "Save a job", icon: icon(Plus), go: "/jobs?save=1" },
-      { id: "p-resumes", group: "Go to", label: "Resumes", icon: icon(FileText), go: "/resumes" },
-      { id: "p-jobs", group: "Go to", label: "Jobs", icon: icon(Briefcase), go: "/jobs" },
-      { id: "p-exp", group: "Go to", label: "Experience", icon: icon(Stack), go: "/settings/experience" },
-      { id: "p-profile", group: "Go to", label: "Personal information", icon: icon(User), go: "/settings/profile" },
-      { id: "p-apps", group: "Go to", label: "Connected apps", icon: icon(Plugs), go: "/settings/apps" },
-      { id: "p-account", group: "Go to", label: "Account and data", icon: icon(UserGear), go: "/settings/account" },
-      ...resumes.map((r) => ({ id: `r-${r.id}`, group: "Resumes", label: r.title, icon: icon(FileText), go: `/resumes/${r.id}` })),
-      ...jobs.map((j) => ({ id: `j-${j.id}`, group: "Jobs", label: `${j.company}, ${j.title}`, icon: <Logo p={j} className="size-4" />, go: `/jobs?job=${j.id}` })),
+      { id: "new-resume", group: t.actions, label: t.newResume, hint: t.fromMaster, icon: icon(Plus), go: "/resumes/new" },
+      { id: "save-job", group: t.actions, label: t.saveJob, icon: icon(Plus), go: "/jobs?save=1" },
+      { id: "p-resumes", group: t.go, label: t.resumes, icon: icon(FileText), go: "/resumes" },
+      { id: "p-jobs", group: t.go, label: t.jobs, icon: icon(Briefcase), go: "/jobs" },
+      { id: "p-exp", group: t.go, label: t.experience, icon: icon(Stack), go: "/settings/experience" },
+      { id: "p-profile", group: t.go, label: t.profile, icon: icon(User), go: "/settings/profile" },
+      { id: "p-apps", group: t.go, label: t.apps, icon: icon(Plugs), go: "/settings/apps" },
+      { id: "p-account", group: t.go, label: t.account, icon: icon(UserGear), go: "/settings/account" },
+      ...resumes.map((r) => ({ id: `r-${r.id}`, group: t.resumes, label: r.title, icon: icon(FileText), go: `/resumes/${r.id}` })),
+      ...jobs.map((j) => ({ id: `j-${j.id}`, group: t.jobs, label: `${j.company}, ${j.title}`, icon: <Logo p={j} className="size-4" />, go: `/jobs?job=${j.id}` })),
     ];
-    const t = q.trim().toLowerCase();
+    const typed = q.trim().toLowerCase();
     // with nothing typed: the actions and pages; typing searches everything
-    return t ? all.filter((i) => i.label.toLowerCase().includes(t)).slice(0, 12) : all.filter((i) => i.group !== "Resumes" && i.group !== "Jobs");
-  }, [q, resumes, jobs]);
+    return typed ? all.filter((i) => i.label.toLowerCase().includes(typed)).slice(0, 12) : all.filter((i) => i.group !== t.resumes && i.group !== t.jobs);
+  }, [q, resumes, jobs, t]);
 
   const run = (i: Item | undefined) => {
     if (!i) return;
@@ -80,7 +88,7 @@ export function CommandMenu() {
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-[70] bg-ink/25 backdrop-blur-[2px] transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none" />
         <Dialog.Popup className="fixed left-1/2 top-[12vh] z-[70] w-[min(36rem,calc(100vw-2rem))] -translate-x-1/2 overflow-hidden rounded-[22px] bg-surface shadow-[0_32px_80px_-24px_rgb(22_27_34/0.5)] ring-1 ring-ink/10 outline-none transition duration-200 ease-out data-[ending-style]:scale-[0.97] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.97] data-[starting-style]:opacity-0 motion-reduce:transition-none">
-          <Dialog.Title className="sr-only">Search Rayume</Dialog.Title>
+          <Dialog.Title className="sr-only">{t.title}</Dialog.Title>
           <div className="flex items-center gap-3 border-b border-ink/10 px-4">
             <MagnifyingGlass aria-hidden className="size-5 shrink-0 text-ink/45" />
             <input
@@ -96,13 +104,13 @@ export function CommandMenu() {
               aria-expanded
               aria-controls="command-list"
               aria-activedescendant={items[at] ? `cmd-${items[at].id}` : undefined}
-              placeholder="Search resumes, jobs and pages"
+              placeholder={t.search}
               className="min-w-0 flex-1 bg-transparent py-4 text-base outline-none placeholder:text-ink/45"
             />
             <kbd className="hidden rounded-md bg-ink/5 px-1.5 py-0.5 text-[11px] text-ink/55 sm:block">esc</kbd>
           </div>
           <ul ref={listRef} id="command-list" role="listbox" className="max-h-[min(24rem,60vh)] overflow-y-auto p-2">
-            {items.length === 0 && <li className="px-3 py-8 text-center text-sm text-ink/55">Nothing matches that.</li>}
+            {items.length === 0 && <li className="px-3 py-8 text-center text-sm text-ink/55">{t.none}</li>}
             {items.map((i, n) => (
               <li key={i.id} className="contents">
                 {(n === 0 || items[n - 1].group !== i.group) && <p className="px-3 pb-1 pt-3 text-[11px] font-medium uppercase tracking-wide text-ink/45 first:pt-1">{i.group}</p>}
@@ -124,10 +132,10 @@ export function CommandMenu() {
           </ul>
           <div className="flex items-center gap-4 border-t border-ink/10 px-4 py-2 text-[11px] text-ink/50 max-sm:hidden">
             <span>
-              <kbd className="font-sans">↑↓</kbd> to move
+              <kbd className="font-sans">↑↓</kbd> {t.move}
             </span>
             <span>
-              <kbd className="font-sans">↵</kbd> to open
+              <kbd className="font-sans">↵</kbd> {t.open}
             </span>
           </div>
         </Dialog.Popup>

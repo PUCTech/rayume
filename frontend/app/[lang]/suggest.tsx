@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Translate, X } from "@/components/icons";
 import { HINT_COOKIE, LOCALE_COOKIE, readCookie, setLocaleCookie } from "@/lib/i18n";
 import { useLang } from "./lang";
@@ -10,16 +10,18 @@ import { switchLanguage } from "./language";
 // the browser asks for it) and nothing was chosen yet. A suggestion, never a redirect: search engines crawl from
 // the US, and people on a VPN or abroad would bounce. Either answer is a choice (the locale cookie), so it asks once.
 // Written in the language it offers.
+const asked = () => readCookie(HINT_COOKIE) === "pt-BR" && !readCookie(LOCALE_COOKIE);
+const never = () => () => {};
+
 export function Suggest() {
   const lang = useLang();
-  const [open, setOpen] = useState(false);
-  useEffect(() => {
-    if (lang === "en" && readCookie(HINT_COOKIE) === "pt-BR" && !readCookie(LOCALE_COOKIE)) setOpen(true);
-  }, [lang]);
-  if (!open) return null;
+  // cookies only exist in the browser: on the server and while hydrating, nothing to suggest
+  const hinted = useSyncExternalStore(never, asked, () => false);
+  const [answered, setAnswered] = useState(false);
+  if (lang !== "en" || !hinted || answered) return null;
   const stay = () => {
     setLocaleCookie("en");
-    setOpen(false);
+    setAnswered(true);
   };
   return (
     <div role="dialog" aria-label="Idioma" lang="pt-BR" className="pointer-events-none fixed inset-x-0 bottom-4 z-[80] flex justify-center px-4">

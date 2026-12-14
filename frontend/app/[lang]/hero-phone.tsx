@@ -2,15 +2,30 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
+import { copy } from "@/lib/i18n";
+import { useLang } from "./lang";
 import { Mark } from "./logo";
 
-const question = "What did you actually do at Lumen Labs?";
-const highlight = "Lumen Labs";
-const rant =
-  "ok so lumen labs. technically i was the junior dev but honestly i was doing everything, front end, back end, the coffee machine, all of it. the scheduling dashboard took like 4 seconds to load and 1,200 clinics were mad about it, so i rebuilt it with pagination and redis caching and got it to 1.1s and nobody said thank you. then they handed me stripe billing, which is terrifying because it's real money, and i shipped it with zero double charges. ZERO. i was also reviewing PRs for two interns who were somehow better at git than me. i fixed the login screen like three separate times. there was a whole week where i was basically on call by myself. anyway";
-const outro = "thats about it";
-const answer = ["...sure", "making your new resume!"];
-const wow = "wait, that's me?? WOW this is totally new";
+const story = copy({
+  en: {
+    question: "What did you actually do at Lumen Labs?",
+    highlight: "Lumen Labs",
+    rant:
+      "ok so lumen labs. technically i was the junior dev but honestly i was doing everything, front end, back end, the coffee machine, all of it. the scheduling dashboard took like 4 seconds to load and 1,200 clinics were mad about it, so i rebuilt it with pagination and redis caching and got it to 1.1s and nobody said thank you. then they handed me stripe billing, which is terrifying because it's real money, and i shipped it with zero double charges. ZERO. i was also reviewing PRs for two interns who were somehow better at git than me. i fixed the login screen like three separate times. there was a whole week where i was basically on call by myself. anyway",
+    outro: "thats about it",
+    answer: ["...sure", "making your new resume!"],
+    wow: "wait, that's me?? WOW this is totally new",
+  },
+  "pt-BR": {
+    question: "O que você fez de verdade na Lumen Labs?",
+    highlight: "Lumen Labs",
+    rant:
+      "então, lumen labs. tecnicamente eu era o dev júnior mas sinceramente eu fazia de tudo, front, back, a máquina de café, tudo. o dashboard de agendamentos levava uns 4 segundos pra carregar e 1.200 clínicas estavam bravas, aí eu refiz com paginação e cache no redis e deixei em 1,1s e ninguém agradeceu. depois me deram o billing do stripe, que dá medo porque é dinheiro de verdade, e eu entreguei com zero cobrança duplicada. ZERO. eu também revisava PR de dois estagiários que de algum jeito sabiam mais git do que eu. arrumei a tela de login tipo três vezes. teve uma semana inteira que eu fiquei de plantão praticamente sozinho. enfim",
+    outro: "é isso",
+    answer: ["...claro", "montando seu novo currículo!"],
+    wow: "pera, esse sou eu?? NOSSA ficou outro nível",
+  },
+});
 
 // where to aim on the resume, as fractions of the page (measured from classic.pdf)
 const PAGE = 612 / 792;
@@ -41,6 +56,7 @@ type Phase = "ask" | "rant" | "answer" | "render" | "resume";
 // and its bullets with a motion blur on each move, then back to the page; he reacts. The card whose turn
 // it is comes to the front. It loops. Reduced motion shows the finished resume, still.
 export function PhoneHero() {
+  const { question, highlight, rant, outro, answer, wow } = story[useLang()];
   const reduced = useSyncExternalStore(noop, reducedMotion, () => false);
   const [phase, setPhase] = useState<Phase>("ask");
   const [asked, setAsked] = useState(0);
@@ -94,7 +110,7 @@ export function PhoneHero() {
     };
     later(700, ask);
     return () => timers.forEach(clearTimeout);
-  }, [cycle, reduced, answerText]);
+  }, [cycle, reduced, answerText, question, rant, answer]);
 
   // The resume as a camera move, eased in and out between holds: his name, the Lumen Labs entry, its
   // bullets, then the whole page. A second animation on the wrapper blurs each move at its peak, like a

@@ -11,53 +11,123 @@ import { OceanScene } from "../ocean";
 import { Steps } from "../steps";
 import { PhoneHero } from "../hero-phone";
 import { Extension, Tailoring } from "../features";
+import { copy, localize } from "@/lib/i18n";
+import { getLang } from "../server-lang";
 
 const serif = GeistSerifRegular.className;
 
-const sources = [
-  {
-    from: "A class project",
-    line: "Designed the PostgreSQL schema for a 5-person course project and wrote its migration scripts",
-    skills: ["SQL", "Teamwork"],
-  },
-  {
-    from: "A part-time job",
-    line: "Handled 40+ customer requests a shift at a campus bookstore during semester rush",
-    skills: ["Communication", "Working under pressure"],
-  },
-  {
-    from: "A weekend hackathon",
-    line: "Shipped a working React prototype in 36 hours and pitched it to a panel of engineers",
-    skills: ["React", "Shipping fast"],
-  },
-  {
-    from: "A student club",
-    line: "Organized 8 workshops for 200+ students as events lead of the coding club",
-    skills: ["Leadership", "Planning"],
-  },
-];
-
-
 type Mark3 = "yes" | "part" | "no";
-const criteria = [
-  ["Reads well in ATS", "ATS"],
-  ["Writes it with you", "Writes"],
-  ["Tailors to each job", "Tailors"],
-  ["No code", "No code"],
-];
+type Source = { from: string; line: string; skills: string[] };
+type Row = { name: string; brand?: Brand; cells: Mark3[]; note: string };
 // cells: reads well in ATS, writes it with you, tailors to each job, no code
-const compare: { name: string; brand?: Brand; cells: Mark3[]; note: string }[] = [
-  { name: "Rayume", cells: ["yes", "yes", "yes", "yes"], note: "Writes it, tailors it, typesets it. You just hit send." },
-  { name: "Canva", brand: "canva", cells: ["part", "part", "no", "yes"], note: "Gorgeous, until the ATS reads it as alphabet soup." },
-  { name: "Word", brand: "word", cells: ["yes", "part", "no", "yes"], note: "Move one bullet and a mystery page two appears." },
-  { name: "Google Docs", brand: "docs", cells: ["yes", "part", "no", "yes"], note: "Free, fine, and identical to the other 400 applicants." },
-  { name: "Notion", brand: "notion", cells: ["no", "part", "no", "yes"], note: "Cute as a link. Exports like a ransom note." },
-  { name: "Overleaf", brand: "overleaf", cells: ["yes", "no", "no", "no"], note: "Stunning, right after you spend a weekend learning LaTeX." },
-  { name: "ChatGPT", brand: "openai", cells: ["no", "yes", "part", "yes"], note: "Calls you “synergy-driven.” Formatting not included." },
+const marks: { name: string; brand?: Brand; cells: Mark3[] }[] = [
+  { name: "Rayume", cells: ["yes", "yes", "yes", "yes"] },
+  { name: "Canva", brand: "canva", cells: ["part", "part", "no", "yes"] },
+  { name: "Word", brand: "word", cells: ["yes", "part", "no", "yes"] },
+  { name: "Google Docs", brand: "docs", cells: ["yes", "part", "no", "yes"] },
+  { name: "Notion", brand: "notion", cells: ["no", "part", "no", "yes"] },
+  { name: "Overleaf", brand: "overleaf", cells: ["yes", "no", "no", "no"] },
+  { name: "ChatGPT", brand: "openai", cells: ["no", "yes", "part", "yes"] },
 ];
 
-function Tick({ v, accent = false }: { v: Mark3; accent?: boolean }) {
-  const label = { yes: "Yes", part: "Partly", no: "No" }[v];
+const text = copy({
+  en: {
+    sources: [
+      { from: "A class project", line: "Designed the PostgreSQL schema for a 5-person course project and wrote its migration scripts", skills: ["SQL", "Teamwork"] },
+      { from: "A part-time job", line: "Handled 40+ customer requests a shift at a campus bookstore during semester rush", skills: ["Communication", "Working under pressure"] },
+      { from: "A weekend hackathon", line: "Shipped a working React prototype in 36 hours and pitched it to a panel of engineers", skills: ["React", "Shipping fast"] },
+      { from: "A student club", line: "Organized 8 workshops for 200+ students as events lead of the coding club", skills: ["Leadership", "Planning"] },
+    ] as Source[],
+    criteria: [
+      ["Reads well in ATS", "ATS"],
+      ["Writes it with you", "Writes"],
+      ["Tailors to each job", "Tailors"],
+      ["No code", "No code"],
+    ],
+    notes: [
+      "Writes it, tailors it, typesets it. You just hit send.",
+      "Gorgeous, until the ATS reads it as alphabet soup.",
+      "Move one bullet and a mystery page two appears.",
+      "Free, fine, and identical to the other 400 applicants.",
+      "Cute as a link. Exports like a ransom note.",
+      "Stunning, right after you spend a weekend learning LaTeX.",
+      "Calls you \u201csynergy-driven.\u201d Formatting not included.",
+    ],
+    tick: { yes: "Yes", part: "Partly", no: "No" },
+    tool: "Tool",
+    note: "Note",
+    editorPoints: ["Titles, dates and bullets: click any of them and write", "Ask Rayume to rewrite a line, with your guidance", "It tells you the moment it runs past one page"],
+    title: "Your day to day tool to jobhunt.",
+    pitch: "Turn class projects, hackathons and internships into a resume recruiters actually read. Rayume writes it with you, tailors it to every posting and typesets it in LaTeX.",
+    build: "Build my resume",
+    seeTemplates: "See the templates",
+    beta: "Free while in beta. Sign in with GitHub or Google.",
+    bandTitle: "Entry level doesn't mean an empty page.",
+    bandBody: "Most first resumes undersell. The things you did between classes are real experience, and Rayume pulls out the hard and soft skills hiding in them.",
+    skillsFound: "Skills found",
+    howTitle: "Three steps, then you're applying.",
+    howBody: "Write your story once. Every application after that takes a couple of minutes.",
+    editorTitle: "Edit it like a document.",
+    editorBody: "Click any line of your resume and type. The page re-flows as you write, and the real LaTeX PDF is typeset again in under a second.",
+    tryEditor: "Try the editor",
+    editorAlt: "Lucas Mendes's resume, with one bullet being edited",
+    replace: "Replace in resume",
+    whyTitle: "Why not just use what you already have?",
+    endTitle: "Your first tech job starts with one good page.",
+    endBody: "Write it once. Tailor it in minutes. Send it with confidence.",
+    extension: "Get the extension",
+  },
+  "pt-BR": {
+    sources: [
+      { from: "Um projeto da faculdade", line: "Modelou o schema PostgreSQL de um projeto de disciplina com 5 pessoas e escreveu os scripts de migração", skills: ["SQL", "Trabalho em equipe"] },
+      { from: "Um trabalho de meio período", line: "Atendeu mais de 40 clientes por turno na livraria do campus durante o começo do semestre", skills: ["Comunicação", "Trabalhar sob pressão"] },
+      { from: "Um hackathon de fim de semana", line: "Entregou um protótipo em React funcionando em 36 horas e apresentou para uma banca de engenheiros", skills: ["React", "Entregar rápido"] },
+      { from: "Um grupo de estudantes", line: "Organizou 8 workshops para mais de 200 alunos como responsável pelos eventos do clube de programação", skills: ["Liderança", "Planejamento"] },
+    ],
+    criteria: [
+      ["Lido direito pelo ATS", "ATS"],
+      ["Escreve com você", "Escreve"],
+      ["Adapta a cada vaga", "Adapta"],
+      ["Sem código", "Sem código"],
+    ],
+    notes: [
+      "Escreve, adapta e diagrama. Você só aperta enviar.",
+      "Lindo, até o ATS ler como sopa de letrinhas.",
+      "Mexa em um tópico e surge uma página dois misteriosa.",
+      "De graça, ok, e igualzinho ao dos outros 400 candidatos.",
+      "Fofo como link. Exporta como bilhete de sequestro.",
+      "Impecável, logo depois de você passar um fim de semana aprendendo LaTeX.",
+      "Te chama de \u201corientado a sinergia\u201d. Formatação não inclusa.",
+    ],
+    tick: { yes: "Sim", part: "Em parte", no: "Não" },
+    tool: "Ferramenta",
+    note: "Observação",
+    editorPoints: ["Títulos, datas e tópicos: clique em qualquer um e escreva", "Peça ao Rayume para reescrever uma linha, do seu jeito", "Ele avisa na hora em que passar de uma página"],
+    title: "Sua ferramenta do dia a dia para buscar emprego.",
+    pitch: "Transforme projetos da faculdade, hackathons e estágios em um currículo que recrutadores realmente leem. O Rayume escreve com você, adapta a cada vaga e diagrama em LaTeX.",
+    build: "Criar meu currículo",
+    seeTemplates: "Ver os modelos",
+    beta: "Grátis durante o beta. Entre com GitHub ou Google.",
+    bandTitle: "Início de carreira não é página em branco.",
+    bandBody: "A maioria dos primeiros currículos se vende mal. O que você fez entre uma aula e outra é experiência de verdade, e o Rayume encontra as habilidades técnicas e comportamentais escondidas ali.",
+    skillsFound: "Habilidades encontradas",
+    howTitle: "Três passos e você já está se candidatando.",
+    howBody: "Conte sua história uma vez. Depois disso, cada candidatura leva poucos minutos.",
+    editorTitle: "Edite como um documento.",
+    editorBody: "Clique em qualquer linha do currículo e digite. A página se reorganiza enquanto você escreve, e o PDF em LaTeX de verdade é diagramado de novo em menos de um segundo.",
+    tryEditor: "Experimentar o editor",
+    editorAlt: "O currículo de Lucas Mendes, com um tópico sendo editado",
+    replace: "Trocar no currículo",
+    whyTitle: "Por que não usar o que você já tem?",
+    endTitle: "Seu primeiro emprego em tecnologia começa com uma boa página.",
+    endBody: "Escreva uma vez. Adapte em minutos. Envie com confiança.",
+    extension: "Baixar a extensão",
+  },
+});
+type Text = (typeof text)["en"];
+
+function Tick({ v, accent = false, t }: { v: Mark3; accent?: boolean; t: Text }) {
+  const label = t.tick[v];
   return (
     <span className="inline-flex items-center gap-2">
       <span
@@ -76,7 +146,7 @@ function Tick({ v, accent = false }: { v: Mark3; accent?: boolean }) {
 
 // Phones and tablets: one compact matrix instead of the wide table. Our row first, outlined like on
 // desktop; every tool is a single row of marks under short headings, no one-liners, so it fits a screen.
-function PhoneCompare() {
+function PhoneCompare({ t, compare }: { t: Text; compare: Row[] }) {
   return (
     <table className="mt-10 w-full table-fixed border-separate border-spacing-0 text-left lg:hidden">
       <colgroup>
@@ -86,8 +156,8 @@ function PhoneCompare() {
       </colgroup>
       <thead>
         <tr className="text-[11px] leading-tight text-ink/50">
-          <th scope="col" className="pb-3 font-normal"><span className="sr-only">Tool</span></th>
-          {criteria.map(([label, short]) => (
+          <th scope="col" className="pb-3 font-normal"><span className="sr-only">{t.tool}</span></th>
+          {t.criteria.map(([label, short]) => (
             <th key={label} scope="col" className="pb-3 text-center font-normal">
               <abbr title={label} className="no-underline">{short}</abbr>
             </th>
@@ -109,7 +179,7 @@ function PhoneCompare() {
                 </th>
                 {r.cells.map((c, i) => (
                   <td key={i} className={`${cell} text-center ${us && i === 3 ? "rounded-r-2xl border-r-2" : ""}`}>
-                    <Tick v={c} accent={us} />
+                    <Tick v={c} accent={us} t={t} />
                   </td>
                 ))}
               </tr>
@@ -122,16 +192,13 @@ function PhoneCompare() {
   );
 }
 
-const editorPoints = [
-  "Titles, dates and bullets: click any of them and write",
-  "Ask Rayume to rewrite a line, with your guidance",
-  "It tells you the moment it runs past one page",
-];
-
 const btn = "inline-flex items-center justify-center rounded-full px-6 py-3.5 text-[15px] font-medium transition active:scale-[0.97]";
 const primary = `${btn} bg-accent-deep text-white shadow-[0_8px_24px_-8px_color-mix(in_srgb,var(--color-accent)_70%,transparent),inset_0_1px_0_rgb(255_255_255/0.25)] hover:bg-[color-mix(in_oklab,var(--color-accent)_45%,var(--color-accent-deep))]`;
 
-export default function Landing() {
+export default async function Landing() {
+  const lang = await getLang();
+  const t = text[lang];
+  const compare: Row[] = marks.map((m, i) => ({ ...m, note: t.notes[i] }));
   return (
     <div className="min-h-screen overflow-x-clip bg-paper font-sans text-ink antialiased">
       <Refraction />
@@ -143,19 +210,18 @@ export default function Landing() {
         <div aria-hidden className="pointer-events-none absolute right-[-10%] top-16 -z-0 size-[34rem] rounded-full bg-accent/35 blur-[110px] max-lg:hidden" />
         <div className="relative">
           <h1 className={`${serif} text-[clamp(2.5rem,7.4vw,6.4rem)] leading-[1.04] tracking-[-0.035em]`}>
-            Your day to day tool to jobhunt.
+            {t.title}
           </h1>
           <p className="mt-5 max-w-[34rem] text-[17px] leading-[1.55] text-ink/70 sm:mt-7 sm:text-[19px]">
-            Turn class projects, hackathons and internships into a resume recruiters actually read. Rayume
-            writes it with you, tailors it to every posting and typesets it in LaTeX.
+            {t.pitch}
           </p>
           <PhoneHero />
           {/* side by side from 360px so the whole hero fits the first screen of a phone */}
           <div className="mt-6 flex flex-col gap-3 min-[360px]:flex-row lg:mt-9">
-            <Link href="/signup" className={`${primary} max-sm:flex-1 max-sm:px-4`}>Build my resume</Link>
-            <Link href="/templates" className={`glass glass-prism ${btn} text-ink hover:bg-surface/40 max-sm:flex-1 max-sm:px-4`}>See the templates</Link>
+            <Link href={localize(lang, "/signup")} className={`${primary} max-sm:flex-1 max-sm:px-4`}>{t.build}</Link>
+            <Link href={localize(lang, "/templates")} className={`glass glass-prism ${btn} text-ink hover:bg-surface/40 max-sm:flex-1 max-sm:px-4`}>{t.seeTemplates}</Link>
           </div>
-          <p className="mt-5 text-sm text-ink/50">Free while in beta. Sign in with GitHub or Google.</p>
+          <p className="mt-5 text-sm text-ink/50">{t.beta}</p>
         </div>
         <div className="relative mx-auto w-full max-w-[29rem] max-lg:hidden">
           <Lens />
@@ -167,18 +233,17 @@ export default function Landing() {
         <OceanScene />
         <div className="relative mx-auto max-w-6xl px-4 sm:px-6">
           <h2 id="sources" className={`${serif} max-w-3xl text-[clamp(2.4rem,5vw,4.2rem)] leading-[1] tracking-[-0.03em]`}>
-            Entry level doesn&apos;t mean an empty page.
+            {t.bandTitle}
           </h2>
           <p className="mt-6 max-w-xl text-lg leading-relaxed">
-            Most first resumes undersell. The things you did between classes are real experience, and Rayume pulls
-            out the hard and soft skills hiding in them.
+            {t.bandBody}
           </p>
           <div className="mt-14 grid gap-4 md:grid-cols-2">
-            {sources.map((s, i) => (
+            {t.sources.map((s, i) => (
               <article key={s.from} className={`glass glass-dark glass-prism rounded-[28px] p-6 sm:p-7 ${i % 2 ? "md:translate-y-10" : ""}`}>
                 <p className="text-sm">{s.from}</p>
                 <p className={`${serif} mt-3 text-[22px] leading-snug sm:text-2xl`}>{s.line}</p>
-                <ul className="mt-5 flex flex-wrap gap-2" aria-label="Skills found">
+                <ul className="mt-5 flex flex-wrap gap-2" aria-label={t.skillsFound}>
                   {s.skills.map((k) => (
                     <li key={k} className="rounded-full bg-surface px-3 py-1 text-[13px] font-medium text-ink">{k}</li>
                   ))}
@@ -193,10 +258,10 @@ export default function Landing() {
       <section id="how" aria-labelledby="how-h" className="mx-auto max-w-6xl px-4 py-28 sm:px-6 lg:py-36">
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-end">
           <h2 id="how-h" className={`${serif} text-[clamp(2.4rem,4.6vw,3.8rem)] leading-[1] tracking-[-0.03em]`}>
-            Three steps, then you&apos;re applying.
+            {t.howTitle}
           </h2>
           <p className="max-w-md text-lg leading-relaxed text-ink/65 lg:justify-self-end">
-            Write your story once. Every application after that takes a couple of minutes.
+            {t.howBody}
           </p>
         </div>
         <Steps serif={serif} />
@@ -208,13 +273,13 @@ export default function Landing() {
         <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-4 sm:px-6 lg:grid-cols-2 lg:gap-20">
           <div>
             <h2 id="editor-h" className={`${serif} max-w-xl text-[clamp(2.4rem,4.6vw,3.8rem)] leading-[1] tracking-[-0.03em]`}>
-              Edit it like a document.
+              {t.editorTitle}
             </h2>
             <p className="mt-5 max-w-md text-lg leading-relaxed text-ink/65">
-              Click any line of your resume and type. The page re-flows as you write, and the real LaTeX PDF is typeset again in under a second.
+              {t.editorBody}
             </p>
             <ul className="mt-8 max-w-md space-y-3 text-[15px] text-ink/80">
-              {editorPoints.map((p) => (
+              {t.editorPoints.map((p) => (
                 <li key={p} className="flex gap-3">
                   <svg aria-hidden viewBox="0 0 20 20" className="mt-0.5 size-5 shrink-0 text-accent-text" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <path d="m5 10.5 3.2 3L15 7" />
@@ -224,7 +289,7 @@ export default function Landing() {
               ))}
             </ul>
             <Link href="/resumes" className="mt-9 inline-flex items-center gap-1.5 text-[15px] font-medium text-accent-text">
-              Try the editor
+              {t.tryEditor}
               <span aria-hidden>→</span>
             </Link>
           </div>
@@ -232,7 +297,7 @@ export default function Landing() {
           <figure className="relative mx-auto w-full max-w-[30rem]">
             <div className="rounded-[28px] bg-surface p-3 shadow-[0_24px_60px_-28px_rgb(22_27_34/0.45)] ring-1 ring-ink/5">
               <div className="relative aspect-[8.5/11] overflow-hidden rounded-xl">
-                <Image src="/resumes/classic.png" alt="Lucas Mendes's resume, with one bullet being edited" fill sizes="(min-width: 1024px) 480px, 100vw" className="object-cover" />
+                <Image src="/resumes/classic.png" alt={t.editorAlt} fill sizes="(min-width: 1024px) 480px, 100vw" className="object-cover" />
                 <span aria-hidden className="absolute left-[5%] top-[16.25%] h-[2%] w-[90%] rounded-[3px] bg-accent/10 ring-2 ring-accent/50">
                   <span className="absolute -right-0.5 top-[15%] h-[70%] w-px animate-pulse bg-ink motion-reduce:animate-none" />
                 </span>
@@ -246,7 +311,7 @@ export default function Landing() {
                 Rayume
               </span>
               <span className="mt-2 block text-ink/80">Made the main dashboard 3.5x faster (3.8 s to 1.1 s median) with cursor pagination and Redis caching.</span>
-              <span className="mt-3 inline-block rounded-full bg-accent-deep px-3 py-1 text-[12px] font-medium text-white">Replace in resume</span>
+              <span className="mt-3 inline-block rounded-full bg-accent-deep px-3 py-1 text-[12px] font-medium text-white">{t.replace}</span>
             </figcaption>
           </figure>
         </div>
@@ -259,9 +324,9 @@ export default function Landing() {
       {/* comparison */}
       <section id="why" aria-labelledby="why-h" className="mx-auto max-w-6xl px-4 py-28 sm:px-6 lg:py-36">
         <h2 id="why-h" className={`${serif} max-w-2xl text-[clamp(2.4rem,4.6vw,3.8rem)] leading-[1] tracking-[-0.03em]`}>
-          Why not just use what you already have?
+          {t.whyTitle}
         </h2>
-        <PhoneCompare />
+        <PhoneCompare t={t} compare={compare} />
         <div className="relative mt-12 overflow-x-auto max-lg:hidden">
           <table className="w-full min-w-[52rem] table-fixed border-separate border-spacing-0 text-left text-[15px]">
             <colgroup>
@@ -271,11 +336,11 @@ export default function Landing() {
             </colgroup>
             <thead>
               <tr className="text-sm text-ink/55">
-                <th scope="col" className="pb-4 font-normal"><span className="sr-only">Tool</span></th>
-                {criteria.map(([label]) => (
+                <th scope="col" className="pb-4 font-normal"><span className="sr-only">{t.tool}</span></th>
+                {t.criteria.map(([label]) => (
                   <th key={label} scope="col" className="pb-4 font-normal">{label}</th>
                 ))}
-                <th scope="col" className="pb-4 font-normal"><span className="sr-only">Note</span></th>
+                <th scope="col" className="pb-4 font-normal"><span className="sr-only">{t.note}</span></th>
               </tr>
             </thead>
             <tbody>
@@ -293,7 +358,7 @@ export default function Landing() {
                         </span>
                       </th>
                       {r.cells.map((c, i) => (
-                        <td key={i} className={cell}><Tick v={c} accent={us} /></td>
+                        <td key={i} className={cell}><Tick v={c} accent={us} t={t} /></td>
                       ))}
                       <td className={`${cell} pr-4 ${us ? "rounded-r-2xl border-r-2 font-medium text-ink" : "text-ink/60"}`}>{r.note}</td>
                     </tr>
@@ -313,15 +378,15 @@ export default function Landing() {
           <div aria-hidden className="pointer-events-none absolute left-1/2 top-[150%] size-[46rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent/70 blur-[100px]" />
           <Mark className="relative mx-auto h-14 w-auto text-paper" />
           <h2 className={`${serif} relative mx-auto mt-8 max-w-3xl text-[clamp(2.4rem,5.4vw,4.6rem)] leading-[1] tracking-[-0.03em]`}>
-            Your first tech job starts with one good page.
+            {t.endTitle}
           </h2>
           <p className="relative mx-auto mt-6 max-w-md text-lg text-white/70">
-            Write it once. Tailor it in minutes. Send it with confidence.
+            {t.endBody}
           </p>
           <div className="relative mt-10 flex flex-col justify-center gap-3 sm:flex-row">
-            <Link href="/signup" className={primary}>Build my resume</Link>
+            <Link href={localize(lang, "/signup")} className={primary}>{t.build}</Link>
             {/* shortcut: GitHub's newest release, where every release is an extension one (released on a manifest version bump); point at the Chrome Web Store once it's listed there */}
-            <a href="https://github.com/PUCTech/rayume/releases/latest/download/rayume-extension.zip" className={`glass glass-dark glass-prism ${btn} text-white hover:bg-white/15`}>Get the extension</a>
+            <a href="https://github.com/PUCTech/rayume/releases/latest/download/rayume-extension.zip" className={`glass glass-dark glass-prism ${btn} text-white hover:bg-white/15`}>{t.extension}</a>
           </div>
         </div>
       </section>

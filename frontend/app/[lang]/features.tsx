@@ -1,5 +1,36 @@
 import Link from "next/link";
 import { DemoVideo } from "./demo-video";
+import { copy } from "@/lib/i18n";
+import { getLang } from "./server-lang";
+
+const text = copy({
+  en: {
+    tTitle: "One resume, tailored to every job.",
+    tBody: "Paste a posting and Rayume rewrites your experience in its words, so the recruiter and the ATS both see the match.",
+    tPoints: ["Paste the posting, or save it from LinkedIn with the extension", "It picks the experience that fits and words it the way the posting does", "Each job gets its own version; the original stays as it was", "Saved and applied jobs live together in your job notebook"],
+    tLink: "Tailor a resume",
+    tVideo: "Rayume tailoring a resume to a backend internship posting in the editor",
+    tCaption: "It rewords what you did. It never invents what you didn't.",
+    eTitle: "Tailor it from the job post.",
+    eBody: "The Rayume extension sits on LinkedIn. One click saves a job or tailors your resume to it, and the PDF is ready before you reach the Apply button.",
+    ePoints: ["Open a job on LinkedIn and click Rayume", "Save it for later, or tailor your resume to it right there", "Download the PDF, or ask for changes in the chat", "Close the popup any time: it picks up where you left off"],
+    eLink: "Get the extension",
+    eVideo: "The Rayume extension tailoring a resume from a LinkedIn job and taking a change in its chat",
+  },
+  "pt-BR": {
+    tTitle: "Um currículo, adaptado a cada vaga.",
+    tBody: "Cole uma vaga e o Rayume reescreve sua experiência com as palavras dela, para o recrutador e o ATS verem que combina.",
+    tPoints: ["Cole a vaga, ou salve direto do LinkedIn com a extensão", "Ele escolhe a experiência que combina e escreve do jeito que a vaga escreve", "Cada vaga ganha sua própria versão; o original fica como estava", "Vagas salvas e candidaturas ficam juntas no seu caderno de vagas"],
+    tLink: "Adaptar um currículo",
+    tVideo: "O Rayume adaptando um currículo a uma vaga de estágio em backend no editor",
+    tCaption: "Ele reescreve o que você fez. Nunca inventa o que você não fez.",
+    eTitle: "Adapte direto da vaga.",
+    eBody: "A extensão do Rayume fica no LinkedIn. Um clique salva a vaga ou adapta seu currículo a ela, e o PDF fica pronto antes de você chegar no botão Candidatar-se.",
+    ePoints: ["Abra uma vaga no LinkedIn e clique no Rayume", "Salve para depois, ou adapte seu currículo ali mesmo", "Baixe o PDF, ou peça mudanças no chat", "Feche o popup quando quiser: ele continua de onde parou"],
+    eLink: "Baixar a extensão",
+    eVideo: "A extensão do Rayume adaptando um currículo a partir de uma vaga do LinkedIn e fazendo uma mudança pelo chat",
+  },
+});
 
 // Two landing sections the footer links to: job tailoring (#tailoring) and the browser extension (#extension).
 // Same build as the editor section: a heading, a short claim, ticked points and a picture of the product.
@@ -22,33 +53,27 @@ function Points({ items }: { items: string[] }) {
   );
 }
 
-export function Tailoring({ serif }: { serif: string }) {
+export async function Tailoring({ serif }: { serif: string }) {
+  const t = text[await getLang()];
   return (
     <section id="tailoring" aria-labelledby="tailoring-h" className="scroll-mt-24 mx-auto max-w-6xl px-4 py-28 sm:px-6 lg:py-36">
       <div className="grid items-center gap-14 lg:grid-cols-2 lg:gap-20">
         <div>
           <h2 id="tailoring-h" className={`${serif} ${heading} max-w-xl`}>
-            One resume, tailored to every job.
+            {t.tTitle}
           </h2>
           <p className="mt-5 max-w-md text-lg leading-relaxed text-ink/65">
-            Paste a posting and Rayume rewrites your experience in its words, so the recruiter and the ATS both see the match.
+            {t.tBody}
           </p>
-          <Points
-            items={[
-              "Paste the posting, or save it from LinkedIn with the extension",
-              "It picks the experience that fits and words it the way the posting does",
-              "Each job gets its own version; the original stays as it was",
-              "Saved and applied jobs live together in your job notebook",
-            ]}
-          />
+          <Points items={t.tPoints} />
           <Link href="/jobs" className={link}>
-            Tailor a resume
+            {t.tLink}
           </Link>
         </div>
 
         <figure className="relative mx-auto w-full">
-          <DemoVideo name="tailoring" label="Rayume tailoring a resume to a backend internship posting in the editor" />
-          <figcaption className="mt-4 text-center text-sm text-ink/55">It rewords what you did. It never invents what you didn&apos;t.</figcaption>
+          <DemoVideo name="tailoring" label={t.tVideo} />
+          <figcaption className="mt-4 text-center text-sm text-ink/55">{t.tCaption}</figcaption>
         </figure>
       </div>
     </section>
@@ -58,7 +83,8 @@ export function Tailoring({ serif }: { serif: string }) {
 // the built zip itself: the release page also lists GitHub's "Source code" zips, which people grab by mistake
 const extensionUrl = "https://github.com/PUCTech/rayume/releases/latest/download/rayume-extension.zip";
 
-export function Extension({ serif }: { serif: string }) {
+export async function Extension({ serif }: { serif: string }) {
+  const t = text[await getLang()];
   return (
     <section id="extension" aria-labelledby="extension-h" className="relative scroll-mt-24 overflow-hidden bg-mist py-28 lg:py-36">
       <div aria-hidden className="pointer-events-none absolute right-[10%] top-1/2 size-[36rem] -translate-y-1/2 rounded-full bg-accent/20 blur-[120px]" />
@@ -66,27 +92,19 @@ export function Extension({ serif }: { serif: string }) {
 
         <div>
           <h2 id="extension-h" className={`${serif} ${heading} max-w-xl`}>
-            Tailor it from the job post.
+            {t.eTitle}
           </h2>
           <p className="mt-5 max-w-md text-lg leading-relaxed text-ink/65">
-            The Rayume extension sits on LinkedIn. One click saves a job or tailors your resume to it, and the PDF is ready before you
-            reach the Apply button.
+            {t.eBody}
           </p>
-          <Points
-            items={[
-              "Open a job on LinkedIn and click Rayume",
-              "Save it for later, or tailor your resume to it right there",
-              "Download the PDF, or ask for changes in the chat",
-              "Close the popup any time: it picks up where you left off",
-            ]}
-          />
+          <Points items={t.ePoints} />
           <a href={extensionUrl} className={link}>
-            Get the extension
+            {t.eLink}
           </a>
         </div>
 
         <figure className="relative mx-auto w-full lg:order-first">
-          <DemoVideo name="extension" label="The Rayume extension tailoring a resume from a LinkedIn job and taking a change in its chat" />
+          <DemoVideo name="extension" label={t.eVideo} />
         </figure>
       </div>
     </section>

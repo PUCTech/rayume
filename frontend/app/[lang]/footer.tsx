@@ -1,36 +1,57 @@
 import Link from "next/link";
+import { copy, localize } from "@/lib/i18n";
+import { getLang } from "./server-lang";
 import { Mark } from "./logo";
 import { Status } from "./status";
 import { LangSwitch } from "./lang-switch";
 
 // shortcut: entries without an href are plain text until their pages exist, then they become links
-const columns: [string, [string, string?][]][] = [
-  ["Product", [["How it works", "/#how"], ["Templates", "/templates"], ["Browser extension", "/#extension"], ["Job tailoring", "/#tailoring"]]],
-  ["Resources", [["Resume guide", "/resources/resume-guide"], ["ATS checklist", "/resources/ats-checklist"], ["Interview prep", "/resources/interview-prep"], ["Blog", "/resources/blog"]]],
-  ["Company", [["About", "/about"], ["Team", "/about#team"], ["Contact", "/contact"], ["GitHub", "https://github.com/PUCTech/rayume"]]],
-  ["Legal", [["Privacy", "/legal/privacy"], ["Terms", "/legal/terms"], ["Cookies", "/legal/cookies"], ["Dispute opt-out", "/legal/terms#opt-out"]]],
-];
+type Column = [string, [string, string?][]];
+const text = copy<{ columns: Column[]; home: string; tagline: string }>({
+  en: {
+    home: "Rayume home",
+    tagline: "Your day to day tool to jobhunt.",
+    columns: [
+      ["Product", [["How it works", "/#how"], ["Templates", "/templates"], ["Browser extension", "/#extension"], ["Job tailoring", "/#tailoring"]]],
+      ["Resources", [["Resume guide", "/resources/resume-guide"], ["ATS checklist", "/resources/ats-checklist"], ["Interview prep", "/resources/interview-prep"], ["Blog", "/resources/blog"]]],
+      ["Company", [["About", "/about"], ["Team", "/about#team"], ["Contact", "/contact"], ["GitHub", "https://github.com/PUCTech/rayume"]]],
+      ["Legal", [["Privacy", "/legal/privacy"], ["Terms", "/legal/terms"], ["Cookies", "/legal/cookies"], ["Dispute opt-out", "/legal/terms#opt-out"]]],
+    ],
+  },
+  "pt-BR": {
+    home: "Início do Rayume",
+    tagline: "Sua ferramenta do dia a dia para buscar emprego.",
+    columns: [
+      ["Produto", [["Como funciona", "/#how"], ["Modelos", "/templates"], ["Extensão do navegador", "/#extension"], ["Currículo para cada vaga", "/#tailoring"]]],
+      ["Conteúdos", [["Guia de currículo", "/resources/resume-guide"], ["Checklist de ATS", "/resources/ats-checklist"], ["Preparação para entrevistas", "/resources/interview-prep"], ["Blog", "/resources/blog"]]],
+      ["Empresa", [["Sobre", "/about"], ["Equipe", "/about#team"], ["Contato", "/contact"], ["GitHub", "https://github.com/PUCTech/rayume"]]],
+      ["Legal", [["Privacidade", "/legal/privacy"], ["Termos", "/legal/terms"], ["Cookies", "/legal/cookies"], ["Recusar a arbitragem", "/legal/terms#opt-out"]]],
+    ],
+  },
+});
 
-export function Footer({ serif }: { serif: string }) {
+export async function Footer({ serif }: { serif: string }) {
+  const lang = await getLang();
+  const t = text[lang];
   return (
     <footer className="mx-auto max-w-6xl px-4 pb-10 pt-20 text-sm sm:px-6">
       <div className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-4 lg:grid-cols-[1.6fr_repeat(4,1fr)]">
         <div className="col-span-2 sm:col-span-4 lg:col-span-1">
-          <Link href="/" className="inline-flex items-center gap-2" aria-label="Rayume home">
+          <Link href={localize(lang, "/")} className="inline-flex items-center gap-2" aria-label={t.home}>
             <Mark className="h-6 w-auto" />
             <span className={`${serif} text-[22px] leading-none`}>Rayume</span>
           </Link>
-          <p className="mt-4 max-w-60 leading-relaxed text-ink/60">Your day to day tool to jobhunt.</p>
+          <p className="mt-4 max-w-60 leading-relaxed text-ink/60">{t.tagline}</p>
           <Status />
         </div>
-        {columns.map(([title, items]) => (
+        {t.columns.map(([title, items]) => (
           <div key={title}>
             <h3 className="font-medium">{title}</h3>
             <ul className="mt-4 space-y-3 text-ink/60">
               {items.map(([label, href]) => (
                 <li key={label}>
                   {href ? (
-                    <Link href={href} className="transition hover:text-ink">
+                    <Link href={localize(lang, href)} className="transition hover:text-ink">
                       {label}
                     </Link>
                   ) : (

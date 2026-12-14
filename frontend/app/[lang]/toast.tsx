@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { CheckCircle, WarningCircle, X } from "@/components/icons";
+import { useLang } from "./lang";
 
 // Short notes after an action ("Resume deleted", "Copied"), bottom centre, one at a time on top of each other,
 // gone after a few seconds (longer with an action, like Undo). The signed-in shell mounts the <Toaster />; any page
@@ -26,6 +27,7 @@ export function toast(text: string, opts: { tone?: "ok" | "error"; action?: Toas
 }
 
 export function Toaster() {
+  const dismissLabel = useLang() === "en" ? "Dismiss" : "Fechar";
   const list = useSyncExternalStore(
     (f) => (subs.add(f), () => void subs.delete(f)),
     () => toasts,
@@ -52,7 +54,7 @@ export function Toaster() {
               {t.action.label}
             </button>
           )}
-          <button type="button" aria-label="Dismiss" onClick={() => dismiss(t.id)} className="grid size-7 shrink-0 place-items-center rounded-full text-on-ink/70 transition hover:bg-white/15 hover:text-on-ink pointer-coarse:size-11">
+          <button type="button" aria-label={dismissLabel} onClick={() => dismiss(t.id)} className="grid size-7 shrink-0 place-items-center rounded-full text-on-ink/70 transition hover:bg-white/15 hover:text-on-ink pointer-coarse:size-11">
             <X aria-hidden className="size-3.5" />
           </button>
         </div>
