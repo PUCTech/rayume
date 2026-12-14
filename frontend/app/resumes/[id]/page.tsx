@@ -1,4 +1,6 @@
 import { Suspense } from "react";
+import { Gate } from "../../gate";
+import { EditorSkeleton } from "../../skeletons";
 import type { Metadata } from "next";
 import { sources } from "../../templates/detail";
 import { Open } from "./open";
@@ -10,8 +12,10 @@ export const metadata: Metadata = { title: "Resume · Rayume", robots: { index: 
 // renders inside Suspense and the rest of the page prerenders.
 export default async function ResumePage() {
   return (
-    <Suspense>
-      <Open tex={await sources()} />
-    </Suspense>
+    <Gate fallback={<EditorSkeleton />}>
+      <Suspense fallback={<EditorSkeleton />}>
+        <Open tex={await sources()} />
+      </Suspense>
+    </Gate>
   );
 }

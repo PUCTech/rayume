@@ -5,6 +5,7 @@ import { ApiError, say } from "@/lib/api";
 import type { User } from "@/lib/auth";
 import { FieldError, input } from "../../(auth)/form";
 import { PageHeader, primary } from "../../resumes/shared";
+import { FormSkeleton } from "../../skeletons";
 import { updateMe, useMe } from "../../resumes/store";
 
 // the form's fields, as text: null comes in as ""
@@ -32,7 +33,7 @@ export function Profile() {
   return (
     <div className="min-h-dvh bg-paper text-ink">
       <PageHeader title="Personal information" className="max-w-2xl" />
-      <main className="mx-auto max-w-2xl px-4 pb-24 pt-8 sm:px-6">{me && <Form me={asForm(me)} />}</main>
+      <main className="mx-auto max-w-2xl px-4 pb-24 pt-8 sm:px-6">{me ? <Form me={asForm(me)} /> : <FormSkeleton />}</main>
     </div>
   );
 }

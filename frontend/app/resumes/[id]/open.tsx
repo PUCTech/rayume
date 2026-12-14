@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { ApiError, renderPdf, say, type Resume } from "@/lib/api";
 import { getResume, loadMaster, regenerate, saveMaster, saveVersion, syncedOf, useResumes, type Master } from "../store";
 import { Editor } from "../editor";
+import { EditorSkeleton } from "../../skeletons";
 import { master as masterCard } from "../data";
 import type { Folded } from "../model";
 
@@ -39,7 +40,7 @@ export function Open({ tex }: { tex: Record<string, string> }) {
       gone = true;
     };
   }, [id]);
-  if (!loaded) return null;
+  if (!loaded) return <EditorSkeleton />;
   if (loaded.error) return <Missing text={loaded.error} />;
   if (loaded.master) return <MasterEditor m={loaded.master} tex={tex} />;
   const r = loaded.resume!;

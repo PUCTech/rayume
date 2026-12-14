@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { cacheLife } from "next/cache";
 import { GeistSerifRegular } from "geist/font/serif/regular";
 import { Mark } from "../logo";
 import { Slogan } from "./slogan";
@@ -8,16 +7,12 @@ import { PhotoFade } from "./photo-fade";
 
 const serif = GeistSerifRegular.className;
 
-// A random ray, picked once an hour and cached, so it's in the static shell: the page's first HTML preloads it.
-// A pick per request streamed in after the shell and only then started loading, so the photo flashed in.
-async function pickPhoto() {
-  "use cache";
-  cacheLife("hours");
-  return photos[Math.floor(Math.random() * photos.length)];
-}
+// One ray per deploy, picked by its commit, so the photo is in the static shell and the page's first HTML preloads
+// it. A pick per request streamed in after the shell and only then started loading, so the photo flashed in; a
+// "use cache" pick left the auth pages' prefetches hanging in a production build.
+const p = photos[parseInt((process.env.VERCEL_GIT_COMMIT_SHA ?? "").slice(0, 6) || "0", 16) % photos.length];
 
-async function Photo() {
-  const p = await pickPhoto();
+function Photo() {
   return (
     <>
       <PhotoFade src={p.src} alt={p.alt} sizes={photoSizes(p.src)} className={p.crop} />

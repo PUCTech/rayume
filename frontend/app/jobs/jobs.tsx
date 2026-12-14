@@ -11,6 +11,7 @@ import { master, type Saved } from "../resumes/data";
 import { say } from "@/lib/api";
 import { deleteJob, loadJob, prefetchResume, saveJob, updateJob, useJobs, useJobsError, useResumes } from "../resumes/store";
 import { Logo, More, PageHeader, day, item, localDay, menuPanel, primary, serif, useMenu, useTailor } from "../resumes/shared";
+import { RowsSkeleton } from "../skeletons";
 import { sheetSizes } from "../precache";
 import { templates } from "../templates/data";
 import { Activity } from "./charts";
@@ -290,9 +291,13 @@ export function Jobs() {
         )}
 
         {!loaded ? (
-          <p role="status" className="text-sm text-ink/55">
-            {failed ? say(failed) : "Loading your jobs…"}
-          </p>
+          failed ? (
+            <p role="alert" className="text-sm text-ink/55">
+              {say(failed)}
+            </p>
+          ) : (
+            <RowsSkeleton />
+          )
         ) : jobs.length === 0 ? (
           <div className="rounded-[28px] bg-mist px-6 py-16 text-center">
             <p className="mx-auto max-w-md text-ink/70">Save the jobs you&apos;re going for, tailor a resume to each, and keep track of which one went where.</p>
