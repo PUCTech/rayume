@@ -8,7 +8,7 @@ Four parts:
 1. [What the signed-in app is missing](#1-what-the-signed-in-app-is-missing) next to a typical product's internal pages.
 2. [An MCP server](#2-an-mcp-server-so-any-ai-can-use-rayume) so Claude, ChatGPT, Cursor or any other AI client can work with a user's Rayume.
 3. [Icon libraries](#3-icon-libraries) to replace Lucide and the hand-drawn SVGs.
-4. [UI references](#4-ui-references-26-products) from 26 products (20 with a real signed-in screen), why ours reads as boring, and a direction.
+4. [UI references](#4-ui-references-26-products) from 26 products (10 from their help and docs, 10 from their product pages, 6 marketing only), why ours reads as boring, and a direction.
 
 At the end: [the order I'd build it in](#5-order-of-work) and [the decisions that are yours](#6-what-needs-your-approval).
 
@@ -171,32 +171,32 @@ Looking at the screenshots side by side:
 
 ### The 26
 
-I can't sign in to these products, so the signed-in screens come from where each company shows its own app: help centres, docs, academies and product pages. Every page below was opened and screenshotted on 2026-12-14 (contact sheet sent with this proposal; not committed, they're the vendors' images). The descriptions say only what those screenshots show.
+I have no accounts on these products, so none of this is from a session of my own. The screens come from where each company shows its own app, and the table says which kind each is: **Help/docs** (a screenshot of the signed-in app inside the vendor's help centre, docs or academy: the closest to the real thing), **Product page** (an app screenshot the vendor shows on a product or home page, which can be polished) or **Marketing only**. To go further we'd need accounts or a gallery subscription such as Mobbin. Every page below was opened and screenshotted on 2026-12-14 (contact sheet sent with this proposal; not committed, they're the vendors' images). The descriptions say only what those screenshots show.
 
-**20 with a real signed-in screen**
+**10 from help centres and docs, 10 from product pages**
 
-| # | Product | Source | What the screen shows | Take for Rayume |
-|---|---------|--------|-----------------------|-----------------|
-| 1 | Teal | [job tracker page](https://www.tealhq.com/tools/job-tracker) | The tracker: a table of jobs with status columns and an excitement rating, on a deep green panel | Colour behind the app chrome; a job's status as a column you can scan |
-| 2 | Huntr | [job tracker page](https://huntr.co/product/job-tracker) | A board with Wishlist and Applied columns, job counts per column, light cards with company and date | Our lanes are right; their cards are lighter: company, title, date |
-| 3 | Simplify | [job tracker page](https://simplify.jobs/job-application-tracker) | "My Job Tracker": stages across the top with counts, rows with real company logos | Real logos instead of grey initials |
-| 4 | Reactive Resume | [docs, getting started](https://docs.rxresu.me/getting-started) | The editor: form on the left, rendered page on the right, Write / Design / Check / Share tabs, Download PDF, a section list with show/hide | The same split as ours; a clearer section list than our accordion |
-| 5 | Notion | [help, the sidebar](https://www.notion.com/help/guides/navigating-with-the-sidebar) | The workspace sidebar and a page, from Notion Academy | A quiet sidebar where your pages are the content |
-| 6 | Google Docs | [product page](https://workspace.google.com/products/docs/) | A document with a status table and the "@" building-blocks menu | An insert menu in the editor; tables of status in a document |
-| 7 | Pitch | [product page](https://pitch.com) | The slide editor's toolbar: big rounded controls (Headline, size, colour, B, I) over the canvas | A bolder, friendlier editor toolbar |
-| 8 | Craft | [help, slash menu](https://support.craft.do/en/introduction/slash-menu) | A document with the slash menu open | Commands inside the page instead of in a toolbar |
-| 9 | Framer | [Academy](https://www.framer.com/academy/) | The dark editor with the AI agent panel beside the canvas | Our chat panel as a peer of the page, not an add-on |
-| 10 | Linear | [docs, dashboards](https://linear.app/docs/dashboards) | A dark dashboard with a chart card and filters | One chart card with a clear title, not a wall of numbers |
-| 11 | Things 3 | [product page](https://culturedcode.com/things/) | "Today" on Mac, iPhone and Watch: one list, generous spacing, one blue accent | A "Today" block: one next step per job |
-| 12 | Notion Calendar | [help, getting started](https://www.notion.com/help/guides/getting-started-with-notion-calendar) | The week view with coloured events and the month on the side | Interview days on a small calendar |
-| 13 | Cal.com | [home, booking page](https://cal.com) | The booking page: profile, duration pills, a month grid, time slots | Pill choices and a calendar grid for applied days |
-| 14 | Vercel | [docs, observability](https://vercel.com/docs/observability) | Invocation charts by status, error and timeout figures, routes ranked with bars inside the table | Bars inside table cells; one figure with its context |
-| 15 | Stripe | [docs, invoices](https://docs.stripe.com/invoicing/dashboard) | Invoices: status tabs (Draft, Outstanding, Past due, Paid), green status pills, a row menu with Download PDF and Duplicate | Status tabs and pills on /jobs; Duplicate on a resume's menu (gap #21) |
-| 16 | Resend | [docs, API keys](https://resend.com/docs/dashboard/api-keys/introduction) | The dashboard's dark logs table with filters | Dense, readable tables for the jobs list view |
-| 17 | Raycast | [manual](https://manual.raycast.com/ai/dictation) | A command window: a form with a prompt, settings rows and actions at the bottom | ⌘K as a real window with its actions listed (gap #15) |
-| 18 | Attio | [startup CRM page](https://attio.com/solutions/startup-crm) | A record table with coloured status chips, a sidebar of lists, view tabs | A job list as a table view with coloured stage chips |
-| 19 | Mercury | [home](https://mercury.com) | Accounts as a calm dark list with balances | One big number with a line of context for the activity block |
-| 20 | Todoist | [help, reminders](https://www.todoist.com/help/todoist/features/introduction-to-reminders-9PezfU) | A task's reminder popover: date and time, before the task, people | Small popovers for a job's dates (interview, follow-up) |
+| # | Product | Source (kind) | What the screen shows | Take for Rayume |
+|---|---------|---------------|-----------------------|-----------------|
+| 1 | Teal | [job tracker page](https://www.tealhq.com/tools/job-tracker) (product page) | The tracker: a table of jobs with status columns and an excitement rating, on a deep green panel | Colour behind the app chrome; a job's status as a column you can scan |
+| 2 | Huntr | [job tracker page](https://huntr.co/product/job-tracker) (product page) | A board with Wishlist and Applied columns, job counts per column, light cards with company and date | Our lanes are right; their cards are lighter: company, title, date |
+| 3 | Simplify | [job tracker page](https://simplify.jobs/job-application-tracker) (product page) | "My Job Tracker": stages across the top with counts, rows with real company logos | Real logos instead of grey initials |
+| 4 | Reactive Resume | [docs, getting started](https://docs.rxresu.me/getting-started) (help/docs) | The editor: form on the left, rendered page on the right, Write / Design / Check / Share tabs, Download PDF, a section list with show/hide | The same split as ours; a clearer section list than our accordion |
+| 5 | Notion | [help, the sidebar](https://www.notion.com/help/guides/navigating-with-the-sidebar) (product page: a video still) | The workspace sidebar and a page, as the still of an Academy video | A quiet sidebar where your pages are the content |
+| 6 | Google Docs | [product page](https://workspace.google.com/products/docs/) (product page) | A document with a status table and the "@" building-blocks menu | An insert menu in the editor; tables of status in a document |
+| 7 | Pitch | [product page](https://pitch.com) (product page) | The slide editor's toolbar: big rounded controls (Headline, size, colour, B, I) over the canvas | A bolder, friendlier editor toolbar |
+| 8 | Craft | [help, slash menu](https://support.craft.do/en/introduction/slash-menu) (help/docs) | A document with the slash menu open | Commands inside the page instead of in a toolbar |
+| 9 | Framer | [Academy](https://www.framer.com/academy/) (help/docs) | The dark editor with the AI agent panel beside the canvas | Our chat panel as a peer of the page, not an add-on |
+| 10 | Linear | [docs, dashboards](https://linear.app/docs/dashboards) (help/docs) | A dark dashboard with a chart card and filters | One chart card with a clear title, not a wall of numbers |
+| 11 | Things 3 | [product page](https://culturedcode.com/things/) (product page) | "Today" on Mac, iPhone and Watch: one list, generous spacing, one blue accent | A "Today" block: one next step per job |
+| 12 | Notion Calendar | [help, getting started](https://www.notion.com/help/guides/getting-started-with-notion-calendar) (help/docs) | The week view with coloured events and the month on the side | Interview days on a small calendar |
+| 13 | Cal.com | [home, booking page](https://cal.com) (product page) | The booking page: profile, duration pills, a month grid, time slots | Pill choices and a calendar grid for applied days |
+| 14 | Vercel | [docs, observability](https://vercel.com/docs/observability) (help/docs) | Invocation charts by status, error and timeout figures, routes ranked with bars inside the table | Bars inside table cells; one figure with its context |
+| 15 | Stripe | [docs, invoices](https://docs.stripe.com/invoicing/dashboard) (help/docs) | Invoices: status tabs (Draft, Outstanding, Past due, Paid), green status pills, a row menu with Download PDF and Duplicate | Status tabs and pills on /jobs; Duplicate on a resume's menu (gap #21) |
+| 16 | Resend | [docs, API keys](https://resend.com/docs/dashboard/api-keys/introduction) (help/docs) | The dashboard's dark logs table with filters | Dense, readable tables for the jobs list view |
+| 17 | Raycast | [manual](https://manual.raycast.com/ai/dictation) (help/docs) | A command window: a form with a prompt, settings rows and actions at the bottom | ⌘K as a real window with its actions listed (gap #15) |
+| 18 | Attio | [startup CRM page](https://attio.com/solutions/startup-crm) (product page) | A record table with coloured status chips, a sidebar of lists, view tabs | A job list as a table view with coloured stage chips |
+| 19 | Mercury | [home](https://mercury.com) (product page) | Accounts as a calm dark list with balances | One big number with a line of context for the activity block |
+| 20 | Todoist | [help, reminders](https://www.todoist.com/help/todoist/features/introduction-to-reminders-9PezfU) (help/docs) | A task's reminder popover: date and time, before the task, people | Small popovers for a job's dates (interview, follow-up) |
 
 **6 where I found only marketing images of the app** (kept for what they suggest, not as evidence of their signed-in screens)
 
