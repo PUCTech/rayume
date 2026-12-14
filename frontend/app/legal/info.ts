@@ -3,6 +3,12 @@
 // a new one here needs its own routing rule. Settle anything marked "confirm" before launch.
 export const legal = {
   updated: "November 8, 2026",
+  // the Terms changed on their own (arbitration added); accounts made before termsUpdated move over on termsEffective,
+  // 30 days later, as the Terms' own Changes section promises
+  termsUpdated: "December 14, 2026",
+  termsEffective: "January 13, 2027",
+  // confirm: the governing law. No US entity yet, so a neutral state; the consumer's own state laws still apply.
+  governingState: "Delaware",
   // confirm: who is legally responsible for the Service. Today it is the project team.
   controller:
     "the Rayume team (Raul Kolaric, Lorenzo Cunha and Thierry Nadjarian), a student project developed at PUCTech",

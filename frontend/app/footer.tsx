@@ -7,7 +7,7 @@ const columns: [string, [string, string?][]][] = [
   ["Product", [["How it works", "/#how"], ["Templates", "/templates"], ["Browser extension", "/#extension"], ["Job tailoring", "/#tailoring"]]],
   ["Resources", [["Resume guide", "/resources/resume-guide"], ["ATS checklist", "/resources/ats-checklist"], ["Interview prep", "/resources/interview-prep"], ["Blog", "/resources/blog"]]],
   ["Company", [["About", "/about"], ["Team", "/about#team"], ["Contact", "/contact"], ["GitHub", "https://github.com/PUCTech/rayume"]]],
-  ["Legal", [["Privacy", "/legal/privacy"], ["Terms", "/legal/terms"], ["Cookies", "/legal/cookies"]]],
+  ["Legal", [["Privacy", "/legal/privacy"], ["Terms", "/legal/terms"], ["Cookies", "/legal/cookies"], ["Dispute opt-out", "/legal/terms#opt-out"]]],
 ];
 
 export function Footer({ serif }: { serif: string }) {
@@ -42,7 +42,7 @@ export function Footer({ serif }: { serif: string }) {
         ))}
       </div>
       <div className="mt-16 flex flex-col gap-3 border-t border-ink/10 pt-6 text-ink/50 sm:flex-row sm:items-center sm:justify-between">
-        <p>© 2026 Rayume. Made by three students at PUCTech.</p>
+        <p>© 2026 Rayume</p>
         <p>English  |  Português</p>
       </div>
     </footer>

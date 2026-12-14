@@ -20,6 +20,16 @@ const sections: Section[] = [
           &ldquo;Service&rdquo;). By creating an account or using the Service you accept these Terms and our{" "}
           <Link href="/legal/privacy">Privacy Policy</Link>. If you don&apos;t agree, don&apos;t use the Service.
         </p>
+        <p>
+          <strong>
+            Please read <a href="#disputes">Disputes and arbitration</a>: it says most disputes are settled by individual arbitration
+            instead of in court or in a class action, and how you can opt out within 30 days.
+          </strong>
+        </p>
+        <p>
+          If your account was created before {legal.termsUpdated}, these Terms apply to you from {legal.termsEffective}; until then the
+          previous Terms apply.
+        </p>
       </>
     ),
   },
@@ -92,6 +102,7 @@ const sections: Section[] = [
             To the extent the law allows, you own the text the Service generates for you, and you may use it however you like, including
             commercially. Similar text may be generated for other users.
           </li>
+          <li>We don&apos;t use Your Content to train AI models, and our AI provider may not use it for that either.</li>
           <li>
             <strong>No guarantees about outcomes.</strong> We design resumes to be readable by applicant tracking systems, but every
             employer and system is different. We don&apos;t promise interviews, offers or any particular result.
@@ -168,7 +179,7 @@ const sections: Section[] = [
         <p>
           To the extent the law allows, we are not liable for indirect or consequential losses, such as lost job opportunities or lost
           profits, and our total liability for any claim related to the Service is limited to the greater of the amount you paid us in the
-          12 months before the claim or US$50.
+          12 months before the claim or US$100.
         </p>
         <p>
           <strong>Your statutory rights come first.</strong> Nothing in these Terms limits rights you have as a consumer that cannot be waived
@@ -179,16 +190,43 @@ const sections: Section[] = [
     ),
   },
   {
-    id: "law",
-    title: "Governing law and disputes",
+    id: "disputes",
+    title: "Disputes and arbitration",
     body: (
       <>
         <p>
-          These Terms are governed by the laws of the United States and of the state where you live. You may bring a claim in the courts
-          where you live, and you keep the protection of your state&apos;s consumer laws. There is no arbitration agreement and no class
-          action waiver in these Terms.
+          <strong>Talk to us first.</strong> Before starting any claim, write to {mail} with your name, username, what happened and what
+          you want. We&apos;ll do the same with you. Both sides agree to try in good faith to resolve it for 60 days before going further.
         </p>
-        <p>Before going to court, please write to {mail}: most problems can be solved quickly that way.</p>
+        <p>
+          <strong>Arbitration.</strong> If it isn&apos;t resolved, you and Rayume agree that any dispute about the Service or these Terms
+          will be decided by binding individual arbitration, not in court, except as listed below. The Federal Arbitration Act governs this
+          section. The American Arbitration Association (AAA) runs it under its Consumer Arbitration Rules, including its rules for
+          multiple or mass filings when they apply. You pay no more than the filing fee the AAA&apos;s consumer rules allow; we pay the
+          rest of the AAA&apos;s and the arbitrator&apos;s fees. The hearing happens by video or phone, or in the county where you live,
+          and an arbitrator can award you the same individual relief a court could.
+        </p>
+        <p>
+          <strong>No class actions.</strong> You and Rayume may each bring claims only on an individual basis, not as a plaintiff or class
+          member in any class, collective or representative proceeding, and both sides waive a jury trial. If this waiver is found
+          unenforceable for a claim, that claim goes to court instead, and is never arbitrated as a class.
+        </p>
+        <p>
+          <strong>What stays in court.</strong> Either side may bring an individual claim in small claims court, or ask a court to stop
+          misuse of the Service or of intellectual property. Claims for public injunctive relief, where the law doesn&apos;t allow them to
+          be arbitrated, go to court after the individual claims are arbitrated.
+        </p>
+        <p id="opt-out" className="scroll-mt-28">
+          <strong>Opting out.</strong> You can reject this arbitration agreement by emailing {mail} within 30 days of accepting these Terms
+          (for existing accounts, within 30 days of {legal.termsEffective}), with your name, username and a clear statement that you opt out
+          of arbitration. Opting out changes nothing else in these Terms. If we later change this section, the change won&apos;t apply to a
+          dispute you have already told us about, and you can reject it within 30 days.
+        </p>
+        <p>
+          <strong>Governing law.</strong> Apart from the Federal Arbitration Act, these Terms are governed by the laws of the State of{" "}
+          {legal.governingState}, without regard to its conflict-of-law rules, and you keep the protection of the consumer laws of the state
+          where you live. Anything that goes to court is heard in the state or federal courts for the county where you live.
+        </p>
       </>
     ),
   },
@@ -198,7 +236,7 @@ const sections: Section[] = [
     body: (
       <p>
         We may update these Terms as the Service evolves. We will change the date at the top and, for material changes, tell you in the app
-        or by email at least 15 days before they take effect. If you keep using the Service after that, the new Terms apply; if you
+        or by email at least 30 days before they take effect. If you keep using the Service after that, the new Terms apply; if you
         don&apos;t agree, you can delete your account.
       </p>
     ),
@@ -218,6 +256,7 @@ const sections: Section[] = [
 export default function Terms() {
   return (
     <LegalDoc
+      updated={legal.termsUpdated}
       title="Terms of Service"
       intro={
         <p>
@@ -229,7 +268,7 @@ export default function Terms() {
         "Your content and the resumes made from it are yours. We use them only to run the Service for you.",
         "AI drafts text; you check it. Only claim what's true, and we can't promise interviews or offers.",
         "Rayume is a free beta, provided as is, and your consumer rights always come first.",
-        "The law of your state applies, and you can go to court where you live.",
+        "Disputes go to individual arbitration, not class actions, unless you opt out within 30 days. Small claims court stays open.",
       ]}
       sections={sections}
     />

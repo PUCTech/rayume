@@ -20,7 +20,7 @@ const docs = [
   {
     href: "/legal/terms",
     title: "Terms of Service",
-    body: "Your account, your content, text the AI writes, and what we can and can't promise.",
+    body: "Your account, your content, text the AI writes, what we can and can't promise, and how disputes are settled.",
   },
   {
     href: "/legal/cookies",
