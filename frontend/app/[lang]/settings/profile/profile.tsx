@@ -70,7 +70,7 @@ const text = copy({
     username: "Nome de usuário",
     usernameHint: "Letras minúsculas, números, - ou _.",
     profession: "O que você faz",
-    professionHint: "Como Desenvolvedor Backend ou estudante de Computação",
+    professionHint: "Como Backend Engineer ou estudante de Computação",
     contact: "Contato e preferências",
     email: "Email",
     emailHint: "Ainda não dá para mudar o email.",

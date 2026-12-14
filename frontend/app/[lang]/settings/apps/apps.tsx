@@ -7,6 +7,8 @@ import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { FieldError } from "../../(auth)/form";
 import { PageHeader, day, primary } from "../../resumes/shared";
 import { RowsSkeleton } from "../../skeletons";
+import { copy } from "@/lib/i18n";
+import { useLang } from "../../lang";
 
 type Token = { public_id: string; name: string; created_at: string; last_used_at: string | null; revoked_at: string | null };
 type Made = { public_id: string; name: string; token: string };
@@ -14,41 +16,106 @@ type Made = { public_id: string; name: string; token: string };
 // where AI apps connect (docs/backend/endpoints/mcp.md)
 const server = `${process.env.NEXT_PUBLIC_API_URL}/mcp`;
 
+// each app's line on its card (blurb) and where in it the address or the snippet goes (where), by app id
+type Words = Record<string, { blurb: string; where: string }>;
+const text = copy({
+  en: {
+    apps: {
+      claude: { blurb: "Web and desktop", where: "In Claude, open Settings, then Connectors, and add a custom connector." },
+      chatgpt: { blurb: "Custom connectors", where: "In ChatGPT, open Settings, then Connectors, and create a custom connector." },
+      grok: { blurb: "Custom connectors", where: "Go to grok.com/connectors, choose New Connector, then Custom." },
+      "claude-code": { blurb: "In your terminal", where: "Run this in your terminal." },
+      codex: { blurb: "OpenAI's agent", where: "Run this in your terminal, and keep the export line in your shell profile so Codex finds the token next time." },
+      cursor: { blurb: "Or any mcp.json", where: "Add this to your mcp.json." },
+      other: { blurb: "Any MCP client", where: "Give the app the server address and this token as a Bearer header." },
+    } as Words,
+    another: "Another app",
+    revokeAsk: (name: string) => `Revoke "${name}"? Apps using it stop working at once.`,
+    title: "Connected apps",
+    lead: "Let an AI app read your resumes and jobs, save jobs and write resumes for you. Pick the app you use.",
+    connectApp: "Connect an app",
+    app: "App",
+    connections: "Your connections",
+    none: "No apps connected yet.",
+    revoked: (d: string) => `Revoked ${d}`,
+    used: (d: string) => `Used ${d}`,
+    added: (d: string) => `Added ${d}, not used yet`,
+    revoke: "Revoke",
+    tooMany: "You have 10 tokens. Revoke one you don't use.",
+    connect: (name: string) => `Connect ${name}`,
+    address: "Paste this address, then sign in here to allow it. No token to copy.",
+    copyAddress: "Copy address",
+    makeFor: (name: string) => `Make a token for ${name}. You'll get the snippet to paste, with the token already in it.`,
+    making: "Making…",
+    make: "Make token",
+    copyNow: "Copy it now: you won't see this token again.",
+    copy: "Copy",
+    copied: "Copied",
+  },
+  "pt-BR": {
+    apps: {
+      claude: { blurb: "Web e desktop", where: "No Claude, abra Settings, depois Connectors, e adicione um conector personalizado." },
+      chatgpt: { blurb: "Conectores personalizados", where: "No ChatGPT, abra Settings, depois Connectors, e crie um conector personalizado." },
+      grok: { blurb: "Conectores personalizados", where: "Vá em grok.com/connectors, escolha New Connector e depois Custom." },
+      "claude-code": { blurb: "No seu terminal", where: "Rode isto no seu terminal." },
+      codex: { blurb: "O agente da OpenAI", where: "Rode isto no seu terminal e deixe a linha do export no perfil do seu shell, para o Codex achar o token da próxima vez." },
+      cursor: { blurb: "Ou qualquer mcp.json", where: "Adicione isto ao seu mcp.json." },
+      other: { blurb: "Qualquer cliente MCP", where: "Passe para o app o endereço do servidor e este token como header Bearer." },
+    },
+    another: "Outro app",
+    revokeAsk: (name: string) => `Revogar "${name}"? Os apps que usam esse token param de funcionar na hora.`,
+    title: "Apps conectados",
+    lead: "Deixe um app de IA ler seus currículos e vagas, salvar vagas e escrever currículos para você. Escolha o app que você usa.",
+    connectApp: "Conectar um app",
+    app: "App",
+    connections: "Suas conexões",
+    none: "Nenhum app conectado ainda.",
+    revoked: (d: string) => `Revogado em ${d}`,
+    used: (d: string) => `Usado em ${d}`,
+    added: (d: string) => `Adicionado em ${d}, ainda não usado`,
+    revoke: "Revogar",
+    tooMany: "Você já tem 10 tokens. Revogue um que você não usa.",
+    connect: (name: string) => `Conectar ${name}`,
+    address: "Cole este endereço e depois entre aqui para autorizar. Nenhum token para copiar.",
+    copyAddress: "Copiar endereço",
+    makeFor: (name: string) => `Crie um token para ${name}. Você recebe o trecho para colar, já com o token dentro.`,
+    making: "Criando…",
+    make: "Criar token",
+    copyNow: "Copie agora: você não vai ver este token de novo.",
+    copy: "Copiar",
+    copied: "Copiado",
+  },
+});
+
 // The apps people pick from. "address" apps add the server as a connector and sign in here (OAuth, no token
 // to copy); "token" apps get a token made in place and baked into the snippet they paste.
-type App = { id: string; name: string; logo?: string; blurb: string; kind: "address" | "token"; where?: string; snippet?: (token: string) => string };
+type App = { id: string; name: string; logo?: string; kind: "address" | "token"; snippet?: (token: string) => string };
 const apps: App[] = [
-  { id: "claude", name: "Claude", logo: "/logos/apps/claude.svg", blurb: "Web and desktop", kind: "address", where: "In Claude, open Settings, then Connectors, and add a custom connector." },
-  { id: "chatgpt", name: "ChatGPT", logo: "/logos/apps/openai.svg", blurb: "Custom connectors", kind: "address", where: "In ChatGPT, open Settings, then Connectors, and create a custom connector." },
-  { id: "grok", name: "Grok", logo: "/logos/apps/grok.svg", blurb: "Custom connectors", kind: "address", where: "Go to grok.com/connectors, choose New Connector, then Custom." },
+  { id: "claude", name: "Claude", logo: "/logos/apps/claude.svg", kind: "address" },
+  { id: "chatgpt", name: "ChatGPT", logo: "/logos/apps/openai.svg", kind: "address" },
+  { id: "grok", name: "Grok", logo: "/logos/apps/grok.svg", kind: "address" },
   {
     id: "claude-code",
     name: "Claude Code",
     logo: "/logos/apps/claude-code.svg",
-    blurb: "In your terminal",
     kind: "token",
-    where: "Run this in your terminal.",
     snippet: (t) => `claude mcp add --transport http rayume ${server} --header "Authorization: Bearer ${t}"`,
   },
   {
     id: "codex",
     name: "Codex",
     logo: "/logos/apps/codex.svg",
-    blurb: "OpenAI's agent",
     kind: "token",
-    where: "Run this in your terminal, and keep the export line in your shell profile so Codex finds the token next time.",
     snippet: (t) => `export RAYUME_TOKEN=${t}\ncodex mcp add rayume --url ${server} --bearer-token-env-var RAYUME_TOKEN`,
   },
   {
     id: "cursor",
     name: "Cursor",
     logo: "/logos/apps/cursor.svg",
-    blurb: "Or any mcp.json",
     kind: "token",
-    where: "Add this to your mcp.json.",
     snippet: (t) => JSON.stringify({ mcpServers: { rayume: { url: server, headers: { Authorization: `Bearer ${t}` } } } }, null, 2),
   },
-  { id: "other", name: "Another app", blurb: "Any MCP client", kind: "token", where: "Give the app the server address and this token as a Bearer header.", snippet: (t) => t },
+  { id: "other", name: "Another app", kind: "token", snippet: (t) => t },
 ];
 
 // a connection's logo, guessed from its name ("Claude", "Claude Code", "ChatGPT", "Grok" …)
@@ -70,6 +137,7 @@ function Logo({ src, size = "size-10" }: { src?: string; size?: string }) {
 // Connected apps (/settings/apps): Claude, Cursor or any MCP client can work with your resumes and jobs through
 // Rayume's MCP server. A token is shown once, when it's made; only its hash is kept (/me/tokens).
 export function Apps() {
+  const t = text[useLang()];
   const [tokens, setTokens] = useState<Token[]>();
   const [failed, setFailed] = useState("");
   const [pick, setPick] = useState(apps[0].id);
@@ -79,24 +147,24 @@ export function Apps() {
     api<Token[]>("/me/tokens").then(setTokens, (e) => setFailed(say(e)));
   }, []);
 
-  const revoke = (t: Token) => {
-    if (!confirm(`Revoke "${t.name}"? Apps using it stop working at once.`)) return;
-    api(`/me/tokens/${t.public_id}`, { method: "DELETE" }).then(
-      () => setTokens((list) => list?.map((x) => (x.public_id === t.public_id ? { ...x, revoked_at: new Date().toISOString() } : x))),
+  const revoke = (k: Token) => {
+    if (!confirm(t.revokeAsk(k.name))) return;
+    api(`/me/tokens/${k.public_id}`, { method: "DELETE" }).then(
+      () => setTokens((list) => list?.map((x) => (x.public_id === k.public_id ? { ...x, revoked_at: new Date().toISOString() } : x))),
       (e) => setFailed(say(e)),
     );
   };
-  const made = (t: Made) => setTokens((list) => [{ ...t, created_at: new Date().toISOString(), last_used_at: null, revoked_at: null }, ...(list ?? [])]);
+  const made = (k: Made) => setTokens((list) => [{ ...k, created_at: new Date().toISOString(), last_used_at: null, revoked_at: null }, ...(list ?? [])]);
 
   return (
     <div className="text-ink">
-      <PageHeader title="Connected apps" className="max-w-5xl" />
+      <PageHeader title={t.title} className="max-w-5xl" />
       <main className="mx-auto max-w-5xl px-4 pb-24 pt-3 sm:px-6">
-        <p className="max-w-2xl text-[15px] leading-relaxed text-ink/70">Let an AI app read your resumes and jobs, save jobs and write resumes for you. Pick the app you use.</p>
+        <p className="max-w-2xl text-[15px] leading-relaxed text-ink/70">{t.lead}</p>
 
         <div className="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-12">
-          <section aria-label="Connect an app" className="grid content-start gap-5">
-            <div role="radiogroup" aria-label="App" className="grid grid-cols-2 gap-2.5 xl:grid-cols-3">
+          <section aria-label={t.connectApp} className="grid content-start gap-5">
+            <div role="radiogroup" aria-label={t.app} className="grid grid-cols-2 gap-2.5 xl:grid-cols-3">
               {apps.map((a) => {
                 const on = a.id === pick;
                 return (
@@ -110,8 +178,8 @@ export function Apps() {
                   >
                     <Logo src={a.logo} />
                     <span className="min-w-0">
-                      <span className="block truncate text-[15px] font-medium">{a.name}</span>
-                      <span className="block truncate text-[13px] text-ink/55 max-sm:hidden">{a.blurb}</span>
+                      <span className="block truncate text-[15px] font-medium">{a.id === "other" ? t.another : a.name}</span>
+                      <span className="block truncate text-[13px] text-ink/55 max-sm:hidden">{t.apps[a.id].blurb}</span>
                     </span>
                   </button>
                 );
@@ -124,7 +192,7 @@ export function Apps() {
 
           <section aria-labelledby="tokens-h" className="grid content-start gap-3">
             <h2 id="tokens-h" className="text-sm font-medium text-ink/60">
-              Your connections
+              {t.connections}
             </h2>
             {failed && (
               <p role="alert" className="text-sm text-error-text">
@@ -134,21 +202,21 @@ export function Apps() {
             {!tokens ? (
               !failed && <RowsSkeleton count={2} />
             ) : tokens.length === 0 ? (
-              <p className="rounded-2xl bg-mist px-4 py-5 text-sm text-ink/65">No apps connected yet.</p>
+              <p className="rounded-2xl bg-mist px-4 py-5 text-sm text-ink/65">{t.none}</p>
             ) : (
               <ul className="grid gap-2">
-                {tokens.map((t) => (
-                  <li key={t.public_id} className={`flex items-center gap-3 rounded-2xl bg-surface p-3 ring-1 ring-ink/10 transition-opacity ${t.revoked_at ? "opacity-60" : ""}`}>
-                    <Logo src={logoFor(t.name)} size="size-9" />
+                {tokens.map((k) => (
+                  <li key={k.public_id} className={`flex items-center gap-3 rounded-2xl bg-surface p-3 ring-1 ring-ink/10 transition-opacity ${k.revoked_at ? "opacity-60" : ""}`}>
+                    <Logo src={logoFor(k.name)} size="size-9" />
                     <div className="min-w-0 flex-1">
-                      <p className={`truncate text-sm font-medium ${t.revoked_at ? "line-through" : ""}`}>{t.name}</p>
+                      <p className={`truncate text-sm font-medium ${k.revoked_at ? "line-through" : ""}`}>{k.name}</p>
                       <p className="truncate text-[12px] text-ink/55">
-                        {t.revoked_at ? `Revoked ${day(t.revoked_at)}` : t.last_used_at ? `Used ${day(t.last_used_at)}` : `Added ${day(t.created_at)}, not used yet`}
+                        {k.revoked_at ? t.revoked(day(k.revoked_at)) : k.last_used_at ? t.used(day(k.last_used_at)) : t.added(day(k.created_at))}
                       </p>
                     </div>
-                    {!t.revoked_at && (
-                      <button type="button" onClick={() => revoke(t)} className="rounded-full px-3 py-1.5 text-[13px] font-medium text-error-text transition hover:bg-error/10 pointer-coarse:min-h-11">
-                        Revoke
+                    {!k.revoked_at && (
+                      <button type="button" onClick={() => revoke(k)} className="rounded-full px-3 py-1.5 text-[13px] font-medium text-error-text transition hover:bg-error/10 pointer-coarse:min-h-11">
+                        {t.revoke}
                       </button>
                     )}
                   </li>
@@ -164,6 +232,9 @@ export function Apps() {
 
 // the picked app's setup: the server address for connector apps, a token made in place for the rest
 function Steps({ app, onMade }: { app: App; onMade: (t: Made) => void }) {
+  const t = text[useLang()];
+  const where = t.apps[app.id].where;
+  const name = app.id === "other" ? t.another : app.name;
   const [made, setMade] = useState<Made | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -172,7 +243,7 @@ function Steps({ app, onMade }: { app: App; onMade: (t: Made) => void }) {
     setBusy(true);
     setError("");
     api<Made>("/me/tokens", { method: "POST", body: { name: app.id === "other" ? "MCP app" : app.name } })
-      .then((t) => (setMade(t), onMade(t)), (e) => setError(e?.detail === "too_many_tokens" ? "You have 10 tokens. Revoke one you don't use." : say(e)))
+      .then((k) => (setMade(k), onMade(k)), (e) => setError(e?.detail === "too_many_tokens" ? t.tooMany : say(e)))
       .finally(() => setBusy(false));
   };
 
@@ -180,20 +251,22 @@ function Steps({ app, onMade }: { app: App; onMade: (t: Made) => void }) {
     <div className="grid gap-4 rounded-[28px] bg-mist/60 p-5 ring-1 ring-ink/5 transition duration-300 ease-out starting:translate-y-1 starting:opacity-0 motion-reduce:transition-none sm:p-6">
       <div className="flex items-center gap-3">
         <Logo src={app.logo} size="size-9" />
-        <h2 className="text-[17px] font-medium">Connect {app.name}</h2>
+        <h2 className="text-[17px] font-medium">{t.connect(name)}</h2>
       </div>
 
       {app.kind === "address" ? (
         <>
-          <p className="text-sm text-ink/70">{app.where} Paste this address, then sign in here to allow it. No token to copy.</p>
-          <Copyable text={server} label="Copy address" />
+          <p className="text-sm text-ink/70">
+            {where} {t.address}
+          </p>
+          <Copyable text={server} label={t.copyAddress} />
         </>
       ) : !made ? (
         <>
-          <p className="text-sm text-ink/70">Make a token for {app.name}. You&apos;ll get the snippet to paste, with the token already in it.</p>
+          <p className="text-sm text-ink/70">{t.makeFor(name)}</p>
           <div>
             <button type="button" onClick={make} disabled={busy} className={`${primary} pointer-coarse:py-3 disabled:opacity-60`}>
-              {busy ? "Making…" : "Make token"}
+              {busy ? t.making : t.make}
             </button>
           </div>
           {error && <FieldError id="token-error">{error}</FieldError>}
@@ -201,27 +274,28 @@ function Steps({ app, onMade }: { app: App; onMade: (t: Made) => void }) {
       ) : (
         <>
           <p className="text-sm text-ink/70">
-            {app.where} <span className="font-medium text-ink">Copy it now: you won&apos;t see this token again.</span>
+            {where} <span className="font-medium text-ink">{t.copyNow}</span>
           </p>
-          {app.id === "other" && <Copyable text={server} label="Copy address" />}
-          <Copyable text={app.snippet!(made.token)} label="Copy" block />
+          {app.id === "other" && <Copyable text={server} label={t.copyAddress} />}
+          <Copyable text={app.snippet!(made.token)} label={t.copy} block />
         </>
       )}
     </div>
   );
 }
 
-function Copyable({ text, label, block }: { text: string; label: string; block?: boolean }) {
+function Copyable({ text: value, label, block }: { text: string; label: string; block?: boolean }) {
   const { isCopied, copyToClipboard } = useCopyToClipboard();
+  const copied = text[useLang()].copied;
   return (
     <div className={`relative rounded-2xl ${block ? "bg-ink text-on-ink" : "bg-surface ring-1 ring-ink/10"}`}>
-      <pre className={`overflow-x-auto py-3 pl-4 pr-24 font-mono text-[13px] ${block ? "whitespace-pre-wrap break-all" : ""}`}>{text}</pre>
+      <pre className={`overflow-x-auto py-3 pl-4 pr-24 font-mono text-[13px] ${block ? "whitespace-pre-wrap break-all" : ""}`}>{value}</pre>
       <button
         type="button"
-        onClick={() => copyToClipboard(text)}
+        onClick={() => copyToClipboard(value)}
         className={`absolute right-2 top-2 rounded-full px-3 py-1 text-[13px] font-medium transition pointer-coarse:min-h-11 ${block ? "bg-white/10 hover:bg-white/20" : "bg-ink/5 hover:bg-ink/10"}`}
       >
-        {isCopied ? "Copied" : label}
+        {isCopied ? copied : label}
       </button>
     </div>
   );
