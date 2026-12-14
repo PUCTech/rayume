@@ -5,7 +5,7 @@
 
 ## What the code does
 
-`backend/src/backend/routers/experiences.py:31`: `lock_user` takes `SELECT ... FOR UPDATE` on the user's row with no timeout, and the AI routes (`experiences.py`, `resumes.py:132` and `:237`, `job_postings.py:29` and `:96`) keep it for the whole Gemini call. About 12 parallel imports from one account all queue on that lock, each holding a pooled connection; the pool (5 + 5 overflow, `db.py`) runs dry and every other user's request fails.
+`backend/src/backend/routers/experiences.py:31`: `lock_user` takes `SELECT ... FOR UPDATE` on the user's row with no timeout, and the AI routes (`experiences.py`, `resumes.py:132` and `:237`, `job_postings.py:29` and `:96`) keep it for the whole Gemini call. About 12 parallel imports from one account all queue on that lock, each holding a pooled connection; the pool (5 + 5 overflow, `db.py`) runs dry and every other user's request fails. The MCP AI tools (`add_experience`, `refine_experience`, `import_cv`, `save_job`, `create_resume`, `change_resume`, `regenerate_resume`) call these same routes, so a few MCP clients at once hit the same limit (found again in #147; `get_resume_pdf`'s 45 s wait no longer holds a connection).
 
 ## What the docs say
 

@@ -76,26 +76,44 @@ Consent page (`/connect`): behind the session gate (signed out, sign in comes ba
 
 ### Tools
 
-Each tool calls the route function that does the same thing, so ownership (someone else's id is `not_found`), validation, AI limits and logs are the routes' own. A route's error comes back as a tool error with its code (`resume_not_found`, `rate_limited`, `tailor_failed`...); bad arguments as `invalid_arguments: <field>: <message>`.
+Each tool calls the route function that does the same thing, so ownership (someone else's id is `not_found`), validation, AI limits and logs are the routes' own. A route's error comes back as a tool error with its code and, for the codes an agent can act on, a short hint (`resume_not_found: call list_resumes for ids`, `rate_limited: wait a minute, then try again`); bad arguments as `invalid_arguments: <field>: <message>`. Every tool publishes an output schema, so its answer also arrives as structured content (a list wrapped as `{"result": [...]}`).
 
 | Tool | Arguments | Same as | Hints |
 |------|-----------|---------|-------|
 | `get_profile` | - | `GET /me` | read-only |
-| `update_profile` | `name`, `profession`, `summary`, `phone`, `address` (all optional) | `PATCH /me` | write |
-| `list_experiences` | `type` (optional) | `GET /experiences` | read-only |
+| `update_profile` | `name`, `profession`, `summary`, `phone`, `address`, `links` (all optional; `""` clears the four text fields, `links` replaces the list, `[]` clears it) | `PATCH /me` | write |
+| `list_experiences` | `type`, `include_raw_text` (default false: `raw_text` comes back `null`, halving the reply) | `GET /experiences` | read-only |
 | `add_experience` | `type`, `text` | `POST /experiences` with `raw_text` (AI) | write |
+| `update_experience` | `experience_id`, `type`, `text`, `data` (all optional; `data` replaces the whole entry) | `PATCH /experiences/{id}` | write |
+| `refine_experience` | `experience_id` | `POST /experiences/{id}/refine` (AI) | write |
+| `reorder_experiences` | `experience_ids` (every one, once each) | `PUT /experiences/order` | write |
+| `import_cv` | `text` (the CV's text, up to 20,000 characters) | `POST /experiences/import` (AI) | write |
 | `list_jobs` | - | `GET /job-postings` | read-only |
 | `get_job` | `job_id` | `GET /job-postings/{id}` | read-only |
 | `save_job` | `title`, `company`, `description`, `url` (optional) | `POST /job-postings` (AI keywords) | write |
-| `mark_applied` | `job_id`, `applied_on` (default today), `resume_id` (optional) | `PATCH /job-postings/{id}` | write |
-| `list_resumes` | - | `GET /resumes` | read-only |
+| `mark_applied` | `job_id`, `applied_on` (required: the user's own day, since the server runs in UTC and has no time zone; `null` moves the job back to saved), `resume_id`, `resume_version` (optional) | `PATCH /job-postings/{id}` | write |
+| `list_resumes` | - | `GET /resumes` (with each one's `version`, `created_at` of that version and `updated_at`) | read-only |
 | `get_resume` | `resume_id` | `GET /resumes/{id}` | read-only |
 | `create_resume` | `title`, `job_id` (optional), `template` (default `classic`) | `POST /resumes` (AI) | write |
 | `change_resume` | `resume_id`, `request` | `POST /resumes/{id}/changes` (AI) | write |
-| `get_resume_pdf` | `resume_id` | `POST` then `GET /resumes/{id}/renders/pdf`, waiting up to 45 s | read-only |
-| `list_templates` | `search` (optional) | `GET /templates` | read-only |
+| `regenerate_resume` | `resume_id` | `POST /resumes/{id}/regenerate` (AI) | write |
+| `rename_resume` | `resume_id`, `title` | `PATCH /resumes/{id}` | write |
+| `duplicate_resume` | `resume_id` | `POST /resumes/{id}/duplicate` | write |
+| `list_resume_versions` | `resume_id` | `GET /resumes/{id}/versions` | read-only |
+| `get_resume_version` | `resume_id`, `version` | `GET /resumes/{id}/versions/{n}` | read-only |
+| `restore_resume_version` | `resume_id`, `version` | `POST /resumes/{id}/versions/{n}/restore` | write |
+| `get_resume_pdf` | `resume_id` | `POST` then `GET /resumes/{id}/renders/pdf`, waiting up to 45 s | write, idempotent |
+| `list_templates` | `search`, `tags`, `ats`, `limit` (default 25, at most 100), `offset` | `GET /templates`, then sorted and paged | read-only |
+| `get_template` | `slug` | `GET /templates/{slug}`, without `tex_source` | read-only |
 
-No tool deletes anything: deleting stays on the site. Write tools are marked `destructiveHint: false`, read tools `readOnlyHint: true`, so clients can skip or ask for confirmation.
+No tool deletes anything: deleting stays on the site. Write tools are marked `destructiveHint: false`, read tools `readOnlyHint: true`, so clients can skip or ask for confirmation. `get_resume_pdf` is a write because it may queue a render (a `resume_renders` row); asking twice gives the same file.
+
+Behaviour the routes don't have:
+
+- **`list_templates`** answers `{"total", "templates"}` with a slim card per template (`slug`, `name`, `ats`, `layout`, `language`, `popular`), ATS-friendly first, then most used, then by name. The gallery's full card (abstract, URLs, author, timestamps) for all 328 templates was about 290,000 characters, more than Claude reads from one tool; 25 slim cards are under 4,000. `get_template` has the full card for one.
+- **`create_resume` doesn't duplicate on retry.** A client that times out during the minute-long AI call often retries. The tool takes the user's row lock first (so a retry waits for the first call to finish), then returns an existing resume with the same title and job whose version 1 was made in the last 10 minutes instead of writing another. Its description also tells agents not to retry and to call `list_resumes` first.
+- **`get_resume_pdf` gives its database connection back while it waits** (it commits before each one-second sleep), so a few clients waiting for PDFs can't drain the pool. The AI tools still hold theirs through the Gemini call, like the site's own routes: see [`docs/todo/security-ai-lock-pool-exhaustion.md`](../../todo/security-ai-lock-pool-exhaustion.md).
+- `list_jobs` and `list_resumes` aren't paged, like the API. Fine at today's sizes; page them the way `list_templates` does if a reply grows past what a client reads.
 
 ### Logs
 
@@ -105,4 +123,4 @@ Every tool call writes one `mcp.call` log: `{"tool", "client" (the token's publi
 
 `backend/tests/test_oauth.py` (needs Postgres): the discovery documents and the 401 header, the whole flow to a token that opens `/mcp` and shows on Connected apps, a wrong verifier or redirect, a code used twice, an expired code, a code for another app, an unknown app or redirect never redirected, the errors that go back to the app, the redirect rules, approving without a session, the token cap. Postman covers the four OAuth routes (Users folder). The whole flow was also run with the MCP SDK's own OAuth client and the real consent page.
 
-`backend/tests/test_mcp.py` (needs Postgres): tokens shown once and stored hashed, per user, the cap, an API token refused on REST and on `/me/tokens`; `/mcp` without a token, with a JWT, with a revoked one; the tool list and hints; tools acting as the token's user and logging without content; someone else's resume; bad arguments; the DNS-rebinding host; `/mcp` without the slash. Postman covers `/me/tokens` (Users folder); it can't speak MCP, so the tools are tested with pytest and the SDK's own client.
+`backend/tests/test_mcp.py` (needs Postgres): tokens shown once and stored hashed, per user, the cap, an API token refused on REST and on `/me/tokens`; `/mcp` without a token, with a JWT, with a revoked one; the tool list, hints and output schemas; tools acting as the token's user and logging without content; someone else's resume and its hint; bad arguments; clearing profile fields and setting links; the DNS-rebinding host; `/mcp` without the slash; the PDF wait; `list_templates` slim, ordered and paged and `get_template` without LaTeX; `list_experiences` without `raw_text`; editing and reordering entries; `create_resume` returning the resume a retry already wrote; `mark_applied` with the user's day, a resume version, and `null` to undo; resume versions, restore, rename and duplicate. The AI tools (`refine_experience`, `import_cv`, `regenerate_resume`) call the same functions as their routes, whose AI paths are tested in `test_experiences.py` and `test_resumes.py`. Postman covers `/me/tokens` (Users folder); it can't speak MCP, so the tools are tested with pytest and the SDK's own client.
