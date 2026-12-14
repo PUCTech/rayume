@@ -94,9 +94,9 @@ export function Nav({ serif }: { serif: string }) {
         </Link>
         <div className="hidden items-center text-sm md:flex">
           {links.map(([label, href]) => (
-            <a key={label} href={href} className="whitespace-nowrap rounded-full px-4 py-2 text-ink/70 transition hover:bg-surface/50 hover:text-ink">
+            <Link key={label} href={href} className="whitespace-nowrap rounded-full px-4 py-2 text-ink/70 transition hover:bg-surface/50 hover:text-ink">
               {label}
-            </a>
+            </Link>
           ))}
         </div>
         <div className="flex items-center text-sm">

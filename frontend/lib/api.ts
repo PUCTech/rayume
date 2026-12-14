@@ -35,7 +35,8 @@ export type JobPosting = {
 };
 export type Render = { kind: "pdf" | "preview"; version: number; template: string; status: "queued" | "running" | "ok" | "failed"; url: string | null; error: string | null };
 
-const signIn = () => window.location.assign(`/login?redirect_to=${encodeURIComponent(location.pathname + location.search)}`);
+// replace: Back from sign-in skips the page that sent you there
+const signIn = () => window.location.replace(`/login?redirect_to=${encodeURIComponent(location.pathname + location.search)}`);
 
 // detail is the API's code, as in lib/auth.ts; 204 resolves to undefined; read reads a file instead of JSON
 export async function api<T>(path: string, init: { method?: string; body?: object; read?: (res: Response) => Promise<T> } = {}): Promise<T> {

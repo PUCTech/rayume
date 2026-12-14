@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
+import { Gate } from "../gate";
 import { Shell } from "./shell";
 import "./onboarding.css";
 
@@ -11,7 +12,9 @@ export default function OnboardingLayout({ children }: { children: ReactNode }) 
   return (
     <div className="relative grid min-h-dvh bg-paper font-sans text-ink antialiased lg:place-items-center lg:overflow-hidden lg:py-8">
       <div aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 size-[36rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent/25 blur-[120px] max-lg:hidden" />
-      <Shell>{children}</Shell>
+      <Gate>
+        <Shell>{children}</Shell>
+      </Gate>
     </div>
   );
 }

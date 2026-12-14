@@ -1,6 +1,5 @@
-import { Suspense } from "react";
 import Link from "next/link";
-import { connection } from "next/server";
+import { cacheLife } from "next/cache";
 import { GeistSerifRegular } from "geist/font/serif/regular";
 import { Mark } from "../logo";
 import { Slogan } from "./slogan";
@@ -9,10 +8,11 @@ import { PhotoFade } from "./photo-fade";
 
 const serif = GeistSerifRegular.className;
 
-// A random ray per visit, picked on the server so the client hydrates the same one. connection()
-// moves the pick to request time; the static shell around it keeps the ultramarine panel meanwhile.
+// A random ray, picked once an hour and cached, so it's in the static shell: the page's first HTML preloads it.
+// A pick per request streamed in after the shell and only then started loading, so the photo flashed in.
 async function pickPhoto() {
-  await connection();
+  "use cache";
+  cacheLife("hours");
   return photos[Math.floor(Math.random() * photos.length)];
 }
 
@@ -49,9 +49,7 @@ export function Banner() {
             <span className={`${serif} text-[20px] leading-none lg:text-[22px]`}>Rayume</span>
           </Link>
         </div>
-        <Suspense>
-          <Photo />
-        </Suspense>
+        <Photo />
         <Slogan className={`${serif} absolute bottom-14 left-4 right-4 text-[clamp(2rem,9vw,2.6rem)] leading-[1.02] tracking-[-0.03em] text-white sm:left-6 lg:bottom-16 lg:left-10 lg:right-10 lg:max-w-md lg:text-[clamp(2.6rem,3.8vw,3.8rem)]`} />
       </div>
     </aside>
