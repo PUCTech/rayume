@@ -216,7 +216,7 @@ const sections: Section[] = [
           misuse of the Service or of intellectual property. Claims for public injunctive relief, where the law doesn&apos;t allow them to
           be arbitrated, go to court after the individual claims are arbitrated.
         </p>
-        <p>
+        <p id="opt-out" className="scroll-mt-28">
           <strong>Opting out.</strong> You can reject this arbitration agreement by emailing {mail} within 30 days of accepting these Terms
           (for existing accounts, within 30 days of {legal.termsEffective}), with your name, username and a clear statement that you opt out
           of arbitration. Opting out changes nothing else in these Terms. If we later change this section, the change won&apos;t apply to a
