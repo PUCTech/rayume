@@ -37,10 +37,24 @@ const facts = (t: Template) => [t.layout, t.ats && "ATS-friendly", t.color].filt
 
 const noop = () => () => {};
 
+// Names only the cards on or near the screen for the transition: the browser snapshots every named element, and
+// naming all ~330 made a filter click take ~300 ms to paint; off-screen cards have nothing to animate anyway.
+function nameVisible() {
+  const margin = innerHeight / 2;
+  for (const li of document.querySelectorAll<HTMLElement>("li[data-slug]")) {
+    const { top, bottom } = li.getBoundingClientRect();
+    li.style.viewTransitionName = bottom > -margin && top < innerHeight + margin ? `tpl-${li.dataset.slug}` : "";
+  }
+}
+
 // Animate the grid between states where the View Transitions API exists; elsewhere just update.
 function transition(update: () => void) {
   if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return update();
-  document.startViewTransition(() => flushSync(update));
+  nameVisible();
+  document.startViewTransition(() => {
+    flushSync(update);
+    nameVisible(); // the cards that are on screen once the grid changed
+  });
 }
 
 // Opening a card pushes /templates/{slug} onto the history and shows it in a drawer over the grid; Back
@@ -174,7 +188,7 @@ export function Browser({ templates, children }: { templates: Template[]; childr
         {shown.length ? (
           <ul className="mt-8 grid grid-cols-2 gap-x-4 gap-y-9 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4">
             {shown.map((t, i) => (
-              <li key={t.slug} style={{ viewTransitionName: `tpl-${t.slug}` }} className="group">
+              <li key={t.slug} data-slug={t.slug} className="group">
                 <div className="relative aspect-[8.5/11] overflow-hidden rounded-xl bg-white shadow-[0_1px_2px_rgb(22_27_34/0.08),0_12px_32px_-16px_rgb(22_27_34/0.3)] ring-1 ring-ink/10 transition duration-300 group-hover:-translate-y-1 group-hover:shadow-[0_2px_4px_rgb(22_27_34/0.08),0_24px_48px_-20px_rgb(22_27_34/0.4)] motion-reduce:group-hover:translate-y-0">
                   {t.preview_url ? (
                     <Image

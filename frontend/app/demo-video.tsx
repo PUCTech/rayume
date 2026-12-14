@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { getImageProps } from "next/image";
 
 // A muted product demo that plays only while on screen. With reduced motion it stays on the poster, with controls.
 export function DemoVideo({ name, label }: { name: string; label: string }) {
@@ -18,15 +19,19 @@ export function DemoVideo({ name, label }: { name: string; label: string }) {
     return () => io.disconnect();
   }, []);
 
+  // the poster through the image optimizer: WebP at its own 1440 px is a fraction of the 200+ KB JPEG
+  const poster = getImageProps({ src: `/demos/${name}-poster.jpg`, alt: "", width: 1440, height: 900 }).props.src;
+
   return (
     <video
       ref={ref}
       aria-label={label}
-      poster={`/demos/${name}-poster.jpg`}
+      poster={poster}
       muted
       loop
       playsInline
-      preload="metadata"
+      // nothing until it's on screen: play() loads it then (the poster covers the wait)
+      preload="none"
       className="aspect-[1440/900] w-full rounded-[28px] bg-surface object-cover shadow-[0_24px_60px_-28px_rgb(22_27_34/0.45)] ring-1 ring-ink/5"
     >
       <source src={`/demos/${name}.webm`} type="video/webm" />

@@ -6,7 +6,7 @@ import Link from "next/link";
 import { sheetSizes } from "../precache";
 import { templates } from "../templates/data";
 import { renderPdf, say } from "@/lib/api";
-import { deleteResume, useExperiences, useJobs, useResumes, useResumesError } from "./store";
+import { deleteResume, prefetchResume, useExperiences, useJobs, useResumes, useResumesError } from "./store";
 import { master, type Saved } from "./data";
 import { Logo, More, PageHeader, date, day, item, menuPanel, primary, tabButton, tabTrack, useMenu, useTailor } from "./shared";
 
@@ -199,7 +199,7 @@ export function Home() {
               const p = r.job ? postings.find((x) => x.id === r.job) : undefined;
               return (
               <li key={r.id} className="group relative">
-                <Link href={`/resumes/${r.id}`} className="block rounded-xl" aria-label={`Open ${r.title}`}>
+                <Link href={`/resumes/${r.id}`} onPointerEnter={() => prefetchResume(r.id)} onFocus={() => prefetchResume(r.id)} className="block rounded-xl" aria-label={`Open ${r.title}`}>
                   <div
                     data-resume-card={r.id}
                     style={{ viewTransitionName: `resume-${r.id}`, viewTransitionClass: "resume" } as CSSProperties}
