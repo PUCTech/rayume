@@ -1,6 +1,6 @@
 # Product review: the signed-in app, an MCP server, icons and the look
 
-> Status: **proposal, waiting for approval** (2026-12-14). Nothing here is built yet. Each part ends with what it needs from you.
+> Status: **proposal, waiting for approval** (2026-12-14). Built so far on this branch: step 1 of the MCP server (part 2). Everything else waits for your yes. Each part ends with what it needs from you.
 > Branch: `feat/product-review`. Screens were walked on the local stack as the seeded demo user, desktop (1440 px) and phone (390 px).
 
 Four parts:
@@ -8,7 +8,7 @@ Four parts:
 1. [What the signed-in app is missing](#1-what-the-signed-in-app-is-missing) next to a typical product's internal pages.
 2. [An MCP server](#2-an-mcp-server-so-any-ai-can-use-rayume) so Claude, ChatGPT, Cursor or any other AI client can work with a user's Rayume.
 3. [Icon libraries](#3-icon-libraries) to replace Lucide and the hand-drawn SVGs.
-4. [UI references](#4-ui-references-24-products) from 24 products, why ours reads as boring, and a direction.
+4. [UI references](#4-ui-references-26-products) from 26 products, each with its signed-in screen, why ours reads as boring, and a direction.
 
 At the end: [the order I'd build it in](#5-order-of-work) and [the decisions that are yours](#6-what-needs-your-approval).
 
@@ -38,7 +38,7 @@ What exists today: `/resumes` (jobs without a resume, then the resume grid), `/j
 | 9 | **Connected accounts** (GitHub, Google, LinkedIn) | `POST /auth/{provider}/link` exists, no settings page; linking only happens when sign-in collides | S |
 | 10 | **Signed-in devices**, sign out everywhere | Refresh-token families exist; no list, no "sign out other devices" | M |
 | 11 | **Export my data** | The privacy page promises a copy and an export on request; nothing self-serve | S: one JSON download from what the API already returns |
-| 12 | **Connected apps and API access** | None; needed by part 2 (the MCP tokens and the AI apps you've allowed) | M, with part 2 |
+| 12 | **Connected apps and API access** | Built on this branch with part 2 (`/settings/apps`) | Done |
 | 13 | **Language** | Stored, but there's no pt-BR copy, so the setting does nothing | L (all copy) |
 | 14 | **Theme** | Dark mode exists behind a developer flag; no toggle | S once the flag is lifted |
 
@@ -67,6 +67,8 @@ Things a typical product has that we should **not** add (out of scope in `PROJEC
 ---
 
 ## 2. An MCP server, so any AI can use Rayume
+
+**Step 1 is built on this branch:** API tokens, the `/mcp` server with the 14 tools below (13 planned plus `get_job`), and Settings → Connected apps. Docs: [`mcp.md`](../backend/endpoints/mcp.md). OAuth (step 2) is not built.
 
 ### What it lets someone do
 
@@ -123,7 +125,7 @@ New tables for step 2: `oauth_clients`, `oauth_codes` (hashed, 60 s, single use)
 
 `docs/backend/endpoints/mcp.md` (new), the OAuth routes in `auth.md`, the new tables in `docs/database/README.md`, an MCP section in `docs/security/README.md`, the client setup in a short guide, pytest for every tool (ownership, 404 on others' data, scopes) and a test with the MCP Inspector. Postman can't speak MCP, so the OAuth routes get Postman requests and the tools get pytest.
 
-**Needs from you:** start with step 1 only, or both; the tool list; and whether the hardened client-document fetch is acceptable or we stay with pre-registered clients plus dynamic registration.
+**Needs from you:** keep step 1 as built (or change the tools); whether to build step 2; and whether the hardened client-document fetch is acceptable or we stay with pre-registered clients plus dynamic registration.
 
 ---
 
@@ -154,7 +156,7 @@ Counts vary between sources and versions; check the package before adopting.
 
 ---
 
-## 4. UI references (24 products)
+## 4. UI references (26 products)
 
 ### Why ours reads as boring
 
@@ -167,53 +169,55 @@ Looking at the screenshots side by side:
 - **No "now".** Nothing says what to do today, what changed since last time, or what's going well.
 - **Settings are a long form.** No sections, no side navigation, no sense of the account as a place.
 
-### The 24
+### The 26
 
-I didn't open these products signed in during this session. What follows is from their public screens and my own knowledge of them. Galleries with real signed-in screens: [Mobbin](https://mobbin.com), [SaaSUI](https://www.saasui.design/best-saas-dashboard-ui-inspiration), [SaaSFrame](https://www.saasframe.io/blog/the-anatomy-of-high-performance-saas-dashboard-design-2026-trends-patterns).
+Each row links the product's own page where its signed-in screens are shown (a product page, its docs or its changelog), and every one was opened and screenshotted on 2026-12-14 (contact sheet sent with this proposal; screenshots aren't committed, they're the vendors' images). Galleries with more signed-in screens: [Mobbin](https://mobbin.com), [SaaSUI](https://www.saasui.design/best-saas-dashboard-ui-inspiration), [SaaSFrame](https://www.saasframe.io/blog/the-anatomy-of-high-performance-saas-dashboard-design-2026-trends-patterns).
 
-**Our own category**
+**Our own category: resume builders and job trackers**
 
-| # | Product | What their signed-in UI does well | Take for Rayume |
-|---|---------|-----------------------------------|-----------------|
-| 1 | **Teal** | One workspace where each saved job carries its resume version, contacts and next steps ([Teal vs Huntr](https://www.tealhq.com/post/teal-vs-huntr)) | A job's page as the hub: resume, notes, dates together |
-| 2 | **Huntr** | Kanban board of applications, plus a map view, an interview tracker and contacts ([Huntr vs Teal](https://huntr.co/blog/huntr-vs-teal)) | Our lanes are right; add the interview stage and a calmer card |
-| 3 | **Simplify** | Applications logged automatically as you apply, from the extension ([comparison](https://scale.jobs/blog/teal-vs-simplify-job-tracker-comparison)) | The extension should feel like part of the app: "saved from LinkedIn 2 min ago" |
-| 4 | **Reactive Resume** | Open source, split view: form on one side, the real page on the other; resume list as real thumbnails ([rxresu.me](https://rxresu.me), [GitHub](https://github.com/AmruthPillai/Reactive-Resume)) | Real thumbnails on cards (gap #1) |
-| 5 | **Rezi / Kickresume / Enhancv** | Resume scores and content suggestions next to the page (not verified this session) | Suggestions in context, not scores (scoring is out of scope) |
+| # | Product | What its signed-in screen shows | Take for Rayume |
+|---|---------|---------------------------------|-----------------|
+| 1 | [Teal](https://www.tealhq.com/tools/job-tracker) | A job tracker table on a deep green panel: status per job, excitement stars, a job's details in a side card | One job's page as a hub: resume, notes, dates together; colour blocks behind the app chrome |
+| 2 | [Huntr](https://huntr.co/product/job-tracker) | A kanban: Wishlist, Applied, Interview columns with job counts, each card with company logo and date | Our lanes are right; their cards are lighter: logo, title, date, nothing else |
+| 3 | [Simplify](https://simplify.jobs/job-application-tracker) | "My Job Tracker": stages across the top with counts, rows with real company logos | Real logos everywhere instead of grey initials |
+| 4 | [Reactive Resume](https://docs.rxresu.me/getting-started) | The editor: form on the left, the rendered page on the right, Write / Design / Check / Share tabs, Download PDF | The same split as our editor; their section list (with show/hide and counts) is clearer than our accordion |
+| 5 | [Rezi](https://www.rezi.ai) | The editor with a score gauge beside it and a phone view | Inline suggestions next to the page (we skip the score: out of scope) |
+| 6 | [Enhancv](https://enhancv.com) | A resume rendered big with the edit controls floating over it | Show the user's own resume large on the home, not a sample |
+| 7 | [Kickresume](https://www.kickresume.com) | A dashboard of tools as tiles (Build resume, Optimise for ATS, Interview) above a big colourful resume | A "what's next" row of tiles |
 
 **Documents and editors**
 
-| # | Product | What they do well | Take for Rayume |
-|---|---------|-------------------|-----------------|
-| 6 | **Notion** | A home of recently visited pages as cards with cover previews; quiet sidebar; ⌘K everywhere | Recent resumes as big real previews; ⌘K |
-| 7 | **Google Docs** | The grid of real first pages; version history with named versions and restore | Thumbnails and the history panel (gap #4) |
-| 8 | **Figma** | File browser with live thumbnails, last edited, a recents row; strong empty states | Recents row on top of `/resumes` |
-| 9 | **Pitch** | Templates as large colourful previews; presence and comments | The gallery's energy inside the app |
-| 10 | **Craft** | Documents as cards with real typography; warm, bookish palette that still has contrast | Proof that warm paper can be lively: use the serif bigger, add colour blocks |
-| 11 | **Framer** | Project list with big previews, crisp dark sidebar | A darker sidebar to separate chrome from paper |
+| # | Product | What its signed-in screen shows | Take for Rayume |
+|---|---------|---------------------------------|-----------------|
+| 8 | [Notion](https://www.notion.com/product/docs) | A doc with a slim sidebar of pages and a home of recently visited pages as cards | Recents as big real previews; ⌘K |
+| 9 | [Google Docs](https://workspace.google.com/products/docs/) | A doc with smart chips and a table, the "@" insert menu | The history panel (gap #4) and an insert menu in the editor |
+| 10 | [Figma](https://www.figma.com/design/) | The canvas with layers left and properties right, colour everywhere in the content | Content carries the colour; chrome stays grey |
+| 11 | [Pitch](https://pitch.com) | The slide editor: a toolbar of big friendly controls (Headline, size, B, I) over a colourful canvas | A bolder editor toolbar |
+| 12 | [Craft](https://www.craft.do) | Notes and tasks as soft coloured cards over a sky illustration | Warm and bookish can still be lively: coloured cards, a scene behind the app |
+| 13 | [Framer](https://www.framer.com) | A dark editor with an AI agent panel beside the canvas | Our chat panel could look like a peer of the canvas, not an add-on |
 
 **Calm, fast productivity**
 
-| # | Product | What they do well | Take for Rayume |
-|---|---------|-------------------|-----------------|
-| 12 | **Linear** | Dense lists, keyboard first, ⌘K, subtle status icons, "My issues" as a personal home | Jobs as a dense, keyboardable list view next to the lanes |
-| 13 | **Things 3** | A "Today" view, generous spacing, one accent, delightful completion animation | A "Today" strip: one next step per job |
-| 14 | **Superhuman** | Everything by keyboard, split inbox, "you're done" reward screens | A done state when every job is applied |
-| 15 | **Granola** | A notebook home sorted by day, soft cards, very little chrome | Jobs grouped by day saved, like a notebook (our own word for it) |
-| 16 | **Notion Calendar** | Clean time-based layouts, tight type | Interview days on a small calendar |
-| 17 | **Arc** | Colourful sidebar spaces, personality without noise | Let the sidebar carry the brand colour |
+| # | Product | What its signed-in screen shows | Take for Rayume |
+|---|---------|---------------------------------|-----------------|
+| 14 | [Linear](https://linear.app) | A dark app: sidebar of views, dense issue rows with status icons, a summary card | Jobs as a dense, keyboardable list view next to the lanes |
+| 15 | [Things 3](https://culturedcode.com/things/) | "Today" on Mac, iPhone and Watch: one list, generous spacing, a single blue accent | A "Today" block: one next step per job |
+| 16 | [Superhuman](https://superhuman.com) | Mail and docs panels with an AI assistant, very little chrome | Fewer borders; let type and spacing separate things |
+| 17 | [Granola](https://www.granola.ai) | Meeting notes as a calm notebook, a small floating window over the meeting | Jobs grouped by day saved, like a notebook (our own word for /jobs) |
+| 18 | [Notion Calendar](https://www.notion.com/product/calendar) | A week calendar with coloured events on Mac and iPhone | Interview days on a small calendar |
+| 19 | [Todoist](https://www.todoist.com) | Inbox and Today lists, quick add, karma and streaks for done tasks | A weekly streak of applications sent, a small moment when one is sent |
 
-**Dashboards and settings people praise**
+**Dashboards and settings**
 
-| # | Product | What they do well | Take for Rayume |
-|---|---------|-------------------|-----------------|
-| 18 | **Vercel** | Restraint: project cards with real screenshots of each deploy, status dots, a clear account/team settings tree ([AdminLTE review](https://adminlte.io/blog/saas-dashboard-design-examples/)) | Real screenshots per card; settings with a left tree |
-| 19 | **Stripe** | Tables that read well, a home of what changed, settings grouped into pages, test vs live | Settings split into Profile, Account, Connected apps, Data |
-| 20 | **Resend** | Small product, very clear API keys page (create, scopes, last used, revoke) | The Connected apps page in part 2 |
-| 21 | **Raycast** | Command palette as the product; icons with colour per category | ⌘K and coloured icon tiles |
-| 22 | **Attio** | Records with rich side panels, inline editing, views (table, board) | A job as a record with a side panel instead of a dialog |
-| 23 | **Mercury** | Calm, premium, lots of whitespace, big numbers with context, friendly empty states | The activity block done with confidence: one big number, a line of context |
-| 24 | **Duolingo** | Streaks, progress and small celebrations that make a chore feel good | Job hunting is a chore: a weekly streak of applications, a small moment when one is sent |
+| # | Product | What its signed-in screen shows | Take for Rayume |
+|---|---------|---------------------------------|-----------------|
+| 20 | [Vercel](https://vercel.com/docs/observability) | Observability: invocation charts by status, error and timeout figures, routes ranked with bars in the table | Bars inside table cells; one figure with its context |
+| 21 | [Stripe](https://docs.stripe.com/invoicing/dashboard) | Invoices: status tabs (Draft, Outstanding, Past due, Paid), coloured status pills, a row menu with Download PDF and Duplicate | Status tabs and pills on /jobs; Duplicate on a resume's menu (gap #21) |
+| 22 | [Resend](https://resend.com/docs/dashboard/api-keys/introduction) | API keys: name, permission, last used, and the dashboard's dark tables | The Connected apps page (built in part 2) |
+| 23 | [Raycast](https://www.raycast.com) | The command bar: search on top, results with coloured icon tiles, actions at the bottom | ⌘K with coloured icon tiles (gap #15) |
+| 24 | [Attio](https://attio.com) | A record list and an agent chat beside it, compact and quiet | A job as a record with a side panel instead of a dialog |
+| 25 | [Mercury](https://mercury.com) | Accounts with balances, a calm dark list, big numbers with context | The activity block with confidence: one big number and a line of context |
+| 26 | [Cal.com](https://cal.com) | The booking page: profile, durations, a month grid and time slots | Clean pill choices and a calendar grid for applied days |
 
 ### A direction, inside our design system
 
@@ -238,14 +242,14 @@ Points 3 and 4 touch the accepted design system (`docs/design/README.md`): monog
 1. Quick fixes from part 1: 404 and error pages, toasts, the `/u/` promise, phone home order, the empty activity block, Delete account, Connected accounts, Change password.
 2. Real resume previews on cards (gap #1) and version history (gap #4).
 3. Icons (part 3), page by page.
-4. MCP step 1 (API tokens and the tools) with the Connected apps page.
+4. ~~MCP step 1 (API tokens and the tools) with the Connected apps page.~~ Built on this branch.
 5. The new look (part 4): `/resumes` first, then `/jobs`, then settings.
 6. MCP step 2 (OAuth), after a security review of the client-document fetch.
 
 ## 6. What needs your approval
 
 - [ ] Part 1: which rows, and the `/u/` page: build it or drop the promise
-- [ ] Part 2: step 1 only, or both; the tool list; the client-document fetch
+- [ ] Part 2: step 1 as built; build step 2 or not; the client-document fetch
 - [ ] Part 3: Phosphor, Central or Hugeicons
 - [ ] Part 4: the direction, and colour outside the tokens for logos and status
 - [ ] The order in part 5
