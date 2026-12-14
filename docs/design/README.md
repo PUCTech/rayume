@@ -409,30 +409,30 @@ Both are a centred note on paper with the mark: what happened in plain words and
 
 ### Dashboard references (20 unicorns)
 
-The overhaul took one idea from each of 20 companies valued at $1B or more, from their own help, docs and product pages (screenshots taken 2026-12-14; not committed, they're the vendors'). The longer list with smaller companies is in [the proposal](../proposals/product-review.md#4-ui-references-31-products).
+The overhaul took one idea from each of 20 companies valued at $1B or more (or bought for that much), from where each shows its own signed-in app: 18 are screenshots in their help centres or docs, Notion's is its help centre's video of the app, Mercury's an app screenshot on its product page. Captured 2026-12-14; the screenshots aren't committed (they're the vendors'). Valuations are the latest found that day, each with its source. The longer list with smaller companies is in [the proposal](../proposals/product-review.md#4-ui-references-31-products).
 
-| Company | Their screen | What Rayume took |
-|---|---|---|
-| Linear | [Dashboards](https://linear.app/docs/dashboards) | You at the top of the sidebar, counts beside sections, keyboard first |
-| Notion | [Board view](https://www.notion.com/help/boards) | The page on a raised panel beside a quiet sidebar; a greeting on the home |
-| Vercel | [Observability](https://vercel.com/docs/observability) | The inset panel and its restraint: one accent, thin rings, no heavy chrome |
-| Stripe | [Invoices](https://docs.stripe.com/invoicing/dashboard) | Stage pills, a dense list with a row menu (Download PDF, Version history) |
-| Figma | [What is Figma](https://help.figma.com/hc/en-us/articles/14563969806359) | Files as their own thumbnails: each resume card is its own page |
-| Airtable | [Interface designer](https://www.airtable.com/platform/interface-designer) | One dataset, several views: Grid / List on resumes, Board / List on jobs |
-| Retool | [Apps](https://docs.retool.com/classic-apps/concepts/intro) | Dense list rows that stay readable at a glance |
-| Postman | [Navigating Postman](https://learning.postman.com/docs/getting-started/basics/navigating-postman/) | Search at the top of the sidebar, Help with shortcuts at its foot |
-| GitHub | [Project layouts](https://docs.github.com/en/issues/planning-and-tracking-with-projects/customizing-views-in-your-project/changing-the-layout-of-a-view) | Board and List as two layouts of the same jobs |
-| Slack | [Quick start](https://slack.com/help/articles/360059928654) | Sidebar sections that teach the app's structure (sections, then settings) |
-| Sentry | [Issues](https://docs.sentry.io/product/issues/) | Counts beside each row and section |
-| PostHog | [Dashboards](https://posthog.com/docs/product-analytics/dashboards) | Titled cards with one figure each (the jobs activity) |
-| Mercury | [Home](https://mercury.com) | Calm home with a greeting and the date, big serif heading |
-| Ramp | [Expense management](https://ramp.com/expense-management) | "What needs you": Today lists one next step per job with one action |
-| Brex | [Expense management](https://www.brex.com/product/expense-management) | Action rows that finish a task in one click (Tailor, Mark as sent) |
-| Rippling | [HRIS](https://www.rippling.com/products/hr/hris) | Icon-led navigation with a filled icon on the current page |
-| Plaid | [Account](https://plaid.com/docs/account/) | Account and data as its own settings page; API access as Connected apps |
-| Grammarly | [Home](https://www.grammarly.com/) | Side panels that slide in over the work (version history) |
-| Miro | [Whiteboard](https://miro.com/whiteboard/) | Colour on content: coloured company tiles, stage colours |
-| Calendly | [Embed options](https://calendly.com/help/embed-options-overview) | Pill choices and clean toggles (tabs, view switches) |
+| Company | Their signed-in screen | Valuation (source) | What Rayume took |
+|---|---|---|---|
+| Stripe | [Invoices, docs](https://docs.stripe.com/invoicing/dashboard) | $159B, Feb 2026 ([TechCrunch](https://techcrunch.com/2026/02/24/stripes-valuation-soars-74-to-159-billion/)) | Stage pills, a dense list with a row menu (Download PDF, Duplicate, Version history) |
+| Vercel | [Observability, docs](https://vercel.com/docs/observability) | $9.3B, Sep 2025 ([Value Add VC](https://valueaddvc.com/blog/vercel-nextjs-cloud-platform-company-deep-dive)) | The inset panel and its restraint: one accent, thin rings |
+| Linear | [Dashboards, docs](https://linear.app/docs/dashboards) | $2.5B, Aug 2026 ([VC Beast](https://vcbeast.com/companies/linear)) | You at the top of the sidebar, counts beside sections, keyboard first |
+| Retool | [Apps, docs](https://docs.retool.com/classic-apps/concepts/intro) | $3.2B, Jul 2022 ([TechCrunch](https://techcrunch.com/2022/07/28/retool-raises-45m-at-a-3-2b-valuation-to-make-building-custom-software-as-easy-as-buying-off-the-shelf)) | Dense list rows that stay readable (the jobs and resumes lists) |
+| Postman | [Navigating Postman, docs](https://learning.postman.com/docs/getting-started/basics/navigating-postman/) | $5.6B, Aug 2021 ([Wikipedia](https://en.wikipedia.org/wiki/Postman_(software))) | Search at the top of the sidebar, Help with shortcuts at its foot |
+| Plaid | [Account, docs](https://plaid.com/docs/account/) | $8B, Feb 2026 ([Wikipedia](https://en.wikipedia.org/wiki/Plaid_Inc.)) | Account and data as its own settings page; API access as Connected apps |
+| GitHub | [Project layouts, docs](https://docs.github.com/en/issues/planning-and-tracking-with-projects/customizing-views-in-your-project/changing-the-layout-of-a-view) | Bought for $7.5B, 2018 ([Microsoft](https://news.microsoft.com/source/2018/06/04/microsoft-to-acquire-github-for-7-5-billion/)) | One dataset, several layouts: Board / List on jobs, Grid / List on resumes |
+| Slack | [Quick start, help](https://slack.com/help/articles/360059928654) | Bought for $27.7B, 2020 ([TechCrunch](https://techcrunch.com/2020/12/01/salesforce-buys-slack/)) | Sidebar sections that teach the app's structure (sections, then settings) |
+| Sentry | [Issues, docs](https://docs.sentry.io/product/issues/) | $3B, May 2022 ([Bloomberg](https://www.bloomberg.com/news/articles/2022-05-04/developer-software-maker-sentry-triples-valuation-to-3-billion)) | Counts beside each section and list |
+| PostHog | [Dashboards, docs](https://posthog.com/docs/product-analytics/dashboards) | $1.4B, Sep 2025 ([AIM](https://aimmediahouse.com/stories/ai-startups/posthog-enters-new-growth-phase-with-75-million-series-e-at-1-4-billion-valuation)) | Titled cards with one figure each (the jobs activity) |
+| Calendly | [Embed options, help](https://calendly.com/help/embed-options-overview) | $3B, Jan 2021 ([Wikipedia](https://en.wikipedia.org/wiki/Calendly)) | Pill choices and clean toggles (tabs, view switches, Appearance) |
+| Grammarly | [Editor guide, support](https://support.grammarly.com/hc/en-us/articles/360003474732) | $13B, Nov 2021 ([Business Wire](https://www.businesswire.com/news/home/20211118005487/en/Grammarly-Reaches-13B-Valuation-With-New-Funding-Round-to-Accelerate-Communication-Assistance-Market-Leadership)) | Panels that slide in beside the work (version history) |
+| Miro | [Sticky notes, help](https://help.miro.com/hc/en-us/articles/360017572054) | $17.5B, Jan 2022; sold for $1.36B, 2026 ([TechCrunch](https://techcrunch.com/2026/09/10/bending-spoons-to-buy-collaboration-tools-maker-miro-for-1-36b-90-less-than-its-2022-valuation/)) | Colour on content: the company tiles, the stage pills |
+| Netlify | [Deploys, docs](https://docs.netlify.com/deploy/deploy-overview/) | $2B, Nov 2021 ([Bex](https://bex.co/blog/2026/09/07/vercel-netlify-revenue-gap-self-hosting)) | One row per thing, its state and one next action (Today) |
+| Discord | [Beginner's guide, support](https://support.discord.com/hc/en-us/articles/360045138571) | $15B, Sep 2021 ([Bloomberg](https://www.bloomberg.com/news/articles/2021-09-15/chat-app-discord-is-worth-15-billion-after-new-funding)) | A quick switcher on Ctrl/⌘K: the command menu |
+| Webflow | [Intro to Webflow, help](https://help.webflow.com/hc/en-us/articles/33961260162323) | $4B ([TechCrunch via Forbes](https://techcrunch.com/?p=2285709)) | A canvas between tool panels: the editor's form, page and chat |
+| Figma | [What is Figma, help](https://help.figma.com/hc/en-us/articles/14563969806359) | $19.3B at its July 2025 IPO ([Fortune](https://fortune.com/2025/07/31/figma-ipo-stock-pop-triple-valuation-dylan-field/)) | Files as their own thumbnails: each resume card is its own page |
+| Grafana Labs | [Dashboards overview, docs](https://grafana.com/docs/grafana/latest/fundamentals/dashboards-overview/) | $6B, Aug 2024 ([TechCrunch](https://techcrunch.com/2024/08/21/grafana-labs-is-now-valued-at-6b/)) | Panels that keep their frame while loading: the skeletons |
+| Notion | [Creating a database, help (video of the app)](https://www.notion.com/help/guides/creating-a-database) | $11B, Jan 2026 ([NewsBytes](https://www.newsbytesapp.com/news/business/notions-valuation-hits-11b-as-ai-revenue-skyrockets/tldr)) | The page on a raised panel beside a quiet sidebar |
+| Mercury | [Home (product page app screenshot)](https://mercury.com) | $5.2B, May 2026 ([Wikipedia](https://en.wikipedia.org/wiki/Mercury_Technologies)) | A calm home with the date and a greeting, the big serif heading |
 
 ### Loading skeletons (`app/skeletons.tsx`)
 
