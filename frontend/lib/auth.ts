@@ -126,6 +126,22 @@ export async function changePassword(current: string | null, next: string) {
   return keep(s);
 }
 
+// A new profile picture (PUT /me/picture, multipart): the API re-encodes it and answers the updated user
+export async function uploadPicture(file: File): Promise<User> {
+  if (!fresh()) await refresh();
+  if (!token) throw new ApiError(401);
+  const form = new FormData();
+  form.append("file", file);
+  let res: Response;
+  try {
+    res = await fetch(api + "/me/picture", { method: "PUT", credentials: "include", headers: { Authorization: `Bearer ${token.value}` }, body: form });
+  } catch {
+    throw new ApiError(0);
+  }
+  if (!res.ok) throw new ApiError(res.status, (await res.json().catch(() => ({}))).detail);
+  return res.json();
+}
+
 // Always clears the session here, even if the API can't be reached: the cookie then expires on its own.
 export async function logout() {
   token = null;

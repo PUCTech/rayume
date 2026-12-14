@@ -5,7 +5,7 @@ import { GeistSerifRegular } from "geist/font/serif/regular";
 import Image from "next/image";
 import Link from "next/link";
 import { Select } from "@base-ui/react/select";
-import { Check, ChevronDown, Download, LoaderCircle, MessageSquareQuote, Omega, PanelLeft, Redo2, Undo2 } from "lucide-react";
+import { Check, CaretDown as ChevronDown, DownloadSimple as Download, CircleNotch as LoaderCircle, Quotes as MessageSquareQuote, Sigma as Omega, SidebarSimple as PanelLeft, ArrowClockwise as Redo2, ArrowCounterClockwise as Undo2 } from "@/components/icons";
 import { Group, Panel, Separator, usePanelRef } from "react-resizable-panels";
 import { Mark } from "../logo";
 import { Viewer } from "../templates/viewer";

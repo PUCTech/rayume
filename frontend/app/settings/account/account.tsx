@@ -8,6 +8,7 @@ import { FieldError, input } from "../../(auth)/form";
 import { PageHeader } from "../../resumes/shared";
 import { useMe } from "../../resumes/store";
 import { FormSkeleton } from "../../skeletons";
+import { darkMode } from "@/lib/flags";
 import { toast } from "../../toast";
 
 export function AccountPage() {
@@ -21,6 +22,7 @@ export function AccountPage() {
             <Password hasPassword={me.has_password} />
             <SignIn me={me} />
             <Devices />
+            {darkMode && <Appearance />}
             <Account username={me.username} />
           </>
         ) : (
@@ -278,6 +280,51 @@ function Account({ username }: { username: string }) {
           {failed}
         </p>
       )}
+    </section>
+  );
+}
+
+const themes = { system: "Match my device", light: "Light", dark: "Dark" } as const;
+type Theme = keyof typeof themes;
+
+// Light, dark, or the device's: kept on this device (the root layout's script reads it before the first paint).
+// Shown only while dark mode is behind its flag (lib/flags.ts).
+function Appearance() {
+  const [theme, setTheme] = useState<Theme>(() => {
+    try {
+      const v = localStorage.getItem("rayume:theme");
+      return v === "light" || v === "dark" ? v : "system";
+    } catch {
+      return "system";
+    }
+  });
+  const choose = (t: Theme) => {
+    setTheme(t);
+    try {
+      if (t === "system") localStorage.removeItem("rayume:theme");
+      else localStorage.setItem("rayume:theme", t);
+    } catch {}
+    window.dispatchEvent(new Event("rayume:theme"));
+  };
+  return (
+    <section aria-labelledby="appearance-h" className="grid gap-3">
+      <h2 id="appearance-h" className={heading}>
+        Appearance
+      </h2>
+      <div role="radiogroup" aria-labelledby="appearance-h" className="flex w-fit flex-wrap rounded-full bg-ink/5 p-1">
+        {(Object.keys(themes) as Theme[]).map((t) => (
+          <button
+            key={t}
+            type="button"
+            role="radio"
+            aria-checked={theme === t}
+            onClick={() => choose(t)}
+            className={`rounded-full px-3.5 py-1.5 text-sm transition duration-200 pointer-coarse:py-2.5 ${theme === t ? "bg-surface font-medium text-ink shadow-sm" : "text-ink/60 hover:text-ink"}`}
+          >
+            {themes[t]}
+          </button>
+        ))}
+      </div>
     </section>
   );
 }

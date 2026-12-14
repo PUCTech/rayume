@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import Link from "next/link";
 import { Accordion } from "@base-ui/react/accordion";
 import { Popover } from "@base-ui/react/popover";
-import { Check, ChevronDown, ChevronLeft, ChevronRight, Link2, Plus, Trash2, X } from "lucide-react";
+import { Check, CaretDown as ChevronDown, CaretLeft as ChevronLeft, CaretRight as ChevronRight, LinkSimple as Link2, Plus, Trash as Trash2, X } from "@/components/icons";
 import { dates, kinds, mark, months, outline, projectBullets, strip, tidy, undates, settle, withBullet, withJob, withLine, withLink, withoutEntry, withoutJob, withoutLink, withProject, type Doc, type Field, type Group, type Job } from "./tex";
 
 // rounded-2xl: a one-line field is a pill, a bullet's box keeps soft corners (the sign-in form's fields)

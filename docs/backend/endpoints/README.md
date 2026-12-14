@@ -19,7 +19,7 @@ One file per resource:
 
 `GET /health` (already built) returns `200 {"ok": true}` and needs no auth. `GET /` redirects (`307`) to the Swagger docs at `/docs`, so `https://api.rayume.com` opens them; it's left out of the OpenAPI spec.
 
-Built so far: `GET /health`, `GET /templates`, `GET /templates/{slug}`, `GET /templates/{slug}/pdf`, the bearer check, every route in [`auth.md`](auth.md) (email, GitHub and Google, account linking), `GET/PATCH/DELETE /me`, `GET /users/{username}`, every route in [`experiences.md`](experiences.md), [`job-postings.md`](job-postings.md), [`resumes.md`](resumes.md) and [`chat.md`](chat.md), `PUT /me/picture` (validation only, `501` until storage), `POST` and `GET /resumes/{public_id}/renders/{kind}`, `POST /renders/live`, `GET /files/{token}`, and the render dispatcher (its own process; see [`renders.md`](renders.md)). `python -m backend.seed` gives the demo user an experience, a resume and three jobs for Postman.
+Built so far: `GET /health`, `GET /templates`, `GET /templates/{slug}`, `GET /templates/{slug}/pdf`, the bearer check, every route in [`auth.md`](auth.md) (email, GitHub and Google, account linking), `GET/PATCH/DELETE /me`, `GET /users/{username}`, every route in [`experiences.md`](experiences.md), [`job-postings.md`](job-postings.md), [`resumes.md`](resumes.md) and [`chat.md`](chat.md), `PUT` and `DELETE /me/picture` with `GET /pictures/{name}`, `POST` and `GET /resumes/{public_id}/renders/{kind}`, `POST /renders/live`, `GET /files/{token}`, and the render dispatcher (its own process; see [`renders.md`](renders.md)). `python -m backend.seed` gives the demo user an experience, a resume and three jobs for Postman.
 
 ## Route map
 
@@ -77,7 +77,9 @@ flowchart LR
 | ✅ | GET | `/auth/{provider}/callback` | - | Finish OAuth |
 | ✅ | GET | `/me` | bearer | Own profile |
 | ✅ | PATCH | `/me` | bearer | Edit own profile |
-| 🟡 | PUT | `/me/picture` | bearer | Upload profile picture |
+| ✅ | PUT | `/me/picture` | bearer | Upload profile picture (stored as a clean 512 px WebP) |
+| ✅ | DELETE | `/me/picture` | bearer | Remove the profile picture |
+| ✅ | GET | `/pictures/{name}` | - | A stored profile picture |
 | ✅ | DELETE | `/me` | bearer | Disable own account |
 | ✅ | GET | `/users/{username}` | - | Public profile |
 | ✅ | GET | `/me/tokens` | bearer | List API tokens |
@@ -122,7 +124,7 @@ flowchart LR
 | ✅ | GET | `/templates/{slug}` | - | One template |
 | ✅ | GET | `/templates/{slug}/pdf` | - | An imported template's sample PDF |
 
-✅ built, 🟡 built but incomplete (`PUT /me/picture` validates, then answers `501` until picture storage exists), blank not built yet.
+✅ built, blank not built yet.
 
 Not exposed: `logs`, `refresh_tokens` and `resume_renders` rows are never addressed by id (see the schema's "Public IDs").
 
@@ -150,6 +152,5 @@ FastAPI's default shape: `{"detail": "<message>"}`, or a list of field errors fo
 | 413 | Upload too large, or a live preview the compile sandbox calls too large |
 | 422 | Body or query fails validation; a live preview that doesn't compile (`latex_error`, with the compiler's lines) |
 | 429 | Rate limit hit (auth, AI and live preview routes), too many queued renders (`render_queue_full`), or the compile sandbox's slots full (`preview_busy`) |
-| 501 | Valid profile-picture upload while picture storage is pending |
 | 502 | The LLM provider failed or returned output that doesn't fit the schema (past a length cap is cut, not refused: `ai.fit`), or the compile sandbox didn't answer a live preview (`preview_failed`) |
 | 503 | OAuth sign-in or account linking is missing the selected provider’s client ID or secret, or the live preview has no compile sandbox configured (`preview_unavailable`) |

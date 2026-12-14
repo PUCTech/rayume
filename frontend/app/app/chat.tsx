@@ -26,7 +26,7 @@ import {
   type ToolCallMessagePartComponent,
 } from "@assistant-ui/react";
 import { createAssistantStream } from "assistant-stream";
-import { ChevronDown, MessagesSquare, SquarePen } from "lucide-react";
+import { CaretDown as ChevronDown, ChatsCircle as MessagesSquare, NotePencil as SquarePen } from "@/components/icons";
 import { Thread } from "@/components/assistant-ui/elements/thread.aui";
 import { ThreadList } from "@/components/assistant-ui/elements/thread-list.aui";
 import { TooltipProvider } from "@/components/ui/tooltip";

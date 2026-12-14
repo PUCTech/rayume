@@ -43,6 +43,8 @@ const jobs = remote(() => api<JobPosting[]>("/job-postings"));
 const experiences = remote(() => api<Experience[]>("/experiences"));
 
 export const useMe = () => me.use().data;
+// the account as an answer just returned it (a picture upload)
+export const setMe = (u: User) => me.set(u);
 export const useExperiences = () => experiences.use().data;
 export const reloadExperiences = experiences.reload;
 

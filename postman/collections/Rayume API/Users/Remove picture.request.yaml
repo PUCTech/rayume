@@ -1,0 +1,9 @@
+$kind: http-request
+url: "{{baseUrl}}/me/picture"
+method: DELETE
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 200', () => pm.response.to.have.status(200));
+      pm.test('back to initials', () => pm.expect(pm.response.json().picture_url).to.eql(null));
+order: 4100

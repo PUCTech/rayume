@@ -1,6 +1,6 @@
 # Product review: the signed-in app, an MCP server, icons and the look
 
-> Status: **approved and mostly built** (2026-12-14). Built on this branch: the MCP server (part 2), Phosphor icons (part 3), and the dashboard overhaul (parts 1 and 4: see the struck-through gaps and [the design doc](../design/README.md#dashboard-references-20-unicorns)). Still open: gaps 6 (profile photo), 13 (pt-BR copy), 14 (theme toggle) and 18 (limits: today there's only a 10-a-minute burst cap, nothing daily to show).
+> Status: **approved and mostly built** (2026-12-14). Built on this branch: the MCP server (part 2), Phosphor icons (part 3), and the dashboard overhaul (parts 1 and 4: see the struck-through gaps and [the design doc](../design/README.md#dashboard-references-20-unicorns)). Still open: gaps 13 (pt-BR copy: every string on the site, its own project) and 18 (limits: today there's only a 10-a-minute burst cap, nothing daily to show).
 > Branch: `feat/product-review`. Screens were walked on the local stack as the seeded demo user, desktop (1440 px) and phone (390 px).
 
 Four parts:
@@ -27,7 +27,7 @@ What exists today: `/resumes` (jobs without a resume, then the resume grid), `/j
 | 3 | ~~**No 404 or error page**~~ Done | No `not-found.tsx` or `error.tsx` anywhere: a bad link or a crash shows Next's default page | A branded 404 and a "something broke, try again" page | S |
 | 4 | ~~**No version history**~~ Done: a panel from a resume's menu, with Restore | The API keeps every version (`/versions`, `/restore`) but the editor has no way to see or restore one; "this version stays in its history" points at nothing | A history panel with restore (Google Docs, Notion, Figma) | M |
 | 5 | ~~**No feedback after an action**~~ Done: toasts | Saves and deletes say nothing unless they fail; only Mark as applied has Undo | A toast with Undo for every destructive or background action | S: one toast component, used everywhere |
-| 6 | **Profile picture can't be set** | `PUT /me/picture` answers `501`; there's no upload anywhere | Avatar upload | M: needs storage (R2 is already there) |
+| 6 | ~~**Profile picture can't be set**~~ Done (Personal information; stored as a clean WebP) | `PUT /me/picture` answers `501`; there's no upload anywhere | Avatar upload | M: needs storage (R2 is already there) |
 
 ### Account and settings (a typical product has all of these)
 
@@ -40,7 +40,7 @@ What exists today: `/resumes` (jobs without a resume, then the resume grid), `/j
 | 11 | ~~**Export my data**~~ Done (Account and data) | The privacy page promises a copy and an export on request; nothing self-serve | S: one JSON download from what the API already returns |
 | 12 | **Connected apps and API access** | Built on this branch with part 2 (`/settings/apps`) | Done |
 | 13 | **Language** | Stored, but there's no pt-BR copy, so the setting does nothing | L (all copy) |
-| 14 | **Theme** | Dark mode exists behind a developer flag; no toggle | S once the flag is lifted |
+| 14 | ~~**Theme**~~ Done behind the dark-mode flag (Account and data, Appearance) | Dark mode exists behind a developer flag; no toggle | S once the flag is lifted |
 
 ### Getting around and getting help
 

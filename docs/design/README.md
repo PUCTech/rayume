@@ -377,7 +377,7 @@ Phosphor (`@phosphor-icons/react`, MIT), chosen over Lucide in [the product revi
 
 - **Weights:** `regular` in the UI; `fill` for the current or toggled thing (the sidebar's current page, the board/list toggle, Tailor's sparkle, an applied tick); `duotone` for empty states.
 - **Sizes:** `size-4` beside text, `size-[18px]` in the sidebar, `size-5` for a lone icon button. Every icon is `aria-hidden` unless it's the only thing that says what a button does, and then the button carries `aria-label`.
-- The logo, the master pin's badge and the brand marks stay custom. Pages not redesigned yet (the editor, onboarding, the chat) still use Lucide until their turn.
+- The logo and the brand marks stay custom. Every signed-in page (the dashboard, the editor, `/resumes/new`, onboarding) is on Phosphor; the public pages' few icons (contact, the template viewer) and the unused `components/assistant-ui` kit still import Lucide.
 
 ### Logo tiles (`Logo` in `resumes/shared.tsx`)
 
@@ -401,7 +401,7 @@ A company the site has a logo for shows it (`public/logos/`). Any other gets its
 
 ### Account and data (`settings/account/`)
 
-Password (change it with the current one, or set one on a provider-only account; other devices are signed out), Sign-in methods (email and password, then GitHub, Google and LinkedIn: Connected, or a Connect button), Devices (how many other devices are signed in, and Sign out everywhere else), then Download your data (one JSON file: profile, experience, jobs with their descriptions, every resume with its content) and Delete account (type your username; `DELETE /me` closes the account and signs out everywhere; erasing the data is a request by email).
+Profile photo lives on Personal information (Upload, Change, Remove; the API keeps a clean 512 px WebP). Here: Password (change it with the current one, or set one on a provider-only account; other devices are signed out), Sign-in methods (email and password, then GitHub, Google and LinkedIn: Connected, or a Connect button), Devices (how many other devices are signed in, and Sign out everywhere else), Appearance (Match my device, Light, Dark: only while dark mode is behind its flag, kept on the device and read before the first paint), then Download your data (one JSON file: profile, experience, jobs with their descriptions, every resume with its content) and Delete account (type your username; `DELETE /me` closes the account and signs out everywhere; erasing the data is a request by email).
 
 ### Not found and errors (`app/not-found.tsx`, `app/error.tsx`)
 

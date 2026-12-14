@@ -30,7 +30,7 @@ Returned by `GET /me`, `PATCH /me` and inside `TokenResponse`.
 ```
 
 - `has_password`, `github_connected`, `google_connected`, `linkedin_connected` are derived from `password_hash`, `github_id`, `google_id`, `linkedin_id`. Those columns are never returned.
-- `picture_url` is the stored value as is: null, or the first picture the account got, the provider's avatar URL for an OAuth signup (a provider linked later doesn't replace it). Signed URLs come with picture storage (see `PUT /me/picture`). `links` is `[]` when empty.
+- `picture_url` is the stored value as is: null, or the first picture the account got, the provider's avatar URL for an OAuth signup (a provider linked later doesn't replace it). An uploaded picture's URL is the API's own `/pictures/{name}` (see `PUT /me/picture`). `links` is `[]` when empty.
 - `onboarded` is `onboarded_at IS NOT NULL`: the user has finished onboarding, and `/onboarding` sends them to `/resumes`. The time itself isn't returned.
 - `disabled_at` is never returned: a disabled user can't get a token.
 
@@ -70,9 +70,15 @@ An empty body returns the user unchanged. Profile changes don't touch saved resu
 | `file` | `image/jpeg`, `image/png` or `image/webp`, max 2 MB. Type checked from the file bytes, not the header |
 
 - `413` `picture_too_large` if the file exceeds 2 MB. `422` `invalid_picture` for an invalid or unsupported image, or one over 4096 × 4096 pixels (width × height).
-- `501` with `{"detail": "picture_storage_pending"}` for a valid image. Upload validation is implemented. Profile-picture storage is pending.
+- `200` with the updated user. The picture is re-encoded from its pixels as a WebP of at most 512 × 512 (EXIF orientation applied, every other bit of metadata dropped), stored as `pictures/<22 random url-safe chars>.webp` (R2 in production, outside the `renders/` expiry rule; the local disk otherwise), and `picture_url` becomes `{API}/pictures/<name>`. The previous upload is deleted; a provider's avatar URL is just replaced. Logs `user.picture_updated`.
 
-Once storage is implemented, a successful upload will return `200` with the updated user, store the new picture’s path, and remove the previous upload.
+### DELETE /me/picture
+
+Back to initials: deletes the uploaded file (if the current picture is one) and sets `picture_url` to null. `200` with the updated user.
+
+### GET /pictures/{name}
+
+No auth. A stored picture, `image/webp`, `Cache-Control: public, max-age=31536000, immutable` (the name is random and changes with every upload). `404 picture_not_found` for a name that isn't `<22 url-safe chars>.webp` or doesn't exist. Not in the OpenAPI spec.
 
 ### DELETE /me
 
