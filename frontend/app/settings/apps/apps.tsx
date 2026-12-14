@@ -52,7 +52,7 @@ const apps: App[] = [
 ];
 
 // a connection's logo, guessed from its name ("Claude", "Claude Code", "ChatGPT", "Grok" …)
-const logoFor = (name: string) => {
+export const logoFor = (name: string) => {
   const n = name.toLowerCase();
   const logo = n.includes("claude code") ? "claude-code" : n.includes("claude") ? "claude" : n.includes("codex") ? "codex" : n.includes("gpt") || n.includes("openai") ? "openai" : n.includes("grok") ? "grok" : n.includes("cursor") ? "cursor" : "";
   return logo ? `/logos/apps/${logo}.svg` : undefined;

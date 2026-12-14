@@ -74,6 +74,14 @@
     20%, 60% { translate: -4px; }
     40%, 80% { translate: 3px; }
   }
+
+  /* a light running from the app to Rayume on /connect */
+  --animate-flow: flow 1.8s cubic-bezier(0.6, 0, 0.4, 1) infinite;
+  @keyframes flow {
+    from { left: 0; opacity: 0; }
+    20%, 80% { opacity: 1; }
+    to { left: 100%; opacity: 0; }
+  }
 }
 
 /* the ocean in the accent band: shades derived from the accent, so it follows the colour */

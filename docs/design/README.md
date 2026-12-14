@@ -34,7 +34,7 @@
 | 2 | **One loud thing per screen** | Each section has a single star: the lens in the hero, the glass cards in the band, the PDF in the steps. Everything around it stays quiet. |
 | 3 | **Glass needs something to bend** | Liquid glass only goes over colour or content (the nav while scrolling, cards on ultramarine). Glass on flat cream is just a grey box. |
 | 4 | **Show the real thing** | Resumes are real LaTeX renders of a real (fictional) person, never lorem ipsum or grey bars. |
-| 5 | **Alive, but calm** | Motion answers the user (the lens follows the cursor, the nav reacts to scrolling, demos play when they scroll into view). The only ambient loop is the ocean in the ultramarine band: slow, low contrast, behind glass. |
+| 5 | **Alive, but calm** | Motion answers the user (the lens follows the cursor, the nav reacts to scrolling, demos play when they scroll into view). The only ambient loop is the ocean in the ultramarine band: slow, low contrast, behind glass (and the deep water on `/connect`, the page that links an AI app, where the words sit straight on the water). |
 | 6 | **Accessible by default** | Every text pairing passes WCAG AA. Every effect has a reduced-motion fallback. |
 
 ---
@@ -533,6 +533,7 @@ Brand column (mark, wordmark, tagline, and a link to `status.rayume.com` that sa
 | Moment | What moves | Timing | Reduced motion |
 |---|---|---|---|
 | Ocean (`ocean.tsx`) | Mantas glide and beat their wings, a fish school passes, god rays sway, caustics shimmer, seagrass bends, specks drift and bubbles rise | SVG + SMIL only (no per-frame JS), loops of 20 to 90 s with negative `begin` so it never visibly restarts; paused while off screen | Frozen on a calm frame |
+| Deep water (`connect/sea.tsx`) | `/connect` only: a 3D underwater space under the consent words. Dark water from a still camera: the surface seen from below (Snell's window), a fan of hard god rays from a sun above the top edge over light shafts marched through the volume, a manta gliding overhead, a shark crossing the haze very slowly (~80 s) | One WebGL fragment shader at ~0.6× resolution, no library; no WebGL leaves `bg-accent`; the water is darkened behind the words so white text keeps AA | One still frame |
 | Steps (`steps.tsx`) | Progress bars fill in turn, the note types out, keywords light up, the PDF compiles and prints | Once, when the row's top passes 65% of the screen height (a stacked row on a short phone never reaches "35% visible"); CSS transitions staggered by `--d` (0.9 s per card) | Final state, no transitions |
 | Phone hero (`hero-phone.tsx`) | Rayume asks, he rants (lines fly up with a blur), "thats about it", Rayume answers, his card compiles, then a camera move over his new resume and his reaction | One loop of about 24 s; timers for the typing, Web Animations for the camera (eased holds, motion blur mid-move) | Final frame: the finished resume, still |
 | About letter (`(company)/letter.css`, `tilt.tsx`) | The letter slides off its pile, the stamp is pressed on, the cliché bullet is struck out and the real line highlighted; afterwards the letter's shadow and the sheets under it follow a mouse | Once on load (about 2.8 s in all), pure CSS; the pointer moves only the shadow and the sheets below, never the letter, so its text stays sharp | The finished letter, still |
@@ -547,7 +548,7 @@ Brand column (mark, wordmark, tagline, and a link to `status.rayume.com` that sa
 Rules:
 - **Every new page or component ships with its smooth animations and its skeletons from the start, and is checked responsive before it's done.** Animations: state changes (opening, adding, removing, moving between lanes, saving) ease in 150 to 300 ms (`ease-out`, transform and opacity only), with `motion-reduce` fallbacks. Skeletons: anything that waits on the network shows the page's real frame in bones (`app/skeletons.tsx`), never blank space or "Loading…". Responsive: drive it at 390 px and 1440 px (Playwright) before calling it done: no sideways scroll, 44 px touch targets, a phone layout of its own where desktop doesn't fit.
 - Every moving thing either answers the user or tells part of the story (the ocean sets the mood of the band, the step demos explain the product). No generic fade-in-on-scroll on every section.
-- Ambient motion stays in the ocean: monochrome ultramarine shades, low contrast, dark creatures kept to open space or behind glass so the white text stays readable.
+- Ambient motion stays in the ocean (the home band and `/connect`): monochrome ultramarine shades, low contrast, dark creatures kept to open space or behind glass so the white text stays readable.
 - Everything animated checks `prefers-reduced-motion` and pauses when off screen.
 
 ---
