@@ -28,6 +28,7 @@ export type JobPosting = {
   url: string | null;
   description?: string; // left out of the list
   keywords: string[];
+  logo_url: string | null; // the API's copy of the company's logo
   applied_on: string | null;
   sent_resume: { public_id: string; version: number; title: string } | null;
   created_at: string;

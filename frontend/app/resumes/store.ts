@@ -50,7 +50,8 @@ export const loadedMe = me.read;
 export const useExperiences = () => experiences.use().data;
 export const reloadExperiences = experiences.reload;
 
-// The logos the site has for a few companies (public/logos/), matched by name; any other company gets its initial.
+// A saved job's logo is the API's copy (logo_url); without one, the site's own for a few companies (public/logos/),
+// matched by name; any other company gets its initial.
 const logos = new Set(["ifood", "nubank", "spotify", "stripe", "vercel", "vtex"]);
 const logoOf = (company: string) => {
   const slug = company.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -67,7 +68,7 @@ const toPosting = (j: JobPosting): Posting => ({
   description: j.description ?? "",
   keywords: j.keywords,
   missing: [],
-  logo: logoOf(j.company),
+  logo: j.logo_url ?? logoOf(j.company),
   saved: j.created_at,
   applied: j.applied_on ?? undefined,
   sent: j.sent_resume?.public_id,

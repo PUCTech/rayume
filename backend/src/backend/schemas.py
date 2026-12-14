@@ -411,6 +411,8 @@ class JobPostingCreate(BaseModel):
     company: str = Field(min_length=1, max_length=200)
     url: HttpUrl | None = None
     description: str = Field(min_length=1, max_length=20000)
+    # where the company's logo is (the extension sends LinkedIn's); the API keeps its own copy, never this URL
+    logo_source: HttpUrl | None = Field(default=None, exclude=True)
 
 
 JobKeywords = Annotated[list[Annotated[str, Field(max_length=40)]], Field(max_length=30)]
@@ -438,6 +440,7 @@ class JobPostingOut(JobPostingCreate):
 
     public_id: str
     keywords: JobKeywords
+    logo_url: str | None = None
     notes: str | None = None
     applied_on: date | None
     sent_resume: SentResume | None
@@ -453,6 +456,7 @@ class JobPostingListItem(BaseModel):
     company: str
     url: HttpUrl | None
     keywords: JobKeywords
+    logo_url: str | None
     applied_on: date | None
     sent_resume: SentResume | None
     created_at: datetime

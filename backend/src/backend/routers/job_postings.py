@@ -11,10 +11,14 @@ from ..config import settings
 from ..db import get_db
 from ..dependencies import CurrentUser
 from ..job_keywords import extract_keywords
+from ..logos import LOGO_NAME, copy_logo, drop_logo
+from ..storage import get_storage
 from ..models import JobPosting, Log, LogLevel, Resume, User
 from ..schemas import JobPostingCreate, JobPostingListItem, JobPostingOut, JobPostingUpdate
 
 router = APIRouter(prefix="/job-postings", tags=["Job postings"])
+# the stored logos sit outside /job-postings: public, with random names
+logos = APIRouter(tags=["Job postings"])
 
 # the sent resume is shown by public id and version only; its content stays in the database
 SENT = joinedload(JobPosting.sent_resume).load_only(Resume.public_id, Resume.version)
@@ -50,7 +54,8 @@ def create_job_posting(body: JobPostingCreate, user: CurrentUser, db: Session = 
 
     metadata.update(tokens=tokens, contacts_removed=stripped, success=True,
                     latency_ms=round((monotonic() - started) * 1000))
-    job = JobPosting(user_id=user.id, keywords=keywords, **body.model_dump(mode="json"))
+    # a failed copy only costs the logo, never the save (logos.py)
+    job = JobPosting(user_id=user.id, keywords=keywords, logo_url=copy_logo(body.logo_source and str(body.logo_source)), **body.model_dump(mode="json"))
     db.add(job)
     db.flush()
     db.add(Log(user_id=user.id, level=LogLevel.info, event="ai.call", entity_type="job_posting",
@@ -176,3 +181,15 @@ def delete_job_posting(public_id: str, user: CurrentUser, db: Session = Depends(
     job = get_job_posting(public_id, user, db)
     db.delete(job)
     db.commit()
+    drop_logo(job.logo_url)
+
+
+@logos.get("/logos/{name}", summary="Logo", include_in_schema=False)
+def get_logo(name: str) -> Response:
+    """A stored company logo. Public like the company's own; its name is random, so it can be cached for good."""
+    if not LOGO_NAME.fullmatch(name):
+        raise HTTPException(status_code=404, detail="logo_not_found")
+    data = get_storage().get(f"logos/{name}")
+    if data is None:
+        raise HTTPException(status_code=404, detail="logo_not_found")
+    return Response(data, media_type="image/webp", headers={"Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff"})

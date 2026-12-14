@@ -13,9 +13,9 @@ from typing import Protocol
 
 from .config import settings
 
-# a render's PDF, an imported template's sample PDF, or a profile picture (only renders/ is under the expiry rule)
+# a render's PDF, an imported template's sample PDF, a profile picture or a company logo (only renders/ expires)
 KEY = re.compile(
-    r"^(renders/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.pdf|templates/[a-z0-9-]{1,120}\.pdf|pictures/[A-Za-z0-9_-]{22}\.webp)$"
+    r"^(renders/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.pdf|templates/[a-z0-9-]{1,120}\.pdf|pictures/[A-Za-z0-9_-]{22}\.webp|logos/[A-Za-z0-9_-]{22}\.webp)$"
 )
 TYPES = {".pdf": "application/pdf", ".webp": "image/webp"}
 

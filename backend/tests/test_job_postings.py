@@ -38,7 +38,7 @@ def test_create(client, db, generate, url):
         data = res.json()
         assert data == dict(body, public_id=data["public_id"], created_at=data["created_at"],
                             updated_at=data["updated_at"], keywords=["Python"],
-                            applied_on=None, sent_resume=None, notes=None)
+                            applied_on=None, sent_resume=None, notes=None, logo_url=None)
         ids.add(data["public_id"])
         job = db.scalars(select(JobPosting).where(JobPosting.public_id == data["public_id"])).one()
         assert job.user_id == user.id and job.keywords == ["Python"]
@@ -124,7 +124,7 @@ def test_list_returns_own_jobs_newest_first(client, db):
     assert response.json() == [
         {"public_id": f"job-{day}", "title": "Engineer", "company": "Acme", "url": None,
          "keywords": ["Python"], "created_at": f"2026-01-0{day}T00:00:00Z",
-         "updated_at": f"2026-02-0{4-day}T00:00:00Z", "applied_on": None, "sent_resume": None}
+         "updated_at": f"2026-02-0{4-day}T00:00:00Z", "applied_on": None, "sent_resume": None, "logo_url": None}
         for day in (2, 1)
     ]
 
@@ -155,7 +155,7 @@ def test_get_job_returns_full_object(client, owned_job):
     data = response.json()
     assert data == {**BODY, "url": job.url, "keywords": ["Python"], "public_id": job.public_id,
                     "created_at": data["created_at"], "updated_at": data["updated_at"],
-                    "applied_on": None, "sent_resume": None, "notes": None}
+                    "applied_on": None, "sent_resume": None, "notes": None, "logo_url": None}
     assert datetime.fromisoformat(data["created_at"]) == job.created_at
     assert datetime.fromisoformat(data["updated_at"]) == job.updated_at
 
@@ -382,3 +382,64 @@ def test_deleting_sent_resume_keeps_application(client, db, world):
     db.expire_all()
     assert job.sent_resume_id is None and job.applied_on is not None
     assert client.get(f"{PATH}/{job.public_id}", headers=auth(world.alice)).json()["sent_resume"] is None
+
+
+# Logos: copied once from LinkedIn's image host into storage (logos.py), never fetched from anywhere else
+
+@pytest.fixture
+def logo_store(tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, "r2_bucket", "")
+    monkeypatch.setattr(settings, "render_storage_dir", tmp_path)
+
+
+def png(size=(400, 300)):
+    from io import BytesIO
+    from PIL import Image
+    out = BytesIO()
+    Image.new("RGB", size, (67, 56, 245)).save(out, format="PNG")
+    return out.getvalue()
+
+
+def test_logo_is_copied_served_and_deleted_with_the_job(client, db, generate, logo_store, monkeypatch):
+    from io import BytesIO
+    from PIL import Image
+    from backend import logos
+    fetched = []
+    monkeypatch.setattr(logos, "fetch", lambda url: fetched.append(str(url)) or png())
+    user = make_user(db)
+    res = client.post(PATH, headers=auth(user), json={**BODY, "logo_source": "https://media.licdn.com/dms/image/acme.png?e=1&t=x"})
+    assert res.status_code == 201
+    url = res.json()["logo_url"]
+    assert url.startswith(logos.logo_base()) and fetched == ["https://media.licdn.com/dms/image/acme.png?e=1&t=x"]
+    assert "logo_source" not in res.json()
+    assert client.get(PATH, headers=auth(user)).json()[0]["logo_url"] == url
+    got = client.get("/logos/" + url.rsplit("/", 1)[1])
+    assert got.status_code == 200 and got.headers["content-type"] == "image/webp"
+    with Image.open(BytesIO(got.content)) as img:
+        assert max(img.size) == 128
+    assert client.delete(f"{PATH}/{res.json()['public_id']}", headers=auth(user)).status_code == 204
+    assert client.get("/logos/" + url.rsplit("/", 1)[1]).status_code == 404
+
+
+@pytest.mark.parametrize("source", [
+    "http://media.licdn.com/a.png", "https://media.licdn.com.evil.test/a.png", "https://169.254.169.254/latest",
+    "https://media.licdn.com:8443/a.png", "https://example.com/logo.png",
+])
+def test_logo_from_anywhere_else_is_never_fetched(client, db, generate, logo_store, monkeypatch, source):
+    from backend import logos
+    monkeypatch.setattr(logos, "fetch", lambda url: pytest.fail("fetched " + str(url)))
+    res = client.post(PATH, headers=auth(make_user(db)), json={**BODY, "logo_source": source})
+    assert res.status_code == 201 and res.json()["logo_url"] is None
+
+
+@pytest.mark.parametrize("answer", [None, b"<svg onload=alert(1)>", b"not an image"])
+def test_a_bad_logo_still_saves_the_job(client, db, generate, logo_store, monkeypatch, answer):
+    from backend import logos
+    monkeypatch.setattr(logos, "fetch", lambda url: answer)
+    res = client.post(PATH, headers=auth(make_user(db)), json={**BODY, "logo_source": "https://media.licdn.com/a.png"})
+    assert res.status_code == 201 and res.json()["logo_url"] is None
+
+
+def test_logo_route_rejects_other_names(client):
+    assert client.get("/logos/..%2F..%2Fpictures%2Fx.webp").status_code == 404
+    assert client.get("/logos/missing0000000000000000.webp").status_code == 404

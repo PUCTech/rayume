@@ -14,6 +14,7 @@ Table: `job_postings`. Jobs captured by the browser extension or pasted in the a
   "url": "https://jobs.acme.com/123",
   "description": "We are looking for...",
   "keywords": ["Python", "Kubernetes", "mentoring"],
+  "logo_url": "https://api.rayume.com/logos/Zq3x9Kp0aB1cD2eF3gH4iJ.webp",
   "applied_on": "2026-11-08",
   "sent_resume": { "public_id": "V1StGXR8_Z5j", "version": 3, "title": "Backend, Acme" },
   "created_at": "2026-11-06T18:25:00Z",
@@ -22,6 +23,8 @@ Table: `job_postings`. Jobs captured by the browser extension or pasted in the a
 ```
 
 `applied_on` is the day the user says they applied (`YYYY-MM-DD`), or null while the job is only saved. `sent_resume` is the resume version that went with the application, or null (none picked, or the resume was deleted since: the UI says "Resume deleted").
+
+`logo_url` is the API's copy of the company's logo, or null (a pasted job, or no usable logo). It's in the list too. See `logo_source` below and `GET /logos/{name}`.
 
 `keywords` is AI output, not user-editable: at most 30 strings of at most 40 characters each ([security](../../security/README.md), prompt injection). Keywords that contain an email, phone number or URL are dropped; `description` is stored as sent.
 
@@ -43,8 +46,10 @@ Used by both the web app and the extension. Runs the AI keyword extraction (sync
 | `company` | string | required, 1 to 200 |
 | `url` | string \| null | optional HTTP(S) URL of up to 2,083 characters, or null for pasted jobs |
 | `description` | string | required, 1 to 20000 |
+| `logo_source` | string \| null | optional: where the company's logo is (the extension sends LinkedIn's). Never stored or returned |
 
 - `201` JobPosting. Logs `job_posting.created` and `ai.call`.
+- **Logo copy.** With a `logo_source` on `https://media.licdn.com` (port 443, no other host), the API fetches it once: no redirects, 5 s timeout, at most 512 KB, a JPEG, PNG or WebP of at most 2048 × 2048. It re-encodes the pixels to a WebP of at most 128 × 128 and sets `logo_url`. Any other host, or any failure, leaves `logo_url` null and still saves the job. LinkedIn's links are signed and expire, and loading them would tell LinkedIn each time /jobs opens, hence the copy ([security](../../security/README.md), SSRF).
 - `422`, `429` `rate_limited`.
 - `502` `{"detail": "keyword_extraction_failed"}`: the model failed (after up to 3 retries on a 5xx), timed out (30 s per attempt) or returned output that doesn't fit the schema. Nothing is saved except the failed `ai.call` log row.
 
@@ -77,5 +82,12 @@ Existing resumes keep the content they were tailored with; only new generations 
 
 ### DELETE /job-postings/{public_id}
 
-- `204`, no body. Resumes tailored to it stay, with `job_posting_id` set to null (`on delete set null`).
+- `204`, no body. Resumes tailored to it stay, with `job_posting_id` set to null (`on delete set null`). Its stored logo is deleted.
 - `404`.
+
+### GET /logos/{name}
+
+A stored company logo, no token needed (like the company's own logo anywhere; the name is random).
+
+- `200` `image/webp` with `Cache-Control: public, max-age=31536000, immutable` and `X-Content-Type-Options: nosniff`.
+- `404` `{"detail": "logo_not_found"}`: a name that isn't 22 url-safe characters plus `.webp`, or no such file.

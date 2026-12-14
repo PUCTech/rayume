@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { getImageProps, type StaticImageData } from "next/image";
 import { postings } from "./app/data";
+import { logoSrc } from "./resumes/company";
 import { templates } from "./templates/data";
 import { photos, photoSizes } from "./(auth)/photos";
 
@@ -31,7 +32,7 @@ export function Precache() {
     const warm = () => {
       for (const { src } of photos) warmImage(src, photoSizes(src));
       for (const t of templates) for (const sizes of Object.values(sheetSizes)) warmImage(`/resumes/${t.file}.png`, sizes);
-      for (const p of postings) if (p.logo) new Image().src = `/logos/${p.logo}.svg`;
+      for (const p of postings) if (p.logo) new Image().src = logoSrc(p.logo);
     };
     // Safari has no requestIdleCallback
     const idle = (f: () => void) => ("requestIdleCallback" in window ? requestIdleCallback(f) : setTimeout(f, 1500));

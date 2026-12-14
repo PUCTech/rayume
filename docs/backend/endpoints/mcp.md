@@ -2,7 +2,7 @@
 
 Tables: `api_tokens`, `oauth_clients`, `oauth_codes` (and `logs` for `mcp.call`). Code: [`mcp_server.py`](../../../backend/src/backend/mcp_server.py), [`routers/tokens.py`](../../../backend/src/backend/routers/tokens.py), [`routers/oauth.py`](../../../backend/src/backend/routers/oauth.py). Pages: Settings → Connected apps (`/settings/apps`) and the consent page (`/connect`).
 
-Any MCP client (Claude Code, Claude, Cursor, ChatGPT, the MCP Inspector) can work with a user's Rayume: read their profile, jobs and resumes, save jobs, mark them applied, and write or change resumes with Rayume's own AI. Two ways in, both ending in the same kind of token: a personal API token made on Connected apps (Claude Code, Cursor, anything that takes a header), or **Connect Rayume**, OAuth for apps that connect by URL (Claude, ChatGPT). [Proposal](../../proposals/product-review.md#2-an-mcp-server-so-any-ai-can-use-rayume).
+Any MCP client (Claude Code, Claude, Codex, Cursor, ChatGPT, Grok, the MCP Inspector) can work with a user's Rayume: read their profile, jobs and resumes, save jobs, mark them applied, and write or change resumes with Rayume's own AI. Two ways in, both ending in the same kind of token: a personal API token made on Connected apps (Claude Code, Codex, Cursor, anything that takes a header), or **Connect Rayume**, OAuth for apps that connect by URL (Claude, ChatGPT, Grok). [Proposal](../../proposals/product-review.md#2-an-mcp-server-so-any-ai-can-use-rayume).
 
 ## API tokens
 

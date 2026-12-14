@@ -91,11 +91,11 @@ The popup closes on every click outside it, and a Gemini call takes 10 to 30 sec
 
 ## Contracts it must follow
 
-- **Saving a job:** `POST /job-postings`, the route the web app uses ([`job-postings.md`](../backend/endpoints/job-postings.md)), with `title`, `company` (or "Unknown company" when the page gave none), `url` and `description`.
+- **Saving a job:** `POST /job-postings`, the route the web app uses ([`job-postings.md`](../backend/endpoints/job-postings.md)), with `title`, `company` (or "Unknown company" when the page gave none), `url`, `description` and `logo_source` (the logo's LinkedIn URL, or null).
 - **Tailoring and changes:** `POST /resumes` with `job_posting_id` and `POST /resumes/{id}/changes` ([`resumes.md`](../backend/endpoints/resumes.md)), then the PDF from `POST` / `GET /resumes/{id}/renders/pdf` and its signed `/files/{token}` URL ([`renders.md`](../backend/endpoints/renders.md)).
 - **Auth:** see [Signing in](#signing-in).
 - **Capture only what the user sees:** the job container's `innerText`, hidden elements skipped, zero-width characters stripped, and everything captured shown before saving ([`../security/README.md`](../security/README.md#2-prompt-injection), defence 5). The job card is that review.
-- **The logo stays in the browser.** The popup shows LinkedIn's logo image; the API never stores or fetches it (no fetching of user URLs).
+- **The logo.** The popup shows LinkedIn's logo image. Saving sends its URL as `logo_source`, and the API keeps its own copy, fetched only from `media.licdn.com` ([job-postings](../backend/endpoints/job-postings.md#post-job-postings)), so /jobs shows it without loading anything from LinkedIn.
 
 ## CI and release
 
