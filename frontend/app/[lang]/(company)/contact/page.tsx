@@ -1,50 +1,59 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { Bug, Mail, ShieldCheck } from "lucide-react";
 import { GeistSerifRegular } from "geist/font/serif/regular";
-import { share } from "../../share";
+import { shareIn } from "../../share";
+import { copy, localize } from "@/lib/i18n";
+import { getLang } from "../../server-lang";
 import { legal } from "../../legal/info";
 import { Stamp } from "../stamp";
 
 const serif = GeistSerifRegular.className;
 
-export const metadata: Metadata = share("Contact · Rayume", "How to reach the Rayume team: questions, bugs and your data.");
+export const generateMetadata = shareIn({
+  en: ["Contact · Rayume", "How to reach the Rayume team: questions, bugs and your data."],
+  "pt-BR": ["Contato · Rayume", "Como falar com o time do Rayume: dúvidas, bugs e seus dados."],
+});
 
-const cards = [
-  {
-    Icon: Mail,
-    title: "Say hi",
-    body: "Questions about Rayume, the project or the three of us. Press and partnerships too.",
-    label: legal.contact,
-    href: `mailto:${legal.contact}`,
+const text = copy({
+  en: {
+    cards: [
+      ["Say hi", "Questions about Rayume, the project or the three of us. Press and partnerships too.", legal.contact],
+      ["Report a bug", "Open an issue on GitHub with what you did and what you expected. It's the fastest way to a fix.", "Open an issue"],
+      ["Your data", "To see, correct, export or erase what we hold about you. We answer these first.", legal.email],
+    ],
+    title: "Write to us",
+    lead: "Three students read every message, usually between classes, so give us a few days.",
+    curious: ["Curious who you're writing to? ", "Read our letter", "."],
   },
-  {
-    Icon: Bug,
-    title: "Report a bug",
-    body: "Open an issue on GitHub with what you did and what you expected. It's the fastest way to a fix.",
-    label: "Open an issue",
-    href: "https://github.com/PUCTech/rayume/issues/new",
+  "pt-BR": {
+    cards: [
+      ["Diga oi", "Dúvidas sobre o Rayume, o projeto ou nós três. Imprensa e parcerias também.", legal.contact],
+      ["Relate um bug", "Abra uma issue no GitHub contando o que você fez e o que esperava. É o caminho mais rápido para a correção.", "Abrir uma issue"],
+      ["Seus dados", "Para ver, corrigir, exportar ou apagar o que guardamos sobre você. Respondemos esses primeiro.", legal.email],
+    ],
+    title: "Escreva pra gente",
+    lead: "Três estudantes leem cada mensagem, normalmente entre uma aula e outra, então nos dê alguns dias.",
+    curious: ["Quer saber para quem está escrevendo? ", "Leia nossa carta", "."],
   },
-  {
-    Icon: ShieldCheck,
-    title: "Your data",
-    body: "To see, correct, export or erase what we hold about you. We answer these first.",
-    label: legal.email,
-    href: `mailto:${legal.email}`,
-  },
-];
+});
+
+const icons = [Mail, Bug, ShieldCheck];
+const hrefs = [`mailto:${legal.contact}`, "https://github.com/PUCTech/rayume/issues/new", `mailto:${legal.email}`];
 
 // Three postcards, tilted a little from lg like they were dropped on a desk; straight on phones so they read cleanly.
 const tilt = ["lg:-rotate-1", "lg:translate-y-6 lg:rotate-1", "lg:-rotate-[0.5deg]"];
 
-export default function Contact() {
+export default async function Contact() {
+  const lang = await getLang();
+  const t = text[lang];
+  const cards = t.cards.map(([title, body, label], i) => ({ Icon: icons[i], title, body, label, href: hrefs[i] }));
   return (
     <section className="mx-auto max-w-6xl px-4 pb-28 pt-12 sm:px-6 lg:pt-24">
       <div className="flex items-start justify-between gap-8">
         <div>
-          <h1 className={`${serif} text-[clamp(2.6rem,5vw,4rem)] leading-[1.02] tracking-[-0.03em]`}>Write to us</h1>
+          <h1 className={`${serif} text-[clamp(2.6rem,5vw,4rem)] leading-[1.02] tracking-[-0.03em]`}>{t.title}</h1>
           <p className="mt-5 max-w-[34rem] text-lg leading-relaxed text-ink/70">
-            Three students read every message, usually between classes, so give us a few days.
+            {t.lead}
           </p>
         </div>
         <Stamp className="relative mr-2 mt-2 shrink-0 max-sm:hidden" />
@@ -76,11 +85,11 @@ export default function Contact() {
       </ul>
 
       <p className="mt-16 text-[15px] text-ink/65 lg:mt-20">
-        Curious who you&apos;re writing to?{" "}
-        <Link href="/about" className="font-medium text-accent-text underline underline-offset-2">
-          Read our letter
+        {t.curious[0]}
+        <Link href={localize(lang, "/about")} className="font-medium text-accent-text underline underline-offset-2">
+          {t.curious[1]}
         </Link>
-        .
+        {t.curious[2]}
       </p>
     </section>
   );
