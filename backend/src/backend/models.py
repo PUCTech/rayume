@@ -131,6 +131,8 @@ class JobPosting(Timestamps, Base):
     # The exact resume version sent with the application.
     sent_resume_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("resumes.id", ondelete="SET NULL"), index=True)
     sent_resume: Mapped["Resume | None"] = relationship(foreign_keys=[sent_resume_id], lazy="joined")
+    # The user's own notes (who they talked to, interview days); never sent to the AI.
+    notes: Mapped[str | None]
 
     __table_args__ = (
         CheckConstraint("sent_resume_id IS NULL OR applied_on IS NOT NULL", name="ck_job_postings_sent_needs_applied"),

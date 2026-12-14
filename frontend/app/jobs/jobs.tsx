@@ -710,11 +710,60 @@ function JobDetails({ j }: { j: Posting }) {
           </ul>
         </section>
       )}
+      {/* the notes come with the full job: once its description is here, they are too */}
+      {j.description ? <Notes key={j.id} j={j} /> : null}
       <section>
         <h3 className={heading}>Description</h3>
         <p className="mt-2 whitespace-pre-wrap break-words text-[15px] leading-relaxed">{j.description || <span className="text-ink/50">Loading…</span>}</p>
       </section>
     </>
+  );
+}
+
+// Your notes on a job (who you talked to, the interview day), saved as you type: a moment after you stop, and when
+// you leave the field. Never sent to the AI.
+function Notes({ j }: { j: Posting }) {
+  const [v, setV] = useState(j.notes ?? "");
+  const [state, setState] = useState<"" | "saving" | "saved" | "failed">("");
+  const saved = useRef(j.notes ?? "");
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const save = (text: string) => {
+    clearTimeout(timer.current);
+    if (text === saved.current) return;
+    setState("saving");
+    updateJob(j.id, { notes: text.trim() ? text : null }).then(
+      () => ((saved.current = text), setState("saved")),
+      () => setState("failed"),
+    );
+  };
+  useEffect(() => () => clearTimeout(timer.current), []);
+  return (
+    <section className="mb-6">
+      <div className="flex items-baseline justify-between gap-3">
+        <label htmlFor={`notes-${j.id}`} className="text-sm font-medium text-ink/60">
+          Your notes
+        </label>
+        <span role="status" className={`text-xs transition-opacity duration-300 ${state === "failed" ? "text-error-text" : "text-ink/45"} ${state ? "opacity-100" : "opacity-0"}`}>
+          {state === "saving" ? "Saving…" : state === "saved" ? "Saved" : state === "failed" ? "Couldn't save. Keep typing to retry." : ""}
+        </span>
+      </div>
+      <textarea
+        id={`notes-${j.id}`}
+        value={v}
+        maxLength={5000}
+        rows={3}
+        placeholder="Who you talked to, the interview day, what to follow up on"
+        onChange={(e) => {
+          setV(e.target.value);
+          setState("");
+          clearTimeout(timer.current);
+          const text = e.target.value;
+          timer.current = setTimeout(() => save(text), 800);
+        }}
+        onBlur={() => save(v)}
+        className="mt-2 w-full resize-y rounded-2xl bg-surface px-4 py-3 text-base leading-relaxed ring-1 ring-ink/10 transition placeholder:text-ink/40 hover:ring-ink/20 focus:outline-none focus:ring-2 focus:ring-accent-text sm:text-[15px]"
+      />
+    </section>
   );
 }
 

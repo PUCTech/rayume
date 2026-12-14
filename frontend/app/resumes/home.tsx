@@ -2,12 +2,13 @@
 
 import { useEffect, useState, type CSSProperties } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Dialog } from "@base-ui/react/dialog";
 import { templates } from "../templates/data";
 import { renderPdf, say } from "@/lib/api";
 import { ArrowRight, ClockCounterClockwise, MagnifyingGlass, PaperPlaneTilt, Plus, PushPin, Rows, Sparkle, SquaresFour } from "@/components/icons";
 import type { Posting } from "../app/data";
-import { deleteResume, listVersions, prefetchResume, restoreVersion, useExperiences, useJobs, useMe, useResumes, useResumesError, type VersionSummary } from "./store";
+import { deleteResume, duplicateResume, listVersions, prefetchResume, restoreVersion, useExperiences, useJobs, useMe, useResumes, useResumesError, type VersionSummary } from "./store";
 import { master, type Saved } from "./data";
 import { Logo, More, day, item, localDay, menuPanel, primary, serif, tabButton, tabTrack, useMenu, useTailor } from "./shared";
 import { ResumeSheet } from "./sheet";
@@ -43,6 +44,7 @@ export function Home() {
   const experiences = useExperiences();
   const me = useMe();
   const tailor = useTailor();
+  const router = useRouter();
   const [tab, setTab] = useState<keyof typeof tabs>("all");
   const [sort, setSort] = useState<keyof typeof sorts>("edited");
   const [query, setQuery] = useState("");
@@ -104,6 +106,14 @@ export function Home() {
       (e) => toast(say(e), { tone: "error" }),
     );
   };
+  // a copy of its current version, as a new resume (no AI call), with a way to open it
+  const duplicate = (r: Saved) => {
+    setMenu(null);
+    duplicateResume(r.id).then(
+      (c) => toast(`Made "${c.title}"`, { action: { label: "Open", run: () => router.push(`/resumes/${c.public_id}`) } }),
+      (e) => toast(say(e), { tone: "error" }),
+    );
+  };
   // the API's PDF of its current version: queued, typeset, then saved
   const download = async (r: Saved) => {
     setMenu(null);
@@ -147,6 +157,9 @@ export function Home() {
               )}
               <button type="button" onClick={() => download(r)} className={item}>
                 Download PDF
+              </button>
+              <button type="button" onClick={() => duplicate(r)} className={item}>
+                Duplicate
               </button>
               <button type="button" onClick={() => (setMenu(null), setShowing(r))} className={item}>
                 Version history

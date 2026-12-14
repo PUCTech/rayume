@@ -241,6 +241,7 @@ A job captured by the browser extension or pasted in the app (feature 3, job tai
 - `description` is the raw job text; `keywords` is the AI-extracted list (jsonb array of strings) used for tailoring.
 - One posting can be used by several resumes. Replaces Raul's `resumes.job_description` column.
 - `applied_on date null`: the day the user says they applied (the UI picks a day and never shows a time, so it's a `date`, not a timestamp). Null means saved, not applied.
+- `notes text null`: the user's own notes on the job (up to 5000 characters, checked by the API), never sent to the AI.
 - `sent_resume_id uuid null references resumes(id) on delete set null`: the exact resume version sent with the application. Deleting the resume keeps the application. A check (`ck_job_postings_sent_needs_applied`) keeps it null while `applied_on` is null.
 
 ### resumes

@@ -32,6 +32,7 @@ export type JobPosting = {
   sent_resume: { public_id: string; version: number; title: string } | null;
   created_at: string;
   updated_at: string;
+  notes?: string | null;
 };
 export type Render = { kind: "pdf" | "preview"; version: number; template: string; status: "queued" | "running" | "ok" | "failed"; url: string | null; error: string | null };
 

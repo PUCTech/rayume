@@ -1,0 +1,115 @@
+"""Signed-in account changes: password change, other sessions, duplicate resume, job notes. Needs Postgres."""
+
+from sqlalchemy import select
+
+from backend.models import Resume
+from test_auth import EMAIL, PASSWORD, client, db, login, refresh, register  # noqa: F401 (fixtures)
+from test_renders import make_resume, new_slug  # noqa: F401
+
+
+def bearer(res):
+    return {"Authorization": f"Bearer {res.json()['access_token']}"}
+
+
+# ---- password -------------------------------------------------------------------------------------------------------
+
+def test_change_password_needs_the_current_one_and_signs_out_elsewhere(client):
+    first = register(client)
+    other_device = first.cookies["refresh_token"]
+    assert client.post("/auth/password/change", headers=bearer(first), json={"current_password": "wrong-one!", "new_password": "a-new-pass-1"}).json() == {"detail": "wrong_password"}
+    res = client.post("/auth/password/change", headers=bearer(first), json={"current_password": PASSWORD, "new_password": "a-new-pass-1"})
+    assert res.status_code == 200 and res.cookies["refresh_token"] and res.json()["access_token"]
+    assert login(client).status_code == 401
+    assert login(client, password="a-new-pass-1").status_code == 200
+    assert refresh(client, other_device).status_code == 401
+
+
+def test_set_a_password_on_a_provider_only_account(client, db):
+    from backend.models import User
+    res = register(client)
+    user = db.scalar(select(User).where(User.email == EMAIL))
+    user.password_hash = None
+    db.flush()
+    assert client.post("/auth/password/change", headers=bearer(res), json={"new_password": "first-password"}).status_code == 200
+    assert login(client, password="first-password").status_code == 200
+
+
+def test_change_password_rules(client):
+    res = register(client)
+    assert client.post("/auth/password/change", headers=bearer(res), json={"current_password": PASSWORD, "new_password": "short"}).status_code == 422
+    assert client.post("/auth/password/change", json={"current_password": PASSWORD, "new_password": "long-enough-1"}).status_code == 401
+
+
+def test_change_password_wrong_guesses_are_limited(client, monkeypatch):
+    from backend.config import settings
+    monkeypatch.setattr(settings, "rate_limits_enabled", True)  # a local .env may switch them off
+    res = register(client)
+    for _ in range(5):
+        client.post("/auth/password/change", headers=bearer(res), json={"current_password": "nope-nope", "new_password": "a-new-pass-1"})
+    assert client.post("/auth/password/change", headers=bearer(res), json={"current_password": PASSWORD, "new_password": "a-new-pass-1"}).status_code == 429
+
+
+# ---- sessions -------------------------------------------------------------------------------------------------------
+
+def test_other_sessions_are_counted_and_signed_out(client):
+    register(client)
+    a = login(client).cookies["refresh_token"]
+    b = login(client).cookies["refresh_token"]
+    here = login(client)
+    client.cookies.clear()
+    client.cookies.set("refresh_token", here.cookies["refresh_token"], domain="testserver.local", path="/auth")
+    cookie = {"Cookie": f"refresh_token={here.cookies['refresh_token']}"}
+    # the register session, a and b are the others
+    assert client.get("/auth/sessions", headers={**bearer(here), **cookie}).json() == {"others": 3}
+    assert client.delete("/auth/sessions/others", headers={**bearer(here), **cookie}).status_code == 204
+    assert client.get("/auth/sessions", headers={**bearer(here), **cookie}).json() == {"others": 0}
+    assert refresh(client, a).status_code == 401 and refresh(client, b).status_code == 401
+    assert refresh(client, here.cookies["refresh_token"]).status_code == 200
+
+
+def test_sessions_need_a_token(client):
+    assert client.get("/auth/sessions").status_code == 401
+    assert client.delete("/auth/sessions/others").status_code == 401
+
+
+# ---- duplicate and notes --------------------------------------------------------------------------------------------
+
+def test_duplicate_copies_the_current_version_without_ai(client, db):
+    from backend.models import Template, User
+    res = register(client)
+    user = db.scalar(select(User).where(User.email == EMAIL))
+    tpl = Template(slug=new_slug(), name="Zz", tags=[], tex_source=r"\documentclass{article}")
+    db.add(tpl)
+    db.flush()
+    make_resume(db, user, tpl, public_id="zzdupsource1")
+    out = client.post("/resumes/zzdupsource1/duplicate", headers=bearer(res))
+    assert out.status_code == 201
+    body = out.json()
+    assert body["title"] == "Copy of Zz resume" and body["version"] == 1 and body["public_id"] != "zzdupsource1"
+    assert body["template"] == tpl.slug
+    rows = db.scalars(select(Resume).where(Resume.user_id == user.id)).all()
+    assert len({r.public_id for r in rows}) == 2
+
+
+def test_duplicate_someone_elses_resume_is_not_found(client, db):
+    from backend.models import Template, User
+    register(client)
+    owner = db.scalar(select(User).where(User.email == EMAIL))
+    tpl = Template(slug=new_slug(), name="Zz", tags=[], tex_source=r"\documentclass{article}")
+    db.add(tpl)
+    db.flush()
+    make_resume(db, owner, tpl, public_id="zzdupsource2")
+    other = register(client, email="zz-other@example.com", username="zz_other")
+    assert client.post("/resumes/zzdupsource2/duplicate", headers=bearer(other)).json() == {"detail": "resume_not_found"}
+
+
+def test_job_notes_save_and_clear(client):
+    res = register(client)
+    from unittest.mock import patch
+    with patch("backend.routers.job_postings.extract_keywords", return_value=(["Python"], 1, False)):
+        job = client.post("/job-postings", headers=bearer(res), json={"title": "Eng", "company": "Acme", "description": "Python"}).json()
+    path = f"/job-postings/{job['public_id']}"
+    assert job["notes"] is None
+    assert client.patch(path, headers=bearer(res), json={"notes": "Talked to Ana, interview Tue"}).json()["notes"] == "Talked to Ana, interview Tue"
+    assert client.patch(path, headers=bearer(res), json={"notes": "x" * 5001}).status_code == 422
+    assert client.patch(path, headers=bearer(res), json={"notes": None}).json()["notes"] is None

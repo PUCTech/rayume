@@ -38,5 +38,7 @@ export {
   GridFour,
   House,
   ArrowSquareOut,
+  DeviceMobile,
+  Key,
   type Icon,
 } from "@phosphor-icons/react";

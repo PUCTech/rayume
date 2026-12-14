@@ -117,6 +117,10 @@ Rename only. Updates `title` on **every** version row; no new version.
 
 ## Versions
 
+### POST /resumes/{public_id}/duplicate
+
+A new resume (its own `public_id`, version 1) with the current version's content, template and job, titled "Copy of …". No AI call. `201` `Resume`; `404` for someone else's or an unknown resume.
+
 ### GET /resumes/{public_id}/versions
 
 - `200` `[VersionSummary]`, newest first. `404`.

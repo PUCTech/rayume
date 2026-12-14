@@ -389,6 +389,7 @@ A company the site has a logo for shows it (`public/logos/`). Any other gets its
 
 - **Today:** up to four rows, the jobs that need you next (a tailored resume not sent yet first, then saved jobs with no resume), each with its company tile, the step in words and one action (Tailor, or Mark as sent). Two on a phone, the action as a 44 px round button. Rows ease in 50 ms apart.
 - **Resumes:** a toolbar with the count, a search, All / Tailored / General, the sort and a Grid / List toggle (remembered on the device). List is one row per resume with a small sheet, the title, its meta, the job it went to and its menu.
+- **Duplicate:** a resume's menu copies its current version as a new resume (no AI call); a toast offers to open it.
 - **Version history:** a resume's menu opens its versions in a panel that slides in from the right (newest first, the current one marked); Restore puts an old one back on top as a new version, with a toast.
 - **Resume cards:** each card is a small page drawn from that resume's own content (`resumes/sheet.tsx`): the name, the contact line, each section with up to three entries and two bullets, and the skills, in serif, sized in container units (`cqw`) so it scales with the card. It's a sketch of the content, not the typeset template (that needs a preview render per card). While a card's content loads, the page shows bone lines; it fades in when it lands. Cards ease in 40 ms apart. The master's badge sits at the card's foot.
 
@@ -400,7 +401,7 @@ A company the site has a logo for shows it (`public/logos/`). Any other gets its
 
 ### Account and data (`settings/account/`)
 
-Download your data (one JSON file: profile, experience, jobs with their descriptions, every resume with its content) and Delete account (type your username; `DELETE /me` closes the account and signs out everywhere; erasing the data is a request by email).
+Password (change it with the current one, or set one on a provider-only account; other devices are signed out), Sign-in methods (email and password, then GitHub, Google and LinkedIn: Connected, or a Connect button), Devices (how many other devices are signed in, and Sign out everywhere else), then Download your data (one JSON file: profile, experience, jobs with their descriptions, every resume with its content) and Delete account (type your username; `DELETE /me` closes the account and signs out everywhere; erasing the data is a request by email).
 
 ### Not found and errors (`app/not-found.tsx`, `app/error.tsx`)
 

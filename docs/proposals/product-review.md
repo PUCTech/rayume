@@ -1,6 +1,6 @@
 # Product review: the signed-in app, an MCP server, icons and the look
 
-> Status: **approved and mostly built** (2026-12-14). Built on this branch: the MCP server (part 2), Phosphor icons (part 3), and the dashboard overhaul (parts 1 and 4: see the struck-through gaps and [the design doc](../design/README.md#dashboard-references-20-unicorns)). Still open: gaps 6, 7, 9, 10, 13, 14, 18, 21 and 22.
+> Status: **approved and mostly built** (2026-12-14). Built on this branch: the MCP server (part 2), Phosphor icons (part 3), and the dashboard overhaul (parts 1 and 4: see the struck-through gaps and [the design doc](../design/README.md#dashboard-references-20-unicorns)). Still open: gaps 6 (profile photo), 13 (pt-BR copy), 14 (theme toggle) and 18 (limits: today there's only a 10-a-minute burst cap, nothing daily to show).
 > Branch: `feat/product-review`. Screens were walked on the local stack as the seeded demo user, desktop (1440 px) and phone (390 px).
 
 Four parts:
@@ -33,10 +33,10 @@ What exists today: `/resumes` (jobs without a resume, then the resume grid), `/j
 
 | # | Gap | Today | Size |
 |---|-----|-------|------|
-| 7 | **Change password** while signed in | Only "forgot password" by email | S, plus an API route |
+| 7 | ~~**Change password** while signed in~~ Done (Account and data; `POST /auth/password/change`) | Only "forgot password" by email | S, plus an API route |
 | 8 | ~~**Delete my account**~~ Done (Account and data) | `DELETE /me` exists, no button | S |
-| 9 | **Connected accounts** (GitHub, Google, LinkedIn) | `POST /auth/{provider}/link` exists, no settings page; linking only happens when sign-in collides | S |
-| 10 | **Signed-in devices**, sign out everywhere | Refresh-token families exist; no list, no "sign out other devices" | M |
+| 9 | ~~**Connected accounts** (GitHub, Google, LinkedIn)~~ Done (Sign-in methods) | `POST /auth/{provider}/link` exists, no settings page; linking only happens when sign-in collides | S |
+| 10 | ~~**Signed-in devices**, sign out everywhere~~ Done (`/auth/sessions`) | Refresh-token families exist; no list, no "sign out other devices" | M |
 | 11 | ~~**Export my data**~~ Done (Account and data) | The privacy page promises a copy and an export on request; nothing self-serve | S: one JSON download from what the API already returns |
 | 12 | **Connected apps and API access** | Built on this branch with part 2 (`/settings/apps`) | Done |
 | 13 | **Language** | Stored, but there's no pt-BR copy, so the setting does nothing | L (all copy) |
@@ -57,8 +57,8 @@ What exists today: `/resumes` (jobs without a resume, then the resume grid), `/j
 |---|-----|-------|------|
 | 19 | ~~**Phone home**~~ Done | The phone `/resumes` opens on three tall job cards; your resumes start below the second screen | S: resumes first, jobs as one row |
 | 20 | ~~**Jobs on day one**~~ Done | With no applications, "0 applications sent" and an empty 13-week grid take the top third | S: hide the activity until there's activity |
-| 21 | **Duplicate a resume**, copy to start a new one | Only New resume (AI) and Delete | S |
-| 22 | **Notes on a job** (who you talked to, the interview day) | Not stored | S, but check scope first: it's notebook data, not recruiting, so I think it's in scope |
+| 21 | ~~**Duplicate a resume**~~ Done (`POST /resumes/{id}/duplicate`) | Only New resume (AI) and Delete | S |
+| 22 | ~~**Notes on a job**~~ Done (`job_postings.notes`) | Not stored | S, but check scope first: it's notebook data, not recruiting, so I think it's in scope |
 
 Things a typical product has that we should **not** add (out of scope in `PROJECT.md`): plans and billing, job alerts, scoring a resume against a job, auto-apply.
 

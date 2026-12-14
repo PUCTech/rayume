@@ -264,6 +264,20 @@ class ForgotPasswordRequest(BaseModel):
     email: EmailStr = Field(examples=["ana@example.com"])
 
 
+class ChangePasswordRequest(BaseModel):
+    """POST /auth/password/change: the current password (left out when the account has none: GitHub, Google or
+    LinkedIn only) and the new one."""
+    model_config = ConfigDict(extra="forbid")
+
+    current_password: str | None = Field(default=None, max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)
+
+
+class SessionsOut(BaseModel):
+    """GET /auth/sessions: how many other devices are signed in (refresh token families still alive)."""
+    others: int
+
+
 class ResetPasswordRequest(BaseModel):
     token: str = Field(min_length=1, max_length=128)
     password: str = Field(min_length=8, max_length=128, examples=["correct-horse-battery"])
@@ -407,6 +421,7 @@ class JobPostingOut(JobPostingCreate):
 
     public_id: str
     keywords: JobKeywords
+    notes: str | None = None
     applied_on: date | None
     sent_resume: SentResume | None
     created_at: datetime
@@ -435,6 +450,7 @@ class JobPostingUpdate(TypedDict, total=False):
     description: Annotated[str, Field(min_length=1, max_length=20000)]
     applied_on: date | None
     sent_resume: SentResumeRef | None
+    notes: Annotated[str, Field(max_length=5000)] | None
 
 
 class ExperienceImportOut(BaseModel):

@@ -133,6 +133,24 @@ No body, no bearer token needed (it works even after the access token expired). 
 - `400` `{"detail": "invalid_token"}` for a token that is unknown, used, expired, or whose user is disabled.
 - `422` for a short or long password.
 
+### POST /auth/password/change
+
+Bearer. Change the password while signed in, or set one on an account that signs in only with a provider.
+
+- Body: `{"current_password": "...", "new_password": "..."}`; `current_password` is required when the account has a password and left out when it has none. `new_password` is 8 to 128 characters.
+- `200` `TokenResponse` and a new refresh cookie: like a reset, every refresh token of the user is revoked (other devices are signed out) and a new session starts here. Logs `auth.password_changed`.
+- `400` `wrong_password` (logs `auth.password_change_failed`); `422` on the body; `429` `rate_limited` after 5 wrong tries in 15 minutes, per user.
+
+## Sessions
+
+### GET /auth/sessions
+
+Bearer, plus the refresh cookie (path `/auth`) to know which session is this one. `200 {"others": n}`: the other refresh-token families with a token that's neither revoked nor expired, one per signed-in device.
+
+### DELETE /auth/sessions/others
+
+Bearer, plus the refresh cookie. Revokes every other family; this one stays signed in. Their access tokens still work until they expire (minutes). `204`. Logs `auth.signed_out_others` with the count.
+
 ## OAuth (GitHub, Google, LinkedIn)
 
 ```mermaid

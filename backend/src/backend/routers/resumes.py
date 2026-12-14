@@ -181,6 +181,17 @@ def delete_resume(public_id: str, user: CurrentUser, db: DbSession):
     db.commit()
 
 
+@router.post("/{public_id}/duplicate", summary="Duplicate resume", status_code=201, response_model=ResumeOut,
+             responses={**AUTH, **NOT_FOUND})
+def duplicate_resume(public_id: str, user: CurrentUser, db: DbSession):
+    """A new resume, version 1, with the current version's content, template and job. No AI call: a copy to edit."""
+    lock_user(user, db)
+    source = find_resume(db, user, public_id, None)
+    copy = Resume(user_id=user.id, template_id=source.template_id, job_posting_id=source.job_posting_id,
+                  title=f"Copy of {source.title}"[:200], content=source.content, version=1)
+    return save_version(db, user, copy)
+
+
 @router.get("/{public_id}/versions", summary="List versions", response_model=list[VersionSummary],
             responses={**AUTH, **NOT_FOUND})
 def list_versions(public_id: str, user: CurrentUser, db: DbSession):

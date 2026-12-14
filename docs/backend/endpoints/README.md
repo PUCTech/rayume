@@ -69,6 +69,9 @@ flowchart LR
 | ✅ | POST | `/auth/logout` | cookie | Revoke the session's token family |
 | ✅ | POST | `/auth/password/forgot` | - | Email a reset link (202 either way) |
 | ✅ | POST | `/auth/password/reset` | - | New password from the link; signs out everywhere, signs in |
+| ✅ | POST | `/auth/password/change` | bearer | Change or set the password; signs out other devices |
+| ✅ | GET | `/auth/sessions` | bearer + cookie | How many other devices are signed in |
+| ✅ | DELETE | `/auth/sessions/others` | bearer + cookie | Sign out every other device |
 | ✅ | GET | `/auth/{provider}` | - | Start GitHub/Google OAuth |
 | ✅ | POST | `/auth/{provider}/link` | bearer | Connect GitHub/Google to the signed-in account |
 | ✅ | GET | `/auth/{provider}/callback` | - | Finish OAuth |
@@ -104,6 +107,7 @@ flowchart LR
 | ✅ | GET | `/resumes/{public_id}` | bearer | Current version |
 | ✅ | PATCH | `/resumes/{public_id}` | bearer | Rename |
 | ✅ | DELETE | `/resumes/{public_id}` | bearer | Delete resume and all versions |
+| ✅ | POST | `/resumes/{public_id}/duplicate` | bearer | Copy the current version as a new resume (no AI) |
 | ✅ | GET | `/resumes/{public_id}/versions` | bearer | Version history |
 | ✅ | POST | `/resumes/{public_id}/versions` | bearer | Save an edit or template switch |
 | ✅ | GET | `/resumes/{public_id}/versions/{n}` | bearer | One old version |

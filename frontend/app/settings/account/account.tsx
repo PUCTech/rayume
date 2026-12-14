@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { api, say, type Experience, type JobPosting, type Resume, type ResumeItem } from "@/lib/api";
-import { logout } from "@/lib/auth";
-import { DownloadSimple, Trash } from "@/components/icons";
+import { changePassword, link, logout, type Provider, type User } from "@/lib/auth";
+import { CheckCircle, DeviceMobile, DownloadSimple, Key, Trash } from "@/components/icons";
+import { FieldError, input } from "../../(auth)/form";
 import { PageHeader } from "../../resumes/shared";
 import { useMe } from "../../resumes/store";
 import { FormSkeleton } from "../../skeletons";
@@ -14,8 +15,199 @@ export function AccountPage() {
   return (
     <div className="text-ink">
       <PageHeader title="Account and data" className="max-w-2xl" />
-      <main className="mx-auto max-w-2xl px-4 pb-24 pt-8 sm:px-6">{me ? <Account username={me.username} /> : <FormSkeleton fields={2} />}</main>
+      <main className="mx-auto grid max-w-2xl gap-14 px-4 pb-24 pt-8 sm:px-6">
+        {me ? (
+          <>
+            <Password hasPassword={me.has_password} />
+            <SignIn me={me} />
+            <Devices />
+            <Account username={me.username} />
+          </>
+        ) : (
+          <FormSkeleton fields={4} />
+        )}
+      </main>
     </div>
+  );
+}
+
+const heading = "text-sm font-medium text-ink/60";
+const row = "flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-3.5 ring-1 ring-ink/10";
+const secondary = "inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium text-ink/80 ring-1 ring-ink/15 transition hover:bg-ink/5 active:scale-[0.97] disabled:opacity-60 pointer-coarse:min-h-11";
+
+// Change the password (the current one first), or set one on an account that signs in with GitHub, Google or
+// LinkedIn only. The API signs out every other device when it changes.
+function Password({ hasPassword }: { hasPassword: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [error, setError] = useState<{ field: "current" | "next"; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (hasPassword && !current) return setError({ field: "current", text: "Type your current password." });
+    if (next.length < 8) return setError({ field: "next", text: "At least 8 characters." });
+    setBusy(true);
+    changePassword(hasPassword ? current : null, next)
+      .then(() => {
+        toast(hasPassword ? "Password changed. Other devices are signed out." : "Password set");
+        setOpen(false);
+        setCurrent("");
+        setNext("");
+      })
+      .catch((e) => setError(e?.detail === "wrong_password" ? { field: "current", text: "That isn't your current password." } : { field: "next", text: say(e) }))
+      .finally(() => setBusy(false));
+  };
+  return (
+    <section aria-labelledby="password-h" className="grid gap-3">
+      <h2 id="password-h" className={heading}>
+        Password
+      </h2>
+      <div className="rounded-2xl bg-surface ring-1 ring-ink/10">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
+          <div className="flex min-w-0 items-center gap-3">
+            <Key aria-hidden className="size-5 shrink-0 text-ink/50" />
+            <div className="min-w-0">
+              <p className="text-[15px] font-medium">{hasPassword ? "Your password" : "No password yet"}</p>
+              <p className="text-[13px] text-ink/60">{hasPassword ? "Changing it signs out your other devices." : "Set one to also sign in with your email."}</p>
+            </div>
+          </div>
+          {!open && (
+            <button type="button" onClick={() => setOpen(true)} className={secondary}>
+              {hasPassword ? "Change password" : "Set a password"}
+            </button>
+          )}
+        </div>
+        {open && (
+          <form noValidate onSubmit={submit} className="grid gap-4 border-t border-ink/10 px-4 py-4 transition duration-200 ease-out motion-reduce:transition-none starting:opacity-0">
+            {hasPassword && (
+              <label className="block text-sm font-medium">
+                Current password
+                <input
+                  type="password"
+                  autoComplete="current-password"
+                  value={current}
+                  onChange={(e) => (setCurrent(e.target.value), setError(null))}
+                  aria-invalid={error?.field === "current"}
+                  aria-describedby={error?.field === "current" ? "pw-current-error" : undefined}
+                  className={`${input} font-normal`}
+                />
+                {error?.field === "current" && <FieldError id="pw-current-error">{error.text}</FieldError>}
+              </label>
+            )}
+            <label className="block text-sm font-medium">
+              New password
+              <input
+                type="password"
+                autoComplete="new-password"
+                value={next}
+                onChange={(e) => (setNext(e.target.value), setError(null))}
+                aria-invalid={error?.field === "next"}
+                aria-describedby={error?.field === "next" ? "pw-next-error" : "pw-next-hint"}
+                className={`${input} font-normal`}
+              />
+              {error?.field === "next" ? (
+                <FieldError id="pw-next-error">{error.text}</FieldError>
+              ) : (
+                <span id="pw-next-hint" className="mt-1.5 block text-xs font-normal text-ink/55">
+                  At least 8 characters.
+                </span>
+              )}
+            </label>
+            <div className="flex gap-3">
+              <button type="submit" disabled={busy} className="inline-flex items-center rounded-full bg-accent-deep px-4 py-2 text-sm font-medium text-white transition active:scale-[0.97] disabled:opacity-60 pointer-coarse:py-3">
+                {busy ? "Saving…" : "Save password"}
+              </button>
+              <button type="button" onClick={() => (setOpen(false), setError(null))} className={secondary}>
+                Cancel
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+    </section>
+  );
+}
+
+const providers: { id: Provider; name: string; on: (u: User) => boolean }[] = [
+  { id: "github", name: "GitHub", on: (u) => u.github_connected },
+  { id: "google", name: "Google", on: (u) => u.google_connected },
+  { id: "linkedin", name: "LinkedIn", on: (u) => u.linkedin_connected },
+];
+
+// The ways in: each provider connected, or a button to connect it (POST /auth/{provider}/link, then back here)
+function SignIn({ me }: { me: User }) {
+  const [busy, setBusy] = useState<Provider | "">("");
+  const connect = (p: Provider) => {
+    setBusy(p);
+    link(p, "/settings/account").catch((e) => (toast(say(e), { tone: "error" }), setBusy("")));
+  };
+  return (
+    <section aria-labelledby="signin-h" className="grid gap-3">
+      <h2 id="signin-h" className={heading}>
+        Sign-in methods
+      </h2>
+      <ul className="divide-y divide-ink/10 rounded-2xl bg-surface ring-1 ring-ink/10">
+        <li className="flex items-center justify-between gap-3 px-4 py-3">
+          <div className="min-w-0">
+            <p className="text-[15px] font-medium">Email and password</p>
+            <p className="truncate text-[13px] text-ink/60">{me.email}</p>
+          </div>
+          <span className={`text-[13px] ${me.has_password ? "text-success-text" : "text-ink/50"}`}>{me.has_password ? "On" : "No password set"}</span>
+        </li>
+        {providers.map((p) => (
+          <li key={p.id} className="flex items-center justify-between gap-3 px-4 py-3">
+            <p className="text-[15px] font-medium">{p.name}</p>
+            {p.on(me) ? (
+              <span className="inline-flex items-center gap-1.5 text-[13px] text-success-text">
+                <CheckCircle aria-hidden weight="fill" className="size-4 text-success" />
+                Connected
+              </span>
+            ) : (
+              <button type="button" disabled={!!busy} onClick={() => connect(p.id)} className={secondary}>
+                {busy === p.id ? "Opening…" : `Connect ${p.name}`}
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+// The other devices signed in to this account, and signing them all out at once (this one stays)
+function Devices() {
+  const [others, setOthers] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    api<{ others: number }>("/auth/sessions").then((r) => setOthers(r.others), () => setOthers(-1));
+  }, []);
+  const signOut = () => {
+    setBusy(true);
+    api("/auth/sessions/others", { method: "DELETE" })
+      .then(() => (setOthers(0), toast("Signed out of your other devices")), (e) => toast(say(e), { tone: "error" }))
+      .finally(() => setBusy(false));
+  };
+  return (
+    <section aria-labelledby="devices-h" className="grid gap-3">
+      <h2 id="devices-h" className={heading}>
+        Devices
+      </h2>
+      <div className={row}>
+        <div className="flex min-w-0 items-center gap-3">
+          <DeviceMobile aria-hidden className="size-5 shrink-0 text-ink/50" />
+          <div className="min-w-0">
+            <p className="text-[15px] font-medium">
+              {others === null ? <span className="inline-block h-4 w-40 animate-pulse rounded-full bg-mist align-middle motion-reduce:animate-none" /> : others < 0 ? "Couldn't count your devices" : others === 0 ? "Only this device is signed in" : others === 1 ? "1 other device is signed in" : `${others} other devices are signed in`}
+            </p>
+            <p className="text-[13px] text-ink/60">Signing them out keeps you signed in here.</p>
+          </div>
+        </div>
+        <button type="button" disabled={busy || !others || others < 0} onClick={signOut} className={secondary}>
+          {busy ? "Signing out…" : "Sign out everywhere else"}
+        </button>
+      </div>
+    </section>
   );
 }
 
@@ -56,9 +248,11 @@ function Account({ username }: { username: string }) {
       setBusy("");
     }
   };
-  const row = "flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-3.5 ring-1 ring-ink/10";
   return (
-    <section aria-label="Your data and account" className="grid gap-3">
+    <section aria-labelledby="data-h" className="grid gap-3">
+      <h2 id="data-h" className={heading}>
+        Your data
+      </h2>
       <div className={row}>
         <div className="min-w-0">
           <p className="text-[15px] font-medium">Download your data</p>

@@ -1,0 +1,11 @@
+$kind: http-request
+url: "{{baseUrl}}/auth/sessions"
+method: GET
+headers:
+  Authorization: "Bearer {{accessToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 200', () => pm.response.to.have.status(200));
+      pm.test('a count', () => pm.expect(pm.response.json().others).to.be.a('number'));
+order: 8800
