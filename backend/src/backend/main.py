@@ -36,6 +36,8 @@ app.add_middleware(
     allow_headers=["*"],
     # the sign-in forms say how long to wait after a 429
     expose_headers=["Retry-After"],
+    # a preflight is a full round trip to the API before the request; browsers keep it this long (Chrome caps it at 2 h)
+    max_age=86400,
 )
 
 app.include_router(users.router)

@@ -112,7 +112,22 @@ export async function deleteResume(id: string) {
   // a job that recorded it as sent keeps the application, with no resume
   jobs.reload();
 }
-export const getResume = (id: string) => api<Resume>(`/resumes/${id}`);
+// A resume fetched when its link is hovered or focused, so the editor opens on it instead of a fresh round trip.
+// Used once, and only if it started in the last 30 s; a save still sends its base version, so a stale one is a 409.
+const ahead = new Map<string, { at: number; resume: Promise<Resume> }>();
+export function prefetchResume(id: string) {
+  if (id === masterCard.id) return; // the master is the profile, not a /resumes/{id}
+  const hit = ahead.get(id);
+  if (hit && Date.now() - hit.at < 30_000) return;
+  const resume = api<Resume>(`/resumes/${id}`);
+  resume.catch(() => ahead.delete(id));
+  ahead.set(id, { at: Date.now(), resume });
+}
+export function getResume(id: string) {
+  const hit = ahead.get(id);
+  ahead.delete(id);
+  return hit && Date.now() - hit.at < 30_000 ? hit.resume : api<Resume>(`/resumes/${id}`);
+}
 // a new version from an edit or a template switch; base is the version it was edited from (409 when stale)
 export async function saveVersion(id: string, base: number, body: { content?: ResumeContent; template?: string }) {
   const r = await api<Resume>(`/resumes/${id}/versions`, { method: "POST", body: { base_version: base, ...body } });

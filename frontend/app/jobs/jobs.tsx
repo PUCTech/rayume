@@ -9,7 +9,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { Posting } from "../app/data";
 import { master, type Saved } from "../resumes/data";
 import { say } from "@/lib/api";
-import { deleteJob, loadJob, saveJob, updateJob, useJobs, useJobsError, useResumes } from "../resumes/store";
+import { deleteJob, loadJob, prefetchResume, saveJob, updateJob, useJobs, useJobsError, useResumes } from "../resumes/store";
 import { Logo, More, PageHeader, day, item, localDay, menuPanel, primary, serif, useMenu, useTailor } from "../resumes/shared";
 import { sheetSizes } from "../precache";
 import { templates } from "../templates/data";
@@ -404,7 +404,7 @@ function ResumeNote({ j, list, onTailor }: { j: Posting; list: Saved[]; onTailor
   const r = j.applied ? list.find((x) => x.id === j.sent) : tailored(list, j)[0];
   if (r)
     return (
-      <Link href={`/resumes/${r.id}`} title={r.title} className="relative z-10 min-w-0 text-[13px] leading-snug text-ink/55 transition hover:text-ink">
+      <Link href={`/resumes/${r.id}`} onPointerEnter={() => prefetchResume(r.id)} onFocus={() => prefetchResume(r.id)} title={r.title} className="relative z-10 min-w-0 text-[13px] leading-snug text-ink/55 transition hover:text-ink">
         {j.applied ? "Sent" : "Tailored"}
         <span className="block truncate text-ink/80 hover:underline">{r.title}</span>
       </Link>
@@ -534,6 +534,8 @@ function JobView({ open, j, list, sendable, onClose, onTailor, onApply, onUnappl
                   </p>
                   <Link
                     href={`/resumes/${r.id}`}
+                    onPointerEnter={() => prefetchResume(r.id)}
+                    onFocus={() => prefetchResume(r.id)}
                     aria-label={`Open ${r.title} in the editor`}
                     className={`${sheet} overflow-hidden rounded-sm bg-white shadow-[0_1px_2px_rgb(22_27_34/0.08),0_12px_32px_-16px_rgb(22_27_34/0.3)] ring-1 ring-ink/10 transition duration-300 hover:-translate-y-1 hover:shadow-[0_2px_4px_rgb(22_27_34/0.08),0_24px_48px_-20px_rgb(22_27_34/0.4)] motion-reduce:hover:translate-y-0`}
                   >
