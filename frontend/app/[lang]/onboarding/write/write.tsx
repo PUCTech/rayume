@@ -14,6 +14,47 @@ import { templates } from "../../templates/data";
 import { Tick } from "../cv/cv";
 import { explain, heading, lede, next as button, useSlow } from "../shell";
 import { clearOnboarding, markOnboarded, readOnboarding, saveOnboarding } from "../store";
+import { copy } from "@/lib/i18n";
+import { useLang } from "../../lang";
+
+const text = copy({
+  en: {
+    steps: (name: string) => ["Reading your experience", "Picking what fits best", "Rewriting your bullets", `Laying it out in ${name}`],
+    myResume: "My resume",
+    ready: "Your resume is ready",
+    nothing: "Nothing to write from yet",
+    snag: "Rayume hit a snag",
+    writing: "Writing your resume",
+    opening: "Opening your resumes.",
+    empty: "Your experience is empty, so there's no resume to write. Add your jobs, projects or schools, and Rayume writes from them.",
+    nothingSaved: "Nothing was saved. Try again; your CV and details are kept.",
+    slow: "Taking longer than usual: the AI is busy right now, and Rayume keeps trying.",
+    from: (name: string) => `From your experience, in ${name}. This takes about ten seconds.`,
+    done: ", done",
+    retry: "Try again",
+    toResumes: "Go to your resumes",
+    addExperience: "Add your experience",
+    later: "Finish later",
+  },
+  "pt-BR": {
+    steps: (name: string) => ["Lendo sua experiência", "Escolhendo o que combina melhor", "Reescrevendo seus tópicos", `Diagramando no ${name}`],
+    myResume: "Meu currículo",
+    ready: "Seu currículo está pronto",
+    nothing: "Ainda não há de onde escrever",
+    snag: "O Rayume tropeçou",
+    writing: "Escrevendo seu currículo",
+    opening: "Abrindo seus currículos.",
+    empty: "Sua experiência está vazia, então não há currículo para escrever. Adicione seus empregos, projetos ou estudos, e o Rayume escreve a partir deles.",
+    nothingSaved: "Nada foi salvo. Tente de novo; seu CV e seus dados continuam aqui.",
+    slow: "Demorando mais que o normal: a IA está ocupada agora, e o Rayume continua tentando.",
+    from: (name: string) => `A partir da sua experiência, no ${name}. Leva uns dez segundos.`,
+    done: ", feito",
+    retry: "Tentar de novo",
+    toResumes: "Ir para seus currículos",
+    addExperience: "Adicionar sua experiência",
+    later: "Terminar depois",
+  },
+});
 
 const STEP_MS = 1600;
 // how long "Your resume is ready" stays before the sheet drops into /resumes
@@ -33,8 +74,9 @@ type Sheet = { profile: Pick<ResumeProfile, "name" | "email" | "phone" | "addres
 export function Write() {
   const router = useRouter();
   const [{ template, resume: written }] = useState(readOnboarding);
-  const t = templates.find((x) => x.file === template) ?? templates[0];
-  const steps = ["Reading your experience", "Picking what fits best", "Rewriting your bullets", `Laying it out in ${t.name}`];
+  const tpl = templates.find((x) => x.file === template) ?? templates[0];
+  const w = text[useLang()];
+  const steps = w.steps(tpl.name);
   const [attempt, setAttempt] = useState(0);
   const [paced, setStep] = useState(0);
   const [error, setError] = useState("");
@@ -60,7 +102,7 @@ export function Write() {
       return;
     }
     const key = `${template}:${attempt}`;
-    if (!asked.has(key)) asked.set(key, createResume({ title: "My resume", template }));
+    if (!asked.has(key)) asked.set(key, createResume({ title: w.myResume, template }));
     let gone = false;
     asked.get(key)!.then(
       (r) => {
@@ -75,7 +117,7 @@ export function Write() {
     return () => {
       gone = true;
     };
-  }, [template, attempt, written, router]);
+  }, [template, attempt, written, router, w.myResume]);
 
   // the steps are paced, not reported: the last one waits for the API
   useEffect(() => {
@@ -130,17 +172,9 @@ export function Write() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <h1 className={`${serif} ${heading}`}>{done ? "Your resume is ready" : empty ? "Nothing to write from yet" : error ? "Rayume hit a snag" : "Writing your resume"}</h1>
+      <h1 className={`${serif} ${heading}`}>{done ? w.ready : empty ? w.nothing : error ? w.snag : w.writing}</h1>
       <p className={lede}>
-        {done
-          ? "Opening your resumes."
-          : empty
-            ? "Your experience is empty, so there's no resume to write. Add your jobs, projects or schools, and Rayume writes from them."
-            : error
-              ? "Nothing was saved. Try again; your CV and details are kept."
-              : slow
-                ? "Taking longer than usual: the AI is busy right now, and Rayume keeps trying."
-                : `From your experience, in ${t.name}. This takes about ten seconds.`}
+        {done ? w.opening : empty ? w.empty : error ? w.nothingSaved : slow ? w.slow : w.from(tpl.name)}
       </p>
 
       {!empty && <Page sheet={done ?? draft} final={!!done} leaving={leaving} id={id} />}
@@ -155,20 +189,20 @@ export function Write() {
                 <Tick state={i < step ? "done" : i === step ? "now" : "todo"} />
               )}
               {s}
-              {i < step && <span className="sr-only">, done</span>}
+              {i < step && <span className="sr-only">{w.done}</span>}
             </li>
           ))}
         </ol>
       )}
       <p role="status" className="sr-only">
-        {done ? "Your resume is ready" : error ? "" : `${steps[Math.min(step, steps.length - 1)]}…`}
+        {done ? w.ready : error ? "" : `${steps[Math.min(step, steps.length - 1)]}…`}
       </p>
 
       {error && !empty && (
         <div className="mt-6 grid justify-items-start gap-3">
           <FieldError id="write-error">{error}</FieldError>
           <button type="button" onClick={retry} className={button}>
-            Try again
+            {w.retry}
           </button>
         </div>
       )}
@@ -177,16 +211,16 @@ export function Write() {
         {empty ? (
           <>
             <Link href="/resumes" className="px-2 py-3.5 text-[15px] font-medium text-ink/60 transition hover:text-ink">
-              Go to your resumes
+              {w.toResumes}
             </Link>
             <Link href="/settings/experience" className={button}>
-              Add your experience
+              {w.addExperience}
             </Link>
           </>
         ) : (
           !done && (
             <Link href="/resumes" className="px-2 py-3.5 text-[15px] font-medium text-ink/60 transition hover:text-ink">
-              Finish later
+              {w.later}
             </Link>
           )
         )}

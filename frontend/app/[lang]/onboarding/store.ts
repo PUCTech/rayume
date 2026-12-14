@@ -40,8 +40,8 @@ export function clearOnboarding() {
 }
 
 export const steps = [
-  { path: "/onboarding/cv", label: "Your CV" },
-  { path: "/onboarding/review", label: "What we found" },
-  { path: "/onboarding/template", label: "Template" },
-  { path: "/onboarding/write", label: "Your resume" },
+  { path: "/onboarding/cv", label: { en: "Your CV", "pt-BR": "Seu CV" } },
+  { path: "/onboarding/review", label: { en: "What we found", "pt-BR": "O que encontramos" } },
+  { path: "/onboarding/template", label: { en: "Template", "pt-BR": "Modelo" } },
+  { path: "/onboarding/write", label: { en: "Your resume", "pt-BR": "Seu currículo" } },
 ] as const;

@@ -11,22 +11,65 @@ import { serif } from "../../resumes/shared";
 import { dates } from "../../resumes/tex";
 import { Actions, heading, lede, next as button } from "../shell";
 import { clearOnboarding, readOnboarding } from "../store";
+import { copy } from "@/lib/i18n";
+import { useLang } from "../../lang";
+
+const text = copy({
+  en: {
+    fields: { profession: ["What you do", "CS student, Backend Developer"], phone: ["Phone", "+55 11 99999-0000"], address: ["City", "São Paulo, Brazil"] } as Record<"profession" | "phone" | "address", [string, string]>,
+    groups: { professional: "Experience", education: "Education", project: "Projects", certification: "Certifications", volunteering: "Volunteering" } as Record<Kind, string>,
+    noLoad: "We couldn't load your details. Reload, or skip this for now.",
+    check: "Check your details and try again.",
+    noSave: "We couldn't save that. Try again in a moment.",
+    found: "What we found",
+    top: "The top of your resume",
+    hereFound: "Here's what we found",
+    noneFound: "Rayume found no jobs, projects or schools in that. Add them in Experience once you're in, or go back and paste more.",
+    opens: "Every resume opens with these. Then add your jobs, projects and schools in Experience, and Rayume writes from them.",
+    writtenFrom: "Every resume is written from this. Check it now; you can change any of it later.",
+    atTop: "At the top",
+    saving: "Saving…",
+    toResumes: "Go to your resumes",
+    next: "Continue",
+    or: ["Or ", "add your experience now", "."],
+    more: (n: number) => `and ${n} more`,
+  },
+  "pt-BR": {
+    fields: { profession: ["O que você faz", "Estudante de Computação, Backend Engineer"], phone: ["Telefone", "+55 11 99999-0000"], address: ["Cidade", "São Paulo, Brasil"] },
+    groups: { professional: "Experiência", education: "Formação", project: "Projetos", certification: "Certificações", volunteering: "Voluntariado" },
+    noLoad: "Não conseguimos carregar seus dados. Recarregue, ou pule isso por enquanto.",
+    check: "Confira seus dados e tente de novo.",
+    noSave: "Não conseguimos salvar. Tente de novo daqui a pouco.",
+    found: "O que encontramos",
+    top: "O topo do seu currículo",
+    hereFound: "Olha o que encontramos",
+    noneFound: "O Rayume não encontrou empregos, projetos nem estudos nisso. Adicione em Experiência depois de entrar, ou volte e cole mais.",
+    opens: "Todo currículo começa com isto. Depois adicione seus empregos, projetos e estudos em Experiência, e o Rayume escreve a partir deles.",
+    writtenFrom: "Todo currículo é escrito a partir disto. Confira agora; dá para mudar qualquer coisa depois.",
+    atTop: "No topo",
+    saving: "Salvando…",
+    toResumes: "Ir para seus currículos",
+    next: "Continuar",
+    or: ["Ou ", "adicione sua experiência agora", "."],
+    more: (n: number) => `e mais ${n}`,
+  },
+});
 
 // PATCH /me's limits (docs/backend/endpoints/users.md)
 const fields = [
-  { k: "profession", label: "What you do", max: 100, autoComplete: "organization-title", placeholder: "CS student, Backend Developer" },
-  { k: "phone", label: "Phone", max: 30, autoComplete: "tel", type: "tel", placeholder: "+55 11 99999-0000" },
-  { k: "address", label: "City", max: 200, autoComplete: "address-level2", placeholder: "São Paulo, Brazil" },
+  { k: "profession", max: 100, autoComplete: "organization-title" },
+  { k: "phone", max: 30, autoComplete: "tel", type: "tel" },
+  { k: "address", max: 200, autoComplete: "address-level2" },
 ] as const;
 type Values = Record<(typeof fields)[number]["k"], string>;
 
-// the resume's own section names, in its order (settings/experience uses the same ones)
-const groups: Record<Kind, { title: string; icon: LucideIcon }> = {
-  professional: { title: "Experience", icon: Briefcase },
-  education: { title: "Education", icon: GraduationCap },
-  project: { title: "Projects", icon: FolderGit2 },
-  certification: { title: "Certifications", icon: Award },
-  volunteering: { title: "Volunteering", icon: HeartHandshake },
+// each kind's icon, in the resume's order (settings/experience uses the same names)
+const icons: Record<Kind, LucideIcon> = {
+  professional: Briefcase,
+  education: GraduationCap,
+  project: FolderGit2,
+  certification: Award,
+  volunteering: HeartHandshake,
 };
 
 // The second step, the import's result to check: the entries the AI found in the CV, grouped as a resume groups
@@ -34,6 +77,7 @@ const groups: Record<Kind, { title: string; icon: LucideIcon }> = {
 // PATCH /me. With no entries there's nothing to write a resume from, so onboarding ends here, on /resumes.
 export function Review() {
   const router = useRouter();
+  const t = text[useLang()];
   // null until loaded: saving before then would send empty fields and clear what the CV filled in
   const [v, setV] = useState<Values | null>(null);
   const [found, setFound] = useState<Experience[] | null>(null);
@@ -46,10 +90,10 @@ export function Review() {
     authed<User>("GET", "/me").then(
       (u) => setV({ profession: u.profession ?? "", phone: u.phone ?? "", address: u.address ?? "" }),
       // failing, the form stays locked rather than save blanks over the profile
-      () => setError("We couldn't load your details. Reload, or skip this for now."),
+      () => setError(t.noLoad),
     );
     listExperiences().then(setFound, () => setFound([]));
-  }, []);
+  }, [t]);
 
   const empty = found !== null && found.length === 0;
   const submit = async (e: FormEvent) => {
@@ -67,19 +111,15 @@ export function Review() {
       } else router.push("/onboarding/template");
     } catch (err) {
       setBusy(false);
-      setError(err instanceof ApiError && err.status === 422 ? "Check your details and try again." : "We couldn't save that. Try again in a moment.");
+      setError(err instanceof ApiError && err.status === 422 ? t.check : t.noSave);
     }
   };
 
   return (
     <form noValidate onSubmit={submit} className="flex flex-1 flex-col">
-      <h1 className={`${serif} ${heading}`}>{found === null ? "What we found" : empty ? "The top of your resume" : "Here's what we found"}</h1>
+      <h1 className={`${serif} ${heading}`}>{found === null ? t.found : empty ? t.top : t.hereFound}</h1>
       <p className={lede}>
-        {empty
-          ? imported
-            ? "Rayume found no jobs, projects or schools in that. Add them in Experience once you're in, or go back and paste more."
-            : "Every resume opens with these. Then add your jobs, projects and schools in Experience, and Rayume writes from them."
-          : "Every resume is written from this. Check it now; you can change any of it later."}
+        {empty ? (imported ? t.noneFound : t.opens) : t.writtenFrom}
       </p>
 
       {found === null ? (
@@ -93,11 +133,11 @@ export function Review() {
       )}
 
       <fieldset className="mt-7">
-        {!empty && <legend className="mb-3 text-sm font-medium text-ink/60">At the top</legend>}
+        {!empty && <legend className="mb-3 text-sm font-medium text-ink/60">{t.atTop}</legend>}
         <div className="grid gap-4">
           {fields.map((f) => (
             <label key={f.k} className="block text-sm font-medium">
-              {f.label}
+              {t.fields[f.k][0]}
               <input
                 name={f.k}
                 type={"type" in f ? f.type : "text"}
@@ -105,7 +145,7 @@ export function Review() {
                 disabled={!v}
                 maxLength={f.max}
                 autoComplete={f.autoComplete}
-                placeholder={f.placeholder}
+                placeholder={t.fields[f.k][1]}
                 onChange={(e) => v && setV({ ...v, [f.k]: e.target.value })}
                 className={`${input} font-normal transition-opacity disabled:opacity-60`}
               />
@@ -118,17 +158,21 @@ export function Review() {
       <Actions back="/onboarding/cv">
         {empty ? (
           <button type="submit" disabled={busy || !v} className={button}>
-            {busy ? "Saving…" : "Go to your resumes"}
+            {busy ? t.saving : t.toResumes}
           </button>
         ) : (
           <button type="submit" disabled={busy || !v || found === null} className={button}>
-            {busy ? "Saving…" : "Continue"}
+            {busy ? t.saving : t.next}
           </button>
         )}
       </Actions>
       {empty && (
         <p className="pt-3 text-center text-sm text-ink/60">
-          Or <Link href="/settings/experience" className="font-medium text-accent-text underline-offset-2 hover:underline">add your experience now</Link>.
+          {t.or[0]}
+          <Link href="/settings/experience" className="font-medium text-accent-text underline-offset-2 hover:underline">
+            {t.or[1]}
+          </Link>
+          {t.or[2]}
         </p>
       )}
     </form>
@@ -137,13 +181,15 @@ export function Review() {
 
 // the entries, one group per resume section; they land one after another, as if laid out on the page
 function Found({ entries }: { entries: Experience[] }) {
+  const t = text[useLang()];
   let n = 0;
   return (
     <div className="mt-7 grid gap-6">
       {kinds
         .filter((k) => entries.some((e) => e.type === k))
         .map((k) => {
-          const { title, icon: Icon } = groups[k];
+          const title = t.groups[k];
+          const Icon = icons[k];
           return (
             <section key={k} aria-label={title}>
               <h2 className="text-sm font-medium text-ink/60">{title}</h2>
@@ -178,7 +224,7 @@ function Found({ entries }: { entries: Experience[] }) {
                                   {s}
                                 </span>
                               ))}
-                              {d.hard_skills.length > 5 && <span className="px-1 py-0.5 text-xs text-ink/55">and {d.hard_skills.length - 5} more</span>}
+                              {d.hard_skills.length > 5 && <span className="px-1 py-0.5 text-xs text-ink/55">{t.more(d.hard_skills.length - 5)}</span>}
                             </span>
                           )}
                         </span>
