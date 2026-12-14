@@ -43,12 +43,19 @@ function Password({ hasPassword }: { hasPassword: boolean }) {
   const [open, setOpen] = useState(false);
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
-  const [error, setError] = useState<{ field: "current" | "next"; text: string } | null>(null);
+  const [again, setAgain] = useState("");
+  const [error, setError] = useState<{ field: "current" | "next" | "again"; text: string } | null>(null);
+  // the API's only rule is 8 to 128 characters (schemas.py); the input caps 128
+  const checks = [
+    { ok: next.length >= 8, text: "At least 8 characters" },
+    { ok: !!again && again === next, text: "Both passwords match" },
+  ];
   const [busy, setBusy] = useState(false);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (hasPassword && !current) return setError({ field: "current", text: "Type your current password." });
     if (next.length < 8) return setError({ field: "next", text: "At least 8 characters." });
+    if (again !== next) return setError({ field: "again", text: "The passwords don't match." });
     setBusy(true);
     changePassword(hasPassword ? current : null, next)
       .then(() => {
@@ -56,6 +63,7 @@ function Password({ hasPassword }: { hasPassword: boolean }) {
         setOpen(false);
         setCurrent("");
         setNext("");
+        setAgain("");
       })
       .catch((e) => setError(e?.detail === "wrong_password" ? { field: "current", text: "That isn't your current password." } : { field: "next", text: say(e) }))
       .finally(() => setBusy(false));
@@ -102,25 +110,43 @@ function Password({ hasPassword }: { hasPassword: boolean }) {
               <input
                 type="password"
                 autoComplete="new-password"
+                maxLength={128}
                 value={next}
                 onChange={(e) => (setNext(e.target.value), setError(null))}
                 aria-invalid={error?.field === "next"}
-                aria-describedby={error?.field === "next" ? "pw-next-error" : "pw-next-hint"}
+                aria-describedby={error?.field === "next" ? "pw-next-error pw-checks" : "pw-checks"}
                 className={`${input} font-normal`}
               />
-              {error?.field === "next" ? (
-                <FieldError id="pw-next-error">{error.text}</FieldError>
-              ) : (
-                <span id="pw-next-hint" className="mt-1.5 block text-xs font-normal text-ink/55">
-                  At least 8 characters.
-                </span>
-              )}
+              {error?.field === "next" && <FieldError id="pw-next-error">{error.text}</FieldError>}
             </label>
+            <label className="block text-sm font-medium">
+              Confirm new password
+              <input
+                type="password"
+                autoComplete="new-password"
+                maxLength={128}
+                value={again}
+                onChange={(e) => (setAgain(e.target.value), setError(null))}
+                aria-invalid={error?.field === "again"}
+                aria-describedby={error?.field === "again" ? "pw-again-error pw-checks" : "pw-checks"}
+                className={`${input} font-normal`}
+              />
+              {error?.field === "again" && <FieldError id="pw-again-error">{error.text}</FieldError>}
+            </label>
+            <ul id="pw-checks" className="grid gap-1.5 text-[13px]">
+              {checks.map((c) => (
+                <li key={c.text} className={`flex items-center gap-2 transition-colors duration-200 ${c.ok ? "text-success-text" : "text-ink/55"}`}>
+                  <CheckCircle aria-hidden weight={c.ok ? "fill" : "regular"} className={`size-4 shrink-0 transition-transform duration-200 motion-reduce:transition-none ${c.ok ? "scale-110" : "text-ink/30"}`} />
+                  {c.text}
+                  <span className="sr-only">{c.ok ? ": done" : ": not yet"}</span>
+                </li>
+              ))}
+            </ul>
             <div className="flex gap-3">
               <button type="submit" disabled={busy} className="inline-flex items-center rounded-full bg-accent-deep px-4 py-2 text-sm font-medium text-white transition active:scale-[0.97] disabled:opacity-60 pointer-coarse:py-3">
                 {busy ? "Saving…" : "Save password"}
               </button>
-              <button type="button" onClick={() => (setOpen(false), setError(null))} className={secondary}>
+              <button type="button" onClick={() => (setOpen(false), setError(null), setNext(""), setAgain(""))} className={secondary}>
                 Cancel
               </button>
             </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { PlugsConnected } from "@phosphor-icons/react";
+import { Plugs } from "@/components/icons";
 import { api, say } from "@/lib/api";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { FieldError } from "../../(auth)/form";
@@ -51,7 +51,7 @@ function Logo({ src, size = "size-10" }: { src?: string; size?: string }) {
   return (
     <span aria-hidden className={`grid shrink-0 place-items-center rounded-xl bg-surface ring-1 ring-ink/10 ${size}`}>
       {/* eslint-disable-next-line @next/next/no-img-element -- tiny static SVGs, nothing for next/image to optimise */}
-      {src ? <img src={src} alt="" className="size-1/2" /> : <PlugsConnected className="size-1/2 text-ink/60" />}
+      {src ? <img src={src} alt="" className="size-1/2" /> : <Plugs className="size-1/2 text-ink/60" />}
     </span>
   );
 }
