@@ -110,7 +110,7 @@ No body, no bearer token needed (it works even after the access token expired). 
 An email sign-up proves it owns its address by clicking a link. **Nothing is blocked while unconfirmed**: the account signs in and works as usual, and `/resumes` shows a "Confirm your email" banner with a resend button. `users.email_verified_at` holds when it was confirmed; the API returns it as the bool `email_verified`.
 
 - Already verified: accounts from before this existed (the migration set them to `created_at`), OAuth sign-ups (every provider path needs a verified email), an account that links a provider whose verified email is its own, and anyone who completes a password reset (the link came to their inbox).
-- The link is `{FRONTEND_URL}/verify-email#token=<token>`, sent through Resend like the reset email (`send_email_verification` in `mail.py`, template `emails/verify_email.html`), `Idempotency-Key: email-verify/<jti>`. Without a key the link goes to the API's console locally.
+- The link is `{FRONTEND_URL}/verify-email#token=<token>` (`{FRONTEND_URL}/pt-br/verify-email#token=<token>` for a `pt-BR` account, so the page opens in its language), sent through Resend like the reset email (`send_email_verification` in `mail.py`, template `emails/verify_email.html`, or `verify_email.pt-BR.html` with a pt-BR subject and text, by `users.language`), `Idempotency-Key: email-verify/<jti>`. Without a key the link goes to the API's console locally.
 - The token is a JWT signed with `JWT_SECRET`, audience `rayume-email-verify`, 24 hours, claims `sub` (the user's `public_id`) and `email`. No table: it can be used again (verifying twice changes nothing), and it dies when the account's email changes. Every email sent logs `auth.email_verification_sent` (with `user_id`).
 
 ### POST /auth/email/verify
@@ -143,7 +143,7 @@ Bearer. No body.
 | `email` | string | required, valid email, matched lowercased |
 
 - `202`, no body, **whether or not the email has an account**, so it can't be used to find accounts. The email is sent after the response (a background task), so both cases answer equally fast.
-- For an active account it stores a token (`password_reset_tokens`, hash only, 30 minutes) and emails `{FRONTEND_URL}/reset-password#token=<token>`. The token is in the fragment: browsers never send it to a server or in a `Referer`. Resend gets `Idempotency-Key: password-reset/<row id>`.
+- For an active account it stores a token (`password_reset_tokens`, hash only, 30 minutes) and emails `{FRONTEND_URL}/reset-password#token=<token>`, in the account's language: a `pt-BR` account gets `emails/password_reset.pt-BR.html`, a pt-BR subject and text, and the link `{FRONTEND_URL}/pt-br/reset-password#token=<token>`. The token is in the fragment: browsers never send it to a server or in a `Referer`. Resend gets `Idempotency-Key: password-reset/<row id>`.
 - At most 3 emails per account per hour, whoever asks: past that it still answers `202` and sends nothing, so nobody can flood someone's inbox.
 - Logs `auth.password_reset_requested` with the client `ip` (and the `user_id` when there is one).
 - `422` for an invalid email. `429` `{"detail": "rate_limited"}` after 5 requests from the same IP in the last hour, `Retry-After: 3600`.
@@ -218,6 +218,7 @@ sequenceDiagram
 |-------|----|------|-------|
 | `provider` | path | string | `github`, `google` or `linkedin`, else `404` `{"detail": "unknown_provider"}` |
 | `redirect_to` | query | string | optional frontend path to land on, must start with `/` (no open redirects); default `/` |
+| `language` | query | string | optional, `en` or `pt-BR`: the language of the page the sign-in started on. Kept in the signed state and stored on an account the callback **creates**; an existing account keeps its own. `422` for any other value |
 
 - `302` to the provider's authorize URL with a random `state` and a PKCE `code_challenge` (S256). The `state`, `redirect_to` and PKCE verifier are kept in a signed `oauth_state` cookie: `HttpOnly; Secure; SameSite=Lax; Path=/auth/{provider}/callback; Max-Age=600`.
 - `400` `{"detail": "invalid_redirect_to"}` if `redirect_to` doesn't start with `/` or starts with `//`, contains a backslash or non-printable characters. Checked before the 503.
@@ -244,7 +245,7 @@ LinkedIn ("Sign In with LinkedIn using OpenID Connect", scopes `openid profile e
 Account resolution, in order:
 1. A user with this `github_id` / `google_id` / `linkedin_id` exists: log them in (in a link request, only if it is the account being linked, else `oauth_failed` with reason `identity_taken`).
 2. An active user with the provider's **verified** email and an available provider slot exists: request sign-in to the existing account (`account_link_required`). An authenticated link request attaches the identity when the provider's verified email equals the linked account's email, the account is active and the provider slot is free. GitHub's verified email is its primary one; Google and LinkedIn need `email_verified`. LinkedIn may leave the email out entirely: a returning user (step 1) still signs in, but a first sign-in without a verified email fails with `oauth_failed` (reason `email_missing`, as for an unverified Google email).
-3. Otherwise create a user, unless the client IP already made 5 accounts in the last hour (the register limit, counted from the same `auth.login` rows): `oauth_failed` with reason `rate_limited`. `username` suggested from the GitHub login or the email's local part (number appended on collision), `name` and `picture_url` from the provider, `password_hash` null.
+3. Otherwise create a user, unless the client IP already made 5 accounts in the last hour (the register limit, counted from the same `auth.login` rows): `oauth_failed` with reason `rate_limited`. `username` suggested from the GitHub login or the email's local part (number appended on collision), `name` and `picture_url` from the provider, `password_hash` null, `language` from the start's `language` (else `en`).
 
 Responses:
 - `302` to `{FRONTEND_URL}{redirect_to}` with the refresh cookie set (new token family). Logs `auth.login`, with the client `ip` only when step 3 created the account. The frontend then calls `POST /auth/refresh` to get an access token.

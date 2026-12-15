@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore, type ChangeEv
 import { GeistSerifRegular } from "geist/font/serif/regular";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ApiError, currentUser, forgotPassword, link, login, logout, register, rememberAuthLanguage, resetPassword, signInUrl, verifyEmail, type Provider, type User } from "@/lib/auth";
+import { ApiError, currentUser, forgotPassword, link, login, logout, register, resetPassword, signInUrl, verifyEmail, type Provider, type User } from "@/lib/auth";
 import { saveOnboarding } from "../onboarding/store";
 import { loadedMe, setMe } from "../resumes/store";
 import { badField, failure } from "./messages";
@@ -264,19 +264,20 @@ const serif = GeistSerifRegular.className;
 
 // plain links: the API redirects to the provider and back, then sets the refresh cookie (docs/backend/endpoints/auth.md#oauth-github-google-linkedin)
 function Providers({ redirectTo = "/resumes" }: { redirectTo?: string }) {
-  const t = text[useLang()];
+  const lang = useLang();
+  const t = text[lang];
   return (
     <>
       <div className="mt-6 grid gap-3 lg:mt-8">
-        <a href={signInUrl("github", redirectTo)} onClick={rememberAuthLanguage} className={provider}>
+        <a href={signInUrl("github", redirectTo, lang)} className={provider}>
           <GitHub />
           {t.github}
         </a>
-        <a href={signInUrl("google", redirectTo)} onClick={rememberAuthLanguage} className={provider}>
+        <a href={signInUrl("google", redirectTo, lang)} className={provider}>
           <Google />
           {t.google}
         </a>
-        <a href={signInUrl("linkedin", redirectTo)} onClick={rememberAuthLanguage} className={provider}>
+        <a href={signInUrl("linkedin", redirectTo, lang)} className={provider}>
           <LinkedIn />
           {t.linkedin}
         </a>
@@ -374,7 +375,6 @@ export function LoginForm({ oauthFailed, reason, provider: failed, linking, redi
     setError("");
     setNotice("");
     try {
-      rememberAuthLanguage();
       await login(email, password.value);
       if (linking) await link(linking, redirectTo);
       else router.push(redirectTo);
@@ -498,8 +498,7 @@ export function SignupForm() {
     setBusy(true);
     setError("");
     try {
-      rememberAuthLanguage();
-      await register({ email: address, password: v.password, username: v.username, name: v.name });
+      await register({ email: address, password: v.password, username: v.username, name: v.name, language: lang });
       router.push("/onboarding");
     } catch (e) {
       const detail = e instanceof ApiError && e.status === 409 && e.detail;

@@ -73,40 +73,14 @@ function keep(s: Session) {
   return s.user;
 }
 
-// The language of the page someone signs up or signs in on, kept for this tab until the session it starts is settled
-// (sessionStorage: it survives a provider's sign-in, which leaves the site and comes back in the same tab)
-const ASKED = "rayume:auth-lang";
-export function rememberAuthLanguage() {
-  try {
-    sessionStorage.setItem(ASKED, document.documentElement.lang);
-  } catch {}
-}
-function takeAuthLanguage() {
-  try {
-    const lang = sessionStorage.getItem(ASKED);
-    sessionStorage.removeItem(ASKED);
-    return lang;
-  } catch {
-    return null;
-  }
-}
-
 // Signed in, the account's language wins (docs/PROJECT.md, Languages): the locale cookie follows it, and a page in
-// the other language moves to the account's. The exception is a new account (not onboarded) made from a page in
-// some language: it takes that one, so nobody has to look for the setting. Only then, so a stale cookie or a
-// browser in another language never changes an account.
-// Waited on before any other request, so what /me answers already has it.
+// the other language moves to the account's. A new account already has the language of the page it was made on:
+// sign-up and the providers' sign-in send it (register's `language`, signInUrl's), so a stale cookie or a browser in
+// another language never changes an account.
 async function settle(user: User) {
   if (typeof document === "undefined") return user;
   const page = document.documentElement.lang;
   if (!isLang(page)) return user;
-  const asked = takeAuthLanguage();
-  if (isLang(asked) && !user.onboarded && user.language !== asked) {
-    await send("PATCH", "/me", { language: asked }, { Authorization: `Bearer ${token?.value}` }).then(
-      () => (user.language = asked),
-      () => {},
-    );
-  }
   if (readCookie(LOCALE_COOKIE) !== user.language) setLocaleCookie(user.language);
   // only once the cookie took (a browser that refuses it would reload forever), and not on the sign-in pages,
   // which go on to the app by themselves, and the app reads the cookie
@@ -125,7 +99,8 @@ export function showIn(lang: Lang) {
 
 export const login = (email: string, password: string) => post<Session>("/auth/login", { email, password }).then(keep).then(settle);
 
-export const register = (body: { email: string; password: string; username: string; name: string }) => post<Session>("/auth/register", body).then(keep).then(settle);
+export const register = (body: { email: string; password: string; username: string; name: string; language: Lang }) =>
+  post<Session>("/auth/register", body).then(keep).then(settle);
 
 // 202 whether or not the email has an account; the link lands on /reset-password#token=...
 export const forgotPassword = (email: string) => post<void>("/auth/password/forgot", { email });
@@ -209,8 +184,10 @@ export async function logout() {
 // redirect_to comes back from the URL, so only a path on this site, never //host or /\host
 export const safePath = (p: string | string[] | undefined) => (typeof p === "string" && /^\/(?![/\\])/.test(p) ? p : "/resumes");
 
-// a plain link: the API redirects to the provider and back, then sets the refresh cookie
-export const signInUrl = (provider: Provider, redirectTo: string) => `${api}/auth/${provider}?redirect_to=${encodeURIComponent(redirectTo)}`;
+// a plain link: the API redirects to the provider and back, then sets the refresh cookie. language is the page's,
+// which an account this sign-in creates takes
+export const signInUrl = (provider: Provider, redirectTo: string, language: Lang = "en") =>
+  `${api}/auth/${provider}?${new URLSearchParams({ redirect_to: redirectTo, language })}`;
 
 // Connects a provider to the signed-in account. The API answers with the provider's URL instead of a
 // redirect, so the bearer token can go with the request; the browser then goes there.

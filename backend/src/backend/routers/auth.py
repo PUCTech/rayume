@@ -8,7 +8,7 @@ from hashlib import sha256
 
 from datetime import datetime, timedelta, timezone
 
-from typing import Annotated, NamedTuple
+from typing import Annotated, Literal, NamedTuple
 
 from base64 import urlsafe_b64encode
 
@@ -29,7 +29,7 @@ from pydantic import BaseModel, EmailStr, HttpUrl
 from ..config import settings
 from ..dependencies import client_ip, get_current_user
 from ..db import get_db
-from ..mail import send_email_verification, send_password_reset
+from ..mail import frontend_page, send_email_verification, send_password_reset
 from ..models import User, RefreshToken, PasswordResetToken, Log, LogLevel
 from ..schemas import ChangePasswordRequest, ForgotPasswordRequest, ResetPasswordRequest, VerifyEmailRequest, LoginRequest, SessionOut, SessionsOut, TokenResponse, UserOut, RegisterRequest, RESERVED_USERNAMES
 from ..security import create_access_token, hash_password, verify_password
@@ -37,6 +37,10 @@ from ..auth_session import device, describe_device, start_session, revoke_token_
 
 ProviderParam = Annotated[str, Path(description="`github` or `google`.")]
 RedirectParam = Annotated[str, Query(description="Frontend path to land on after sign-in, e.g. `/resumes`.")]
+LanguageParam = Annotated[
+    Literal["en", "pt-BR"] | None,
+    Query(description="The language of the page the sign-in started on. Stored on an account this sign-in creates, never on an existing one."),
+]
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
 OAUTH_STATE_TTL_SECONDS = 600
@@ -290,7 +294,9 @@ def queue_verification_email(db: Session, user: User, background: BackgroundTask
     )
     db.add(Log(user_id=user.id, level=LogLevel.info, event="auth.email_verification_sent"))
     # in the fragment, like the reset link: browsers never send it to a server or in a Referer
-    background.add_task(send_email_verification, user.email, f"{settings.frontend_url}/verify-email#token={token}", f"email-verify/{jti}")
+    background.add_task(
+        send_email_verification, user.email, frontend_page(f"/verify-email#token={token}", user.language), f"email-verify/{jti}", user.language
+    )
 
 
 @router.post("/email/verify", summary="Verify email", status_code=204, response_class=Response, responses={400: {"description": "invalid_token"}})
@@ -352,7 +358,10 @@ def forgot_password(body: ForgotPasswordRequest, request: Request, background: B
         db.flush()
         # after the response, so an email with an account answers as fast as one without. The token rides in
         # the fragment, which browsers never send to a server or put in a Referer.
-        background.add_task(send_password_reset, user.email, f"{settings.frontend_url}/reset-password#token={token}", f"password-reset/{row.id}")
+        # in the account's language, as is the page the link opens
+        background.add_task(
+            send_password_reset, user.email, frontend_page(f"/reset-password#token={token}", user.language), f"password-reset/{row.id}", user.language
+        )
 
     db.add(Log(user_id=user.id if user else None, level=LogLevel.info, event="auth.password_reset_requested", ip=ip))
     db.commit()
@@ -526,7 +535,7 @@ def provider_config(provider: str) -> OAuthProvider:
     raise HTTPException(status_code=404, detail="unknown_provider")
 
 
-def start_oauth(provider: str, redirect_to: str, link_user: User | None = None) -> Response:
+def start_oauth(provider: str, redirect_to: str, link_user: User | None = None, language: str | None = None) -> Response:
     config = provider_config(provider)
     try:
         frontend_path = normalize_frontend_path(redirect_to)
@@ -546,6 +555,7 @@ def start_oauth(provider: str, redirect_to: str, link_user: User | None = None) 
             "provider": provider,
             "link_user": link_user.public_id if link_user else None,
             "redirect_to": frontend_path,
+            "language": language,
             "code_verifier": code_verifier,
             "iss": settings.jwt_issuer,
             "aud": OAUTH_STATE_AUDIENCE,
@@ -581,12 +591,12 @@ def start_oauth(provider: str, redirect_to: str, link_user: User | None = None) 
 
 
 @router.get("/{provider}", summary="OAuth sign in", status_code=302, response_class=RedirectResponse, responses={400: {"description": "invalid_redirect_to"}, 404: {"description": "unknown_provider"}, 503: {"description": "<provider>_oauth_not_configured"}})
-def oauth_sign_in(provider: ProviderParam, redirect_to: RedirectParam = "/") -> Response:
+def oauth_sign_in(provider: ProviderParam, redirect_to: RedirectParam = "/", language: LanguageParam = None) -> Response:
     """Start GitHub or Google sign-in: redirects to the provider, which comes back to the callback.
 
     Open it in a browser; Swagger can't follow the provider's login page. 503 when the provider's client id and secret aren't set.
     """
-    return start_oauth(provider, redirect_to)
+    return start_oauth(provider, redirect_to, language=language)
 
 
 @router.post("/{provider}/link", summary="Link provider", responses={401: {"description": "invalid_token"}, 400: {"description": "invalid_redirect_to"}, 404: {"description": "unknown_provider"}, 503: {"description": "<provider>_oauth_not_configured"}})
@@ -847,6 +857,9 @@ def oauth_callback(
         )
         if user is None or user.disabled_at is not None:
             raise ValueError("account_unavailable")
+        # a new account speaks the language of the page it was made from (the sign-up form sends it too)
+        if created and claims.get("language") in ("en", "pt-BR"):
+            user.language = claims["language"]
 
         response = RedirectResponse(
             url=frontend_url + claims["redirect_to"],
