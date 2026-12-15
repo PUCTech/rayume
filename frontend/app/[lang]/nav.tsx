@@ -10,7 +10,7 @@ import { useLang } from "./lang";
 
 const text = copy({
   en: { how: "How it works", templates: "Templates", resources: "Resources", resumes: "Resumes", home: "Rayume home", main: "Main", yours: (name: string) => `Your resumes, ${name}`, signIn: "Sign in", start: "Start free", menu: "Menu" },
-  "pt-BR": { how: "Como funciona", templates: "Modelos", resources: "Conteúdos", resumes: "Currículos", home: "Início do Rayume", main: "Principal", yours: (name: string) => `Seus currículos, ${name}`, signIn: "Entrar", start: "Comece grátis", menu: "Menu" },
+  "pt-BR": { how: "Como funciona", templates: "Modelos", resources: "Conteúdos", resumes: "Currículos", home: "Início do Rayume", main: "Principal", yours: (name: string) => `Seus currículos, ${name}`, signIn: "Entrar", start: "Começar", menu: "Menu" },
 });
 
 const ease = "duration-300 ease-out";

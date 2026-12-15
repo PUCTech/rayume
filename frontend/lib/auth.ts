@@ -73,17 +73,37 @@ function keep(s: Session) {
   return s.user;
 }
 
+// The language of the page someone signs up or signs in on, kept for this tab until the session it starts is settled
+// (sessionStorage: it survives a provider's sign-in, which leaves the site and comes back in the same tab)
+const ASKED = "rayume:auth-lang";
+export function rememberAuthLanguage() {
+  try {
+    sessionStorage.setItem(ASKED, document.documentElement.lang);
+  } catch {}
+}
+function takeAuthLanguage() {
+  try {
+    const lang = sessionStorage.getItem(ASKED);
+    sessionStorage.removeItem(ASKED);
+    return lang;
+  } catch {
+    return null;
+  }
+}
+
 // Signed in, the account's language wins (docs/PROJECT.md, Languages): the locale cookie follows it, and a page in
-// the other language moves to the account's. An account that hasn't finished onboarding is new, so it takes the
-// language it was made in instead (the page's), and nobody has to look for the setting.
+// the other language moves to the account's. The exception is a new account (not onboarded) made from a page in
+// some language: it takes that one, so nobody has to look for the setting. Only then, so a stale cookie or a
+// browser in another language never changes an account.
 // Waited on before any other request, so what /me answers already has it.
 async function settle(user: User) {
   if (typeof document === "undefined") return user;
   const page = document.documentElement.lang;
   if (!isLang(page)) return user;
-  if (!user.onboarded && user.language !== page) {
-    await send("PATCH", "/me", { language: page }, { Authorization: `Bearer ${token?.value}` }).then(
-      () => (user.language = page),
+  const asked = takeAuthLanguage();
+  if (isLang(asked) && !user.onboarded && user.language !== asked) {
+    await send("PATCH", "/me", { language: asked }, { Authorization: `Bearer ${token?.value}` }).then(
+      () => (user.language = asked),
       () => {},
     );
   }
