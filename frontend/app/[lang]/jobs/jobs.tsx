@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { CheckCircle, Plus, Rows, Sparkle, SquaresFour, X } from "@/components/icons";
 import Image from "next/image";
@@ -12,6 +12,7 @@ import { say } from "@/lib/api";
 import { deleteJob, loadJob, prefetchResume, saveJob, updateJob, useJobs, useJobsError, useResumes } from "../resumes/store";
 import { Logo, More, PageHeader, day, item, localDay, menuPanel, primary, serif, useMenu, useTailor } from "../resumes/shared";
 import { RowsSkeleton } from "../skeletons";
+import { FieldError } from "../(auth)/form";
 import { sheetSizes } from "../precache";
 import { templates } from "../templates/data";
 import { Activity } from "./charts";
@@ -633,6 +634,7 @@ function Apply({ j, list, preset, onDone, inline }: { j: Posting; list: Saved[];
   const [when, setWhen] = useState(j.applied ?? max);
   const [resume, setResume] = useState(preset);
   const [error, setError] = useState("");
+  const id = useId();
   return (
     <form
       noValidate
@@ -657,9 +659,10 @@ function Apply({ j, list, preset, onDone, inline }: { j: Posting; list: Saved[];
             setError("");
           }}
           aria-invalid={!!error}
+          aria-describedby={error ? `${id}-error` : undefined}
           className="mt-1.5 block w-full rounded-full bg-surface px-3.5 py-2 text-base font-normal ring-1 ring-ink/10 outline-none focus:ring-2 focus:ring-accent-text aria-invalid:ring-2 aria-invalid:ring-error sm:text-sm"
         />
-        {error && <span role="alert" className="mt-1.5 block text-xs font-medium text-error-text">{error}</span>}
+        {error && <FieldError id={`${id}-error`}>{error}</FieldError>}
       </label>
       <label className="block text-sm font-medium">
         {t.which}

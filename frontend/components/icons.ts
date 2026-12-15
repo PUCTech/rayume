@@ -57,6 +57,7 @@ export {
   Trash,
   User,
   UserGear,
+  Warning,
   WarningCircle,
   X,
   type Icon,

@@ -5,7 +5,7 @@ import { GeistSerifRegular } from "geist/font/serif/regular";
 import Image from "next/image";
 import Link from "next/link";
 import { Select } from "@base-ui/react/select";
-import { Check, CaretDown as ChevronDown, DownloadSimple as Download, CircleNotch as LoaderCircle, Quotes as MessageSquareQuote, Sigma as Omega, SidebarSimple as PanelLeft, ArrowClockwise as Redo2, ArrowCounterClockwise as Undo2 } from "@/components/icons";
+import { Warning, Check, CaretDown as ChevronDown, DownloadSimple as Download, CircleNotch as LoaderCircle, Quotes as MessageSquareQuote, Sigma as Omega, SidebarSimple as PanelLeft, ArrowClockwise as Redo2, ArrowCounterClockwise as Undo2 } from "@/components/icons";
 import { Group, Panel, Separator, usePanelRef } from "react-resizable-panels";
 import { Mark } from "../logo";
 import { logoSrc } from "./company";
@@ -821,7 +821,7 @@ export function Editor({
                   {job.keywords.map((k) => (
                     <li
                       key={k}
-                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${covered.includes(k) ? "bg-accent/10 text-accent-text" : "bg-error/20 text-error-text"}`}
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${covered.includes(k) ? "bg-accent/10 text-accent-text" : "bg-warning/12 text-warning-text"}`}
                     >
                       <span aria-hidden>{covered.includes(k) ? "✓" : "·"}</span>
                       {k}
@@ -834,7 +834,8 @@ export function Editor({
           </div>
         )}
         {pages > 1 && (
-          <span role="status" className="shrink-0 rounded-full bg-error/20 px-2.5 py-1 text-xs font-medium text-error-text">
+          <span role="status" className="inline-flex shrink-0 items-center gap-1 rounded-full bg-warning/15 px-2.5 py-1 text-xs font-medium text-warning-text">
+            <Warning aria-hidden weight="fill" className="size-3.5 text-warning" />
             {t.pages(pages)}
           </span>
         )}
@@ -908,7 +909,7 @@ export function Editor({
         </button>
       </div>
       {!wired && (
-        <div role="status" className="shrink-0 border-b border-ink/10 bg-error/15 px-4 py-2 text-sm text-ink/75">
+        <div role="status" className="shrink-0 border-b border-ink/10 bg-mist px-4 py-2 text-sm text-ink/75">
           {t.ownCopy}
         </div>
       )}
