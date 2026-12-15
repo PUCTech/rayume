@@ -124,6 +124,8 @@ def test_lists_the_tools(client, db):
     assert tools["save_job"]["annotations"]["destructiveHint"] is False
     assert tools["get_resume_pdf"]["annotations"]["readOnlyHint"] is False  # it may queue a render
     assert all("outputSchema" in t for t in tools.values())
+    assert all(t.get("title") for t in tools.values())  # Claude labels each step with it, not the function name
+    assert tools["mark_applied"]["title"] == "Mark job as applied"
     assert "applied_on" in tools["mark_applied"]["inputSchema"]["required"]  # the server can't know the user's day
 
 
