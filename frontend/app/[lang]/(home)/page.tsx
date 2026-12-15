@@ -229,7 +229,7 @@ export default async function Landing() {
       </section>
 
       {/* accent band: what counts as experience. White text: navy on ultramarine is only 2.6:1 */}
-      <section aria-labelledby="sources" className="relative overflow-hidden bg-accent py-24 text-white sm:py-32">
+      <section aria-labelledby="sources" className="relative overflow-hidden bg-(--ocean-sea) py-24 text-white sm:py-32">
         <OceanScene />
         <div className="relative mx-auto max-w-6xl px-4 sm:px-6">
           <h2 id="sources" className={`${serif} max-w-3xl text-[clamp(2.4rem,5vw,4.2rem)] leading-[1] tracking-[-0.03em]`}>
