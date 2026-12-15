@@ -1,8 +1,14 @@
 import Link from "next/link";
-import { legalMeta, LegalDoc, Table, type Section } from "../doc";
+import { LegalDoc, Table, type Section } from "../doc";
+import { getLang } from "../../server-lang";
+import { shareIn } from "../../share";
+import * as pt from "./pt-BR";
 import { legal } from "../info";
 
-export const generateMetadata = legalMeta("Privacy Policy · Rayume", "What Rayume collects, why, who processes it, how long it is kept and your privacy rights.", "/legal/privacy");
+export const generateMetadata = shareIn({
+  en: ["Privacy Policy · Rayume", "What Rayume collects, why, who processes it, how long it is kept and your privacy rights."],
+  "pt-BR": ["Política de Privacidade · Rayume", "O que o Rayume coleta, com base em quê, quem processa os dados, por quanto tempo guarda e seus direitos pela LGPD."],
+});
 
 const mail = <a href={`mailto:${legal.email}`}>{legal.email}</a>;
 
@@ -300,7 +306,9 @@ const sections: Section[] = [
   },
 ];
 
-export default function Privacy() {
+// people in Brazil get their own document under Brazilian law (./pt-BR.tsx), not a translation of this one
+export default async function Privacy() {
+  if ((await getLang()) === "pt-BR") return <LegalDoc updated={legal.cookiesUpdated} title={pt.title} intro={pt.intro} summary={pt.summary} sections={pt.sections} />;
   return (
     <LegalDoc
       updated={legal.cookiesUpdated}

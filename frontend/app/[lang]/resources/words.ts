@@ -1,6 +1,6 @@
 import { copy, intl, type Lang } from "@/lib/i18n";
 
-// The resources pages' own words (the guides and posts themselves are written in English: see english, below)
+// The resources pages' own words; the guides and posts are in articles/ and posts/, each with its pt-BR/ copy
 export const words = copy({
   en: {
     resources: "Resources",
@@ -16,7 +16,6 @@ export const words = copy({
     tryTitle: "Skip the blank page.",
     tryBody: "Tell Rayume what you did, in your own words. It writes the bullets, sets them in a template that parses, and tailors them to each job.",
     build: "Build my resume",
-    english: "",
     prevGuide: "Previous guide",
     nextGuide: "Next guide",
     readBlog: "Read the blog",
@@ -47,7 +46,6 @@ export const words = copy({
     tryTitle: "Pule a página em branco.",
     tryBody: "Conte ao Rayume o que você fez, com suas palavras. Ele escreve os tópicos, coloca tudo em um modelo que o ATS lê e adapta a cada vaga.",
     build: "Criar meu currículo",
-    english: "Este texto ainda está só em inglês. A versão em português está a caminho.",
     prevGuide: "Guia anterior",
     nextGuide: "Próximo guia",
     readBlog: "Ler o blog",
@@ -70,6 +68,3 @@ export const words = copy({
 export const day = (d: string, lang: Lang = "en") =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString(intl[lang], { timeZone: "UTC", month: "long", day: "numeric", year: "numeric" });
 
-// shortcut: the guides and posts are written in English only, so their pt-BR pages show the English text under a
-// note and point search engines at the English page; translate them (and drop this) as content work
-export const english = (lang: Lang, path: string) => (lang === "en" ? {} : { alternates: { canonical: path } });

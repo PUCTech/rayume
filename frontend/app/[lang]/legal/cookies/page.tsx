@@ -1,8 +1,14 @@
 import Link from "next/link";
-import { legalMeta, LegalDoc, Table, type Section } from "../doc";
+import { LegalDoc, Table, type Section } from "../doc";
+import { getLang } from "../../server-lang";
+import { shareIn } from "../../share";
+import * as pt from "./pt-BR";
 import { legal } from "../info";
 
-export const generateMetadata = legalMeta("Cookie Policy · Rayume", "The cookies Rayume uses to sign you in and remember your language, and why there is no cookie banner.", "/legal/cookies");
+export const generateMetadata = shareIn({
+  en: ["Cookie Policy · Rayume", "The cookies Rayume uses to sign you in and remember your language, and why there is no cookie banner."],
+  "pt-BR": ["Política de Cookies · Rayume", "Os cookies que o Rayume usa para te conectar e lembrar seu idioma, e por que não tem banner de cookies."],
+});
 
 const sections: Section[] = [
   {
@@ -98,7 +104,9 @@ const sections: Section[] = [
   },
 ];
 
-export default function Cookies() {
+// people in Brazil get their own document under Brazilian law (./pt-BR.tsx), not a translation of this one
+export default async function Cookies() {
+  if ((await getLang()) === "pt-BR") return <LegalDoc updated={legal.cookiesUpdated} title={pt.title} intro={pt.intro} summary={pt.summary} sections={pt.sections} />;
   return (
     <LegalDoc
       title="Cookie Policy"

@@ -14,6 +14,7 @@ A guide or a post is **data**: an `Article` object whose sections are JSX in pla
 - [Elements and parts](#elements-and-parts)
 - [Sources and citations](#sources-and-citations)
 - [Voice and copy](#voice-and-copy)
+- [Both languages](#both-languages)
 - [Scope guardrails](#scope-guardrails)
 - [Before you open a PR](#before-you-open-a-pr)
 
@@ -24,10 +25,10 @@ A guide or a post is **data**: an `Article` object whose sections are JSX in pla
 | `content.ts` | The `Article` and `Section` types: the contract |
 | `parts.tsx` | `Example`, `Note`, `Takeaways`, `Steps`, `DoDont`, `Checklist`, `Cite` |
 | `checklist.tsx` | How a `Checklist` ticks and remembers (localStorage) |
-| `articles/<slug>.tsx`, `articles/index.ts` | One file per guide; `guides`, in job-hunt order |
+| `articles/<slug>.tsx`, `articles/pt-BR/<slug>.tsx`, `articles/index.ts` | One file per guide and its Portuguese version; `guides`, per language, in job-hunt order |
 | `<slug>/page.tsx` | One static route folder per guide |
 | `guide.tsx` | Builds a guide's page and metadata from its slug, links its neighbours |
-| `posts/<slug>.tsx`, `posts/index.ts` | One file per post; `posts`, newest first |
+| `posts/<slug>.tsx`, `posts/pt-BR/<slug>.tsx`, `posts/index.ts` | One file per post and its Portuguese version; `posts`, per language, newest first |
 | `blog/[slug]/page.tsx` | One dynamic route for every post (static params from `posts`) |
 | `page.tsx` | The index: the first guide's opening, the list of every guide, the latest posts |
 | `cover.tsx`, `covers/` | Post covers: bespoke per slug, or generated from the slug |
@@ -86,9 +87,15 @@ The index opens on **`guides[0]`'s first two sections**, capped in height and fa
 
    ```ts
    import { article as salaryResearch } from "./salary-research";
+   import { article as salaryResearchPt } from "./pt-BR/salary-research";
 
-   export const guides = [resumeGuide, githubProfile, atsChecklist, applications, interviewPrep, salaryResearch, firstOffer];
+   export const guides: Record<Lang, Article[]> = {
+     en: [resumeGuide, githubProfile, atsChecklist, applications, interviewPrep, salaryResearch, firstOffer],
+     "pt-BR": [resumeGuidePt, githubProfilePt, atsChecklistPt, applicationsPt, interviewPrepPt, salaryResearchPt, firstOfferPt],
+   };
    ```
+
+   Both lists hold the same slugs in the same order: see [Both languages](#both-languages).
 
 3. **Add the route folder** `salary-research/page.tsx`, a copy of `resume-guide/page.tsx` with the slug changed. The slug in both lines must match the article's, or the build throws `No guide with slug "…" in articles/index.ts`.
 
@@ -135,10 +142,13 @@ The index opens on **`guides[0]`'s first two sections**, capped in height and fa
    ```ts
    import { post as readmeFirst } from "./readme-before-resume";
 
-   export const posts: Article[] = [readmeFirst, englishResume, verbs, whyLatex, juniorMistakes, tailoring, firstResume];
+   export const posts: Record<Lang, Article[]> = {
+     en: [readmeFirst, englishResume, verbs, whyLatex, juniorMistakes, tailoring, firstResume],
+     "pt-BR": [readmeFirstPt, englishResumePt, verbsPt, whyLatexPt, juniorMistakesPt, tailoringPt, firstResumePt],
+   };
    ```
 
-   No route folder: `blog/[slug]/page.tsx` prerenders every slug in `posts`.
+   No route folder: `blog/[slug]/page.tsx` prerenders every slug in `posts.en`. Add the Portuguese version too ([Both languages](#both-languages)).
 
 3. **The cover.** Nothing to do for a generated one. `Cover` seeds a random source with the slug and picks one of four families (`Stack`, `Grid`, `Terminal`, `Glyph`), so the cover is the same on every render. Changing the slug changes the cover.
 
@@ -302,7 +312,7 @@ Ticks are kept in the reader's browser under `rayume:checklist:{id}`, as the **i
 
 From [`design/README.md`](../design/README.md#voice-and-copy), applied to long form:
 
-- **English**, written for a Gen Z student or junior dev hunting a first tech job. There is no pt-BR version of the resources yet (the code has no translation mechanism for them). Brazilian terms (estágio, CLT, PJ, monitoria) stay in Portuguese and are explained once.
+- **English first, then pt-BR**, written for a Gen Z student or junior dev hunting a first tech job. Brazilian terms (estágio, CLT, PJ, monitoria) stay in Portuguese and are explained once in the English version.
 - **Plain and direct.** Second person, short sentences, the advice first. "Put education first while you're still in school." Not "It is generally recommended that…".
 - **A little sassy about competitors and bad advice, never about the reader.** "Plenty of blogs garble it." Fine. Mocking someone for a 30-item skills list is not.
 - **No exclamation marks. No filler lines** ("Let's dive in", "In today's competitive market", "Great question"). Every paragraph either teaches, proves or tells the reader what to do.
@@ -317,6 +327,21 @@ From [`design/README.md`](../design/README.md#voice-and-copy), applied to long f
 
   In JSX text, write `{" "}` between the words. Check the result at both 1440 and 375.
 - **Rayume only as it is.** Check the current state in [`PROJECT.md`](../PROJECT.md#current-state) before writing a sentence about Rayume. Today the signed-in app runs on the API (AI-written and tailored resumes, the editor, PDF export, the jobs notebook), with no review step before a tailored resume is written and a scripted chat; the extension isn't connected yet. Describe what is shipped (the template gallery, the LaTeX templates and what we measured on them) as fact, and anything else as design or intent ("We designed tailoring so that…"), never as a feature the reader can use today. One mention of Rayume per piece, where it's relevant; every page already ends with the call to try it.
+
+## Both languages
+
+Every guide and post ships in English and Portuguese: `/resources/x` and `/pt-br/resources/x` read the same slug from `guides[lang]` or `posts[lang]`, and a missing translation breaks the page. The Portuguese file sits in `pt-BR/` under the same name, spreads the English one and overrides only the words:
+
+```tsx
+import { article as en } from "../salary-research";
+
+export const article: Article = { ...en, title: "…", description: "…", author: "Time do Rayume", sections: [ /* same ids, translated */ ] };
+```
+
+- `slug`, `updated`, `minutes` and `sources` come from the English file, so a date bump or a new source lands in both. Keep each section's `id` and every `Checklist` item's `id` (a reader's ticks are stored under them).
+- Internal links go to `/pt-br/resources/…`. Sources stay as they are, in their own language; the parts' labels (Antes, Depois, Dica, Fonte) translate themselves.
+- Write it as a Brazilian would say it, not word for word: gender-neutral about the reader ("quem lê", "a pessoa"), and no article before a company name ("a Gupy" is how people say it; "o Google" too). Lines a reader would paste into an English resume stay in English.
+- A content change to one language changes the other in the same PR.
 
 ## Scope guardrails
 

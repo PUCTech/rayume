@@ -15,6 +15,9 @@ export const legal = {
   controller:
     "the Rayume team (Raul Kolaric, Lorenzo Cunha and Thierry Nadjarian), a student project developed at PUCTech",
   controllerShort: "the Rayume team",
+  // the same two, for the Brazilian documents (each file's pt-BR.tsx)
+  controllerPt: "o time do Rayume (Raul Kolaric, Lorenzo Cunha e Thierry Nadjarian), um projeto estudantil desenvolvido na PUCTech",
+  controllerShortPt: "o time do Rayume",
   email: "privacy@rayume.com",
   // general questions, press and partnerships (the About and Contact pages)
   contact: "hello@rayume.com",

@@ -30,12 +30,12 @@ export async function PostList({ posts, compact = false }: { posts: Article[]; c
             <time dateTime={p.updated} className="text-sm text-ink/55 sm:pt-1">
               {day(p.updated, lang)}
             </time>
-            <span lang="en" className="min-w-0">
+            <span className="min-w-0">
               <span className={`${serif} block text-xl leading-tight lg:text-[1.375rem] tracking-[-0.015em]`}>
                 <span className="draw-line">{p.title}</span>
               </span>
               <span className={`mt-2 block text-[15px] leading-relaxed text-ink/70 ${compact ? "line-clamp-2" : ""}`}>{p.description}</span>
-              {!compact && <span lang={lang} className="mt-3 block text-sm text-ink/55">{w.minutes(p.minutes)}</span>}
+              {!compact && <span className="mt-3 block text-sm text-ink/55">{w.minutes(p.minutes)}</span>}
             </span>
           </Link>
         </li>
@@ -69,10 +69,10 @@ export async function Latest({ posts }: { posts: Article[] }) {
           <time dateTime={lead.updated} className="text-sm text-ink/55">
             {day(lead.updated, lang)}
           </time>
-          <h3 lang="en" className={`${serif} mt-4 max-w-xl text-[clamp(1.5rem,2.4vw,1.9rem)] leading-[1.1] tracking-[-0.02em]`}>
+          <h3 className={`${serif} mt-4 max-w-xl text-[clamp(1.5rem,2.4vw,1.9rem)] leading-[1.1] tracking-[-0.02em]`}>
             <span className="draw-line">{lead.title}</span>
           </h3>
-          <p lang="en" className="mt-4 max-w-[34rem] text-[15px] leading-relaxed text-ink/70">{lead.description}</p>
+          <p className="mt-4 max-w-[34rem] text-[15px] leading-relaxed text-ink/70">{lead.description}</p>
           <p className="mt-6 text-sm text-ink/55 lg:mt-auto lg:pt-6">{w.minutes(lead.minutes)}</p>
         </Link>
         {rest.length > 0 && <PostList posts={rest} compact />}

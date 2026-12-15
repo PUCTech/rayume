@@ -1,8 +1,14 @@
 import Link from "next/link";
-import { legalMeta, LegalDoc, type Section } from "../doc";
+import { LegalDoc, type Section } from "../doc";
+import { getLang } from "../../server-lang";
+import { shareIn } from "../../share";
+import * as pt from "./pt-BR";
 import { legal } from "../info";
 
-export const generateMetadata = legalMeta("Terms of Service · Rayume", "The terms for using Rayume: accounts, your content, AI-written text, templates and liability.", "/legal/terms");
+export const generateMetadata = shareIn({
+  en: ["Terms of Service · Rayume", "The terms for using Rayume: accounts, your content, AI-written text, templates and liability."],
+  "pt-BR": ["Termos de Uso · Rayume", "Os termos para usar o Rayume no Brasil: conta, seu conteúdo, texto escrito por IA, responsabilidade e foro."],
+});
 
 const mail = <a href={`mailto:${legal.email}`}>{legal.email}</a>;
 
@@ -251,7 +257,9 @@ const sections: Section[] = [
   },
 ];
 
-export default function Terms() {
+// people in Brazil get their own document under Brazilian law (./pt-BR.tsx), not a translation of this one
+export default async function Terms() {
+  if ((await getLang()) === "pt-BR") return <LegalDoc updated={legal.termsUpdated} title={pt.title} intro={pt.intro} summary={pt.summary} sections={pt.sections} />;
   return (
     <LegalDoc
       updated={legal.termsUpdated}

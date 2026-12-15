@@ -5,26 +5,26 @@ import { share } from "../../../share";
 import { posts } from "../../posts";
 import { ArticlePage } from "../../article";
 import { getLang } from "../../../server-lang";
-import { english, words } from "../../words";
+import { words } from "../../words";
 
 type Params = PageProps<"/[lang]/resources/blog/[slug]">["params"];
 
 // Cache Components needs at least one param to validate the route, so with no posts yet a placeholder 404s
 export function generateStaticParams() {
-  return posts.length ? posts.map((p) => ({ slug: p.slug })) : [{ slug: "none" }];
+  return posts.en.length ? posts.en.map((p) => ({ slug: p.slug })) : [{ slug: "none" }];
 }
 
 const find = async (params: Params) => {
   const { slug } = await params;
-  const i = posts.findIndex((p) => p.slug === slug);
+  const i = posts.en.findIndex((p) => p.slug === slug);
   if (i < 0) notFound();
   return i;
 };
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/resources/blog/[slug]">): Promise<Metadata> {
-  const p = posts[await find(params)];
   const lang = await getLang();
-  return { ...share(`${p.title} · Rayume blog`, p.description, undefined, lang), ...english(lang, `/resources/blog/${p.slug}`) };
+  const p = posts[lang][await find(params)];
+  return share(`${p.title} · Rayume blog`, p.description, undefined, lang);
 }
 
 // reading params outside <Suspense> would block the navigation; the posts are prerendered, so the fallback barely shows
@@ -39,12 +39,14 @@ export default function PostPage({ params }: PageProps<"/[lang]/resources/blog/[
 async function Post({ params }: { params: Params }) {
   const i = await find(params);
   // newest first, so the previous entry in the list is the newer post
-  const newer = posts[i - 1];
-  const older = posts[i + 1];
-  const w = words[await getLang()];
+  const lang = await getLang();
+  const list = posts[lang];
+  const newer = list[i - 1];
+  const older = list[i + 1];
+  const w = words[lang];
   return (
     <ArticlePage
-      article={posts[i]}
+      article={list[i]}
       trail={[
         { href: "/resources", label: w.resources },
         { href: "/resources/blog", label: w.blog },

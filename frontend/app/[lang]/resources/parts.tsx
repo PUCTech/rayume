@@ -1,6 +1,14 @@
 import type { ReactNode } from "react";
 import { Ticks } from "./checklist";
 import { PlayOnce } from "./motion-article/play-once";
+import { copy } from "@/lib/i18n";
+import { getLang } from "../server-lang";
+
+// the parts' own labels; a guide can still rename them through their props
+const labels = copy({
+  en: { before: "Before", after: "After", warning: "Watch out", tip: "Tip", short: "In short", do: "Do", dont: "Don’t", source: (n: number) => `Source ${n}` },
+  "pt-BR": { before: "Antes", after: "Depois", warning: "Atenção", tip: "Dica", short: "Em resumo", do: "Faça", dont: "Evite", source: (n: number) => `Fonte ${n}` },
+});
 
 // What the writing may use beyond plain elements. The design pass owns how these look; their props stay.
 // They render inside the article's prose (Tailwind Typography), whose descendant rules (p, ul, li margins, list
@@ -31,12 +39,12 @@ function Cross({ className = "" }: { className?: string }) {
 
 // a resume line rewritten: the weak version and the strong one, with an optional note on why.
 // The labels default to Before and After; a guide comparing other things can rename them (Generic, Tailored)
-export function Example({
+export async function Example({
   before,
   after,
   note,
-  beforeLabel = "Before",
-  afterLabel = "After",
+  beforeLabel,
+  afterLabel,
 }: {
   before: ReactNode;
   after: ReactNode;
@@ -44,6 +52,9 @@ export function Example({
   beforeLabel?: ReactNode;
   afterLabel?: ReactNode;
 }) {
+  const t = labels[await getLang()];
+  beforeLabel ??= t.before;
+  afterLabel ??= t.after;
   const row = "grid gap-1.5 py-4 sm:grid-cols-[5.5rem_minmax(0,1fr)] sm:gap-4";
   const label = "flex items-center gap-1.5 text-[13px] font-medium sm:pt-0.5";
   // played once on the way in (PlayOnce): the weak line dims and gets struck through in reading order, then the
@@ -76,7 +87,8 @@ export function Example({
 }
 
 // a side note worth stopping for: a tip, or a warning about a common mistake. `title` renames the label
-export function Note({ kind = "tip", title, children }: { kind?: "tip" | "warning"; title?: ReactNode; children: ReactNode }) {
+export async function Note({ kind = "tip", title, children }: { kind?: "tip" | "warning"; title?: ReactNode; children: ReactNode }) {
+  const t = labels[await getLang()];
   const warning = kind === "warning";
   // ruled like every block, coloured only in its icon and label: a tinted fill turns ochre to mud. The label is
   // always words ("Tip", "Watch out"), so the colour is never the only signal
@@ -90,7 +102,7 @@ export function Note({ kind = "tip", title, children }: { kind?: "tip" | "warnin
             <path d="M10 1.8a6 6 0 0 0-3.6 10.8c.5.4.8 1 .8 1.6v.3h5.6v-.3c0-.6.3-1.2.8-1.6A6 6 0 0 0 10 1.8ZM7.4 16.2h5.2v.6c0 .8-.7 1.4-1.5 1.4H8.9c-.8 0-1.5-.6-1.5-1.4v-.6Z" />
           )}
         </svg>
-        {title ?? (warning ? "Watch out" : "Tip")}
+        {title ?? (warning ? t.warning : t.tip)}
       </p>
       <div className={`mt-1.5 text-[15px] leading-relaxed ${flush}`}>{children}</div>
     </aside>
@@ -98,7 +110,8 @@ export function Note({ kind = "tip", title, children }: { kind?: "tip" | "warnin
 }
 
 // the section or article in a few lines, for readers who skim: put it first or last, not both
-export function Takeaways({ title = "In short", items }: { title?: ReactNode; items: ReactNode[] }) {
+export async function Takeaways({ title, items }: { title?: ReactNode; items: ReactNode[] }) {
+  title ??= labels[await getLang()].short;
   return (
     <aside className={`${panel} py-5 text-ink`}>
       <p className="mt-0! mb-0! font-medium">{title}</p>
@@ -136,10 +149,11 @@ export function Steps({ items }: { items: { title: ReactNode; detail?: ReactNode
 }
 
 // two short lists side by side (stacked on phones): what to do, and what to skip
-export function DoDont({ do: yes, dont: no }: { do: ReactNode[]; dont: ReactNode[] }) {
+export async function DoDont({ do: yes, dont: no }: { do: ReactNode[]; dont: ReactNode[] }) {
+  const t = labels[await getLang()];
   const cols = [
-    { label: "Do", items: yes, icon: <Check className="text-accent-text" />, head: "text-accent-text", text: "text-ink" },
-    { label: "Don’t", items: no, icon: <Cross className="text-ink/45" />, head: "text-ink/60", text: "text-ink/70" },
+    { label: t.do, items: yes, icon: <Check className="text-accent-text" />, head: "text-accent-text", text: "text-ink" },
+    { label: t.dont, items: no, icon: <Cross className="text-ink/45" />, head: "text-ink/60", text: "text-ink/70" },
   ];
   return (
     <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2">
@@ -166,10 +180,11 @@ export function Checklist({ id, items }: { id: string; items: { label: ReactNode
 }
 
 // a numbered reference to the article's sources
-export function Cite({ n }: { n: number }) {
+export async function Cite({ n }: { n: number }) {
+  const t = labels[await getLang()];
   return (
     <sup className="ml-0.5 text-[0.7em] leading-none">
-      <a href={`#source-${n}`} aria-label={`Source ${n}`} className="rounded-sm px-px font-medium tabular-nums text-accent-text no-underline! hover:underline!">
+      <a href={`#source-${n}`} aria-label={t.source(n)} className="rounded-sm px-px font-medium tabular-nums text-accent-text no-underline! hover:underline!">
         [{n}]
       </a>
     </sup>

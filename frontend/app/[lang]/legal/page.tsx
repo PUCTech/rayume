@@ -1,5 +1,5 @@
 import { shareIn } from "../share";
-import { copy, localize } from "@/lib/i18n";
+import { copy, intl, localize } from "@/lib/i18n";
 import { getLang } from "../server-lang";
 import Link from "next/link";
 import { GeistSerifRegular } from "geist/font/serif/regular";
@@ -27,14 +27,13 @@ const text = copy({
     ],
     title: "Legal",
     updated: `Updated ${legal.updated}`,
-    english: "",
     short: "In short",
     write: ["To see, correct, export or erase your data, write to ", "."],
   },
   "pt-BR": {
     docs: [
-      { href: "/legal/privacy", title: "Política de Privacidade", body: "O que coletamos, quem processa os dados com a gente, por quanto tempo guardamos e seus direitos." },
-      { href: "/legal/terms", title: "Termos de Uso", body: "Sua conta, seu conteúdo, o texto que a IA escreve, o que podemos e não podemos prometer e como as disputas são resolvidas." },
+      { href: "/legal/privacy", title: "Política de Privacidade", body: "O que coletamos, com base em quê, quem processa os dados com a gente, por quanto tempo guardamos e seus direitos pela LGPD." },
+      { href: "/legal/terms", title: "Termos de Uso", body: "Sua conta, seu conteúdo, o texto que a IA escreve, o que podemos e não podemos prometer, e a lei e o foro que valem." },
       { href: "/legal/cookies", title: "Política de Cookies", body: "Os cookies que mantêm você conectado e lembram seu idioma, e por que não tem banner." },
     ],
     facts: [
@@ -43,8 +42,7 @@ const text = copy({
       `Os registros de segurança são apagados depois de ${legal.logRetentionDays} dias. O resto fica até você pedir para apagar.`,
     ],
     title: "Legal",
-    updated: `Atualizado em ${legal.updated}`,
-    english: "Os documentos abaixo valem na versão em inglês. A versão brasileira, de acordo com a LGPD, está em revisão.",
+    updated: `Atualizado em ${new Date(legal.updated).toLocaleDateString(intl["pt-BR"], { day: "numeric", month: "long", year: "numeric" })}`,
     short: "Em resumo",
     write: ["Para ver, corrigir, exportar ou apagar seus dados, escreva para ", "."],
   },
@@ -63,7 +61,6 @@ export default async function LegalIndex() {
           {t.title}
         </h1>
         <p className="mt-3 text-sm text-ink/60">{t.updated}</p>
-        {t.english && <p className="mt-6 rounded-2xl bg-accent/10 px-4 py-3 text-sm text-accent-text">{t.english}</p>}
 
         <ul className="mt-10 divide-y divide-ink/10 border-y border-ink/10">
           {t.docs.map((d) => (

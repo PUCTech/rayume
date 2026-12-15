@@ -53,8 +53,8 @@ export async function ArticlePage({ article: a, trail, prev, next }: { article: 
 
       <div className="min-w-0 max-w-[44rem]">
         <Crumbs trail={trail} />
-        <h1 lang="en" className={`${serif} mt-2 text-[clamp(2.1rem,3.6vw,3rem)] leading-[1.05] tracking-[-0.03em]`}>{a.title}</h1>
-        <p lang="en" className="mt-6 text-[19px] leading-[1.55] text-ink/75">{a.description}</p>
+        <h1 className={`${serif} mt-2 text-[clamp(2.1rem,3.6vw,3rem)] leading-[1.05] tracking-[-0.03em]`}>{a.title}</h1>
+        <p className="mt-6 text-[19px] leading-[1.55] text-ink/75">{a.description}</p>
         <p className="mt-6 flex flex-wrap gap-x-5 gap-y-1 text-sm text-ink/55">
           <span>{w.by(a.author)}</span>
           <span>
@@ -62,7 +62,6 @@ export async function ArticlePage({ article: a, trail, prev, next }: { article: 
           </span>
           <span>{w.minutes(a.minutes)}</span>
         </p>
-        {w.english && <p className="mt-6 rounded-2xl bg-accent/10 px-4 py-3 text-sm text-accent-text">{w.english}</p>}
 
         {/* the side contents is desktop only, so smaller screens get it folded here */}
         {toc.length > 1 && (
@@ -85,7 +84,7 @@ export async function ArticlePage({ article: a, trail, prev, next }: { article: 
 
         {a.sections.map((s) => (
           // the section is named by the title alone, so the anchor's label doesn't end up in it
-          <section key={s.id} id={s.id} lang="en" aria-labelledby={`${s.id}-h`} className={`group/s mt-12 scroll-mt-28 ${prose}`}>
+          <section key={s.id} id={s.id} aria-labelledby={`${s.id}-h`} className={`group/s mt-12 scroll-mt-28 ${prose}`}>
             <h2 className="relative">
               <span id={`${s.id}-h`}>{s.title}</span>
               {/* a link to share this section, in the margin on desktop (hover or focus) so it never wraps the title; touch has no hover */}
@@ -134,7 +133,7 @@ export async function ArticlePage({ article: a, trail, prev, next }: { article: 
                     <span
                       className={`mt-1 block font-medium transition-transform duration-300 group-hover:underline group-hover:underline-offset-4 ${i === 1 ? "motion-safe:group-hover:translate-x-1" : "motion-safe:group-hover:-translate-x-1"}`}
                     >
-                      <span lang="en">{n.title}</span>
+                      <span>{n.title}</span>
                     </span>
                   </Link>
                 ),

@@ -18,15 +18,15 @@ export const generateMetadata = shareIn({
   "pt-BR": ["Conteúdos · Rayume", "Guias gratuitos para o seu primeiro emprego em tecnologia: escrever o currículo, passar pelos sistemas de recrutamento (ATS) e se preparar para a entrevista."],
 });
 
-const first = guides[0];
-// the opening the preview shows; the rest fades out
-const opening = first.sections.slice(0, 2);
 
 // The resources index: the first guide's opening beside the list of every guide, then the newest posts
 // (no blog section at all until there is a post), then the call to try Rayume.
 export default async function ResourcesIndex() {
   const lang = await getLang();
   const w = words[lang];
+  const first = guides[lang][0];
+  // the opening the preview shows; the rest fades out
+  const opening = first.sections.slice(0, 2);
   return (
     <div className="mx-auto max-w-6xl px-4 pb-24 pt-16 sm:px-6 lg:pt-24">
       {/* phone: the preview, then the list; desktop: the list as a sticky sidebar left of the preview */}
@@ -42,13 +42,13 @@ export default async function ResourcesIndex() {
           </h1>
           <h2
             id="first-h"
-            lang="en"
+           
             className={`${serif} ${rise} mt-3 max-w-[48rem] text-[clamp(2.1rem,4.4vw,3.5rem)] leading-[1.04] tracking-[-0.03em]`}
           >
             {first.title}
           </h2>
           <p
-            lang="en"
+           
             className={`${rise} mt-6 max-w-[40rem] text-[19px] leading-[1.55] text-ink/75 motion-safe:delay-150`}
           >
             {first.description}
@@ -65,7 +65,7 @@ export default async function ResourcesIndex() {
           {/* the opening sections, capped and masked into the paper; source marks are hidden because the sources
               they point to live on the guide's own page */}
           <div
-            lang="en"
+           
             className={`${rise} mt-10 max-h-[34rem] max-w-[44rem] overflow-hidden [mask-image:linear-gradient(to_bottom,black_55%,transparent)] motion-safe:delay-300 lg:max-h-[44rem]`}
           >
             {opening.map((sec, k) => (
@@ -99,7 +99,7 @@ export default async function ResourcesIndex() {
             {w.allGuides}
           </h2>
           <ol className="mt-4 border-t border-ink">
-            {guides.map((g, i) => {
+            {guides[lang].map((g, i) => {
               return (
                 // staggered in on load, in reading order
                 <li
@@ -121,7 +121,7 @@ export default async function ResourcesIndex() {
                     </span>
                     <span className="min-w-0">
                       <span className="block text-balance text-[15px] font-medium leading-snug">
-                        <span lang="en" className="draw-line">{g.title}</span>
+                        <span className="draw-line">{g.title}</span>
                       </span>
                       <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink/55">
                         {i === 0 && (
@@ -143,7 +143,7 @@ export default async function ResourcesIndex() {
         </nav>
       </div>
 
-      <Latest posts={posts} />
+      <Latest posts={posts[lang]} />
 
       <TryRayume className="mt-24" />
     </div>

@@ -32,26 +32,26 @@ export default async function Blog() {
         </p>
       </header>
 
-      {posts.length > 0 && (
+      {posts[lang].length > 0 && (
         <div className="mt-14">
-          <PostList posts={posts} />
+          <PostList posts={posts[lang]} />
         </div>
       )}
 
       {/* the way back to the long-form half of resources; with no posts yet it is the whole page */}
       <section aria-labelledby="guides-h" className="mt-16 rounded-[28px] bg-mist p-6 sm:p-8">
         <h2 id="guides-h" className="font-medium">
-          {posts.length ? w.startGuides : w.noPosts}
+          {posts[lang].length ? w.startGuides : w.noPosts}
         </h2>
-        {!posts.length && (
+        {!posts[lang].length && (
           <p className="mt-2 max-w-[34rem] text-[15px] leading-relaxed text-ink/70">
             {w.beingWritten}
           </p>
         )}
         <ol className="mt-5 flex flex-wrap gap-2">
-          {guides.map((g, i) => (
+          {guides[lang].map((g, i) => (
             <li key={g.slug}>
-              <Link href={localize(lang, `/resources/${g.slug}`)} lang="en" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-paper px-5 text-[15px] font-medium text-ink transition hover:bg-white">
+              <Link href={localize(lang, `/resources/${g.slug}`)} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-paper px-5 text-[15px] font-medium text-ink transition hover:bg-white">
                 <span aria-hidden className={`${serif} text-accent-text`}>
                   {i + 1}
                 </span>
