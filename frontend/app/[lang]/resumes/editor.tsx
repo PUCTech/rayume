@@ -835,7 +835,7 @@ export function Editor({
         )}
         {pages > 1 && (
           <span role="status" className="inline-flex shrink-0 items-center gap-1 rounded-full bg-warning/15 px-2.5 py-1 text-xs font-medium text-warning-text">
-            <Warning aria-hidden weight="fill" className="size-3.5 text-warning" />
+            <Warning aria-hidden className="size-3.5 text-warning" />
             {t.pages(pages)}
           </span>
         )}

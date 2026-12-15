@@ -40,7 +40,7 @@ export function Toaster() {
           key={t.id}
           className="pointer-events-auto flex max-w-[min(32rem,100%)] items-center gap-2.5 rounded-full bg-ink py-1.5 pl-3.5 pr-1.5 text-sm text-on-ink shadow-[0_16px_40px_-14px_rgb(22_27_34/0.55)] transition duration-300 ease-out motion-reduce:transition-none starting:translate-y-3 starting:scale-95 starting:opacity-0"
         >
-          {t.tone === "error" ? <WarningCircle aria-hidden weight="fill" className="size-4 shrink-0 text-[color-mix(in_oklab,var(--color-error)_45%,white)]" /> : <CheckCircle aria-hidden weight="fill" className="size-4 shrink-0 text-[color-mix(in_oklab,var(--color-success)_45%,white)]" />}
+          {t.tone === "error" ? <WarningCircle aria-hidden className="size-4 shrink-0 text-[color-mix(in_oklab,var(--color-error)_45%,white)]" /> : <CheckCircle aria-hidden className="size-4 shrink-0 text-[color-mix(in_oklab,var(--color-success)_45%,white)]" />}
           <span className="min-w-0 truncate">{t.text}</span>
           {t.action && (
             <button
