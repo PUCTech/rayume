@@ -86,6 +86,7 @@
 
 /* the ocean in the accent band: shades derived from the accent, so it follows the colour */
 :root {
+  --ocean-sea: var(--color-accent);
   --ocean-deep: var(--color-accent-text);
   --ocean-shade: color-mix(in oklab, var(--color-accent-text), var(--color-accent-deep));
   --ocean-mid: color-mix(in oklab, var(--color-accent-deep) 80%, var(--color-accent));
@@ -93,30 +94,37 @@
 }
 
 /* Dark mode, behind NEXT_PUBLIC_FLAG_DARK_MODE: only the root layout's script sets data-theme on <html>, so
-   with the flag off none of this matches. A navy-black ground from ink, paper-toned text, raised mist; the
-   accent and status bases are lifted so they keep 3:1 on the ground and white text keeps 4.5:1 on them. */
+   with the flag off none of this matches. Designed for dark, not inverted: near-neutral charcoals with a trace
+   of the paper's warmth (like the OS's own dark greys), a neutral off-white, a softer ultramarine, the band
+   dropped to night water and glass rims dimmed. Accent and status bases keep 3:1 on every ground and white
+   text keeps 4.5:1 on them. */
 [data-theme="dark"] {
   color-scheme: dark;
-  --background: #0e1218;
-  --foreground: #eee8df;
-  --color-paper: #0e1218;
-  --color-ink: #eee8df;
-  --color-mist: #1a2029;
-  --color-surface: #232a34;
-  --color-on-ink: #0e1218;
-  --color-accent: #625aff;
-  --color-accent-text: #a9a3ff;
+  --background: #171615;
+  --foreground: #edebe8;
+  --color-paper: #171615;
+  --color-ink: #edebe8;
+  --color-mist: #201f1d;
+  --color-surface: #2a2927;
+  --color-on-ink: #171615;
+  --color-accent: #655eff;
+  --color-accent-deep: #4a42f0;
+  --color-accent-text: #aaa5ff;
   --color-error: #d0443a;
   --color-error-text: #ff9c92;
   --color-warning-text: #f2bc63;
   --color-success: #228457;
   --color-success-text: #6fd3a2;
-  /* the ocean keeps its light-mode shades: it is colour, not ground */
-  --ocean-deep: #180bea;
-  --ocean-shade: color-mix(in oklab, #180bea, #271bf4);
-  --ocean-mid: color-mix(in oklab, #271bf4 80%, #4338f5);
-  --ocean-light: color-mix(in oklab, #4338f5 60%, white);
-  --glass-tint: rgb(255 255 255 / 0.08);
+  /* the band is night water: deep enough to sit in a dark page, white text 11:1 on it */
+  --ocean-sea: #2a23a6;
+  --ocean-deep: #15107a;
+  --ocean-shade: #1c1690;
+  --ocean-mid: #3029c0;
+  --ocean-light: #5a53e0;
+  --glass-tint: rgb(255 255 255 / 0.06);
+  --glass-edge: 0.3;
+  /* full saturation turns the backdrop neon over the deep band */
+  --glass-sat: 115%;
 }
 
 /* a part that keeps its light look in dark mode (the lens's sheet of paper, an ink panel): light tokens back */
@@ -130,13 +138,21 @@
   --color-surface: #fff;
   --color-on-ink: #fff;
   --color-accent: #4338f5;
+  --color-accent-deep: #271bf4;
   --color-accent-text: #180bea;
   --color-error: #c2362b;
   --color-error-text: #9a1f1a;
   --color-warning-text: #7a4700;
   --color-success: #1e7b52;
   --color-success-text: #135c3c;
+  --ocean-sea: var(--color-accent);
+  --ocean-deep: var(--color-accent-text);
+  --ocean-shade: color-mix(in oklab, var(--color-accent-text), var(--color-accent-deep));
+  --ocean-mid: color-mix(in oklab, var(--color-accent-deep) 80%, var(--color-accent));
+  --ocean-light: color-mix(in oklab, var(--color-accent) 60%, white);
   --glass-tint: rgb(255 255 255 / 0.22);
+  --glass-edge: 1;
+  --glass-sat: initial;
 }
 
 html,
@@ -165,13 +181,13 @@ body {
   position: relative;
   isolation: isolate;
   background: var(--glass-tint, rgb(255 255 255 / 0.22));
-  -webkit-backdrop-filter: blur(10px) saturate(190%);
-  backdrop-filter: blur(10px) saturate(190%);
+  -webkit-backdrop-filter: blur(10px) saturate(var(--glass-sat, 190%));
+  backdrop-filter: blur(10px) saturate(var(--glass-sat, 190%));
   box-shadow:
-    inset 0 1px 0.5px rgb(255 255 255 / 0.9),
-    inset 0 -1px 0.5px rgb(255 255 255 / 0.35),
-    inset 0 0 0 0.5px rgb(255 255 255 / 0.5),
-    inset 0 12px 28px -18px rgb(255 255 255 / 0.9),
+    inset 0 1px 0.5px rgb(255 255 255 / calc(0.9 * var(--glass-edge, 1))),
+    inset 0 -1px 0.5px rgb(255 255 255 / calc(0.35 * var(--glass-edge, 1))),
+    inset 0 0 0 0.5px rgb(255 255 255 / calc(0.5 * var(--glass-edge, 1))),
+    inset 0 12px 28px -18px rgb(255 255 255 / calc(0.9 * var(--glass-edge, 1))),
     0 12px 36px -14px rgb(22 27 34 / 0.28);
 
   /* specular edge: a gradient hairline, brightest top-left and bottom-right */
@@ -182,6 +198,7 @@ body {
     z-index: -1;
     border-radius: inherit;
     padding: 1px;
+    opacity: var(--glass-edge, 1);
     /* the rim also catches the cursor's light (--mx/--my/--glow are set by <Refraction />) */
     background:
       radial-gradient(
@@ -233,8 +250,8 @@ body {
 /* Chromium only (set by <Refraction/>): bend the backdrop through an SVG displacement map.
    Other engines keep the plain blur above instead of losing the backdrop entirely. */
 [data-refract] .glass {
-  -webkit-backdrop-filter: url(#lg-refract) blur(6px) saturate(190%);
-  backdrop-filter: url(#lg-refract) blur(6px) saturate(190%);
+  -webkit-backdrop-filter: url(#lg-refract) blur(6px) saturate(var(--glass-sat, 190%));
+  backdrop-filter: url(#lg-refract) blur(6px) saturate(var(--glass-sat, 190%));
 }
 
 /* Hero lens: registered so its radius and zoom can transition. */
