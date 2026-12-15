@@ -1,0 +1,655 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Accordion } from "@base-ui/react/accordion";
+import { WarningCircle as AlertCircle, ArrowDown, ArrowUp, Check, CaretDown as ChevronDown, CircleNotch as LoaderCircle, Plus, Sparkle as Sparkles, Trash as Trash2, X } from "@/components/icons";
+import { ApiError, currentUser } from "@/lib/auth";
+import { caps, createExperience, deleteExperience, kinds, listExperiences, refineExperience, reorderExperiences, updateExperience, type Experience as Entry, type ExperienceData, type Kind } from "@/lib/experiences";
+import { addRow, Dates, input, Labeled, quiet, Text } from "../../resumes/content";
+import { master } from "../../resumes/data";
+import { PageHeader } from "../../resumes/shared";
+import { RowsSkeleton } from "../../skeletons";
+import { tidy } from "../../resumes/tex";
+import { copy, pageLang } from "@/lib/i18n";
+import { useLang } from "../../lang";
+
+const signIn = `/login?${new URLSearchParams({ redirect_to: "/settings/experience" })}`;
+
+// What each type is called on the page, what its title and organization are called and whether it needs one
+// (a project needn't belong to anyone, so only its organization is optional), an example title, and what to tell
+// Rayume about it for Rewrite with Rayume. add, remove and fresh are its buttons and its new form's heading.
+type Section = { title: string; add: string; remove: string; fresh: string; name: string; org: string; orgRequired: boolean; example: string; prompt: string };
+const text = copy({
+  en: {
+    sections: {
+      professional: { title: "Experience", add: "Add job", remove: "Remove job", fresh: "New job", name: "Job title", org: "Company", orgRequired: true, example: "Backend Engineer", prompt: "Where you worked and when, what you built, and what changed because of it" },
+      education: { title: "Education", add: "Add school", remove: "Remove school", fresh: "New school", name: "Degree", org: "School", orgRequired: true, example: "B.S. in Computer Science", prompt: "What you studied, where, and the months you started and finished (or will)" },
+      project: { title: "Projects", add: "Add project", remove: "Remove project", fresh: "New project", name: "Project name", org: "Organization", orgRequired: false, example: "pix-kit", prompt: "What you built, with what, and who used it" },
+      certification: { title: "Certifications", add: "Add certification", remove: "Remove certification", fresh: "New certification", name: "Name", org: "Issuer", orgRequired: true, example: "AWS Certified Developer", prompt: "The certification, who issued it, and the month you got it" },
+      volunteering: { title: "Volunteering", add: "Add volunteer role", remove: "Remove volunteer role", fresh: "New volunteer role", name: "Role", org: "Organization", orgRequired: true, example: "Coding mentor", prompt: "Where you helped, when, and what you did" },
+    } as Record<Kind, Section>,
+    offline: "Couldn't reach Rayume. Check your connection and try again.",
+    signedOut: "You've been signed out. Sign in again to keep editing.",
+    busy: "That's a lot of rewrites for one minute. Try again in a moment.",
+    ai: "Rayume couldn't write that up just now. Nothing was saved; try again in a moment.",
+    tooLong: (title: number, bullet: number, skill: number) => `Something is too long: titles take ${title} characters, bullets ${bullet} and skills ${skill}.`,
+    failed: "Couldn't save that change. Try again.",
+    title: "Your experience",
+    openMaster: "Open master resume",
+    noLoad: "Couldn't load your experience.",
+    retry: "Try again",
+    saving: "Saving",
+    saved: "Saved",
+    hint: "Changes save as you type",
+    empty: "Add your jobs, schools and projects; every resume you make starts from them",
+    now: "now",
+    location: "Location",
+    locationOptional: "Location (optional)",
+    locationPlaceholder: "City, or Remote",
+    dates: "Dates",
+    datesOptional: "Dates (optional)",
+    bullets: "Bullets",
+    bulletsOptional: "Bullets (optional)",
+    bullet: (n: number) => `Bullet ${n}`,
+    deleteBullet: (n: number) => `Delete bullet ${n}`,
+    deleteThis: "Delete this bullet",
+    newBullet: "New bullet",
+    bulletPlaceholder: "What you built, and what changed because of it",
+    hard: "Hard skills",
+    hardLabel: "Hard skills, comma separated",
+    hardOptional: "Hard skills, comma separated (optional)",
+    soft: "Soft skills",
+    softLabel: "Soft skills, comma separated",
+    softOptional: "Soft skills, comma separated (optional)",
+    ownWords: "In your own words",
+    ownWordsLabel: "In your own words, for Rewrite with Rayume (optional)",
+    addBullet: "Add bullet",
+    moveUp: (title: string) => `Move ${title} up`,
+    up: "Move up",
+    moveDown: (title: string) => `Move ${title} down`,
+    down: "Move down",
+    rewriting: "Rewriting",
+    rewriteAgain: "Press again: this replaces your edits",
+    rewrite: "Rewrite with Rayume",
+    removeAgain: "Press again to remove",
+    optional: (label: string) => `${label} (optional)`,
+    cancel: "Cancel",
+    adding: "Adding",
+  },
+  "pt-BR": {
+    sections: {
+      professional: { title: "Experiência", add: "Adicionar emprego", remove: "Remover emprego", fresh: "Novo emprego", name: "Cargo", org: "Empresa", orgRequired: true, example: "Backend Engineer", prompt: "Onde você trabalhou e quando, o que construiu e o que mudou por causa disso" },
+      education: { title: "Formação", add: "Adicionar formação", remove: "Remover formação", fresh: "Nova formação", name: "Curso", org: "Instituição", orgRequired: true, example: "Bacharelado em Ciência da Computação", prompt: "O que você estudou, onde, e os meses em que começou e terminou (ou vai terminar)" },
+      project: { title: "Projetos", add: "Adicionar projeto", remove: "Remover projeto", fresh: "Novo projeto", name: "Nome do projeto", org: "Organização", orgRequired: false, example: "pix-kit", prompt: "O que você construiu, com o quê, e quem usou" },
+      certification: { title: "Certificações", add: "Adicionar certificação", remove: "Remover certificação", fresh: "Nova certificação", name: "Nome", org: "Emissor", orgRequired: true, example: "AWS Certified Developer", prompt: "A certificação, quem emitiu e o mês em que você conseguiu" },
+      volunteering: { title: "Voluntariado", add: "Adicionar voluntariado", remove: "Remover voluntariado", fresh: "Novo voluntariado", name: "Função", org: "Organização", orgRequired: true, example: "Mentoria de programação", prompt: "Onde você ajudou, quando e o que fez" },
+    },
+    offline: "Não conseguimos falar com o Rayume. Confira sua conexão e tente de novo.",
+    signedOut: "Sua sessão acabou. Entre de novo para continuar editando.",
+    busy: "Muitas reescritas em um minuto. Tente de novo daqui a pouco.",
+    ai: "O Rayume não conseguiu escrever isso agora. Nada foi salvo; tente de novo daqui a pouco.",
+    tooLong: (title: number, bullet: number, skill: number) => `Algo está longo demais: títulos aceitam ${title} caracteres, tópicos ${bullet} e habilidades ${skill}.`,
+    failed: "Não deu para salvar essa mudança. Tente de novo.",
+    title: "Sua experiência",
+    openMaster: "Abrir currículo mestre",
+    noLoad: "Não deu para carregar sua experiência.",
+    retry: "Tentar de novo",
+    saving: "Salvando",
+    saved: "Salvo",
+    hint: "As mudanças salvam enquanto você digita",
+    empty: "Adicione seus empregos, estudos e projetos; todo currículo que você fizer começa deles",
+    now: "atual",
+    location: "Local",
+    locationOptional: "Local (opcional)",
+    locationPlaceholder: "Cidade, ou Remoto",
+    dates: "Datas",
+    datesOptional: "Datas (opcional)",
+    bullets: "Tópicos",
+    bulletsOptional: "Tópicos (opcional)",
+    bullet: (n: number) => `Tópico ${n}`,
+    deleteBullet: (n: number) => `Apagar o tópico ${n}`,
+    deleteThis: "Apagar este tópico",
+    newBullet: "Novo tópico",
+    bulletPlaceholder: "O que você construiu, e o que mudou por causa disso",
+    hard: "Habilidades técnicas",
+    hardLabel: "Habilidades técnicas, separadas por vírgula",
+    hardOptional: "Habilidades técnicas, separadas por vírgula (opcional)",
+    soft: "Habilidades comportamentais",
+    softLabel: "Habilidades comportamentais, separadas por vírgula",
+    softOptional: "Habilidades comportamentais, separadas por vírgula (opcional)",
+    ownWords: "Com suas palavras",
+    ownWordsLabel: "Com suas palavras, para Reescrever com o Rayume (opcional)",
+    addBullet: "Adicionar tópico",
+    moveUp: (title: string) => `Subir ${title}`,
+    up: "Subir",
+    moveDown: (title: string) => `Descer ${title}`,
+    down: "Descer",
+    rewriting: "Reescrevendo",
+    rewriteAgain: "Clique de novo: isso substitui suas edições",
+    rewrite: "Reescrever com o Rayume",
+    removeAgain: "Clique de novo para remover",
+    optional: (label: string) => `${label} (opcional)`,
+    cancel: "Cancelar",
+    adding: "Adicionando",
+  },
+});
+type Text = (typeof text)["en"];
+// a new entry's form before anything is typed; skills stay text until it's sent
+const empty = { title: "", organization: "", location: "", start: null as string | null, end: null as string | null, bullets: [""], hard: "", soft: "" };
+
+// bullets keep <b>, <i> and <u> (docs/backend/endpoints/experiences.md); the form shows and writes plain text
+const plain = (s: string) => s.replace(/<\/?[biu]>/g, "");
+const skills = (s: string) => [...new Set(s.split(",").map(tidy).filter(Boolean))];
+
+// what went wrong, in words, by the API's status (ApiError: 0 means it wasn't reached)
+function say(e: unknown) {
+  const t: Text = text[pageLang()];
+  const status = e instanceof ApiError ? e.status : -1;
+  if (status === 0) return t.offline;
+  if (status === 401) return t.signedOut;
+  if (status === 429) return t.busy;
+  // 502 is any failed AI call (unreachable, timed out, or an answer past the caps), never the text's fault
+  if (status === 502) return t.ai;
+  if (status === 422) return t.tooLong(caps.title, caps.bullet, caps.skill);
+  return t.failed;
+}
+
+// Your experience, outside any resume (/settings/experience): the Master Resume entries the API keeps
+// (docs/backend/endpoints/experiences.md), one section per type. A new entry's fields are filled in by hand and
+// saved as they are (POST with data, no AI); after that every field saves itself (PATCH), entries move up and
+// down within their section (PUT /experiences/order), and once you've described one in your own words Rayume can
+// rewrite it from that (/refine), the page's only AI call.
+// Signed out, it sends you to sign in and back.
+// shortcut: the master resume's editor still keeps its own copy in localStorage, so the two differ until
+// /resumes is wired to the API.
+export function Experience() {
+  const router = useRouter();
+  const t = text[useLang()];
+  const [entries, setEntries] = useState<Entry[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let live = true;
+    currentUser()
+      .then((user) => (user ? listExperiences() : Promise.reject(new ApiError(401))))
+      .then((list) => live && setEntries(list))
+      .catch((e) => {
+        if (!live) return;
+        if (e instanceof ApiError && e.status === 401) router.replace(signIn);
+        else setFailed(true);
+      });
+    return () => {
+      live = false;
+    };
+  }, [router, attempt]);
+  return (
+    <div className="text-ink">
+      <PageHeader title={t.title} className="max-w-3xl">
+        <Link href={`/resumes/${master.id}`} className="shrink-0 rounded-full bg-ink px-4 py-2 text-sm font-medium text-on-ink transition hover:bg-ink/85 pointer-coarse:py-3">
+          {t.openMaster}
+        </Link>
+      </PageHeader>
+      <main className="mx-auto max-w-3xl px-1 pb-24 pt-4 sm:px-3">
+        {entries ? (
+          <Editor initial={entries} />
+        ) : failed ? (
+          <div role="alert" className="mx-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-error/15 px-4 py-3 text-sm text-error-text">
+            <AlertCircle aria-hidden className="size-4 shrink-0 text-error" />
+            <span className="flex-1">{t.noLoad}</span>
+            <button
+              type="button"
+              onClick={() => {
+                setFailed(false);
+                setAttempt((n) => n + 1);
+              }}
+              className="rounded-full px-3 py-1.5 font-medium transition hover:bg-error/15 pointer-coarse:min-h-11"
+            >
+              {t.retry}
+            </button>
+          </div>
+        ) : (
+          <div className="px-3">
+            <RowsSkeleton />
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
+
+type Status = "idle" | "saving" | "saved" | { error: string };
+
+function Editor({ initial }: { initial: Entry[] }) {
+  const router = useRouter();
+  const t = text[useLang()];
+  const [entries, setEntries] = useState(initial);
+  // the list as the last change left it, for changes made before React renders again (two quick saves)
+  const current = useRef(initial);
+  const set = (next: Entry[]) => {
+    current.current = next;
+    setEntries(next);
+  };
+  const [status, setStatus] = useState<Status>("idle");
+  // One request at a time, in the order they were made: a PATCH sends the entry's whole data, so a later edit
+  // has to land after an earlier one, and a reorder has to see an entry just added.
+  const queue = useRef(Promise.resolve());
+  const pending = useRef(0);
+  // A change already shown on the page; on failure the page says why and reloads what the API has, so it never
+  // shows something that wasn't saved. failed instead handles it (a new entry's form says it itself).
+  const run = <T,>(work: () => Promise<T>, failed?: (e: unknown) => void) => {
+    pending.current += 1;
+    setStatus("saving");
+    const result = queue.current.then(work);
+    queue.current = result
+      .then(
+        () => {},
+        (e) => {
+          if (e instanceof ApiError && e.status === 401) return router.replace(signIn);
+          if (failed) return failed(e);
+          setStatus({ error: say(e) });
+          return listExperiences().then(set, () => {});
+        },
+      )
+      .finally(() => {
+        pending.current -= 1;
+        if (!pending.current) setStatus((s) => (typeof s === "object" ? s : "saved"));
+      });
+    return result;
+  };
+
+  // an entry's data with a change, saved whole (PATCH replaces data); nothing is sent when nothing changed
+  const edit = (id: string, change: (d: ExperienceData) => ExperienceData) => {
+    const was = current.current.find((e) => e.public_id === id);
+    if (!was) return;
+    const data = change(was.data);
+    if (JSON.stringify(data) === JSON.stringify(was.data)) return;
+    set(current.current.map((e) => (e.public_id === id ? { ...e, data } : e)));
+    run(() => updateExperience(id, { data }));
+  };
+  const editRaw = (id: string, raw_text: string) => {
+    const said = raw_text.trim();
+    if (!said || current.current.find((e) => e.public_id === id)?.raw_text === said) return;
+    set(current.current.map((e) => (e.public_id === id ? { ...e, raw_text: said } : e)));
+    run(() => updateExperience(id, { raw_text: said }));
+  };
+  const replace = (fresh: Entry) => set(current.current.map((e) => (e.public_id === fresh.public_id ? fresh : e)));
+  // up or down past the next entry of its own type; positions are the list's, across types
+  const move = (id: string, up: boolean) => {
+    const list = current.current;
+    const me = list.find((e) => e.public_id === id)!;
+    const same = list.filter((e) => e.type === me.type);
+    const other = same[same.indexOf(me) + (up ? -1 : 1)];
+    if (!other) return;
+    const next = list.map((e) => (e === me ? other : e === other ? me : e)).map((e, position) => ({ ...e, position }));
+    set(next);
+    run(() => reorderExperiences(next.map((e) => e.public_id)));
+  };
+  const remove = (id: string) => {
+    set(current.current.filter((e) => e.public_id !== id));
+    run(() => deleteExperience(id));
+  };
+  // filled in by hand, so no AI: shown once the API has it, and the form waits for that
+  const add = (type: Kind, data: ExperienceData) =>
+    run(
+      () => createExperience(type, { data }),
+      () => {},
+    ).then((fresh) => {
+      set([...current.current, fresh]);
+      return fresh;
+    });
+  const [rewriting, setRewriting] = useState<string | null>(null);
+  const rewrite = (id: string) => {
+    setRewriting(id);
+    run(() => refineExperience(id))
+      .then(replace, () => {})
+      .finally(() => setRewriting(null));
+  };
+
+  const panel = "h-(--accordion-panel-height) overflow-hidden transition-[height] duration-200 ease-out data-ending-style:h-0 data-starting-style:h-0 motion-reduce:transition-none";
+  return (
+    <div className="flex flex-col">
+      <div className="flex min-h-9 items-center gap-1.5 border-b border-ink/10 px-4 py-2 text-xs text-ink/55">
+        <span role="status" className="flex items-center gap-1.5">
+          {status === "saving" && (
+            <>
+              <LoaderCircle aria-hidden className="size-3.5 animate-spin motion-reduce:animate-none" />
+              {t.saving}
+            </>
+          )}
+          {status === "saved" && (
+            <>
+              <Check aria-hidden className="size-3.5 text-accent-text" />
+              {t.saved}
+            </>
+          )}
+          {status === "idle" && (entries.length ? t.hint : t.empty)}
+          {typeof status === "object" && (
+            <span className="flex items-center gap-1.5 text-error-text">
+              <AlertCircle aria-hidden className="size-3.5 text-error" />
+              {status.error}
+            </span>
+          )}
+        </span>
+      </div>
+      <Accordion.Root multiple defaultValue={[...kinds]}>
+        {kinds.map((kind) => {
+          const s = t.sections[kind];
+          const mine = entries.filter((e) => e.type === kind);
+          return (
+            <Accordion.Item key={kind} value={kind} className="border-b border-ink/10">
+              <Accordion.Header>
+                <Accordion.Trigger className="group flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-[13px] font-semibold tracking-wide text-ink/80 transition hover:text-ink">
+                  {s.title}
+                  <span className="flex items-center gap-2 font-normal text-ink/40">
+                    {mine.length > 0 && <span className="text-xs tabular-nums">{mine.length}</span>}
+                    <ChevronDown aria-hidden className="size-4 transition-transform duration-200 group-data-panel-open:rotate-180" />
+                  </span>
+                </Accordion.Trigger>
+              </Accordion.Header>
+              <Accordion.Panel className={panel}>
+                <Accordion.Root className="space-y-1.5 px-3 pb-4">
+                  {mine.map((e, i) => (
+                    <Card
+                      key={e.public_id}
+                      entry={e}
+                      first={i === 0}
+                      last={i === mine.length - 1}
+                      busy={rewriting === e.public_id}
+                      edit={(change) => edit(e.public_id, change)}
+                      editRaw={(said) => editRaw(e.public_id, said)}
+                      move={(up) => move(e.public_id, up)}
+                      remove={() => remove(e.public_id)}
+                      rewrite={() => rewrite(e.public_id)}
+                    />
+                  ))}
+                  <New kind={kind} add={add} />
+                </Accordion.Root>
+              </Accordion.Panel>
+            </Accordion.Item>
+          );
+        })}
+      </Accordion.Root>
+    </div>
+  );
+}
+
+// One entry, folded to its title and its organization and dates; open, every field saves itself
+function Card({
+  entry,
+  first,
+  last,
+  busy,
+  edit,
+  editRaw,
+  move,
+  remove,
+  rewrite,
+}: {
+  entry: Entry;
+  first: boolean;
+  last: boolean;
+  busy: boolean;
+  edit: (change: (d: ExperienceData) => ExperienceData) => void;
+  editRaw: (text: string) => void;
+  move: (up: boolean) => void;
+  remove: () => void;
+  rewrite: () => void;
+}) {
+  const t = text[useLang()];
+  const s = t.sections[entry.type];
+  const d = entry.data;
+  // what a first press on Remove or Rewrite asked about: a second one does it (there's no undo here)
+  const [asking, setAsking] = useState<"remove" | "rewrite" | null>(null);
+  const [adding, setAdding] = useState(false);
+  const range = d.start ? `${d.start.slice(0, 4)}${d.end ? `–${d.end.slice(0, 4)}` : `–${t.now}`}` : "";
+  const sub = [d.organization, range].filter(Boolean).join(", ");
+  const second = (what: "remove" | "rewrite", act: () => void) => () => {
+    if (asking !== what) return setAsking(what);
+    setAsking(null);
+    act();
+  };
+  return (
+    <Accordion.Item value={entry.public_id} className="rounded-xl bg-mist/60">
+      <Accordion.Header>
+        <Accordion.Trigger className="group/e flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left transition hover:bg-ink/5">
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[13px] font-medium text-ink">{d.title}</span>
+            {sub && <span className="block truncate text-xs text-ink/50">{sub}</span>}
+          </span>
+          <ChevronDown aria-hidden className="size-4 shrink-0 text-ink/40 transition-transform duration-200 group-data-panel-open/e:rotate-180" />
+        </Accordion.Trigger>
+      </Accordion.Header>
+      <Accordion.Panel className="h-(--accordion-panel-height) overflow-hidden transition-[height] duration-200 ease-out data-ending-style:h-0 data-starting-style:h-0 motion-reduce:transition-none">
+        {/* while Rayume rewrites it, nothing here can change: its answer replaces the whole entry */}
+        <fieldset disabled={busy} aria-busy={busy} className="space-y-1.5 p-2 disabled:opacity-60">
+          <Labeled label={s.name}>
+            <Text value={d.title} label={s.name} maxLength={caps.title} onSave={(v) => edit((x) => ({ ...x, title: tidy(v) }))} className="font-medium" />
+          </Labeled>
+          <div className="grid grid-cols-1 gap-1.5 min-[420px]:grid-cols-2">
+            <Labeled label={s.org}>
+              <Text value={d.organization ?? ""} label={s.org} maxLength={caps.organization} empty onSave={(v) => edit((x) => ({ ...x, organization: tidy(v) || null }))} />
+            </Labeled>
+            <Labeled label={t.locationOptional}>
+              <Text value={d.location ?? ""} label={t.location} placeholder={t.locationPlaceholder} maxLength={caps.location} empty onSave={(v) => edit((x) => ({ ...x, location: tidy(v) || null }))} />
+            </Labeled>
+          </div>
+          <div>
+            <span className="mb-1 block text-xs font-medium text-ink/55">{t.dates}</span>
+            <Dates start={d.start} end={d.end} onChange={(start, end) => edit((x) => ({ ...x, start, end }))} />
+          </div>
+          {(d.bullets.length > 0 || adding) && <span className="block pt-1 text-xs font-medium text-ink/55">{t.bullets}</span>}
+          {d.bullets.map((b, n) => (
+            <div key={n} className="relative">
+              <Text
+                value={plain(b)}
+                label={t.bullet(n + 1)}
+                multiline
+                maxLength={caps.bullet}
+                // an untouched bullet keeps its bold and italic; the × deletes one (an emptied field isn't saved)
+                onSave={(v) => edit((x) => ({ ...x, bullets: x.bullets.map((was, j) => (j !== n || tidy(v) === tidy(plain(was)) ? was : tidy(v))) }))}
+                className="pr-8"
+              />
+              <button
+                type="button"
+                aria-label={t.deleteBullet(n + 1)}
+                title={t.deleteThis}
+                onClick={() => edit((x) => ({ ...x, bullets: x.bullets.filter((_, j) => j !== n) }))}
+                className="absolute right-1 top-1 grid size-6 place-items-center rounded-full text-ink/35 transition hover:bg-error/25 hover:text-error-text pointer-coarse:size-8"
+              >
+                <X aria-hidden className="size-3.5" />
+              </button>
+            </div>
+          ))}
+          {adding && (
+            <Text
+              value=""
+              label={t.newBullet}
+              placeholder={t.bulletPlaceholder}
+              multiline
+              late
+              empty
+              autoFocus
+              maxLength={caps.bullet}
+              onSave={(v) => {
+                if (tidy(v)) edit((x) => ({ ...x, bullets: [...x.bullets, tidy(v)] }));
+                setAdding(false);
+              }}
+            />
+          )}
+          <Labeled label={t.hardLabel}>
+            <Text value={d.hard_skills.join(", ")} label={t.hard} placeholder="Python, PostgreSQL" empty onSave={(v) => edit((x) => ({ ...x, hard_skills: skills(v) }))} />
+          </Labeled>
+          <Labeled label={t.softLabel}>
+            <Text value={d.soft_skills.join(", ")} label={t.soft} placeholder="Mentoring, Code review" empty onSave={(v) => edit((x) => ({ ...x, soft_skills: skills(v) }))} />
+          </Labeled>
+          {/* an entry filled in by hand has none until you write one; Rewrite with Rayume turns it into the fields above */}
+          <Labeled label={t.ownWordsLabel}>
+            <Text value={entry.raw_text} label={t.ownWords} placeholder={s.prompt} multiline maxLength={caps.raw} onSave={editRaw} className="text-ink/75" />
+          </Labeled>
+          <div className="flex flex-wrap items-center justify-between gap-1 pt-1">
+            <div className="flex items-center gap-0.5">
+              {!adding && d.bullets.length < caps.bullets && (
+                <button type="button" onClick={() => setAdding(true)} className={`${quiet} pointer-coarse:min-h-11`}>
+                  <Plus aria-hidden className="size-3.5" />
+                  {t.addBullet}
+                </button>
+              )}
+              <button type="button" aria-label={t.moveUp(d.title)} title={t.up} disabled={first} onClick={() => move(true)} className={`${quiet} disabled:opacity-30 pointer-coarse:min-h-11`}>
+                <ArrowUp aria-hidden className="size-3.5" />
+              </button>
+              <button type="button" aria-label={t.moveDown(d.title)} title={t.down} disabled={last} onClick={() => move(false)} className={`${quiet} disabled:opacity-30 pointer-coarse:min-h-11`}>
+                <ArrowDown aria-hidden className="size-3.5" />
+              </button>
+            </div>
+            <div className="flex items-center gap-0.5">
+              {/* the only AI call on this page, and only once there's something in your own words to rewrite */}
+              {entry.raw_text.trim() && (
+                <button type="button" onClick={second("rewrite", rewrite)} onBlur={() => setAsking(null)} className={`${quiet} pointer-coarse:min-h-11 ${asking === "rewrite" ? "bg-accent/10 text-accent-text" : ""}`}>
+                  {busy ? <LoaderCircle aria-hidden className="size-3.5 animate-spin motion-reduce:animate-none" /> : <Sparkles aria-hidden className="size-3.5" />}
+                  {busy ? t.rewriting : asking === "rewrite" ? t.rewriteAgain : t.rewrite}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={second("remove", remove)}
+                onBlur={() => setAsking(null)}
+                className={`${quiet} hover:bg-error/25 hover:text-error-text pointer-coarse:min-h-11 ${asking === "remove" ? "bg-error/25 text-error-text" : ""}`}
+              >
+                <Trash2 aria-hidden className="size-3.5" />
+                {asking === "remove" ? t.removeAgain : s.remove}
+              </button>
+            </div>
+          </div>
+        </fieldset>
+      </Accordion.Panel>
+    </Accordion.Item>
+  );
+}
+
+// The dashed row that opens a new entry's form: its fields, filled in by hand and saved as they are (POST with
+// data), so adding an entry spends no AI call. The form stays open, says why, and keeps what you typed if it fails.
+function New({ kind, add }: { kind: Kind; add: (kind: Kind, data: ExperienceData) => Promise<Entry> }) {
+  const t = text[useLang()];
+  const s = t.sections[kind];
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState(empty);
+  const set = (patch: Partial<typeof empty>) => setF((was) => ({ ...was, ...patch }));
+  const [working, setWorking] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const ready = !!tidy(f.title) && (!s.orgRequired || !!tidy(f.organization));
+  if (!open)
+    return (
+      <button type="button" onClick={() => setOpen(true)} className={addRow}>
+        <Plus aria-hidden className="size-4" />
+        {s.add}
+      </button>
+    );
+  const close = () => {
+    setF(empty);
+    setError(null);
+    setOpen(false);
+  };
+  return (
+    <form
+      aria-label={s.fresh}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!ready || working) return;
+        setWorking(true);
+        setError(null);
+        add(kind, {
+          title: tidy(f.title),
+          organization: tidy(f.organization) || null,
+          location: tidy(f.location) || null,
+          start: f.start,
+          end: f.start ? f.end : null,
+          bullets: f.bullets.map(tidy).filter(Boolean),
+          hard_skills: skills(f.hard),
+          soft_skills: skills(f.soft),
+        })
+          .then(close)
+          .catch((err) => setError(say(err)))
+          .finally(() => setWorking(false));
+      }}
+      className="rounded-xl bg-surface p-3 ring-1 ring-accent-text/30"
+    >
+      {/* disabled while it's sent, so nothing typed now is lost when it closes */}
+      <fieldset disabled={working} className="space-y-2">
+        <p className="text-[13px] font-medium">{s.fresh}</p>
+        <Labeled label={s.name}>
+          <input autoFocus value={f.title} maxLength={caps.title} onChange={(e) => set({ title: e.target.value })} placeholder={s.example} className={input} />
+        </Labeled>
+        <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
+          <Labeled label={s.orgRequired ? s.org : t.optional(s.org)}>
+            <input value={f.organization} maxLength={caps.organization} onChange={(e) => set({ organization: e.target.value })} className={input} />
+          </Labeled>
+          <Labeled label={t.locationOptional}>
+            <input value={f.location} maxLength={caps.location} onChange={(e) => set({ location: e.target.value })} placeholder={t.locationPlaceholder} className={input} />
+          </Labeled>
+        </div>
+        <div>
+          <span className="mb-1 block text-xs font-medium text-ink/55">{t.datesOptional}</span>
+          <Dates start={f.start} end={f.end} onChange={(start, end) => set({ start, end })} />
+        </div>
+        <span className="block pt-1 text-xs font-medium text-ink/55">{t.bulletsOptional}</span>
+        {f.bullets.map((b, n) => (
+          <div key={n} className="relative">
+            <textarea
+              rows={1}
+              value={b}
+              maxLength={caps.bullet}
+              aria-label={t.bullet(n + 1)}
+              onChange={(e) => set({ bullets: f.bullets.map((x, j) => (j === n ? e.target.value.replace(/\n/g, " ") : x)) })}
+              placeholder={t.bulletPlaceholder}
+              className={`${input} resize-none pr-8 leading-snug [field-sizing:content]`}
+            />
+            {f.bullets.length > 1 && (
+              <button
+                type="button"
+                aria-label={t.deleteBullet(n + 1)}
+                title={t.deleteThis}
+                onClick={() => set({ bullets: f.bullets.filter((_, j) => j !== n) })}
+                className="absolute right-1 top-1 grid size-6 place-items-center rounded-full text-ink/35 transition hover:bg-error/25 hover:text-error-text pointer-coarse:size-8"
+              >
+                <X aria-hidden className="size-3.5" />
+              </button>
+            )}
+          </div>
+        ))}
+        {f.bullets.length < caps.bullets && (
+          <button type="button" onClick={() => set({ bullets: [...f.bullets, ""] })} className={`${quiet} pointer-coarse:min-h-11`}>
+            <Plus aria-hidden className="size-3.5" />
+            {t.addBullet}
+          </button>
+        )}
+        <Labeled label={t.hardOptional}>
+          <input value={f.hard} onChange={(e) => set({ hard: e.target.value })} placeholder="Python, PostgreSQL" className={input} />
+        </Labeled>
+        <Labeled label={t.softOptional}>
+          <input value={f.soft} onChange={(e) => set({ soft: e.target.value })} placeholder="Mentoring, Code review" className={input} />
+        </Labeled>
+        {error && (
+          <p role="alert" className="flex items-start gap-1.5 rounded-xl bg-error/15 px-3 py-2 text-[13px] text-error-text">
+            <AlertCircle aria-hidden className="mt-0.5 size-3.5 shrink-0 text-error" />
+            {error}
+          </p>
+        )}
+        <div className="flex items-center justify-end gap-1.5 pt-1">
+          <button type="button" onClick={close} className="rounded-full px-3 py-1.5 text-[13px] font-medium text-ink/65 transition hover:bg-ink/5 hover:text-ink disabled:opacity-40 pointer-coarse:py-2.5">
+            {t.cancel}
+          </button>
+          <button
+            type="submit"
+            disabled={!ready}
+            className="flex items-center gap-1.5 rounded-full bg-accent-deep px-3.5 py-1.5 text-[13px] font-medium text-white transition hover:bg-[color-mix(in_oklab,var(--color-accent)_45%,var(--color-accent-deep))] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40 pointer-coarse:py-2.5"
+          >
+            {working && <LoaderCircle aria-hidden className="size-3.5 animate-spin motion-reduce:animate-none" />}
+            {working ? t.adding : s.add}
+          </button>
+        </div>
+      </fieldset>
+    </form>
+  );
+}

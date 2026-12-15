@@ -36,6 +36,7 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { TooltipIconButton } from "@/components/assistant-ui/elements/tooltip-icon-button";
 import { useAttachmentState } from "./attachment-state";
 import { cn } from "@/lib/utils";
+import { tr } from "@/components/assistant-ui/tr";
 
 type AttachmentPreviewProps = {
   src: string;
@@ -120,7 +121,7 @@ const QuoteUI: FC<{ isComposer: boolean }> = ({ isComposer }) => (
       <AttachmentPrimitive.Name />
     </p>
     {isComposer && (
-      <AttachmentPrimitive.Remove render={<TooltipIconButton tooltip="Remove the quote" side="top" className="size-6 shrink-0 rounded-full" />}>
+      <AttachmentPrimitive.Remove render={<TooltipIconButton tooltip={tr("Remove the quote")} side="top" className="size-6 shrink-0 rounded-full" />}>
         <XIcon className="size-3.5" />
       </AttachmentPrimitive.Remove>
     )}
@@ -251,12 +252,12 @@ export const ComposerAddAttachment: FC = () => {
     <ComposerPrimitive.AddAttachment
       render={
         <TooltipIconButton
-          tooltip="Add Attachment"
+          tooltip={tr("Add Attachment")}
           side="bottom"
           variant="ghost"
           size="icon"
           className="aui-composer-add-attachment text-muted-foreground hover:text-foreground hover:bg-muted-foreground/15 dark:border-muted-foreground/15 dark:hover:bg-muted-foreground/30 size-7 rounded-full active:scale-[0.96] motion-reduce:transition-none"
-          aria-label="Add Attachment"
+          aria-label={tr("Add Attachment")}
         />
       }
     >

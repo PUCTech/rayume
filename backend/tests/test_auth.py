@@ -311,7 +311,7 @@ def linkedin_login(client, monkeypatch):
     monkeypatch.setattr(auth.settings, "linkedin_client_id", "test-client")
     monkeypatch.setattr(auth.settings, "linkedin_client_secret", "test-secret")
 
-    def login_with_profile(profile, via=client):
+    def login_with_profile(profile, via=client, params=None):
         def provider_response(request):
             if request.url.path == "/oauth/v2/accessToken":
                 return httpx.Response(200, json={"access_token": "token"})
@@ -323,7 +323,7 @@ def linkedin_login(client, monkeypatch):
         monkeypatch.setattr(auth, "httpx", SimpleNamespace(
             Client=lambda **kw: httpx.Client(transport=transport, **kw), HTTPError=httpx.HTTPError,
         ))
-        start = via.get("/auth/linkedin", follow_redirects=False)
+        start = via.get("/auth/linkedin", params=params, follow_redirects=False)
         assert start.status_code == 302
         state = parse_qs(urlsplit(start.headers["location"]).query)["state"][0]
         return via.get("/auth/linkedin/callback", params={"code": "code", "state": state},
@@ -445,7 +445,7 @@ def test_oauth_link_requires_existing_account_and_creates_session(client, db, mo
 
 @pytest.fixture
 def sent(monkeypatch):
-    # the reset emails the API would send, as (to, link, idempotency key)
+    # the reset emails the API would send, as (to, link, idempotency key, language)
     mails = []
     monkeypatch.setattr(auth, "send_password_reset", lambda *a: mails.append(a))
     return mails
@@ -464,10 +464,11 @@ def test_forgot_password_emails_a_link_only_to_an_account(client, sent):
     assert forgot(client, "zz-nobody@example.com").status_code == 202
     assert sent == []
     assert forgot(client, EMAIL.upper()).status_code == 202
-    to, link, key = sent[0]
+    to, link, key, language = sent[0]
     assert to == EMAIL
     assert link.startswith(f"{auth.settings.frontend_url}/reset-password#token=")
     assert key.startswith("password-reset/")
+    assert language == "en"
 
 
 def test_forgot_password_sends_three_an_hour_per_account(client, sent):
@@ -605,7 +606,7 @@ def test_route_names_are_reserved(client, username):
 
 @pytest.fixture
 def verify_mails(monkeypatch):
-    # the verification emails the API would send, as (to, link, idempotency key)
+    # the verification emails the API would send, as (to, link, idempotency key, language)
     mails = []
     monkeypatch.setattr(auth, "send_email_verification", lambda *a: mails.append(a))
     return mails
@@ -619,10 +620,11 @@ def test_signup_is_unverified_until_the_emailed_link_is_used(client, db, verify_
     res = register(client, email=EMAIL.upper())
     assert res.json()["user"]["email_verified"] is False
     assert res.json()["user"]["email"] == EMAIL  # stored lowercased
-    to, link, key = verify_mails[0]
+    to, link, key, language = verify_mails[0]
     assert to == EMAIL
     assert link.startswith(f"{auth.settings.frontend_url}/verify-email#token=")
     assert key.startswith("email-verify/")
+    assert language == "en"
     assert verify(client, verify_mails[0]).status_code == 204
     assert verify(client, verify_mails[0]).status_code == 204  # a second click changes nothing
     assert len(events(db, "auth.email_verified")) == 1
@@ -665,3 +667,35 @@ def test_a_reset_link_also_verifies_the_email(client, sent, verify_mails):
     forgot(client)
     res = client.post("/auth/password/reset", json={"token": token_of(sent[0]), "password": "new-password-1"})
     assert res.json()["user"]["email_verified"] is True
+
+
+# Languages (docs/backend/endpoints/auth.md: register's language, the OAuth start's language)
+
+def test_a_portuguese_account_gets_its_emails_and_links_in_portuguese(client, sent, verify_mails):
+    assert register(client, language="pt-BR").status_code == 201
+    _, link, _, language = verify_mails[0]
+    assert language == "pt-BR"
+    assert link.startswith(f"{auth.settings.frontend_url}/pt-br/verify-email#token=")
+    assert forgot(client).status_code == 202
+    _, link, _, language = sent[0]
+    assert language == "pt-BR"
+    assert link.startswith(f"{auth.settings.frontend_url}/pt-br/reset-password#token=")
+    assert client.post("/auth/password/reset", json={"token": token_of(sent[0]), "password": "new-password-1"}).status_code == 200
+
+
+def test_oauth_sign_up_takes_the_language_it_started_in_and_a_login_keeps_its_own(db, client, linkedin_login):
+    profile = linkedin_profile("oauth-lang")
+    assert linkedin_login(profile, params={"language": "pt-BR"}).status_code == 302
+    language = lambda: db.scalar(select(User.language).where(User.linkedin_id == "zz-oauth-lang"))  # noqa: E731
+    assert language() == "pt-BR"
+    # signing in again from an English page doesn't change an existing account
+    client.cookies.clear()
+    assert linkedin_login(profile, params={"language": "en"}).status_code == 302
+    assert language() == "pt-BR"
+
+
+def test_oauth_sign_up_without_a_language_is_english_and_a_bad_one_is_refused(db, client, linkedin_login):
+    assert linkedin_login(linkedin_profile("oauth-nolang")).status_code == 302
+    assert db.scalar(select(User.language).where(User.linkedin_id == "zz-oauth-nolang")) == "en"
+    monkey = client.get("/auth/linkedin", params={"language": "fr"}, follow_redirects=False)
+    assert monkey.status_code == 422

@@ -5,7 +5,7 @@
 
 ## What the code does
 
-`/resumes`, the editor, `/jobs`, `/settings/*` and the auth forms (`frontend/app/(auth)/form.tsx`) introduced patterns (app bar, account menu, segmented controls, dialogs, form fields and inline errors, info notices) and a few rule breaks: `shadow-sm` (grey) in `resumes/shared.tsx:39`, a `rounded-md` button in `components/assistant-ui/elements/thread.aui.tsx:486`.
+`/resumes`, the editor, `/jobs`, `/settings/*` and the auth forms (`frontend/app/[lang]/(auth)/form.tsx`) introduced patterns (app bar, account menu, segmented controls, dialogs, form fields and inline errors, info notices) and a few rule breaks: `shadow-sm` (grey) in `resumes/shared.tsx:39`, a `rounded-md` button in `components/assistant-ui/elements/thread.aui.tsx:486`.
 
 ## What the docs say
 

@@ -11,12 +11,12 @@ Everything that isn't calm wears the error colour, whether it is an error or not
 
 | Where | What | Uses now | Under the scheme |
 |---|---|---|---|
-| `frontend/app/(auth)/form.tsx:9` | Auth input, invalid | `aria-invalid:ring-2 ring-error`, `focus:ring-error-text` | Right. Ring is `error`; the focused ring in `error-text` can stay or go to `error` |
-| `frontend/app/(auth)/form.tsx:14` | `FieldError` message (auth forms and `/jobs` dialog) | `text-error-text`, `role="alert"` | Right |
-| `frontend/app/(auth)/form.tsx:16` | `FieldError` icon | `fill-error` circle, white `!` | Right (white on `error` 5.45:1) |
-| `frontend/app/jobs/dialog.tsx:81,86,93,102` | Save dialog field errors | `FieldError` + `input` from form.tsx | Right, inherits the above |
-| `frontend/app/jobs/dialog.tsx:98` | "N left" counter past the limit | `text-error-text` when `left < 0`, `text-ink/50` before | Right, it blocks saving. Before 0 it could be `warning-text` near the limit, or stay `ink/50` |
-| `frontend/app/jobs/jobs.tsx:382,384` | "When did you apply" date field | `ring-error`, `text-error-text` alert | Right, but no icon: add the `FieldError` icon (or use `FieldError`) so colour isn't the only signal beyond the words |
+| `frontend/app/[lang]/(auth)/form.tsx:9` | Auth input, invalid | `aria-invalid:ring-2 ring-error`, `focus:ring-error-text` | Right. Ring is `error`; the focused ring in `error-text` can stay or go to `error` |
+| `frontend/app/[lang]/(auth)/form.tsx:14` | `FieldError` message (auth forms and `/jobs` dialog) | `text-error-text`, `role="alert"` | Right |
+| `frontend/app/[lang]/(auth)/form.tsx:16` | `FieldError` icon | `fill-error` circle, white `!` | Right (white on `error` 5.45:1) |
+| `frontend/app/[lang]/jobs/dialog.tsx:81,86,93,102` | Save dialog field errors | `FieldError` + `input` from form.tsx | Right, inherits the above |
+| `frontend/app/[lang]/jobs/dialog.tsx:98` | "N left" counter past the limit | `text-error-text` when `left < 0`, `text-ink/50` before | Right, it blocks saving. Before 0 it could be `warning-text` near the limit, or stay `ink/50` |
+| `frontend/app/[lang]/jobs/jobs.tsx:382,384` | "When did you apply" date field | `ring-error`, `text-error-text` alert | Right, but no icon: add the `FieldError` icon (or use `FieldError`) so colour isn't the only signal beyond the words |
 | `frontend/components/assistant-ui/elements/thread.aui.tsx:567` | Message error box | `border-destructive bg-destructive/10 text-destructive` (+ `dark:text-red-200`) | Error, but off-pattern: should be `bg-error/15` (`/12` on white), `text-error-text`, no border, plus an icon. Drop the `dark:` raw colours |
 | `frontend/components/assistant-ui/elements/attachment.aui.tsx:167,195` | Attachment failed: tile ring, alert icon | `after:ring-destructive/60`, `text-destructive` icon | Error. Ring and icon should be `error` (base for marks); check the tile has words or `sr-only` text |
 | `frontend/components/assistant-ui/elements/tool-fallback.aui.tsx:969` | Tool approval error text | `text-destructive` | Right (`destructive` maps to `error-text`) |
@@ -26,11 +26,11 @@ Everything that isn't calm wears the error colour, whether it is an error or not
 
 | Where | What | Uses now | Under the scheme |
 |---|---|---|---|
-| `frontend/app/resumes/home.tsx:171` | Menu "Delete" | `text-error-text` | Right. If a confirm step is added, its button is a solid `bg-error` with white text |
-| `frontend/app/jobs/jobs.tsx:265` | Menu remove a job | `text-error-text` | Right, same as home |
-| `frontend/app/resumes/content.tsx:466` | Remove (x) on an entry, arms on first press | `hover:bg-error/25 text-error-text`, armed `bg-error/25` | Destructive, but `/25` is over the cap: use `/15` (`/12` on white). The x is an icon, `aria-label` already worded |
-| `frontend/app/resumes/content.tsx:477` | Worded "Remove ..." / "Press again to remove" | same `/25` tint | Text on `error/25` over `mist/60` is **4.67:1**, legal but over the `/20` cap; on plain mist it would be 4.49 and fail. Drop to `/15` |
-| `frontend/app/resumes/content.tsx:659` | Delete bullet (x) | `hover:bg-error/25 hover:text-error-text` | Same: `/15` (`/12` on the white bullet card) |
+| `frontend/app/[lang]/resumes/home.tsx:171` | Menu "Delete" | `text-error-text` | Right. If a confirm step is added, its button is a solid `bg-error` with white text |
+| `frontend/app/[lang]/jobs/jobs.tsx:265` | Menu remove a job | `text-error-text` | Right, same as home |
+| `frontend/app/[lang]/resumes/content.tsx:466` | Remove (x) on an entry, arms on first press | `hover:bg-error/25 text-error-text`, armed `bg-error/25` | Destructive, but `/25` is over the cap: use `/15` (`/12` on white). The x is an icon, `aria-label` already worded |
+| `frontend/app/[lang]/resumes/content.tsx:477` | Worded "Remove ..." / "Press again to remove" | same `/25` tint | Text on `error/25` over `mist/60` is **4.67:1**, legal but over the `/20` cap; on plain mist it would be 4.49 and fail. Drop to `/15` |
+| `frontend/app/[lang]/resumes/content.tsx:659` | Delete bullet (x) | `hover:bg-error/25 hover:text-error-text` | Same: `/15` (`/12` on the white bullet card) |
 | `frontend/components/assistant-ui/elements/thread-list.aui.tsx:451` | Thread menu "Delete" | `text-destructive hover:bg-destructive/10` | Right |
 | `frontend/components/ui/button.tsx:17-18` | `destructive` variant | `bg-destructive/10 text-destructive` | Fine as a quiet destructive. Not used anywhere today |
 
@@ -38,8 +38,8 @@ Everything that isn't calm wears the error colour, whether it is an error or not
 
 | Where | What | Uses now | Under the scheme |
 |---|---|---|---|
-| `frontend/app/resumes/editor.tsx:589` | "Runs to N pages" badge | `bg-error/20 text-error-text` | **Warning**: a two-page resume is a problem to fix, not a failure. `bg-warning/15 text-warning-text` plus an icon (`TriangleAlert`) |
-| `frontend/app/resumes/editor.tsx:576` | Job keyword chip, missing state | `bg-error/20 text-error-text`, `·` mark, `sr-only` "(missing)" | **Warning** (or neutral): a missing keyword is advice. `bg-warning/12` (the popover is white) with `text-warning-text`; covered chips stay `accent` |
+| `frontend/app/[lang]/resumes/editor.tsx:589` | "Runs to N pages" badge | `bg-error/20 text-error-text` | **Warning**: a two-page resume is a problem to fix, not a failure. `bg-warning/15 text-warning-text` plus an icon (`TriangleAlert`) |
+| `frontend/app/[lang]/resumes/editor.tsx:576` | Job keyword chip, missing state | `bg-error/20 text-error-text`, `·` mark, `sr-only` "(missing)" | **Warning** (or neutral): a missing keyword is advice. `bg-warning/12` (the popover is white) with `text-warning-text`; covered chips stay `accent` |
 | `frontend/components/assistant-ui/elements/thread.aui.tsx:567` | Message stale state | raw `amber-500/40`, `amber-500/10`, `text-amber-800`, `dark:` amber | **Warning**: `bg-warning/15 text-warning-text`, no raw amber |
 | `frontend/components/assistant-ui/elements/thread.aui.tsx:571` | "Resume" button on a stale message | raw `border-amber-500/40 hover:bg-amber-500/15` | Neutral secondary button; it is an action, not a status. Use the house secondary pill |
 
@@ -47,13 +47,13 @@ Everything that isn't calm wears the error colour, whether it is an error or not
 
 | Where | What | Uses now | Under the scheme |
 |---|---|---|---|
-| `frontend/app/resumes/editor.tsx:663` | "This template keeps its own copy" bar | `bg-error/15 text-ink/75` | **Info**: nothing is wrong, it's a limitation. `bg-accent/10` with `text-accent-text` or ink, or `bg-mist` like the "master resume changed" bar under it (line 668) |
-| `frontend/app/resumes/editor.tsx:531,538` | "PDF can't be typeset here" (render failed) | `title` + "PDF preview is off" in `text-ink/40` | Already neutral, no status colour. Fine; optionally a `warning` icon. There is no longer a coloured bar for it |
+| `frontend/app/[lang]/resumes/editor.tsx:663` | "This template keeps its own copy" bar | `bg-error/15 text-ink/75` | **Info**: nothing is wrong, it's a limitation. `bg-accent/10` with `text-accent-text` or ink, or `bg-mist` like the "master resume changed" bar under it (line 668) |
+| `frontend/app/[lang]/resumes/editor.tsx:531,538` | "PDF can't be typeset here" (render failed) | `title` + "PDF preview is off" in `text-ink/40` | Already neutral, no status colour. Fine; optionally a `warning` icon. There is no longer a coloured bar for it |
 | `frontend/components/assistant-ui/elements/thread.aui.tsx:534` | Stop dictation button | `text-destructive` | **Neutral**: stopping a recording isn't destructive. `text-ink` (or `accent-text` for "recording") |
 
 ### Not status (leave alone)
 
-Google logo fills in `frontend/app/(auth)/form.tsx:77-80` (brand), syntax-theme hex in `frontend/app/templates/viewer.tsx:16-20`, banner hex in `frontend/app/banner.tsx:20-22`. The editor's "Saved" tick (`editor.tsx:536`, `text-accent-text`) is a calm state, not a success moment: keep it.
+Google logo fills in `frontend/app/[lang]/(auth)/form.tsx:77-80` (brand), syntax-theme hex in `frontend/app/[lang]/templates/viewer.tsx:16-20`, banner hex in `frontend/app/[lang]/banner.tsx:20-22`. The editor's "Saved" tick (`editor.tsx:536`, `text-accent-text`) is a calm state, not a success moment: keep it.
 
 ## What the docs say
 

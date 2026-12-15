@@ -1,0 +1,310 @@
+import Link from "next/link";
+import { Table, type Section } from "../doc";
+import { legal } from "../info";
+
+// The Brazilian Privacy Policy, written for the LGPD (Lei 13.709/2018), not a translation of ./page.tsx's US one: the
+// same facts (what we collect, who processes it, how long), with the LGPD's controller, legal bases, data subject
+// rights, international transfers and the ANPD. Facts change in both, from info.ts.
+const mail = <a href={`mailto:${legal.email}`}>{legal.email}</a>;
+
+export const title = "Política de Privacidade";
+
+export const intro = (
+  <p>
+    O Rayume transforma sua experiência em currículos, então guarda algumas das informações mais pessoais que você tem: sua carreira. Esta política explica, nos termos da
+    Lei Geral de Proteção de Dados (LGPD, Lei nº 13.709/2018), o que coletamos, por quê, com base em quê, com quem compartilhamos e como você controla seus dados.
+  </p>
+);
+
+export const summary = [
+  "Coletamos seus dados de conta, o conteúdo de carreira que você escreve, as vagas que você salva e os currículos que fazemos a partir deles.",
+  "A API Gemini do Google processa seu texto para escrever e adaptar currículos, e não pode treinar modelos com ele.",
+  "Não vendemos seus dados, não mostramos anúncios e não usamos cookies de rastreamento.",
+  "Seus dados são guardados em servidores fora do Brasil, principalmente nos EUA, por fornecedores obrigados por contrato a protegê-los.",
+  `Os registros de segurança são apagados depois de ${legal.logRetentionDays} dias. O resto fica até você pedir para apagar.`,
+  `Escreva para ${legal.email} para exercer qualquer direito da LGPD: acesso, correção, portabilidade, eliminação e outros.`,
+];
+
+export const sections: Section[] = [
+  {
+    id: "who",
+    title: "Quem somos",
+    body: (
+      <>
+        <p>
+          O Rayume é operado por {legal.controllerPt} (&ldquo;Rayume&rdquo;, &ldquo;nós&rdquo;). Somos o <strong>controlador</strong> dos dados pessoais descritos aqui: decidimos
+          por que e como eles são tratados.
+        </p>
+        <p>
+          O <strong>encarregado</strong> pelo tratamento de dados pessoais (art. 41 da LGPD) é {legal.controllerShortPt}, que você contata pelo email {mail}. É por esse canal que
+          você exerce seus direitos e tira dúvidas sobre esta política.
+        </p>
+        <p>
+          Esta política vale para o site, o app, a API e a extensão de navegador do Rayume (o &ldquo;Serviço&rdquo;). Ela não vale para sites de terceiros que você visita,
+          incluindo os sites de vagas em que você usa a extensão, nem para o GitHub, o Google ou o LinkedIn quando você os usa para entrar.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "collect",
+    title: "Quais dados coletamos",
+    body: (
+      <>
+        <p>Coletamos só o necessário para criar, adaptar e exportar seus currículos, manter sua conta segura e operar o Serviço.</p>
+        <Table
+          head={["Categoria", "O que inclui", "De onde vem"]}
+          rows={[
+            ["Conta", "Nome, email, nome de usuário, senha (guardada só como hash irreversível), idioma preferido", "Você"],
+            [
+              "Login com GitHub, Google ou LinkedIn",
+              "O identificador da sua conta nesse provedor, e o nome, email e foto que ele compartilha com a gente",
+              "O provedor, quando você escolhe entrar por ele",
+            ],
+            [
+              "Perfil",
+              "Profissão, resumo, telefone, cidade, links (por exemplo LinkedIn ou portfólio) e foto, todos opcionais",
+              "Você",
+            ],
+            [
+              "Conteúdo de carreira",
+              "O que você escreve sobre sua experiência, formação, projetos e habilidades; a versão estruturada que nossa IA produz a partir disso; seus currículos e cada versão salva; os PDFs e prévias que compilamos",
+              "Você, e o nosso tratamento do que você fornece",
+            ],
+            [
+              "Vagas",
+              "Cargo, empresa, link e descrição das vagas que você salva, e as palavras-chave que extraímos delas",
+              "Você, ou a extensão de navegador quando você escolhe capturar uma página",
+            ],
+            [
+              "Registros de segurança e de uso",
+              "Eventos de login e de conta, o endereço IP de origem, o navegador, o sistema operacional e o país de cada dispositivo conectado (que você vê em Conta e dados), um registro de cada pedido à IA (modelo, tamanho, horário, sucesso) e erros",
+              "Coletados automaticamente quando você usa o Serviço",
+            ],
+            ["Cookies", "Um token de sessão, uma verificação de login de curta duração e o seu idioma, todos descritos na Política de Cookies", "Definidos pelo Serviço"],
+          ]}
+        />
+        <h3>O que não coletamos</h3>
+        <ul>
+          <li>Não usamos cookies de publicidade, de análise ou de rastreamento, e não montamos perfis de publicidade.</li>
+          <li>Não pedimos dados de pagamento. O Rayume é gratuito durante o beta.</li>
+          <li>
+            Não pedimos <strong>dados pessoais sensíveis</strong> (art. 5º, II da LGPD), como origem racial ou étnica, religião, opinião política, filiação sindical, saúde, vida
+            sexual, dados genéticos ou biométricos. Currículos quase nunca precisam deles, então pedimos que você não os inclua. Também recomendamos não colocar foto, data de
+            nascimento, estado civil nem CPF no currículo. Se você incluir algum dado sensível mesmo assim, ele é tratado só para produzir o currículo que você pediu.
+          </li>
+          <li>Nossos registros de segurança nunca contêm suas senhas, tokens ou o conteúdo dos seus currículos e vagas.</li>
+        </ul>
+      </>
+    ),
+  },
+  {
+    id: "use",
+    title: "Para que usamos, e com base em quê",
+    body: (
+      <>
+        <p>Todo tratamento precisa de uma base legal (art. 7º da LGPD). Estas são as finalidades e as bases de cada uma:</p>
+        <Table
+          head={["Finalidade", "Dados usados", "Base legal"]}
+          rows={[
+            ["Criar e manter sua conta, incluindo o login com GitHub, Google ou LinkedIn", "Conta, login, cookies", "Execução de contrato (art. 7º, V)"],
+            [
+              "Escrever, estruturar e adaptar o conteúdo do seu currículo com IA, compilar em LaTeX e guardar o histórico de versões",
+              "Perfil, conteúdo de carreira, vagas",
+              "Execução de contrato (art. 7º, V)",
+            ],
+            ["Mostrar seu perfil público, se você preenchê-lo", "Nome de usuário, nome, profissão, resumo, foto, links", "Execução de contrato (art. 7º, V)"],
+            [
+              "Manter o Serviço e sua conta seguros: detectar sessões roubadas, abuso e tentativas de login falhas",
+              "Registros de segurança e de uso, cookies",
+              "Legítimo interesse (art. 7º, IX)",
+            ],
+            ["Corrigir bugs e controlar custo e qualidade da IA", "Registros de segurança e de uso (nunca o seu conteúdo)", "Legítimo interesse (art. 7º, IX)"],
+            ["Responder quando você fala com a gente", "Sua mensagem e seus contatos", "Execução de contrato e legítimo interesse"],
+            ["Cumprir a lei e responder a pedidos legais válidos", "O que o pedido exigir legalmente", "Cumprimento de obrigação legal (art. 7º, II)"],
+          ]}
+        />
+        <p>
+          Usamos o mínimo de dados que cada finalidade precisa. Não usamos seu conteúdo de carreira para fazer marketing, não vendemos e não usamos para treinar modelos de IA.
+          Quando o legítimo interesse é a base, ele nunca se sobrepõe aos seus direitos, e você pode se opor ao tratamento escrevendo para {mail}.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "ai",
+    title: "Como a IA é usada",
+    body: (
+      <>
+        <p>
+          O Rayume usa os modelos Gemini do Google, pela API Gemini, para reescrever sua experiência, separar habilidades técnicas e comportamentais, comparar sua experiência
+          com uma vaga e encaixar seu conteúdo num modelo. Quando você pede uma dessas coisas, mandamos ao Google o texto necessário para aquele pedido (por exemplo um item da
+          sua experiência, ou seus itens mais a descrição de uma vaga). O Google devolve um resultado estruturado, que validamos e guardamos na sua conta.
+        </p>
+        <ul>
+          <li>
+            O Google atua como nosso <strong>operador</strong> nesses pedidos. Usamos a API Gemini em termos nos quais o Google não usa o conteúdo dos nossos pedidos para treinar
+            ou melhorar os modelos dele.
+          </li>
+          <li>
+            Nada do que a IA do Rayume faz é uma decisão automatizada que afete seus interesses (art. 20 da LGPD): ela escreve rascunhos que você revisa, edita ou descarta. Você
+            sempre pode mudar ou apagar o que ela escreveu, e pode nos perguntar como qualquer resultado foi produzido.
+          </li>
+          <li>A IA pode errar. Confira cada linha antes de mandar um currículo para um empregador.</li>
+        </ul>
+      </>
+    ),
+  },
+  {
+    id: "share",
+    title: "Com quem compartilhamos",
+    body: (
+      <>
+        <p>Não vendemos seus dados pessoais. Compartilhamos só:</p>
+        <ul>
+          <li>
+            <strong>Com operadores</strong> que executam partes do Serviço por nós e só podem usar seus dados para isso: provedores de hospedagem e de banco de dados,
+            armazenamento de arquivos para seus PDFs e fotos, envio de emails e o Google, para a API Gemini. Eles são obrigados por contrato a proteger os dados.
+          </li>
+          <li>
+            <strong>Com GitHub, Google ou LinkedIn</strong>, só no necessário para te conectar, quando você escolhe entrar por eles.
+          </li>
+          <li>
+            <strong>Publicamente</strong>, no seu perfil público, que mostra seu nome de usuário, nome, profissão, resumo, foto e links. Seu email, telefone, cidade e currículos
+            nunca aparecem lá. Deixe esses campos vazios se você não quiser que fiquem públicos.
+          </li>
+          <li>
+            <strong>Quando a lei exigir</strong>, em resposta a uma ordem válida de um juiz ou de uma autoridade, ou para proteger direitos, propriedade ou segurança dos nossos
+            usuários, do público ou nossos.
+          </li>
+          <li>
+            <strong>Se o projeto mudar de mãos</strong>, por exemplo se virar uma empresa, com o novo operador, que precisa cumprir esta política ou pedir seu consentimento para
+            mudanças.
+          </li>
+        </ul>
+        <p>Os currículos e PDFs que você baixa e manda para empregadores são compartilhados por você, sob as políticas de privacidade desses empregadores.</p>
+      </>
+    ),
+  },
+  {
+    id: "transfers",
+    title: "Transferência internacional",
+    body: (
+      <>
+        <p>
+          Nossos operadores guardam e processam seus dados fora do Brasil, principalmente nos Estados Unidos (banco de dados, hospedagem, armazenamento de arquivos, envio de
+          emails e a API Gemini do Google). Essa transferência é necessária para executar o serviço que você pediu (art. 33, IX da LGPD) e acontece com operadores obrigados por
+          contrato a proteger os dados como esta política descreve.
+        </p>
+        <p>Se você quiser saber quais são os fornecedores e onde cada um guarda os dados, escreva para {mail}.</p>
+      </>
+    ),
+  },
+  {
+    id: "retention",
+    title: "Por quanto tempo guardamos",
+    body: (
+      <>
+        <Table
+          head={["Dados", "Por quanto tempo"]}
+          rows={[
+            ["Conta, perfil, conteúdo de carreira, currículos e vagas", "Enquanto sua conta estiver ativa, e até você pedir para apagar"],
+            ["PDFs e prévias compilados", "Enquanto existir a versão do currículo a que pertencem"],
+            [
+              "Sessões de login",
+              `Até ${legal.sessionDays} dias depois do login; sessões encerradas ficam até esse prazo para detectarmos tokens roubados, e depois são apagadas`,
+            ],
+            ["Registros de segurança e de uso", `${legal.logRetentionDays} dias, depois são apagados automaticamente`],
+            ["Mensagens que você manda", "O tempo necessário para responder e manter o registro do pedido"],
+          ]}
+        />
+        <p>
+          <strong>Desativar e eliminar.</strong> Quando você exclui a conta no app, ela é desativada na hora: você sai de todos os lugares e ninguém consegue vê-la, incluindo o
+          perfil público, mas os dados ficam para o caso de você mudar de ideia. Para eliminá-los de vez, escreva para {mail}. Vamos apagar dos nossos sistemas, exceto o que a
+          lei nos obriga a guardar, e eles também saem dos backups dos fornecedores conforme esses backups são renovados.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "security",
+    title: "Segurança",
+    body: (
+      <>
+        <ul>
+          <li>As senhas passam por um algoritmo moderno de hash de senhas; nunca guardamos nem vemos a senha em texto.</li>
+          <li>Os tokens de sessão são guardados só como hash, mudam a cada uso, e um token roubado reutilizado encerra a sessão inteira.</li>
+          <li>Todo o tráfego é criptografado em trânsito (HTTPS). Seus PDFs ficam num armazenamento privado e são entregues por links de curta duração.</li>
+          <li>Cada pedido só lê os dados do usuário conectado, e o acesso aos sistemas de produção é restrito ao time.</li>
+        </ul>
+        <p>
+          Nenhum sistema é perfeitamente seguro. Se um incidente de segurança puder causar risco ou dano relevante a você, vamos avisar você e a Autoridade Nacional de
+          Proteção de Dados (ANPD), como exige o art. 48 da LGPD.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "rights",
+    title: "Seus direitos",
+    body: (
+      <>
+        <p>Pelo art. 18 da LGPD, você pode pedir a qualquer momento:</p>
+        <ul>
+          <li>a confirmação de que tratamos seus dados, e o acesso a eles;</li>
+          <li>a correção de dados incompletos, inexatos ou desatualizados;</li>
+          <li>a anonimização, o bloqueio ou a eliminação de dados desnecessários, excessivos ou tratados em desacordo com a lei;</li>
+          <li>a portabilidade dos seus dados (no app, em Conta e dados, você baixa tudo num arquivo JSON);</li>
+          <li>a eliminação dos seus dados;</li>
+          <li>a informação sobre com quem compartilhamos seus dados;</li>
+          <li>a informação sobre a possibilidade de não consentir, e a revogação do consentimento, quando ele for a base do tratamento;</li>
+          <li>a oposição a um tratamento feito com base em legítimo interesse, se ele descumprir a lei.</li>
+        </ul>
+        <p>
+          Você mesmo edita ou apaga a maior parte dos seus dados no app. Para o resto, escreva para {mail}. Podemos pedir que você confirme sua identidade, normalmente
+          respondendo do email da sua conta. Respondemos em até 15 dias, sem custo, e exercer seus direitos não muda em nada a forma como tratamos sua conta.
+        </p>
+        <p>
+          Se a nossa resposta não resolver, você pode apresentar uma reclamação à{" "}
+          <a href="https://www.gov.br/anpd" rel="noopener noreferrer">
+            ANPD
+          </a>{" "}
+          ou aos órgãos de defesa do consumidor.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "children",
+    title: "Crianças e adolescentes",
+    body: (
+      <p>
+        O Rayume é para pessoas a partir de {legal.minimumAge} anos e não é voltado a crianças. Dados de adolescentes são tratados sempre no melhor interesse deles (art. 14 da
+        LGPD). Se você tem menos de 18 anos, pode precisar da autorização de um responsável. Se descobrirmos que guardamos dados de alguém com menos de {legal.minimumAge} anos,
+        apagamos. Pais ou responsáveis podem falar com a gente em {mail}.
+      </p>
+    ),
+  },
+  {
+    id: "changes",
+    title: "Mudanças nesta política",
+    body: (
+      <p>
+        Vamos atualizar esta política quando o Serviço ou a lei mudarem, e trocar a data no topo. Se uma mudança afetar de forma relevante o uso de dados que já guardamos, vamos
+        avisar no app ou por email antes de ela valer, e pedir seu consentimento quando a lei exigir.
+      </p>
+    ),
+  },
+  {
+    id: "contact",
+    title: "Contato",
+    body: (
+      <>
+        <p>Para qualquer dúvida ou pedido sobre privacidade, escreva para o encarregado em {mail}.</p>
+        <p>
+          Veja também nossos <Link href="/pt-br/legal/terms">Termos de Uso</Link> e nossa <Link href="/pt-br/legal/cookies">Política de Cookies</Link>.
+        </p>
+      </>
+    ),
+  },
+];

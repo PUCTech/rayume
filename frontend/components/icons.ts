@@ -53,6 +53,7 @@ export {
   Sparkle,
   SquaresFour,
   Stack,
+  Translate,
   Trash,
   User,
   UserGear,

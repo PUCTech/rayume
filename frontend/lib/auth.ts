@@ -1,5 +1,7 @@
 // The browser's side of docs/backend/endpoints/auth.md. The access token lives in this module only (never
 // in storage); the refresh token is an HttpOnly cookie on /auth that the browser sends by itself.
+import { LOCALE_COOKIE, isLang, isPublic, localize, readCookie, setLocaleCookie, unprefix, type Lang } from "./i18n";
+
 const api = process.env.NEXT_PUBLIC_API_URL;
 
 export type Provider = "github" | "google" | "linkedin";
@@ -71,9 +73,34 @@ function keep(s: Session) {
   return s.user;
 }
 
-export const login = (email: string, password: string) => post<Session>("/auth/login", { email, password }).then(keep);
+// Signed in, the account's language wins (docs/PROJECT.md, Languages): the locale cookie follows it, and a page in
+// the other language moves to the account's. A new account already has the language of the page it was made on:
+// sign-up and the providers' sign-in send it (register's `language`, signInUrl's), so a stale cookie or a browser in
+// another language never changes an account.
+async function settle(user: User) {
+  if (typeof document === "undefined") return user;
+  const page = document.documentElement.lang;
+  if (!isLang(page)) return user;
+  if (readCookie(LOCALE_COOKIE) !== user.language) setLocaleCookie(user.language);
+  // only once the cookie took (a browser that refuses it would reload forever), and not on the sign-in pages,
+  // which go on to the app by themselves, and the app reads the cookie
+  const auth = /^\/(?:login|signup|forgot-password|reset-password|verify-email)\b/.test(unprefix(window.location.pathname));
+  if (user.language !== page && !auth && readCookie(LOCALE_COOKIE) === user.language) showIn(user.language);
+  return user;
+}
 
-export const register = (body: { email: string; password: string; username: string; name: string }) => post<Session>("/auth/register", body).then(keep);
+// the page the browser is on, in a language: a public page has its own address, the app reads the cookie
+export function showIn(lang: Lang) {
+  const { pathname, search, hash } = window.location;
+  const en = unprefix(pathname);
+  if (isPublic(en)) window.location.assign(localize(lang, en) + search + hash);
+  else window.location.reload();
+}
+
+export const login = (email: string, password: string) => post<Session>("/auth/login", { email, password }).then(keep).then(settle);
+
+export const register = (body: { email: string; password: string; username: string; name: string; language: Lang }) =>
+  post<Session>("/auth/register", body).then(keep).then(settle);
 
 // 202 whether or not the email has an account; the link lands on /reset-password#token=...
 export const forgotPassword = (email: string) => post<void>("/auth/password/forgot", { email });
@@ -83,14 +110,14 @@ export const verifyEmail = (token: string) => post<void>("/auth/email/verify", {
 export const resendVerification = () => authed<void>("POST", "/auth/email/resend");
 
 // signs every other session out and this one in
-export const resetPassword = (token: string, password: string) => post<Session>("/auth/password/reset", { token, password }).then(keep);
+export const resetPassword = (token: string, password: string) => post<Session>("/auth/password/reset", { token, password }).then(keep).then(settle);
 
 // One refresh at a time. A second refresh sent with the same cookie looks like a stolen token and signs the
 // user out on every device, so tabs share one promise and the Web Lock queues other tabs behind it; the
 // queued tab then sends the cookie the first one rotated to. null: signed out (401).
 export function refresh(): Promise<User | null> {
   const once = () =>
-    post<Session>("/auth/refresh").then(keep, (e) => {
+    post<Session>("/auth/refresh").then((s) => settle(keep(s)), (e) => {
       if (!(e instanceof ApiError && e.status === 401)) throw e;
       token = null;
       return null;
@@ -157,8 +184,10 @@ export async function logout() {
 // redirect_to comes back from the URL, so only a path on this site, never //host or /\host
 export const safePath = (p: string | string[] | undefined) => (typeof p === "string" && /^\/(?![/\\])/.test(p) ? p : "/resumes");
 
-// a plain link: the API redirects to the provider and back, then sets the refresh cookie
-export const signInUrl = (provider: Provider, redirectTo: string) => `${api}/auth/${provider}?redirect_to=${encodeURIComponent(redirectTo)}`;
+// a plain link: the API redirects to the provider and back, then sets the refresh cookie. language is the page's,
+// which an account this sign-in creates takes
+export const signInUrl = (provider: Provider, redirectTo: string, language: Lang = "en") =>
+  `${api}/auth/${provider}?${new URLSearchParams({ redirect_to: redirectTo, language })}`;
 
 // Connects a provider to the signed-in account. The API answers with the provider's URL instead of a
 // redirect, so the bearer token can go with the request; the browser then goes there.

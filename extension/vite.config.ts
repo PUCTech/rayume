@@ -29,7 +29,7 @@ export default defineConfig(({ mode }) => {
         output: { entryFileNames: (chunk) => (chunk.name === "background" ? "background.js" : "assets/[name]-[hash].js") },
       },
     },
-    // the manta mark comes from frontend/app/logo.tsx; dedupe keeps that file on this package's React
+    // the manta mark comes from frontend/app/[lang]/logo.tsx; dedupe keeps that file on this package's React
     resolve: { dedupe: ["react", "react-dom"] },
     server: { fs: { allow: [".."] } },
   };
