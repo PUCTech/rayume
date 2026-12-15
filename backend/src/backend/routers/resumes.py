@@ -134,7 +134,7 @@ def list_resumes(user: CurrentUser, db: DbSession, job_posting_id: str | None = 
 def create_resume(body: ResumeCreate, user: CurrentUser, db: DbSession):
     """Version 1, written by Gemini from the current Master Resume (synchronous). With `job_posting_id` it's tailored to
     that posting. `experience_ids` limits the entries the AI may pick from. On 429 or 502 nothing is saved."""
-    lock_user(user, db)
+    lock_user(user, db, nowait=True)
     template = find_template(db, body.template)
     job = None
     if body.job_posting_id is not None:
@@ -250,7 +250,7 @@ def restore_version(public_id: str, n: VersionNumber, user: CurrentUser, db: DbS
 def regenerate_resume(public_id: str, user: CurrentUser, db: DbSession, body: ResumeRegenerate | None = None):
     """A new AI version from the current Master Resume and the linked job posting (if it still exists), with the
     current template. The body is optional: `experience_ids` works as on create. On 429 or 502 nothing is saved."""
-    lock_user(user, db)
+    lock_user(user, db, nowait=True)
     current = find_resume(db, user, public_id, None)
     experiences = pick_experiences(db, user, body.experience_ids if body else None)
     check_ai_quota(user, db)
@@ -264,7 +264,7 @@ def change_resume(public_id: str, body: ResumeChange, user: CurrentUser, db: DbS
     """A change asked for in words ("make the summary shorter"): one AI call on the current version, under the same
     rules as tailoring (facts copied from the database, no new links or contacts), saved as a new version. `reply` is
     the model's one line for the chat. The message is never logged. On 429 or 502 nothing is saved."""
-    lock_user(user, db)
+    lock_user(user, db, nowait=True)
     current = find_resume(db, user, public_id, None)
     experiences = pick_experiences(db, user, None)
     check_ai_quota(user, db)

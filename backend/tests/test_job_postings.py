@@ -9,7 +9,7 @@ from sqlalchemy import delete, func, select
 from backend import ai, job_keywords
 from backend.config import settings
 from backend.models import JobPosting, Log
-from backend.routers import job_postings
+from backend.routers import experiences, job_postings
 from test_renders import auth, client, db, make_resume, make_user, world
 
 
@@ -82,7 +82,7 @@ def test_failed_extraction(client, db, generate, output):
 
 def test_quota_counts_failures_and_is_per_user(client, db, generate, monkeypatch):
     monkeypatch.setattr(settings, "rate_limits_enabled", True)
-    monkeypatch.setattr(job_postings, "AI_CALLS_PER_MINUTE", 1)
+    monkeypatch.setattr(experiences, "AI_CALLS_PER_MINUTE", 1)
     headers = auth(make_user(db))
     generate.return_value.text = "null"
     assert client.post(PATH, json=BODY, headers=headers).status_code == 502
@@ -176,7 +176,7 @@ def test_patch_skips_ai_for_unchanged_description(client, owned_job, generate, m
     owner, job = owned_job
     path = f"{PATH}/{job.public_id}"
     monkeypatch.setattr(settings, "rate_limits_enabled", True)
-    monkeypatch.setattr(job_postings, "AI_CALLS_PER_MINUTE", 0)
+    monkeypatch.setattr(experiences, "AI_CALLS_PER_MINUTE", 0)
     original = client.get(path, headers=auth(owner)).json()
     response = client.patch(path, json=changes, headers=auth(owner))
     assert response.status_code == 200
@@ -206,7 +206,7 @@ def test_patch_ai_failure_and_quota_preserve_job(client, owned_job, generate, mo
     headers = auth(owner)
     original = client.get(path, headers=headers).json()
     monkeypatch.setattr(settings, "rate_limits_enabled", True)
-    monkeypatch.setattr(job_postings, "AI_CALLS_PER_MINUTE", 1)
+    monkeypatch.setattr(experiences, "AI_CALLS_PER_MINUTE", 1)
     generate.return_value.text = "invalid"
     changes = {"title": "New", "company": "Other", "description": "Changed", "url": None}
     for status in (502, 429):
@@ -286,8 +286,9 @@ def test_quota_uses_extraction_time_after_a_wait(client, db, owned_job, generate
     clock = MagicMock()
     clock.now.side_effect = [start - timedelta(milliseconds=1), start, start + timedelta(seconds=1)]
     monkeypatch.setattr(job_postings, "datetime", clock)
+    monkeypatch.setattr(experiences, "datetime", clock)  # check_ai_quota's window
     monkeypatch.setattr(settings, "rate_limits_enabled", True)
-    monkeypatch.setattr(job_postings, "AI_CALLS_PER_MINUTE", 1)
+    monkeypatch.setattr(experiences, "AI_CALLS_PER_MINUTE", 1)
     generate.return_value.text = '["Python", "ops@example.com"]' if success else "null"
 
     response = client.request(method, path, json=body, headers=headers)

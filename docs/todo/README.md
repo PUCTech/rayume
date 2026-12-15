@@ -61,7 +61,6 @@ Only when the code might be what's wrong: A) change the doc ... B) change the co
 | [`missing-endpoint-tailoring-proposals.md`](missing-endpoint-tailoring-proposals.md) | `missing-endpoint` | Building `POST /resumes` with `job_posting_id` |
 | Decide how an empty `experience_ids` list behaves on [resume creation](../backend/endpoints/resumes.md) | `missing-doc` | Building `POST /resumes` |
 | [`missing-doc-design-new-pages.md`](missing-doc-design-new-pages.md) | `missing-doc` | Nothing; new pages copy from existing ones meanwhile |
-| [`security-ai-lock-pool-exhaustion.md`](security-ai-lock-pool-exhaustion.md) | `security` | Nothing; but one account can make every route answer 500 |
 | [`security-login-limit-race.md`](security-login-limit-race.md) | `security` | Nothing |
 | [`security-live-preview-per-user.md`](security-live-preview-per-user.md) | `security` | Nothing; matters once many people edit at once |
 | [`security-contact-stripping-gaps.md`](security-contact-stripping-gaps.md) | `security` | Nothing |

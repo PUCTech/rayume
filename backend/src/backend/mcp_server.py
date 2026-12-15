@@ -325,7 +325,8 @@ async def create_resume(title: str, job_id: str | None = None, template: str = "
     body = ResumeCreate(title=title, template=template, job_posting_id=job_id)
 
     def work(u: User, db: Session):
-        experiences.lock_user(u, db)  # waits for a first call still in flight, then sees what it saved
+        # a retry while the first call is in flight gets 429; once it's done, the retry sees what it saved
+        experiences.lock_user(u, db, nowait=True)
         job = select(JobPosting.id).where(JobPosting.public_id == job_id, JobPosting.user_id == u.id).scalar_subquery()
         existing = db.scalar(select(Resume.public_id).where(
             Resume.user_id == u.id, Resume.version == 1, Resume.title == body.title,

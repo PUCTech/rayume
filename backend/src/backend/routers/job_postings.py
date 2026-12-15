@@ -4,7 +4,7 @@ from time import monotonic
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Response
 from google.genai.errors import APIError
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session, defer, joinedload
 
 from ..config import settings
@@ -15,6 +15,7 @@ from ..logos import LOGO_NAME, copy_logo, drop_logo
 from ..storage import get_storage
 from ..models import JobPosting, Log, LogLevel, Resume, User
 from ..schemas import JobPostingCreate, JobPostingListItem, JobPostingOut, JobPostingUpdate
+from .experiences import check_ai_quota, lock_user
 
 router = APIRouter(prefix="/job-postings", tags=["Job postings"])
 # the stored logos sit outside /job-postings: public, with random names
@@ -22,7 +23,6 @@ logos = APIRouter(tags=["Job postings"])
 
 # the sent resume is shown by public id and version only; its content stays in the database
 SENT = joinedload(JobPosting.sent_resume).load_only(Resume.public_id, Resume.version)
-AI_CALLS_PER_MINUTE = 10
 
 
 @router.post("", summary="Create job posting", status_code=201, response_model=JobPostingOut, responses={
@@ -31,15 +31,8 @@ AI_CALLS_PER_MINUTE = 10
 })
 def create_job_posting(body: JobPostingCreate, user: CurrentUser, db: Session = Depends(get_db)):
     """Save a job and extract its keywords with Gemini (synchronous). On 502 nothing is saved."""
-    if settings.rate_limits_enabled:
-        # Serialize this user's quota check and call across API instances.
-        db.scalar(select(User.id).where(User.id == user.id).with_for_update())
-        since = datetime.now(timezone.utc) - timedelta(minutes=1)
-        count = db.scalar(select(func.count()).select_from(Log).where(
-            Log.user_id == user.id, Log.event == "ai.call", Log.created_at > since,
-        ))
-        if count >= AI_CALLS_PER_MINUTE:
-            raise HTTPException(429, "rate_limited", headers={"Retry-After": "60"})
+    lock_user(user, db, nowait=True)
+    check_ai_quota(user, db)
 
     call_started_at = datetime.now(timezone.utc)
     started = monotonic()
@@ -100,19 +93,12 @@ def update_job_posting(public_id: str, body: JobPostingUpdate, user: CurrentUser
     `applied_on` (a day) marks the job applied, `sent_resume` (`{"public_id"}`, optional `version`) records the resume sent with it,
     and `"applied_on": null` moves it back to saved.
     """
-    # Read the current description after concurrent edits finish. POST uses this same lock for AI quota.
-    db.scalar(select(User.id).where(User.id == user.id).with_for_update())
+    # Read the current description after concurrent edits finish. A new description means an AI call: no waiting.
+    lock_user(user, db, nowait="description" in body)
     job = get_job_posting(public_id, user, db)
     application = application_changes(body, job, user, db)  # checked first, so a 404 or 422 spends no AI call
     if "description" in body and body["description"] != job.description:
-        if settings.rate_limits_enabled:
-            since = datetime.now(timezone.utc) - timedelta(minutes=1)
-            calls = db.scalar(select(func.count()).select_from(Log).where(
-                Log.user_id == user.id, Log.event == "ai.call", Log.created_at > since,
-            ))
-            if calls >= AI_CALLS_PER_MINUTE:
-                raise HTTPException(429, "rate_limited", headers={"Retry-After": "60"})
-
+        check_ai_quota(user, db)
         started = monotonic()
         audit = Log(user_id=user.id, entity_type="job_posting", entity_id=job.id, event="ai.call",
                     created_at=datetime.now(timezone.utc), level=LogLevel.info,
