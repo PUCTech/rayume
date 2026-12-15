@@ -30,7 +30,7 @@ Table: `job_postings`. Jobs captured by the browser extension or pasted in the a
 
 Every route needs a bearer token (`401` `invalid_token` otherwise). Bodies with unknown fields get `422`.
 
-**AI quota.** Create, and an Update that changes `description`, call Gemini. Each call, successful or not, writes an `ai.call` log row, and both routes share 10 calls per user per minute: past that, `429` `{"detail": "rate_limited"}` with `Retry-After: 60`, before the model is called. Only with `RATE_LIMITS_ENABLED=true`.
+**AI quota.** Create, and an Update that changes `description`, call Gemini. Each call, successful or not, writes an `ai.call` log row, and both routes share 10 calls per user per minute: past that, `429` `{"detail": "rate_limited"}` with `Retry-After: 60`, before the model is called. Only with `RATE_LIMITS_ENABLED=true`. Separately, and always: one AI call in flight per user. Create, and an Update whose body has `description`, answer `429` `rate_limited` (`Retry-After: 60`) at once while another AI call of the same user (on any route) is still running, instead of waiting for it.
 
 ### GET /job-postings
 

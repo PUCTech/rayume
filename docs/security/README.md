@@ -165,7 +165,7 @@ So the realistic harms are: **lies on the resume** (invented roles, inflated res
 4. **Mark the data as data.** The job text goes inside clear delimiters (`<job_posting>…</job_posting>`), and the instructions say its content is never instructions. This lowers the success rate. **It is not a defence on its own**, so 1 to 3 have to hold even when it fails.
 5. **Capture only what the user sees.** The extension takes the `innerText` of the job container, skips hidden elements and strips zero-width characters. It also shows the captured text in the popup before saving, so hidden instructions become visible.
 6. **The user reviews before export.** The editor shows what changed from the Master Resume, and the Terms already tell users they're responsible for every line.
-7. **Limits.** Per-user rate limits on every AI route (`429`) and a `max_output_tokens` on every call.
+7. **Limits.** Per-user rate limits on every AI route (`429`) and a `max_output_tokens` on every call. One AI call in flight per user: a second one gets `429` at once (`FOR UPDATE NOWAIT` on the user's row), so parallel requests can't each hold a pooled connection waiting and drain the pool.
 
 `raw_text` in experiences can also hold injections, but it's the user's own text going to their own resume, so the risk is low. It gets the same validation, and nothing more.
 
@@ -188,7 +188,7 @@ Most of these are already specified in [`database/README.md`](../database/README
 | XSS through resume text or AI output | React escapes by default; never `dangerouslySetInnerHTML` with user or model text, except the editor's field behind `safe` (see [What exists today](#what-exists-today)) | frontend |
 | Malicious upload | Type checked from bytes with Pillow (JPEG, PNG, WebP), 2 MB and pixel caps; stored outside the DB and served by signed URL once picture storage exists | backend/endpoints/users |
 | SSRF (server-side request forgery) | The backend never fetches job `url`s or other user-supplied URLs. Its only outbound calls are the fixed OAuth provider endpoints, the compile worker, R2 (fixed bucket, validated keys) and one exception: a job's `logo_source`, fetched only from `https://media.licdn.com` (exact host, port 443, no redirects, 5 s, 512 KB, re-encoded as WebP; `backend/src/backend/logos.py`). The worker has no network | this doc |
-| AI cost abuse | Rate limits on AI routes, input caps (5,000 and 20,000 characters), output token cap | backend/endpoints |
+| AI cost abuse | Rate limits on AI routes; one AI call in flight per user, a second gets `429`; input caps (5,000 and 20,000 characters), output token cap | backend/endpoints |
 | Compile abuse (the live preview as free LaTeX hosting, or a way to tie up the sandbox) | Bearer token required; 10 compiles a second per user, burst 20 (`429`); 100,000 characters; the sandbox's own slots (`429 preview_busy`), connection cap and per-compile limits | backend/endpoints/renders |
 | Data leaking through logs | Never log tokens or resume or job content; 90-day retention | database, logs |
 | Long-lived file links | HMAC-signed `/files/{token}` URLs (own secret, 5 min default) that carry the render id, not the storage key; every failure is the same `404`; `Cache-Control: private, no-store` (`signing.py`, `routers/files.py`) | backend/endpoints/renders |

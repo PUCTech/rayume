@@ -4,7 +4,9 @@ from time import monotonic
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Response
 from google.genai.errors import APIError
+from psycopg.errors import LockNotAvailable
 from sqlalchemy import func, select
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from .. import experience_import, experience_refine
@@ -28,9 +30,19 @@ def mine(user: User):
     return (Experience.user_id == user.id, Experience.deleted_at.is_(None))
 
 
-def lock_user(user: User, db: Session) -> None:
-    """Serialize this user's writes across API instances: AI quota, new positions and reorders."""
-    db.scalar(select(User.id).where(User.id == user.id).with_for_update())
+def lock_user(user: User, db: Session, nowait: bool = False) -> None:
+    """Serialize this user's writes across API instances: AI quota, new positions and reorders.
+
+    AI routes pass nowait: they hold the lock through the Gemini call, so a second one waiting would sit on a pooled
+    connection for up to a minute (a dozen of those drain the pool for everyone). Instead it answers 429 at once:
+    one AI call in flight per user."""
+    try:
+        db.scalar(select(User.id).where(User.id == user.id).with_for_update(nowait=nowait))
+    except OperationalError as e:
+        if not isinstance(e.orig, LockNotAvailable):
+            raise
+        db.rollback()
+        raise HTTPException(429, "rate_limited", headers={"Retry-After": "60"}) from None
 
 
 def check_ai_quota(user: User, db: Session) -> None:
@@ -100,7 +112,7 @@ def import_experiences(body: ExperienceImport, user: CurrentUser, db: Session = 
     """One AI call turns the CV's text into entries, saved after the existing ones, and fills the profile fields
     (`profession`, `summary`, `phone`, `address`, `links`) that are still empty. Synchronous; on 429 or 502 nothing is
     saved. Phones and links are kept only when the CV has them."""
-    lock_user(user, db)
+    lock_user(user, db, nowait=True)
     check_ai_quota(user, db)
     audit = Log(user_id=user.id, level=LogLevel.info, event="ai.call", entity_type="experience",
                 created_at=datetime.now(timezone.utc), data={"model": settings.gemini_model, "tokens": None})
@@ -146,7 +158,7 @@ def list_experiences(user: CurrentUser, type: ExperienceType | None = None, db: 
 def create_experience(body: ExperienceCreate, user: CurrentUser, db: Session = Depends(get_db)):
     """Save an entry at the end of the list. With `data` (the fields filled in) it's saved as is: no AI, no quota.
     With only `raw_text`, Gemini structures it first (synchronous); on 429 or 502 nothing is saved."""
-    lock_user(user, db)
+    lock_user(user, db, nowait=body.data is None)
     audit = None
     if body.data is not None:
         data = body.data.model_dump(mode="json")
@@ -198,7 +210,7 @@ def update_experience(public_id: str, body: ExperienceUpdate, user: CurrentUser,
 def refine_experience(public_id: str, user: CurrentUser, db: Session = Depends(get_db)):
     """Re-run Gemini on the current `raw_text` and replace `data`. No body. On 502 `data` is unchanged.
     An entry filled in by hand has no `raw_text` until a PATCH gives it one: until then, 422 `nothing_to_refine`."""
-    lock_user(user, db)
+    lock_user(user, db, nowait=True)
     experience = get_experience(public_id, user, db)  # checked first, so a 404 spends no AI call
     if not experience.raw_text.strip():
         raise HTTPException(422, "nothing_to_refine")
