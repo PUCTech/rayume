@@ -58,6 +58,8 @@ Only when the code might be what's wrong: A) change the doc ... B) change the co
 | [`missing-schema-resume-setup.md`](missing-schema-resume-setup.md) | `missing-schema` | Moving the editor's font, size and margins off localStorage |
 | [`missing-schema-year-only-dates.md`](missing-schema-year-only-dates.md) | `missing-schema` | Nothing; imported CVs with years only get invented months meanwhile |
 | [`missing-endpoint-tailoring-proposals.md`](missing-endpoint-tailoring-proposals.md) | `missing-endpoint` | Building `POST /resumes` with `job_posting_id` |
+| [`missing-endpoint-auth-language.md`](missing-endpoint-auth-language.md) | `missing-endpoint` | Nothing; the frontend PATCHes a new account's language, and the emails stay English meanwhile |
+| [`missing-doc-pt-br-content.md`](missing-doc-pt-br-content.md) | `missing-doc` | Nothing; the guides, posts and legal documents show in English on their pt-BR pages meanwhile |
 | Decide how an empty `experience_ids` list behaves on [resume creation](../backend/endpoints/resumes.md) | `missing-doc` | Building `POST /resumes` |
 | [`missing-doc-design-new-pages.md`](missing-doc-design-new-pages.md) | `missing-doc` | Nothing; new pages copy from existing ones meanwhile |
 | [`security-ai-lock-pool-exhaustion.md`](security-ai-lock-pool-exhaustion.md) | `security` | Nothing; but one account can make every route answer 500 |

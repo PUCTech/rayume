@@ -35,6 +35,7 @@ npx playwright show-report                      # after a failure: traces with D
 | `editor` | An edit saves a new version and gets a live preview; Code mode shows it; it survives a reload |
 | `jobs` | Save a job (keywords), tailor a resume to it, mark it applied |
 | `privacy` | Someone else's resume URL is a 404 and shows none of their data |
+| `language` | A Portuguese browser is offered pt-BR and the choice sticks (or stays English); an account made on `/pt-br` is in Portuguese, wins over a stale cookie and switches from Settings; `/en/x` redirects, hreflang is sent |
 | `phone` | No sideways scroll on the public pages; the landing hero fits the first screen |
 | `a11y` | axe (WCAG 2.1 A and AA) on the public and signed-in pages, minus two rules [still failing](../../docs/todo/contradiction-muted-text-contrast.md) |
 

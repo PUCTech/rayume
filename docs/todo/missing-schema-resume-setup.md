@@ -5,7 +5,7 @@
 
 ## What the code does
 
-`frontend/app/resumes/tex.ts` (`Setup`, `Doc.setup`): the editor's toolbar keeps a font, type size and margins per document, where they differ from the template's.
+`frontend/app/[lang]/resumes/tex.ts` (`Setup`, `Doc.setup`): the editor's toolbar keeps a font, type size and margins per document, where they differ from the template's.
 
 ## What the docs say
 

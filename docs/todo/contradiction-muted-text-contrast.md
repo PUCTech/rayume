@@ -5,8 +5,8 @@
 
 ## What the code does
 
-- **`color-contrast`** (serious, on every page): muted text is `text-ink/45`…`/60` on `paper` or `mist`, which comes out at 2.8–4.4:1. Examples: the "or with email" divider in `app/(auth)/form.tsx` (`text-ink/45`, 2.81:1), field hints (`text-ink/55`, 3.73:1), `/legal` and `/settings/profile` section headings (4.36:1), the landing's `text-ink/50` lines (3.24:1), the template search's `kbd` (3.73:1). Counts from axe: `/` 33, `/templates` 26, `/legal` 20, `/signup` 5, `/settings/profile` 6, `/resumes` 4.
-- **`label-content-name-mismatch`** (serious, every signed-in page): the account menu trigger in `app/resumes/shared.tsx:121` has `aria-label="Your account, <name>"` but shows the name *and the email*, so voice-control users saying what they see ("click e2e@…") miss it.
+- **`color-contrast`** (serious, on every page): muted text is `text-ink/45`…`/60` on `paper` or `mist`, which comes out at 2.8–4.4:1. Examples: the "or with email" divider in `app/[lang]/(auth)/form.tsx` (`text-ink/45`, 2.81:1), field hints (`text-ink/55`, 3.73:1), `/legal` and `/settings/profile` section headings (4.36:1), the landing's `text-ink/50` lines (3.24:1), the template search's `kbd` (3.73:1). Counts from axe: `/` 33, `/templates` 26, `/legal` 20, `/signup` 5, `/settings/profile` 6, `/resumes` 4.
+- **`label-content-name-mismatch`** (serious, every signed-in page): the account menu trigger in `app/[lang]/resumes/shared.tsx:121` has `aria-label="Your account, <name>"` but shows the name *and the email*, so voice-control users saying what they see ("click e2e@…") miss it.
 
 ## What the docs say
 

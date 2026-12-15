@@ -33,7 +33,7 @@ Errors show under the screen they happened on, in the user's words: offline, `42
 
 It follows [`../design/README.md`](../design/README.md): paper, ink and one ultramarine, Geist Serif headings, every action a pill, `accent-deep` primary buttons, navy shadows. Specific to the popup:
 
-- **The auth pages' look** ([`frontend/app/(auth)/`](../../frontend/app/(auth)/)): a band with a manta photo on top, the wordmark and My jobs as `glass glass-dark` pills over it, then the screen on a paper sheet with a 28 px top radius that slides over the photo's bottom edge. The photo is `src/manta.jpg`, `frontend/public/auth/manta-signup.jpg` resized to 800 px (31 KB, so the zip stays small).
+- **The auth pages' look** ([`frontend/app/[lang]/(auth)/`](../../frontend/app/[lang]/(auth)/)): a band with a manta photo on top, the wordmark and My jobs as `glass glass-dark` pills over it, then the screen on a paper sheet with a 28 px top radius that slides over the photo's bottom edge. The photo is `src/manta.jpg`, `frontend/public/auth/manta-signup.jpg` resized to 800 px (31 KB, so the zip stays small).
 - **Glass only over the photo**, where there's colour behind it. The sheet itself is flat paper. `glass` and `glass-dark` are copied into `src/styles.css` without the cursor glow and refraction filter.
 - **Size:** 600 px wide (Chrome allows up to 800), so the result's changes read without cramped lines, and never past Chrome's 600 px popup height. The result screen is a fixed column where only the chat scrolls; a new message scrolls the chat, never the popup, to its first line.
 - **The real thing:** the result shows page 1 of the tailored PDF. While it's being written, the working screen blurs the landing page's sample `classic.png`, never grey bars.
@@ -57,7 +57,7 @@ Vite, React 19, TypeScript and Tailwind 4, Manifest V3. `npm run build` type-che
 | `src/styles.css` | Tailwind, `tw-shimmer`, the tokens, Geist from the npm package (bundled, no font CDN), the `scan` animation |
 | `public/icons/` | 16 to 128 px PNGs made from `frontend/app/icon.svg` (MV3 icons can't be SVG) |
 
-`tsconfig.json` maps `react` to this package's types, because `frontend/app/logo.tsx` is compiled here too and CI doesn't install `frontend/node_modules`.
+`tsconfig.json` maps `react` to this package's types, because `frontend/app/[lang]/logo.tsx` is compiled here too and CI doesn't install `frontend/node_modules`.
 
 ## Reading LinkedIn
 

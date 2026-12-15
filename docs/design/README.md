@@ -123,7 +123,7 @@ Rules:
 
 ### Dark mode (flagged)
 
-Off unless `NEXT_PUBLIC_FLAG_DARK_MODE=true` (read only in `frontend/lib/flags.ts`, listed in `frontend/.env.example`). With it off nothing renders differently. With it on, the site follows the system (`prefers-color-scheme`); there is no toggle, since this is a developer flag. An inline script in `app/layout.tsx` sets `data-theme` on `<html>` before the first paint and follows system changes. To check dark without changing your OS, emulate the colour scheme in DevTools (Rendering → `prefers-color-scheme: dark`).
+Off unless `NEXT_PUBLIC_FLAG_DARK_MODE=true` (read only in `frontend/lib/flags.ts`, listed in `frontend/.env.example`). With it off nothing renders differently. With it on, the site follows the system (`prefers-color-scheme`); there is no toggle, since this is a developer flag. An inline script in `app/[lang]/layout.tsx` sets `data-theme` on `<html>` before the first paint and follows system changes. To check dark without changing your OS, emulate the colour scheme in DevTools (Rendering → `prefers-color-scheme: dark`).
 
 Components adapt through the tokens: `[data-theme="dark"]` in `globals.css` redefines them, so no `dark:` classes. Two tokens exist for this and are white in light mode: `surface` (cards, inputs, menus: use it instead of `bg-white`) and `on-ink` (text on an `ink` fill: use it instead of `text-white` there). `bg-white` stays only for real sheets of paper (resume thumbnails, the PDF pages). A part that must keep its light look in dark mode (the lens, the closing ink panel, the scrim on the auth photo) carries `data-theme="light"`, which puts the light tokens back for its subtree.
 
@@ -356,7 +356,7 @@ stateDiagram-v2
 
 The hysteresis (32 px down, 120 px up) is deliberate: small trackpad flicks never toggle it.
 
-Signed in, the user's photo (`picture_url`, or their initials) replaces "Sign in" and "Start free" and opens `/resumes`; the mobile menu drops "Sign in". The app sidebar's account uses the same photo (`app/user-photo.tsx`).
+Signed in, the user's photo (`picture_url`, or their initials) replaces "Sign in" and "Start free" and opens `/resumes`; the mobile menu drops "Sign in". The app sidebar's account uses the same photo (`app/[lang]/user-photo.tsx`).
 
 ### App shell (`resumes/shared.tsx`)
 
@@ -364,8 +364,8 @@ The signed-in pages (`/resumes`, `/jobs`, `/settings/experience`, `/settings/pro
 
 - **Frame:** the sidebar sits on paper, and the page on a raised white panel beside it (`rounded-[22px]`, a faint ink ring and a long soft shadow), the frame Linear, Notion and Vercel use. On a phone the panel is the whole screen.
 - **Sidebar, top to bottom:** you (photo, name and email, opening Personal information, Account and data, Sign out), then Search (opens the command menu, shows `⌘K`) beside a square New resume button, then Resumes, Jobs and Experience with a count each (resumes, jobs not applied to yet, experiences), then Settings (Personal information, Connected apps, Account and data), then a card for the browser extension and Help (Keyboard shortcuts, Get the browser extension, Contact us, Terms and privacy). No border, no glass. Items are rounded rectangles; the current one is the accent fill (`bg-accent-deep`, white text, its icon filled, its count on a white tint) with `aria-current="page"`, the rest ease to a light wash on hover.
-- **Command menu (`app/command.tsx`):** ⌘K or Ctrl+K anywhere in the app, or Search. With nothing typed it lists the actions (New resume, Save a job) and every page; typing searches pages, resumes and jobs too. ↑ ↓ and Enter, Esc closes; it scales in over a blurred backdrop.
-- **Toasts (`app/toast.tsx`):** an ink pill at the bottom centre after an action (deleted, downloaded, restored, copied), with an icon in a lightened success or error tint, an optional action (Undo) and Dismiss; three at most, gone after 3.5 s (7 s with an action). They rise in and are announced by the status region.
+- **Command menu (`app/[lang]/command.tsx`):** ⌘K or Ctrl+K anywhere in the app, or Search. With nothing typed it lists the actions (New resume, Save a job) and every page; typing searches pages, resumes and jobs too. ↑ ↓ and Enter, Esc closes; it scales in over a blurred backdrop.
+- **Toasts (`app/[lang]/toast.tsx`):** an ink pill at the bottom centre after an action (deleted, downloaded, restored, copied), with an icon in a lightened success or error tint, an optional action (Undo) and Dismiss; three at most, gone after 3.5 s (7 s with an action). They rise in and are announced by the status region.
 - **Keyboard shortcuts:** a dialog from Help listing ⌘K and the editor's keys.
 - **Desktop (`lg` and up):** the sidebar is fixed at `w-64`, the panel fills the rest with an 8 px margin.
 - **Phones and tablets:** a slim sticky bar (blurred paper) with the brand, Search and a 44 px menu button, which opens the same sidebar as a sheet from the left (Base UI `Dialog`: Escape and the backdrop close it, focus returns to the button).
@@ -403,7 +403,7 @@ A company the site has a logo for shows it (`public/logos/`). Any other gets its
 
 Profile photo lives on Personal information (Upload, Change, Remove; the API keeps a clean 512 px WebP). Here: Password (change it with the current one, or set one on a provider-only account; other devices are signed out), Sign-in methods (email and password, then GitHub, Google and LinkedIn: Connected, or a Connect button), Devices (how many other devices are signed in, and Sign out everywhere else), Appearance (Match my device, Light, Dark: only while dark mode is behind its flag, kept on the device and read before the first paint), then Download your data (one JSON file: profile, experience, jobs with their descriptions, every resume with its content) and Delete account (type your username; `DELETE /me` closes the account and signs out everywhere; erasing the data is a request by email).
 
-### Not found and errors (`app/not-found.tsx`, `app/error.tsx`)
+### Not found and errors (`app/[lang]/not-found.tsx`, `app/[lang]/error.tsx`)
 
 Both are a centred note on paper with the mark: what happened in plain words and two ways on (your resumes, or home; Try again on an error, which re-renders the page). The error's digest shows as a reference; its message never does.
 
@@ -434,11 +434,11 @@ The overhaul took one idea from each of 20 companies valued at $1B or more (or b
 | Notion | [Creating a database, help (video of the app)](https://www.notion.com/help/guides/creating-a-database) | $11B, Jan 2026 ([NewsBytes](https://www.newsbytesapp.com/news/business/notions-valuation-hits-11b-as-ai-revenue-skyrockets/tldr)) | The page on a raised panel beside a quiet sidebar |
 | Mercury | [Home (product page app screenshot)](https://mercury.com) | $5.2B, May 2026 ([Wikipedia](https://en.wikipedia.org/wiki/Mercury_Technologies)) | A calm home with the date and a greeting, the big serif heading |
 
-### Loading skeletons (`app/skeletons.tsx`)
+### Loading skeletons (`app/[lang]/skeletons.tsx`)
 
 Every page has a skeleton with its real frame and spacing, so nothing jumps when the content lands: text and pictures become `mist` bones (`Skeleton`, `components/ui/skeleton.tsx`), pills for lines and buttons, `rounded-xl` letter sheets for resumes. The pulse stops under `prefers-reduced-motion`. Each skeleton is one `role="status"` that says "Loading"; the bones are hidden from screen readers.
 
-- **Signed-in pages** show theirs while the session is checked (`app/gate.tsx`): signed out, they go to `/login` with a soft `replace` and never draw. Inside the page, a list still loading (resumes, jobs, experience, the profile form) shows its own bones, not "Loading…" text.
+- **Signed-in pages** show theirs while the session is checked (`app/[lang]/gate.tsx`): signed out, they go to `/login` with a soft `replace` and never draw. Inside the page, a list still loading (resumes, jobs, experience, the profile form) shows its own bones, not "Loading…" text.
 - **`loading.tsx`** in each route group shows the same skeletons on a navigation whose page isn't ready. The static pages arrive complete from their prefetch, so this is mostly for the dynamic ones (`/templates/[id]`, the editor).
 - **Links:** every link to another page on the site is `next/link`; a plain `<a>` is only for other sites, `#section` jumps, files and the API's sign-in.
 
@@ -524,7 +524,7 @@ The landing page no longer has a gallery section; the templates live on their ow
 
 ![Footer with brand column and four link columns](images/footer.png)
 
-Brand column (mark, wordmark, tagline, and a link to `status.rayume.com` that says what that page says, from `app/status.tsx`) plus four columns. The status link is plain `ink/60` with a neutral dot while all is well ("All systems normal"), takes its status colour and words only when something is slow or down, and reads just "Service status" when the page can't be reached. It's rendered per request after the page shell, from a value cached for a minute, so it never sits in a prerendered page or the router's prefetch. Entries are plain text until their pages exist. The Company column goes to `/about` (an open letter from the team: one US Letter page at its real size, 816 × 1056 like the editor's 100%, from `xl`, and five small Letter-shaped pages numbered like a PDF below it; a postage stamp from `(company)/stamp.tsx`), `/about#team` (its signatures), `/contact` (three postcards) and the GitHub repo.
+Brand column (mark, wordmark, tagline, and a link to `status.rayume.com` that says what that page says, from `app/[lang]/status.tsx`) plus four columns. The status link is plain `ink/60` with a neutral dot while all is well ("All systems normal"), takes its status colour and words only when something is slow or down, and reads just "Service status" when the page can't be reached. It's rendered per request after the page shell, from a value cached for a minute, so it never sits in a prerendered page or the router's prefetch. Entries are plain text until their pages exist. The Company column goes to `/about` (an open letter from the team: one US Letter page at its real size, 816 × 1056 like the editor's 100%, from `xl`, and five small Letter-shaped pages numbered like a PDF below it; a postage stamp from `(company)/stamp.tsx`), `/about#team` (its signatures), `/contact` (three postcards) and the GitHub repo.
 
 ---
 
@@ -546,7 +546,7 @@ Brand column (mark, wordmark, tagline, and a link to `status.rayume.com` that sa
 | Buttons | Press shrinks to 97% | `active:scale-[0.97]` | Kept (it is feedback) |
 
 Rules:
-- **Every new page or component ships with its smooth animations and its skeletons from the start, and is checked responsive before it's done.** Animations: state changes (opening, adding, removing, moving between lanes, saving) ease in 150 to 300 ms (`ease-out`, transform and opacity only), with `motion-reduce` fallbacks. Skeletons: anything that waits on the network shows the page's real frame in bones (`app/skeletons.tsx`), never blank space or "Loading…". Responsive: drive it at 390 px and 1440 px (Playwright) before calling it done: no sideways scroll, 44 px touch targets, a phone layout of its own where desktop doesn't fit.
+- **Every new page or component ships with its smooth animations and its skeletons from the start, and is checked responsive before it's done.** Animations: state changes (opening, adding, removing, moving between lanes, saving) ease in 150 to 300 ms (`ease-out`, transform and opacity only), with `motion-reduce` fallbacks. Skeletons: anything that waits on the network shows the page's real frame in bones (`app/[lang]/skeletons.tsx`), never blank space or "Loading…". Responsive: drive it at 390 px and 1440 px (Playwright) before calling it done: no sideways scroll, 44 px touch targets, a phone layout of its own where desktop doesn't fit.
 - Every moving thing either answers the user or tells part of the story (the ocean sets the mood of the band, the step demos explain the product). No generic fade-in-on-scroll on every section.
 - Ambient motion stays in the ocean (the home band and `/connect`): monochrome ultramarine shades, low contrast, dark creatures kept to open space or behind glass so the white text stays readable.
 - Everything animated checks `prefers-reduced-motion` and pauses when off screen.
@@ -562,6 +562,18 @@ Written for an English-speaking Gen Z developer hunting their first tech job.
 - **Specific numbers beat adjectives.** "Used by 2,000 students a month."
 - Sentence case everywhere. No exclamation marks in UI. No middots joining metadata, no "→" on buttons.
 - The tagline stays as written in the banner: *Your day to day tool to jobhunt.*
+
+### Portuguese (pt-BR)
+
+Every screen has a pt-BR version (the mechanics are in [`../PROJECT.md`](../PROJECT.md), Languages). The voice is the same: plain, direct, `você`, a little sassy about the competition.
+
+- **Same shape as the English.** Portuguese runs about 20% longer, and the compositions have no slack: the phone hero must still fit the first screen (its title is two lines, *Sua caça a vagas, todo dia.*), the About letter must still fit its Letter page, and buttons and pills keep their width. Measure the pt-BR page at the same sizes as the English, and cut words before you change a layout.
+- **No gendered words about the person.** Write around them: "Candidatura enviada" rather than "Candidatado", "Sair dos outros não tira você daqui" rather than "mantém você conectado". The team's roles on About are worded the same way ("Estágio em…", "Diretoria Comercial").
+- **No article before a company's name** (we can't know whether it's "a Stripe" or "o Nubank"): "Adapte um currículo: Nubank", "Para Nubank · Backend Engineer".
+- **Job titles stay as people write them on a tech resume in Brazil**, which is usually in English ("Backend Engineer").
+- **The resume isn't the interface.** Its section names, months and what the AI writes keep the resume's language; the editor's chat and panels speak the interface's. The form names a resume's sections as the PDF does.
+- **The language suggestion** is an ink pill at the bottom centre (the toasts' style), written in the language it offers: *Ver o Rayume em português?* with Mudar, Continuar em inglês and a close button. Either answer is remembered, so it asks once.
+- **The switch** (English | Português, each in its own language) sits in the footer and at the foot of the app's sidebar.
 
 ---
 
@@ -584,7 +596,7 @@ Written for an English-speaking Gen Z developer hunting their first tech job.
 | Manta mark | `logo.tsx` (`MARK_D`, `<Mark />`) | Traced from the README banner. Uses `currentColor`. Eyes are holes (`fill-rule: evenodd`). |
 | Competitor marks | `brands.tsx` | Simple Icons (CC0). The Word tile is hand-drawn because Simple Icons dropped Microsoft marks. |
 | Resumes | `frontend/resumes/` → `public/resumes/` | Lucas Mendes, a fictional full-stack dev. The employers on his resume (Lumen Labs, Trilha, Quintal Logística) are invented. |
-| Job logos | `public/logos/*.svg` | Simple Icons 16.38 (CC0): Nubank, Stripe, Vercel, VTEX, Spotify, iFood, the companies of the demo job postings (`app/data.ts`). The companies are real; the postings are invented demo data. One path each, filled with `ink`: they load through `<img>`, where `currentColor` can't reach, so the hex is in the file. A new demo company needs a Simple Icons mark. |
+| Job logos | `public/logos/*.svg` | Simple Icons 16.38 (CC0): Nubank, Stripe, Vercel, VTEX, Spotify, iFood, the companies of the demo job postings (`app/[lang]/data.ts`). The companies are real; the postings are invented demo data. One path each, filled with `ink`: they load through `<img>`, where `currentColor` can't reach, so the hex is in the file. A new demo company needs a Simple Icons mark. |
 | Favicon | `app/icon.svg` | The manta mark in white on an ultramarine tile, solid so it reads at 16 px on light and dark tabs. Replaces Next's `favicon.ico`. |
 | Ocean creatures | `ocean.tsx` | Drawn from scratch (mantas, fish, seagrass), not the brand mark. Manta wings are 12 precomputed path frames morphed with `<animate attributeName="d">`. |
 | Ray photos (sign in, sign up) | `public/auth/`, picked at random per visit in `(auth)/banner.tsx` | All [Unsplash License](https://unsplash.com/license) (commercial use and edits allowed, credit not required; we credit on the photo anyway). `manta-signup.jpg`: Ishan @seefromthesky, [3rSr37wFxKQ](https://unsplash.com/photos/3rSr37wFxKQ). `manta-login.jpg`: Swanson Chan, [yB1k0KaVcXE](https://unsplash.com/photos/yB1k0KaVcXE). `ray-andre-kaim.jpg`: Andre Kaim, [Syzn3nfkYE4](https://unsplash.com/photos/Syzn3nfkYE4). `ray-heidi-bruce.jpg`: Heidi Bruce, [qX_WaCWaIng](https://unsplash.com/photos/qX_WaCWaIng). `ray-ty-feague.jpg`: Ty Feague, [MFDHmnUs7Sc](https://unsplash.com/photos/MFDHmnUs7Sc). A new photo needs a calm, mid-to-dark blue lower third for the white slogan and colour behind the glass logo. |

@@ -51,7 +51,7 @@ A container per compile (what [security](../../security/README.md#defence-2-comp
 | Limits | `prlimit` per compile: 20 s CPU, 512 MB memory, 64 processes, 10 MB output; `timeout -s KILL 25` wall clock | Infinite loops, memory and fork bombs, huge PDFs |
 | Non-root | The server and every jail run as an unprivileged user, `no-new-privileges` | Using a TeX bug to gain privileges |
 
-The escaper in [`tex.ts`](../../../frontend/app/resumes/tex.ts) (and the backend's `tex_escape`) stays the main defence for text the app writes into LaTeX. For raw LaTeX from Code mode, the sandbox is the only defence, which is why the jail matters.
+The escaper in [`tex.ts`](../../../frontend/app/[lang]/resumes/tex.ts) (and the backend's `tex_escape`) stays the main defence for text the app writes into LaTeX. For raw LaTeX from Code mode, the sandbox is the only defence, which is why the jail matters.
 
 ### One compile
 
@@ -118,7 +118,7 @@ The token is shared by the API (for the live preview) and the dispatcher only: e
 - Base `debian:trixie-slim`, pinned by digest (bubblewrap 0.12). The bubblewrap version wasn't the cause of the jail failure, despite the first reading: the jail never bound `/lib64`, so the ELF interpreter of a dynamically linked binary was missing (ENOENT, reported as `execvp` failing). Tectonic is static, so the compile never needed it; the probes did. Trixie stays as the newer base. `bubblewrap`, `util-linux`, `python3`. User `tex` (10001).
 - Tectonic 0.17.0 in `/opt/tectonic/bin`, its checksum checked against the GitHub release digest.
 - The bundle and format caches are filled at build time, with the six templates and [`warm/body.tex`](../../../latex-worker/warm/body.tex), a sample body using the features the builder writes. The server runs Tectonic with `-C`, so a font missing from the cache fails the compile. The warm-up sample is what fetches them: it found the italic font missing when the first version warmed only the templates.
-- Each template is also compiled once per editor setting: every font, type size and margin in [`frontend/resumes/setup.json`](../../../frontend/resumes/setup.json), written into it by [`warm/variants.py`](../../../latex-worker/warm/variants.py) as the editor's `styled` ([`tex.ts`](../../../frontend/app/resumes/tex.ts)) does. So the live preview finds each font's OpenType files and each size's class files offline. A setting added to `setup.json` is cached by the next image build; the image must be rebuilt (and the VM updated) before the editor offers it in production.
+- Each template is also compiled once per editor setting: every font, type size and margin in [`frontend/resumes/setup.json`](../../../frontend/resumes/setup.json), written into it by [`warm/variants.py`](../../../latex-worker/warm/variants.py) as the editor's `styled` ([`tex.ts`](../../../frontend/app/[lang]/resumes/tex.ts)) does. So the live preview finds each font's OpenType files and each size's class files offline. A setting added to `setup.json` is cached by the next image build; the image must be rebuilt (and the VM updated) before the editor offers it in production.
 - Stages: `base`; `test` (pytest and the tests, for CI); `runtime`, the last stage and so the default target, which is what gets published.
 
 ### Seccomp and AppArmor

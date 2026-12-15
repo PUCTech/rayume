@@ -1,6 +1,6 @@
 # Resources: writing guides and blog posts
 
-> Status: **current**. How to add a guide or a post to `/resources`, with care. Code: [`frontend/app/resources/`](../../frontend/app/resources/).
+> Status: **current**. How to add a guide or a post to `/resources`, with care. Code: [`frontend/app/[lang]/resources/`](../../frontend/app/[lang]/resources/).
 > Read with [`../design/README.md`](../design/README.md) (Voice and copy, Typography, Motion) and [`../PROJECT.md`](../PROJECT.md) (scope, current state).
 
 A guide or a post is **data**: an `Article` object whose sections are JSX in plain elements plus the parts in `parts.tsx`. The pages decide how it looks. The writing never sets a class.
@@ -103,7 +103,7 @@ The index opens on **`guides[0]`'s first two sections**, capped in height and fa
    ```
 
 4. **Update [`docs/PROJECT.md`](../PROJECT.md)**: the `/resources` line counts the guides and lists their slugs.
-5. Optional: the footer's Resources column (`app/footer.tsx`) lists three hand-picked guides (resume guide, ATS checklist, interview prep) and the blog. Change it only on purpose.
+5. Optional: the footer's Resources column (`app/[lang]/footer.tsx`) lists three hand-picked guides (resume guide, ATS checklist, interview prep) and the blog. Change it only on purpose.
 
 ## Add a post
 
@@ -184,7 +184,7 @@ Rules for a drawing:
 
 ```bash
 # words in a piece's sections, roughly (tags stripped); divide by 200
-sed -n '/sections:/,/sources:/p' frontend/app/resources/articles/<slug>.tsx | sed 's/<[^>]*>//g' | wc -w
+sed -n '/sections:/,/sources:/p' frontend/app/[lang]/resources/articles/<slug>.tsx | sed 's/<[^>]*>//g' | wc -w
 ```
 
 **Section `id`**: lowercase kebab-case, short, stable (people share `#anchors`; the `#` link beside each heading hands them out). Unique within the piece. Don't use `sources` (the Sources block takes it) or anything ending in `-h` (each heading gets `{id}-h`). Name it after the idea, not the position: `xyz`, not `section-5`.
@@ -279,7 +279,7 @@ Two short lists, side by side (stacked on phones). Three to five items each, par
 ```
 
 Ticks are kept in the reader's browser under `rayume:checklist:{id}`, as the **indices** of the ticked items.
-- `id` is unique **across the whole site**, prefixed with the piece's topic: `ats-layout`, `github-before-link`, `offer-before-sign`. Check with `grep -rn 'id="' frontend/app/resources/articles frontend/app/resources/posts`.
+- `id` is unique **across the whole site**, prefixed with the piece's topic: `ats-layout`, `github-before-link`, `offer-before-sign`. Check with `grep -rn 'id="' frontend/app/[lang]/resources/articles frontend/app/[lang]/resources/posts`.
 - Once published, add new items at the end or change the `id`: reordering or inserting shifts what returning readers see ticked.
 - `label` is short and checkable (a state, not advice); `detail` says how to check it. Five to ten items. Usually the guide's last section.
 
