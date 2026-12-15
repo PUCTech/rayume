@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Mark } from "../../frontend/app/logo";
+import { Mark } from "../../frontend/app/[lang]/logo";
 import resumePng from "../../frontend/public/resumes/classic.png";
 import manta from "./manta.jpg";
 import { capture } from "./capture";
@@ -9,7 +9,7 @@ import { Thumb } from "./thumb";
 // The popup shows the open LinkedIn job and whatever the service worker (background.ts) is doing with it, from
 // chrome.storage.local. It never calls the API itself: closing it mid-tailoring loses nothing.
 
-// the app's class strings (frontend/app/resumes/shared.tsx), so the popup reads as Rayume
+// the app's class strings (frontend/app/[lang]/resumes/shared.tsx), so the popup reads as Rayume
 const primary =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-accent-deep px-5 text-[15px] font-medium text-white shadow-[0_8px_24px_-8px_color-mix(in_srgb,var(--color-accent)_70%,transparent),inset_0_1px_0_rgb(255_255_255/0.25)] transition hover:bg-[color-mix(in_oklab,var(--color-accent)_45%,var(--color-accent-deep))] active:scale-[0.97] disabled:opacity-60";
 const secondary =
@@ -81,7 +81,7 @@ export function Popup() {
   );
 }
 
-// the auth pages' look (frontend/app/(auth)/banner.tsx): a manta over open water, the wordmark in dark glass
+// the auth pages' look (frontend/app/[lang]/(auth)/banner.tsx): a manta over open water, the wordmark in dark glass
 function Banner({ signedIn, me, onSignOut }: { signedIn?: boolean; me?: Me; onSignOut: () => void }) {
   return (
     // no z-index or overflow here: the account menu (z-20) has to land over the paper sheet below
@@ -125,7 +125,7 @@ function Avatar({ me, className }: { me: Me; className: string }) {
   );
 }
 
-// who's signed in, as on the site's app bar (frontend/app/resumes/shared.tsx): the picture opens name, email and Sign out
+// who's signed in, as on the site's app bar (frontend/app/[lang]/resumes/shared.tsx): the picture opens name, email and Sign out
 function Account({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
