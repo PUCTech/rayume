@@ -215,7 +215,8 @@ function useErrors() {
 // like the account-link notice
 function Notice({ className = "mt-6", children }: { className?: string; children: ReactNode }) {
   return (
-    <p role="alert" className={`${className} rounded-2xl bg-error/10 px-4 py-3 text-sm text-error-text`}>
+    <p role="alert" className={`${className} flex items-start gap-2 rounded-2xl bg-error/15 px-4 py-3 text-sm text-error-text`}>
+      <WarningCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-error" />
       {children}
     </p>
   );

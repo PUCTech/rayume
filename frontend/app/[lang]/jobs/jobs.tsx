@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { Dialog } from "@base-ui/react/dialog";
-import { CheckCircle, Plus, Rows, Sparkle, SquaresFour, X } from "@/components/icons";
+import { CheckCircle, Plus, Rows, Sparkle, SquaresFour, X, WarningCircle } from "@/components/icons";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -575,6 +575,7 @@ export function Jobs() {
       <div role="status" className="pointer-events-none fixed inset-x-0 bottom-4 z-[60] flex flex-col items-center gap-2 px-4">
         {note && (
           <p className="pointer-events-auto flex items-center gap-3 rounded-full bg-surface py-1.5 pl-4 pr-1.5 text-sm text-error-text shadow-[0_12px_32px_-12px_rgb(22_27_34/0.35)] ring-1 ring-ink/10">
+            <WarningCircle aria-hidden className="size-4 shrink-0 text-error" />
             {note}
             <button type="button" onClick={() => setNote("")} className="rounded-full px-3 py-1 font-medium text-ink/70 transition hover:bg-ink/5 pointer-coarse:py-2.5">
               {t.dismiss}

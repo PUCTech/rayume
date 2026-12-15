@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Dialog } from "@base-ui/react/dialog";
 import { templates } from "../templates/data";
 import { renderPdf, say } from "@/lib/api";
-import { ArrowRight, ClockCounterClockwise, MagnifyingGlass, PaperPlaneTilt, Plus, PushPin, Rows, Sparkle, SquaresFour } from "@/components/icons";
+import { ArrowRight, ClockCounterClockwise, MagnifyingGlass, PaperPlaneTilt, Plus, PushPin, Rows, Sparkle, SquaresFour, WarningCircle } from "@/components/icons";
 import type { Posting } from "../app/data";
 import { deleteResume, duplicateResume, listVersions, prefetchResume, restoreVersion, useExperiences, useJobs, useMe, useResumes, useResumesError, type VersionSummary } from "./store";
 import { master, type Saved } from "./data";
@@ -659,7 +659,8 @@ function History({ r, onClose }: { r: Saved | null; onClose: () => void }) {
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto p-3">
             {failed ? (
-              <p role="alert" className="p-3 text-sm text-error-text">
+              <p role="alert" className="flex items-start gap-1.5 p-3 text-sm text-error-text">
+                <WarningCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-error" />
                 {failed}
               </p>
             ) : !versions ? (

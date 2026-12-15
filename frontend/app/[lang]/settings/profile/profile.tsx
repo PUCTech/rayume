@@ -5,7 +5,7 @@ import { ApiError, api, say } from "@/lib/api";
 import { showIn, uploadPicture, type User } from "@/lib/auth";
 import { copy, setLocaleCookie, type Lang } from "@/lib/i18n";
 import { useLang } from "../../lang";
-import { Camera } from "@/components/icons";
+import { Camera, WarningCircle, CheckCircle } from "@/components/icons";
 import { UserPhoto } from "../../user-photo";
 import { toast } from "../../toast";
 import { FieldError, input } from "../../(auth)/form";
@@ -222,7 +222,8 @@ function Form({ me }: { me: Me }) {
         <button type="submit" disabled={busy} className={`${primary} pointer-coarse:py-3 disabled:opacity-60`}>
           {busy ? t.saving : t.save}
         </button>
-        <p role="status" className={`text-sm ${failed ? "text-error-text" : "text-success-text"}`}>
+        <p role="status" className={`flex items-start gap-1.5 text-sm ${failed ? "text-error-text" : "text-success-text"}`}>
+          {failed ? <WarningCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-error" /> : saved && <CheckCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-success" />}
           {failed || (saved && t.saved)}
         </p>
       </div>

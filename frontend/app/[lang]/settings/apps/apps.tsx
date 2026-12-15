@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Plugs } from "@/components/icons";
+import { Plugs, WarningCircle } from "@/components/icons";
 import { api, say } from "@/lib/api";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { FieldError } from "../../(auth)/form";
@@ -195,7 +195,8 @@ export function Apps() {
               {t.connections}
             </h2>
             {failed && (
-              <p role="alert" className="text-sm text-error-text">
+              <p role="alert" className="flex items-start gap-1.5 text-sm text-error-text">
+                <WarningCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-error" />
                 {failed}
               </p>
             )}

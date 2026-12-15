@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api, say, type Experience, type JobPosting, type Resume, type ResumeItem } from "@/lib/api";
 import { changePassword, link, logout, type Provider, type User } from "@/lib/auth";
-import { CheckCircle, DeviceMobile, DownloadSimple, EnvelopeSimple, Key, Laptop, PuzzlePiece, Trash } from "@/components/icons";
+import { CheckCircle, DeviceMobile, DownloadSimple, EnvelopeSimple, Key, Laptop, PuzzlePiece, Trash, WarningCircle } from "@/components/icons";
 import { FieldError, GitHub, Google, LinkedIn, input } from "../../(auth)/form";
 import { PageHeader } from "../../resumes/shared";
 import { useMe } from "../../resumes/store";
@@ -502,7 +502,8 @@ function Account({ username }: { username: string }) {
         </div>
       </div>
       {failed && (
-        <p role="alert" className="text-sm text-error-text">
+        <p role="alert" className="flex items-start gap-1.5 text-sm text-error-text">
+          <WarningCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-error" />
           {failed}
         </p>
       )}

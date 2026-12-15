@@ -5,7 +5,7 @@ import { GeistSerifRegular } from "geist/font/serif/regular";
 import Image from "next/image";
 import Link from "next/link";
 import { Select } from "@base-ui/react/select";
-import { Warning, Check, CaretDown as ChevronDown, DownloadSimple as Download, CircleNotch as LoaderCircle, Quotes as MessageSquareQuote, Sigma as Omega, SidebarSimple as PanelLeft, ArrowClockwise as Redo2, ArrowCounterClockwise as Undo2 } from "@/components/icons";
+import { Warning, Check, CaretDown as ChevronDown, DownloadSimple as Download, CircleNotch as LoaderCircle, Quotes as MessageSquareQuote, Sigma as Omega, SidebarSimple as PanelLeft, ArrowClockwise as Redo2, ArrowCounterClockwise as Undo2, WarningCircle } from "@/components/icons";
 import { Group, Panel, Separator, usePanelRef } from "react-resizable-panels";
 import { Mark } from "../logo";
 import { logoSrc } from "./company";
@@ -774,6 +774,9 @@ export function Editor({
               title={failed ? saving : dirty || saving ? undefined : busy ? t.savedUpdating : steps[0] ? t.saved : undefined}
               className={`flex shrink-0 items-center gap-1.5 text-xs ${failed ? "text-error-text" : "text-ink/50"}`}
             >
+              {failed ? (
+                <WarningCircle aria-hidden className="size-3.5 shrink-0 text-error" />
+              ) : null}
               {failed ? (
                 <span className="max-w-64 truncate">
                   {t.notSaved} {saving}
