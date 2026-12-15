@@ -165,7 +165,7 @@ const AttachmentUI: FC = () => {
                       ? "cursor-zoom-in active:scale-[0.96]"
                       : "cursor-default",
                     isError &&
-                      "after:ring-destructive/60 dark:after:ring-destructive/60",
+                      "after:ring-error/60",
                   )}
                   role={src ? "button" : "group"}
                   tabIndex={0}
@@ -193,7 +193,7 @@ const AttachmentUI: FC = () => {
                   aria-hidden="true"
                   className="aui-attachment-tile-error bg-background/70 animate-in fade-in-0 absolute inset-0 flex items-center justify-center backdrop-blur-[2px] motion-reduce:animate-none"
                 >
-                  <AlertCircleIcon className="text-destructive size-4" />
+                  <AlertCircleIcon className="text-error size-4" />
                 </div>
               )}
             </TooltipTrigger>

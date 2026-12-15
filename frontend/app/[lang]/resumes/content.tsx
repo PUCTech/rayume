@@ -603,7 +603,7 @@ export function Content({
       title={dropping === key ? t.again : t.remove(name)}
       onClick={() => (undo || dropping === key ? act() : setDropping(key))}
       onBlur={() => setDropping(null)}
-      className={`absolute right-1 ${at} grid size-6 place-items-center rounded-full transition hover:bg-error/25 hover:text-error-text pointer-coarse:size-8 ${dropping === key ? "bg-error/25 text-error-text" : "text-ink/35"}`}
+      className={`absolute right-1 ${at} grid size-6 place-items-center rounded-full transition hover:bg-error/15 hover:text-error-text pointer-coarse:size-8 ${dropping === key ? "bg-error/15 text-error-text" : "text-ink/35"}`}
     >
       <X aria-hidden className="size-3.5" />
     </button>
@@ -614,7 +614,7 @@ export function Content({
       type="button"
       onClick={() => (undo || dropping === key ? act() : setDropping(key))}
       onBlur={() => setDropping(null)}
-      className={`${quiet} hover:bg-error/25 hover:text-error-text pointer-coarse:min-h-11 ${dropping === key ? "bg-error/25 text-error-text" : ""}`}
+      className={`${quiet} hover:bg-error/15 hover:text-error-text pointer-coarse:min-h-11 ${dropping === key ? "bg-error/15 text-error-text" : ""}`}
     >
       <Trash2 aria-hidden className="size-3.5" />
       {dropping === key ? t.again : label}
@@ -796,7 +796,7 @@ export function Content({
                           aria-label={t.deleteBullet(n + 1)}
                           title={t.deleteThis}
                           onClick={() => onBullet(b.id, "")}
-                          className="absolute right-1 top-1 grid size-6 place-items-center rounded-full text-ink/35 transition hover:bg-error/25 hover:text-error-text pointer-coarse:size-8"
+                          className="absolute right-1 top-1 grid size-6 place-items-center rounded-full text-ink/35 transition hover:bg-error/15 hover:text-error-text pointer-coarse:size-8"
                         >
                           <X aria-hidden className="size-3.5" />
                         </button>

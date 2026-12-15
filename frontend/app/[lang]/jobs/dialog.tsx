@@ -1,5 +1,6 @@
 "use client";
 
+import { WarningCircle } from "@/components/icons";
 import { useId, useState, type RefObject } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { FieldError, input } from "../(auth)/form";
@@ -169,7 +170,8 @@ export function JobDialog({ open, job, onClose, onSave, back }: { open: boolean;
                 {busy ? t.reading : job ? t.saveChanges : t.saveJob}
               </button>
             </div>
-            <p role="status" className="text-right text-sm text-error-text">
+            <p role="status" className="flex items-start justify-end gap-1.5 text-sm text-error-text">
+              {failed && <WarningCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-error" />}
               {failed}
             </p>
           </form>

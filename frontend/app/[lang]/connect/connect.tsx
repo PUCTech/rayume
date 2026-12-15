@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { api, say } from "@/lib/api";
-import { Plugs } from "@/components/icons";
+import { Plugs, WarningCircle } from "@/components/icons";
 import { Mark } from "../logo";
 import { serif } from "../resumes/shared";
 import { logoFor } from "../settings/apps/apps";
@@ -120,7 +120,8 @@ export function Connect() {
         {t.cant[1]}
       </p>
       {failed && (
-        <p role="alert" className="mt-5 rounded-2xl bg-white px-4 py-3 text-sm text-error-text [text-shadow:none]">
+        <p role="alert" className="mt-5 flex items-start gap-2 rounded-2xl bg-white px-4 py-3 text-sm text-error-text [text-shadow:none]">
+          <WarningCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-error" />
           {failed}
         </p>
       )}

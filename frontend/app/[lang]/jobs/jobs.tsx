@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Dialog } from "@base-ui/react/dialog";
-import { CheckCircle, Plus, Rows, Sparkle, SquaresFour, X } from "@/components/icons";
+import { CheckCircle, Plus, Rows, Sparkle, SquaresFour, X, WarningCircle } from "@/components/icons";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -12,6 +12,7 @@ import { say } from "@/lib/api";
 import { deleteJob, loadJob, prefetchResume, saveJob, updateJob, useJobs, useJobsError, useResumes } from "../resumes/store";
 import { Logo, More, PageHeader, day, item, localDay, menuPanel, primary, serif, useMenu, useTailor } from "../resumes/shared";
 import { RowsSkeleton } from "../skeletons";
+import { FieldError } from "../(auth)/form";
 import { sheetSizes } from "../precache";
 import { templates } from "../templates/data";
 import { Activity } from "./charts";
@@ -574,6 +575,7 @@ export function Jobs() {
       <div role="status" className="pointer-events-none fixed inset-x-0 bottom-4 z-[60] flex flex-col items-center gap-2 px-4">
         {note && (
           <p className="pointer-events-auto flex items-center gap-3 rounded-full bg-surface py-1.5 pl-4 pr-1.5 text-sm text-error-text shadow-[0_12px_32px_-12px_rgb(22_27_34/0.35)] ring-1 ring-ink/10">
+            <WarningCircle aria-hidden className="size-4 shrink-0 text-error" />
             {note}
             <button type="button" onClick={() => setNote("")} className="rounded-full px-3 py-1 font-medium text-ink/70 transition hover:bg-ink/5 pointer-coarse:py-2.5">
               {t.dismiss}
@@ -633,6 +635,7 @@ function Apply({ j, list, preset, onDone, inline }: { j: Posting; list: Saved[];
   const [when, setWhen] = useState(j.applied ?? max);
   const [resume, setResume] = useState(preset);
   const [error, setError] = useState("");
+  const id = useId();
   return (
     <form
       noValidate
@@ -657,9 +660,10 @@ function Apply({ j, list, preset, onDone, inline }: { j: Posting; list: Saved[];
             setError("");
           }}
           aria-invalid={!!error}
+          aria-describedby={error ? `${id}-error` : undefined}
           className="mt-1.5 block w-full rounded-full bg-surface px-3.5 py-2 text-base font-normal ring-1 ring-ink/10 outline-none focus:ring-2 focus:ring-accent-text aria-invalid:ring-2 aria-invalid:ring-error sm:text-sm"
         />
-        {error && <span role="alert" className="mt-1.5 block text-xs font-medium text-error-text">{error}</span>}
+        {error && <FieldError id={`${id}-error`}>{error}</FieldError>}
       </label>
       <label className="block text-sm font-medium">
         {t.which}

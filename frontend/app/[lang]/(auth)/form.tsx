@@ -11,6 +11,7 @@ import { badField, failure } from "./messages";
 import { templates } from "../templates/data";
 import { copy, localize } from "@/lib/i18n";
 import { useLang } from "../lang";
+import { WarningCircle } from "@/components/icons";
 
 const text = copy({
   en: {
@@ -162,10 +163,7 @@ export const input =
 export function FieldError({ id, children }: { id: string; children: ReactNode }) {
   return (
     <span id={id} role="alert" className="mt-2 flex items-start gap-1.5 text-xs font-medium text-error-text transition duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none starting:-translate-y-1 starting:opacity-0">
-      <svg aria-hidden viewBox="0 0 16 16" className="mt-px size-3.5 shrink-0">
-        <circle cx="8" cy="8" r="8" className="fill-error" />
-        <path d="M8 4.5v4M8 11h.01" stroke="white" strokeWidth="1.75" strokeLinecap="round" />
-      </svg>
+      <WarningCircle aria-hidden className="mt-px size-3.5 shrink-0 text-error" />
       {children}
     </span>
   );
@@ -217,7 +215,8 @@ function useErrors() {
 // like the account-link notice
 function Notice({ className = "mt-6", children }: { className?: string; children: ReactNode }) {
   return (
-    <p role="alert" className={`${className} rounded-2xl bg-error/10 px-4 py-3 text-sm text-error-text`}>
+    <p role="alert" className={`${className} flex items-start gap-2 rounded-2xl bg-error/15 px-4 py-3 text-sm text-error-text`}>
+      <WarningCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-error" />
       {children}
     </p>
   );
