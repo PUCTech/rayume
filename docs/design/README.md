@@ -572,8 +572,8 @@ Every screen has a pt-BR version (the mechanics are in [`../PROJECT.md`](../PROJ
 - **No article before a company's name** (we can't know whether it's "a Stripe" or "o Nubank"): "Adapte um currículo: Nubank", "Para Nubank · Backend Engineer".
 - **Job titles stay as people write them on a tech resume in Brazil**, which is usually in English ("Backend Engineer").
 - **The resume isn't the interface.** Its section names, months and what the AI writes keep the resume's language; the editor's chat and panels speak the interface's. The form names a resume's sections as the PDF does.
-- **The language suggestion** is an ink pill at the bottom centre (the toasts' style), written in the language it offers: *Ver o Rayume em português?* with Mudar, Continuar em inglês and a close button. Either answer is remembered, so it asks once.
-- **The switch** (English | Português, each in its own language) sits in the footer and at the foot of the app's sidebar.
+- **The language suggestion** is a full-width ink bar above the nav, led by the Brazilian flag (the pattern Apple and Shopify use): the first thing on the page, pushing it down rather than covering it. It's written in the language it offers: *Ver o Rayume em português?* with Mudar para português (`accent-deep`), Continuar em inglês and a close button. It opens by growing in and isn't a redirect. Either answer is remembered, so it asks once.
+- **The switch** (US flag + English | Brazilian flag + Português, each in its own language) sits in the footer and at the foot of the app's sidebar. Flags are SVG icons in the iOS emoji style (`components/flags.tsx`), never emoji, which look different or show as letters on Windows and some Androids.
 
 ---
 

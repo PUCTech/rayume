@@ -69,8 +69,8 @@ export default async function RootLayout({ children }: LayoutProps<"/[lang]">) {
       )}
       <body className="min-h-full flex flex-col">
         <LangProvider lang={lang}>
-          {children}
           <Suggest />
+          {children}
         </LangProvider>
         <Precache />
         <SpeedInsights />

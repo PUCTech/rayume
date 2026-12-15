@@ -1,5 +1,6 @@
 "use client";
 
+import { FlagBR, FlagUS } from "@/components/flags";
 import { langs, type Lang } from "@/lib/i18n";
 import { useLang } from "./lang";
 import { switchLanguage } from "./language";
@@ -21,8 +22,9 @@ export function LangSwitch({ className = "" }: { className?: string }) {
             aria-current={l === lang ? "true" : undefined}
             disabled={l === lang}
             onClick={() => switchLanguage(l)}
-            className="rounded-full px-2 py-1 transition hover:text-ink disabled:text-ink disabled:font-medium pointer-coarse:py-3"
+            className="flex items-center gap-1.5 rounded-full px-2 py-1 transition hover:text-ink disabled:text-ink disabled:font-medium pointer-coarse:py-3"
           >
+            {l === "pt-BR" ? <FlagBR aria-hidden className="shrink-0" /> : <FlagUS aria-hidden className="shrink-0" />}
             {names[l]}
           </button>
         </span>
