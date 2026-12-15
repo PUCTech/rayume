@@ -16,7 +16,8 @@ docs/todo/<kind>-<short-slug>.md
 | `missing-schema` | A feature needs a table or column that `database/README.md` lacks |
 | `missing-endpoint` | The frontend needs a route, field or error that `backend/endpoints/` lacks |
 | `missing-doc` | New behaviour no doc describes |
-| `scope` | Drifts toward out-of-scope features (`PROJECT.md`) |
+| `scope` | Drifts toward out-of-scope features (`PROJECT.md`), or a competitor's feature that scope rules out |
+| `gap` | A feature competitors ship that we lack ([`../proposals/competitors.md`](../proposals/competitors.md)); sections: Who has it, What we have today, What the docs say, Proposed change, Options, Effort and tests |
 | `security` | Misses a requirement from `security/README.md` |
 | `ci` | Missing tests, scanning or production checks |
 
@@ -69,3 +70,18 @@ Only when the code might be what's wrong: A) change the doc ... B) change the co
 | [`security-frontend-csp.md`](security-frontend-csp.md) | `security` | Nothing |
 | [`security-reset-email-lockout.md`](security-reset-email-lockout.md) | `security` | Nothing |
 | [`security-vm-root-access.md`](security-vm-root-access.md) | `security` | Nothing; but a leaked SSH key or a bad merge is root on the VM |
+| [`gap-editor-ai-chat.md`](gap-editor-ai-chat.md) | `gap` | Nothing; the route exists, the editor's chat is still scripted (ResuTex, Rezi, Jobright) |
+| [`gap-cover-letters.md`](gap-cover-letters.md) | `gap` | A scope decision; most competitors write one per job |
+| [`gap-job-stages.md`](gap-job-stages.md) | `gap` | Nothing; needs `job_postings.outcome` (Huntr, Teal, Simplify) |
+| [`gap-extension-job-sites.md`](gap-extension-job-sites.md) | `gap` | Nothing; the extension reads LinkedIn only (Teal, Simplify, Huntr, Jobright) |
+| [`gap-interview-prep.md`](gap-interview-prep.md) | `gap` | A scope decision (Rezi, Kickresume, Enhancv) |
+| [`gap-public-profile-page.md`](gap-public-profile-page.md) | `gap` | Nothing; `GET /users/{username}` has no page (Kickresume) |
+| [`gap-linkedin-import.md`](gap-linkedin-import.md) | `gap` | Nothing (Teal, Rezi, Kickresume, Careerflow, Jobscan) |
+| [`gap-more-templates.md`](gap-more-templates.md) | `gap` | Nothing; six templates (Kickresume, Enhancv, Teal) |
+| [`gap-docx-export.md`](gap-docx-export.md) | `gap` | Nothing; PDF only (Teal, Rezi, Kickresume, Huntr) |
+| [`gap-mobile-app.md`](gap-mobile-app.md) | `gap` | Nothing; no web app manifest (Simplify, Jobright, Rezi, Kickresume) |
+| [`scope-keyword-coverage.md`](scope-keyword-coverage.md) | `scope` | A team decision: keyword coverage without a score |
+| [`scope-autofill.md`](scope-autofill.md) | `scope` | Nothing; recommend keeping it out |
+| [`scope-job-feed.md`](scope-job-feed.md) | `scope` | Nothing; out of scope |
+| [`scope-networking.md`](scope-networking.md) | `scope` | Nothing; out of scope |
+| [`scope-paid-plans.md`](scope-paid-plans.md) | `scope` | Nothing; pricing reference for later |
