@@ -172,6 +172,15 @@ def test_every_template_that_inputs_the_body_has_a_builder():
         assert BODY_TEMPLATES[slug] is build_body
 
 
+def test_no_template_uses_a_type1_text_font():
+    # Tectonic is XeTeX: Type 1 fonts have no ć, š, ł... and the letter drops with only a log warning (issue #175).
+    # Use the OpenType twin through fontspec instead (texgyretermes for Times, texgyreheros for Helvetica...).
+    type1 = re.compile(r"\\(?:usepackage|RequirePackage)(?:\[[^]]*\])?\{(?:mathptmx|times|helvet|mathpazo|palatino|"
+                       r"charter|XCharter|newtxtext|courier|avant|bookman|newcent|tgtermes|tgheros|tgpagella)\}")
+    for t in TEMPLATES:
+        assert not type1.search((RESUMES / f"{t['slug']}.tex").read_text()), t["slug"]
+
+
 def test_empty_resume_has_only_the_header():
     content = ResumeContent.model_validate({
         "profile": {"name": "Ana", "email": "ana@example.com", "links": []}, "entries": [],
