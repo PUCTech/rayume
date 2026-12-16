@@ -74,7 +74,7 @@ jobs:
     timeout-minutes: 20
     services:
       db:
-        image: postgres:18
+        image: public.ecr.aws/docker/library/postgres:18 # the official image, mirrored: Docker Hub refused anonymous pulls (2026-12-16)
         env:
           POSTGRES_USER: rayume
           POSTGRES_PASSWORD: rayume
