@@ -95,8 +95,27 @@ async function remember(picked?: Partial<Preferences>) {
   // the toolbar icon opens the side panel, or the popup
   await chrome.action.setPopup({ popup: now.side_panel ? "" : "popup.html" });
   await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: now.side_panel });
+  for (const t of await chrome.tabs.query({})) if (t.id) await fitPanel(t.id, t.url).catch(() => undefined);
 }
 void prefs().then(remember); // the popup setting isn't kept across browser restarts
+
+// The side panel belongs to the job sites (the manifest's content script matches, where the pill runs): on any other
+// tab it closes, and comes back on returning to one. There, with the side panel picked, the toolbar icon opens the
+// popup instead, so Rayume still reads any other career page. Without the tabs permission a tab's url is only known
+// on those sites, so an unknown url is another site.
+const jobSites = chrome.runtime
+  .getManifest()
+  .content_scripts!.flatMap((c) => c.matches ?? [])
+  .map((m) => new RegExp(`^${m.replace(/[.?+^$()|[\]{}\\]/g, "\\$&").replace(/\*/g, ".*")}$`));
+const onJobSite = (url?: string) => !!url && jobSites.some((re) => re.test(url));
+async function fitPanel(tabId: number, url?: string) {
+  const job = onJobSite(url);
+  const { side_panel } = await prefs();
+  await chrome.sidePanel.setOptions({ tabId, enabled: job });
+  await chrome.action.setPopup({ tabId, popup: side_panel && job ? "" : "popup.html" });
+}
+chrome.tabs.onUpdated.addListener((tabId, change, tab) => void ((change.url || change.status) && fitPanel(tabId, tab.url).catch(() => undefined)));
+chrome.tabs.onActivated.addListener(({ tabId }) => void chrome.tabs.get(tabId).then((t) => fitPanel(tabId, t.url)).catch(() => undefined));
 // a change on the site reaches the pill with the next job page; at most one GET /me a minute for it
 let freshened = 0;
 function freshen() {
