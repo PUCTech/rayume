@@ -1,6 +1,7 @@
 \documentclass[10pt,letterpaper]{article}
 \input{common}
-\usepackage[scaled=0.92]{helvet}
+% Helvetica as OpenType: helvet (Type 1) has no ć, š, ł... and XeTeX drops them silently (issue #175)
+\usepackage{fontspec}\setsansfont{texgyreheros}[Scale=0.92,Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
 \renewcommand{\familydefault}{\sfdefault}
 \usepackage{xcolor}
 \definecolor{accent}{HTML}{D63C16}
