@@ -22,7 +22,7 @@ test("the smoke account signs in and sees its resumes", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 
   // sign out, so each run doesn't leave a session behind
-  await page.getByRole("button", { name: /^Your account/ }).click();
+  await page.getByRole("button", { name: /Your account/ }).click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/login/);
 });
