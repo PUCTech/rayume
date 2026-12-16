@@ -16,6 +16,7 @@ import { explain, heading, lede, next as button, useSlow } from "../shell";
 import { clearOnboarding, markOnboarded, readOnboarding, saveOnboarding } from "../store";
 import { copy } from "@/lib/i18n";
 import { useLang } from "../../lang";
+import { reducedMotion } from "@/lib/motion";
 
 const text = copy({
   en: {
@@ -133,7 +134,7 @@ export function Write() {
   useEffect(() => {
     if (!done) return;
     const url = `/resumes?${new URLSearchParams({ new: id })}`;
-    const quick = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const quick = reducedMotion();
     const morph = !quick && !!document.startViewTransition;
     const timers: ReturnType<typeof setTimeout>[] = [];
     const go = () => {

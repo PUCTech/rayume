@@ -14,6 +14,7 @@ import { matchesQuery } from "./search";
 import { label } from "./labels";
 import { copy, type Lang } from "@/lib/i18n";
 import { useLang } from "../lang";
+import { reducedMotion } from "@/lib/motion";
 
 const text = copy({
   en: {
@@ -82,7 +83,7 @@ function nameVisible() {
 
 // Animate the grid between states where the View Transitions API exists; elsewhere just update.
 function transition(update: () => void) {
-  if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return update();
+  if (!document.startViewTransition || reducedMotion()) return update();
   nameVisible();
   document.startViewTransition(() => {
     flushSync(update);
@@ -114,7 +115,7 @@ export function Browser({ templates, children }: { templates: Template[]; childr
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k" && !document.querySelector("[aria-modal=true]")) {
         e.preventDefault();
-        bar.current?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
+        bar.current?.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "center" });
         input.current?.focus({ preventScroll: true });
         input.current?.select();
       }

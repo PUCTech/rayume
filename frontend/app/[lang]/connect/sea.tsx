@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { reducedMotion } from "@/lib/motion";
 
 // The deep water behind /connect: one full-screen fragment shader, so it's a real 3D space seen from a still camera,
 // at the cost of one draw call per frame. Looking up you see the
@@ -267,7 +268,7 @@ export function Sea() {
 
     let frame = 0;
     // reduced motion: one still frame, with the shark in view
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) draw(40);
+    if (reducedMotion()) draw(40);
     else {
       const start = performance.now() - 40_000;
       const loop = (now: number) => {

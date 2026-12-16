@@ -5,6 +5,7 @@ import Image from "next/image";
 import { copy } from "@/lib/i18n";
 import { useLang } from "./lang";
 import { Mark } from "./logo";
+import { reducedMotion } from "@/lib/motion";
 
 const story = copy({
   en: {
@@ -45,7 +46,6 @@ const pop = "transition duration-300 ease-out starting:translate-y-1 starting:sc
 const inOut = "cubic-bezier(0.65, 0, 0.35, 1)";
 
 const noop = () => () => {};
-const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 type Phase = "ask" | "rant" | "answer" | "render" | "resume";
 

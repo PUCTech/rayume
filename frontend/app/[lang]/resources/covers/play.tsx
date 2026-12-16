@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 import "./covers.css";
+import { reducedMotion } from "@/lib/motion";
 
 // The cover's <svg>. Arms its story only for a cover that will scroll into view later, then plays it once on entry.
 // Server render, no JS, reduced motion and a cover already on screen at load all keep the finished drawing.
@@ -9,7 +10,7 @@ export function Play({ viewBox, className, children }: { viewBox: string; classN
   const ref = useRef<SVGSVGElement>(null);
   useEffect(() => {
     const el = ref.current;
-    if (!el || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!el || reducedMotion()) return;
     const box = el.getBoundingClientRect();
     if (box.top < innerHeight && box.bottom > 0) return;
     el.dataset.cv = "armed";

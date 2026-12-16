@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { reducedMotion } from "@/lib/motion";
 
 // Underwater scene for the accent band: every shape is a lighter or darker accent, animated with SMIL
 // so nothing runs per frame in JS. Paths for the mantas and seagrass are computed once at module load.
@@ -172,7 +173,7 @@ export function OceanScene() {
     const svgs = [...root.querySelectorAll<SVGSVGElement>(":scope > svg")];
     const run = (on: boolean) => svgs.forEach((s) => (on ? s.unpauseAnimations() : s.pauseAnimations()));
     // reduced motion: freeze on a calm frame where the big manta sits in the open top-right
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (reducedMotion()) {
       svgs.forEach((s) => s.setCurrentTime(14));
       return run(false);
     }

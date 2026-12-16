@@ -50,6 +50,7 @@ export {
   NotePencil,
   PaperPlaneTilt,
   PersonArmsSpread,
+  PersonSimpleWalk,
   Plugs,
   Plus,
   PushPin,

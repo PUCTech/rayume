@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { getImageProps } from "next/image";
+import { reducedMotion } from "@/lib/motion";
 
 // A muted product demo that plays only while on screen. With reduced motion it stays on the poster, with controls.
 export function DemoVideo({ name, label }: { name: string; label: string }) {
@@ -10,7 +11,7 @@ export function DemoVideo({ name, label }: { name: string; label: string }) {
   useEffect(() => {
     const v = ref.current;
     if (!v) return;
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (reducedMotion()) {
       v.controls = true;
       return;
     }

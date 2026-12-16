@@ -1,4 +1,4 @@
-# Accessibility settings on the Appearance page: reduce motion (left), each following the device
+# Accessibility settings on the Appearance page: each following the device (the audits left)
 
 > Kind: `gap`. Found: 2026-12-16 in a product discussion on `feat/x-settings` (`6670be6`).
 > Blocks: nothing. Decided 2026-12-16, see below; the muted-text contrast fix it waited on has landed.
@@ -40,7 +40,7 @@ One switch that rewrites the page is the overlay-widget pattern (accessiBe and t
 
 ## Plan
 
-0. **Done 2026-12-16:** Increase contrast (grounds too) and Underline links, switches on Settings → Appearance → Accessibility ([`design/README.md`](../design/README.md), Appearance). Left: Reduce motion (steps 1–3), then step 5.
+0. **Done 2026-12-16:** Increase contrast (grounds too), Underline links and Reduce motion (steps 1–4), switches on Settings → Appearance → Accessibility ([`design/README.md`](../design/README.md), Appearance). Left: step 5 onwards.
 1. A Reduce motion switch on the Accessibility page (`/settings/appearance/accessibility`), like the others: it follows the device until flipped.
 2. The root layout's first-paint script (already setting `data-theme`, `data-contrast`, `data-links`) also sets `data-motion="reduce"` from `rayume:motion`, falling back to `prefers-reduced-motion`.
 3. `globals.css`: redefine Tailwind's `motion-reduce` variant to also match `[data-motion="reduce"]`, so the files using it need no change. Pause the ocean and the demos the same way.

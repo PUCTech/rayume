@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { reducedMotion } from "@/lib/motion";
 
 // A figure that plays its story once, the way the landing's steps do: CSS transitions keyed off `data-play`.
 // The server and no-JS render have no attribute, which is the finished state. It is only armed ("wait") when it
@@ -12,7 +13,7 @@ export function PlayOnce({ className, children }: { className: string; children:
 
   useEffect(() => {
     const el = ref.current!;
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches || el.getBoundingClientRect().top < innerHeight) return;
+    if (reducedMotion() || el.getBoundingClientRect().top < innerHeight) return;
     setPlay("wait");
     const go = () => {
       setPlay("go");

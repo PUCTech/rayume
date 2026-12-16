@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { reducedMotion } from "@/lib/motion";
 
 // The dark panel's ultramarine glow, drifting toward a mouse pointer inside the panel and back to rest when it
 // leaves. It answers the pointer only: touch, pen and reduced motion keep it where the server put it.
@@ -10,7 +11,7 @@ export function FollowGlow() {
   useEffect(() => {
     const glow = ref.current!;
     const panel = glow.parentElement!;
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (reducedMotion()) return;
     const move = (e: PointerEvent) => {
       if (e.pointerType !== "mouse") return;
       const r = panel.getBoundingClientRect();

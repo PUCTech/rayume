@@ -269,6 +269,30 @@ body {
 @custom-variant data-open (&:where([data-state="open"], [data-open]:not([data-open="false"])));
 
 @custom-variant data-closed (&:where([data-state="closed"], [data-closed]:not([data-closed="false"])));
+
+/* Reduce motion (Settings → Appearance → Accessibility): the root layout's script sets <html data-motion> from the
+   choice, else from the device, and these follow it. Without the attribute (the script is behind the dark mode
+   flag) they're Tailwind's own media queries. */
+@custom-variant motion-reduce {
+  &:where([data-motion="reduce"], [data-motion="reduce"] *) {
+    @slot;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &:where(:root:not([data-motion]) *) {
+      @slot;
+    }
+  }
+}
+@custom-variant motion-safe {
+  &:where([data-motion="full"], [data-motion="full"] *) {
+    @slot;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    &:where(:root:not([data-motion]) *) {
+      @slot;
+    }
+  }
+}
 /* Long documents (the legal pages): Tailwind Typography's `prose`, coloured from the tokens, so it follows dark
    mode with them and needs no `prose-invert`. */
 @utility prose-rayume {
@@ -358,4 +382,23 @@ body {
     text-decoration-line: underline;
     text-underline-offset: 0.2em;
   }
+}
+
+/* Reduce motion also stills the plain CSS animations (letter.css, covers.css, motion.css, onboarding.css and any
+   animate-* without a motion- variant): each jumps to its end, so the page lands in its final, readable state and
+   animationend/transitionend still fire. shortcut: with the setting off on a reduced-motion device, those files'
+   own @media queries still hold them still; move them to motion-safe/[data-motion] if that matters. */
+[data-motion="reduce"],
+[data-motion="reduce"] *,
+[data-motion="reduce"] *::before,
+[data-motion="reduce"] *::after,
+[data-motion="reduce"]::view-transition-group(*),
+[data-motion="reduce"]::view-transition-old(*),
+[data-motion="reduce"]::view-transition-new(*) {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  transition-delay: 0s !important;
+  scroll-behavior: auto !important;
 }

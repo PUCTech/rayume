@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import { copy } from "@/lib/i18n";
 import { useLang } from "./lang";
+import { reducedMotion } from "@/lib/motion";
 
 const text = copy({
   en: { alt: "Lucas Mendes's resume, typeset in LaTeX: three roles, three projects, education at PUC-SP, certifications and skills.", pdf: "The PDF Rayume compiled from those notes.", lens: "The lens shows the resume Rayume wrote from the notes.", notes: "Show the notes", show: "Show the PDF" },
@@ -122,7 +123,7 @@ export function Lens() {
 
   // One orchestrated moment: the lens drifts over the page until the visitor takes over.
   useEffect(() => {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (reducedMotion()) return;
     const el = stage.current!;
     let raf = 0;
     const t0 = performance.now();
