@@ -74,10 +74,6 @@ const text = copy({
     savedNote: "Saved",
     retry: "Couldn't save. Keep typing to retry.",
     notesPlaceholder: "Who you talked to, the interview day, what to follow up on",
-    since: (n: number) => (n < 1 ? "today" : n === 1 ? "yesterday" : `${n} days ago`),
-    upNext: "Up next",
-    waited: (company: string, ready: boolean, since: string) => `${company}, ${ready ? "tailored" : "saved"} ${since}`,
-    nothing: "Nothing waiting. Save the next job you want and it shows up here.",
     view: "View",
   },
   "pt-BR": {
@@ -133,10 +129,6 @@ const text = copy({
     savedNote: "Salvo",
     retry: "Não deu para salvar. Continue digitando para tentar de novo.",
     notesPlaceholder: "Com quem você falou, o dia da entrevista, o que acompanhar",
-    since: (n: number) => (n < 1 ? "hoje" : n === 1 ? "ontem" : `há ${n} dias`),
-    upNext: "A seguir",
-    waited: (company: string, ready: boolean, since: string) => `${company}, ${ready ? "adaptada" : "salva"} ${since}`,
-    nothing: "Nada esperando. Salve a próxima vaga que você quer e ela aparece aqui.",
     view: "Visualização",
   },
 });
@@ -430,13 +422,7 @@ export function Jobs() {
       </PageHeader>
 
       <div className="mx-auto max-w-7xl px-4 pb-24 pt-8 sm:px-6">
-        {jobs.length > 0 && (
-          <div className="flex flex-col gap-8 border-b border-ink/10 pb-6 lg:flex-row lg:items-center lg:gap-16">
-            {/* the three months only once there's something in them: an empty grid and a 0 only take room */}
-            {jobs.some((j) => j.applied) && <Activity jobs={jobs} list={list} />}
-            <UpNext jobs={jobs} list={list} laneOf={laneOf} onView={view} onSend={send} onTailor={tailor} />
-          </div>
-        )}
+        {jobs.length > 0 && <Activity jobs={jobs} list={list} />}
 
         {!loaded ? (
           failed ? (
@@ -892,60 +878,6 @@ function Notes({ j }: { j: Posting }) {
         onBlur={() => save(v)}
         className="mt-2 w-full resize-y rounded-2xl bg-surface px-4 py-3 text-base leading-relaxed ring-1 ring-ink/10 transition placeholder:text-ink/40 hover:ring-ink/20 focus:outline-none focus:ring-2 focus:ring-accent-text sm:text-[15px]"
       />
-    </section>
-  );
-}
-
-// The jobs waiting longest for their next step, so the top of the page says what to do, not only what was
-// done: jobs with a resume ready to send first (oldest first), then saved ones with none. Three at most, each
-// with its step as one click. Nothing waiting says so.
-function UpNext({ jobs, list, laneOf, onView, onSend, onTailor }: { jobs: Posting[]; list: Saved[]; laneOf: (j: Posting) => Lane; onView: (j: Posting) => void; onSend: (j: Posting) => void; onTailor: (j: Posting) => void }) {
-  const t = text[useLang()];
-  const waiting = jobs
-    .filter((j) => !j.applied)
-    .sort((a, b) => Number(laneOf(a) === "todo") - Number(laneOf(b) === "todo") || a.saved.localeCompare(b.saved))
-    .slice(0, 3);
-  const since = (d: string) => {
-    // whole days between the two local dates, so "yesterday" turns over at midnight, not 24 hours later
-    const n = Math.round((Date.parse(fromToday()) - Date.parse(localDay(d))) / 864e5);
-    return t.since(n);
-  };
-  return (
-    <section aria-labelledby="up-next" className="min-w-0 lg:only:w-full lg:only:max-w-3xl lg:not-only:ml-auto lg:not-only:w-[26rem]">
-      <h2 id="up-next" className="text-sm text-ink/60">
-        {t.upNext}
-      </h2>
-      {waiting.length ? (
-        <ul className="mt-2 divide-y divide-ink/10">
-          {waiting.map((j) => {
-            const ready = laneOf(j) === "ready";
-            return (
-              <li key={j.id} className="flex items-center gap-3 py-2.5">
-                <Logo p={j} className="size-8" />
-                <button type="button" onClick={() => onView(j)} className="min-w-0 flex-1 text-left">
-                  <span className="block truncate text-[14px] font-medium" title={j.title}>
-                    {j.title}
-                  </span>
-                  <span className="block truncate text-[12px] text-ink/55">
-                    {t.waited(j.company, ready, since(ready ? (tailored(list, j)[0]?.updated ?? j.saved) : j.saved))}
-                  </span>
-                </button>
-                {ready ? (
-                  <button type="button" onClick={() => onSend(j)} className="shrink-0 rounded-full bg-ink px-3.5 py-1.5 text-[13px] font-medium text-on-ink transition hover:bg-ink/85 pointer-coarse:py-3">
-                    {t.markApplied}
-                  </button>
-                ) : (
-                  <button type="button" onClick={() => onTailor(j)} className="shrink-0 rounded-full px-3 py-1.5 text-[13px] font-medium text-accent-text ring-1 ring-ink/10 transition hover:ring-ink/25 pointer-coarse:py-3">
-                    {t.tailor}
-                  </button>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      ) : (
-        <p className="mt-2 text-[14px] text-ink/65">{t.nothing}</p>
-      )}
     </section>
   );
 }

@@ -7,142 +7,121 @@ import { day, localDay, serif } from "../resumes/shared";
 import { copy, intl } from "@/lib/i18n";
 import { useLang } from "../lang";
 
+type Tally = { saved: number; tailored: number; applied: number };
+// bottom to top of a bar is applied, tailored, saved; listed in the order a job goes through them
+const kinds = ["saved", "tailored", "applied"] as const;
+
 const text = copy({
   en: {
-    day: (t: { saved: number; applied: number; tailored: number }) =>
-      [t.saved && `${t.saved} saved`, t.applied && `${t.applied} applied`, t.tailored && `${t.tailored} ${t.tailored === 1 ? "resume" : "resumes"} tailored`].filter(Boolean).join(", "),
-    nothing: "nothing",
+    week: "This week",
+    sent: (n: number): string => (n === 1 ? "application sent" : "applications sent"),
+    rest: (t: Tally) => [t.saved && `${t.saved} saved`, t.tailored && `${t.tailored} tailored`].filter(Boolean).join(", "),
+    kinds: { saved: "Saved", tailored: "Tailored", applied: "Sent" },
     last: "Last three months",
-    sent: (n: number) => `${n === 1 ? "application" : "applications"} sent`,
-    week: (n: number) => (n ? `${n} this week` : "None yet this week"),
-    tailored: (n: number) => `, ${n} ${n === 1 ? "resume" : "resumes"} tailored`,
-    summary: (n: number, week: number) => `${n} ${n === 1 ? "application" : "applications"} sent in the last three months, ${week} this week`,
-    legend: "A square a day, darker for more done. Under each week, applications sent.",
+    readout: (when: string, t: Tally) => `Week of ${when}: ${[t.saved && `${t.saved} saved`, t.tailored && `${t.tailored} tailored`, t.applied && `${t.applied} sent`].filter(Boolean).join(", ") || "nothing"}`,
+    summary: (t: Tally) => `Last three months: ${t.saved} saved, ${t.tailored} tailored, ${t.applied} sent`,
   },
   "pt-BR": {
-    day: (t: { saved: number; applied: number; tailored: number }) =>
-      [t.saved && `${t.saved} ${t.saved === 1 ? "salva" : "salvas"}`, t.applied && `${t.applied} ${t.applied === 1 ? "candidatura" : "candidaturas"}`, t.tailored && `${t.tailored} ${t.tailored === 1 ? "currículo adaptado" : "currículos adaptados"}`].filter(Boolean).join(", "),
-    nothing: "nada",
+    week: "Esta semana",
+    sent: (n: number): string => (n === 1 ? "candidatura enviada" : "candidaturas enviadas"),
+    rest: (t: Tally) => [t.saved && `${t.saved} ${t.saved === 1 ? "salva" : "salvas"}`, t.tailored && `${t.tailored} ${t.tailored === 1 ? "adaptada" : "adaptadas"}`].filter(Boolean).join(", "),
+    kinds: { saved: "Salvas", tailored: "Adaptadas", applied: "Enviadas" },
     last: "Últimos três meses",
-    sent: (n: number) => (n === 1 ? "candidatura enviada" : "candidaturas enviadas"),
-    week: (n: number) => (n ? `${n} nesta semana` : "Nenhuma ainda nesta semana"),
-    tailored: (n: number) => `, ${n} ${n === 1 ? "currículo adaptado" : "currículos adaptados"}`,
-    summary: (n: number, week: number) => `${n} ${n === 1 ? "candidatura enviada" : "candidaturas enviadas"} nos últimos três meses, ${week} nesta semana`,
-    legend: "Um quadrado por dia, mais escuro quanto mais coisa feita. Embaixo de cada semana, as candidaturas enviadas.",
+    readout: (when: string, t: Tally) => `Semana de ${when}: ${[t.saved && `${t.saved} ${t.saved === 1 ? "salva" : "salvas"}`, t.tailored && `${t.tailored} ${t.tailored === 1 ? "adaptada" : "adaptadas"}`, t.applied && `${t.applied} ${t.applied === 1 ? "enviada" : "enviadas"}`].filter(Boolean).join(", ") || "nada"}`,
+    summary: (t: Tally) => `Últimos três meses: ${t.saved} salvas, ${t.tailored} adaptadas, ${t.applied} enviadas`,
   },
 });
 
-// about three months: a hunt is weeks long, so a year of empty squares said nothing
+// about three months: a hunt is weeks long
 const WEEKS = 13;
 // a day as YYYY-MM-DD in the person's own time zone
 const iso = (d: Date) => d.toLocaleDateString("en-CA");
-// one hue, light to dark, by how much happened that day (tints by opacity, as the design system does)
-const shade = (n: number) => (n === 0 ? "bg-ink/[0.07]" : n === 1 ? "bg-accent/30" : n === 2 ? "bg-accent/55" : n === 3 ? "bg-accent/80" : "bg-accent");
-type Tally = { saved: number; applied: number; tailored: number };
-const sum = (t?: Tally) => (t ? t.saved + t.applied + t.tailored : 0);
+// one hue, lightest for the first step, deepest for the one that counts (a chart, not status: no status colours)
+const fill: Record<(typeof kinds)[number], string> = { saved: "bg-ink/20", tailored: "bg-accent/45", applied: "bg-accent-deep" };
+const total = (t: Tally) => t.saved + t.tailored + t.applied;
 
-// The last three months of the hunt, worked out from the list, nothing stored or scored. On the left the
-// number that matters, applications sent, in the display face; on the right a square a day, a column a week
-// (Sunday on top, today last), shaded by how many jobs were saved, tailored for and applied to, with each
-// week's applications under its column (the old bar chart, folded in). No card around it: it sits on the page.
-// Hovering or focusing a square says what happened that day. Thirteen columns fit a phone, so nothing scrolls.
+// The hunt over the last three months, worked out from the list, nothing stored or scored. On the left this
+// week (the last column): applications sent in the display face, then what else moved. On the right a bar a
+// week, stacked saved / tailored / sent, filling the width so the band reads at a glance. Hovering a bar says
+// what happened that week; screen readers get the totals.
 export function Activity({ jobs, list }: { jobs: Posting[]; list: Saved[] }) {
-  const [hover, setHover] = useState<string>();
   const lang = useLang();
   const w = text[lang];
-  // "1 saved, 1 applied" for a day's readout
-  const said = (t?: Tally) => (t && w.day(t)) || w.nothing;
-
-  const tallies = new Map<string, Tally>();
-  const add = (d: string | undefined, k: keyof Tally) => {
-    if (!d) return;
-    const t = tallies.get(localDay(d)) ?? { saved: 0, applied: 0, tailored: 0 };
-    t[k]++;
-    tallies.set(localDay(d), t);
-  };
-  jobs.forEach((j) => (add(j.saved, "saved"), add(j.applied, "applied")));
-  list.forEach((r) => r.job && add(r.updated, "tailored"));
+  const [hover, setHover] = useState<number>();
 
   const today = new Date();
   const start = new Date(today);
   start.setDate(today.getDate() - today.getDay() - (WEEKS - 1) * 7);
-  const days = Array.from({ length: WEEKS * 7 }, (_, i) => {
+  const firsts = Array.from({ length: WEEKS }, (_, i) => {
     const d = new Date(start);
-    d.setDate(start.getDate() + i);
+    d.setDate(start.getDate() + i * 7);
     return iso(d);
   });
-  const end = iso(today);
-  const from = days[0];
-  const weekAgo = days[days.indexOf(end) - 6];
-  const sentSince = (since: string) => jobs.filter((j) => j.applied && localDay(j.applied) >= since).length;
-  const applied = sentSince(from);
-  const thisWeek = sentSince(weekAgo);
-  const tailored = list.filter((r) => r.job && localDay(r.updated) >= from).length;
-  // applications in each column's week
-  const perWeek = Array.from({ length: WEEKS }, (_, w) => {
-    const [a, b] = [days[w * 7], days[w * 7 + 6]];
-    return jobs.filter((j) => j.applied && localDay(j.applied) >= a && localDay(j.applied) <= b).length;
-  });
-  // a month's name over the week it starts in
-  const months = Array.from({ length: WEEKS }, (_, w) => {
-    const first = days[w * 7];
-    return !w || first.slice(5, 7) !== days[(w - 1) * 7].slice(5, 7) ? new Date(first + "T12:00").toLocaleDateString(intl[lang], { month: "short" }).replace(".", "") : "";
-  });
-  // fluid squares on a phone, 16px ones from lg, so the band stays short and the page doesn't stretch it
-  const cols = "grid-cols-[repeat(13,minmax(0,1fr))] lg:grid-cols-[repeat(13,16px)]";
+  const weeks = firsts.map((): Tally => ({ saved: 0, tailored: 0, applied: 0 }));
+  const add = (d: string | undefined, k: keyof Tally) => {
+    if (!d) return;
+    const i = Math.floor((Date.parse(localDay(d)) - Date.parse(firsts[0])) / (7 * 864e5));
+    if (i >= 0 && i < WEEKS) weeks[i][k]++;
+  };
+  jobs.forEach((j) => (add(j.saved, "saved"), add(j.applied, "applied")));
+  list.forEach((r) => r.job && add(r.updated, "tailored"));
+
+  const now = weeks[WEEKS - 1];
+  const all = weeks.reduce((a, t) => ({ saved: a.saved + t.saved, tailored: a.tailored + t.tailored, applied: a.applied + t.applied }));
+  const max = Math.max(1, ...weeks.map(total));
+  // a month's name under the week it starts in
+  const months = firsts.map((f, i) => (!i || f.slice(5, 7) !== firsts[i - 1].slice(5, 7) ? new Date(f + "T12:00").toLocaleDateString(intl[lang], { month: "short" }).replace(".", "") : ""));
 
   return (
-    <section aria-labelledby="pulse" className="flex flex-col gap-6 sm:flex-row sm:items-center sm:gap-10 lg:gap-12">
-      <div>
+    <section aria-labelledby="pulse" className="grid grid-cols-1 gap-6 border-b border-ink/10 pb-8 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-end lg:gap-12">
+      <div className="transition duration-300 ease-out motion-reduce:transition-none starting:translate-y-1 starting:opacity-0">
         <h2 id="pulse" className="text-sm text-ink/60">
-          {w.last}
+          {w.week}
         </h2>
-        <p className={`${serif} mt-1.5 text-[3rem] leading-none tracking-[-0.03em]`}>
-          {applied} <span className="text-[1.5rem] tracking-[-0.02em] text-ink/70">{w.sent(applied)}</span>
+        <p className={`${serif} mt-1.5 text-[2.5rem] leading-none lg:text-[3rem] tracking-[-0.03em]`}>
+          {now.applied} <span className="text-[1.5rem] tracking-[-0.02em] text-ink/70">{w.sent(now.applied)}</span>
         </p>
-        <p className="mt-3 text-sm text-ink/65">
-          {w.week(thisWeek)}
-          {tailored > 0 && w.tailored(tailored)}
-        </p>
+        <p className="mt-3 min-h-5 text-sm text-ink/65">{w.rest(now)}</p>
+        <ul className="mt-3 flex lg:mt-5 flex-wrap gap-x-4 gap-y-1 text-[12px] text-ink/60">
+          {kinds.map((k) => (
+            <li key={k} className="inline-flex items-center gap-1.5">
+              <span aria-hidden className={`size-2.5 rounded-[3px] ${fill[k]}`} />
+              {w.kinds[k]}
+            </li>
+          ))}
+        </ul>
       </div>
 
-      <figure className="w-full lg:w-auto">
-        <div aria-hidden className={`grid gap-1 text-[11px] text-ink/50 lg:gap-[3px] ${cols}`}>
+      <figure className="min-w-0">
+        <figcaption aria-live="polite" className="mb-2 min-h-5 text-[13px] lg:mb-3 text-ink/60">
+          {hover === undefined ? w.last : w.readout(day(firsts[hover]), weeks[hover])}
+        </figcaption>
+        <div role="img" aria-label={w.summary(all)} className="grid h-20 grid-cols-[repeat(13,minmax(0,1fr))] items-end gap-1.5 sm:gap-2 lg:h-32" onMouseLeave={() => setHover(undefined)}>
+          {weeks.map((t, i) => (
+            <div key={i} onMouseEnter={() => setHover(i)} className="group flex h-full flex-col justify-end">
+              <span aria-hidden className="mb-1 text-center text-[11px] tabular-nums text-ink/55">
+                {total(t) || ""}
+              </span>
+              {total(t) ? (
+                <div
+                  style={{ height: `${(total(t) / max) * 100}%`, transitionDelay: `${i * 25}ms` }}
+                  className={`flex origin-bottom flex-col gap-[2px] transition duration-500 ease-out group-hover:opacity-80 motion-reduce:transition-none starting:scale-y-0 ${hover !== undefined && hover !== i ? "opacity-50" : ""}`}
+                >
+                  {kinds.map((k) => t[k] > 0 && <span key={k} style={{ flexGrow: t[k] }} className={`min-h-[3px] basis-0 rounded-[4px] ${fill[k]}`} />)}
+                </div>
+              ) : (
+                <span className="h-[3px] rounded-full bg-ink/[0.08]" />
+              )}
+            </div>
+          ))}
+        </div>
+        <div aria-hidden className="mt-2 grid grid-cols-[repeat(13,minmax(0,1fr))] gap-1.5 text-[11px] text-ink/50 sm:gap-2">
           {months.map((m, i) => (
-            <span key={i} className="h-4 overflow-visible whitespace-nowrap">
+            <span key={i} className="overflow-visible whitespace-nowrap">
               {m}
             </span>
           ))}
         </div>
-        <div
-          role="img"
-          aria-label={w.summary(applied, thisWeek)}
-          className={`grid grid-flow-col grid-rows-7 gap-1 lg:gap-[3px] ${cols}`}
-          onMouseLeave={() => setHover(undefined)}
-        >
-          {days.map((d) =>
-            d > end ? (
-              <span key={d} />
-            ) : (
-              <span
-                key={d}
-                onMouseEnter={() => setHover(`${day(d)}: ${said(tallies.get(d))}`)}
-                className={`aspect-square rounded-[3px] transition hover:ring-2 hover:ring-ink/40 ${shade(sum(tallies.get(d)))} ${d === end ? "ring-1 ring-ink/40" : ""}`}
-              />
-            ),
-          )}
-        </div>
-        {/* each week's applications, under its column; nothing for an empty week */}
-        <div aria-hidden className={`mt-1 grid gap-1 text-center text-[11px] font-medium text-accent-text lg:gap-[3px] ${cols}`}>
-          {perWeek.map((n, i) => (
-            <span key={i} className="h-4">
-              {n || ""}
-            </span>
-          ))}
-        </div>
-        <figcaption aria-live="polite" className="mt-1 min-h-4 max-w-[13rem] text-[12px] text-ink/60 max-lg:max-w-none">
-          {hover ?? w.legend}
-        </figcaption>
       </figure>
     </section>
   );

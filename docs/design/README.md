@@ -406,7 +406,8 @@ A company the site has a logo for shows it (`public/logos/`). Any other gets its
 
 - **Stages:** each lane's heading is a pill with its count: To tailor (ink tint), Ready to send (accent tint, `text-accent-text`), Applied (success tint, `text-success-text`). The words always say the stage; colour only backs them up.
 - **Board or List:** a toggle above the jobs. Board is the three lanes (drag between them); List is one dense row per job sorted by stage, with its pill, its date and the next step as an icon button. The choice is remembered on the device (`localStorage`, a convenience only).
-- Cards lift 2 px on hover and ease in. The three-month activity shows only once something has been applied to; before that, Up next takes its place.
+- **Activity (`jobs/charts.tsx`):** one band over the jobs, once there are any. On the left, this week: applications sent (Geist Serif), what else was saved or tailored, and the legend. On the right, a bar a week for the last 13 weeks, stacked saved / tailored / sent in one accent ramp (`ink/20`, `accent/45`, `accent-deep`), filling the width; hovering a bar says that week. Bars grow in 25 ms apart. No Up next here: each card already carries its next step, and the resumes home has Today.
+- Cards lift 2 px on hover and ease in.
 
 ### Personal information (`settings/profile/`)
 
