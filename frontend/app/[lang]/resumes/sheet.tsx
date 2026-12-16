@@ -120,8 +120,9 @@ export function ResumeSheet({ r }: { r: Saved }) {
   }, []);
   const content = useContent(r, seen);
   return (
-    // the container is the card; the page's sizes are fractions of its width (cqw), so it scales with the card
-    <div ref={box} className="absolute inset-0 overflow-hidden bg-white" style={{ containerType: "inline-size" }}>
+    // the container is the card; the page's sizes are fractions of its width (cqw), so it scales with the card. A
+    // sheet of paper: light tokens in dark mode and high contrast too, or its ink would turn white on white
+    <div ref={box} data-theme="light" className="absolute inset-0 overflow-hidden bg-white" style={{ containerType: "inline-size" }}>
       <div className="p-[7cqw]">
         {content ? (
           <div className="transition duration-500 ease-out motion-reduce:transition-none starting:translate-y-[1cqw] starting:opacity-0">

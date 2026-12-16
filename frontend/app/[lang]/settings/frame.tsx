@@ -118,10 +118,13 @@ export function SettingsRow({ href, Icon, title, hint, value }: { href: string; 
   return (
     <li>
       <Link href={href} className="flex min-h-16 items-center gap-4 rounded-2xl px-3 py-3 transition duration-200 ease-out hover:bg-ink/[0.05] active:scale-[0.99]">
-        {Icon && <Icon aria-hidden className="size-[22px] shrink-0 self-start text-ink/80" />}
-        <span className="min-w-0 flex-1">
-          <span className="block text-[15px] font-medium">{title}</span>
-          {hint && <span className="block text-[13px] leading-snug text-ink/65">{hint}</span>}
+        {/* the icon sits on the title's line, with or without a hint under it */}
+        <span className="flex min-w-0 flex-1 items-start gap-4">
+          {Icon && <Icon aria-hidden className="size-[22px] shrink-0 text-ink/80" />}
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-medium leading-[22px]">{title}</span>
+            {hint && <span className="block text-[13px] leading-snug text-ink/65">{hint}</span>}
+          </span>
         </span>
         {value && <span className="text-[15px] text-ink/65">{value}</span>}
         <CaretRight aria-hidden className="size-4 shrink-0 text-ink/65" />

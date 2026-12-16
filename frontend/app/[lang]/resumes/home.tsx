@@ -561,7 +561,7 @@ export function Home() {
                       >
                         <ResumeSheet r={r} />
                         {r.id === master.id && (
-                          <span className="absolute bottom-2 left-2 z-10 inline-flex items-center gap-1 rounded-full bg-ink px-2 py-0.5 text-[11px] font-medium text-on-ink">
+                          <span data-theme="light" className="absolute bottom-2 left-2 z-10 inline-flex items-center gap-1 rounded-full bg-ink px-2 py-0.5 text-[11px] font-medium text-on-ink">
                             <PushPin aria-hidden weight="fill" className="size-3" />
                             {t.master}
                           </span>

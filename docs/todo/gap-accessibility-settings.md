@@ -32,6 +32,7 @@ One switch that rewrites the page is the overlay-widget pattern (accessiBe and t
 1. **Which settings:** Reduce motion, Increase contrast, Underline links. Each defaults to following the device.
    - **Colour-blind mode: no.** Status never relies on colour alone (design rule), so instead audit for meaning carried by colour only (the jobs chart, status dots) and make the default safe for everyone.
    - **Zoom / text size: later.** First check the browser's own zoom at 200% reflows with no sideways scroll (WCAG 1.4.4, 1.4.10). A text size setting waits for the `text-[Npx]` → `rem` sweep (227 uses).
+   - **Blind mode: no.** Blind people use their own screen reader (VoiceOver, NVDA, TalkBack); no product ships a mode for it. Instead: a screen reader pass (plan, step 6).
 2. **Kept on the device**, like Appearance: `localStorage`, applied before the first paint, no backend.
 3. **Signed in only:** they live in Settings.
 4. **Contrast debt first:** yes, and it's done: muted text is `ink/65` at the faintest.
@@ -45,7 +46,11 @@ One switch that rewrites the page is the overlay-widget pattern (accessiBe and t
 3. `globals.css`: redefine Tailwind's `motion-reduce` variant to also match `[data-motion="reduce"]`, so the files using it need no change. Pause the ocean and the demos the same way.
 4. Copy in both languages; docs: `design/README.md` (Appearance, Accessibility), `PROJECT.md`.
 5. Afterwards: the colour-only audit and the 200% zoom check.
+6. **Screen reader pass** with VoiceOver over sign-up, onboarding, the editor and tailoring, fixing what it finds. Likely gaps: the editor writes on the real PDF (can every field be reached and edited, or is Code mode the way?); AI waits and the working animations need an `aria-live` start and finish; the chat should read new replies; dialogs, onboarding steps and the jobs notebook must keep focus where you expect it.
+7. **Out from behind the flag:** the Appearance page and the first-paint script exist only while dark mode is flagged on (`lib/flags.ts`). When dark mode ships they ship with it, or split them out first if Accessibility should go live sooner.
+8. **Tests:** the e2e build runs with the flag off, so nothing covers the switches. Once they're out from behind it: each switch sets its attribute on `<html>` and survives a reload; Increase contrast passes axe's `color-contrast`; both languages, 390 and 1440 px.
+9. **The extension** keeps 9 muted classes below `ink/65` (`extension/src`); raise them with a version bump.
 
-## Effort and tests
+## Effort
 
-A: 1–2 days. B: +1 day. C: +2–3 days for the `px` → `rem` sweep. Playwright: each setting changes `<html>` and survives a reload; Reduce motion On stops an animation with the device set to allow motion; Increase contrast passes axe's `color-contrast` with the setting on; both languages, at 390 and 1440 px.
+Reduce motion: about a day. Colour-only audit and zoom check: half a day. Screen reader pass: 1–2 days, more if the editor needs another way in. Text size: 2–3 days for the `px` → `rem` sweep.

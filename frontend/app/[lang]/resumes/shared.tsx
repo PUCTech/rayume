@@ -322,6 +322,10 @@ function Sidebar({ current, onNavigate, onShortcuts }: { current: string; onNavi
   );
   return (
     <div className="flex h-full flex-col px-3 py-3">
+      <Link href="/" onClick={onNavigate} aria-label={t.home} className="mb-3 inline-flex items-center gap-2 self-start rounded-full px-1.5 py-1 transition hover:opacity-80">
+        <Mark className="h-6 w-auto" />
+        <span className={`${serif} text-[22px] leading-none`}>Rayume</span>
+      </Link>
       <Account />
       <div className="mt-3 flex gap-2">
         <button

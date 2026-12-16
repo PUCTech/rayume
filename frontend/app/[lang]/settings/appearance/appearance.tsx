@@ -95,11 +95,14 @@ export function Accessibility() {
 // caret: 44px to tap, the track its usual size
 function Row({ id, Icon, title, hint, on, onChange, thumb }: { id: string; Icon: Icon; title: string; hint?: string; on: boolean; onChange: (on: boolean) => void; thumb?: ReactNode }) {
   return (
-    <div className="flex min-h-16 items-center gap-4 px-3 py-3">
-      <Icon aria-hidden className="size-[22px] shrink-0 self-start text-ink/80" />
-      <span className="min-w-0 flex-1">
-        <span id={`${id}-label`} className="block text-[15px] font-medium">{title}</span>
-        {hint && <span id={`${id}-hint`} className="block text-[13px] leading-snug text-ink/65">{hint}</span>}
+    <div className="flex min-h-16 items-center gap-3 px-3 py-3">
+      {/* the icon sits on the title's line, with or without a hint under it */}
+      <span className="flex min-w-0 flex-1 items-start gap-4">
+        <Icon aria-hidden className="size-[22px] shrink-0 text-ink/80" />
+        <span className="min-w-0 flex-1">
+          <span id={`${id}-label`} className="block text-[15px] font-medium leading-[22px]">{title}</span>
+          {hint && <span id={`${id}-hint`} className="block text-[13px] leading-snug text-ink/65">{hint}</span>}
+        </span>
       </span>
       <Switch.Root
         checked={on}
