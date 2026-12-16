@@ -299,3 +299,40 @@ body {
   animation-duration: 0.7s;
   animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
+
+/* Increase contrast (Settings → Appearance; the root layout's script sets data-contrast="more" from the choice, else
+   from prefers-contrast). Muted ink is opacities baked into classes, so the ones in use are raised here: text to
+   90%, faint icons to 65%, hairlines and rings to 40%. :where() keeps each rule at a utility's own weight, after
+   them in the layer, so hover: and other variants still win over it. */
+@layer utilities {
+  :where([data-contrast="more"]) :is(.text-ink\/65, .text-ink\/70, .text-ink\/75, .text-ink\/80, .text-ink\/85) {
+    color: color-mix(in oklab, var(--color-ink) 90%, transparent);
+  }
+  :where([data-contrast="more"]) :is(.text-ink\/25, .text-ink\/30, .text-ink\/35, .text-ink\/40) {
+    color: color-mix(in oklab, var(--color-ink) 65%, transparent);
+  }
+  :where([data-contrast="more"]) :is(.placeholder\:text-ink\/45, .placeholder\:text-ink\/50)::placeholder {
+    color: color-mix(in oklab, var(--color-ink) 65%, transparent);
+  }
+  :where([data-contrast="more"]) :is(.border-ink\/10, .border-ink\/15, .border-ink\/20) {
+    border-color: color-mix(in oklab, var(--color-ink) 40%, transparent);
+  }
+  :where([data-contrast="more"]) :is(.ring-ink\/5, .ring-ink\/\[0\.08\], .ring-ink\/10, .ring-ink\/15) {
+    --tw-ring-color: color-mix(in oklab, var(--color-ink) 40%, transparent);
+  }
+  :where([data-contrast="more"]) :is(.divide-ink\/10, .divide-ink\/\[0\.08\]) > :not(:last-child) {
+    border-color: color-mix(in oklab, var(--color-ink) 40%, transparent);
+  }
+  :where([data-contrast="more"]) {
+    --color-muted-foreground: color-mix(in oklab, var(--color-ink) 90%, transparent);
+    --color-border: color-mix(in oklab, var(--color-ink) 40%, transparent);
+    --color-input: color-mix(in oklab, var(--color-ink) 45%, transparent);
+  }
+
+  /* Underline links (Settings → Appearance): every text link. Pills and cards are links too (every control is a
+     pill, docs/design/README.md), so anything rounded is left as it is. */
+  :where([data-links="underline"]) a:not([class*="rounded"]) {
+    text-decoration-line: underline;
+    text-underline-offset: 0.2em;
+  }
+}

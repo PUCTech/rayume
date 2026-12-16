@@ -425,7 +425,11 @@ Profile photo lives on Personal information (Upload, Change, Remove; the API kee
 
 ### Appearance (`settings/appearance/`)
 
-A settings page of its own, last in the rail under Languages, only while dark mode is behind its flag (`lib/flags.ts`; without it the row is gone and `/settings/appearance` is a 404). A line on what it changes, then one row: Dark mode and a regular-sized switch (Base UI `Switch`) whose thumb carries a sun when off and a moon when on. It starts on whatever the page is in (your device's, until you flip it); flipping applies at once, no Save, and keeps light or dark on the device (`localStorage` `rayume:theme`), which the root layout's script reads before the first paint. Kept small on purpose: more appearance settings will join it.
+A settings page of its own, last in the rail under Languages, only while dark mode is behind its flag (`lib/flags.ts`; without it the row is gone and `/settings/appearance` is a 404). A line on what it changes, then a row per setting, each a name, a line on it, and a regular-sized switch (Base UI `Switch`, 44 px to tap). Each starts on what the page is in now and follows the device until flipped; flipping applies at once, no Save, and is kept on the device (`localStorage` `rayume:<key>`), which the root layout's script reads before the first paint and sets on `<html>`:
+
+- **Dark mode** (`theme`: `light` | `dark`; `data-theme`): the thumb carries a sun when off and a moon when on.
+- **Increase contrast** (`contrast`: `on` | `off`, else `prefers-contrast: more`; `data-contrast="more"`): muted text to 90% ink, faint icons and placeholders to 65%, hairlines and rings to 40%, in light and dark (the end of `globals.css`). A new `ink/N` opacity in use needs adding there.
+- **Underline links** (`links`: `on` | `off`, off by default; `data-links="underline"`): every text link underlined; pills and cards (anything `rounded`) aren't.
 
 ### Password reset (`(recover)/recover.tsx`, `/forgot-password`)
 
@@ -620,6 +624,7 @@ Every screen has a pt-BR version (the mechanics are in [`../PROJECT.md`](../PROJ
 - Status never relies on colour alone: an error, warning or success always has an icon or words, and an icon on its own has `sr-only` text.
 - Focus: a global `:focus-visible` ring, 2 px `accent-text`, offset 3 px (`globals.css`, `@layer base`).
 - Motion: everything animated checks `prefers-reduced-motion`.
+- Settings → Appearance adds Increase contrast and Underline links (above); Reduce motion is next ([`todo`](../todo/gap-accessibility-settings.md)).
 - Semantics: landmarks (`header`, `nav`, `section` with `aria-labelledby`, `footer`), table headers with `scope`, decorative SVGs `aria-hidden`.
 - The lens content is reachable without a mouse: the "Show the PDF" toggle (`aria-pressed`) reveals the whole page, and the image has a full `alt`.
 - Overscroll: `html` and `body` are `paper`, so macOS rubber-banding never flashes black.

@@ -52,10 +52,11 @@ export const viewport: Viewport = {
     : "#f4f0ea",
 };
 
-// Dark mode (developer flag): sets <html data-theme> from the system before the first paint and follows it.
-// A fixed string, no user text in it.
-// The person's choice (Account and data, Appearance) wins over the system: "light", "dark", or nothing to follow it.
-const themeScript = `(function(){var d=document.documentElement,m=matchMedia("(prefers-color-scheme: dark)");function a(){var p;try{p=localStorage.getItem("rayume:theme")}catch(e){}d.dataset.theme=p==="light"||p==="dark"?p:m.matches?"dark":"light"}a();m.addEventListener("change",a);addEventListener("rayume:theme",a)})()`;
+// Appearance (behind the dark mode flag): sets <html data-theme, data-contrast, data-links> before the first paint
+// and follows the device. A fixed string, no user text in it. The person's choice (Settings → Appearance, in
+// localStorage) wins over the device: theme "light" | "dark", contrast and links "on" | "off"; nothing follows it.
+// Links have no device setting, so they're off until turned on. "rayume:theme" is fired when a choice changes.
+const themeScript = `(function(){var d=document.documentElement,m=matchMedia("(prefers-color-scheme: dark)"),c=matchMedia("(prefers-contrast: more)");function g(k){try{return localStorage.getItem("rayume:"+k)}catch(e){}}function a(){var p=g("theme"),q=g("contrast");d.dataset.theme=p==="light"||p==="dark"?p:m.matches?"dark":"light";d.dataset.contrast=(q?q==="on":c.matches)?"more":"normal";d.dataset.links=g("links")==="on"?"underline":"auto"}a();m.addEventListener("change",a);c.addEventListener("change",a);addEventListener("rayume:theme",a)})()`;
 
 export default async function RootLayout({ children }: LayoutProps<"/[lang]">) {
   const lang = await getLang();

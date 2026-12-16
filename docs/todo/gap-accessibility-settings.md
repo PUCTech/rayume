@@ -1,4 +1,4 @@
-# Accessibility settings on the Appearance page: reduce motion, more contrast and underlined links, each following the device
+# Accessibility settings on the Appearance page: reduce motion (left), each following the device
 
 > Kind: `gap`. Found: 2026-12-16 in a product discussion on `feat/x-settings` (`6670be6`).
 > Blocks: nothing. Decided 2026-12-16, see below; the muted-text contrast fix it waited on has landed.
@@ -39,13 +39,12 @@ One switch that rewrites the page is the overlay-widget pattern (accessiBe and t
 
 ## Plan
 
-1. Switches on the Appearance page (Reduce motion, Increase contrast, Underline links), like Dark mode: each follows the device until flipped.
-2. The root layout's first-paint script sets `data-motion="reduce"`, `data-contrast="more"` and `data-links="underline"` on `<html>` from `localStorage`, falling back to the media queries.
+0. **Done 2026-12-16:** Increase contrast and Underline links, switches on the Appearance page ([`design/README.md`](../design/README.md), Appearance). Left: Reduce motion (steps 1–3), then step 5.
+1. A Reduce motion switch on the Appearance page, like the others: it follows the device until flipped.
+2. The root layout's first-paint script (already setting `data-theme`, `data-contrast`, `data-links`) also sets `data-motion="reduce"` from `rayume:motion`, falling back to `prefers-reduced-motion`.
 3. `globals.css`: redefine Tailwind's `motion-reduce` variant to also match `[data-motion="reduce"]`, so the files using it need no change. Pause the ocean and the demos the same way.
-4. Increase contrast: a `[data-contrast="more"]` block (light and dark) raising muted ink and hairlines (`ink/10` → `ink/25`), also under `@media (prefers-contrast: more)`.
-5. Underline links: `[data-links="underline"] a { text-decoration: underline }`, except buttons styled as links.
-6. Copy in both languages; docs: `design/README.md` (Appearance, Accessibility), `PROJECT.md`.
-7. Afterwards: the colour-only audit and the 200% zoom check.
+4. Copy in both languages; docs: `design/README.md` (Appearance, Accessibility), `PROJECT.md`.
+5. Afterwards: the colour-only audit and the 200% zoom check.
 
 ## Effort and tests
 
