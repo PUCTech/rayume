@@ -348,7 +348,7 @@ export function Pdf({ src, title, overlay }: { src: string; title: string; overl
 
   if (failed) {
     return (
-      <p className="m-auto p-6 text-sm text-ink/60">
+      <p className="m-auto p-6 text-sm text-ink/65">
         {t.failed}{" "}
         <a href={src} target="_blank" rel="noreferrer" className="font-medium text-accent-text underline underline-offset-2">
           {t.open}

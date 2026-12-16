@@ -41,13 +41,13 @@ export async function Footer({ serif }: { serif: string }) {
             <Mark className="h-6 w-auto" />
             <span className={`${serif} text-[22px] leading-none`}>Rayume</span>
           </Link>
-          <p className="mt-4 max-w-60 leading-relaxed text-ink/60">{t.tagline}</p>
+          <p className="mt-4 max-w-60 leading-relaxed text-ink/65">{t.tagline}</p>
           <Status />
         </div>
         {t.columns.map(([title, items]) => (
           <div key={title}>
             <h3 className="font-medium">{title}</h3>
-            <ul className="mt-4 space-y-3 text-ink/60">
+            <ul className="mt-4 space-y-3 text-ink/65">
               {items.map(([label, href]) => (
                 <li key={label}>
                   {href ? (
@@ -63,7 +63,7 @@ export async function Footer({ serif }: { serif: string }) {
           </div>
         ))}
       </div>
-      <div className="mt-16 flex flex-col gap-3 border-t border-ink/10 pt-6 text-ink/50 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mt-16 flex flex-col gap-3 border-t border-ink/10 pt-6 text-ink/65 sm:flex-row sm:items-center sm:justify-between">
         <p>© 2026 Rayume</p>
         <LangSwitch className="-mx-2" />
       </div>

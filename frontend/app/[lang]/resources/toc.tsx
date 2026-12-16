@@ -71,7 +71,7 @@ export function Toc({ items }: { items: Item[] }) {
       </div>
       <nav aria-label={onPage} className="hidden lg:block print:hidden">
         <div className="sticky top-28 max-h-[calc(100dvh-8rem)] overflow-y-auto">
-          <p className="text-sm text-ink/50">{onPage}</p>
+          <p className="text-sm text-ink/65">{onPage}</p>
           <ol ref={list} className="relative mt-4 space-y-2 border-l border-ink/10 text-sm">
             {mark && (
               <li
@@ -87,7 +87,7 @@ export function Toc({ items }: { items: Item[] }) {
                   <a
                     href={`#${s.id}`}
                     aria-current={on ? "location" : undefined}
-                    className={`-ml-px block border-l py-0.5 pl-4 transition hover:border-accent hover:text-ink ${on ? `font-medium text-ink ${mark ? "border-transparent" : "border-accent"}` : "border-transparent text-ink/60"}`}
+                    className={`-ml-px block border-l py-0.5 pl-4 transition hover:border-accent hover:text-ink ${on ? `font-medium text-ink ${mark ? "border-transparent" : "border-accent"}` : "border-transparent text-ink/65"}`}
                   >
                     {s.title}
                   </a>

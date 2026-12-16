@@ -43,7 +43,7 @@
 
 ![The six brand colour tokens and the six status tokens, with their contrast ratios](images/palette.svg)
 
-All colours are Tailwind theme tokens in `frontend/app/globals.css` (`@theme`): six brand tokens and six [status tokens](#status-colours). Use the token names, never raw hex: `bg-paper`, `text-ink`, `bg-mist`, `bg-accent`, `bg-accent-deep`, `text-accent-text`, and for status only `error`, `error-text`, `warning`, `warning-text`, `success`, `success-text`. Opacity modifiers work as usual (`text-ink/60`, `bg-accent/15`).
+All colours are Tailwind theme tokens in `frontend/app/globals.css` (`@theme`): six brand tokens and six [status tokens](#status-colours). Use the token names, never raw hex: `bg-paper`, `text-ink`, `bg-mist`, `bg-accent`, `bg-accent-deep`, `text-accent-text`, and for status only `error`, `error-text`, `warning`, `warning-text`, `success`, `success-text`. Opacity modifiers work as usual (`text-ink/65`, `bg-accent/15`); text never goes below `ink/65`, which is AA on paper, mist and surface.
 
 The accent is **ultramarine**, picked in November 2026 over vermilion, cobalt, violet, emerald and magenta. It replaced vermilion, so older screenshots in this doc still show the vermilion version; the layout and rules are the same.
 
@@ -117,7 +117,7 @@ Rules:
 - One pattern for a message: a tint of the base (`/15` on paper or mist, `/12` on white) with the `-text` shade for the words and the base for the icon. No border needed. **Never go past `/20` under text**: `error-text` on `error/25` over mist is 4.49:1.
 - An inline field error is `error-text` text under the field and a 2px `error` ring on the field in place of the focus ring's colour.
 - Solid fills with white text: `error` (a destructive confirm) and `success` only. A warning is never a solid fill.
-- Info is ultramarine, so a page should rarely show info next to a primary button; prefer plain `ink/60` text for low-stakes hints.
+- Info is ultramarine, so a page should rarely show info next to a primary button; prefer plain `ink/65` text for low-stakes hints.
 - Status never uses glass, and status shadows stay navy.
 - Status colour is absent from a calm screen. It does not join the 60/30/10 split below.
 
@@ -149,7 +149,7 @@ Not tokens, but they follow the theme in `globals.css`:
 - **Glass** drops its tint to white 6% (`--glass-tint`), scales its white rims and inner glow by `--glass-edge` (1 in light, 0.3 in dark), and lowers its backdrop saturation (`--glass-sat`, 115% in dark) so it doesn't turn neon over the band.
 - Shadows stay navy. With the flag on, the phone browser bar follows the system (`themeColor` in `app/[lang]/layout.tsx`).
 
-Checked pairs, all passing: `ink` on paper / mist / surface 15.2 / 13.8 / 12.2; `ink/60` on them 6.1 / 5.8 / 5.4; `accent-text` 8.2 / 7.5 / 6.6; `accent` (large text, UI) 4.0 / 3.6 / 3.2; the `-text` shades at least 7.2 on any surface and 5.9 on their `/15` and `/20` tints; status bases at least 3.1 on any surface; white on `error` 4.60 and `success` 4.66; `on-ink` on `ink` 15.2.
+Checked pairs, all passing: `ink` on paper / mist / surface 15.2 / 13.8 / 12.2; `ink/65`, the faintest text allowed, on them 5.1 / 4.9 / 5.4 (dark mode: 7.0 / 6.6 / 6.1); `accent-text` 8.2 / 7.5 / 6.6; `accent` (large text, UI) 4.0 / 3.6 / 3.2; the `-text` shades at least 7.2 on any surface and 5.9 on their `/15` and `/20` tints; status bases at least 3.1 on any surface; white on `error` 4.60 and `success` 4.66; `on-ink` on `ink` 15.2.
 
 ### Proportions
 
@@ -371,13 +371,13 @@ Signed in, the user's photo (`picture_url`, or their initials) replaces "Sign in
 The signed-in pages (`/resumes`, `/jobs`, `/settings/experience`, `/settings/profile`, `/settings/apps`, `/settings/account`) share `AppShell`, set by their layouts. The editor and `/resumes/new` keep their own bars. Rebuilt on 2026-12-14 from the signed-in screens of 20 unicorns ([the references](#dashboard-references-20-unicorns)).
 
 - **Frame:** the sidebar sits on paper, and the page on a raised white panel beside it (`rounded-[22px]`, a faint ink ring and a long soft shadow), the frame Linear, Notion and Vercel use. On a phone the panel is the whole screen.
-- **Sidebar, top to bottom:** you (photo, name and email, opening Personal information, Account and data, Sign out), then Search (opens the command menu, shows `⌘K`) beside a square New resume button, then Resumes, Jobs and Experience with a count each (resumes, jobs not applied to yet, experiences), then one Settings item (lit on any of its pages), then a card for the browser extension and Help (Keyboard shortcuts, Get the browser extension, Contact us, Terms and privacy). No border, no glass. Items are rounded rectangles; the current one is the accent fill (`bg-accent-deep`, white text, its icon filled, its count on a white tint) with `aria-current="page"`, the rest ease to a light wash on hover.
+- **Sidebar, top to bottom:** the brand (the mark and "Rayume" in the serif, linking to the landing, as the phone bar's), then you (photo, name and email, opening Personal information, Account and data, Sign out), then Search (opens the command menu, shows `⌘K`) beside a square New resume button, then Resumes, Jobs and Experience with a count each (resumes, jobs not applied to yet, experiences), then one Settings item (lit on any of its pages), then a card for the browser extension and Help (Keyboard shortcuts, Get the browser extension, Contact us, Terms and privacy). No border, no glass. Items are rounded rectangles; the current one is the accent fill (`bg-accent-deep`, white text, its icon filled, its count on a white tint) with `aria-current="page"`, the rest ease to a light wash on hover.
 - **Command menu (`app/[lang]/command.tsx`):** ⌘K or Ctrl+K anywhere in the app, or Search. With nothing typed it lists the actions (New resume, Save a job) and every page; typing searches pages, resumes and jobs too. ↑ ↓ and Enter, Esc closes; it scales in over a blurred backdrop.
 - **Toasts (`app/[lang]/toast.tsx`):** an ink pill at the bottom centre after an action (deleted, downloaded, restored, copied), with an icon in a lightened success or error tint, an optional action (Undo) and Dismiss; three at most, gone after 3.5 s (7 s with an action). They rise in and are announced by the status region.
 - **Keyboard shortcuts:** a dialog from Help listing ⌘K and the editor's keys.
 - **Desktop (`lg` and up):** the sidebar is fixed at `w-64`, the panel fills the rest with an 8 px margin.
 - **Phones and tablets:** a slim sticky bar (blurred paper) with the brand, Search and a 44 px menu button, which opens the same sidebar as a sheet from the left (Base UI `Dialog`: Escape and the backdrop close it, focus returns to the button).
-- **Settings (`settings/frame.tsx`, `settings/layout.tsx`), laid out as X's:** from `lg`, a sticky column (`21rem`) of its pages with Search settings on top (a mist pill; it filters the rows by name and by each row's `words`, in either language, accents ignored), then a pane beside it behind a hairline. Rows are 48 px pills: a 22 px icon, the name at 15 px, Personal information with your `@username` on the right; a line splits you and your data (Personal information, Connected apps, Account and data) from how Rayume speaks to you (Languages). The current page, or the page above the one you're on, is an ink wash with its icon filled, so the sidebar's accent pill stays the one loud thing. Each pane starts with a sticky bar (`SettingsHeader`): the page's title centred in the serif, and a back arrow on the left for a page under another (Display language under Languages). On phones it's one thing at a time: `/settings` (the sidebar's Settings) is the list under a serif "Settings", and a page fills the screen with the back arrow to it. On a wide screen `/settings` shows Personal information. A page under another is a row with its current value and a caret (Display language · English ›); a choice among a few is a radio list, each option's name in the interface's language with its own name under it when they differ, applied the moment you pick it (no Save). Each pane eases in (300 ms, rise and fade), and the gate's skeleton draws the bar too. A new settings page is one row in `settingsPages`. Experience lives under `/settings/` but is a section of its own, so it has no rail.
+- **Settings (`settings/frame.tsx`, `settings/layout.tsx`), laid out as X's:** from `lg`, a sticky column (`21rem`) of its pages with Search settings on top (a mist pill; it filters the rows by name and by each row's `words`, in either language, accents ignored), then a pane beside it behind a hairline. Rows are 48 px pills: a 22 px icon (on a page's rows, `SettingsRow` and the Appearance switches, it sits on the title's line, with or without a line under it), the name at 15 px, Personal information with your `@username` on the right; a line splits you and your data (Personal information, Connected apps, Account and data) from how Rayume speaks to you (Languages). The current page, or the page above the one you're on, is an ink wash with its icon filled, so the sidebar's accent pill stays the one loud thing. Each pane starts with a sticky bar (`SettingsHeader`): the page's title centred in the serif, and a back arrow on the left for a page under another (Display language under Languages). On phones it's one thing at a time: `/settings` (the sidebar's Settings) is the list under a serif "Settings", and a page fills the screen with the back arrow to it. On a wide screen `/settings` shows Personal information. A page under another is a row with its current value and a caret (Display language · English ›); a choice among a few is a radio list, each option's name in the interface's language with its own name under it when they differ, applied the moment you pick it (no Save). Each pane eases in (300 ms, rise and fade), and the gate's skeleton draws the bar too. A new settings page is one row in `settingsPages`. Experience lives under `/settings/` but is a section of its own, so it has no rail.
 - **Page header (`PageHeader`):** the page's title (Geist Serif) on the left, its search and main action on the right. On phones the search drops to a full-width row under the title. Never put a page's search or action in the sidebar.
 
 ### Icons (`components/icons.ts`)
@@ -420,9 +420,16 @@ Profile photo lives on Personal information (Upload, Change, Remove; the API kee
 - **Change your password** (`/password`, X's Change your password): Current password, a Forgot password? row, New password and Confirm password, a line saying a new password signs you out everywhere else (and, with connected apps, that they keep working), and Save on the right, dimmed until the fields are filled. A wrong current password is an error on its field. Forgot password? stays on this page: the current password gives way to "we'll email a 6-digit code to you", Email me a code, then the code field (Send it again under it) above the new password, and Use my current password to go back. An account with only GitHub, Google or LinkedIn gets the same page titled Set a password, starting at the code: a session alone never sets a password. Nothing here leaves Settings; `/forgot-password` is for the signed out.
 - **Sign-in methods** (`/sign-in`): email and password, then GitHub, Google and LinkedIn: Connected, or a Connect button.
 - **Devices** (`/devices`): every signed-in device, this one first, and Sign out everywhere else.
-- **Appearance** (`/appearance`): Match my device, Light, Dark; only while dark mode is behind its flag, kept on the device and read before the first paint.
 - **Download your data** (`/data`, X's Download an archive): what it is, a small Rayume data label, what's in it (profile, experience, jobs with their descriptions, every resume with its versions, as one JSON file, at once), then a Rayume row with an ink Download button and a hairline.
 - **Delete account** (`/delete`, X's Deactivate account): your photo, name and @username over a hairline, This will delete your account and what happens, What else you should know (you can't sign in again and the username stays taken; erasing the data is an email to the privacy address; to change your username, Personal information; download your data first), then Type your username to confirm and the `error` Delete account button, dimmed until it matches. `DELETE /me` closes the account and signs out everywhere.
+
+### Appearance (`settings/appearance/`)
+
+A settings page of its own, last in the rail under Languages, only while dark mode is behind its flag (`lib/flags.ts`; without it the row is gone and `/settings/appearance` is a 404). A line on what it changes, then Dark mode, and an Accessibility row (`SettingsRow`, as Account and data's topics) opening `/settings/appearance/accessibility` with Increase contrast and Underline links. A setting's row is laid out as `SettingsRow` (icon, name, a line on it) with a regular-sized switch (Base UI `Switch`, 44 px to tap) in place of the caret: Moon, `CircleHalfTilt`, `TextUnderline`; the Accessibility row is `PersonArmsSpread`. Each starts on what the page is in now and follows the device until flipped; flipping applies at once, no Save, and is kept on the device (`localStorage` `rayume:<key>`), which the root layout's script reads before the first paint and sets on `<html>`:
+
+- **Dark mode** (`theme`: `light` | `dark`; `data-theme`): the thumb carries a sun when off and a moon when on.
+- **Increase contrast** (`contrast`: `on` | `off`, else `prefers-contrast: more`; `data-contrast="more"`): white paper and black ink in light mode, black and white in dark (`mist` and `surface` to match); muted text to 90% ink, faint icons and placeholders to 65%, hairlines, dividers, rings and an off switch's track to 40% (the end of `globals.css`). A new `ink/N` opacity in use needs adding there.
+- **Underline links** (`links`: `on` | `off`, off by default; `data-links="underline"`): every text link underlined; pills and cards (anything `rounded`) aren't.
 
 ### Password reset (`(recover)/recover.tsx`, `/forgot-password`)
 
@@ -556,7 +563,7 @@ The landing page no longer has a gallery section; the templates live on their ow
 
 ![Footer with brand column and four link columns](images/footer.png)
 
-Brand column (mark, wordmark, tagline, and a link to `status.rayume.com` that says what that page says, from `app/[lang]/status.tsx`) plus four columns. The status link is plain `ink/60` with a neutral dot while all is well ("All systems normal"), takes its status colour and words only when something is slow or down, and reads just "Service status" when the page can't be reached. It's rendered per request after the page shell, from a value cached for a minute, so it never sits in a prerendered page or the router's prefetch. Entries are plain text until their pages exist. The Company column goes to `/about` (an open letter from the team: one US Letter page at its real size, 816 × 1056 like the editor's 100%, from `xl`, and five small Letter-shaped pages numbered like a PDF below it; a postage stamp from `(company)/stamp.tsx`), `/about#team` (its signatures), `/contact` (three postcards) and the GitHub repo.
+Brand column (mark, wordmark, tagline, and a link to `status.rayume.com` that says what that page says, from `app/[lang]/status.tsx`) plus four columns. The status link is plain `ink/65` with a neutral dot while all is well ("All systems normal"), takes its status colour and words only when something is slow or down, and reads just "Service status" when the page can't be reached. It's rendered per request after the page shell, from a value cached for a minute, so it never sits in a prerendered page or the router's prefetch. Entries are plain text until their pages exist. The Company column goes to `/about` (an open letter from the team: one US Letter page at its real size, 816 × 1056 like the editor's 100%, from `xl`, and five small Letter-shaped pages numbered like a PDF below it; a postage stamp from `(company)/stamp.tsx`), `/about#team` (its signatures), `/contact` (three postcards) and the GitHub repo.
 
 ---
 
@@ -612,13 +619,16 @@ Every screen has a pt-BR version (the mechanics are in [`../PROJECT.md`](../PROJ
 
 ## Accessibility
 
-- Contrast: every pairing in [Colour](#colour) is AA; don't introduce new ones without checking.
+- Contrast: every pairing in [Colour](#colour) is AA; don't introduce new ones without checking. Muted text is `ink/65` at the faintest (`/75` over a tinted glow); lower opacities are for icons, separators and placeholders only. axe gates it in `frontend/e2e/a11y.e2e.ts`.
+- A control's name starts from what it shows: no `aria-label` that drops visible text (WCAG 2.5.3). A link over a picture with words in it (the resume cards) lies on top of it, empty, with its own label.
 - Status never relies on colour alone: an error, warning or success always has an icon or words, and an icon on its own has `sr-only` text.
 - Focus: a global `:focus-visible` ring, 2 px `accent-text`, offset 3 px (`globals.css`, `@layer base`).
 - Motion: everything animated checks `prefers-reduced-motion`.
+- Settings → Appearance adds Increase contrast and Underline links (above); Reduce motion is next ([`todo`](../todo/gap-accessibility-settings.md)).
 - Semantics: landmarks (`header`, `nav`, `section` with `aria-labelledby`, `footer`), table headers with `scope`, decorative SVGs `aria-hidden`.
 - The lens content is reachable without a mouse: the "Show the PDF" toggle (`aria-pressed`) reveals the whole page, and the image has a full `alt`.
 - Overscroll: `html` and `body` are `paper`, so macOS rubber-banding never flashes black.
+- A resume sheet is paper in every mode: `ResumeSheet` (and the Master pill on it) carry `data-theme="light"`, so dark mode and Increase contrast never turn its ink white on white.
 
 ---
 
@@ -663,7 +673,7 @@ flowchart TB
   end
   PR["prism.css<br/>.glass.glass-prism"] --> NV
   PR --> PG
-  T --> TW["Tailwind classes<br/>bg-paper, text-ink/60, ring-accent …"]
+  T --> TW["Tailwind classes<br/>bg-paper, text-ink/65, ring-accent …"]
   U --> TW
   TW --> PG["page.tsx · sections"]
   TW --> NV["nav.tsx · Nav"]

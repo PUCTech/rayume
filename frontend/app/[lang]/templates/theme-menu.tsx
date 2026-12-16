@@ -113,7 +113,7 @@ export function ThemeMenu<T extends string>({
           <Swatch p={themes[value]} />
           {/* swatch only on phones, so the pill fits; the aria-label still names the theme */}
           <span className="hidden sm:inline">{value}</span>
-          <svg aria-hidden viewBox="0 0 20 20" className={`size-4 text-ink/50 transition-transform duration-300 ease-out ${shown ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <svg aria-hidden viewBox="0 0 20 20" className={`size-4 text-ink/65 transition-transform duration-300 ease-out ${shown ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <path d="m6 8 4 4 4-4" />
           </svg>
         </button>

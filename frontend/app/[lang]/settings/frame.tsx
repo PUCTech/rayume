@@ -19,6 +19,7 @@ const text = copy({
     apps: "Connected apps",
     account: "Account and data",
     languages: "Languages",
+    appearance: "Appearance",
   },
   "pt-BR": {
     settings: "Configurações",
@@ -29,6 +30,7 @@ const text = copy({
     apps: "Apps conectados",
     account: "Conta e dados",
     languages: "Idiomas",
+    appearance: "Aparência",
   },
 });
 
@@ -52,7 +54,7 @@ export function SettingsFrame({ children }: { children: ReactNode }) {
       <nav aria-label={t.settings} className={`px-3 pt-4 lg:sticky lg:top-2 lg:self-start lg:px-5 lg:pb-8 ${list ? "" : "max-lg:hidden"}`}>
         <h1 className={`${serif} px-3 pb-3 text-[2rem] leading-none tracking-[-0.02em] lg:hidden`}>{t.settings}</h1>
         <div role="search" className="flex h-11 items-center gap-2.5 rounded-full bg-ink/[0.05] px-4 ring-ink/10 transition focus-within:bg-surface focus-within:ring-2 focus-within:ring-accent-text">
-          <MagnifyingGlass aria-hidden className="size-4 shrink-0 text-ink/50" />
+          <MagnifyingGlass aria-hidden className="size-4 shrink-0 text-ink/65" />
           <label htmlFor="settings-search" className="sr-only">{t.search}</label>
           <input
             id="settings-search"
@@ -77,13 +79,13 @@ export function SettingsFrame({ children }: { children: ReactNode }) {
                 >
                   <p.Icon aria-hidden weight={here ? "fill" : "regular"} className="size-[22px] shrink-0" />
                   <span className="shrink-0">{t[p.name]}</span>
-                  {p.name === "profile" && me && <span className="ml-auto min-w-0 truncate text-sm font-normal text-ink/50">@{me.username}</span>}
+                  {p.name === "profile" && me && <span className="ml-auto min-w-0 truncate text-sm font-normal text-ink/65">@{me.username}</span>}
                 </Link>
               </li>
             );
           })}
         </ul>
-        {!found.length && <p className="px-4 py-6 text-sm text-ink/60">{t.none(q.trim())}</p>}
+        {!found.length && <p className="px-4 py-6 text-sm text-ink/65">{t.none(q.trim())}</p>}
       </nav>
       {/* each page eases in as you move through the list */}
       <div key={current} className={`min-w-0 transition duration-300 ease-out motion-reduce:transition-none starting:translate-y-1 starting:opacity-0 lg:border-l lg:border-ink/10 ${list ? "max-lg:hidden" : ""}`}>
@@ -116,17 +118,24 @@ export function SettingsRow({ href, Icon, title, hint, value }: { href: string; 
   return (
     <li>
       <Link href={href} className="flex min-h-16 items-center gap-4 rounded-2xl px-3 py-3 transition duration-200 ease-out hover:bg-ink/[0.05] active:scale-[0.99]">
-        {Icon && <Icon aria-hidden className="size-[22px] shrink-0 self-start text-ink/80" />}
-        <span className="min-w-0 flex-1">
-          <span className="block text-[15px] font-medium">{title}</span>
-          {hint && <span className="block text-[13px] leading-snug text-ink/60">{hint}</span>}
+        {/* the icon sits on the title's line, with or without a hint under it */}
+        <span className="flex min-w-0 flex-1 items-start gap-4">
+          {Icon && <Icon aria-hidden className="size-[22px] shrink-0 text-ink/80" />}
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-medium leading-[22px]">{title}</span>
+            {hint && <span className="block text-[13px] leading-snug text-ink/65">{hint}</span>}
+          </span>
         </span>
-        {value && <span className="text-[15px] text-ink/55">{value}</span>}
-        <CaretRight aria-hidden className="size-4 shrink-0 text-ink/45" />
+        {value && <span className="text-[15px] text-ink/65">{value}</span>}
+        <CaretRight aria-hidden className="size-4 shrink-0 text-ink/65" />
       </Link>
     </li>
   );
 }
+
+// a settings page's radio (Display language): a ring that thickens into the accent when picked
+export const radio =
+  "size-5 shrink-0 cursor-[inherit] appearance-none rounded-full border-2 border-ink/35 transition-[border] duration-200 ease-out checked:border-[6px] checked:border-accent-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text motion-reduce:transition-none";
 
 // the rows while the account loads
 export function RowsSkeleton({ rows = 5 }: { rows?: number }) {

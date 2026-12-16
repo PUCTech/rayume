@@ -155,7 +155,7 @@ function PhoneCompare({ t, compare }: { t: Text; compare: Row[] }) {
         <col className="w-10 min-[360px]:w-11" span={4} />
       </colgroup>
       <thead>
-        <tr className="text-[11px] leading-tight text-ink/50">
+        <tr className="text-[11px] leading-tight text-ink/65">
           <th scope="col" className="pb-3 font-normal"><span className="sr-only">{t.tool}</span></th>
           {t.criteria.map(([label, short]) => (
             <th key={label} scope="col" className="pb-3 text-center font-normal">
@@ -221,7 +221,7 @@ export default async function Landing() {
             <Link href={"/signup"} className={`${primary} max-sm:flex-1 max-sm:px-4`}>{t.build}</Link>
             <Link href={"/templates"} className={`glass glass-prism ${btn} text-ink hover:bg-surface/40 max-sm:flex-1 max-sm:px-4`}>{t.seeTemplates}</Link>
           </div>
-          <p className="mt-5 text-sm text-ink/50">{t.beta}</p>
+          <p className="mt-5 text-sm text-ink/65">{t.beta}</p>
         </div>
         <div className="relative mx-auto w-full max-w-[29rem] max-lg:hidden">
           <Lens />
@@ -335,7 +335,7 @@ export default async function Landing() {
               <col />
             </colgroup>
             <thead>
-              <tr className="text-sm text-ink/55">
+              <tr className="text-sm text-ink/65">
                 <th scope="col" className="pb-4 font-normal"><span className="sr-only">{t.tool}</span></th>
                 {t.criteria.map(([label]) => (
                   <th key={label} scope="col" className="pb-4 font-normal">{label}</th>
@@ -360,7 +360,7 @@ export default async function Landing() {
                       {r.cells.map((c, i) => (
                         <td key={i} className={cell}><Tick v={c} accent={us} t={t} /></td>
                       ))}
-                      <td className={`${cell} pr-4 ${us ? "rounded-r-2xl border-r-2 font-medium text-ink" : "text-ink/60"}`}>{r.note}</td>
+                      <td className={`${cell} pr-4 ${us ? "rounded-r-2xl border-r-2 font-medium text-ink" : "text-ink/65"}`}>{r.note}</td>
                     </tr>
                     {us && <tr aria-hidden><td colSpan={6} className="h-4" /></tr>}
                   </Fragment>

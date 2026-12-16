@@ -21,7 +21,7 @@ const OPEN = "rayume:command";
 export const openCommand = () => window.dispatchEvent(new Event(OPEN));
 
 type Item = { id: string; group: string; label: string; hint?: string; icon: ReactNode; go: string };
-const icon = (I: Icon) => <I aria-hidden className="size-4 text-ink/55" />;
+const icon = (I: Icon) => <I aria-hidden className="size-4 text-ink/65" />;
 
 export function CommandMenu() {
   const router = useRouter();
@@ -90,7 +90,7 @@ export function CommandMenu() {
         <Dialog.Popup className="fixed left-1/2 top-[12vh] z-[70] w-[min(36rem,calc(100vw-2rem))] -translate-x-1/2 overflow-hidden rounded-[22px] bg-surface shadow-[0_32px_80px_-24px_rgb(22_27_34/0.5)] ring-1 ring-ink/10 outline-none transition duration-200 ease-out data-[ending-style]:scale-[0.97] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.97] data-[starting-style]:opacity-0 motion-reduce:transition-none">
           <Dialog.Title className="sr-only">{t.title}</Dialog.Title>
           <div className="flex items-center gap-3 border-b border-ink/10 px-4">
-            <MagnifyingGlass aria-hidden className="size-5 shrink-0 text-ink/45" />
+            <MagnifyingGlass aria-hidden className="size-5 shrink-0 text-ink/65" />
             <input
               autoFocus
               value={q}
@@ -107,13 +107,13 @@ export function CommandMenu() {
               placeholder={t.search}
               className="min-w-0 flex-1 bg-transparent py-4 text-base outline-none placeholder:text-ink/45"
             />
-            <kbd className="hidden rounded-md bg-ink/5 px-1.5 py-0.5 text-[11px] text-ink/55 sm:block">esc</kbd>
+            <kbd className="hidden rounded-md bg-ink/5 px-1.5 py-0.5 text-[11px] text-ink/65 sm:block">esc</kbd>
           </div>
           <ul ref={listRef} id="command-list" role="listbox" className="max-h-[min(24rem,60vh)] overflow-y-auto p-2">
-            {items.length === 0 && <li className="px-3 py-8 text-center text-sm text-ink/55">{t.none}</li>}
+            {items.length === 0 && <li className="px-3 py-8 text-center text-sm text-ink/65">{t.none}</li>}
             {items.map((i, n) => (
               <li key={i.id} className="contents">
-                {(n === 0 || items[n - 1].group !== i.group) && <p className="px-3 pb-1 pt-3 text-[11px] font-medium uppercase tracking-wide text-ink/45 first:pt-1">{i.group}</p>}
+                {(n === 0 || items[n - 1].group !== i.group) && <p className="px-3 pb-1 pt-3 text-[11px] font-medium uppercase tracking-wide text-ink/65 first:pt-1">{i.group}</p>}
                 <div
                   id={`cmd-${i.id}`}
                   data-i={n}
@@ -125,12 +125,12 @@ export function CommandMenu() {
                 >
                   {i.icon}
                   <span className="min-w-0 flex-1 truncate">{i.label}</span>
-                  {i.hint && <span className="shrink-0 text-xs text-ink/45 max-sm:hidden">{i.hint}</span>}
+                  {i.hint && <span className="shrink-0 text-xs text-ink/65 max-sm:hidden">{i.hint}</span>}
                 </div>
               </li>
             ))}
           </ul>
-          <div className="flex items-center gap-4 border-t border-ink/10 px-4 py-2 text-[11px] text-ink/50 max-sm:hidden">
+          <div className="flex items-center gap-4 border-t border-ink/10 px-4 py-2 text-[11px] text-ink/65 max-sm:hidden">
             <span>
               <kbd className="font-sans">↑↓</kbd> {t.move}
             </span>

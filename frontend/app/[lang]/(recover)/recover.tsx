@@ -183,7 +183,7 @@ export function Recover() {
         </p>
       )}
       {/* English | Português, as in the footer: this page has no footer of its own */}
-      <LangSwitch className="mt-4 justify-center text-xs text-ink/55" />
+      <LangSwitch className="mt-4 justify-center text-xs text-ink/65" />
     </main>
   );
 }
@@ -366,7 +366,7 @@ function CodeStep({ t, email, signedIn, onBack, onVerified }: { t: Text; email: 
           })}
         </div>
       </div>
-      <p role="status" className="min-h-5 text-sm text-ink/60">
+      <p role="status" className="min-h-5 text-sm text-ink/65">
         {state === "checking" ? t.checking : resent && !error ? t.resent : ""}
       </p>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm">
@@ -444,7 +444,7 @@ function PasswordStep({ t, token, onDone, onExpired }: { t: Text; token: string;
       {field("again", t.again, again, setAgain)}
       <ul id="recover-checks" className="-mt-1 grid gap-1.5 text-[13px]">
         {checks.map((c) => (
-          <li key={c.text} className={`flex items-center gap-2 transition-colors duration-200 ${c.ok ? "text-success-text" : "text-ink/55"}`}>
+          <li key={c.text} className={`flex items-center gap-2 transition-colors duration-200 ${c.ok ? "text-success-text" : "text-ink/65"}`}>
             <CheckCircle aria-hidden weight={c.ok ? "fill" : "regular"} className={`size-4 shrink-0 transition-transform duration-200 motion-reduce:transition-none ${c.ok ? "scale-110 text-success" : "text-ink/30"}`} />
             {c.text}
             <span className="sr-only">{c.ok ? t.met : t.unmet}</span>

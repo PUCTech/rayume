@@ -236,9 +236,9 @@ const Propose: ToolCallMessagePartComponent<Proposal, { done: "accepted" | "skip
   const done = on.decided?.[args.bulletId] ?? result?.done;
   return (
     <div className="my-2 rounded-2xl bg-surface p-3.5 text-[14px] leading-relaxed ring-1 ring-accent/25">
-      <p className="text-xs font-medium text-ink/50">{t.before}</p>
-      <p className="text-ink/60">{args.before}</p>
-      <p className="mt-2.5 text-xs font-medium text-ink/50">{t.after}</p>
+      <p className="text-xs font-medium text-ink/65">{t.before}</p>
+      <p className="text-ink/65">{args.before}</p>
+      <p className="mt-2.5 text-xs font-medium text-ink/65">{t.after}</p>
       <p>
         <Marked text={args.after} words={args.uses} />
       </p>
@@ -246,7 +246,7 @@ const Propose: ToolCallMessagePartComponent<Proposal, { done: "accepted" | "skip
         {done === "accepted" ? (
           <Done>{t.replaced}</Done>
         ) : done === "skipped" ? (
-          <span className="text-[13px] font-medium text-ink/50">{t.skipped}</span>
+          <span className="text-[13px] font-medium text-ink/65">{t.skipped}</span>
         ) : (
           <>
             <button type="button" onClick={() => (on.apply(args.bulletId, args.after), addResult({ done: "accepted" }))} className={primary}>
@@ -298,7 +298,7 @@ function Modes({ mode, setMode, only }: { mode: Mode; setMode: (m: Mode) => void
           type="button"
           aria-pressed={mode === m.id}
           onClick={() => setMode(m.id)}
-          className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium transition ${mode === m.id ? "bg-ink text-on-ink" : "text-ink/60 hover:bg-mist hover:text-ink"}`}
+          className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium transition ${mode === m.id ? "bg-ink text-on-ink" : "text-ink/65 hover:bg-mist hover:text-ink"}`}
         >
           {m.label}
         </button>
@@ -333,7 +333,7 @@ function Header() {
     <div className="flex h-11 shrink-0 items-center gap-1 border-b border-ink/10 px-2">
       <Popover.Root>
         <Popover.Trigger aria-label={t.yourChats(title)} className="flex min-w-0 items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[13px] font-medium text-ink/80 transition hover:bg-ink/5 hover:text-ink data-popup-open:bg-ink/5">
-          <MessagesSquare aria-hidden className="size-4 shrink-0 text-ink/50" />
+          <MessagesSquare aria-hidden className="size-4 shrink-0 text-ink/65" />
           <span className="truncate">{title}</span>
           <ChevronDown aria-hidden className="size-3.5 shrink-0 text-ink/40" />
         </Popover.Trigger>
@@ -345,7 +345,7 @@ function Header() {
           </Popover.Positioner>
         </Popover.Portal>
       </Popover.Root>
-      <button type="button" aria-label={t.newChat} title={t.newChat} onClick={() => aui.threads.switchToNewThread()} className="ml-auto grid size-8 place-items-center rounded-full text-ink/60 transition hover:bg-ink/5 hover:text-ink">
+      <button type="button" aria-label={t.newChat} title={t.newChat} onClick={() => aui.threads.switchToNewThread()} className="ml-auto grid size-8 place-items-center rounded-full text-ink/65 transition hover:bg-ink/5 hover:text-ink">
         <SquarePen aria-hidden className="size-4" />
       </button>
     </div>
@@ -368,7 +368,7 @@ function Welcome({ name }: { name: string }) {
   return (
     <div className="mb-6 flex flex-col gap-1.5 px-2">
       <p className="animate-in fade-in slide-in-from-bottom-1 fill-mode-both text-xl font-medium tracking-tight duration-200">{t.hi(name)}</p>
-      <p className="text-[14px] leading-relaxed text-ink/60">{t.welcome}</p>
+      <p className="text-[14px] leading-relaxed text-ink/65">{t.welcome}</p>
     </div>
   );
 }

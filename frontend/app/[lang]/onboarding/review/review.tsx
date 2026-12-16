@@ -133,7 +133,7 @@ export function Review() {
       )}
 
       <fieldset className="mt-7">
-        {!empty && <legend className="mb-3 text-sm font-medium text-ink/60">{t.atTop}</legend>}
+        {!empty && <legend className="mb-3 text-sm font-medium text-ink/65">{t.atTop}</legend>}
         <div className="grid gap-4">
           {fields.map((f) => (
             <label key={f.k} className="block text-sm font-medium">
@@ -167,7 +167,7 @@ export function Review() {
         )}
       </Actions>
       {empty && (
-        <p className="pt-3 text-center text-sm text-ink/60">
+        <p className="pt-3 text-center text-sm text-ink/65">
           {t.or[0]}
           <Link href="/settings/experience" className="font-medium text-accent-text underline-offset-2 hover:underline">
             {t.or[1]}
@@ -192,7 +192,7 @@ function Found({ entries }: { entries: Experience[] }) {
           const Icon = icons[k];
           return (
             <section key={k} aria-label={title}>
-              <h2 className="text-sm font-medium text-ink/60">{title}</h2>
+              <h2 className="text-sm font-medium text-ink/65">{title}</h2>
               <ul className="mt-2 grid gap-2">
                 {entries
                   .filter((e) => e.type === k)
@@ -211,7 +211,7 @@ function Found({ entries }: { entries: Experience[] }) {
                         <span className="min-w-0">
                           <span className="block text-[15px] font-medium leading-snug">{d.title}</span>
                           {(d.organization || when) && (
-                            <span className="mt-0.5 block text-sm text-ink/60">
+                            <span className="mt-0.5 block text-sm text-ink/65">
                               {d.organization}
                               {d.organization && when && ", "}
                               {when}
@@ -224,7 +224,7 @@ function Found({ entries }: { entries: Experience[] }) {
                                   {s}
                                 </span>
                               ))}
-                              {d.hard_skills.length > 5 && <span className="px-1 py-0.5 text-xs text-ink/55">{t.more(d.hard_skills.length - 5)}</span>}
+                              {d.hard_skills.length > 5 && <span className="px-1 py-0.5 text-xs text-ink/65">{t.more(d.hard_skills.length - 5)}</span>}
                             </span>
                           )}
                         </span>

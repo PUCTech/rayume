@@ -5,7 +5,7 @@ import { CircleNotch, Translate } from "@/components/icons";
 import { copy, langs, type Lang } from "@/lib/i18n";
 import { useLang } from "../../lang";
 import { switchLanguage } from "../../language";
-import { SettingsHeader, SettingsRow } from "../frame";
+import { radio, SettingsHeader, SettingsRow } from "../frame";
 
 const text = copy({
   en: {
@@ -38,7 +38,7 @@ export function Languages() {
     <div className="text-ink">
       <SettingsHeader title={t.title} />
       <main className="mx-auto max-w-3xl px-2 pb-24 pt-2 sm:px-4">
-        <p className="px-3 pb-3 text-sm text-ink/60">{t.lead}</p>
+        <p className="px-3 pb-3 text-sm text-ink/65">{t.lead}</p>
         <ul className="flex flex-col">
           <SettingsRow href="/settings/languages/display" Icon={Translate} title={t.display} hint={t.displayHint} value={t.names[lang]} />
         </ul>
@@ -62,19 +62,19 @@ export function DisplayLanguage() {
     <div className="text-ink">
       <SettingsHeader title={t.display} back="/settings/languages" />
       <main className="mx-auto max-w-3xl px-2 pb-24 pt-2 sm:px-4">
-        <p id="display-lead" className="px-3 pb-3 text-sm leading-relaxed text-ink/60">{t.displayLead}</p>
+        <p id="display-lead" className="px-3 pb-3 text-sm leading-relaxed text-ink/65">{t.displayLead}</p>
         <div role="radiogroup" aria-labelledby="display-lead" className="flex flex-col">
           {langs.map((l) => (
             <label key={l} className="flex min-h-16 cursor-pointer items-center gap-3 rounded-2xl px-3 py-3 transition hover:bg-ink/[0.05] has-disabled:cursor-default has-disabled:hover:bg-transparent">
               <span className="min-w-0 flex-1">
                 <span className="block text-[15px] font-medium">{t.names[l]}</span>
                 {native[l] !== t.names[l] && (
-                  <span lang={l} className="block text-sm text-ink/55">
+                  <span lang={l} className="block text-sm text-ink/65">
                     {native[l]}
                   </span>
                 )}
               </span>
-              {picked === l && <CircleNotch aria-hidden className="size-4 animate-spin text-ink/50 motion-reduce:animate-none" />}
+              {picked === l && <CircleNotch aria-hidden className="size-4 animate-spin text-ink/65 motion-reduce:animate-none" />}
               <input
                 type="radio"
                 name="display-language"
@@ -82,7 +82,7 @@ export function DisplayLanguage() {
                 checked={(picked ?? lang) === l}
                 disabled={!!picked && picked !== l}
                 onChange={() => pick(l)}
-                className="size-5 shrink-0 cursor-[inherit] appearance-none rounded-full border-2 border-ink/35 transition-[border] duration-200 ease-out checked:border-[6px] checked:border-accent-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text motion-reduce:transition-none"
+                className={radio}
               />
             </label>
           ))}

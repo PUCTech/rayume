@@ -129,8 +129,15 @@ export const logoFor = (name: string) => {
 function Logo({ src, size = "size-10" }: { src?: string; size?: string }) {
   return (
     <span aria-hidden className={`grid shrink-0 place-items-center rounded-xl bg-surface ring-1 ring-ink/10 ${size}`}>
-      {/* eslint-disable-next-line @next/next/no-img-element -- tiny static SVGs, nothing for next/image to optimise */}
-      {src ? <img src={src} alt="" className="size-1/2" /> : <Plugs className="size-1/2 text-ink/60" />}
+      {!src ? (
+        <Plugs className="size-1/2 text-ink/65" />
+      ) : src.includes("claude") ? (
+        // eslint-disable-next-line @next/next/no-img-element -- tiny static SVGs, nothing for next/image to optimise
+        <img src={src} alt="" className="size-1/2" />
+      ) : (
+        // the one-colour marks take the ink as a mask, so they turn white in dark mode
+        <span className="size-1/2 bg-ink" style={{ mask: `url(${src}) center / contain no-repeat` }} />
+      )}
     </span>
   );
 }
@@ -180,7 +187,7 @@ export function Apps() {
                     <Logo src={a.logo} />
                     <span className="min-w-0">
                       <span className="block truncate text-[15px] font-medium">{a.id === "other" ? t.another : a.name}</span>
-                      <span className="block truncate text-[13px] text-ink/55 max-sm:hidden">{t.apps[a.id].blurb}</span>
+                      <span className="block truncate text-[13px] text-ink/65 max-sm:hidden">{t.apps[a.id].blurb}</span>
                     </span>
                   </button>
                 );
@@ -192,7 +199,7 @@ export function Apps() {
           </section>
 
           <section aria-labelledby="tokens-h" className="grid content-start gap-3">
-            <h2 id="tokens-h" className="text-sm font-medium text-ink/60">
+            <h2 id="tokens-h" className="text-sm font-medium text-ink/65">
               {t.connections}
             </h2>
             {failed && (
@@ -212,7 +219,7 @@ export function Apps() {
                     <Logo src={logoFor(k.name)} size="size-9" />
                     <div className="min-w-0 flex-1">
                       <p className={`truncate text-sm font-medium ${k.revoked_at ? "line-through" : ""}`}>{k.name}</p>
-                      <p className="truncate text-[12px] text-ink/55">
+                      <p className="truncate text-[12px] text-ink/65">
                         {k.revoked_at ? t.revoked(day(k.revoked_at)) : k.last_used_at ? t.used(day(k.last_used_at)) : t.added(day(k.created_at))}
                       </p>
                     </div>

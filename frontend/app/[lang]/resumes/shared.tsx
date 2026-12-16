@@ -6,7 +6,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { GeistSerifRegular } from "geist/font/serif/regular";
 import { Dialog } from "@base-ui/react/dialog";
 import { Menu } from "@base-ui/react/menu";
-import { ArrowSquareOut, Briefcase, CaretUpDown, DotsThree, FileText, Gear, Keyboard, Lifebuoy, MagnifyingGlass, MenuIcon, Plugs, Plus, PuzzlePiece, Question, SignOut, Stack, Translate, User, UserGear } from "@/components/icons";
+import { ArrowSquareOut, Briefcase, CaretUpDown, CircleHalf, DotsThree, FileText, Gear, Keyboard, Lifebuoy, MagnifyingGlass, MenuIcon, Plugs, Plus, PuzzlePiece, Question, SignOut, Stack, Translate, User, UserGear } from "@/components/icons";
+import { darkMode } from "@/lib/flags";
 import { CommandMenu, openCommand } from "../command";
 import { Toaster } from "../toast";
 import { Mark } from "../logo";
@@ -27,7 +28,7 @@ const text = copy({
     apps: "Connected apps",
     account: "Account and data",
     languages: "Languages",
-    yourAccount: (name: string) => `Your account, ${name}`,
+    yourAccount: "Your account",
     signOut: "Sign out",
     help: "Help",
     shortcuts: "Keyboard shortcuts",
@@ -60,7 +61,7 @@ const text = copy({
     apps: "Apps conectados",
     account: "Conta e dados",
     languages: "Idiomas",
-    yourAccount: (name: string) => `Sua conta, ${name}`,
+    yourAccount: "Sua conta",
     signOut: "Sair",
     help: "Ajuda",
     shortcuts: "Atalhos de teclado",
@@ -110,7 +111,7 @@ export const menuPanel =
   "absolute right-0 top-full z-20 mt-1 w-44 rounded-xl bg-surface p-1 shadow-[0_12px_32px_-12px_rgb(22_27_34/0.35)] ring-1 ring-ink/10 transition duration-200 ease-out starting:-translate-y-1 starting:opacity-0";
 export const tabTrack = "flex rounded-full bg-ink/5 p-1";
 export const tabButton = (on: boolean) =>
-  `rounded-full px-3.5 py-1.5 text-sm transition pointer-coarse:py-2.5 ${on ? "bg-surface font-medium text-ink shadow-sm" : "text-ink/60 hover:text-ink"}`;
+  `rounded-full px-3.5 py-1.5 text-sm transition pointer-coarse:py-2.5 ${on ? "bg-surface font-medium text-ink shadow-sm" : "text-ink/65 hover:text-ink"}`;
 
 export function More({ label, open, onClick }: { label: string; open: boolean; onClick: () => void }) {
   return (
@@ -119,7 +120,7 @@ export function More({ label, open, onClick }: { label: string; open: boolean; o
       aria-label={label}
       aria-expanded={open}
       onClick={onClick}
-      className="-mr-1 grid size-8 place-items-center rounded-full text-ink/50 transition hover:bg-ink/5 hover:text-ink pointer-coarse:size-11"
+      className="-mr-1 grid size-8 place-items-center rounded-full text-ink/65 transition hover:bg-ink/5 hover:text-ink pointer-coarse:size-11"
     >
       <DotsThree aria-hidden weight="bold" className="size-4" />
     </button>
@@ -172,6 +173,8 @@ export const settingsPages = [
   { href: "/settings/apps", name: "apps", Icon: Plugs, words: "mcp claude chatgpt tokens api ai ia" },
   { href: "/settings/account", name: "account", Icon: UserGear, words: "password email download export delete senha baixar excluir apagar dados" },
   { href: "/settings/languages", name: "languages", Icon: Translate, words: "language display english portuguese idioma exibição inglês português", split: true },
+  // only while dark mode is behind its flag (lib/flags.ts); settings/appearance 404s without it
+  ...(darkMode ? ([{ href: "/settings/appearance", name: "appearance", Icon: CircleHalf, words: "theme dark light mode contrast underline links accessibility tema escuro claro modo contraste sublinhar acessibilidade" }] as const) : []),
 ] as const;
 const menuItem = "flex cursor-default items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-ink/80 outline-none select-none data-highlighted:bg-ink/5 data-highlighted:text-ink pointer-coarse:py-3";
 const menuPopup =
@@ -191,31 +194,32 @@ function Account() {
   const t = text[lang];
   return (
     <Menu.Root>
+      {/* its name is what it shows (name, email) plus "Your account", so voice control finds it by what's on screen */}
       <Menu.Trigger
-        aria-label={t.yourAccount(me?.name ?? "")}
         className="flex w-full items-center gap-2.5 rounded-xl p-1.5 pr-2 text-left transition hover:bg-ink/[0.05] data-popup-open:bg-ink/[0.05] pointer-coarse:py-2"
       >
         {me ? <UserPhoto name={me.name} src={me.picture_url} className="size-8" /> : <span className="size-8 animate-pulse rounded-full bg-mist motion-reduce:animate-none" />}
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{me?.name ?? " "}</span>
-          <span className="block truncate text-xs text-ink/55">{me?.email ?? " "}</span>
+          <span className="block truncate text-xs text-ink/65">{me?.email ?? " "}</span>
+          <span className="sr-only">{t.yourAccount}</span>
         </span>
-        <CaretUpDown aria-hidden className="size-4 shrink-0 text-ink/45" />
+        <CaretUpDown aria-hidden className="size-4 shrink-0 text-ink/65" />
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner side="bottom" align="start" sideOffset={6} className="z-60 outline-none">
           <Menu.Popup className={menuPopup}>
             <Menu.Item render={<Link href="/settings/profile" />} className={menuItem}>
-              <User aria-hidden className="size-4 text-ink/50" />
+              <User aria-hidden className="size-4 text-ink/65" />
               {t.profile}
             </Menu.Item>
             <Menu.Item render={<Link href="/settings/account" />} className={menuItem}>
-              <UserGear aria-hidden className="size-4 text-ink/50" />
+              <UserGear aria-hidden className="size-4 text-ink/65" />
               {t.account}
             </Menu.Item>
             <div className="my-1 h-px bg-ink/10" />
             <Menu.Item onClick={() => logout().then(() => router.push("/login"))} className={menuItem}>
-              <SignOut aria-hidden className="size-4 text-ink/50" />
+              <SignOut aria-hidden className="size-4 text-ink/65" />
               {t.signOut}
             </Menu.Item>
           </Menu.Popup>
@@ -239,20 +243,20 @@ function Help({ onShortcuts }: { onShortcuts: () => void }) {
         <Menu.Positioner side="top" align="start" sideOffset={6} className="z-60 outline-none">
           <Menu.Popup className={menuPopup}>
             <Menu.Item onClick={onShortcuts} className={menuItem}>
-              <Keyboard aria-hidden className="size-4 text-ink/50" />
+              <Keyboard aria-hidden className="size-4 text-ink/65" />
               {t.shortcuts}
             </Menu.Item>
             <Menu.Item render={<a href={extensionUrl} target="_blank" rel="noreferrer noopener" />} className={menuItem}>
-              <PuzzlePiece aria-hidden className="size-4 text-ink/50" />
+              <PuzzlePiece aria-hidden className="size-4 text-ink/65" />
               {t.extension}
               <ArrowSquareOut aria-hidden className="ml-auto size-3.5 text-ink/40" />
             </Menu.Item>
             <Menu.Item render={<Link href={"/contact"} />} className={menuItem}>
-              <Lifebuoy aria-hidden className="size-4 text-ink/50" />
+              <Lifebuoy aria-hidden className="size-4 text-ink/65" />
               {t.contact}
             </Menu.Item>
             <Menu.Item render={<Link href={"/legal"} />} className={menuItem}>
-              <FileText aria-hidden className="size-4 text-ink/50" />
+              <FileText aria-hidden className="size-4 text-ink/65" />
               {t.legal}
             </Menu.Item>
           </Menu.Popup>
@@ -290,7 +294,7 @@ function Shortcuts({ open, onOpenChange }: { open: boolean; onOpenChange: (o: bo
 // a count beside a section, once it's known
 function Count({ n, on }: { n?: number; on: boolean }) {
   if (n === undefined || n === 0) return null;
-  return <span className={`ml-auto rounded-full px-1.5 text-[11px] tabular-nums leading-5 ${on ? "bg-white/20 text-white" : "text-ink/45"}`}>{n}</span>;
+  return <span className={`ml-auto rounded-full px-1.5 text-[11px] tabular-nums leading-5 ${on ? "bg-white/20 text-white" : "text-ink/65"}`}>{n}</span>;
 }
 
 // Account, search, New resume, the sections with their counts, the settings, then the extension and help.
@@ -318,16 +322,20 @@ function Sidebar({ current, onNavigate, onShortcuts }: { current: string; onNavi
   );
   return (
     <div className="flex h-full flex-col px-3 py-3">
+      <Link href="/" onClick={onNavigate} aria-label={t.home} className="mb-3 inline-flex items-center gap-2 self-start rounded-full px-1.5 py-1 transition hover:opacity-80">
+        <Mark className="h-6 w-auto" />
+        <span className={`${serif} text-[22px] leading-none`}>Rayume</span>
+      </Link>
       <Account />
       <div className="mt-3 flex gap-2">
         <button
           type="button"
           onClick={() => (onNavigate?.(), openCommand())}
-          className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-xl bg-surface px-3 text-sm text-ink/55 ring-1 ring-ink/10 transition hover:text-ink hover:ring-ink/20 pointer-coarse:h-11"
+          className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-xl bg-surface px-3 text-sm text-ink/65 ring-1 ring-ink/10 transition hover:text-ink hover:ring-ink/20 pointer-coarse:h-11"
         >
           <MagnifyingGlass aria-hidden className="size-4 shrink-0" />
           <span className="flex-1 text-left">{t.search}</span>
-          <kbd className="rounded-md bg-ink/[0.06] px-1.5 font-sans text-[11px] leading-5 text-ink/50 max-lg:hidden">⌘K</kbd>
+          <kbd className="rounded-md bg-ink/[0.06] px-1.5 font-sans text-[11px] leading-5 text-ink/65 max-lg:hidden">⌘K</kbd>
         </button>
         <Link href="/resumes/new" onClick={onNavigate} aria-label={t.newResume} title={t.newResume} className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent-deep text-white shadow-[0_8px_20px_-10px_color-mix(in_srgb,var(--color-accent)_80%,transparent)] transition hover:bg-[color-mix(in_oklab,var(--color-accent)_45%,var(--color-accent-deep))] active:scale-95 pointer-coarse:size-11">
           <Plus aria-hidden weight="bold" className="size-4" />
@@ -348,10 +356,10 @@ function Sidebar({ current, onNavigate, onShortcuts }: { current: string; onNavi
             <PuzzlePiece aria-hidden weight="duotone" className="size-[18px]" />
             {t.saveJobs}
           </span>
-          <span className="mt-1 block text-xs leading-snug text-ink/60">{t.saveJobsBody}</span>
+          <span className="mt-1 block text-xs leading-snug text-ink/65">{t.saveJobsBody}</span>
         </a>
         <Help onShortcuts={onShortcuts} />
-        <LangSwitch className="px-1 text-xs text-ink/55" />
+        <LangSwitch className="px-1 text-xs text-ink/65" />
       </div>
     </div>
   );
@@ -424,7 +432,7 @@ export function PageHeader({ title, label, query, onQuery, className = "max-w-7x
       <h1 className={`${serif} mr-auto text-[2rem] leading-none tracking-[-0.02em]`}>{title}</h1>
       {onQuery && (
         <div role="search" className="flex w-full items-center gap-2.5 rounded-full bg-surface px-4 ring-1 ring-ink/10 focus-within:ring-2 focus-within:ring-accent-text max-sm:order-last sm:w-72">
-          <MagnifyingGlass aria-hidden className="size-4 shrink-0 text-ink/45" />
+          <MagnifyingGlass aria-hidden className="size-4 shrink-0 text-ink/65" />
           <label htmlFor="page-search" className="sr-only">{label}</label>
           <input
             id="page-search"

@@ -60,7 +60,7 @@ export default async function LegalIndex() {
         >
           {t.title}
         </h1>
-        <p className="mt-3 text-sm text-ink/60">{t.updated}</p>
+        <p className="mt-3 text-sm text-ink/65">{t.updated}</p>
 
         <ul className="mt-10 divide-y divide-ink/10 border-y border-ink/10">
           {t.docs.map((d) => (
@@ -80,7 +80,7 @@ export default async function LegalIndex() {
           ))}
         </ul>
 
-        <h2 className="mt-12 text-sm font-medium text-ink/60">{t.short}</h2>
+        <h2 className="mt-12 text-sm font-medium text-ink/65">{t.short}</h2>
         <ul className="mt-3 grid gap-2 text-[15px] leading-relaxed">
           {t.facts.map((f) => (
             <li key={f} className="flex gap-3">

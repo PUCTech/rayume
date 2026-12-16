@@ -48,7 +48,7 @@ const stepsIn = (t: Text) => [
     demo: (
       <div className="rounded-2xl bg-surface p-4 text-sm shadow-[0_1px_2px_rgb(22_27_34/0.08)]">
         <p
-          className={`${anim} text-ink/45 duration-[1400ms] ease-linear [clip-path:inset(0_100%_0_0)] delay-[calc(var(--d)_+_0.5s)] group-data-seen:[clip-path:inset(0_0_0_0)]`}
+          className={`${anim} text-ink/65 duration-[1400ms] ease-linear [clip-path:inset(0_100%_0_0)] delay-[calc(var(--d)_+_0.5s)] group-data-seen:[clip-path:inset(0_0_0_0)]`}
         >
           {t.note}
         </p>
@@ -66,7 +66,7 @@ const stepsIn = (t: Text) => [
     demo: (
       <div className="rounded-2xl bg-surface p-4 text-sm leading-relaxed shadow-[0_1px_2px_rgb(22_27_34/0.08)]">
         <p className="font-medium">{t.job}</p>
-        <p className="mt-2 text-ink/60">
+        <p className="mt-2 text-ink/65">
           {t.post[0]}
           <Keyword delay="0.5s">React</Keyword>
           {t.post[1]}
@@ -75,7 +75,7 @@ const stepsIn = (t: Text) => [
           <Keyword delay="1.1s">{t.clearly}</Keyword>
           {t.post[3]}
         </p>
-        <p className={`${anim} mt-3 text-xs text-ink/50 opacity-0 delay-[calc(var(--d)_+_1.5s)] group-data-seen:opacity-100`}>
+        <p className={`${anim} mt-3 text-xs text-ink/65 opacity-0 delay-[calc(var(--d)_+_1.5s)] group-data-seen:opacity-100`}>
           {t.matched}
         </p>
       </div>
@@ -108,10 +108,10 @@ const stepsIn = (t: Text) => [
             </span>
             {/* the status line swaps once the compile bar fills */}
             <span className="mt-1 grid text-xs">
-              <span className={`${anim} col-start-1 row-start-1 text-ink/50 delay-[calc(var(--d)_+_1.6s)] group-data-seen:opacity-0`}>
+              <span className={`${anim} col-start-1 row-start-1 text-ink/65 delay-[calc(var(--d)_+_1.6s)] group-data-seen:opacity-0`}>
                 {t.compiling}
               </span>
-              <span className={`${anim} col-start-1 row-start-1 text-ink/50 opacity-0 delay-[calc(var(--d)_+_1.6s)] group-data-seen:opacity-100`}>
+              <span className={`${anim} col-start-1 row-start-1 text-ink/65 opacity-0 delay-[calc(var(--d)_+_1.6s)] group-data-seen:opacity-100`}>
                 {t.ready}
               </span>
             </span>
@@ -131,7 +131,7 @@ function Keyword({ delay, children }: { delay: string; children: string }) {
   return (
     <mark
       style={{ "--k": delay } as CSSProperties}
-      className={`${anim} rounded bg-transparent px-1 text-ink/60 delay-[calc(var(--d)_+_var(--k))] group-data-seen:bg-accent/15 group-data-seen:text-accent-text`}
+      className={`${anim} rounded bg-transparent px-1 text-ink/65 delay-[calc(var(--d)_+_var(--k))] group-data-seen:bg-accent/15 group-data-seen:text-accent-text`}
     >
       {children}
     </mark>

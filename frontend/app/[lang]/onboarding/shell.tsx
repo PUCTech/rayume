@@ -145,14 +145,14 @@ export function Shell({ children }: { children: ReactNode }) {
         })}
       </nav>
       <div className="mt-3 flex items-center justify-between">
-        <span className="flex items-center gap-2 text-sm text-ink/60">
+        <span className="flex items-center gap-2 text-sm text-ink/65">
           <Mark className="h-5 w-auto text-ink" />
           {/* keyed: the label slides in with its step */}
           <span key={path} className="transition duration-500 ease-out motion-reduce:transition-none starting:translate-y-1 starting:opacity-0">
             {steps[at].label[lang]}
           </span>
         </span>
-        <Link href="/resumes" aria-label={t.later} className="-mr-2 grid size-10 place-items-center rounded-full text-ink/60 transition hover:bg-ink/5 hover:text-ink pointer-coarse:size-11">
+        <Link href="/resumes" aria-label={t.later} className="-mr-2 grid size-10 place-items-center rounded-full text-ink/65 transition hover:bg-ink/5 hover:text-ink pointer-coarse:size-11">
           <X aria-hidden className="size-5" />
         </Link>
       </div>
@@ -181,7 +181,7 @@ export function Actions({ back, skip, children }: { back?: string; skip?: string
         </Link>
       )}
       {skip && (
-        <Link href={skip} className="px-2 py-3.5 text-[15px] font-medium text-ink/60 transition hover:text-ink">
+        <Link href={skip} className="px-2 py-3.5 text-[15px] font-medium text-ink/65 transition hover:text-ink">
           {t.skip}
         </Link>
       )}

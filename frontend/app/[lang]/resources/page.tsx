@@ -36,7 +36,7 @@ export default async function ResourcesIndex() {
           aria-labelledby="first-h"
           className="min-w-0 lg:col-start-2 lg:row-start-1"
         >
-          <h1 className={`${rise} text-sm font-medium text-ink/55`}>
+          <h1 className={`${rise} text-sm font-medium text-ink/65`}>
             {w.resources}
           </h1>
           <h2
@@ -53,7 +53,7 @@ export default async function ResourcesIndex() {
             {first.description}
           </p>
           <p
-            className={`${rise} mt-6 flex flex-wrap gap-x-5 gap-y-1 text-sm text-ink/55 motion-safe:delay-200`}
+            className={`${rise} mt-6 flex flex-wrap gap-x-5 gap-y-1 text-sm text-ink/65 motion-safe:delay-200`}
           >
             <span>{w.by(first.author)}</span>
             <span>
@@ -122,7 +122,7 @@ export default async function ResourcesIndex() {
                       <span className="block text-balance text-[15px] font-medium leading-snug">
                         <span className="draw-line">{g.title}</span>
                       </span>
-                      <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink/55">
+                      <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink/65">
                         {i === 0 && (
                           <span
                             data-cue

@@ -151,7 +151,7 @@ export function Browser({ templates, children }: { templates: Template[]; childr
       <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
         {children}
         <div ref={bar} role="search" className="flex w-full items-center gap-3 rounded-full bg-surface px-4 ring-1 ring-ink/10 transition focus-within:ring-2 focus-within:ring-accent-text lg:max-w-sm">
-          <svg aria-hidden viewBox="0 0 20 20" className="size-5 shrink-0 text-ink/45" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+          <svg aria-hidden viewBox="0 0 20 20" className="size-5 shrink-0 text-ink/65" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
             <circle cx="8.5" cy="8.5" r="5.5" />
             <path d="m13 13 4 4" />
           </svg>
@@ -166,7 +166,7 @@ export function Browser({ templates, children }: { templates: Template[]; childr
             placeholder={t.search}
             className="min-w-0 flex-1 bg-transparent py-2.5 text-base outline-none placeholder:text-ink/45 sm:text-[15px] [&::-webkit-search-cancel-button]:hidden"
           />
-          <kbd aria-hidden className="hidden shrink-0 rounded-md border border-ink/10 bg-paper px-2 py-0.5 font-sans text-xs text-ink/55 sm:block">
+          <kbd aria-hidden className="hidden shrink-0 rounded-md border border-ink/10 bg-paper px-2 py-0.5 font-sans text-xs text-ink/65 sm:block">
             {mod}K
           </kbd>
         </div>
@@ -198,7 +198,7 @@ export function Browser({ templates, children }: { templates: Template[]; childr
             ))}
           </div>
           <div className="flex shrink-0 items-center gap-3 text-sm">
-            <p aria-live="polite" className="hidden text-ink/55 sm:block">
+            <p aria-live="polite" className="hidden text-ink/65 sm:block">
               {filtered ? t.count(shown.length, templates.length) : t.total(templates.length)}
             </p>
             {filtered && (
@@ -259,7 +259,7 @@ export function Browser({ templates, children }: { templates: Template[]; childr
                 </div>
                 <div className="mt-3 px-1">
                   <h2 className="text-[15px] font-medium">{tpl.name}</h2>
-                  {facts(tpl, lang) && <p className="mt-0.5 text-[13px] text-ink/55">{facts(tpl, lang)}</p>}
+                  {facts(tpl, lang) && <p className="mt-0.5 text-[13px] text-ink/65">{facts(tpl, lang)}</p>}
                 </div>
               </li>
             ))}

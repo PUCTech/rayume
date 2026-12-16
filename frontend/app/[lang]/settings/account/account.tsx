@@ -3,12 +3,11 @@
 import { useEffect, useState } from "react";
 import { api, say } from "@/lib/api";
 import { link, type Provider, type User } from "@/lib/auth";
-import { CheckCircle, CircleHalf, DeviceMobile, DownloadSimple, EnvelopeSimple, Key, Laptop, PuzzlePiece, SignIn as SignIn_, Trash } from "@/components/icons";
+import { CheckCircle, DeviceMobile, DownloadSimple, EnvelopeSimple, Key, Laptop, PuzzlePiece, SignIn as SignIn_, Trash } from "@/components/icons";
 import { GitHub, Google, LinkedIn } from "../../(auth)/form";
 import { useMe } from "../../resumes/store";
 import { DataPage, DeletePage, PasswordPage } from "./pages";
 import { RowsSkeleton, SettingsRow, SettingsHeader } from "../frame";
-import { darkMode } from "@/lib/flags";
 import { toast } from "../../toast";
 import { copy, intl, type Lang } from "@/lib/i18n";
 import { useLang } from "../../lang";
@@ -20,7 +19,6 @@ const text = copy({
     lead: "How you sign in and where, a copy of your data, or closing your account.",
     methodsHint: "Your email and password, GitHub, Google or LinkedIn.",
     devicesHint: "Where you're signed in, and signing the others out.",
-    appearanceHint: "Light, dark, or your device's.",
     closeHint: "Close your account for good.",
     changeHint: "Change it any time, with your current one.",
     setHint: "Set one to also sign in with your email. We email you a code.",
@@ -49,15 +47,12 @@ const text = copy({
     download: "Download your data",
     downloadHint: "Your profile, experience, jobs and every resume, as one JSON file.",
     delete: "Delete account",
-    themes: { system: "Match my device", light: "Light", dark: "Dark" },
-    appearance: "Appearance",
   },
   "pt-BR": {
     title: "Conta e dados",
     lead: "Como e onde você entra, uma cópia dos seus dados, ou fechar sua conta.",
     methodsHint: "Seu email e senha, GitHub, Google ou LinkedIn.",
     devicesHint: "Onde você está conectado, e sair dos outros.",
-    appearanceHint: "Claro, escuro, ou o do seu dispositivo.",
     closeHint: "Fechar sua conta de vez.",
     changeHint: "Mude quando quiser, com a senha atual.",
     setHint: "Defina uma para entrar também com seu email. Mandamos um código.",
@@ -86,8 +81,6 @@ const text = copy({
     download: "Baixar seus dados",
     downloadHint: "Seu perfil, experiência, vagas e todos os currículos, em um arquivo JSON.",
     delete: "Excluir conta",
-    themes: { system: "Igual ao dispositivo", light: "Claro", dark: "Escuro" },
-    appearance: "Aparência",
   },
 });
 
@@ -100,13 +93,12 @@ export function AccountPage() {
     <div className="text-ink">
       <SettingsHeader title={t.title} />
       <main className="mx-auto max-w-3xl px-2 pb-24 pt-2 sm:px-4">
-        <p className="px-3 pb-3 text-sm leading-relaxed text-ink/60">{t.lead}</p>
+        <p className="px-3 pb-3 text-sm leading-relaxed text-ink/65">{t.lead}</p>
         {me ? (
           <ul className="flex flex-col">
             <SettingsRow href="/settings/account/password" Icon={Key} title={me.has_password ? t.change : t.setOne} hint={me.has_password ? t.changeHint : t.setHint} />
             <SettingsRow href="/settings/account/sign-in" Icon={SignIn_} title={t.methods} hint={t.methodsHint} />
             <SettingsRow href="/settings/account/devices" Icon={Laptop} title={t.devices} hint={t.devicesHint} />
-            {darkMode && <SettingsRow href="/settings/account/appearance" Icon={CircleHalf} title={t.appearance} hint={t.appearanceHint} />}
             <SettingsRow href="/settings/account/data" Icon={DownloadSimple} title={t.download} hint={t.downloadHint} />
             <SettingsRow href="/settings/account/delete" Icon={Trash} title={t.delete} hint={t.closeHint} />
           </ul>
@@ -124,15 +116,13 @@ export function AccountPage() {
 export function AccountTopic({ topic }: { topic: Topic }) {
   const me = useMe();
   const t = text[useLang()];
-  const title = { password: me?.has_password === false ? t.setOne : t.change, "sign-in": t.methods, devices: t.devices, appearance: t.appearance, data: t.download, delete: t.delete }[topic];
+  const title = { password: me?.has_password === false ? t.setOne : t.change, "sign-in": t.methods, devices: t.devices, data: t.download, delete: t.delete }[topic];
   return (
     <div className="text-ink">
       <SettingsHeader title={title} back="/settings/account" />
       <main className="mx-auto max-w-3xl px-4 pb-24 pt-4 sm:px-6 [&>section>h2]:sr-only">
         {topic === "devices" ? (
           <Devices />
-        ) : topic === "appearance" ? (
-          <Appearance />
         ) : !me ? (
           <RowsSkeleton />
         ) : topic === "password" ? (
@@ -149,7 +139,7 @@ export function AccountTopic({ topic }: { topic: Topic }) {
   );
 }
 
-const heading = "text-sm font-medium text-ink/60";
+const heading = "text-sm font-medium text-ink/65";
 const row = "flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-3.5 ring-1 ring-ink/10";
 const secondary = "inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium text-ink/80 ring-1 ring-ink/15 transition hover:bg-ink/5 active:scale-[0.97] disabled:opacity-60 pointer-coarse:min-h-11";
 
@@ -175,13 +165,13 @@ function SignIn({ me }: { me: User }) {
       <ul className="divide-y divide-ink/10">
         <li className="flex items-center justify-between gap-3 px-4 py-3">
           <div className="flex min-w-0 items-center gap-3">
-            <EnvelopeSimple aria-hidden className="size-5 shrink-0 text-ink/60" />
+            <EnvelopeSimple aria-hidden className="size-5 shrink-0 text-ink/65" />
             <div className="min-w-0">
               <p className="text-[15px] font-medium">{t.emailPassword}</p>
-              <p className="truncate text-[13px] text-ink/60">{me.email}</p>
+              <p className="truncate text-[13px] text-ink/65">{me.email}</p>
             </div>
           </div>
-          <span className={`text-[13px] ${me.has_password ? "text-success-text" : "text-ink/50"}`}>{me.has_password ? t.on : t.noPassword}</span>
+          <span className={`text-[13px] ${me.has_password ? "text-success-text" : "text-ink/65"}`}>{me.has_password ? t.on : t.noPassword}</span>
         </li>
         {providers.map((p) => (
           <li key={p.id} className="flex items-center justify-between gap-3 px-4 py-3">
@@ -259,7 +249,7 @@ function Devices() {
             : devices.map((d, i) => <DeviceRow key={i} device={d} index={i} />)}
           {others > 0 && (
             <li className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-              <p className="text-[13px] text-ink/60">{t.othersHint}</p>
+              <p className="text-[13px] text-ink/65">{t.othersHint}</p>
               <button type="button" disabled={busy} onClick={signOut} className={secondary}>
                 {busy ? t.signingOut : t.signOutOthers}
               </button>
@@ -296,56 +286,10 @@ function DeviceRow({ device: d, index }: { device: Device; index: number }) {
           {name}
           {d.current && <span className="rounded-full bg-accent/10 px-2 py-0.5 text-xs font-medium text-accent-text">{t.thisDevice}</span>}
         </p>
-        <p className="text-[13px] text-ink/60">
+        <p className="text-[13px] text-ink/65">
           {[where, d.current ? t.activeNow : lastUsed(d.last_used_at, lang), d.extension && t.withExtension].filter(Boolean).join(" · ")}
         </p>
       </div>
     </li>
-  );
-}
-
-const themes = ["system", "light", "dark"] as const;
-type Theme = (typeof themes)[number];
-
-// Light, dark, or the device's: kept on this device (the root layout's script reads it before the first paint).
-// Shown only while dark mode is behind its flag (lib/flags.ts).
-function Appearance() {
-  const t = text[useLang()];
-  const [theme, setTheme] = useState<Theme>(() => {
-    try {
-      const v = localStorage.getItem("rayume:theme");
-      return v === "light" || v === "dark" ? v : "system";
-    } catch {
-      return "system";
-    }
-  });
-  const choose = (next: Theme) => {
-    setTheme(next);
-    try {
-      if (next === "system") localStorage.removeItem("rayume:theme");
-      else localStorage.setItem("rayume:theme", next);
-    } catch {}
-    window.dispatchEvent(new Event("rayume:theme"));
-  };
-  return (
-    <section aria-labelledby="appearance-h" className="grid gap-3">
-      <h2 id="appearance-h" className={heading}>
-        {t.appearance}
-      </h2>
-      <div role="radiogroup" aria-labelledby="appearance-h" className="flex w-fit flex-wrap rounded-full bg-ink/5 p-1">
-        {themes.map((k) => (
-          <button
-            key={k}
-            type="button"
-            role="radio"
-            aria-checked={theme === k}
-            onClick={() => choose(k)}
-            className={`rounded-full px-3.5 py-1.5 text-sm transition duration-200 pointer-coarse:py-2.5 ${theme === k ? "bg-surface font-medium text-ink shadow-sm" : "text-ink/60 hover:text-ink"}`}
-          >
-            {t.themes[k]}
-          </button>
-        ))}
-      </div>
-    </section>
   );
 }
