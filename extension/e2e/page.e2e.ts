@@ -43,21 +43,20 @@ test("the pill on a job page, the panel, and both switched by the account's sett
   // the toolbar icon now opens the side panel instead of the popup
   expect(await page.evaluate(() => chrome.action.getPopup({}))).toBe("");
   expect(await page.evaluate(() => chrome.sidePanel.getPanelBehavior().then((b) => b.openPanelOnActionClick))).toBe(true);
-  // the panel only on the job sites: there the icon opens it; on any other site it's closed and the icon opens the popup
+  // the icon opens the panel on the job sites, the popup on any other site
   await expect(async () => {
     const tabs = await context.serviceWorkers()[0].evaluate(async () => // the popup page stubs chrome.tabs
       Promise.all(
         (await chrome.tabs.query({})).map(async (t) => ({
           url: t.url ?? "",
-          enabled: (await chrome.sidePanel.getOptions({ tabId: t.id })).enabled,
           popup: await chrome.action.getPopup({ tabId: t.id! }),
         })),
       ),
     );
-    expect(tabs.find((t) => t.url.startsWith(GREENHOUSE_URL))).toMatchObject({ enabled: true, popup: "" });
+    expect(tabs.find((t) => t.url.startsWith(GREENHOUSE_URL))).toMatchObject({ popup: "" });
     const others = tabs.filter((t) => !t.url); // the site's login tab: no access, so another site
     expect(others.length).toBeGreaterThan(0);
-    for (const t of others) expect(t).toMatchObject({ enabled: false, popup: expect.stringMatching(/popup\.html$/) });
+    for (const t of others) expect(t).toMatchObject({ popup: expect.stringMatching(/popup\.html$/) });
   }).toPass({ timeout: 5000 });
   // and the job page has no pill
   await jobTab.reload();

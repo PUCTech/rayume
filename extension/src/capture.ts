@@ -162,5 +162,5 @@ export function capture(): Captured | null {
   };
 
   // LinkedIn first (its own pages carry a JobPosting too, without the clean /jobs/view/<id>/ url)
-  return fromLinkedin() ?? (location.hostname.endsWith("linkedin.com") ? null : fromJsonLd());
+  return fromLinkedin() ?? (/(^|\.)linkedin\.com$/.test(location.hostname) ? null : fromJsonLd());
 }
