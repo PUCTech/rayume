@@ -1,0 +1,26 @@
+/* /ai's hero chat (demo.tsx): each part rises in once, in turn (--d), as the AI app would draw it. Without motion
+   (the media query, or Settings' Reduce motion, which globals.css's reset covers) the chat shows finished. */
+@media (prefers-reduced-motion: no-preference) {
+  .ai-in {
+    animation: ai-in 520ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    animation-delay: var(--d, 0ms);
+  }
+  .ai-tick {
+    animation: ai-tick 360ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    animation-delay: calc(var(--d, 0ms) + 380ms);
+  }
+}
+
+@keyframes ai-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes ai-tick {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}

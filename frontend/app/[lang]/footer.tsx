@@ -12,7 +12,7 @@ const text = copy<{ columns: Column[]; home: string; tagline: string }>({
     home: "Rayume home",
     tagline: "Your day to day tool to jobhunt.",
     columns: [
-      ["Product", [["How it works", "/#how"], ["Templates", "/templates"], ["Browser extension", "/#extension"], ["Job tailoring", "/#tailoring"]]],
+      ["Product", [["How it works", "/#how"], ["Templates", "/templates"], ["Browser extension", "/#extension"], ["Job tailoring", "/#tailoring"], ["Use with your AI", "/ai"]]],
       ["Resources", [["Resume guide", "/resources/resume-guide"], ["ATS checklist", "/resources/ats-checklist"], ["Interview prep", "/resources/interview-prep"], ["Blog", "/resources/blog"]]],
       ["Company", [["About", "/about"], ["Team", "/about#team"], ["Contact", "/contact"], ["GitHub", "https://github.com/PUCTech/rayume"]]],
       ["Legal", [["Privacy", "/legal/privacy"], ["Terms", "/legal/terms"], ["Cookies", "/legal/cookies"], ["Dispute opt-out", "/legal/terms#opt-out"]]],
@@ -22,7 +22,7 @@ const text = copy<{ columns: Column[]; home: string; tagline: string }>({
     home: "Início do Rayume",
     tagline: "Sua ferramenta do dia a dia para buscar emprego.",
     columns: [
-      ["Produto", [["Como funciona", "/#how"], ["Modelos", "/templates"], ["Extensão do navegador", "/#extension"], ["Currículo para cada vaga", "/#tailoring"]]],
+      ["Produto", [["Como funciona", "/#how"], ["Modelos", "/templates"], ["Extensão do navegador", "/#extension"], ["Currículo para cada vaga", "/#tailoring"], ["Usar com a sua IA", "/ai"]]],
       ["Conteúdos", [["Guia de currículo", "/resources/resume-guide"], ["Checklist de ATS", "/resources/ats-checklist"], ["Preparação para entrevistas", "/resources/interview-prep"], ["Blog", "/resources/blog"]]],
       ["Empresa", [["Sobre", "/about"], ["Equipe", "/about#team"], ["Contato", "/contact"], ["GitHub", "https://github.com/PUCTech/rayume"]]],
       ["Legal", [["Privacidade", "/legal/privacy"], ["Termos", "/legal/terms"], ["Cookies", "/legal/cookies"], ["Recusar a arbitragem", "/legal/terms#opt-out"]]],

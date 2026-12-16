@@ -219,7 +219,7 @@ The Master Resume owner. One row per person.
 - `email` is unique. `password_hash` is null for OAuth-only users.
 - **`username`** (`text not null`) gives clean URLs (`/u/raulkolaric`).
   - Unique **case-insensitively**: `unique index on lower(username)`, and the backend stores it lowercased.
-  - Validated in the backend: 3 to 30 characters, `^[a-z0-9_-]+$`, not in a reserved list (`RESERVED_USERNAMES` in `schemas.py`: the frontend's top-level routes plus names like `admin` and `rayume`) so it can't collide with app routes or pass as official.
+  - Validated in the backend: 3 to 30 characters, `^[a-z0-9_-]+$`, not in a reserved list (`RESERVED_USERNAMES` in `schemas.py`: the frontend's top-level routes, `ai` among them, plus names like `admin` and `rayume`) so it can't collide with app routes or pass as official.
   - Email signups choose it; OAuth signups get a suggestion (GitHub login, or the email's local part) with a number added on collision, which the user can change later.
   - Changing it breaks old profile links; we don't keep redirects for the MVP. A disabled user keeps their username, like their email.
 - `github_id` / `google_id` / `linkedin_id`: the provider's user id (LinkedIn's OpenID `sub`), unique and nullable. Columns instead of an `accounts` table, since there are three fixed providers.

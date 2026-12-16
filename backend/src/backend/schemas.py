@@ -11,7 +11,7 @@ from .models import ChatRole, ExperienceType, RenderKind, RenderStatus
 YearMonth = Annotated[str, Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")]
 # the frontend's top-level routes, plus names that read as official
 RESERVED_USERNAMES = frozenset({
-    "admin", "api", "app", "auth", "forgot-password", "jobs", "legal", "login", "logout", "me", "onboarding",
+    "admin", "ai", "api", "app", "auth", "forgot-password", "jobs", "legal", "login", "logout", "me", "onboarding",
     "rayume", "reset-password", "resources", "resumes", "root", "settings", "signup", "support", "system",
     "templates", "users",
 })
