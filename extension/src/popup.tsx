@@ -4,7 +4,7 @@ import resumePng from "../../frontend/public/resumes/classic.png";
 import manta from "./manta.jpg";
 import { capture } from "./capture";
 import { guessLang, text } from "./i18n";
-import { keyFor, send, SITE, STALE, type Change, type Entry, type Job, type Me, type Session } from "./state";
+import { keyFor, REPO, send, SITE, STALE, type Change, type Entry, type Job, type Me, type Session } from "./state";
 import { ArrowLeft, ArrowUp, Briefcase, CheckCircle, Gear, WarningCircle } from "./icons";
 import { Thumb } from "./thumb";
 
@@ -135,6 +135,7 @@ export function Popup() {
         ) : (
           <Flow job={shown} entry={entry} jobKey={key} noExperience={noExperience} me={me} />
         )}
+        <Footer page={shown?.url} lang={me?.language ?? guessLang()} />
       </main>
     </div>
     </Words.Provider>
@@ -397,8 +398,10 @@ function Saved({ job, onTailor, error }: { job: Job; onTailor?: () => void; erro
   return (
     <div>
       <JobRow job={job} />
-      <CheckCircle aria-hidden weight="fill" className="mt-6 size-10 text-success" />
-      <h1 className={`${heading} mt-4`}>{t.savedTitle}</h1>
+      <div className="mt-6 flex items-center gap-2.5">
+        <CheckCircle aria-hidden weight="fill" className="size-8 shrink-0 text-success" />
+        <h1 className={heading}>{t.savedTitle}</h1>
+      </div>
       <p className="mt-2 text-[15px] leading-relaxed text-ink/70">{t.savedBody}</p>
       <Problem error={error} />
       <div className={`mt-5 grid gap-2.5 ${onTailor ? "grid-cols-[auto_1fr]" : ""}`}>
@@ -459,7 +462,7 @@ function Result({ job, entry, jobKey, busy, error }: { job: Job; entry: Entry; j
   };
 
   return (
-    <div className={`flex flex-col ${panel ? "min-h-0 flex-1" : "h-[452px]"}`}>
+    <div className={`flex flex-col ${panel ? "min-h-0 flex-1" : "h-[424px]"}`}>
       <div className="flex shrink-0 gap-4">
         <button type="button" onClick={preview} aria-label={t.openPdf} className={`${sheet} group relative h-[150px] w-[116px] shrink-0 cursor-zoom-in`}>
           <Thumb url={url} busy={busy} />
@@ -638,5 +641,27 @@ function Status({ entry }: { entry: Entry }) {
       <Icon aria-hidden className="size-4" />
       {label}
     </span>
+  );
+}
+
+// Something broken? A GitHub issue (.github/ISSUE_TEMPLATE/extension-bug.yml) with what we can tell filled in. The
+// issue is public: the version, browser, mode, the page's site (never its address) and language, nothing about the person.
+function Footer({ page, lang }: { page?: string; lang: string }) {
+  const t = useT();
+  const environment = [
+    `Extension: ${chrome.runtime.getManifest().version}`,
+    `Mode: ${panel ? "side panel" : "popup"}`,
+    `Site: ${page ? new URL(page).host : "not on a job"}`,
+    `Language: ${lang}`,
+    `Browser: ${navigator.userAgent}`,
+  ].join("\n");
+  const url = `${REPO}/issues/new?${new URLSearchParams({ template: "extension-bug.yml", environment })}`;
+  return (
+    <footer className="mt-auto shrink-0 pt-3 text-center text-[12px] text-ink/65">
+      {t.broken}{" "}
+      <a href={url} target="_blank" rel="noreferrer" className="rounded-full font-medium text-accent-text underline-offset-2 hover:underline">
+        {t.report}
+      </a>
+    </footer>
   );
 }

@@ -1,0 +1,109 @@
+# The browser extension's "Something broken? Report it" link opens this form with `environment` filled in
+# (extension/src/popup.tsx, Footer). Field ids are that link's query parameters: rename one in both places.
+name: Extension bug report
+description: Something in the Rayume browser extension didn't work as it should.
+title: "[Extension] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report this. A clear report is the fastest way to a fix.
+
+        **This issue is public.** Don't paste your email, your resume, a job's full link or anything else personal. Screenshots are welcome; crop or blur what's yours.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What went wrong, in a sentence or two. Include any message the extension showed, word for word.
+      placeholder: I clicked Tailor my resume and it stayed on "Writing your resume" for several minutes.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: What you did, in order, so we can make it happen too.
+      placeholder: |
+        1. Open a job on LinkedIn
+        2. Open Rayume in the side panel
+        3. Click Tailor my resume
+        4. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      placeholder: The resume opens with a preview and Download PDF.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where it happened
+      options:
+        - The job card (reading the job)
+        - Saving a job
+        - Tailoring (the working screen)
+        - The result (preview, download or chat)
+        - This session (the side panel's list)
+        - The Tailor with Rayume button on a job page
+        - Signing in or out
+        - Settings → Extension on the site
+        - Somewhere else
+    validations:
+      required: true
+
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: How often
+      options:
+        - Every time
+        - Sometimes
+        - Once so far
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Filled in by the extension's report link. If you came here another way, add your extension version (in `chrome://extensions`), browser and the job site.
+      placeholder: |
+        Extension: 0.x.y
+        Mode: side panel
+        Site: www.linkedin.com
+        Language: en
+        Browser: ...
+      render: text
+    validations:
+      required: true
+
+  - type: textarea
+    id: errors
+    attributes:
+      label: Errors (optional)
+      description: In `chrome://extensions` (or `brave://extensions`), Rayume's **Errors** button lists what went wrong inside the extension. Paste anything there.
+      render: shell
+
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots or a recording (optional)
+      description: Drag images or a short video here. Crop out anything personal.
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you send
+      options:
+        - label: I searched the [open issues](https://github.com/PUCTech/rayume/issues?q=is%3Aissue+label%3Abug+%5BExtension%5D) and this one isn't there yet.
+          required: true
+        - label: I left out personal information (email, resume content, full job links).
+          required: true

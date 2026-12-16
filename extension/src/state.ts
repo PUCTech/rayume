@@ -71,6 +71,7 @@ export type Session = { signedIn: boolean; hasExperience?: boolean; me?: Me };
 export const STALE = 3 * 60_000;
 export const API = import.meta.env.VITE_API_URL ?? "https://api.rayume.com";
 export const SITE = import.meta.env.VITE_SITE_URL ?? "https://rayume.com";
+export const REPO = "https://github.com/PUCTech/rayume";
 export const keyFor = (job: Job) => `job:${job.url.match(/linkedin\.com\/jobs\/view\/(\d+)/)?.[1] ?? job.url}`;
 
 export const send = <T,>(command: Command): Promise<T> => chrome.runtime.sendMessage(command);

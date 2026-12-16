@@ -84,4 +84,17 @@ test("the pill on a job page, the panel, and both switched by the account's sett
   await signedIn.evaluate(({ key }) => chrome.storage.local.get(key).then((a) => chrome.storage.local.set({ [key]: { ...a[key], phase: "idle", step: undefined, error: "Too many requests. Wait a minute and try again." } })), { key: `job:${other.url}` });
   await expect(signedIn.getByRole("alert")).toHaveText("Too many requests. Wait a minute and try again.");
   if (process.env.OUT) await signedIn.waitForTimeout(500).then(() => signedIn.screenshot({ path: `${process.env.OUT}/error.png` }));
+
+  // the saved one, from the list
+  await signedIn.getByRole("button", { name: /This session/ }).click();
+  await signedIn.getByRole("button", { name: /Software Engineer Intern/ }).click();
+  await expect(signedIn.getByRole("heading", { name: "Saved to your jobs" })).toBeVisible();
+  if (process.env.OUT) await signedIn.waitForTimeout(500).then(() => signedIn.screenshot({ path: `${process.env.OUT}/saved.png` }));
+
+  // the footer's report link: the issue form, with what the extension can tell and nothing about the person
+  const report = new URL((await signedIn.getByRole("link", { name: "Report it" }).getAttribute("href"))!);
+  expect(report.pathname).toBe("/PUCTech/rayume/issues/new");
+  expect(report.searchParams.get("template")).toBe("extension-bug.yml");
+  expect(report.searchParams.get("environment")).toContain("Site: job-boards.greenhouse.io");
+  expect(report.searchParams.get("environment")).not.toContain("/lumenlabs/");
 });
