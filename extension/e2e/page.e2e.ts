@@ -1,0 +1,62 @@
+import { account, api, expect, GREENHOUSE_URL, site, test } from "./fixtures";
+
+// The pill on a job site (src/page.ts), its switch and the side panel's, both from Settings → Extension
+test.use({ jobUrl: GREENHOUSE_URL });
+
+test("the pill on a job page, the panel, and both switched by the account's settings", async ({ context, extensionId, job, popup }) => {
+  // signed out, the defaults: the pill shows on the job page (the content script asks the worker, which reads the page)
+  const jobTab = await context.newPage();
+  await jobTab.goto(GREENHOUSE_URL);
+  await expect(jobTab.locator("rayume-pill")).toHaveCount(1);
+  if (process.env.OUT) await jobTab.screenshot({ path: `${process.env.OUT}/pill.png` });
+
+  // the side panel's page: the popup's screens at the panel's size
+  const panel = await context.newPage();
+  await panel.setViewportSize({ width: 360, height: 760 });
+  await panel.addInitScript((job) => {
+    chrome.tabs.query = (async () => [{ id: 1, url: job.url, active: true }]) as unknown as typeof chrome.tabs.query;
+    chrome.scripting.executeScript = (async () => [{ result: job }]) as unknown as typeof chrome.scripting.executeScript;
+  }, job);
+  await panel.goto(`chrome-extension://${extensionId}/panel.html`);
+  await expect(panel.getByRole("heading", { name: "Sign in to tailor this job" })).toBeVisible();
+  expect(await panel.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); // nothing sideways at 360 px
+  await panel.close();
+
+  // the account turns the pill off and the side panel on; signing in on the site, the popup's session reads them
+  const user = await account();
+  const patch = await fetch(`${api}/me`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${user.token}` },
+    body: JSON.stringify({ preferences: { page_button: false, side_panel: true } }),
+  });
+  expect(patch.ok).toBe(true);
+  let page = await popup();
+  const [login] = await Promise.all([context.waitForEvent("page"), page.getByRole("button", { name: "Sign in" }).first().click()]);
+  await login.getByRole("textbox", { name: "Email" }).fill(user.email);
+  await login.getByRole("textbox", { name: /Senha|Password/ }).fill(user.password);
+  await login.getByRole("button", { name: /^(Entrar|Sign in)$/ }).click();
+  await login.waitForURL(new RegExp(`${site}/(resumes|onboarding)`));
+  await page.close();
+  page = await popup();
+  await expect(page.getByRole("button", { name: "Tailor my resume" })).toBeVisible();
+
+  // the toolbar icon now opens the side panel instead of the popup
+  expect(await page.evaluate(() => chrome.action.getPopup({}))).toBe("");
+  expect(await page.evaluate(() => chrome.sidePanel.getPanelBehavior().then((b) => b.openPanelOnActionClick))).toBe(true);
+  // and the job page has no pill
+  await jobTab.reload();
+  await jobTab.waitForTimeout(2500); // the pill's checks run at 0.3 s and 1.8 s
+  await expect(jobTab.locator("rayume-pill")).toHaveCount(0);
+
+  // signed in, the panel at its narrowest usual width: the job card and its button fit
+  const signedIn = await context.newPage();
+  await signedIn.setViewportSize({ width: 360, height: 760 });
+  await signedIn.addInitScript((job) => {
+    chrome.tabs.query = (async () => [{ id: 1, url: job.url, active: true }]) as unknown as typeof chrome.tabs.query;
+    chrome.scripting.executeScript = (async () => [{ result: job }]) as unknown as typeof chrome.scripting.executeScript;
+  }, job);
+  await signedIn.goto(`chrome-extension://${extensionId}/panel.html`);
+  await expect(signedIn.getByRole("button", { name: "Tailor my resume" })).toBeVisible();
+  expect(await signedIn.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  if (process.env.OUT) await signedIn.screenshot({ path: `${process.env.OUT}/panel.png` });
+});

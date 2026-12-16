@@ -44,6 +44,7 @@ const en = {
   added: "Added:",
   summary: "Summary",
   resumeFile: (company: string) => `Resume - ${company}.pdf`,
+  pill: "Tailor with Rayume",
   // the worker's steps and replies
   stepSave: "Saving the job",
   stepWrite: "Writing your resume",
@@ -104,6 +105,7 @@ export const text: Record<Lang, typeof en> = {
     added: "Adicionado:",
     summary: "Resumo",
     resumeFile: (company) => `Currículo - ${company}.pdf`,
+    pill: "Adaptar com o Rayume",
     stepSave: "Salvando a vaga",
     stepWrite: "Escrevendo seu currículo",
     stepCompile: "Gerando o PDF",

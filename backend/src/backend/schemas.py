@@ -320,8 +320,11 @@ class Preferences(BaseModel):
     template: str = Field(default="classic", min_length=1, max_length=100)
     # the extension's main button on a job: both buttons, Tailor only (it saves too), or Save only
     tailor_action: Literal["ask", "tailor", "save"] = "ask"
+    # the extension's "Tailor with Rayume" pill on job sites, and Rayume in the browser's side panel instead of a popup
+    page_button: bool = True
+    side_panel: bool = False
 
-    @field_validator("template", "tailor_action", mode="before")
+    @field_validator("template", "tailor_action", "page_button", "side_panel", mode="before")
     @classmethod
     def reject_explicit_null(cls, value: object) -> object:
         if value is None:

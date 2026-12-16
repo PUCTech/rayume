@@ -37,20 +37,20 @@ def test_preferences_default_until_picked_and_merge_key_by_key(client, db):
     db.add(Template(slug=slug, name="Zz Pref", tags=[], tex_source=r"\documentclass{article}"))
     db.commit()
 
-    assert client.get("/me", headers=auth(user)).json()["preferences"] == {"template": "classic", "tailor_action": "ask"}
+    assert client.get("/me", headers=auth(user)).json()["preferences"] == {"template": "classic", "tailor_action": "ask", "page_button": True, "side_panel": False}
     res = client.patch("/me", json={"preferences": {"template": slug}}, headers=auth(user))
-    assert res.status_code == 200 and res.json()["preferences"] == {"template": slug, "tailor_action": "ask"}
+    assert res.status_code == 200 and res.json()["preferences"] == {"template": slug, "tailor_action": "ask", "page_button": True, "side_panel": False}
     # a second key keeps the first
-    res = client.patch("/me", json={"preferences": {"tailor_action": "tailor"}}, headers=auth(user))
-    assert res.json()["preferences"] == {"template": slug, "tailor_action": "tailor"}
+    res = client.patch("/me", json={"preferences": {"tailor_action": "tailor", "side_panel": True}}, headers=auth(user))
+    assert res.json()["preferences"] == {"template": slug, "tailor_action": "tailor", "page_button": True, "side_panel": True}
     db.refresh(user)
-    assert user.preferences == {"template": slug, "tailor_action": "tailor"}
+    assert user.preferences == {"template": slug, "tailor_action": "tailor", "side_panel": True}
 
 
 def test_preferences_reject_unknown_templates_and_values(client, db):
     user = make_user(db)
     assert client.patch("/me", json={"preferences": {"template": "no-such-template"}}, headers=auth(user)).status_code == 404
-    for body in ({"preferences": None}, {"preferences": {"tailor_action": "auto"}}, {"preferences": {"template": None}}):
+    for body in ({"preferences": None}, {"preferences": {"tailor_action": "auto"}}, {"preferences": {"template": None}}, {"preferences": {"page_button": None}}, {"preferences": {"side_panel": "maybe"}}):
         assert client.patch("/me", json=body, headers=auth(user)).status_code == 422
     db.refresh(user)
     assert user.preferences is None

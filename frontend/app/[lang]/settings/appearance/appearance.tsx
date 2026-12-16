@@ -1,11 +1,10 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
-import { Switch } from "@base-ui/react/switch";
-import { CircleHalfTilt, Eye, Moon, PersonArmsSpread, PersonSimpleWalk, Sun, TextUnderline, type Icon } from "@/components/icons";
+import { useState } from "react";
+import { CircleHalfTilt, Eye, Moon, PersonArmsSpread, PersonSimpleWalk, Sun, TextUnderline } from "@/components/icons";
 import { copy } from "@/lib/i18n";
 import { useLang } from "../../lang";
-import { SettingsHeader, SettingsRow } from "../frame";
+import { SettingsHeader, SettingsRow, SwitchRow } from "../frame";
 
 const text = copy({
   en: {
@@ -65,7 +64,7 @@ export function Appearance() {
       <SettingsHeader title={t.title} />
       <main className="mx-auto max-w-3xl px-2 pb-24 pt-2 sm:px-4">
         <p className="px-3 pb-3 text-sm leading-relaxed text-ink/65">{t.lead}</p>
-        <Row
+        <SwitchRow
           id="dark"
           Icon={Moon}
           title={t.dark}
@@ -94,39 +93,11 @@ export function Accessibility() {
       <SettingsHeader title={t.a11y} back="/settings/appearance" />
       <main className="mx-auto max-w-3xl px-2 pb-24 pt-2 sm:px-4">
         <p className="px-3 pb-3 text-sm leading-relaxed text-ink/65">{t.a11yLead}</p>
-        <Row id="contrast" Icon={CircleHalfTilt} title={t.contrast} hint={t.contrastHint} on={contrast} onChange={(on) => (setContrast(on), save("contrast", on ? "on" : "off"))} />
-        <Row id="colors" Icon={Eye} title={t.colors} hint={t.colorsHint} on={colors} onChange={(on) => (setColors(on), save("colors", on ? "on" : "off"))} />
-        <Row id="links" Icon={TextUnderline} title={t.links} hint={t.linksHint} on={links} onChange={(on) => (setLinks(on), save("links", on ? "on" : "off"))} />
-        <Row id="motion" Icon={PersonSimpleWalk} title={t.motion} hint={t.motionHint} on={motion} onChange={(on) => (setMotion(on), save("motion", on ? "on" : "off"))} />
+        <SwitchRow id="contrast" Icon={CircleHalfTilt} title={t.contrast} hint={t.contrastHint} on={contrast} onChange={(on) => (setContrast(on), save("contrast", on ? "on" : "off"))} />
+        <SwitchRow id="colors" Icon={Eye} title={t.colors} hint={t.colorsHint} on={colors} onChange={(on) => (setColors(on), save("colors", on ? "on" : "off"))} />
+        <SwitchRow id="links" Icon={TextUnderline} title={t.links} hint={t.linksHint} on={links} onChange={(on) => (setLinks(on), save("links", on ? "on" : "off"))} />
+        <SwitchRow id="motion" Icon={PersonSimpleWalk} title={t.motion} hint={t.motionHint} on={motion} onChange={(on) => (setMotion(on), save("motion", on ? "on" : "off"))} />
       </main>
-    </div>
-  );
-}
-
-// a setting's row, laid out as SettingsRow (icon, name, a line on it) with a regular-sized switch in place of the
-// caret: 44px to tap, the track its usual size
-function Row({ id, Icon, title, hint, on, onChange, thumb }: { id: string; Icon: Icon; title: string; hint?: string; on: boolean; onChange: (on: boolean) => void; thumb?: ReactNode }) {
-  return (
-    <div className="flex min-h-16 items-center gap-3 px-3 py-3">
-      {/* the icon sits on the title's line, with or without a hint under it */}
-      <span className="flex min-w-0 flex-1 items-start gap-4">
-        <Icon aria-hidden className="size-[22px] shrink-0 text-ink/80" />
-        <span className="min-w-0 flex-1">
-          <span id={`${id}-label`} className="block text-[15px] font-medium leading-[22px]">{title}</span>
-          {hint && <span id={`${id}-hint`} className="block text-[13px] leading-snug text-ink/65">{hint}</span>}
-        </span>
-      </span>
-      <Switch.Root
-        checked={on}
-        onCheckedChange={onChange}
-        aria-labelledby={`${id}-label`}
-        aria-describedby={hint ? `${id}-hint` : undefined}
-        className="relative flex h-7 w-12 shrink-0 cursor-pointer rounded-full bg-ink/15 p-0.5 transition-colors duration-200 ease-out after:absolute after:-inset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text data-checked:bg-accent-deep motion-reduce:transition-none"
-      >
-        <Switch.Thumb className="grid size-6 place-items-center rounded-full bg-white text-ink/70 shadow-[0_2px_6px_-1px_rgb(22_27_34/0.35)] transition-transform duration-200 ease-out data-checked:translate-x-5 data-checked:text-accent-deep motion-reduce:transition-none">
-          {thumb}
-        </Switch.Thumb>
-      </Switch.Root>
     </div>
   );
 }

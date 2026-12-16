@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { ArrowSquareOut, CircleNotch } from "@/components/icons";
+import { ArrowSquareOut, Briefcase, CircleNotch, CursorClick, FileText, SidebarSimple, type Icon } from "@/components/icons";
 import { say } from "@/lib/api";
 import type { Preferences } from "@/lib/auth";
 import { copy } from "@/lib/i18n";
@@ -10,7 +10,7 @@ import { toast } from "../../toast";
 import { extensionUrl } from "../../resumes/shared";
 import { updateMe, useMe } from "../../resumes/store";
 import { templates } from "../../templates/data";
-import { radio, RowsSkeleton, SettingsHeader } from "../frame";
+import { radio, RowsSkeleton, SettingsHeader, SwitchRow } from "../frame";
 
 const text = copy({
   en: {
@@ -25,6 +25,11 @@ const text = copy({
       tailor: ["Tailor only", "One click: it saves the job and writes the resume."],
       save: ["Save only", "Collect jobs now, tailor them later on the site."],
     } as Record<Preferences["tailor_action"], [string, string]>,
+    pages: "On job pages",
+    pageButton: "Rayume button on job pages",
+    pageButtonHint: "A Tailor with Rayume button on LinkedIn, Greenhouse, Lever, Ashby, Workday, Indeed and Gupy jobs, so you don't need the toolbar.",
+    sidePanel: "Open in the side panel",
+    sidePanelHint: "Rayume stays open beside the page and follows the job you're on, instead of a popup that closes when you click away.",
     install: "Get the extension",
     saved: "Saved",
   },
@@ -40,11 +45,18 @@ const text = copy({
       tailor: ["Só Adaptar", "Um clique: salva a vaga e escreve o currículo."],
       save: ["Só Salvar", "Junte vagas agora e adapte depois no site."],
     },
+    pages: "Nas páginas de vagas",
+    pageButton: "Botão do Rayume nas vagas",
+    pageButtonHint: "Um botão Adaptar com o Rayume nas vagas do LinkedIn, Greenhouse, Lever, Ashby, Workday, Indeed e Gupy, sem precisar da barra do navegador.",
+    sidePanel: "Abrir no painel lateral",
+    sidePanelHint: "O Rayume fica aberto ao lado da página e acompanha a vaga em que você está, em vez de um pop-up que fecha quando você clica fora.",
     install: "Baixar a extensão",
     saved: "Salvo",
   },
 });
 
+// what an account that never picked gets (backend Preferences)
+const defaults: Preferences = { template: "classic", tailor_action: "ask", page_button: true, side_panel: false };
 const row = "flex min-h-16 cursor-pointer items-center gap-3 rounded-2xl px-3 py-3 transition hover:bg-ink/[0.05] has-disabled:cursor-default";
 
 // /settings/extension: each pick saves to the account at once (PATCH /me preferences), like Display language
@@ -52,7 +64,7 @@ export function Extension() {
   const t = text[useLang()];
   const me = useMe();
   const [saving, setSaving] = useState<string | null>(null);
-  const pick = (key: keyof Preferences, value: string) => {
+  const pick = <K extends keyof Preferences>(key: K, value: Preferences[K]) => {
     if (!me || saving || me.preferences?.[key] === value) return;
     setSaving(`${key}:${value}`);
     updateMe({ preferences: { [key]: value } })
@@ -60,7 +72,7 @@ export function Extension() {
       .catch((e) => toast(say(e), { tone: "error" }))
       .finally(() => setSaving(null));
   };
-  const picked = (key: keyof Preferences, value: string) => (saving?.startsWith(`${key}:`) ? saving === `${key}:${value}` : (me?.preferences?.[key] ?? { template: "classic", tailor_action: "ask" }[key]) === value);
+  const picked = <K extends keyof Preferences>(key: K, value: Preferences[K]) => (saving?.startsWith(`${key}:`) ? saving === `${key}:${value}` : (me?.preferences?.[key] ?? defaults[key]) === value);
 
   return (
     <div className="text-ink">
@@ -71,12 +83,17 @@ export function Extension() {
           <RowsSkeleton rows={6} />
         ) : (
           <>
-            <Group id="action" title={t.action} hint={t.actionHint}>
+            <section>
+              <h2 className="px-3 pt-2 text-[15px] font-medium">{t.pages}</h2>
+              <SwitchRow id="page-button" Icon={CursorClick} title={t.pageButton} hint={t.pageButtonHint} on={picked("page_button", true)} onChange={(on) => pick("page_button", on)} />
+              <SwitchRow id="side-panel" Icon={SidebarSimple} title={t.sidePanel} hint={t.sidePanelHint} on={picked("side_panel", true)} onChange={(on) => pick("side_panel", on)} />
+            </section>
+            <Group id="action" Icon={Briefcase} title={t.action} hint={t.actionHint}>
               {(["ask", "tailor", "save"] as const).map((a) => (
                 <Option key={a} name="tailor_action" title={t.actions[a][0]} hint={t.actions[a][1]} checked={picked("tailor_action", a)} busy={saving === `tailor_action:${a}`} onPick={() => pick("tailor_action", a)} />
               ))}
             </Group>
-            <Group id="template" title={t.template} hint={t.templateHint}>
+            <Group id="template" Icon={FileText} title={t.template} hint={t.templateHint}>
               {templates.map((tpl) => (
                 <Option
                   key={tpl.file}
@@ -101,11 +118,17 @@ export function Extension() {
   );
 }
 
-function Group({ id, title, hint, children }: { id: string; title: string; hint: string; children: ReactNode }) {
+// a set of radios under its heading: the icon on the heading's line, as on SettingsRow
+function Group({ id, Icon, title, hint, children }: { id: string; Icon: Icon; title: string; hint: string; children: ReactNode }) {
   return (
-    <section className="mt-4 first:mt-0">
-      <h2 id={id} className="px-3 pt-2 text-[15px] font-medium">{title}</h2>
-      <p className="px-3 pb-2 text-[13px] leading-snug text-ink/65">{hint}</p>
+    <section className="mt-6">
+      <div className="flex items-start gap-4 px-3 pb-2 pt-2">
+        <Icon aria-hidden className="size-[22px] shrink-0 text-ink/80" />
+        <div>
+          <h2 id={id} className="text-[15px] font-medium leading-[22px]">{title}</h2>
+          <p className="text-[13px] leading-snug text-ink/65">{hint}</p>
+        </div>
+      </div>
       <div role="radiogroup" aria-labelledby={id} className="flex flex-col">{children}</div>
     </section>
   );

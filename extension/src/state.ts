@@ -57,9 +57,14 @@ export type Command =
   | { type: "change"; key: string; message: string }
   | { type: "regenerate"; key: string }
   | { type: "pdf"; key: string }
-  | { type: "logout" };
+  | { type: "logout" }
+  // from the job sites' content script (page.ts): is this tab a job (and the pill wanted)? / the pill was clicked
+  | { type: "page" }
+  | { type: "open"; panel: boolean };
+// the worker's answer to "page": the pill's words and mark, and where its click opens Rayume; null for no pill
+export type PageReply = { label: string; panel: boolean; mark: string } | null;
 // preferences come from Settings → Extension on the site (users.preferences)
-export type Preferences = { template: string; tailor_action: "ask" | "tailor" | "save" };
+export type Preferences = { template: string; tailor_action: "ask" | "tailor" | "save"; page_button: boolean; side_panel: boolean };
 export type Me = { public_id: string; name: string; email: string; picture_url: string | null; language: Lang; preferences: Preferences };
 export type Session = { signedIn: boolean; hasExperience?: boolean; me?: Me };
 

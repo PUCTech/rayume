@@ -1,5 +1,7 @@
+import { MARK_D } from "../../frontend/app/[lang]/logo";
+import { capture } from "./capture";
 import { guessLang, text, type Lang } from "./i18n";
-import { API, diffResume, type Change, type Command, type Entry, type Job, type Me } from "./state";
+import { API, diffResume, type Change, type Command, type Entry, type Job, type Me, type PageReply, type Preferences } from "./state";
 
 // The service worker: signs in with the site's refresh cookie, calls the API and writes each job's progress to
 // chrome.storage.local, where the popup reads it. It outlives the popup, so a tailoring keeps going after a click away.
@@ -78,6 +80,29 @@ async function write(key: string, change: Partial<Entry>) {
 async function forgetJobs() {
   const all = await chrome.storage.local.get(null);
   await chrome.storage.local.remove(Object.keys(all).filter((k) => k.startsWith("job:")));
+}
+
+// Settings → Extension as GET /me last said, in chrome.storage.local so the worker knows them before asking again;
+// the defaults (backend Preferences) until then and after Sign out.
+const defaults: Preferences = { template: "classic", tailor_action: "ask", page_button: true, side_panel: false };
+async function prefs(): Promise<Preferences> {
+  const { prefs } = (await chrome.storage.local.get("prefs")) as { prefs?: Partial<Preferences> };
+  return { ...defaults, ...prefs };
+}
+async function remember(picked?: Partial<Preferences>) {
+  const now = { ...defaults, ...picked }; // ?? defaults: an API from before preferences existed
+  await chrome.storage.local.set({ prefs: now });
+  // the toolbar icon opens the side panel, or the popup
+  await chrome.action.setPopup({ popup: now.side_panel ? "" : "popup.html" });
+  await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: now.side_panel });
+}
+void prefs().then(remember); // the popup setting isn't kept across browser restarts
+// a change on the site reaches the pill with the next job page; at most one GET /me a minute for it
+let freshened = 0;
+function freshen() {
+  if (Date.now() - freshened < 60_000) return;
+  freshened = Date.now();
+  api<Me>("/me").then((me) => remember(me.preferences), () => undefined);
 }
 
 // A finished job while the popup is closed: a tick (or ! when it failed) on the toolbar icon. The popup clears it.
@@ -243,15 +268,32 @@ async function change(key: string, message?: string) {
   }
 }
 
-chrome.runtime.onMessage.addListener((command: Command, _sender, reply) => {
+chrome.runtime.onMessage.addListener((command: Command, sender, reply) => {
+  // a job site's content script (page.ts) may only ask about its own tab and open Rayume on it
+  const fromPage = !sender.url?.startsWith(chrome.runtime.getURL(""));
+  if (fromPage && (command.type !== "page" && command.type !== "open" || !sender.tab?.id)) return false;
   const run = async () => {
     switch (command.type) {
+      case "page": {
+        const picked = await prefs();
+        freshen();
+        if (!picked.page_button) return null;
+        const [read] = await chrome.scripting.executeScript({ target: { tabId: sender.tab!.id! }, func: capture }).catch(() => []);
+        return (read?.result ? { label: (await words()).pill, panel: picked.side_panel, mark: MARK_D } : null) satisfies PageReply;
+      }
+      case "open":
+        // the pill's click is a user gesture, and it ends at the first await: open before anything else
+        return (command.panel ? chrome.sidePanel.open({ tabId: sender.tab!.id! }) : chrome.action.openPopup({ windowId: sender.tab!.windowId })).then(
+          () => null,
+          () => null,
+        );
       case "session":
         // with no experience to write from, the popup hides Tailor instead of letting it fail
         return accessToken().then(
           () => Promise.all([api<Me>("/me"), api<unknown[]>("/experiences")]).then(
             async ([me, list]) => {
               await chrome.storage.session.set({ user: me.public_id, lang: me.language }); // the site may have switched accounts since
+              await remember(me.preferences);
               return { signedIn: true, hasExperience: list.length > 0, me };
             },
             (e) => ({ signedIn: !(e instanceof SignedOut) }), // unknown: keep Tailor, its own call explains a failure
@@ -263,6 +305,7 @@ chrome.runtime.onMessage.addListener((command: Command, _sender, reply) => {
         await fetch(`${API}/auth/logout`, { method: "POST", credentials: "include" }).catch(() => undefined);
         await chrome.storage.session.remove(["token", "user", "lang"]);
         await forgetJobs();
+        await remember();
         return null;
       case "save":
         return void busy(() => save(command.key, command.job));

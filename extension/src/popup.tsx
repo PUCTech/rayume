@@ -19,6 +19,20 @@ const heading = "font-serif text-[1.65rem] leading-[1.05] tracking-[-0.02em]";
 const sheet = "overflow-hidden rounded-xl bg-white ring-1 ring-ink/10 shadow-[0_12px_32px_-16px_rgb(22_27_34/0.3)]";
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const tab = (url: string) => chrome.tabs.create({ url });
+// the same screens in the side panel (panel.html, Settings → Extension): its full size, following the tab you're on
+const panel = location.pathname.endsWith("/panel.html");
+
+// activeTab: clicking the toolbar icon grants the open tab, so the extension has no standing access to most sites
+async function readTab(): Promise<Job | null> {
+  const [t] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!t?.id || !/^https?:\/\//.test(t.url ?? "")) return null;
+  const [res] = await chrome.scripting.executeScript({ target: { tabId: t.id }, func: capture });
+  const found = res?.result;
+  if (!found) return null;
+  console.debug("[rayume] captured", found); // the raw html stops here: it's never stored or sent
+  const { html: _html, ...rest } = found;
+  return rest;
+}
 // the words in the account's language (GET /me), the browser's until it's known
 const Words = createContext(text[guessLang()]);
 const useT = () => useContext(Words);
@@ -35,23 +49,38 @@ export function Popup() {
   // opening the popup reads whatever the toolbar badge announced
   useEffect(() => void chrome.action.setBadgeText({ text: "" }), [stored?.phase]);
 
-  // activeTab: clicking the toolbar icon grants this one tab, so the extension has no standing access to LinkedIn
+  // The popup reads the tab once. The side panel stays open, so it reads it again on a tab switch or a new page (with
+  // access on the job sites the pill runs on; elsewhere only the tab the toolbar icon was clicked on).
   useEffect(() => {
-    (async () => {
-      const [t] = await chrome.tabs.query({ active: true, currentWindow: true });
-      if (!t?.id || !/^https?:\/\//.test(t.url ?? "")) return setJob(null);
-      const [res] = await chrome.scripting.executeScript({ target: { tabId: t.id }, func: capture });
-      const found = res?.result;
-      if (!found) return setJob(null);
-      console.debug("[rayume] captured", found); // the raw html stops here: it's never stored or sent
-      const { html: _html, ...rest } = found;
-      setJob(rest);
-    })().catch(() => setJob(null));
+    let run = 0;
+    const waits = panel ? [0, 1500, 4000] : [0]; // LinkedIn's job pane lands after its URL changes
+    const read = async () => {
+      const mine = ++run;
+      for (const [i, wait] of waits.entries()) {
+        await new Promise((r) => setTimeout(r, wait));
+        if (mine !== run) return;
+        const found = await readTab().catch(() => null);
+        if (mine !== run) return;
+        if (found || i === waits.length - 1) return setJob(found);
+      }
+    };
+    void read();
+    const onUpdated: Parameters<typeof chrome.tabs.onUpdated.addListener>[0] = (_id, change, t) => void (t.active && (change.url || change.status === "complete") && read());
+    const onActivated = () => void read();
+    if (panel) {
+      chrome.tabs.onUpdated.addListener(onUpdated);
+      chrome.tabs.onActivated.addListener(onActivated);
+    }
     send<Session>({ type: "session" }).then((s) => {
       setSignedIn(s.signedIn);
       setNoExperience(s.hasExperience === false);
       setMe(s.me);
     });
+    return () => {
+      run++;
+      chrome.tabs.onUpdated.removeListener(onUpdated);
+      chrome.tabs.onActivated.removeListener(onActivated);
+    };
   }, []);
 
   // the job's progress, live: the worker writes it, even while the popup was closed
@@ -69,7 +98,7 @@ export function Popup() {
 
   return (
     <Words.Provider value={text[me?.language ?? guessLang()]}>
-    <div className="relative flex max-h-[600px] w-[600px] flex-col">
+    <div className={`relative flex flex-col ${panel ? "h-screen w-full" : "max-h-[600px] w-[600px]"}`}>
       <Banner signedIn={signedIn} me={signedIn ? me : undefined} onSignOut={() => send({ type: "logout" }).then(() => (setSignedIn(false), setMe(undefined)))} />
       <main className="relative -mt-7 flex min-h-0 flex-1 flex-col rounded-t-[28px] bg-paper px-5 pb-5 pt-5 shadow-[0_-12px_32px_-16px_rgb(22_27_34/0.3)]">
         {job === undefined || (job && signedIn === undefined) ? (
@@ -98,7 +127,7 @@ function Banner({ signedIn, me, onSignOut }: { signedIn?: boolean; me?: Me; onSi
       <div className="relative flex items-center justify-between px-4 pt-3.5">
         <a href={SITE} target="_blank" rel="noreferrer" aria-label={t.home} className="glass glass-dark inline-flex h-11 items-center gap-2 rounded-full pl-3.5 pr-4 text-white focus-visible:outline-white">
           <Mark className="h-5 w-auto" />
-          <span className="font-serif text-[20px] leading-none">Rayume</span>
+          <span className="font-serif text-[20px] leading-none max-[400px]:hidden">Rayume</span>
         </a>
         <div className="flex items-center gap-2">
           <a href={`${SITE}/jobs`} target="_blank" rel="noreferrer" className="glass glass-dark inline-flex h-11 items-center rounded-full px-4 text-[14px] font-medium text-white focus-visible:outline-white">
@@ -408,7 +437,7 @@ function Result({ job, entry, jobKey, busy, error }: { job: Job; entry: Entry; j
   };
 
   return (
-    <div className="flex h-[452px] flex-col">
+    <div className={`flex flex-col ${panel ? "min-h-0 flex-1" : "h-[452px]"}`}>
       <div className="flex shrink-0 gap-4">
         <button type="button" onClick={preview} aria-label={t.openPdf} className={`${sheet} group relative h-[150px] w-[116px] shrink-0 cursor-zoom-in`}>
           <Thumb url={url} busy={busy} />
@@ -418,7 +447,7 @@ function Result({ job, entry, jobKey, busy, error }: { job: Job; entry: Entry; j
         </button>
         <div className="flex min-w-0 flex-1 flex-col py-1">
           <JobRow job={job} />
-          <div className="mt-auto flex gap-2">
+          <div className="mt-auto flex flex-wrap gap-2">
             <button type="button" onClick={download} disabled={busy} className={`${primary} flex-1`}>
               {t.download}
             </button>
