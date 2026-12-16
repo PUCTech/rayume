@@ -113,7 +113,8 @@ export function Popup() {
     <div className={`relative flex flex-col ${panel ? "h-screen w-full" : "max-h-[600px] w-[600px]"}`}>
       <Banner signedIn={signedIn} me={signedIn ? me : undefined} onSignOut={() => send({ type: "logout" }).then(() => (setSignedIn(false), setMe(undefined)))} />
       <main className={`relative -mt-7 flex min-h-0 flex-1 flex-col rounded-t-[28px] bg-paper shadow-[0_-12px_32px_-16px_rgb(22_27_34/0.3)] ${panel ? "px-4 pb-4 pt-3" : "px-5 pb-5 pt-5"}`}>
-        {panel && signedIn && !listing && (session.length > 0 || pinned) && (
+        {/* always there in the panel, so it's found before the first job, not only after */}
+        {panel && signedIn && !listing && (
           <SessionBar working={session.filter(([, e]) => isWorking(e)).length} count={session.length} onOpen={() => setListing(true)} />
         )}
         {panel && signedIn && listing ? (
@@ -590,7 +591,7 @@ function SessionBar({ working, count, onOpen }: { working: number; count: number
         <path d="M10 3.5L5.5 8l4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
       {t.thisSession}
-      <span className="grid h-5 min-w-5 place-items-center rounded-full bg-ink/10 px-1.5 text-[12px] tabular-nums text-ink/70">{count}</span>
+      {count > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-ink/10 px-1.5 text-[12px] tabular-nums text-ink/70">{count}</span>}
       {working > 0 && <span aria-hidden className="size-2 rounded-full bg-accent-deep motion-safe:animate-pulse" />}
     </button>
   );
@@ -608,6 +609,7 @@ function SessionList({ entries, current, onBack, onPick }: { entries: [string, E
       </button>
       <h1 className={heading}>{t.thisSession}</h1>
       <p className="mt-1.5 text-[14px] leading-relaxed text-ink/65">{t.sessionLead}</p>
+      {entries.length === 0 && <p className="mt-6 rounded-2xl bg-ink/[0.04] px-4 py-3 text-[14px] leading-relaxed text-ink/65">{t.sessionEmpty}</p>}
       <ul className="-mx-2 mt-4 grid min-h-0 gap-1 overflow-y-auto [scrollbar-width:thin]">
         {entries.map(([k, e], i) => (
           <li key={k} style={{ animationDelay: `${Math.min(i, 8) * 30}ms` }} className="motion-safe:animate-[rise_.3s_ease-out_both]">
