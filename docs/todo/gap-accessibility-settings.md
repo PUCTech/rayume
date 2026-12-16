@@ -20,7 +20,7 @@ One switch that rewrites the page is the overlay-widget pattern (accessiBe and t
 - Every token pair passes AA ([`design/README.md`](../design/README.md#colour)), but muted text (`text-ink/45`…`/60`) fails on many pages: [`contradiction-muted-text-contrast.md`](contradiction-muted-text-contrast.md).
 - The device's reduced-motion setting is respected: 41 files under `frontend/app` use `motion-reduce:`, and the ocean band pauses. There's no in-app override.
 - A visible 2px `accent-text` focus ring.
-- Appearance (light, dark, match my device) is its own Settings page, kept on the device and read before the first paint (`settings/appearance/`, the root layout's script). It's only there while dark mode is behind its flag.
+- Appearance (a Dark mode switch that follows the device until flipped) is its own Settings page, kept on the device and read before the first paint (`settings/appearance/`, the root layout's script). It's only there while dark mode is behind its flag.
 - Settings is laid out as X's (`settings/frame.tsx`); a new page is one row in `settingsPages` (`resumes/shared.tsx`).
 
 ## What the docs say

@@ -130,7 +130,7 @@ export function SettingsRow({ href, Icon, title, hint, value }: { href: string; 
   );
 }
 
-// a settings page's radio (Display language, Appearance): a ring that thickens into the accent when picked
+// a settings page's radio (Display language): a ring that thickens into the accent when picked
 export const radio =
   "size-5 shrink-0 cursor-[inherit] appearance-none rounded-full border-2 border-ink/35 transition-[border] duration-200 ease-out checked:border-[6px] checked:border-accent-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text motion-reduce:transition-none";
 

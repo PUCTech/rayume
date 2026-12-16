@@ -425,7 +425,7 @@ Profile photo lives on Personal information (Upload, Change, Remove; the API kee
 
 ### Appearance (`settings/appearance/`)
 
-A settings page of its own, last in the rail under Languages, only while dark mode is behind its flag (`lib/flags.ts`; without it the row is gone and `/settings/appearance` is a 404). A line on what it changes, then a radio row per choice, as Display language draws them (`radio` in `settings/frame.tsx`): Match my device, Light, Dark. Picking one applies at once, no Save. It's kept on the device (`localStorage` `rayume:theme`), and the root layout's script reads it before the first paint.
+A settings page of its own, last in the rail under Languages, only while dark mode is behind its flag (`lib/flags.ts`; without it the row is gone and `/settings/appearance` is a 404). A line on what it changes, then one row: Dark mode and a regular-sized switch (Base UI `Switch`) whose thumb carries a sun when off and a moon when on. It starts on whatever the page is in (your device's, until you flip it); flipping applies at once, no Save, and keeps light or dark on the device (`localStorage` `rayume:theme`), which the root layout's script reads before the first paint. Kept small on purpose: more appearance settings will join it.
 
 ### Password reset (`(recover)/recover.tsx`, `/forgot-password`)
 
