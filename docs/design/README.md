@@ -420,9 +420,12 @@ Profile photo lives on Personal information (Upload, Change, Remove; the API kee
 - **Change your password** (`/password`, X's Change your password): Current password, a Forgot password? row, New password and Confirm password, a line saying a new password signs you out everywhere else (and, with connected apps, that they keep working), and Save on the right, dimmed until the fields are filled. A wrong current password is an error on its field. Forgot password? stays on this page: the current password gives way to "we'll email a 6-digit code to you", Email me a code, then the code field (Send it again under it) above the new password, and Use my current password to go back. An account with only GitHub, Google or LinkedIn gets the same page titled Set a password, starting at the code: a session alone never sets a password. Nothing here leaves Settings; `/forgot-password` is for the signed out.
 - **Sign-in methods** (`/sign-in`): email and password, then GitHub, Google and LinkedIn: Connected, or a Connect button.
 - **Devices** (`/devices`): every signed-in device, this one first, and Sign out everywhere else.
-- **Appearance** (`/appearance`): Match my device, Light, Dark; only while dark mode is behind its flag, kept on the device and read before the first paint.
 - **Download your data** (`/data`, X's Download an archive): what it is, a small Rayume data label, what's in it (profile, experience, jobs with their descriptions, every resume with its versions, as one JSON file, at once), then a Rayume row with an ink Download button and a hairline.
 - **Delete account** (`/delete`, X's Deactivate account): your photo, name and @username over a hairline, This will delete your account and what happens, What else you should know (you can't sign in again and the username stays taken; erasing the data is an email to the privacy address; to change your username, Personal information; download your data first), then Type your username to confirm and the `error` Delete account button, dimmed until it matches. `DELETE /me` closes the account and signs out everywhere.
+
+### Appearance (`settings/appearance/`)
+
+A settings page of its own, last in the rail under Languages, only while dark mode is behind its flag (`lib/flags.ts`; without it the row is gone and `/settings/appearance` is a 404). A line on what it changes, then a radio row per choice, as Display language draws them (`radio` in `settings/frame.tsx`): Match my device, Light, Dark. Picking one applies at once, no Save. It's kept on the device (`localStorage` `rayume:theme`), and the root layout's script reads it before the first paint.
 
 ### Password reset (`(recover)/recover.tsx`, `/forgot-password`)
 

@@ -5,7 +5,7 @@ import { CircleNotch, Translate } from "@/components/icons";
 import { copy, langs, type Lang } from "@/lib/i18n";
 import { useLang } from "../../lang";
 import { switchLanguage } from "../../language";
-import { SettingsHeader, SettingsRow } from "../frame";
+import { radio, SettingsHeader, SettingsRow } from "../frame";
 
 const text = copy({
   en: {
@@ -82,7 +82,7 @@ export function DisplayLanguage() {
                 checked={(picked ?? lang) === l}
                 disabled={!!picked && picked !== l}
                 onChange={() => pick(l)}
-                className="size-5 shrink-0 cursor-[inherit] appearance-none rounded-full border-2 border-ink/35 transition-[border] duration-200 ease-out checked:border-[6px] checked:border-accent-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text motion-reduce:transition-none"
+                className={radio}
               />
             </label>
           ))}

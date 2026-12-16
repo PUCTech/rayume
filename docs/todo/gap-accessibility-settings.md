@@ -20,7 +20,7 @@ One switch that rewrites the page is the overlay-widget pattern (accessiBe and t
 - Every token pair passes AA ([`design/README.md`](../design/README.md#colour)), but muted text (`text-ink/45`…`/60`) fails on many pages: [`contradiction-muted-text-contrast.md`](contradiction-muted-text-contrast.md).
 - The device's reduced-motion setting is respected: 41 files under `frontend/app` use `motion-reduce:`, and the ocean band pauses. There's no in-app override.
 - A visible 2px `accent-text` focus ring.
-- Appearance (light, dark, match my device) in Settings → Account and data, kept on the device and read before the first paint (`settings/account/account.tsx`, the root layout's script). It's only there while dark mode is behind its flag.
+- Appearance (light, dark, match my device) is its own Settings page, kept on the device and read before the first paint (`settings/appearance/`, the root layout's script). It's only there while dark mode is behind its flag.
 - Settings is laid out as X's (`settings/frame.tsx`); a new page is one row in `settingsPages` (`resumes/shared.tsx`).
 
 ## What the docs say
@@ -33,7 +33,7 @@ One switch that rewrites the page is the overlay-widget pattern (accessiBe and t
 2. **Where is it kept?** On the device (like Appearance: no backend, applies before the first paint, doesn't follow you) or on the account (a `users` column, follows you everywhere, needs a migration and `PATCH /me`)?
 3. **Signed out too?** Only in Settings, or also somewhere on the public pages (the footer, beside the language switch)?
 4. **Fix the contrast debt first?** [`contradiction-muted-text-contrast.md`](contradiction-muted-text-contrast.md) should probably land before "Increase contrast", so the default already passes AA and the setting is a step beyond it.
-5. **Does Appearance move here** once dark mode ships, or stay in Account and data?
+5. **Does Appearance fold into this page** once dark mode ships, or stay its own page?
 
 ## Proposed change
 

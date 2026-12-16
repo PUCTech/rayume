@@ -19,6 +19,7 @@ const text = copy({
     apps: "Connected apps",
     account: "Account and data",
     languages: "Languages",
+    appearance: "Appearance",
   },
   "pt-BR": {
     settings: "Configurações",
@@ -29,6 +30,7 @@ const text = copy({
     apps: "Apps conectados",
     account: "Conta e dados",
     languages: "Idiomas",
+    appearance: "Aparência",
   },
 });
 
@@ -127,6 +129,10 @@ export function SettingsRow({ href, Icon, title, hint, value }: { href: string; 
     </li>
   );
 }
+
+// a settings page's radio (Display language, Appearance): a ring that thickens into the accent when picked
+export const radio =
+  "size-5 shrink-0 cursor-[inherit] appearance-none rounded-full border-2 border-ink/35 transition-[border] duration-200 ease-out checked:border-[6px] checked:border-accent-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text motion-reduce:transition-none";
 
 // the rows while the account loads
 export function RowsSkeleton({ rows = 5 }: { rows?: number }) {
