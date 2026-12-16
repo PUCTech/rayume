@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { GeistSerifRegular } from "geist/font/serif/regular";
 import { Dialog } from "@base-ui/react/dialog";
 import { Menu } from "@base-ui/react/menu";
-import { ArrowSquareOut, Briefcase, CaretUpDown, DotsThree, FileText, Keyboard, Lifebuoy, MagnifyingGlass, MenuIcon, Plugs, Plus, PuzzlePiece, Question, SignOut, Stack, User, UserGear } from "@/components/icons";
+import { ArrowSquareOut, Briefcase, CaretUpDown, DotsThree, FileText, Gear, Keyboard, Lifebuoy, MagnifyingGlass, MenuIcon, Plugs, Plus, PuzzlePiece, Question, SignOut, Stack, User, UserGear } from "@/components/icons";
 import { CommandMenu, openCommand } from "../command";
 import { Toaster } from "../toast";
 import { Mark } from "../logo";
@@ -162,7 +162,9 @@ const sections = [
   { href: "/jobs", name: "jobs", Icon: Briefcase },
   { href: "/settings/experience", name: "experience", Icon: Stack },
 ] as const;
-const settings = [
+// Settings' pages: one Settings item in the sidebar, then these in the rail beside the page (SettingsFrame).
+// A new settings page is one row here.
+export const settingsPages = [
   { href: "/settings/profile", name: "profile", Icon: User },
   { href: "/settings/apps", name: "apps", Icon: Plugs },
   { href: "/settings/account", name: "account", Icon: UserGear },
@@ -290,7 +292,6 @@ function Count({ n, on }: { n?: number; on: boolean }) {
 // Account, search, New resume, the sections with their counts, the settings, then the extension and help.
 // onNavigate closes the phone sheet.
 function Sidebar({ current, onNavigate, onShortcuts }: { current: string; onNavigate?: () => void; onShortcuts: () => void }) {
-  const group = useId();
   const resumes = useResumes();
   const jobs = useJobs();
   const experiences = useExperiences();
@@ -301,12 +302,13 @@ function Sidebar({ current, onNavigate, onShortcuts }: { current: string; onNavi
     "/jobs": jobs?.filter((j) => !j.applied).length,
     "/settings/experience": experiences?.length,
   };
-  const link = ({ href, name, Icon }: { href: string; name: keyof typeof t; Icon: typeof FileText }) => (
+  // on: the item is lit (Settings stays lit on each of its pages)
+  const link = ({ href, name, Icon }: { href: string; name: keyof typeof t; Icon: typeof FileText }, on = href === current) => (
     <li key={href}>
-      <Link href={href} onClick={onNavigate} aria-current={href === current ? "page" : undefined} className={navItem(href === current)}>
-        <Icon aria-hidden weight={href === current ? "fill" : "regular"} className="size-[18px] shrink-0" />
+      <Link href={href} onClick={onNavigate} aria-current={href === current ? "page" : on ? "true" : undefined} className={navItem(on)}>
+        <Icon aria-hidden weight={on ? "fill" : "regular"} className="size-[18px] shrink-0" />
         <span className="truncate">{t[name] as string}</span>
-        <Count n={counts[href]} on={href === current} />
+        <Count n={counts[href]} on={on} />
       </Link>
     </li>
   );
@@ -328,15 +330,8 @@ function Sidebar({ current, onNavigate, onShortcuts }: { current: string; onNavi
         </Link>
       </div>
       <nav aria-label={t.app} className="mt-5 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto">
-        <ul className="flex flex-col gap-0.5">{sections.map(link)}</ul>
-        <div>
-          <p id={group} className="px-3 pb-1.5 text-[11px] font-medium uppercase tracking-wide text-ink/45">
-            {t.settings}
-          </p>
-          <ul aria-labelledby={group} className="flex flex-col gap-0.5">
-            {settings.map(link)}
-          </ul>
-        </div>
+        <ul className="flex flex-col gap-0.5">{sections.map((s) => link(s))}</ul>
+        <ul className="flex flex-col gap-0.5">{link({ href: settingsPages[0].href, name: "settings", Icon: Gear }, isSettings(current))}</ul>
       </nav>
       <div className="mt-3 flex flex-col gap-2">
         <a
@@ -358,7 +353,44 @@ function Sidebar({ current, onNavigate, onShortcuts }: { current: string; onNavi
   );
 }
 
-const shellRoutes: string[] = [...sections, ...settings].map((s) => s.href);
+const shellRoutes: string[] = [...sections, ...settingsPages].map((s) => s.href);
+const isSettings = (path: string) => settingsPages.some((p) => p.href === path);
+
+// Settings as one page: a rail of its pages beside the content (a row of pills above it on a phone), the frame
+// GitHub and Linear use for settings. /settings/experience is a section of its own, so it passes through bare.
+export function SettingsFrame({ children }: { children: ReactNode }) {
+  const current = usePathname();
+  const t = text[useLang()];
+  if (!isSettings(current)) return children;
+  return (
+    <div className="mx-auto max-w-7xl lg:grid lg:grid-cols-[13.5rem_minmax(0,1fr)]">
+      <nav aria-label={t.settings} className="px-4 pt-6 sm:px-6 lg:sticky lg:top-2 lg:self-start lg:pr-0 lg:pt-9">
+        <p className="px-3 pb-2 text-[11px] font-medium uppercase tracking-wide text-ink/45 max-lg:sr-only">{t.settings}</p>
+        <ul className="flex flex-wrap gap-2 lg:flex-col lg:gap-0.5">
+          {settingsPages.map(({ href, name, Icon }) => {
+            const on = href === current;
+            return (
+              <li key={href}>
+                <Link
+                  href={href}
+                  aria-current={on ? "page" : undefined}
+                  className={`flex items-center gap-2.5 text-sm transition duration-200 ease-out active:scale-[0.98] max-lg:h-11 max-lg:rounded-full max-lg:px-4 max-lg:ring-1 lg:h-9 lg:rounded-xl lg:px-3 ${on ? "bg-ink/[0.07] font-medium text-ink max-lg:ring-ink/15" : "text-ink/65 hover:bg-ink/[0.04] hover:text-ink max-lg:ring-ink/10"}`}
+                >
+                  <Icon aria-hidden weight={on ? "fill" : "regular"} className="size-[18px] shrink-0" />
+                  {t[name]}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+      {/* each page eases in as you move through the rail */}
+      <div key={current} className="min-w-0 transition duration-300 ease-out motion-reduce:transition-none starting:translate-y-1 starting:opacity-0">
+        {children}
+      </div>
+    </div>
+  );
+}
 
 // The signed-in app's frame: a sidebar from lg and the page on a raised panel beside it (the frame Linear, Vercel
 // and Notion use); on a phone, a slim bar with search and a menu that opens the same sidebar as a sheet. It also

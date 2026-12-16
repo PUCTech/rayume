@@ -54,7 +54,7 @@ This file loads at the start of every session, including after `/clear`. Before 
 - **Auth:**
   - Access JWT: ~15 min, not stored. Use a fixed algorithm and validate `exp`/`iss`/`aud`, plus `sub` = `public_id` of a user that isn't disabled.
   - Refresh token: only its SHA-256 hash is stored. Families with rotation and reuse detection (reuse revokes the whole family), 30-day fixed deadline.
-  - Passwords are hashed with argon2. "Forgot password" emails a 30-minute, single-use link through Resend (`mail.py`); only its hash is stored.
+  - Passwords are hashed with argon2. "Forgot password" (also how a signed-in user changes or sets one) emails a 15-minute, single-use 6-digit code through Resend (`mail.py`), pasted on the same page; only its HMAC is stored, and 3 new passwords a day.
 - **users:** `username` is unique on `lower()` and matches `^[a-z0-9_-]+$` (3–30 chars, reserved names blocked). Soft delete with `disabled_at`. No age column. `links` is jsonb.
 - **experiences:** `raw_text` holds what the user typed, `data` the AI's structured output. Templates render from `data` only.
 - **resumes:** each row is one version, with `unique (public_id, version)` and the highest version as current. `content` is a complete, immutable snapshot. Every change inserts a new row.

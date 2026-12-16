@@ -298,7 +298,7 @@ One row per issued refresh token; one `family_id` per login session (device). Se
 ### password_reset_tokens
 One row per "Forgot password" email ([`POST /auth/password/forgot`](../backend/endpoints/auth.md#password-reset)).
 - Only the SHA-256 of the token is stored (`token_hash`, unique); the raw token is only in the email's link.
-- `expires_at` is 30 minutes after `created_at`. A reset sets `used_at` on this row and on every other unused row of the user.
+- A row starts as an emailed code: `token_hash` is the code's HMAC and `expires_at` is 15 minutes after `created_at`. `POST /auth/password/verify` turns it into a token: `token_hash` becomes the token's SHA-256 and `expires_at` 10 minutes from then (rows from before codes hold a link token's SHA-256 and 30 minutes). A reset sets `used_at` on this row and on every other unused row of the user.
 - `user_id` FK, `on delete cascade`, indexed. No `updated_at`: the only change is setting `used_at`.
 - Expired and used rows can go in the same cleanup job as expired refresh tokens.
 

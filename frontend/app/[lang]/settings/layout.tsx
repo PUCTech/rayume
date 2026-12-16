@@ -1,19 +1,23 @@
 import type { ReactNode } from "react";
 import { Gate } from "../gate";
 import { SettingsSkeleton, ShellSkeleton } from "../skeletons";
-import { AppShell } from "../resumes/shared";
+import { AppShell, SettingsFrame } from "../resumes/shared";
 
-// Your profile pages sit in the same sidebar as /resumes and /jobs.
+// Your profile pages sit in the same sidebar as /resumes and /jobs; Settings' own pages share a rail (SettingsFrame).
 export default function SettingsLayout({ children }: { children: ReactNode }) {
   return (
     <Gate
       fallback={
         <ShellSkeleton>
-          <SettingsSkeleton />
+          <SettingsFrame>
+            <SettingsSkeleton />
+          </SettingsFrame>
         </ShellSkeleton>
       }
     >
-      <AppShell>{children}</AppShell>
+      <AppShell>
+        <SettingsFrame>{children}</SettingsFrame>
+      </AppShell>
     </Gate>
   );
 }
