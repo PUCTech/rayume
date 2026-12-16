@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { DemoVideo } from "./demo-video";
+import { AiDemo } from "./ai-demo";
 import { copy } from "@/lib/i18n";
 import { getLang } from "./server-lang";
 
@@ -16,11 +17,11 @@ const text = copy({
     ePoints: ["Open a job and click Rayume", "Save it for later, or tailor your resume to it right there", "Download the PDF, or ask for changes in the chat", "Close the popup any time: it picks up where you left off"],
     eLink: "Get the extension",
     eVideo: "The Rayume extension tailoring a resume from a LinkedIn job and taking a change in its chat",
-    aTitle: "Or ask for it in Claude.",
-    aBody: "Connect Rayume to the AI app you already pay for. It reads your experience and saved jobs, writes and tailors resumes, switches the template or the font, and shows you the PDF right in the chat.",
+    aTitle: "Or ask your AI for it.",
+    aBody: "Connect Rayume to the AI app you already pay for, and ask for a resume the way you'd ask a friend.",
+    aPoints: ["Works in Claude, ChatGPT, Grok, Claude Code, Codex and Cursor", "It writes and tailors from your real experience and saved jobs", "Switches the template, the font and the margins on request", "Shows you the PDF right in the chat, and can't delete anything"],
     aConnect: "Connect an app",
     aDocs: "Read the docs",
-    aApps: "Works with",
   },
   "pt-BR": {
     tTitle: "Um currículo, adaptado a cada vaga.",
@@ -34,11 +35,11 @@ const text = copy({
     ePoints: ["Abra uma vaga e clique no Rayume", "Salve para depois, ou adapte seu currículo ali mesmo", "Baixe o PDF, ou peça mudanças no chat", "Feche o popup quando quiser: ele continua de onde parou"],
     eLink: "Baixar a extensão",
     eVideo: "A extensão do Rayume adaptando um currículo a partir de uma vaga do LinkedIn e fazendo uma mudança pelo chat",
-    aTitle: "Ou peça direto no Claude.",
-    aBody: "Conecte o Rayume ao app de IA que você já paga. Ele lê sua experiência e as vagas salvas, escreve e adapta currículos, troca o modelo ou a fonte e mostra o PDF ali mesmo no chat.",
+    aTitle: "Ou peça para a sua IA.",
+    aBody: "Conecte o Rayume ao app de IA que você já paga e peça um currículo do jeito que pediria a um amigo.",
+    aPoints: ["Funciona no Claude, ChatGPT, Grok, Claude Code, Codex e Cursor", "Escreve e adapta a partir da sua experiência real e das vagas salvas", "Troca o modelo, a fonte e as margens quando você pede", "Mostra o PDF ali mesmo no chat, e não consegue apagar nada"],
     aConnect: "Conectar um app",
     aDocs: "Ler a documentação",
-    aApps: "Funciona com",
   },
 });
 
@@ -123,31 +124,22 @@ export async function Extension({ serif }: { serif: string }) {
   );
 }
 
-// the apps Settings, Connected apps sets up (settings/apps/apps.tsx), by their own marks
-const aiApps = [
-  { name: "Claude", logo: "/logos/apps/claude.svg" },
-  { name: "ChatGPT", logo: "/logos/apps/openai.svg" },
-  { name: "Grok", logo: "/logos/apps/grok.svg" },
-  { name: "Claude Code", logo: "/logos/apps/claude-code.svg" },
-  { name: "Codex", logo: "/logos/apps/codex.svg" },
-  { name: "Cursor", logo: "/logos/apps/cursor.svg" },
-];
-
 const primary =
   "inline-flex min-h-11 items-center justify-center rounded-full bg-accent-deep px-6 text-[15px] font-medium text-white shadow-[0_8px_24px_-8px_color-mix(in_srgb,var(--color-accent)_70%,transparent),inset_0_1px_0_rgb(255_255_255/0.25)] transition hover:bg-[color-mix(in_oklab,var(--color-accent)_45%,var(--color-accent-deep))] active:scale-[0.97]";
 
-// A banner more than a section: one white panel on paper, the claim beside the apps it works with
+// Same build as the two above, with the AI app's window playing the change on the right (ai-demo.tsx)
 export async function AiApps({ serif }: { serif: string }) {
   const t = text[await getLang()];
   return (
-    <section id="ai-apps" aria-labelledby="ai-apps-h" className="scroll-mt-24 mx-auto max-w-6xl px-4 pt-28 sm:px-6 lg:pt-36">
-      <div className="grid items-center gap-10 rounded-[36px] bg-surface p-6 shadow-[0_12px_32px_-16px_rgb(22_27_34/0.3)] ring-1 ring-ink/10 sm:p-10 lg:grid-cols-[1.15fr_0.85fr] lg:gap-16 lg:p-14">
+    <section id="ai-apps" aria-labelledby="ai-apps-h" className="scroll-mt-24 mx-auto max-w-6xl px-4 py-28 sm:px-6 lg:py-36">
+      <div className="grid items-center gap-14 lg:grid-cols-2 lg:gap-20">
         <div>
           <h2 id="ai-apps-h" className={`${serif} ${heading} max-w-xl`}>
             {t.aTitle}
           </h2>
-          <p className="mt-5 max-w-lg text-lg leading-relaxed text-ink/65">{t.aBody}</p>
-          <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2">
+          <p className="mt-5 max-w-md text-lg leading-relaxed text-ink/65">{t.aBody}</p>
+          <Points items={t.aPoints} />
+          <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-2">
             <Link href="/settings/apps" className={primary}>
               {t.aConnect}
             </Link>
@@ -156,23 +148,7 @@ export async function AiApps({ serif }: { serif: string }) {
             </Link>
           </div>
         </div>
-        <div>
-          <p className="text-sm text-ink/65">{t.aApps}</p>
-          <ul className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-2">
-            {aiApps.map((a) => (
-              <li key={a.name} className="flex min-h-12 items-center gap-2.5 rounded-2xl bg-mist px-3 py-2.5 text-[14px] font-medium">
-                {a.logo.includes("claude") ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- tiny static SVGs, nothing for next/image to optimise
-                  <img src={a.logo} alt="" aria-hidden className="size-5 shrink-0" />
-                ) : (
-                  // the one-colour marks take the ink as a mask, as on Connected apps, so they follow the theme
-                  <span aria-hidden className="size-5 shrink-0 bg-ink" style={{ mask: `url(${a.logo}) center / contain no-repeat` }} />
-                )}
-                {a.name}
-              </li>
-            ))}
-          </ul>
-        </div>
+        <AiDemo />
       </div>
     </section>
   );
