@@ -23,6 +23,7 @@ DATA = {
 def world(db):
     alice, bob = make_user(db), make_user(db)
     alice.phone, alice.links = "+55 11 99999-0000", [{"label": "GitHub", "url": "https://github.com/zz"}]
+    alice.summary = "Backend developer who built the payments API."
     classic = Template(slug=new_slug(), name="Zz classic", tags=[], tex_source="% a")
     modern = Template(slug=new_slug(), name="Zz modern", tags=[], tex_source="% b")
     db.add_all([classic, modern])
@@ -497,3 +498,10 @@ def test_tailoring_drops_at_most_a_third_of_the_entries(client, db, world, gener
     res = create(client, world, job_posting_id=world["job"].public_id)
     titles = [e["title"] for e in res.json()["content"]["entries"]]
     assert titles == ["Third", "Backend Developer"]  # 3 entries may lose 1: the first skipped comes back, at the end
+
+
+def test_no_summary_on_the_master_resume_means_none_on_the_resume(client, db, world, generate):
+    world["alice"].summary = None
+    db.flush()
+    res = create(client, world, job_posting_id=world["job"].public_id)
+    assert res.status_code == 201 and res.json()["content"]["profile"]["summary"] is None

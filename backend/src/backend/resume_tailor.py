@@ -40,7 +40,7 @@ INSTRUCTION = (
     "hard_skills: that entry's own "
     "hard_skills that matter most for the job, most relevant first, copied exactly from its list. "
     "Without a job_posting, include every entry: a general resume never drops a degree or a job. "
-    "summary: 2 or 3 sentences under 450 characters, in the same voice as the bullets, with no 'I' or 'my', "
+    "summary: null when profile.summary is null; otherwise 2 or 3 sentences under 450 characters, in the same voice as the bullets, with no 'I' or 'my', "
     "never a copied bullet, naming the user's strongest evidence for "
     "this job (a concrete project, result or tool from the entries) and nothing the entries don't show. Never name "
     "the hiring company, never write 'applying for', no empty praise like passionate, eager or hard-working, and "
@@ -184,7 +184,8 @@ def tailor_resume(user: User, experiences: list[Experience], job: JobPosting | N
                         "hard_skills": picked or experience.data.get("hard_skills", [])})
     everything = json.dumps([master, profile], ensure_ascii=False)
     sentences = re.split(r"(?<=[.!?])\s+", clean(tailored.summary or ""))
-    summary = " ".join(s for s in sentences if s and grounded(s, everything)) or user.summary
+    # no summary on the Master Resume means none on the resume: the user didn't want one
+    summary = (" ".join(s for s in sentences if s and grounded(s, everything)) or user.summary) if user.summary else None
     # the headline may borrow the job title's words, but a seniority claim must come from the user's own data
     headline = clean(tailored.headline or "") if job is not None else ""
     claims = {w.lower() for w in WORD.findall(headline)} & INFLATION - set(WORD.findall(everything.lower()))
