@@ -18,6 +18,8 @@ export type User = {
   address: string | null;
   links: Link[];
   picture_url: string | null;
+  // what the account picked in Settings; always complete (defaults filled in by the API)
+  preferences: Preferences;
   // finished onboarding (PATCH /me {onboarded: true}); never set back
   onboarded: boolean;
   // confirmed through the link POST /auth/register emails (or a provider, or a reset link)
@@ -28,6 +30,7 @@ export type User = {
   google_connected: boolean;
   linkedin_connected: boolean;
 };
+export type Preferences = { template: string; tailor_action: "ask" | "tailor" | "save"; page_button: boolean; side_panel: boolean };
 type Session = { access_token: string; expires_in: number; user: User };
 
 // detail is the API's code ("invalid_credentials", "email_taken", ...); status 0 means the API wasn't reached;

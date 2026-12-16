@@ -47,7 +47,7 @@ const text = copy({
     newResume: "New resume",
     app: "App",
     settings: "Settings",
-    saveJobs: "Save jobs from LinkedIn",
+    saveJobs: "Save jobs from any job page",
     saveJobsBody: "The browser extension saves a posting and tailors a resume in one click.",
     home: "Rayume home",
     openMenu: "Open menu",
@@ -80,7 +80,7 @@ const text = copy({
     newResume: "Novo currículo",
     app: "App",
     settings: "Configurações",
-    saveJobs: "Salve vagas do LinkedIn",
+    saveJobs: "Salve vagas de qualquer site",
     saveJobsBody: "A extensão do navegador salva uma vaga e adapta um currículo com um clique.",
     home: "Início do Rayume",
     openMenu: "Abrir menu",
@@ -172,6 +172,7 @@ export const settingsPages = [
   { href: "/settings/profile", name: "profile", Icon: User, words: "name username photo picture links phone city summary nome usuário foto telefone cidade resumo" },
   { href: "/settings/apps", name: "apps", Icon: Plugs, words: "mcp claude chatgpt tokens api ai ia" },
   { href: "/settings/account", name: "account", Icon: UserGear, words: "password email download export delete senha baixar excluir apagar dados" },
+  { href: "/settings/extension", name: "extension", Icon: PuzzlePiece, words: "extension chrome browser linkedin template tailor save button extensão navegador modelo adaptar salvar botão" },
   { href: "/settings/languages", name: "languages", Icon: Translate, words: "language display english portuguese idioma exibição inglês português", split: true },
   // only while dark mode is behind its flag (lib/flags.ts); settings/appearance 404s without it
   ...(darkMode ? ([{ href: "/settings/appearance", name: "appearance", Icon: CircleHalf, words: "theme dark light mode contrast underline links motion animation colorblind color blind colours accessibility tema escuro claro modo contraste sublinhar movimento animação daltonismo cores acessibilidade" }] as const) : []),
@@ -183,7 +184,7 @@ const menuPopup =
 const navItem = (on: boolean) =>
   `group flex h-9 items-center gap-2.5 rounded-xl px-3 text-sm transition duration-200 ease-out pointer-coarse:h-11 ${on ? "bg-accent-deep font-medium text-white shadow-[0_8px_20px_-10px_color-mix(in_srgb,var(--color-accent)_80%,transparent)]" : "text-ink/70 hover:bg-ink/[0.05] hover:text-ink active:scale-[0.98]"}`;
 // the built zip itself: the release page also lists GitHub's "Source code" zips, which people grab by mistake
-const extensionUrl = "https://github.com/PUCTech/rayume/releases/latest/download/rayume-extension.zip";
+export const extensionUrl = "https://github.com/PUCTech/rayume/releases/latest/download/rayume-extension.zip";
 
 // You, at the top of the sidebar (as a workspace switcher sits in Linear or Notion): your photo, name and email,
 // opening your settings, help and signing out. The account is GET /me's.

@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
+import { Switch } from "@base-ui/react/switch";
 import { usePathname } from "next/navigation";
 import { ArrowLeft, CaretRight, MagnifyingGlass, type Icon } from "@/components/icons";
 import { copy } from "@/lib/i18n";
@@ -18,6 +19,7 @@ const text = copy({
     profile: "Personal information",
     apps: "Connected apps",
     account: "Account and data",
+    extension: "Extension",
     languages: "Languages",
     appearance: "Appearance",
   },
@@ -29,6 +31,7 @@ const text = copy({
     profile: "Dados pessoais",
     apps: "Apps conectados",
     account: "Conta e dados",
+    extension: "Extensão",
     languages: "Idiomas",
     appearance: "Aparência",
   },
@@ -151,5 +154,33 @@ export function RowsSkeleton({ rows = 5 }: { rows?: number }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+// a setting's row, laid out as SettingsRow (icon, name, a line on it) with a regular-sized switch in place of the
+// caret: 44px to tap, the track its usual size
+export function SwitchRow({ id, Icon, title, hint, on, onChange, thumb }: { id: string; Icon: Icon; title: string; hint?: string; on: boolean; onChange: (on: boolean) => void; thumb?: ReactNode }) {
+  return (
+    <div className="flex min-h-16 items-center gap-3 px-3 py-3">
+      {/* the icon sits on the title's line, with or without a hint under it */}
+      <span className="flex min-w-0 flex-1 items-start gap-4">
+        <Icon aria-hidden className="size-[22px] shrink-0 text-ink/80" />
+        <span className="min-w-0 flex-1">
+          <span id={`${id}-label`} className="block text-[15px] font-medium leading-[22px]">{title}</span>
+          {hint && <span id={`${id}-hint`} className="block text-[13px] leading-snug text-ink/65">{hint}</span>}
+        </span>
+      </span>
+      <Switch.Root
+        checked={on}
+        onCheckedChange={onChange}
+        aria-labelledby={`${id}-label`}
+        aria-describedby={hint ? `${id}-hint` : undefined}
+        className="relative flex h-7 w-12 shrink-0 cursor-pointer rounded-full bg-ink/15 p-0.5 transition-colors duration-200 ease-out after:absolute after:-inset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text data-checked:bg-accent-deep motion-reduce:transition-none"
+      >
+        <Switch.Thumb className="grid size-6 place-items-center rounded-full bg-white text-ink/70 shadow-[0_2px_6px_-1px_rgb(22_27_34/0.35)] transition-transform duration-200 ease-out data-checked:translate-x-5 data-checked:text-accent-deep motion-reduce:transition-none">
+          {thumb}
+        </Switch.Thumb>
+      </Switch.Root>
+    </div>
   );
 }

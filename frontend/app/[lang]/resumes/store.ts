@@ -197,7 +197,7 @@ export async function loadJob(id: string) {
 
 // --- you
 
-export type MePatch = Partial<Pick<User, "name" | "username" | "profession" | "summary" | "phone" | "address" | "language" | "links">>;
+export type MePatch = Partial<Pick<User, "name" | "username" | "profession" | "summary" | "phone" | "address" | "language" | "links">> & { preferences?: Partial<User["preferences"]> };
 export async function updateMe(patch: MePatch) {
   const u = await api<User>("/me", { method: "PATCH", body: patch });
   me.set(u);

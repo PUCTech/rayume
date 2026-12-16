@@ -19,6 +19,7 @@ Returned by `GET /me`, `PATCH /me` and inside `TokenResponse`.
   "picture_url": "https://storage.../signed",
   "language": "en",
   "links": [{ "label": "GitHub", "url": "https://github.com/raulkolaric" }],
+  "preferences": { "template": "classic", "tailor_action": "ask", "page_button": true, "side_panel": false },
   "onboarded": true,
   "email_verified": true,
   "has_password": true,
@@ -32,6 +33,7 @@ Returned by `GET /me`, `PATCH /me` and inside `TokenResponse`.
 
 - `has_password`, `github_connected`, `google_connected`, `linkedin_connected` are derived from `password_hash`, `github_id`, `google_id`, `linkedin_id`. Those columns are never returned.
 - `picture_url` is the stored value as is: null, or the first picture the account got, the provider's avatar URL for an OAuth signup (a provider linked later doesn't replace it). An uploaded picture's URL is the API's own `/pictures/{name}` (see `PUT /me/picture`). `links` is `[]` when empty.
+- `preferences` is always complete: a key the user never set comes back as its default (`template` `classic`, `tailor_action` `ask`, `page_button` `true`, `side_panel` `false`). Settings → Extension edits it; the extension reads it from `GET /me`.
 - `email_verified` is `email_verified_at IS NOT NULL`: the email was confirmed ([Email verification](auth.md#email-verification)). Nothing is blocked while it's false.
 - `onboarded` is `onboarded_at IS NOT NULL`: the user has finished onboarding, and `/onboarding` sends them to `/resumes`. The time itself isn't returned.
 - `disabled_at` is never returned: a disabled user can't get a token.
@@ -55,11 +57,13 @@ Every field optional. Email and password changes are not covered here (see "Not 
 | `address` | string \| null | max 200 |
 | `language` | string | `en` or `pt-BR`, not null |
 | `links` | array \| null | max 10 items of `{label: string (1-40), url: http(s) URL}` |
+| `preferences` | object | Partial: only the keys sent change, the rest stay. `template`: a template's slug, must exist. `tailor_action`: `ask` (Save and Tailor), `tailor` (Tailor only, which saves too) or `save` (Save only). `page_button`: the extension's pill on job sites (boolean). `side_panel`: the toolbar icon opens the side panel instead of the popup (boolean). Not null, nor any key in it |
 | `onboarded` | `true` | Marks onboarding done: sets `onboarded_at` to now the first time, keeps it after. One way only: `false` or `null` is a `422` |
 
 - `200` updated User object.
+- `404` `template_not_found`: `preferences.template` isn't a template's slug.
 - `409` `username_taken`.
-- `422` validation, including an explicit `null` for `username`, `name` or `language`.
+- `422` validation, including an explicit `null` for `username`, `name`, `language`, `preferences` or a key in it.
 
 An empty body returns the user unchanged. Profile changes don't touch saved resumes: each resume version is a snapshot.
 

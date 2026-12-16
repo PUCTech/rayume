@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Check } from "@/components/icons";
 import { ApiError, say, type Resume } from "@/lib/api";
 import type { Posting } from "../../app/data";
-import { createResume, useJobs } from "../store";
+import { createResume, useJobs, useMe } from "../store";
 import { Logo, primary, serif } from "../shared";
 import { copy } from "@/lib/i18n";
 import { useLang } from "../../lang";
@@ -63,6 +63,7 @@ export function New() {
   const router = useRouter();
   const jobId = useSearchParams().get("job");
   const jobs = useJobs();
+  const me = useMe();
   const t = text[useLang()];
   const job = jobId ? jobs?.find((j) => j.id === jobId) : undefined;
   const [attempt, setAttempt] = useState(0);
@@ -72,9 +73,9 @@ export function New() {
   const list = jobId ? t.tailorSteps : t.steps;
 
   useEffect(() => {
-    if (jobId && !job) return;
+    if ((jobId && !job) || !me) return;
     const key = `${jobId ?? ""}:${attempt}`;
-    if (!asked.has(key)) asked.set(key, createResume({ title: job ? `${job.company}, ${job.title}`.slice(0, 200) : t.untitled, template: "classic", ...(job ? { job_posting_id: job.id } : {}) }));
+    if (!asked.has(key)) asked.set(key, createResume({ title: job ? `${job.company}, ${job.title}`.slice(0, 200) : t.untitled, template: me.preferences?.template ?? "classic", ...(job ? { job_posting_id: job.id } : {}) }));
     let gone = false;
     asked
       .get(key)!
@@ -83,7 +84,7 @@ export function New() {
     return () => {
       gone = true;
     };
-  }, [jobId, job, attempt, router, t]);
+  }, [jobId, job, me, attempt, router, t]);
 
   useEffect(() => {
     if (error || step >= list.length - 1) return;

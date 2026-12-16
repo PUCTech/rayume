@@ -1,6 +1,7 @@
 import type { Captured } from "./capture";
+import type { Lang } from "./i18n";
 
-// What the popup shows for one LinkedIn job, kept in chrome.storage.local under `job:<linkedin id>`. The service
+// What the popup shows for one job (LinkedIn or any page with a JobPosting), kept in chrome.storage.local under `job:<linkedin id>` (else `job:<url>`). The service
 // worker (background.ts) does the work and writes it; the popup only reads it and sends commands, so closing the
 // popup mid-tailoring loses nothing.
 export type Job = Omit<Captured, "html">;
@@ -16,7 +17,7 @@ const same = (a: Side["entries"][number], b: Side["entries"][number]) =>
 
 // Entries are matched the way the API matches them to experiences: title, organization and start. Entries on only one
 // side (left out of a tailoring) aren't listed: this is about what was rewritten.
-export function diffResume(before: Side, after: Side): Change[] {
+export function diffResume(before: Side, after: Side, summary = "Summary"): Change[] {
   const changes: Change[] = [];
   const pair = (title: string, old: string[], now: string[]) => {
     const removed = old.filter((b) => !now.includes(b));
@@ -28,7 +29,7 @@ export function diffResume(before: Side, after: Side): Change[] {
     }
     if (lines.length) changes.push({ title, lines });
   };
-  pair("Summary", before.summary ? [before.summary] : [], after.summary ? [after.summary] : []);
+  pair(summary, before.summary ? [before.summary] : [], after.summary ? [after.summary] : []);
   for (const entry of after.entries) {
     const old = before.entries.find((e) => same(e, entry));
     if (old) pair([entry.title, entry.organization].filter(Boolean).join(", "), old.bullets, entry.bullets);
@@ -52,17 +53,25 @@ export type Entry = {
 export type Command =
   | { type: "session" }
   | { type: "save"; key: string; job: Job }
-  | { type: "tailor"; key: string; job: Job }
+  | { type: "tailor"; key: string; job: Job; template: string }
   | { type: "change"; key: string; message: string }
   | { type: "regenerate"; key: string }
   | { type: "pdf"; key: string }
-  | { type: "logout" };
-export type Me = { public_id: string; name: string; email: string; picture_url: string | null };
+  | { type: "logout" }
+  // from the job sites' content script (page.ts): is this tab a job (and the pill wanted)? / the pill was clicked
+  | { type: "page" }
+  | { type: "open"; panel: boolean };
+// the worker's answer to "page": the pill's words and mark, and where its click opens Rayume; null for no pill
+export type PageReply = { label: string; panel: boolean; mark: string } | null;
+// preferences come from Settings → Extension on the site (users.preferences)
+export type Preferences = { template: string; tailor_action: "ask" | "tailor" | "save"; page_button: boolean; side_panel: boolean };
+export type Me = { public_id: string; name: string; email: string; picture_url: string | null; language: Lang; preferences: Preferences };
 export type Session = { signedIn: boolean; hasExperience?: boolean; me?: Me };
 
 export const STALE = 3 * 60_000;
 export const API = import.meta.env.VITE_API_URL ?? "https://api.rayume.com";
 export const SITE = import.meta.env.VITE_SITE_URL ?? "https://rayume.com";
-export const keyFor = (job: Job) => `job:${job.url.match(/\/jobs\/view\/(\d+)/)?.[1]}`;
+export const REPO = "https://github.com/PUCTech/rayume";
+export const keyFor = (job: Job) => `job:${job.url.match(/linkedin\.com\/jobs\/view\/(\d+)/)?.[1] ?? job.url}`;
 
 export const send = <T,>(command: Command): Promise<T> => chrome.runtime.sendMessage(command);

@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Mark } from "../../frontend/app/[lang]/logo";
 import resumePng from "../../frontend/public/resumes/classic.png";
 import manta from "./manta.jpg";
 import { capture } from "./capture";
-import { keyFor, send, SITE, STALE, type Change, type Entry, type Job, type Me, type Session } from "./state";
+import { guessLang, text } from "./i18n";
+import { keyFor, REPO, send, SITE, STALE, type Change, type Entry, type Job, type Me, type Session } from "./state";
+import { ArrowLeft, ArrowUp, Briefcase, CheckCircle, Gear, WarningCircle } from "./icons";
 import { Thumb } from "./thumb";
 
 // The popup shows the open LinkedIn job and whatever the service worker (background.ts) is doing with it, from
@@ -18,6 +20,23 @@ const heading = "font-serif text-[1.65rem] leading-[1.05] tracking-[-0.02em]";
 const sheet = "overflow-hidden rounded-xl bg-white ring-1 ring-ink/10 shadow-[0_12px_32px_-16px_rgb(22_27_34/0.3)]";
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const tab = (url: string) => chrome.tabs.create({ url });
+// the same screens in the side panel (panel.html, Settings → Extension): its full size, following the tab you're on
+const panel = location.pathname.endsWith("/panel.html");
+
+// activeTab: clicking the toolbar icon grants the open tab, so the extension has no standing access to most sites
+async function readTab(): Promise<Job | null> {
+  const [t] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!t?.id || !/^https?:\/\//.test(t.url ?? "")) return null;
+  const [res] = await chrome.scripting.executeScript({ target: { tabId: t.id }, func: capture });
+  const found = res?.result;
+  if (!found) return null;
+  console.debug("[rayume] captured", found); // the raw html stops here: it's never stored or sent
+  const { html: _html, ...rest } = found;
+  return rest;
+}
+// the words in the account's language (GET /me), the browser's until it's known
+const Words = createContext(text[guessLang()]);
+const useT = () => useContext(Words);
 
 export function Popup() {
   const [job, setJob] = useState<Job | null>(); // undefined while reading the tab, null when it shows no job
@@ -26,28 +45,55 @@ export function Popup() {
   const [me, setMe] = useState<Me>();
   const [stored, setEntry] = useState<Entry>();
   const entry = stored?.user === me?.public_id ? stored : undefined; // another account's work on this browser stays hidden
-  const key = job ? keyFor(job) : "";
+  // the side panel's async mode: tailor one job, open another, and come back to any of them from This session
+  const [listing, setListing] = useState(false);
+  const [pinned, setPinned] = useState<string>(); // a job opened from the list, not the tab's
+  const session = useSession(me?.public_id);
+  const tabKey = job ? keyFor(job) : "";
+  const key = pinned ?? tabKey;
+  const shown = pinned ? entry?.job : job;
+  const lastTab = useRef("");
 
   // opening the popup reads whatever the toolbar badge announced
   useEffect(() => void chrome.action.setBadgeText({ text: "" }), [stored?.phase]);
 
-  // activeTab: clicking the toolbar icon grants this one tab, so the extension has no standing access to LinkedIn
+  // The popup reads the tab once. The side panel stays open, so it reads it again on a tab switch or a new page (with
+  // access on the job sites the pill runs on; elsewhere only the tab the toolbar icon was clicked on).
   useEffect(() => {
-    (async () => {
-      const [t] = await chrome.tabs.query({ active: true, currentWindow: true });
-      if (!t?.id || !/^https:\/\/www\.linkedin\.com\/jobs\//.test(t.url ?? "")) return setJob(null);
-      const [res] = await chrome.scripting.executeScript({ target: { tabId: t.id }, func: capture });
-      const found = res?.result;
-      if (!found) return setJob(null);
-      console.debug("[rayume] captured", found); // the raw html stops here: it's never stored or sent
-      const { html: _html, ...rest } = found;
-      setJob(rest);
-    })().catch(() => setJob(null));
+    let run = 0;
+    const waits = panel ? [0, 1500, 4000] : [0]; // LinkedIn's job pane lands after its URL changes
+    const read = async () => {
+      const mine = ++run;
+      for (const [i, wait] of waits.entries()) {
+        await new Promise((r) => setTimeout(r, wait));
+        if (mine !== run) return;
+        const found = await readTab().catch(() => null);
+        if (mine !== run) return;
+        if (!(found || i === waits.length - 1)) continue;
+        // a different job on the page wins over the list or a job picked from it
+        const next = found ? keyFor(found) : "";
+        if (next && next !== lastTab.current) (setPinned(undefined), setListing(false));
+        lastTab.current = next;
+        return setJob(found);
+      }
+    };
+    void read();
+    const onUpdated: Parameters<typeof chrome.tabs.onUpdated.addListener>[0] = (_id, change, t) => void (t.active && (change.url || change.status === "complete") && read());
+    const onActivated = () => void read();
+    if (panel) {
+      chrome.tabs.onUpdated.addListener(onUpdated);
+      chrome.tabs.onActivated.addListener(onActivated);
+    }
     send<Session>({ type: "session" }).then((s) => {
       setSignedIn(s.signedIn);
       setNoExperience(s.hasExperience === false);
       setMe(s.me);
     });
+    return () => {
+      run++;
+      chrome.tabs.onUpdated.removeListener(onUpdated);
+      chrome.tabs.onActivated.removeListener(onActivated);
+    };
   }, []);
 
   // the job's progress, live: the worker writes it, even while the popup was closed
@@ -64,45 +110,67 @@ export function Popup() {
   }, [entry?.error]);
 
   return (
-    <div className="relative flex max-h-[600px] w-[600px] flex-col">
+    <Words.Provider value={text[me?.language ?? guessLang()]}>
+    <div className={`relative flex flex-col ${panel ? "h-screen w-full" : "max-h-[600px] w-[600px]"}`}>
       <Banner signedIn={signedIn} me={signedIn ? me : undefined} onSignOut={() => send({ type: "logout" }).then(() => (setSignedIn(false), setMe(undefined)))} />
-      <main className="relative -mt-7 flex min-h-0 flex-1 flex-col rounded-t-[28px] bg-paper px-5 pb-5 pt-5 shadow-[0_-12px_32px_-16px_rgb(22_27_34/0.3)]">
-        {job === undefined || (job && signedIn === undefined) ? (
-          <p className="shimmer py-6 text-[15px] font-medium text-ink/45">Reading the job</p>
-        ) : job === null ? (
-          <NoJob />
-        ) : !signedIn ? (
-          <SignedOut job={job} />
-        ) : (
-          <Flow job={job} entry={entry} jobKey={key} noExperience={noExperience} />
+      <main className={`relative -mt-7 flex min-h-0 flex-1 flex-col rounded-t-[28px] bg-paper shadow-[0_-12px_32px_-16px_rgb(22_27_34/0.3)] ${panel ? "px-4 pb-4 pt-3" : "px-5 pb-5 pt-5"}`}>
+        {/* always there in the panel, so it's found before the first job, not only after */}
+        {panel && signedIn && !listing && (
+          <SessionBar working={session.filter(([, e]) => isWorking(e)).length} count={session.length} onOpen={() => setListing(true)} />
         )}
+        {panel && signedIn && listing ? (
+          <SessionList
+            entries={session}
+            current={tabKey}
+            onBack={() => (setListing(false), setPinned(undefined))}
+            onPick={(k) => (setPinned(k === tabKey ? undefined : k), setListing(false))}
+          />
+        ) : !pinned && (job === undefined || (job && signedIn === undefined)) ? (
+          <p className="shimmer py-6 text-[15px] font-medium text-ink/45">{text[me?.language ?? guessLang()].reading}</p>
+        ) : !shown ? (
+          !pinned && <NoJob /> // a picked job's entry is still loading: nothing, not No job
+
+        ) : !signedIn ? (
+          <SignedOut job={shown} />
+        ) : (
+          <Flow job={shown} entry={entry} jobKey={key} noExperience={noExperience} me={me} />
+        )}
+        <Footer page={shown?.url} lang={me?.language ?? guessLang()} />
       </main>
     </div>
+    </Words.Provider>
   );
 }
 
 // the auth pages' look (frontend/app/[lang]/(auth)/banner.tsx): a manta over open water, the wordmark in dark glass
 function Banner({ signedIn, me, onSignOut }: { signedIn?: boolean; me?: Me; onSignOut: () => void }) {
+  const t = useT();
   return (
     // no z-index or overflow here: the account menu (z-20) has to land over the paper sheet below
-    <header className="relative h-[116px] shrink-0 bg-accent">
+    <header className={`relative shrink-0 bg-accent ${panel ? "h-[96px]" : "h-[116px]"}`}>
       <img src={manta} alt="" className="absolute inset-0 size-full object-cover object-[45%_42%]" />
       <div aria-hidden className="absolute inset-0 bg-linear-to-b from-ink/45 via-ink/5 to-ink/25" />
-      <div className="relative flex items-center justify-between px-4 pt-3.5">
-        <a href={SITE} target="_blank" rel="noreferrer" aria-label="Rayume home" className="glass glass-dark inline-flex h-11 items-center gap-2 rounded-full pl-3.5 pr-4 text-white focus-visible:outline-white">
+      <div className={`relative flex items-center justify-between px-4 ${panel ? "pt-2.5" : "pt-3.5"}`}>
+        <a href={SITE} target="_blank" rel="noreferrer" aria-label={t.home} className="glass glass-dark inline-flex h-11 items-center gap-2 rounded-full pl-3.5 pr-4 text-white focus-visible:outline-white">
           <Mark className="h-5 w-auto" />
-          <span className="font-serif text-[20px] leading-none">Rayume</span>
+          <span className="font-serif text-[20px] leading-none max-[400px]:hidden">Rayume</span>
         </a>
         <div className="flex items-center gap-2">
           <a href={`${SITE}/jobs`} target="_blank" rel="noreferrer" className="glass glass-dark inline-flex h-11 items-center rounded-full px-4 text-[14px] font-medium text-white focus-visible:outline-white">
-            My jobs
+            {t.myJobs}
           </a>
+          {/* every extension setting lives on the site, on the account: this only opens that page */}
+          {signedIn && (
+            <a href={`${SITE}/settings/extension`} target="_blank" rel="noreferrer" aria-label={t.settings} title={t.settings} className="glass glass-dark grid size-11 place-items-center rounded-full text-white focus-visible:outline-white">
+              <Gear aria-hidden className="size-5" />
+            </a>
+          )}
           {me && <Account me={me} onSignOut={onSignOut} />}
           {/* while the worker says who's signed in: the avatar's place, so My jobs doesn't jump when it lands */}
           {signedIn !== false && !me && <span aria-hidden className="glass glass-dark size-11 rounded-full" />}
           {signedIn === false && (
             <button type="button" onClick={() => tab(`${SITE}/login`)} className="glass glass-dark inline-flex h-11 items-center rounded-full px-4 text-[14px] font-medium text-white focus-visible:outline-white">
-              Sign in
+              {t.signIn}
             </button>
           )}
         </div>
@@ -127,6 +195,7 @@ function Avatar({ me, className }: { me: Me; className: string }) {
 
 // who's signed in, as on the site's app bar (frontend/app/[lang]/resumes/shared.tsx): the picture opens name, email and Sign out
 function Account({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -139,7 +208,7 @@ function Account({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
 
   return (
     <div ref={root} className="relative z-20">
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={`Your account, ${me.name}`} className="glass glass-dark grid size-11 place-items-center rounded-full p-1 focus-visible:outline-white">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={t.account(me.name)} className="glass glass-dark grid size-11 place-items-center rounded-full p-1 focus-visible:outline-white">
         <Avatar me={me} className="size-full" />
       </button>
       {open && (
@@ -153,7 +222,7 @@ function Account({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
           </div>
           <div className="mx-1 mb-1 h-px bg-ink/10" />
           <button type="button" onClick={onSignOut} className="flex min-h-11 w-full items-center rounded-full px-2.5 text-left text-sm text-ink/80 hover:bg-ink/5 hover:text-ink">
-            Sign out
+            {t.signOut}
           </button>
         </div>
       )}
@@ -162,41 +231,50 @@ function Account({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
 }
 
 // Which screen a job is on. A phase older than STALE was cut off (the browser closed mid-call): fall back and say so.
-function Flow({ job, entry, jobKey, noExperience }: { job: Job; entry?: Entry; jobKey: string; noExperience: boolean }) {
+function Flow({ job, entry, jobKey, noExperience, me }: { job: Job; entry?: Entry; jobKey: string; noExperience: boolean; me?: Me }) {
+  const t = useT();
+  const action = me?.preferences?.tailor_action ?? "ask"; // ?.: an API from before preferences existed
   const working = entry && ["saving", "tailoring", "changing"].includes(entry.phase);
   const stale = working && Date.now() - (entry.startedAt ?? 0) > STALE;
   const phase = !entry ? "idle" : stale ? (entry.phase === "changing" ? "ready" : entry.postingId ? "saved" : "idle") : entry.phase;
   // no experience: no Tailor button, the note says why. Checked on every open, so adding one brings Tailor back.
-  const error = noExperience ? "no_experiences" : stale ? "That was cut off before it finished. Try again." : entry?.error === "no_experiences" ? undefined : entry?.error;
-  const tailor = noExperience ? undefined : () => send({ type: "tailor", key: jobKey, job });
+  const error = noExperience ? "no_experiences" : stale ? t.cutOff : entry?.error === "no_experiences" ? undefined : entry?.error;
+  // Settings → Extension: "save" hides Tailor, "tailor" hides Save (unless Tailor can't run: no experience yet)
+  const tailor = noExperience || action === "save" ? undefined : () => send({ type: "tailor", key: jobKey, job, template: me?.preferences?.template ?? "classic" });
+  const save = tailor && action === "tailor" ? undefined : () => send({ type: "save", key: jobKey, job });
 
   if (phase === "tailoring") return <Working job={job} step={entry?.step} />;
   if ((phase === "ready" || phase === "changing") && entry) return <Result job={job} entry={entry} jobKey={jobKey} busy={phase === "changing"} error={error} />;
   if (phase === "saved") return <Saved job={job} onTailor={tailor} error={error} />;
-  return <JobScreen job={job} saving={phase === "saving"} onSave={() => send({ type: "save", key: jobKey, job })} onTailor={tailor} error={error} />;
+  return <JobScreen job={job} saving={phase === "saving"} onSave={save} onTailor={tailor} error={error} />;
 }
 
 function Problem({ error }: { error?: string }) {
+  const t = useT();
   if (!error || error === "signed_out") return null;
   return (
-    <p role="alert" className="mt-3 rounded-2xl bg-error/10 px-4 py-2.5 text-sm leading-relaxed text-error-text">
+    // the site's error callout (frontend/app/[lang]/(auth)/form.tsx, Notice): the icon says it's an error, not the colour alone
+    <p role="alert" className="mt-3 flex shrink-0 items-start gap-2 rounded-2xl bg-error/15 px-4 py-3 text-sm leading-relaxed text-error-text transition duration-300 motion-reduce:transition-none starting:-translate-y-1 starting:opacity-0">
+      <WarningCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-error" />
+      <span>
       {error === "no_experiences" ? (
         <>
-          Rayume writes from your experience, and there's none yet.{" "}
+          {t.noExperience}{" "}
           <button type="button" onClick={() => tab(`${SITE}/settings/experience`)} className="rounded-full font-medium underline underline-offset-2">
-            Add your experience
+            {t.addExperience}
           </button>
         </>
       ) : (
         error
       )}
+      </span>
     </p>
   );
 }
 
 function Logo({ job, size = "size-11" }: { job: Job; size?: string }) {
   return (
-    <span className={`grid ${size} shrink-0 place-items-center overflow-hidden rounded-xl bg-white ring-1 ring-ink/10`}>
+    <span className={`grid ${size} shrink-0 place-items-center overflow-hidden bg-white ring-1 ring-ink/10`}>
       {job.logo ? <img src={job.logo} alt="" className="size-full object-cover" /> : <span className="font-serif text-lg text-ink/60">{job.company.charAt(0)}</span>}
     </span>
   );
@@ -217,7 +295,8 @@ function JobRow({ job }: { job: Job }) {
 
 // Everything Rayume picked up from the listing, shown before anything is saved: hidden text on the page can't
 // ride along unseen (docs/security/README.md, prompt injection).
-function JobScreen({ job, saving, onSave, onTailor, error }: { job: Job; saving: boolean; onSave: () => void; onTailor?: () => void; error?: string }) {
+function JobScreen({ job, saving, onSave, onTailor, error }: { job: Job; saving: boolean; onSave?: () => void; onTailor?: () => void; error?: string }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
 
   return (
@@ -230,27 +309,29 @@ function JobScreen({ job, saving, onSave, onTailor, error }: { job: Job; saving:
             <p className="mt-1 text-sm text-ink/60">{[job.company, job.place].filter(Boolean).join(", ")}</p>
           </div>
         </div>
-        <div className={`relative mt-4 min-h-0 ${open ? "max-h-56 overflow-y-auto [scrollbar-width:thin]" : "max-h-28 overflow-hidden"}`}>
+        <div className={`relative mt-4 min-h-0 ${open ? `${panel ? "max-h-[45vh]" : "max-h-56"} overflow-y-auto [scrollbar-width:thin]` : `${panel ? "max-h-40" : "max-h-28"} overflow-hidden`}`}>
           <p className="whitespace-pre-line text-sm leading-relaxed text-ink/75">{job.description}</p>
           {!open && <span aria-hidden className="absolute inset-x-0 bottom-0 h-12 bg-linear-to-t from-white" />}
         </div>
         <div className="mt-3 flex items-center justify-between text-[13px] font-medium">
           <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="rounded-full text-accent-text hover:underline">
-            {open ? "Show less" : "Show the full description"}
+            {open ? t.showLess : t.showMore}
           </button>
           <a href={job.url} target="_blank" rel="noreferrer" className="rounded-full text-ink/60 hover:text-ink">
-            Open on LinkedIn
+            {t.openListing}
           </a>
         </div>
       </article>
       <Problem error={error} />
-      <div className={`mt-4 grid shrink-0 gap-2.5 ${onTailor ? "grid-cols-[auto_1fr]" : ""}`}>
-        <button type="button" onClick={onSave} disabled={saving} className={secondary}>
-          {saving ? "Saving" : "Save for later"}
-        </button>
+      <div className={`mt-4 grid shrink-0 gap-2.5 ${onTailor && onSave ? "grid-cols-[auto_1fr]" : ""}`}>
+        {onSave && (
+          <button type="button" onClick={onSave} disabled={saving} className={onTailor ? secondary : primary}>
+            {saving ? t.saving : t.saveForLater}
+          </button>
+        )}
         {onTailor && (
           <button type="button" onClick={onTailor} disabled={saving} className={primary}>
-            Tailor my resume
+            {t.tailor}
           </button>
         )}
       </div>
@@ -259,29 +340,31 @@ function JobScreen({ job, saving, onSave, onTailor, error }: { job: Job; saving:
 }
 
 function NoJob() {
+  const t = useT();
   return (
     <div className="pb-1">
-      <h1 className={heading}>Open a job on LinkedIn</h1>
-      <p className="mt-2 text-[15px] leading-relaxed text-ink/70">Open the extension on a job listing and Rayume picks up the title, company and description for you.</p>
+      <h1 className={heading}>{t.noJobTitle}</h1>
+      <p className="mt-2 text-[15px] leading-relaxed text-ink/70">{t.noJobBody}</p>
       <a href="https://www.linkedin.com/jobs/" target="_blank" rel="noreferrer" className={`${primary} mt-5 w-full`}>
-        Find jobs on LinkedIn
+        {t.findJobs}
       </a>
     </div>
   );
 }
 
 function SignedOut({ job }: { job: Job }) {
+  const t = useT();
   return (
     <div>
       <JobRow job={job} />
-      <h1 className={`${heading} mt-5`}>Sign in to tailor this job</h1>
-      <p className="mt-2 text-[15px] leading-relaxed text-ink/70">Sign in on Rayume in a tab, then open the extension again. It uses the same session.</p>
+      <h1 className={`${heading} mt-5`}>{t.signedOutTitle}</h1>
+      <p className="mt-2 text-[15px] leading-relaxed text-ink/70">{t.signedOutBody}</p>
       <div className="mt-5 grid gap-2.5">
         <button type="button" onClick={() => tab(`${SITE}/login`)} className={primary}>
-          Sign in
+          {t.signIn}
         </button>
         <button type="button" onClick={() => tab(`${SITE}/signup`)} className={secondary}>
-          Create an account
+          {t.createAccount}
         </button>
       </div>
     </div>
@@ -291,43 +374,43 @@ function SignedOut({ job }: { job: Job }) {
 // The resume under frosted glass while a band of light runs down it, and the worker's real step shimmering below.
 // Reduced motion: no band, the step text holds still.
 function Working({ job, step }: { job: Job; step?: string }) {
+  const t = useT();
   return (
     <div className="flex flex-col">
       <JobRow job={job} />
-      <div className={`${sheet} relative mt-4 h-[300px]`}>
+      <div className={`${sheet} relative mt-4 ${panel ? "aspect-[8.5/11] max-h-[52vh]" : "h-[300px]"}`}>
         <img src={resumePng} alt="" className="w-full scale-[1.02] opacity-50 blur-[5px]" />
         <span aria-hidden className="absolute inset-x-0 top-0 h-1/3 animate-scan bg-linear-to-b from-transparent via-accent/20 to-transparent motion-reduce:hidden" />
       </div>
       <p role="status" className="mt-4 flex items-center gap-2 text-[15px] font-medium">
         <Mark className="h-4 w-auto shrink-0 text-accent-deep" />
         <span key={step} className="shimmer text-ink/45 transition-opacity duration-300 starting:opacity-0">
-          {step ?? "Starting"}
+          {step ?? t.starting}
         </span>
       </p>
-      <p className="mt-1.5 text-[13px] text-ink/55">You can close this. Rayume keeps going and has it ready when you come back.</p>
+      <p className="mt-1.5 text-[13px] text-ink/55">{panel ? t.canBrowse : t.canClose}</p>
     </div>
   );
 }
 
 function Saved({ job, onTailor, error }: { job: Job; onTailor?: () => void; error?: string }) {
+  const t = useT();
   return (
     <div>
       <JobRow job={job} />
-      <span className="mt-6 grid size-10 place-items-center rounded-full bg-success/15">
-        <svg aria-hidden viewBox="0 0 16 16" className="size-5 text-success">
-          <path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </span>
-      <h1 className={`${heading} mt-4`}>Saved to your jobs</h1>
-      <p className="mt-2 text-[15px] leading-relaxed text-ink/70">It's in My jobs whenever you want to tailor your resume to it.</p>
+      <div className="mt-6 flex items-center gap-2.5">
+        <CheckCircle aria-hidden weight="fill" className="size-8 shrink-0 text-success" />
+        <h1 className={heading}>{t.savedTitle}</h1>
+      </div>
+      <p className="mt-2 text-[15px] leading-relaxed text-ink/70">{t.savedBody}</p>
       <Problem error={error} />
       <div className={`mt-5 grid gap-2.5 ${onTailor ? "grid-cols-[auto_1fr]" : ""}`}>
         <button type="button" onClick={() => tab(`${SITE}/jobs`)} className={secondary}>
-          Open my jobs
+          {t.openMyJobs}
         </button>
         {onTailor && (
           <button type="button" onClick={onTailor} className={primary}>
-            Tailor it now
+            {t.tailorNow}
           </button>
         )}
       </div>
@@ -338,6 +421,7 @@ function Saved({ job, onTailor, error }: { job: Job; onTailor?: () => void; erro
 // The tailored resume: page 1 of the real PDF, Preview (a new tab: a popup can't grow past ~800x600, a tab gets the
 // browser's PDF viewer), the download, and a chat that asks the API for changes.
 function Result({ job, entry, jobKey, busy, error }: { job: Job; entry: Entry; jobKey: string; busy: boolean; error?: string }) {
+  const t = useT();
   const [draft, setDraft] = useState("");
   const [url, setUrl] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -372,32 +456,32 @@ function Result({ job, entry, jobKey, busy, error }: { job: Job; entry: Entry; j
   const download = async () => {
     const u = await fresh();
     if (!u) return;
-    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(await (await fetch(u)).blob()), download: `Resume - ${job.company}.pdf` });
+    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(await (await fetch(u)).blob()), download: t.resumeFile(job.company) });
     a.click();
     URL.revokeObjectURL(a.href);
   };
 
   return (
-    <div className="flex h-[452px] flex-col">
+    <div className={`flex flex-col ${panel ? "min-h-0 flex-1" : "h-[424px]"}`}>
       <div className="flex shrink-0 gap-4">
-        <button type="button" onClick={preview} aria-label="Open the resume in a new tab" className={`${sheet} group relative h-[150px] w-[116px] shrink-0 cursor-zoom-in`}>
+        <button type="button" onClick={preview} aria-label={t.openPdf} className={`${sheet} group relative h-[150px] w-[116px] shrink-0 cursor-zoom-in`}>
           <Thumb url={url} busy={busy} />
           <span className="absolute inset-x-2 bottom-2 rounded-full bg-ink/80 py-1 text-xs font-medium text-on-ink opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100">
-            Preview
+            {t.preview}
           </span>
         </button>
         <div className="flex min-w-0 flex-1 flex-col py-1">
           <JobRow job={job} />
-          <div className="mt-auto flex gap-2">
+          <div className="mt-auto flex flex-wrap gap-2">
             <button type="button" onClick={download} disabled={busy} className={`${primary} flex-1`}>
-              Download PDF
+              {t.download}
             </button>
             <button type="button" onClick={() => tab(`${SITE}/resumes/${entry.resumeId}`)} disabled={busy} className={secondary}>
-              Open in editor
+              {t.openEditor}
             </button>
           </div>
           <button type="button" onClick={() => send({ type: "regenerate", key: jobKey })} disabled={busy} className="mt-2 self-start rounded-full px-1 text-[13px] font-medium text-accent-text hover:underline disabled:opacity-60">
-            Tailor again from my Master Resume
+            {t.tailorAgain}
           </button>
         </div>
       </div>
@@ -414,7 +498,7 @@ function Result({ job, entry, jobKey, busy, error }: { job: Job; entry: Entry; j
           {busy && (
             <p className="flex items-center gap-2 text-sm font-medium">
               <Mark className="h-3.5 w-auto shrink-0 text-accent-deep" />
-              <span className="shimmer text-ink/45">{entry.step ?? "Updating your resume"}</span>
+              <span className="shimmer text-ink/45">{entry.step ?? t.updating}</span>
             </p>
           )}
         </div>
@@ -426,14 +510,12 @@ function Result({ job, entry, jobKey, busy, error }: { job: Job; entry: Entry; j
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           maxLength={500}
-          placeholder="Ask for a change"
-          aria-label="Ask for a change"
+          placeholder={t.ask}
+          aria-label={t.ask}
           className="min-w-0 flex-1 bg-transparent text-[15px] placeholder:text-ink/40 focus:outline-none"
         />
-        <button type="submit" disabled={!draft.trim() || busy} aria-label="Send" className="grid size-9 shrink-0 place-items-center rounded-full bg-accent-deep text-white transition hover:bg-[color-mix(in_oklab,var(--color-accent)_45%,var(--color-accent-deep))] active:scale-[0.94] disabled:bg-ink/15">
-          <svg aria-hidden viewBox="0 0 16 16" className="size-4">
-            <path d="M8 13V3M3.5 7.5L8 3l4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+        <button type="submit" disabled={!draft.trim() || busy} aria-label={t.send} className="grid size-9 shrink-0 place-items-center rounded-full bg-accent-deep text-white transition hover:bg-[color-mix(in_oklab,var(--color-accent)_45%,var(--color-accent-deep))] active:scale-[0.94] disabled:bg-ink/15">
+          <ArrowUp aria-hidden weight="bold" className="size-4" />
         </button>
       </form>
     </div>
@@ -457,6 +539,7 @@ function Bubble({ from, changes, children }: { from: "you" | "rayume"; changes?:
 // What the rewrite changed, like a GitHub diff: per entry, each old bullet in red right before the one that replaced
 // it in green. The − and + (and the screen reader's words) say it too, so colour is never the only cue.
 function Changes({ changes }: { changes: Change[] }) {
+  const t = useT();
   return (
     <div className="mt-2.5 overflow-hidden rounded-xl bg-surface text-[13px] leading-snug ring-1 ring-ink/10">
       {changes.map((c, i) => (
@@ -466,7 +549,7 @@ function Changes({ changes }: { changes: Change[] }) {
             {c.lines.map((l, j) => (
               <li key={j} className={`flex gap-2 px-3 py-1.5 ${l.kind === "removed" ? "bg-error/8 text-error-text" : "bg-success/8 text-success-text"}`}>
                 <span aria-hidden className="w-2 shrink-0 font-medium">{l.kind === "removed" ? "−" : "+"}</span>
-                <span className="sr-only">{l.kind === "removed" ? "Removed:" : "Added:"}</span>
+                <span className="sr-only">{l.kind === "removed" ? t.removed : t.added}</span>
                 <span>{l.text}</span>
               </li>
             ))}
@@ -474,5 +557,111 @@ function Changes({ changes }: { changes: Change[] }) {
         </section>
       ))}
     </div>
+  );
+}
+
+const isWorking = (e: Entry) => ["saving", "tailoring", "changing"].includes(e.phase) && Date.now() - (e.startedAt ?? 0) < STALE;
+
+// This browser session's jobs for this account (since the worker noted the session's start), newest first
+function useSession(user?: string) {
+  const [entries, setEntries] = useState<[string, Entry][]>([]);
+  useEffect(() => {
+    if (!panel || !user) return;
+    const load = async () => {
+      const [all, { since = 0 }] = await Promise.all([chrome.storage.local.get(null), chrome.storage.session.get("since") as Promise<{ since?: number }>]);
+      const mine = Object.entries(all as Record<string, Entry>).filter(
+        ([k, e]) => k.startsWith("job:") && e.user === user && (e.phase !== "idle" || e.error) && (e.startedAt ?? 0) >= since,
+      );
+      setEntries(mine.sort(([, a], [, b]) => (b.startedAt ?? 0) - (a.startedAt ?? 0)));
+    };
+    void load();
+    chrome.storage.local.onChanged.addListener(load);
+    return () => chrome.storage.local.onChanged.removeListener(load);
+  }, [user]);
+  return entries;
+}
+
+// the way back to This session, over any job; a pulse while something is still being written
+function SessionBar({ working, count, onOpen }: { working: number; count: number; onOpen: () => void }) {
+  const t = useT();
+  return (
+    <button type="button" onClick={onOpen} className="-ml-2 mb-2 inline-flex min-h-11 shrink-0 items-center gap-1.5 self-start rounded-full px-2 text-[14px] font-medium text-ink/70 transition hover:text-ink active:scale-[0.97]">
+      <ArrowLeft aria-hidden className="size-4" />
+      {t.thisSession}
+      {count > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-ink/10 px-1.5 text-[12px] tabular-nums text-ink/70">{count}</span>}
+      {working > 0 && <span aria-hidden className="size-2 rounded-full bg-accent-deep motion-safe:animate-pulse" />}
+    </button>
+  );
+}
+
+function SessionList({ entries, current, onBack, onPick }: { entries: [string, Entry][]; current: string; onBack: () => void; onPick: (key: string) => void }) {
+  const t = useT();
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <button type="button" onClick={onBack} className="-ml-2 mb-2 inline-flex min-h-11 shrink-0 items-center gap-1.5 self-start rounded-full px-2 text-[14px] font-medium text-ink/70 transition hover:text-ink active:scale-[0.97]">
+        <ArrowLeft aria-hidden className="size-4" />
+        {t.back}
+      </button>
+      <h1 className={heading}>{t.thisSession}</h1>
+      <p className="mt-1.5 text-[14px] leading-relaxed text-ink/65">{t.sessionLead}</p>
+      {entries.length === 0 && <p className="mt-6 rounded-2xl bg-ink/[0.04] px-4 py-3 text-[14px] leading-relaxed text-ink/65">{t.sessionEmpty}</p>}
+      <ul className="-mx-2 mt-4 grid min-h-0 gap-1 overflow-y-auto [scrollbar-width:thin]">
+        {entries.map(([k, e], i) => (
+          <li key={k} style={{ animationDelay: `${Math.min(i, 8) * 30}ms` }} className="motion-safe:animate-[rise_.3s_ease-out_both]">
+            <button type="button" onClick={() => onPick(k)} className="flex w-full items-center gap-3 rounded-2xl px-2 py-2.5 text-left transition hover:bg-ink/[0.05] active:scale-[0.99]">
+              <Logo job={e.job} size="size-10" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium">{e.job.title}</span>
+                <span className="block truncate text-[13px] text-ink/60">
+                  {e.job.company}
+                  {k === current && ` · ${t.current}`}
+                </span>
+              </span>
+              <Status entry={e} />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+// a job's state in words and a mark, never colour alone (docs/design/README.md)
+function Status({ entry }: { entry: Entry }) {
+  const t = useT();
+  if (isWorking(entry)) return <span className="shimmer shrink-0 text-[13px] font-medium text-ink/45">{t.statusWorking}</span>;
+  const [label, tone, Icon] =
+    entry.phase === "ready" || entry.phase === "changing"
+      ? [t.statusReady, "text-success-text", CheckCircle]
+      : entry.error
+        ? [t.statusFailed, "text-error-text", WarningCircle]
+        : [t.statusSaved, "text-ink/65", Briefcase];
+  return (
+    <span className={`inline-flex shrink-0 items-center gap-1 text-[13px] font-medium ${tone}`}>
+      <Icon aria-hidden className="size-4" />
+      {label}
+    </span>
+  );
+}
+
+// Something broken? A GitHub issue (.github/ISSUE_TEMPLATE/extension-bug.yml) with what we can tell filled in. The
+// issue is public: the version, browser, mode, the page's site (never its address) and language, nothing about the person.
+function Footer({ page, lang }: { page?: string; lang: string }) {
+  const t = useT();
+  const environment = [
+    `Extension: ${chrome.runtime.getManifest().version}`,
+    `Mode: ${panel ? "side panel" : "popup"}`,
+    `Site: ${page ? new URL(page).host : "not on a job"}`,
+    `Language: ${lang}`,
+    `Browser: ${navigator.userAgent}`,
+  ].join("\n");
+  const url = `${REPO}/issues/new?${new URLSearchParams({ template: "extension-bug.yml", environment })}`;
+  return (
+    <footer className="mt-auto shrink-0 pt-3 text-center text-[12px] text-ink/65">
+      {t.broken}{" "}
+      <a href={url} target="_blank" rel="noreferrer" className="rounded-full font-medium text-accent-text underline-offset-2 hover:underline">
+        {t.report}
+      </a>
+    </footer>
   );
 }
