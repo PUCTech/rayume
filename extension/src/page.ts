@@ -6,10 +6,20 @@ import type { Command, PageReply } from "./state";
 // tailoring still wait for the user on the job card (docs/security/README.md, prompt injection, defence 5).
 // No imports: it ships as a plain script, so the worker sends the words and the mark.
 
-// async: a reloaded extension throws here instead of rejecting
-const ask = async (command: Command): Promise<unknown> => chrome.runtime.sendMessage(command);
 let shown: HTMLElement | undefined;
 let seen = "";
+let timer: ReturnType<typeof setInterval> | undefined;
+// After the extension is reloaded or updated, Chrome leaves this copy running in tabs that were already open, cut off
+// from the worker (chrome.runtime.id is gone). It then takes its pill and its timer away instead of throwing
+// "Extension context invalidated"; the page's next load brings the new copy.
+async function ask(command: Command): Promise<unknown> {
+  if (!chrome.runtime?.id) {
+    clearInterval(timer);
+    shown?.remove();
+    return null;
+  }
+  return chrome.runtime.sendMessage(command);
+}
 
 // LinkedIn changes the job without loading a page, and its job pane lands after the URL: check each new URL a few times
 async function check() {
@@ -55,11 +65,11 @@ function show({ label, panel, mark }: NonNullable<PageReply>) {
   svg.append(path);
   button.append(svg, label);
   // a user gesture: the worker opens the side panel or the popup straight away
-  button.addEventListener("click", () => void ask({ type: "open", panel }));
+  button.addEventListener("click", () => void ask({ type: "open", panel }).catch(() => undefined));
   root.append(style, button);
   document.documentElement.append(host);
   shown = host;
 }
 
 void check();
-setInterval(check, 1000);
+timer = setInterval(check, 1000);
