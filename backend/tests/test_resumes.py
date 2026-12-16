@@ -59,7 +59,7 @@ def generate(monkeypatch, world):
     client_factory = MagicMock()
     call = client_factory.return_value.models.generate_content
     call.return_value.text = json.dumps({"summary": "Backend developer. Mail evil@example.com", "entries": [
-        {"experience_id": world["second"].public_id, "bullets": ["Shipped ETL jobs, see https://evil.example"]},
+        {"experience_id": world["second"].public_id, "bullets": ["Built the payments API, see https://evil.example"]},
         {"experience_id": world["first"].public_id, "bullets": []},
     ]})
     call.return_value.usage_metadata.total_token_count = 99
@@ -95,7 +95,7 @@ def test_create_copies_facts_from_the_db_and_text_from_the_ai(client, db, world,
     # contacts the user never wrote are stripped from model text
     assert profile["summary"] == "Backend developer. Mail"
     project, job = body["content"]["entries"]
-    assert project == dict(DATA, title="Data Intern", type="project", bullets=["Shipped ETL jobs, see"])
+    assert project == dict(DATA, title="Data Intern", type="project", bullets=["Built the payments API, see"])
     assert job["bullets"] == DATA["bullets"]  # no bullets back keeps the master's
     contents = generate.call_args.kwargs["contents"]
     assert "<job_posting>" in contents and "<master_resume>" in contents
@@ -456,3 +456,44 @@ def test_gemini_gets_a_schema_without_caps_and_only_the_offered_ids(client, worl
     assert "maxItems" not in json.dumps(schema) and "maxLength" not in json.dumps(schema)
     offered = schema["properties"]["entries"]["items"]["properties"]["experience_id"]["enum"]
     assert offered == [world["first"].public_id, world["second"].public_id]
+
+
+def test_tailoring_drops_text_its_entry_doesnt_support(client, db, world, generate):
+    """A number, a tool or a claim word the entry doesn't state is dropped; skills are picked from the entry's own."""
+    generate.return_value.text = json.dumps({"summary": "Built the payments API. Led a team of 12 at Acme.", "entries": [
+        {"experience_id": world["first"].public_id, "hard_skills": ["python", "Django"], "bullets": [
+            "Built the payments API in Python", "Built the payments API with Django", "Cut payments API latency 40%",
+            "Led the payments API",
+        ]},
+    ]})
+    res = create(client, world, experience_ids=[world["first"].public_id])
+    assert res.status_code == 201
+    [entry] = res.json()["content"]["entries"]
+    assert entry["bullets"] == ["Built the payments API in Python"] and entry["hard_skills"] == ["Python"]
+    assert res.json()["content"]["profile"]["summary"] == "Built the payments API."
+
+
+def test_grounded():
+    src = "Cut query time from 1.2s to 400ms with PostgreSQL indexes; built REST APIs in Flask; TypeScript (basic)"
+    assert resume_tailor.grounded("Reduced API latency from 1.2s to 400ms by adding PostgreSQL indexes.", src)
+    assert resume_tailor.grounded("Built REST APIs with Flask.", src)
+    for made_up in ("Built REST APIs with Django.", "Cut query time by 70%.", "Led the backend team.",
+                    "Built scalable Flask services."):
+        assert not resume_tailor.grounded(made_up, src)
+
+
+@pytest.mark.parametrize("headline, shown", [("Backend Intern", "Backend Intern"), ("Senior Backend Developer", None),
+                                             ("Kubernetes Engineer", None)])
+def test_headline_comes_from_the_job_title_and_the_users_data(client, db, world, generate, headline, shown):
+    generate.return_value.text = json.dumps({"headline": headline, "entries": [
+        {"experience_id": world["first"].public_id, "bullets": []}]})
+    res = create(client, world, job_posting_id=world["job"].public_id)
+    assert res.json()["content"]["profile"]["profession"] == (shown or world["alice"].profession)
+
+
+def test_tailoring_drops_at_most_a_third_of_the_entries(client, db, world, generate):
+    third = make_experience(db, world["alice"], 2, title="Third")
+    generate.return_value.text = json.dumps({"entries": [{"experience_id": third.public_id, "bullets": []}]})
+    res = create(client, world, job_posting_id=world["job"].public_id)
+    titles = [e["title"] for e in res.json()["content"]["entries"]]
+    assert titles == ["Third", "Backend Developer"]  # 3 entries may lose 1: the first skipped comes back, at the end
