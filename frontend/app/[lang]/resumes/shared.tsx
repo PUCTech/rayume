@@ -174,7 +174,7 @@ export const settingsPages = [
   { href: "/settings/account", name: "account", Icon: UserGear, words: "password email download export delete senha baixar excluir apagar dados" },
   { href: "/settings/languages", name: "languages", Icon: Translate, words: "language display english portuguese idioma exibição inglês português", split: true },
   // only while dark mode is behind its flag (lib/flags.ts); settings/appearance 404s without it
-  ...(darkMode ? ([{ href: "/settings/appearance", name: "appearance", Icon: CircleHalf, words: "theme dark light mode contrast underline links motion animation accessibility tema escuro claro modo contraste sublinhar movimento animação acessibilidade" }] as const) : []),
+  ...(darkMode ? ([{ href: "/settings/appearance", name: "appearance", Icon: CircleHalf, words: "theme dark light mode contrast underline links motion animation colorblind color blind colours accessibility tema escuro claro modo contraste sublinhar movimento animação daltonismo cores acessibilidade" }] as const) : []),
 ] as const;
 const menuItem = "flex cursor-default items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-ink/80 outline-none select-none data-highlighted:bg-ink/5 data-highlighted:text-ink pointer-coarse:py-3";
 const menuPopup =

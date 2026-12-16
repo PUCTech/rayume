@@ -17,6 +17,7 @@ import { clearOnboarding, markOnboarded, readOnboarding, saveOnboarding } from "
 import { copy } from "@/lib/i18n";
 import { useLang } from "../../lang";
 import { reducedMotion } from "@/lib/motion";
+import { X } from "@/components/icons";
 
 const text = copy({
   en: {
@@ -185,7 +186,10 @@ export function Write() {
           {steps.map((s, i) => (
             <li key={s} className={`flex items-center gap-3 text-[15px] transition-colors duration-300 motion-reduce:transition-none ${i <= step ? "text-ink" : "text-ink/65"}`}>
               {error && i === step ? (
-                <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full ring-2 ring-error ring-inset" />
+                <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full ring-2 ring-error ring-inset">
+                  {/* a cross, not only the red: the failed step reads without colour */}
+                  <X weight="bold" className="size-3 text-error" />
+                </span>
               ) : (
                 <Tick state={i < step ? "done" : i === step ? "now" : "todo"} />
               )}

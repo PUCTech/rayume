@@ -36,8 +36,14 @@ const text = copy({
 const WEEKS = 13;
 // a day as YYYY-MM-DD in the person's own time zone
 const iso = (d: Date) => d.toLocaleDateString("en-CA");
-// one hue, lightest for the first step, deepest for the one that counts (a chart, not status: no status colours)
-const fill: Record<(typeof kinds)[number], string> = { saved: "bg-ink/20", tailored: "bg-accent/45", applied: "bg-accent-deep" };
+// one hue, lightest for the first step, deepest for the one that counts (a chart, not status: no status colours).
+// Tailored is striped too: in dark mode it has the same lightness as saved (1.02:1), so without a pattern only the
+// hue tells them apart, which colour-blind eyes can't. The legend shares these, so it gets the stripes too.
+const fill: Record<(typeof kinds)[number], string> = {
+  saved: "bg-ink/20",
+  tailored: "bg-accent/20 bg-[repeating-linear-gradient(135deg,var(--color-accent)_0_1.5px,transparent_1.5px_4px)]",
+  applied: "bg-accent-deep",
+};
 const total = (t: Tally) => t.saved + t.tailored + t.applied;
 
 // The hunt over the last three months, worked out from the list, nothing stored or scored. On the left this

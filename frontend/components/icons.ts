@@ -26,6 +26,7 @@ export {
   DotsThree,
   DownloadSimple,
   DribbbleLogo,
+  Eye,
   EnvelopeSimple,
   FileArrowUp,
   FileText,

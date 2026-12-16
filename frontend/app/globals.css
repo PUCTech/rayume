@@ -343,6 +343,32 @@ body {
   --color-surface: #1c1c1c;
 }
 
+/* Color-blind friendly colors (Settings → Appearance → Accessibility; data-colors="colorblind", off until turned
+   on). The usual statuses collapse for red-green colour blindness (error and warning text are the same colour to a
+   deuteranope), so these move them onto the blue-yellow axis and apart in lightness: a dark rust error, amber
+   warning, teal-blue success. Picked by simulating protanopia and deuteranopia (Machado 2009) against each other,
+   the accent and the ink, in both themes and with Increase contrast, keeping the same AA rules as the defaults.
+   Tritanopia (rare) still sees success near the accent; the words and icons beside every status cover it. Also
+   under a part that pins its own theme (the resume sheet), which redefines the defaults. */
+[data-colors="colorblind"],
+[data-colors="colorblind"] [data-theme="light"] {
+  --color-error: #763518;
+  --color-error-text: #702e16;
+  --color-warning: #9a6e19;
+  --color-warning-text: #8f5d02;
+  --color-success: #1c7ca0;
+  --color-success-text: #00698f;
+}
+[data-colors="colorblind"][data-theme="dark"],
+[data-colors="colorblind"] [data-theme="dark"] {
+  --color-error: #974f3e;
+  --color-error-text: #ea988d;
+  --color-warning: #a16a05;
+  --color-warning-text: #feae2e;
+  --color-success: #317ca8;
+  --color-success-text: #7ed8fc;
+}
+
 /* Increase contrast (Settings → Appearance; the root layout's script sets data-contrast="more" from the choice, else
    from prefers-contrast). Muted ink is opacities baked into classes, so the ones in use are raised here: text to
    90%, faint icons to 65%, hairlines and rings to 40%. :where() keeps each rule at a utility's own weight, after
