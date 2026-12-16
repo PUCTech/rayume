@@ -386,7 +386,6 @@ Phosphor (`@phosphor-icons/react`, MIT), chosen over Lucide in [the product revi
 
 - **Weights:** `regular` in the UI; `fill` for the current or toggled thing (the sidebar's current page, the board/list toggle, Tailor's sparkle, an applied tick); `duotone` for empty states.
 - **Sizes:** `size-4` beside text, `size-[18px]` in the sidebar, `size-5` for a lone icon button. Every icon is `aria-hidden` unless it's the only thing that says what a button does, and then the button carries `aria-label`.
-- **Server components** can't use the default build (it reads a React context): they import from `components/icons-ssr.ts`, Phosphor's `/ssr` build, which lists only the icons a server page uses. Add one there when a server page needs it.
 - The logo and the brand marks stay custom. Every signed-in page (the dashboard, the editor, `/resumes/new`, onboarding) is on Phosphor; the public pages' few icons (contact, the template viewer) and the unused `components/assistant-ui` kit still import Lucide.
 
 ### Logo tiles (`Logo` in `resumes/shared.tsx`)
@@ -562,13 +561,13 @@ The landing page no longer has a gallery section; the templates live on their ow
 - Ticks: yes = filled `ink` circle, partly = `ink/10` circle with `~`, no = a faint dash. Each has an `sr-only` label.
 - Below `lg` it becomes the compact matrix described in [Responsive](#responsive): same ticks, Rayume's row outlined first, no one-liners.
 
-### Use Rayume from your AI (`/ai`)
+### Docs (`/docs`)
 
-A public page in the landing's language: paper hero with one star, then sections that alternate paper, mist, paper and the closing ink panel.
+Documentation in the shape Stripe's and Vercel's take, on the site's own paper and type: the site's nav and footer, a sidebar of pages in groups (sticky from `lg`; above the page on phones, folded under the page you're on), the page, and "On this page" from `xl` (the guides' `Toc`). Pages are Markdown, one file per page and language in `docs/content/<lang>/` (`pages.ts` lists them), rendered on `prose-rayume` with serif section headings that link to themselves and code blocks in an ink box with Copy (`docs/code.tsx`). The same files make `/llms.txt`'s links and `/llms-full.txt`. A new page is a Markdown file in both languages and a slug in `pages.ts`.
 
-- **Hero visual (`ai/demo.tsx`):** an AI app's chat (a white `rounded-[28px]` card on a soft accent glow): the user's ask in an ink bubble, two tool steps ticking in, then Rayume's resume view as Claude and ChatGPT draw it (`mcp_view.html`: the card's bar with Download PDF, the page on mist), around the real sample render. Each part rises in once, in turn (`ai/ai.css`, CSS only); reduced motion shows it finished. On phones it sits under the buttons, so title, pitch and both buttons fit the first screen.
-- **Pick your app (`ai/picker.tsx`):** the six apps as mist tiles (the picked one ink), a radio group; beside it a mist panel with the numbered steps and, for apps that connect by address, the address to copy, or Make a token (Settings → Connected apps) for token apps. The panel eases in on each pick.
-- **What it can do:** four white cards on mist. **What it can't do** and **Things to ask** side by side: a hairline list, and lines to copy (white pills with Copy, which turns to a tick and Copied).
+### AI apps banner (`#ai-apps` in `features.tsx`)
+
+After the extension, one white panel on paper rather than a section of its own: the claim and Connect an app (to Settings → Connected apps) with Read the docs on the left, the six apps it works with as mist tiles, each in its own mark, on the right.
 
 ### Footer
 

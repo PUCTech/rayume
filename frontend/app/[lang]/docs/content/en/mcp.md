@@ -1,0 +1,50 @@
+# The MCP server
+
+For developers, and for wiring Rayume into an MCP client that isn't in [Connect an AI app](/docs/connect). Every tool is listed in [What your AI can do](/docs/tools).
+
+## Address and transport
+
+```
+{{mcp}}
+```
+
+Streamable HTTP, stateless, with JSON responses: any request can go to any server. The address works with or without the trailing slash, with no redirect.
+
+## Sign in with a token
+
+Send `Authorization: Bearer rym_...` on every request. Users make tokens in Settings, Connected apps, and see each one once. Up to 10 are active per account; revoking one stops it at once. A token opens the MCP server only, never the rest of Rayume's API.
+
+## Sign in with OAuth
+
+Apps that connect by address use OAuth 2.1 for public clients, with PKCE:
+
+1. A request without a token gets `401` and a `WWW-Authenticate` header whose `resource_metadata` points to `/.well-known/oauth-protected-resource/mcp`.
+2. That names the authorization server, whose metadata is at `/.well-known/oauth-authorization-server`: the `code` flow only, `S256` only, no client secret.
+3. Register with `POST /oauth/register` and a `client_name` and up to 5 `redirect_uris`. A redirect is `https`, `http` to localhost, or an app's own scheme.
+4. Send the user to `/oauth/authorize` with the code challenge, `state`, and `resource` set to the server's address. They sign in on rayume.com and allow the app by name.
+5. Trade the code at `POST /oauth/token`. The answer is a token like the ones users make, named after the app and listed in their Connected apps. It doesn't expire; the user revokes it there.
+
+Registration allows 20 apps per IP an hour, and the token endpoint 60 calls per IP every 10 minutes.
+
+## Errors
+
+A tool that fails answers with an error code, and a hint where an agent can act on it:
+
+| Error | What to do |
+|---|---|
+| `resume_not_found`, `job_posting_not_found`, `experience_not_found` | Call the matching list tool for real ids. Someone else's id answers the same |
+| `template_not_found` | Call List templates for slugs |
+| `version_conflict` | The resume changed since you read it. Read it again, then save |
+| `rate_limited` | Wait a minute. One Rayume AI call runs at a time per account |
+| `latex_error: ...` | The LaTeX didn't compile; the compiler's error lines follow |
+| `invalid_arguments: ...` | An argument failed validation; the field and the reason follow |
+
+Every tool publishes an output schema, so results also come as structured content. Read tools are marked read-only; no tool is destructive.
+
+## The resume view
+
+Show resume (`get_resume_pdf`) carries an MCP Apps view at `ui://rayume/resume-v1.html`, which Claude and ChatGPT draw in the chat. The result's structured content is the resume's card (title, version, template, a signed link, its address on rayume.com), and its `_meta["rayume/pdf"]` is the PDF itself, which hosts pass to the view and never to the model. The view loads only pdf.js, from cdn.jsdelivr.net.
+
+## What Rayume logs
+
+Each call writes one log line: the tool, the app's token id and the outcome. Never the arguments, the results or the token.

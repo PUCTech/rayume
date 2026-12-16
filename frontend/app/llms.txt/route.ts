@@ -1,5 +1,6 @@
 import { guides } from "../[lang]/resources/articles";
 import { posts } from "../[lang]/resources/posts";
+import { doc, href, slugs } from "../[lang]/docs/pages";
 
 // /llms.txt (llmstxt.org): what Rayume is and how an AI tool works with it, in plain Markdown, for AI tools that
 // read the site. Outside app/[lang] (proxy.ts skips addresses with a dot), English only; it reads nothing per
@@ -25,7 +26,10 @@ Rayume is an MCP server: ${server} (streamable HTTP). Apps that connect by addre
 
 Once connected, an assistant can read the user's profile, experience, saved jobs and resumes with their versions; save jobs and mark them applied; write or change resumes with Rayume's AI; change a resume's template, font, size and margins, or save text and LaTeX the assistant wrote itself; and show the typeset resume (in Claude and ChatGPT, as an interactive view in the chat). No tool deletes anything.
 
-${link("Use Rayume from your AI", "/ai", "how to connect each app, what it can do and what it can't")}
+## Docs
+
+${slugs.map((s) => doc(s, "en")).map((d) => link(d.title, href(d.slug), d.description)).join("\n")}
+- [All the docs in one file](${site}/llms-full.txt): every docs page above, in Markdown
 
 ## Product
 

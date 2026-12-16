@@ -25,6 +25,8 @@ const nextConfig: NextConfig = {
       ],
     }, ...assets];
   },
+  // the docs read their Markdown from disk (app/[lang]/docs/pages.ts): ship it with any function that renders them
+  outputFileTracingIncludes: { "/**": ["./app/[[]lang]/docs/content/**/*.md"] },
   // optimized images keep a month in Vercel's cache (the default follows the source's max-age, a day above)
   images: { minimumCacheTTL: 2_678_400 },
   partialPrefetching: true,
