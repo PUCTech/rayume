@@ -161,6 +161,12 @@ export async function saveVersion(id: string, base: number, body: { content?: Re
 // a resume's chat (GET /chat): the changes asked for from the extension and Rayume's replies, oldest first
 export type ChatLog = { role: "user" | "assistant"; text: string }[];
 export const chatLog = (id: string) => api<ChatLog>(`/chat?resume_id=${encodeURIComponent(id)}`);
+// a change asked for in words (POST /changes): the AI writes it as a new version, with one line about it for the chat
+export async function askChange(id: string, message: string) {
+  const r = await api<Resume & { reply: string }>(`/resumes/${id}/changes`, { method: "POST", body: { message } });
+  resumes.reload();
+  return r;
+}
 export async function regenerate(id: string) {
   const r = await api<Resume>(`/resumes/${id}/regenerate`, { method: "POST", body: {} });
   resumes.reload();

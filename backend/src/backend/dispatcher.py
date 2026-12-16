@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session, undefer
 from .compile_client import compile_pdf
 from .config import settings
 from .db import engine
-from .latex import BODY_TEMPLATES
+from .latex import BODY_TEMPLATES, document
 from .dispatcher_channel import RENDERS_CHANNEL
 from .models import Log, LogLevel, RenderStatus, Resume, ResumeRender, Template
 from .schemas import ResumeContent
@@ -101,13 +101,13 @@ def _finish_failed(db, row, resume, message, detail, event, level=LogLevel.warni
     return "done"
 
 
-def _compile(template: Template, body: str):
+def _compile(template: Template, tex: str, body: str | None):
     # settings are read at call time, so a test or a restart sees the current values
     return compile_pdf(
         url=settings.render_worker_url,
         token=settings.compile_token,
         template=template.slug,
-        tex=template.tex_source,
+        tex=tex,
         body=body,
         timeout=settings.render_timeout_seconds,
     )
@@ -124,12 +124,12 @@ def process_one(db: Session) -> str:
     template = db.get(Template, row.template_id, options=[undefer(Template.tex_source)])
     base = {"kind": row.kind.value, "template": template.slug}
     try:
-        builder = BODY_TEMPLATES.get(template.slug)
-        if builder is None:
+        content = ResumeContent.model_validate(resume.content)
+        # hand-written LaTeX (content.tex) compiles on any template; otherwise the template needs a body builder
+        if not content.tex and template.slug not in BODY_TEMPLATES:
             return _finish_failed(db, row, resume, MSG_NO_TEMPLATE, [], "render.unsupported_template",
                                   **base)
-        body = builder(ResumeContent.model_validate(resume.content))
-        result = _compile(template, body)
+        result = _compile(template, *document(template.slug, template.tex_source, content))
     except httpx.TimeoutException:
         return _finish_failed(db, row, resume, MSG_TIMEOUT,
                               [f"worker did not answer within {settings.render_timeout_seconds:g} s"],

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ApiError, renderPdf, say, type Resume } from "@/lib/api";
-import { getResume, loadMaster, regenerate, saveMaster, saveVersion, syncedOf, useResumes, type Master } from "../store";
+import { askChange, chatLog, getResume, loadMaster, regenerate, saveMaster, saveVersion, syncedOf, useResumes, type ChatLog, type Master } from "../store";
 import { Editor } from "../editor";
 import { EditorSkeleton } from "../../skeletons";
 import { master as masterCard } from "../data";
@@ -34,10 +34,13 @@ export function Open({ tex }: { tex: Record<string, string> }) {
   const { id } = useParams<{ id: string }>();
   const list = useResumes();
   const lang = useLang();
-  const [loaded, setLoaded] = useState<{ resume?: Resume; master?: Master; error?: string }>();
+  const [loaded, setLoaded] = useState<{ resume?: Resume; master?: Master; error?: string; asked?: boolean }>();
+  // the resume's chat (GET /chat), kept here so it outlives the editor reopening on a version the chat asked for
+  const [log, setLog] = useState<ChatLog>();
   useEffect(() => {
     let gone = false;
     const done = (v: typeof loaded) => !gone && setLoaded(v);
+    if (id !== masterCard.id) chatLog(id).then((l) => !gone && setLog(l), () => !gone && setLog([]));
     (id === masterCard.id ? loadMaster().then((master) => done({ master })) : getResume(id).then((resume) => done({ resume }))).catch((e) =>
       done({ error: e instanceof ApiError && e.status === 404 ? notHere[lang] : say(e) }),
     );
@@ -51,10 +54,33 @@ export function Open({ tex }: { tex: Record<string, string> }) {
   const r = loaded.resume!;
   // the card from the list, so a rename shows; until the list loads, the resume's own
   const card = list?.find((x) => x.id === r.public_id) ?? { id: r.public_id, title: r.title, template: r.template, job: r.job_posting_id ?? undefined, updated: r.updated_at, version: r.version };
-  return <ResumeEditor key={r.version} r={r} card={card} tex={tex} onReplaced={(resume) => setLoaded({ resume })} />;
+  // a change from the chat: its message and reply join the log, and the editor opens on its version, chat open
+  const changed = (resume: Resume & { reply: string }, message: string) => {
+    setLog((l) => [...(l ?? []), { role: "user", text: message }, { role: "assistant", text: resume.reply }]);
+    setLoaded({ resume, asked: true });
+  };
+  return (
+    <ResumeEditor key={r.version} r={r} card={card} tex={tex} log={log} chatOpen={loaded.asked} onReplaced={(resume) => setLoaded({ resume })} onChanged={changed} />
+  );
 }
 
-function ResumeEditor({ r, card, tex, onReplaced }: { r: Resume; card: Parameters<typeof Editor>[0]["r"]; tex: Record<string, string>; onReplaced: (r: Resume) => void }) {
+function ResumeEditor({
+  r,
+  card,
+  tex,
+  log,
+  chatOpen,
+  onReplaced,
+  onChanged,
+}: {
+  r: Resume;
+  card: Parameters<typeof Editor>[0]["r"];
+  tex: Record<string, string>;
+  log?: ChatLog;
+  chatOpen?: boolean;
+  onReplaced: (r: Resume) => void;
+  onChanged: (r: Resume & { reply: string }, message: string) => void;
+}) {
   // the version the next save builds on, and what it saved, so a save that changes nothing isn't a version
   const last = useRef({ version: r.version, content: JSON.stringify(r.content) });
   const save = async (f: Folded) => {
@@ -72,6 +98,9 @@ function ResumeEditor({ r, card, tex, onReplaced }: { r: Resume; card: Parameter
       save={save}
       pdf={(version) => renderPdf(r.public_id, version)}
       regenerate={() => regenerate(r.public_id).then(onReplaced)}
+      ask={(message) => askChange(r.public_id, message).then((resume) => onChanged(resume, message))}
+      log={log}
+      chatOpen={chatOpen}
     />
   );
 }

@@ -54,7 +54,6 @@ Only when the code might be what's wrong: A) change the doc ... B) change the co
 | [`contradiction-cleanup-jobs.md`](contradiction-cleanup-jobs.md) | `contradiction` | Nothing for the MVP; needed before real users accumulate data |
 | [`contradiction-code-nits.md`](contradiction-code-nits.md) | `contradiction` | Nothing |
 | [`contradiction-crash-reads-as-offline.md`](contradiction-crash-reads-as-offline.md) | `contradiction` | Nothing; meanwhile every API crash tells people to check their connection |
-| [`missing-schema-resume-setup.md`](missing-schema-resume-setup.md) | `missing-schema` | Moving the editor's font, size and margins off localStorage |
 | [`missing-schema-year-only-dates.md`](missing-schema-year-only-dates.md) | `missing-schema` | Nothing; imported CVs with years only get invented months meanwhile |
 | [`missing-endpoint-tailoring-proposals.md`](missing-endpoint-tailoring-proposals.md) | `missing-endpoint` | Building `POST /resumes` with `job_posting_id` |
 | Decide how an empty `experience_ids` list behaves on [resume creation](../backend/endpoints/resumes.md) | `missing-doc` | Building `POST /resumes` |
@@ -68,7 +67,6 @@ Only when the code might be what's wrong: A) change the doc ... B) change the co
 | [`security-reset-email-lockout.md`](security-reset-email-lockout.md) | `security` | Nothing |
 | [`security-vm-root-access.md`](security-vm-root-access.md) | `security` | Nothing; but a leaked SSH key or a bad merge is root on the VM |
 | [`gap-accessibility-settings.md`](gap-accessibility-settings.md) | `gap` | Nothing; decisions are in the file |
-| [`gap-editor-ai-chat.md`](gap-editor-ai-chat.md) | `gap` | Nothing; the route exists, the editor's chat is still scripted (ResuTex, Rezi, Jobright) |
 | [`gap-cover-letters.md`](gap-cover-letters.md) | `gap` | A scope decision; most competitors write one per job |
 | [`gap-job-stages.md`](gap-job-stages.md) | `gap` | Nothing; needs `job_postings.outcome` (Huntr, Teal, Simplify) |
 | [`gap-interview-prep.md`](gap-interview-prep.md) | `gap` | A scope decision (Rezi, Kickresume, Enhancv) |

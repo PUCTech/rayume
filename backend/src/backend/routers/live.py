@@ -29,6 +29,7 @@ from ..config import settings
 from ..db import get_db
 from ..dependencies import CurrentUser
 from ..models import Log, LogLevel, Template
+from ..schemas import MAX_TEX
 
 # slugs seen to exist: templates are only ever added, so a hit skips a database round trip on every keystroke
 known_templates: set[str] = set()
@@ -36,8 +37,6 @@ known_templates: set[str] = set()
 router = APIRouter(prefix="/renders", tags=["Renders"])
 DbSession = Annotated[Session, Depends(get_db)]
 
-# the worker's own cap on each input
-MAX_TEX = 100_000
 
 
 class LivePreviewIn(BaseModel):

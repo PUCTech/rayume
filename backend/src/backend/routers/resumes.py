@@ -106,6 +106,12 @@ def save_version(db: Session, user: User, resume: Resume, audit: Log | None = No
     return snapshot
 
 
+def rewritten(current: Resume, content: dict) -> dict:
+    """Content the AI wrote, kept in the current version's font, size and margins. Hand-written LaTeX (tex) isn't
+    carried over: it was written for the old content."""
+    return content | {"setup": current.content.get("setup"), "tex": None}
+
+
 def next_version(current: Resume, **changes) -> Resume:
     """current + 1, with its title, posting, template and content unless changed."""
     fields = {"title": current.title, "job_posting_id": current.job_posting_id, "template_id": current.template_id,
@@ -225,6 +231,9 @@ def save_resume_version(public_id: str, body: ResumeVersionCreate, user: Current
         changes["content"] = body.content.model_dump(mode="json")
     if body.template is not None:
         changes["template_id"] = find_template(db, body.template).id
+        # hand-written LaTeX is for the old template's class and macros: a switch goes back to the template's own
+        if body.content is None and current.content.get("tex") and changes["template_id"] != current.template_id:
+            changes["content"] = current.content | {"tex": None}
     return save_version(db, user, next_version(current, **changes))
 
 
@@ -255,7 +264,7 @@ def regenerate_resume(public_id: str, user: CurrentUser, db: DbSession, body: Re
     experiences = pick_experiences(db, user, body.experience_ids if body else None)
     check_ai_quota(user, db)
     content, audit, _ = tailor(db, user, experiences, current.job_posting)
-    return save_version(db, user, next_version(current, content=content), audit)
+    return save_version(db, user, next_version(current, content=rewritten(current, content)), audit)
 
 
 @router.post("/{public_id}/changes", summary="Change resume", status_code=201, response_model=ResumeChangeOut,
@@ -269,7 +278,7 @@ def change_resume(public_id: str, body: ResumeChange, user: CurrentUser, db: DbS
     experiences = pick_experiences(db, user, None)
     check_ai_quota(user, db)
     content, audit, reply = tailor(db, user, experiences, current.job_posting, (current.content, body.message))
-    version = next_version(current, content=content)
+    version = next_version(current, content=rewritten(current, content))
     db.add(version)
     db.flush()
     # the resume's chat (GET /chat): the request and the reply, on the version they made; committed with it

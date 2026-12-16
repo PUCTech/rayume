@@ -19,7 +19,10 @@ export type ExperienceData = {
 export type Experience = { public_id: string; type: ExperienceType; raw_text: string; data: ExperienceData; position: number; created_at: string; updated_at: string };
 export type ResumeEntry = ExperienceData & { type: ExperienceType };
 export type ResumeProfile = { name: string; profession: string | null; summary: string | null; email: string; phone: string | null; address: string | null; links: Link[] };
-export type ResumeContent = { profile: ResumeProfile; entries: ResumeEntry[] };
+// a resume's font, type size and margins (frontend/resumes/setup.json's keys); null is the template's own
+export type ResumeSetup = { font: string | null; size: string | null; margin: string | null };
+// tex: the whole document written by hand (an assistant over MCP), typeset instead of the template with the body
+export type ResumeContent = { profile: ResumeProfile; entries: ResumeEntry[]; setup?: ResumeSetup | null; tex?: string | null };
 export type ResumeItem = { public_id: string; version: number; title: string; template: string; job_posting_id: string | null; created_at: string; updated_at: string };
 export type Resume = ResumeItem & { content: ResumeContent };
 export type JobPosting = {

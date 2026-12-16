@@ -119,6 +119,7 @@ def test_lists_the_tools(client, db):
         "mark_applied", "list_resumes", "get_resume", "create_resume", "change_resume", "get_resume_pdf", "list_templates",
         "update_experience", "refine_experience", "reorder_experiences", "import_cv", "regenerate_resume", "rename_resume",
         "duplicate_resume", "list_resume_versions", "get_resume_version", "restore_resume_version", "get_template",
+        "set_template", "set_resume_style", "edit_resume", "get_resume_latex", "edit_resume_latex",
     }
     assert tools["list_resumes"]["annotations"]["readOnlyHint"] is True
     assert tools["save_job"]["annotations"]["destructiveHint"] is False
@@ -191,8 +192,11 @@ def test_pdf_waits_for_the_render_and_returns_its_link(client, db, world, monkey
     monkeypatch.setattr(renders, "get_render", lambda *a, **k: (s := next(states), _render(s, url="https://api.example/files/t" if s == "ok" else None))[1])
     monkeypatch.setattr(mcp_server.time, "sleep", lambda s: None)
     token = new_token(client, world.alice)["token"]
-    out = data(call(client, token, "get_resume_pdf", resume_id=world.resume.public_id))
-    assert out == {"url": "https://api.example/files/t", "version": 1, "template": "classic"}
+    result = call(client, token, "get_resume_pdf", resume_id=world.resume.public_id)
+    out = data(result)
+    assert out["url"] == "https://api.example/files/t" and out["version"] == 1 and out["template"] == "classic"
+    assert out["resume_id"] == world.resume.public_id and out["editor_url"].endswith(f"/resumes/{world.resume.public_id}")
+    assert "rayume/pdf" in result["_meta"]  # the view's copy of the PDF (none here: the render is faked)
 
 
 @pytest.mark.parametrize("final,message", [("failed", "The renderer is unavailable."), ("queued", "render_still_running")])
@@ -284,3 +288,61 @@ def test_resume_versions_rename_and_duplicate(client, db, world):
     copy = data(call(client, token, "duplicate_resume", resume_id=rid))
     assert copy["public_id"] != rid and copy["title"] == "Copy of Zz renamed"
     assert db.query(Resume).filter(Resume.public_id == copy["public_id"]).count() == 1
+
+
+# ---- the look: template, style, text and LaTeX, written by the client's own model --------------------------------
+
+def test_show_resume_has_a_view(client, db):
+    token = new_token(client, make_user(db))["token"]
+    tools = {t["name"]: t for t in rpc(client, token, "tools/list").json()["result"]["tools"]}
+    uri = tools["get_resume_pdf"]["_meta"]["ui"]["resourceUri"]
+    [resource] = [r for r in rpc(client, token, "resources/list").json()["result"]["resources"] if r["uri"] == uri]
+    assert resource["mimeType"] == "text/html;profile=mcp-app"
+    [content] = rpc(client, token, "resources/read", {"uri": uri}).json()["result"]["contents"]
+    assert "ui/initialize" in content["text"] and content["_meta"]["ui"]["csp"]["resourceDomains"] == [mcp_server.PDF_JS_ORIGIN]
+
+
+def test_set_template_and_style_make_new_versions(client, db, world):
+    token = new_token(client, world.alice)["token"]
+    out = data(call(client, token, "set_template", template=world.other.slug, resume_id=world.resume.public_id))
+    assert out["version"] == 2 and out["template"] == world.other.slug
+    out = data(call(client, token, "set_resume_style", resume_id=world.resume.public_id, font="palatino", size="10"))
+    assert out["version"] == 3 and out["content"]["setup"] == {"font": "palatino", "size": "10", "margin": None}
+    bad = call(client, token, "set_resume_style", resume_id=world.resume.public_id, font="comic-sans")
+    assert bad["isError"] is True
+
+
+def test_edit_resume_saves_the_clients_text_and_keeps_the_style(client, db, world):
+    world.resume.content = world.resume.content | {"setup": {"font": "times", "size": None, "margin": None}}
+    db.flush()
+    token = new_token(client, world.alice)["token"]
+    profile = {"name": "Zz Edited", "email": "zz@example.com", "links": []}
+    out = data(call(client, token, "edit_resume", resume_id=world.resume.public_id, base_version=1, profile=profile, entries=[]))
+    assert out["version"] == 2 and out["content"]["profile"]["name"] == "Zz Edited"
+    assert out["content"]["setup"]["font"] == "times"
+    stale = call(client, token, "edit_resume", resume_id=world.resume.public_id, base_version=1, profile=profile, entries=[])
+    assert stale["isError"] is True and "version_conflict" in stale["content"][0]["text"]
+
+
+def test_latex_round_trip(client, db, world, monkeypatch):
+    from backend import latex
+    from backend.compile_client import CompileResult
+    monkeypatch.setitem(latex.BODY_TEMPLATES, world.tpl.slug, latex.build_body)
+    world.tpl.tex_source = "\\documentclass{article}\n\\begin{document}\n\\input{body}\n\\end{document}"
+    db.flush()
+    token = new_token(client, world.alice)["token"]
+    got = data(call(client, token, "get_resume_latex", resume_id=world.resume.public_id))
+    assert got["hand_written"] is False and "\\resheader{Zz Person}" in got["tex"]
+
+    monkeypatch.setattr(mcp_server.settings, "render_worker_url", "http://worker")
+    monkeypatch.setattr(mcp_server.settings, "compile_token", "t")
+    monkeypatch.setattr(mcp_server, "compile_pdf", lambda **k: CompileResult(422, error_lines=["error: main.tex:3: Undefined control sequence"]))
+    bad = call(client, token, "edit_resume_latex", resume_id=world.resume.public_id, base_version=1, tex="\\oops")
+    assert bad["isError"] is True and "Undefined control sequence" in bad["content"][0]["text"]
+
+    monkeypatch.setattr(mcp_server, "compile_pdf", lambda **k: CompileResult(200, pdf=b"%PDF"))
+    tex = got["tex"].replace("\\begin{document}", "\\usepackage{xcolor}\n\\begin{document}")
+    out = data(call(client, token, "edit_resume_latex", resume_id=world.resume.public_id, base_version=1, tex=tex))
+    assert out["version"] == 2 and out["content"]["tex"] == tex
+    again = data(call(client, token, "get_resume_latex", resume_id=world.resume.public_id))
+    assert again["hand_written"] is True and again["tex"] == tex

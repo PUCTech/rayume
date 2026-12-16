@@ -15,8 +15,8 @@ import pytest
 
 @pytest.fixture(autouse=True)
 def fresh_gemini_client():
-    """ai.gemini keeps one client per timeout; each test mocks genai.Client, so it starts without one."""
+    """ai._client keeps one client per timeout; each test mocks genai.Client, so it starts without one."""
     from backend import ai
-    ai.gemini.cache_clear()
+    ai._client.cache_clear()
     yield
-    ai.gemini.cache_clear()
+    ai._client.cache_clear()
