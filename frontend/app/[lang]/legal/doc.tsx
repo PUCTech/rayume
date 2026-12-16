@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { GeistSerifRegular } from "geist/font/serif/regular";
 import { legal } from "./info";
-import { copy, intl, localize } from "@/lib/i18n";
+import { copy, intl, } from "@/lib/i18n";
 import { getLang } from "../server-lang";
 
 // info.ts keeps its dates in English ("December 14, 2026"); a Brazilian page shows "14 de dezembro de 2026"
@@ -38,7 +38,7 @@ export async function LegalDoc({
       <nav aria-label={t.onPage} className="hidden lg:block">
         {/* scrolls on its own when twelve sections outgrow a short laptop screen */}
         <div className="sticky top-28 max-h-[calc(100dvh-8rem)] overflow-y-auto">
-          <Link href={localize(lang, "/legal")} className="text-sm text-ink/50 transition hover:text-ink">
+          <Link href={"/legal"} className="text-sm text-ink/50 transition hover:text-ink">
             {t.legal}
           </Link>
           <ol className="mt-4 space-y-2 border-l border-ink/10 text-sm">

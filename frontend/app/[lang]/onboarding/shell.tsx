@@ -7,7 +7,7 @@ import { X } from "@/components/icons";
 import { ApiError, authed, currentUser, type User } from "@/lib/auth";
 import { Mark } from "../logo";
 import { steps } from "./store";
-import { copy, localize, pageLang } from "@/lib/i18n";
+import { copy, pageLang } from "@/lib/i18n";
 import { useLang } from "../lang";
 
 const text = copy({
@@ -110,8 +110,8 @@ export function Shell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     currentUser()
-      .then((u) => (u ? setUser(u) : router.replace(`${localize(lang, "/login")}?${new URLSearchParams({ redirect_to: path })}`)))
-      .catch((e) => e instanceof ApiError && e.status === 401 && router.replace(localize(lang, "/login")));
+      .then((u) => (u ? setUser(u) : router.replace(`${"/login"}?${new URLSearchParams({ redirect_to: path })}`)))
+      .catch((e) => e instanceof ApiError && e.status === 401 && router.replace("/login"));
   }, [path, router, lang]);
 
   return (

@@ -336,7 +336,7 @@ export const article: Article = {
           />
           <p>
             Assinou? Atualize seu currículo mestre com o novo cargo no primeiro dia, enquanto você ainda lembra no que o time estava trabalhando. Você do futuro, escrevendo os
-            tópicos do ano que vem, vai agradecer. O <Link href="/pt-br/resources/resume-guide">guia de currículo</Link> mostra como escrever.
+            tópicos do ano que vem, vai agradecer. O <Link href="/resources/resume-guide">guia de currículo</Link> mostra como escrever.
           </p>
         </>
       ),

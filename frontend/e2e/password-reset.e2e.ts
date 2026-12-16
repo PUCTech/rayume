@@ -14,7 +14,7 @@ test("the emailed code sets a new password once", async ({ page }) => {
   const before = await logSize();
   await page.getByRole("textbox", { name: "Email" }).fill(user.email);
   await page.getByRole("button", { name: "Send the code" }).click();
-  const code = await resetCode(before);
+  const code = await resetCode(before, user.email);
 
   // a wrong code is refused, the right one moves on
   const box = page.getByRole("textbox", { name: "6-digit code" });

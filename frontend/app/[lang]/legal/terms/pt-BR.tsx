@@ -32,7 +32,7 @@ export const sections: Section[] = [
       <p>
         Estes Termos de Uso (&ldquo;Termos&rdquo;) são um acordo entre você e {legal.controllerPt} (&ldquo;Rayume&rdquo;, &ldquo;nós&rdquo;) sobre o uso do site, do app, da API e
         da extensão de navegador do Rayume (o &ldquo;Serviço&rdquo;). Ao criar uma conta ou usar o Serviço, você aceita estes Termos e a nossa{" "}
-        <Link href="/pt-br/legal/privacy">Política de Privacidade</Link>. Se não concordar, não use o Serviço.
+        <Link href="/legal/privacy">Política de Privacidade</Link>. Se não concordar, não use o Serviço.
       </p>
     ),
   },
@@ -153,7 +153,7 @@ export const sections: Section[] = [
       <>
         <p>
           Você pode excluir sua conta a qualquer momento no app, e pedir para eliminarmos seus dados de vez, como descrito na{" "}
-          <Link href="/pt-br/legal/privacy#retention">Política de Privacidade</Link>.
+          <Link href="/legal/privacy#retention">Política de Privacidade</Link>.
         </p>
         <p>
           Podemos suspender ou encerrar sua conta se você descumprir estes Termos de forma grave ou repetida, se a lei exigir, ou para proteger outros usuários ou o Serviço. A

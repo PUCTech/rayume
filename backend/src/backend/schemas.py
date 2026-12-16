@@ -286,6 +286,14 @@ class VerifyEmailRequest(BaseModel):
     token: str = Field(min_length=1, max_length=1024)
 
 
+class ChangePasswordRequest(BaseModel):
+    """POST /auth/password/change: the current password and the new one."""
+    model_config = ConfigDict(extra="forbid")
+
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)
+
+
 class VerifyResetCodeRequest(BaseModel):
     email: EmailStr = Field(examples=["ana@example.com"])
     code: str = Field(pattern=r"^\d{6}$", examples=["482913"])

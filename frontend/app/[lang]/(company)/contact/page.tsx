@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Bug, Mail, ShieldCheck } from "lucide-react";
 import { GeistSerifRegular } from "geist/font/serif/regular";
 import { shareIn } from "../../share";
-import { copy, localize } from "@/lib/i18n";
+import { copy, } from "@/lib/i18n";
 import { getLang } from "../../server-lang";
 import { legal } from "../../legal/info";
 import { Stamp } from "../stamp";
@@ -86,7 +86,7 @@ export default async function Contact() {
 
       <p className="mt-16 text-[15px] text-ink/65 lg:mt-20">
         {t.curious[0]}
-        <Link href={localize(lang, "/about")} className="font-medium text-accent-text underline underline-offset-2">
+        <Link href={"/about"} className="font-medium text-accent-text underline underline-offset-2">
           {t.curious[1]}
         </Link>
         {t.curious[2]}

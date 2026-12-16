@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { copy, localize } from "@/lib/i18n";
+import { copy, } from "@/lib/i18n";
 import { getLang } from "./server-lang";
 import { Mark } from "./logo";
 import { Status } from "./status";
@@ -37,7 +37,7 @@ export async function Footer({ serif }: { serif: string }) {
     <footer className="mx-auto max-w-6xl px-4 pb-10 pt-20 text-sm sm:px-6">
       <div className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-4 lg:grid-cols-[1.6fr_repeat(4,1fr)]">
         <div className="col-span-2 sm:col-span-4 lg:col-span-1">
-          <Link href={localize(lang, "/")} className="inline-flex items-center gap-2" aria-label={t.home}>
+          <Link href={"/"} className="inline-flex items-center gap-2" aria-label={t.home}>
             <Mark className="h-6 w-auto" />
             <span className={`${serif} text-[22px] leading-none`}>Rayume</span>
           </Link>
@@ -51,7 +51,7 @@ export async function Footer({ serif }: { serif: string }) {
               {items.map(([label, href]) => (
                 <li key={label}>
                   {href ? (
-                    <Link href={localize(lang, href)} className="transition hover:text-ink">
+                    <Link href={href} className="transition hover:text-ink">
                       {label}
                     </Link>
                   ) : (

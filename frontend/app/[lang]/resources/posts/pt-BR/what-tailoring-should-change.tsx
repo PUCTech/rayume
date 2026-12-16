@@ -108,8 +108,8 @@ export const post: Article = {
           </p>
           <p>
             Adaptar é editar. Se uma mudança faria seu currículo dizer algo que você não conseguiria explicar numa entrevista, isso já não é adaptação. Para o resto das regras
-            do parser, veja o <Link href="/pt-br/resources/ats-checklist">checklist de ATS</Link>; para a entrevista em si, o{" "}
-            <Link href="/pt-br/resources/interview-prep">guia de entrevistas</Link>.
+            do parser, veja o <Link href="/resources/ats-checklist">checklist de ATS</Link>; para a entrevista em si, o{" "}
+            <Link href="/resources/interview-prep">guia de entrevistas</Link>.
           </p>
         </>
       ),

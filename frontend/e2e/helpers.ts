@@ -48,8 +48,9 @@ export async function onboard(page: Page) {
   return user;
 }
 
-// the API logs the reset code when RESEND_API_KEY is unset on localhost (playwright.config.ts)
-export async function resetCode(after: number): Promise<string> {
+// the API logs the reset code, with whom it's for, when RESEND_API_KEY is unset on localhost (playwright.config.ts);
+// by email, since tests running side by side all write to the one log
+export async function resetCode(after: number, email: string): Promise<string> {
   for (let i = 0; i < 50; i++) {
     // the CLI's logger colours what it prints: strip those codes before reading it
     const log = (await readFile(".e2e/api.log", "utf8"))
@@ -57,7 +58,7 @@ export async function resetCode(after: number): Promise<string> {
       .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, "")
       .replace(/\x1b\[[0-9;]*m/g, "");
     // sign-ups log their verify-email link the same way; only a bare 6-digit code is the reset one
-    const codes = [...log.matchAll(/goes here: (\d{6})\b/g)];
+    const codes = [...log.matchAll(new RegExp(`${email.replace(/[.+]/g, "\\$&")}'s goes here: (\\d{6})\\b`, "g"))];
     if (codes.length) return codes.at(-1)![1];
     await new Promise((r) => setTimeout(r, 200));
   }

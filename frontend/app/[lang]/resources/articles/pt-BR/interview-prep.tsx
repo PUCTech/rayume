@@ -123,7 +123,7 @@ export const article: Article = {
           </p>
           <h3>Um exemplo completo</h3>
           <p>
-            Pegue uma linha do <Link href="/pt-br/resources/resume-guide">guia de currículo</Link>: “Desenvolvi a tela de horários de um app de campus em React Native usado por
+            Pegue uma linha do <Link href="/resources/resume-guide">guia de currículo</Link>: “Desenvolvi a tela de horários de um app de campus em React Native usado por
             1.200 alunos da PUC-SP, reduzindo o carregamento de 3,1 s para 0,8 s com cache offline das grades.” A pergunta: <em>me conte de uma vez em que algo deu errado perto do prazo.</em>
           </p>
           <ul>
@@ -192,7 +192,7 @@ export const article: Article = {
           </ul>
           <p>
             Pule o que a página de carreiras já responde. Eles percebem. Deixe as perguntas de salário para depois da proposta; o{" "}
-            <Link href="/pt-br/resources/first-offer">guia da primeira proposta</Link> mostra como lidar com elas.
+            <Link href="/resources/first-offer">guia da primeira proposta</Link> mostra como lidar com elas.
           </p>
         </>
       ),

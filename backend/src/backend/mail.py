@@ -55,7 +55,7 @@ def send(to: str, subject: str, html: str, text: str, secret: str, idempotency_k
     if not settings.resend_api_key:
         # only on a local run: anywhere else it's a live secret in the host's logs
         if settings.frontend_url.startswith(("http://localhost", "http://127.0.0.1")):
-            log.warning("RESEND_API_KEY is unset, so it goes here: %s", secret)
+            log.warning("RESEND_API_KEY is unset, so %s's goes here: %s", to, secret)
         else:
             log.error("RESEND_API_KEY is unset: %r email not sent", subject)
         return
@@ -91,5 +91,7 @@ def send_email_verification(to: str, link: str, idempotency_key: str, language: 
 
 
 def frontend_page(path: str, language: str | None) -> str:
-    """The site's address of a public page in a language: /reset-password, or /pt-br/reset-password."""
-    return f"{settings.frontend_url}{'/pt-br' if _lang(language) == 'pt-BR' else ''}{path}"
+    """The site's address of a page in a language: /reset-password, or /reset-password?lang=pt-br (before any #)."""
+    page, sep, fragment = path.partition("#")
+    query = "?lang=pt-br" if _lang(language) == "pt-BR" else ""
+    return f"{settings.frontend_url}{page}{query}{sep}{fragment}"

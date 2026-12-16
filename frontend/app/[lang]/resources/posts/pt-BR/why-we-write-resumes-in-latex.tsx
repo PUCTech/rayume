@@ -131,7 +131,7 @@ export const post: Article = {
           </p>
           <Note>
             <p>
-              O resto das regras do parser está no <Link href="/pt-br/resources/ats-checklist">checklist de ATS</Link>.
+              O resto das regras do parser está no <Link href="/resources/ats-checklist">checklist de ATS</Link>.
             </p>
           </Note>
         </>

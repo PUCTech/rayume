@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { GeistSerifRegular } from "geist/font/serif/regular";
 import { shareIn } from "../../share";
-import { localize } from "@/lib/i18n";
 import { getLang } from "../../server-lang";
 import { words } from "../words";
 import { guides } from "../articles";
@@ -51,7 +50,7 @@ export default async function Blog() {
         <ol className="mt-5 flex flex-wrap gap-2">
           {guides[lang].map((g, i) => (
             <li key={g.slug}>
-              <Link href={localize(lang, `/resources/${g.slug}`)} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-paper px-5 text-[15px] font-medium text-ink transition hover:bg-white">
+              <Link href={`/resources/${g.slug}`} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-paper px-5 text-[15px] font-medium text-ink transition hover:bg-white">
                 <span aria-hidden className={`${serif} text-accent-text`}>
                   {i + 1}
                 </span>

@@ -226,7 +226,7 @@ export const article: Article = {
         <>
           <p>
             Pense nela como uma tabela de consulta, não como uma vitrine. Os recrutadores buscam por habilidade no sistema de recrutamento (o{" "}
-            <Link href="/pt-br/resources/ats-checklist">checklist de ATS</Link> tem os números), então os nomes devem ser os da vaga, escritos do jeito que a vaga escreve.
+            <Link href="/resources/ats-checklist">checklist de ATS</Link> tem os números), então os nomes devem ser os da vaga, escritos do jeito que a vaga escreve.
           </p>
           <ul>
             <li>Agrupe por tipo, uma linha cada: Linguagens, Frameworks, Bancos de dados, Ferramentas.</li>
@@ -237,7 +237,7 @@ export const article: Article = {
           </ul>
           <p>
             Idiomas entram aqui também, e para quem é do Brasil isso não é enfeite. Se você vai se candidatar a vagas remotas nos EUA, “Inglês: fluente, uso diário no estágio”
-            vale uma linha. Mais sobre isso no <Link href="/pt-br/resources/interview-prep">guia de entrevistas</Link>.
+            vale uma linha. Mais sobre isso no <Link href="/resources/interview-prep">guia de entrevistas</Link>.
           </p>
         </>
       ),
@@ -254,7 +254,7 @@ export const article: Article = {
           <p>
             Mostre o endereço como texto: <code>github.com/lucasm</code>, e não a palavra “GitHub” com um link por trás. O hiperlink se perde quando um parser extrai o texto ou
             quando o recrutador imprime a página; o endereço sobrevive aos dois. Depois, confira para onde os links levam. Quem clica e encontra um GitHub cheio de forks vazios
-            aprendeu alguma coisa, e não foi boa. O <Link href="/pt-br/resources/github-profile">guia do GitHub</Link> fala do que a pessoa deveria encontrar.
+            aprendeu alguma coisa, e não foi boa. O <Link href="/resources/github-profile">guia do GitHub</Link> fala do que a pessoa deveria encontrar.
           </p>
         </>
       ),
@@ -367,7 +367,7 @@ export const article: Article = {
             O que o estudo disse sobre layout é mais útil que o número. Layouts simples, títulos claros, cargos em negrito e conquistas em tópicos prendiam a atenção; páginas
             poluídas, várias colunas e frases longas se saíram pior.
             <Cite n={14} /> Então entenda os 7,4 segundos como “a primeira olhada é curta”, não como um cronômetro. Tudo acima é sobre fazer essa primeira olhada valer. Depois,
-            passe a página pelo <Link href="/pt-br/resources/ats-checklist">checklist de ATS</Link>.
+            passe a página pelo <Link href="/resources/ats-checklist">checklist de ATS</Link>.
           </p>
         </>
       ),

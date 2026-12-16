@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { GeistSerifRegular } from "geist/font/serif/regular";
 import { shareIn } from "../share";
-import { localize } from "@/lib/i18n";
 import { getLang } from "../server-lang";
 import { guides } from "./articles";
 import { posts } from "./posts";
@@ -86,7 +85,7 @@ export default async function ResourcesIndex() {
               </section>
             ))}
           </div>
-          <Link href={localize(lang, `/resources/${first.slug}`)} className={`${primary} mt-2`}>
+          <Link href={`/resources/${first.slug}`} className={`${primary} mt-2`}>
             {w.readGuide}
           </Link>
         </article>
@@ -110,7 +109,7 @@ export default async function ResourcesIndex() {
                   {/* hover or focus: a mist panel settles behind the row, the number steps forward, the title
                           underlines. The previewed guide keeps its panel */}
                   <Link
-                    href={localize(lang, `/resources/${g.slug}`)}
+                    href={`/resources/${g.slug}`}
                     className={`group relative isolate grid min-h-11 grid-cols-[1.75rem_minmax(0,1fr)] gap-x-2 py-3 before:absolute before:-inset-x-3 before:inset-y-1 before:-z-10 before:rounded-2xl before:bg-mist before:transition-opacity before:duration-300 hover:before:opacity-100 focus-visible:before:opacity-100 motion-reduce:before:transition-none ${i === 0 ? "" : "before:opacity-0"}`}
                   >
                     <span

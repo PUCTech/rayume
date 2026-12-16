@@ -175,28 +175,6 @@ export function FormSkeleton({ fields = 5 }: { fields?: number }) {
   );
 }
 
-// /settings/account: two columns of cards, as the page lays them out on a wide screen
-export function PanelsSkeleton() {
-  const card = (rows: number) => (
-    <div>
-      <Line className="h-3 w-24" />
-      <Skeleton className="mt-3 rounded-2xl" style={{ height: rows * 60 }} />
-    </div>
-  );
-  return (
-    <Busy className="grid grid-cols-1 gap-12 lg:grid-cols-2 lg:gap-x-8">
-      <div className="grid content-start gap-12">
-        {card(1)}
-        {card(4)}
-      </div>
-      <div className="grid content-start gap-12">
-        {card(2)}
-        {card(2)}
-      </div>
-    </Busy>
-  );
-}
-
 // /settings/profile: the photo card beside a form of paired fields
 export function ProfileSkeleton() {
   return (
@@ -219,7 +197,10 @@ export function ProfileSkeleton() {
 export function SettingsSkeleton() {
   return (
     <>
-      <HeaderSkeleton search={false} />
+      {/* the settings bar: its title in the middle (settings/frame.tsx) */}
+      <div className="grid h-14 place-items-center">
+        <Skeleton className="h-6 w-44 rounded-full" />
+      </div>
       <div className="mx-auto max-w-2xl px-4 pb-24 pt-8 sm:px-6">
         <FormSkeleton />
       </div>

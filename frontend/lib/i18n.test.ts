@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fromAcceptLanguage, isPublic, localize, unprefix } from "./i18n";
+import { fromAcceptLanguage, isPublic, toLang } from "./i18n";
 
 describe("isPublic", () => {
   it("knows the indexed pages from the app", () => {
@@ -10,17 +10,14 @@ describe("isPublic", () => {
   });
 });
 
-describe("localize and unprefix", () => {
-  it("prefixes public pages in pt-BR only", () => {
-    expect(localize("pt-BR", "/")).toBe("/pt-br");
-    expect(localize("pt-BR", "/#how")).toBe("/pt-br#how");
-    expect(localize("pt-BR", "/templates")).toBe("/pt-br/templates");
-    expect(localize("pt-BR", "/resumes")).toBe("/resumes");
-    expect(localize("en", "/templates")).toBe("/templates");
-  });
-  it("round-trips", () => {
-    for (const p of ["/", "/templates", "/legal/terms"]) expect(unprefix(localize("pt-BR", p))).toBe(p);
-    expect(unprefix("/pt-brx")).toBe("/pt-brx");
+describe("toLang", () => {
+  it("reads ?lang= in any case, and nothing else", () => {
+    expect(toLang("pt-br")).toBe("pt-BR");
+    expect(toLang("PT-BR")).toBe("pt-BR");
+    expect(toLang("pt")).toBe("pt-BR");
+    expect(toLang("en")).toBe("en");
+    expect(toLang("fr")).toBeNull();
+    expect(toLang(null)).toBeNull();
   });
 });
 

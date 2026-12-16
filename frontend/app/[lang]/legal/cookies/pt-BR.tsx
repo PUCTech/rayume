@@ -102,7 +102,7 @@ export const sections: Section[] = [
     body: (
       <p>
         Dúvidas? Escreva para <a href={`mailto:${legal.email}`}>{legal.email}</a>. Para saber como tratamos dados pessoais em geral, veja a{" "}
-        <Link href="/pt-br/legal/privacy">Política de Privacidade</Link>.
+        <Link href="/legal/privacy">Política de Privacidade</Link>.
       </p>
     ),
   },

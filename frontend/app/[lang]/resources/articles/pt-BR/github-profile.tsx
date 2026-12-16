@@ -185,7 +185,7 @@ export const article: Article = {
         <>
           <p>
             O repositório e o currículo devem contar a mesma história em dois níveis de zoom. A linha do currículo faz uma afirmação; o repositório deixa qualquer um conferir.
-            Escreva a linha com a <Link href="/pt-br/resources/resume-guide#xyz">fórmula XYZ</Link> e garanta que o número dela possa ser encontrado ou reproduzido a partir do
+            Escreva a linha com a <Link href="/resources/resume-guide#xyz">fórmula XYZ</Link> e garanta que o número dela possa ser encontrado ou reproduzido a partir do
             README.
           </p>
           <Example

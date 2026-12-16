@@ -247,7 +247,7 @@ export const article: Article = {
           <Note>
             <p>
               Os modelos Classic, Modern e Jake’s Resume do Rayume têm uma coluna, nenhum ícone e passam no teste de copiar e colar. Nossa galeria também tem AltaCV, Awesome CV e
-              moderncv, que são lindos e vazam caracteres de ícones para o texto. Escrevemos sobre <Link href="/pt-br/resources/blog/why-we-write-resumes-in-latex">o que encontramos</Link>.
+              moderncv, que são lindos e vazam caracteres de ícones para o texto. Escrevemos sobre <Link href="/resources/blog/why-we-write-resumes-in-latex">o que encontramos</Link>.
             </p>
           </Note>
         </>
@@ -284,7 +284,7 @@ export const article: Article = {
                 label: "Adapte esta cópia a esta vaga",
                 detail: (
                   <>
-                    Reordene, troque projetos, use os mesmos termos. <Link href="/pt-br/resources/blog/what-tailoring-should-change">Onde fica o limite</Link>.
+                    Reordene, troque projetos, use os mesmos termos. <Link href="/resources/blog/what-tailoring-should-change">Onde fica o limite</Link>.
                   </>
                 ),
               },
@@ -292,7 +292,7 @@ export const article: Article = {
             ]}
           />
           <p>
-            Candidatar-se é mais do que fazer upload. Indicações, cartas de apresentação e follow-ups estão no <Link href="/pt-br/resources/applications">guia de candidaturas</Link>.
+            Candidatar-se é mais do que fazer upload. Indicações, cartas de apresentação e follow-ups estão no <Link href="/resources/applications">guia de candidaturas</Link>.
           </p>
         </>
       ),

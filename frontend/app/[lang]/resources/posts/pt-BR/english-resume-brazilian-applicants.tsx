@@ -111,7 +111,7 @@ export const post: Article = {
             </li>
             <li>
               <strong>Estagiário:</strong> “Intern”, com a área: “Software Engineering Intern”, “Data Intern”. Não promova o cargo. O{" "}
-              <Link href="/pt-br/resources/blog/what-tailoring-should-change">post sobre adaptação</Link> explica por quê.
+              <Link href="/resources/blog/what-tailoring-should-change">post sobre adaptação</Link> explica por quê.
             </li>
             <li>
               <strong>Nomes de universidade:</strong> mantenha em português. “Pontifícia Universidade Católica de São Paulo (PUC-SP)”, não uma tradução que ninguém consegue buscar.

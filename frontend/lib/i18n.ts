@@ -1,6 +1,6 @@
 // The site's two languages, shared by proxy.ts, the server and the browser. "pt-BR" is also what the API stores
-// in user.language. The public pages carry the language in the URL (/pt-br/templates); the signed-in app doesn't,
-// it reads the locale cookie, which follows the account (docs/PROJECT.md, Languages).
+// in user.language. One address per page: the proxy picks the language (?lang=, the locale cookie, which follows the
+// account, then the browser; docs/PROJECT.md, Languages).
 export const langs = ["en", "pt-BR"] as const;
 export type Lang = (typeof langs)[number];
 export const isLang = (s: unknown): s is Lang => langs.includes(s as Lang);
@@ -14,16 +14,16 @@ export const LOCALE_COOKIE = "locale";
 // set by the proxy when an English page's visitor seems to read Portuguese (Brazil, or the browser asks for pt)
 export const HINT_COOKIE = "locale_hint";
 
-// the pages that are indexed and shared, so each language has its own address; everything else is the app
+// the pages that are indexed and shared, so the proxy lists each language's address for search engines
 export const isPublic = (path: string) =>
   /^\/(?:templates|resources|legal|about|contact|login|signup|forgot-password|reset-password|verify-email)?(?:[/?#]|$)/.test(path);
 
-// a link on the site, in a language: /templates → /pt-br/templates; the app's paths stay as they are
-export const localize = (lang: Lang, path: string) =>
-  lang === "en" || !isPublic(path) ? path : path === "/" ? "/pt-br" : path.startsWith("/#") || path.startsWith("/?") ? "/pt-br" + path.slice(1) : "/pt-br" + path;
-
-// the English address of a path that may carry /pt-br
-export const unprefix = (path: string) => (path === "/pt-br" ? "/" : path.startsWith("/pt-br/") ? path.slice(6) : path);
+// ?lang= in an address: /templates?lang=pt-br is the Portuguese page, whatever the cookie or the browser says
+export const langParam = { en: "en", "pt-BR": "pt-br" } as const satisfies Record<Lang, string>;
+export const toLang = (s: string | null): Lang | null => {
+  const l = s?.toLowerCase();
+  return l === "en" ? "en" : l === "pt-br" || l === "pt" ? "pt-BR" : null;
+};
 
 // The language the browser asks for first, of the two we have, from an Accept-Language header
 export function fromAcceptLanguage(header: string | null): Lang | null {

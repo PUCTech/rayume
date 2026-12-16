@@ -121,7 +121,7 @@ export const post: Article = {
           <Note>
             <p>
               O verbo precisa combinar com o resto do tópico. “Reduzi o tempo de carregamento” pede um número de antes e depois na sequência. O{" "}
-              <Link href="/pt-br/resources/resume-guide#numbers">guia de currículo</Link> mostra como achar números quando você acha que não tem nenhum.
+              <Link href="/resources/resume-guide#numbers">guia de currículo</Link> mostra como achar números quando você acha que não tem nenhum.
             </p>
           </Note>
         </>

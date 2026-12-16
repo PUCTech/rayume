@@ -4,7 +4,7 @@ import { Mark } from "../logo";
 import { Slogan } from "./slogan";
 import { photos, photoSizes } from "./photos";
 import { PhotoFade } from "./photo-fade";
-import { copy, localize, type Lang } from "@/lib/i18n";
+import { copy, type Lang } from "@/lib/i18n";
 import { getLang } from "../server-lang";
 
 const text = copy({
@@ -48,7 +48,7 @@ export async function Banner() {
         {/* glass over the photo: there's colour behind it to bend. First in the DOM so it's first in tab order,
             z-10 to stay over the photo that follows */}
         <div className="absolute left-4 top-4 z-10 lg:left-6 lg:top-6">
-          <Link href={localize(lang, "/")} aria-label={text[lang].home} className="glass glass-dark inline-flex h-11 items-center gap-2 rounded-full pl-3.5 pr-4 text-white focus-visible:outline-white lg:h-12 lg:pl-4 lg:pr-5">
+          <Link href={"/"} aria-label={text[lang].home} className="glass glass-dark inline-flex h-11 items-center gap-2 rounded-full pl-3.5 pr-4 text-white focus-visible:outline-white lg:h-12 lg:pl-4 lg:pr-5">
             <Mark className="h-5 w-auto lg:h-6" />
             <span className={`${serif} text-[20px] leading-none lg:text-[22px]`}>Rayume</span>
           </Link>

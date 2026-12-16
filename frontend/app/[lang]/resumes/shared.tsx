@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { GeistSerifRegular } from "geist/font/serif/regular";
 import { Dialog } from "@base-ui/react/dialog";
 import { Menu } from "@base-ui/react/menu";
-import { ArrowSquareOut, Briefcase, CaretUpDown, DotsThree, FileText, Gear, Keyboard, Lifebuoy, MagnifyingGlass, MenuIcon, Plugs, Plus, PuzzlePiece, Question, SignOut, Stack, User, UserGear } from "@/components/icons";
+import { ArrowSquareOut, Briefcase, CaretUpDown, DotsThree, FileText, Gear, Keyboard, Lifebuoy, MagnifyingGlass, MenuIcon, Plugs, Plus, PuzzlePiece, Question, SignOut, Stack, Translate, User, UserGear } from "@/components/icons";
 import { CommandMenu, openCommand } from "../command";
 import { Toaster } from "../toast";
 import { Mark } from "../logo";
@@ -14,7 +14,7 @@ import type { Posting } from "../app/data";
 import { useExperiences, useJobs, useMe, useResumes } from "./store";
 import { UserPhoto } from "../user-photo";
 import { logout } from "@/lib/auth";
-import { copy, intl, localize, pageLang } from "@/lib/i18n";
+import { copy, intl, pageLang } from "@/lib/i18n";
 import { useLang } from "../lang";
 import { LangSwitch } from "../lang-switch";
 
@@ -26,6 +26,7 @@ const text = copy({
     profile: "Personal information",
     apps: "Connected apps",
     account: "Account and data",
+    languages: "Languages",
     yourAccount: (name: string) => `Your account, ${name}`,
     signOut: "Sign out",
     help: "Help",
@@ -58,6 +59,7 @@ const text = copy({
     profile: "Dados pessoais",
     apps: "Apps conectados",
     account: "Conta e dados",
+    languages: "Idiomas",
     yourAccount: (name: string) => `Sua conta, ${name}`,
     signOut: "Sair",
     help: "Ajuda",
@@ -162,12 +164,14 @@ const sections = [
   { href: "/jobs", name: "jobs", Icon: Briefcase },
   { href: "/settings/experience", name: "experience", Icon: Stack },
 ] as const;
-// Settings' pages: one Settings item in the sidebar, then these in the rail beside the page (SettingsFrame).
-// A new settings page is one row here.
+// Settings' pages: one Settings item in the sidebar, then these in the rail beside the page (settings/frame.tsx).
+// A new settings page is one row here; its words are what Search settings finds it by, besides its name, and
+// `split` draws a line above it (X's grouping: you and your data, then how Rayume looks to you).
 export const settingsPages = [
-  { href: "/settings/profile", name: "profile", Icon: User },
-  { href: "/settings/apps", name: "apps", Icon: Plugs },
-  { href: "/settings/account", name: "account", Icon: UserGear },
+  { href: "/settings/profile", name: "profile", Icon: User, words: "name username photo picture links phone city summary nome usuário foto telefone cidade resumo" },
+  { href: "/settings/apps", name: "apps", Icon: Plugs, words: "mcp claude chatgpt tokens api ai ia" },
+  { href: "/settings/account", name: "account", Icon: UserGear, words: "password email download export delete senha baixar excluir apagar dados" },
+  { href: "/settings/languages", name: "languages", Icon: Translate, words: "language display english portuguese idioma exibição inglês português", split: true },
 ] as const;
 const menuItem = "flex cursor-default items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-ink/80 outline-none select-none data-highlighted:bg-ink/5 data-highlighted:text-ink pointer-coarse:py-3";
 const menuPopup =
@@ -210,7 +214,7 @@ function Account() {
               {t.account}
             </Menu.Item>
             <div className="my-1 h-px bg-ink/10" />
-            <Menu.Item onClick={() => logout().then(() => router.push(localize(lang, "/login")))} className={menuItem}>
+            <Menu.Item onClick={() => logout().then(() => router.push("/login"))} className={menuItem}>
               <SignOut aria-hidden className="size-4 text-ink/50" />
               {t.signOut}
             </Menu.Item>
@@ -243,11 +247,11 @@ function Help({ onShortcuts }: { onShortcuts: () => void }) {
               {t.extension}
               <ArrowSquareOut aria-hidden className="ml-auto size-3.5 text-ink/40" />
             </Menu.Item>
-            <Menu.Item render={<Link href={localize(lang, "/contact")} />} className={menuItem}>
+            <Menu.Item render={<Link href={"/contact"} />} className={menuItem}>
               <Lifebuoy aria-hidden className="size-4 text-ink/50" />
               {t.contact}
             </Menu.Item>
-            <Menu.Item render={<Link href={localize(lang, "/legal")} />} className={menuItem}>
+            <Menu.Item render={<Link href={"/legal"} />} className={menuItem}>
               <FileText aria-hidden className="size-4 text-ink/50" />
               {t.legal}
             </Menu.Item>
@@ -331,7 +335,7 @@ function Sidebar({ current, onNavigate, onShortcuts }: { current: string; onNavi
       </div>
       <nav aria-label={t.app} className="mt-5 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto">
         <ul className="flex flex-col gap-0.5">{sections.map((s) => link(s))}</ul>
-        <ul className="flex flex-col gap-0.5">{link({ href: settingsPages[0].href, name: "settings", Icon: Gear }, isSettings(current))}</ul>
+        <ul className="flex flex-col gap-0.5">{link({ href: "/settings", name: "settings", Icon: Gear }, isSettings(current))}</ul>
       </nav>
       <div className="mt-3 flex flex-col gap-2">
         <a
@@ -353,44 +357,9 @@ function Sidebar({ current, onNavigate, onShortcuts }: { current: string; onNavi
   );
 }
 
-const shellRoutes: string[] = [...sections, ...settingsPages].map((s) => s.href);
-const isSettings = (path: string) => settingsPages.some((p) => p.href === path);
-
-// Settings as one page: a rail of its pages beside the content (a row of pills above it on a phone), the frame
-// GitHub and Linear use for settings. /settings/experience is a section of its own, so it passes through bare.
-export function SettingsFrame({ children }: { children: ReactNode }) {
-  const current = usePathname();
-  const t = text[useLang()];
-  if (!isSettings(current)) return children;
-  return (
-    <div className="mx-auto max-w-7xl lg:grid lg:grid-cols-[13.5rem_minmax(0,1fr)]">
-      <nav aria-label={t.settings} className="px-4 pt-6 sm:px-6 lg:sticky lg:top-2 lg:self-start lg:pr-0 lg:pt-9">
-        <p className="px-3 pb-2 text-[11px] font-medium uppercase tracking-wide text-ink/45 max-lg:sr-only">{t.settings}</p>
-        <ul className="flex flex-wrap gap-2 lg:flex-col lg:gap-0.5">
-          {settingsPages.map(({ href, name, Icon }) => {
-            const on = href === current;
-            return (
-              <li key={href}>
-                <Link
-                  href={href}
-                  aria-current={on ? "page" : undefined}
-                  className={`flex items-center gap-2.5 text-sm transition duration-200 ease-out active:scale-[0.98] max-lg:h-11 max-lg:rounded-full max-lg:px-4 max-lg:ring-1 lg:h-9 lg:rounded-xl lg:px-3 ${on ? "bg-ink/[0.07] font-medium text-ink max-lg:ring-ink/15" : "text-ink/65 hover:bg-ink/[0.04] hover:text-ink max-lg:ring-ink/10"}`}
-                >
-                  <Icon aria-hidden weight={on ? "fill" : "regular"} className="size-[18px] shrink-0" />
-                  {t[name]}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
-      {/* each page eases in as you move through the rail */}
-      <div key={current} className="min-w-0 transition duration-300 ease-out motion-reduce:transition-none starting:translate-y-1 starting:opacity-0">
-        {children}
-      </div>
-    </div>
-  );
-}
+const shellRoutes: string[] = sections.map((s) => s.href);
+// /settings and its pages, but not /settings/experience, a section of its own
+export const isSettings = (path: string) => /^\/settings(?:\/|$)/.test(path) && !path.startsWith("/settings/experience");
 
 // The signed-in app's frame: a sidebar from lg and the page on a raised panel beside it (the frame Linear, Vercel
 // and Notion use); on a phone, a slim bar with search and a menu that opens the same sidebar as a sheet. It also
@@ -401,7 +370,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [keys, setKeys] = useState(false);
   const lang = useLang();
   const t = text[lang];
-  const shell = shellRoutes.includes(current);
+  const shell = shellRoutes.includes(current) || isSettings(current);
   return (
     <div className={`min-h-dvh bg-paper font-sans text-ink antialiased ${shell ? "lg:pl-64" : ""}`}>
       {shell && (
@@ -410,7 +379,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Sidebar current={current} onShortcuts={() => setKeys(true)} />
           </aside>
           <div className="sticky top-0 z-30 flex h-14 items-center gap-1 border-b border-ink/10 bg-paper/90 pl-4 pr-2 backdrop-blur-md lg:hidden">
-            <Link href={localize(lang, "/")} className="mr-auto inline-flex items-center gap-2" aria-label={t.home}>
+            <Link href={"/"} className="mr-auto inline-flex items-center gap-2" aria-label={t.home}>
               <Mark className="h-6 w-auto" />
               <span className={`${serif} text-[22px] leading-none`}>Rayume</span>
             </Link>

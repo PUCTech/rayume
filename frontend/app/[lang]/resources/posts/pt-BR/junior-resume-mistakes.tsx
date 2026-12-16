@@ -78,7 +78,7 @@ export const post: Article = {
             pessoa agora. Abra todos os links do PDF numa janela anônima antes de cada rodada de candidaturas.
           </p>
           <p>
-            O <Link href="/pt-br/resources/github-profile">guia do GitHub</Link> fala do que a pessoa deveria encontrar quando o link funciona.
+            O <Link href="/resources/github-profile">guia do GitHub</Link> fala do que a pessoa deveria encontrar quando o link funciona.
           </p>
         </>
       ),
@@ -154,7 +154,7 @@ export const post: Article = {
         <>
           <p>
             Um bloco de cinco linhas embaixo de um cargo não é lido. Quebre em dois ou três tópicos, um resultado cada, cada um começando com um verbo. O{" "}
-            <Link href="/pt-br/resources/blog/resume-verbs">post sobre verbos</Link> mostra quais.
+            <Link href="/resources/blog/resume-verbs">post sobre verbos</Link> mostra quais.
           </p>
           <p>Depois, leia a página inteira em voz alta uma vez. É a revisão mais barata que existe, e pega o erro de digitação de que Bock falava.</p>
         </>

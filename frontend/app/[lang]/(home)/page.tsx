@@ -11,7 +11,7 @@ import { OceanScene } from "../ocean";
 import { Steps } from "../steps";
 import { PhoneHero } from "../hero-phone";
 import { Extension, Tailoring } from "../features";
-import { copy, localize } from "@/lib/i18n";
+import { copy, } from "@/lib/i18n";
 import { getLang } from "../server-lang";
 
 const serif = GeistSerifRegular.className;
@@ -218,8 +218,8 @@ export default async function Landing() {
           <PhoneHero />
           {/* side by side from 360px so the whole hero fits the first screen of a phone */}
           <div className="mt-6 flex flex-col gap-3 min-[360px]:flex-row lg:mt-9">
-            <Link href={localize(lang, "/signup")} className={`${primary} max-sm:flex-1 max-sm:px-4`}>{t.build}</Link>
-            <Link href={localize(lang, "/templates")} className={`glass glass-prism ${btn} text-ink hover:bg-surface/40 max-sm:flex-1 max-sm:px-4`}>{t.seeTemplates}</Link>
+            <Link href={"/signup"} className={`${primary} max-sm:flex-1 max-sm:px-4`}>{t.build}</Link>
+            <Link href={"/templates"} className={`glass glass-prism ${btn} text-ink hover:bg-surface/40 max-sm:flex-1 max-sm:px-4`}>{t.seeTemplates}</Link>
           </div>
           <p className="mt-5 text-sm text-ink/50">{t.beta}</p>
         </div>
@@ -384,7 +384,7 @@ export default async function Landing() {
             {t.endBody}
           </p>
           <div className="relative mt-10 flex flex-col justify-center gap-3 sm:flex-row">
-            <Link href={localize(lang, "/signup")} className={primary}>{t.build}</Link>
+            <Link href={"/signup"} className={primary}>{t.build}</Link>
             {/* shortcut: GitHub's newest release, where every release is an extension one (released on a manifest version bump); point at the Chrome Web Store once it's listed there */}
             <a href="https://github.com/PUCTech/rayume/releases/latest/download/rayume-extension.zip" className={`glass glass-dark glass-prism ${btn} text-white hover:bg-white/15`}>{t.extension}</a>
           </div>
