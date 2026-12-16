@@ -1,0 +1,21 @@
+$kind: http-request
+description: "Needs resetCode: the 6-digit code Forgot password emailed (printed in the API's console locally). Sets resetToken for Reset password. 400 invalid_code for a wrong, used or expired code; 429 after 5 wrong codes per account in 15 minutes."
+url: "{{baseUrl}}/auth/password/verify"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "email": "{{email}}",
+      "code": "{{resetCode}}"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 200', () => pm.response.to.have.status(200));
+      pm.environment.set('resetToken', pm.response.json().token);
+settings:
+  disableCookies: true
+order: 8550

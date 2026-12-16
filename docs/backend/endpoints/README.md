@@ -67,9 +67,9 @@ flowchart LR
 | ✅ | POST | `/auth/login` | - | Email login |
 | ✅ | POST | `/auth/refresh` | cookie | Rotate refresh token, new access token |
 | ✅ | POST | `/auth/logout` | cookie | Revoke the session's token family |
-| ✅ | POST | `/auth/password/forgot` | - | Email a reset link (202 either way) |
-| ✅ | POST | `/auth/password/reset` | - | New password from the link; signs out everywhere, signs in |
-| ✅ | POST | `/auth/password/change` | bearer | Change or set the password; signs out other devices |
+| ✅ | POST | `/auth/password/forgot` | - | Email a 6-digit reset code (404 `no_account` when there's no account) |
+| ✅ | POST | `/auth/password/verify` | - | Trade the code for a one-time reset token |
+| ✅ | POST | `/auth/password/reset` | - | New password with that token (forgot, change and set all end here, 3 a day); signs out everywhere, signs in |
 | ✅ | GET | `/auth/sessions` | bearer + cookie | How many other devices are signed in |
 | ✅ | DELETE | `/auth/sessions/others` | bearer + cookie | Sign out every other device |
 | ✅ | GET | `/auth/{provider}` | - | Start GitHub/Google OAuth |

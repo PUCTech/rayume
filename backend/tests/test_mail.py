@@ -12,14 +12,14 @@ def test_sends_through_resend_with_the_idempotency_key(monkeypatch):
 
     monkeypatch.setattr(mail.settings, "resend_api_key", "re_test")
     monkeypatch.setattr(mail.httpx, "post", post)
-    mail.send_password_reset("ana@example.com", "https://rayume.com/reset-password#token=t", "password-reset/1")
+    mail.send_password_reset("ana@example.com", "482913", "password-reset/1")
     url, kw = calls[0]
     assert url == "https://api.resend.com/emails"
     assert kw["headers"] == {"Authorization": "Bearer re_test", "Idempotency-Key": "password-reset/1"}
     assert kw["json"]["to"] == ["ana@example.com"]
-    assert "#token=t" in kw["json"]["text"]
+    assert "482913" in kw["json"]["text"]
     html = kw["json"]["html"]
-    assert 'href="https://rayume.com/reset-password#token=t"' in html
+    assert ">482913</div>" in html and "Your code is 482913" in html  # the code, and the inbox preview
     assert "{{" not in html  # every placeholder filled
 
 
@@ -58,16 +58,17 @@ def test_emails_go_out_in_the_accounts_language(monkeypatch):
     calls = []
     monkeypatch.setattr(mail.settings, "resend_api_key", "re_test")
     monkeypatch.setattr(mail.httpx, "post", lambda url, **kw: calls.append(kw["json"]) or httpx.Response(200, request=httpx.Request("POST", url)))
-    mail.send_password_reset("ana@example.com", "https://rayume.com/pt-br/reset-password#token=t", "k1", "pt-BR")
+    mail.send_password_reset("ana@example.com", "482913", "k1", "pt-BR")
     mail.send_email_verification("ana@example.com", "https://rayume.com/pt-br/verify-email#token=t", "k2", "pt-BR")
     reset, verify = calls
     assert reset["subject"] == "Redefina sua senha do Rayume"
-    assert "Escolha uma nova" in reset["text"] and "#token=t" in reset["text"]
-    assert '<html lang="pt-BR">' in reset["html"] and "Escolher uma nova senha" in reset["html"]
+    assert "482913" in reset["text"] and "Digite este código" in reset["text"]
+    assert '<html lang="pt-BR">' in reset["html"] and "Redefina sua senha" in reset["html"] and "482913" in reset["html"]
     assert verify["subject"] == "Confirme seu email do Rayume"
     assert "Confirmar meu email" in verify["html"]
     for sent in calls:
-        assert "{{" not in sent["html"] and 'href="https://rayume.com/pt-br/' in sent["html"]
+        assert "{{" not in sent["html"]
+    assert 'href="https://rayume.com/pt-br/' in verify["html"]
     # a language we don't have is English
     mail.send_password_reset("ana@example.com", "link", "k3", "fr")
     assert calls[-1]["subject"] == "Reset your Rayume password"

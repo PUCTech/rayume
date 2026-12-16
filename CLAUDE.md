@@ -33,7 +33,7 @@ This file loads at the start of every session, including after `/clear`. Before 
 - **AI** (Gemini via `google-genai`, behind `backend/src/backend/ai.py`) always uses structured JSON outputs. It does three jobs: refine/extract skills, tailor to a job, and map data to templates.
 - **Out of scope:** job board, recruiter tools, ATS scoring, pricing, scrapers/alerts, auto-apply. Flag the drift if a task heads toward these; don't build them.
 - **Language:** user copy is English first with pt-BR. Code, commits and docs are in English. Weekly report issues are in pt-BR.
-- **Languages in the frontend:** every page is under `app/[lang]/` (`en`, `pt-BR`), and `proxy.ts` picks one. Public pages: `/x` English, `/pt-br/x` Portuguese. The signed-in app reads the `locale` cookie, which follows `user.language` once signed in (`lib/auth.ts`). Copy sits beside each component as `copy({ en, "pt-BR" })` (`lib/i18n.ts`); server components use `getLang()`, client ones `useLang()`. **New UI text ships in both languages.** Resumes keep their own language.
+- **Languages in the frontend:** every page is under `app/[lang]/` (`en`, `pt-BR`), and `proxy.ts` picks one. Public pages: `/x` English, `/pt-br/x` Portuguese. The signed-in app reads the `locale` cookie, which follows `user.language` once signed in (`lib/auth.ts`). Copy sits beside each component as `copy({ en, "pt-BR" })` (`lib/i18n.ts`); server components use `getLang()`, client ones `useLang()`. **Every new page ships in English and pt-BR, and you can reach both from it** (its copy, metadata and emails in both, plus the footer, the sidebar or a `LangSwitch` on the page); check both in Playwright before calling it done (`docs/design/README.md`, Motion rules). Resumes keep their own language.
 - **Stack:** `backend/` uses Python ≥3.14, FastAPI, SQLAlchemy 2, Alembic, psycopg 3, uv and pytest. `frontend/` uses Next.js 16 App Router, React 19, TS, Tailwind 4 and Geist, with Vitest unit tests (`npm test`) and Playwright end-to-end tests (`npm run e2e`, `frontend/e2e/`), both run in CI. `frontend/resumes/` holds the LaTeX sample sources (Tectonic). Dev ports: Next on `:3000`, API on `:8000`.
 - **Workflow:** `main` is protected (PR + 1 approval, merge commits only, no force push).
 - **Current state:**
@@ -54,7 +54,7 @@ This file loads at the start of every session, including after `/clear`. Before 
 - **Auth:**
   - Access JWT: ~15 min, not stored. Use a fixed algorithm and validate `exp`/`iss`/`aud`, plus `sub` = `public_id` of a user that isn't disabled.
   - Refresh token: only its SHA-256 hash is stored. Families with rotation and reuse detection (reuse revokes the whole family), 30-day fixed deadline.
-  - Passwords are hashed with argon2. "Forgot password" emails a 30-minute, single-use link through Resend (`mail.py`); only its hash is stored.
+  - Passwords are hashed with argon2. "Forgot password" (also how a signed-in user changes or sets one) emails a 15-minute, single-use 6-digit code through Resend (`mail.py`), pasted on the same page; only its HMAC is stored, and 3 new passwords a day.
 - **users:** `username` is unique on `lower()` and matches `^[a-z0-9_-]+$` (3–30 chars, reserved names blocked). Soft delete with `disabled_at`. No age column. `links` is jsonb.
 - **experiences:** `raw_text` holds what the user typed, `data` the AI's structured output. Templates render from `data` only.
 - **resumes:** each row is one version, with `unique (public_id, version)` and the highest version as current. `content` is a complete, immutable snapshot. Every change inserts a new row.

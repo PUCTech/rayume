@@ -134,7 +134,7 @@ Bearer. No body.
 
 ## Password reset
 
-"Forgot password?" on the login page. The email goes through [Resend](https://resend.com) (`backend/src/backend/mail.py`, a plain `httpx` call with a sending-only `RESEND_API_KEY`, from `EMAIL_FROM`). Without a key the link is printed to the API's console instead, which is how local runs and tests work. The email is `backend/src/backend/emails/password_reset.html` (email-safe HTML in the design tokens, drawn as one of our resume sheets on paper, a layout `verify_email.html` shares; its grey is ink faded toward white, as email can't do opacity; `{{link}}` filled in by `mail.py`), with a plain-text version in `mail.py`.
+The only way to set or change a password: "Forgot password?" on the login page, and Change password (or Set a password) on Account and data, both open `/forgot-password`, one card that walks through three steps: the email, the 6-digit code from it, the new password. There is no signed-in change route, so a stolen session can't change the password without the inbox. The email goes through [Resend](https://resend.com) (`backend/src/backend/mail.py`, a plain `httpx` call with a sending-only `RESEND_API_KEY`, from `EMAIL_FROM`). Without a key the code is printed to the API's console instead, which is how local runs and tests work. The email is `backend/src/backend/emails/password_reset.html` (email-safe HTML in the design tokens, drawn as one of our resume sheets on paper, a layout `verify_email.html` shares; its grey is ink faded toward white, as email can't do opacity; `{{code}}` filled in by `mail.py`), with a plain-text version in `mail.py`.
 
 ### POST /auth/password/forgot
 
@@ -142,31 +142,37 @@ Bearer. No body.
 |------------|------|-------|
 | `email` | string | required, valid email, matched lowercased |
 
-- `202`, no body, **whether or not the email has an account**, so it can't be used to find accounts. The email is sent after the response (a background task), so both cases answer equally fast.
-- For an active account it stores a token (`password_reset_tokens`, hash only, 30 minutes) and emails `{FRONTEND_URL}/reset-password#token=<token>`, in the account's language: a `pt-BR` account gets `emails/password_reset.pt-BR.html`, a pt-BR subject and text, and the link `{FRONTEND_URL}/pt-br/reset-password#token=<token>`. The token is in the fragment: browsers never send it to a server or in a `Referer`. Resend gets `Idempotency-Key: password-reset/<row id>`.
+- `202`, no body, when an active account has the email; the email is sent after the response (a background task).
+- `404` `{"detail": "no_account"}` when none does (a disabled account counts as none), so the page can say so and offer sign-up. It does reveal whether an email has an account, as `POST /auth/register`'s `409 email_taken` already did; the request still counts toward the per-IP limit below, so it can't be used to try emails freely.
+- For an active account it stores a 6-digit code (`password_reset_tokens`, an HMAC of it tied to the account, 15 minutes) and emails it in the account's language (`emails/password_reset.pt-BR.html` and a pt-BR subject and text for a `pt-BR` account). Resend gets `Idempotency-Key: password-reset/<row id>`.
 - At most 3 emails per account per hour, whoever asks: past that it still answers `202` and sends nothing, so nobody can flood someone's inbox.
 - Logs `auth.password_reset_requested` with the client `ip` (and the `user_id` when there is one).
 - `422` for an invalid email. `429` `{"detail": "rate_limited"}` after 5 requests from the same IP in the last hour, `Retry-After: 3600`.
 - An account without a password (OAuth only) gets the email too: resetting gives it one.
 
+### POST /auth/password/verify
+
+| Body field | Type | Rules |
+|------------|------|-------|
+| `email` | string | required, valid email, matched lowercased |
+| `code` | string | required, exactly 6 digits |
+
+- `200` `{"token": "..."}`: the code was right. The code stops working, and the token (32 random bytes, SHA-256 stored on the same row) is good for one `POST /auth/password/reset` in the next 10 minutes. Logs `auth.password_code_verified`.
+- `400` `{"detail": "invalid_code"}` for a wrong, used or expired code, or an email with no active account (the same answer, so it finds no accounts). Logs `auth.password_code_failed` with the `ip` (and `user_id` when there is one).
+- `429` `{"detail": "rate_limited"}` after 5 wrong codes for the account in 15 minutes (`Retry-After: 900`; the right code is refused too until then), or 20 wrong codes from the IP in an hour (`Retry-After: 3600`).
+- `422` for a code that isn't 6 digits or an invalid email.
+
 ### POST /auth/password/reset
 
 | Body field | Type | Rules |
 |------------|------|-------|
-| `token` | string | required, from the link, max 128 chars |
+| `token` | string | required, from `/password/verify` (or a link from before codes), max 128 chars |
 | `password` | string | required, 8 to 128 chars |
 
-- `200` `TokenResponse` + refresh cookie: the new password is set, this token and every other unused one of the user are spent, **every refresh token of the user is revoked** (signed out everywhere: whoever knew the old password is out), and a new session starts. Logs `auth.password_reset`.
-- `400` `{"detail": "invalid_token"}` for a token that is unknown, used, expired, or whose user is disabled.
+- `200` `TokenResponse` + refresh cookie: the new password is set, this token and every other unused one of the user are spent, **every refresh token of the user is revoked** (signed out everywhere: whoever knew the old password is out), and a new session starts here. Logs `auth.password_reset`.
+- `400` `{"detail": "invalid_token"}` for a token that is unknown, used, expired, or whose user is disabled. A code sent here as a token is unknown.
+- `429` `{"detail": "too_many_password_changes"}` once the account has set 3 new passwords in the last 24 hours (`auth.password_reset` logs, plus `auth.password_changed` from the old change route), with `Retry-After` in seconds until the oldest of them is a day old. The token isn't spent: it works again after that, until it expires. The user row is locked while counting, so two tokens used at once can't both slip under the cap.
 - `422` for a short or long password.
-
-### POST /auth/password/change
-
-Bearer. Change the password while signed in, or set one on an account that signs in only with a provider.
-
-- Body: `{"current_password": "...", "new_password": "..."}`; `current_password` is required when the account has a password and left out when it has none. `new_password` is 8 to 128 characters.
-- `200` `TokenResponse` and a new refresh cookie: like a reset, every refresh token of the user is revoked (other devices are signed out) and a new session starts here. Logs `auth.password_changed`.
-- `400` `wrong_password` (logs `auth.password_change_failed`); `422` on the body; `429` `rate_limited` after 5 wrong tries in 15 minutes, per user.
 
 ## Sessions
 
