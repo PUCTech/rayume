@@ -755,7 +755,7 @@ export function Editor({
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
       <header className="flex h-14 shrink-0 items-center gap-3 border-b border-ink/10 bg-paper px-3 sm:px-4">
-        <Link href="/resumes" aria-label={t.back} className="grid size-9 shrink-0 place-items-center rounded-full text-ink/60 transition hover:bg-ink/5 hover:text-ink">
+        <Link href="/resumes" aria-label={t.back} className="grid size-9 shrink-0 place-items-center rounded-full text-ink/65 transition hover:bg-ink/5 hover:text-ink">
           <svg aria-hidden viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <path d="M12 5 7 10l5 5" />
           </svg>
@@ -772,7 +772,7 @@ export function Editor({
             <span
               role="status"
               title={failed ? saving : dirty || saving ? undefined : busy ? t.savedUpdating : steps[0] ? t.saved : undefined}
-              className={`flex shrink-0 items-center gap-1.5 text-xs ${failed ? "text-error-text" : "text-ink/50"}`}
+              className={`flex shrink-0 items-center gap-1.5 text-xs ${failed ? "text-error-text" : "text-ink/65"}`}
             >
               {failed ? (
                 <WarningCircle aria-hidden className="size-3.5 shrink-0 text-error" />
@@ -791,7 +791,7 @@ export function Editor({
               )}
             </span>
           </div>
-          <p className="hidden truncate text-xs text-ink/50 md:block">
+          <p className="hidden truncate text-xs text-ink/65 md:block">
             {/* the keys for a bullet: ⌥↑ ⌥↓ as in the form, with the same caveat (content.tsx's onMove) */}
             {isMaster ? t.masterHint : t.hint}
           </p>
@@ -808,7 +808,7 @@ export function Editor({
               <span className="hidden max-w-48 truncate lg:inline">
                 {job.company} · {job.title}
               </span>
-              <span className="text-xs text-ink/55">
+              <span className="text-xs text-ink/65">
                 {covered.length}/{job.keywords.length}
               </span>
             </button>
@@ -817,7 +817,7 @@ export function Editor({
                 <p className="text-sm font-medium">
                   {job.company} · {job.title}
                 </p>
-                <p className="mt-1 text-xs text-ink/55">
+                <p className="mt-1 text-xs text-ink/65">
                   {t.says(covered.length, job.keywords.length)}
                 </p>
                 <ul className="mt-3 flex flex-wrap gap-1.5">
@@ -922,7 +922,7 @@ export function Editor({
           <button type="button" disabled={rewriting} onClick={rewrite} className="font-medium text-accent-text disabled:opacity-50">
             {rewriting ? t.rewriting : t.rewrite}
           </button>
-          <span className="text-xs text-ink/50">{t.rewriteHint}</span>
+          <span className="text-xs text-ink/65">{t.rewriteHint}</span>
         </div>
       )}
       <Group orientation="horizontal" className={`min-h-0 flex-1 ${easing ? "*:data-panel:transition-[flex-grow] *:data-panel:duration-300 *:data-panel:ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:*:data-panel:transition-none" : ""}`}>
@@ -948,7 +948,7 @@ export function Editor({
                   a resume the API renders), so the content panel is where it's changed */}
               {!src ? (
                 <div className="grid flex-1 place-items-center overflow-auto bg-mist p-6">
-                  <div className="grid aspect-[8.5/11] w-full max-w-[560px] place-content-center rounded-sm bg-white p-8 text-center text-sm text-ink/55 shadow-[0_1px_2px_rgb(22_27_34/0.08),0_12px_32px_-16px_rgb(22_27_34/0.3)] ring-1 ring-ink/10">
+                  <div className="grid aspect-[8.5/11] w-full max-w-[560px] place-content-center rounded-sm bg-white p-8 text-center text-sm text-ink/65 shadow-[0_1px_2px_rgb(22_27_34/0.08),0_12px_32px_-16px_rgb(22_27_34/0.3)] ring-1 ring-ink/10">
                     {offline && !pdf ? t.cantTypeset : t.typesetting}
                   </div>
                 </div>

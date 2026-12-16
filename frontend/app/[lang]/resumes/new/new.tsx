@@ -94,7 +94,7 @@ export function New() {
   return (
     <div className="flex h-dvh flex-col">
       <header className="flex h-14 shrink-0 items-center gap-2.5 border-b border-ink/10 bg-paper px-3 sm:gap-3 sm:px-4">
-        <Link href={jobId ? "/jobs" : "/resumes"} aria-label={t.back} className="grid size-9 shrink-0 place-items-center rounded-full text-ink/60 transition hover:bg-ink/5 hover:text-ink pointer-coarse:size-11">
+        <Link href={jobId ? "/jobs" : "/resumes"} aria-label={t.back} className="grid size-9 shrink-0 place-items-center rounded-full text-ink/65 transition hover:bg-ink/5 hover:text-ink pointer-coarse:size-11">
           <svg aria-hidden viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <path d="M12 5 7 10l5 5" />
           </svg>
@@ -102,7 +102,7 @@ export function New() {
         {job && <Logo p={job} className="size-7" />}
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium">{job ? job.company : t.newResume}</p>
-          {job && <p className="truncate text-xs text-ink/55">{job.title}</p>}
+          {job && <p className="truncate text-xs text-ink/65">{job.title}</p>}
         </div>
       </header>
       {error ? (
@@ -152,7 +152,7 @@ function Steps({ title, list, step, logo, done }: { title: string; list: string[
         <h1 className={`${serif} text-[clamp(1.9rem,6vw,2.4rem)] leading-tight tracking-[-0.02em]`}>{title}</h1>
         <ol className="mt-7 grid gap-3.5">
           {list.map((s, i) => (
-            <li key={s} className={`flex items-center gap-3 text-[15px] transition-colors duration-300 motion-reduce:transition-none ${i <= step ? "text-ink" : "text-ink/40"}`}>
+            <li key={s} className={`flex items-center gap-3 text-[15px] transition-colors duration-300 motion-reduce:transition-none ${i <= step ? "text-ink" : "text-ink/65"}`}>
               <span
                 aria-hidden
                 className={`grid size-6 shrink-0 place-items-center rounded-full transition duration-300 motion-reduce:transition-none ${i < step ? "bg-accent-deep text-white" : i === step ? "ring-2 ring-accent-deep/60 ring-inset" : "ring-1 ring-ink/15 ring-inset"}`}

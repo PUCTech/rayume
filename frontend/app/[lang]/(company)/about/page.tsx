@@ -108,7 +108,7 @@ const letter = (lang: Lang): ReactNode[] => {
   return [
     <>
       <Stamp className="letter-stamp absolute right-0 top-0 xl:right-8 xl:top-8" />
-      <p className="pt-[7rem] text-sm text-ink/55 xl:pt-0">{t.place}</p>
+      <p className="pt-[7rem] text-sm text-ink/65 xl:pt-0">{t.place}</p>
       <h1 className={`${serif} mt-2 max-w-[30rem] text-[1.65rem] leading-[1.05] tracking-[-0.03em] text-ink xl:text-[2.6rem]`}>{t.title}</h1>
       <p className={`${serif} mt-5 text-xl text-ink xl:mt-7`}>{t.dear}</p>
       <div className="mt-3">
@@ -121,7 +121,7 @@ const letter = (lang: Lang): ReactNode[] => {
     <>
       <Para note={t.strikeNote}>
         {t.p2[0]}
-        <del className="letter-strike text-ink/45">{t.p2[1]}</del>
+        <del className="letter-strike text-ink/65">{t.p2[1]}</del>
         {t.p2[2]}
         <ins className="letter-mark rounded px-1 text-accent-text no-underline">{t.p2[3]}</ins>
         {t.p2[4]}
@@ -133,7 +133,7 @@ const letter = (lang: Lang): ReactNode[] => {
           <span className="flex items-center gap-3">
             {tried.map((b) => (
               <span key={b} className="relative grid size-7 place-items-center">
-                <BrandMark brand={b} className="size-5 text-ink/50" />
+                <BrandMark brand={b} className="size-5 text-ink/65" />
                 <span className="absolute h-px w-8 -rotate-45 bg-accent-text" />
               </span>
             ))}
@@ -168,7 +168,7 @@ const letter = (lang: Lang): ReactNode[] => {
               <Image src={`/team/${p.github}.jpg`} alt={p.name} width={200} height={200} sizes="(min-width: 640px) 140px, 30vw" className="aspect-square w-full object-cover" />
               <figcaption className={`${serif} mt-1.5 text-[15px] leading-tight text-ink sm:mt-2`}>{p.name}</figcaption>
             </figure>
-            <a href={`https://github.com/${p.github}`} className="mt-2 block truncate text-xs text-ink/60 transition hover:text-accent-text">
+            <a href={`https://github.com/${p.github}`} className="mt-2 block truncate text-xs text-ink/65 transition hover:text-accent-text">
               @{p.github}
             </a>
           </li>

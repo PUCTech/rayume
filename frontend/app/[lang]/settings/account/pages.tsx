@@ -229,7 +229,7 @@ export function PasswordPage({ me }: { me: User }) {
           {me.has_password && (
             <button type="button" onClick={() => viaEmail(false)} className={row}>
               {t.useCurrent}
-              <CaretRight aria-hidden className="size-4 text-ink/45" />
+              <CaretRight aria-hidden className="size-4 text-ink/65" />
             </button>
           )}
         </>
@@ -238,7 +238,7 @@ export function PasswordPage({ me }: { me: User }) {
           {field("current", t.current, "current-password")}
           <button type="button" onClick={() => viaEmail(true)} className={row}>
             {t.forgot}
-            <CaretRight aria-hidden className="size-4 text-ink/45" />
+            <CaretRight aria-hidden className="size-4 text-ink/65" />
           </button>
         </>
       )}
@@ -246,7 +246,7 @@ export function PasswordPage({ me }: { me: User }) {
         <>
           {field("next", t.next, "new-password")}
           {field("confirm", t.confirm, "new-password")}
-          <div className="grid gap-3 text-[13px] text-ink/60">
+          <div className="grid gap-3 text-[13px] text-ink/65">
             <p>{t.signsOut}</p>
             {apps > 0 && <p>{t.apps(apps)}</p>}
           </div>
@@ -290,8 +290,8 @@ export function DataPage({ username }: { username: string }) {
   };
   return (
     <div className="grid gap-4">
-      <p className="text-sm text-ink/60">{t.dataLead}</p>
-      <h2 className="pt-2 text-sm font-medium text-ink/60">{t.dataLabel}</h2>
+      <p className="text-sm text-ink/65">{t.dataLead}</p>
+      <h2 className="pt-2 text-sm font-medium text-ink/65">{t.dataLabel}</h2>
       <p className="text-[15px] leading-relaxed text-ink/75">{t.dataBody}</p>
       <div className="flex items-center justify-between gap-4 border-b border-ink/10 py-4">
         <p className="text-[15px] font-medium">{t.rayume}</p>
@@ -325,7 +325,7 @@ export function DeletePage({ me }: { me: User }) {
       setBusy(false);
     }
   };
-  const heading = "text-sm font-medium text-ink/60";
+  const heading = "text-sm font-medium text-ink/65";
   const body = "text-[15px] leading-relaxed text-ink/75";
   return (
     <div className="grid gap-5">
@@ -333,7 +333,7 @@ export function DeletePage({ me }: { me: User }) {
         <UserPhoto name={me.name} src={me.picture_url} className="size-11" />
         <div className="min-w-0">
           <p className="truncate text-[15px] font-medium">{me.name}</p>
-          <p className="truncate text-sm text-ink/55">@{me.username}</p>
+          <p className="truncate text-sm text-ink/65">@{me.username}</p>
         </div>
       </div>
       <h2 className={heading}>{t.willDelete}</h2>

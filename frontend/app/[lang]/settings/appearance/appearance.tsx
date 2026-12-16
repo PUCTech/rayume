@@ -31,7 +31,7 @@ export function Appearance() {
     <div className="text-ink">
       <SettingsHeader title={t.title} />
       <main className="mx-auto max-w-3xl px-2 pb-24 pt-2 sm:px-4">
-        <p className="px-3 pb-3 text-sm leading-relaxed text-ink/60">{t.lead}</p>
+        <p className="px-3 pb-3 text-sm leading-relaxed text-ink/65">{t.lead}</p>
         <div className="flex min-h-16 items-center gap-3 px-3 py-3">
           <span id="dark-label" className="min-w-0 flex-1 text-[15px] font-medium">{t.dark}</span>
           <Switch.Root

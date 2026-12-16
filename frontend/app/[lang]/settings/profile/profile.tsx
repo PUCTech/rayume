@@ -24,7 +24,7 @@ const reserved = new Set(["admin", "api", "login", "settings"]);
 // PATCH /me's limits (docs/backend/endpoints/users.md)
 const limits = { name: 100, profession: 100, summary: 2000, phone: 30, address: 200, label: 40, links: 10 } as const;
 
-const heading = "text-sm font-medium text-ink/60";
+const heading = "text-sm font-medium text-ink/65";
 
 const text = copy({
   en: {
@@ -240,7 +240,7 @@ function Form({ me }: { me: Me }) {
         <FieldError id={`me-${k}-error`}>{errors[k]!}</FieldError>
       ) : (
         extra.hint && (
-          <span id={`me-${k}-hint`} className="mt-1.5 block text-xs font-normal text-ink/55">
+          <span id={`me-${k}-hint`} className="mt-1.5 block text-xs font-normal text-ink/65">
             {extra.hint}
           </span>
         )
@@ -267,7 +267,7 @@ function Form({ me }: { me: Me }) {
           {errors.summary ? (
             <FieldError id="me-summary-error">{errors.summary}</FieldError>
           ) : (
-            <span id="me-summary-hint" className="mt-1.5 block text-xs font-normal text-ink/55">
+            <span id="me-summary-hint" className="mt-1.5 block text-xs font-normal text-ink/65">
               {t.summaryHint}
             </span>
           )}
@@ -338,7 +338,7 @@ function Photo({ me }: { me: User }) {
       {/* the saved details, as the app shows you */}
       <div className="min-w-0 flex-1 lg:flex-none">
         <p className="truncate text-[17px] font-medium">{me.name}</p>
-        <p className="truncate text-sm text-ink/60">@{me.username}</p>
+        <p className="truncate text-sm text-ink/65">@{me.username}</p>
         {me.profession && <p className="mt-1 truncate text-sm text-ink/70">{me.profession}</p>}
       </div>
       <div className="flex w-full flex-wrap gap-2 lg:justify-center">
@@ -348,12 +348,12 @@ function Photo({ me }: { me: User }) {
           {busy === "up" ? t.uploading : me.picture_url ? t.change : t.upload}
         </label>
         {me.picture_url && (
-          <button type="button" onClick={remove} disabled={!!busy} className="rounded-full px-4 py-2 text-sm font-medium text-ink/60 transition hover:bg-ink/5 hover:text-ink disabled:opacity-60 pointer-coarse:min-h-11">
+          <button type="button" onClick={remove} disabled={!!busy} className="rounded-full px-4 py-2 text-sm font-medium text-ink/65 transition hover:bg-ink/5 hover:text-ink disabled:opacity-60 pointer-coarse:min-h-11">
             {busy === "remove" ? t.removing : t.remove}
           </button>
         )}
       </div>
-      <p className="w-full text-xs text-ink/55">{t.photoHint}</p>
+      <p className="w-full text-xs text-ink/65">{t.photoHint}</p>
     </section>
   );
 }
@@ -402,7 +402,7 @@ function Links({ t, links, onChange, errors, draft, onDraft, onAdd }: { t: Text;
         <h2 id="me-links" className={heading}>
           {t.links}
         </h2>
-        <p className="mt-1 text-xs text-ink/55">{t.linksHint}</p>
+        <p className="mt-1 text-xs text-ink/65">{t.linksHint}</p>
       </div>
       <ul className="divide-y divide-ink/10 rounded-2xl bg-surface ring-1 ring-ink/10">
         {links.map((l, i) => {
@@ -420,12 +420,12 @@ function Links({ t, links, onChange, errors, draft, onDraft, onAdd }: { t: Text;
                   aria-describedby={error ? `me-link-${i}-error` : undefined}
                   className="-ml-1.5 w-full max-w-64 rounded-lg bg-transparent px-1.5 py-0.5 text-base font-medium outline-none transition hover:bg-ink/[0.04] focus:bg-surface focus:ring-2 focus:ring-accent-text aria-invalid:ring-2 aria-invalid:ring-error sm:text-[15px]"
                 />
-                <a href={l.url} target="_blank" rel="noreferrer noopener" className="block truncate text-[13px] text-ink/60 transition hover:text-ink hover:underline">
+                <a href={l.url} target="_blank" rel="noreferrer noopener" className="block truncate text-[13px] text-ink/65 transition hover:text-ink hover:underline">
                   {shown(l.url)}
                 </a>
                 {error && <FieldError id={`me-link-${i}-error`}>{error}</FieldError>}
               </div>
-              <button type="button" onClick={() => onChange(links.filter((_, j) => j !== i))} aria-label={t.removeLink(l.label || shown(l.url))} title={t.removeLink(l.label || shown(l.url))} className="grid size-11 shrink-0 place-items-center rounded-full text-ink/45 transition hover:bg-ink/5 hover:text-error-text active:scale-95">
+              <button type="button" onClick={() => onChange(links.filter((_, j) => j !== i))} aria-label={t.removeLink(l.label || shown(l.url))} title={t.removeLink(l.label || shown(l.url))} className="grid size-11 shrink-0 place-items-center rounded-full text-ink/65 transition hover:bg-ink/5 hover:text-error-text active:scale-95">
                 <Trash aria-hidden className="size-[18px]" />
               </button>
             </li>
@@ -434,7 +434,7 @@ function Links({ t, links, onChange, errors, draft, onDraft, onAdd }: { t: Text;
         {!full && (
           // the ring sits on the row: the field inside it is bare
           <li className="flex items-center gap-3 py-1.5 pl-4 pr-1.5 first:rounded-t-2xl last:rounded-b-2xl focus-within:ring-2 focus-within:ring-accent-text">
-            <LinkSimple aria-hidden className="size-5 shrink-0 text-ink/45" />
+            <LinkSimple aria-hidden className="size-5 shrink-0 text-ink/65" />
             <input
               id="me-link-new"
               type="url"

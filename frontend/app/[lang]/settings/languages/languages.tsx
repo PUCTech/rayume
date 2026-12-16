@@ -38,7 +38,7 @@ export function Languages() {
     <div className="text-ink">
       <SettingsHeader title={t.title} />
       <main className="mx-auto max-w-3xl px-2 pb-24 pt-2 sm:px-4">
-        <p className="px-3 pb-3 text-sm text-ink/60">{t.lead}</p>
+        <p className="px-3 pb-3 text-sm text-ink/65">{t.lead}</p>
         <ul className="flex flex-col">
           <SettingsRow href="/settings/languages/display" Icon={Translate} title={t.display} hint={t.displayHint} value={t.names[lang]} />
         </ul>
@@ -62,19 +62,19 @@ export function DisplayLanguage() {
     <div className="text-ink">
       <SettingsHeader title={t.display} back="/settings/languages" />
       <main className="mx-auto max-w-3xl px-2 pb-24 pt-2 sm:px-4">
-        <p id="display-lead" className="px-3 pb-3 text-sm leading-relaxed text-ink/60">{t.displayLead}</p>
+        <p id="display-lead" className="px-3 pb-3 text-sm leading-relaxed text-ink/65">{t.displayLead}</p>
         <div role="radiogroup" aria-labelledby="display-lead" className="flex flex-col">
           {langs.map((l) => (
             <label key={l} className="flex min-h-16 cursor-pointer items-center gap-3 rounded-2xl px-3 py-3 transition hover:bg-ink/[0.05] has-disabled:cursor-default has-disabled:hover:bg-transparent">
               <span className="min-w-0 flex-1">
                 <span className="block text-[15px] font-medium">{t.names[l]}</span>
                 {native[l] !== t.names[l] && (
-                  <span lang={l} className="block text-sm text-ink/55">
+                  <span lang={l} className="block text-sm text-ink/65">
                     {native[l]}
                   </span>
                 )}
               </span>
-              {picked === l && <CircleNotch aria-hidden className="size-4 animate-spin text-ink/50 motion-reduce:animate-none" />}
+              {picked === l && <CircleNotch aria-hidden className="size-4 animate-spin text-ink/65 motion-reduce:animate-none" />}
               <input
                 type="radio"
                 name="display-language"

@@ -62,11 +62,11 @@ export async function Example({
   return (
     <PlayOnce className={`${panel} group/ex overflow-hidden text-[15px] leading-relaxed`}>
       <div className={row}>
-        <span className={`${label} text-ink/55`}>
+        <span className={`${label} text-ink/65`}>
           <Cross className="text-ink/40" />
           {beforeLabel}
         </span>
-        <div className={`text-ink/60 transition-colors duration-500 group-data-[play=wait]/ex:text-ink ${flush}`}>
+        <div className={`text-ink/65 transition-colors duration-500 group-data-[play=wait]/ex:text-ink ${flush}`}>
           {/* inline, so the strike (a 1px background) runs along each wrapped line in turn */}
           <span className={`bg-[linear-gradient(color-mix(in_oklab,var(--color-ink)_35%,transparent),color-mix(in_oklab,var(--color-ink)_35%,transparent))] bg-size-[100%_1px] bg-position-[0_58%] bg-no-repeat transition-[background-size] delay-300 duration-700 ease-out group-data-[play=wait]/ex:bg-size-[0%_1px]`}>
             {before}
@@ -153,7 +153,7 @@ export async function DoDont({ do: yes, dont: no }: { do: ReactNode[]; dont: Rea
   const t = labels[await getLang()];
   const cols = [
     { label: t.do, items: yes, icon: <Check className="text-accent-text" />, head: "text-accent-text", text: "text-ink" },
-    { label: t.dont, items: no, icon: <Cross className="text-ink/45" />, head: "text-ink/60", text: "text-ink/70" },
+    { label: t.dont, items: no, icon: <Cross className="text-ink/65" />, head: "text-ink/65", text: "text-ink/70" },
   ];
   return (
     <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2">

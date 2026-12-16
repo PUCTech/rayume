@@ -93,7 +93,7 @@ export function AccountPage() {
     <div className="text-ink">
       <SettingsHeader title={t.title} />
       <main className="mx-auto max-w-3xl px-2 pb-24 pt-2 sm:px-4">
-        <p className="px-3 pb-3 text-sm leading-relaxed text-ink/60">{t.lead}</p>
+        <p className="px-3 pb-3 text-sm leading-relaxed text-ink/65">{t.lead}</p>
         {me ? (
           <ul className="flex flex-col">
             <SettingsRow href="/settings/account/password" Icon={Key} title={me.has_password ? t.change : t.setOne} hint={me.has_password ? t.changeHint : t.setHint} />
@@ -139,7 +139,7 @@ export function AccountTopic({ topic }: { topic: Topic }) {
   );
 }
 
-const heading = "text-sm font-medium text-ink/60";
+const heading = "text-sm font-medium text-ink/65";
 const row = "flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-3.5 ring-1 ring-ink/10";
 const secondary = "inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium text-ink/80 ring-1 ring-ink/15 transition hover:bg-ink/5 active:scale-[0.97] disabled:opacity-60 pointer-coarse:min-h-11";
 
@@ -165,13 +165,13 @@ function SignIn({ me }: { me: User }) {
       <ul className="divide-y divide-ink/10">
         <li className="flex items-center justify-between gap-3 px-4 py-3">
           <div className="flex min-w-0 items-center gap-3">
-            <EnvelopeSimple aria-hidden className="size-5 shrink-0 text-ink/60" />
+            <EnvelopeSimple aria-hidden className="size-5 shrink-0 text-ink/65" />
             <div className="min-w-0">
               <p className="text-[15px] font-medium">{t.emailPassword}</p>
-              <p className="truncate text-[13px] text-ink/60">{me.email}</p>
+              <p className="truncate text-[13px] text-ink/65">{me.email}</p>
             </div>
           </div>
-          <span className={`text-[13px] ${me.has_password ? "text-success-text" : "text-ink/50"}`}>{me.has_password ? t.on : t.noPassword}</span>
+          <span className={`text-[13px] ${me.has_password ? "text-success-text" : "text-ink/65"}`}>{me.has_password ? t.on : t.noPassword}</span>
         </li>
         {providers.map((p) => (
           <li key={p.id} className="flex items-center justify-between gap-3 px-4 py-3">
@@ -249,7 +249,7 @@ function Devices() {
             : devices.map((d, i) => <DeviceRow key={i} device={d} index={i} />)}
           {others > 0 && (
             <li className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-              <p className="text-[13px] text-ink/60">{t.othersHint}</p>
+              <p className="text-[13px] text-ink/65">{t.othersHint}</p>
               <button type="button" disabled={busy} onClick={signOut} className={secondary}>
                 {busy ? t.signingOut : t.signOutOthers}
               </button>
@@ -286,7 +286,7 @@ function DeviceRow({ device: d, index }: { device: Device; index: number }) {
           {name}
           {d.current && <span className="rounded-full bg-accent/10 px-2 py-0.5 text-xs font-medium text-accent-text">{t.thisDevice}</span>}
         </p>
-        <p className="text-[13px] text-ink/60">
+        <p className="text-[13px] text-ink/65">
           {[where, d.current ? t.activeNow : lastUsed(d.last_used_at, lang), d.extension && t.withExtension].filter(Boolean).join(" · ")}
         </p>
       </div>

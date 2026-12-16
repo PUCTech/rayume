@@ -190,7 +190,7 @@ export function PhoneHero() {
       <div
         className={`${enter} ${turn(rayumesTurn)} absolute bottom-0 left-0 top-3 w-[58%] -rotate-3 overflow-hidden rounded-2xl bg-surface shadow-[0_1px_2px_rgb(22_27_34/0.08),0_12px_32px_-16px_rgb(22_27_34/0.3)] starting:-translate-x-4 starting:opacity-0`}
       >
-        <p className="absolute left-3 top-3 flex items-center gap-1.5 text-[10px] font-medium text-ink/45">
+        <p className="absolute left-3 top-3 flex items-center gap-1.5 text-[10px] font-medium text-ink/65">
           <span className="grid size-4 place-items-center rounded-full bg-accent-deep text-white">
             <Mark className="h-2.5 w-auto" />
           </span>
@@ -246,7 +246,7 @@ export function PhoneHero() {
 
           {/* the compile, in his card */}
           {show === "render" && (
-            <div className="absolute inset-0 grid place-content-center justify-items-center gap-2 text-[10.5px] text-ink/60">
+            <div className="absolute inset-0 grid place-content-center justify-items-center gap-2 text-[10.5px] text-ink/65">
               <Mark className="h-5 w-auto animate-pulse text-accent" />
               Compiling LaTeX…
               <span className="h-1 w-24 overflow-hidden rounded-full bg-ink/10">

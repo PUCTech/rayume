@@ -57,7 +57,7 @@ export function Ticks({ id, items }: { id: string; items: { label: ReactNode; de
     <div className="mt-6">
       <div className="flex min-h-11 items-center gap-4 text-sm">
         {/* words carry the state; the bar only shows it at a glance */}
-        <p aria-live="polite" className={`relative mt-0! flex shrink-0 items-center gap-1.5 tabular-nums ${all ? "font-medium text-success-text" : "text-ink/60"}`}>
+        <p aria-live="polite" className={`relative mt-0! flex shrink-0 items-center gap-1.5 tabular-nums ${all ? "font-medium text-success-text" : "text-ink/65"}`}>
           {burst > 0 && all && <Sparks key={burst} />}
           {all && (
             <svg viewBox="0 0 16 16" aria-hidden className="size-3.5 text-success" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -111,7 +111,7 @@ export function Ticks({ id, items }: { id: string; items: { label: ReactNode; de
                 </span>
                 <span className="min-w-0">
                   {/* the strike is a 1px background that sweeps along the label's lines as it greys */}
-                  <span className={`block font-medium transition-colors duration-300 ${on ? "text-ink/50" : "text-ink"}`}>
+                  <span className={`block font-medium transition-colors duration-300 ${on ? "text-ink/65" : "text-ink"}`}>
                     <span
                       className={`bg-[linear-gradient(color-mix(in_oklab,var(--color-ink)_30%,transparent),color-mix(in_oklab,var(--color-ink)_30%,transparent))] bg-position-[0_60%] bg-no-repeat transition-[background-size] duration-300 ease-out motion-reduce:transition-none ${on ? "bg-size-[100%_1px]" : "bg-size-[0%_1px]"}`}
                     >

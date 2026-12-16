@@ -36,7 +36,7 @@ export function Detail({ t, tex, lang }: { t: Template; tex: string; lang: Lang 
         <h1 id="tpl-title" className={`${serif} text-3xl lg:pr-12 leading-tight tracking-[-0.02em]`}>
           {t.name}
         </h1>
-        {subtitle && <p className="mt-2 text-sm text-ink/55">{subtitle}</p>}
+        {subtitle && <p className="mt-2 text-sm text-ink/65">{subtitle}</p>}
         {chips.length > 0 && (
           <ul aria-label={w.like} className="mt-4 flex flex-wrap gap-1.5">
             {chips.map((f) => (
@@ -55,7 +55,7 @@ export function Detail({ t, tex, lang }: { t: Template; tex: string; lang: Lang 
               {w.use}
             </Link>
           ) : (
-            <p className="text-sm text-ink/55">{w.imported}</p>
+            <p className="text-sm text-ink/65">{w.imported}</p>
           )}
           {t.pdf_url && (
             <a href={t.pdf_url} download={`${t.slug}.pdf`} className="inline-flex items-center justify-center rounded-full px-5 py-3 text-[15px] font-medium text-ink/75 ring-1 ring-ink/10 transition hover:text-ink hover:ring-ink/25">
@@ -67,7 +67,7 @@ export function Detail({ t, tex, lang }: { t: Template; tex: string; lang: Lang 
           <dl className="mt-8 space-y-4 text-sm">
             {facts.map(([k, v]) => (
               <div key={k}>
-                <dt className="text-xs font-medium uppercase tracking-wide text-ink/50">{k}</dt>
+                <dt className="text-xs font-medium uppercase tracking-wide text-ink/65">{k}</dt>
                 <dd className="mt-1">{v}</dd>
               </div>
             ))}
@@ -75,7 +75,7 @@ export function Detail({ t, tex, lang }: { t: Template; tex: string; lang: Lang 
         )}
         {t.abstract && (
           <>
-            <h2 className="mt-8 text-xs font-medium uppercase tracking-wide text-ink/50">{w.abstract}</h2>
+            <h2 className="mt-8 text-xs font-medium uppercase tracking-wide text-ink/65">{w.abstract}</h2>
             <p className="mt-2 max-w-prose text-[15px] leading-relaxed text-ink/75">{t.abstract}</p>
           </>
         )}

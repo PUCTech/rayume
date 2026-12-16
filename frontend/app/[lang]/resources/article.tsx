@@ -26,7 +26,7 @@ export async function Crumbs({ trail }: { trail: Crumb[] }) {
   const lang = await getLang();
   return (
     <nav aria-label={words[lang].crumbs} className="print:hidden">
-      <ol className="flex flex-wrap items-center gap-x-2 text-sm font-medium text-ink/55">
+      <ol className="flex flex-wrap items-center gap-x-2 text-sm font-medium text-ink/65">
         {trail.map((t, i) => (
           <li key={t.href} className="flex items-center gap-2">
             {i > 0 && <span aria-hidden className="text-ink/30">/</span>}
@@ -54,7 +54,7 @@ export async function ArticlePage({ article: a, trail, prev, next }: { article: 
         <Crumbs trail={trail} />
         <h1 className={`${serif} mt-2 text-[clamp(2.1rem,3.6vw,3rem)] leading-[1.05] tracking-[-0.03em]`}>{a.title}</h1>
         <p className="mt-6 text-[19px] leading-[1.55] text-ink/75">{a.description}</p>
-        <p className="mt-6 flex flex-wrap gap-x-5 gap-y-1 text-sm text-ink/55">
+        <p className="mt-6 flex flex-wrap gap-x-5 gap-y-1 text-sm text-ink/65">
           <span>{w.by(a.author)}</span>
           <span>
             {w.updated} <time dateTime={a.updated}>{day(a.updated, lang)}</time>
@@ -67,7 +67,7 @@ export async function ArticlePage({ article: a, trail, prev, next }: { article: 
           <details className="group mt-10 rounded-[28px] ring-1 ring-ink/10 lg:hidden print:hidden">
             <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-6 font-medium [&::-webkit-details-marker]:hidden">
               {w.onPage}
-              <span aria-hidden className="text-ink/45 transition group-open:rotate-45">+</span>
+              <span aria-hidden className="text-ink/65 transition group-open:rotate-45">+</span>
             </summary>
             <ol className="px-6 pb-4 text-[15px]">
               {toc.map((s) => (
@@ -128,7 +128,7 @@ export async function ArticlePage({ article: a, trail, prev, next }: { article: 
                     // the rule darkens on hover, and the title leans the way the link goes (back for previous, on for next)
                     className={`group border-t border-ink/15 pt-4 pb-2 transition hover:border-ink/40 ${i === 1 ? "sm:col-start-2 sm:text-right" : ""}`}
                   >
-                    <span className="block text-sm text-ink/55">{n.label}</span>
+                    <span className="block text-sm text-ink/65">{n.label}</span>
                     <span
                       className={`mt-1 block font-medium transition-transform duration-300 group-hover:underline group-hover:underline-offset-4 ${i === 1 ? "motion-safe:group-hover:translate-x-1" : "motion-safe:group-hover:-translate-x-1"}`}
                     >

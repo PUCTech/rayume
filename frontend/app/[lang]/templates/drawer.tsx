@@ -56,7 +56,7 @@ export function Drawer({ children, onClose }: { children: ReactNode; onClose?: (
           onClick={close}
           aria-label={closeLabel}
           // below lg the viewer's controls fill the top-right, so the close button gets its own row and stays put while the panel scrolls
-          className="sticky top-3 z-20 mr-3 mt-3 ml-auto grid size-11 place-items-center rounded-full bg-paper/80 text-ink/60 backdrop-blur transition hover:bg-ink/5 hover:text-ink lg:absolute lg:right-4 lg:top-4 lg:m-0 lg:size-10 lg:bg-transparent lg:backdrop-blur-none"
+          className="sticky top-3 z-20 mr-3 mt-3 ml-auto grid size-11 place-items-center rounded-full bg-paper/80 text-ink/65 backdrop-blur transition hover:bg-ink/5 hover:text-ink lg:absolute lg:right-4 lg:top-4 lg:m-0 lg:size-10 lg:bg-transparent lg:backdrop-blur-none"
         >
           <svg aria-hidden viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
             <path d="m5 5 10 10M15 5 5 15" />

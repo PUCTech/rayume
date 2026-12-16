@@ -182,7 +182,7 @@ export function Write() {
       {!empty && (
         <ol className="mt-6 grid gap-3">
           {steps.map((s, i) => (
-            <li key={s} className={`flex items-center gap-3 text-[15px] transition-colors duration-300 motion-reduce:transition-none ${i <= step ? "text-ink" : "text-ink/40"}`}>
+            <li key={s} className={`flex items-center gap-3 text-[15px] transition-colors duration-300 motion-reduce:transition-none ${i <= step ? "text-ink" : "text-ink/65"}`}>
               {error && i === step ? (
                 <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full ring-2 ring-error ring-inset" />
               ) : (
@@ -210,7 +210,7 @@ export function Write() {
       <div className="mt-auto flex flex-wrap items-center justify-end gap-3 pt-8">
         {empty ? (
           <>
-            <Link href="/resumes" className="px-2 py-3.5 text-[15px] font-medium text-ink/60 transition hover:text-ink">
+            <Link href="/resumes" className="px-2 py-3.5 text-[15px] font-medium text-ink/65 transition hover:text-ink">
               {w.toResumes}
             </Link>
             <Link href="/settings/experience" className={button}>
@@ -219,7 +219,7 @@ export function Write() {
           </>
         ) : (
           !done && (
-            <Link href="/resumes" className="px-2 py-3.5 text-[15px] font-medium text-ink/60 transition hover:text-ink">
+            <Link href="/resumes" className="px-2 py-3.5 text-[15px] font-medium text-ink/65 transition hover:text-ink">
               {w.later}
             </Link>
           )

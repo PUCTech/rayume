@@ -58,7 +58,7 @@ export function Template() {
                   )}
                 </span>
                 <span className={`mt-2.5 block text-sm font-medium transition-colors ${on ? "text-accent-text" : ""}`}>{tpl.name}</span>
-                <span className="block text-xs text-ink/60">
+                <span className="block text-xs text-ink/65">
                   {label(lang, tpl.layout)}, {label(lang, tpl.color).toLowerCase()}
                 </span>
               </label>

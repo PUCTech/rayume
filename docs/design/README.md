@@ -43,7 +43,7 @@
 
 ![The six brand colour tokens and the six status tokens, with their contrast ratios](images/palette.svg)
 
-All colours are Tailwind theme tokens in `frontend/app/globals.css` (`@theme`): six brand tokens and six [status tokens](#status-colours). Use the token names, never raw hex: `bg-paper`, `text-ink`, `bg-mist`, `bg-accent`, `bg-accent-deep`, `text-accent-text`, and for status only `error`, `error-text`, `warning`, `warning-text`, `success`, `success-text`. Opacity modifiers work as usual (`text-ink/60`, `bg-accent/15`).
+All colours are Tailwind theme tokens in `frontend/app/globals.css` (`@theme`): six brand tokens and six [status tokens](#status-colours). Use the token names, never raw hex: `bg-paper`, `text-ink`, `bg-mist`, `bg-accent`, `bg-accent-deep`, `text-accent-text`, and for status only `error`, `error-text`, `warning`, `warning-text`, `success`, `success-text`. Opacity modifiers work as usual (`text-ink/65`, `bg-accent/15`); text never goes below `ink/65`, which is AA on paper, mist and surface.
 
 The accent is **ultramarine**, picked in November 2026 over vermilion, cobalt, violet, emerald and magenta. It replaced vermilion, so older screenshots in this doc still show the vermilion version; the layout and rules are the same.
 
@@ -117,7 +117,7 @@ Rules:
 - One pattern for a message: a tint of the base (`/15` on paper or mist, `/12` on white) with the `-text` shade for the words and the base for the icon. No border needed. **Never go past `/20` under text**: `error-text` on `error/25` over mist is 4.49:1.
 - An inline field error is `error-text` text under the field and a 2px `error` ring on the field in place of the focus ring's colour.
 - Solid fills with white text: `error` (a destructive confirm) and `success` only. A warning is never a solid fill.
-- Info is ultramarine, so a page should rarely show info next to a primary button; prefer plain `ink/60` text for low-stakes hints.
+- Info is ultramarine, so a page should rarely show info next to a primary button; prefer plain `ink/65` text for low-stakes hints.
 - Status never uses glass, and status shadows stay navy.
 - Status colour is absent from a calm screen. It does not join the 60/30/10 split below.
 
@@ -149,7 +149,7 @@ Not tokens, but they follow the theme in `globals.css`:
 - **Glass** drops its tint to white 6% (`--glass-tint`), scales its white rims and inner glow by `--glass-edge` (1 in light, 0.3 in dark), and lowers its backdrop saturation (`--glass-sat`, 115% in dark) so it doesn't turn neon over the band.
 - Shadows stay navy. With the flag on, the phone browser bar follows the system (`themeColor` in `app/[lang]/layout.tsx`).
 
-Checked pairs, all passing: `ink` on paper / mist / surface 15.2 / 13.8 / 12.2; `ink/60` on them 6.1 / 5.8 / 5.4; `accent-text` 8.2 / 7.5 / 6.6; `accent` (large text, UI) 4.0 / 3.6 / 3.2; the `-text` shades at least 7.2 on any surface and 5.9 on their `/15` and `/20` tints; status bases at least 3.1 on any surface; white on `error` 4.60 and `success` 4.66; `on-ink` on `ink` 15.2.
+Checked pairs, all passing: `ink` on paper / mist / surface 15.2 / 13.8 / 12.2; `ink/65`, the faintest text allowed, on them 5.1 / 4.9 / 5.4 (dark mode: 7.0 / 6.6 / 6.1); `accent-text` 8.2 / 7.5 / 6.6; `accent` (large text, UI) 4.0 / 3.6 / 3.2; the `-text` shades at least 7.2 on any surface and 5.9 on their `/15` and `/20` tints; status bases at least 3.1 on any surface; white on `error` 4.60 and `success` 4.66; `on-ink` on `ink` 15.2.
 
 ### Proportions
 
@@ -559,7 +559,7 @@ The landing page no longer has a gallery section; the templates live on their ow
 
 ![Footer with brand column and four link columns](images/footer.png)
 
-Brand column (mark, wordmark, tagline, and a link to `status.rayume.com` that says what that page says, from `app/[lang]/status.tsx`) plus four columns. The status link is plain `ink/60` with a neutral dot while all is well ("All systems normal"), takes its status colour and words only when something is slow or down, and reads just "Service status" when the page can't be reached. It's rendered per request after the page shell, from a value cached for a minute, so it never sits in a prerendered page or the router's prefetch. Entries are plain text until their pages exist. The Company column goes to `/about` (an open letter from the team: one US Letter page at its real size, 816 × 1056 like the editor's 100%, from `xl`, and five small Letter-shaped pages numbered like a PDF below it; a postage stamp from `(company)/stamp.tsx`), `/about#team` (its signatures), `/contact` (three postcards) and the GitHub repo.
+Brand column (mark, wordmark, tagline, and a link to `status.rayume.com` that says what that page says, from `app/[lang]/status.tsx`) plus four columns. The status link is plain `ink/65` with a neutral dot while all is well ("All systems normal"), takes its status colour and words only when something is slow or down, and reads just "Service status" when the page can't be reached. It's rendered per request after the page shell, from a value cached for a minute, so it never sits in a prerendered page or the router's prefetch. Entries are plain text until their pages exist. The Company column goes to `/about` (an open letter from the team: one US Letter page at its real size, 816 × 1056 like the editor's 100%, from `xl`, and five small Letter-shaped pages numbered like a PDF below it; a postage stamp from `(company)/stamp.tsx`), `/about#team` (its signatures), `/contact` (three postcards) and the GitHub repo.
 
 ---
 
@@ -615,7 +615,8 @@ Every screen has a pt-BR version (the mechanics are in [`../PROJECT.md`](../PROJ
 
 ## Accessibility
 
-- Contrast: every pairing in [Colour](#colour) is AA; don't introduce new ones without checking.
+- Contrast: every pairing in [Colour](#colour) is AA; don't introduce new ones without checking. Muted text is `ink/65` at the faintest (`/75` over a tinted glow); lower opacities are for icons, separators and placeholders only. axe gates it in `frontend/e2e/a11y.e2e.ts`.
+- A control's name starts from what it shows: no `aria-label` that drops visible text (WCAG 2.5.3). A link over a picture with words in it (the resume cards) lies on top of it, empty, with its own label.
 - Status never relies on colour alone: an error, warning or success always has an icon or words, and an icon on its own has `sr-only` text.
 - Focus: a global `:focus-visible` ring, 2 px `accent-text`, offset 3 px (`globals.css`, `@layer base`).
 - Motion: everything animated checks `prefers-reduced-motion`.
@@ -666,7 +667,7 @@ flowchart TB
   end
   PR["prism.css<br/>.glass.glass-prism"] --> NV
   PR --> PG
-  T --> TW["Tailwind classes<br/>bg-paper, text-ink/60, ring-accent …"]
+  T --> TW["Tailwind classes<br/>bg-paper, text-ink/65, ring-accent …"]
   U --> TW
   TW --> PG["page.tsx · sections"]
   TW --> NV["nav.tsx · Nav"]

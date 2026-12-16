@@ -266,12 +266,12 @@ export function Viewer({
                 download={`${file}.tex`}
                 aria-label={t.downloadLabel}
                 title={t.downloadTitle}
-                className="grid size-8 place-items-center rounded-full text-ink/60 transition hover:bg-ink/5 hover:text-ink"
+                className="grid size-8 place-items-center rounded-full text-ink/65 transition hover:bg-ink/5 hover:text-ink"
               >
                 <Download aria-hidden className="size-4" />
               </a>
               {code !== tex && (
-                <button type="button" onClick={() => setCode(tex)} className="px-2 text-ink/60 hover:text-ink">
+                <button type="button" onClick={() => setCode(tex)} className="px-2 text-ink/65 hover:text-ink">
                   {t.reset}
                 </button>
               )}
@@ -282,7 +282,7 @@ export function Viewer({
                 {t.auto}
               </label>
             )}
-            {!canRender && <span className="text-right text-ink/55">{t.soon}</span>}
+            {!canRender && <span className="text-right text-ink/65">{t.soon}</span>}
             <button
               type="button"
               onClick={render}

@@ -1,7 +1,7 @@
-# Settings → Accessibility: reduce motion, more contrast and underlined links, each one following the device
+# Accessibility settings on the Appearance page: reduce motion, more contrast and underlined links, each following the device
 
 > Kind: `gap`. Found: 2026-12-16 in a product discussion on `feat/x-settings` (`6670be6`).
-> Blocks: a team decision. **Whoever picks this up asks the team the questions below first** and writes the answers here before building anything.
+> Blocks: nothing. Decided 2026-12-16, see below; the muted-text contrast fix it waited on has landed.
 
 ## Who has it
 
@@ -17,7 +17,7 @@ One switch that rewrites the page is the overlay-widget pattern (accessiBe and t
 
 ## What we have today
 
-- Every token pair passes AA ([`design/README.md`](../design/README.md#colour)), but muted text (`text-ink/45`…`/60`) fails on many pages: [`contradiction-muted-text-contrast.md`](contradiction-muted-text-contrast.md).
+- Every token pair passes AA ([`design/README.md`](../design/README.md#colour)), muted text included (`ink/65` at the faintest), and axe gates it in `e2e/a11y.e2e.ts`.
 - The device's reduced-motion setting is respected: 41 files under `frontend/app` use `motion-reduce:`, and the ocean band pauses. There's no in-app override.
 - A visible 2px `accent-text` focus ring.
 - Appearance (a Dark mode switch that follows the device until flipped) is its own Settings page, kept on the device and read before the first paint (`settings/appearance/`, the root layout's script). It's only there while dark mode is behind its flag.
@@ -27,30 +27,25 @@ One switch that rewrites the page is the overlay-widget pattern (accessiBe and t
 
 [`design/README.md`](../design/README.md), Accessibility: "every pair passes AA", the focus ring, and "always respect `prefers-reduced-motion`". Nothing about an Accessibility page in Settings.
 
-## Questions to ask first
+## Decided (2026-12-16)
 
-1. **Which settings?** Proposed: Reduce motion, Increase contrast, Underline links. Also wanted: a text size slider, a dyslexia-friendly font, colour-blind-safe status colours, turning keyboard shortcuts off?
-2. **Where is it kept?** On the device (like Appearance: no backend, applies before the first paint, doesn't follow you) or on the account (a `users` column, follows you everywhere, needs a migration and `PATCH /me`)?
-3. **Signed out too?** Only in Settings, or also somewhere on the public pages (the footer, beside the language switch)?
-4. **Fix the contrast debt first?** [`contradiction-muted-text-contrast.md`](contradiction-muted-text-contrast.md) should probably land before "Increase contrast", so the default already passes AA and the setting is a step beyond it.
-5. **Does Appearance fold into this page** once dark mode ships, or stay its own page?
+1. **Which settings:** Reduce motion, Increase contrast, Underline links. Each defaults to following the device.
+   - **Colour-blind mode: no.** Status never relies on colour alone (design rule), so instead audit for meaning carried by colour only (the jobs chart, status dots) and make the default safe for everyone.
+   - **Zoom / text size: later.** First check the browser's own zoom at 200% reflows with no sideways scroll (WCAG 1.4.4, 1.4.10). A text size setting waits for the `text-[Npx]` → `rem` sweep (227 uses).
+2. **Kept on the device**, like Appearance: `localStorage`, applied before the first paint, no backend.
+3. **Signed in only:** they live in Settings.
+4. **Contrast debt first:** yes, and it's done: muted text is `ink/65` at the faintest.
+5. **They live on the Appearance page** (`settings/appearance/`), beside Dark mode. No separate Accessibility page.
 
-## Proposed change
+## Plan
 
-If the answers are the defaults above (three settings, kept on the device, signed-in Settings only):
-
-1. `/settings/accessibility`, a row in `settingsPages` with Languages under the line, laid out like X's page. Each setting is a radio list: Match my device, On, Off.
+1. Switches on the Appearance page (Reduce motion, Increase contrast, Underline links), like Dark mode: each follows the device until flipped.
 2. The root layout's first-paint script sets `data-motion="reduce"`, `data-contrast="more"` and `data-links="underline"` on `<html>` from `localStorage`, falling back to the media queries.
-3. `globals.css`: redefine Tailwind's `motion-reduce` variant to also match `[data-motion="reduce"]`, so the 41 files need no change. Pause the ocean and the demos the same way.
-4. Increase contrast: a `[data-contrast="more"]` block raising muted ink (`/45`…`/60` → `/75`) and hairlines (`ink/10` → `ink/25`), also under `@media (prefers-contrast: more)`.
+3. `globals.css`: redefine Tailwind's `motion-reduce` variant to also match `[data-motion="reduce"]`, so the files using it need no change. Pause the ocean and the demos the same way.
+4. Increase contrast: a `[data-contrast="more"]` block (light and dark) raising muted ink and hairlines (`ink/10` → `ink/25`), also under `@media (prefers-contrast: more)`.
 5. Underline links: `[data-links="underline"] a { text-decoration: underline }`, except buttons styled as links.
-6. Copy in both languages; docs: `design/README.md` (Settings, Accessibility), `PROJECT.md`.
-
-## Options
-
-- A) The three settings on the device (above). **Recommended to start.**
-- B) A + kept on the account: a `users.accessibility jsonb` column validated with Pydantic, returned by `GET /me` and set by `PATCH /me`, synced to the device like the language.
-- C) A + a text size slider: scale the root font size. Many sizes are fixed in pixels (`text-[15px]`), so it means moving those to `rem` first, which is a large sweep. Browser zoom already works meanwhile.
+6. Copy in both languages; docs: `design/README.md` (Appearance, Accessibility), `PROJECT.md`.
+7. Afterwards: the colour-only audit and the 200% zoom check.
 
 ## Effort and tests
 

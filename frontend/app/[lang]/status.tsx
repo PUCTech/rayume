@@ -10,8 +10,8 @@ import { getLang } from "./server-lang";
 const page = "https://status.rayume.com";
 
 const states = {
-  operational: { tone: "text-ink/60", dot: "bg-ink/30" },
-  maintenance: { tone: "text-ink/60", dot: "bg-accent" },
+  operational: { tone: "text-ink/65", dot: "bg-ink/30" },
+  maintenance: { tone: "text-ink/65", dot: "bg-accent" },
   degraded: { tone: "text-warning-text", dot: "bg-warning" },
   downtime: { tone: "text-error-text", dot: "bg-error" },
 } as const;
@@ -54,7 +54,7 @@ async function Live({ lang }: { lang: Lang }) {
 }
 
 const Plain = ({ lang }: { lang: Lang }) => (
-  <a href={page} className={`${link} text-ink/60`}>
+  <a href={page} className={`${link} text-ink/65`}>
     {words[lang].plain}
   </a>
 );

@@ -129,7 +129,7 @@ export function JobDialog({ open, job, onClose, onSave, back }: { open: boolean;
           className="fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[28px] bg-paper p-5 shadow-[0_24px_64px_-24px_rgb(22_27_34/0.5)] outline-none transition duration-200 data-[ending-style]:scale-[0.97] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.97] data-[starting-style]:opacity-0 sm:p-7"
         >
           <Dialog.Title className={`${serif} text-[1.75rem] leading-tight tracking-[-0.02em]`}>{job ? t.edit : t.save}</Dialog.Title>
-          <Dialog.Description className="mt-1 text-sm text-ink/60">{t.lead}</Dialog.Description>
+          <Dialog.Description className="mt-1 text-sm text-ink/65">{t.lead}</Dialog.Description>
           <form
             noValidate
             onSubmit={(e) => {
@@ -150,7 +150,7 @@ export function JobDialog({ open, job, onClose, onSave, back }: { open: boolean;
             </label>
             <label className="block">
               <span className="text-sm font-medium">
-                {t.link} <span className="font-normal text-ink/50">{t.optional}</span>
+                {t.link} <span className="font-normal text-ink/65">{t.optional}</span>
               </span>
               <input {...bind("url")} type="url" inputMode="url" autoComplete="off" placeholder="https://" className={input} />
               {errors.url && <FieldError id={`${id}-url`}>{errors.url}</FieldError>}
@@ -158,7 +158,7 @@ export function JobDialog({ open, job, onClose, onSave, back }: { open: boolean;
             <label className="block">
               <span className="flex justify-between gap-4 text-sm font-medium">
                 {t.description}
-                {left <= LIMIT.description / 10 && <span className={`font-normal ${left < 0 ? "text-error-text" : "text-ink/50"}`}>{t.left(left.toLocaleString(intl[lang]))}</span>}
+                {left <= LIMIT.description / 10 && <span className={`font-normal ${left < 0 ? "text-error-text" : "text-ink/65"}`}>{t.left(left.toLocaleString(intl[lang]))}</span>}
               </span>
               {/* grows with the text, up to about half the screen */}
               <textarea {...bind("description")} rows={5} className={`${input} block max-h-[45dvh] min-h-32 resize-none [field-sizing:content]`} />

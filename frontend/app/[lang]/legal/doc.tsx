@@ -38,13 +38,13 @@ export async function LegalDoc({
       <nav aria-label={t.onPage} className="hidden lg:block">
         {/* scrolls on its own when twelve sections outgrow a short laptop screen */}
         <div className="sticky top-28 max-h-[calc(100dvh-8rem)] overflow-y-auto">
-          <Link href={"/legal"} className="text-sm text-ink/50 transition hover:text-ink">
+          <Link href={"/legal"} className="text-sm text-ink/65 transition hover:text-ink">
             {t.legal}
           </Link>
           <ol className="mt-4 space-y-2 border-l border-ink/10 text-sm">
             {sections.map((s, i) => (
               <li key={s.id}>
-                <a href={`#${s.id}`} className="-ml-px block border-l border-transparent py-0.5 pl-4 text-ink/60 transition hover:border-accent hover:text-ink">
+                <a href={`#${s.id}`} className="-ml-px block border-l border-transparent py-0.5 pl-4 text-ink/65 transition hover:border-accent hover:text-ink">
                   {i + 1}. {s.title}
                 </a>
               </li>
@@ -54,7 +54,7 @@ export async function LegalDoc({
       </nav>
 
       <div className="min-w-0 max-w-[44rem]">
-        <p className="text-sm text-ink/50">{t.updated(updated)}</p>
+        <p className="text-sm text-ink/65">{t.updated(updated)}</p>
         <h1 className={`${serif} mt-3 text-[clamp(2.6rem,5vw,4rem)] leading-[1.02] tracking-[-0.03em]`}>{title}</h1>
         {/* a plain document: Tailwind Typography's prose, in the tokens (prose-rayume in globals.css) */}
         <div className="prose prose-rayume mt-8 max-w-none wrap-break-word">
@@ -71,7 +71,7 @@ export async function LegalDoc({
           <details className="not-prose group mt-8 rounded-[28px] ring-1 ring-ink/10 lg:hidden">
           <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-6 font-medium [&::-webkit-details-marker]:hidden">
             {t.onPage}
-            <span aria-hidden className="text-ink/45 transition group-open:rotate-45">+</span>
+            <span aria-hidden className="text-ink/65 transition group-open:rotate-45">+</span>
           </summary>
             <ol className="px-6 pb-4 text-[15px]">
               {sections.map((s, i) => (

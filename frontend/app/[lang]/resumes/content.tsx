@@ -12,7 +12,7 @@ import { dates, kinds, mark, outline, projectBullets, strip, tidy, undates, sett
 // rounded-2xl: a one-line field is a pill, a bullet's box keeps soft corners (the sign-in form's fields)
 export const input =
   "w-full rounded-2xl bg-surface px-3 py-1.5 text-base text-ink ring-1 ring-ink/10 outline-none transition placeholder:text-ink/35 hover:ring-ink/25 focus:ring-2 focus:ring-accent-text disabled:opacity-40 sm:text-[13px] pointer-coarse:py-2.5";
-export const quiet = "flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium text-ink/60 transition hover:bg-ink/5 hover:text-ink";
+export const quiet = "flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium text-ink/65 transition hover:bg-ink/5 hover:text-ink";
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 
 // The form's own words. The resume's section titles (Experience, Projects...) stay as the resume writes them: the
@@ -152,7 +152,7 @@ const linkKind = (t: Text, text: string) =>
 export function Labeled({ label, className = "", children }: { label: string; className?: string; children: ReactNode }) {
   return (
     <label className={`block ${className}`}>
-      <span className="mb-1 block text-xs font-medium text-ink/55">{label}</span>
+      <span className="mb-1 block text-xs font-medium text-ink/65">{label}</span>
       {children}
     </label>
   );
@@ -336,7 +336,7 @@ function NewJob({ onAdd, onCancel }: { onAdd: (j: Job) => void; onCancel: () => 
         </Labeled>
       </div>
       <div>
-        <span className="mb-1 block text-xs font-medium text-ink/55">{t.dates}</span>
+        <span className="mb-1 block text-xs font-medium text-ink/65">{t.dates}</span>
         <Dates start={j.start} end={j.end} onChange={(start, end) => set({ start, end })} />
       </div>
       <Labeled label={t.firstBullet}>
@@ -631,7 +631,7 @@ export function Content({
   return (
     <div className="flex h-full flex-col">
     {(status || settings) && (
-    <div className="flex shrink-0 items-center justify-between gap-2 border-b border-ink/10 px-4 py-2 text-xs text-ink/55">
+    <div className="flex shrink-0 items-center justify-between gap-2 border-b border-ink/10 px-4 py-2 text-xs text-ink/65">
       {status && (
       <span role="status" className="flex items-center gap-1.5">
         {status === t.saved && <Check aria-hidden className="size-3.5 text-accent-text" />}
@@ -651,7 +651,7 @@ export function Content({
           <Accordion.Header>
             <Accordion.Trigger className="group flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-[13px] font-semibold tracking-wide text-ink/80 transition hover:text-ink">
               {s.title}
-              <span className="flex items-center gap-2 font-normal text-ink/40">
+              <span className="flex items-center gap-2 font-normal text-ink/65">
                 {s.groups.length > 1 && <span className="text-xs tabular-nums">{s.groups.length}</span>}
                 <ChevronDown aria-hidden className="size-4 transition-transform duration-200 group-data-panel-open:rotate-180" />
               </span>
@@ -707,7 +707,7 @@ export function Content({
                           if (d)
                             return (
                               <div key={f.key} className={span}>
-                                <span className="mb-1 block text-xs font-medium text-ink/55">{t.dates}</span>
+                                <span className="mb-1 block text-xs font-medium text-ink/65">{t.dates}</span>
                                 <Dates start={d.start} end={d.end} onChange={(start, end) => onRun(f, dates(start, end))} />
                               </div>
                             );
@@ -723,11 +723,11 @@ export function Content({
                       const kind = linkKind(t, run(f));
                       return f.link ? (
                         <div key={f.key}>
-                        <span className="mb-1 block text-xs font-medium text-ink/55">{kind.name}</span>
+                        <span className="mb-1 block text-xs font-medium text-ink/65">{kind.name}</span>
                         <div className="relative rounded-2xl bg-surface ring-1 ring-ink/10 transition hover:ring-ink/25 focus-within:ring-2 focus-within:ring-accent-text">
                           <Text value={run(f)} label={kind.kind === "link" ? t.linkText : kind.name} onSave={(v) => onRun(f, v)} onLive={(v) => liveRun(f, v)} className="!bg-transparent pr-8 !ring-0" />
                           {cross(`link:${f.was}`, t.linkOf(kind.kind === "link" ? run(f) : kind.name), () => onLinkDrop(f))}
-                          <div className="flex items-center gap-1.5 border-t border-ink/10 pl-3 text-ink/40">
+                          <div className="flex items-center gap-1.5 border-t border-ink/10 pl-3 text-ink/65">
                             <Link2 aria-hidden className="size-3.5 shrink-0" />
                             <Text
                               value={links[f.was] ?? ""}
@@ -754,8 +754,8 @@ export function Content({
                     {(shown.length > 0 || open) && (
                       // wraps under the label in a narrow panel rather than running out of it
                       <span className="flex flex-wrap items-baseline justify-between gap-x-2 pt-1 text-xs">
-                        <span className="font-medium text-ink/55">{t.bullets}</span>
-                        <span className="text-ink/40 pointer-coarse:hidden">{t.bulletKeys}</span>
+                        <span className="font-medium text-ink/65">{t.bullets}</span>
+                        <span className="text-ink/65 pointer-coarse:hidden">{t.bulletKeys}</span>
                       </span>
                     )}
                     {shown.map((b, n) => (
@@ -848,7 +848,7 @@ export function Content({
                       <Accordion.Trigger className="group/e flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left transition hover:bg-ink/5">
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-[13px] font-medium text-ink">{head}</span>
-                          {sub && <span className="block truncate text-xs text-ink/50">{sub}</span>}
+                          {sub && <span className="block truncate text-xs text-ink/65">{sub}</span>}
                         </span>
                         <ChevronDown aria-hidden className="size-4 shrink-0 text-ink/40 transition-transform duration-200 group-data-panel-open/e:rotate-180" />
                       </Accordion.Trigger>

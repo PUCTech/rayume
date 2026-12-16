@@ -73,7 +73,7 @@ export async function Tailoring({ serif }: { serif: string }) {
 
         <figure className="relative mx-auto w-full">
           <DemoVideo name="tailoring" label={t.tVideo} />
-          <figcaption className="mt-4 text-center text-sm text-ink/55">{t.tCaption}</figcaption>
+          <figcaption className="mt-4 text-center text-sm text-ink/65">{t.tCaption}</figcaption>
         </figure>
       </div>
     </section>
@@ -94,7 +94,8 @@ export async function Extension({ serif }: { serif: string }) {
           <h2 id="extension-h" className={`${serif} ${heading} max-w-xl`}>
             {t.eTitle}
           </h2>
-          <p className="mt-5 max-w-md text-lg leading-relaxed text-ink/65">
+          {/* /75: the accent glow behind it takes /65 under AA */}
+          <p className="mt-5 max-w-md text-lg leading-relaxed text-ink/75">
             {t.eBody}
           </p>
           <Points items={t.ePoints} />

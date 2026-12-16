@@ -343,7 +343,7 @@ export function Home() {
     <>
       <header className="mx-auto flex max-w-7xl flex-wrap items-end gap-x-4 gap-y-3 px-4 pt-8 sm:px-6 lg:pt-10">
         <div className="mr-auto min-w-0">
-          <p className="text-sm text-ink/55">{longDate(lang).format(new Date())}</p>
+          <p className="text-sm text-ink/65">{longDate(lang).format(new Date())}</p>
           <h1 className={`${serif} mt-1 text-[2rem] leading-tight tracking-[-0.02em] sm:text-[2.4rem]`}>
             {greeting(lang)}
             {me ? `, ${me.name.split(" ")[0]}` : ""}
@@ -358,9 +358,9 @@ export function Home() {
             <div className="absolute right-0 top-full z-40 mt-2 w-72 rounded-2xl bg-surface p-1.5 shadow-[0_16px_40px_-14px_rgb(22_27_34/0.4)] ring-1 ring-ink/10 transition duration-200 ease-out starting:-translate-y-1 starting:opacity-0">
               <button type="button" onClick={() => create()} className={item}>
                 <span className="block font-medium text-ink">{t.fromMaster}</span>
-                <span className="block text-xs text-ink/55">{t.fromMasterHint}</span>
+                <span className="block text-xs text-ink/65">{t.fromMasterHint}</span>
               </button>
-              {postings.length > 0 && <p className="px-3 pb-1 pt-3 text-xs font-medium text-ink/50">{t.tailorSaved}</p>}
+              {postings.length > 0 && <p className="px-3 pb-1 pt-3 text-xs font-medium text-ink/65">{t.tailorSaved}</p>}
               {postings.map((p) => (
                 <button key={p.id} type="button" onClick={() => create(p)} className={`${item} flex items-center gap-2.5`}>
                   <Logo p={p} className="size-5" />
@@ -381,9 +381,9 @@ export function Home() {
           <section aria-labelledby="today-h" className="mb-12">
             <div className="flex items-baseline justify-between gap-4">
               <h2 id="today-h" className="text-sm font-medium">
-                {t.today} <span className="font-normal text-ink/45">· {t.needYou(today.length)}</span>
+                {t.today} <span className="font-normal text-ink/65">· {t.needYou(today.length)}</span>
               </h2>
-              <Link href="/jobs" className="group inline-flex shrink-0 items-center gap-1 text-sm text-ink/60 transition hover:text-ink">
+              <Link href="/jobs" className="group inline-flex shrink-0 items-center gap-1 text-sm text-ink/65 transition hover:text-ink">
                 {t.allJobs}
                 <ArrowRight aria-hidden className="size-3.5 transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none" />
               </Link>
@@ -399,7 +399,7 @@ export function Home() {
                   <Logo p={p} className="size-10" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[15px] font-medium">{step === "send" ? t.send(p.company) : t.tailorFor(p.company)}</p>
-                    <p className="truncate text-[13px] text-ink/55">
+                    <p className="truncate text-[13px] text-ink/65">
                       <Link href={`/jobs?job=${p.id}`} className="transition hover:text-ink">
                         {p.title}
                       </Link>{" "}
@@ -430,10 +430,10 @@ export function Home() {
         <section aria-labelledby="resumes-h">
           <div className="flex flex-wrap items-center gap-3">
             <h2 id="resumes-h" className="mr-auto text-sm font-medium">
-              {t.resumes} {!loading && <span className="font-normal text-ink/45">· {list.length}</span>}
+              {t.resumes} {!loading && <span className="font-normal text-ink/65">· {list.length}</span>}
             </h2>
             <div role="search" className="flex h-9 items-center gap-2 rounded-full bg-surface px-3 ring-1 ring-ink/10 focus-within:ring-2 focus-within:ring-accent-text max-sm:order-last max-sm:w-full pointer-coarse:h-11">
-              <MagnifyingGlass aria-hidden className="size-4 shrink-0 text-ink/45" />
+              <MagnifyingGlass aria-hidden className="size-4 shrink-0 text-ink/65" />
               <label htmlFor="resume-search" className="sr-only">
                 {t.search}
               </label>
@@ -482,7 +482,7 @@ export function Home() {
 
           {loading ? (
             failed ? (
-              <p role="alert" className="mt-8 text-sm text-ink/55">
+              <p role="alert" className="mt-8 text-sm text-ink/65">
                 {say(failed)}
               </p>
             ) : layout === "grid" ? (
@@ -524,10 +524,10 @@ export function Home() {
                           </span>
                         )}
                       </p>
-                      <p className="truncate text-[13px] text-ink/55">{meta(r)}</p>
+                      <p className="truncate text-[13px] text-ink/65">{meta(r)}</p>
                     </div>
                     {p && (
-                      <Link href={`/jobs?job=${p.id}`} className="flex min-w-0 max-w-[16rem] items-center gap-2 text-[13px] text-ink/60 transition hover:text-ink max-md:hidden">
+                      <Link href={`/jobs?job=${p.id}`} className="flex min-w-0 max-w-[16rem] items-center gap-2 text-[13px] text-ink/65 transition hover:text-ink max-md:hidden">
                         <Logo p={p} className="size-5" />
                         <span className="truncate">
                           {p.company}
@@ -550,8 +550,11 @@ export function Home() {
                     style={{ transitionDelay: `${Math.min(i, 8) * 40}ms` }}
                     className={`group relative transition duration-500 ease-out motion-reduce:transition-none starting:translate-y-2 starting:opacity-0 ${menu === r.id ? "z-20" : ""}`}
                   >
-                    <Link href={`/resumes/${r.id}`} onPointerEnter={() => prefetchResume(r.id)} onFocus={() => prefetchResume(r.id)} className="block rounded-xl" aria-label={t.openTitle(title(r))}>
+                    {/* the preview is a picture of the resume; the link lies over it, empty, so its name is only "Open <title>"
+                        and the sheet's tiny text never mixes into it (axe label-content-name-mismatch) */}
+                    <div className="relative">
                       <div
+                        aria-hidden
                         data-resume-card={r.id}
                         style={{ viewTransitionName: `resume-${r.id}`, viewTransitionClass: "resume" } as CSSProperties}
                         className={`relative aspect-[8.5/11] overflow-hidden rounded-xl bg-white transition duration-500 group-hover:-translate-y-1 group-hover:shadow-[0_2px_4px_rgb(22_27_34/0.08),0_24px_48px_-20px_rgb(22_27_34/0.4)] motion-reduce:group-hover:translate-y-0 ${fresh === r.id ? "shadow-[0_18px_40px_-16px_color-mix(in_srgb,var(--color-accent)_60%,transparent)] ring-2 ring-accent-deep" : "shadow-[0_1px_2px_rgb(22_27_34/0.08),0_12px_32px_-16px_rgb(22_27_34/0.3)] ring-1 ring-ink/10"}`}
@@ -569,16 +572,23 @@ export function Home() {
                           </span>
                         )}
                       </div>
-                    </Link>
+                      <Link
+                        href={`/resumes/${r.id}`}
+                        onPointerEnter={() => prefetchResume(r.id)}
+                        onFocus={() => prefetchResume(r.id)}
+                        className="absolute inset-0 z-20 rounded-xl"
+                        aria-label={t.openTitle(title(r))}
+                      />
+                    </div>
                     <div className="mt-3 flex items-start gap-2.5 px-0.5">
                       {p && <Logo p={p} className="mt-0.5 size-6" />}
                       <div className="min-w-0 flex-1">
                         <h3 className="truncate text-[15px] font-medium" title={title(r)}>
                           {title(r)}
                         </h3>
-                        <p className="mt-0.5 truncate text-[13px] text-ink/55">{meta(r)}</p>
+                        <p className="mt-0.5 truncate text-[13px] text-ink/65">{meta(r)}</p>
                         {p && (
-                          <Link href={`/jobs?job=${p.id}`} className="block truncate text-[13px] text-ink/60 transition hover:text-ink pointer-coarse:py-2.5" title={t.jobAt(p.title, p.company)}>
+                          <Link href={`/jobs?job=${p.id}`} className="block truncate text-[13px] text-ink/65 transition hover:text-ink pointer-coarse:py-2.5" title={t.jobAt(p.title, p.company)}>
                             {t.forJob(p.company, p.title)}
                             {p.sent === r.id && p.applied && t.sent(day(p.applied))}
                           </Link>
@@ -650,12 +660,12 @@ function History({ r, onClose }: { r: Saved | null; onClose: () => void }) {
         <Dialog.Backdrop className="fixed inset-0 z-[70] bg-ink/25 transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none" />
         <Dialog.Popup className="fixed inset-y-2 right-2 z-[70] flex w-[min(24rem,calc(100vw-1rem))] flex-col rounded-[22px] bg-surface shadow-[0_32px_80px_-24px_rgb(22_27_34/0.5)] ring-1 ring-ink/10 outline-none transition duration-200 ease-out data-[ending-style]:translate-x-6 data-[ending-style]:opacity-0 data-[starting-style]:translate-x-6 data-[starting-style]:opacity-0 motion-reduce:transition-none">
           <div className="flex items-start gap-3 border-b border-ink/10 p-5">
-            <ClockCounterClockwise aria-hidden className="mt-1.5 size-5 text-ink/50" />
+            <ClockCounterClockwise aria-hidden className="mt-1.5 size-5 text-ink/65" />
             <div className="min-w-0 flex-1">
               <Dialog.Title className={`${serif} text-2xl leading-tight`}>{t.history}</Dialog.Title>
-              <p className="truncate text-sm text-ink/55">{last?.title}</p>
+              <p className="truncate text-sm text-ink/65">{last?.title}</p>
             </div>
-            <Dialog.Close className="rounded-full px-3 py-1.5 text-sm text-ink/60 transition hover:bg-ink/5 hover:text-ink pointer-coarse:min-h-11">{t.close}</Dialog.Close>
+            <Dialog.Close className="rounded-full px-3 py-1.5 text-sm text-ink/65 transition hover:bg-ink/5 hover:text-ink pointer-coarse:min-h-11">{t.close}</Dialog.Close>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto p-3">
             {failed ? (
@@ -679,7 +689,7 @@ function History({ r, onClose }: { r: Saved | null; onClose: () => void }) {
                         {t.version(v.version)}
                         {i === 0 && <span className="ml-2 rounded-full bg-accent/[0.12] px-2 py-0.5 text-[11px] font-medium text-accent-text">{t.current}</span>}
                       </p>
-                      <p className="text-[13px] text-ink/55">
+                      <p className="text-[13px] text-ink/65">
                         {at(lang).format(new Date(v.created_at))} · {templateName(v.template)}
                       </p>
                     </div>

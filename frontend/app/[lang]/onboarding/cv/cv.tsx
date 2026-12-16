@@ -165,7 +165,7 @@ export function Cv() {
         </span>
         <span className="min-w-0">
           <span className="block truncate text-[15px] font-medium">{reading ? t.readingPdf : over ? t.drop : file ? file.name : t.choose}</span>
-          <span className="mt-0.5 block text-xs text-ink/60">
+          <span className="mt-0.5 block text-xs text-ink/65">
             {file ? t.read(file.pages) : t.limit}
           </span>
         </span>
@@ -240,7 +240,7 @@ function Reading({ text: cv }: { text: string }) {
 
       <ol className="mt-6 grid gap-3">
         {t.phases.map((p, i) => (
-          <li key={p} className={`flex items-center gap-3 text-[15px] transition-colors duration-300 motion-reduce:transition-none ${i <= at ? "text-ink" : "text-ink/40"}`}>
+          <li key={p} className={`flex items-center gap-3 text-[15px] transition-colors duration-300 motion-reduce:transition-none ${i <= at ? "text-ink" : "text-ink/65"}`}>
             <Tick state={i < at ? "done" : i === at ? "now" : "todo"} />
             {p}
           </li>

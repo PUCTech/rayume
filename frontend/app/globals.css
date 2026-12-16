@@ -17,7 +17,7 @@
   /* the shadcn tokens assistant-ui's copied components (components/) use, in Rayume's palette. Not accent:
      ours is the ultramarine, theirs a hover grey, so those components were pointed at muted instead */
   --color-muted: var(--color-mist);
-  --color-muted-foreground: color-mix(in oklab, var(--color-ink) 58%, transparent);
+  --color-muted-foreground: color-mix(in oklab, var(--color-ink) 65%, transparent);
   --color-primary: var(--color-accent-deep);
   --color-primary-foreground: #fff;
   --color-secondary: var(--color-mist);

@@ -334,11 +334,11 @@ export function Jobs() {
             >
               {j.title}
             </button>
-            <p className="truncate text-[13px] text-ink/60" title={j.company}>
+            <p className="truncate text-[13px] text-ink/65" title={j.company}>
               {j.company}
             </p>
           </div>
-          <p className="shrink-0 pt-0.5 text-[12px] text-ink/50">
+          <p className="shrink-0 pt-0.5 text-[12px] text-ink/65">
             {j.applied ? (
               <>
                 <span className="sr-only">{t.appliedOn}</span>
@@ -426,7 +426,7 @@ export function Jobs() {
 
         {!loaded ? (
           failed ? (
-            <p role="alert" className="text-sm text-ink/55">
+            <p role="alert" className="text-sm text-ink/65">
               {say(failed)}
             </p>
           ) : (
@@ -438,7 +438,7 @@ export function Jobs() {
             <div className="mt-5 flex justify-center">{saveButton("empty")}</div>
           </div>
         ) : q && !shown.length ? (
-          <p className="mt-8 text-sm text-ink/55">
+          <p className="mt-8 text-sm text-ink/65">
             {t.noMatch} <q>{query.trim()}</q>
           </p>
         ) : layout === "list" ? (
@@ -465,13 +465,13 @@ export function Jobs() {
                         >
                           {j.title}
                         </button>
-                        <p className="truncate text-[13px] text-ink/60">
+                        <p className="truncate text-[13px] text-ink/65">
                           {j.company}
                           <span className="sm:hidden"> · {t.lanes[lane]}</span>
                         </p>
                       </div>
                       <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[12px] max-sm:hidden ${stage[lane]}`}>{t.lanes[lane]}</span>
-                      <time dateTime={j.applied ?? j.saved} className="w-14 shrink-0 text-right text-[12px] text-ink/50 max-md:hidden">
+                      <time dateTime={j.applied ?? j.saved} className="w-14 shrink-0 text-right text-[12px] text-ink/65 max-md:hidden">
                         {day(j.applied ?? j.saved)}
                       </time>
                       <div className="relative z-10 shrink-0">
@@ -521,14 +521,14 @@ export function Jobs() {
                   {/* the lane's name on a rule; the accent dot marks where the next step is */}
                   <h2 id={`lane-${lane}`} className="flex items-center gap-2 border-b border-ink/15 pb-2.5 text-sm font-medium">
                     <span className={`rounded-full px-2.5 py-0.5 text-[13px] ${stage[lane]}`}>{t.lanes[lane]}</span>
-                    <span className="text-[13px] font-normal tabular-nums text-ink/50">{here.length}</span>
+                    <span className="text-[13px] font-normal tabular-nums text-ink/65">{here.length}</span>
                   </h2>
                   {here.length ? (
                     <ul className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] gap-3">
                       {here.map((j) => card(j, lane))}
                     </ul>
                   ) : (
-                    <p className="mt-3 rounded-[22px] border border-dashed border-ink/15 px-4 py-5 text-[13px] text-ink/50">{q ? t.noMatchHere : t.empty[lane]}</p>
+                    <p className="mt-3 rounded-[22px] border border-dashed border-ink/15 px-4 py-5 text-[13px] text-ink/65">{q ? t.noMatchHere : t.empty[lane]}</p>
                   )}
                 </section>
               );
@@ -599,12 +599,12 @@ function ResumeNote({ j, list, onTailor }: { j: Posting; list: Saved[]; onTailor
   const r = j.applied ? list.find((x) => x.id === j.sent) : tailored(list, j)[0];
   if (r)
     return (
-      <Link href={`/resumes/${r.id}`} onPointerEnter={() => prefetchResume(r.id)} onFocus={() => prefetchResume(r.id)} title={r.title} className="relative z-10 min-w-0 text-[13px] leading-snug text-ink/55 transition hover:text-ink">
+      <Link href={`/resumes/${r.id}`} onPointerEnter={() => prefetchResume(r.id)} onFocus={() => prefetchResume(r.id)} title={r.title} className="relative z-10 min-w-0 text-[13px] leading-snug text-ink/65 transition hover:text-ink">
         {j.applied ? t.sent : t.tailored}
         <span className="block truncate text-ink/80 hover:underline">{r.title}</span>
       </Link>
     );
-  if (j.applied) return <span className="text-[13px] text-ink/55">{j.sent ? t.deleted : t.notRecorded}</span>;
+  if (j.applied) return <span className="text-[13px] text-ink/65">{j.sent ? t.deleted : t.notRecorded}</span>;
   return (
     <button type="button" onClick={onTailor} className="relative z-10 -mx-1 rounded-full px-1 py-1 text-[13px] font-medium text-accent-text transition hover:underline pointer-coarse:py-3">
       {t.tailor}
@@ -699,7 +699,7 @@ function JobView({ open, j, list, sendable, onClose, onTailor, onApply, onUnappl
             <div className="min-w-0 flex-1">
               <Dialog.Title className={`${serif} break-words text-[1.75rem] leading-tight tracking-[-0.02em]`}>{j.title}</Dialog.Title>
               <p className="mt-0.5 break-words text-[15px] text-ink/65">{j.company}</p>
-              <p className="mt-2 text-[13px] text-ink/60">
+              <p className="mt-2 text-[13px] text-ink/65">
                 {t.saved} <time dateTime={j.saved}>{day(j.saved)}</time>
                 {j.applied && (
                   <>
@@ -712,7 +712,7 @@ function JobView({ open, j, list, sendable, onClose, onTailor, onApply, onUnappl
                 )}
               </p>
             </div>
-            <Dialog.Close aria-label={t.close} className="-mr-2 -mt-1 grid size-10 shrink-0 place-items-center rounded-full text-ink/55 transition hover:bg-ink/5 hover:text-ink max-lg:hidden">
+            <Dialog.Close aria-label={t.close} className="-mr-2 -mt-1 grid size-10 shrink-0 place-items-center rounded-full text-ink/65 transition hover:bg-ink/5 hover:text-ink max-lg:hidden">
               <X aria-hidden className="size-5" />
             </Dialog.Close>
           </div>
@@ -725,7 +725,7 @@ function JobView({ open, j, list, sendable, onClose, onTailor, onApply, onUnappl
             <div className="order-1 bg-mist px-5 py-6 lg:order-2 lg:overflow-y-auto lg:overscroll-contain lg:px-8">
               {r ? (
                 <>
-                  <p className="mx-auto mb-3 max-w-[816px] text-[13px] text-ink/60">
+                  <p className="mx-auto mb-3 max-w-[816px] text-[13px] text-ink/65">
                     {j.applied ? t.resumeSent : t.tailoredResume}
                     <span className="block truncate text-[15px] font-medium text-ink" title={r.title}>
                       {r.title}
@@ -744,7 +744,7 @@ function JobView({ open, j, list, sendable, onClose, onTailor, onApply, onUnappl
                 </>
               ) : (
                 <div className={`${sheet} grid place-content-center justify-items-center gap-2 rounded-sm bg-paper/70 p-6 text-center ring-1 ring-ink/15`}>
-                  <p className="text-sm text-ink/60">{j.applied ? t.sentDeleted : t.noResume}</p>
+                  <p className="text-sm text-ink/65">{j.applied ? t.sentDeleted : t.noResume}</p>
                   {!j.applied && (
                     <button type="button" onClick={onTailor} className="rounded-full px-2 py-1 text-sm font-medium text-accent-text transition hover:underline pointer-coarse:py-3">
                       {t.tailor}
@@ -809,7 +809,7 @@ function JobView({ open, j, list, sendable, onClose, onTailor, onApply, onUnappl
 // AI) and the description as plain text.
 function JobDetails({ j }: { j: Posting }) {
   const t = text[useLang()];
-  const heading = "text-sm font-medium text-ink/60";
+  const heading = "text-sm font-medium text-ink/65";
   return (
     <>
       {j.keywords.length > 0 && (
@@ -828,7 +828,7 @@ function JobDetails({ j }: { j: Posting }) {
       {j.description ? <Notes key={j.id} j={j} /> : null}
       <section>
         <h3 className={heading}>{t.description}</h3>
-        <p className="mt-2 whitespace-pre-wrap break-words text-[15px] leading-relaxed">{j.description || <span className="text-ink/50">{t.loading}</span>}</p>
+        <p className="mt-2 whitespace-pre-wrap break-words text-[15px] leading-relaxed">{j.description || <span className="text-ink/65">{t.loading}</span>}</p>
       </section>
     </>
   );
@@ -855,10 +855,10 @@ function Notes({ j }: { j: Posting }) {
   return (
     <section className="mb-6">
       <div className="flex items-baseline justify-between gap-3">
-        <label htmlFor={`notes-${j.id}`} className="text-sm font-medium text-ink/60">
+        <label htmlFor={`notes-${j.id}`} className="text-sm font-medium text-ink/65">
           {t.notes}
         </label>
-        <span role="status" className={`text-xs transition-opacity duration-300 ${state === "failed" ? "text-error-text" : "text-ink/45"} ${state ? "opacity-100" : "opacity-0"}`}>
+        <span role="status" className={`text-xs transition-opacity duration-300 ${state === "failed" ? "text-error-text" : "text-ink/65"} ${state ? "opacity-100" : "opacity-0"}`}>
           {state === "saving" ? t.saving : state === "saved" ? t.savedNote : state === "failed" ? t.retry : ""}
         </span>
       </div>
@@ -895,7 +895,7 @@ function LayoutToggle({ layout, onChange }: { layout: Layout; onChange: (l: Layo
             type="button"
             aria-pressed={layout === k}
             onClick={() => onChange(k)}
-            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm transition duration-200 pointer-coarse:py-2.5 ${layout === k ? "bg-surface font-medium text-ink shadow-sm" : "text-ink/60 hover:text-ink"}`}
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm transition duration-200 pointer-coarse:py-2.5 ${layout === k ? "bg-surface font-medium text-ink shadow-sm" : "text-ink/65 hover:text-ink"}`}
           >
             <Icon aria-hidden weight={layout === k ? "fill" : "regular"} className="size-4" />
             {t.layouts[k]}

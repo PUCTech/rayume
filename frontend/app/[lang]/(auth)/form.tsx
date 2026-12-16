@@ -168,7 +168,7 @@ function Field({ label, hint, error, ...props }: { label: string; hint?: string;
       {error ? (
         <FieldError id={id}>{error}</FieldError>
       ) : (
-        hint && <span id={id} className="mt-1.5 block text-xs text-ink/55">{hint}</span>
+        hint && <span id={id} className="mt-1.5 block text-xs text-ink/65">{hint}</span>
       )}
     </label>
   );
@@ -271,7 +271,7 @@ function Providers({ redirectTo = "/resumes" }: { redirectTo?: string }) {
           {t.linkedin}
         </a>
       </div>
-      <div className="mt-5 flex items-center gap-4 text-xs text-ink/45 lg:mt-7">
+      <div className="mt-5 flex items-center gap-4 text-xs text-ink/65 lg:mt-7">
         <span className="h-px flex-1 bg-ink/10" />
         {t.orEmail}
         <span className="h-px flex-1 bg-ink/10" />
@@ -531,7 +531,7 @@ export function SignupForm() {
             </span>
           ))}
         </div>
-        <p className="mt-2 text-xs text-ink/55">
+        <p className="mt-2 text-xs text-ink/65">
           {t.step(step + 1, steps.length, steps[step])}
         </p>
       </div>
@@ -635,7 +635,7 @@ export function SignupForm() {
         </Link>
       </p>
 
-      <p className="mt-auto pt-8 text-center text-xs leading-relaxed text-ink/55">
+      <p className="mt-auto pt-8 text-center text-xs leading-relaxed text-ink/65">
         {t.agree[0]}
         <Link href={"/legal/terms"} className="underline underline-offset-2 hover:text-ink">
           {t.agree[1]}

@@ -99,10 +99,10 @@ const notes: { top: string; label?: string; lines: string[] }[] = [
 
 function Notes() {
   return (
-    <div className="absolute inset-0 bg-white px-[7%] text-ink/45">
+    <div className="absolute inset-0 bg-white px-[7%] text-ink/65">
       {notes.map((n) => (
         <div key={n.top} className="absolute inset-x-[7%] text-[min(12.5px,2.7cqw)] leading-[min(18px,3.88cqw)]" style={{ top: n.top }}>
-          {n.label && <p className="mb-1 text-[min(11px,2.37cqw)] text-ink/30">{n.label}</p>}
+          {n.label && <p className="mb-1 text-[min(11px,2.37cqw)] text-ink/65">{n.label}</p>}
           {n.lines.map((l, i) => (
             <p key={l} className={i === 0 && !n.label ? "text-[min(17px,3.66cqw)] leading-[min(24px,5.17cqw)]" : "mt-1.5"}>
               {l}
@@ -182,7 +182,7 @@ export function Lens() {
           />
         </div>
       </div>
-      <figcaption className="mt-4 flex items-center justify-between gap-4 px-2 text-sm text-ink/60">
+      <figcaption className="mt-4 flex items-center justify-between gap-4 px-2 text-sm text-ink/65">
         <span>{full ? t.pdf : t.lens}</span>
         <button
           type="button"

@@ -14,7 +14,7 @@ export function Stamp({ className = "" }: { className?: string }) {
           <Mark className="h-8 w-auto text-white sm:h-10" />
         </div>
       </div>
-      <div className="absolute -left-[4.5rem] top-8 z-10 grid size-20 -rotate-12 place-items-center rounded-full text-center text-[9px] font-medium leading-tight tracking-wide text-ink/50 ring-2 ring-ink/30 sm:-left-[5.5rem] sm:size-24 sm:text-[10px]">
+      <div className="absolute -left-[4.5rem] top-8 z-10 grid size-20 -rotate-12 place-items-center rounded-full text-center text-[9px] font-medium leading-tight tracking-wide text-ink/65 ring-2 ring-ink/30 sm:-left-[5.5rem] sm:size-24 sm:text-[10px]">
         SÃO PAULO
         <br />
         DEC 2026
