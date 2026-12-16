@@ -260,17 +260,9 @@ class RegisterRequest(BaseModel):
     def lower_email(cls, v: str) -> str:
         return v.lower()
 
+
 class ForgotPasswordRequest(BaseModel):
     email: EmailStr = Field(examples=["ana@example.com"])
-
-
-class ChangePasswordRequest(BaseModel):
-    """POST /auth/password/change: the current password (left out when the account has none: GitHub, Google or
-    LinkedIn only) and the new one."""
-    model_config = ConfigDict(extra="forbid")
-
-    current_password: str | None = Field(default=None, max_length=128)
-    new_password: str = Field(min_length=8, max_length=128)
 
 
 class SessionOut(BaseModel):
@@ -292,6 +284,21 @@ class SessionsOut(BaseModel):
 
 class VerifyEmailRequest(BaseModel):
     token: str = Field(min_length=1, max_length=1024)
+
+
+class VerifyResetCodeRequest(BaseModel):
+    email: EmailStr = Field(examples=["ana@example.com"])
+    code: str = Field(pattern=r"^\d{6}$", examples=["482913"])
+
+    @field_validator("email")
+    @classmethod
+    def lower_email(cls, v: str) -> str:
+        return v.lower()
+
+
+class ResetCodeOut(BaseModel):
+    """POST /auth/password/verify: the one-time token POST /auth/password/reset takes, good for 10 minutes."""
+    token: str
 
 
 class ResetPasswordRequest(BaseModel):

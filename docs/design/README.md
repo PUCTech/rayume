@@ -420,10 +420,10 @@ Profile photo lives on Personal information (Upload, Change, Remove; the API kee
 
 Forgot, change and set a password are one card in the middle of the screen, over the sign-up manta cropped to 1920x1080 (`public/auth/reset-bg.jpg`), blurred, at 35% and washed to paper at the edges. The brand sits above the card; under it, Remembered it? Sign in (or Back to settings when signed in, with the email already in). A bar of three segments fills as you go, and each step slides in from the right (500 ms) and focuses its first field:
 
-1. **Email**, then Send the code.
+1. **Email**, then Send the code. An email with no account stays here, with "There's no Rayume account with this email. Sign up" under the field.
 2. **Code:** six boxes over one real numeric input (`autocomplete="one-time-code"`), so typing or pasting fills them and the sixth digit checks it. The current box has the focus ring and a blinking caret; digits pop in; a wrong code shakes the boxes red and clears them; the right one turns them green one after another before the next step. New code after 30 s, and Use another email.
 3. **New password** and its confirmation, with the two live checks (8 characters, match).
-4. **Done:** a tick pops in with one ring spreading from it, "Every device that was signed in is signed out now", then Go to your resumes (and Back to settings).
+4. **Done:** a tick pops in with one ring spreading from it, "You're signed out on your other devices", then Go to your resumes (and Back to settings).
 
 Reduced motion keeps every state and drops the movement.
 
@@ -570,6 +570,7 @@ Brand column (mark, wordmark, tagline, and a link to `status.rayume.com` that sa
 | Buttons | Press shrinks to 97% | `active:scale-[0.97]` | Kept (it is feedback) |
 
 Rules:
+- **Every new page ships in English and pt-BR, and you can reach both from it.** All its copy in `copy({ en, "pt-BR" })`, its metadata in both (`shareIn`), any email it sends in both, and a way to switch on the page itself: the footer, the app's sidebar, or `LangSwitch` where it has neither (the auth and reset pages). Before it's done, drive it in Playwright at `/x` and `/pt-br/x` (or with the switch) and check every state reads in Portuguese, errors and empty states included.
 - **Every new page or component ships with its smooth animations and its skeletons from the start, and is checked responsive before it's done.** Animations: state changes (opening, adding, removing, moving between lanes, saving) ease in 150 to 300 ms (`ease-out`, transform and opacity only), with `motion-reduce` fallbacks. Skeletons: anything that waits on the network shows the page's real frame in bones (`app/[lang]/skeletons.tsx`), never blank space or "Loading…". Responsive: drive it at 390 px and 1440 px (Playwright) before calling it done: no sideways scroll, 44 px touch targets, a phone layout of its own where desktop doesn't fit.
 - Every moving thing either answers the user or tells part of the story (the ocean sets the mood of the band, the step demos explain the product). No generic fade-in-on-scroll on every section.
 - Ambient motion stays in the ocean (the home band and `/connect`): monochrome ultramarine shades, low contrast, dark creatures kept to open space or behind glass so the white text stays readable.

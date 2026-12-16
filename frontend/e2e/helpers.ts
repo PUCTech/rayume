@@ -48,20 +48,20 @@ export async function onboard(page: Page) {
   return user;
 }
 
-// the API logs the reset link when RESEND_API_KEY is unset on localhost (playwright.config.ts)
-export async function resetLink(after: number): Promise<string> {
+// the API logs the reset code when RESEND_API_KEY is unset on localhost (playwright.config.ts)
+export async function resetCode(after: number): Promise<string> {
   for (let i = 0; i < 50; i++) {
-    // the CLI's logger colours the URL and marks it as a terminal link: strip those codes before reading it
+    // the CLI's logger colours what it prints: strip those codes before reading it
     const log = (await readFile(".e2e/api.log", "utf8"))
       .slice(after)
       .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, "")
       .replace(/\x1b\[[0-9;]*m/g, "");
-    // sign-ups log their verify-email link the same way; only the reset one counts here
-    const links = [...log.matchAll(/link goes here: (\S+\/reset-password#\S+)/g)];
-    if (links.length) return links.at(-1)![1];
+    // sign-ups log their verify-email link the same way; only a bare 6-digit code is the reset one
+    const codes = [...log.matchAll(/goes here: (\d{6})\b/g)];
+    if (codes.length) return codes.at(-1)![1];
     await new Promise((r) => setTimeout(r, 200));
   }
-  throw new Error("no reset link in .e2e/api.log");
+  throw new Error("no reset code in .e2e/api.log");
 }
 
 export const logSize = async () => (await readFile(".e2e/api.log", "utf8")).length;

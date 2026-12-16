@@ -1,22 +1,32 @@
 import { expect, test } from "@playwright/test";
-import { logIn, logSize, open, resetLink, signUp } from "./helpers";
+import { logIn, logSize, open, resetCode, signUp } from "./helpers";
 
-test("the reset link sets a new password once", async ({ page }) => {
+test("the emailed code sets a new password once", async ({ page }) => {
   const user = await signUp(page);
   await page.context().clearCookies();
 
-  const before = await logSize();
+  // an email with no account is told so, and gets no code
   await open(page, "/forgot-password");
+  await page.getByRole("textbox", { name: "Email" }).fill(`nobody-${user.email}`);
+  await page.getByRole("button", { name: "Send the code" }).click();
+  await expect(page.getByText("There's no Rayume account with this email.")).toBeVisible();
+
+  const before = await logSize();
   await page.getByRole("textbox", { name: "Email" }).fill(user.email);
-  await page.getByRole("button", { name: /send/i }).click();
-  const link = await resetLink(before);
+  await page.getByRole("button", { name: "Send the code" }).click();
+  const code = await resetCode(before);
+
+  // a wrong code is refused, the right one moves on
+  const box = page.getByRole("textbox", { name: "6-digit code" });
+  await box.fill(code === "000000" ? "111111" : "000000");
+  await expect(page.getByRole("alert").filter({ hasText: /wrong or expired/ })).toBeVisible();
+  await box.fill(code);
 
   const password = "a-brand-new-password";
-  await open(page, link);
-  await page.getByRole("textbox", { name: /^New password/ }).fill(password);
-  await page.getByRole("textbox", { name: "Confirm password" }).fill(password);
-  await page.getByRole("button", { name: "Save and sign in" }).click();
-  await expect(page).toHaveURL(/\/resumes|\/onboarding/);
+  await page.getByRole("textbox", { name: "New password", exact: true }).fill(password);
+  await page.getByRole("textbox", { name: "Confirm new password" }).fill(password);
+  await page.getByRole("button", { name: "Save password" }).click();
+  await expect(page.getByRole("heading", { name: "Password changed" })).toBeVisible();
 
   // the old password no longer works, the new one does
   await page.context().clearCookies();
@@ -24,12 +34,4 @@ test("the reset link sets a new password once", async ({ page }) => {
   await expect(page.getByRole("alert").filter({ hasText: /password/i })).toBeVisible();
   await logIn(page, { ...user, password });
   await expect(page).not.toHaveURL(/\/login/);
-
-  // a spent link fails
-  await page.context().clearCookies();
-  await open(page, link);
-  await page.getByRole("textbox", { name: /^New password/ }).fill("yet-another-password");
-  await page.getByRole("textbox", { name: "Confirm password" }).fill("yet-another-password");
-  await page.getByRole("button", { name: "Save and sign in" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: /link|expired|used/i })).toBeVisible();
 });

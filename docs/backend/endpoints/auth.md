@@ -142,7 +142,8 @@ The only way to set or change a password: "Forgot password?" on the login page, 
 |------------|------|-------|
 | `email` | string | required, valid email, matched lowercased |
 
-- `202`, no body, **whether or not the email has an account**, so it can't be used to find accounts. The email is sent after the response (a background task), so both cases answer equally fast.
+- `202`, no body, when an active account has the email; the email is sent after the response (a background task).
+- `404` `{"detail": "no_account"}` when none does (a disabled account counts as none), so the page can say so and offer sign-up. It does reveal whether an email has an account, as `POST /auth/register`'s `409 email_taken` already did; the request still counts toward the per-IP limit below, so it can't be used to try emails freely.
 - For an active account it stores a 6-digit code (`password_reset_tokens`, an HMAC of it tied to the account, 15 minutes) and emails it in the account's language (`emails/password_reset.pt-BR.html` and a pt-BR subject and text for a `pt-BR` account). Resend gets `Idempotency-Key: password-reset/<row id>`.
 - At most 3 emails per account per hour, whoever asks: past that it still answers `202` and sends nothing, so nobody can flood someone's inbox.
 - Logs `auth.password_reset_requested` with the client `ip` (and the `user_id` when there is one).

@@ -104,6 +104,8 @@ export const register = (body: { email: string; password: string; username: stri
 
 // 202 whether or not the email has an account; the link lands on /reset-password#token=...
 export const forgotPassword = (email: string) => post<void>("/auth/password/forgot", { email });
+// the 6-digit code from that email, traded for the one-time token resetPassword takes
+export const verifyResetCode = (email: string, code: string) => post<{ token: string }>("/auth/password/verify", { email, code }).then((r) => r.token);
 
 // the link from the sign-up email lands on /verify-email#token=...; no bearer, it may open in another browser
 export const verifyEmail = (token: string) => post<void>("/auth/email/verify", { token });
@@ -150,13 +152,6 @@ export async function authed<T>(method: string, path: string, body?: object, rea
     }
   }
   throw new ApiError(401);
-}
-
-// Change (or, on a provider-only account, set) the password while signed in. The API signs out every other session
-// and starts a new one here: a new refresh cookie, and the access token kept below.
-export async function changePassword(current: string | null, next: string) {
-  const s = await authed<Session>("POST", "/auth/password/change", { ...(current ? { current_password: current } : {}), new_password: next });
-  return keep(s);
 }
 
 // A new profile picture (PUT /me/picture, multipart): the API re-encodes it and answers the updated user

@@ -1,4 +1,4 @@
-"""Signed-in account changes: password change, other sessions, duplicate resume, job notes. Needs Postgres."""
+"""Signed-in account changes: other sessions, duplicate resume, job notes. Needs Postgres."""
 
 from sqlalchemy import select
 
@@ -9,44 +9,6 @@ from test_renders import make_resume, new_slug  # noqa: F401
 
 def bearer(res):
     return {"Authorization": f"Bearer {res.json()['access_token']}"}
-
-
-# ---- password -------------------------------------------------------------------------------------------------------
-
-def test_change_password_needs_the_current_one_and_signs_out_elsewhere(client):
-    first = register(client)
-    other_device = first.cookies["refresh_token"]
-    assert client.post("/auth/password/change", headers=bearer(first), json={"current_password": "wrong-one!", "new_password": "a-new-pass-1"}).json() == {"detail": "wrong_password"}
-    res = client.post("/auth/password/change", headers=bearer(first), json={"current_password": PASSWORD, "new_password": "a-new-pass-1"})
-    assert res.status_code == 200 and res.cookies["refresh_token"] and res.json()["access_token"]
-    assert login(client).status_code == 401
-    assert login(client, password="a-new-pass-1").status_code == 200
-    assert refresh(client, other_device).status_code == 401
-
-
-def test_set_a_password_on_a_provider_only_account(client, db):
-    from backend.models import User
-    res = register(client)
-    user = db.scalar(select(User).where(User.email == EMAIL))
-    user.password_hash = None
-    db.flush()
-    assert client.post("/auth/password/change", headers=bearer(res), json={"new_password": "first-password"}).status_code == 200
-    assert login(client, password="first-password").status_code == 200
-
-
-def test_change_password_rules(client):
-    res = register(client)
-    assert client.post("/auth/password/change", headers=bearer(res), json={"current_password": PASSWORD, "new_password": "short"}).status_code == 422
-    assert client.post("/auth/password/change", json={"current_password": PASSWORD, "new_password": "long-enough-1"}).status_code == 401
-
-
-def test_change_password_wrong_guesses_are_limited(client, monkeypatch):
-    from backend.config import settings
-    monkeypatch.setattr(settings, "rate_limits_enabled", True)  # a local .env may switch them off
-    res = register(client)
-    for _ in range(5):
-        client.post("/auth/password/change", headers=bearer(res), json={"current_password": "nope-nope", "new_password": "a-new-pass-1"})
-    assert client.post("/auth/password/change", headers=bearer(res), json={"current_password": PASSWORD, "new_password": "a-new-pass-1"}).status_code == 429
 
 
 # ---- sessions -------------------------------------------------------------------------------------------------------

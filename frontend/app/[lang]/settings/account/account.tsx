@@ -1,44 +1,29 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
 import { api, say, type Experience, type JobPosting, type Resume, type ResumeItem } from "@/lib/api";
-import { changePassword, link, logout, type Provider, type User } from "@/lib/auth";
+import { link, logout, type Provider, type User } from "@/lib/auth";
 import { CheckCircle, DeviceMobile, DownloadSimple, EnvelopeSimple, Key, Laptop, PuzzlePiece, Trash, WarningCircle } from "@/components/icons";
-import { FieldError, GitHub, Google, LinkedIn, input } from "../../(auth)/form";
+import { GitHub, Google, LinkedIn } from "../../(auth)/form";
 import { PageHeader } from "../../resumes/shared";
 import { useMe } from "../../resumes/store";
 import { PanelsSkeleton } from "../../skeletons";
 import { darkMode } from "@/lib/flags";
 import { toast } from "../../toast";
-import { copy, intl, type Lang } from "@/lib/i18n";
+import Link from "next/link";
+import { copy, intl, localize, type Lang } from "@/lib/i18n";
 import { useLang } from "../../lang";
 
 const text = copy({
   en: {
     title: "Account and data",
-    min8: "At least 8 characters",
-    match: "Both passwords match",
-    typeCurrent: "Type your current password.",
-    min8Dot: "At least 8 characters.",
-    mismatch: "The passwords don't match.",
-    changed: "Password changed. Other devices are signed out.",
-    set: "Password set",
-    wrong: "That isn't your current password.",
     password: "Password",
     yours: "Your password",
     none: "No password yet",
-    changeHint: "Changing it signs out your other devices.",
-    setHint: "Set one to also sign in with your email.",
+    changeHint: "We email you a link to change it. It signs out your other devices.",
+    setHint: "Set one to also sign in with your email. We email you a link.",
     change: "Change password",
     setOne: "Set a password",
-    current: "Current password",
-    next: "New password",
-    again: "Confirm new password",
-    done: ": done",
-    notYet: ": not yet",
-    saving: "Saving…",
-    save: "Save password",
-    cancel: "Cancel",
     methods: "Sign-in methods",
     emailPassword: "Email and password",
     on: "On",
@@ -74,29 +59,13 @@ const text = copy({
   },
   "pt-BR": {
     title: "Conta e dados",
-    min8: "Pelo menos 8 caracteres",
-    match: "As duas senhas batem",
-    typeCurrent: "Digite sua senha atual.",
-    min8Dot: "Pelo menos 8 caracteres.",
-    mismatch: "As senhas não batem.",
-    changed: "Senha alterada. Os outros dispositivos foram desconectados.",
-    set: "Senha definida",
-    wrong: "Essa não é sua senha atual.",
     password: "Senha",
     yours: "Sua senha",
     none: "Nenhuma senha ainda",
-    changeHint: "Mudar a senha encerra a sessão nos seus outros dispositivos.",
-    setHint: "Defina uma para entrar também com seu email.",
+    changeHint: "Mandamos um link por email para trocar. Isso encerra a sessão nos seus outros dispositivos.",
+    setHint: "Defina uma para entrar também com seu email. Mandamos um link.",
     change: "Mudar senha",
     setOne: "Definir uma senha",
-    current: "Senha atual",
-    next: "Nova senha",
-    again: "Confirme a nova senha",
-    done: ": feito",
-    notYet: ": ainda não",
-    saving: "Salvando…",
-    save: "Salvar senha",
-    cancel: "Cancelar",
     methods: "Formas de entrar",
     emailPassword: "Email e senha",
     on: "Ativo",
@@ -164,122 +133,27 @@ const heading = "text-sm font-medium text-ink/60";
 const row = "flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-3.5 ring-1 ring-ink/10";
 const secondary = "inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium text-ink/80 ring-1 ring-ink/15 transition hover:bg-ink/5 active:scale-[0.97] disabled:opacity-60 pointer-coarse:min-h-11";
 
-// Change the password (the current one first), or set one on an account that signs in with GitHub, Google or
-// LinkedIn only. The API signs out every other device when it changes.
+// The password changes one way, the same as a forgotten one: /forgot-password (your email already in) sends a link,
+// and the link's page sets the new one (POST /auth/password/reset, 3 a day). A stolen session alone can't change it.
 function Password({ hasPassword }: { hasPassword: boolean }) {
-  const t = text[useLang()];
-  const [open, setOpen] = useState(false);
-  const [current, setCurrent] = useState("");
-  const [next, setNext] = useState("");
-  const [again, setAgain] = useState("");
-  const [error, setError] = useState<{ field: "current" | "next" | "again"; text: string } | null>(null);
-  // the API's only rule is 8 to 128 characters (schemas.py); the input caps 128
-  const checks = [
-    { ok: next.length >= 8, text: t.min8 },
-    { ok: !!again && again === next, text: t.match },
-  ];
-  const [busy, setBusy] = useState(false);
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    if (hasPassword && !current) return setError({ field: "current", text: t.typeCurrent });
-    if (next.length < 8) return setError({ field: "next", text: t.min8Dot });
-    if (again !== next) return setError({ field: "again", text: t.mismatch });
-    setBusy(true);
-    changePassword(hasPassword ? current : null, next)
-      .then(() => {
-        toast(hasPassword ? t.changed : t.set);
-        setOpen(false);
-        setCurrent("");
-        setNext("");
-        setAgain("");
-      })
-      .catch((e) => setError(e?.detail === "wrong_password" ? { field: "current", text: t.wrong } : { field: "next", text: say(e) }))
-      .finally(() => setBusy(false));
-  };
+  const lang = useLang();
+  const t = text[lang];
   return (
     <section aria-labelledby="password-h" className="grid gap-3">
       <h2 id="password-h" className={heading}>
         {t.password}
       </h2>
-      <div className="rounded-2xl bg-surface ring-1 ring-ink/10">
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
-          <div className="flex min-w-0 items-center gap-3">
-            <Key aria-hidden className="size-5 shrink-0 text-ink/50" />
-            <div className="min-w-0">
-              <p className="text-[15px] font-medium">{hasPassword ? t.yours : t.none}</p>
-              <p className="text-[13px] text-ink/60">{hasPassword ? t.changeHint : t.setHint}</p>
-            </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-3.5 ring-1 ring-ink/10">
+        <div className="flex min-w-0 items-center gap-3">
+          <Key aria-hidden className="size-5 shrink-0 text-ink/50" />
+          <div className="min-w-0">
+            <p className="text-[15px] font-medium">{hasPassword ? t.yours : t.none}</p>
+            <p className="text-[13px] text-ink/60">{hasPassword ? t.changeHint : t.setHint}</p>
           </div>
-          {!open && (
-            <button type="button" onClick={() => setOpen(true)} className={secondary}>
-              {hasPassword ? t.change : t.setOne}
-            </button>
-          )}
         </div>
-        {open && (
-          <form noValidate onSubmit={submit} className="grid gap-4 border-t border-ink/10 px-4 py-4 transition duration-200 ease-out motion-reduce:transition-none starting:opacity-0">
-            {hasPassword && (
-              <label className="block text-sm font-medium">
-                {t.current}
-                <input
-                  type="password"
-                  autoComplete="current-password"
-                  value={current}
-                  onChange={(e) => (setCurrent(e.target.value), setError(null))}
-                  aria-invalid={error?.field === "current"}
-                  aria-describedby={error?.field === "current" ? "pw-current-error" : undefined}
-                  className={`${input} font-normal`}
-                />
-                {error?.field === "current" && <FieldError id="pw-current-error">{error.text}</FieldError>}
-              </label>
-            )}
-            <label className="block text-sm font-medium">
-              {t.next}
-              <input
-                type="password"
-                autoComplete="new-password"
-                maxLength={128}
-                value={next}
-                onChange={(e) => (setNext(e.target.value), setError(null))}
-                aria-invalid={error?.field === "next"}
-                aria-describedby={error?.field === "next" ? "pw-next-error pw-checks" : "pw-checks"}
-                className={`${input} font-normal`}
-              />
-              {error?.field === "next" && <FieldError id="pw-next-error">{error.text}</FieldError>}
-            </label>
-            <label className="block text-sm font-medium">
-              {t.again}
-              <input
-                type="password"
-                autoComplete="new-password"
-                maxLength={128}
-                value={again}
-                onChange={(e) => (setAgain(e.target.value), setError(null))}
-                aria-invalid={error?.field === "again"}
-                aria-describedby={error?.field === "again" ? "pw-again-error pw-checks" : "pw-checks"}
-                className={`${input} font-normal`}
-              />
-              {error?.field === "again" && <FieldError id="pw-again-error">{error.text}</FieldError>}
-            </label>
-            <ul id="pw-checks" className="grid gap-1.5 text-[13px]">
-              {checks.map((c) => (
-                <li key={c.text} className={`flex items-center gap-2 transition-colors duration-200 ${c.ok ? "text-success-text" : "text-ink/55"}`}>
-                  <CheckCircle aria-hidden weight={c.ok ? "fill" : "regular"} className={`size-4 shrink-0 transition-transform duration-200 motion-reduce:transition-none ${c.ok ? "scale-110" : "text-ink/30"}`} />
-                  {c.text}
-                  <span className="sr-only">{c.ok ? t.done : t.notYet}</span>
-                </li>
-              ))}
-            </ul>
-            <div className="flex gap-3">
-              <button type="submit" disabled={busy} className="inline-flex items-center rounded-full bg-accent-deep px-4 py-2 text-sm font-medium text-white transition active:scale-[0.97] disabled:opacity-60 pointer-coarse:py-3">
-                {busy ? t.saving : t.save}
-              </button>
-              <button type="button" onClick={() => (setOpen(false), setError(null), setNext(""), setAgain(""))} className={secondary}>
-                {t.cancel}
-              </button>
-            </div>
-          </form>
-        )}
+        <Link href={localize(lang, "/forgot-password")} className={secondary}>
+          {hasPassword ? t.change : t.setOne}
+        </Link>
       </div>
     </section>
   );

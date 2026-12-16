@@ -1,3 +1,4 @@
+import hmac
 import secrets
 
 import re
@@ -31,7 +32,7 @@ from ..dependencies import client_ip, get_current_user
 from ..db import get_db
 from ..mail import frontend_page, send_email_verification, send_password_reset
 from ..models import User, RefreshToken, PasswordResetToken, Log, LogLevel
-from ..schemas import ChangePasswordRequest, ForgotPasswordRequest, ResetPasswordRequest, VerifyEmailRequest, LoginRequest, SessionOut, SessionsOut, TokenResponse, UserOut, RegisterRequest, RESERVED_USERNAMES
+from ..schemas import ForgotPasswordRequest, ResetCodeOut, VerifyResetCodeRequest, ResetPasswordRequest, VerifyEmailRequest, LoginRequest, SessionOut, SessionsOut, TokenResponse, UserOut, RegisterRequest, RESERVED_USERNAMES
 from ..security import create_access_token, hash_password, verify_password
 from ..auth_session import device, describe_device, start_session, revoke_token_family, find_and_lock_refresh_token, set_refresh_cookie
 
@@ -61,9 +62,16 @@ REFRESH_FAILURES_LIMIT = 30, timedelta(minutes=15)
 # reset emails one account gets per hour, whoever asks: keeps a stranger from flooding someone's inbox
 RESET_EMAILS_PER_HOUR = 3
 PASSWORD_RESET_TTL = timedelta(minutes=30)
+# the emailed code: 6 digits, so it lives briefly and few wrong guesses are allowed
+PASSWORD_CODE_TTL = timedelta(minutes=15)
+CODE_FAILURES_PER_ACCOUNT = 5, timedelta(minutes=15)
+CODE_FAILURES_PER_IP = 20, timedelta(hours=1)
+# after the right code, how long the page has to save the new password
+PASSWORD_CODE_VERIFIED_TTL = timedelta(minutes=10)
 # verification emails one account gets per hour, the sign-up's included
 VERIFY_EMAILS_LIMIT = 3, timedelta(hours=1)
-PASSWORD_CHANGE_FAILURES_LIMIT = 5, timedelta(minutes=15)  # per user
+# new passwords one account sets in a day, through the emailed link (the only way to change one)
+PASSWORD_CHANGES_LIMIT = 3, timedelta(days=1)
 
 
 def over_limit(db: Session, event: str, ip: str | None, limit: tuple[int, timedelta]) -> bool:
@@ -335,42 +343,80 @@ def resend_verification(user: Annotated[User, Depends(get_current_user)], backgr
     return Response(status_code=202)
 
 
-@router.post("/password/forgot", summary="Forgot password", status_code=202, response_class=Response, responses={429: {"description": "rate_limited"}})
+@router.post("/password/forgot", summary="Forgot password", status_code=202, response_class=Response,
+             responses={404: {"description": "no_account"}, 429: {"description": "rate_limited"}})
 def forgot_password(body: ForgotPasswordRequest, request: Request, background: BackgroundTasks, db: Session = Depends(get_db)) -> Response:
-    """Email a link to choose a new password. Answers 202 whether or not the email has an account."""
+    """Email a 6-digit code to choose a new password. 404 no_account when no active account has the email: sign-up's
+    409 email_taken already tells that, under the same kind of per-IP limit, so hiding it here only hurt the page."""
     ip = client_ip(request)
     check_rate_limit(db, "auth.password_reset_requested", ip, FORGOT_PASSWORD_LIMIT)
 
     user = db.scalar(select(User).where(User.email == body.email.lower(), User.disabled_at.is_(None)))
+    if user is None:
+        db.add(Log(level=LogLevel.info, event="auth.password_reset_requested", ip=ip))
+        db.commit()  # counted by the per-IP limit, so this can't be used to try emails freely
+        raise HTTPException(status_code=404, detail="no_account")
     recent = user is not None and db.scalar(
         select(func.count())
         .select_from(PasswordResetToken)
         .where(PasswordResetToken.user_id == user.id, PasswordResetToken.created_at > func.now() - timedelta(hours=1))
     )
     if user is not None and recent < RESET_EMAILS_PER_HOUR:
-        token = secrets.token_urlsafe(32)
-        row = PasswordResetToken(
-            user_id=user.id,
-            token_hash=sha256(token.encode("utf-8")).hexdigest(),
-            expires_at=datetime.now(timezone.utc) + PASSWORD_RESET_TTL,
-        )
+        code = f"{secrets.randbelow(10**6):06d}"
+        row = PasswordResetToken(user_id=user.id, token_hash=code_hash(user, code), expires_at=datetime.now(timezone.utc) + PASSWORD_CODE_TTL)
         db.add(row)
         db.flush()
-        # after the response, so an email with an account answers as fast as one without. The token rides in
-        # the fragment, which browsers never send to a server or put in a Referer.
-        # in the account's language, as is the page the link opens
-        background.add_task(
-            send_password_reset, user.email, frontend_page(f"/reset-password#token={token}", user.language), f"password-reset/{row.id}", user.language
-        )
+        # after the response, so an email with an account answers as fast as one without; in the account's language
+        background.add_task(send_password_reset, user.email, code, f"password-reset/{row.id}", user.language)
 
     db.add(Log(user_id=user.id if user else None, level=LogLevel.info, event="auth.password_reset_requested", ip=ip))
     db.commit()
     return Response(status_code=202)
 
 
-@router.post("/password/reset", summary="Reset password", response_model=TokenResponse, responses={400: {"description": "invalid_token"}})
+def code_hash(user: User, code: str) -> str:
+    """A reset code as stored: keyed and tied to its account, so a code is worthless without the secret and the
+    email it went to, and it can't be sent to /password/reset as a token (those are plain SHA-256)."""
+    return hmac.new(settings.jwt_secret.encode(), f"reset-code:{user.public_id}:{code}".encode(), sha256).hexdigest()
+
+
+@router.post("/password/verify", summary="Verify reset code", response_model=ResetCodeOut,
+             responses={400: {"description": "invalid_code"}, 429: {"description": "rate_limited"}})
+def verify_reset_code(body: VerifyResetCodeRequest, request: Request, db: Session = Depends(get_db)) -> ResetCodeOut:
+    """Trade the 6-digit code from the forgot-password email for a one-time token that POST /auth/password/reset
+    takes. Wrong codes are capped per account and per IP; a wrong email answers like a wrong code."""
+    ip = client_ip(request)
+    check_rate_limit(db, "auth.password_code_failed", ip, CODE_FAILURES_PER_IP)
+    user = db.scalar(select(User).where(User.email == body.email, User.disabled_at.is_(None)).with_for_update())
+    if user is not None and settings.rate_limits_enabled:
+        max_failures, window = CODE_FAILURES_PER_ACCOUNT
+        failures = db.scalar(select(func.count()).select_from(Log).where(
+            Log.user_id == user.id, Log.event == "auth.password_code_failed", Log.created_at > func.now() - window))
+        # locked even for the right code, or the cap would only slow a guesser down
+        if failures >= max_failures:
+            raise HTTPException(status_code=429, detail="rate_limited", headers={"Retry-After": str(int(window.total_seconds()))})
+    row = user and db.scalar(select(PasswordResetToken).where(
+        PasswordResetToken.user_id == user.id, PasswordResetToken.token_hash == code_hash(user, body.code),
+        PasswordResetToken.used_at.is_(None), PasswordResetToken.expires_at > func.now()).with_for_update())
+    if not row:
+        db.add(Log(user_id=user.id if user else None, level=LogLevel.warning, event="auth.password_code_failed", ip=ip))
+        db.commit()
+        raise HTTPException(status_code=400, detail="invalid_code")
+    # the code becomes a token: the code itself stops working, the token lets the page save one password
+    token = secrets.token_urlsafe(32)
+    row.token_hash = sha256(token.encode("utf-8")).hexdigest()
+    row.expires_at = datetime.now(timezone.utc) + PASSWORD_CODE_VERIFIED_TTL
+    db.add(Log(user_id=user.id, level=LogLevel.info, event="auth.password_code_verified", ip=ip))
+    db.commit()
+    return ResetCodeOut(token=token)
+
+
+@router.post("/password/reset", summary="Reset password", response_model=TokenResponse,
+             responses={400: {"description": "invalid_token"}, 429: {"description": "too_many_password_changes"}})
 def reset_password(body: ResetPasswordRequest, https_response: Response, request: Request, db: Session = Depends(get_db)) -> TokenResponse:
-    """Set a new password with the token from a reset email. Signs out every session, then starts a new one."""
+    """Set a new password with the token POST /auth/password/verify gives for the emailed code (or a link from before
+    codes, while one lives): forgot, change and set-a-password all end here. Signs out
+    every session, then starts a new one. At most 3 a day per account; a refused link stays good until it expires."""
     row = db.scalar(
         select(PasswordResetToken)
         .where(
@@ -380,9 +426,18 @@ def reset_password(body: ResetPasswordRequest, https_response: Response, request
         )
         .with_for_update()
     )
-    user = row and db.get(User, row.user_id)
+    # locked, so two links used at once can't both slip under the daily cap
+    user = row and db.get(User, row.user_id, with_for_update=True)
     if not user or user.disabled_at is not None:
         raise HTTPException(status_code=400, detail="invalid_token")
+    max_changes, window = PASSWORD_CHANGES_LIMIT
+    # auth.password_changed: the old signed-in change, still counted for the day it ships
+    recent = db.scalars(select(Log.created_at).where(
+        Log.user_id == user.id, Log.event.in_(("auth.password_reset", "auth.password_changed")), Log.created_at > func.now() - window)
+        .order_by(Log.created_at.desc()).limit(max_changes)).all()
+    if settings.rate_limits_enabled and len(recent) >= max_changes:
+        wait = recent[-1] + window - datetime.now(timezone.utc)
+        raise HTTPException(status_code=429, detail="too_many_password_changes", headers={"Retry-After": str(max(1, int(wait.total_seconds())))})
 
     now = datetime.now(timezone.utc)
     user.password_hash = hash_password(body.password)
@@ -394,32 +449,6 @@ def reset_password(body: ResetPasswordRequest, https_response: Response, request
 
     token_response = start_session(db, user, https_response, request)
     db.add(Log(user_id=user.id, level=LogLevel.info, event="auth.password_reset"))
-    db.commit()
-    return token_response
-
-
-@router.post("/password/change", summary="Change password", response_model=TokenResponse,
-             responses={400: {"description": "wrong_password"}, 401: {"description": "invalid_token"}, 429: {"description": "rate_limited"}})
-def change_password(body: ChangePasswordRequest, https_response: Response, request: Request, user: Annotated[User, Depends(get_current_user)],
-                    db: Session = Depends(get_db)) -> TokenResponse:
-    """Change the password while signed in, or set one on an account that only signs in with a provider.
-
-    The current password is required when there is one. Like a reset, it signs out every other session and starts a
-    new one here (a new refresh cookie and access token).
-    """
-    failures = db.scalar(select(func.count()).select_from(Log).where(
-        Log.user_id == user.id, Log.event == "auth.password_change_failed", Log.created_at > func.now() - PASSWORD_CHANGE_FAILURES_LIMIT[1]))
-    if settings.rate_limits_enabled and failures >= PASSWORD_CHANGE_FAILURES_LIMIT[0]:
-        raise HTTPException(status_code=429, detail="rate_limited", headers={"Retry-After": str(int(PASSWORD_CHANGE_FAILURES_LIMIT[1].total_seconds()))})
-    if user.password_hash and not verify_password(body.current_password or "", user.password_hash):
-        db.add(Log(user_id=user.id, level=LogLevel.warning, event="auth.password_change_failed"))
-        db.commit()
-        raise HTTPException(status_code=400, detail="wrong_password")
-    now = datetime.now(timezone.utc)
-    user.password_hash = hash_password(body.new_password)
-    db.execute(update(RefreshToken).where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None)).values(revoked_at=now))
-    token_response = start_session(db, user, https_response, request)
-    db.add(Log(user_id=user.id, level=LogLevel.info, event="auth.password_changed"))
     db.commit()
     return token_response
 

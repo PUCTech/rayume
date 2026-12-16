@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore, type ChangeEv
 import { GeistSerifRegular } from "geist/font/serif/regular";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ApiError, currentUser, forgotPassword, link, login, logout, register, resetPassword, signInUrl, verifyEmail, type Provider, type User } from "@/lib/auth";
+import { ApiError, currentUser, link, login, logout, register, resetPassword, signInUrl, verifyEmail, type Provider, type User } from "@/lib/auth";
 import { saveOnboarding } from "../onboarding/store";
 import { loadedMe, setMe } from "../resumes/store";
 import { badField, failure } from "./messages";
@@ -65,12 +65,7 @@ const text = copy({
     createAccount: "Create account",
     haveOne: "Already have an account?",
     agree: ["By creating an account you agree to our ", "Terms", " and ", "Privacy Policy", "."],
-    sentTo: (email: string) => `If ${email} has a Rayume account, a link to choose a new password is on its way. It works for 30 minutes.`,
-    nothing: "Nothing after a few minutes? Check spam, or ",
-    anotherEmail: "try another email",
-    sending: "Sending…",
-    sendLink: "Send the link",
-    remembered: "Remembered it?",
+    tooManyChanges: "You've changed your password 3 times today. Try again tomorrow.",
     askNew: "Ask for a new one",
     linkExpired: "That link has expired or was already used.",
     noCode: "That link is missing its code.",
@@ -134,12 +129,7 @@ const text = copy({
     createAccount: "Criar conta",
     haveOne: "Já tem uma conta?",
     agree: ["Ao criar uma conta você concorda com nossos ", "Termos", " e com a ", "Política de Privacidade", "."],
-    sentTo: (email: string) => `Se ${email} tiver uma conta no Rayume, um link para escolher uma nova senha está a caminho. Ele vale por 30 minutos.`,
-    nothing: "Nada depois de alguns minutos? Olhe o spam, ou ",
-    anotherEmail: "tente outro email",
-    sending: "Enviando…",
-    sendLink: "Enviar o link",
-    remembered: "Lembrou?",
+    tooManyChanges: "Você já trocou a senha 3 vezes hoje. Tente de novo amanhã.",
     askNew: "Peça um novo",
     linkExpired: "Esse link expirou ou já foi usado.",
     noCode: "Esse link está sem o código.",
@@ -256,7 +246,7 @@ export function LinkedIn() {
 const provider =
   "flex w-full items-center justify-center gap-2.5 rounded-full bg-surface px-5 py-3 text-[15px] font-medium ring-1 ring-ink/10 transition hover:ring-ink/25 active:scale-[0.98]";
 
-const submit =
+export const submit =
   "inline-flex w-full items-center justify-center rounded-full bg-accent-deep px-6 py-3.5 text-[15px] font-medium text-white shadow-[0_8px_24px_-8px_color-mix(in_srgb,var(--color-accent)_70%,transparent),inset_0_1px_0_rgb(255_255_255/0.25)] transition hover:bg-[color-mix(in_oklab,var(--color-accent)_45%,var(--color-accent-deep))] active:scale-[0.97]";
 
 const serif = GeistSerifRegular.className;
@@ -297,7 +287,7 @@ function Providers({ redirectTo = "/resumes" }: { redirectTo?: string }) {
 // subscribe rather than copying once: Next keeps a visited page mounted, so a copy would go stale.
 let sharedEmail = "";
 const emailListeners = new Set<() => void>();
-const setSharedEmail = (e: string) => {
+export const setSharedEmail = (e: string) => {
   sharedEmail = e;
   emailListeners.forEach((l) => l());
 };
@@ -305,7 +295,7 @@ const subscribeEmail = (l: () => void) => {
   emailListeners.add(l);
   return () => emailListeners.delete(l);
 };
-const useSharedEmail = () => useSyncExternalStore(subscribeEmail, () => sharedEmail, () => "");
+export const useSharedEmail = () => useSyncExternalStore(subscribeEmail, () => sharedEmail, () => "");
 
 // A signed-in visitor has no use for these forms: on to where they were going. Off while `skip`, when the
 // page has something to say first (a failed or pending connection).
@@ -660,77 +650,6 @@ export function SignupForm() {
   );
 }
 
-// Asks for a reset link. The API answers the same whether or not the email has an account, so the page
-// does too. The email typed on login comes along (useSharedEmail).
-export function ForgotForm() {
-  const { errors, setErrors, check, clear } = useErrors();
-  const lang = useLang();
-  const t = text[lang];
-  const email = useSharedEmail();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [sent, setSent] = useState("");
-
-  const send = async (form: HTMLFormElement) => {
-    setBusy(true);
-    setError("");
-    try {
-      await forgotPassword(email);
-      setSent(email);
-    } catch (e) {
-      const bad = badField(e, lang);
-      if (bad) {
-        setErrors({ [bad[0]]: bad[1] });
-        (form.elements.namedItem(bad[0]) as HTMLInputElement | null)?.focus();
-      } else setError(failure(e, lang));
-    }
-    setBusy(false);
-  };
-
-  if (sent)
-    return (
-      <>
-        <p role="status" className="mt-6 rounded-2xl bg-accent/10 px-4 py-3 text-sm text-accent-text">
-          {t.sentTo(sent)}
-        </p>
-        <p className="mt-6 text-sm text-ink/65">
-          {t.nothing}
-          <button type="button" onClick={() => setSent("")} className="font-medium text-accent-text">
-            {t.anotherEmail}
-          </button>
-          .
-        </p>
-      </>
-    );
-
-  return (
-    <>
-      <form
-        method="post"
-        noValidate
-        onInput={clear}
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (check(e.currentTarget)) send(e.currentTarget);
-        }}
-        className="mt-8 grid gap-4"
-      >
-        {error && <Notice className="">{error}</Notice>}
-        <Field label={t.email} name="email" type="email" autoComplete="email" placeholder={t.emailPlaceholder} data-message={t.emailMessage} error={errors.email} value={email} onChange={(e) => setSharedEmail(e.target.value)} />
-        <button type="submit" disabled={busy} className={`${submit} mt-2 disabled:opacity-70`}>
-          {busy ? t.sending : t.sendLink}
-        </button>
-      </form>
-      <p className="mt-6 text-sm text-ink/65">
-        {t.remembered}{" "}
-        <Link href={localize(lang, "/login")} className="font-medium text-accent-text">
-          {t.signIn}
-        </Link>
-      </p>
-    </>
-  );
-}
-
 // The link's token. Kept once read, since the effect below wipes the fragment and a re-render must still see
 // it; a new one replaces it on hashchange (the link pasted into a tab already on this page doesn't reload it).
 let linkToken = "";
@@ -772,7 +691,9 @@ export function ResetForm() {
       router.replace("/resumes");
     } catch (e) {
       setBusy(false);
-      setError(e instanceof ApiError && e.status === 400 ? <>{t.linkExpired} {again}</> : (badField(e, lang)?.[1] ?? failure(e, lang)));
+      setError(
+        e instanceof ApiError && e.status === 400 ? <>{t.linkExpired} {again}</> : e instanceof ApiError && e.detail === "too_many_password_changes" ? t.tooManyChanges : (badField(e, lang)?.[1] ?? failure(e, lang)),
+      );
     }
   };
 
