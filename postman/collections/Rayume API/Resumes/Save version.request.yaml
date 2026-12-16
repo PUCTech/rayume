@@ -3,6 +3,8 @@ description: |-
   Saves a user edit (`content`, a full ResumeContent) and/or a template switch (`template`) as a new version. No AI call. This one switches to the `modern` template and keeps the content.
 
   `base_version` is the version the client edited from: 409 `version_conflict` when another save got in first (reload, don't overwrite). 400 `nothing_to_save` without `content` or `template`. 404 `resume_not_found` or `template_not_found`. 422 invalid `content`.
+
+  `content` may carry `setup` (font, size and margins, each from a fixed list or null for the template's own; anything else is 422) and `tex` (the whole document written by hand, typeset instead of the template). A template switch without `content` drops `tex` and keeps `setup`.
 url: "{{baseUrl}}/resumes/{{newResumePublicId}}/versions"
 method: POST
 headers:

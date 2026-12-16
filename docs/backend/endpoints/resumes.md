@@ -36,10 +36,14 @@ Table: `resumes`. Each row is one **version**; all versions of a resume share it
   "entries": [
     { "type": "professional", "title": "...", "organization": "...", "start": "2024-03", "end": null,
       "location": "...", "bullets": ["..."], "hard_skills": ["..."], "soft_skills": ["..."] }
-  ]
+  ],
+  "setup": { "font": "charter", "size": "11", "margin": null },
+  "tex": null
 }
 ```
 
+- `setup` (optional): the font, type size and margins, where they differ from the template's (`null` is the template's own). Each is one of the fixed choices in [`frontend/resumes/setup.json`](../../../frontend/resumes/setup.json) (fonts `times`, `palatino`, `charter`, `modern`, `helvetica`; sizes `10`, `11`, `12`; margins `narrow`, `wide`), never free text into TeX; anything else is `422`. Renders apply it to the template the way the editor does (`latex.styled`, `tex.ts` `styled`).
+- `tex` (optional, up to 100,000 characters): the whole document written by hand (an assistant over MCP, `edit_resume_latex`). When set, it's typeset instead of the template with the body, raw, in the sandbox ([security](../../security/README.md#1-latex-injection)). Changes that rewrite the content drop it, since it would no longer match: an AI rewrite (`regenerate`, `changes`) keeps `setup` and sets `tex` to null, and a template switch without `content` drops `tex` too. A client that saves `content` sends what it wants kept (the editor sends `setup` and no `tex`).
 - Caps (`ResumeContent`); past them, `422`: `profile` like `PATCH /me` (`name` 1 to 100, `profession` 100, `summary` 2000, `email` 254, `phone` 30, `address` 200, up to 10 `links`), up to 50 `entries`, each with the [experience caps](experiences.md#experience-object) and a `type`.
 
 `VersionSummary` (history list, no `content`): `{ "version", "template", "created_at" }`.
@@ -138,7 +142,7 @@ Saves a user edit and/or a template switch as a new version. No AI call.
 | `content` | ResumeContent | optional, default: copy the current one |
 | `template` | string | optional slug, default: keep the current one |
 
-At least one of `content` / `template` must be sent.
+At least one of `content` / `template` must be sent. A `template` switch without `content` drops the current version's hand-written `tex` (it was written for the old template); `setup` stays.
 
 - `201` Resume (`version = current + 1`, `title` and `job_posting_id` copied). Logs `resume.version_created`.
 - `409` `version_conflict`: `base_version` is no longer the current version (someone saved in between, e.g. another tab). The client reloads instead of overwriting.

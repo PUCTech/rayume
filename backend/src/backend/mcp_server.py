@@ -5,6 +5,7 @@ Every tool calls the route function that does the same thing, so ownership (404 
 guards and limits, and the logs are the site's own. A route's HTTPException comes back as the tool's error.
 """
 
+import base64
 import time
 import uuid
 from collections.abc import AsyncIterator, Callable
@@ -12,9 +13,11 @@ from contextlib import asynccontextmanager
 from datetime import UTC, date, datetime, timedelta
 from hashlib import sha256
 from typing import Annotated, Any, Literal
+from pathlib import Path
 from urllib.parse import urlparse
 
 import anyio
+import httpx
 from fastapi import HTTPException, Response
 from mcp.server import MCPServer
 from mcp.server.auth.middleware.auth_context import AuthContextMiddleware, get_access_token
@@ -22,21 +25,24 @@ from mcp.server.auth.middleware.bearer_auth import AuthenticatedUser
 from mcp.server.auth.provider import AccessToken
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
-from mcp.types import ToolAnnotations
+from mcp.types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from .compile_client import compile_pdf
 from .config import settings
 from .db import engine
-from .models import ApiToken, JobPosting, Log, LogLevel, Resume, User
+from .latex import BODY_TEMPLATES, document, inline
+from .models import ApiToken, JobPosting, Log, LogLevel, RenderKind, Resume, User
 from .routers import experiences, job_postings, renders, resumes, templates, users
+from .storage import get_storage
 from .schemas import (
     ExperienceCreate, ExperienceData, ExperienceImport, ExperienceImportOut, ExperienceOrder, ExperienceOut,
     ExperienceUpdate, JobPostingCreate, JobPostingListItem, JobPostingOut, JobPostingUpdate, Link, RenderOut,
-    ResumeChange, ResumeChangeOut, ResumeCreate, ResumeListItem, ResumeOut, ResumeRename, TemplateOut, UserOut,
-    UserUpdate, VersionSummary,
+    ResumeChange, ResumeChangeOut, ResumeContent, ResumeCreate, ResumeEntry, ResumeListItem, ResumeOut, ResumeProfile,
+    ResumeRename, ResumeSetup, ResumeVersionCreate, SetupFont, SetupMargin, SetupSize, TemplateOut, UserOut, UserUpdate, VersionSummary,
 )
 
 mcp = MCPServer(
@@ -194,12 +200,6 @@ class TemplatePage(BaseModel):
 
 class TemplateInfo(TemplateOut):
     """get_template: the gallery card without the LaTeX source."""
-
-
-class ResumePdf(BaseModel):
-    url: str
-    version: int
-    template: str
 
 
 @mcp.tool(title="Get profile", annotations=READ)
@@ -384,13 +384,150 @@ async def restore_resume_version(resume_id: str, version: Annotated[int, Field(g
     return await _run("restore_resume_version", lambda u, db: _dump(ResumeOut, resumes.restore_version(resume_id, version, u, db)))
 
 
+# ---- the look: template, font/size/margins, and the LaTeX itself (no AI: the client's own model writes) --------
+
+def _save(resume_id: str, u: User, db: Session, base_version: int | None = None, **body) -> Any:
+    """POST /resumes/{id}/versions: a new version with `content` and/or `template`. base_version defaults to the
+    current one, for changes that don't overwrite anyone's text (template, style)."""
+    if base_version is None:
+        base_version = renders.find_resume(db, u, resume_id, None).version
+    out = resumes.save_resume_version(resume_id, ResumeVersionCreate(base_version=base_version, **body), u, db)
+    return _dump(ResumeOut, out)
+
+
+def _content_of(resume_id: str, u: User, db: Session) -> dict:
+    return renders.find_resume(db, u, resume_id, None).content
+
+
+@mcp.tool(title="Set template", annotations=WRITE)
+async def set_template(template: str, resume_id: str) -> ResumeOut:
+    """Switch a resume to another template (a slug from list_templates), as a new version. The content stays;
+    LaTeX written by hand (edit_resume_latex) is dropped, since it was for the old template. Then call
+    get_resume_pdf to show it."""
+    return await _run("set_template", lambda u, db: _save(resume_id, u, db, template=template))
+
+
+@mcp.tool(title="Set resume style", annotations=WRITE)
+async def set_resume_style(resume_id: str, font: SetupFont | None = None, size: SetupSize | None = None,
+                           margin: SetupMargin | None = None) -> ResumeOut:
+    """Set a resume's font, type size (pt) and margins, as a new version. Each one left null is the template's own,
+    so send all three as they should end up (get_resume's content.setup has the current ones). Works on the six
+    templates Rayume writes (classic, modern, jake, awesome, altacv, moderncv). Then call get_resume_pdf to show it."""
+    setup = ResumeSetup(font=font, size=size, margin=margin).model_dump()
+
+    def work(u: User, db: Session):
+        content = ResumeContent.model_validate(_content_of(resume_id, u, db) | {"setup": setup})
+        return _save(resume_id, u, db, content=content)
+
+    return await _run("set_resume_style", work)
+
+
+@mcp.tool(title="Edit resume", annotations=WRITE)
+async def edit_resume(resume_id: str, base_version: Annotated[int, Field(ge=1)], profile: ResumeProfile,
+                      entries: list[ResumeEntry]) -> ResumeOut:
+    """Save a resume's text as you wrote it (no Rayume AI call), as a new version: the whole `profile` and every
+    entry, from get_resume with your changes. `base_version` is the version you read; if the user saved since,
+    this fails with version_conflict, so read it again. Keep the facts (employers, dates, contacts) the user's own.
+    The font, size and margins stay; LaTeX written by hand is dropped. Then call get_resume_pdf to show it."""
+
+    def work(u: User, db: Session):
+        setup = _content_of(resume_id, u, db).get("setup")
+        content = ResumeContent(profile=profile, entries=entries, setup=setup)
+        return _save(resume_id, u, db, base_version, content=content)
+
+    return await _run("edit_resume", work)
+
+
+class ResumeLatex(BaseModel):
+    version: int
+    template: str
+    hand_written: bool  # true: saved with edit_resume_latex; false: the template with the resume's text
+    tex: str
+
+
+@mcp.tool(title="Get resume LaTeX", annotations=READ)
+async def get_resume_latex(resume_id: str) -> ResumeLatex:
+    """The whole LaTeX document a resume is typeset from, to change its layout with edit_resume_latex. `\\input`s
+    of the template's own files (common, the class) resolve when it compiles."""
+
+    def work(u: User, db: Session):
+        resume = renders.find_resume(db, u, resume_id, None)
+        content = ResumeContent.model_validate(resume.content)
+        tpl = renders.resolve_template(db, resume, None)
+        if not content.tex and tpl.slug not in BODY_TEMPLATES:
+            raise HTTPException(400, "template_not_supported")
+        return {"version": resume.version, "template": tpl.slug, "hand_written": bool(content.tex),
+                "tex": inline(*document(tpl.slug, tpl.tex_source, content))}
+
+    return await _run("get_resume_latex", work)
+
+
+@mcp.tool(title="Edit resume LaTeX", annotations=WRITE)
+async def edit_resume_latex(resume_id: str, base_version: Annotated[int, Field(ge=1)], tex: str) -> ResumeOut:
+    """Save the whole LaTeX document for a resume (from get_resume_latex, changed), as a new version: for layout
+    and design changes the template's options can't make. It's compiled first; LaTeX that doesn't compile isn't
+    saved and the error lines come back, so fix them and send it again. Typeset under XeTeX (Tectonic), offline:
+    only packages already in the template's preamble or in TeX Live are safe. Rewriting the text later (edit_resume,
+    change_resume, set_template) goes back to the template. Then call get_resume_pdf to show it."""
+
+    def work(u: User, db: Session):
+        resume = renders.find_resume(db, u, resume_id, None)
+        content = ResumeContent.model_validate(resume.content | {"tex": tex})
+        _check_compiles(renders.resolve_template(db, resume, None).slug, tex)
+        return _save(resume_id, u, db, base_version, content=content)
+
+    return await _run("edit_resume_latex", work)
+
+
+def _check_compiles(template: str, tex: str) -> None:
+    """422 latex_error with the compiler's error lines when the worker can't typeset it. A worker that's down or
+    busy doesn't block saving: the render reports it later."""
+    if not settings.render_worker_url or not settings.compile_token:
+        return
+    try:
+        result = compile_pdf(url=settings.render_worker_url, token=settings.compile_token, template=template, tex=tex,
+                             body=None, timeout=settings.render_timeout_seconds)
+    except httpx.HTTPError:
+        return
+    if result.status_code == 422:
+        raise HTTPException(422, "latex_error: " + (" | ".join(result.error_lines) or "it doesn't compile"))
+
+
+# ---- showing the resume: an MCP Apps view (ui://), which Claude and ChatGPT draw beside the tool call ------------
+
 PDF_WAIT_SECONDS = 45
+VIEW_URI = "ui://rayume/resume-v1.html"
+# pdf.js, which the view loads; the host's sandbox allows only what's declared here
+PDF_JS_ORIGIN = "https://cdn.jsdelivr.net"
+VIEW_HTML = (Path(__file__).parent / "mcp_view.html").read_text()
+
+
+@mcp.resource(VIEW_URI, name="Resume", title="Resume preview", mime_type="text/html;profile=mcp-app",
+              description="The resume's pages, typeset, with Download PDF and Open in Rayume.",
+              meta={"ui": {"prefersBorder": False, "csp": {"resourceDomains": [PDF_JS_ORIGIN], "connectDomains": []}},
+                    "openai/widgetDescription": "Shows the resume's pages; the user can download the PDF or open it in Rayume.",
+                    "openai/widgetPrefersBorder": False,
+                    "openai/widgetCSP": {"resource_domains": [PDF_JS_ORIGIN], "connect_domains": []}})
+def resume_view() -> str:
+    return VIEW_HTML
+
+
+class ResumePdf(BaseModel):
+    resume_id: str
+    title: str
+    version: int
+    template: str
+    url: str  # signed, works for a few minutes
+    editor_url: str  # the resume on rayume.com
 
 
 # not read-only: it may queue a render (a resume_renders row); asking twice gives the same file
-@mcp.tool(title="Get resume PDF", annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
-async def get_resume_pdf(resume_id: str) -> ResumePdf:
-    """A download link for the resume's PDF (typeset now if needed, up to 45 seconds). The link works for a few minutes."""
+@mcp.tool(title="Show resume", annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False),
+          meta={"ui": {"resourceUri": VIEW_URI}, "openai/outputTemplate": VIEW_URI,
+                "openai/toolInvocation/invoking": "Typesetting the resume", "openai/toolInvocation/invoked": "Resume ready"})
+async def get_resume_pdf(resume_id: str) -> Annotated[CallToolResult, ResumePdf]:
+    """Show the user the resume's pages, typeset (up to 45 seconds), with a download link that works for a few
+    minutes. Call it after any change so the user sees the result."""
 
     def work(u: User, db: Session):
         out = renders.queue_render(resume_id, "pdf", u, db, Response())
@@ -403,7 +540,18 @@ async def get_resume_pdf(resume_id: str) -> ResumePdf:
         if out.status != "ok":
             raise HTTPException(status_code=504 if out.status in ("queued", "running") else 502,
                                 detail="render_still_running" if out.status in ("queued", "running") else (out.error or "render_failed"))
-        return {"url": out.url, "version": out.version, "template": out.template}
+        resume = renders.find_resume(db, u, resume_id, out.version)
+        tpl = renders.resolve_template(db, resume, None)
+        row = renders.find_render(db, resume, RenderKind.pdf, tpl, renders.content_hash(resume.content, tpl.tex_source))
+        pdf = get_storage().get(row.file_url) if row and row.file_url else None
+        data = ResumePdf(resume_id=resume.public_id, title=resume.title, version=out.version, template=out.template,
+                         url=out.url, editor_url=f"{settings.frontend_url.rstrip('/')}/resumes/{resume.public_id}")
+        return CallToolResult(
+            content=[TextContent(type="text", text=f"Showing “{data.title}” (version {data.version}, {data.template}). PDF: {data.url}")],
+            structured_content=data.model_dump(mode="json"),
+            # the PDF itself, for the view only: _meta never reaches the model
+            _meta={"rayume/pdf": base64.b64encode(pdf).decode() if pdf else None},
+        )
 
     return await _run("get_resume_pdf", work)
 

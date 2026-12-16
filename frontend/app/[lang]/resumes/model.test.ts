@@ -30,7 +30,7 @@ const read = (d: Doc) => fold(base, body, d);
 describe("fold", () => {
   it("gives the content back when nothing changed", () => {
     const { content, keys } = read(doc0);
-    expect(content).toEqual(base);
+    expect(content).toEqual({ ...base, setup: { font: null, size: null, margin: null } });
     expect(keys).toEqual(["e0", "e1", "e2", "e3", "e4"]);
   });
 
@@ -87,5 +87,15 @@ describe("fold", () => {
     const hard = fields().find((s) => s.title === "Technical Skills")!.groups[0].fields.at(-1)!;
     const { content } = read({ ...doc0, runs: { [hard.key]: "Python, React, Go" } });
     expect(content.entries.map((e) => e.hard_skills)).toEqual([["Python", "Go"], ["React"], [], [], []]);
+  });
+});
+
+describe("the document's setup", () => {
+  it("opens with the saved font, size and margins and saves them back", () => {
+    const saved = { ...base, setup: { font: "charter", size: null, margin: "wide" } };
+    const doc = startDoc(saved);
+    expect(doc.setup).toEqual({ font: "charter", margin: "wide" });
+    const out = fold(saved, buildBody(saved), { ...doc, setup: { ...doc.setup, size: "12", margin: "" } });
+    expect(out.content.setup).toEqual({ font: "charter", size: "12", margin: null });
   });
 });

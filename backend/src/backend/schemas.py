@@ -113,11 +113,37 @@ class ResumeProfile(BaseModel):
     links: list[Link] = Field([], max_length=10)
 
 
+SetupFont = Literal["times", "palatino", "charter", "modern", "helvetica"]
+SetupSize = Literal["10", "11", "12"]
+SetupMargin = Literal["narrow", "wide"]
+
+
+class ResumeSetup(BaseModel):
+    """A resume's font, type size and margins where they differ from the template's (null: the template's own).
+    Each one of the fixed choices in frontend/resumes/setup.json (latex.SETUP_FONTS...), never free text into TeX."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    font: SetupFont | None = None
+    size: SetupSize | None = None
+    margin: SetupMargin | None = None
+
+
+# the worker's own cap on a document (routers/live.py MAX_TEX)
+MAX_TEX = 100_000
+
+
 class ResumeContent(BaseModel):
-    """resumes.content: a full snapshot, so rendering never reads users or experiences."""
+    """resumes.content: a full snapshot, so rendering never reads users or experiences.
+
+    tex, when set, is the whole document as written by hand (Code mode, or an assistant over MCP): it's typeset
+    instead of the template with the body, in the sandbox, raw. A rewrite of the content (AI) or a template switch
+    drops it, since it would no longer match."""
 
     profile: ResumeProfile
     entries: list[ResumeEntry] = Field(max_length=50)
+    setup: ResumeSetup | None = None
+    tex: str | None = Field(None, min_length=1, max_length=MAX_TEX)
 
 
 Title = Annotated[str, Field(min_length=1, max_length=200)]

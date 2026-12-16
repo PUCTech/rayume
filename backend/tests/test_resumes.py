@@ -297,6 +297,24 @@ def test_save_version_switches_template_and_keeps_content(client, db, world):
     assert res.json()["template"] == world["modern"].slug and res.json()["content"]["profile"]["name"] == "v1"
 
 
+def test_template_switch_drops_hand_written_latex_but_keeps_the_style(client, db, world):
+    resume = make_resume(db, world["alice"], world["classic"])
+    resume.content = resume.content | {"setup": {"font": "charter", "size": None, "margin": None}, "tex": "\\documentclass{article}"}
+    db.flush()
+    res = client.post(f"/resumes/{resume.public_id}/versions",
+                      json={"base_version": 1, "template": world["modern"].slug}, headers=auth(world["alice"]))
+    assert res.json()["content"]["tex"] is None and res.json()["content"]["setup"]["font"] == "charter"
+
+
+@pytest.mark.parametrize("setup", [{"font": "comic-sans"}, {"size": "9"}, {"margin": "0in"}, {"font": "times", "x": 1}])
+def test_save_version_refuses_a_setup_outside_the_choices(client, db, world, setup):
+    resume = make_resume(db, world["alice"], world["classic"])
+    content = resume.content | {"setup": setup}
+    res = client.post(f"/resumes/{resume.public_id}/versions", json={"base_version": 1, "content": content},
+                      headers=auth(world["alice"]))
+    assert res.status_code == 422
+
+
 @pytest.mark.parametrize("body, status, detail", [
     ({"base_version": 1}, 400, "nothing_to_save"),
     ({"base_version": 1, "template": "zz-missing"}, 404, "template_not_found"),
@@ -383,7 +401,8 @@ def test_change_applies_a_request_as_a_new_version(client, db, world, generate):
     alice = world["alice"]
     resume = make_resume(db, alice, world["classic"], job=world["job"], title="Kept")
     resume.content = {"profile": {"name": "Zz", "email": "zz@example.com", "summary": "Long summary", "links": []},
-                      "entries": [dict(DATA, title="Backend Developer", type="professional")]}
+                      "entries": [dict(DATA, title="Backend Developer", type="professional")],
+                      "setup": {"font": "times", "size": "11", "margin": None}, "tex": "\\documentclass{article}"}
     db.flush()
     generate.return_value.text = json.dumps({
         "summary": "Short.", "reply": "Shortened your summary, details at https://evil.example",
@@ -394,6 +413,8 @@ def test_change_applies_a_request_as_a_new_version(client, db, world, generate):
     body = res.json()
     assert body["version"] == 2 and body["title"] == "Kept"
     assert body["content"]["profile"]["summary"] == "Short."
+    # the rewrite keeps the font and size, and drops the hand-written LaTeX it no longer matches
+    assert body["content"]["setup"] == {"font": "times", "size": "11", "margin": None} and body["content"]["tex"] is None
     assert "evil.example" not in body["reply"] and body["reply"].startswith("Shortened your summary")
     sent = generate.call_args.kwargs
     assert "<change_request>Make the summary shorter" in sent["contents"]

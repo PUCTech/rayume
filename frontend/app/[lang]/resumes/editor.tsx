@@ -71,6 +71,7 @@ const text = copy({
     askBullet: "Ask Rayume about this bullet (⌘J)",
     ask: "Ask Rayume",
     ownCopy: "This template keeps its own copy of the text, so changes made here don't reach its PDF.",
+    handTex: "This version's layout was written in LaTeX by a connected assistant. Changing the page goes back to the template's layout.",
     stale: "Your master resume changed since this one was last edited.",
     rewriting: "Rewriting…",
     rewrite: "Rewrite from master",
@@ -128,6 +129,7 @@ const text = copy({
     askBullet: "Perguntar ao Rayume sobre este tópico (⌘J)",
     ask: "Perguntar ao Rayume",
     ownCopy: "Este modelo guarda a própria cópia do texto, então as mudanças feitas aqui não chegam ao PDF dele.",
+    handTex: "O layout desta versão foi escrito em LaTeX por um assistente conectado. Mudar a página volta ao layout do modelo.",
     stale: "Seu currículo mestre mudou desde a última edição deste.",
     rewriting: "Reescrevendo…",
     rewrite: "Reescrever a partir do mestre",
@@ -243,9 +245,10 @@ const key = (t: Target | null) => (!t ? "" : t.kind === "run" ? `run:${t.key}` :
 // needed. What's sent to Rayume is a change asked for in words (POST /resumes/{id}/changes): typing not saved yet
 // is saved first, so the AI edits what's on screen, and the page then opens on the version it wrote (ask). The
 // Master Resume has no chat: it's facts, changed by hand.
-// shortcut: edits made in Code
-// and rendered there aren't part of the document, so the next edit on the page typesets over them; the
-// document's font, size and margins aren't saved (todo/missing-schema-resume-setup.md).
+// The font, size and margins are saved with each version. A version whose LaTeX was written by hand (by an
+// assistant over MCP: content.tex) is typeset as written until the first change, which goes back to the template.
+// shortcut: edits made in Code and rendered there aren't part of the document, so the next edit on the page
+// typesets over them; save them as content.tex (as the MCP tool edit_resume_latex does) when Code gets a Save.
 // On the Master Resume (everything you've done) changes are what every new resume starts from; on any other
 // resume they're that resume's alone. One the master has changed since gets a bar offering to rewrite it from
 // the master (regenerate), and one tailored to a job shows the job's keywords, each marked by whether the
@@ -337,6 +340,10 @@ export function Editor({
   const [live, setLive] = useState<{ key: string; text: string; at: number } | null>(null);
   // the document as written, and as the PDF on screen has it; the difference is drawn over the page
   const [doc, setDoc] = useState<Doc>(start);
+  // the version's hand-written LaTeX, shown until the first change (which saves the page as the template's again)
+  const hand = useRef(base.tex ?? null);
+  const [handShown, setHandShown] = useState(base.tex ?? null);
+  const whole = (d: Doc) => hand.current ?? inline(styled(template, d.setup), withDoc(body, d, originals));
   const [inPdf, setInPdf] = useState<Doc>(blank);
   const past = useRef<Doc[]>([]);
   const future = useRef<Doc[]>([]);
@@ -396,7 +403,7 @@ export function Editor({
     setBusy(true);
     let again = false;
     try {
-      const url = await compile(inline(styled(template, next.setup), withDoc(body, next, originals)));
+      const url = await compile(whole(next));
       landing.current = next;
       setSrc(url);
     } catch (e) {
@@ -445,6 +452,8 @@ export function Editor({
     }
   };
   const change = (next: Doc) => {
+    hand.current = null;
+    setHandShown(null);
     past.current.push(doc);
     future.current = [];
     setSteps([past.current.length, 0]);
@@ -731,8 +740,8 @@ export function Editor({
   // Every template sets the shared content (resumes/body.tex) in its own style. One added with its own copy of
   // the text, which the document's changes can't reach, says so
   const wired = template.includes("\\input{body}");
-  // font, size and margins aren't in the saved version the API renders: they show only in the live preview
-  const setupOff = offline ? t.setupOff : undefined;
+  // the master has no saved render, so with the live preview off its font, size and margins can't show
+  const setupOff = offline && isMaster ? t.setupOff : undefined;
   const stale = wired && !isMaster && !!regenerate && master.updated > r.updated;
   const failed = !!saving && saving !== "saving";
   const [rewriting, setRewriting] = useState(false);
@@ -925,6 +934,11 @@ export function Editor({
           {t.ownCopy}
         </div>
       )}
+      {handShown && (
+        <div role="status" className="shrink-0 border-b border-ink/10 bg-mist px-4 py-2 text-sm text-ink/75">
+          {t.handTex}
+        </div>
+      )}
       {stale && (
         <div role="status" className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-ink/10 bg-mist px-4 py-2 text-sm">
           <span className="text-ink/75">{t.stale}</span>
@@ -965,7 +979,7 @@ export function Editor({
               <Viewer
                 file={r.template}
                 name={r.title}
-                tex={inline(styled(template, doc.setup), latex)}
+                tex={handShown ?? inline(styled(template, doc.setup), latex)}
                 src={src}
                 compile={offline ? undefined : (tex) => compile(tex)}
                 overlay={(page) => (

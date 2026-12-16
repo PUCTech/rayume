@@ -1,0 +1,238 @@
+<!doctype html>
+<!-- Rayume's resume view for MCP Apps (docs/backend/endpoints/mcp.md, "Show resume"): Claude and ChatGPT draw it in a
+     sandboxed iframe beside get_resume_pdf. The tool result brings the resume's card (structuredContent) and the PDF
+     itself (_meta["rayume/pdf"], base64, which the model never sees); pdf.js draws its pages. Nothing is fetched but
+     pdf.js, from the one origin the resource declares. Colours are the site's tokens (frontend/app/globals.css). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resume</title>
+<style>
+  :root {
+    --paper: #F4F0EA; --ink: #161B22; --mist: #E9E3D9; --accent-deep: #271BF4; --accent-text: #180BEA;
+    --error-text: #9A1F1A;
+    --bg: var(--paper); --fg: var(--ink); --well: var(--mist); --muted: rgb(22 27 34 / 0.65);
+    --line: rgb(22 27 34 / 0.1); --ghost: rgb(22 27 34 / 0.06); --focus: var(--accent-text);
+    --sheet-shadow: 0 1px 2px rgb(22 27 34 / 0.08), 0 12px 32px -16px rgb(22 27 34 / 0.3);
+    color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    --bg: var(--ink); --fg: var(--paper); --well: #0E1217; --muted: rgb(244 240 234 / 0.7);
+    --line: rgb(244 240 234 / 0.12); --ghost: rgb(244 240 234 / 0.08); --focus: #A9A3FF;
+    --sheet-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 16px 40px -18px rgb(0 0 0 / 0.6);
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--fg); }
+  body { font: 14px/1.4 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 16px; }
+  .who { min-width: 0; flex: 1 1 200px; }
+  .title { margin: 0; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .meta { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+  .actions { display: flex; gap: 8px; }
+  button {
+    font: inherit; font-size: 13px; font-weight: 500; min-height: 36px; padding: 0 16px; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--ghost); color: var(--fg); cursor: pointer;
+    transition: transform 150ms ease, background-color 150ms ease;
+  }
+  button:hover { background: var(--line); }
+  button:active { transform: scale(0.97); }
+  button.primary { background: var(--accent-deep); border-color: transparent; color: #fff; box-shadow: 0 6px 18px -8px rgb(39 27 244 / 0.7); }
+  button.primary:hover { background: #1E13D6; }
+  :root[data-theme="dark"] button.primary { box-shadow: none; }
+  button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  button[hidden] { display: none; }
+  @media (pointer: coarse) { button { min-height: 44px; } }
+  .well { background: var(--well); padding: 16px; display: grid; gap: 16px; justify-items: center; border-radius: 16px; margin: 0 8px 8px; }
+  .sheet {
+    width: 100%; max-width: 640px; aspect-ratio: 8.5 / 11; background: #fff; border-radius: 3px; box-shadow: var(--sheet-shadow);
+    overflow: hidden; opacity: 0; transform: translateY(6px); animation: land 380ms cubic-bezier(.2,.7,.2,1) forwards;
+  }
+  .sheet canvas { display: block; width: 100%; height: auto; }
+  @keyframes land { to { opacity: 1; transform: none; } }
+  /* the skeleton: a blank sheet with the lines a resume has, shimmering until the pages are drawn */
+  .skeleton { padding: 8% 9%; display: grid; align-content: start; gap: 10px; opacity: 1; transform: none; animation: none; }
+  .skeleton i { display: block; height: 9px; border-radius: 999px; background: linear-gradient(90deg, #EEE9E1 0%, #F7F4EF 50%, #EEE9E1 100%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
+  .skeleton i.h { height: 16px; width: 42%; margin: 0 auto 6px; }
+  .skeleton i.s { width: 28%; margin-top: 14px; height: 11px; }
+  @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+  .note { margin: 0; padding: 32px 16px; text-align: center; color: var(--muted); max-width: 420px; }
+  .note.error { color: var(--error-text); }
+  :root[data-theme="dark"] .note.error { color: #FFB4AB; }
+  @media (prefers-reduced-motion: reduce) {
+    .sheet { animation: none; opacity: 1; transform: none; }
+    .skeleton i { animation: none; }
+    button { transition: none; }
+  }
+</style>
+</head>
+<body>
+  <header class="bar">
+    <div class="who">
+      <p class="title" id="title">Resume</p>
+      <p class="meta" id="meta">Typesetting</p>
+    </div>
+    <div class="actions">
+      <button type="button" id="open" hidden>Open in Rayume</button>
+      <button type="button" class="primary" id="download" hidden>Download PDF</button>
+    </div>
+  </header>
+  <main class="well" id="pages" aria-live="polite" aria-busy="true">
+    <div class="sheet skeleton" aria-label="Loading the resume">
+      <i class="h"></i><i></i><i style="width:80%"></i>
+      <i class="s"></i><i></i><i></i><i style="width:64%"></i>
+      <i class="s"></i><i></i><i style="width:90%"></i><i></i><i style="width:55%"></i>
+      <i class="s"></i><i></i><i style="width:72%"></i>
+    </div>
+  </main>
+<script type="module">
+  const PDFJS = "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build";
+  const $ = (id) => document.getElementById(id);
+  const copy = {
+    en: { meta: (v, t) => `Version ${v} · ${t}`, open: "Open in Rayume", download: "Download PDF", noPdf: "The PDF couldn't be shown here. Download it instead.", failed: "This resume couldn't be typeset. Try again in a minute.", page: (n) => `Page ${n}` },
+    "pt-BR": { meta: (v, t) => `Versão ${v} · ${t}`, open: "Abrir no Rayume", download: "Baixar PDF", noPdf: "Não deu para mostrar o PDF aqui. Baixe-o.", failed: "Não deu para diagramar este currículo. Tente de novo em um minuto.", page: (n) => `Página ${n}` },
+  };
+  let t = copy.en;
+  let card = null;
+  let pdfB64 = null;
+  let shown = null;
+
+  // ---- the host: MCP Apps (JSON-RPC over postMessage), or ChatGPT's window.openai -----------------------------
+  let nextId = 1;
+  const waiting = new Map();
+  const send = (msg) => window.parent.postMessage({ jsonrpc: "2.0", ...msg }, "*");
+  const request = (method, params) => new Promise((resolve, reject) => {
+    const id = nextId++;
+    waiting.set(id, { resolve, reject });
+    send({ id, method, params });
+  });
+  window.addEventListener("message", (e) => {
+    if (e.source !== window.parent) return;
+    const m = e.data;
+    if (!m || m.jsonrpc !== "2.0") return;
+    if (m.id !== undefined && waiting.has(m.id)) {
+      const w = waiting.get(m.id);
+      waiting.delete(m.id);
+      return m.error ? w.reject(m.error) : w.resolve(m.result);
+    }
+    if (m.method === "ui/notifications/tool-result") take(m.params);
+    if (m.method === "ui/notifications/host-context-changed") context(m.params);
+    // the host may ask before tearing the view down; nothing to keep
+    if (m.method === "ui/resource-teardown" && m.id !== undefined) send({ id: m.id, result: {} });
+  });
+
+  function context(c) {
+    if (!c) return;
+    if (c.theme) document.documentElement.dataset.theme = c.theme;
+    if (c.locale) setLang(c.locale);
+  }
+  function setLang(locale) {
+    t = /^pt/i.test(locale) ? copy["pt-BR"] : copy.en;
+    document.documentElement.lang = t === copy.en ? "en" : "pt-BR";
+    $("open").textContent = t.open;
+    $("download").textContent = t.download;
+    if (card) $("meta").textContent = t.meta(card.version, card.template);
+  }
+
+  function take(result) {
+    if (!result) return;
+    if (result.isError) return fail(t.failed);
+    const data = result.structuredContent;
+    const pdf = result._meta?.["rayume/pdf"];
+    if (!data) return;
+    card = data;
+    pdfB64 = pdf ?? null;
+    $("title").textContent = data.title;
+    $("meta").textContent = t.meta(data.version, data.template);
+    $("open").hidden = !data.editor_url;
+    $("download").hidden = !(pdfB64 || data.url);
+    if (pdfB64 && shown !== pdfB64) draw(pdfB64);
+    else if (!pdfB64) fail(t.noPdf);
+  }
+
+  const openai = window.openai;
+  const openLink = (url) => openai?.openExternal ? openai.openExternal({ href: url }) : request("ui/open-link", { url }).catch(() => window.open(url, "_blank", "noopener"));
+
+  $("open").addEventListener("click", () => card && openLink(card.editor_url));
+  $("download").addEventListener("click", async () => {
+    if (!card) return;
+    const name = `${card.title.replace(/[^\p{L}\p{N}\- ]+/gu, "").replace(/\s+/g, " ").trim() || "resume"}.pdf`;
+    if (pdfB64 && !openai) {
+      try {
+        const out = await request("ui/download-file", { contents: [{ type: "resource", resource: { uri: `file:///${encodeURIComponent(name)}`, mimeType: "application/pdf", blob: pdfB64 } }] });
+        if (!out?.isError) return;
+      } catch {}
+    }
+    openLink(card.url);
+  });
+
+  // ---- the pages ----------------------------------------------------------------------------------------------
+  async function draw(b64) {
+    shown = b64;
+    const pages = $("pages");
+    try {
+      const pdfjs = await import(`${PDFJS}/pdf.min.mjs`);
+      pdfjs.GlobalWorkerOptions.workerSrc = `${PDFJS}/pdf.worker.min.mjs`;
+      const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      const doc = await pdfjs.getDocument({ data: bytes, isEvalSupported: false }).promise;
+      if (shown !== b64) return;
+      const width = Math.min(pages.clientWidth - 32, 640);
+      const sheets = [];
+      for (let n = 1; n <= doc.numPages; n++) {
+        const page = await doc.getPage(n);
+        const base = page.getViewport({ scale: 1 });
+        const scale = (width / base.width) * Math.min(window.devicePixelRatio || 1, 3);
+        const viewport = page.getViewport({ scale });
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.floor(viewport.width);
+        canvas.height = Math.floor(viewport.height);
+        canvas.setAttribute("role", "img");
+        canvas.setAttribute("aria-label", t.page(n));
+        await page.render({ canvas, canvasContext: canvas.getContext("2d"), viewport }).promise;
+        const sheet = document.createElement("div");
+        sheet.className = "sheet";
+        sheet.style.aspectRatio = `${base.width} / ${base.height}`;
+        sheet.style.animationDelay = `${(n - 1) * 70}ms`;
+        sheet.append(canvas);
+        sheets.push(sheet);
+      }
+      if (shown !== b64) return;
+      pages.replaceChildren(...sheets);
+      pages.setAttribute("aria-busy", "false");
+    } catch {
+      fail(t.noPdf);
+    }
+  }
+  function fail(message) {
+    const p = document.createElement("p");
+    p.className = "note error";
+    p.textContent = message;
+    $("pages").replaceChildren(p);
+    $("pages").setAttribute("aria-busy", "false");
+  }
+
+  // the iframe takes the view's height, which changes as pages land
+  new ResizeObserver(() => {
+    const height = Math.ceil(document.documentElement.getBoundingClientRect().height);
+    send({ method: "ui/notifications/size-changed", params: { height } });
+    openai?.notifyIntrinsicHeight?.(height);
+  }).observe(document.body);
+
+  // ---- start ----------------------------------------------------------------------------------------------------
+  setLang(navigator.language || "en");
+  if (openai) {
+    // ChatGPT: the result is on window.openai, and arrives (or changes) with openai:set_globals
+    const fromOpenai = () => {
+      context({ theme: openai.theme, locale: openai.locale });
+      if (openai.toolOutput) take({ structuredContent: openai.toolOutput, _meta: openai.toolResponseMetadata });
+    };
+    window.addEventListener("openai:set_globals", fromOpenai);
+    fromOpenai();
+  }
+  request("ui/initialize", { appInfo: { name: "Rayume", version: "1.0.0" }, appCapabilities: {}, protocolVersion: "2026-01-26" })
+    .then((r) => { context(r?.hostContext); send({ method: "ui/notifications/initialized", params: {} }); })
+    .catch(() => {});
+</script>
+</body>
+</html>

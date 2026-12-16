@@ -110,6 +110,20 @@ def test_success_stores_the_pdf_and_marks_ok(db, world, store, monkeypatch):
     assert "Zz Secret Title" in calls[0]["body"] and calls[0]["token"] == settings.compile_token
 
 
+def test_style_is_set_in_the_template_and_hand_written_tex_goes_alone(db, world, monkeypatch):
+    world.resume.content = RESUME_CONTENT | {"setup": {"font": None, "size": "12", "margin": None}}
+    db.flush()
+    calls = worker(monkeypatch, CompileResult(200, pdf=PDF))
+    dispatcher.process_one(db)
+    assert calls[0]["tex"].startswith(r"\documentclass[12pt]{article}") and calls[0]["body"]
+
+    world.resume.content = RESUME_CONTENT | {"tex": r"\documentclass{article} % by hand"}
+    world.render.status = RenderStatus.queued
+    db.flush()
+    dispatcher.process_one(db)
+    assert calls[1]["tex"] == r"\documentclass{article} % by hand" and calls[1]["body"] is None
+
+
 def test_claim_takes_the_oldest_queued_row_and_marks_it_running(db, world):
     older = world.render
     newer = ResumeRender(resume_id=world.resume.id, template_id=world.tpl.id, kind="pdf",

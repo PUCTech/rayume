@@ -42,7 +42,8 @@ This file loads at the start of every session, including after `/clear`. Before 
   - Backend built: `/health`, templates, JWT auth (email, GitHub, Google, LinkedIn), forgot and reset password and email verification (emails through Resend; unconfirmed blocks nothing), `/me`, `/users/{username}`, `/experiences` (Gemini refine), `/resumes` (Gemini tailoring, versions), renders, all models, `seed.py`. Alembic migrations (baseline `initial schema`).
   - Deployed: frontend on Vercel (`rayume.com`), API on Render (`api.rayume.com`), Postgres on Supabase, email through Resend (`mail.rayume.com`), LaTeX worker and dispatcher on the VM (worker at `latex.rayume.com` via Cloudflare Tunnel), render PDFs in private R2 (`rayume-renders`, 90-day expiry).
   - Live preview in production: `POST /renders/live` passes the editor's LaTeX to the worker (needs `RENDER_WORKER_URL` and `COMPILE_TOKEN` on Render). All six templates set the shared body, so font, size and margins work on each.
-  - **Next:** saving font, size and margins with each version, preview renders for cards and gallery, extension API calls.
+  - Font, size and margins are saved with each version (`content.setup`); a version can hold hand-written LaTeX (`content.tex`). Over MCP an assistant switches templates, sets the style, edits the text or the LaTeX itself, and `get_resume_pdf` shows the typeset pages in Claude and ChatGPT (MCP Apps view, `mcp_view.html`).
+  - **Next:** preview renders for cards and gallery, a Save for Code mode, extension API calls.
 
 ### Database (`docs/database/README.md`, accepted)
 

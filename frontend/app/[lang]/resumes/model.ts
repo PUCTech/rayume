@@ -87,6 +87,8 @@ export const startDoc = (c: ResumeContent): Doc => ({
   added: [],
   projects: [],
   links: Object.fromEntries([[linkKey(c.profile.email), `mailto:${c.profile.email}`], ...c.profile.links.map((l) => [linkKey(l.label), l.url])]),
+  // the saved font, size and margins; the toolbar's "" (the template's own) is the API's null
+  setup: Object.fromEntries(Object.entries(c.setup ?? {}).filter(([, v]) => v)),
 });
 
 // "March 2025", "2025", "March 2025 – Present", "2022 – 2026": the start and end a typed date says, or null
@@ -222,7 +224,9 @@ export function fold(base: ResumeContent, body: string, doc: Doc): Folded {
     }
   }
 
-  return { content: { profile: profileOf(base, out[0]?.groups[0]?.fields ?? [], run, doc), entries }, keys };
+  // the setup is saved with the version; LaTeX written by hand (base.tex) isn't: the page is the template's again
+  const setup = { font: doc.setup?.font || null, size: doc.setup?.size || null, margin: doc.setup?.margin || null };
+  return { content: { profile: profileOf(base, out[0]?.groups[0]?.fields ?? [], run, doc), entries, setup }, keys };
 }
 
 // The header: the name, then the city, then the underlined texts (the email, the phone and the links, each
