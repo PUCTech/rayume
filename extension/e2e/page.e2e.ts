@@ -4,6 +4,7 @@ import { account, api, expect, GREENHOUSE_URL, site, test } from "./fixtures";
 test.use({ jobUrl: GREENHOUSE_URL });
 
 test("the pill on a job page, the panel, and both switched by the account's settings", async ({ context, extensionId, job, popup }) => {
+  test.slow(); // the whole flow (pill, panel, sign-in, both switches, async jobs) runs past the 30 s default on CI
   // signed out, the defaults: the pill shows on the job page (the content script asks the worker, which reads the page)
   const jobTab = await context.newPage();
   await jobTab.goto(GREENHOUSE_URL);
