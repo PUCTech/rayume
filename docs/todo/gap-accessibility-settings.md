@@ -35,12 +35,12 @@ One switch that rewrites the page is the overlay-widget pattern (accessiBe and t
 2. **Kept on the device**, like Appearance: `localStorage`, applied before the first paint, no backend.
 3. **Signed in only:** they live in Settings.
 4. **Contrast debt first:** yes, and it's done: muted text is `ink/65` at the faintest.
-5. **They live on the Appearance page** (`settings/appearance/`), beside Dark mode. No separate Accessibility page.
+5. **They live under Appearance:** an Accessibility row on the Appearance page opens `/settings/appearance/accessibility`, as Account and data's topics.
 
 ## Plan
 
-0. **Done 2026-12-16:** Increase contrast and Underline links, switches on the Appearance page ([`design/README.md`](../design/README.md), Appearance). Left: Reduce motion (steps 1–3), then step 5.
-1. A Reduce motion switch on the Appearance page, like the others: it follows the device until flipped.
+0. **Done 2026-12-16:** Increase contrast (grounds too) and Underline links, switches on Settings → Appearance → Accessibility ([`design/README.md`](../design/README.md), Appearance). Left: Reduce motion (steps 1–3), then step 5.
+1. A Reduce motion switch on the Accessibility page (`/settings/appearance/accessibility`), like the others: it follows the device until flipped.
 2. The root layout's first-paint script (already setting `data-theme`, `data-contrast`, `data-links`) also sets `data-motion="reduce"` from `rayume:motion`, falling back to `prefers-reduced-motion`.
 3. `globals.css`: redefine Tailwind's `motion-reduce` variant to also match `[data-motion="reduce"]`, so the files using it need no change. Pause the ocean and the demos the same way.
 4. Copy in both languages; docs: `design/README.md` (Appearance, Accessibility), `PROJECT.md`.

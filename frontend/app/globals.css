@@ -300,6 +300,25 @@ body {
   animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* Increase contrast also moves the grounds apart from the ink: white paper and black ink in light mode, black and
+   white in dark. Cards then stand on their (stronger) rings. Two attributes, so it outweighs the theme blocks. */
+[data-contrast="more"][data-theme="light"] {
+  --background: #fff;
+  --foreground: #000;
+  --color-paper: #fff;
+  --color-ink: #000;
+  --color-mist: #ededed;
+  --color-surface: #fff;
+}
+[data-contrast="more"][data-theme="dark"] {
+  --background: #000;
+  --foreground: #fff;
+  --color-paper: #000;
+  --color-ink: #fff;
+  --color-mist: #141414;
+  --color-surface: #1c1c1c;
+}
+
 /* Increase contrast (Settings → Appearance; the root layout's script sets data-contrast="more" from the choice, else
    from prefers-contrast). Muted ink is opacities baked into classes, so the ones in use are raised here: text to
    90%, faint icons to 65%, hairlines and rings to 40%. :where() keeps each rule at a utility's own weight, after
@@ -316,6 +335,10 @@ body {
   }
   :where([data-contrast="more"]) :is(.border-ink\/10, .border-ink\/15, .border-ink\/20) {
     border-color: color-mix(in oklab, var(--color-ink) 40%, transparent);
+  }
+  /* dividers and an off switch's track */
+  :where([data-contrast="more"]) .bg-ink\/15 {
+    background-color: color-mix(in oklab, var(--color-ink) 40%, transparent);
   }
   :where([data-contrast="more"]) :is(.ring-ink\/5, .ring-ink\/\[0\.08\], .ring-ink\/10, .ring-ink\/15) {
     --tw-ring-color: color-mix(in oklab, var(--color-ink) 40%, transparent);
