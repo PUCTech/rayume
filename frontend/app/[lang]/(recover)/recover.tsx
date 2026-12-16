@@ -5,7 +5,7 @@ import Link from "next/link";
 import { GeistSerifRegular } from "geist/font/serif/regular";
 import { ApiError, currentUser, forgotPassword, resetPassword, verifyResetCode } from "@/lib/auth";
 import { CheckCircle, WarningCircle } from "@/components/icons";
-import { copy, localize } from "@/lib/i18n";
+import { copy, } from "@/lib/i18n";
 import { useLang } from "../lang";
 import { Mark } from "../logo";
 import { LangSwitch } from "../lang-switch";
@@ -135,7 +135,7 @@ export function Recover() {
   const at = order.indexOf(step);
   return (
     <main className="w-full max-w-md">
-      <Link href={signedIn ? "/resumes" : localize(lang, "/")} aria-label={t.home} className="mx-auto mb-6 flex w-fit items-center gap-2 transition hover:opacity-80">
+      <Link href={signedIn ? "/resumes" : "/"} aria-label={t.home} className="mx-auto mb-6 flex w-fit items-center gap-2 transition hover:opacity-80">
         <Mark className="h-7 w-auto" />
         <span className={`${serif} text-[24px] leading-none`}>Rayume</span>
       </Link>
@@ -175,7 +175,7 @@ export function Recover() {
           ) : (
             <>
               {t.remembered}{" "}
-              <Link href={localize(lang, "/login")} className="font-medium text-accent-text">
+              <Link href={"/login"} className="font-medium text-accent-text">
                 {t.signIn}
               </Link>
             </>
@@ -231,7 +231,7 @@ function EmailStep({ t, email, signedIn, onEmail, onSent }: { t: Text; email: st
         setBad(
           <>
             {t.noAccount}{" "}
-            <Link href={localize(lang, "/signup")} className="underline underline-offset-2">
+            <Link href={"/signup"} className="underline underline-offset-2">
               {t.signUp}
             </Link>
           </>,

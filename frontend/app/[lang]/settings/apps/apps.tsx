@@ -5,10 +5,11 @@ import { Plugs, WarningCircle } from "@/components/icons";
 import { api, say } from "@/lib/api";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { FieldError } from "../../(auth)/form";
-import { PageHeader, day, primary } from "../../resumes/shared";
+import { day, primary } from "../../resumes/shared";
 import { RowsSkeleton } from "../../skeletons";
 import { copy } from "@/lib/i18n";
 import { useLang } from "../../lang";
+import { SettingsHeader } from "../frame";
 
 type Token = { public_id: string; name: string; created_at: string; last_used_at: string | null; revoked_at: string | null };
 type Made = { public_id: string; name: string; token: string };
@@ -158,7 +159,7 @@ export function Apps() {
 
   return (
     <div className="text-ink">
-      <PageHeader title={t.title} className="max-w-5xl" />
+      <SettingsHeader title={t.title} />
       <main className="mx-auto max-w-5xl px-4 pb-24 pt-3 sm:px-6">
         <p className="max-w-2xl text-[15px] leading-relaxed text-ink/70">{t.lead}</p>
 

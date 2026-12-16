@@ -2,22 +2,23 @@
 
 import { useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { ApiError, api, say } from "@/lib/api";
-import { showIn, uploadPicture, type Link, type User } from "@/lib/auth";
-import { copy, setLocaleCookie, type Lang } from "@/lib/i18n";
+import { uploadPicture, type Link, type User } from "@/lib/auth";
+import { copy } from "@/lib/i18n";
 import { useLang } from "../../lang";
+import { SettingsHeader } from "../frame";
 import { isWebUrl, sameLink, shown, siteOf, withScheme, type Site } from "./links";
 import { BehanceLogo, Camera, CheckCircle, DribbbleLogo, GitlabLogo, Globe, LinkSimple, MediumLogo, Plus, Trash, WarningCircle, XLogo, YoutubeLogo } from "@/components/icons";
 import { UserPhoto } from "../../user-photo";
 import { toast } from "../../toast";
 import { FieldError, GitHub, LinkedIn, input } from "../../(auth)/form";
-import { PageHeader, primary } from "../../resumes/shared";
+import { primary } from "../../resumes/shared";
 import { ProfileSkeleton } from "../../skeletons";
 import { setMe, updateMe, useMe } from "../../resumes/store";
 
 // the form's fields, as text: null comes in as ""
-type Me = { name: string; username: string; email: string; profession: string; summary: string; phone: string; address: string; language: "en" | "pt-BR"; links: Link[] };
-type TextField = Exclude<keyof Me, "language" | "links">;
-const asForm = (u: User): Me => ({ name: u.name, username: u.username, email: u.email, profession: u.profession ?? "", summary: u.summary ?? "", phone: u.phone ?? "", address: u.address ?? "", language: u.language, links: u.links ?? [] });
+type Me = { name: string; username: string; email: string; profession: string; summary: string; phone: string; address: string; links: Link[] };
+type TextField = Exclude<keyof Me, "links">;
+const asForm = (u: User): Me => ({ name: u.name, username: u.username, email: u.email, profession: u.profession ?? "", summary: u.summary ?? "", phone: u.phone ?? "", address: u.address ?? "", links: u.links ?? [] });
 // the backend's RESERVED_USERNAMES (schemas.py)
 const reserved = new Set(["admin", "api", "login", "settings"]);
 // PATCH /me's limits (docs/backend/endpoints/users.md)
@@ -51,14 +52,12 @@ const text = copy({
     nameLink: "Name this link.",
     badUrl: "That isn't a web address.",
     already: "That link is already on your list.",
-    contact: "Contact and preferences",
+    contact: "Contact",
     email: "Email",
     emailHint: "Changing your email isn't possible yet.",
     phone: "Phone",
     city: "City",
     cityHint: "Like São Paulo, Brazil. Recruiters want the city, not the street.",
-    language: "Language",
-    languageHint: "The language Rayume speaks to you in. Your resumes keep their own.",
     saving: "Saving…",
     save: "Save changes",
     saved: "Saved. Resumes you've already made keep their old details.",
@@ -99,14 +98,12 @@ const text = copy({
     nameLink: "Dê um nome a este link.",
     badUrl: "Isso não é um endereço da web.",
     already: "Esse link já está na sua lista.",
-    contact: "Contato e preferências",
+    contact: "Contato",
     email: "Email",
     emailHint: "Ainda não dá para mudar o email.",
     phone: "Telefone",
     city: "Cidade",
     cityHint: "Como São Paulo, Brasil. Recrutadores querem a cidade, não a rua.",
-    language: "Idioma",
-    languageHint: "O idioma em que o Rayume fala com você. Seus currículos mantêm o deles.",
     saving: "Salvando…",
     save: "Salvar alterações",
     saved: "Salvo. Os currículos que você já fez mantêm os dados antigos.",
@@ -147,7 +144,7 @@ export function Profile() {
   const t = text[useLang()];
   return (
     <div className="text-ink">
-      <PageHeader title={t.title} className="max-w-5xl" />
+      <SettingsHeader title={t.title} />
       <main className="mx-auto max-w-5xl px-4 pb-24 pt-8 sm:px-6">
         {me ? (
           <div className="grid grid-cols-1 gap-10 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-14">
@@ -212,15 +209,10 @@ function Form({ me }: { me: Me }) {
     const orNull = (s: string) => s.trim() || null;
     setBusy(true);
     const links = typed.map((l) => ({ ...l, label: l.label.trim() }));
-    updateMe({ name: v.name.trim(), username: v.username, profession: orNull(v.profession), summary: orNull(v.summary), phone: orNull(v.phone), address: orNull(v.address), language: v.language, links })
+    updateMe({ name: v.name.trim(), username: v.username, profession: orNull(v.profession), summary: orNull(v.summary), phone: orNull(v.phone), address: orNull(v.address), links })
       .then(() => {
         setV({ ...v, links });
         setSaved(true);
-        // a new language is the whole app's: the cookie follows the account, and the page shows in it (lib/auth.ts)
-        if (v.language !== lang) {
-          setLocaleCookie(v.language);
-          showIn(v.language);
-        }
       })
       .catch((e) => {
         if (e instanceof ApiError && e.detail === "username_taken") {
@@ -286,16 +278,6 @@ function Form({ me }: { me: Me }) {
         {field("email", t.email, { type: "email", disabled: true, hint: t.emailHint })}
         {field("phone", t.phone, { type: "tel", autoComplete: "tel" })}
         {field("address", t.city, { autoComplete: "address-level2", hint: t.cityHint })}
-        <label className="block text-sm font-medium">
-          {t.language}
-          <select value={v.language} onChange={(e) => set("language", e.target.value as Lang)} aria-describedby="me-language-hint" className={`${input} font-normal`}>
-            <option value="en" lang="en">English</option>
-            <option value="pt-BR" lang="pt-BR">Português (Brasil)</option>
-          </select>
-          <span id="me-language-hint" className="mt-1.5 block text-xs font-normal text-ink/55">
-            {t.languageHint}
-          </span>
-        </label>
       </section>
       <Links
         t={t}

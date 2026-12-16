@@ -1,21 +1,28 @@
 import { expect, test } from "@playwright/test";
 import { newUser, open } from "./helpers";
 
-// The site's two languages (docs/PROJECT.md, Languages): /pt-br for the public pages, the locale cookie for the app,
-// the account's language once signed in.
+// The site's two languages (docs/PROJECT.md, Languages): one address per page, in the language of ?lang=, then the
+// locale cookie, then the browser; the account's language once signed in.
 
-test.describe("a browser that reads Portuguese", () => {
-  test.use({ locale: "pt-BR", extraHTTPHeaders: { "accept-language": "pt-BR,pt;q=0.9" } });
+test("a browser that reads Portuguese gets Portuguese at the same address", async ({ browser }) => {
+  const context = await browser.newContext({ locale: "pt-BR", extraHTTPHeaders: { "accept-language": "pt-BR,pt;q=0.9" } });
+  const page = await context.newPage();
+  await open(page, "/templates");
+  await expect(page).toHaveURL(/\/templates$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Modelos" })).toBeVisible();
+  await context.close();
+});
+
+test.describe("a Brazilian with an English browser", () => {
+  test.use({ extraHTTPHeaders: { "accept-language": "en-US", "x-vercel-ip-country": "BR" } });
 
   test("is offered Portuguese, and the choice sticks", async ({ page }) => {
     await open(page, "/");
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     await page.getByRole("button", { name: "Mudar" }).click();
-    await expect(page).toHaveURL(/\/pt-br$/);
     await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
-    // an English address now opens in Portuguese, and the banner doesn't ask again
+    await expect(page).toHaveURL(/:\d+\/$/);
     await open(page, "/templates");
-    await expect(page).toHaveURL(/\/pt-br\/templates$/);
     await expect(page.getByRole("heading", { level: 1, name: "Modelos" })).toBeVisible();
     await expect(page.getByText("Ver o Rayume em português?")).toHaveCount(0);
   });
@@ -29,9 +36,16 @@ test.describe("a browser that reads Portuguese", () => {
   });
 });
 
-test("an account made on /pt-br is in Portuguese, wins over a stale cookie and switches from settings", async ({ page, context }) => {
+test("?lang= picks the language and becomes the choice", async ({ page }) => {
+  await open(page, "/templates?lang=pt-br");
+  await expect(page.getByRole("heading", { level: 1, name: "Modelos" })).toBeVisible();
+  await open(page, "/legal");
+  await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
+});
+
+test("an account made in Portuguese is in Portuguese, wins over a stale cookie and switches from settings", async ({ page, context }) => {
   const user = newUser();
-  await open(page, "/pt-br/signup");
+  await open(page, "/signup?lang=pt-br");
   await page.getByRole("textbox", { name: "Email" }).fill(user.email);
   await page.getByRole("textbox", { name: /^Nome de usuário/ }).fill(user.username);
   await page.getByRole("button", { name: "Continuar" }).click();
@@ -49,19 +63,23 @@ test("an account made on /pt-br is in Portuguese, wins over a stale cookie and s
   await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
   await expect(page.getByRole("heading", { level: 1, name: "Dados pessoais" })).toBeVisible();
 
-  // the setting switches the whole app
-  await page.getByRole("combobox", { name: /Idioma/ }).selectOption("en");
-  await page.getByRole("button", { name: "Salvar alterações" }).click();
+  // Settings → Languages → Display language switches the whole app, at once
+  await open(page, "/settings/languages");
+  await page.getByRole("link", { name: /Idioma de exibição/ }).click();
+  await page.getByRole("radio", { name: /English/ }).check();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  await expect(page.getByRole("heading", { level: 1, name: "Personal information" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Display language" })).toBeVisible();
+  await expect(page.getByRole("radio", { name: /English/ })).toBeChecked();
 });
 
-test("the internal paths aren't addresses, and an unknown one is a 404", async ({ request }) => {
+test("the internal and old paths redirect, and an unknown one is a 404", async ({ request }) => {
   const en = await request.get("/en/templates", { maxRedirects: 0 });
   expect(en.status()).toBe(308);
-  expect(en.headers().location).toMatch(/\/templates$/);
-  const app = await request.get("/pt-br/resumes", { maxRedirects: 0 });
-  expect(app.headers().location).toMatch(/\/resumes$/);
+  expect(en.headers().location).toMatch(/\/templates\?lang=en$/);
+  // the old Portuguese addresses keep working
+  const old = await request.get("/pt-br/legal/terms", { maxRedirects: 0 });
+  expect(old.status()).toBe(308);
+  expect(old.headers().location).toMatch(/\/legal\/terms\?lang=pt-br$/);
   expect((await request.get("/pt-br/nope")).status()).toBe(404);
-  expect((await request.get("/templates")).headers().link).toContain('hreflang="pt-BR"');
+  expect((await request.get("/templates")).headers().link).toContain('/templates?lang=pt-br>; rel="alternate"; hreflang="pt-BR"');
 });

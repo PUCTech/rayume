@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Mark } from "./logo";
 import { UserPhoto } from "./user-photo";
 import { currentUser, type User } from "@/lib/auth";
-import { copy, localize } from "@/lib/i18n";
+import { copy, } from "@/lib/i18n";
 import { useLang } from "./lang";
 
 const text = copy({
@@ -28,9 +28,9 @@ export function Nav({ serif }: { serif: string }) {
   const lang = useLang();
   const t = text[lang];
   const links = [
-    [t.how, localize(lang, "/#how")],
-    [t.templates, localize(lang, "/templates")],
-    [t.resources, localize(lang, "/resources")],
+    [t.how, "/#how"],
+    [t.templates, "/templates"],
+    [t.resources, "/resources"],
     [t.resumes, "/resumes"],
   ];
 
@@ -90,7 +90,7 @@ export function Nav({ serif }: { serif: string }) {
           compact ? "max-w-48 bg-paper/75! pl-4 md:max-w-[40rem]" : "max-w-6xl pl-5"
         }`}
       >
-        <Link href={localize(lang, "/")} className="inline-flex items-center" aria-label={t.home}>
+        <Link href={"/"} className="inline-flex items-center" aria-label={t.home}>
           <Mark className="h-6 w-auto" />
           <span
             className={`${serif} overflow-hidden whitespace-nowrap text-[22px] leading-none transition-all ${ease} ${
@@ -115,7 +115,7 @@ export function Nav({ serif }: { serif: string }) {
           ) : (
             <>
               <Link
-                href={localize(lang, "/login")}
+                href={"/login"}
                 tabIndex={compact ? -1 : undefined}
                 className={`hidden overflow-hidden whitespace-nowrap rounded-full py-2 transition-all hover:bg-surface/50 sm:inline-block ${ease} ${
                   compact ? "max-w-0 px-0 opacity-0" : "mr-1 max-w-24 px-4 opacity-100"
@@ -123,7 +123,7 @@ export function Nav({ serif }: { serif: string }) {
               >
                 {t.signIn}
               </Link>
-              <Link href={localize(lang, "/signup")} className="whitespace-nowrap rounded-full bg-ink px-4 py-2 font-medium text-on-ink transition hover:bg-ink/85">
+              <Link href={"/signup"} className="whitespace-nowrap rounded-full bg-ink px-4 py-2 font-medium text-on-ink transition hover:bg-ink/85">
                 {t.start}
               </Link>
             </>
@@ -145,7 +145,7 @@ export function Nav({ serif }: { serif: string }) {
       </nav>
       {open && (
         <div id="mobile-menu" ref={menu} className="glass glass-prism absolute inset-x-4 top-full mt-2 rounded-[28px] bg-paper/90! p-2 text-[15px] md:hidden">
-          {(user ? links : [...links, [t.signIn, localize(lang, "/login")]]).map(([label, href]) => (
+          {(user ? links : [...links, [t.signIn, "/login"]]).map(([label, href]) => (
             <Link key={label} href={href} onClick={() => setOpen(false)} className="block rounded-full px-4 py-3 text-ink/80 transition hover:bg-surface/50 hover:text-ink">
               {label}
             </Link>

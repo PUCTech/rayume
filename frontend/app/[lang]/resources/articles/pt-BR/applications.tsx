@@ -57,7 +57,7 @@ export const article: Article = {
             <p>
               Antes de se candidatar a qualquer vaga no Brasil, confira o que o seu curso exige. A lei do estágio limita o estagiário do ensino superior a 6 horas por dia e 30
               por semana,
-              <Cite n={2} /> e algumas universidades têm papelada própria. O <Link href="/pt-br/resources/first-offer">guia da primeira proposta</Link> fala do resto das regras.
+              <Cite n={2} /> e algumas universidades têm papelada própria. O <Link href="/resources/first-offer">guia da primeira proposta</Link> fala do resto das regras.
             </p>
           </Note>
         </>
@@ -225,7 +225,7 @@ export const article: Article = {
                 label: "Currículo adaptado a esta vaga",
                 detail: (
                   <>
-                    Veja <Link href="/pt-br/resources/blog/what-tailoring-should-change">o que a adaptação deve mudar</Link>.
+                    Veja <Link href="/resources/blog/what-tailoring-should-change">o que a adaptação deve mudar</Link>.
                   </>
                 ),
               },
@@ -233,7 +233,7 @@ export const article: Article = {
                 label: "Passou no checklist de ATS",
                 detail: (
                   <>
-                    Camada de texto, layout simples, nome do arquivo. O <Link href="/pt-br/resources/ats-checklist">checklist de ATS</Link> tem tudo.
+                    Camada de texto, layout simples, nome do arquivo. O <Link href="/resources/ats-checklist">checklist de ATS</Link> tem tudo.
                   </>
                 ),
               },
@@ -245,7 +245,7 @@ export const article: Article = {
             ]}
           />
           <p>
-            Conseguiu a entrevista? O próximo é o <Link href="/pt-br/resources/interview-prep">guia de entrevistas</Link>.
+            Conseguiu a entrevista? O próximo é o <Link href="/resources/interview-prep">guia de entrevistas</Link>.
           </p>
         </>
       ),

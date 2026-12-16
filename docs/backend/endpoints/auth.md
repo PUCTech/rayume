@@ -110,7 +110,7 @@ No body, no bearer token needed (it works even after the access token expired). 
 An email sign-up proves it owns its address by clicking a link. **Nothing is blocked while unconfirmed**: the account signs in and works as usual, and `/resumes` shows a "Confirm your email" banner with a resend button. `users.email_verified_at` holds when it was confirmed; the API returns it as the bool `email_verified`.
 
 - Already verified: accounts from before this existed (the migration set them to `created_at`), OAuth sign-ups (every provider path needs a verified email), an account that links a provider whose verified email is its own, and anyone who completes a password reset (the link came to their inbox).
-- The link is `{FRONTEND_URL}/verify-email#token=<token>` (`{FRONTEND_URL}/pt-br/verify-email#token=<token>` for a `pt-BR` account, so the page opens in its language), sent through Resend like the reset email (`send_email_verification` in `mail.py`, template `emails/verify_email.html`, or `verify_email.pt-BR.html` with a pt-BR subject and text, by `users.language`), `Idempotency-Key: email-verify/<jti>`. Without a key the link goes to the API's console locally.
+- The link is `{FRONTEND_URL}/verify-email#token=<token>` (`{FRONTEND_URL}/verify-email?lang=pt-br#token=<token>` for a `pt-BR` account, so the page opens in its language), sent through Resend like the reset email (`send_email_verification` in `mail.py`, template `emails/verify_email.html`, or `verify_email.pt-BR.html` with a pt-BR subject and text, by `users.language`), `Idempotency-Key: email-verify/<jti>`. Without a key the link goes to the API's console locally.
 - The token is a JWT signed with `JWT_SECRET`, audience `rayume-email-verify`, 24 hours, claims `sub` (the user's `public_id`) and `email`. No table: it can be used again (verifying twice changes nothing), and it dies when the account's email changes. Every email sent logs `auth.email_verification_sent` (with `user_id`).
 
 ### POST /auth/email/verify
@@ -134,7 +134,7 @@ Bearer. No body.
 
 ## Password reset
 
-The only way to set or change a password: "Forgot password?" on the login page, and Change password (or Set a password) on Account and data, both open `/forgot-password`, one card that walks through three steps: the email, the 6-digit code from it, the new password. There is no signed-in change route, so a stolen session can't change the password without the inbox. The email goes through [Resend](https://resend.com) (`backend/src/backend/mail.py`, a plain `httpx` call with a sending-only `RESEND_API_KEY`, from `EMAIL_FROM`). Without a key the code is printed to the API's console instead, which is how local runs and tests work. The email is `backend/src/backend/emails/password_reset.html` (email-safe HTML in the design tokens, drawn as one of our resume sheets on paper, a layout `verify_email.html` shares; its grey is ink faded toward white, as email can't do opacity; `{{code}}` filled in by `mail.py`), with a plain-text version in `mail.py`.
+Two ways in, both on Settings → Account and data → Change your password (`/settings/account/password`) when signed in: the current password calls `POST /auth/password/change`; Forgot password? there, or Set a password on an account with only GitHub, Google or LinkedIn, runs the emailed code below on the same page. Signed out, "Forgot password?" on the login page opens `/forgot-password`, one card that walks through three steps: the email, the 6-digit code from it, the new password. A stolen session alone can't change the password: it needs the current one or the inbox. The email goes through [Resend](https://resend.com) (`backend/src/backend/mail.py`, a plain `httpx` call with a sending-only `RESEND_API_KEY`, from `EMAIL_FROM`). Without a key the code is printed to the API's console instead, which is how local runs and tests work. The email is `backend/src/backend/emails/password_reset.html` (email-safe HTML in the design tokens, drawn as one of our resume sheets on paper, a layout `verify_email.html` shares; its grey is ink faded toward white, as email can't do opacity; `{{code}}` filled in by `mail.py`), with a plain-text version in `mail.py`.
 
 ### POST /auth/password/forgot
 
@@ -171,8 +171,23 @@ The only way to set or change a password: "Forgot password?" on the login page, 
 
 - `200` `TokenResponse` + refresh cookie: the new password is set, this token and every other unused one of the user are spent, **every refresh token of the user is revoked** (signed out everywhere: whoever knew the old password is out), and a new session starts here. Logs `auth.password_reset`.
 - `400` `{"detail": "invalid_token"}` for a token that is unknown, used, expired, or whose user is disabled. A code sent here as a token is unknown.
-- `429` `{"detail": "too_many_password_changes"}` once the account has set 3 new passwords in the last 24 hours (`auth.password_reset` logs, plus `auth.password_changed` from the old change route), with `Retry-After` in seconds until the oldest of them is a day old. The token isn't spent: it works again after that, until it expires. The user row is locked while counting, so two tokens used at once can't both slip under the cap.
+- `429` `{"detail": "too_many_password_changes"}` once the account has set 3 new passwords in the last 24 hours (`auth.password_reset` and `auth.password_changed` logs together), with `Retry-After` in seconds until the oldest of them is a day old. The token isn't spent: it works again after that, until it expires. The user row is locked while counting, so two tokens used at once can't both slip under the cap.
 - `422` for a short or long password.
+
+### POST /auth/password/change
+
+Bearer. Changing the password in Settings, with the current one.
+
+| Body field | Type | Rules |
+|------------|------|-------|
+| `current_password` | string | required, 1 to 128 chars |
+| `new_password` | string | required, 8 to 128 chars |
+
+- `200` `TokenResponse` + refresh cookie: the new password is set, any unused reset token is spent, every refresh token of the user is revoked and a new session starts here (you stay signed in on this device only). Logs `auth.password_changed`.
+- `400` `{"detail": "wrong_password"}` (logs `auth.password_change_failed`), or `{"detail": "no_password"}` for an account without one: it sets one by the emailed code, so a session alone never sets a password.
+- `401` without a valid access token.
+- `429` `{"detail": "rate_limited"}` after 5 wrong current passwords in 15 minutes, or `{"detail": "too_many_password_changes"}` past 3 changes a day (shared with the reset), both with `Retry-After`.
+- `422` for a missing current password or a short or long new one.
 
 ## Sessions
 

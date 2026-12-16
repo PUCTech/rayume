@@ -302,7 +302,7 @@ export const sections: Section[] = [
       <>
         <p>Para qualquer dúvida ou pedido sobre privacidade, escreva para o encarregado em {mail}.</p>
         <p>
-          Veja também nossos <Link href="/pt-br/legal/terms">Termos de Uso</Link> e nossa <Link href="/pt-br/legal/cookies">Política de Cookies</Link>.
+          Veja também nossos <Link href="/legal/terms">Termos de Uso</Link> e nossa <Link href="/legal/cookies">Política de Cookies</Link>.
         </p>
       </>
     ),

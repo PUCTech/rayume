@@ -757,7 +757,7 @@ def test_a_portuguese_account_gets_its_emails_and_links_in_portuguese(client, se
     assert register(client, language="pt-BR").status_code == 201
     _, link, _, language = verify_mails[0]
     assert language == "pt-BR"
-    assert link.startswith(f"{auth.settings.frontend_url}/pt-br/verify-email#token=")
+    assert link.startswith(f"{auth.settings.frontend_url}/verify-email?lang=pt-br#token=")
     assert forgot(client).status_code == 202
     _, code, _, language = sent[0]
     assert language == "pt-BR"

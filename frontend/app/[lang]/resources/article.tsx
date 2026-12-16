@@ -3,7 +3,6 @@ import { GeistSerifRegular } from "geist/font/serif/regular";
 import type { Article } from "./content";
 import { Toc } from "./toc";
 import { FollowGlow } from "./motion-article/follow-glow";
-import { localize } from "@/lib/i18n";
 import { getLang } from "../server-lang";
 import { day, words } from "./words";
 
@@ -31,7 +30,7 @@ export async function Crumbs({ trail }: { trail: Crumb[] }) {
         {trail.map((t, i) => (
           <li key={t.href} className="flex items-center gap-2">
             {i > 0 && <span aria-hidden className="text-ink/30">/</span>}
-            <Link href={localize(lang, t.href)} className="inline-flex min-h-11 items-center transition hover:text-ink">
+            <Link href={t.href} className="inline-flex min-h-11 items-center transition hover:text-ink">
               {t.label}
             </Link>
           </li>
@@ -125,7 +124,7 @@ export async function ArticlePage({ article: a, trail, prev, next }: { article: 
                 n && (
                   <Link
                     key={n.href}
-                    href={localize(lang, n.href)}
+                    href={n.href}
                     // the rule darkens on hover, and the title leans the way the link goes (back for previous, on for next)
                     className={`group border-t border-ink/15 pt-4 pb-2 transition hover:border-ink/40 ${i === 1 ? "sm:col-start-2 sm:text-right" : ""}`}
                   >
@@ -159,7 +158,7 @@ export async function TryRayume({ className = "" }: { className?: string }) {
       <p className="relative mt-4 max-w-md text-white/70">
         {w.tryBody}
       </p>
-      <Link href={localize(lang, "/signup")} className={`${primary} relative mt-8`}>
+      <Link href={"/signup"} className={`${primary} relative mt-8`}>
         {w.build}
       </Link>
     </aside>

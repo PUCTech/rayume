@@ -46,7 +46,7 @@ export const post: Article = {
           <p>
             <strong>Os projetos são a sua experiência.</strong> Pelo menos dois, cada nome com link para o repositório ou uma demo, com a sua parte explicada.
             <Cite n={3} /> Projeto de disciplina conta. Um bot que você fez para o Discord dos amigos conta. Algo que você nunca terminou conta, se você souber dizer o que
-            aprendeu e o que faria depois. Antes de colocar os links, deixe os repositórios apresentáveis: o <Link href="/pt-br/resources/github-profile">guia do GitHub</Link> tem
+            aprendeu e o que faria depois. Antes de colocar os links, deixe os repositórios apresentáveis: o <Link href="/resources/github-profile">guia do GitHub</Link> tem
             o checklist.
           </p>
           <p>
@@ -83,7 +83,7 @@ export const post: Article = {
             note="Mostra trabalho em equipe e iniciativa sem a expressão “trabalho em equipe” em lugar nenhum."
           />
           <p>
-            Todo número precisa ser verdadeiro e explicável. Se você contou os clientes de cabeça, diga “cerca de”. O <Link href="/pt-br/resources/resume-guide">guia de currículo</Link>{" "}
+            Todo número precisa ser verdadeiro e explicável. Se você contou os clientes de cabeça, diga “cerca de”. O <Link href="/resources/resume-guide">guia de currículo</Link>{" "}
             tem mais sobre achar números quando você acha que não tem nenhum.
           </p>
         </>

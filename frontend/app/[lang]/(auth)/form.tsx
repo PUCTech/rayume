@@ -9,7 +9,7 @@ import { saveOnboarding } from "../onboarding/store";
 import { loadedMe, setMe } from "../resumes/store";
 import { badField, failure } from "./messages";
 import { templates } from "../templates/data";
-import { copy, localize } from "@/lib/i18n";
+import { copy, } from "@/lib/i18n";
 import { useLang } from "../lang";
 import { WarningCircle } from "@/components/icons";
 
@@ -341,7 +341,7 @@ export function LoginForm({ oauthFailed, reason, provider: failed, linking, redi
   const [error, setError] = useState("");
   const [session, setSession] = useState<User | null>(null);
   const email = useSharedEmail();
-  const back = linking && `${localize(lang, "/login")}?${new URLSearchParams({ error: "account_link_required", provider: linking, redirect_to: redirectTo })}`;
+  const back = linking && `${"/login"}?${new URLSearchParams({ error: "account_link_required", provider: linking, redirect_to: redirectTo })}`;
 
   useSignedInAway(redirectTo, idle || !!linking || (oauthFailed && reason !== "expired"));
   useEffect(() => {
@@ -424,7 +424,7 @@ export function LoginForm({ oauthFailed, reason, provider: failed, linking, redi
         {error && <Notice className="">{error}</Notice>}
         <Field label={t.email} name="email" type="email" autoComplete="email" placeholder={t.emailPlaceholder} data-message={t.emailMessage} error={errors.email} value={email} onChange={(e) => setSharedEmail(e.target.value)} />
         <Field label={t.password} name="password" type="password" autoComplete="current-password" maxLength={128} data-message={t.passwordMessage} error={errors.password} />
-        <Link href={localize(lang, "/forgot-password")} className="-my-3 justify-self-end py-3 text-sm font-medium text-accent-text">
+        <Link href={"/forgot-password"} className="-my-3 justify-self-end py-3 text-sm font-medium text-accent-text">
           {t.forgot}
         </Link>
         <button type="submit" disabled={busy} className={`${submit} mt-2 disabled:opacity-70`}>
@@ -433,7 +433,7 @@ export function LoginForm({ oauthFailed, reason, provider: failed, linking, redi
       </form>
       <p className="mt-6 text-sm text-ink/65">
         {t.newHere}{" "}
-        <Link href={localize(lang, "/signup")} className="font-medium text-accent-text">
+        <Link href={"/signup"} className="font-medium text-accent-text">
           {t.create}
         </Link>
       </p>
@@ -501,7 +501,7 @@ export function SignupForm() {
                 email: (
                   <>
                     {t.emailTaken}{" "}
-                    <Link href={localize(lang, "/login")} className="underline underline-offset-2">
+                    <Link href={"/login"} className="underline underline-offset-2">
                       {t.signInInstead}
                     </Link>
                   </>
@@ -630,18 +630,18 @@ export function SignupForm() {
       </form>
       <p className="mt-6 text-sm text-ink/65">
         {t.haveOne}{" "}
-        <Link href={localize(lang, "/login")} className="font-medium text-accent-text">
+        <Link href={"/login"} className="font-medium text-accent-text">
           {t.signIn}
         </Link>
       </p>
 
       <p className="mt-auto pt-8 text-center text-xs leading-relaxed text-ink/55">
         {t.agree[0]}
-        <Link href={localize(lang, "/legal/terms")} className="underline underline-offset-2 hover:text-ink">
+        <Link href={"/legal/terms"} className="underline underline-offset-2 hover:text-ink">
           {t.agree[1]}
         </Link>
         {t.agree[2]}
-        <Link href={localize(lang, "/legal/privacy")} className="underline underline-offset-2 hover:text-ink">
+        <Link href={"/legal/privacy"} className="underline underline-offset-2 hover:text-ink">
           {t.agree[3]}
         </Link>
         {t.agree[4]}
@@ -678,7 +678,7 @@ export function ResetForm() {
   }, [token]);
 
   const again = (
-    <Link href={localize(lang, "/forgot-password")} className="underline underline-offset-2">
+    <Link href={"/forgot-password"} className="underline underline-offset-2">
       {t.askNew}
     </Link>
   );

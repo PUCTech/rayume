@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { GeistSerifRegular } from "geist/font/serif/regular";
 import type { Article } from "./content";
-import { localize } from "@/lib/i18n";
 import { getLang } from "../server-lang";
 import { day, words } from "./words";
 import { Cover } from "./cover";
@@ -21,7 +20,7 @@ export async function PostList({ posts, compact = false }: { posts: Article[]; c
     <ul className={`divide-y divide-ink/10 ${compact ? "-mt-6" : "border-t border-ink"}`}>
       {posts.map((p) => (
         <li key={p.slug}>
-          <Link href={localize(lang, `/resources/blog/${p.slug}`)} className={`group grid gap-2 py-6 ${compact ? "" : "sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-8 lg:grid-cols-[11rem_minmax(0,1fr)_17rem] lg:items-start"}`}>
+          <Link href={`/resources/blog/${p.slug}`} className={`group grid gap-2 py-6 ${compact ? "" : "sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-8 lg:grid-cols-[11rem_minmax(0,1fr)_17rem] lg:items-start"}`}>
             {!compact && (
               <Tilt className={`mb-3 sm:col-span-2 sm:mb-0 lg:order-last lg:col-span-1 ${lift}`}>
                 <Cover slug={p.slug} />
@@ -57,12 +56,12 @@ export async function Latest({ posts }: { posts: Article[] }) {
         <h2 id="blog-h" className={`${serif} text-[clamp(1.9rem,3vw,2.4rem)] leading-none tracking-[-0.03em]`}>
           {w.fromBlog}
         </h2>
-        <Link href={localize(lang, "/resources/blog")} className="inline-flex min-h-11 items-center text-sm font-medium text-accent-text underline underline-offset-2">
+        <Link href={"/resources/blog"} className="inline-flex min-h-11 items-center text-sm font-medium text-accent-text underline underline-offset-2">
           {w.allPosts}
         </Link>
       </div>
       <div className={`mt-6 grid grid-cols-1 gap-10 border-t border-ink pt-8 ${rest.length ? "lg:grid-cols-[1.2fr_1fr]" : ""}`}>
-        <Link href={localize(lang, `/resources/blog/${lead.slug}`)} className="group flex flex-col rounded-[28px] bg-mist p-6 sm:p-8">
+        <Link href={`/resources/blog/${lead.slug}`} className="group flex flex-col rounded-[28px] bg-mist p-6 sm:p-8">
           <Tilt className={`mb-6 ${lift}`}>
             <Cover slug={lead.slug} onMist />
           </Tilt>

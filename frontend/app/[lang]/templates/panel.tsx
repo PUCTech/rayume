@@ -4,7 +4,7 @@ import type { Template } from "./api";
 import { usable } from "./data";
 import { Viewer } from "./viewer";
 import { label } from "./labels";
-import { copy, localize, type Lang } from "@/lib/i18n";
+import { copy, type Lang } from "@/lib/i18n";
 
 const text = copy({
   en: { author: "Author", license: "License", ats: "ATS-friendly", twoColumns: "Two columns can confuse ATS", like: "What it's like", use: "Use this template", imported: "Imported from Overleaf. Rayume can\u2019t fill it with your resume yet.", download: "Download PDF", abstract: "Abstract" },
@@ -49,7 +49,7 @@ export function Detail({ t, tex, lang }: { t: Template; tex: string; lang: Lang 
         <div className="mt-6 flex flex-col gap-2.5">
           {usableHere ? (
             <Link
-              href={localize(lang, `/signup?template=${t.slug}`)}
+              href={`/signup?template=${t.slug}`}
               className="inline-flex items-center justify-center rounded-full bg-accent-deep px-5 py-3 text-[15px] font-medium text-white shadow-[0_8px_24px_-8px_color-mix(in_srgb,var(--color-accent)_70%,transparent),inset_0_1px_0_rgb(255_255_255/0.25)] transition hover:bg-[color-mix(in_oklab,var(--color-accent)_45%,var(--color-accent-deep))] active:scale-[0.97]"
             >
               {w.use}

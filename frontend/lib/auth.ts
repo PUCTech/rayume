@@ -1,6 +1,6 @@
 // The browser's side of docs/backend/endpoints/auth.md. The access token lives in this module only (never
 // in storage); the refresh token is an HttpOnly cookie on /auth that the browser sends by itself.
-import { LOCALE_COOKIE, isLang, isPublic, localize, readCookie, setLocaleCookie, unprefix, type Lang } from "./i18n";
+import { LOCALE_COOKIE, isLang, readCookie, setLocaleCookie, type Lang } from "./i18n";
 
 const api = process.env.NEXT_PUBLIC_API_URL;
 
@@ -84,17 +84,17 @@ async function settle(user: User) {
   if (readCookie(LOCALE_COOKIE) !== user.language) setLocaleCookie(user.language);
   // only once the cookie took (a browser that refuses it would reload forever), and not on the sign-in pages,
   // which go on to the app by themselves, and the app reads the cookie
-  const auth = /^\/(?:login|signup|forgot-password|reset-password|verify-email)\b/.test(unprefix(window.location.pathname));
+  const auth = /^\/(?:login|signup|forgot-password|reset-password|verify-email)\b/.test(window.location.pathname);
   if (user.language !== page && !auth && readCookie(LOCALE_COOKIE) === user.language) showIn(user.language);
   return user;
 }
 
-// the page the browser is on, in a language: a public page has its own address, the app reads the cookie
+// the page the browser is on, in a language (the cookie says which): reloaded without a ?lang= that would ask for another
 export function showIn(lang: Lang) {
-  const { pathname, search, hash } = window.location;
-  const en = unprefix(pathname);
-  if (isPublic(en)) window.location.assign(localize(lang, en) + search + hash);
-  else window.location.reload();
+  setLocaleCookie(lang);
+  const url = new URL(window.location.href);
+  url.searchParams.delete("lang");
+  window.location.assign(url);
 }
 
 export const login = (email: string, password: string) => post<Session>("/auth/login", { email, password }).then(keep).then(settle);
@@ -183,6 +183,13 @@ export const safePath = (p: string | string[] | undefined) => (typeof p === "str
 // which an account this sign-in creates takes
 export const signInUrl = (provider: Provider, redirectTo: string, language: Lang = "en") =>
   `${api}/auth/${provider}?${new URLSearchParams({ redirect_to: redirectTo, language })}`;
+
+// Settings → Change password, with the current one: a new session here, every other device signed out
+export async function changePassword(current_password: string, new_password: string) {
+  if (!fresh()) await refresh();
+  if (!token) throw new ApiError(401);
+  return post<Session>("/auth/password/change", { current_password, new_password }, { Authorization: `Bearer ${token.value}` }).then(keep);
+}
 
 // Connects a provider to the signed-in account. The API answers with the provider's URL instead of a
 // redirect, so the bearer token can go with the request; the browser then goes there.

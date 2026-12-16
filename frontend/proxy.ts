@@ -1,66 +1,42 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { HINT_COOKIE, LOCALE_COOKIE, fromAcceptLanguage, isLang, isPublic, type Lang } from "./lib/i18n";
+import { HINT_COOKIE, LOCALE_COOKIE, fromAcceptLanguage, isLang, isPublic, langParam, toLang, type Lang } from "./lib/i18n";
 
-// Which language a page renders in. Every page lives under app/[lang]; this maps the addresses people use onto it:
-// - /pt-br/x is the Portuguese public page (the URL wins), /x the English one, unless the locale cookie says
-//   pt-BR, which sends /x to /pt-br/x (the cookie is a choice: the footer, the banner, or the account)
-// - the signed-in app (/resumes, /jobs, ...) has no language in its address: the cookie, then the browser's
-// - /en/x and /pt-BR/x are the internal paths, never addresses
+// Which language a page renders in. Every page lives under app/[lang]; each address has one page, in the language
+// of (first that says one): ?lang= (en, pt-br: what search engines index and links shared on purpose; it also
+// becomes the visitor's choice), the locale cookie (the footer, the banner, the account), the browser, English.
+// - /pt-br/x, the old Portuguese addresses, and /en/x, /pt-BR/x, the internal paths, redirect to /x?lang=
 export function proxy(req: NextRequest) {
   const path = req.nextUrl.pathname;
   const chosen = req.cookies.get(LOCALE_COOKIE)?.value;
   const cookie = isLang(chosen) ? chosen : null;
   const first = path.split("/")[1];
 
-  if (isLang(first)) {
+  if (isLang(first) || first === "pt-br") {
     // Next links a page's preview image under its internal path
-    if (/\/(?:opengraph|twitter)-image/.test(path)) return NextResponse.next();
-    const rest = path.slice(first.length + 1) || "/";
-    return go(req, first === "en" ? rest : join("/pt-br", rest), 308);
+    if (isLang(first) && /\/(?:opengraph|twitter)-image/.test(path)) return NextResponse.next();
+    const url = req.nextUrl.clone();
+    url.pathname = path.slice(first.length + 1) || "/";
+    url.searchParams.set("lang", langParam[first === "en" ? "en" : "pt-BR"]);
+    return NextResponse.redirect(url, 308);
   }
-  if (first === "pt-br") {
-    const rest = path.slice("/pt-br".length) || "/";
-    // the app has no language in its address
-    if (!isPublic(rest)) return go(req, rest, 308);
-    return page(req, "pt-BR", rest);
-  }
-  if (isPublic(path)) {
-    if (cookie === "pt-BR") return go(req, join("/pt-br", path), 307);
-    const res = page(req, "en", path);
-    // the banner offers Portuguese once there's no choice yet (app/[lang]/suggest.tsx)
-    if (!cookie && suggestsPortuguese(req)) res.cookies.set(HINT_COOKIE, "pt-BR", { path: "/", sameSite: "lax" });
-    return res;
-  }
-  return rewrite(req, cookie ?? fromAcceptLanguage(req.headers.get("accept-language")) ?? "en", path);
+
+  const asked = toLang(req.nextUrl.searchParams.get("lang"));
+  const lang = asked ?? cookie ?? fromAcceptLanguage(req.headers.get("accept-language")) ?? "en";
+  const url = req.nextUrl.clone();
+  url.pathname = join(`/${lang}`, path);
+  const res = NextResponse.rewrite(url);
+  if (asked && asked !== cookie) res.cookies.set(LOCALE_COOKIE, asked, { path: "/", maxAge: 31536000, sameSite: "lax" });
+  if (isPublic(path)) res.headers.set("Link", alternates(req.nextUrl.origin + path));
+  // the banner offers Portuguese once to a Brazilian on an English page who chose nothing (app/[lang]/suggest.tsx)
+  if (lang === "en" && !cookie && !asked && req.headers.get("x-vercel-ip-country") === "BR") res.cookies.set(HINT_COOKIE, "pt-BR", { path: "/", sameSite: "lax" });
+  return res;
 }
 
 const join = (a: string, b: string) => (b === "/" ? a : a + b);
 
-function go(req: NextRequest, path: string, status: 307 | 308) {
-  const url = req.nextUrl.clone();
-  url.pathname = path;
-  return NextResponse.redirect(url, status);
-}
-
-function rewrite(req: NextRequest, lang: Lang, path: string) {
-  const url = req.nextUrl.clone();
-  url.pathname = join(`/${lang}`, path);
-  return NextResponse.rewrite(url);
-}
-
-// a public page, with the other language's address for search engines (hreflang, as a header so no page needs it)
-function page(req: NextRequest, lang: Lang, path: string) {
-  const res = rewrite(req, lang, path);
-  const origin = req.nextUrl.origin;
-  const en = origin + path;
-  const pt = origin + join("/pt-br", path);
-  res.headers.set("Link", `<${en}>; rel="alternate"; hreflang="en", <${pt}>; rel="alternate"; hreflang="pt-BR", <${en}>; rel="alternate"; hreflang="x-default"`);
-  return res;
-}
-
-// Brazil by Vercel's IP country header (read here, never stored), or a browser that puts Portuguese first
-const suggestsPortuguese = (req: NextRequest) =>
-  req.headers.get("x-vercel-ip-country") === "BR" || fromAcceptLanguage(req.headers.get("accept-language")) === "pt-BR";
+// each language's address for search engines (hreflang, as a header so no page needs it); the bare one picks itself
+const alternates = (page: string) =>
+  [...(Object.entries(langParam) as [Lang, string][]).map(([l, p]) => `<${page}?lang=${p}>; rel="alternate"; hreflang="${l}"`), `<${page}>; rel="alternate"; hreflang="x-default"`].join(", ");
 
 export const config = {
   // everything but Next's files, the dev render route, files with an extension and the site's own images

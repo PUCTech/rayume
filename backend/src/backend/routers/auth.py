@@ -32,7 +32,7 @@ from ..dependencies import client_ip, get_current_user
 from ..db import get_db
 from ..mail import frontend_page, send_email_verification, send_password_reset
 from ..models import User, RefreshToken, PasswordResetToken, Log, LogLevel
-from ..schemas import ForgotPasswordRequest, ResetCodeOut, VerifyResetCodeRequest, ResetPasswordRequest, VerifyEmailRequest, LoginRequest, SessionOut, SessionsOut, TokenResponse, UserOut, RegisterRequest, RESERVED_USERNAMES
+from ..schemas import ChangePasswordRequest, ForgotPasswordRequest, ResetCodeOut, VerifyResetCodeRequest, ResetPasswordRequest, VerifyEmailRequest, LoginRequest, SessionOut, SessionsOut, TokenResponse, UserOut, RegisterRequest, RESERVED_USERNAMES
 from ..security import create_access_token, hash_password, verify_password
 from ..auth_session import device, describe_device, start_session, revoke_token_family, find_and_lock_refresh_token, set_refresh_cookie
 
@@ -72,6 +72,7 @@ PASSWORD_CODE_VERIFIED_TTL = timedelta(minutes=10)
 VERIFY_EMAILS_LIMIT = 3, timedelta(hours=1)
 # new passwords one account sets in a day, through the emailed link (the only way to change one)
 PASSWORD_CHANGES_LIMIT = 3, timedelta(days=1)
+PASSWORD_CHANGE_FAILURES_LIMIT = 5, timedelta(minutes=15)  # wrong current passwords, per user
 
 
 def over_limit(db: Session, event: str, ip: str | None, limit: tuple[int, timedelta]) -> bool:
@@ -430,14 +431,7 @@ def reset_password(body: ResetPasswordRequest, https_response: Response, request
     user = row and db.get(User, row.user_id, with_for_update=True)
     if not user or user.disabled_at is not None:
         raise HTTPException(status_code=400, detail="invalid_token")
-    max_changes, window = PASSWORD_CHANGES_LIMIT
-    # auth.password_changed: the old signed-in change, still counted for the day it ships
-    recent = db.scalars(select(Log.created_at).where(
-        Log.user_id == user.id, Log.event.in_(("auth.password_reset", "auth.password_changed")), Log.created_at > func.now() - window)
-        .order_by(Log.created_at.desc()).limit(max_changes)).all()
-    if settings.rate_limits_enabled and len(recent) >= max_changes:
-        wait = recent[-1] + window - datetime.now(timezone.utc)
-        raise HTTPException(status_code=429, detail="too_many_password_changes", headers={"Retry-After": str(max(1, int(wait.total_seconds())))})
+    check_password_changes(db, user)
 
     now = datetime.now(timezone.utc)
     user.password_hash = hash_password(body.password)
@@ -449,6 +443,49 @@ def reset_password(body: ResetPasswordRequest, https_response: Response, request
 
     token_response = start_session(db, user, https_response, request)
     db.add(Log(user_id=user.id, level=LogLevel.info, event="auth.password_reset"))
+    db.commit()
+    return token_response
+
+
+def check_password_changes(db: Session, user: User) -> None:
+    """429 once the account changed its password 3 times in a day, by email code or in Settings together."""
+    max_changes, window = PASSWORD_CHANGES_LIMIT
+    recent = db.scalars(select(Log.created_at).where(
+        Log.user_id == user.id, Log.event.in_(("auth.password_reset", "auth.password_changed")), Log.created_at > func.now() - window)
+        .order_by(Log.created_at.desc()).limit(max_changes)).all()
+    if settings.rate_limits_enabled and len(recent) >= max_changes:
+        wait = recent[-1] + window - datetime.now(timezone.utc)
+        raise HTTPException(status_code=429, detail="too_many_password_changes", headers={"Retry-After": str(max(1, int(wait.total_seconds())))})
+
+
+@router.post("/password/change", summary="Change password", response_model=TokenResponse,
+             responses={400: {"description": "wrong_password or no_password"}, 401: {"description": "invalid_token"},
+                        429: {"description": "rate_limited or too_many_password_changes"}})
+def change_password(body: ChangePasswordRequest, https_response: Response, request: Request, user: Annotated[User, Depends(get_current_user)],
+                    db: Session = Depends(get_db)) -> TokenResponse:
+    """Change the password in Settings with the current one. An account without one sets it by the emailed code
+    (/auth/password/forgot), so a session alone never sets a password. Signs out every other session and starts a
+    new one here; counts toward the 3 changes a day."""
+    user = db.get(User, user.id, with_for_update=True)
+    if not user.password_hash:
+        raise HTTPException(status_code=400, detail="no_password")
+    max_failures, window = PASSWORD_CHANGE_FAILURES_LIMIT
+    failures = db.scalar(select(func.count()).select_from(Log).where(
+        Log.user_id == user.id, Log.event == "auth.password_change_failed", Log.created_at > func.now() - window))
+    if settings.rate_limits_enabled and failures >= max_failures:
+        raise HTTPException(status_code=429, detail="rate_limited", headers={"Retry-After": str(int(window.total_seconds()))})
+    if not verify_password(body.current_password, user.password_hash):
+        db.add(Log(user_id=user.id, level=LogLevel.warning, event="auth.password_change_failed"))
+        db.commit()
+        raise HTTPException(status_code=400, detail="wrong_password")
+    check_password_changes(db, user)
+    now = datetime.now(timezone.utc)
+    user.password_hash = hash_password(body.new_password)
+    # any reset code still out, and every session: whoever knew the old password is out
+    db.execute(update(PasswordResetToken).where(PasswordResetToken.user_id == user.id, PasswordResetToken.used_at.is_(None)).values(used_at=now))
+    db.execute(update(RefreshToken).where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None)).values(revoked_at=now))
+    token_response = start_session(db, user, https_response, request)
+    db.add(Log(user_id=user.id, level=LogLevel.info, event="auth.password_changed"))
     db.commit()
     return token_response
 

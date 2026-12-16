@@ -1,5 +1,5 @@
 import { shareIn } from "../share";
-import { copy, intl, localize } from "@/lib/i18n";
+import { copy, intl, } from "@/lib/i18n";
 import { getLang } from "../server-lang";
 import Link from "next/link";
 import { GeistSerifRegular } from "geist/font/serif/regular";
@@ -66,7 +66,7 @@ export default async function LegalIndex() {
           {t.docs.map((d) => (
             <li key={d.href}>
               <Link
-                href={localize(lang, d.href)}
+                href={d.href}
                 className="group grid gap-1 py-5 sm:grid-cols-[12rem_minmax(0,1fr)] sm:gap-6"
               >
                 <span className="font-medium group-hover:text-accent-text group-hover:underline group-hover:underline-offset-4">

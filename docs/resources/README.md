@@ -330,7 +330,7 @@ From [`design/README.md`](../design/README.md#voice-and-copy), applied to long f
 
 ## Both languages
 
-Every guide and post ships in English and Portuguese: `/resources/x` and `/pt-br/resources/x` read the same slug from `guides[lang]` or `posts[lang]`, and a missing translation breaks the page. The Portuguese file sits in `pt-BR/` under the same name, spreads the English one and overrides only the words:
+Every guide and post ships in English and Portuguese: `/resources/x` reads the same slug in either language (`?lang=pt-br`, the cookie or the browser picks) from `guides[lang]` or `posts[lang]`, and a missing translation breaks the page. The Portuguese file sits in `pt-BR/` under the same name, spreads the English one and overrides only the words:
 
 ```tsx
 import { article as en } from "../salary-research";
@@ -339,7 +339,7 @@ export const article: Article = { ...en, title: "…", description: "…", autho
 ```
 
 - `slug`, `updated`, `minutes` and `sources` come from the English file, so a date bump or a new source lands in both. Keep each section's `id` and every `Checklist` item's `id` (a reader's ticks are stored under them).
-- Internal links go to `/pt-br/resources/…`. Sources stay as they are, in their own language; the parts' labels (Antes, Depois, Dica, Fonte) translate themselves.
+- Internal links go to `/resources/…`, the same as in English: the reader stays in their language. Sources stay as they are, in their own language; the parts' labels (Antes, Depois, Dica, Fonte) translate themselves.
 - Write it as a Brazilian would say it, not word for word: gender-neutral about the reader ("quem lê", "a pessoa"), and no article before a company name ("a Gupy" is how people say it; "o Google" too). Lines a reader would paste into an English resume stay in English.
 - A content change to one language changes the other in the same PR.
 

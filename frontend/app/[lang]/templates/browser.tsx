@@ -12,7 +12,7 @@ import type { Template } from "./api";
 import { usable } from "./data";
 import { matchesQuery } from "./search";
 import { label } from "./labels";
-import { copy, localize, unprefix, type Lang } from "@/lib/i18n";
+import { copy, type Lang } from "@/lib/i18n";
 import { useLang } from "../lang";
 
 const text = copy({
@@ -105,7 +105,7 @@ export function Browser({ templates, children }: { templates: Template[]; childr
   const pathname = usePathname();
   const lang = useLang();
   const t = text[lang];
-  const open = templates.find((tpl) => unprefix(pathname) === `/templates/${tpl.slug}`);
+  const open = templates.find((tpl) => pathname === `/templates/${tpl.slug}`);
   // the server renders the Mac hint; other platforms swap to Ctrl after hydration
   const mod = useSyncExternalStore(noop, () => (/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl "), () => "⌘");
 
@@ -143,7 +143,7 @@ export function Browser({ templates, children }: { templates: Template[]; childr
     // a plain click opens the drawer; modifier clicks still open the full page in a new tab
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
-    history.pushState(null, "", localize(lang, `/templates/${tpl.slug}`));
+    history.pushState(null, "", `/templates/${tpl.slug}`);
   };
 
   return (
@@ -245,11 +245,11 @@ export function Browser({ templates, children }: { templates: Template[]; childr
                     </div>
                   )}
                   {/* the whole preview opens it; the button sits above that link, not inside it */}
-                  <Link href={localize(lang, `/templates/${tpl.slug}`)} onClick={(e) => preview(e, tpl)} aria-label={t.preview(tpl.name)} className="absolute inset-0 rounded-xl" />
+                  <Link href={`/templates/${tpl.slug}`} onClick={(e) => preview(e, tpl)} aria-label={t.preview(tpl.name)} className="absolute inset-0 rounded-xl" />
                   {usable.has(tpl.slug) && (
                   <div data-theme="light" className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center bg-gradient-to-t from-ink/25 to-transparent p-3 pt-10 opacity-0 transition duration-300 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
                     <Link
-                      href={localize(lang, `/signup?template=${tpl.slug}`)}
+                      href={`/signup?template=${tpl.slug}`}
                       className="pointer-events-auto rounded-full bg-accent-deep px-4 py-2 text-[13px] font-medium text-white shadow-[0_8px_24px_-8px_color-mix(in_srgb,var(--color-accent)_70%,transparent)] transition hover:bg-[color-mix(in_oklab,var(--color-accent)_45%,var(--color-accent-deep))] active:scale-[0.97]"
                     >
                       {t.use}

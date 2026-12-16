@@ -1,28 +1,30 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { api, say, type Experience, type JobPosting, type Resume, type ResumeItem } from "@/lib/api";
-import { link, logout, type Provider, type User } from "@/lib/auth";
-import { CheckCircle, DeviceMobile, DownloadSimple, EnvelopeSimple, Key, Laptop, PuzzlePiece, Trash, WarningCircle } from "@/components/icons";
+import { api, say } from "@/lib/api";
+import { link, type Provider, type User } from "@/lib/auth";
+import { CheckCircle, CircleHalf, DeviceMobile, DownloadSimple, EnvelopeSimple, Key, Laptop, PuzzlePiece, SignIn as SignIn_, Trash } from "@/components/icons";
 import { GitHub, Google, LinkedIn } from "../../(auth)/form";
-import { PageHeader } from "../../resumes/shared";
 import { useMe } from "../../resumes/store";
-import { PanelsSkeleton } from "../../skeletons";
+import { DataPage, DeletePage, PasswordPage } from "./pages";
+import { RowsSkeleton, SettingsRow, SettingsHeader } from "../frame";
 import { darkMode } from "@/lib/flags";
 import { toast } from "../../toast";
-import Link from "next/link";
-import { copy, intl, localize, type Lang } from "@/lib/i18n";
+import { copy, intl, type Lang } from "@/lib/i18n";
 import { useLang } from "../../lang";
+import type { Topic } from "./topics";
 
 const text = copy({
   en: {
     title: "Account and data",
-    password: "Password",
-    yours: "Your password",
-    none: "No password yet",
-    changeHint: "We email you a link to change it. It signs out your other devices.",
-    setHint: "Set one to also sign in with your email. We email you a link.",
-    change: "Change password",
+    lead: "How you sign in and where, a copy of your data, or closing your account.",
+    methodsHint: "Your email and password, GitHub, Google or LinkedIn.",
+    devicesHint: "Where you're signed in, and signing the others out.",
+    appearanceHint: "Light, dark, or your device's.",
+    closeHint: "Close your account for good.",
+    changeHint: "Change it any time, with your current one.",
+    setHint: "Set one to also sign in with your email. We email you a code.",
+    change: "Change your password",
     setOne: "Set a password",
     methods: "Sign-in methods",
     emailPassword: "Email and password",
@@ -44,27 +46,22 @@ const text = copy({
     extension: "Rayume extension",
     thisDevice: "This device",
     withExtension: "With the extension",
-    downloading: "Your data is downloading",
-    closeAsk: (username: string) => `This closes your account and signs you out everywhere. Type your username (${username}) to confirm.`,
-    data: "Your data",
     download: "Download your data",
     downloadHint: "Your profile, experience, jobs and every resume, as one JSON file.",
-    preparing: "Preparing…",
-    downloadButton: "Download",
     delete: "Delete account",
-    deleteHint: "You can't sign in to it again. To have your data erased too, write to us (Help, Contact us).",
-    closing: "Closing…",
     themes: { system: "Match my device", light: "Light", dark: "Dark" },
     appearance: "Appearance",
   },
   "pt-BR": {
     title: "Conta e dados",
-    password: "Senha",
-    yours: "Sua senha",
-    none: "Nenhuma senha ainda",
-    changeHint: "Mandamos um link por email para trocar. Isso encerra a sessão nos seus outros dispositivos.",
-    setHint: "Defina uma para entrar também com seu email. Mandamos um link.",
-    change: "Mudar senha",
+    lead: "Como e onde você entra, uma cópia dos seus dados, ou fechar sua conta.",
+    methodsHint: "Seu email e senha, GitHub, Google ou LinkedIn.",
+    devicesHint: "Onde você está conectado, e sair dos outros.",
+    appearanceHint: "Claro, escuro, ou o do seu dispositivo.",
+    closeHint: "Fechar sua conta de vez.",
+    changeHint: "Mude quando quiser, com a senha atual.",
+    setHint: "Defina uma para entrar também com seu email. Mandamos um código.",
+    change: "Mudar sua senha",
     setOne: "Definir uma senha",
     methods: "Formas de entrar",
     emailPassword: "Email e senha",
@@ -86,43 +83,66 @@ const text = copy({
     extension: "Extensão do Rayume",
     thisDevice: "Este dispositivo",
     withExtension: "Com a extensão",
-    downloading: "Seus dados estão sendo baixados",
-    closeAsk: (username: string) => `Isso fecha sua conta e encerra todas as sessões. Digite seu nome de usuário (${username}) para confirmar.`,
-    data: "Seus dados",
     download: "Baixar seus dados",
     downloadHint: "Seu perfil, experiência, vagas e todos os currículos, em um arquivo JSON.",
-    preparing: "Preparando…",
-    downloadButton: "Baixar",
     delete: "Excluir conta",
-    deleteHint: "Você não vai conseguir entrar nela de novo. Para apagar seus dados também, escreva pra gente (Ajuda, Fale com a gente).",
-    closing: "Fechando…",
     themes: { system: "Igual ao dispositivo", light: "Claro", dark: "Escuro" },
     appearance: "Aparência",
   },
 });
 
+// /settings/account as X lays out its Account page: a row per topic, each opening a page of its own
+// (/settings/account/<topic>)
 export function AccountPage() {
   const me = useMe();
   const t = text[useLang()];
   return (
     <div className="text-ink">
-      <PageHeader title={t.title} className="max-w-5xl" />
-      <main className="mx-auto max-w-5xl px-4 pb-24 pt-8 sm:px-6">
+      <SettingsHeader title={t.title} />
+      <main className="mx-auto max-w-3xl px-2 pb-24 pt-2 sm:px-4">
+        <p className="px-3 pb-3 text-sm leading-relaxed text-ink/60">{t.lead}</p>
         {me ? (
-          // two columns on a wide screen: how you sign in on the left, where you're signed in and your data on the right
-          <div className="grid grid-cols-1 items-start gap-12 lg:grid-cols-2 lg:gap-x-8">
-            <div className="grid gap-12">
-              <Password hasPassword={me.has_password} />
-              <SignIn me={me} />
-            </div>
-            <div className="grid gap-12">
-              <Devices />
-              {darkMode && <Appearance />}
-              <Account username={me.username} />
-            </div>
-          </div>
+          <ul className="flex flex-col">
+            <SettingsRow href="/settings/account/password" Icon={Key} title={me.has_password ? t.change : t.setOne} hint={me.has_password ? t.changeHint : t.setHint} />
+            <SettingsRow href="/settings/account/sign-in" Icon={SignIn_} title={t.methods} hint={t.methodsHint} />
+            <SettingsRow href="/settings/account/devices" Icon={Laptop} title={t.devices} hint={t.devicesHint} />
+            {darkMode && <SettingsRow href="/settings/account/appearance" Icon={CircleHalf} title={t.appearance} hint={t.appearanceHint} />}
+            <SettingsRow href="/settings/account/data" Icon={DownloadSimple} title={t.download} hint={t.downloadHint} />
+            <SettingsRow href="/settings/account/delete" Icon={Trash} title={t.delete} hint={t.closeHint} />
+          </ul>
         ) : (
-          <PanelsSkeleton />
+          <RowsSkeleton />
+        )}
+      </main>
+    </div>
+  );
+}
+
+
+// one topic of the account, under its own bar with a back arrow to the list; the section's own heading is the
+// bar's title, so it stays for screen readers only
+export function AccountTopic({ topic }: { topic: Topic }) {
+  const me = useMe();
+  const t = text[useLang()];
+  const title = { password: me?.has_password === false ? t.setOne : t.change, "sign-in": t.methods, devices: t.devices, appearance: t.appearance, data: t.download, delete: t.delete }[topic];
+  return (
+    <div className="text-ink">
+      <SettingsHeader title={title} back="/settings/account" />
+      <main className="mx-auto max-w-3xl px-4 pb-24 pt-4 sm:px-6 [&>section>h2]:sr-only">
+        {topic === "devices" ? (
+          <Devices />
+        ) : topic === "appearance" ? (
+          <Appearance />
+        ) : !me ? (
+          <RowsSkeleton />
+        ) : topic === "password" ? (
+          <PasswordPage me={me} />
+        ) : topic === "sign-in" ? (
+          <SignIn me={me} />
+        ) : topic === "data" ? (
+          <DataPage username={me.username} />
+        ) : (
+          <DeletePage me={me} />
         )}
       </main>
     </div>
@@ -132,32 +152,6 @@ export function AccountPage() {
 const heading = "text-sm font-medium text-ink/60";
 const row = "flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-3.5 ring-1 ring-ink/10";
 const secondary = "inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium text-ink/80 ring-1 ring-ink/15 transition hover:bg-ink/5 active:scale-[0.97] disabled:opacity-60 pointer-coarse:min-h-11";
-
-// The password changes one way, the same as a forgotten one: /forgot-password (your email already in) sends a link,
-// and the link's page sets the new one (POST /auth/password/reset, 3 a day). A stolen session alone can't change it.
-function Password({ hasPassword }: { hasPassword: boolean }) {
-  const lang = useLang();
-  const t = text[lang];
-  return (
-    <section aria-labelledby="password-h" className="grid gap-3">
-      <h2 id="password-h" className={heading}>
-        {t.password}
-      </h2>
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-3.5 ring-1 ring-ink/10">
-        <div className="flex min-w-0 items-center gap-3">
-          <Key aria-hidden className="size-5 shrink-0 text-ink/50" />
-          <div className="min-w-0">
-            <p className="text-[15px] font-medium">{hasPassword ? t.yours : t.none}</p>
-            <p className="text-[13px] text-ink/60">{hasPassword ? t.changeHint : t.setHint}</p>
-          </div>
-        </div>
-        <Link href={localize(lang, "/forgot-password")} className={secondary}>
-          {hasPassword ? t.change : t.setOne}
-        </Link>
-      </div>
-    </section>
-  );
-}
 
 const providers: { id: Provider; name: string; Logo: () => React.JSX.Element; on: (u: User) => boolean }[] = [
   { id: "github", name: "GitHub", Logo: GitHub, on: (u) => u.github_connected },
@@ -171,14 +165,14 @@ function SignIn({ me }: { me: User }) {
   const [busy, setBusy] = useState<Provider | "">("");
   const connect = (p: Provider) => {
     setBusy(p);
-    link(p, "/settings/account").catch((e) => (toast(say(e), { tone: "error" }), setBusy("")));
+    link(p, "/settings/account/sign-in").catch((e) => (toast(say(e), { tone: "error" }), setBusy("")));
   };
   return (
     <section aria-labelledby="signin-h" className="grid gap-3">
       <h2 id="signin-h" className={heading}>
         {t.methods}
       </h2>
-      <ul className="divide-y divide-ink/10 rounded-2xl bg-surface ring-1 ring-ink/10">
+      <ul className="divide-y divide-ink/10">
         <li className="flex items-center justify-between gap-3 px-4 py-3">
           <div className="flex min-w-0 items-center gap-3">
             <EnvelopeSimple aria-hidden className="size-5 shrink-0 text-ink/60" />
@@ -251,7 +245,7 @@ function Devices() {
           <p className="text-[15px] text-ink/70">{t.noDevices}</p>
         </div>
       ) : (
-        <ul aria-busy={devices === null} className="divide-y divide-ink/10 rounded-2xl bg-surface ring-1 ring-ink/10">
+        <ul aria-busy={devices === null} className="divide-y divide-ink/10">
           {devices === null
             ? [0, 1].map((i) => (
                 <li key={i} className="flex items-center gap-3 px-4 py-3.5">
@@ -307,81 +301,6 @@ function DeviceRow({ device: d, index }: { device: Device; index: number }) {
         </p>
       </div>
     </li>
-  );
-}
-
-// Your data and the account itself: a copy of everything (the right the privacy page promises), and closing the
-// account (DELETE /me: disabled, signed out everywhere; erasing the data is still a request by email).
-function Account({ username }: { username: string }) {
-  const t = text[useLang()];
-  const [busy, setBusy] = useState<"" | "data" | "delete">("");
-  const [failed, setFailed] = useState("");
-  const download = async () => {
-    setBusy("data");
-    setFailed("");
-    try {
-      const [me, experiences, jobs, items] = await Promise.all([api("/me"), api<Experience[]>("/experiences"), api<JobPosting[]>("/job-postings"), api<ResumeItem[]>("/resumes")]);
-      const resumes = await Promise.all(items.map((r) => api<Resume>(`/resumes/${r.public_id}`)));
-      const full = await Promise.all(jobs.map((j) => api<JobPosting>(`/job-postings/${j.public_id}`)));
-      const blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), me, experiences, jobs: full, resumes }, null, 2)], { type: "application/json" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = `rayume-${username}.json`;
-      a.click();
-      URL.revokeObjectURL(a.href);
-      toast(t.downloading);
-    } catch (e) {
-      setFailed(say(e));
-    } finally {
-      setBusy("");
-    }
-  };
-  const remove = async () => {
-    if (prompt(t.closeAsk(username)) !== username) return;
-    setBusy("delete");
-    try {
-      await api("/me", { method: "DELETE" });
-      await logout();
-      window.location.replace("/");
-    } catch (e) {
-      setFailed(say(e));
-      setBusy("");
-    }
-  };
-  return (
-    <section aria-labelledby="data-h" className="grid gap-3">
-      <h2 id="data-h" className={heading}>
-        {t.data}
-      </h2>
-      <div className="divide-y divide-ink/10 rounded-2xl bg-surface ring-1 ring-ink/10">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3.5">
-          <div className="min-w-56 flex-1">
-            <p className="text-[15px] font-medium">{t.download}</p>
-            <p className="text-[13px] text-ink/60">{t.downloadHint}</p>
-          </div>
-          <button type="button" onClick={download} disabled={!!busy} className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium text-ink/80 ring-1 ring-ink/15 transition hover:bg-ink/5 active:scale-[0.97] disabled:opacity-60 pointer-coarse:min-h-11">
-            <DownloadSimple aria-hidden className="size-4" />
-            {busy === "data" ? t.preparing : t.downloadButton}
-          </button>
-        </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3.5">
-          <div className="min-w-56 flex-1">
-            <p className="text-[15px] font-medium">{t.delete}</p>
-            <p className="text-[13px] text-ink/60">{t.deleteHint}</p>
-          </div>
-          <button type="button" onClick={remove} disabled={!!busy} className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium text-error-text ring-1 ring-error/30 transition hover:bg-error/10 active:scale-[0.97] disabled:opacity-60 pointer-coarse:min-h-11">
-            <Trash aria-hidden className="size-4" />
-            {busy === "delete" ? t.closing : t.delete}
-          </button>
-        </div>
-      </div>
-      {failed && (
-        <p role="alert" className="flex items-start gap-1.5 text-sm text-error-text">
-          <WarningCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-error" />
-          {failed}
-        </p>
-      )}
-    </section>
   );
 }
 

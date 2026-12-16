@@ -3,7 +3,7 @@ import { share } from "../../share";
 import Link from "next/link";
 import { TemplateDetail } from "../detail";
 import { getTemplate } from "../api";
-import { copy, localize } from "@/lib/i18n";
+import { copy, } from "@/lib/i18n";
 import { getLang } from "../../server-lang";
 import { label } from "../labels";
 
@@ -45,7 +45,7 @@ export default async function TemplatePage({ params }: PageProps<"/[lang]/templa
   const lang = await getLang();
   return (
     <div className="mx-auto max-w-6xl px-4 pb-24 pt-10 sm:px-6">
-      <Link href={localize(lang, "/templates")} className="text-sm font-medium text-ink/60 transition hover:text-ink">
+      <Link href={"/templates"} className="text-sm font-medium text-ink/60 transition hover:text-ink">
         {text[lang].all}
       </Link>
       <div className="mt-6 overflow-hidden rounded-[28px] bg-paper shadow-[0_24px_80px_-32px_rgb(22_27_34/0.35)] ring-1 ring-ink/10 lg:h-[calc(100vh-10rem)]">

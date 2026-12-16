@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { GeistSerifRegular } from "geist/font/serif/regular";
 import { shareIn } from "../../share";
-import { copy, localize, type Lang } from "@/lib/i18n";
+import { copy, type Lang } from "@/lib/i18n";
 import { getLang } from "../../server-lang";
 import { BrandMark, type Brand } from "../../brands";
 import { Stamp } from "../stamp";
@@ -176,11 +176,11 @@ const letter = (lang: Lang): ReactNode[] => {
       </ul>
       <p className="mt-8 border-t border-ink/10 pt-4 text-[15px] text-ink/70 xl:mt-auto">
         <span className="font-medium text-ink">P.S.</span> {t.ps[0]}
-        <Link href={localize(lang, "/contact")} className={link}>
+        <Link href={"/contact"} className={link}>
           {t.ps[1]}
         </Link>
         {t.ps[2]}
-        <Link href={localize(lang, "/signup")} className={link}>
+        <Link href={"/signup"} className={link}>
           {t.ps[3]}
         </Link>
         {t.ps[4]}
