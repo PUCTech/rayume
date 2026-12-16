@@ -12,6 +12,7 @@
     "e2e:live": "node e2e/popup.mjs"
   },
   "dependencies": {
+    "@phosphor-icons/react": "^2.1.10",
     "geist": "^1.10.0",
     "pdfjs-dist": "^6.5.438",
     "react": "19.3.1",

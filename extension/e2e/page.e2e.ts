@@ -79,4 +79,9 @@ test("the pill on a job page, the panel, and both switched by the account's sett
   await signedIn.getByRole("button", { name: /Data Intern/ }).click();
   await expect(signedIn.getByText("Writing your resume")).toBeVisible();
   if (process.env.OUT) await signedIn.waitForTimeout(700).then(() => signedIn.screenshot({ path: `${process.env.OUT}/working.png` }));
+
+  // a failed step: the site's error callout, its icon and its words
+  await signedIn.evaluate(({ key }) => chrome.storage.local.get(key).then((a) => chrome.storage.local.set({ [key]: { ...a[key], phase: "idle", step: undefined, error: "Too many requests. Wait a minute and try again." } })), { key: `job:${other.url}` });
+  await expect(signedIn.getByRole("alert")).toHaveText("Too many requests. Wait a minute and try again.");
+  if (process.env.OUT) await signedIn.waitForTimeout(500).then(() => signedIn.screenshot({ path: `${process.env.OUT}/error.png` }));
 });

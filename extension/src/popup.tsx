@@ -5,6 +5,7 @@ import manta from "./manta.jpg";
 import { capture } from "./capture";
 import { guessLang, text } from "./i18n";
 import { keyFor, send, SITE, STALE, type Change, type Entry, type Job, type Me, type Session } from "./state";
+import { ArrowLeft, ArrowUp, Briefcase, CheckCircle, Gear, WarningCircle } from "./icons";
 import { Thumb } from "./thumb";
 
 // The popup shows the open LinkedIn job and whatever the service worker (background.ts) is doing with it, from
@@ -160,10 +161,7 @@ function Banner({ signedIn, me, onSignOut }: { signedIn?: boolean; me?: Me; onSi
           {/* every extension setting lives on the site, on the account: this only opens that page */}
           {signedIn && (
             <a href={`${SITE}/settings/extension`} target="_blank" rel="noreferrer" aria-label={t.settings} title={t.settings} className="glass glass-dark grid size-11 place-items-center rounded-full text-white focus-visible:outline-white">
-              <svg aria-hidden viewBox="0 0 16 16" className="size-[18px]">
-                <path d="M6.7 1.5h2.6l.4 1.9 1.3.7 1.8-.7 1.3 2.2-1.4 1.3v1.4l1.4 1.3-1.3 2.2-1.8-.7-1.3.7-.4 1.9H6.7l-.4-1.9-1.3-.7-1.8.7-1.3-2.2 1.4-1.3V7.3L1.9 6l1.3-2.2 1.8.7 1.3-.7z" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
-                <circle cx="8" cy="8" r="2" fill="none" stroke="currentColor" strokeWidth="1.3" />
-              </svg>
+              <Gear aria-hidden className="size-5" />
             </a>
           )}
           {me && <Account me={me} onSignOut={onSignOut} />}
@@ -254,7 +252,10 @@ function Problem({ error }: { error?: string }) {
   const t = useT();
   if (!error || error === "signed_out") return null;
   return (
-    <p role="alert" className="mt-3 rounded-2xl bg-error/10 px-4 py-2.5 text-sm leading-relaxed text-error-text">
+    // the site's error callout (frontend/app/[lang]/(auth)/form.tsx, Notice): the icon says it's an error, not the colour alone
+    <p role="alert" className="mt-3 flex shrink-0 items-start gap-2 rounded-2xl bg-error/15 px-4 py-3 text-sm leading-relaxed text-error-text transition duration-300 motion-reduce:transition-none starting:-translate-y-1 starting:opacity-0">
+      <WarningCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-error" />
+      <span>
       {error === "no_experiences" ? (
         <>
           {t.noExperience}{" "}
@@ -265,6 +266,7 @@ function Problem({ error }: { error?: string }) {
       ) : (
         error
       )}
+      </span>
     </p>
   );
 }
@@ -395,11 +397,7 @@ function Saved({ job, onTailor, error }: { job: Job; onTailor?: () => void; erro
   return (
     <div>
       <JobRow job={job} />
-      <span className="mt-6 grid size-10 place-items-center rounded-full bg-success/15">
-        <svg aria-hidden viewBox="0 0 16 16" className="size-5 text-success">
-          <path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </span>
+      <CheckCircle aria-hidden weight="fill" className="mt-6 size-10 text-success" />
       <h1 className={`${heading} mt-4`}>{t.savedTitle}</h1>
       <p className="mt-2 text-[15px] leading-relaxed text-ink/70">{t.savedBody}</p>
       <Problem error={error} />
@@ -514,9 +512,7 @@ function Result({ job, entry, jobKey, busy, error }: { job: Job; entry: Entry; j
           className="min-w-0 flex-1 bg-transparent text-[15px] placeholder:text-ink/40 focus:outline-none"
         />
         <button type="submit" disabled={!draft.trim() || busy} aria-label={t.send} className="grid size-9 shrink-0 place-items-center rounded-full bg-accent-deep text-white transition hover:bg-[color-mix(in_oklab,var(--color-accent)_45%,var(--color-accent-deep))] active:scale-[0.94] disabled:bg-ink/15">
-          <svg aria-hidden viewBox="0 0 16 16" className="size-4">
-            <path d="M8 13V3M3.5 7.5L8 3l4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+          <ArrowUp aria-hidden weight="bold" className="size-4" />
         </button>
       </form>
     </div>
@@ -587,9 +583,7 @@ function SessionBar({ working, count, onOpen }: { working: number; count: number
   const t = useT();
   return (
     <button type="button" onClick={onOpen} className="-ml-2 mb-2 inline-flex min-h-11 shrink-0 items-center gap-1.5 self-start rounded-full px-2 text-[14px] font-medium text-ink/70 transition hover:text-ink active:scale-[0.97]">
-      <svg aria-hidden viewBox="0 0 16 16" className="size-4">
-        <path d="M10 3.5L5.5 8l4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
+      <ArrowLeft aria-hidden className="size-4" />
       {t.thisSession}
       {count > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-ink/10 px-1.5 text-[12px] tabular-nums text-ink/70">{count}</span>}
       {working > 0 && <span aria-hidden className="size-2 rounded-full bg-accent-deep motion-safe:animate-pulse" />}
@@ -602,9 +596,7 @@ function SessionList({ entries, current, onBack, onPick }: { entries: [string, E
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <button type="button" onClick={onBack} className="-ml-2 mb-2 inline-flex min-h-11 shrink-0 items-center gap-1.5 self-start rounded-full px-2 text-[14px] font-medium text-ink/70 transition hover:text-ink active:scale-[0.97]">
-        <svg aria-hidden viewBox="0 0 16 16" className="size-4">
-          <path d="M10 3.5L5.5 8l4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <ArrowLeft aria-hidden className="size-4" />
         {t.back}
       </button>
       <h1 className={heading}>{t.thisSession}</h1>
@@ -635,17 +627,15 @@ function SessionList({ entries, current, onBack, onPick }: { entries: [string, E
 function Status({ entry }: { entry: Entry }) {
   const t = useT();
   if (isWorking(entry)) return <span className="shimmer shrink-0 text-[13px] font-medium text-ink/45">{t.statusWorking}</span>;
-  const [label, tone, path] =
+  const [label, tone, Icon] =
     entry.phase === "ready" || entry.phase === "changing"
-      ? [t.statusReady, "text-success-text", "M3.5 8.5l3 3 6-7"]
+      ? [t.statusReady, "text-success-text", CheckCircle]
       : entry.error
-        ? [t.statusFailed, "text-error-text", "M8 4.5v4M8 11.2v.3"]
-        : [t.statusSaved, "text-ink/60", "M4.5 2.5h7v11L8 10.5l-3.5 3z"];
+        ? [t.statusFailed, "text-error-text", WarningCircle]
+        : [t.statusSaved, "text-ink/65", Briefcase];
   return (
     <span className={`inline-flex shrink-0 items-center gap-1 text-[13px] font-medium ${tone}`}>
-      <svg aria-hidden viewBox="0 0 16 16" className="size-3.5">
-        <path d={path} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
+      <Icon aria-hidden className="size-4" />
       {label}
     </span>
   );

@@ -27,7 +27,7 @@ flowchart LR
 | Banner | The wordmark, My jobs, a gear to **Extension settings** (signed in only), and the account: the user's picture (or initials) opening name, email and Sign out, or a Sign in pill when signed out, on every screen. |
 | Signed out | The job in one row, "Sign in to tailor this job": Sign in and Create an account open the site in a tab. |
 
-Errors show under the screen they happened on, in the user's words: offline, `429` (wait a moment), `502` (the AI didn't come through, try again), `no_experiences` with a link to add experience, `404` (deleted on the site), `413`/`422` (the job couldn't be read) and a PDF that didn't compile; only other failures say it's on our side. The popup also checks `GET /experiences` each time it opens: with none, it hides Tailor and shows that note up front. A step that was cut off (the browser closed mid-call, so its phase is older than 3 minutes) falls back a screen and offers a retry. Retrying a tailoring whose resume was already written only compiles its PDF again: no second AI call, no duplicate resume. When a tailoring or change finishes with the popup closed, the toolbar icon shows ✓ (or ! when it failed) until the popup opens.
+Errors show under the screen they happened on, in the site's error callout (a `WarningCircle` on `bg-error/15`, as `Notice` in `frontend/app/[lang]/(auth)/form.tsx`) and, where the site has the same case, in its words (`say` in `frontend/lib/api.ts`): offline, `429` (wait a minute), `502` (Rayume's AI didn't answer), `no_experiences` with a link to add experience, `404` (deleted on the site), `413`/`422` (the job couldn't be read) and a PDF that didn't compile; anything else is "Something went wrong. Try again." The popup also checks `GET /experiences` each time it opens: with none, it hides Tailor and shows that note up front. A step that was cut off (the browser closed mid-call, so its phase is older than 3 minutes) falls back a screen and offers a retry. Retrying a tailoring whose resume was already written only compiles its PDF again: no second AI call, no duplicate resume. When a tailoring or change finishes with the popup closed, the toolbar icon shows ✓ (or ! when it failed) until the popup opens.
 
 ## Settings and language
 
@@ -76,6 +76,7 @@ Vite, React 19, TypeScript and Tailwind 4, Manifest V3. `npm run build` type-che
 | `src/popup.tsx` | Every screen, and the side panel's This session list. Runs the capture on open, reads the job's state from `chrome.storage.local` and sends commands to the worker. Never calls the API |
 | `src/background.ts` | The service worker: sign-in and refresh, every API call, the job's state (see [The worker and its state](#the-worker-and-its-state)) |
 | `src/state.ts` | The state's types, the commands, the API and site URLs |
+| `src/icons.ts` | The Phosphor icons the screens use, as the site's `frontend/components/icons.ts` |
 | `src/thumb.tsx` | Page 1 of a PDF on a canvas, with `pdfjs-dist` (its worker bundled: MV3 runs no remote code) |
 | `src/capture.ts` | `capture()`, run inside the open tab: the job, or `null` for No job (see [Reading LinkedIn](#reading-linkedin) and [Reading other sites](#reading-other-sites)) |
 | `src/i18n.ts` | Every word the popup and the worker show, in `en` and `pt-BR` |
