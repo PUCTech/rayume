@@ -50,6 +50,8 @@ Those sites are host permissions, so installing asks to "read and change your da
 
 `panel.html` renders the popup's screens (`src/popup.tsx` checks its path) at the panel's size: full height, the result's chat taking what's left, the wordmark's text hidden under 400 px. It stays open while you browse, so it reads the tab again when you switch tabs or a page changes (`tabs.onActivated`, `tabs.onUpdated`), trying again at 1.5 and 4 s while LinkedIn's job pane loads. On the job sites above the host permission lets it read any tab; elsewhere only the tab the toolbar icon was clicked on (`activeTab`), and other pages show No job. With `side_panel` on, the worker clears the action's popup and sets `openPanelOnActionClick`; it sets them again when it starts, because Chrome doesn't keep the popup setting across restarts.
 
+**Async mode.** Tailor a job, open another, tailor that one too: each job keeps its own entry, so nothing waits on the panel. A **This session** button over the job (with a count, and a pulsing dot while anything is being written) opens the list of this account's jobs saved or tailored since the browser started (`since`, noted by the worker in `chrome.storage.session`), newest first, each with its state in words: Writing, Ready, Saved or Didn't finish. Opening one shows its screen even while the page shows another job; a different job on the page takes over again. The API allows one AI call per user at a time and answers a second with `429` at once, so the worker queues them (a Web Lock, `rayume:ai`): a job waiting its turn says "Waiting for your other resume", and its 3-minute cut-off clock starts when its own call does. Company logos are square here, as the sites show them.
+
 ## Design
 
 It follows [`../design/README.md`](../design/README.md): paper, ink and one ultramarine, Geist Serif headings, every action a pill, `accent-deep` primary buttons, navy shadows. Specific to the popup:
@@ -71,7 +73,7 @@ Vite, React 19, TypeScript and Tailwind 4, Manifest V3. `npm run build` type-che
 | `public/manifest.json` | MV3 manifest: the popup, the side panel, the worker, the pill's content script, the icons; `activeTab` + `scripting` for the capture, `storage` for the state, `sidePanel`, and host permissions for the API and the job sites |
 | `popup.html`, `panel.html`, `src/main.tsx` | The popup and the side panel, one React app |
 | `src/page.ts` | The pill on job sites (see [The pill on job pages](#the-pill-on-job-pages)) |
-| `src/popup.tsx` | Every screen. Runs the capture on open, reads the job's state from `chrome.storage.local` and sends commands to the worker. Never calls the API |
+| `src/popup.tsx` | Every screen, and the side panel's This session list. Runs the capture on open, reads the job's state from `chrome.storage.local` and sends commands to the worker. Never calls the API |
 | `src/background.ts` | The service worker: sign-in and refresh, every API call, the job's state (see [The worker and its state](#the-worker-and-its-state)) |
 | `src/state.ts` | The state's types, the commands, the API and site URLs |
 | `src/thumb.tsx` | Page 1 of a PDF on a canvas, with `pdfjs-dist` (its worker bundled: MV3 runs no remote code) |

@@ -111,6 +111,19 @@ function badge(ok: boolean) {
   void chrome.action.setBadgeText({ text: ok ? "✓" : "!" });
 }
 
+// The API runs one AI call per user at a time and answers a second with 429 at once, so tailorings started together
+// (the side panel's async mode) queue here: each waits its turn for the AI call, saying so, then runs on its own.
+async function oneAtATime<T>(key: string, step: string, work: () => Promise<T>): Promise<T> {
+  const { held } = await navigator.locks.query();
+  if (held?.some((l) => l.name === "rayume:ai")) await write(key, { step: (await words()).stepQueued });
+  return navigator.locks.request("rayume:ai", async () => {
+    await write(key, { step, startedAt: Date.now() }); // the wait doesn't count towards STALE
+    return work();
+  });
+}
+// when this browser session started, for the side panel's list of this session's jobs
+void chrome.storage.session.get("since").then((s) => s.since || chrome.storage.session.set({ since: Date.now() }));
+
 // Chrome stops an idle worker after 30 s; a Gemini call takes longer. Any extension API call resets that timer.
 async function busy<T>(work: () => Promise<T>): Promise<T> {
   const ping = setInterval(() => chrome.runtime.getPlatformInfo(), 20_000);
@@ -216,11 +229,12 @@ async function tailor(key: string, job: Job, template: string) {
     if (!resume) {
       const create = async () => {
         const postingId = await savePosting(key, job);
-        await write(key, { step: (await words()).stepWrite });
-        return api<{ public_id: string; version: number }>("/resumes", {
-          method: "POST",
-          body: JSON.stringify({ title: `${job.company}, ${job.title}`.slice(0, 200), template, job_posting_id: postingId }),
-        });
+        return oneAtATime(key, (await words()).stepWrite, () =>
+          api<{ public_id: string; version: number }>("/resumes", {
+            method: "POST",
+            body: JSON.stringify({ title: `${job.company}, ${job.title}`.slice(0, 200), template, job_posting_id: postingId }),
+          }),
+        );
       };
       resume = await create().catch(async (e) => {
         // the job was deleted on the site since it was saved here: save it again, once
@@ -253,9 +267,11 @@ async function change(key: string, message?: string) {
   const t = await words();
   await write(key, { phase: "changing", startedAt: Date.now(), error: undefined, messages, step: message ? t.updating : t.stepRewrite });
   try {
-    const resume = message
-      ? await api<{ version: number; reply: string }>(`/resumes/${entry.resumeId}/changes`, { method: "POST", body: JSON.stringify({ message }) })
-      : { ...(await api<{ version: number }>(`/resumes/${entry.resumeId}/regenerate`, { method: "POST", body: "{}" })), reply: t.retailored };
+    const resume = await oneAtATime(key, message ? t.updating : t.stepRewrite, async () =>
+      message
+        ? api<{ version: number; reply: string }>(`/resumes/${entry.resumeId}/changes`, { method: "POST", body: JSON.stringify({ message }) })
+        : { ...(await api<{ version: number }>(`/resumes/${entry.resumeId}/regenerate`, { method: "POST", body: "{}" })), reply: t.retailored },
+    );
     await write(key, { step: t.stepCompile, version: resume.version });
     const [, changes] = await Promise.all([pdfUrl(entry.resumeId, resume.version), changesFrom(entry.resumeId, resume.version).catch(() => undefined)]);
     await write(key, { phase: "ready", step: undefined, messages: [...messages, { from: "rayume", text: resume.reply, changes }] });

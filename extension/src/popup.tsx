@@ -44,7 +44,14 @@ export function Popup() {
   const [me, setMe] = useState<Me>();
   const [stored, setEntry] = useState<Entry>();
   const entry = stored?.user === me?.public_id ? stored : undefined; // another account's work on this browser stays hidden
-  const key = job ? keyFor(job) : "";
+  // the side panel's async mode: tailor one job, open another, and come back to any of them from This session
+  const [listing, setListing] = useState(false);
+  const [pinned, setPinned] = useState<string>(); // a job opened from the list, not the tab's
+  const session = useSession(me?.public_id);
+  const tabKey = job ? keyFor(job) : "";
+  const key = pinned ?? tabKey;
+  const shown = pinned ? entry?.job : job;
+  const lastTab = useRef("");
 
   // opening the popup reads whatever the toolbar badge announced
   useEffect(() => void chrome.action.setBadgeText({ text: "" }), [stored?.phase]);
@@ -61,7 +68,12 @@ export function Popup() {
         if (mine !== run) return;
         const found = await readTab().catch(() => null);
         if (mine !== run) return;
-        if (found || i === waits.length - 1) return setJob(found);
+        if (!(found || i === waits.length - 1)) continue;
+        // a different job on the page wins over the list or a job picked from it
+        const next = found ? keyFor(found) : "";
+        if (next && next !== lastTab.current) (setPinned(undefined), setListing(false));
+        lastTab.current = next;
+        return setJob(found);
       }
     };
     void read();
@@ -100,15 +112,26 @@ export function Popup() {
     <Words.Provider value={text[me?.language ?? guessLang()]}>
     <div className={`relative flex flex-col ${panel ? "h-screen w-full" : "max-h-[600px] w-[600px]"}`}>
       <Banner signedIn={signedIn} me={signedIn ? me : undefined} onSignOut={() => send({ type: "logout" }).then(() => (setSignedIn(false), setMe(undefined)))} />
-      <main className="relative -mt-7 flex min-h-0 flex-1 flex-col rounded-t-[28px] bg-paper px-5 pb-5 pt-5 shadow-[0_-12px_32px_-16px_rgb(22_27_34/0.3)]">
-        {job === undefined || (job && signedIn === undefined) ? (
+      <main className={`relative -mt-7 flex min-h-0 flex-1 flex-col rounded-t-[28px] bg-paper shadow-[0_-12px_32px_-16px_rgb(22_27_34/0.3)] ${panel ? "px-4 pb-4 pt-3" : "px-5 pb-5 pt-5"}`}>
+        {panel && signedIn && !listing && (session.length > 0 || pinned) && (
+          <SessionBar working={session.filter(([, e]) => isWorking(e)).length} count={session.length} onOpen={() => setListing(true)} />
+        )}
+        {panel && signedIn && listing ? (
+          <SessionList
+            entries={session}
+            current={tabKey}
+            onBack={() => (setListing(false), setPinned(undefined))}
+            onPick={(k) => (setPinned(k === tabKey ? undefined : k), setListing(false))}
+          />
+        ) : !pinned && (job === undefined || (job && signedIn === undefined)) ? (
           <p className="shimmer py-6 text-[15px] font-medium text-ink/45">{text[me?.language ?? guessLang()].reading}</p>
-        ) : job === null ? (
-          <NoJob />
+        ) : !shown ? (
+          !pinned && <NoJob /> // a picked job's entry is still loading: nothing, not No job
+
         ) : !signedIn ? (
-          <SignedOut job={job} />
+          <SignedOut job={shown} />
         ) : (
-          <Flow job={job} entry={entry} jobKey={key} noExperience={noExperience} me={me} />
+          <Flow job={shown} entry={entry} jobKey={key} noExperience={noExperience} me={me} />
         )}
       </main>
     </div>
@@ -121,10 +144,10 @@ function Banner({ signedIn, me, onSignOut }: { signedIn?: boolean; me?: Me; onSi
   const t = useT();
   return (
     // no z-index or overflow here: the account menu (z-20) has to land over the paper sheet below
-    <header className="relative h-[116px] shrink-0 bg-accent">
+    <header className={`relative shrink-0 bg-accent ${panel ? "h-[96px]" : "h-[116px]"}`}>
       <img src={manta} alt="" className="absolute inset-0 size-full object-cover object-[45%_42%]" />
       <div aria-hidden className="absolute inset-0 bg-linear-to-b from-ink/45 via-ink/5 to-ink/25" />
-      <div className="relative flex items-center justify-between px-4 pt-3.5">
+      <div className={`relative flex items-center justify-between px-4 ${panel ? "pt-2.5" : "pt-3.5"}`}>
         <a href={SITE} target="_blank" rel="noreferrer" aria-label={t.home} className="glass glass-dark inline-flex h-11 items-center gap-2 rounded-full pl-3.5 pr-4 text-white focus-visible:outline-white">
           <Mark className="h-5 w-auto" />
           <span className="font-serif text-[20px] leading-none max-[400px]:hidden">Rayume</span>
@@ -247,7 +270,7 @@ function Problem({ error }: { error?: string }) {
 
 function Logo({ job, size = "size-11" }: { job: Job; size?: string }) {
   return (
-    <span className={`grid ${size} shrink-0 place-items-center overflow-hidden rounded-xl bg-white ring-1 ring-ink/10`}>
+    <span className={`grid ${size} shrink-0 place-items-center overflow-hidden bg-white ring-1 ring-ink/10`}>
       {job.logo ? <img src={job.logo} alt="" className="size-full object-cover" /> : <span className="font-serif text-lg text-ink/60">{job.company.charAt(0)}</span>}
     </span>
   );
@@ -282,7 +305,7 @@ function JobScreen({ job, saving, onSave, onTailor, error }: { job: Job; saving:
             <p className="mt-1 text-sm text-ink/60">{[job.company, job.place].filter(Boolean).join(", ")}</p>
           </div>
         </div>
-        <div className={`relative mt-4 min-h-0 ${open ? "max-h-56 overflow-y-auto [scrollbar-width:thin]" : "max-h-28 overflow-hidden"}`}>
+        <div className={`relative mt-4 min-h-0 ${open ? `${panel ? "max-h-[45vh]" : "max-h-56"} overflow-y-auto [scrollbar-width:thin]` : `${panel ? "max-h-40" : "max-h-28"} overflow-hidden`}`}>
           <p className="whitespace-pre-line text-sm leading-relaxed text-ink/75">{job.description}</p>
           {!open && <span aria-hidden className="absolute inset-x-0 bottom-0 h-12 bg-linear-to-t from-white" />}
         </div>
@@ -351,7 +374,7 @@ function Working({ job, step }: { job: Job; step?: string }) {
   return (
     <div className="flex flex-col">
       <JobRow job={job} />
-      <div className={`${sheet} relative mt-4 h-[300px]`}>
+      <div className={`${sheet} relative mt-4 ${panel ? "aspect-[8.5/11] max-h-[52vh]" : "h-[300px]"}`}>
         <img src={resumePng} alt="" className="w-full scale-[1.02] opacity-50 blur-[5px]" />
         <span aria-hidden className="absolute inset-x-0 top-0 h-1/3 animate-scan bg-linear-to-b from-transparent via-accent/20 to-transparent motion-reduce:hidden" />
       </div>
@@ -361,7 +384,7 @@ function Working({ job, step }: { job: Job; step?: string }) {
           {step ?? t.starting}
         </span>
       </p>
-      <p className="mt-1.5 text-[13px] text-ink/55">{t.canClose}</p>
+      <p className="mt-1.5 text-[13px] text-ink/55">{panel ? t.canBrowse : t.canClose}</p>
     </div>
   );
 }
@@ -534,5 +557,94 @@ function Changes({ changes }: { changes: Change[] }) {
         </section>
       ))}
     </div>
+  );
+}
+
+const isWorking = (e: Entry) => ["saving", "tailoring", "changing"].includes(e.phase) && Date.now() - (e.startedAt ?? 0) < STALE;
+
+// This browser session's jobs for this account (since the worker noted the session's start), newest first
+function useSession(user?: string) {
+  const [entries, setEntries] = useState<[string, Entry][]>([]);
+  useEffect(() => {
+    if (!panel || !user) return;
+    const load = async () => {
+      const [all, { since = 0 }] = await Promise.all([chrome.storage.local.get(null), chrome.storage.session.get("since") as Promise<{ since?: number }>]);
+      const mine = Object.entries(all as Record<string, Entry>).filter(
+        ([k, e]) => k.startsWith("job:") && e.user === user && (e.phase !== "idle" || e.error) && (e.startedAt ?? 0) >= since,
+      );
+      setEntries(mine.sort(([, a], [, b]) => (b.startedAt ?? 0) - (a.startedAt ?? 0)));
+    };
+    void load();
+    chrome.storage.local.onChanged.addListener(load);
+    return () => chrome.storage.local.onChanged.removeListener(load);
+  }, [user]);
+  return entries;
+}
+
+// the way back to This session, over any job; a pulse while something is still being written
+function SessionBar({ working, count, onOpen }: { working: number; count: number; onOpen: () => void }) {
+  const t = useT();
+  return (
+    <button type="button" onClick={onOpen} className="-ml-2 mb-2 inline-flex min-h-11 shrink-0 items-center gap-1.5 self-start rounded-full px-2 text-[14px] font-medium text-ink/70 transition hover:text-ink active:scale-[0.97]">
+      <svg aria-hidden viewBox="0 0 16 16" className="size-4">
+        <path d="M10 3.5L5.5 8l4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      {t.thisSession}
+      <span className="grid h-5 min-w-5 place-items-center rounded-full bg-ink/10 px-1.5 text-[12px] tabular-nums text-ink/70">{count}</span>
+      {working > 0 && <span aria-hidden className="size-2 rounded-full bg-accent-deep motion-safe:animate-pulse" />}
+    </button>
+  );
+}
+
+function SessionList({ entries, current, onBack, onPick }: { entries: [string, Entry][]; current: string; onBack: () => void; onPick: (key: string) => void }) {
+  const t = useT();
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <button type="button" onClick={onBack} className="-ml-2 mb-2 inline-flex min-h-11 shrink-0 items-center gap-1.5 self-start rounded-full px-2 text-[14px] font-medium text-ink/70 transition hover:text-ink active:scale-[0.97]">
+        <svg aria-hidden viewBox="0 0 16 16" className="size-4">
+          <path d="M10 3.5L5.5 8l4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+        {t.back}
+      </button>
+      <h1 className={heading}>{t.thisSession}</h1>
+      <p className="mt-1.5 text-[14px] leading-relaxed text-ink/65">{t.sessionLead}</p>
+      <ul className="-mx-2 mt-4 grid min-h-0 gap-1 overflow-y-auto [scrollbar-width:thin]">
+        {entries.map(([k, e], i) => (
+          <li key={k} style={{ animationDelay: `${Math.min(i, 8) * 30}ms` }} className="motion-safe:animate-[rise_.3s_ease-out_both]">
+            <button type="button" onClick={() => onPick(k)} className="flex w-full items-center gap-3 rounded-2xl px-2 py-2.5 text-left transition hover:bg-ink/[0.05] active:scale-[0.99]">
+              <Logo job={e.job} size="size-10" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium">{e.job.title}</span>
+                <span className="block truncate text-[13px] text-ink/60">
+                  {e.job.company}
+                  {k === current && ` · ${t.current}`}
+                </span>
+              </span>
+              <Status entry={e} />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+// a job's state in words and a mark, never colour alone (docs/design/README.md)
+function Status({ entry }: { entry: Entry }) {
+  const t = useT();
+  if (isWorking(entry)) return <span className="shimmer shrink-0 text-[13px] font-medium text-ink/45">{t.statusWorking}</span>;
+  const [label, tone, path] =
+    entry.phase === "ready" || entry.phase === "changing"
+      ? [t.statusReady, "text-success-text", "M3.5 8.5l3 3 6-7"]
+      : entry.error
+        ? [t.statusFailed, "text-error-text", "M8 4.5v4M8 11.2v.3"]
+        : [t.statusSaved, "text-ink/60", "M4.5 2.5h7v11L8 10.5l-3.5 3z"];
+  return (
+    <span className={`inline-flex shrink-0 items-center gap-1 text-[13px] font-medium ${tone}`}>
+      <svg aria-hidden viewBox="0 0 16 16" className="size-3.5">
+        <path d={path} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      {label}
+    </span>
   );
 }

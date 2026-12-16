@@ -59,4 +59,24 @@ test("the pill on a job page, the panel, and both switched by the account's sett
   await expect(signedIn.getByRole("button", { name: "Tailor my resume" })).toBeVisible();
   expect(await signedIn.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   if (process.env.OUT) await signedIn.screenshot({ path: `${process.env.OUT}/panel.png` });
+
+  // async mode: two jobs from this session, one still being written; This session lists both and opens either
+  const me = await (await fetch(`${api}/me`, { headers: { Authorization: `Bearer ${user.token}` } })).json();
+  const other = { ...job, title: "Data Intern", company: "Acme", url: "https://jobs.lever.co/acme/1" };
+  await signedIn.evaluate(
+    ({ user, job, other }) =>
+      chrome.storage.local.set({
+        [`job:${other.url}`]: { user, job: other, phase: "tailoring", step: "Writing your resume", startedAt: Date.now(), messages: [] },
+        [`job:${job.url}`]: { user, job, phase: "saved", postingId: "p1", startedAt: Date.now() - 1000, messages: [] },
+      }),
+    { user: me.public_id, job, other },
+  );
+  await signedIn.getByRole("button", { name: /This session/ }).click();
+  await expect(signedIn.getByRole("heading", { name: "This session" })).toBeVisible();
+  await expect(signedIn.getByRole("button", { name: /Data Intern.*Writing/ })).toBeVisible();
+  await expect(signedIn.getByRole("button", { name: /Software Engineer Intern.*This page.*Saved/ })).toBeVisible();
+  if (process.env.OUT) await signedIn.waitForTimeout(700).then(() => signedIn.screenshot({ path: `${process.env.OUT}/session.png` }));
+  await signedIn.getByRole("button", { name: /Data Intern/ }).click();
+  await expect(signedIn.getByText("Writing your resume")).toBeVisible();
+  if (process.env.OUT) await signedIn.waitForTimeout(700).then(() => signedIn.screenshot({ path: `${process.env.OUT}/working.png` }));
 });
