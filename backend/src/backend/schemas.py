@@ -314,6 +314,21 @@ class ResetPasswordRequest(BaseModel):
     password: str = Field(min_length=8, max_length=128, examples=["correct-horse-battery"])
 
 
+class Preferences(BaseModel):
+    """users.preferences: what the account picked in Settings. A missing key is its default."""
+    # a templates.slug; PATCH /me checks it exists
+    template: str = Field(default="classic", min_length=1, max_length=100)
+    # the extension's main button on a job: both buttons, Tailor only (it saves too), or Save only
+    tailor_action: Literal["ask", "tailor", "save"] = "ask"
+
+    @field_validator("template", "tailor_action", mode="before")
+    @classmethod
+    def reject_explicit_null(cls, value: object) -> object:
+        if value is None:
+            raise ValueError("field_cannot_be_null")
+        return value
+
+
 # Class for the backend  to return to the frontend (user information)
 class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -330,6 +345,7 @@ class UserOut(BaseModel):
     address: str | None
     picture_url: str | None
     links: list[Link]
+    preferences: Preferences
 
     onboarded: bool
     email_verified: bool
@@ -345,6 +361,11 @@ class UserOut(BaseModel):
     @classmethod
     def normalize_links(cls, v: object) -> object:
         return [] if v is None else v
+
+    @field_validator("preferences", mode="before")
+    @classmethod
+    def default_preferences(cls, v: object) -> object:
+        return {} if v is None else v
 
 class RenderOut(BaseModel):
     """A render in POST and GET /resumes/{public_id}/renders/{kind} (docs/backend/endpoints/renders.md).
@@ -380,6 +401,8 @@ class UserUpdate(BaseModel):
     address: str | None = Field(default=None, max_length=200)
     language: Literal["en", "pt-BR"] | None = None
     links: list[Link] | None = Field(default=None, max_length=10)
+    # partial too: only the keys sent change
+    preferences: Preferences | None = None
     # one way only: onboarding, once done, stays done
     onboarded: Literal[True] | None = None
 
@@ -388,7 +411,7 @@ class UserUpdate(BaseModel):
     def lower_username(cls, value: object) -> object:
         return value.lower() if isinstance(value, str) else value
 
-    @field_validator("username", "name", "language", "onboarded")
+    @field_validator("username", "name", "language", "onboarded", "preferences")
     @classmethod
     def reject_explicit_null(cls, value: str | None) -> str:
         if value is None:

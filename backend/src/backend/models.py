@@ -78,6 +78,8 @@ class User(Timestamps, Base):
     picture_url: Mapped[str | None]
     language: Mapped[str] = mapped_column(server_default="en")
     links: Mapped[list | None] = mapped_column(JSONB)
+    # schemas.Preferences: settings that follow the account to every browser and the extension; null = all defaults
+    preferences: Mapped[dict | None] = mapped_column(JSONB)
     disabled_at: Mapped[datetime | None]
     # when the user finished onboarding (PATCH /me {"onboarded": true}); null until then. A timestamp, like disabled_at
     onboarded_at: Mapped[datetime | None]

@@ -122,4 +122,45 @@ describe("capture", () => {
     open("/feed/", "LinkedIn", current());
     expect(capture()).toBeNull(); // no job id in the url
   });
+
+  describe("any other site, from its JSON-LD JobPosting", () => {
+    const ld = (data: unknown) => `<script type="application/ld+json">${JSON.stringify(data).replaceAll("</", "<\\/")}</script><h1>Shown title</h1>`;
+    const posting = {
+      "@context": "https://schema.org",
+      "@type": "JobPosting",
+      title: "Software Engineer Intern",
+      description: "<p>Build <b>APIs</b>.</p><ul><li>Python</li><li>Postgres</li></ul>",
+      hiringOrganization: { "@type": "Organization", name: "Lumen Labs", logo: "https://cdn.example.com/logo.png" },
+      jobLocation: { "@type": "Place", address: { addressLocality: "São Paulo", addressRegion: "SP", addressCountry: { name: "BR" } } },
+    };
+
+    it("reads a Greenhouse-style page, keeping gh_jid and dropping trackers", () => {
+      open("/lumen/jobs/123?gh_jid=123&gh_src=abc&utm_source=x#apply", "Software Engineer Intern - Lumen Labs", ld(posting));
+      expect(capture()).toMatchObject({
+        title: "Software Engineer Intern",
+        company: "Lumen Labs",
+        place: "São Paulo, SP, BR",
+        logo: "https://cdn.example.com/logo.png",
+        url: `${location.origin}/lumen/jobs/123?gh_jid=123`,
+        description: "Build APIs.\n• Python\n• Postgres",
+      });
+    });
+
+    it("finds the posting inside an @graph or an array, and skips broken JSON", () => {
+      open("/job", "Job", `<script type="application/ld+json">{not json</script>${ld([{ "@type": "WebSite" }, { "@graph": [posting] }])}`);
+      expect(capture()?.company).toBe("Lumen Labs");
+    });
+
+    it("never runs what's in the description", () => {
+      (window as unknown as { pwned?: boolean }).pwned = false;
+      open("/job", "Job", ld({ ...posting, description: `<img src=x onerror="window.pwned=true"><script>window.pwned=true</script>Hi` }));
+      expect(capture()?.description).toBe("Hi");
+      expect((window as unknown as { pwned?: boolean }).pwned).toBe(false);
+    });
+
+    it("is No job without a JobPosting", () => {
+      open("/blog", "A blog", ld({ "@type": "Article", headline: "x" }));
+      expect(capture()).toBeNull();
+    });
+  });
 });

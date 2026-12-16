@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Mark } from "../../frontend/app/[lang]/logo";
 import resumePng from "../../frontend/public/resumes/classic.png";
 import manta from "./manta.jpg";
 import { capture } from "./capture";
+import { guessLang, text } from "./i18n";
 import { keyFor, send, SITE, STALE, type Change, type Entry, type Job, type Me, type Session } from "./state";
 import { Thumb } from "./thumb";
 
@@ -18,6 +19,9 @@ const heading = "font-serif text-[1.65rem] leading-[1.05] tracking-[-0.02em]";
 const sheet = "overflow-hidden rounded-xl bg-white ring-1 ring-ink/10 shadow-[0_12px_32px_-16px_rgb(22_27_34/0.3)]";
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const tab = (url: string) => chrome.tabs.create({ url });
+// the words in the account's language (GET /me), the browser's until it's known
+const Words = createContext(text[guessLang()]);
+const useT = () => useContext(Words);
 
 export function Popup() {
   const [job, setJob] = useState<Job | null>(); // undefined while reading the tab, null when it shows no job
@@ -35,7 +39,7 @@ export function Popup() {
   useEffect(() => {
     (async () => {
       const [t] = await chrome.tabs.query({ active: true, currentWindow: true });
-      if (!t?.id || !/^https:\/\/www\.linkedin\.com\/jobs\//.test(t.url ?? "")) return setJob(null);
+      if (!t?.id || !/^https?:\/\//.test(t.url ?? "")) return setJob(null);
       const [res] = await chrome.scripting.executeScript({ target: { tabId: t.id }, func: capture });
       const found = res?.result;
       if (!found) return setJob(null);
@@ -64,45 +68,57 @@ export function Popup() {
   }, [entry?.error]);
 
   return (
+    <Words.Provider value={text[me?.language ?? guessLang()]}>
     <div className="relative flex max-h-[600px] w-[600px] flex-col">
       <Banner signedIn={signedIn} me={signedIn ? me : undefined} onSignOut={() => send({ type: "logout" }).then(() => (setSignedIn(false), setMe(undefined)))} />
       <main className="relative -mt-7 flex min-h-0 flex-1 flex-col rounded-t-[28px] bg-paper px-5 pb-5 pt-5 shadow-[0_-12px_32px_-16px_rgb(22_27_34/0.3)]">
         {job === undefined || (job && signedIn === undefined) ? (
-          <p className="shimmer py-6 text-[15px] font-medium text-ink/45">Reading the job</p>
+          <p className="shimmer py-6 text-[15px] font-medium text-ink/45">{text[me?.language ?? guessLang()].reading}</p>
         ) : job === null ? (
           <NoJob />
         ) : !signedIn ? (
           <SignedOut job={job} />
         ) : (
-          <Flow job={job} entry={entry} jobKey={key} noExperience={noExperience} />
+          <Flow job={job} entry={entry} jobKey={key} noExperience={noExperience} me={me} />
         )}
       </main>
     </div>
+    </Words.Provider>
   );
 }
 
 // the auth pages' look (frontend/app/[lang]/(auth)/banner.tsx): a manta over open water, the wordmark in dark glass
 function Banner({ signedIn, me, onSignOut }: { signedIn?: boolean; me?: Me; onSignOut: () => void }) {
+  const t = useT();
   return (
     // no z-index or overflow here: the account menu (z-20) has to land over the paper sheet below
     <header className="relative h-[116px] shrink-0 bg-accent">
       <img src={manta} alt="" className="absolute inset-0 size-full object-cover object-[45%_42%]" />
       <div aria-hidden className="absolute inset-0 bg-linear-to-b from-ink/45 via-ink/5 to-ink/25" />
       <div className="relative flex items-center justify-between px-4 pt-3.5">
-        <a href={SITE} target="_blank" rel="noreferrer" aria-label="Rayume home" className="glass glass-dark inline-flex h-11 items-center gap-2 rounded-full pl-3.5 pr-4 text-white focus-visible:outline-white">
+        <a href={SITE} target="_blank" rel="noreferrer" aria-label={t.home} className="glass glass-dark inline-flex h-11 items-center gap-2 rounded-full pl-3.5 pr-4 text-white focus-visible:outline-white">
           <Mark className="h-5 w-auto" />
           <span className="font-serif text-[20px] leading-none">Rayume</span>
         </a>
         <div className="flex items-center gap-2">
           <a href={`${SITE}/jobs`} target="_blank" rel="noreferrer" className="glass glass-dark inline-flex h-11 items-center rounded-full px-4 text-[14px] font-medium text-white focus-visible:outline-white">
-            My jobs
+            {t.myJobs}
           </a>
+          {/* every extension setting lives on the site, on the account: this only opens that page */}
+          {signedIn && (
+            <a href={`${SITE}/settings/extension`} target="_blank" rel="noreferrer" aria-label={t.settings} title={t.settings} className="glass glass-dark grid size-11 place-items-center rounded-full text-white focus-visible:outline-white">
+              <svg aria-hidden viewBox="0 0 16 16" className="size-[18px]">
+                <path d="M6.7 1.5h2.6l.4 1.9 1.3.7 1.8-.7 1.3 2.2-1.4 1.3v1.4l1.4 1.3-1.3 2.2-1.8-.7-1.3.7-.4 1.9H6.7l-.4-1.9-1.3-.7-1.8.7-1.3-2.2 1.4-1.3V7.3L1.9 6l1.3-2.2 1.8.7 1.3-.7z" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
+                <circle cx="8" cy="8" r="2" fill="none" stroke="currentColor" strokeWidth="1.3" />
+              </svg>
+            </a>
+          )}
           {me && <Account me={me} onSignOut={onSignOut} />}
           {/* while the worker says who's signed in: the avatar's place, so My jobs doesn't jump when it lands */}
           {signedIn !== false && !me && <span aria-hidden className="glass glass-dark size-11 rounded-full" />}
           {signedIn === false && (
             <button type="button" onClick={() => tab(`${SITE}/login`)} className="glass glass-dark inline-flex h-11 items-center rounded-full px-4 text-[14px] font-medium text-white focus-visible:outline-white">
-              Sign in
+              {t.signIn}
             </button>
           )}
         </div>
@@ -127,6 +143,7 @@ function Avatar({ me, className }: { me: Me; className: string }) {
 
 // who's signed in, as on the site's app bar (frontend/app/[lang]/resumes/shared.tsx): the picture opens name, email and Sign out
 function Account({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -139,7 +156,7 @@ function Account({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
 
   return (
     <div ref={root} className="relative z-20">
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={`Your account, ${me.name}`} className="glass glass-dark grid size-11 place-items-center rounded-full p-1 focus-visible:outline-white">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={t.account(me.name)} className="glass glass-dark grid size-11 place-items-center rounded-full p-1 focus-visible:outline-white">
         <Avatar me={me} className="size-full" />
       </button>
       {open && (
@@ -153,7 +170,7 @@ function Account({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
           </div>
           <div className="mx-1 mb-1 h-px bg-ink/10" />
           <button type="button" onClick={onSignOut} className="flex min-h-11 w-full items-center rounded-full px-2.5 text-left text-sm text-ink/80 hover:bg-ink/5 hover:text-ink">
-            Sign out
+            {t.signOut}
           </button>
         </div>
       )}
@@ -162,29 +179,34 @@ function Account({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
 }
 
 // Which screen a job is on. A phase older than STALE was cut off (the browser closed mid-call): fall back and say so.
-function Flow({ job, entry, jobKey, noExperience }: { job: Job; entry?: Entry; jobKey: string; noExperience: boolean }) {
+function Flow({ job, entry, jobKey, noExperience, me }: { job: Job; entry?: Entry; jobKey: string; noExperience: boolean; me?: Me }) {
+  const t = useT();
+  const action = me?.preferences?.tailor_action ?? "ask"; // ?.: an API from before preferences existed
   const working = entry && ["saving", "tailoring", "changing"].includes(entry.phase);
   const stale = working && Date.now() - (entry.startedAt ?? 0) > STALE;
   const phase = !entry ? "idle" : stale ? (entry.phase === "changing" ? "ready" : entry.postingId ? "saved" : "idle") : entry.phase;
   // no experience: no Tailor button, the note says why. Checked on every open, so adding one brings Tailor back.
-  const error = noExperience ? "no_experiences" : stale ? "That was cut off before it finished. Try again." : entry?.error === "no_experiences" ? undefined : entry?.error;
-  const tailor = noExperience ? undefined : () => send({ type: "tailor", key: jobKey, job });
+  const error = noExperience ? "no_experiences" : stale ? t.cutOff : entry?.error === "no_experiences" ? undefined : entry?.error;
+  // Settings → Extension: "save" hides Tailor, "tailor" hides Save (unless Tailor can't run: no experience yet)
+  const tailor = noExperience || action === "save" ? undefined : () => send({ type: "tailor", key: jobKey, job, template: me?.preferences?.template ?? "classic" });
+  const save = tailor && action === "tailor" ? undefined : () => send({ type: "save", key: jobKey, job });
 
   if (phase === "tailoring") return <Working job={job} step={entry?.step} />;
   if ((phase === "ready" || phase === "changing") && entry) return <Result job={job} entry={entry} jobKey={jobKey} busy={phase === "changing"} error={error} />;
   if (phase === "saved") return <Saved job={job} onTailor={tailor} error={error} />;
-  return <JobScreen job={job} saving={phase === "saving"} onSave={() => send({ type: "save", key: jobKey, job })} onTailor={tailor} error={error} />;
+  return <JobScreen job={job} saving={phase === "saving"} onSave={save} onTailor={tailor} error={error} />;
 }
 
 function Problem({ error }: { error?: string }) {
+  const t = useT();
   if (!error || error === "signed_out") return null;
   return (
     <p role="alert" className="mt-3 rounded-2xl bg-error/10 px-4 py-2.5 text-sm leading-relaxed text-error-text">
       {error === "no_experiences" ? (
         <>
-          Rayume writes from your experience, and there's none yet.{" "}
+          {t.noExperience}{" "}
           <button type="button" onClick={() => tab(`${SITE}/settings/experience`)} className="rounded-full font-medium underline underline-offset-2">
-            Add your experience
+            {t.addExperience}
           </button>
         </>
       ) : (
@@ -217,7 +239,8 @@ function JobRow({ job }: { job: Job }) {
 
 // Everything Rayume picked up from the listing, shown before anything is saved: hidden text on the page can't
 // ride along unseen (docs/security/README.md, prompt injection).
-function JobScreen({ job, saving, onSave, onTailor, error }: { job: Job; saving: boolean; onSave: () => void; onTailor?: () => void; error?: string }) {
+function JobScreen({ job, saving, onSave, onTailor, error }: { job: Job; saving: boolean; onSave?: () => void; onTailor?: () => void; error?: string }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
 
   return (
@@ -236,21 +259,23 @@ function JobScreen({ job, saving, onSave, onTailor, error }: { job: Job; saving:
         </div>
         <div className="mt-3 flex items-center justify-between text-[13px] font-medium">
           <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="rounded-full text-accent-text hover:underline">
-            {open ? "Show less" : "Show the full description"}
+            {open ? t.showLess : t.showMore}
           </button>
           <a href={job.url} target="_blank" rel="noreferrer" className="rounded-full text-ink/60 hover:text-ink">
-            Open on LinkedIn
+            {t.openListing}
           </a>
         </div>
       </article>
       <Problem error={error} />
-      <div className={`mt-4 grid shrink-0 gap-2.5 ${onTailor ? "grid-cols-[auto_1fr]" : ""}`}>
-        <button type="button" onClick={onSave} disabled={saving} className={secondary}>
-          {saving ? "Saving" : "Save for later"}
-        </button>
+      <div className={`mt-4 grid shrink-0 gap-2.5 ${onTailor && onSave ? "grid-cols-[auto_1fr]" : ""}`}>
+        {onSave && (
+          <button type="button" onClick={onSave} disabled={saving} className={onTailor ? secondary : primary}>
+            {saving ? t.saving : t.saveForLater}
+          </button>
+        )}
         {onTailor && (
           <button type="button" onClick={onTailor} disabled={saving} className={primary}>
-            Tailor my resume
+            {t.tailor}
           </button>
         )}
       </div>
@@ -259,29 +284,31 @@ function JobScreen({ job, saving, onSave, onTailor, error }: { job: Job; saving:
 }
 
 function NoJob() {
+  const t = useT();
   return (
     <div className="pb-1">
-      <h1 className={heading}>Open a job on LinkedIn</h1>
-      <p className="mt-2 text-[15px] leading-relaxed text-ink/70">Open the extension on a job listing and Rayume picks up the title, company and description for you.</p>
+      <h1 className={heading}>{t.noJobTitle}</h1>
+      <p className="mt-2 text-[15px] leading-relaxed text-ink/70">{t.noJobBody}</p>
       <a href="https://www.linkedin.com/jobs/" target="_blank" rel="noreferrer" className={`${primary} mt-5 w-full`}>
-        Find jobs on LinkedIn
+        {t.findJobs}
       </a>
     </div>
   );
 }
 
 function SignedOut({ job }: { job: Job }) {
+  const t = useT();
   return (
     <div>
       <JobRow job={job} />
-      <h1 className={`${heading} mt-5`}>Sign in to tailor this job</h1>
-      <p className="mt-2 text-[15px] leading-relaxed text-ink/70">Sign in on Rayume in a tab, then open the extension again. It uses the same session.</p>
+      <h1 className={`${heading} mt-5`}>{t.signedOutTitle}</h1>
+      <p className="mt-2 text-[15px] leading-relaxed text-ink/70">{t.signedOutBody}</p>
       <div className="mt-5 grid gap-2.5">
         <button type="button" onClick={() => tab(`${SITE}/login`)} className={primary}>
-          Sign in
+          {t.signIn}
         </button>
         <button type="button" onClick={() => tab(`${SITE}/signup`)} className={secondary}>
-          Create an account
+          {t.createAccount}
         </button>
       </div>
     </div>
@@ -291,6 +318,7 @@ function SignedOut({ job }: { job: Job }) {
 // The resume under frosted glass while a band of light runs down it, and the worker's real step shimmering below.
 // Reduced motion: no band, the step text holds still.
 function Working({ job, step }: { job: Job; step?: string }) {
+  const t = useT();
   return (
     <div className="flex flex-col">
       <JobRow job={job} />
@@ -301,15 +329,16 @@ function Working({ job, step }: { job: Job; step?: string }) {
       <p role="status" className="mt-4 flex items-center gap-2 text-[15px] font-medium">
         <Mark className="h-4 w-auto shrink-0 text-accent-deep" />
         <span key={step} className="shimmer text-ink/45 transition-opacity duration-300 starting:opacity-0">
-          {step ?? "Starting"}
+          {step ?? t.starting}
         </span>
       </p>
-      <p className="mt-1.5 text-[13px] text-ink/55">You can close this. Rayume keeps going and has it ready when you come back.</p>
+      <p className="mt-1.5 text-[13px] text-ink/55">{t.canClose}</p>
     </div>
   );
 }
 
 function Saved({ job, onTailor, error }: { job: Job; onTailor?: () => void; error?: string }) {
+  const t = useT();
   return (
     <div>
       <JobRow job={job} />
@@ -318,16 +347,16 @@ function Saved({ job, onTailor, error }: { job: Job; onTailor?: () => void; erro
           <path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </span>
-      <h1 className={`${heading} mt-4`}>Saved to your jobs</h1>
-      <p className="mt-2 text-[15px] leading-relaxed text-ink/70">It's in My jobs whenever you want to tailor your resume to it.</p>
+      <h1 className={`${heading} mt-4`}>{t.savedTitle}</h1>
+      <p className="mt-2 text-[15px] leading-relaxed text-ink/70">{t.savedBody}</p>
       <Problem error={error} />
       <div className={`mt-5 grid gap-2.5 ${onTailor ? "grid-cols-[auto_1fr]" : ""}`}>
         <button type="button" onClick={() => tab(`${SITE}/jobs`)} className={secondary}>
-          Open my jobs
+          {t.openMyJobs}
         </button>
         {onTailor && (
           <button type="button" onClick={onTailor} className={primary}>
-            Tailor it now
+            {t.tailorNow}
           </button>
         )}
       </div>
@@ -338,6 +367,7 @@ function Saved({ job, onTailor, error }: { job: Job; onTailor?: () => void; erro
 // The tailored resume: page 1 of the real PDF, Preview (a new tab: a popup can't grow past ~800x600, a tab gets the
 // browser's PDF viewer), the download, and a chat that asks the API for changes.
 function Result({ job, entry, jobKey, busy, error }: { job: Job; entry: Entry; jobKey: string; busy: boolean; error?: string }) {
+  const t = useT();
   const [draft, setDraft] = useState("");
   const [url, setUrl] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -372,7 +402,7 @@ function Result({ job, entry, jobKey, busy, error }: { job: Job; entry: Entry; j
   const download = async () => {
     const u = await fresh();
     if (!u) return;
-    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(await (await fetch(u)).blob()), download: `Resume - ${job.company}.pdf` });
+    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(await (await fetch(u)).blob()), download: t.resumeFile(job.company) });
     a.click();
     URL.revokeObjectURL(a.href);
   };
@@ -380,24 +410,24 @@ function Result({ job, entry, jobKey, busy, error }: { job: Job; entry: Entry; j
   return (
     <div className="flex h-[452px] flex-col">
       <div className="flex shrink-0 gap-4">
-        <button type="button" onClick={preview} aria-label="Open the resume in a new tab" className={`${sheet} group relative h-[150px] w-[116px] shrink-0 cursor-zoom-in`}>
+        <button type="button" onClick={preview} aria-label={t.openPdf} className={`${sheet} group relative h-[150px] w-[116px] shrink-0 cursor-zoom-in`}>
           <Thumb url={url} busy={busy} />
           <span className="absolute inset-x-2 bottom-2 rounded-full bg-ink/80 py-1 text-xs font-medium text-on-ink opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100">
-            Preview
+            {t.preview}
           </span>
         </button>
         <div className="flex min-w-0 flex-1 flex-col py-1">
           <JobRow job={job} />
           <div className="mt-auto flex gap-2">
             <button type="button" onClick={download} disabled={busy} className={`${primary} flex-1`}>
-              Download PDF
+              {t.download}
             </button>
             <button type="button" onClick={() => tab(`${SITE}/resumes/${entry.resumeId}`)} disabled={busy} className={secondary}>
-              Open in editor
+              {t.openEditor}
             </button>
           </div>
           <button type="button" onClick={() => send({ type: "regenerate", key: jobKey })} disabled={busy} className="mt-2 self-start rounded-full px-1 text-[13px] font-medium text-accent-text hover:underline disabled:opacity-60">
-            Tailor again from my Master Resume
+            {t.tailorAgain}
           </button>
         </div>
       </div>
@@ -414,7 +444,7 @@ function Result({ job, entry, jobKey, busy, error }: { job: Job; entry: Entry; j
           {busy && (
             <p className="flex items-center gap-2 text-sm font-medium">
               <Mark className="h-3.5 w-auto shrink-0 text-accent-deep" />
-              <span className="shimmer text-ink/45">{entry.step ?? "Updating your resume"}</span>
+              <span className="shimmer text-ink/45">{entry.step ?? t.updating}</span>
             </p>
           )}
         </div>
@@ -426,11 +456,11 @@ function Result({ job, entry, jobKey, busy, error }: { job: Job; entry: Entry; j
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           maxLength={500}
-          placeholder="Ask for a change"
-          aria-label="Ask for a change"
+          placeholder={t.ask}
+          aria-label={t.ask}
           className="min-w-0 flex-1 bg-transparent text-[15px] placeholder:text-ink/40 focus:outline-none"
         />
-        <button type="submit" disabled={!draft.trim() || busy} aria-label="Send" className="grid size-9 shrink-0 place-items-center rounded-full bg-accent-deep text-white transition hover:bg-[color-mix(in_oklab,var(--color-accent)_45%,var(--color-accent-deep))] active:scale-[0.94] disabled:bg-ink/15">
+        <button type="submit" disabled={!draft.trim() || busy} aria-label={t.send} className="grid size-9 shrink-0 place-items-center rounded-full bg-accent-deep text-white transition hover:bg-[color-mix(in_oklab,var(--color-accent)_45%,var(--color-accent-deep))] active:scale-[0.94] disabled:bg-ink/15">
           <svg aria-hidden viewBox="0 0 16 16" className="size-4">
             <path d="M8 13V3M3.5 7.5L8 3l4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
@@ -457,6 +487,7 @@ function Bubble({ from, changes, children }: { from: "you" | "rayume"; changes?:
 // What the rewrite changed, like a GitHub diff: per entry, each old bullet in red right before the one that replaced
 // it in green. The − and + (and the screen reader's words) say it too, so colour is never the only cue.
 function Changes({ changes }: { changes: Change[] }) {
+  const t = useT();
   return (
     <div className="mt-2.5 overflow-hidden rounded-xl bg-surface text-[13px] leading-snug ring-1 ring-ink/10">
       {changes.map((c, i) => (
@@ -466,7 +497,7 @@ function Changes({ changes }: { changes: Change[] }) {
             {c.lines.map((l, j) => (
               <li key={j} className={`flex gap-2 px-3 py-1.5 ${l.kind === "removed" ? "bg-error/8 text-error-text" : "bg-success/8 text-success-text"}`}>
                 <span aria-hidden className="w-2 shrink-0 font-medium">{l.kind === "removed" ? "−" : "+"}</span>
-                <span className="sr-only">{l.kind === "removed" ? "Removed:" : "Added:"}</span>
+                <span className="sr-only">{l.kind === "removed" ? t.removed : t.added}</span>
                 <span>{l.text}</span>
               </li>
             ))}

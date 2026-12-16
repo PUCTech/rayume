@@ -14,7 +14,7 @@ from io import BytesIO
 from PIL import Image, ImageOps
 
 from ..dependencies import get_current_user
-from ..models import User, LogLevel, Log, RefreshToken
+from ..models import User, LogLevel, Log, RefreshToken, Template
 from ..schemas import UserOut, UserUpdate, PublicUserOut
 from ..db import get_db
 from ..config import settings
@@ -31,10 +31,15 @@ def get_me(current_user: Annotated[User, Depends(get_current_user)]) -> User:
     """The signed-in account, with its private fields."""
     return current_user
 
-@router.patch("/me", summary="Update me", response_model=UserOut, responses={401: {"description": "invalid_token"}, 409: {"description": "username_taken"}})
+@router.patch("/me", summary="Update me", response_model=UserOut, responses={401: {"description": "invalid_token"}, 404: {"description": "template_not_found"}, 409: {"description": "username_taken"}})
 def update_me(body: UserUpdate, current_user: Annotated[User, Depends(get_current_user)], db: Annotated[Session, Depends(get_db)]) -> User:
     """Partial edit of the signed-in account: send only the fields to change."""
     changes = body.model_dump(exclude_unset=True, mode="json")
+    if body.preferences is not None:
+        picked = body.preferences.model_dump(exclude_unset=True)
+        if "template" in picked and db.scalar(select(Template.id).where(Template.slug == picked["template"])) is None:
+            raise HTTPException(status_code=404, detail="template_not_found")
+        changes["preferences"] = {**(current_user.preferences or {}), **picked}
     # onboarded: true stamps the time once; sending it again keeps the first
     if changes.pop("onboarded", None) and current_user.onboarded_at is None:
         current_user.onboarded_at = datetime.now(timezone.utc)

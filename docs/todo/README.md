@@ -71,7 +71,6 @@ Only when the code might be what's wrong: A) change the doc ... B) change the co
 | [`gap-editor-ai-chat.md`](gap-editor-ai-chat.md) | `gap` | Nothing; the route exists, the editor's chat is still scripted (ResuTex, Rezi, Jobright) |
 | [`gap-cover-letters.md`](gap-cover-letters.md) | `gap` | A scope decision; most competitors write one per job |
 | [`gap-job-stages.md`](gap-job-stages.md) | `gap` | Nothing; needs `job_postings.outcome` (Huntr, Teal, Simplify) |
-| [`gap-extension-job-sites.md`](gap-extension-job-sites.md) | `gap` | Nothing; the extension reads LinkedIn only (Teal, Simplify, Huntr, Jobright) |
 | [`gap-interview-prep.md`](gap-interview-prep.md) | `gap` | A scope decision (Rezi, Kickresume, Enhancv) |
 | [`gap-public-profile-page.md`](gap-public-profile-page.md) | `gap` | Nothing; `GET /users/{username}` has no page (Kickresume) |
 | [`gap-linkedin-import.md`](gap-linkedin-import.md) | `gap` | Nothing (Teal, Rezi, Kickresume, Careerflow, Jobscan) |

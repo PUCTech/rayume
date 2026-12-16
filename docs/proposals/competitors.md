@@ -38,7 +38,7 @@ Honourable mentions in the LaTeX corner, all small: [EasyTeX](https://www.produc
 | Interview practice from the job and resume | | ✓ | ✓ | ✓ | | ~ | | ~ | | | guide only | [`gap-interview-prep`](../todo/gap-interview-prep.md) |
 | Import from LinkedIn | ✓ | ✓ | ✓ | ✓ | | | | | ✓ | | ~ via PDF | [`gap-linkedin-import`](../todo/gap-linkedin-import.md) |
 | LinkedIn profile rewrite | | | | | ✓ | | | | ✓ | | | [`gap-linkedin-import`](../todo/gap-linkedin-import.md) |
-| Extension captures jobs off LinkedIn too | ✓ | | | | ✓ | ✓ | ✓ | ✓ | ✓ | | LinkedIn only | [`gap-extension-job-sites`](../todo/gap-extension-job-sites.md) |
+| Extension captures jobs off LinkedIn too | ✓ | | | | ✓ | ✓ | ✓ | ✓ | ✓ | | ✓ (JSON-LD `JobPosting`) | done |
 | Tracker stages after Applied (interview, offer, rejected) | ✓ | | | | ~ | ✓ | ✓ | ✓ | ✓ | | | [`gap-job-stages`](../todo/gap-job-stages.md) |
 | Follow-up reminders, contacts per job | ~ | | | | | ✓ | ~ | | ~ | | notes only | [`gap-job-stages`](../todo/gap-job-stages.md) |
 | Public resume or personal website | | | ✓ | | | | | | | | API only | [`gap-public-profile-page`](../todo/gap-public-profile-page.md) |
@@ -65,7 +65,7 @@ Honourable mentions in the LaTeX corner, all small: [EasyTeX](https://www.produc
 1. [`gap-editor-ai-chat`](../todo/gap-editor-ai-chat.md): the route exists; only the editor's wiring is missing. Closes the gap with ResuTex on our main screen.
 2. [`missing-endpoint-tailoring-proposals`](../todo/missing-endpoint-tailoring-proposals.md): approve each edit (Careerflow's selling point).
 3. [`gap-cover-letters`](../todo/gap-cover-letters.md): the widest gap (most of the ten have it); it reuses the saved job, the master and the tailoring prompt.
-4. [`gap-job-stages`](../todo/gap-job-stages.md) and [`gap-extension-job-sites`](../todo/gap-extension-job-sites.md): make the notebook and the extension cover the whole search.
+4. [`gap-job-stages`](../todo/gap-job-stages.md): make the notebook cover the whole search (the extension now reads any job page with a JSON-LD `JobPosting`).
 5. The rest when there's time: [`gap-interview-prep`](../todo/gap-interview-prep.md), [`gap-public-profile-page`](../todo/gap-public-profile-page.md), [`gap-linkedin-import`](../todo/gap-linkedin-import.md), [`gap-more-templates`](../todo/gap-more-templates.md), [`gap-docx-export`](../todo/gap-docx-export.md), [`gap-mobile-app`](../todo/gap-mobile-app.md).
 
 ## Sources

@@ -59,6 +59,7 @@ erDiagram
     text picture_url
     text language
     jsonb links
+    jsonb preferences
     timestamptz onboarded_at
     timestamptz email_verified_at
     timestamptz disabled_at
@@ -225,6 +226,7 @@ The Master Resume owner. One row per person.
 - `phone` is **text** (keeps the leading `+` and zeros). `summary` is the "about me" text, not an experience.
 - `language` is the UI preference: `en` | `pt-BR`.
 - `links` is a JSON array: `[{ "label": "GitHub", "url": "https://..." }]`.
+- **`preferences`** (`jsonb`, null): what the user picked in Settings, validated by `Preferences` in `schemas.py`: `template` (a `templates.slug`, default `classic`) and `tailor_action` (`ask` | `tailor` | `save`, default `ask`: the extension's main button). Null or a missing key means the default, so adding a setting needs no migration, only a field in `Preferences`. It lives on the account, not in the browser, so the site and the extension read the same values (migration `25c391557657`).
 - `picture_url` holds whichever picture comes first: the provider's avatar URL from a GitHub or Google sign-up (linking another provider later doesn't replace it), or an upload, which points to object storage and replaces any earlier value. Files never go in the DB. Renders only ever use an upload: the worker has no network, so it never fetches a provider URL.
 - No `age` column, on purpose (risk of age discrimination).
 - **`onboarded_at`** (`timestamptz`, null): when the user finished onboarding, set once by `PATCH /me {"onboarded": true}` and never cleared; the API returns it as the bool `onboarded`. A timestamp rather than a bool, like `disabled_at`, so we know when. Accounts from before the column were filled from their first resume (migration `d869d0c55d44`); closing onboarding early leaves it null, so `/onboarding` stays open to them.
