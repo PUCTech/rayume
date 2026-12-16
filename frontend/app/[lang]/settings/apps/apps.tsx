@@ -129,8 +129,15 @@ export const logoFor = (name: string) => {
 function Logo({ src, size = "size-10" }: { src?: string; size?: string }) {
   return (
     <span aria-hidden className={`grid shrink-0 place-items-center rounded-xl bg-surface ring-1 ring-ink/10 ${size}`}>
-      {/* eslint-disable-next-line @next/next/no-img-element -- tiny static SVGs, nothing for next/image to optimise */}
-      {src ? <img src={src} alt="" className="size-1/2" /> : <Plugs className="size-1/2 text-ink/60" />}
+      {!src ? (
+        <Plugs className="size-1/2 text-ink/60" />
+      ) : src.includes("claude") ? (
+        // eslint-disable-next-line @next/next/no-img-element -- tiny static SVGs, nothing for next/image to optimise
+        <img src={src} alt="" className="size-1/2" />
+      ) : (
+        // the one-colour marks take the ink as a mask, so they turn white in dark mode
+        <span className="size-1/2 bg-ink" style={{ mask: `url(${src}) center / contain no-repeat` }} />
+      )}
     </span>
   );
 }
