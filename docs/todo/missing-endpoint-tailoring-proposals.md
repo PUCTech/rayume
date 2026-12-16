@@ -14,7 +14,7 @@ From the competitor analysis ([`../proposals/competitors.md`](../proposals/compe
 | **Teal** | Suggests bullets per job; the user picks which go in |
 | **Jobright, Huntr, Kickresume** | Rewrite the whole resume in one go, like ours |
 
-Reviews of the one-shot tools often complain about invented or overdone content; approving each edit answers that. It's the second item in the analysis's suggested order, after [`gap-editor-ai-chat.md`](gap-editor-ai-chat.md).
+Reviews of the one-shot tools often complain about invented or overdone content; approving each edit answers that. It's the second item in the analysis's suggested order, after the editor's AI chat (done: `POST /resumes/{id}/changes` from the editor).
 
 ## What the code does
 

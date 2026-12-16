@@ -11,23 +11,20 @@ import { Mark } from "../logo";
 import { logoSrc } from "./company";
 import { Viewer } from "../templates/viewer";
 import type { Page } from "../templates/pdf";
-import { Chat, type Mode } from "../app/chat";
-import { answer } from "../app/workspace";
+import { Chat } from "../app/chat";
 import type { Quote } from "../app/resume";
 import type { ResumeContent } from "@/lib/api";
 import { ApiError, livePdf, say } from "@/lib/api";
 import { master as masterCard, type Saved } from "./data";
-import { chatLog, renameResume, useJobs, useResumes, type ChatLog } from "./store";
+import { renameResume, useJobs, useResumes, type ChatLog } from "./store";
 import { buildBody, entriesOf as entriesIn, fold as foldDoc, startDoc, type Folded } from "./model";
 import { Overlay, type Target } from "./overlay";
-import { plain } from "./regions";
 import { Content } from "./content";
 import { copy } from "@/lib/i18n";
 import { useLang } from "../lang";
 import { blank, fonts, inline, margins, projectBullets, sizes, strip, settle, styled, symbols, tidy, withBullet, withDoc, type Doc, type Setup } from "./tex";
 
 const serif = GeistSerifRegular.className;
-const only: Mode[] = ["refine", "add"];
 
 const text = copy({
   en: {
@@ -81,8 +78,10 @@ const text = copy({
     openSettings: "Open in settings",
     cantTypeset: "Your master resume's PDF can't be typeset right now. Change it in the content panel: every new resume starts from it.",
     typesetting: "Typesetting your resume…",
-    addedMaster: "your master resume, under Projects",
-    addedResume: "this resume, under Projects",
+    tooLong: "That's more than 500 characters. Ask for one change at a time.",
+    unchanged: "Nothing on your resume changed.",
+    about: (lines: string[]) => `About ${lines.length === 1 ? "this line" : "these lines"}: ${lines.map((l) => `"${l}"`).join(" ")}`,
+    improve: "Rewrite it around its impact.",
     sendChat: "Send to chat",
   },
   "pt-BR": {
@@ -136,8 +135,10 @@ const text = copy({
     openSettings: "Abrir nas configurações",
     cantTypeset: "O PDF do seu currículo mestre não pode ser diagramado agora. Mude pelo painel de conteúdo: todo currículo novo começa dele.",
     typesetting: "Diagramando seu currículo…",
-    addedMaster: "seu currículo mestre, na seção Projects",
-    addedResume: "este currículo, na seção Projects",
+    tooLong: "Isso passa de 500 caracteres. Peça uma mudança de cada vez.",
+    unchanged: "Nada mudou no seu currículo.",
+    about: (lines: string[]) => `Sobre ${lines.length === 1 ? "esta linha" : "estas linhas"}: ${lines.map((l) => `"${l}"`).join(" ")}`,
+    improve: "Reescreva destacando o impacto.",
     sendChat: "Mandar para o chat",
   },
 });
@@ -239,8 +240,10 @@ const key = (t: Target | null) => (!t ? "" : t.kind === "run" ? `run:${t.key}` :
 // so nothing typed is lost to the pause before a save. In a bullet on the page ⌥↑ ⌥↓ move it, as in the form.
 // Text selected in the PDF or the code gets a "Send to chat" button, which quotes it in the composer (opening
 // the chat if it's folded); Ask Rayume (⌘J) does the same with the bullet the caret is in, no selecting
-// needed. Rayume's suggestions go into the document like your own edits.
-// shortcut: the chat is scripted (app/workspace.tsx's answer) until the API has a chat route; edits made in Code
+// needed. What's sent to Rayume is a change asked for in words (POST /resumes/{id}/changes): typing not saved yet
+// is saved first, so the AI edits what's on screen, and the page then opens on the version it wrote (ask). The
+// Master Resume has no chat: it's facts, changed by hand.
+// shortcut: edits made in Code
 // and rendered there aren't part of the document, so the next edit on the page typesets over them; the
 // document's font, size and margins aren't saved (todo/missing-schema-resume-setup.md).
 // On the Master Resume (everything you've done) changes are what every new resume starts from; on any other
@@ -254,6 +257,9 @@ export function Editor({
   save: persistTo,
   pdf,
   regenerate,
+  ask,
+  log,
+  chatOpen,
 }: {
   r: Saved;
   // the content the page opened with: every edit is laid over it, and every save folds them out of it
@@ -265,6 +271,12 @@ export function Editor({
   pdf?: (version?: number) => Promise<string>;
   // rewrites the resume from the master with the AI; the page then opens on the new version
   regenerate?: () => Promise<void>;
+  // a change asked for in words, written by the AI as a new version that the page then opens on; unset on the master
+  ask?: (message: string) => Promise<void>;
+  // the resume's chat so far (GET /chat), shown at the top of this one
+  log?: ChatLog;
+  // the chat starts open even on a narrow screen: the page reopened on the version a message asked for
+  chatOpen?: boolean;
 }) {
   const isMaster = r.id === masterCard.id;
   const t = text[useLang()];
@@ -290,7 +302,7 @@ export function Editor({
   const left = usePanelRef();
   const right = usePanelRef();
   const [leftOpen, setLeftOpen] = useState(wide);
-  const [chat, setChat] = useState(wide);
+  const [chat, setChat] = useState(!!ask && (wide || !!chatOpen));
   // a fold from a button slides: the panels' flex-grow eases for its length (a drag follows the pointer instead)
   const [easing, setEasing] = useState(false);
   // On a narrow screen a panel takes the whole width, over the page, one at a time: beside a page it left
@@ -304,7 +316,6 @@ export function Editor({
   };
   // the symbols menu under the toolbar
   const [sym, setSym] = useState(false);
-  const [mode, setMode] = useState<Mode>("refine");
   // set once a render fails: the PDF can't be typeset here, so the page is the API's render of the last save
   const [offline, setOffline] = useState(false);
   // the newest page asked for, so a retry after "busy" never typesets over a newer one
@@ -347,12 +358,6 @@ export function Editor({
   const dragging = useRef(false);
   const timers = useRef<number[]>([]);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
-
-  // the resume's chat so far (the extension's), shown at the top of this one; the master has none
-  const [log, setLog] = useState<ChatLog>();
-  useEffect(() => {
-    if (!isMaster) chatLog(r.id).then(setLog, () => setLog([]));
-  }, [r.id, isMaster]);
 
   // the live text, while it's for the field being edited
   const mine = live && live.key === key(editing) ? live : null;
@@ -415,7 +420,8 @@ export function Editor({
   };
   // Saves one at a time, the newest waiting for the one in flight; each is the whole page (fold) as a new
   // version, so a save that fails is made good by the next. Off the dev server each save fetches its PDF.
-  const saved = useRef<{ doc: Doc; version?: number; busy: boolean; next: Doc | null }>({ doc: start, busy: false, next: null });
+  // error: what the last save that failed said, until one succeeds
+  const saved = useRef<{ doc: Doc; version?: number; busy: boolean; next: Doc | null; error?: string }>({ doc: start, busy: false, next: null });
   const persist = async (d: Doc) => {
     const q = saved.current;
     if (q.busy) return void (q.next = d);
@@ -425,10 +431,12 @@ export function Editor({
       const version = await persistTo(foldDoc(base, body, d));
       q.doc = d;
       q.version = version ?? undefined;
+      q.error = undefined;
       setSaving("");
       if (away.current) typeset(d, q.version);
     } catch (e) {
-      setSaving(say(e));
+      q.error = say(e);
+      setSaving(q.error);
     } finally {
       q.busy = false;
       const next = q.next;
@@ -611,23 +619,21 @@ export function Editor({
       on();
     };
   }, []);
-  // a quote into the chat's composer, in Refine, opening the chat if it's folded
+  // a quote into the chat's composer, opening the chat if it's folded
   const send = (q: Quote) => {
     // the same text twice would be one chip answered twice
     setQuotes((qs) => (qs.some((x) => x.text === q.text) ? qs : [...qs, q]));
-    setMode("refine");
     if (!chat) fold(right);
   };
-  // Ask Rayume: the bullet the caret is in, as it reads now, without selecting it first. Its id goes along only
-  // for one of the resume's own bullets, which refine and answer know; typing not saved yet is saved first,
-  // before the composer takes the focus
-  const ask = () => {
+  // Ask Rayume: the bullet the caret is in, as it reads now, without selecting it first; typing not saved yet
+  // is saved first, before the composer takes the focus
+  const askAbout = () => {
     const t = editing;
-    if (!t || t.kind === "run") return;
+    if (!ask || !t || t.kind === "run") return;
     const text = strip(tidy(mine?.text ?? textIn(doc, t, fresh)));
     if (!text) return;
     flush.current();
-    send(originals.some((b) => b.id === t.id) ? { text, bulletId: t.id } : { text });
+    send({ text });
   };
 
   // ⌘Z / Ctrl+Z undoes a change and ⇧ redoes it, unless a text field has the keys for its own undo; ⌘S saves
@@ -640,7 +646,7 @@ export function Editor({
       }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "j" && rich) {
         e.preventDefault();
-        return ask();
+        return askAbout();
       }
       const field = (e.target as Element).closest("input, textarea, [contenteditable]:not([contenteditable=false])");
       // a field on the page keeps the keys only while it holds typing that isn't saved yet
@@ -701,24 +707,23 @@ export function Editor({
     return true;
   };
 
-  // neither the PDF nor the code knows bullet ids, so a quoted or typed line is matched to its bullet by
-  // its first words; the PDF sets curly quotes where the data has straight ones
-  const refine = (line: string, q: Quote | null) => {
-    if (q?.bulletId) return answer("refine", "", q, entries);
-    const clean = line.replace(/^[•\s]+/, "").replace(/\s+/g, " ");
-    const head = plain(clean).slice(0, 40);
-    const bullet = head.length > 12 ? originals.find((b) => plain(b.text).includes(head)) : undefined;
-    return answer("refine", "", bullet ? { text: clean, bulletId: bullet.id } : q, entries);
+  // What's sent goes to the API as one change in words, the quoted lines leading it; the new version replaces the
+  // page (ask), so a success says nothing here. A failure is Rayume's line, and nothing changed.
+  const reply = async (typed: string, sent: Quote[]) => {
+    const message = [sent.length ? t.about(sent.map((q) => q.text)) : "", typed || (sent.length ? t.improve : "")].filter(Boolean).join("\n");
+    if (message.length > 500) return t.tooLong;
+    flush.current();
+    // the AI edits the current version on the server: wait for the saves in flight to land first
+    while (saved.current.busy || saved.current.next) await new Promise((ok) => setTimeout(ok, 100));
+    // what's on screen isn't on the server, and the new version would drop it
+    if (saved.current.error) return `${saved.current.error} ${t.unchanged}`;
+    try {
+      await ask!(message);
+      return "";
+    } catch (e) {
+      return `${say(e)} ${t.unchanged}`;
+    }
   };
-
-  // Rayume's answer to what was sent: Refine answers each quoted line on its own, Add experience reads them
-  // all as one story
-  const reply = (text: string, sent: Quote[]) =>
-    mode === "refine"
-      ? sent.length
-        ? sent.map((q) => refine(q.text, q))
-        : [refine(text, null)]
-      : [answer(mode, text, sent.length ? { text: sent.map((q) => q.text).join(" ") } : null, entries)];
 
   // the resume's LaTeX with its changes; a job's keyword counts as said when the text has it
   const latex = withDoc(body, doc, originals);
@@ -847,15 +852,17 @@ export function Editor({
           <Download aria-hidden className="size-4 sm:hidden" />
           <span className="max-sm:hidden">{t.download}</span>
         </button>
-        <button
-          type="button"
-          aria-pressed={chat}
-          onClick={() => fold(right)}
-          className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-medium transition ${chat ? "bg-ink text-on-ink" : "text-ink/75 ring-1 ring-ink/10 hover:text-ink hover:ring-ink/25"}`}
-        >
-          <Mark className="h-3.5 w-auto" />
-          Rayume
-        </button>
+        {ask && (
+          <button
+            type="button"
+            aria-pressed={chat}
+            onClick={() => fold(right)}
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-medium transition ${chat ? "bg-ink text-on-ink" : "text-ink/75 ring-1 ring-ink/10 hover:text-ink hover:ring-ink/25"}`}
+          >
+            <Mark className="h-3.5 w-auto" />
+            Rayume
+          </button>
+        )}
       </header>
       <div role="toolbar" aria-label={t.editing} onMouseDown={(e) => e.preventDefault()} className="flex h-10 shrink-0 items-center gap-0.5 border-b border-ink/10 bg-paper px-3 sm:px-4">
         <button type="button" aria-label={t.content} title={leftOpen ? t.hideContent : t.showContent} aria-pressed={leftOpen} onClick={() => fold(left)} className={tool}>
@@ -900,16 +907,18 @@ export function Editor({
             </div>
           )}
         </div>
-        <button
-          type="button"
-          title={rich ? t.askBullet : t.bulletFirst(t.ask)}
-          disabled={!rich}
-          onClick={ask}
-          className="flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[13px] text-ink/75 transition hover:bg-ink/5 hover:text-ink disabled:pointer-events-none disabled:opacity-30 max-sm:w-8 max-sm:justify-center max-sm:px-0 pointer-coarse:h-10 max-sm:pointer-coarse:w-10"
-        >
-          <MessageSquareQuote aria-hidden className="size-4 shrink-0 text-accent-text" />
-          <span className="max-sm:sr-only">{t.ask}</span>
-        </button>
+        {ask && (
+          <button
+            type="button"
+            title={rich ? t.askBullet : t.bulletFirst(t.ask)}
+            disabled={!rich}
+            onClick={askAbout}
+            className="flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[13px] text-ink/75 transition hover:bg-ink/5 hover:text-ink disabled:pointer-events-none disabled:opacity-30 max-sm:w-8 max-sm:justify-center max-sm:px-0 pointer-coarse:h-10 max-sm:pointer-coarse:w-10"
+          >
+            <MessageSquareQuote aria-hidden className="size-4 shrink-0 text-accent-text" />
+            <span className="max-sm:sr-only">{t.ask}</span>
+          </button>
+        )}
       </div>
       {!wired && (
         <div role="status" className="shrink-0 border-b border-ink/10 bg-mist px-4 py-2 text-sm text-ink/75">
@@ -983,8 +992,9 @@ export function Editor({
               )}
             </div>
         </Panel>
-        <Separator className={handle} />
-        <Panel id="chat" panelRef={right} collapsible collapsedSize={0} defaultSize={wide ? 400 : 0} minSize={wide ? 300 : "100"} maxSize={wide ? 560 : "100"} groupResizeBehavior="preserve-pixel-size" onResize={(size) => setChat(size.inPixels > 1)} className="h-full overflow-hidden bg-paper">
+        {ask && <Separator className={handle} />}
+        {ask && (
+        <Panel id="chat" panelRef={right} collapsible collapsedSize={0} defaultSize={wide ? 400 : chatOpen ? "100" : 0} minSize={wide ? 300 : "100"} maxSize={wide ? 560 : "100"} groupResizeBehavior="preserve-pixel-size" onResize={(size) => setChat(size.inPixels > 1)} className="h-full overflow-hidden bg-paper">
             <aside hidden={!chat && !easing} className="flex h-full min-w-[300px] flex-col">
               <div className="min-h-0 flex-1">
                 <Chat
@@ -992,22 +1002,16 @@ export function Editor({
                   key={log ? "log" : "empty"}
                   log={log}
                   reply={reply}
-                  mode={mode}
-                  setMode={setMode}
                   quotes={quotes}
                   takeQuotes={() => setQuotes([])}
-                  apply={(bulletId, text) => change(withBullet(doc, bulletId, text))}
-                  // a drafted experience goes in as a project, at the top of Projects
-                  addEntry={(title, bullets) => change({ ...doc, projects: [{ id: `new-${Date.now()}`, title, bullets }, ...(doc.projects ?? [])] })}
-                  only={only}
                   name={base.profile.name.split(" ")[0]}
-                  addedTo={isMaster ? t.addedMaster : t.addedResume}
                 />
               </div>
             </aside>
         </Panel>
+        )}
       </Group>
-          {pick && (
+          {pick && ask && (
             <button
               type="button"
               // keep the selection alive while the button takes the click

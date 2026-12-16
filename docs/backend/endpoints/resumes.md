@@ -171,7 +171,7 @@ Runs the AI again from the **current** Master Resume and the linked job posting 
 
 ### POST /resumes/{public_id}/changes
 
-A change asked for in words, like "make the summary shorter" or "lead with the Python project": one AI call on the **current** version, saved as a new one. The extension's chat and (later) the editor's use it.
+A change asked for in words, like "make the summary shorter" or "lead with the Python project": one AI call on the **current** version, saved as a new one. The extension's chat and the editor's use it.
 
 | Body field | Type | Rules |
 |------------|------|-------|

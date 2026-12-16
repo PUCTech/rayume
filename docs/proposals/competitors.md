@@ -32,7 +32,7 @@ Honourable mentions in the LaTeX corner, all small: [EasyTeX](https://www.produc
 | Feature | Teal | Rezi | Kick | Enh | Jobscan | Huntr | Simplify | Jobright | Careerflow | ResuTex | **Rayume** | To-do |
 |---------|:----:|:----:|:----:|:---:|:-------:|:-----:|:--------:|:--------:|:----------:|:-------:|:----------:|-------|
 | Tailor a resume to a job with AI | ✓ | ✓ | ~ | ~ | ~ | ~ | ~ | ✓ | ✓ | ✓ | ✓ | |
-| AI chat that edits the resume, in the editor | | ✓ | | | | | | ✓ | | ✓ | ~ extension only | [`gap-editor-ai-chat`](../todo/gap-editor-ai-chat.md) |
+| AI chat that edits the resume, in the editor | | ✓ | | | | | | ✓ | | ✓ | ✓ (editor and extension) | done |
 | Approve or skip each AI edit | | ~ | | | | | | | ✓ | | | [`missing-endpoint-tailoring-proposals`](../todo/missing-endpoint-tailoring-proposals.md) |
 | Cover letter writer | ✓ | ✓ | ✓ | ✓ | ✓ | ~ | ~ | ✓ | ✓ | | | [`gap-cover-letters`](../todo/gap-cover-letters.md) |
 | Interview practice from the job and resume | | ✓ | ✓ | ✓ | | ~ | | ~ | | | guide only | [`gap-interview-prep`](../todo/gap-interview-prep.md) |
@@ -62,7 +62,7 @@ Honourable mentions in the LaTeX corner, all small: [EasyTeX](https://www.produc
 
 ## Suggested order
 
-1. [`gap-editor-ai-chat`](../todo/gap-editor-ai-chat.md): the route exists; only the editor's wiring is missing. Closes the gap with ResuTex on our main screen.
+1. ~~`gap-editor-ai-chat`~~: done; the editor's chat asks `POST /resumes/{id}/changes`. Closes the gap with ResuTex on our main screen.
 2. [`missing-endpoint-tailoring-proposals`](../todo/missing-endpoint-tailoring-proposals.md): approve each edit (Careerflow's selling point).
 3. [`gap-cover-letters`](../todo/gap-cover-letters.md): the widest gap (most of the ten have it); it reuses the saved job, the master and the tailoring prompt.
 4. [`gap-job-stages`](../todo/gap-job-stages.md) and [`gap-extension-job-sites`](../todo/gap-extension-job-sites.md): make the notebook and the extension cover the whole search.

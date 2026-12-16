@@ -170,22 +170,6 @@ export const skillGroups: [string, string][] = [
   ["Data & Cloud", "PostgreSQL, Redis, Prisma, Docker, AWS (ECS, S3, RDS), Vercel"],
 ];
 
-// What the Refine mode answers for a quoted bullet: the same facts, led by the result.
-// shortcut: canned until POST /experiences/{id}/refine exists; the API's structured output replaces this.
-export const refined: Record<string, string> = {
-  "lumen-1": "Delivered features end to end, from PostgreSQL migrations to React screens, for a scheduling platform 1,200 clinics run their day on.",
-  "lumen-2": "Made the main dashboard 3.5x faster (3.8 s to 1.1 s median) with cursor pagination, Redis caching and lazy-loaded charts.",
-  "lumen-3": "Process R$ 2M+ a month through the Stripe billing I built (subscriptions, webhooks, idempotent retries) with zero double charges.",
-  "lumen-4": "Raised backend test coverage from 41% to 78% while mentoring two interns on testing and reviewing their pull requests.",
-  "trilha-1": "Serve 30,000 students through the course progress API I built in TypeScript and NestJS, with role-based access for teachers and admins.",
-  "trilha-2": "Cut teacher-reported content errors by 35% by rebuilding the quiz editor in React with drag-and-drop and autosave.",
-  "trilha-3": "Gave every pull request linting, tests and a preview deployment by setting up the team's GitHub Actions pipelines.",
-  "quintal-1": "Track 400 deliveries a day live on the map I built with Next.js and WebSockets.",
-  "quintal-2": "Shipped 40+ accessible React components, built from Figma, that three internal apps now share.",
-  "bandejao-1": "Reach about 2,000 students a month with a PWA that publishes the PUC-SP cafeteria menu and live queue estimates.",
-  "rota-1": "Led a team of four to 2nd place at HackPUC with a mobile app, built in 36 hours, that routes students along well-lit streets.",
-};
-
 // Job postings, shaped like the API's JobPosting (docs/backend/endpoints/job-postings.md); logo is a demo asset
 // in public/logos/, not part of the schema. saved is created_at. applied (a day, YYYY-MM-DD) and sent (the id
 // of the resume that went with it) are the user's own record of applying: the API's applied_on and
