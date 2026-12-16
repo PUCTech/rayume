@@ -269,6 +269,30 @@ body {
 @custom-variant data-open (&:where([data-state="open"], [data-open]:not([data-open="false"])));
 
 @custom-variant data-closed (&:where([data-state="closed"], [data-closed]:not([data-closed="false"])));
+
+/* Reduce motion (Settings → Appearance → Accessibility): the root layout's script sets <html data-motion> from the
+   choice, else from the device, and these follow it. Without the attribute (the script is behind the dark mode
+   flag) they're Tailwind's own media queries. */
+@custom-variant motion-reduce {
+  &:where([data-motion="reduce"], [data-motion="reduce"] *) {
+    @slot;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &:where(:root:not([data-motion]) *) {
+      @slot;
+    }
+  }
+}
+@custom-variant motion-safe {
+  &:where([data-motion="full"], [data-motion="full"] *) {
+    @slot;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    &:where(:root:not([data-motion]) *) {
+      @slot;
+    }
+  }
+}
 /* Long documents (the legal pages): Tailwind Typography's `prose`, coloured from the tokens, so it follows dark
    mode with them and needs no `prose-invert`. */
 @utility prose-rayume {
@@ -319,6 +343,32 @@ body {
   --color-surface: #1c1c1c;
 }
 
+/* Color-blind friendly colors (Settings → Appearance → Accessibility; data-colors="colorblind", off until turned
+   on). The usual statuses collapse for red-green colour blindness (error and warning text are the same colour to a
+   deuteranope), so these move them onto the blue-yellow axis and apart in lightness: a dark rust error, amber
+   warning, teal-blue success. Picked by simulating protanopia and deuteranopia (Machado 2009) against each other,
+   the accent and the ink, in both themes and with Increase contrast, keeping the same AA rules as the defaults.
+   Tritanopia (rare) still sees success near the accent; the words and icons beside every status cover it. Also
+   under a part that pins its own theme (the resume sheet), which redefines the defaults. */
+[data-colors="colorblind"],
+[data-colors="colorblind"] [data-theme="light"] {
+  --color-error: #763518;
+  --color-error-text: #702e16;
+  --color-warning: #9a6e19;
+  --color-warning-text: #8f5d02;
+  --color-success: #1c7ca0;
+  --color-success-text: #00698f;
+}
+[data-colors="colorblind"][data-theme="dark"],
+[data-colors="colorblind"] [data-theme="dark"] {
+  --color-error: #974f3e;
+  --color-error-text: #ea988d;
+  --color-warning: #a16a05;
+  --color-warning-text: #feae2e;
+  --color-success: #317ca8;
+  --color-success-text: #7ed8fc;
+}
+
 /* Increase contrast (Settings → Appearance; the root layout's script sets data-contrast="more" from the choice, else
    from prefers-contrast). Muted ink is opacities baked into classes, so the ones in use are raised here: text to
    90%, faint icons to 65%, hairlines and rings to 40%. :where() keeps each rule at a utility's own weight, after
@@ -358,4 +408,23 @@ body {
     text-decoration-line: underline;
     text-underline-offset: 0.2em;
   }
+}
+
+/* Reduce motion also stills the plain CSS animations (letter.css, covers.css, motion.css, onboarding.css and any
+   animate-* without a motion- variant): each jumps to its end, so the page lands in its final, readable state and
+   animationend/transitionend still fire. shortcut: with the setting off on a reduced-motion device, those files'
+   own @media queries still hold them still; move them to motion-safe/[data-motion] if that matters. */
+[data-motion="reduce"],
+[data-motion="reduce"] *,
+[data-motion="reduce"] *::before,
+[data-motion="reduce"] *::after,
+[data-motion="reduce"]::view-transition-group(*),
+[data-motion="reduce"]::view-transition-old(*),
+[data-motion="reduce"]::view-transition-new(*) {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  transition-delay: 0s !important;
+  scroll-behavior: auto !important;
 }

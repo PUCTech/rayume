@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, type ReactNode } from "react";
+import { reducedMotion } from "@/lib/motion";
 
 // The pile answers a fine pointer: the letter's shadow swings away from it and the sheets underneath drift, so the
 // stack reads as layers.
@@ -23,7 +24,7 @@ export function Tilt({ className = "", children }: { className?: string; childre
       ref={ref}
       className={`letter-tilt ${className}`}
       onPointerMove={(e) => {
-        if (e.pointerType !== "mouse" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        if (e.pointerType !== "mouse" || reducedMotion()) return;
         const r = e.currentTarget.getBoundingClientRect();
         // -1 to 1 from the sheet's centre; the height is long, so only the visible part of it counts
         const top = Math.max(r.top, 0);

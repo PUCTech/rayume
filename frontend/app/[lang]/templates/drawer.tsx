@@ -3,6 +3,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useLang } from "../lang";
+import { reducedMotion } from "@/lib/motion";
 
 // The template opened from the grid: a panel on the right, leaving a strip of the grid to click off.
 // Closing goes back in history, so the URL returns to /templates with the grid as it was; a drawer that
@@ -16,7 +17,7 @@ export function Drawer({ children, onClose }: { children: ReactNode; onClose?: (
   // fade out first, then go back in history, which unmounts the drawer
   const close = () => {
     const done = onClose ?? router.back;
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return done();
+    if (reducedMotion()) return done();
     root.current?.setAttribute("data-closing", "");
     setTimeout(done, 200);
   };

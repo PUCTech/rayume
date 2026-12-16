@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { reducedMotion } from "@/lib/motion";
 
 // The checklist's one-time "all done": a soft burst of accent and success sparks from the status line, about
 // 0.8 s, then gone. Web Animations, so nothing loops and nothing stays; reduced motion gets the words alone.
@@ -10,7 +11,7 @@ export function Sparks() {
   const ref = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (reducedMotion()) return;
     const dots = [...ref.current!.children] as HTMLElement[];
     const runs = dots.map((d, i) => {
       const a = (i / N) * Math.PI * 2 + 0.3;

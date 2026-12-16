@@ -16,6 +16,8 @@ import { explain, heading, lede, next as button, useSlow } from "../shell";
 import { clearOnboarding, markOnboarded, readOnboarding, saveOnboarding } from "../store";
 import { copy } from "@/lib/i18n";
 import { useLang } from "../../lang";
+import { reducedMotion } from "@/lib/motion";
+import { X } from "@/components/icons";
 
 const text = copy({
   en: {
@@ -133,7 +135,7 @@ export function Write() {
   useEffect(() => {
     if (!done) return;
     const url = `/resumes?${new URLSearchParams({ new: id })}`;
-    const quick = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const quick = reducedMotion();
     const morph = !quick && !!document.startViewTransition;
     const timers: ReturnType<typeof setTimeout>[] = [];
     const go = () => {
@@ -184,7 +186,10 @@ export function Write() {
           {steps.map((s, i) => (
             <li key={s} className={`flex items-center gap-3 text-[15px] transition-colors duration-300 motion-reduce:transition-none ${i <= step ? "text-ink" : "text-ink/65"}`}>
               {error && i === step ? (
-                <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full ring-2 ring-error ring-inset" />
+                <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full ring-2 ring-error ring-inset">
+                  {/* a cross, not only the red: the failed step reads without colour */}
+                  <X weight="bold" className="size-3 text-error" />
+                </span>
               ) : (
                 <Tick state={i < step ? "done" : i === step ? "now" : "todo"} />
               )}

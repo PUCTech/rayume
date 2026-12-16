@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { Lang } from "@/lib/i18n";
 import { useLang } from "../lang";
+import { reducedMotion } from "@/lib/motion";
 
 // three words each and short enough to stay on one line at 320 px, so every version breaks the same way
 const slogans: Record<Lang, { prefix: string; endings: string[] }> = {
@@ -60,7 +61,7 @@ export function Slogan({ className }: { className: string }) {
   const done = step === frames.length - 1;
 
   useEffect(() => {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches || done) return;
+    if (reducedMotion() || done) return;
     const t = setTimeout(() => setStep((s) => s + 1), frames[step + 1][0]);
     return () => clearTimeout(t);
   }, [step, done, frames]);

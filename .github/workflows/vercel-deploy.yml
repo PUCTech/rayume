@@ -1,0 +1,49 @@
+name: Deploy to Vercel
+
+# A production deploy of main by hand, built here with the Vercel CLI. Git deploys skip a build when no code changed
+# (frontend/vercel.json's ignoreCommand), so a new NEXT_PUBLIC_ value, which only lands at build time, never ships
+# on its own; this one always builds. Needs the VERCEL_TOKEN secret (Vercel → Account settings → Tokens).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vercel-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to Vercel
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      VERCEL_ORG_ID: team_u3dtjUGr23A0KHrybNr2eCNT
+      VERCEL_PROJECT_ID: prj_o6MGuwBJyYAbKV05y6lGjpd2BwUl
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      NEXT_TELEMETRY_DISABLED: 1
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Install the Vercel CLI
+        run: npm install --global vercel@69.2.0
+
+      # the project's settings and its production env vars (the flags among them), then a build with them
+      - name: Pull the production settings
+        run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+
+      - name: Build
+        run: vercel build --prod --token="$VERCEL_TOKEN"
+
+      - name: Deploy
+        run: vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN" | tee -a "$GITHUB_STEP_SUMMARY"
