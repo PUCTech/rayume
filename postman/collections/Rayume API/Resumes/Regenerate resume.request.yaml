@@ -2,7 +2,7 @@ $kind: http-request
 description: |-
   A new AI version from the current Master Resume and the linked job posting (if it still exists), with the current template. The body is optional: `{"experience_ids": [...]}` works as on Create.
 
-  400 `no_experiences`. 404 `resume_not_found` or `experience_not_found`. 429 `rate_limited`. 502 `tailor_failed`: nothing is saved.
+  400 `no_experiences`. 404 `resume_not_found` or `experience_not_found`. 429 `rate_limited` (quota, or another AI call of the same user in flight). 502 `tailor_failed`: nothing is saved.
 url: "{{baseUrl}}/resumes/{{newResumePublicId}}/regenerate"
 method: POST
 scripts:

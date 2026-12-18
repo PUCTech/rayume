@@ -29,6 +29,6 @@ Table: `chat_messages`. Every chat in the app, one row per message: a resume's c
 ### Who writes it
 
 - [`POST /resumes/{id}/changes`](resumes.md#post-resumespublic_idchanges): the user's message and the model's reply, on the version the change made, in the same commit. A failed AI call (`429`, `502`) saves nothing, chat included.
-- Nothing writes the general chat yet: the site's editor still answers what's typed there with a script.
+- Nothing writes the general chat yet: the site's editor sends what's typed in a resume's chat to `/changes`, and the Master Resume has no chat.
 
 Deleting a resume deletes its chat (`on delete cascade`); deleting the user deletes all of theirs. Message text is resume content, so it's never logged.

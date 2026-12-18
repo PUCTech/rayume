@@ -1,0 +1,29 @@
+$kind: http-request
+description: The consent page's Allow. Makes a PKCE verifier first, so Swap code for token can finish the flow.
+url: "{{baseUrl}}/oauth/approve"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "client_id": "{{oauthClientId}}",
+      "redirect_uri": "https://oauth.pstmn.io/v1/callback",
+      "code_challenge": "{{oauthChallenge}}",
+      "state": "postman"
+    }
+scripts:
+  - type: beforeRequest
+    code: |-
+      const verifier = CryptoJS.lib.WordArray.random(48).toString(CryptoJS.enc.Hex);
+      const challenge = CryptoJS.SHA256(verifier).toString(CryptoJS.enc.Base64).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      pm.environment.set('oauthVerifier', verifier);
+      pm.environment.set('oauthChallenge', challenge);
+  - type: afterResponse
+    code: |-
+      pm.test('status 200', () => pm.response.to.have.status(200));
+      const to = new URL(pm.response.json().redirect_to);
+      pm.test('carries a code and the state', () => pm.expect(to.searchParams.get('state')).to.eql('postman'));
+      pm.environment.set('oauthCode', to.searchParams.get('code'));
+order: 2700

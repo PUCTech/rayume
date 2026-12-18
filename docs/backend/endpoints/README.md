@@ -15,10 +15,11 @@ One file per resource:
 | [`renders.md`](renders.md) | PDF export and previews (async LaTeX), and the editor's live preview |
 | [`templates.md`](templates.md) | Template gallery |
 | [`chat.md`](chat.md) | Every chat's messages (`GET /chat`), written by the routes that answer in words |
+| [`mcp.md`](mcp.md) | API tokens (`/me/tokens`), Connect Rayume (OAuth) and the MCP server for AI apps (`/mcp`) |
 
 `GET /health` (already built) returns `200 {"ok": true}` and needs no auth. `GET /` redirects (`307`) to the Swagger docs at `/docs`, so `https://api.rayume.com` opens them; it's left out of the OpenAPI spec.
 
-Built so far: `GET /health`, `GET /templates`, `GET /templates/{slug}`, `GET /templates/{slug}/pdf`, the bearer check, every route in [`auth.md`](auth.md) (email, GitHub and Google, account linking), `GET/PATCH/DELETE /me`, `GET /users/{username}`, every route in [`experiences.md`](experiences.md), [`job-postings.md`](job-postings.md), [`resumes.md`](resumes.md) and [`chat.md`](chat.md), `PUT /me/picture` (validation only, `501` until storage), `POST` and `GET /resumes/{public_id}/renders/{kind}`, `POST /renders/live`, `GET /files/{token}`, and the render dispatcher (its own process; see [`renders.md`](renders.md)). `python -m backend.seed` gives the demo user an experience, a resume and three jobs for Postman.
+Built so far: `GET /health`, `GET /templates`, `GET /templates/{slug}`, `GET /templates/{slug}/pdf`, the bearer check, every route in [`auth.md`](auth.md) (email, GitHub and Google, account linking), `GET/PATCH/DELETE /me`, `GET /users/{username}`, every route in [`experiences.md`](experiences.md), [`job-postings.md`](job-postings.md), [`resumes.md`](resumes.md) and [`chat.md`](chat.md), `PUT` and `DELETE /me/picture` with `GET /pictures/{name}`, `GET /logos/{name}`, `POST` and `GET /resumes/{public_id}/renders/{kind}`, `POST /renders/live`, `GET /files/{token}`, and the render dispatcher (its own process; see [`renders.md`](renders.md)). `python -m backend.seed` gives the demo user an experience, a resume and three jobs for Postman.
 
 ## Route map
 
@@ -66,16 +67,32 @@ flowchart LR
 | ✅ | POST | `/auth/login` | - | Email login |
 | ✅ | POST | `/auth/refresh` | cookie | Rotate refresh token, new access token |
 | ✅ | POST | `/auth/logout` | cookie | Revoke the session's token family |
-| ✅ | POST | `/auth/password/forgot` | - | Email a reset link (202 either way) |
-| ✅ | POST | `/auth/password/reset` | - | New password from the link; signs out everywhere, signs in |
+| ✅ | POST | `/auth/password/forgot` | - | Email a 6-digit reset code (404 `no_account` when there's no account) |
+| ✅ | POST | `/auth/password/verify` | - | Trade the code for a one-time reset token |
+| ✅ | POST | `/auth/password/reset` | - | New password with that token (forgot and set end here, 3 a day with changes); signs out everywhere, signs in |
+| ✅ | POST | `/auth/password/change` | Bearer | New password with the current one (Settings); signs out everywhere else, 3 a day with resets |
+| ✅ | GET | `/auth/sessions` | bearer + cookie | How many other devices are signed in |
+| ✅ | DELETE | `/auth/sessions/others` | bearer + cookie | Sign out every other device |
 | ✅ | GET | `/auth/{provider}` | - | Start GitHub/Google OAuth |
 | ✅ | POST | `/auth/{provider}/link` | bearer | Connect GitHub/Google to the signed-in account |
 | ✅ | GET | `/auth/{provider}/callback` | - | Finish OAuth |
 | ✅ | GET | `/me` | bearer | Own profile |
 | ✅ | PATCH | `/me` | bearer | Edit own profile |
-| 🟡 | PUT | `/me/picture` | bearer | Upload profile picture |
+| ✅ | PUT | `/me/picture` | bearer | Upload profile picture (stored as a clean 512 px WebP) |
+| ✅ | DELETE | `/me/picture` | bearer | Remove the profile picture |
+| ✅ | GET | `/pictures/{name}` | - | A stored profile picture |
+| ✅ | GET | `/logos/{name}` | - | A stored company logo ([job-postings](job-postings.md#get-logosname)) |
 | ✅ | DELETE | `/me` | bearer | Disable own account |
 | ✅ | GET | `/users/{username}` | - | Public profile |
+| ✅ | GET | `/me/tokens` | bearer | List API tokens |
+| ✅ | POST | `/me/tokens` | bearer | Create an API token (shown once) |
+| ✅ | DELETE | `/me/tokens/{public_id}` | bearer | Revoke an API token |
+| ✅ | POST | `/mcp` | API token | The MCP server (streamable HTTP, JSON-RPC): tools over the routes below |
+| ✅ | POST | `/oauth/register` | - | An AI app registers for Connect Rayume |
+| ✅ | GET | `/oauth/authorize` | - | Start Connect Rayume (to the consent page) |
+| ✅ | GET | `/oauth/clients/{client_id}` | bearer | The app the consent page names |
+| ✅ | POST | `/oauth/approve` | bearer | Allow an app: a one-time code |
+| ✅ | POST | `/oauth/token` | - | Swap the code (PKCE) for an API token |
 | ✅ | GET | `/experiences` | bearer | List Master Resume entries |
 | ✅ | POST | `/experiences` | bearer | Create entry (from fields, or AI structures `raw_text`) |
 | ✅ | POST | `/experiences/import` | bearer | AI turns a whole CV's text into entries and fills the empty profile |
@@ -94,6 +111,7 @@ flowchart LR
 | ✅ | GET | `/resumes/{public_id}` | bearer | Current version |
 | ✅ | PATCH | `/resumes/{public_id}` | bearer | Rename |
 | ✅ | DELETE | `/resumes/{public_id}` | bearer | Delete resume and all versions |
+| ✅ | POST | `/resumes/{public_id}/duplicate` | bearer | Copy the current version as a new resume (no AI) |
 | ✅ | GET | `/resumes/{public_id}/versions` | bearer | Version history |
 | ✅ | POST | `/resumes/{public_id}/versions` | bearer | Save an edit or template switch |
 | ✅ | GET | `/resumes/{public_id}/versions/{n}` | bearer | One old version |
@@ -108,7 +126,7 @@ flowchart LR
 | ✅ | GET | `/templates/{slug}` | - | One template |
 | ✅ | GET | `/templates/{slug}/pdf` | - | An imported template's sample PDF |
 
-✅ built, 🟡 built but incomplete (`PUT /me/picture` validates, then answers `501` until picture storage exists), blank not built yet.
+✅ built, blank not built yet.
 
 Not exposed: `logs`, `refresh_tokens` and `resume_renders` rows are never addressed by id (see the schema's "Public IDs").
 
@@ -136,6 +154,5 @@ FastAPI's default shape: `{"detail": "<message>"}`, or a list of field errors fo
 | 413 | Upload too large, or a live preview the compile sandbox calls too large |
 | 422 | Body or query fails validation; a live preview that doesn't compile (`latex_error`, with the compiler's lines) |
 | 429 | Rate limit hit (auth, AI and live preview routes), too many queued renders (`render_queue_full`), or the compile sandbox's slots full (`preview_busy`) |
-| 501 | Valid profile-picture upload while picture storage is pending |
 | 502 | The LLM provider failed or returned output that doesn't fit the schema (past a length cap is cut, not refused: `ai.fit`), or the compile sandbox didn't answer a live preview (`preview_failed`) |
 | 503 | OAuth sign-in or account linking is missing the selected provider’s client ID or secret, or the live preview has no compile sandbox configured (`preview_unavailable`) |

@@ -1,3 +1,4 @@
+import hmac
 import secrets
 
 import re
@@ -8,7 +9,7 @@ from hashlib import sha256
 
 from datetime import datetime, timedelta, timezone
 
-from typing import Annotated, NamedTuple
+from typing import Annotated, Literal, NamedTuple
 
 from base64 import urlsafe_b64encode
 
@@ -29,18 +30,24 @@ from pydantic import BaseModel, EmailStr, HttpUrl
 from ..config import settings
 from ..dependencies import client_ip, get_current_user
 from ..db import get_db
-from ..mail import send_password_reset
+from ..mail import frontend_page, send_email_verification, send_password_reset
 from ..models import User, RefreshToken, PasswordResetToken, Log, LogLevel
-from ..schemas import ForgotPasswordRequest, ResetPasswordRequest, LoginRequest, TokenResponse, UserOut, RegisterRequest, RESERVED_USERNAMES
+from ..schemas import ChangePasswordRequest, ForgotPasswordRequest, ResetCodeOut, VerifyResetCodeRequest, ResetPasswordRequest, VerifyEmailRequest, LoginRequest, SessionOut, SessionsOut, TokenResponse, UserOut, RegisterRequest, RESERVED_USERNAMES
 from ..security import create_access_token, hash_password, verify_password
-from ..auth_session import start_session, revoke_token_family, find_and_lock_refresh_token, set_refresh_cookie
+from ..auth_session import device, describe_device, start_session, revoke_token_family, find_and_lock_refresh_token, set_refresh_cookie
 
 ProviderParam = Annotated[str, Path(description="`github` or `google`.")]
 RedirectParam = Annotated[str, Query(description="Frontend path to land on after sign-in, e.g. `/resumes`.")]
+LanguageParam = Annotated[
+    Literal["en", "pt-BR"] | None,
+    Query(description="The language of the page the sign-in started on. Stored on an account this sign-in creates, never on an existing one."),
+]
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
 OAUTH_STATE_TTL_SECONDS = 600
 OAUTH_STATE_AUDIENCE = "rayume-oauth-state"
+EMAIL_VERIFY_AUDIENCE = "rayume-email-verify"
+EMAIL_VERIFY_TTL = timedelta(hours=24)
 
 # Reduces timing differences that could reveal whether an email is registered
 DUMMY_PASSWORD_HASH = hash_password(secrets.token_urlsafe(32))
@@ -55,6 +62,17 @@ REFRESH_FAILURES_LIMIT = 30, timedelta(minutes=15)
 # reset emails one account gets per hour, whoever asks: keeps a stranger from flooding someone's inbox
 RESET_EMAILS_PER_HOUR = 3
 PASSWORD_RESET_TTL = timedelta(minutes=30)
+# the emailed code: 6 digits, so it lives briefly and few wrong guesses are allowed
+PASSWORD_CODE_TTL = timedelta(minutes=15)
+CODE_FAILURES_PER_ACCOUNT = 5, timedelta(minutes=15)
+CODE_FAILURES_PER_IP = 20, timedelta(hours=1)
+# after the right code, how long the page has to save the new password
+PASSWORD_CODE_VERIFIED_TTL = timedelta(minutes=10)
+# verification emails one account gets per hour, the sign-up's included
+VERIFY_EMAILS_LIMIT = 3, timedelta(hours=1)
+# new passwords one account sets in a day, through the emailed link (the only way to change one)
+PASSWORD_CHANGES_LIMIT = 3, timedelta(days=1)
+PASSWORD_CHANGE_FAILURES_LIMIT = 5, timedelta(minutes=15)  # wrong current passwords, per user
 
 
 def over_limit(db: Session, event: str, ip: str | None, limit: tuple[int, timedelta]) -> bool:
@@ -105,14 +123,15 @@ def login(body: LoginRequest, https_response: Response, request: Request, db: Se
         db.commit()
         raise HTTPException(status_code=401, detail="invalid_credentials")
 
-    tokens_response = start_session(db, user, https_response)
+    tokens_response = start_session(db, user, https_response, request)
     db.add(Log(user_id=user.id, level=LogLevel.info, event="auth.login"))
     db.commit()
     return tokens_response
 
 
 @router.post("/register", summary="Register", status_code=201, response_model=TokenResponse, responses={409: {"description": "email_taken or username_taken"}, 429: {"description": "rate_limited"}})
-def register(body: RegisterRequest, https_response: Response, request: Request, db: Session = Depends(get_db),) -> TokenResponse:
+def register(body: RegisterRequest, https_response: Response, request: Request, background: BackgroundTasks,
+             db: Session = Depends(get_db),) -> TokenResponse:
     """Create an account and log it in. Returns an access token and sets the refresh cookie."""
     ip = client_ip(request)
     # only sign-ups (here and in the OAuth callback) log auth.login with an ip, so this counts accounts, not logins
@@ -132,7 +151,7 @@ def register(body: RegisterRequest, https_response: Response, request: Request, 
 
     user = User(
         name=body.name,
-        email=body.email,
+        email=email,
         username=username,
         language=body.language,
         password_hash=hash_password(body.password),
@@ -142,8 +161,9 @@ def register(body: RegisterRequest, https_response: Response, request: Request, 
         db.add(user)
         db.flush()
 
-        token_response = start_session(db, user, https_response)
+        token_response = start_session(db, user, https_response, request)
         db.add(Log(user_id=user.id, level=LogLevel.info, event="auth.login", ip=ip))
+        queue_verification_email(db, user, background)
         db.commit()
     except IntegrityError as exc:
         db.rollback()
@@ -179,7 +199,7 @@ def refresh(
         check_rate_limit(db, "auth.refresh_failed", ip, REFRESH_FAILURES_LIMIT)
 
         token_response, new_refresh_token, expires_at = rotate_refresh_token(
-            received_token, db
+            received_token, db, request
         )
     except HTTPException as exc:
         if exc.status_code != 401:
@@ -201,7 +221,7 @@ def refresh(
     http_response.headers["Cache-Control"] = "no-store"
     return token_response
 
-def rotate_refresh_token(token: str, db: Session):
+def rotate_refresh_token(token: str, db: Session, request: Request):
     received_hash = sha256(token.encode("utf-8")).hexdigest()
     stored_token = find_and_lock_refresh_token(db, received_hash)
 
@@ -255,12 +275,15 @@ def rotate_refresh_token(token: str, db: Session):
 
     stored_token.revoked_at = now
 
+    caller = device(request)
+    caller["extension"] = caller["extension"] or stored_token.extension  # once the extension has used it, it stays marked
     db.add(
         RefreshToken(
             user_id=stored_token.user_id,
             family_id=stored_token.family_id,
             token_hash=new_token_hash,
             expires_at=stored_token.expires_at,
+            **caller,
         )
     )
 
@@ -268,39 +291,133 @@ def rotate_refresh_token(token: str, db: Session):
     return token_response, new_refresh_token, expires_at
 
 
-@router.post("/password/forgot", summary="Forgot password", status_code=202, response_class=Response, responses={429: {"description": "rate_limited"}})
+def queue_verification_email(db: Session, user: User, background: BackgroundTasks) -> None:
+    """Email a link that proves the user owns `user.email`. Stateless: a JWT naming the user and the email, so
+    it dies when the email changes. Logs auth.email_verification_sent, which the per-account limit counts."""
+    jti = secrets.token_urlsafe(12)
+    token = jwt.encode(
+        {"sub": user.public_id, "email": user.email, "jti": jti, "iss": settings.jwt_issuer,
+         "aud": EMAIL_VERIFY_AUDIENCE, "exp": datetime.now(timezone.utc) + EMAIL_VERIFY_TTL},
+        settings.jwt_secret,
+        algorithm=settings.jwt_algorithm,
+    )
+    db.add(Log(user_id=user.id, level=LogLevel.info, event="auth.email_verification_sent"))
+    # in the fragment, like the reset link: browsers never send it to a server or in a Referer
+    background.add_task(
+        send_email_verification, user.email, frontend_page(f"/verify-email#token={token}", user.language), f"email-verify/{jti}", user.language
+    )
+
+
+@router.post("/email/verify", summary="Verify email", status_code=204, response_class=Response, responses={400: {"description": "invalid_token"}})
+def verify_email(body: VerifyEmailRequest, db: Session = Depends(get_db)) -> Response:
+    """Mark the email as confirmed with the token from a verification email. No bearer: the link may open anywhere."""
+    try:
+        claims = jwt.decode(body.token, settings.jwt_secret, algorithms=[settings.jwt_algorithm], issuer=settings.jwt_issuer,
+                            audience=EMAIL_VERIFY_AUDIENCE, options={"require": ["exp", "iss", "aud", "sub", "email"]})
+    except jwt.InvalidTokenError:
+        raise HTTPException(status_code=400, detail="invalid_token")
+    user = db.scalar(select(User).where(User.public_id == claims["sub"], User.disabled_at.is_(None)).with_for_update())
+    if user is None or user.email != claims["email"]:
+        raise HTTPException(status_code=400, detail="invalid_token")
+    # a second click is fine: the link only ever says "this inbox is theirs"
+    if user.email_verified_at is None:
+        user.email_verified_at = datetime.now(timezone.utc)
+        db.add(Log(user_id=user.id, level=LogLevel.info, event="auth.email_verified"))
+        db.commit()
+    return Response(status_code=204)
+
+
+@router.post("/email/resend", summary="Resend verification email", status_code=202, response_class=Response,
+             responses={401: {"description": "invalid_token"}, 429: {"description": "rate_limited"}})
+def resend_verification(user: Annotated[User, Depends(get_current_user)], background: BackgroundTasks,
+                        db: Session = Depends(get_db)) -> Response:
+    """Send the verification email again. Nothing is sent when the email is already confirmed."""
+    if user.email_verified_at is not None:
+        return Response(status_code=202)
+    max_events, window = VERIFY_EMAILS_LIMIT
+    count = db.scalar(select(func.count()).select_from(Log).where(
+        Log.event == "auth.email_verification_sent", Log.user_id == user.id, Log.created_at > func.now() - window))
+    if settings.rate_limits_enabled and count >= max_events:
+        raise HTTPException(status_code=429, detail="rate_limited", headers={"Retry-After": str(int(window.total_seconds()))})
+    queue_verification_email(db, user, background)
+    db.commit()
+    return Response(status_code=202)
+
+
+@router.post("/password/forgot", summary="Forgot password", status_code=202, response_class=Response,
+             responses={404: {"description": "no_account"}, 429: {"description": "rate_limited"}})
 def forgot_password(body: ForgotPasswordRequest, request: Request, background: BackgroundTasks, db: Session = Depends(get_db)) -> Response:
-    """Email a link to choose a new password. Answers 202 whether or not the email has an account."""
+    """Email a 6-digit code to choose a new password. 404 no_account when no active account has the email: sign-up's
+    409 email_taken already tells that, under the same kind of per-IP limit, so hiding it here only hurt the page."""
     ip = client_ip(request)
     check_rate_limit(db, "auth.password_reset_requested", ip, FORGOT_PASSWORD_LIMIT)
 
     user = db.scalar(select(User).where(User.email == body.email.lower(), User.disabled_at.is_(None)))
+    if user is None:
+        db.add(Log(level=LogLevel.info, event="auth.password_reset_requested", ip=ip))
+        db.commit()  # counted by the per-IP limit, so this can't be used to try emails freely
+        raise HTTPException(status_code=404, detail="no_account")
     recent = user is not None and db.scalar(
         select(func.count())
         .select_from(PasswordResetToken)
         .where(PasswordResetToken.user_id == user.id, PasswordResetToken.created_at > func.now() - timedelta(hours=1))
     )
     if user is not None and recent < RESET_EMAILS_PER_HOUR:
-        token = secrets.token_urlsafe(32)
-        row = PasswordResetToken(
-            user_id=user.id,
-            token_hash=sha256(token.encode("utf-8")).hexdigest(),
-            expires_at=datetime.now(timezone.utc) + PASSWORD_RESET_TTL,
-        )
+        code = f"{secrets.randbelow(10**6):06d}"
+        row = PasswordResetToken(user_id=user.id, token_hash=code_hash(user, code), expires_at=datetime.now(timezone.utc) + PASSWORD_CODE_TTL)
         db.add(row)
         db.flush()
-        # after the response, so an email with an account answers as fast as one without. The token rides in
-        # the fragment, which browsers never send to a server or put in a Referer.
-        background.add_task(send_password_reset, user.email, f"{settings.frontend_url}/reset-password#token={token}", f"password-reset/{row.id}")
+        # after the response, so an email with an account answers as fast as one without; in the account's language
+        background.add_task(send_password_reset, user.email, code, f"password-reset/{row.id}", user.language)
 
     db.add(Log(user_id=user.id if user else None, level=LogLevel.info, event="auth.password_reset_requested", ip=ip))
     db.commit()
     return Response(status_code=202)
 
 
-@router.post("/password/reset", summary="Reset password", response_model=TokenResponse, responses={400: {"description": "invalid_token"}})
-def reset_password(body: ResetPasswordRequest, https_response: Response, db: Session = Depends(get_db)) -> TokenResponse:
-    """Set a new password with the token from a reset email. Signs out every session, then starts a new one."""
+def code_hash(user: User, code: str) -> str:
+    """A reset code as stored: keyed and tied to its account, so a code is worthless without the secret and the
+    email it went to, and it can't be sent to /password/reset as a token (those are plain SHA-256)."""
+    return hmac.new(settings.jwt_secret.encode(), f"reset-code:{user.public_id}:{code}".encode(), sha256).hexdigest()
+
+
+@router.post("/password/verify", summary="Verify reset code", response_model=ResetCodeOut,
+             responses={400: {"description": "invalid_code"}, 429: {"description": "rate_limited"}})
+def verify_reset_code(body: VerifyResetCodeRequest, request: Request, db: Session = Depends(get_db)) -> ResetCodeOut:
+    """Trade the 6-digit code from the forgot-password email for a one-time token that POST /auth/password/reset
+    takes. Wrong codes are capped per account and per IP; a wrong email answers like a wrong code."""
+    ip = client_ip(request)
+    check_rate_limit(db, "auth.password_code_failed", ip, CODE_FAILURES_PER_IP)
+    user = db.scalar(select(User).where(User.email == body.email, User.disabled_at.is_(None)).with_for_update())
+    if user is not None and settings.rate_limits_enabled:
+        max_failures, window = CODE_FAILURES_PER_ACCOUNT
+        failures = db.scalar(select(func.count()).select_from(Log).where(
+            Log.user_id == user.id, Log.event == "auth.password_code_failed", Log.created_at > func.now() - window))
+        # locked even for the right code, or the cap would only slow a guesser down
+        if failures >= max_failures:
+            raise HTTPException(status_code=429, detail="rate_limited", headers={"Retry-After": str(int(window.total_seconds()))})
+    row = user and db.scalar(select(PasswordResetToken).where(
+        PasswordResetToken.user_id == user.id, PasswordResetToken.token_hash == code_hash(user, body.code),
+        PasswordResetToken.used_at.is_(None), PasswordResetToken.expires_at > func.now()).with_for_update())
+    if not row:
+        db.add(Log(user_id=user.id if user else None, level=LogLevel.warning, event="auth.password_code_failed", ip=ip))
+        db.commit()
+        raise HTTPException(status_code=400, detail="invalid_code")
+    # the code becomes a token: the code itself stops working, the token lets the page save one password
+    token = secrets.token_urlsafe(32)
+    row.token_hash = sha256(token.encode("utf-8")).hexdigest()
+    row.expires_at = datetime.now(timezone.utc) + PASSWORD_CODE_VERIFIED_TTL
+    db.add(Log(user_id=user.id, level=LogLevel.info, event="auth.password_code_verified", ip=ip))
+    db.commit()
+    return ResetCodeOut(token=token)
+
+
+@router.post("/password/reset", summary="Reset password", response_model=TokenResponse,
+             responses={400: {"description": "invalid_token"}, 429: {"description": "too_many_password_changes"}})
+def reset_password(body: ResetPasswordRequest, https_response: Response, request: Request, db: Session = Depends(get_db)) -> TokenResponse:
+    """Set a new password with the token POST /auth/password/verify gives for the emailed code (or a link from before
+    codes, while one lives): forgot, change and set-a-password all end here. Signs out
+    every session, then starts a new one. At most 3 a day per account; a refused link stays good until it expires."""
     row = db.scalar(
         select(PasswordResetToken)
         .where(
@@ -310,20 +427,108 @@ def reset_password(body: ResetPasswordRequest, https_response: Response, db: Ses
         )
         .with_for_update()
     )
-    user = row and db.get(User, row.user_id)
+    # locked, so two links used at once can't both slip under the daily cap
+    user = row and db.get(User, row.user_id, with_for_update=True)
     if not user or user.disabled_at is not None:
         raise HTTPException(status_code=400, detail="invalid_token")
+    check_password_changes(db, user)
 
     now = datetime.now(timezone.utc)
     user.password_hash = hash_password(body.password)
+    # the link came to their inbox, so the email is theirs too
+    user.email_verified_at = user.email_verified_at or datetime.now(timezone.utc)
     # this link and any other still out, and every session: whoever knew the old password is out
     db.execute(update(PasswordResetToken).where(PasswordResetToken.user_id == user.id, PasswordResetToken.used_at.is_(None)).values(used_at=now))
     db.execute(update(RefreshToken).where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None)).values(revoked_at=now))
 
-    token_response = start_session(db, user, https_response)
+    token_response = start_session(db, user, https_response, request)
     db.add(Log(user_id=user.id, level=LogLevel.info, event="auth.password_reset"))
     db.commit()
     return token_response
+
+
+def check_password_changes(db: Session, user: User) -> None:
+    """429 once the account changed its password 3 times in a day, by email code or in Settings together."""
+    max_changes, window = PASSWORD_CHANGES_LIMIT
+    recent = db.scalars(select(Log.created_at).where(
+        Log.user_id == user.id, Log.event.in_(("auth.password_reset", "auth.password_changed")), Log.created_at > func.now() - window)
+        .order_by(Log.created_at.desc()).limit(max_changes)).all()
+    if settings.rate_limits_enabled and len(recent) >= max_changes:
+        wait = recent[-1] + window - datetime.now(timezone.utc)
+        raise HTTPException(status_code=429, detail="too_many_password_changes", headers={"Retry-After": str(max(1, int(wait.total_seconds())))})
+
+
+@router.post("/password/change", summary="Change password", response_model=TokenResponse,
+             responses={400: {"description": "wrong_password or no_password"}, 401: {"description": "invalid_token"},
+                        429: {"description": "rate_limited or too_many_password_changes"}})
+def change_password(body: ChangePasswordRequest, https_response: Response, request: Request, user: Annotated[User, Depends(get_current_user)],
+                    db: Session = Depends(get_db)) -> TokenResponse:
+    """Change the password in Settings with the current one. An account without one sets it by the emailed code
+    (/auth/password/forgot), so a session alone never sets a password. Signs out every other session and starts a
+    new one here; counts toward the 3 changes a day."""
+    user = db.get(User, user.id, with_for_update=True)
+    if not user.password_hash:
+        raise HTTPException(status_code=400, detail="no_password")
+    max_failures, window = PASSWORD_CHANGE_FAILURES_LIMIT
+    failures = db.scalar(select(func.count()).select_from(Log).where(
+        Log.user_id == user.id, Log.event == "auth.password_change_failed", Log.created_at > func.now() - window))
+    if settings.rate_limits_enabled and failures >= max_failures:
+        raise HTTPException(status_code=429, detail="rate_limited", headers={"Retry-After": str(int(window.total_seconds()))})
+    if not verify_password(body.current_password, user.password_hash):
+        db.add(Log(user_id=user.id, level=LogLevel.warning, event="auth.password_change_failed"))
+        db.commit()
+        raise HTTPException(status_code=400, detail="wrong_password")
+    check_password_changes(db, user)
+    now = datetime.now(timezone.utc)
+    user.password_hash = hash_password(body.new_password)
+    # any reset code still out, and every session: whoever knew the old password is out
+    db.execute(update(PasswordResetToken).where(PasswordResetToken.user_id == user.id, PasswordResetToken.used_at.is_(None)).values(used_at=now))
+    db.execute(update(RefreshToken).where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None)).values(revoked_at=now))
+    token_response = start_session(db, user, https_response, request)
+    db.add(Log(user_id=user.id, level=LogLevel.info, event="auth.password_changed"))
+    db.commit()
+    return token_response
+
+
+def current_family(db: Session, received_token: str | None):
+    """The refresh token family of this browser's cookie, or None."""
+    if not received_token:
+        return None
+    row = db.scalar(select(RefreshToken).where(RefreshToken.token_hash == sha256(received_token.encode("utf-8")).hexdigest()))
+    return row.family_id if row else None
+
+
+def live_tokens(db: Session, user: User) -> list[RefreshToken]:
+    """The one unrevoked, unexpired token of each family: one per signed-in device, newest use first."""
+    return list(db.scalars(select(RefreshToken).where(
+        RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None), RefreshToken.expires_at > func.now())
+        .order_by(RefreshToken.created_at.desc())).all())
+
+
+@router.get("/sessions", summary="Sessions", response_model=SessionsOut, responses={401: {"description": "invalid_token"}})
+def list_sessions(user: Annotated[User, Depends(get_current_user)], db: Session = Depends(get_db),
+                  received_token: Annotated[str | None, Cookie(alias="refresh_token")] = None) -> SessionsOut:
+    """Every device signed in to this account (this one first): its OS and browser, country and last use."""
+    here = current_family(db, received_token)
+    tokens = sorted(live_tokens(db, user), key=lambda t: t.family_id != here)  # stable: keeps newest first after this one
+    sessions = [SessionOut(current=t.family_id == here, country=t.country, extension=t.extension, last_used_at=t.created_at,
+                           **describe_device(t.user_agent)) for t in tokens]
+    return SessionsOut(others=sum(not s.current for s in sessions), sessions=sessions)
+
+
+@router.delete("/sessions/others", summary="Sign out other sessions", status_code=204, response_class=Response,
+               responses={401: {"description": "invalid_token"}})
+def sign_out_others(user: Annotated[User, Depends(get_current_user)], db: Session = Depends(get_db),
+                    received_token: Annotated[str | None, Cookie(alias="refresh_token")] = None) -> Response:
+    """Sign out every other device; this one stays signed in. Their access tokens run out within minutes."""
+    keep = current_family(db, received_token)
+    now = datetime.now(timezone.utc)
+    others = {t.family_id for t in live_tokens(db, user)} - {keep}
+    for family in others:
+        revoke_token_family(db, family, now)
+    db.add(Log(user_id=user.id, level=LogLevel.info, event="auth.signed_out_others", data={"sessions": len(others)}))
+    db.commit()
+    return Response(status_code=204)
 
 
 @router.post("/logout", summary="Logout", status_code=204, response_class=Response)
@@ -396,7 +601,7 @@ def provider_config(provider: str) -> OAuthProvider:
     raise HTTPException(status_code=404, detail="unknown_provider")
 
 
-def start_oauth(provider: str, redirect_to: str, link_user: User | None = None) -> Response:
+def start_oauth(provider: str, redirect_to: str, link_user: User | None = None, language: str | None = None) -> Response:
     config = provider_config(provider)
     try:
         frontend_path = normalize_frontend_path(redirect_to)
@@ -416,6 +621,7 @@ def start_oauth(provider: str, redirect_to: str, link_user: User | None = None) 
             "provider": provider,
             "link_user": link_user.public_id if link_user else None,
             "redirect_to": frontend_path,
+            "language": language,
             "code_verifier": code_verifier,
             "iss": settings.jwt_issuer,
             "aud": OAUTH_STATE_AUDIENCE,
@@ -451,12 +657,12 @@ def start_oauth(provider: str, redirect_to: str, link_user: User | None = None) 
 
 
 @router.get("/{provider}", summary="OAuth sign in", status_code=302, response_class=RedirectResponse, responses={400: {"description": "invalid_redirect_to"}, 404: {"description": "unknown_provider"}, 503: {"description": "<provider>_oauth_not_configured"}})
-def oauth_sign_in(provider: ProviderParam, redirect_to: RedirectParam = "/") -> Response:
+def oauth_sign_in(provider: ProviderParam, redirect_to: RedirectParam = "/", language: LanguageParam = None) -> Response:
     """Start GitHub or Google sign-in: redirects to the provider, which comes back to the callback.
 
     Open it in a browser; Swagger can't follow the provider's login page. 503 when the provider's client id and secret aren't set.
     """
-    return start_oauth(provider, redirect_to)
+    return start_oauth(provider, redirect_to, language=language)
 
 
 @router.post("/{provider}/link", summary="Link provider", responses={401: {"description": "invalid_token"}, 400: {"description": "invalid_redirect_to"}, 404: {"description": "unknown_provider"}, 503: {"description": "<provider>_oauth_not_configured"}})
@@ -624,6 +830,8 @@ def resolve_oauth_user(db: Session, client: httpx.Client, provider: str, link_us
         if user.disabled_at or getattr(user, column.key) not in (None, subject):
             raise ValueError("account_unavailable")
         setattr(user, column.key, subject)
+        # the provider verified this same email
+        user.email_verified_at = user.email_verified_at or datetime.now(timezone.utc)
         db.flush()
         return user, False
 
@@ -656,6 +864,7 @@ def resolve_oauth_user(db: Session, client: httpx.Client, provider: str, link_us
                 name=(name or login)[:100],
                 picture_url=str(picture) if picture else None,
                 password_hash=None,
+                email_verified_at=func.now(),  # every provider path above requires a verified email
             )
             .on_conflict_do_nothing()
             .returning(User)
@@ -714,12 +923,15 @@ def oauth_callback(
         )
         if user is None or user.disabled_at is not None:
             raise ValueError("account_unavailable")
+        # a new account speaks the language of the page it was made from (the sign-up form sends it too)
+        if created and claims.get("language") in ("en", "pt-BR"):
+            user.language = claims["language"]
 
         response = RedirectResponse(
             url=frontend_url + claims["redirect_to"],
             status_code=302,
         )
-        start_session(db, user, response)
+        start_session(db, user, response, request)
         # an ip only on sign-ups, like register's, so REGISTER_LIMIT counts accounts
         db.add(Log(user_id=user.id, level=LogLevel.info, event="auth.login", ip=ip if created else None))
         db.commit()

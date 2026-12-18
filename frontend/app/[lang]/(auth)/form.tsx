@@ -1,0 +1,763 @@
+"use client";
+
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ChangeEvent, type ComponentProps, type FormEvent, type ReactNode } from "react";
+import { GeistSerifRegular } from "geist/font/serif/regular";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ApiError, currentUser, link, login, logout, register, resetPassword, signInUrl, verifyEmail, type Provider, type User } from "@/lib/auth";
+import { saveOnboarding } from "../onboarding/store";
+import { loadedMe, setMe } from "../resumes/store";
+import { badField, failure } from "./messages";
+import { templates } from "../templates/data";
+import { copy, } from "@/lib/i18n";
+import { useLang } from "../lang";
+import { WarningCircle } from "@/components/icons";
+
+const text = copy({
+  en: {
+    check: "Check this field.",
+    github: "Continue with GitHub",
+    google: "Continue with Google",
+    linkedin: "Continue with LinkedIn",
+    orEmail: "or with email",
+    cancelled: "Sign-in was cancelled. Pick a way in when you're ready.",
+    expired: "That sign-in took too long. Try again.",
+    limited: "Too many sign-in attempts from your network. Try again in 15 minutes.",
+    emailMissing: (p: string) => `${p} didn't share a verified email with us. Verify it there, or sign in another way.`,
+    identityTaken: (p: string) => `That ${p} account is connected to a different Rayume account. Sign in to that one instead.`,
+    emailMismatch: (p: string) => `Your ${p} email isn't this account's email, so we couldn't connect it.`,
+    oauthFailed: "That sign-in didn't go through. Try again, or use your email.",
+    wrongPassword: "That email and password don't match an account.",
+    signedInAs: (email: string, p: string) => `You're signed in as ${email}. Connect ${p} to this account?`,
+    connecting: "Connecting…",
+    connect: (p: string) => `Connect ${p}`,
+    another: "Use another account",
+    linkFirst: (p: string) => `You already have an account with this email. Sign in to it and we'll connect ${p}.`,
+    email: "Email",
+    emailPlaceholder: "you@example.com",
+    emailMessage: "Enter an email like you@example.com.",
+    password: "Password",
+    passwordMessage: "Enter your password.",
+    forgot: "Forgot password?",
+    signingIn: "Signing in…",
+    signIn: "Sign in",
+    newHere: "New to Rayume?",
+    create: "Create an account",
+    steps: ["Account", "Password", "Name"],
+    step: (n: number, of: number, name: string) => `Step ${n} of ${of}: ${name}`,
+    createTitle: "Create your account",
+    createLead: "Free while you hunt. It takes a minute.",
+    emailTaken: "That email already has an account.",
+    signInInstead: "Sign in instead",
+    usernameTaken: "That username is taken. Try another.",
+    username: "Username",
+    usernameHint: "3 to 30 characters: lowercase letters, numbers, - and _.",
+    usernameMessage: "Use 3 to 30 lowercase letters, numbers, - or _.",
+    newPasswordHint: "At least 8 characters.",
+    newPasswordMessage: "Use at least 8 characters.",
+    confirm: "Confirm password",
+    mismatch: "The passwords don't match.",
+    callYou: "What should we call you?",
+    callYouMessage: "Tell us what to call you.",
+    back: "Back",
+    next: "Continue",
+    creating: "Creating your account…",
+    createAccount: "Create account",
+    haveOne: "Already have an account?",
+    agree: ["By creating an account you agree to our ", "Terms", " and ", "Privacy Policy", "."],
+    tooManyChanges: "You've changed your password 3 times today. Try again tomorrow.",
+    askNew: "Ask for a new one",
+    linkExpired: "That link has expired or was already used.",
+    noCode: "That link is missing its code.",
+    newPassword: "New password",
+    saving: "Saving…",
+    saveSignIn: "Save and sign in",
+    noCodeVerify: "That link is missing its code. Open the one in the email again.",
+    confirming: "Confirming your email…",
+    verifyExpired: "That link has expired, or it was sent to an email the account no longer uses. Ask for a new one from your home page.",
+    confirmed: "Thanks. Your email is confirmed.",
+    toResumes: "Go to your resumes",
+  },
+  "pt-BR": {
+    check: "Confira este campo.",
+    github: "Continuar com GitHub",
+    google: "Continuar com Google",
+    linkedin: "Continuar com LinkedIn",
+    orEmail: "ou com email",
+    cancelled: "O login foi cancelado. Escolha como entrar quando quiser.",
+    expired: "Esse login demorou demais. Tente de novo.",
+    limited: "Muitas tentativas de login da sua rede. Tente de novo em 15 minutos.",
+    emailMissing: (p: string) => `O ${p} não compartilhou um email verificado com a gente. Verifique lá, ou entre de outro jeito.`,
+    identityTaken: (p: string) => `Essa conta do ${p} está ligada a outra conta do Rayume. Entre nela.`,
+    emailMismatch: (p: string) => `Seu email do ${p} não é o email desta conta, então não conseguimos conectar.`,
+    oauthFailed: "Esse login não deu certo. Tente de novo, ou use seu email.",
+    wrongPassword: "Esse email e essa senha não batem com nenhuma conta.",
+    signedInAs: (email: string, p: string) => `Você entrou como ${email}. Conectar o ${p} a esta conta?`,
+    connecting: "Conectando…",
+    connect: (p: string) => `Conectar ${p}`,
+    another: "Usar outra conta",
+    linkFirst: (p: string) => `Você já tem uma conta com este email. Entre nela e a gente conecta o ${p}.`,
+    email: "Email",
+    emailPlaceholder: "voce@exemplo.com",
+    emailMessage: "Digite um email como voce@exemplo.com.",
+    password: "Senha",
+    passwordMessage: "Digite sua senha.",
+    forgot: "Esqueceu a senha?",
+    signingIn: "Entrando…",
+    signIn: "Entrar",
+    newHere: "Novo no Rayume?",
+    create: "Criar uma conta",
+    steps: ["Conta", "Senha", "Nome"],
+    step: (n: number, of: number, name: string) => `Passo ${n} de ${of}: ${name}`,
+    createTitle: "Crie sua conta",
+    createLead: "Grátis enquanto você procura. Leva um minuto.",
+    emailTaken: "Esse email já tem uma conta.",
+    signInInstead: "Entrar nela",
+    usernameTaken: "Esse nome de usuário já existe. Tente outro.",
+    username: "Nome de usuário",
+    usernameHint: "De 3 a 30 caracteres: letras minúsculas, números, - e _.",
+    usernameMessage: "Use de 3 a 30 letras minúsculas, números, - ou _.",
+    newPasswordHint: "Pelo menos 8 caracteres.",
+    newPasswordMessage: "Use pelo menos 8 caracteres.",
+    confirm: "Confirme a senha",
+    mismatch: "As senhas não batem.",
+    callYou: "Como devemos te chamar?",
+    callYouMessage: "Diga como devemos te chamar.",
+    back: "Voltar",
+    next: "Continuar",
+    creating: "Criando sua conta…",
+    createAccount: "Criar conta",
+    haveOne: "Já tem uma conta?",
+    agree: ["Ao criar uma conta você concorda com nossos ", "Termos", " e com a ", "Política de Privacidade", "."],
+    tooManyChanges: "Você já trocou a senha 3 vezes hoje. Tente de novo amanhã.",
+    askNew: "Peça um novo",
+    linkExpired: "Esse link expirou ou já foi usado.",
+    noCode: "Esse link está sem o código.",
+    newPassword: "Nova senha",
+    saving: "Salvando…",
+    saveSignIn: "Salvar e entrar",
+    noCodeVerify: "Esse link está sem o código. Abra de novo o link do email.",
+    confirming: "Confirmando seu email…",
+    verifyExpired: "Esse link expirou, ou foi enviado para um email que a conta não usa mais. Peça um novo na sua página inicial.",
+    confirmed: "Obrigado. Seu email está confirmado.",
+    toResumes: "Ir para seus currículos",
+  },
+});
+type Text = (typeof text)["en"];
+
+// 16px on phones, or iOS Safari zooms the page when an input takes focus
+export const input =
+  "mt-1.5 w-full rounded-2xl bg-surface px-4 py-3 text-base ring-1 ring-ink/10 transition placeholder:text-ink/40 hover:ring-ink/20 focus:outline-none focus:ring-2 focus:ring-accent-text sm:text-[15px] aria-invalid:ring-2 aria-invalid:ring-error aria-invalid:focus:ring-error-text aria-invalid:duration-400 aria-invalid:animate-shake motion-reduce:animate-none";
+
+// a field's message, under it; the jobs page's save dialog uses it too
+export function FieldError({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <span id={id} role="alert" className="mt-2 flex items-start gap-1.5 text-xs font-medium text-error-text transition duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none starting:-translate-y-1 starting:opacity-0">
+      <WarningCircle aria-hidden className="mt-px size-3.5 shrink-0 text-error" />
+      {children}
+    </span>
+  );
+}
+
+function Field({ label, hint, error, ...props }: { label: string; hint?: string; error?: ReactNode } & ComponentProps<"input">) {
+  const id = useId();
+  return (
+    <label className="block">
+      <span className="text-sm font-medium">{label}</span>
+      <input required {...props} aria-invalid={!!error} aria-describedby={error || hint ? id : undefined} className={input} />
+      {error ? (
+        <FieldError id={id}>{error}</FieldError>
+      ) : (
+        hint && <span id={id} className="mt-1.5 block text-xs text-ink/65">{hint}</span>
+      )}
+    </label>
+  );
+}
+
+// Our own messages in place of the browser's validation bubbles (the forms are noValidate). Each input
+// carries its message in data-message, one per field for both empty and malformed. check() marks every
+// invalid field on submit and focuses the first; typing in a field clears its error.
+function useErrors() {
+  const [errors, setErrors] = useState<Record<string, ReactNode>>({});
+  const t = text[useLang()];
+  const check = (form: HTMLFormElement) => {
+    const found: Record<string, ReactNode> = {};
+    let first: HTMLInputElement | undefined;
+    for (const el of form.querySelectorAll("input")) {
+      const mismatch = el.name === "confirm" && el.value !== (form.elements.namedItem("password") as HTMLInputElement).value;
+      // disabled inputs (the folded confirm field) are skipped, as the browser would
+      if (!el.willValidate || (el.validity.valid && !mismatch)) continue;
+      found[el.name] = el.dataset.message ?? t.check;
+      first ??= el;
+    }
+    setErrors(found);
+    first?.focus();
+    return !first;
+  };
+  const clear = (e: FormEvent<HTMLFormElement>) => {
+    const { name } = e.target as HTMLInputElement;
+    if (errors[name]) setErrors((o) => ({ ...o, [name]: "" }));
+  };
+  return { errors, setErrors, check, clear };
+}
+
+// A message about the whole form, not one field, so it isn't drawn under one: a callout over the fields,
+// like the account-link notice
+function Notice({ className = "mt-6", children }: { className?: string; children: ReactNode }) {
+  return (
+    <p role="alert" className={`${className} flex items-start gap-2 rounded-2xl bg-error/15 px-4 py-3 text-sm text-error-text`}>
+      <WarningCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-error" />
+      {children}
+    </p>
+  );
+}
+
+// GitHub from Simple Icons (CC0); Google's four-colour G and LinkedIn's blue "in", as their sign-in branding asks
+export function GitHub() {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" fill="currentColor" className="size-5">
+      <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" />
+    </svg>
+  );
+}
+
+export function Google() {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" className="size-5">
+      <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z" />
+      <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z" />
+      <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29a11.86 11.86 0 0 0 0 10.76l3.98-3.09z" />
+      <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z" />
+    </svg>
+  );
+}
+
+export function LinkedIn() {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" className="size-5">
+      <path
+        fill="#0A66C2"
+        d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"
+      />
+    </svg>
+  );
+}
+
+const provider =
+  "flex w-full items-center justify-center gap-2.5 rounded-full bg-surface px-5 py-3 text-[15px] font-medium ring-1 ring-ink/10 transition hover:ring-ink/25 active:scale-[0.98]";
+
+export const submit =
+  "inline-flex w-full items-center justify-center rounded-full bg-accent-deep px-6 py-3.5 text-[15px] font-medium text-white transition hover:bg-accent-hover active:scale-[0.97]";
+
+const serif = GeistSerifRegular.className;
+
+// plain links: the API redirects to the provider and back, then sets the refresh cookie (docs/backend/endpoints/auth.md#oauth-github-google-linkedin)
+function Providers({ redirectTo = "/resumes" }: { redirectTo?: string }) {
+  const lang = useLang();
+  const t = text[lang];
+  return (
+    <>
+      <div className="mt-6 grid gap-3 lg:mt-8">
+        <a href={signInUrl("github", redirectTo, lang)} className={provider}>
+          <GitHub />
+          {t.github}
+        </a>
+        <a href={signInUrl("google", redirectTo, lang)} className={provider}>
+          <Google />
+          {t.google}
+        </a>
+        <a href={signInUrl("linkedin", redirectTo, lang)} className={provider}>
+          <LinkedIn />
+          {t.linkedin}
+        </a>
+      </div>
+      <div className="mt-5 flex items-center gap-4 text-xs text-ink/65 lg:mt-7">
+        <span className="h-px flex-1 bg-ink/10" />
+        {t.orEmail}
+        <span className="h-px flex-1 bg-ink/10" />
+      </div>
+    </>
+  );
+}
+
+// Fields from docs/backend/endpoints/auth.md: login and signup post to /auth/login and /auth/register.
+// The email typed on either page, carried over when someone switches between login and signup. It lives in
+// this module, so it survives the client-side move between the two pages and not a reload; it never goes in
+// the URL. Only the browser writes it (in onChange), so the copy on the server stays empty. Both fields
+// subscribe rather than copying once: Next keeps a visited page mounted, so a copy would go stale.
+let sharedEmail = "";
+const emailListeners = new Set<() => void>();
+export const setSharedEmail = (e: string) => {
+  sharedEmail = e;
+  emailListeners.forEach((l) => l());
+};
+const subscribeEmail = (l: () => void) => {
+  emailListeners.add(l);
+  return () => emailListeners.delete(l);
+};
+export const useSharedEmail = () => useSyncExternalStore(subscribeEmail, () => sharedEmail, () => "");
+
+// A signed-in visitor has no use for these forms: on to where they were going. Off while `skip`, when the
+// page has something to say first (a failed or pending connection).
+function useSignedInAway(to: string, skip = false) {
+  const router = useRouter();
+  useEffect(() => {
+    if (skip) return;
+    currentUser().then((user) => user && router.replace(to), () => {});
+  }, [to, skip, router]);
+}
+
+const names: Record<Provider, string> = { github: "GitHub", google: "Google", linkedin: "LinkedIn" };
+
+// What a failed OAuth sign-in tells the person, from the reason the API adds to ?error=oauth_failed
+// (docs/backend/endpoints/auth.md#get-authprovidercallback). No reason: bad state, a provider error or a
+// disabled account, which all get the generic line.
+function oauthMessage(t: Text, reason?: string, p?: Provider) {
+  const name = p && names[p];
+  if (reason === "cancelled") return t.cancelled;
+  if (reason === "expired") return t.expired;
+  if (reason === "rate_limited") return t.limited;
+  if (name && reason === "email_missing") return t.emailMissing(name);
+  if (name && reason === "identity_taken") return t.identityTaken(name);
+  if (name && reason === "email_mismatch") return t.emailMismatch(name);
+  return t.oauthFailed;
+}
+
+// The API sends the browser back here with ?error=oauth_failed (and maybe a reason), or with
+// ?error=account_link_required when the provider's email already has an account: then `linking` is that
+// provider. Signing in to that account by email connects it and goes on to redirectTo; signed in already
+// (or back from another provider), the page asks before connecting, since the session may be another account.
+// A signed-in visitor otherwise goes straight on, and so does one back from an expired callback: LinkedIn
+// can call back twice, and the first call signed them in. `idle` is the page's fallback before the query is
+// read, which mustn't move anyone on.
+export function LoginForm({ oauthFailed, reason, provider: failed, linking, redirectTo, idle }: { oauthFailed?: boolean; reason?: string; provider?: Provider; linking?: Provider; redirectTo: string; idle?: boolean }) {
+  const { errors, setErrors, check, clear } = useErrors();
+  const router = useRouter();
+  const lang = useLang();
+  const t = text[lang];
+  const [busy, setBusy] = useState(false);
+  // a failed OAuth sign-in, over the providers; `error` is the email form's, over its fields
+  const [notice, setNotice] = useState(oauthFailed ? oauthMessage(t, reason, failed) : "");
+  const [error, setError] = useState("");
+  const [session, setSession] = useState<User | null>(null);
+  const email = useSharedEmail();
+  const back = linking && `${"/login"}?${new URLSearchParams({ error: "account_link_required", provider: linking, redirect_to: redirectTo })}`;
+
+  useSignedInAway(redirectTo, idle || !!linking || (oauthFailed && reason !== "expired"));
+  useEffect(() => {
+    if (linking) currentUser().then(setSession, () => {});
+  }, [linking]);
+
+  const connect = async () => {
+    setBusy(true);
+    try {
+      await link(linking!, redirectTo);
+    } catch (e) {
+      setError(failure(e, lang));
+      setBusy(false);
+    }
+  };
+
+  const signIn = async (form: HTMLFormElement) => {
+    const { password } = form.elements as unknown as Record<string, HTMLInputElement>;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await login(email, password.value);
+      if (linking) await link(linking, redirectTo);
+      else router.push(redirectTo);
+    } catch (e) {
+      setBusy(false);
+      const bad = badField(e, lang);
+      if (bad) {
+        setErrors({ [bad[0]]: bad[1] });
+        (form.elements.namedItem(bad[0]) as HTMLInputElement | null)?.focus();
+      } else if (e instanceof ApiError && e.status === 401) {
+        // as Google and GitHub do: the wrong password goes, and the cursor waits for the next one
+        setError(t.wrongPassword);
+        password.value = "";
+        password.focus();
+      } else setError(failure(e, lang));
+    }
+  };
+
+  if (linking && session)
+    return (
+      <>
+        <p role="status" className="mt-6 rounded-2xl bg-accent/10 px-4 py-3 text-sm text-accent-text">
+          {t.signedInAs(session.email, names[linking])}
+        </p>
+        {error && <Notice className="mt-4">{error}</Notice>}
+        <div className="mt-6 grid gap-3">
+          <button type="button" disabled={busy} onClick={connect} className={`${submit} disabled:opacity-70`}>
+            {busy ? t.connecting : t.connect(names[linking])}
+          </button>
+          <button type="button" onClick={() => logout().then(() => setSession(null))} className={provider}>
+            {t.another}
+          </button>
+        </div>
+      </>
+    );
+
+  return (
+    <>
+      {notice && <Notice>{notice}</Notice>}
+      {linking && (
+        <p role="status" className="mt-6 rounded-2xl bg-accent/10 px-4 py-3 text-sm text-accent-text">
+          {t.linkFirst(names[linking])}
+        </p>
+      )}
+      <Providers redirectTo={back} />
+      {/* preventDefault keeps the browser from submitting by GET, which would put the password in the URL; method="post"
+          covers a submit before React has loaded, when there's no handler yet */}
+      <form
+        method="post"
+        noValidate
+        onInput={clear}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (check(e.currentTarget)) signIn(e.currentTarget);
+        }}
+        className="mt-5 grid gap-4 lg:mt-7"
+      >
+        {error && <Notice className="">{error}</Notice>}
+        <Field label={t.email} name="email" type="email" autoComplete="email" placeholder={t.emailPlaceholder} data-message={t.emailMessage} error={errors.email} value={email} onChange={(e) => setSharedEmail(e.target.value)} />
+        <Field label={t.password} name="password" type="password" autoComplete="current-password" maxLength={128} data-message={t.passwordMessage} error={errors.password} />
+        <Link href={"/forgot-password"} className="-my-3 justify-self-end py-3 text-sm font-medium text-accent-text">
+          {t.forgot}
+        </Link>
+        <button type="submit" disabled={busy} className={`${submit} mt-2 disabled:opacity-70`}>
+          {busy ? t.signingIn : t.signIn}
+        </button>
+      </form>
+      <p className="mt-6 text-sm text-ink/65">
+        {t.newHere}{" "}
+        <Link href={"/signup"} className="font-medium text-accent-text">
+          {t.create}
+        </Link>
+      </p>
+    </>
+  );
+}
+
+type Values = { username: string; password: string; confirm: string; name: string };
+
+// Signup starts like login. Continuing with email and username folds GitHub and Google away and turns
+// the form into three steps under a progress bar: email + username, then password, then name. Only the
+// current step is mounted, so the browser checks just its fields; values live in state between steps.
+export function SignupForm() {
+  const lang = useLang();
+  const t = text[lang];
+  const steps = t.steps;
+  const [email, setEmail] = useState(false);
+  const [step, setStep] = useState(0);
+  const [back, setBack] = useState(false);
+  const [v, setV] = useState<Values>({ username: "", password: "", confirm: "", name: "" });
+  const { errors, setErrors, check, clear } = useErrors();
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [confirm, setConfirm] = useState(false);
+  // "Use this template" on /templates: onboarding opens with it picked, after email or GitHub/Google alike
+  useEffect(() => {
+    const picked = new URLSearchParams(location.search).get("template");
+    if (templates.some((t) => t.file === picked)) saveOnboarding({ template: picked! });
+  }, []);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const reveal = () => {
+    timer.current ??= setTimeout(() => setConfirm(true), 2000);
+  };
+  const address = useSharedEmail();
+  useSignedInAway("/resumes");
+  const bind = (k: keyof Values) => ({
+    name: k,
+    value: v[k],
+    onChange: (e: ChangeEvent<HTMLInputElement>) => setV((o) => ({ ...o, [k]: e.target.value })),
+  });
+  const go = (n: number) => {
+    setBack(n < step);
+    setStep(n);
+  };
+  // The last step creates the account. A taken email is most likely the person's own account: the password
+  // they just typed is tried on it, and if it fits they're signed in. Otherwise (or for a taken username, or a
+  // field the API refused) they go back to that field's step with it marked; anything else stays on this step
+  // with a message over the fields.
+  const create = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      await register({ email: address, password: v.password, username: v.username, name: v.name, language: lang });
+      router.push("/onboarding");
+    } catch (e) {
+      const detail = e instanceof ApiError && e.status === 409 && e.detail;
+      if (detail === "email_taken" && (await login(address, v.password).then(() => true, () => false))) return router.push("/resumes");
+      setBusy(false);
+      if (detail === "email_taken" || detail === "username_taken") {
+        go(0);
+        setErrors(
+          detail === "email_taken"
+            ? {
+                email: (
+                  <>
+                    {t.emailTaken}{" "}
+                    <Link href={"/login"} className="underline underline-offset-2">
+                      {t.signInInstead}
+                    </Link>
+                  </>
+                ),
+              }
+            : { username: t.usernameTaken },
+        );
+      } else {
+        const bad = badField(e, lang);
+        if (!bad) return setError(failure(e, lang));
+        go(bad[0] === "password" ? 1 : bad[0] === "name" ? 2 : 0);
+        setErrors({ [bad[0]]: bad[1] });
+      }
+    }
+  };
+  // each step slides in from the side it's coming from
+  const enter = `grid gap-4 transition duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none starting:opacity-0 ${back ? "starting:-translate-x-6" : "starting:translate-x-6"}`;
+
+  return (
+    <>
+      {/* mt-auto here and on the terms splits the free height, centring the form above the terms line */}
+      <div aria-hidden={!email} className={`mt-auto mb-8 transition-opacity duration-500 ${email ? "opacity-100" : "opacity-0"}`}>
+        <div className="flex gap-1.5">
+          {steps.map((s, i) => (
+            <span key={s} className="h-1 flex-1 overflow-hidden rounded-full bg-ink/10">
+              <span className={`block h-full rounded-full bg-accent-deep transition-[width] duration-500 ease-out ${i <= step ? "w-full" : "w-0"}`} />
+            </span>
+          ))}
+        </div>
+        <p className="mt-2 text-xs text-ink/65">
+          {t.step(step + 1, steps.length, steps[step])}
+        </p>
+      </div>
+
+      <h1 className={`${serif} text-title leading-[1.05] tracking-[-0.03em]`}>{t.createTitle}</h1>
+      <p className="mt-3 text-ink/65">{t.createLead}</p>
+
+      {/* grid rows 1fr to 0fr folds the providers away to nothing once the email route starts */}
+      <div
+        inert={email}
+        className={`grid transition-[grid-template-rows,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${email ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr] opacity-100"}`}
+      >
+        <div className="min-h-0 overflow-hidden">
+          {/* someone who already has an account and signs in here lands on onboarding, which sends them on to their resumes */}
+          <Providers redirectTo="/onboarding" />
+        </div>
+      </div>
+
+      <form
+        method="post"
+        noValidate
+        onInput={clear}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!check(e.currentTarget)) return;
+          setEmail(true);
+          if (step < steps.length - 1) go(step + 1);
+          else create();
+        }}
+        className="mt-5 grid gap-4 lg:mt-7"
+      >
+        {error && <Notice className="">{error}</Notice>}
+        {step === 0 && (
+          <div key="account" className={enter}>
+            <Field
+              label={t.email}
+              name="email"
+              type="email"
+              autoComplete="email"
+              placeholder={t.emailPlaceholder}
+              data-message={t.emailMessage}
+              error={errors.email}
+              value={address}
+              onChange={(e) => setSharedEmail(e.target.value)}
+            />
+            <Field
+              label={t.username}
+              autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
+              pattern="[a-z0-9_\-]{3,30}"
+              placeholder="lucasmendes"
+              hint={t.usernameHint}
+              data-message={t.usernameMessage}
+              error={errors.username}
+              {...bind("username")}
+            />
+          </div>
+        )}
+        {step === 1 && (
+          <div key="password" className={enter}>
+            {/* one block, not two grid items: the grid gap would leave space under the folded field */}
+            <div>
+              <Field label={t.password} type="password" autoComplete="new-password" minLength={8} maxLength={128} hint={t.newPasswordHint} data-message={t.newPasswordMessage} error={errors.password} autoFocus onFocus={reveal} {...bind("password")} />
+              {/* unfolds 2s after the password field is first focused or typed in, then stays. Rows 0fr to 1fr
+                  ease the buttons down; the 1-unit padding, cancelled by negative margins, keeps the focus ring
+                  and the shake from being clipped */}
+              <div
+                inert={!confirm}
+                className={`-mx-1 grid transition-[grid-template-rows,opacity] duration-1000 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${confirm ? "-mb-1 grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
+              >
+                <div className="min-h-0 overflow-hidden">
+                  <div className="px-1 pt-4 pb-1">
+                    <Field label={t.confirm} type="password" autoComplete="new-password" maxLength={128} disabled={!confirm} data-message={t.mismatch} error={errors.confirm} {...bind("confirm")} />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+        {step === 2 && (
+          <div key="name" className={enter}>
+            <Field label={t.callYou} autoComplete="name" maxLength={100} placeholder="Lucas" data-message={t.callYouMessage} error={errors.name} autoFocus {...bind("name")} />
+          </div>
+        )}
+        <div className="mt-2 flex gap-3">
+          {step > 0 && (
+            <button type="button" onClick={() => go(step - 1)} className="rounded-full px-5 py-3.5 text-[15px] font-medium text-ink/70 ring-1 ring-ink/10 transition hover:text-ink hover:ring-ink/25">
+              {t.back}
+            </button>
+          )}
+          <button type="submit" disabled={busy} className={`${submit} flex-1 disabled:opacity-70`}>
+            {step < steps.length - 1 ? t.next : busy ? t.creating : t.createAccount}
+          </button>
+        </div>
+      </form>
+      <p className="mt-6 text-sm text-ink/65">
+        {t.haveOne}{" "}
+        <Link href={"/login"} className="font-medium text-accent-text">
+          {t.signIn}
+        </Link>
+      </p>
+
+      <p className="mt-auto pt-8 text-center text-xs leading-relaxed text-ink/65">
+        {t.agree[0]}
+        <Link href={"/legal/terms"} className="underline underline-offset-2 hover:text-ink">
+          {t.agree[1]}
+        </Link>
+        {t.agree[2]}
+        <Link href={"/legal/privacy"} className="underline underline-offset-2 hover:text-ink">
+          {t.agree[3]}
+        </Link>
+        {t.agree[4]}
+      </p>
+    </>
+  );
+}
+
+// The link's token. Kept once read, since the effect below wipes the fragment and a re-render must still see
+// it; a new one replaces it on hashchange (the link pasted into a tab already on this page doesn't reload it).
+let linkToken = "";
+const readLinkToken = () => (linkToken = new URLSearchParams(location.hash.slice(1)).get("token") ?? linkToken);
+const subscribeHash = (l: () => void) => {
+  addEventListener("hashchange", l);
+  return () => removeEventListener("hashchange", l);
+};
+
+// From the email's link, /reset-password#token=...: the token is read from the fragment once, then wiped from
+// the address bar so it isn't left in history or a shared screenshot. Saving signs every other session out and
+// this one in.
+export function ResetForm() {
+  const { errors, check, clear } = useErrors();
+  const lang = useLang();
+  const t = text[lang];
+  const router = useRouter();
+  // null on the server and before hydration, when there's nothing to say yet
+  const token = useSyncExternalStore(subscribeHash, readLinkToken, () => null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ReactNode>("");
+  const [v, setV] = useState({ password: "", confirm: "" });
+
+  useEffect(() => {
+    if (location.hash) history.replaceState(null, "", location.pathname);
+  }, [token]);
+
+  const again = (
+    <Link href={"/forgot-password"} className="underline underline-offset-2">
+      {t.askNew}
+    </Link>
+  );
+
+  const save = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      await resetPassword(token!, v.password);
+      router.replace("/resumes");
+    } catch (e) {
+      setBusy(false);
+      setError(
+        e instanceof ApiError && e.status === 400 ? <>{t.linkExpired} {again}</> : e instanceof ApiError && e.detail === "too_many_password_changes" ? t.tooManyChanges : (badField(e, lang)?.[1] ?? failure(e, lang)),
+      );
+    }
+  };
+
+  if (token === null) return null;
+  if (!token) return <Notice>{t.noCode} {again}</Notice>;
+
+  return (
+    <form
+      method="post"
+      noValidate
+      onInput={clear}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (check(e.currentTarget)) save();
+      }}
+      className="mt-8 grid gap-4"
+    >
+      {error && <Notice className="">{error}</Notice>}
+      <Field label={t.newPassword} name="password" type="password" autoComplete="new-password" minLength={8} maxLength={128} hint={t.newPasswordHint} data-message={t.newPasswordMessage} error={errors.password} autoFocus value={v.password} onChange={(e) => setV((o) => ({ ...o, password: e.target.value }))} />
+      <Field label={t.confirm} name="confirm" type="password" autoComplete="new-password" maxLength={128} data-message={t.mismatch} error={errors.confirm} value={v.confirm} onChange={(e) => setV((o) => ({ ...o, confirm: e.target.value }))} />
+      <button type="submit" disabled={busy} className={`${submit} mt-2 disabled:opacity-70`}>
+        {busy ? t.saving : t.saveSignIn}
+      </button>
+    </form>
+  );
+}
+
+// The link from the sign-up email: confirms it as soon as the page has the token, then sends you on. Signed in
+// in this browser, the home's banner goes too.
+export function VerifyForm() {
+  const lang = useLang();
+  const t = text[lang];
+  const token = useSyncExternalStore(subscribeHash, readLinkToken, () => null);
+  const [state, setState] = useState<"busy" | "done" | "bad" | ReactNode>("busy");
+
+  useEffect(() => {
+    if (location.hash) history.replaceState(null, "", location.pathname);
+    if (!token) return;
+    let live = true;
+    verifyEmail(token).then(
+      () => {
+        if (!live) return;
+        const me = loadedMe();
+        if (me) setMe({ ...me, email_verified: true });
+        setState("done");
+      },
+      (e) => live && setState(e instanceof ApiError && e.status === 400 ? "bad" : failure(e, lang)),
+    );
+    return () => {
+      live = false;
+    };
+  }, [token, lang]);
+
+  if (token === null) return null;
+  if (!token) return <Notice>{t.noCodeVerify}</Notice>;
+  if (state === "busy") return <p role="status" className="mt-6 animate-pulse text-ink/65 motion-reduce:animate-none">{t.confirming}</p>;
+  if (state === "bad") return <Notice>{t.verifyExpired}</Notice>;
+  if (state !== "done") return <Notice>{state}</Notice>;
+  return (
+    <div className="mt-6 grid gap-6 transition duration-300 ease-out starting:translate-y-1 starting:opacity-0">
+      <p className="text-ink/65">{t.confirmed}</p>
+      <Link href="/resumes" className={submit}>
+        {t.toResumes}
+      </Link>
+    </div>
+  );
+}

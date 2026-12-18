@@ -131,7 +131,7 @@ The editor's page as it's written, typeset now. The browser builds the whole doc
 
 Each user and template gets a warm directory in the sandbox (`session`, a hash that names neither), so repeated compiles reuse the last one's `.aux`. The sandbox also answers repeats from its cache.
 
-The editor uses it off the dev server (`next dev` keeps compiling with the local Tectonic through `/api/render`). When it answers `502` or `503`, the editor falls back to the stored render of the last saved version, and turns its font, size and margins off: those aren't saved yet ([to-do](../../todo/missing-schema-resume-setup.md)).
+The editor uses it off the dev server (`next dev` keeps compiling with the local Tectonic through `/api/render`). When it answers `502` or `503`, the editor falls back to the stored render of the last saved version, which has the font, size and margins saved with it (`content.setup`). The master has no stored render, so there they're turned off.
 
 ## Implementation status
 

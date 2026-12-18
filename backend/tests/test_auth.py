@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+from hashlib import sha256
 
 import pytest
 from fastapi.testclient import TestClient
@@ -311,7 +312,7 @@ def linkedin_login(client, monkeypatch):
     monkeypatch.setattr(auth.settings, "linkedin_client_id", "test-client")
     monkeypatch.setattr(auth.settings, "linkedin_client_secret", "test-secret")
 
-    def login_with_profile(profile, via=client):
+    def login_with_profile(profile, via=client, params=None):
         def provider_response(request):
             if request.url.path == "/oauth/v2/accessToken":
                 return httpx.Response(200, json={"access_token": "token"})
@@ -323,7 +324,7 @@ def linkedin_login(client, monkeypatch):
         monkeypatch.setattr(auth, "httpx", SimpleNamespace(
             Client=lambda **kw: httpx.Client(transport=transport, **kw), HTTPError=httpx.HTTPError,
         ))
-        start = via.get("/auth/linkedin", follow_redirects=False)
+        start = via.get("/auth/linkedin", params=params, follow_redirects=False)
         assert start.status_code == 302
         state = parse_qs(urlsplit(start.headers["location"]).query)["state"][0]
         return via.get("/auth/linkedin/callback", params={"code": "code", "state": state},
@@ -445,7 +446,7 @@ def test_oauth_link_requires_existing_account_and_creates_session(client, db, mo
 
 @pytest.fixture
 def sent(monkeypatch):
-    # the reset emails the API would send, as (to, link, idempotency key)
+    # the reset emails the API would send, as (to, code, idempotency key, language)
     mails = []
     monkeypatch.setattr(auth, "send_password_reset", lambda *a: mails.append(a))
     return mails
@@ -455,19 +456,28 @@ def forgot(client, email=EMAIL):
     return client.post("/auth/password/forgot", json={"email": email})
 
 
-def token_of(mail):
-    return mail[1].split("#token=")[1]
+def verify_code(client, code, email=EMAIL):
+    return client.post("/auth/password/verify", json={"email": email, "code": code})
 
 
-def test_forgot_password_emails_a_link_only_to_an_account(client, sent):
+def token_of(client, mail):
+    """The one-time token the emailed code is traded for."""
+    res = verify_code(client, mail[1], mail[0])
+    assert res.status_code == 200, res.text
+    return res.json()["token"]
+
+
+def test_forgot_password_emails_a_code_and_says_when_there_is_no_account(client, sent):
     assert register(client).status_code == 201
-    assert forgot(client, "zz-nobody@example.com").status_code == 202
+    res = forgot(client, "zz-nobody@example.com")
+    assert res.status_code == 404 and res.json() == {"detail": "no_account"}
     assert sent == []
     assert forgot(client, EMAIL.upper()).status_code == 202
-    to, link, key = sent[0]
+    to, code, key, language = sent[0]
     assert to == EMAIL
-    assert link.startswith(f"{auth.settings.frontend_url}/reset-password#token=")
+    assert len(code) == 6 and code.isdigit()
     assert key.startswith("password-reset/")
+    assert language == "en"
 
 
 def test_forgot_password_sends_three_an_hour_per_account(client, sent):
@@ -481,7 +491,7 @@ def test_reset_password_sets_it_signs_out_everywhere_and_signs_in(client, db, se
     assert register(client).status_code == 201
     old_cookie = client.cookies["refresh_token"]
     forgot(client)
-    res = client.post("/auth/password/reset", json={"token": token_of(sent[0]), "password": "new-password-1"})
+    res = client.post("/auth/password/reset", json={"token": token_of(client, sent[0]), "password": "new-password-1"})
     assert res.status_code == 200
     assert res.json()["user"]["email"] == EMAIL
     assert login(client).status_code == 401
@@ -490,11 +500,80 @@ def test_reset_password_sets_it_signs_out_everywhere_and_signs_in(client, db, se
     assert len(events(db, "auth.password_reset")) == 1
 
 
+def test_password_changes_three_a_day(client, db, monkeypatch, sent):
+    monkeypatch.setattr(auth.settings, "rate_limits_enabled", True)  # a local .env may switch them off
+    monkeypatch.setattr(auth, "FORGOT_PASSWORD_LIMIT", (100, timedelta(hours=1)))  # this test is about the daily cap
+    assert register(client).status_code == 201
+    for n in range(3):
+        assert forgot(client).status_code == 202 and len(sent) == n + 1, (n, len(sent))
+        assert client.post("/auth/password/reset", json={"token": token_of(client, sent[-1]), "password": f"new-password-{n}"}).status_code == 200
+    # a fourth link (the hourly email cap would hold back a fourth email, so it's made here)
+    user = db.scalar(select(auth.User).where(auth.User.email == EMAIL))
+    db.add(auth.PasswordResetToken(user_id=user.id, token_hash=sha256(b"fourth-link").hexdigest(),
+                                   expires_at=datetime.now(timezone.utc) + timedelta(minutes=30)))
+    db.flush()
+    res = client.post("/auth/password/reset", json={"token": "fourth-link", "password": "new-password-3"})
+    assert res.status_code == 429
+    assert res.json() == {"detail": "too_many_password_changes"}
+    assert 0 < int(res.headers["retry-after"]) <= 86400
+    # nothing changed, and the link is still good once the day is up
+    assert login(client, password="new-password-2").status_code == 200
+    monkeypatch.setattr(auth.settings, "rate_limits_enabled", False)
+    assert client.post("/auth/password/reset", json={"token": "fourth-link", "password": "new-password-3"}).status_code == 200
+
+
+def test_a_code_works_once_and_only_for_its_account(client, sent):
+    assert register(client).status_code == 201
+    forgot(client)
+    code = sent[0][1]
+    assert verify_code(client, code, "zz-nobody@example.com").json() == {"detail": "invalid_code"}
+    # a code isn't a token: sent straight to reset, it's unknown
+    assert client.post("/auth/password/reset", json={"token": code, "password": "new-password-1"}).status_code == 400
+    token = verify_code(client, code).json()["token"]
+    assert verify_code(client, code).status_code == 400  # traded once
+    assert client.post("/auth/password/reset", json={"token": token, "password": "new-password-1"}).status_code == 200
+    assert login(client, password="new-password-1").status_code == 200
+
+
+def test_a_code_expires(client, db, sent):
+    assert register(client).status_code == 201
+    forgot(client)
+    db.execute(update(auth.PasswordResetToken).values(expires_at=datetime.now(timezone.utc) - timedelta(minutes=1)))
+    assert verify_code(client, sent[0][1]).status_code == 400
+
+
+def test_wrong_codes_lock_the_account_for_a_while(client, monkeypatch, sent):
+    monkeypatch.setattr(auth.settings, "rate_limits_enabled", True)
+    monkeypatch.setattr(auth, "FORGOT_PASSWORD_LIMIT", (100, timedelta(hours=1)))  # this test is about wrong codes
+    assert register(client).status_code == 201
+    forgot(client)
+    code = sent[0][1]
+    wrong = f"{(int(code) + 1) % 10**6:06d}"
+    for _ in range(5):
+        assert verify_code(client, wrong).status_code == 400
+    # the right code too: otherwise the cap only slows a guesser down
+    res = verify_code(client, code)
+    assert res.status_code == 429
+    assert res.headers["retry-after"] == "900"
+
+
+def test_wrong_codes_are_limited_per_ip(limited, monkeypatch):
+    monkeypatch.setattr(auth.settings, "rate_limits_enabled", True)
+    for _ in range(20):
+        assert verify_code(limited, "000000", "zz-nobody@example.com").status_code == 400
+    assert verify_code(limited, "000000", "zz-nobody@example.com").status_code == 429
+
+
+def test_verify_validates_its_body(client):
+    for code in ("12345", "1234567", "abcdef", ""):
+        assert verify_code(client, code).status_code == 422
+
+
 def test_reset_link_works_once_and_spends_the_others(client, sent):
     assert register(client).status_code == 201
     forgot(client)
     forgot(client)
-    first, second = token_of(sent[0]), token_of(sent[1])
+    first, second = token_of(client, sent[0]), token_of(client, sent[1])
     assert client.post("/auth/password/reset", json={"token": first, "password": "new-password-1"}).status_code == 200
     for token in (first, second, "made-up"):
         res = client.post("/auth/password/reset", json={"token": token, "password": "new-password-2"})
@@ -505,15 +584,17 @@ def test_reset_link_works_once_and_spends_the_others(client, sent):
 def test_reset_link_expires(client, db, sent):
     assert register(client).status_code == 201
     forgot(client)
+    token = token_of(client, sent[0])
+    # the token from the code lives 10 minutes
     db.execute(update(auth.PasswordResetToken).values(expires_at=datetime.now(timezone.utc) - timedelta(minutes=1)))
-    res = client.post("/auth/password/reset", json={"token": token_of(sent[0]), "password": "new-password-1"})
+    res = client.post("/auth/password/reset", json={"token": token, "password": "new-password-1"})
     assert res.status_code == 400
 
 
 def test_forgot_password_is_limited_per_ip(limited, monkeypatch, sent):
     monkeypatch.setattr(auth.settings, "rate_limits_enabled", True)
     for _ in range(5):
-        assert forgot(limited, "zz-nobody@example.com").status_code == 202
+        assert forgot(limited, "zz-nobody@example.com").status_code == 404  # asking about unknown emails counts too
     res = forgot(limited, "zz-nobody@example.com")
     assert res.status_code == 429
     assert res.headers["retry-after"] == "3600"
@@ -529,10 +610,12 @@ def test_password_reset_validates_its_bodies(client, sent):
 def test_disabled_account_gets_no_email_and_cannot_reset(client, db, sent):
     assert register(client).status_code == 201
     forgot(client)
+    token = token_of(client, sent[0])
     db.execute(update(User).where(User.email == EMAIL).values(disabled_at=datetime.now(timezone.utc)))
-    assert forgot(client).status_code == 202
+    assert forgot(client).status_code == 404  # a disabled account is no account
     assert len(sent) == 1  # only the one from before
-    res = client.post("/auth/password/reset", json={"token": token_of(sent[0]), "password": "new-password-1"})
+    assert verify_code(client, sent[0][1]).status_code == 400
+    res = client.post("/auth/password/reset", json={"token": token, "password": "new-password-1"})
     assert res.status_code == 400
 
 
@@ -599,3 +682,102 @@ def test_token_responses_are_never_cached(client):
 @pytest.mark.parametrize("username", ["resumes", "templates", "me"])
 def test_route_names_are_reserved(client, username):
     assert register(client, username=username).status_code == 422
+
+
+# Email verification (docs/backend/endpoints/auth.md#email-verification)
+
+@pytest.fixture
+def verify_mails(monkeypatch):
+    # the verification emails the API would send, as (to, link, idempotency key, language)
+    mails = []
+    monkeypatch.setattr(auth, "send_email_verification", lambda *a: mails.append(a))
+    return mails
+
+
+def verify(client, mail):
+    return client.post("/auth/email/verify", json={"token": mail[1].split("#token=")[1]})
+
+
+def test_signup_is_unverified_until_the_emailed_link_is_used(client, db, verify_mails):
+    res = register(client, email=EMAIL.upper())
+    assert res.json()["user"]["email_verified"] is False
+    assert res.json()["user"]["email"] == EMAIL  # stored lowercased
+    to, link, key, language = verify_mails[0]
+    assert to == EMAIL
+    assert link.startswith(f"{auth.settings.frontend_url}/verify-email#token=")
+    assert key.startswith("email-verify/")
+    assert language == "en"
+    assert verify(client, verify_mails[0]).status_code == 204
+    assert verify(client, verify_mails[0]).status_code == 204  # a second click changes nothing
+    assert len(events(db, "auth.email_verified")) == 1
+    bearer = {"Authorization": f"Bearer {res.json()['access_token']}"}
+    assert client.get("/me", headers=bearer).json()["email_verified"] is True
+
+
+def test_verify_rejects_forged_and_stale_tokens(client, db, verify_mails):
+    register(client)
+    for token in ("made-up", verify_mails[0][1].split("#token=")[1][:-2] + "xx"):
+        res = client.post("/auth/email/verify", json={"token": token})
+        assert res.status_code == 400
+        assert res.json() == {"detail": "invalid_token"}
+    # the link names the email it was sent to: after a change it no longer verifies the new one
+    db.execute(update(User).where(User.email == EMAIL).values(email="zz-other@example.com"))
+    assert verify(client, verify_mails[0]).status_code == 400
+
+
+def test_resend_sends_until_verified_and_is_capped(client, limited, verify_mails):
+    token = register(client).json()["access_token"]
+    bearer = {"Authorization": f"Bearer {token}"}
+    assert client.post("/auth/email/resend", headers=bearer).status_code == 202
+    assert client.post("/auth/email/resend", headers=bearer).status_code == 202
+    res = client.post("/auth/email/resend", headers=bearer)  # the sign-up's email counts too
+    assert res.status_code == 429
+    assert res.headers["retry-after"] == "3600"
+    assert len(verify_mails) == 3
+    assert client.post("/auth/email/resend").status_code == 401
+
+
+def test_resend_does_nothing_once_verified(client, verify_mails):
+    token = register(client).json()["access_token"]
+    verify(client, verify_mails[0])
+    assert client.post("/auth/email/resend", headers={"Authorization": f"Bearer {token}"}).status_code == 202
+    assert len(verify_mails) == 1
+
+
+def test_a_reset_link_also_verifies_the_email(client, sent, verify_mails):
+    register(client)
+    forgot(client)
+    res = client.post("/auth/password/reset", json={"token": token_of(client, sent[0]), "password": "new-password-1"})
+    assert res.json()["user"]["email_verified"] is True
+
+
+# Languages (docs/backend/endpoints/auth.md: register's language, the OAuth start's language)
+
+def test_a_portuguese_account_gets_its_emails_and_links_in_portuguese(client, sent, verify_mails):
+    assert register(client, language="pt-BR").status_code == 201
+    _, link, _, language = verify_mails[0]
+    assert language == "pt-BR"
+    assert link.startswith(f"{auth.settings.frontend_url}/verify-email?lang=pt-br#token=")
+    assert forgot(client).status_code == 202
+    _, code, _, language = sent[0]
+    assert language == "pt-BR"
+    assert code.isdigit()
+    assert client.post("/auth/password/reset", json={"token": token_of(client, sent[0]), "password": "new-password-1"}).status_code == 200
+
+
+def test_oauth_sign_up_takes_the_language_it_started_in_and_a_login_keeps_its_own(db, client, linkedin_login):
+    profile = linkedin_profile("oauth-lang")
+    assert linkedin_login(profile, params={"language": "pt-BR"}).status_code == 302
+    language = lambda: db.scalar(select(User.language).where(User.linkedin_id == "zz-oauth-lang"))  # noqa: E731
+    assert language() == "pt-BR"
+    # signing in again from an English page doesn't change an existing account
+    client.cookies.clear()
+    assert linkedin_login(profile, params={"language": "en"}).status_code == 302
+    assert language() == "pt-BR"
+
+
+def test_oauth_sign_up_without_a_language_is_english_and_a_bad_one_is_refused(db, client, linkedin_login):
+    assert linkedin_login(linkedin_profile("oauth-nolang")).status_code == 302
+    assert db.scalar(select(User.language).where(User.linkedin_id == "zz-oauth-nolang")) == "en"
+    monkey = client.get("/auth/linkedin", params={"language": "fr"}, follow_redirects=False)
+    assert monkey.status_code == 422

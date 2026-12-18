@@ -40,6 +40,11 @@
   }
 }
 
+/* the side panel's list of this session's jobs: each row rises in, a little after the one above */
+@keyframes rise {
+  from { opacity: 0; translate: 0 6px; }
+}
+
 html,
 body {
   background: var(--color-paper);

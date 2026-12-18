@@ -10,7 +10,8 @@ body:
       "email": "{{email}}",
       "password": "{{password}}",
       "username": "{{username}}",
-      "name": "{{name}}"
+      "name": "{{name}}",
+      "language": "en"
     }
 scripts:
   - type: beforeRequest

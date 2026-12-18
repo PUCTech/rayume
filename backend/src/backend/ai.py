@@ -4,6 +4,7 @@ Callers still validate the text with Pydantic and treat everything coming back a
 """
 
 import json
+import threading
 from functools import cache
 from typing import TypeVar
 
@@ -20,12 +21,22 @@ GEMINI_RETRY = types.HttpRetryOptions(attempts=4, http_status_codes=[500, 502, 5
 
 
 @cache
-def gemini(timeout_s: float) -> genai.Client:
-    """A shared client per timeout, so calls reuse its connections instead of a new TLS handshake each."""
+def _client(timeout_s: float) -> genai.Client:
     return genai.Client(
         api_key=settings.gemini_api_key,
         http_options=types.HttpOptions(timeout=int(timeout_s * 1000), retry_options=GEMINI_RETRY),
     )
+
+
+_made = threading.Lock()
+
+
+def gemini(timeout_s: float) -> genai.Client:
+    """A shared client per timeout, so calls reuse its connections instead of a new TLS handshake each. Made under a
+    lock: two first calls at once each made one, the cache kept the second, and the first, held only through
+    `.models`, was collected mid-request, its `__del__` closing the connection under it (a 500)."""
+    with _made:
+        return _client(timeout_s)
 
 
 def generate_json(*, system: str, contents: str | list, schema: dict, max_tokens: int, timeout_s: float) -> tuple[str | None, int | None]:

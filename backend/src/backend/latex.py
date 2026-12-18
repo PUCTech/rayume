@@ -189,3 +189,57 @@ def build_body(content: ResumeContent) -> str:
 # (frontend/resumes/*.tex). A template added without them has no builder, and its renders fail "can't be
 # rendered yet".
 BODY_TEMPLATES = {slug: build_body for slug in ("classic", "modern", "jake", "awesome", "altacv", "moderncv")}
+
+
+# ---- the document: the template with the resume's font, size and margins (tex.ts `styled`) -------------------------
+
+# frontend/resumes/setup.json, which the worker's image also caches (latex-worker/warm/); test_latex checks they match
+SETUP_FONTS = {
+    "times": ("texgyretermes", ("-regular", "-bold", "-italic", "-bolditalic")),
+    "palatino": ("texgyrepagella", ("-regular", "-bold", "-italic", "-bolditalic")),
+    "charter": ("XCharter", ("-Roman", "-Bold", "-Italic", "-BoldItalic")),
+    "modern": ("lmroman10", ("-regular", "-bold", "-italic", "-bolditalic")),
+    "helvetica": ("texgyreheros", ("-regular", "-bold", "-italic", "-bolditalic")),
+}
+SETUP_SIZES = ("10", "11", "12")
+SETUP_MARGINS = {"narrow": "0.3in", "wide": "0.7in"}
+
+
+def _font_tex(font: str) -> str:
+    file, (up, bold, italic, both) = SETUP_FONTS[font]
+    family = f"{{{file}}}[Extension=.otf,UprightFont=*{up},BoldFont=*{bold},ItalicFont=*{italic},BoldItalicFont=*{both}]"
+    return f"\\usepackage{{fontspec}}\\setmainfont{family}\\setsansfont{family}"
+
+
+def _margin_tex(m: str) -> str:
+    return f"\\makeatletter\\@ifpackageloaded{{geometry}}{{\\geometry{{margin={m}}}}}{{\\usepackage[margin={m}]{{geometry}}}}\\makeatother"
+
+
+def styled(template: str, setup) -> str:
+    """The template with the setup: its size in the class options, its font and margins last in the preamble."""
+    if setup is None:
+        return template
+    if setup.size in SETUP_SIZES:
+        if re.search(r"\\documentclass\[[^\]]*?\b\d+pt\b", template):
+            template = re.sub(r"(\\documentclass\[[^\]]*?)\b\d+pt\b", lambda m: f"{m[1]}{setup.size}pt", template, count=1)
+        else:
+            template = re.sub(r"\\documentclass(\[?)", lambda m: f"\\documentclass[{setup.size}pt{',' if m[1] else ']'}",
+                              template, count=1)
+    extra = [t for t in (setup.font in SETUP_FONTS and _font_tex(setup.font),
+                         setup.margin in SETUP_MARGINS and _margin_tex(SETUP_MARGINS[setup.margin])) if t]
+    if extra:
+        template = template.replace("\\begin{document}", "\n".join(extra) + "\n\\begin{document}", 1)
+    return template
+
+
+def document(template_slug: str, template_tex: str, content: ResumeContent) -> tuple[str, str | None]:
+    """What the worker compiles for a resume: (tex, body). Hand-written LaTeX goes as it is, with no body; otherwise
+    the styled template and its body. KeyError when the template has no body builder."""
+    if content.tex:
+        return content.tex, None
+    return styled(template_tex, content.setup), BODY_TEMPLATES[template_slug](content)
+
+
+def inline(tex: str, body: str | None) -> str:
+    """The body written into the document (tex.ts `inline`), so it reads and compiles as one file."""
+    return tex if body is None else tex.replace("\\input{body}", body, 1)

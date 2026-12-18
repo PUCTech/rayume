@@ -3,13 +3,15 @@ import { logIn, signUp } from "./helpers";
 
 test("sign up, reload on the refresh cookie, sign out, sign back in", async ({ page }) => {
   const user = await signUp(page);
+  // the button's name is what it shows (name, email) and then "Your account"
+  const account = page.getByRole("button", { name: new RegExp(`^.*${user.name}.*Your account$`) });
 
   // the access token lives in memory only: a reload must come back through the /auth refresh cookie
   await page.goto("/resumes");
   await page.reload();
-  await expect(page.getByRole("button", { name: `Your account, ${user.name}` })).toBeVisible();
+  await expect(account).toBeVisible();
 
-  await page.getByRole("button", { name: `Your account, ${user.name}` }).click();
+  await account.click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/login/);
   // signed out for real: a private page sends you back to sign in
@@ -18,7 +20,7 @@ test("sign up, reload on the refresh cookie, sign out, sign back in", async ({ p
 
   await logIn(page, user);
   await expect(page).not.toHaveURL(/\/login/);
-  await expect(page.getByRole("button", { name: `Your account, ${user.name}` })).toBeVisible();
+  await expect(account).toBeVisible();
 });
 
 test("a wrong password is refused", async ({ page }) => {

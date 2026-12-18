@@ -5,7 +5,7 @@ import secrets
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import CheckConstraint, Enum, ForeignKey, Index, Text, UniqueConstraint, func, text
+from sqlalchemy import CheckConstraint, Enum, ForeignKey, Index, String, Text, UniqueConstraint, func, text
 from sqlalchemy.dialects.postgresql import ARRAY, INET, JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -78,13 +78,21 @@ class User(Timestamps, Base):
     picture_url: Mapped[str | None]
     language: Mapped[str] = mapped_column(server_default="en")
     links: Mapped[list | None] = mapped_column(JSONB)
+    # schemas.Preferences: settings that follow the account to every browser and the extension; null = all defaults
+    preferences: Mapped[dict | None] = mapped_column(JSONB)
     disabled_at: Mapped[datetime | None]
     # when the user finished onboarding (PATCH /me {"onboarded": true}); null until then. A timestamp, like disabled_at
     onboarded_at: Mapped[datetime | None]
+    # when the user proved they own `email` (the link from POST /auth/register, a provider's verified email, or a reset link)
+    email_verified_at: Mapped[datetime | None]
 
     @property
     def onboarded(self) -> bool:
         return self.onboarded_at is not None
+
+    @property
+    def email_verified(self) -> bool:
+        return self.email_verified_at is not None
 
     @property
     def has_password(self) -> bool:
@@ -126,11 +134,14 @@ class JobPosting(Timestamps, Base):
     url: Mapped[str | None]
     description: Mapped[str]
     keywords: Mapped[list] = mapped_column(JSONB)
+    logo_url: Mapped[str | None]  # our copy of the company's logo (logos.py), or null
     # The day the user says they applied (they pick a day, never a time); null means saved, not applied.
     applied_on: Mapped[date | None]
     # The exact resume version sent with the application.
     sent_resume_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("resumes.id", ondelete="SET NULL"), index=True)
     sent_resume: Mapped["Resume | None"] = relationship(foreign_keys=[sent_resume_id], lazy="joined")
+    # The user's own notes (who they talked to, interview days); never sent to the AI.
+    notes: Mapped[str | None]
 
     __table_args__ = (
         CheckConstraint("sent_resume_id IS NULL OR applied_on IS NOT NULL", name="ck_job_postings_sent_needs_applied"),
@@ -206,6 +217,11 @@ class RefreshToken(Created, Base):
     token_hash: Mapped[str] = mapped_column(unique=True)
     expires_at: Mapped[datetime]
     revoked_at: Mapped[datetime | None]
+    # The device list in settings (GET /auth/sessions): each new token copies the browser's user agent, its country
+    # (never the IP) and whether the extension has used this session. Its created_at is when the device was last used.
+    user_agent: Mapped[str | None]
+    country: Mapped[str | None] = mapped_column(String(2))
+    extension: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
 
 
 # A "forgot password" link: like refresh_tokens, only the SHA-256 of the token is stored
@@ -216,6 +232,44 @@ class PasswordResetToken(Created, Base):
     token_hash: Mapped[str] = mapped_column(unique=True)
     expires_at: Mapped[datetime]
     used_at: Mapped[datetime | None]
+
+
+# A personal API token for the MCP server (docs/backend/endpoints/mcp.md): like refresh_tokens, only the SHA-256 of
+# the token is stored; it's shown once when created. Revoked tokens stay, so the list can say when they stopped.
+class ApiToken(Created, Base):
+    __tablename__ = "api_tokens"
+
+    public_id: Mapped[str] = mapped_column(unique=True, default=new_public_id)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str]
+    token_hash: Mapped[str] = mapped_column(unique=True)
+    last_used_at: Mapped[datetime | None]
+    revoked_at: Mapped[datetime | None]
+
+
+# An app registered for "Connect Rayume" (OAuth dynamic client registration, docs/backend/endpoints/mcp.md).
+# Public clients only: no secret, PKCE on every code.
+class OAuthClient(Created, Base):
+    __tablename__ = "oauth_clients"
+
+    client_id: Mapped[str] = mapped_column(unique=True)
+    name: Mapped[str]
+    redirect_uris: Mapped[list] = mapped_column(JSONB)
+
+
+# A one-time authorization code: only its SHA-256 is stored, it lives 60 s, and a second use revokes the token the
+# first one produced.
+class OAuthCode(Created, Base):
+    __tablename__ = "oauth_codes"
+
+    code_hash: Mapped[str] = mapped_column(unique=True)
+    client_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("oauth_clients.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    redirect_uri: Mapped[str]
+    code_challenge: Mapped[str]
+    expires_at: Mapped[datetime]
+    used_at: Mapped[datetime | None]
+    token_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("api_tokens.id", ondelete="SET NULL"), index=True)
 
 
 class Log(Created, Base):

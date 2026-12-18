@@ -106,6 +106,12 @@ def save_version(db: Session, user: User, resume: Resume, audit: Log | None = No
     return snapshot
 
 
+def rewritten(current: Resume, content: dict) -> dict:
+    """Content the AI wrote, kept in the current version's font, size and margins. Hand-written LaTeX (tex) isn't
+    carried over: it was written for the old content."""
+    return content | {"setup": current.content.get("setup"), "tex": None}
+
+
 def next_version(current: Resume, **changes) -> Resume:
     """current + 1, with its title, posting, template and content unless changed."""
     fields = {"title": current.title, "job_posting_id": current.job_posting_id, "template_id": current.template_id,
@@ -134,7 +140,7 @@ def list_resumes(user: CurrentUser, db: DbSession, job_posting_id: str | None = 
 def create_resume(body: ResumeCreate, user: CurrentUser, db: DbSession):
     """Version 1, written by Gemini from the current Master Resume (synchronous). With `job_posting_id` it's tailored to
     that posting. `experience_ids` limits the entries the AI may pick from. On 429 or 502 nothing is saved."""
-    lock_user(user, db)
+    lock_user(user, db, nowait=True)
     template = find_template(db, body.template)
     job = None
     if body.job_posting_id is not None:
@@ -181,6 +187,17 @@ def delete_resume(public_id: str, user: CurrentUser, db: DbSession):
     db.commit()
 
 
+@router.post("/{public_id}/duplicate", summary="Duplicate resume", status_code=201, response_model=ResumeOut,
+             responses={**AUTH, **NOT_FOUND})
+def duplicate_resume(public_id: str, user: CurrentUser, db: DbSession):
+    """A new resume, version 1, with the current version's content, template and job. No AI call: a copy to edit."""
+    lock_user(user, db)
+    source = find_resume(db, user, public_id, None)
+    copy = Resume(user_id=user.id, template_id=source.template_id, job_posting_id=source.job_posting_id,
+                  title=f"Copy of {source.title}"[:200], content=source.content, version=1)
+    return save_version(db, user, copy)
+
+
 @router.get("/{public_id}/versions", summary="List versions", response_model=list[VersionSummary],
             responses={**AUTH, **NOT_FOUND})
 def list_versions(public_id: str, user: CurrentUser, db: DbSession):
@@ -214,6 +231,9 @@ def save_resume_version(public_id: str, body: ResumeVersionCreate, user: Current
         changes["content"] = body.content.model_dump(mode="json")
     if body.template is not None:
         changes["template_id"] = find_template(db, body.template).id
+        # hand-written LaTeX is for the old template's class and macros: a switch goes back to the template's own
+        if body.content is None and current.content.get("tex") and changes["template_id"] != current.template_id:
+            changes["content"] = current.content | {"tex": None}
     return save_version(db, user, next_version(current, **changes))
 
 
@@ -239,12 +259,12 @@ def restore_version(public_id: str, n: VersionNumber, user: CurrentUser, db: DbS
 def regenerate_resume(public_id: str, user: CurrentUser, db: DbSession, body: ResumeRegenerate | None = None):
     """A new AI version from the current Master Resume and the linked job posting (if it still exists), with the
     current template. The body is optional: `experience_ids` works as on create. On 429 or 502 nothing is saved."""
-    lock_user(user, db)
+    lock_user(user, db, nowait=True)
     current = find_resume(db, user, public_id, None)
     experiences = pick_experiences(db, user, body.experience_ids if body else None)
     check_ai_quota(user, db)
     content, audit, _ = tailor(db, user, experiences, current.job_posting)
-    return save_version(db, user, next_version(current, content=content), audit)
+    return save_version(db, user, next_version(current, content=rewritten(current, content)), audit)
 
 
 @router.post("/{public_id}/changes", summary="Change resume", status_code=201, response_model=ResumeChangeOut,
@@ -253,12 +273,12 @@ def change_resume(public_id: str, body: ResumeChange, user: CurrentUser, db: DbS
     """A change asked for in words ("make the summary shorter"): one AI call on the current version, under the same
     rules as tailoring (facts copied from the database, no new links or contacts), saved as a new version. `reply` is
     the model's one line for the chat. The message is never logged. On 429 or 502 nothing is saved."""
-    lock_user(user, db)
+    lock_user(user, db, nowait=True)
     current = find_resume(db, user, public_id, None)
     experiences = pick_experiences(db, user, None)
     check_ai_quota(user, db)
     content, audit, reply = tailor(db, user, experiences, current.job_posting, (current.content, body.message))
-    version = next_version(current, content=content)
+    version = next_version(current, content=rewritten(current, content))
     db.add(version)
     db.flush()
     # the resume's chat (GET /chat): the request and the reply, on the version they made; committed with it

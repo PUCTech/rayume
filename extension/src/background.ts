@@ -1,4 +1,7 @@
-import { API, diffResume, type Change, type Command, type Entry, type Job, type Me } from "./state";
+import { MARK_D } from "../../frontend/app/[lang]/logo";
+import { capture } from "./capture";
+import { guessLang, text, type Lang } from "./i18n";
+import { API, diffResume, type Change, type Command, type Entry, type Job, type Me, type PageReply, type Preferences } from "./state";
 
 // The service worker: signs in with the site's refresh cookie, calls the API and writes each job's progress to
 // chrome.storage.local, where the popup reads it. It outlives the popup, so a tailoring keeps going after a click away.
@@ -61,6 +64,11 @@ async function whoami(): Promise<string> {
   await chrome.storage.session.set({ user: me.public_id });
   return me.public_id;
 }
+// the account's language, cached by the session command; what the worker writes for the popup is in it
+async function words() {
+  const { lang } = (await chrome.storage.session.get("lang")) as { lang?: Lang };
+  return text[lang ?? guessLang()];
+}
 async function read(key: string): Promise<Entry | undefined> {
   const entry = (await chrome.storage.local.get(key))[key] as Entry | undefined;
   return entry?.user === (await whoami()) ? entry : undefined;
@@ -74,11 +82,67 @@ async function forgetJobs() {
   await chrome.storage.local.remove(Object.keys(all).filter((k) => k.startsWith("job:")));
 }
 
+// Settings → Extension as GET /me last said, in chrome.storage.local so the worker knows them before asking again;
+// the defaults (backend Preferences) until then and after Sign out.
+const defaults: Preferences = { template: "classic", tailor_action: "ask", page_button: true, side_panel: false };
+async function prefs(): Promise<Preferences> {
+  const { prefs } = (await chrome.storage.local.get("prefs")) as { prefs?: Partial<Preferences> };
+  return { ...defaults, ...prefs };
+}
+async function remember(picked?: Partial<Preferences>) {
+  const now = { ...defaults, ...picked }; // ?? defaults: an API from before preferences existed
+  await chrome.storage.local.set({ prefs: now });
+  // the toolbar icon opens the side panel, or the popup
+  await chrome.action.setPopup({ popup: now.side_panel ? "" : "popup.html" });
+  await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: now.side_panel });
+  for (const t of await chrome.tabs.query({})) if (t.id) await fitPanel(t, false).catch(() => undefined);
+}
+void prefs().then(remember); // the popup setting isn't kept across browser restarts
+
+// The side panel belongs to the job sites (the manifest's content script matches, where the pill runs): moving the
+// window's active tab to any other site closes it. There, with the side panel picked, the toolbar icon opens the popup
+// instead, so Rayume still reads any other career page. Without the tabs permission a tab's url is only known on
+// those sites, so an unknown url is another site. Not sidePanel.setOptions per tab: a tab's own options without a
+// path left the icon opening nothing on LinkedIn.
+const jobSites = chrome.runtime
+  .getManifest()
+  .content_scripts!.flatMap((c) => c.matches ?? [])
+  .map((m) => new RegExp(`^${m.replace(/[.?+^$()|[\]{}\\]/g, "\\$&").replace(/\*/g, ".*")}$`));
+const onJobSite = (url?: string) => !!url && jobSites.some((re) => re.test(url));
+async function fitPanel(tab: chrome.tabs.Tab, close: boolean) {
+  const job = onJobSite(tab.url);
+  const { side_panel } = await prefs();
+  await chrome.action.setPopup({ tabId: tab.id!, popup: side_panel && job ? "" : "popup.html" });
+  if (close && !job && tab.active) await chrome.sidePanel.close({ windowId: tab.windowId }).catch(() => undefined); // not open: nothing to close
+}
+chrome.tabs.onUpdated.addListener((_id, change, tab) => void ((change.url || change.status === "complete") && fitPanel(tab, true).catch(() => undefined)));
+chrome.tabs.onActivated.addListener(({ tabId }) => void chrome.tabs.get(tabId).then((t) => fitPanel(t, true)).catch(() => undefined));
+// a change on the site reaches the pill with the next job page; at most one GET /me a minute for it
+let freshened = 0;
+function freshen() {
+  if (Date.now() - freshened < 60_000) return;
+  freshened = Date.now();
+  api<Me>("/me").then((me) => remember(me.preferences), () => undefined);
+}
+
 // A finished job while the popup is closed: a tick (or ! when it failed) on the toolbar icon. The popup clears it.
 function badge(ok: boolean) {
   void chrome.action.setBadgeBackgroundColor({ color: ok ? "#1E7B52" : "#C2362B" }); // success / error tokens
   void chrome.action.setBadgeText({ text: ok ? "✓" : "!" });
 }
+
+// The API runs one AI call per user at a time and answers a second with 429 at once, so tailorings started together
+// (the side panel's async mode) queue here: each waits its turn for the AI call, saying so, then runs on its own.
+async function oneAtATime<T>(key: string, step: string, work: () => Promise<T>): Promise<T> {
+  const { held } = await navigator.locks.query();
+  if (held?.some((l) => l.name === "rayume:ai")) await write(key, { step: (await words()).stepQueued });
+  return navigator.locks.request("rayume:ai", async () => {
+    await write(key, { step, startedAt: Date.now() }); // the wait doesn't count towards STALE
+    return work();
+  });
+}
+// when this browser session started, for the side panel's list of this session's jobs
+void chrome.storage.session.get("since").then((s) => s.since || chrome.storage.session.set({ since: Date.now() }));
 
 // Chrome stops an idle worker after 30 s; a Gemini call takes longer. Any extension API call resets that timer.
 async function busy<T>(work: () => Promise<T>): Promise<T> {
@@ -91,39 +155,41 @@ async function busy<T>(work: () => Promise<T>): Promise<T> {
 }
 
 // what the user reads when a step fails; the API's codes are in docs/backend/endpoints/
-function explain(error: unknown): string {
+async function explain(error: unknown): Promise<string> {
+  const t = await words();
   if (error instanceof SignedOut) return "signed_out";
-  if (!(error instanceof ApiError)) return "Rayume didn't answer. Check your connection and try again.";
-  if (error.status === 429) return "That's a lot of requests in a minute. Wait a moment and try again.";
+  if (!(error instanceof ApiError)) return t.errOffline;
+  if (error.status === 429) return t.err429;
   if (error.detail === "no_experiences") return "no_experiences";
-  if (error.status === 502) return "The AI didn't come through this time. Try again.";
-  if (error.status === 404) return "That's no longer on your Rayume. It may have been deleted on the site.";
-  if (error.status === 413 || error.status === 422) return "Rayume couldn't read this job. Reload it on LinkedIn and try again.";
-  if (error.detail === "render_failed") return "The PDF didn't compile. Try again.";
+  if (error.status === 502) return t.err502;
+  if (error.status === 404) return t.err404;
+  if (error.status === 413 || error.status === 422) return t.errRead;
+  if (error.detail === "render_failed") return t.errRender;
   // nothing picked the render up in 90 s: the resume is written, Try again only waits for its PDF again
-  if (error.detail === "render_timeout") return "Your resume is written, but its PDF is taking longer than usual. Try again in a minute.";
-  return "Something went wrong on our side. Try again.";
+  if (error.detail === "render_timeout") return t.errSlow;
+  return t.errOurs;
 }
 
 // ---- the work ----
 async function savePosting(key: string, job: Job): Promise<string> {
   const entry = await read(key);
   if (entry?.postingId) return entry.postingId;
-  await write(key, { step: "Saving the job" });
+  await write(key, { step: (await words()).stepSave });
   // already saved (on the site, in another browser, before a reinstall): use it instead of saving a second copy
-  const id = linkedinId(job.url);
-  const saved = (await api<{ public_id: string; url: string | null }[]>("/job-postings")).find((p) => p.url && linkedinId(p.url) === id);
+  const id = postingKey(job.url);
+  const saved = (await api<{ public_id: string; url: string | null }[]>("/job-postings")).find((p) => p.url && postingKey(p.url) === id);
   const posting =
     saved ??
     (await api<{ public_id: string }>("/job-postings", {
       method: "POST",
-      // the API's caps; a page can hold a longer title
-      body: JSON.stringify({ title: job.title.slice(0, 200), company: (job.company || "Unknown company").slice(0, 200), url: job.url, description: job.description }),
+      // the API's caps; a page can hold a longer title. The logo's URL is LinkedIn's: the API keeps its own copy
+      body: JSON.stringify({ title: job.title.slice(0, 200), company: (job.company || "Unknown company").slice(0, 200), url: job.url, description: job.description, logo_source: job.logo || null }),
     }));
   await write(key, { postingId: posting.public_id });
   return posting.public_id;
 }
-const linkedinId = (url: string) => url.match(/linkedin\.com\/jobs\/view\/(\d+)/)?.[1] ?? url;
+// the same job saved twice: LinkedIn's by id, any other site's by its address
+const postingKey = (url: string) => url.match(/linkedin\.com\/jobs\/view\/(\d+)/)?.[1] ?? url;
 
 type Render = { status: "queued" | "running" | "ok" | "failed"; url: string | null; error: string | null };
 
@@ -156,7 +222,7 @@ async function save(key: string, job: Job) {
     await savePosting(key, job);
     await write(key, { phase: "saved", step: undefined });
   } catch (e) {
-    await write(key, { phase: "idle", step: undefined, error: explain(e) });
+    await write(key, { phase: "idle", step: undefined, error: await explain(e) });
   }
 }
 
@@ -165,16 +231,17 @@ async function save(key: string, job: Job) {
 type Content = { profile: { summary: string | null }; entries: { title: string; organization: string | null; start: string | null; bullets: string[] }[] };
 const asSide = (c: Content) => ({ summary: c.profile.summary, entries: c.entries });
 async function changesFrom(resumeId: string, version: number): Promise<Change[] | undefined> {
+  const { summary } = await words();
   const side = (n: number) => api<{ content: Content }>(`/resumes/${resumeId}/versions/${n}`).then((r) => asSide(r.content));
   if (version > 1) {
     const [before, now] = await Promise.all([side(version - 1), side(version)]);
-    return diffResume(before, now);
+    return diffResume(before, now, summary);
   }
   const [me, experiences, now] = await Promise.all([api<{ summary: string | null }>("/me"), api<{ data: Content["entries"][number] }[]>("/experiences"), side(version)]);
-  return diffResume({ summary: me.summary, entries: experiences.map((e) => e.data) }, now);
+  return diffResume({ summary: me.summary, entries: experiences.map((e) => e.data) }, now, summary);
 }
 
-async function tailor(key: string, job: Job) {
+async function tailor(key: string, job: Job, template: string) {
   await write(key, { job, phase: "tailoring", startedAt: Date.now(), error: undefined });
   try {
     // a retry after the PDF failed: the resume is written, so only compile it again (no second AI call)
@@ -182,11 +249,12 @@ async function tailor(key: string, job: Job) {
     if (!resume) {
       const create = async () => {
         const postingId = await savePosting(key, job);
-        await write(key, { step: "Writing your resume" });
-        return api<{ public_id: string; version: number }>("/resumes", {
-          method: "POST",
-          body: JSON.stringify({ title: `${job.company}, ${job.title}`.slice(0, 200), template: "classic", job_posting_id: postingId }),
-        });
+        return oneAtATime(key, (await words()).stepWrite, () =>
+          api<{ public_id: string; version: number }>("/resumes", {
+            method: "POST",
+            body: JSON.stringify({ title: `${job.company}, ${job.title}`.slice(0, 200), template, job_posting_id: postingId }),
+          }),
+        );
       };
       resume = await create().catch(async (e) => {
         // the job was deleted on the site since it was saved here: save it again, once
@@ -196,17 +264,17 @@ async function tailor(key: string, job: Job) {
       });
       await write(key, { resumeId: resume.public_id, version: resume.version });
     }
-    await write(key, { step: "Compiling the PDF" });
+    await write(key, { step: (await words()).stepCompile });
     const [, changes] = await Promise.all([pdfUrl(resume.public_id, resume.version), changesFrom(resume.public_id, resume.version).catch(() => undefined)]);
     await write(key, {
       phase: "ready",
       step: undefined,
-      messages: [{ from: "rayume", text: `Your resume for ${job.company || "this job"} is ready. Ask me for any change, like "make the summary shorter".`, changes }],
+      messages: [{ from: "rayume", text: (await words()).ready(job.company), changes }],
     });
     badge(true);
   } catch (e) {
     const entry = await read(key).catch(() => undefined);
-    await write(key, { phase: entry?.postingId ? "saved" : "idle", step: undefined, error: explain(e) });
+    await write(key, { phase: entry?.postingId ? "saved" : "idle", step: undefined, error: await explain(e) });
     badge(false);
   }
 }
@@ -216,32 +284,52 @@ async function change(key: string, message?: string) {
   const entry = await read(key);
   if (!entry?.resumeId) return;
   const messages = message ? [...entry.messages, { from: "you" as const, text: message }] : entry.messages;
-  await write(key, { phase: "changing", startedAt: Date.now(), error: undefined, messages, step: message ? "Updating your resume" : "Rewriting from your Master Resume" });
+  const t = await words();
+  await write(key, { phase: "changing", startedAt: Date.now(), error: undefined, messages, step: message ? t.updating : t.stepRewrite });
   try {
-    const resume = message
-      ? await api<{ version: number; reply: string }>(`/resumes/${entry.resumeId}/changes`, { method: "POST", body: JSON.stringify({ message }) })
-      : { ...(await api<{ version: number }>(`/resumes/${entry.resumeId}/regenerate`, { method: "POST", body: "{}" })), reply: "Tailored it again from your Master Resume, as it is now." };
-    await write(key, { step: "Compiling the PDF", version: resume.version });
+    const resume = await oneAtATime(key, message ? t.updating : t.stepRewrite, async () =>
+      message
+        ? api<{ version: number; reply: string }>(`/resumes/${entry.resumeId}/changes`, { method: "POST", body: JSON.stringify({ message }) })
+        : { ...(await api<{ version: number }>(`/resumes/${entry.resumeId}/regenerate`, { method: "POST", body: "{}" })), reply: t.retailored },
+    );
+    await write(key, { step: t.stepCompile, version: resume.version });
     const [, changes] = await Promise.all([pdfUrl(entry.resumeId, resume.version), changesFrom(entry.resumeId, resume.version).catch(() => undefined)]);
     await write(key, { phase: "ready", step: undefined, messages: [...messages, { from: "rayume", text: resume.reply, changes }] });
     badge(true);
   } catch (e) {
     // the resume was deleted on the site: back to the saved job, so Tailor can write a new one
     const gone = e instanceof ApiError && e.status === 404;
-    await write(key, gone ? { phase: "saved", step: undefined, resumeId: undefined, version: undefined, messages: [], error: explain(e) } : { phase: "ready", step: undefined, error: explain(e) });
+    await write(key, gone ? { phase: "saved", step: undefined, resumeId: undefined, version: undefined, messages: [], error: await explain(e) } : { phase: "ready", step: undefined, error: await explain(e) });
     badge(false);
   }
 }
 
-chrome.runtime.onMessage.addListener((command: Command, _sender, reply) => {
+chrome.runtime.onMessage.addListener((command: Command, sender, reply) => {
+  // a job site's content script (page.ts) may only ask about its own tab and open Rayume on it
+  const fromPage = !sender.url?.startsWith(chrome.runtime.getURL(""));
+  if (fromPage && (command.type !== "page" && command.type !== "open" || !sender.tab?.id)) return false;
   const run = async () => {
     switch (command.type) {
+      case "page": {
+        const picked = await prefs();
+        freshen();
+        if (!picked.page_button) return null;
+        const [read] = await chrome.scripting.executeScript({ target: { tabId: sender.tab!.id! }, func: capture }).catch(() => []);
+        return (read?.result ? { label: (await words()).pill, panel: picked.side_panel, mark: MARK_D } : null) satisfies PageReply;
+      }
+      case "open":
+        // the pill's click is a user gesture, and it ends at the first await: open before anything else
+        return (command.panel ? chrome.sidePanel.open({ tabId: sender.tab!.id! }) : chrome.action.openPopup({ windowId: sender.tab!.windowId })).then(
+          () => null,
+          () => null,
+        );
       case "session":
         // with no experience to write from, the popup hides Tailor instead of letting it fail
         return accessToken().then(
           () => Promise.all([api<Me>("/me"), api<unknown[]>("/experiences")]).then(
             async ([me, list]) => {
-              await chrome.storage.session.set({ user: me.public_id }); // the site may have switched accounts since
+              await chrome.storage.session.set({ user: me.public_id, lang: me.language }); // the site may have switched accounts since
+              await remember(me.preferences);
               return { signedIn: true, hasExperience: list.length > 0, me };
             },
             (e) => ({ signedIn: !(e instanceof SignedOut) }), // unknown: keep Tailor, its own call explains a failure
@@ -251,13 +339,14 @@ chrome.runtime.onMessage.addListener((command: Command, _sender, reply) => {
       case "logout":
         // the site's session too: the extension has none of its own (it signs in with the site's refresh cookie)
         await fetch(`${API}/auth/logout`, { method: "POST", credentials: "include" }).catch(() => undefined);
-        await chrome.storage.session.remove(["token", "user"]);
+        await chrome.storage.session.remove(["token", "user", "lang"]);
         await forgetJobs();
+        await remember();
         return null;
       case "save":
         return void busy(() => save(command.key, command.job));
       case "tailor":
-        return void busy(() => tailor(command.key, command.job));
+        return void busy(() => tailor(command.key, command.job, command.template));
       case "change":
         return void busy(() => change(command.key, command.message));
       case "regenerate":

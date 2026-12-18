@@ -33,19 +33,21 @@ This file loads at the start of every session, including after `/clear`. Before 
 - **AI** (Gemini via `google-genai`, behind `backend/src/backend/ai.py`) always uses structured JSON outputs. It does three jobs: refine/extract skills, tailor to a job, and map data to templates.
 - **Out of scope:** job board, recruiter tools, ATS scoring, pricing, scrapers/alerts, auto-apply. Flag the drift if a task heads toward these; don't build them.
 - **Language:** user copy is English first with pt-BR. Code, commits and docs are in English. Weekly report issues are in pt-BR.
+- **Languages in the frontend:** every page is under `app/[lang]/` (`en`, `pt-BR`), and `proxy.ts` picks one. One address per page on `rayume.com` (no `/pt-br`): `?lang=`, then the `locale` cookie (which follows `user.language` once signed in, `lib/auth.ts`), then the browser. The setting is Settings → Languages → Display language. Copy sits beside each component as `copy({ en, "pt-BR" })` (`lib/i18n.ts`); server components use `getLang()`, client ones `useLang()`. **Every new page ships in English and pt-BR, and you can reach both from it** (its copy, metadata and emails in both, plus the footer, the sidebar or a `LangSwitch` on the page); check both in Playwright before calling it done (`docs/design/README.md`, Motion rules). Resumes keep their own language.
 - **Stack:** `backend/` uses Python ≥3.14, FastAPI, SQLAlchemy 2, Alembic, psycopg 3, uv and pytest. `frontend/` uses Next.js 16 App Router, React 19, TS, Tailwind 4 and Geist, with Vitest unit tests (`npm test`) and Playwright end-to-end tests (`npm run e2e`, `frontend/e2e/`), both run in CI. `frontend/resumes/` holds the LaTeX sample sources (Tectonic). Dev ports: Next on `:3000`, API on `:8000`.
 - **Workflow:** `main` is protected (PR + 1 approval, merge commits only, no force push).
 - **Current state:**
-  - Frontend built: landing, `/templates`, auth forms (wired to the API, with forgot and reset password), `/legal`, `/resumes` home, the `/resumes/[id]` editor (writes on the real PDF, chat panel, Code mode).
-  - Signed-in pages run on the API (`lib/api.ts`, `app/resumes/store.ts`); the editor folds its edits back into `ResumeContent` (`app/resumes/model.ts`). The chat is still scripted.
-  - Backend built: `/health`, templates, JWT auth (email, GitHub, Google, LinkedIn), forgot and reset password (reset emails through Resend), `/me`, `/users/{username}`, `/experiences` (Gemini refine), `/resumes` (Gemini tailoring, versions), renders, all models, `seed.py`. Alembic migrations (baseline `initial schema`).
+  - Frontend built, in English and pt-BR: landing, `/templates`, auth forms (wired to the API, with forgot and reset password), `/legal`, `/docs` (Markdown docs, starting with connecting an AI app and the MCP tools; `/llms.txt` and `/llms-full.txt` serve them to AI tools), `/resumes` home, the `/resumes/[id]` editor (writes on the real PDF, chat panel, Code mode).
+  - Signed-in pages run on the API (`lib/api.ts`, `app/[lang]/resumes/store.ts`); the editor folds its edits back into `ResumeContent` (`app/[lang]/resumes/model.ts`). The editor's chat asks the AI for changes (`POST /resumes/{id}/changes`); the master has none.
+  - Backend built: `/health`, templates, JWT auth (email, GitHub, Google, LinkedIn), forgot and reset password and email verification (emails through Resend; unconfirmed blocks nothing), `/me`, `/users/{username}`, `/experiences` (Gemini refine), `/resumes` (Gemini tailoring, versions), renders, all models, `seed.py`. Alembic migrations (baseline `initial schema`).
   - Deployed: frontend on Vercel (`rayume.com`), API on Render (`api.rayume.com`), Postgres on Supabase, email through Resend (`mail.rayume.com`), LaTeX worker and dispatcher on the VM (worker at `latex.rayume.com` via Cloudflare Tunnel), render PDFs in private R2 (`rayume-renders`, 90-day expiry).
   - Live preview in production: `POST /renders/live` passes the editor's LaTeX to the worker (needs `RENDER_WORKER_URL` and `COMPILE_TOKEN` on Render). All six templates set the shared body, so font, size and margins work on each.
-  - **Next:** saving font, size and margins with each version, preview renders for cards and gallery, extension API calls.
+  - Font, size and margins are saved with each version (`content.setup`); a version can hold hand-written LaTeX (`content.tex`). Over MCP an assistant switches templates, sets the style, edits the text or the LaTeX itself, and `get_resume_pdf` shows the typeset pages in Claude and ChatGPT (MCP Apps view, `mcp_view.html`).
+  - **Next:** preview renders for cards and gallery, a Save for Code mode, extension API calls.
 
 ### Database (`docs/database/README.md`, accepted)
 
-- 10 tables: `users`, `experiences`, `job_postings`, `resumes`, `resume_renders`, `templates`, `refresh_tokens`, `password_reset_tokens`, `logs`, `chat_messages`. Proposal history is in `docs/database/sketch/`; never edit another member's sketch.
+- 13 tables: `users`, `experiences`, `job_postings`, `resumes`, `resume_renders`, `templates`, `refresh_tokens`, `password_reset_tokens`, `api_tokens`, `oauth_clients`, `oauth_codes`, `logs`, `chat_messages`. Proposal history is in `docs/database/sketch/`; never edit another member's sketch.
 - **Conventions:**
   - `uuid` PKs that never leave the backend; the API uses a 12-char `public_id` instead (templates use `slug`).
   - Every timestamp is `timestamptz`. `created_at` goes on all tables, `updated_at` on mutable ones.
@@ -53,7 +55,7 @@ This file loads at the start of every session, including after `/clear`. Before 
 - **Auth:**
   - Access JWT: ~15 min, not stored. Use a fixed algorithm and validate `exp`/`iss`/`aud`, plus `sub` = `public_id` of a user that isn't disabled.
   - Refresh token: only its SHA-256 hash is stored. Families with rotation and reuse detection (reuse revokes the whole family), 30-day fixed deadline.
-  - Passwords are hashed with argon2. "Forgot password" emails a 30-minute, single-use link through Resend (`mail.py`); only its hash is stored.
+  - Passwords are hashed with argon2. "Forgot password" (also how a signed-in user changes or sets one) emails a 15-minute, single-use 6-digit code through Resend (`mail.py`), pasted on the same page; only its HMAC is stored, and 3 new passwords a day.
 - **users:** `username` is unique on `lower()` and matches `^[a-z0-9_-]+$` (3–30 chars, reserved names blocked). Soft delete with `disabled_at`. No age column. `links` is jsonb.
 - **experiences:** `raw_text` holds what the user typed, `data` the AI's structured output. Templates render from `data` only.
 - **resumes:** each row is one version, with `unique (public_id, version)` and the highest version as current. `content` is a complete, immutable snapshot. Every change inserts a new row.
@@ -115,8 +117,9 @@ This file loads at the start of every session, including after `/clear`. Before 
   - Never scroll sideways. On phones, the hero must fit on the first screen.
   - Inputs use 16px text on mobile, and touch targets are 44px tall.
 - **Glass:** `glass`, `glass-dark` and `glass-prism` (prism only on the nav, band cards and a few buttons). Never on flat paper.
-- **Shape:** every interactive element is a pill. Shadows are tinted navy or ultramarine, never grey.
+- **Shape:** every interactive element is a pill; containers are `rounded-card`. Elevation is `shadow-card` (hairline) or `shadow-float` (menus, dialogs), never a hand-written shadow. Flat buttons, no decorative glows. Headings use `text-display`, `text-section` or `text-title`.
 - **Buttons:** primary uses `bg-accent-deep`. Secondary uses glass on paper or colour, dark glass on ink, and an ink pill in the nav. Labels are verbs, with no arrows.
+- **Every new page or component** ships with smooth animations and skeletons already in, and is checked responsive (390 px and 1440 px) before it's done.
 - **Motion:** it must answer the user or tell the story. Ambient motion lives only in the ocean band. Always respect `prefers-reduced-motion` and pause motion off screen.
 - **Copy:** plain and direct, a little sassy about competitors, never about the user. No exclamation marks.
 - **Accessibility:** every pair passes AA. Focus ring is 2px `accent-text`.
@@ -138,8 +141,8 @@ This file loads at the start of every session, including after `/clear`. Before 
 
 ### Browser extension (`docs/extension/README.md`, draft)
 
-- `extension/`: Vite, React 19, Tailwind 4, Manifest V3, 600 px popup. On a LinkedIn job: job card → Save for later or Tailor my resume → working animation → preview, Download PDF and a chat for changes.
-- Reads the job from the open LinkedIn tab (`src/capture.ts`, `activeTab` + `scripting`, visible text only), then saves, tailors and changes resumes through the API. A service worker (`src/background.ts`) does every call and keeps each job's state in `chrome.storage.local`, so closing the popup loses nothing. It signs in with the site's refresh cookie; the API's 10 s refresh grace window covers racing a site tab. Open items are the `extension` rows in `docs/todo/`.
+- `extension/`: Vite, React 19, Tailwind 4, Manifest V3, 600 px popup, in the account's language (`src/i18n.ts`). On a LinkedIn job, or any page with a JSON-LD `JobPosting`: job card → Save for later or Tailor my resume → working animation → preview, Download PDF and a chat for changes. A "Tailor with Rayume" pill on known job sites (`src/page.ts`) and an optional side panel (`panel.html`), both switched in Settings → Extension.
+- Reads the job from the open tab (`src/capture.ts`, `activeTab` + `scripting`: LinkedIn's visible text, else the JSON-LD). Its settings live on the site (Settings → Extension, `users.preferences`); the popup's gear only opens that page, then saves, tailors and changes resumes through the API. A service worker (`src/background.ts`) does every call and keeps each job's state in `chrome.storage.local`, so closing the popup loses nothing. It signs in with the site's refresh cookie; the API's 10 s refresh grace window covers racing a site tab. Open items are the `extension` rows in `docs/todo/`.
 - Tokens are copied from `frontend/app/globals.css` into `extension/src/styles.css`; change both. Released automatically as a GitHub Release (`extension-v<version>`) when a merge to `main` changes the version in `manifest.json`. **A PR that changes the extension bumps that version.**
 
 ### Docs to-do (`docs/todo/README.md`)

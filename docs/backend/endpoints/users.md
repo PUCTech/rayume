@@ -19,7 +19,9 @@ Returned by `GET /me`, `PATCH /me` and inside `TokenResponse`.
   "picture_url": "https://storage.../signed",
   "language": "en",
   "links": [{ "label": "GitHub", "url": "https://github.com/raulkolaric" }],
+  "preferences": { "template": "classic", "tailor_action": "ask", "page_button": true, "side_panel": false },
   "onboarded": true,
+  "email_verified": true,
   "has_password": true,
   "github_connected": true,
   "google_connected": false,
@@ -30,7 +32,9 @@ Returned by `GET /me`, `PATCH /me` and inside `TokenResponse`.
 ```
 
 - `has_password`, `github_connected`, `google_connected`, `linkedin_connected` are derived from `password_hash`, `github_id`, `google_id`, `linkedin_id`. Those columns are never returned.
-- `picture_url` is the stored value as is: null, or the first picture the account got, the provider's avatar URL for an OAuth signup (a provider linked later doesn't replace it). Signed URLs come with picture storage (see `PUT /me/picture`). `links` is `[]` when empty.
+- `picture_url` is the stored value as is: null, or the first picture the account got, the provider's avatar URL for an OAuth signup (a provider linked later doesn't replace it). An uploaded picture's URL is the API's own `/pictures/{name}` (see `PUT /me/picture`). `links` is `[]` when empty.
+- `preferences` is always complete: a key the user never set comes back as its default (`template` `classic`, `tailor_action` `ask`, `page_button` `true`, `side_panel` `false`). Settings → Extension edits it; the extension reads it from `GET /me`.
+- `email_verified` is `email_verified_at IS NOT NULL`: the email was confirmed ([Email verification](auth.md#email-verification)). Nothing is blocked while it's false.
 - `onboarded` is `onboarded_at IS NOT NULL`: the user has finished onboarding, and `/onboarding` sends them to `/resumes`. The time itself isn't returned.
 - `disabled_at` is never returned: a disabled user can't get a token.
 
@@ -53,11 +57,13 @@ Every field optional. Email and password changes are not covered here (see "Not 
 | `address` | string \| null | max 200 |
 | `language` | string | `en` or `pt-BR`, not null |
 | `links` | array \| null | max 10 items of `{label: string (1-40), url: http(s) URL}` |
+| `preferences` | object | Partial: only the keys sent change, the rest stay. `template`: a template's slug, must exist. `tailor_action`: `ask` (Save and Tailor), `tailor` (Tailor only, which saves too) or `save` (Save only). `page_button`: the extension's pill on job sites (boolean). `side_panel`: the toolbar icon opens the side panel instead of the popup (boolean). Not null, nor any key in it |
 | `onboarded` | `true` | Marks onboarding done: sets `onboarded_at` to now the first time, keeps it after. One way only: `false` or `null` is a `422` |
 
 - `200` updated User object.
+- `404` `template_not_found`: `preferences.template` isn't a template's slug.
 - `409` `username_taken`.
-- `422` validation, including an explicit `null` for `username`, `name` or `language`.
+- `422` validation, including an explicit `null` for `username`, `name`, `language`, `preferences` or a key in it.
 
 An empty body returns the user unchanged. Profile changes don't touch saved resumes: each resume version is a snapshot.
 
@@ -70,9 +76,15 @@ An empty body returns the user unchanged. Profile changes don't touch saved resu
 | `file` | `image/jpeg`, `image/png` or `image/webp`, max 2 MB. Type checked from the file bytes, not the header |
 
 - `413` `picture_too_large` if the file exceeds 2 MB. `422` `invalid_picture` for an invalid or unsupported image, or one over 4096 × 4096 pixels (width × height).
-- `501` with `{"detail": "picture_storage_pending"}` for a valid image. Upload validation is implemented. Profile-picture storage is pending.
+- `200` with the updated user. The picture is re-encoded from its pixels as a WebP of at most 512 × 512 (EXIF orientation applied, every other bit of metadata dropped), stored as `pictures/<22 random url-safe chars>.webp` (R2 in production, outside the `renders/` expiry rule; the local disk otherwise), and `picture_url` becomes `{API}/pictures/<name>`. The previous upload is deleted; a provider's avatar URL is just replaced. Logs `user.picture_updated`.
 
-Once storage is implemented, a successful upload will return `200` with the updated user, store the new picture’s path, and remove the previous upload.
+### DELETE /me/picture
+
+Back to initials: deletes the uploaded file (if the current picture is one) and sets `picture_url` to null. `200` with the updated user.
+
+### GET /pictures/{name}
+
+No auth. A stored picture, `image/webp`, `Cache-Control: public, max-age=31536000, immutable` (the name is random and changes with every upload). `404 picture_not_found` for a name that isn't `<22 url-safe chars>.webp` or doesn't exist. Not in the OpenAPI spec.
 
 ### DELETE /me
 
@@ -107,5 +119,5 @@ No auth. Backs the `/u/{username}` frontend page.
 
 ## Not covered
 
-- Changing email or password, and password reset by email: no table or flow for verification codes yet.
+- Changing the email. When it's built, it should clear `email_verified_at` and send a new link (the old one already stops working, since the token names the email).
 - Disconnecting a provider from an existing account.

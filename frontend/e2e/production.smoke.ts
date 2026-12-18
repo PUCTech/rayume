@@ -18,10 +18,11 @@ test("the smoke account signs in and sees its resumes", async ({ page }) => {
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).not.toHaveURL(/\/login/);
   await page.goto("/resumes", { waitUntil: "networkidle" });
-  await expect(page.getByRole("heading", { name: "Resumes", level: 1 })).toBeVisible();
+  // the home greets by name ("Good afternoon, …"), so any h1 means the signed-in page rendered
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 
   // sign out, so each run doesn't leave a session behind
-  await page.getByRole("button", { name: /^Your account/ }).click();
+  await page.getByRole("button", { name: /Your account/ }).click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/login/);
 });

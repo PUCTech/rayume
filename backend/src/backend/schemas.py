@@ -11,7 +11,7 @@ from .models import ChatRole, ExperienceType, RenderKind, RenderStatus
 YearMonth = Annotated[str, Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")]
 # the frontend's top-level routes, plus names that read as official
 RESERVED_USERNAMES = frozenset({
-    "admin", "api", "app", "auth", "forgot-password", "jobs", "legal", "login", "logout", "me", "onboarding",
+    "admin", "api", "app", "auth", "docs", "forgot-password", "jobs", "legal", "login", "logout", "me", "onboarding",
     "rayume", "reset-password", "resources", "resumes", "root", "settings", "signup", "support", "system",
     "templates", "users",
 })
@@ -113,11 +113,37 @@ class ResumeProfile(BaseModel):
     links: list[Link] = Field([], max_length=10)
 
 
+SetupFont = Literal["times", "palatino", "charter", "modern", "helvetica"]
+SetupSize = Literal["10", "11", "12"]
+SetupMargin = Literal["narrow", "wide"]
+
+
+class ResumeSetup(BaseModel):
+    """A resume's font, type size and margins where they differ from the template's (null: the template's own).
+    Each one of the fixed choices in frontend/resumes/setup.json (latex.SETUP_FONTS...), never free text into TeX."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    font: SetupFont | None = None
+    size: SetupSize | None = None
+    margin: SetupMargin | None = None
+
+
+# the worker's own cap on a document (routers/live.py MAX_TEX)
+MAX_TEX = 100_000
+
+
 class ResumeContent(BaseModel):
-    """resumes.content: a full snapshot, so rendering never reads users or experiences."""
+    """resumes.content: a full snapshot, so rendering never reads users or experiences.
+
+    tex, when set, is the whole document as written by hand (Code mode, or an assistant over MCP): it's typeset
+    instead of the template with the body, in the sandbox, raw. A rewrite of the content (AI) or a template switch
+    drops it, since it would no longer match."""
 
     profile: ResumeProfile
     entries: list[ResumeEntry] = Field(max_length=50)
+    setup: ResumeSetup | None = None
+    tex: str | None = Field(None, min_length=1, max_length=MAX_TEX)
 
 
 Title = Annotated[str, Field(min_length=1, max_length=200)]
@@ -260,13 +286,76 @@ class RegisterRequest(BaseModel):
     def lower_email(cls, v: str) -> str:
         return v.lower()
 
+
 class ForgotPasswordRequest(BaseModel):
     email: EmailStr = Field(examples=["ana@example.com"])
+
+
+class SessionOut(BaseModel):
+    """One signed-in device (a refresh token family still alive)."""
+    current: bool  # the device asking
+    os: str | None
+    browser: str | None
+    mobile: bool
+    country: str | None  # ISO 3166 alpha-2, from Cloudflare
+    extension: bool  # the browser extension has used this session
+    last_used_at: datetime
+
+
+class SessionsOut(BaseModel):
+    """GET /auth/sessions: every signed-in device, this one first."""
+    others: int  # shortcut: kept for frontends deployed before `sessions`; drop once they're gone
+    sessions: list[SessionOut]
+
+
+class VerifyEmailRequest(BaseModel):
+    token: str = Field(min_length=1, max_length=1024)
+
+
+class ChangePasswordRequest(BaseModel):
+    """POST /auth/password/change: the current password and the new one."""
+    model_config = ConfigDict(extra="forbid")
+
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)
+
+
+class VerifyResetCodeRequest(BaseModel):
+    email: EmailStr = Field(examples=["ana@example.com"])
+    code: str = Field(pattern=r"^\d{6}$", examples=["482913"])
+
+    @field_validator("email")
+    @classmethod
+    def lower_email(cls, v: str) -> str:
+        return v.lower()
+
+
+class ResetCodeOut(BaseModel):
+    """POST /auth/password/verify: the one-time token POST /auth/password/reset takes, good for 10 minutes."""
+    token: str
 
 
 class ResetPasswordRequest(BaseModel):
     token: str = Field(min_length=1, max_length=128)
     password: str = Field(min_length=8, max_length=128, examples=["correct-horse-battery"])
+
+
+class Preferences(BaseModel):
+    """users.preferences: what the account picked in Settings. A missing key is its default."""
+    # a templates.slug; PATCH /me checks it exists
+    template: str = Field(default="classic", min_length=1, max_length=100)
+    # the extension's main button on a job: both buttons, Tailor only (it saves too), or Save only
+    tailor_action: Literal["ask", "tailor", "save"] = "ask"
+    # the extension's "Tailor with Rayume" pill on job sites, and Rayume in the browser's side panel instead of a popup
+    page_button: bool = True
+    side_panel: bool = False
+
+    @field_validator("template", "tailor_action", "page_button", "side_panel", mode="before")
+    @classmethod
+    def reject_explicit_null(cls, value: object) -> object:
+        if value is None:
+            raise ValueError("field_cannot_be_null")
+        return value
 
 
 # Class for the backend  to return to the frontend (user information)
@@ -285,8 +374,10 @@ class UserOut(BaseModel):
     address: str | None
     picture_url: str | None
     links: list[Link]
+    preferences: Preferences
 
     onboarded: bool
+    email_verified: bool
     has_password: bool
     github_connected: bool
     google_connected: bool
@@ -299,6 +390,11 @@ class UserOut(BaseModel):
     @classmethod
     def normalize_links(cls, v: object) -> object:
         return [] if v is None else v
+
+    @field_validator("preferences", mode="before")
+    @classmethod
+    def default_preferences(cls, v: object) -> object:
+        return {} if v is None else v
 
 class RenderOut(BaseModel):
     """A render in POST and GET /resumes/{public_id}/renders/{kind} (docs/backend/endpoints/renders.md).
@@ -334,6 +430,8 @@ class UserUpdate(BaseModel):
     address: str | None = Field(default=None, max_length=200)
     language: Literal["en", "pt-BR"] | None = None
     links: list[Link] | None = Field(default=None, max_length=10)
+    # partial too: only the keys sent change
+    preferences: Preferences | None = None
     # one way only: onboarding, once done, stays done
     onboarded: Literal[True] | None = None
 
@@ -342,7 +440,7 @@ class UserUpdate(BaseModel):
     def lower_username(cls, value: object) -> object:
         return value.lower() if isinstance(value, str) else value
 
-    @field_validator("username", "name", "language", "onboarded")
+    @field_validator("username", "name", "language", "onboarded", "preferences")
     @classmethod
     def reject_explicit_null(cls, value: str | None) -> str:
         if value is None:
@@ -380,6 +478,8 @@ class JobPostingCreate(BaseModel):
     company: str = Field(min_length=1, max_length=200)
     url: HttpUrl | None = None
     description: str = Field(min_length=1, max_length=20000)
+    # where the company's logo is (the extension sends LinkedIn's); the API keeps its own copy, never this URL
+    logo_source: HttpUrl | None = Field(default=None, exclude=True)
 
 
 JobKeywords = Annotated[list[Annotated[str, Field(max_length=40)]], Field(max_length=30)]
@@ -407,6 +507,8 @@ class JobPostingOut(JobPostingCreate):
 
     public_id: str
     keywords: JobKeywords
+    logo_url: str | None = None
+    notes: str | None = None
     applied_on: date | None
     sent_resume: SentResume | None
     created_at: datetime
@@ -421,6 +523,7 @@ class JobPostingListItem(BaseModel):
     company: str
     url: HttpUrl | None
     keywords: JobKeywords
+    logo_url: str | None
     applied_on: date | None
     sent_resume: SentResume | None
     created_at: datetime
@@ -435,6 +538,7 @@ class JobPostingUpdate(TypedDict, total=False):
     description: Annotated[str, Field(min_length=1, max_length=20000)]
     applied_on: date | None
     sent_resume: SentResumeRef | None
+    notes: Annotated[str, Field(max_length=5000)] | None
 
 
 class ExperienceImportOut(BaseModel):
@@ -442,3 +546,25 @@ class ExperienceImportOut(BaseModel):
 
     experiences: list[ExperienceOut]
     profile: list[str]
+
+
+class ApiTokenCreate(BaseModel):
+    """POST /me/tokens: a name the user picks so they know which app holds it."""
+    model_config = ConfigDict(extra="forbid")
+
+    name: Annotated[str, Field(min_length=1, max_length=60)]
+
+
+class ApiTokenOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    public_id: str
+    name: str
+    created_at: datetime
+    last_used_at: datetime | None
+    revoked_at: datetime | None
+
+
+class ApiTokenCreated(ApiTokenOut):
+    # the only time the token is shown; only its hash is stored
+    token: str

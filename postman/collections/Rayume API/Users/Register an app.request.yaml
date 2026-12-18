@@ -1,0 +1,22 @@
+$kind: http-request
+description: An AI app registers itself for "Connect Rayume" (RFC 7591). No secret; the next requests use the client_id with PKCE.
+url: "{{baseUrl}}/oauth/register"
+method: POST
+auth:
+  type: noauth
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "client_name": "Postman",
+      "redirect_uris": ["https://oauth.pstmn.io/v1/callback"]
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 201', () => pm.response.to.have.status(201));
+      pm.test('a public client', () => pm.expect(pm.response.json().token_endpoint_auth_method).to.eql('none'));
+      pm.environment.set('oauthClientId', pm.response.json().client_id);
+order: 2500

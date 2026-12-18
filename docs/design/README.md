@@ -34,7 +34,7 @@
 | 2 | **One loud thing per screen** | Each section has a single star: the lens in the hero, the glass cards in the band, the PDF in the steps. Everything around it stays quiet. |
 | 3 | **Glass needs something to bend** | Liquid glass only goes over colour or content (the nav while scrolling, cards on ultramarine). Glass on flat cream is just a grey box. |
 | 4 | **Show the real thing** | Resumes are real LaTeX renders of a real (fictional) person, never lorem ipsum or grey bars. |
-| 5 | **Alive, but calm** | Motion answers the user (the lens follows the cursor, the nav reacts to scrolling, demos play when they scroll into view). The only ambient loop is the ocean in the ultramarine band: slow, low contrast, behind glass. |
+| 5 | **Alive, but calm** | Motion answers the user (the lens follows the cursor, the nav reacts to scrolling, demos play when they scroll into view). The only ambient loop is the ocean in the ultramarine band: slow, low contrast, behind glass (and the deep water on `/connect`, the page that links an AI app, where the words sit straight on the water). |
 | 6 | **Accessible by default** | Every text pairing passes WCAG AA. Every effect has a reduced-motion fallback. |
 
 ---
@@ -43,7 +43,7 @@
 
 ![The six brand colour tokens and the six status tokens, with their contrast ratios](images/palette.svg)
 
-All colours are Tailwind theme tokens in `frontend/app/globals.css` (`@theme`): six brand tokens and six [status tokens](#status-colours). Use the token names, never raw hex: `bg-paper`, `text-ink`, `bg-mist`, `bg-accent`, `bg-accent-deep`, `text-accent-text`, and for status only `error`, `error-text`, `warning`, `warning-text`, `success`, `success-text`. Opacity modifiers work as usual (`text-ink/60`, `bg-accent/15`).
+All colours are Tailwind theme tokens in `frontend/app/globals.css` (`@theme`): six brand tokens and six [status tokens](#status-colours). Use the token names, never raw hex: `bg-paper`, `text-ink`, `bg-mist`, `bg-accent`, `bg-accent-deep`, `text-accent-text`, and for status only `error`, `error-text`, `warning`, `warning-text`, `success`, `success-text`. Opacity modifiers work as usual (`text-ink/65`, `bg-accent/15`); text never goes below `ink/65`, which is AA on paper, mist and surface.
 
 The accent is **ultramarine**, picked in November 2026 over vermilion, cobalt, violet, emerald and magenta. It replaced vermilion, so older screenshots in this doc still show the vermilion version; the layout and rules are the same.
 
@@ -117,31 +117,39 @@ Rules:
 - One pattern for a message: a tint of the base (`/15` on paper or mist, `/12` on white) with the `-text` shade for the words and the base for the icon. No border needed. **Never go past `/20` under text**: `error-text` on `error/25` over mist is 4.49:1.
 - An inline field error is `error-text` text under the field and a 2px `error` ring on the field in place of the focus ring's colour.
 - Solid fills with white text: `error` (a destructive confirm) and `success` only. A warning is never a solid fill.
-- Info is ultramarine, so a page should rarely show info next to a primary button; prefer plain `ink/60` text for low-stakes hints.
+- Info is ultramarine, so a page should rarely show info next to a primary button; prefer plain `ink/65` text for low-stakes hints.
 - Status never uses glass, and status shadows stay navy.
 - Status colour is absent from a calm screen. It does not join the 60/30/10 split below.
 
 ### Dark mode (flagged)
 
-Off unless `NEXT_PUBLIC_FLAG_DARK_MODE=true` (read only in `frontend/lib/flags.ts`, listed in `frontend/.env.example`). With it off nothing renders differently. With it on, the site follows the system (`prefers-color-scheme`); there is no toggle, since this is a developer flag. An inline script in `app/layout.tsx` sets `data-theme` on `<html>` before the first paint and follows system changes. To check dark without changing your OS, emulate the colour scheme in DevTools (Rendering → `prefers-color-scheme: dark`).
+Off unless `NEXT_PUBLIC_FLAG_DARK_MODE=true` (read only in `frontend/lib/flags.ts`, listed in `frontend/.env.example`). With it off nothing renders differently. With it on, the site follows the system (`prefers-color-scheme`); there is no toggle, since this is a developer flag. An inline script in `app/[lang]/layout.tsx` sets `data-theme` on `<html>` before the first paint and follows system changes. To check dark without changing your OS, emulate the colour scheme in DevTools (Rendering → `prefers-color-scheme: dark`).
 
-Components adapt through the tokens: `[data-theme="dark"]` in `globals.css` redefines them, so no `dark:` classes. Two tokens exist for this and are white in light mode: `surface` (cards, inputs, menus: use it instead of `bg-white`) and `on-ink` (text on an `ink` fill: use it instead of `text-white` there). `bg-white` stays only for real sheets of paper (resume thumbnails, the PDF pages). A part that must keep its light look in dark mode (the lens, the closing ink panel, the scrim on the auth photo) carries `data-theme="light"`, which puts the light tokens back for its subtree.
+Components adapt through the tokens: `[data-theme="dark"]` in `globals.css` redefines them, so no `dark:` classes. Two tokens exist for this and are white in light mode: `surface` (cards, inputs, menus: use it instead of `bg-white`) and `on-ink` (text on an `ink` fill: use it instead of `text-white` there). `bg-white` stays only for real sheets of paper (resume thumbnails, the PDF pages). A part that must keep its light look in dark mode (the lens, the closing ink panel, the scrim on the auth photo) carries `data-theme="light"`, which puts the light tokens (and the light band and glass variables) back for its subtree.
+
+Dark is designed for dark, not inverted from light: the ground is a near-neutral charcoal with a trace of the paper's warmth (the greys the OS uses for its own dark windows), text is a neutral off-white rather than cream, the ultramarine is a little softer, and the accent band becomes night water instead of the brightest thing on the page.
 
 | Token | Light | Dark | Note |
 |---|---|---|---|
-| `paper` | `#F4F0EA` | `#0E1218` | Navy-black ground, from `ink` |
-| `ink` | `#161B22` | `#EEE8DF` | Paper-toned text; an `ink` fill becomes a light pill |
-| `mist` | `#E9E3D9` | `#1A2029` | Raised a step |
-| `surface` | `#FFFFFF` | `#232A34` | Raised two steps |
-| `on-ink` | `#FFFFFF` | `#0E1218` | Text on `ink` |
-| `accent` | `#4338F5` | `#625AFF` | Lifted for 3:1 on the ground; white on it 4.74 : 1 |
-| `accent-deep` | `#271BF4` | same | White on it 8.2 : 1 |
-| `accent-text` | `#180BEA` | `#A9A3FF` | Also the focus ring |
+| `paper` | `#F4F0EA` | `#171615` | Warm-neutral charcoal, not navy |
+| `ink` | `#161B22` | `#EDEBE8` | Neutral off-white; an `ink` fill becomes a light pill |
+| `mist` | `#E9E3D9` | `#201F1D` | Raised a step |
+| `surface` | `#FFFFFF` | `#2A2927` | Raised two steps |
+| `on-ink` | `#FFFFFF` | `#171615` | Text on `ink` |
+| `accent` | `#4338F5` | `#655EFF` | Lifted for 3:1 on the ground; white on it 4.57 : 1 |
+| `accent-deep` | `#271BF4` | `#4A42F0` | Softer so buttons don't buzz on dark; white on it 6.3 : 1 |
+| `accent-text` | `#180BEA` | `#AAA5FF` | Also the focus ring |
 | `error` / `error-text` | `#C2362B` / `#9A1F1A` | `#D0443A` / `#FF9C92` | |
 | `warning` / `warning-text` | `#B26A00` / `#7A4700` | same / `#F2BC63` | |
 | `success` / `success-text` | `#1E7B52` / `#135C3C` | `#228457` / `#6FD3A2` | |
 
-The ocean keeps its light shades, glass drops its tint to white 8% (`--glass-tint`), shadows stay navy. Checked pairs, all passing: `ink` on paper / mist / surface 15.4 / 13.4 / 11.9; `ink/60` on them 6.1 / 5.7 / 5.3; `accent-text` 8.4 / 7.3 / 6.5; `accent` (large text, UI) 4.0 / 3.5 / 3.1; the `-text` shades at least 7.2 on any surface and 5.7 on their `/15` and `/20` tints; status bases at least 3.0 on any surface; white on `error` 4.60 and `success` 4.66; `on-ink` on `ink` 15.4.
+Not tokens, but they follow the theme in `globals.css`:
+
+- **The band** paints `--ocean-sea` (the `accent` in light, `#2A23A6` in dark), and its ocean shades drop with it. White text on it is 11 : 1.
+- **Glass** drops its tint to white 6% (`--glass-tint`), scales its white rims and inner glow by `--glass-edge` (1 in light, 0.3 in dark), and lowers its backdrop saturation (`--glass-sat`, 115% in dark) so it doesn't turn neon over the band.
+- Shadows stay navy. With the flag on, the phone browser bar follows the system (`themeColor` in `app/[lang]/layout.tsx`).
+
+Checked pairs, all passing: `ink` on paper / mist / surface 15.2 / 13.8 / 12.2; `ink/65`, the faintest text allowed, on them 5.1 / 4.9 / 5.4 (dark mode: 7.0 / 6.6 / 6.1); `accent-text` 8.2 / 7.5 / 6.6; `accent` (large text, UI) 4.0 / 3.6 / 3.2; the `-text` shades at least 7.2 on any surface and 5.9 on their `/15` and `/20` tints; status bases at least 3.1 on any surface; white on `error` 4.60 and `success` 4.66; `on-ink` on `ink` 15.2.
 
 ### Proportions
 
@@ -170,9 +178,11 @@ Geist Serif ships one weight (400) and no italic. Emphasis comes from **size and
 
 | Name | Class | Size | Line height | Tracking |
 |---|---|---|---|---|
-| Display (hero `h1`) | `text-[clamp(3.1rem,7.4vw,6.4rem)]` | 50 to 102 px | `leading-[0.94]` | `-0.035em` |
-| Section (`h2`) | `text-[clamp(2.4rem,4.6vw,3.8rem)]` | 38 to 61 px | `leading-[1]` | `-0.03em` |
-| Closing (`h2` in the dark panel) | `text-[clamp(2.4rem,5.4vw,4.6rem)]` | 38 to 74 px | `leading-[1]` | `-0.03em` |
+| Display (hero `h1`) | `text-display` | 40 to 84 px | 0.96 | `-0.035em` |
+| Section (`h2`, page `h1`, the closing panel) | `text-section` | 34 to 52 px | 1.02 | `-0.03em` |
+| Title (auth, onboarding, smaller page titles) | `text-title` | 28 to 36 px | 1.08 | `-0.02em` |
+
+The three heading sizes are tokens in `globals.css` (`--text-display`, `--text-section`, `--text-title`), each with its line height and tracking. Never write a new `text-[clamp(...)]` for a heading: pick one of the three.
 | Card quote | `text-[22px] sm:text-2xl` (serif) | 22 to 24 px | `leading-snug` | default |
 | Lead | `text-[19px]` / `text-lg` | 18 to 19 px | `leading-[1.55]` | default |
 | Body | `text-[15px]` | 15 px | `leading-relaxed` | default |
@@ -292,7 +302,7 @@ The phone hero tells the product in one loop instead of showing a static picture
 Two Tailwind utilities, defined with `@utility` in `globals.css`:
 
 ```html
-<div class="glass rounded-[28px] p-6">…</div>        <!-- light glass, on colour or content -->
+<div class="glass rounded-card p-6">…</div>        <!-- light glass, on colour or content -->
 <a class="glass glass-dark rounded-full …">…</a>   <!-- on dark panels -->
 ```
 
@@ -325,10 +335,16 @@ flowchart LR
 
 ![Corner radius scale](images/radii.svg)
 
+The clean pass (December 2026) took what makes shadcn/ui, Ramp and Vercel feel clean, kept our colours and fonts, and turned it into a handful of tokens every page uses. The references are in [`references/`](references/README.md).
+
 - **Everything interactive is a pill** (`rounded-full`): buttons, chips, filter tabs, the nav.
-- Radius grows with size: thumbnails `rounded-xl`, inner panels `rounded-2xl`, cards `rounded-[26px]`/`rounded-[28px]`, big frames `rounded-[34px]`/`rounded-[36px]`.
-- **Shadows are tinted, never grey.** Navy shadows for objects on paper (`shadow-[0_12px_32px_-16px_rgb(22_27_34/0.3)]`), ultramarine glow for the primary button and the highlighted table row (`shadow-[0_8px_24px_-8px_color-mix(in_srgb,var(--color-accent)_70%,transparent)]`).
-- Big soft colour glows (`bg-accent/25 blur-[120px]`) sit behind the hero visual, the editor section and the closing panel so the glass has colour to pick up.
+- **One container radius:** `rounded-card` (24 px) for cards, panels, dialogs and big frames. Inside them, `rounded-2xl` for nested panels and `rounded-xl` for thumbnails. No other arbitrary radius.
+- **Elevation is a hairline plus a whisper**, never a drop shadow:
+  - `shadow-card`: a 1 px ink hairline and a 1–2 px navy shade. Cards and controls on paper.
+  - `shadow-float`: the same hairline with a soft navy lift. Menus, dialogs, drawers, the product shots.
+  - Don't add `ring-1 ring-ink/…` next to them: the hairline is already in the shadow. Both follow dark mode (the hairline is mixed from `ink`).
+- **Buttons are flat.** No glow under the primary; it changes tone on hover (`hover:bg-accent-hover`).
+- **No decorative glows.** The big blurred accent blobs are gone. Colour lives in the ocean band, the auth photo and the `/connect` page, which is where glass stays.
 
 ---
 
@@ -356,22 +372,122 @@ stateDiagram-v2
 
 The hysteresis (32 px down, 120 px up) is deliberate: small trackpad flicks never toggle it.
 
-Signed in, the user's photo (`picture_url`, or their initials) replaces "Sign in" and "Start free" and opens `/resumes`; the mobile menu drops "Sign in". The app sidebar's account uses the same photo (`app/user-photo.tsx`).
+Signed in, the user's photo (`picture_url`, or their initials) replaces "Sign in" and "Start free" and opens `/resumes`; the mobile menu drops "Sign in". The app sidebar's account uses the same photo (`app/[lang]/user-photo.tsx`).
 
 ### App shell (`resumes/shared.tsx`)
 
-The signed-in pages (`/resumes`, `/jobs`, `/settings/experience`, `/settings/profile`) share `AppShell`, set by their layouts. The editor and `/resumes/new` keep their own bars.
+The signed-in pages (`/resumes`, `/jobs`, `/settings/experience`, `/settings/profile`, `/settings/apps`, `/settings/account`) share `AppShell`, set by their layouts. The editor and `/resumes/new` keep their own bars. Rebuilt on 2026-12-14 from the signed-in screens of 20 unicorns ([the references](#dashboard-references-20-unicorns)).
 
-- **Sidebar:** the brand, Resumes and Jobs, then Experience and Personal information under "Your profile" (what every resume is built from), and the account at the bottom: photo, name and email, opening Help and legal and Sign out. Flat paper with a `border-ink/10` edge, no glass. Items are pills; the current one is an ink pill with `aria-current="page"`.
-- **Desktop (`lg` and up):** the sidebar is fixed at `w-64`, the page sits to its right.
-- **Phones and tablets:** a slim sticky bar with the brand and a 44 px menu button, which opens the same sidebar as a sheet from the left (Base UI `Dialog`: Escape and the backdrop close it, focus returns to the button).
+- **Frame:** the sidebar sits on paper, and the page on a raised white panel beside it (`rounded-card` and `shadow-float`), the frame Linear, Notion and Vercel use. On a phone the panel is the whole screen.
+- **Sidebar, top to bottom:** the brand (the mark and "Rayume" in the serif, linking to the landing, as the phone bar's), then you (photo, name and email, opening Personal information, Account and data, Sign out), then Search (opens the command menu, shows `⌘K`) beside a square New resume button, then Resumes, Jobs and Experience with a count each (resumes, jobs not applied to yet, experiences), then one Settings item (lit on any of its pages), then a card for the browser extension and Help (Keyboard shortcuts, Get the browser extension, Contact us, Terms and privacy). No border, no glass. Items are rounded rectangles; the current one is the accent fill (`bg-accent-deep`, white text, its icon filled, its count on a white tint) with `aria-current="page"`, the rest ease to a light wash on hover.
+- **Command menu (`app/[lang]/command.tsx`):** ⌘K or Ctrl+K anywhere in the app, or Search. With nothing typed it lists the actions (New resume, Save a job) and every page; typing searches pages, resumes and jobs too. ↑ ↓ and Enter, Esc closes; it scales in over a blurred backdrop.
+- **Toasts (`app/[lang]/toast.tsx`):** an ink pill at the bottom centre after an action (deleted, downloaded, restored, copied), with an icon in a lightened success or error tint, an optional action (Undo) and Dismiss; three at most, gone after 3.5 s (7 s with an action). They rise in and are announced by the status region.
+- **Keyboard shortcuts:** a dialog from Help listing ⌘K and the editor's keys.
+- **Desktop (`lg` and up):** the sidebar is fixed at `w-64`, the panel fills the rest with an 8 px margin.
+- **Phones and tablets:** a slim sticky bar (blurred paper) with the brand, Search and a 44 px menu button, which opens the same sidebar as a sheet from the left (Base UI `Dialog`: Escape and the backdrop close it, focus returns to the button).
+- **Settings (`settings/frame.tsx`, `settings/layout.tsx`), laid out as X's:** from `lg`, a sticky column (`21rem`) of its pages with Search settings on top (a mist pill; it filters the rows by name and by each row's `words`, in either language, accents ignored), then a pane beside it behind a hairline. Rows are 48 px pills: a 22 px icon (on a page's rows, `SettingsRow` and the Appearance switches, it sits on the title's line, with or without a line under it), the name at 15 px, Personal information with your `@username` on the right; a line splits you and your data (Personal information, Connected apps, Account and data) from how Rayume speaks to you (Languages). The current page, or the page above the one you're on, is an ink wash with its icon filled, so the sidebar's accent pill stays the one loud thing. Each pane starts with a sticky bar (`SettingsHeader`): the page's title centred in the serif, and a back arrow on the left for a page under another (Display language under Languages). On phones it's one thing at a time: `/settings` (the sidebar's Settings) is the list under a serif "Settings", and a page fills the screen with the back arrow to it. On a wide screen `/settings` shows Personal information. A page under another is a row with its current value and a caret (Display language · English ›); a choice among a few is a radio list, each option's name in the interface's language with its own name under it when they differ, applied the moment you pick it (no Save). Each pane eases in (300 ms, rise and fade), and the gate's skeleton draws the bar too. A new settings page is one row in `settingsPages`. Experience lives under `/settings/` but is a section of its own, so it has no rail.
 - **Page header (`PageHeader`):** the page's title (Geist Serif) on the left, its search and main action on the right. On phones the search drops to a full-width row under the title. Never put a page's search or action in the sidebar.
 
-### Loading skeletons (`app/skeletons.tsx`)
+### Icons (`components/icons.ts`)
+
+Phosphor (`@phosphor-icons/react`, MIT), chosen over Lucide in [the product review](../proposals/product-review.md#3-icon-libraries). Pages import icons from `components/icons.ts`, never from the library, so a later swap is one file.
+
+- **Weights:** `regular` in the UI; `fill` for the current or toggled thing (the sidebar's current page, the board/list toggle, Tailor's sparkle, an applied tick); `duotone` for empty states.
+- **Sizes:** `size-4` beside text, `size-[18px]` in the sidebar, `size-5` for a lone icon button. Every icon is `aria-hidden` unless it's the only thing that says what a button does, and then the button carries `aria-label`.
+- The logo and the brand marks stay custom. Every signed-in page (the dashboard, the editor, `/resumes/new`, onboarding) is on Phosphor; the public pages' few icons (contact, the template viewer) and the unused `components/assistant-ui` kit still import Lucide.
+
+### Logo tiles (`Logo` in `resumes/shared.tsx`)
+
+A company the site has a logo for shows it (`public/logos/`). Any other gets its initial on a coloured tile, picked from its name so the same company keeps the same colour on every page. The six tiles are mixes of the accent and ink tokens (light accent, mid accent, accent-deep, ink, light ink, accent-on-ink), each with a letter that passes AA on it. They're the one place colour sits on content that isn't status: approved with the redesign (2026-12-14).
+
+### Resumes home (`resumes/home.tsx`)
+
+- **Header:** the day and a greeting with your first name (Geist Serif), New resume on the right (from the master, or tailored to a saved job).
+
+- **Today:** up to four rows, the jobs that need you next (a tailored resume not sent yet first, then saved jobs with no resume), each with its company tile, the step in words and one action (Tailor, or Mark as sent). Two on a phone, the action as a 44 px round button. Rows ease in 50 ms apart.
+- **Resumes:** a toolbar with the count, a search, All / Tailored / General, the sort and a Grid / List toggle (remembered on the device). List is one row per resume with a small sheet, the title, its meta, the job it went to and its menu.
+- **Duplicate:** a resume's menu copies its current version as a new resume (no AI call); a toast offers to open it.
+- **Version history:** a resume's menu opens its versions in a panel that slides in from the right (newest first, the current one marked); Restore puts an old one back on top as a new version, with a toast.
+- **Resume cards:** each card is a small page drawn from that resume's own content (`resumes/sheet.tsx`): the name, the contact line, each section with up to three entries and two bullets, and the skills, in serif, sized in container units (`cqw`) so it scales with the card. It's a sketch of the content, not the typeset template (that needs a preview render per card). While a card's content loads, the page shows bone lines; it fades in when it lands. Cards ease in 40 ms apart. The master's badge sits at the card's foot.
+
+### Jobs (`jobs/jobs.tsx`)
+
+- **Stages:** each lane's heading is a pill with its count: To tailor (ink tint), Ready to send (accent tint, `text-accent-text`), Applied (success tint, `text-success-text`). The words always say the stage; colour only backs them up.
+- **Board or List:** a toggle above the jobs. Board is the three lanes (drag between them); List is one dense row per job sorted by stage, with its pill, its date and the next step as an icon button. The choice is remembered on the device (`localStorage`, a convenience only).
+- **Activity (`jobs/charts.tsx`):** one band over the jobs, once there are any. On the left, this week: applications sent (Geist Serif), what else was saved or tailored, and the legend. On the right, a bar a week for the last 13 weeks, stacked saved / tailored / sent in one accent ramp (`ink/20`, `accent/45`, `accent-deep`), filling the width; hovering a bar says that week. Bars grow in 25 ms apart. No Up next here: each card already carries its next step, and the resumes home has Today.
+- Cards lift 2 px on hover and ease in.
+
+### Personal information (`settings/profile/`)
+
+Your photo beside the form: name, username, what you do and About you (the summary new resumes open with), with no heading of their own, Contact (email, read only; phone, city), then Links, a list like Sign-in methods: each link's mark (GitHub and LinkedIn in their colours, GitLab, Behance, Dribbble, Medium, X and YouTube from Phosphor, a globe for anything else), its name, edited in place, and its address, which opens it; the last row takes a new one, pasted whole (Enter or Add). A known site names itself (`settings/profile/links.ts`), anything else starts as Portfolio. A bare address like `github.com/you` gets `https://`; one that isn't an http(s) address with a real host, or is already on the list, is an error under the row. Under the list, Add GitHub and Add LinkedIn (while missing) start the field with `github.com/` or `linkedin.com/in/`. A link still in the field when you save is saved with the rest. Up to 10.
+
+### Account and data (`settings/account/`)
+
+Profile photo lives on Personal information (Upload, Change, Remove; the API keeps a clean 512 px WebP). Here, as X's Account page: a line on what's in it, then a row per topic (`SettingsRow`: icon, name, one line, caret), each opening its own page under the settings bar with a back arrow (`/settings/account/<topic>`, `settings/account/pages.tsx` and `account.tsx`), drawn flat on the panel, no cards:
+
+- **Change your password** (`/password`, X's Change your password): Current password, a Forgot password? row, New password and Confirm password, a line saying a new password signs you out everywhere else (and, with connected apps, that they keep working), and Save on the right, dimmed until the fields are filled. A wrong current password is an error on its field. Forgot password? stays on this page: the current password gives way to "we'll email a 6-digit code to you", Email me a code, then the code field (Send it again under it) above the new password, and Use my current password to go back. An account with only GitHub, Google or LinkedIn gets the same page titled Set a password, starting at the code: a session alone never sets a password. Nothing here leaves Settings; `/forgot-password` is for the signed out.
+- **Sign-in methods** (`/sign-in`): email and password, then GitHub, Google and LinkedIn: Connected, or a Connect button.
+- **Devices** (`/devices`): every signed-in device, this one first, and Sign out everywhere else.
+- **Download your data** (`/data`, X's Download an archive): what it is, a small Rayume data label, what's in it (profile, experience, jobs with their descriptions, every resume with its versions, as one JSON file, at once), then a Rayume row with an ink Download button and a hairline.
+- **Delete account** (`/delete`, X's Deactivate account): your photo, name and @username over a hairline, This will delete your account and what happens, What else you should know (you can't sign in again and the username stays taken; erasing the data is an email to the privacy address; to change your username, Personal information; download your data first), then Type your username to confirm and the `error` Delete account button, dimmed until it matches. `DELETE /me` closes the account and signs out everywhere.
+
+### Appearance (`settings/appearance/`)
+
+A settings page of its own, last in the rail under Languages, only while dark mode is behind its flag (`lib/flags.ts`; without it the row is gone and `/settings/appearance` is a 404). A line on what it changes, then Dark mode, and an Accessibility row (`SettingsRow`, as Account and data's topics) opening `/settings/appearance/accessibility` with Increase contrast, Color-blind friendly colors, Underline links and Reduce motion. A setting's row is laid out as `SettingsRow` (icon, name, a line on it) with a regular-sized switch (Base UI `Switch`, 44 px to tap) in place of the caret: Moon, `CircleHalfTilt`, `Eye`, `TextUnderline`, `PersonSimpleWalk`; the Accessibility row is `PersonArmsSpread`. Each starts on what the page is in now and follows the device until flipped; flipping applies at once, no Save, and is kept on the device (`localStorage` `rayume:<key>`), which the root layout's script reads before the first paint and sets on `<html>`:
+
+- **Dark mode** (`theme`: `light` | `dark`; `data-theme`): the thumb carries a sun when off and a moon when on.
+- **Increase contrast** (`contrast`: `on` | `off`, else `prefers-contrast: more`; `data-contrast="more"`): white paper and black ink in light mode, black and white in dark (`mist` and `surface` to match); muted text to 90% ink, faint icons and placeholders to 65%, hairlines, dividers, rings and an off switch's track to 40% (the end of `globals.css`). A new `ink/N` opacity in use needs adding there.
+- **Color-blind friendly colors** (`colors`: `on` | `off`, off by default; `data-colors="colorblind"`): the status tokens swap to a set red-green colour blindness tells apart, on the blue-yellow axis and apart in lightness: a dark rust error, amber warning, teal-blue success (light `#763518`/`#702e16`, `#9a6e19`/`#8f5d02`, `#1c7ca0`/`#00698f`; dark `#974f3e`/`#ea988d`, `#a16a05`/`#feae2e`, `#317ca8`/`#7ed8fc`, base/text). Chosen by simulating protanopia and deuteranopia against each other, the accent and the ink, under the same AA rules; also under a part that pins its own theme. A brighter vermillion error merges with the amber for a deuteranope, so error stays the darker one. Tritanopia still sees success near the accent; the words and icons cover it. A new status token needs a value there too.
+- **Underline links** (`links`: `on` | `off`, off by default; `data-links="underline"`): every text link underlined; pills and cards (anything `rounded`) aren't.
+- **Reduce motion** (`motion`: `on` | `off`, else `prefers-reduced-motion: reduce`; `data-motion="reduce"` | `"full"`): Tailwind's `motion-reduce:` and `motion-safe:` follow the attribute (redefined in `globals.css`, falling back to the media query when the script isn't there), JS asks `reducedMotion()` (`lib/motion.ts`) instead of `matchMedia`, and a reset at the end of `globals.css` makes every other CSS animation and transition jump to its end. Turned off on a reduced-motion device, the plain CSS files' own `@media` queries (letter, covers, resources motion, onboarding) still hold those still.
+
+### Password reset (`(recover)/recover.tsx`, `/forgot-password`)
+
+Forgot password, signed out, is one card in the middle of the screen, over the sign-up manta cropped to 1920x1080 (`public/auth/reset-bg.jpg`), blurred, at 35% and washed to paper at the edges. The brand sits above the card; under it, Remembered it? Sign in (or Back to settings when signed in, with the email already in). A bar of three segments fills as you go, and each step slides in from the right (500 ms) and focuses its first field:
+
+1. **Email**, then Send the code. An email with no account stays here, with "There's no Rayume account with this email. Sign up" under the field.
+2. **Code:** six boxes over one real numeric input (`autocomplete="one-time-code"`), so typing or pasting fills them and the sixth digit checks it. The current box has the focus ring and a blinking caret; digits pop in; a wrong code shakes the boxes red and clears them; the right one turns them green one after another before the next step. New code after 30 s, and Use another email.
+3. **New password** and its confirmation, with the two live checks (8 characters, match).
+4. **Done:** a tick pops in with one ring spreading from it, "You're signed out on your other devices", then Go to your resumes (and Back to settings).
+
+Reduced motion keeps every state and drops the movement.
+
+### Not found and errors (`app/[lang]/not-found.tsx`, `app/[lang]/error.tsx`)
+
+Both are a centred note on paper with the mark: what happened in plain words and two ways on (your resumes, or home; Try again on an error, which re-renders the page). The error's digest shows as a reference; its message never does.
+
+### Dashboard references (20 unicorns)
+
+The overhaul took one idea from each of 20 companies valued at $1B or more (or bought for that much), from where each shows its own signed-in app: 18 are screenshots in their help centres or docs, Notion's is its help centre's video of the app, Mercury's an app screenshot on its product page. Captured 2026-12-14; the screenshots aren't committed (they're the vendors'). Valuations are the latest found that day, each with its source. The longer list with smaller companies is in [the proposal](../proposals/product-review.md#4-ui-references-31-products).
+
+| Company | Their signed-in screen | Valuation (source) | What Rayume took |
+|---|---|---|---|
+| Stripe | [Invoices, docs](https://docs.stripe.com/invoicing/dashboard) | $159B, Feb 2026 ([TechCrunch](https://techcrunch.com/2026/02/24/stripes-valuation-soars-74-to-159-billion/)) | Stage pills, a dense list with a row menu (Download PDF, Duplicate, Version history) |
+| Vercel | [Observability, docs](https://vercel.com/docs/observability) | $9.3B, Sep 2025 ([Value Add VC](https://valueaddvc.com/blog/vercel-nextjs-cloud-platform-company-deep-dive)) | The inset panel and its restraint: one accent, thin rings |
+| Linear | [Dashboards, docs](https://linear.app/docs/dashboards) | $2.5B, Aug 2026 ([VC Beast](https://vcbeast.com/companies/linear)) | You at the top of the sidebar, counts beside sections, keyboard first |
+| Retool | [Apps, docs](https://docs.retool.com/classic-apps/concepts/intro) | $3.2B, Jul 2022 ([TechCrunch](https://techcrunch.com/2022/07/28/retool-raises-45m-at-a-3-2b-valuation-to-make-building-custom-software-as-easy-as-buying-off-the-shelf)) | Dense list rows that stay readable (the jobs and resumes lists) |
+| Postman | [Navigating Postman, docs](https://learning.postman.com/docs/getting-started/basics/navigating-postman/) | $5.6B, Aug 2021 ([Wikipedia](https://en.wikipedia.org/wiki/Postman_(software))) | Search at the top of the sidebar, Help with shortcuts at its foot |
+| Plaid | [Account, docs](https://plaid.com/docs/account/) | $8B, Feb 2026 ([Wikipedia](https://en.wikipedia.org/wiki/Plaid_Inc.)) | Account and data as its own settings page; API access as Connected apps |
+| GitHub | [Project layouts, docs](https://docs.github.com/en/issues/planning-and-tracking-with-projects/customizing-views-in-your-project/changing-the-layout-of-a-view) | Bought for $7.5B, 2018 ([Microsoft](https://news.microsoft.com/source/2018/06/04/microsoft-to-acquire-github-for-7-5-billion/)) | One dataset, several layouts: Board / List on jobs, Grid / List on resumes |
+| Slack | [Quick start, help](https://slack.com/help/articles/360059928654) | Bought for $27.7B, 2020 ([TechCrunch](https://techcrunch.com/2020/12/01/salesforce-buys-slack/)) | Sidebar sections that teach the app's structure (sections, then settings) |
+| Sentry | [Issues, docs](https://docs.sentry.io/product/issues/) | $3B, May 2022 ([Bloomberg](https://www.bloomberg.com/news/articles/2022-05-04/developer-software-maker-sentry-triples-valuation-to-3-billion)) | Counts beside each section and list |
+| PostHog | [Dashboards, docs](https://posthog.com/docs/product-analytics/dashboards) | $1.4B, Sep 2025 ([AIM](https://aimmediahouse.com/stories/ai-startups/posthog-enters-new-growth-phase-with-75-million-series-e-at-1-4-billion-valuation)) | Titled cards with one figure each (the jobs activity) |
+| Calendly | [Embed options, help](https://calendly.com/help/embed-options-overview) | $3B, Jan 2021 ([Wikipedia](https://en.wikipedia.org/wiki/Calendly)) | Pill choices and clean toggles (tabs, view switches, Appearance) |
+| Grammarly | [Editor guide, support](https://support.grammarly.com/hc/en-us/articles/360003474732) | $13B, Nov 2021 ([Business Wire](https://www.businesswire.com/news/home/20211118005487/en/Grammarly-Reaches-13B-Valuation-With-New-Funding-Round-to-Accelerate-Communication-Assistance-Market-Leadership)) | Panels that slide in beside the work (version history) |
+| Miro | [Sticky notes, help](https://help.miro.com/hc/en-us/articles/360017572054) | $17.5B, Jan 2022; sold for $1.36B, 2026 ([TechCrunch](https://techcrunch.com/2026/09/10/bending-spoons-to-buy-collaboration-tools-maker-miro-for-1-36b-90-less-than-its-2022-valuation/)) | Colour on content: the company tiles, the stage pills |
+| Netlify | [Deploys, docs](https://docs.netlify.com/deploy/deploy-overview/) | $2B, Nov 2021 ([Bex](https://bex.co/blog/2026/09/07/vercel-netlify-revenue-gap-self-hosting)) | One row per thing, its state and one next action (Today) |
+| Discord | [Beginner's guide, support](https://support.discord.com/hc/en-us/articles/360045138571) | $15B, Sep 2021 ([Bloomberg](https://www.bloomberg.com/news/articles/2021-09-15/chat-app-discord-is-worth-15-billion-after-new-funding)) | A quick switcher on Ctrl/⌘K: the command menu |
+| Webflow | [Intro to Webflow, help](https://help.webflow.com/hc/en-us/articles/33961260162323) | $4B ([TechCrunch via Forbes](https://techcrunch.com/?p=2285709)) | A canvas between tool panels: the editor's form, page and chat |
+| Figma | [What is Figma, help](https://help.figma.com/hc/en-us/articles/14563969806359) | $19.3B at its July 2025 IPO ([Fortune](https://fortune.com/2025/07/31/figma-ipo-stock-pop-triple-valuation-dylan-field/)) | Files as their own thumbnails: each resume card is its own page |
+| Grafana Labs | [Dashboards overview, docs](https://grafana.com/docs/grafana/latest/fundamentals/dashboards-overview/) | $6B, Aug 2024 ([TechCrunch](https://techcrunch.com/2024/08/21/grafana-labs-is-now-valued-at-6b/)) | Panels that keep their frame while loading: the skeletons |
+| Notion | [Creating a database, help (video of the app)](https://www.notion.com/help/guides/creating-a-database) | $11B, Jan 2026 ([NewsBytes](https://www.newsbytesapp.com/news/business/notions-valuation-hits-11b-as-ai-revenue-skyrockets/tldr)) | The page on a raised panel beside a quiet sidebar |
+| Mercury | [Home (product page app screenshot)](https://mercury.com) | $5.2B, May 2026 ([Wikipedia](https://en.wikipedia.org/wiki/Mercury_Technologies)) | A calm home with the date and a greeting, the big serif heading |
+
+### Loading skeletons (`app/[lang]/skeletons.tsx`)
 
 Every page has a skeleton with its real frame and spacing, so nothing jumps when the content lands: text and pictures become `mist` bones (`Skeleton`, `components/ui/skeleton.tsx`), pills for lines and buttons, `rounded-xl` letter sheets for resumes. The pulse stops under `prefers-reduced-motion`. Each skeleton is one `role="status"` that says "Loading"; the bones are hidden from screen readers.
 
-- **Signed-in pages** show theirs while the session is checked (`app/gate.tsx`): signed out, they go to `/login` with a soft `replace` and never draw. Inside the page, a list still loading (resumes, jobs, experience, the profile form) shows its own bones, not "Loading…" text.
+- **Signed-in pages** show theirs while the session is checked (`app/[lang]/gate.tsx`): signed out, they go to `/login` with a soft `replace` and never draw. Inside the page, a list still loading (resumes, jobs, experience, the profile form) shows its own bones, not "Loading…" text.
 - **`loading.tsx`** in each route group shows the same skeletons on a navigation whose page isn't ready. The static pages arrive complete from their prefetch, so this is mostly for the dynamic ones (`/templates/[id]`, the editor).
 - **Links:** every link to another page on the site is `next/link`; a plain `<a>` is only for other sites, `#section` jumps, files and the API's sign-in.
 
@@ -381,8 +497,9 @@ Every page has a skeleton with its real frame and spacing, so nothing jumps when
 
 | Variant | When | Classes |
 |---|---|---|
-| **Primary** | The one action per section ("Build my resume") | `btn` + `bg-accent-deep text-white shadow-[0_8px_24px_-8px_color-mix(in_srgb,var(--color-accent)_70%,transparent),inset_0_1px_0_rgb(255_255_255/0.25)] hover:bg-[color-mix(in_oklab,var(--color-accent)_45%,var(--color-accent-deep))]` |
-| **Glass** | Secondary action on paper or colour | `glass` + `btn` + `text-ink hover:bg-surface/40` |
+| **Primary** | The one action per section ("Build my resume") | `btn` + `bg-accent-deep text-white hover:bg-accent-hover` |
+| **Secondary** | Second action on paper | `btn` + `bg-surface text-ink shadow-card hover:bg-mist` |
+| **Glass** | Secondary action on colour (photo, ultramarine) | `glass` + `btn` + `text-ink hover:bg-surface/40` |
 | **Dark glass** | Secondary action on `ink` | `glass glass-dark` + `btn` + `text-white hover:bg-white/15` |
 | **Ink** | Compact actions in chrome ("Start free" in the nav) | `rounded-full bg-ink px-4 py-2 font-medium text-on-ink hover:bg-ink/85` |
 
@@ -392,7 +509,8 @@ Base: `btn = "inline-flex items-center justify-center rounded-full px-6 py-3.5 t
 flowchart TD
   Q{"Is it the main action<br/>of this section?"} -->|yes| P["Primary · bg-accent-deep"]
   Q -->|no| S{"What is behind it?"}
-  S -->|paper or ultramarine| G["Glass"]
+  S -->|paper| SE["Secondary · bg-surface shadow-card"]
+  S -->|ultramarine or a photo| G["Glass"]
   S -->|ink panel| D["Dark glass"]
   S -->|inside the nav| I["Ink pill"]
 ```
@@ -403,9 +521,9 @@ flowchart TD
 
 | Card | Classes | Use |
 |---|---|---|
-| **Step card** | `flex flex-col rounded-[28px] bg-mist p-5 sm:p-6` | Numbered sequences on paper, three in a row (`lg:grid-cols-3`). A thin ultramarine bar on top fills in turn, the numeral (Geist Serif `text-3xl text-accent`) sits inline with the title, and the demo is pinned to the bottom (`mt-auto`). |
-| **Glass card** | `glass glass-dark rounded-[28px] p-6 sm:p-7` | On the accent band, white text. Serif quote, navy chips. |
-| **Demo panel** | `rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgb(22_27_34/0.08)]` | Small fake UI inside a card (chat, job post, PDF row). |
+| **Step card** | `flex flex-col rounded-card bg-mist p-5 sm:p-6` | Numbered sequences on paper, three in a row (`lg:grid-cols-3`). A thin ultramarine bar on top fills in turn, the numeral (Geist Serif `text-3xl text-accent`) sits inline with the title, and the demo is pinned to the bottom (`mt-auto`). |
+| **Glass card** | `glass glass-dark rounded-card p-6 sm:p-7` | On the accent band, white text. Serif quote, navy chips. |
+| **Demo panel** | `rounded-2xl bg-white p-4 shadow-card` | Small fake UI inside a card (chat, job post, PDF row). |
 | **Template card** | `rounded-xl bg-white ring-1 ring-ink/10` + navy shadow, `group-hover:-translate-y-1` | A resume thumbnail on `/templates`; "Use this template" fades in on hover (always shown on touch). |
 
 Numbering (1, 2, 3) is only for real sequences.
@@ -453,11 +571,19 @@ The landing page no longer has a gallery section; the templates live on their ow
 - Ticks: yes = filled `ink` circle, partly = `ink/10` circle with `~`, no = a faint dash. Each has an `sr-only` label.
 - Below `lg` it becomes the compact matrix described in [Responsive](#responsive): same ticks, Rayume's row outlined first, no one-liners.
 
+### Docs (`/docs`)
+
+Documentation in the shape Stripe's and Vercel's take, on the site's own paper and type: the site's nav and footer, a sidebar of pages in groups (sticky from `lg`; above the page on phones, folded under the page you're on), the page, and "On this page" from `xl` (the guides' `Toc`). Pages are Markdown, one file per page and language in `docs/content/<lang>/` (`pages.ts` lists them), rendered on `prose-rayume` with serif section headings that link to themselves and code blocks in an ink box with Copy (`docs/code.tsx`). The same files make `/llms.txt`'s links and `/llms-full.txt`. A new page is a Markdown file in both languages and a slug in `pages.ts`.
+
+### AI apps (`#ai-apps` in `features.tsx`, `ai-demo.tsx`)
+
+After the extension, built like it and Tailoring: heading, claim, ticked points, Connect an app (to Settings → Connected apps) and Read the docs on the left; on the right an AI app's window telling the story. The ask types out ("Switch my Nubank resume to the Modern template and show me"), Set template and Show resume spin then tick, Rayume's view (as `mcp_view.html` draws it) slides in with the real Classic render and the page turns into the real Modern one, its version line moving from 4 to 5. Each round the window wears the next app (Claude, ChatGPT, Grok, Claude Code, Codex, Cursor), which is how the section shows what it works with. It plays only while on screen and starts a fresh round when it comes back; every element holds its space from the start so nothing jumps; reduced motion shows the finished frame, still.
+
 ### Footer
 
 ![Footer with brand column and four link columns](images/footer.png)
 
-Brand column (mark, wordmark, tagline, and a link to `status.rayume.com` that says what that page says, from `app/status.tsx`) plus four columns. The status link is plain `ink/60` with a neutral dot while all is well ("All systems normal"), takes its status colour and words only when something is slow or down, and reads just "Service status" when the page can't be reached. It's rendered per request after the page shell, from a value cached for a minute, so it never sits in a prerendered page or the router's prefetch. Entries are plain text until their pages exist. The Company column goes to `/about` (an open letter from the team: one US Letter page at its real size, 816 × 1056 like the editor's 100%, from `xl`, and five small Letter-shaped pages numbered like a PDF below it; a postage stamp from `(company)/stamp.tsx`), `/about#team` (its signatures), `/contact` (three postcards) and the GitHub repo.
+Brand column (mark, wordmark, tagline, and a link to `status.rayume.com` that says what that page says, from `app/[lang]/status.tsx`) plus four columns. The status link is plain `ink/65` with a neutral dot while all is well ("All systems normal"), takes its status colour and words only when something is slow or down, and reads just "Service status" when the page can't be reached. It's rendered per request after the page shell, from a value cached for a minute, so it never sits in a prerendered page or the router's prefetch. Entries are plain text until their pages exist. The Company column goes to `/about` (an open letter from the team: one US Letter page at its real size, 816 × 1056 like the editor's 100%, from `xl`, and five small Letter-shaped pages numbered like a PDF below it; a postage stamp from `(company)/stamp.tsx`), `/about#team` (its signatures), `/contact` (three postcards) and the GitHub repo.
 
 ---
 
@@ -466,6 +592,8 @@ Brand column (mark, wordmark, tagline, and a link to `status.rayume.com` that sa
 | Moment | What moves | Timing | Reduced motion |
 |---|---|---|---|
 | Ocean (`ocean.tsx`) | Mantas glide and beat their wings, a fish school passes, god rays sway, caustics shimmer, seagrass bends, specks drift and bubbles rise | SVG + SMIL only (no per-frame JS), loops of 20 to 90 s with negative `begin` so it never visibly restarts; paused while off screen | Frozen on a calm frame |
+| Deep water (`connect/sea.tsx`) | `/connect` only: a 3D underwater space under the consent words. Dark water from a still camera: the surface seen from below (Snell's window), a fan of hard god rays from a sun above the top edge over light shafts marched through the volume, a manta gliding overhead, a shark crossing the haze very slowly (~80 s) | One WebGL fragment shader at ~0.6× resolution, no library; no WebGL leaves `bg-accent`; the water is darkened behind the words so white text keeps AA | One still frame |
+| AI apps (`ai-demo.tsx`) | An AI app's window: the ask types out, two tools spin then tick, Rayume's view slides in and its page turns from Classic to Modern; the next round wears the next app | Loops about every 9 s while on screen (IntersectionObserver), typing 28 ms a character; 500 ms eases on transform and opacity, a 700 ms cross-fade on the page | The finished frame, still |
 | Steps (`steps.tsx`) | Progress bars fill in turn, the note types out, keywords light up, the PDF compiles and prints | Once, when the row's top passes 65% of the screen height (a stacked row on a short phone never reaches "35% visible"); CSS transitions staggered by `--d` (0.9 s per card) | Final state, no transitions |
 | Phone hero (`hero-phone.tsx`) | Rayume asks, he rants (lines fly up with a blur), "thats about it", Rayume answers, his card compiles, then a camera move over his new resume and his reaction | One loop of about 24 s; timers for the typing, Web Animations for the camera (eased holds, motion blur mid-move) | Final frame: the finished resume, still |
 | About letter (`(company)/letter.css`, `tilt.tsx`) | The letter slides off its pile, the stamp is pressed on, the cliché bullet is struck out and the real line highlighted; afterwards the letter's shadow and the sheets under it follow a mouse | Once on load (about 2.8 s in all), pure CSS; the pointer moves only the shadow and the sheets below, never the letter, so its text stays sharp | The finished letter, still |
@@ -478,8 +606,10 @@ Brand column (mark, wordmark, tagline, and a link to `status.rayume.com` that sa
 | Buttons | Press shrinks to 97% | `active:scale-[0.97]` | Kept (it is feedback) |
 
 Rules:
+- **Every new page ships in English and pt-BR, and you can reach both from it.** All its copy in `copy({ en, "pt-BR" })`, its metadata in both (`shareIn`), any email it sends in both, and a way to switch on the page itself: the footer, the app's sidebar, or `LangSwitch` where it has neither (the auth and reset pages). Before it's done, drive it in Playwright at `/x?lang=en` and `/x?lang=pt-br` (or with the switch) and check every state reads in Portuguese, errors and empty states included.
+- **Every new page or component ships with its smooth animations and its skeletons from the start, and is checked responsive before it's done.** Animations: state changes (opening, adding, removing, moving between lanes, saving) ease in 150 to 300 ms (`ease-out`, transform and opacity only), with `motion-reduce` fallbacks. Skeletons: anything that waits on the network shows the page's real frame in bones (`app/[lang]/skeletons.tsx`), never blank space or "Loading…". Responsive: drive it at 390 px and 1440 px (Playwright) before calling it done: no sideways scroll, 44 px touch targets, a phone layout of its own where desktop doesn't fit.
 - Every moving thing either answers the user or tells part of the story (the ocean sets the mood of the band, the step demos explain the product). No generic fade-in-on-scroll on every section.
-- Ambient motion stays in the ocean: monochrome ultramarine shades, low contrast, dark creatures kept to open space or behind glass so the white text stays readable.
+- Ambient motion stays in the ocean (the home band and `/connect`): monochrome ultramarine shades, low contrast, dark creatures kept to open space or behind glass so the white text stays readable.
 - Everything animated checks `prefers-reduced-motion` and pauses when off screen.
 
 ---
@@ -494,17 +624,33 @@ Written for an English-speaking Gen Z developer hunting their first tech job.
 - Sentence case everywhere. No exclamation marks in UI. No middots joining metadata, no "→" on buttons.
 - The tagline stays as written in the banner: *Your day to day tool to jobhunt.*
 
+### Portuguese (pt-BR)
+
+Every screen has a pt-BR version (the mechanics are in [`../PROJECT.md`](../PROJECT.md), Languages). The voice is the same: plain, direct, `você`, a little sassy about the competition.
+
+- **Same shape as the English.** Portuguese runs about 20% longer, and the compositions have no slack: the phone hero must still fit the first screen (its title is two lines, *Sua caça a vagas, todo dia.*), the About letter must still fit its Letter page, and buttons and pills keep their width. Measure the pt-BR page at the same sizes as the English, and cut words before you change a layout.
+- **No gendered words about the person.** Write around them: "Candidatura enviada" rather than "Candidatado", "Sair dos outros não tira você daqui" rather than "mantém você conectado". The team's roles on About are worded the same way ("Estágio em…", "Diretoria Comercial").
+- **No article before a company's name** (we can't know whether it's "a Stripe" or "o Nubank"): "Adapte um currículo: Nubank", "Para Nubank · Backend Engineer".
+- **Job titles stay as people write them on a tech resume in Brazil**, which is usually in English ("Backend Engineer").
+- **The resume isn't the interface.** Its section names, months and what the AI writes keep the resume's language; the editor's chat and panels speak the interface's. The form names a resume's sections as the PDF does.
+- **The language suggestion** is a full-width ink bar above the nav, led by the Brazilian flag (the pattern Apple and Shopify use): the first thing on the page, pushing it down rather than covering it. It's written in the language it offers: *Ver o Rayume em português?* with Mudar para português (`accent-deep`), Continuar em inglês and a close button. It opens by growing in and isn't a redirect. Either answer is remembered, so it asks once.
+- **The switch** (US flag + English | Brazilian flag + Português, each in its own language) sits in the footer and at the foot of the app's sidebar. Flags are SVG icons in the iOS emoji style (`components/flags.tsx`), never emoji, which look different or show as letters on Windows and some Androids.
+
 ---
 
 ## Accessibility
 
-- Contrast: every pairing in [Colour](#colour) is AA; don't introduce new ones without checking.
+- Contrast: every pairing in [Colour](#colour) is AA; don't introduce new ones without checking. Muted text is `ink/65` at the faintest (`/75` over a tinted glow); lower opacities are for icons, separators and placeholders only. axe gates it in `frontend/e2e/a11y.e2e.ts`.
+- A control's name starts from what it shows: no `aria-label` that drops visible text (WCAG 2.5.3). A link over a picture with words in it (the resume cards) lies on top of it, empty, with its own label.
 - Status never relies on colour alone: an error, warning or success always has an icon or words, and an icon on its own has `sr-only` text.
+- Charts don't either: series in one hue must also differ in lightness by a clear step in every theme, or carry a pattern. The jobs chart stripes Tailored, which has Saved's lightness in dark mode (`jobs/charts.tsx`). Audited 2026-12-16: every status colour in `app/` and `components/` comes with an icon or words; onboarding's failed step got a cross.
 - Focus: a global `:focus-visible` ring, 2 px `accent-text`, offset 3 px (`globals.css`, `@layer base`).
-- Motion: everything animated checks `prefers-reduced-motion`.
+- Motion: everything animated checks reduced motion: `motion-safe:` / `motion-reduce:` in classes, `reducedMotion()` (`lib/motion.ts`) in JS, never `matchMedia` directly, so Settings' Reduce motion reaches it.
+- Settings → Appearance → Accessibility has Increase contrast, Color-blind friendly colors, Underline links and Reduce motion (above); the 200% zoom check is next ([`todo`](../todo/gap-accessibility-settings.md)).
 - Semantics: landmarks (`header`, `nav`, `section` with `aria-labelledby`, `footer`), table headers with `scope`, decorative SVGs `aria-hidden`.
 - The lens content is reachable without a mouse: the "Show the PDF" toggle (`aria-pressed`) reveals the whole page, and the image has a full `alt`.
 - Overscroll: `html` and `body` are `paper`, so macOS rubber-banding never flashes black.
+- A resume sheet is paper in every mode: `ResumeSheet` (and the Master pill on it) carry `data-theme="light"`, so dark mode and Increase contrast never turn its ink white on white.
 
 ---
 
@@ -515,7 +661,7 @@ Written for an English-speaking Gen Z developer hunting their first tech job.
 | Manta mark | `logo.tsx` (`MARK_D`, `<Mark />`) | Traced from the README banner. Uses `currentColor`. Eyes are holes (`fill-rule: evenodd`). |
 | Competitor marks | `brands.tsx` | Simple Icons (CC0). The Word tile is hand-drawn because Simple Icons dropped Microsoft marks. |
 | Resumes | `frontend/resumes/` → `public/resumes/` | Lucas Mendes, a fictional full-stack dev. The employers on his resume (Lumen Labs, Trilha, Quintal Logística) are invented. |
-| Job logos | `public/logos/*.svg` | Simple Icons 16.38 (CC0): Nubank, Stripe, Vercel, VTEX, Spotify, iFood, the companies of the demo job postings (`app/data.ts`). The companies are real; the postings are invented demo data. One path each, filled with `ink`: they load through `<img>`, where `currentColor` can't reach, so the hex is in the file. A new demo company needs a Simple Icons mark. |
+| Job logos | `public/logos/*.svg` | Simple Icons 16.38 (CC0): Nubank, Stripe, Vercel, VTEX, Spotify, iFood, the companies of the demo job postings (`app/[lang]/data.ts`). The companies are real; the postings are invented demo data. One path each, filled with `ink`: they load through `<img>`, where `currentColor` can't reach, so the hex is in the file. A new demo company needs a Simple Icons mark. |
 | Favicon | `app/icon.svg` | The manta mark in white on an ultramarine tile, solid so it reads at 16 px on light and dark tabs. Replaces Next's `favicon.ico`. |
 | Ocean creatures | `ocean.tsx` | Drawn from scratch (mantas, fish, seagrass), not the brand mark. Manta wings are 12 precomputed path frames morphed with `<animate attributeName="d">`. |
 | Ray photos (sign in, sign up) | `public/auth/`, picked at random per visit in `(auth)/banner.tsx` | All [Unsplash License](https://unsplash.com/license) (commercial use and edits allowed, credit not required; we credit on the photo anyway). `manta-signup.jpg`: Ishan @seefromthesky, [3rSr37wFxKQ](https://unsplash.com/photos/3rSr37wFxKQ). `manta-login.jpg`: Swanson Chan, [yB1k0KaVcXE](https://unsplash.com/photos/yB1k0KaVcXE). `ray-andre-kaim.jpg`: Andre Kaim, [Syzn3nfkYE4](https://unsplash.com/photos/Syzn3nfkYE4). `ray-heidi-bruce.jpg`: Heidi Bruce, [qX_WaCWaIng](https://unsplash.com/photos/qX_WaCWaIng). `ray-ty-feague.jpg`: Ty Feague, [MFDHmnUs7Sc](https://unsplash.com/photos/MFDHmnUs7Sc). A new photo needs a calm, mid-to-dark blue lower third for the white slogan and colour behind the glass logo. |
@@ -549,7 +695,7 @@ flowchart TB
   end
   PR["prism.css<br/>.glass.glass-prism"] --> NV
   PR --> PG
-  T --> TW["Tailwind classes<br/>bg-paper, text-ink/60, ring-accent …"]
+  T --> TW["Tailwind classes<br/>bg-paper, text-ink/65, ring-accent …"]
   U --> TW
   TW --> PG["page.tsx · sections"]
   TW --> NV["nav.tsx · Nav"]

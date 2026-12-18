@@ -1,0 +1,141 @@
+# Bugs in the MCP connector (backend/src/backend/mcp_server.py). Keep the Tool dropdown in step with its @mcp.tool list.
+name: MCP connector bug report
+description: Rayume in Claude, ChatGPT or another AI app didn't work as it should.
+title: "[MCP] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report this. A clear report is the fastest way to a fix.
+
+        **This issue is public.** Don't paste your email, your resume, a job's full link or anything else personal. Screenshots are welcome; crop or blur what's yours.
+
+  - type: dropdown
+    id: tool
+    attributes:
+      label: Tool
+      description: The Rayume tool the AI called. Most apps show it on the call ("Show resume" is `get_resume_pdf`).
+      options:
+        - get_resume_pdf (Show resume)
+        - compare_with_master (Compare with master)
+        - change_resume
+        - create_resume
+        - regenerate_resume
+        - edit_resume
+        - edit_resume_latex
+        - get_resume_latex
+        - set_template
+        - set_resume_style
+        - get_resume
+        - list_resumes
+        - rename_resume
+        - duplicate_resume
+        - list_resume_versions
+        - get_resume_version
+        - restore_resume_version
+        - get_profile
+        - update_profile
+        - list_experiences
+        - add_experience
+        - update_experience
+        - refine_experience
+        - reorder_experiences
+        - import_cv
+        - list_jobs
+        - get_job
+        - save_job
+        - mark_applied
+        - list_templates
+        - get_template
+        - Connecting Rayume (sign-in, consent)
+        - Other or not sure
+    validations:
+      required: true
+
+  - type: dropdown
+    id: client
+    attributes:
+      label: Client
+      options:
+        - Claude web
+        - Claude desktop
+        - Claude mobile
+        - Claude Code
+        - ChatGPT
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: asked
+    attributes:
+      label: What you asked, or the arguments
+      description: Your message to the AI, or the arguments on the call. Remove personal content.
+      placeholder: Show my resume for the Acme job. (resume_id "abc123def456")
+    validations:
+      required: true
+
+  - type: textarea
+    id: returned
+    attributes:
+      label: What came back
+      description: The tool's text or error, word for word (for example `ai_quota`, `render_failed` or a 504).
+      render: text
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+
+  - type: dropdown
+    id: view
+    attributes:
+      label: Did a view show?
+      description: Only for tools with a view beside the call (`get_resume_pdf`, `compare_with_master`).
+      options:
+        - Not a view tool
+        - The view drew
+        - Text only
+        - Blank view
+
+  - type: input
+    id: versions
+    attributes:
+      label: Resume version before and after (write tools)
+      description: So `list_resume_versions` can tell what changed.
+      placeholder: 4 → 5
+
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: How often
+      options:
+        - Every time
+        - Sometimes
+        - Once so far
+    validations:
+      required: true
+
+  - type: input
+    id: when
+    attributes:
+      label: When
+      description: Date and time with your time zone, so we can find the call in our logs.
+      placeholder: 2026-12-16 18:40 UTC-3
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you send
+      options:
+        - label: I searched the [open issues](https://github.com/PUCTech/rayume/issues?q=is%3Aissue+label%3Abug+%5BMCP%5D) and this one isn't there yet.
+          required: true
+        - label: I left out personal information (email, resume content, full job links).
+          required: true
