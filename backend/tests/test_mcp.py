@@ -198,6 +198,8 @@ def test_pdf_waits_for_the_render_and_returns_its_link(client, db, world, monkey
     assert out["resume_id"] == world.resume.public_id and out["editor_url"].endswith(f"/resumes/{world.resume.public_id}")
     assert "rayume/pdf" in result["_meta"]  # the view's copy of the PDF (none here: the render is faked)
     assert out["setup"] is None  # the Style panel's starting point; none set on this resume
+    text = result["content"][0]["text"]  # hosts without the view still get both links (issue #174)
+    assert out["url"] in text and out["editor_url"] in text
 
 
 @pytest.mark.parametrize("final,message", [("failed", "The renderer is unavailable."), ("queued", "render_still_running")])

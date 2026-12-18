@@ -549,7 +549,11 @@ async def get_resume_pdf(resume_id: str) -> Annotated[CallToolResult, ResumePdf]
                          url=out.url, editor_url=f"{settings.frontend_url.rstrip('/')}/resumes/{resume.public_id}",
                          setup=resume.content.get("setup"))
         return CallToolResult(
-            content=[TextContent(type="text", text=f"Showing “{data.title}” (version {data.version}, {data.template}). PDF: {data.url}")],
+            # for hosts that can't draw the view (or have an old tool list): enough for the model to tell the user
+            content=[TextContent(type="text", text=(
+                f"Showing “{data.title}” (version {data.version}, {data.template}) in the resume view beside this message. "
+                f"If the pages don't show there, give the user these links: the PDF, which works for a few minutes: "
+                f"{data.url} and the resume on Rayume, which doesn't expire: {data.editor_url}"))],
             structured_content=data.model_dump(mode="json"),
             # the PDF itself, for the view only: _meta never reaches the model
             _meta={"rayume/pdf": base64.b64encode(pdf).decode() if pdf else None},
