@@ -5,7 +5,7 @@ import { day, words } from "./words";
 import { Cover } from "./cover";
 import { Tilt } from "./motion/tilt";
 import "./motion/motion.css";
-import { buttonClass } from "@/components/site";
+import { buttonClass, keepLast } from "@/components/site";
 
 // a cover rises off the page with its link's hover or focus (the tilt itself is in motion/tilt.tsx)
 const lift = "transition-[translate,box-shadow] duration-300 motion-safe:group-hover:-translate-y-1 motion-safe:group-focus-visible:-translate-y-1 group-hover:shadow-float";
@@ -30,7 +30,7 @@ export async function PostList({ posts, compact = false }: { posts: Article[]; c
             </time>
             <span className="min-w-0">
               <span className={`font-heading block max-w-[30ch] leading-tight tracking-[-0.015em] ${compact ? "text-[20px]" : "text-[22px] lg:text-[24px]"}`}>
-                <span className="draw-line">{p.title}</span>
+                <span className="draw-line">{keepLast(p.title)}</span>
               </span>
               <span className={`mt-2 block max-w-[56ch] text-[15px] leading-relaxed text-ink/70 ${compact ? "line-clamp-2" : ""}`}>{p.description}</span>
               {!compact && <span className="mt-3 block text-[13px] text-ink/70">{w.minutes(p.minutes)}</span>}
@@ -70,7 +70,7 @@ export async function Latest({ posts }: { posts: Article[] }) {
             {w.minutes(lead.minutes)}
           </p>
           <h3 className="font-heading mt-3 max-w-[26ch] text-[clamp(1.6rem,2.6vw,2.1rem)] leading-[1.1] tracking-[-0.02em]">
-            <span className="draw-line">{lead.title}</span>
+            <span className="draw-line">{keepLast(lead.title)}</span>
           </h3>
           <p className="mt-3 max-w-[52ch] text-[15px] leading-relaxed text-ink/70">{lead.description}</p>
         </Link>

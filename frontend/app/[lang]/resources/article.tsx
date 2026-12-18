@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Article } from "./content";
 import { Toc } from "./toc";
-import { ButtonLink } from "@/components/site";
+import { ButtonLink, keepLast } from "@/components/site";
 import { getLang } from "../server-lang";
 import { day, words } from "./words";
 import { rise } from "./motion/rise";
@@ -51,15 +51,15 @@ export async function ArticlePage({ article: a, trail, prev, next }: { article: 
       {/* the header spans the page, so a long title sets in a wide measure; the reading column starts under it */}
       <header className="max-w-[46rem] lg:ml-[calc(13rem+4rem)]">
         <Crumbs trail={trail} />
-        <h1 className={`${rise} font-heading mt-3 max-w-[20ch] text-[clamp(2.4rem,4.6vw,3.6rem)] leading-[1.04] tracking-[-0.025em]`}>{a.title}</h1>
+        <h1 className={`${rise} font-heading mt-3 max-w-[20ch] text-[clamp(2.4rem,4.6vw,3.6rem)] leading-[1.04] tracking-[-0.025em]`}>{keepLast(a.title)}</h1>
         <p className={`${rise} mt-6 max-w-[52ch] text-[18px] leading-[1.6] text-ink/70 motion-safe:delay-100 sm:text-[19px]`}>{a.description}</p>
         <p className={`${rise} mt-8 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-ink/10 pt-5 text-[14px] text-ink/70 motion-safe:delay-150`}>
           <span>{w.by(a.author)}</span>
-          <span aria-hidden className="text-ink/30">·</span>
+          <span aria-hidden className="hidden text-ink/30 sm:inline">·</span>
           <span>
             {w.updated} <time dateTime={a.updated}>{day(a.updated, lang)}</time>
           </span>
-          <span aria-hidden className="text-ink/30">·</span>
+          <span aria-hidden className="hidden text-ink/30 sm:inline">·</span>
           <span>{w.minutes(a.minutes)}</span>
         </p>
       </header>
@@ -139,7 +139,7 @@ export async function ArticlePage({ article: a, trail, prev, next }: { article: 
                     <span
                       className={`font-heading mt-auto block max-w-[28ch] pt-3 text-[19px] leading-snug tracking-[-0.01em] transition-transform duration-300 ${i === 1 ? "motion-safe:group-hover:translate-x-0.5" : "motion-safe:group-hover:-translate-x-0.5"}`}
                     >
-                      <span className="draw-line">{n.title}</span>
+                      <span className="draw-line">{keepLast(n.title)}</span>
                     </span>
                   </Link>
                 ),

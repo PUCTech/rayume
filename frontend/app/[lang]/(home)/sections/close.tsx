@@ -42,7 +42,7 @@ export async function Close() {
   return (
     <section aria-labelledby="close-h" className="pb-8 pt-8 lg:pb-12">
       <Container>
-        <Reveal className="relative overflow-hidden rounded-[20px] bg-ink px-6 py-14 text-on-ink sm:px-12 sm:py-20 lg:px-16 lg:py-24">
+        <Reveal className="relative overflow-hidden rounded-[20px] bg-ink px-5 py-14 text-on-ink sm:px-12 sm:py-20 lg:px-16 lg:py-24">
           {/* the notebook row, as /jobs shows it */}
           <div className="mx-auto max-w-xl">
             <p className="text-[13px] text-on-ink/70">{t.label}</p>
@@ -50,9 +50,10 @@ export async function Close() {
               <div className="flex items-center gap-3 sm:gap-4">
                 <Image src={job.logo} alt="" width={40} height={40} className="size-10 shrink-0 rounded-[10px]" />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[15px] font-medium">{s.role}</p>
+                  <p className="text-[15px] font-medium leading-snug">{s.role}</p>
                   <p className="truncate text-[13px] text-ink/70">
-                    {job.company} · {s.where}
+                    {job.company}
+                    <span className="max-sm:hidden"> · {s.where}</span>
                   </p>
                 </div>
                 <p className="flex shrink-0 items-center gap-1.5 text-[13px]">
@@ -69,12 +70,12 @@ export async function Close() {
                 <span className="truncate">
                   {t.sent} <span className="font-medium text-ink">{t.version}</span>
                 </span>
-                <span className="shrink-0">{t.pages}</span>
+                <span className="shrink-0 max-sm:hidden">{t.pages}</span>
               </p>
             </div>
           </div>
 
-          <h2 id="close-h" className="font-heading mx-auto mt-14 max-w-[18ch] text-center text-[clamp(2.1rem,4.4vw,3.5rem)] leading-[1.04] tracking-[-0.02em] sm:mt-16">
+          <h2 id="close-h" className="font-heading mx-auto mt-14 max-w-[18ch] text-center text-[clamp(1.85rem,4.4vw,3.5rem)] leading-[1.04] tracking-[-0.02em] sm:mt-16">
             {t.title}
           </h2>
           <p className="mx-auto mt-5 max-w-[40ch] text-center text-[17px] leading-[1.6] text-on-ink/70 sm:text-[18px]">{t.body}</p>

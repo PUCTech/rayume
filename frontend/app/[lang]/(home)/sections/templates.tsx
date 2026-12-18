@@ -38,11 +38,11 @@ export function Templates() {
 
   return (
     <Section labelledBy="templates-h">
-      <SectionHead id="templates-h" title={t.title} lead={t.lead} titleWidth="max-w-[17ch]" />
+      <SectionHead id="templates-h" title={t.title} lead={t.lead} titleWidth="max-w-[22ch]" />
 
       <Reveal className="mt-12 grid grid-cols-1 gap-6 lg:mt-16 lg:grid-cols-12 lg:gap-8">
         {/* the large page, cut by the bottom of its well like a viewer */}
-        <div className="relative h-[400px] overflow-hidden rounded-[20px] bg-mist/70 px-6 pt-6 sm:h-[520px] sm:px-12 sm:pt-10 lg:col-span-8 lg:h-[600px] lg:px-16 lg:pt-12">
+        <div className="relative h-[340px] overflow-hidden rounded-[20px] bg-mist/70 px-6 pt-6 sm:h-[520px] sm:px-12 sm:pt-10 lg:col-span-8 lg:h-[600px] lg:px-16 lg:pt-12">
           <div className="relative mx-auto aspect-[1000/1295] w-full max-w-[560px] bg-white shadow-float">
             {templates.map((tp, i) => (
               <Image
@@ -67,7 +67,7 @@ export function Templates() {
               {t.layout[current.layout]}, {t.color[current.color]}
             </span>
           </p>
-          <ul aria-label={t.pick} className="mt-4 grid grid-cols-3 gap-3">
+          <ul aria-label={t.pick} className="mt-4 grid grid-cols-3 gap-3 lg:grid-cols-2 lg:gap-x-4 lg:gap-y-3">
             {templates.map((tp, i) => (
               <li key={tp.file}>
                 <button
@@ -79,18 +79,18 @@ export function Templates() {
                   className="group block w-full rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
                 >
                   <span
-                    className={`relative block aspect-[1000/900] overflow-hidden rounded-lg bg-white transition duration-200 ease-out group-hover:-translate-y-px group-active:scale-[0.98] ${
+                    className={`relative block aspect-[1000/900] overflow-hidden lg:aspect-[1000/820] rounded-lg bg-white transition duration-200 ease-out group-hover:-translate-y-px group-active:scale-[0.98] ${
                       i === on ? "shadow-[0_0_0_1.5px_var(--color-ink),0_8px_20px_-10px_rgb(22_27_34/0.35)]" : "opacity-80 shadow-card group-hover:opacity-100"
                     }`}
                   >
-                    <Image src={`/resumes/${tp.file}.png`} alt="" fill sizes="140px" className="object-cover object-top" />
+                    <Image src={`/resumes/${tp.file}.png`} alt="" fill sizes="200px" className="object-cover object-top" />
                   </span>
                   <span className={`mt-2 block truncate text-[13px] ${i === on ? "font-medium text-ink" : "text-ink/70"}`}>{tp.name}</span>
                 </button>
               </li>
             ))}
           </ul>
-          <div className="mt-8 lg:mt-auto">
+          <div className="mt-8 lg:mt-auto lg:pt-6">
             <ButtonLink href="/templates" variant="secondary">
               {t.see}
             </ButtonLink>

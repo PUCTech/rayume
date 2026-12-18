@@ -188,7 +188,7 @@ function Chat({ t }: { t: T }) {
         {/* the composer, with Rayume switched on among the app's tools */}
         <div aria-hidden className="border-t border-ink/10 p-3 sm:px-5">
           <div className="flex h-12 items-center gap-2 rounded-full bg-paper pl-4 pr-1.5 shadow-card">
-            <span className="flex-1 truncate text-[14px] text-ink/50">{t.reply}</span>
+            <span className="flex-1 truncate text-[14px] text-ink/70">{t.reply}</span>
             <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-surface px-3 text-[13px] shadow-card">
               <Mark className="h-3.5 w-auto" />
               Rayume

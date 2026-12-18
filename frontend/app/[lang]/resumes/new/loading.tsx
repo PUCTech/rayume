@@ -1,5 +1,5 @@
-import { EditorSkeleton } from "../[id]/skeleton";
+import { NewSkeleton } from "./skeleton";
 
 export default function Loading() {
-  return <EditorSkeleton />;
+  return <NewSkeleton />;
 }

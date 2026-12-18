@@ -9,7 +9,7 @@ import { ApiError, currentUser } from "@/lib/auth";
 import { caps, createExperience, deleteExperience, kinds, listExperiences, refineExperience, reorderExperiences, updateExperience, type Experience as Entry, type ExperienceData, type Kind } from "@/lib/experiences";
 import { addRow, Dates, input, Labeled, quiet, Text } from "../../resumes/content";
 import { master } from "../../resumes/data";
-import { PageHeader } from "../../resumes/shared";
+import { PageHeader, secondary } from "../../resumes/shared";
 import { RowsSkeleton } from "../../skeletons";
 import { tidy } from "../../resumes/tex";
 import { copy, pageLang } from "@/lib/i18n";
@@ -186,12 +186,12 @@ export function Experience() {
   }, [router, attempt]);
   return (
     <div className="text-ink">
-      <PageHeader title={t.title} className="max-w-3xl">
-        <Link href={`/resumes/${master.id}`} className="shrink-0 rounded-full bg-ink px-4 py-2 text-sm font-medium text-on-ink transition hover:bg-ink/85 pointer-coarse:py-3">
+      <PageHeader title={t.title}>
+        <Link href={`/resumes/${master.id}`} className={secondary}>
           {t.openMaster}
         </Link>
       </PageHeader>
-      <main className="mx-auto max-w-3xl px-1 pb-24 pt-4 sm:px-3">
+      <main className="mx-auto max-w-6xl px-2 pb-24 pt-6 sm:px-5 [&>*]:max-w-3xl">
         {entries ? (
           <Editor initial={entries} />
         ) : failed ? (
@@ -310,7 +310,7 @@ function Editor({ initial }: { initial: Entry[] }) {
   const panel = "h-(--accordion-panel-height) overflow-hidden transition-[height] duration-200 ease-out data-ending-style:h-0 data-starting-style:h-0 motion-reduce:transition-none";
   return (
     <div className="flex flex-col">
-      <div className="flex min-h-9 items-center gap-1.5 border-b border-ink/10 px-4 py-2 text-xs text-ink/65">
+      <div className="flex min-h-9 items-center gap-1.5 border-b border-ink/10 px-4 py-2 text-[12px] text-ink/70">
         <span role="status" className="flex items-center gap-1.5">
           {status === "saving" && (
             <>
@@ -342,7 +342,7 @@ function Editor({ initial }: { initial: Entry[] }) {
               <Accordion.Header>
                 <Accordion.Trigger className="group flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-[13px] font-semibold tracking-wide text-ink/80 transition hover:text-ink">
                   {s.title}
-                  <span className="flex items-center gap-2 font-normal text-ink/65">
+                  <span className="flex items-center gap-2 font-normal text-ink/70">
                     {mine.length > 0 && <span className="text-xs tabular-nums">{mine.length}</span>}
                     <ChevronDown aria-hidden className="size-4 transition-transform duration-200 group-data-panel-open:rotate-180" />
                   </span>
@@ -411,12 +411,12 @@ function Card({
     act();
   };
   return (
-    <Accordion.Item value={entry.public_id} className="rounded-xl bg-mist/60">
+    <Accordion.Item value={entry.public_id} className="rounded-xl bg-surface shadow-card transition-shadow duration-200 data-[open]:shadow-[0_0_0_1px_color-mix(in_oklab,var(--color-ink)_12%,transparent),0_8px_24px_-12px_rgb(22_27_34/0.2)]">
       <Accordion.Header>
         <Accordion.Trigger className="group/e flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left transition hover:bg-ink/5">
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[13px] font-medium text-ink">{d.title}</span>
-            {sub && <span className="block truncate text-xs text-ink/65">{sub}</span>}
+            {sub && <span className="block truncate text-[12px] text-ink/70">{sub}</span>}
           </span>
           <ChevronDown aria-hidden className="size-4 shrink-0 text-ink/40 transition-transform duration-200 group-data-panel-open/e:rotate-180" />
         </Accordion.Trigger>
@@ -436,10 +436,10 @@ function Card({
             </Labeled>
           </div>
           <div>
-            <span className="mb-1 block text-xs font-medium text-ink/65">{t.dates}</span>
+            <span className="mb-1 block text-[12px] font-medium text-ink/70">{t.dates}</span>
             <Dates start={d.start} end={d.end} onChange={(start, end) => edit((x) => ({ ...x, start, end }))} />
           </div>
-          {(d.bullets.length > 0 || adding) && <span className="block pt-1 text-xs font-medium text-ink/65">{t.bullets}</span>}
+          {(d.bullets.length > 0 || adding) && <span className="block pt-1 text-[12px] font-medium text-ink/70">{t.bullets}</span>}
           {d.bullets.map((b, n) => (
             <div key={n} className="relative">
               <Text
@@ -590,10 +590,10 @@ function New({ kind, add }: { kind: Kind; add: (kind: Kind, data: ExperienceData
           </Labeled>
         </div>
         <div>
-          <span className="mb-1 block text-xs font-medium text-ink/65">{t.datesOptional}</span>
+          <span className="mb-1 block text-[12px] font-medium text-ink/70">{t.datesOptional}</span>
           <Dates start={f.start} end={f.end} onChange={(start, end) => set({ start, end })} />
         </div>
-        <span className="block pt-1 text-xs font-medium text-ink/65">{t.bulletsOptional}</span>
+        <span className="block pt-1 text-[12px] font-medium text-ink/70">{t.bulletsOptional}</span>
         {f.bullets.map((b, n) => (
           <div key={n} className="relative">
             <textarea
@@ -637,7 +637,7 @@ function New({ kind, add }: { kind: Kind; add: (kind: Kind, data: ExperienceData
           </p>
         )}
         <div className="flex items-center justify-end gap-1.5 pt-1">
-          <button type="button" onClick={close} className="rounded-full px-3 py-1.5 text-[13px] font-medium text-ink/65 transition hover:bg-ink/5 hover:text-ink disabled:opacity-40 pointer-coarse:py-2.5">
+          <button type="button" onClick={close} className="rounded-full px-3 py-1.5 text-[13px] font-medium text-ink/70 transition hover:bg-ink/5 hover:text-ink disabled:opacity-40 pointer-coarse:py-2.5">
             {t.cancel}
           </button>
           <button

@@ -17,7 +17,7 @@ export const story = copy({
     role: "Backend Engineer",
     where: "São Paulo, hybrid",
     degree: "B.Sc. in Computer Science, PUC-SP",
-    employer: "Lumen Labs, Junior Backend Engineer",
+    employer: "Lumen Labs, Junior Full Stack Engineer",
     // what he typed, then what Rayume made of it, then the Nubank wording of the same fact
     notes: [
       "worked on the backend of a scheduling app, go + postgres",
@@ -40,7 +40,7 @@ export const story = copy({
     role: "Engenheiro de Backend",
     where: "São Paulo, híbrido",
     degree: "Bacharelado em Ciência da Computação, PUC-SP",
-    employer: "Lumen Labs, Engenheiro de Backend Júnior",
+    employer: "Lumen Labs, Engenheiro Full Stack Júnior",
     notes: [
       "trabalhei no backend de um app de agendamento, go + postgres",
       "passei as mensagens dos serviços pro kafka, bem menos falha de sync",

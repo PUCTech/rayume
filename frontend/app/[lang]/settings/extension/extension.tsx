@@ -10,7 +10,7 @@ import { toast } from "../../toast";
 import { extensionUrl } from "../../resumes/shared";
 import { updateMe, useMe } from "../../resumes/store";
 import { templates } from "../../templates/data";
-import { radio, RowsSkeleton, SettingsHeader, SwitchRow } from "../frame";
+import { radio, RowsSkeleton, SettingsHeader, SwitchRow, group, settingsMain } from "../frame";
 
 const text = copy({
   en: {
@@ -57,7 +57,7 @@ const text = copy({
 
 // what an account that never picked gets (backend Preferences)
 const defaults: Preferences = { template: "classic", tailor_action: "ask", page_button: true, side_panel: false };
-const row = "flex min-h-16 cursor-pointer items-center gap-3 rounded-2xl px-3 py-3 transition hover:bg-ink/[0.05] has-disabled:cursor-default";
+const row = "flex min-h-16 cursor-pointer items-center gap-3 px-4 py-3 transition-colors duration-200 first:rounded-t-2xl last:rounded-b-2xl hover:bg-ink/[0.025] has-checked:bg-accent/[0.04] has-disabled:cursor-default";
 
 // /settings/extension: each pick saves to the account at once (PATCH /me preferences), like Display language
 export function Extension() {
@@ -76,17 +76,18 @@ export function Extension() {
 
   return (
     <div className="text-ink">
-      <SettingsHeader title={t.title} />
-      <main className="mx-auto max-w-3xl px-2 pb-24 pt-2 sm:px-4">
-        <p className="px-3 pb-3 text-sm leading-relaxed text-ink/65">{t.lead}</p>
+      <SettingsHeader title={t.title} lead={t.lead} />
+      <main className={settingsMain}>
         {!me ? (
           <RowsSkeleton rows={6} />
         ) : (
           <>
             <section>
-              <h2 className="px-3 pt-2 text-[15px] font-medium">{t.pages}</h2>
+              <h2 className="pb-3 text-[15px] font-medium">{t.pages}</h2>
+              <div className={group}>
               <SwitchRow id="page-button" Icon={CursorClick} title={t.pageButton} hint={t.pageButtonHint} on={picked("page_button", true)} onChange={(on) => pick("page_button", on)} />
               <SwitchRow id="side-panel" Icon={SidebarSimple} title={t.sidePanel} hint={t.sidePanelHint} on={picked("side_panel", true)} onChange={(on) => pick("side_panel", on)} />
+              </div>
             </section>
             <Group id="action" Icon={Briefcase} title={t.action} hint={t.actionHint}>
               {(["ask", "tailor", "save"] as const).map((a) => (
@@ -109,7 +110,7 @@ export function Extension() {
             </Group>
           </>
         )}
-        <a href={extensionUrl} target="_blank" rel="noreferrer noopener" className="mx-3 mt-6 inline-flex min-h-11 items-center gap-2 rounded-full px-1 text-[15px] font-medium text-accent-text hover:underline">
+        <a href={extensionUrl} target="_blank" rel="noreferrer noopener" className="mt-8 inline-flex min-h-11 items-center gap-2 rounded-full text-[15px] font-medium text-accent-text hover:underline">
           {t.install}
           <ArrowSquareOut aria-hidden className="size-4" />
         </a>
@@ -121,15 +122,15 @@ export function Extension() {
 // a set of radios under its heading: the icon on the heading's line, as on SettingsRow
 function Group({ id, Icon, title, hint, children }: { id: string; Icon: Icon; title: string; hint: string; children: ReactNode }) {
   return (
-    <section className="mt-6">
-      <div className="flex items-start gap-4 px-3 pb-2 pt-2">
-        <Icon aria-hidden className="size-[22px] shrink-0 text-ink/80" />
+    <section className="mt-10">
+      <div className="flex items-start gap-3 pb-3">
+        <Icon aria-hidden className="size-5 shrink-0 translate-y-px text-ink/75" />
         <div>
           <h2 id={id} className="text-[15px] font-medium leading-[22px]">{title}</h2>
-          <p className="text-[13px] leading-snug text-ink/65">{hint}</p>
+          <p className="mt-0.5 text-[13px] leading-snug text-ink/70">{hint}</p>
         </div>
       </div>
-      <div role="radiogroup" aria-labelledby={id} className="flex flex-col">{children}</div>
+      <div role="radiogroup" aria-labelledby={id} className={group}>{children}</div>
     </section>
   );
 }
@@ -137,10 +138,10 @@ function Group({ id, Icon, title, hint, children }: { id: string; Icon: Icon; ti
 function Option({ name, title, hint, thumb, checked, busy, onPick }: { name: string; title: string; hint: string; thumb?: string; checked: boolean; busy: boolean; onPick: () => void }) {
   return (
     <label className={row}>
-      {thumb && <img src={thumb} alt="" className="h-14 w-11 shrink-0 rounded-md bg-white object-cover object-top ring-1 ring-ink/10" />}
+      {thumb && <img src={thumb} alt="" className="h-14 w-11 shrink-0 rounded-md bg-white object-cover object-top shadow-card" />}
       <span className="min-w-0 flex-1">
         <span className="block text-[15px] font-medium">{title}</span>
-        <span className="block text-[13px] leading-snug text-ink/65">{hint}</span>
+        <span className="block text-[13px] leading-snug text-ink/70">{hint}</span>
       </span>
       {busy && <CircleNotch aria-hidden className="size-4 animate-spin text-ink/65 motion-reduce:animate-none" />}
       <input type="radio" name={name} checked={checked} onChange={onPick} className={radio} />

@@ -94,6 +94,7 @@ const text = copy({
     shortcuts: "Keyboard shortcuts",
     keys: [["Click", "Change any text"], ["Enter", "New bullet"], ["⌥↑ ⌥↓", "Move a bullet"], ["⌘B", "Bold"], ["⌘J", "Ask Rayume"], ["⌘Z", "Undo"], ["⌘S", "Save now"]] as [string, string][],
     typesettingShort: "Typesetting",
+    slow: "Typesetting your last save on the server. This can take a minute.",
     lastSave: "Live preview is off: this is your last save",
     retry: "Try again",
     cantTitle: "Can't typeset right now",
@@ -164,6 +165,7 @@ const text = copy({
     shortcuts: "Atalhos de teclado",
     keys: [["Clique", "Mudar qualquer texto"], ["Enter", "Novo tópico"], ["⌥↑ ⌥↓", "Mover um tópico"], ["⌘B", "Negrito"], ["⌘J", "Perguntar ao Rayume"], ["⌘Z", "Desfazer"], ["⌘S", "Salvar agora"]] as [string, string][],
     typesettingShort: "Diagramando",
+    slow: "Diagramando seu último salvo no servidor. Isso pode levar um minuto.",
     lastSave: "Prévia ao vivo desligada: este é o seu último salvo",
     retry: "Tentar de novo",
     cantTitle: "Não dá para diagramar agora",
@@ -327,7 +329,7 @@ function Versions({ current, list, restore, flush, t }: { current: number; list:
 function Shortcuts({ t }: { t: Text }) {
   return (
     <Popover.Root>
-      <Popover.Trigger aria-label={t.shortcuts} title={t.shortcuts} className={`${tool} ml-auto data-popup-open:bg-ink/[0.05] data-popup-open:text-ink`}>
+      <Popover.Trigger aria-label={t.shortcuts} title={t.shortcuts} className={`${tool} ml-auto data-popup-open:bg-ink/[0.05] data-popup-open:text-ink max-sm:hidden`}>
         <Keyboard aria-hidden className="size-[18px]" />
       </Popover.Trigger>
       <Popover.Portal>
@@ -350,6 +352,30 @@ function Shortcuts({ t }: { t: Text }) {
     </Popover.Root>
   );
 }
+
+// What the canvas says when no page can be typeset: the sheet's outline, quiet, with why and a way to try again
+function Cant({ t, isMaster, onRetry }: { t: Text; isMaster: boolean; onRetry: () => void }) {
+  return (
+    <div className="relative h-fit w-full max-w-[620px]">
+      <div aria-hidden className="aspect-[8.5/11] w-full rounded-[3px] border border-dashed border-ink/15 bg-surface/50" />
+      <div className="absolute inset-x-0 top-[18%] mx-auto w-[min(26rem,calc(100%-2rem))] rounded-2xl bg-surface p-6 shadow-float">
+        <span aria-hidden className="grid size-10 place-items-center rounded-full bg-warning/12">
+          <WarningCircle className="size-5 text-warning" />
+        </span>
+        <h2 className="font-heading mt-4 max-w-[20ch] text-[22px] leading-tight tracking-[-0.01em]">{t.cantTitle}</h2>
+        <p className="mt-2 max-w-[44ch] text-[14px] leading-relaxed text-ink/70">{isMaster ? t.cantTypeset : t.cantResume}</p>
+        <button type="button" onClick={onRetry} className="mt-5 inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-full bg-accent-deep px-4 text-[14px] font-medium text-white transition hover:-translate-y-px hover:bg-accent-hover active:scale-[0.98] pointer-coarse:h-11">
+          <ArrowClockwise aria-hidden className="size-4" />
+          {t.retry}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// The text on each resume's pages as last drawn, kept across the editor reopening on a new version, so the page
+// a chat change wrote can light up what it changed: the lines it doesn't share with the page before it
+const seen = new Map<string, string[]>();
 
 const key = (t: Target | null) => (!t ? "" : t.kind === "run" ? `run:${t.key}` : `${t.kind}:${t.id}`);
 
@@ -460,6 +486,9 @@ export function Editor({
   const [sym, setSym] = useState(false);
   // set once a render fails: the PDF can't be typeset here, so the page is the API's render of the last save
   const [offline, setOffline] = useState(false);
+  // set when not even the API's render of the last save came back: there's no page to show at all
+  const [noPdf, setNoPdf] = useState(false);
+  const still = useStill();
   // the newest page asked for, so a retry after "busy" never typesets over a newer one
   const wanted = useRef<Doc | null>(null);
   const away = useRef(false);
@@ -523,7 +552,7 @@ export function Editor({
         landing.current = d;
         setSrc(url);
       })
-      .catch(() => {})
+      .catch(() => n === asked.current && setNoPdf(true))
       .finally(() => n === asked.current && setBusy(false));
   };
   // the whole document as LaTeX, typeset into a PDF: locally on the dev server, by the sandbox elsewhere
@@ -563,6 +592,13 @@ export function Editor({
       else if (again && !away.current) timers.current.push(window.setTimeout(() => wanted.current === next && render(next), 1000));
       else setBusy(false);
     }
+  };
+  // the typesetter tried again after it failed: the live preview first, as on opening
+  const retry = () => {
+    away.current = false;
+    setOffline(false);
+    setNoPdf(false);
+    render(doc);
   };
   // Saves one at a time, the newest waiting for the one in flight; each is the whole page (fold) as a new
   // version, so a save that fails is made good by the next. Off the dev server each save fetches its PDF.
@@ -613,8 +649,25 @@ export function Editor({
   // only bullets take bold and italic: any other run is matched back to the LaTeX by its whole text
   const rich = !!editing && editing.kind !== "run";
   // the new pages are on screen: what the render held is now in the PDF
+  const [flash, setFlash] = useState<Record<number, string[]>>({});
+  const flashed = useRef(new Set<number>());
+  // the page as it was before this version opened
+  const [prior] = useState(() => seen.get(r.id));
   const drawn = (page: Page) => {
     setPages(page.of);
+    const lines = page.spans.map((x) => x.text.trim()).filter((x) => x.length > 1 && x !== "•");
+    const before = prior;
+    if (retypeset && before && !flashed.current.has(page.n)) {
+      flashed.current.add(page.n);
+      const was = new Set(before);
+      const changed = lines.filter((l) => !was.has(l));
+      // a whole page that changed is a new layout, not a change to point at
+      if (changed.length && changed.length < lines.length * 0.6) {
+        setFlash((f) => ({ ...f, [page.n]: changed }));
+        timers.current.push(window.setTimeout(() => setFlash((f) => ({ ...f, [page.n]: [] })), 2600));
+      }
+    }
+    seen.set(r.id, page.n === 1 ? lines : [...(seen.get(r.id) ?? []), ...lines]);
     if (!landing.current) return;
     setInPdf(landing.current);
     landing.current = null;
@@ -883,6 +936,8 @@ export function Editor({
   const setupOff = offline && isMaster ? t.setupOff : undefined;
   const stale = wired && !isMaster && !!regenerate && master.updated > r.updated;
   const failed = !!saving && saving !== "saving";
+  // no page and none coming: the typesetter is down, and there's no saved render to show instead
+  const cant = (offline && !pdf) || noPdf;
   const [rewriting, setRewriting] = useState(false);
   const rewrite = () => {
     setRewriting(true);
@@ -945,7 +1000,7 @@ export function Editor({
           {isMaster && <p className="hidden min-w-0 truncate border-l border-ink/10 pl-3 text-[13px] text-ink/70 xl:block">{t.masterHint}</p>}
         </div>
         {job && (
-          <div className="relative shrink-0">
+          <div className="relative shrink-0 max-sm:hidden">
             <button
               type="button"
               aria-expanded={jobOpen}
@@ -1111,43 +1166,89 @@ export function Editor({
               // min-h-0 down to the viewer: otherwise Code grows to the whole LaTeX and pushes Preview off the panel
               className="flex min-h-0 min-w-0 flex-1 flex-col *:min-h-0"
             >
-              {/* a blank sheet until the first PDF is typeset; with the live preview off the master has none (it isn't
-                  a resume the API renders), so the content panel is where it's changed */}
-              {!src ? (
-                <div className="grid flex-1 place-items-center overflow-auto bg-mist p-6">
-                  <div className="grid aspect-[8.5/11] w-full max-w-[560px] place-content-center rounded-sm bg-white p-8 text-center text-sm text-ink/65 shadow-float">
-                    {offline && !pdf ? t.cantTypeset : t.typesetting}
-                  </div>
-                </div>
-              ) : (
-              <Viewer
-                file={r.template}
-                name={r.title}
-                tex={handShown ?? inline(styled(template, doc.setup), latex)}
-                src={src}
-                compile={offline ? undefined : (tex) => compile(tex)}
-                overlay={(page) => (
-                  <Overlay
-                    page={page}
-                    entries={shown}
-                    pending={pending}
-                    editing={editing}
-                    editAt={mine ? undefined : editAt}
-                    editStart={mine ? mine.at : editStart}
-                    runKeys={inPdf.runs}
-                    text={(t) => (mine && key(t) === mine.key ? mine.text : textIn(doc, t, fresh))}
-                    busy={busy}
-                    onEdit={edit}
-                    onCommit={commit}
-                    onSplit={split}
-                    onRemove={remove}
-                    onMove={move}
-                    onLive={(text, at) => setLive({ key: key(editing), text, at })}
-                    onDrawn={drawn}
+              {/* the page arrives over its bones, crossfading; the bones stay until the first PDF is drawn */}
+              <div className="relative flex min-h-0 flex-1 flex-col">
+                {src && (
+                  <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: still ? 0 : 0.45, ease: [0.22, 1, 0.36, 1] }} className="flex min-h-0 flex-1 flex-col">
+                  <Viewer
+                    file={r.template}
+                    name={r.title}
+                    tex={handShown ?? inline(styled(template, doc.setup), latex)}
+                    src={src}
+                    compile={offline ? undefined : (tex) => compile(tex)}
+                    overlay={(page) => (
+                      <Overlay
+                        page={page}
+                        entries={shown}
+                        pending={pending}
+                        editing={editing}
+                        editAt={mine ? undefined : editAt}
+                        editStart={mine ? mine.at : editStart}
+                        runKeys={inPdf.runs}
+                        text={(t) => (mine && key(t) === mine.key ? mine.text : textIn(doc, t, fresh))}
+                        busy={busy}
+                        onEdit={edit}
+                        onCommit={commit}
+                        onSplit={split}
+                        onRemove={remove}
+                        onMove={move}
+                        onLive={(text, at) => setLive({ key: key(editing), text, at })}
+                        onDrawn={drawn}
+                        flash={flash[page.n]}
+                      />
+                    )}
                   />
+                  </motion.div>
                 )}
-              />
-              )}
+                <AnimatePresence>
+                  {!src && (
+                    <motion.div key="bones" exit={{ opacity: 0 }} transition={{ duration: still ? 0 : 0.35 }} className="absolute inset-0 z-[5] flex justify-center overflow-hidden bg-mist px-4 pt-16 sm:px-8">
+                      {cant ? (
+                        <Cant t={t} isMaster={isMaster} onRetry={retry} />
+                      ) : (
+                        <div className="relative h-fit w-full max-w-[620px]">
+                          <SheetBones />
+                          <p role="status" className="mt-4 flex items-center justify-center gap-2 text-[13px] text-ink/70">
+                            <LoaderCircle aria-hidden className="size-3.5 animate-spin motion-reduce:animate-none" />
+                            {offline ? t.slow : t.typesetting}
+                          </p>
+                        </div>
+                      )}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+                {/* over the page, top left (PDF and Code sit top right): typesetting, or why the page is the last save */}
+                <AnimatePresence>
+                  {src && (busy || offline) && (
+                    <motion.div
+                      key={busy ? "busy" : "offline"}
+                      initial={{ opacity: 0, y: -4, scale: 0.98 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, transition: { duration: still ? 0 : 0.25, delay: still ? 0 : 0.15 } }}
+                      transition={{ duration: still ? 0 : 0.25, ease: [0.22, 1, 0.36, 1] }}
+                      className="glass absolute left-3 top-3 z-10 flex h-9 items-center gap-2 rounded-full pl-3 pr-1.5 text-[13px] text-ink/80 sm:left-4 sm:top-4"
+                    >
+                      {busy ? (
+                        <span role="status" className="flex items-center gap-2 pr-2">
+                          <span aria-hidden className="relative flex size-2">
+                            <span className="absolute inset-0 animate-ping rounded-full bg-accent/40 motion-reduce:animate-none" />
+                            <span className="relative size-2 rounded-full bg-accent" />
+                          </span>
+                          {t.typesettingShort}
+                        </span>
+                      ) : (
+                        <>
+                          <WarningCircle aria-hidden className="size-4 shrink-0 text-warning" />
+                          <span className="max-w-[30ch] truncate max-sm:max-w-[18ch]">{t.lastSave}</span>
+                          <button type="button" onClick={retry} className="whitespace-nowrap rounded-full px-2.5 py-1 font-medium text-accent-text transition hover:bg-accent/10 active:scale-[0.97]">
+                            {t.retry}
+                          </button>
+                        </>
+                      )}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
             </div>
         </Panel>
         {ask && <Separator className={handle} />}

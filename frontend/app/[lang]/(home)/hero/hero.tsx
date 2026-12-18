@@ -41,13 +41,13 @@ export function Hero() {
   return (
     <section aria-labelledby="hero-title" className="pb-24 pt-28 sm:pt-36 lg:pb-32 lg:pt-44">
       <Container className="grid grid-cols-1 items-center gap-14 lg:grid-cols-12 lg:gap-10">
-        <div className="lg:col-span-5">
+        <div className="lg:col-span-6">
           <h1
             id="hero-title"
-            className="font-heading text-[clamp(2.6rem,5.4vw,4.5rem)] leading-[1.02] tracking-[-0.025em]"
+            className="font-heading text-[clamp(2.5rem,4.5vw,4.25rem)] leading-[1.02] tracking-[-0.025em]"
           >
             {lines.map((words, l) => (
-              <span key={l} className="block">
+              <span key={l} className="block whitespace-nowrap">
                 {words.map((w, i) => {
                   const n = lines.slice(0, l).flat().length + i;
                   return (
@@ -82,7 +82,7 @@ export function Hero() {
           initial={{ opacity: 0, y: 40 }}
           animate={{ opacity: 1, y: 0 }}
           transition={still ? { duration: 0 } : { duration: 0.9, ease }}
-          className="lg:col-span-7"
+          className="lg:col-span-6"
         >
           <Demo />
         </motion.div>

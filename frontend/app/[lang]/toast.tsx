@@ -34,11 +34,11 @@ export function Toaster() {
     () => toasts,
   );
   return (
-    <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-4 z-[80] flex flex-col items-center gap-2 px-4">
+    <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-5 z-[80] flex flex-col items-center gap-2 px-4">
       {list.map((t) => (
         <div
           key={t.id}
-          className="pointer-events-auto flex max-w-[min(32rem,100%)] items-center gap-2.5 rounded-full bg-ink py-1.5 pl-3.5 pr-1.5 text-sm text-on-ink shadow-float transition duration-300 ease-out motion-reduce:transition-none starting:translate-y-3 starting:scale-95 starting:opacity-0"
+          className="pointer-events-auto flex max-w-[min(32rem,100%)] items-center gap-2.5 rounded-full bg-ink py-1.5 pl-4 pr-1.5 text-[14px] text-on-ink shadow-float transition duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none starting:translate-y-3 starting:scale-95 starting:opacity-0"
         >
           {t.tone === "error" ? <WarningCircle aria-hidden className="size-4 shrink-0 text-[color-mix(in_oklab,var(--color-error)_45%,white)]" /> : <CheckCircle aria-hidden className="size-4 shrink-0 text-[color-mix(in_oklab,var(--color-success)_45%,white)]" />}
           <span className="min-w-0 truncate">{t.text}</span>

@@ -3,6 +3,7 @@ import { copy, intl, } from "@/lib/i18n";
 import { getLang } from "../server-lang";
 import Link from "next/link";
 import { legal } from "./info";
+import "../resources/motion/motion.css";
 
 
 export const generateMetadata = shareIn({
@@ -51,56 +52,44 @@ export default async function LegalIndex() {
   const lang = await getLang();
   const t = text[lang];
   return (
-    <section className="mx-auto max-w-6xl px-4 pb-24 pt-16 sm:px-6 lg:pt-24">
-      <div className="max-w-3xl">
-        <h1
-          className={`font-heading text-[2.5rem] leading-none tracking-[-0.02em]`}
-        >
-          {t.title}
-        </h1>
-        <p className="mt-3 text-sm text-ink/65">{t.updated}</p>
+    <section className="mx-auto max-w-6xl px-5 pb-24 pt-16 sm:px-8 lg:pt-24">
+      <header className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:gap-8">
+        <h1 className="font-heading text-[clamp(2.6rem,5.4vw,4.5rem)] leading-[1.02] tracking-[-0.025em] lg:col-span-7">{t.title}</h1>
+        <p className="text-[14px] text-ink/70 lg:col-span-4 lg:col-start-9 lg:self-end lg:pb-3">{t.updated}</p>
+      </header>
 
-        <ul className="mt-10 divide-y divide-ink/10 border-y border-ink/10">
-          {t.docs.map((d) => (
-            <li key={d.href}>
-              <Link
-                href={d.href}
-                className="group grid gap-1 py-5 sm:grid-cols-[12rem_minmax(0,1fr)] sm:gap-6"
-              >
-                <span className="font-medium group-hover:text-accent-text group-hover:underline group-hover:underline-offset-4">
-                  {d.title}
-                </span>
-                <span className="text-[15px] leading-relaxed text-ink/65">
-                  {d.body}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+      <ul className="mt-12 divide-y divide-ink/10 rounded-[20px] bg-surface shadow-card lg:mt-16">
+        {t.docs.map((d) => (
+          <li key={d.href}>
+            <Link href={d.href} className="group grid gap-2 p-6 transition duration-200 hover:bg-ink/[0.02] sm:p-8 lg:grid-cols-12 lg:gap-8">
+              <span className="font-heading text-[24px] leading-tight tracking-[-0.01em] lg:col-span-4">
+                <span className="draw-line">{d.title}</span>
+              </span>
+              <span className="max-w-[56ch] text-[15px] leading-relaxed text-ink/70 lg:col-span-7 lg:col-start-6">{d.body}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
 
-        <h2 className="mt-12 text-sm font-medium text-ink/65">{t.short}</h2>
-        <ul className="mt-3 grid gap-2 text-[15px] leading-relaxed">
-          {t.facts.map((f) => (
-            <li key={f} className="flex gap-3">
-              <span
-                aria-hidden
-                className="mt-[0.7em] size-1 shrink-0 rounded-full bg-ink/40"
-              />
-              {f}
-            </li>
-          ))}
-        </ul>
-
-        <p className="mt-12 text-[15px] text-ink/65">
-          {t.write[0]}
-          <a
-            href={`mailto:${legal.email}`}
-            className="font-medium text-accent-text underline underline-offset-2"
-          >
-            {legal.email}
-          </a>
-          {t.write[1]}
-        </p>
+      <div className="mt-16 grid grid-cols-1 gap-6 border-t border-ink/10 pt-10 lg:mt-24 lg:grid-cols-12 lg:gap-8">
+        <h2 className="font-heading text-[clamp(1.8rem,3vw,2.4rem)] leading-[1.08] tracking-[-0.02em] lg:col-span-4">{t.short}</h2>
+        <div className="lg:col-span-7 lg:col-start-6">
+          <ul className="grid gap-3 text-[16px] leading-relaxed">
+            {t.facts.map((f) => (
+              <li key={f} className="flex gap-3">
+                <span aria-hidden className="mt-[0.7em] size-1 shrink-0 rounded-full bg-ink/40" />
+                {f}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-8 text-[15px] text-ink/70">
+            {t.write[0]}
+            <a href={`mailto:${legal.email}`} className="font-medium text-accent-text underline underline-offset-2">
+              {legal.email}
+            </a>
+            {t.write[1]}
+          </p>
+        </div>
       </div>
     </section>
   );

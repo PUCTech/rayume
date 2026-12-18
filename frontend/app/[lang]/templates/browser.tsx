@@ -175,7 +175,7 @@ export function Browser({ templates, children }: { templates: Template[]; childr
       </div>
 
       {/* scrolls away with the page; one row that scrolls sideways on phones instead of wrapping */}
-      <div className="-mx-5 mt-10 border-y border-ink/10 px-5 py-3 sm:-mx-8 sm:px-8 lg:mt-14">
+      <div className="mt-10 border-y border-ink/10 py-3 lg:mt-14">
         <div className="flex items-center gap-4">
           <div role="group" aria-label={t.filter} className="-my-1 flex min-w-0 flex-1 items-center gap-2 overflow-x-auto py-1 [scrollbar-width:none]">
             <button type="button" aria-pressed={ats} onClick={() => transition(() => setAts((a) => !a))} className={`${chip} inline-flex items-center gap-1.5 ${ats ? "bg-ink text-on-ink" : "bg-surface text-ink/80 shadow-card hover:text-ink"}`}>

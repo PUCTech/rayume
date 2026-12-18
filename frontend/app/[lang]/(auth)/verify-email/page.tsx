@@ -3,7 +3,7 @@ import { share } from "../../share";
 import { copy } from "@/lib/i18n";
 import { getLang } from "../../server-lang";
 
-import { VerifyForm, lead, title } from "../form";
+import { VerifyForm, title } from "../form";
 
 
 // the link's token is in the fragment; no-referrer anyway, in case the page links out

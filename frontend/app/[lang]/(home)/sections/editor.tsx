@@ -13,7 +13,7 @@ const text = copy({
   en: {
     title: "Then edit it like a document.",
     lead: "Click any line and type. The LaTeX PDF is typeset again in under a second.",
-    file: `${job.company}, Backend Engineer`,
+    role: "Backend Engineer",
     status: { idle: "Up to date", busy: "Typesetting…", done: "Typeset in 0.3\u00a0s" },
     alt: "Lucas Mendes's resume in the Rayume editor, with one bullet clicked into",
     suggested: `Suggested for ${job.company}`,
@@ -22,8 +22,8 @@ const text = copy({
   },
   "pt-BR": {
     title: "Depois, edite como um documento.",
-    lead: "Clique em qualquer linha e digite. O PDF em LaTeX é diagramado de novo em menos de um segundo.",
-    file: `${job.company}, Engenheiro de Backend`,
+    lead: "Clique em qualquer linha e digite. O\u00a0PDF em LaTeX é diagramado de novo em menos de um segundo.",
+    role: "Engenheiro de Backend",
     status: { idle: "Em dia", busy: "Diagramando…", done: "Diagramado em 0,3\u00a0s" },
     alt: "O currículo de Lucas Mendes no editor do Rayume, com um tópico selecionado",
     suggested: `Sugestão para a ${job.company}`,
@@ -85,7 +85,10 @@ export function Editor() {
         <div className="flex h-12 items-center justify-between gap-4 border-b border-ink/10 px-4 sm:px-5">
           <p className="flex min-w-0 items-center gap-2.5 text-[14px] font-medium">
             <Image src={job.logo} alt="" width={20} height={20} className="size-5 shrink-0 rounded-[5px]" />
-            <span className="truncate">{t.file}</span>
+            <span className="truncate">
+              {job.company}
+              <span className="max-sm:hidden">, {t.role}</span>
+            </span>
           </p>
           <p className="flex shrink-0 items-center gap-2 text-[13px] text-ink/70">
             <span aria-hidden className={`size-1.5 rounded-full transition-colors duration-300 ${busy ? "bg-accent" : "bg-ink/30"}`} />
@@ -95,12 +98,12 @@ export function Editor() {
 
         {/* the canvas: the page runs past the bottom edge, like a long PDF in a viewer */}
         <div className="relative overflow-hidden bg-mist/60 px-4 pt-5 sm:px-10 sm:pt-10 lg:h-[480px] lg:px-14 lg:pt-12">
-          <div className="relative w-full max-lg:aspect-[2000/1240] lg:w-[62%]">
+          <div className="relative w-full max-lg:aspect-[2000/860] max-lg:overflow-hidden lg:w-[62%]">
             <div className="@container relative aspect-[2000/2589] w-full bg-white shadow-card">
               <Image src="/resumes/classic.png" alt={t.alt} fill sizes="(min-width: 1024px) 680px, 92vw" className="object-cover" />
 
               {/* the fourth bullet, redrawn so it can be selected and retypeset */}
-              <div aria-hidden className="absolute left-[7.1%] right-[4.6%] top-[21.6%] h-[1.5%] bg-white">
+              <div aria-hidden className="absolute left-[7.35%] right-[4.6%] top-[21.6%] h-[1.5%] bg-white">
                 <motion.span
                   initial={false}
                   animate={{ opacity: shown === 1 || shown === 2 ? 1 : 0 }}
@@ -133,7 +136,7 @@ export function Editor() {
                 style={{ transformOrigin: "left" }}
                 className="absolute left-[95.4%] top-[22.3%] h-px w-[calc(4.6%+32px)] bg-accent/40 max-lg:hidden"
               />
-              <Suggestion t={t} step={shown} onAccept={accept} still={still} className="absolute left-[calc(100%+32px)] top-[19.6%] z-10 w-[min(340px,calc(60vw-480px))] max-lg:hidden" />
+              <Suggestion t={t} step={shown} onAccept={accept} still={still} className="absolute left-[calc(100%+32px)] top-[19.6%] z-10 w-[min(340px,calc(61%-32px))] max-lg:hidden" />
             </div>
           </div>
         </div>

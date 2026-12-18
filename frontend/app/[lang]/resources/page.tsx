@@ -5,7 +5,8 @@ import { guides } from "./articles";
 import { posts } from "./posts";
 import { Latest } from "./post-list";
 import { primary, prose, TryRayume } from "./article";
-import { day, words } from "./words";
+import { keepLast } from "@/components/site";
+import { words } from "./words";
 import { rise } from "./motion/rise";
 import "./motion/motion.css";
 
@@ -47,7 +48,7 @@ export default async function ResourcesIndex() {
           </p>
           <h2 id="first-h" className={`font-heading ${rise} mt-3 max-w-[20ch] text-[clamp(2rem,3.4vw,3rem)] leading-[1.05] tracking-[-0.02em] motion-safe:delay-200`}>
             <Link href={`/resources/${first.slug}`} className="transition hover:text-ink/80">
-              {first.title}
+              {keepLast(first.title)}
             </Link>
           </h2>
           <p className={`${rise} mt-5 max-w-[52ch] text-[17px] leading-[1.6] text-ink/70 motion-safe:delay-300`}>{first.description}</p>
@@ -90,7 +91,7 @@ export default async function ResourcesIndex() {
                   </span>
                   <span className="min-w-0">
                     <span className="block text-balance text-[15px] font-medium leading-snug">
-                      <span className="draw-line">{g.title}</span>
+                      <span className="draw-line">{keepLast(g.title)}</span>
                     </span>
                     <span className="mt-1 block text-[13px] text-ink/70">{w.minutes(g.minutes)}</span>
                   </span>

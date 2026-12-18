@@ -1,7 +1,7 @@
 "use client";
 
 import { copy } from "@/lib/i18n";
-import { ButtonLink, Section, SectionHead, Stagger, StaggerItem } from "@/components/site";
+import { ButtonLink, Section, SectionHead, Stagger, StaggerItem, keepLast } from "@/components/site";
 import { Briefcase, DownloadSimple, FileText, MagnifyingGlass } from "@/components/icons";
 import { useLang } from "../../lang";
 import { Mark } from "../../logo";
@@ -44,7 +44,7 @@ export function FromThePost() {
   const t = text[useLang()];
   return (
     <Section id="extension" labelledBy="extension-title">
-      <SectionHead id="extension-title" title={t.title} lead={t.lead} titleWidth="max-w-[16ch]" />
+      <SectionHead id="extension-title" title={keepLast(t.title)} lead={keepLast(t.lead)} titleWidth="max-w-[16ch]" />
 
       <div className="mt-12 grid grid-cols-1 items-center gap-10 lg:mt-16 lg:grid-cols-12 lg:gap-12">
         <figure className="overflow-hidden rounded-[20px] bg-surface shadow-float lg:col-span-8">

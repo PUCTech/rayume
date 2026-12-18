@@ -41,7 +41,7 @@ const text = copy({
 function Mark3({ v, us, label }: { v: Tick; us: boolean; label: string }) {
   return (
     <span className="inline-flex">
-      <span aria-hidden className={`grid size-6 place-items-center rounded-full ${v === "yes" ? (us ? "bg-accent-deep text-white" : "bg-ink/[0.07] text-ink") : v === "part" ? "text-ink/60" : "text-ink/30"}`}>
+      <span aria-hidden className={`grid size-6 place-items-center rounded-full ${v === "yes" ? (us ? "bg-ink text-on-ink" : "bg-ink/[0.07] text-ink") : v === "part" ? "text-ink/60" : "text-ink/30"}`}>
         {v === "yes" ? (
           <svg viewBox="0 0 16 16" className="size-3" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="m3.5 8.5 3 3 6-7" /></svg>
         ) : v === "part" ? (
@@ -61,7 +61,7 @@ export async function Compare() {
   const t = text[await getLang()];
   return (
     <Section id="why" labelledBy="why-h">
-      <SectionHead id="why-h" title={t.title} lead={t.lead} titleWidth="max-w-[16ch]" />
+      <SectionHead id="why-h" title={t.title} lead={t.lead} titleWidth="max-w-[20ch]" />
       <Reveal className="mt-12 lg:mt-16">
         <table className="w-full table-fixed border-separate border-spacing-0 text-left text-[15px]">
           <caption className="sr-only">{t.caption}</caption>

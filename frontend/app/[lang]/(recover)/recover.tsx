@@ -25,7 +25,7 @@ const text = copy({
     sendCode: "Send the code",
     sending: "Sending…",
     codeTitle: "Check your email",
-    codeLead: (email: string) => `We sent a 6-digit code to ${email}.`,
+    codeLead: "We sent a 6-digit code to",
     noAccount: "There's no Rayume account with this email.",
     signUp: "Sign up",
     code: "6-digit code",
@@ -72,7 +72,7 @@ const text = copy({
     sendCode: "Enviar o código",
     sending: "Enviando…",
     codeTitle: "Olhe seu email",
-    codeLead: (email: string) => `Mandamos um código de 6 dígitos para ${email}.`,
+    codeLead: "Mandamos um código de 6 dígitos para",
     noAccount: "Não há uma conta no Rayume com este email.",
     signUp: "Criar conta",
     code: "Código de 6 dígitos",
@@ -310,7 +310,16 @@ function CodeStep({ t, email, signedIn, onBack, onVerified }: { t: Text; email: 
   return (
     <div className="grid gap-6">
       <div>
-        <Heading title={t.codeTitle} lead={t.codeLead(email)} />
+        <Heading
+          title={t.codeTitle}
+          lead={
+            <>
+              {t.codeLead}
+              {/* on its own line: an address never breaks at its hyphens */}
+              <span className="block truncate font-medium text-ink">{email}</span>
+            </>
+          }
+        />
       </div>
       {error && <Problem>{error}</Problem>}
       <div className={`relative ${state === "bad" ? "animate-shake motion-reduce:animate-none" : ""}`}>

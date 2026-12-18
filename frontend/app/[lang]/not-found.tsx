@@ -1,36 +1,73 @@
 import Link from "next/link";
-import { Mark } from "./logo";
-import { copy, } from "@/lib/i18n";
+import { ButtonLink } from "@/components/site";
+import { copy } from "@/lib/i18n";
 import { getLang } from "./server-lang";
 import { privateTitle } from "./share";
+import { Foot, Wordmark } from "./(auth)/chrome";
 
 export const generateMetadata = privateTitle({ en: "Page not found", "pt-BR": "Página não encontrada" });
 
 const text = copy({
-  en: { title: "This page isn't here", body: "The link may be old, or the resume or job it pointed to was deleted.", resumes: "Go to your resumes", home: "Rayume home" },
-  "pt-BR": { title: "Esta página não existe", body: "O link pode ser antigo, ou o currículo ou a vaga para onde ele apontava foi apagado.", resumes: "Ir para seus currículos", home: "Início do Rayume" },
+  en: {
+    title: "This page isn't here",
+    body: "The link may be old, or the resume or job it pointed to was deleted.",
+    resumes: "Go to your resumes",
+    home: "Rayume home",
+    or: "Or try",
+    links: [
+      ["/templates", "Templates", "Six LaTeX looks, each with your own data"],
+      ["/jobs", "Your jobs", "The postings you saved and applied to"],
+      ["/docs", "Docs", "Connect an AI app, and what it can do"],
+    ],
+  },
+  "pt-BR": {
+    title: "Esta página não existe",
+    body: "O link pode ser antigo, ou o currículo ou a vaga para onde ele apontava foi apagado.",
+    resumes: "Ir para seus currículos",
+    home: "Início do Rayume",
+    or: "Ou tente",
+    links: [
+      ["/templates", "Modelos", "Seis visuais em LaTeX, cada um com seus dados"],
+      ["/jobs", "Suas vagas", "As vagas que você salvou e para as quais se candidatou"],
+      ["/docs", "Documentação", "Conecte um app de IA, e o que ele pode fazer"],
+    ],
+  },
 });
 
-// Any address the site doesn't have: say so plainly and offer the two ways back.
+// Any address the site doesn't have: say so plainly, then the ways on, in the auth pages' frame.
 export default async function NotFound() {
-  const lang = await getLang();
-  const t = text[lang];
+  const t = text[await getLang()];
   return (
-    <main className="grid min-h-dvh place-items-center bg-paper px-4 py-16 font-sans text-ink antialiased">
-      <div className="w-full max-w-md text-center transition duration-500 ease-out motion-reduce:transition-none starting:translate-y-2 starting:opacity-0">
-        <Mark className="mx-auto h-10 w-auto text-accent-deep" />
-        <p className="mt-8 text-sm font-medium tabular-nums text-ink/65">404</p>
-        <h1 className={`font-heading mt-2 text-[2.4rem] leading-tight tracking-[-0.02em]`}>{t.title}</h1>
-        <p className="mt-3 text-[15px] text-ink/65">{t.body}</p>
-        <div className="mt-8 flex flex-wrap justify-center gap-3">
-          <Link href="/resumes" className="inline-flex items-center rounded-full bg-accent-deep px-5 py-2.5 text-sm font-medium text-white transition active:scale-[0.97] pointer-coarse:py-3">
-            {t.resumes}
-          </Link>
-          <Link href={"/"} className="inline-flex items-center rounded-full px-5 py-2.5 text-sm font-medium text-ink/75 ring-1 ring-ink/15 transition hover:bg-ink/5 pointer-coarse:py-3">
-            {t.home}
-          </Link>
+    <div className="flex min-h-dvh flex-col bg-paper px-5 font-sans text-ink antialiased sm:px-8 lg:px-12">
+      <header className="flex h-20 shrink-0 items-center">
+        <Wordmark />
+      </header>
+      <main className="mx-auto flex w-full max-w-[560px] flex-1 flex-col justify-center pt-4 pb-16">
+        <div className="transition duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none starting:translate-y-3 starting:opacity-0">
+          <h1 className="font-heading max-w-[18ch] text-[36px] leading-[1.05] tracking-[-0.02em] sm:text-[44px]">{t.title}</h1>
+          <p className="mt-4 max-w-[46ch] text-[16px] leading-relaxed text-ink/70">{t.body}</p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <ButtonLink href="/resumes" size="lg">
+              {t.resumes}
+            </ButtonLink>
+            <ButtonLink href="/" variant="secondary" size="lg">
+              {t.home}
+            </ButtonLink>
+          </div>
+          <h2 className="mt-14 text-[14px] font-medium text-ink/70">{t.or}</h2>
+          <ul className="mt-3 divide-y divide-ink/10 border-y border-ink/10">
+            {t.links.map(([href, name, what]) => (
+              <li key={href}>
+                <Link href={href} className="group -mx-3 flex flex-col gap-0.5 rounded-xl px-3 py-3.5 transition hover:bg-ink/[0.03] sm:flex-row sm:items-baseline sm:justify-between sm:gap-6">
+                  <span className="text-[15px] font-medium transition-colors group-hover:text-accent-text">{name}</span>
+                  <span className="text-[14px] text-ink/70">{what}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
-      </div>
-    </main>
+      </main>
+      <Foot className="border-t border-ink/10 py-5" />
+    </div>
   );
 }

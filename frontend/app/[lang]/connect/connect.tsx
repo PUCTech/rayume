@@ -1,9 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { api, say } from "@/lib/api";
-import { Plugs, WarningCircle } from "@/components/icons";
+import { currentUser, logout, type User } from "@/lib/auth";
+import { Check, Plugs, WarningCircle } from "@/components/icons";
+import { buttonClass } from "@/components/site";
 import { Mark } from "../logo";
 import { logoFor } from "../settings/apps/apps";
 import { copy } from "@/lib/i18n";
@@ -14,9 +17,17 @@ const text = copy({
     // what an app can do with the token (the MCP tools, in words)
     can: ["See your profile, experience, saved jobs and resumes", "Save jobs and mark them applied", "Write new resumes and change them with Rayume's AI", "Download your resumes as PDFs"],
     invalid: "This link to connect an app isn't valid. Start again from the app.",
+    invalidTitle: "This link doesn't work",
+    help: "How to connect an app",
     title: (name: string) => `Connect ${name} to Rayume`,
+    lede: (name: string) => `${name} wants to work on your Rayume account.`,
+    signedIn: "Signed in as",
+    notYou: "Not you?",
+    switch: "Switch account",
     able: "It will be able to:",
-    cant: ["It can't delete anything. You'll go back to ", ". Disconnect it any time in Settings, Connected apps."],
+    cantTitle: "It can't delete anything.",
+    back: "After you choose, you go back to",
+    manage: "Disconnect it any time in Settings, Connected apps.",
     connecting: "Connecting…",
     allow: "Allow",
     cancel: "Cancel",
@@ -24,17 +35,29 @@ const text = copy({
   "pt-BR": {
     can: ["Ver seu perfil, experiência, vagas salvas e currículos", "Salvar vagas e registrar candidaturas", "Escrever currículos novos e mudá-los com a IA do Rayume", "Baixar seus currículos em PDF"],
     invalid: "Este link para conectar um app não é válido. Comece de novo pelo app.",
+    invalidTitle: "Este link não funciona",
+    help: "Como conectar um app",
     title: (name: string) => `Conectar ${name} ao Rayume`,
+    lede: (name: string) => `${name} quer trabalhar na sua conta do Rayume.`,
+    signedIn: "Conectado como",
+    notYou: "Não é você?",
+    switch: "Trocar de conta",
     able: "Ele vai poder:",
-    cant: ["Ele não pode apagar nada. Você volta para ", ". Desconecte quando quiser em Configurações, Apps conectados."],
+    cantTitle: "Ele não pode apagar nada.",
+    back: "Depois de escolher, você volta para",
+    manage: "Desconecte quando quiser em Configurações, Apps conectados.",
     connecting: "Conectando…",
     allow: "Permitir",
     cancel: "Cancelar",
   },
 });
 
-// The consent card. The API checked the app and its redirect before sending you here and checks them again on
-// Allow; the redirect is shown so a lookalike app name can't hide where you'd be sent.
+const card = "w-full max-w-[440px] rounded-[20px] bg-surface p-6 shadow-float sm:p-8";
+const rise = "animate-in fade-in slide-in-from-bottom-2 fill-mode-both duration-500 motion-reduce:animate-none";
+
+// The consent card (the taste behind it: docs/design/references/mcp.md). The API checked the app and its redirect
+// before sending you here and checks them again on Allow; the redirect is shown so a lookalike app name can't hide
+// where you'd be sent, and the account so you know whose resumes it gets.
 export function Connect() {
   const q = useSearchParams();
   const t = text[useLang()];
@@ -43,12 +66,16 @@ export function Connect() {
   const challenge = q.get("code_challenge") ?? "";
   const state = q.get("state");
   const [app, setApp] = useState<{ client_name: string } | null>(null);
+  const [user, setUser] = useState<User | null>(null);
   const [failed, setFailed] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     api<{ client_name: string }>(`/oauth/clients/${encodeURIComponent(clientId)}?${new URLSearchParams({ redirect_uri: redirect })}`).then(setApp, () => setFailed(t.invalid));
   }, [clientId, redirect, t]);
+  useEffect(() => {
+    currentUser().then(setUser, () => {});
+  }, []);
 
   const allow = () => {
     setBusy(true);
@@ -59,12 +86,22 @@ export function Connect() {
   };
   // only once the API knows this redirect belongs to the app
   const cancel = () => window.location.assign(`${redirect}${redirect.includes("?") ? "&" : "?"}${new URLSearchParams({ error: "access_denied", ...(state ? { state } : {}) })}`);
+  // sign in as someone else and come back to this same request
+  const switchAccount = () => logout().finally(() => window.location.assign(`/login?${new URLSearchParams({ redirect_to: location.pathname + location.search })}`));
 
   if (failed && !app)
     return (
-      <section role="alert" className="relative w-full max-w-lg animate-in fade-in duration-700 motion-reduce:animate-none">
-        <Mark className="h-9 w-auto" />
-        <p className={`font-heading mt-6 text-title leading-tight tracking-[-0.02em]`}>{failed}</p>
+      <section role="alert" aria-labelledby="connect-h" className={`${card} ${rise}`}>
+        <span className="grid size-12 place-items-center rounded-2xl bg-error/10 text-error-text">
+          <WarningCircle aria-hidden className="size-6" />
+        </span>
+        <h1 id="connect-h" className="mt-6 font-heading text-[28px] leading-tight tracking-[-0.015em]">
+          {t.invalidTitle}
+        </h1>
+        <p className="mt-2 max-w-[40ch] text-[15px] leading-relaxed text-ink/70">{failed}</p>
+        <Link href="/docs/connect" className={buttonClass({ variant: "secondary", className: "mt-7" })}>
+          {t.help}
+        </Link>
       </section>
     );
   if (!app) return <Skeleton />;
@@ -78,92 +115,106 @@ export function Connect() {
     }
   })();
   const logo = logoFor(app.client_name);
-  const tile = "grid size-16 place-items-center rounded-card ring-1 sm:size-[72px]";
-  const rise = "animate-in fade-in slide-in-from-bottom-3 fill-mode-both duration-700 motion-reduce:animate-none";
+  const tile = "grid size-14 shrink-0 place-items-center rounded-2xl";
   return (
-    // no card: the words sit on the water, white (6.7:1 on accent; the shader darkens the water behind them)
-    <section aria-labelledby="connect-h" className="relative w-full max-w-lg [text-shadow:0_1px_18px_rgb(24_11_234/0.55)]">
-      <div aria-hidden className={`flex items-center gap-4 ${rise}`}>
-        <span className={`${tile} bg-white shadow-[0_18px_50px_-12px_rgb(255_255_255/0.45)] ring-white/60`}>
+    <section aria-labelledby="connect-h" className={`${card} ${rise}`}>
+      {/* the app, the link between them (a light runs along it, faster once you allow), Rayume */}
+      <div aria-hidden className="flex items-center gap-3">
+        <span className={`${tile} bg-surface shadow-card`}>
           {/* eslint-disable-next-line @next/next/no-img-element -- tiny static SVG */}
-          {logo ? <img src={logo} alt="" className="size-8" /> : <Plugs className="size-8 text-accent-text" />}
+          {logo ? <img src={logo} alt="" className="size-7" /> : <Plugs className="size-7 text-ink/70" />}
         </span>
-        {/* the link between them; a light runs along it, and runs faster once you allow */}
         <span className="relative h-px flex-1">
-          <span className="absolute inset-0 bg-[repeating-linear-gradient(90deg,white_0_4px,transparent_4px_10px)] opacity-45" />
-          <span
-            className={`absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_18px_6px_rgb(255_255_255/0.55)] animate-flow motion-reduce:hidden ${busy ? "[animation-duration:0.7s]" : ""}`}
-          />
+          <span className="absolute inset-0 bg-[repeating-linear-gradient(90deg,var(--color-ink)_0_3px,transparent_3px_8px)] opacity-20" />
+          <span className={`absolute top-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent animate-flow motion-reduce:hidden ${busy ? "[animation-duration:0.7s]" : ""}`} />
         </span>
-        <span className={`${tile} bg-accent-deep text-white shadow-[0_18px_50px_-12px_rgb(24_11_234/0.9)] ring-white/35`}>
-          <Mark className="h-8 w-auto" />
+        <span className={`${tile} bg-ink text-on-ink`}>
+          <Mark className="h-7 w-auto" />
         </span>
       </div>
-      <h1 id="connect-h" style={{ animationDelay: "120ms" }} className={`font-heading ${rise} mt-10 text-section leading-[1.02] tracking-[-0.03em]`}>
+
+      <h1 id="connect-h" className="mt-8 max-w-[18ch] font-heading text-[30px] leading-[1.1] tracking-[-0.02em]">
         {t.title(app.client_name)}
       </h1>
-      <p style={{ animationDelay: "220ms" }} className={`${rise} mt-6 text-[15px] text-white/85`}>
-        {t.able}
-      </p>
-      <ul className="mt-3 grid gap-2.5 text-base">
-        {t.can.map((c, i) => (
-          <li key={c} style={{ animationDelay: `${300 + i * 80}ms` }} className={`flex gap-3 ${rise}`}>
-            <span aria-hidden className="mt-2.5 size-1.5 shrink-0 rounded-full bg-white shadow-[0_0_8px_2px_rgb(255_255_255/0.6)]" />
+      <p className="mt-2 text-[15px] text-ink/70">{t.lede(app.client_name)}</p>
+
+      {/* whose account it gets */}
+      <div className="mt-6 flex min-h-14 items-center gap-3 rounded-2xl bg-ink/[0.04] px-3.5 py-2.5">
+        {user?.picture_url ? (
+          // eslint-disable-next-line @next/next/no-img-element -- the user's own picture
+          <img src={user.picture_url} alt="" className="size-9 shrink-0 rounded-full object-cover" />
+        ) : (
+          <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-mist font-heading text-[16px]">
+            {(user?.name || "·").slice(0, 1)}
+          </span>
+        )}
+        <div className="min-w-0 flex-1 text-[14px] leading-snug">
+          <p className="text-[13px] text-ink/70">{t.signedIn}</p>
+          <p className="truncate font-medium">{user ? user.email : " "}</p>
+        </div>
+        <button type="button" onClick={switchAccount} disabled={busy} title={t.notYou} className={buttonClass({ variant: "ghost", size: "sm" })}>
+          {t.switch}
+        </button>
+      </div>
+
+      <p className="mt-6 text-[14px] font-medium">{t.able}</p>
+      <ul className="mt-3 space-y-2.5 text-[15px] leading-snug">
+        {t.can.map((c) => (
+          <li key={c} className="flex gap-3">
+            <Check aria-hidden weight="bold" className="mt-0.5 size-4 shrink-0 text-success-text" />
             {c}
           </li>
         ))}
       </ul>
-      <p style={{ animationDelay: "650ms" }} className={`${rise} mt-6 text-[13px] leading-relaxed text-white/85`}>
-        {t.cant[0]}
-        <span className="font-medium text-white">{host}</span>
-        {t.cant[1]}
-      </p>
+
+      <div className="mt-6 space-y-1.5 border-t border-ink/10 pt-5 text-[13px] leading-relaxed text-ink/70">
+        <p>
+          <span className="font-medium text-ink">{t.cantTitle}</span> {t.back} <span className="font-medium text-ink">{host}</span>.
+        </p>
+        <p>{t.manage}</p>
+      </div>
+
       {failed && (
-        <p role="alert" className="mt-5 flex items-start gap-2 rounded-2xl bg-white px-4 py-3 text-sm text-error-text [text-shadow:none]">
-          <WarningCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-error" />
+        <p role="alert" className="mt-5 flex items-start gap-2 rounded-2xl bg-error/10 px-4 py-3 text-[14px] text-error-text">
+          <WarningCircle aria-hidden className="mt-0.5 size-4 shrink-0" />
           {failed}
         </p>
       )}
-      <div style={{ animationDelay: "750ms" }} className={`${rise} mt-8 flex flex-wrap gap-3 [text-shadow:none]`}>
-        <button
-          type="button"
-          onClick={allow}
-          disabled={busy}
-          className="min-h-11 rounded-full bg-white px-7 py-2.5 text-[15px] font-medium text-accent-text shadow-[0_16px_40px_-12px_rgb(24_11_234/0.9)] transition hover:-translate-y-0.5 hover:shadow-[0_22px_50px_-14px_rgb(255_255_255/0.6)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:translate-y-0 disabled:opacity-70 motion-reduce:transition-none"
-        >
-          {busy ? t.connecting : t.allow}
-        </button>
-        <button
-          type="button"
-          onClick={cancel}
-          disabled={busy}
-          className="glass glass-dark min-h-11 rounded-full px-6 py-2.5 text-[15px] font-medium text-white transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-        >
+
+      <div className="mt-7 grid grid-cols-2 gap-3">
+        <button type="button" onClick={cancel} disabled={busy} className={buttonClass({ variant: "secondary", size: "lg" })}>
           {t.cancel}
+        </button>
+        <button type="button" onClick={allow} disabled={busy} className={buttonClass({ size: "lg" })}>
+          {busy && <span aria-hidden className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white motion-reduce:animate-none" />}
+          {busy ? t.connecting : t.allow}
         </button>
       </div>
     </section>
   );
 }
 
-// the page's shape in faint white, while the session and the app load
+// the card's shape while the session and the app load
 export function Skeleton() {
+  const bar = "rounded-full bg-ink/[0.07]";
   return (
-    <div aria-hidden className="relative w-full max-w-lg animate-pulse motion-reduce:animate-none">
-      <div className="flex items-center gap-4">
-        <div className="size-16 rounded-card bg-white/20 sm:size-[72px]" />
-        <div className="h-px flex-1 bg-white/25" />
-        <div className="size-16 rounded-card bg-white/20 sm:size-[72px]" />
+    <div aria-hidden className={`${card} animate-pulse motion-reduce:animate-none`}>
+      <div className="flex items-center gap-3">
+        <div className="size-14 rounded-2xl bg-ink/[0.07]" />
+        <div className="h-px flex-1 bg-ink/10" />
+        <div className="size-14 rounded-2xl bg-ink/[0.1]" />
       </div>
-      <div className="mt-10 h-11 w-4/5 rounded-full bg-white/15" />
-      <div className="mt-8 grid gap-3.5">
-        {[92, 70, 84, 60].map((w) => (
-          <div key={w} style={{ width: `${w}%` }} className="h-4 rounded-full bg-white/12" />
+      <div className={`mt-8 h-8 w-4/5 ${bar}`} />
+      <div className={`mt-3 h-4 w-3/5 ${bar}`} />
+      <div className="mt-6 h-14 rounded-2xl bg-ink/[0.04]" />
+      <div className="mt-6 space-y-3">
+        {[88, 64, 80, 52].map((w) => (
+          <div key={w} style={{ width: `${w}%` }} className={`h-4 ${bar}`} />
         ))}
       </div>
-      <div className="mt-9 flex gap-3">
-        <div className="h-11 w-24 rounded-full bg-white/25" />
-        <div className="h-11 w-24 rounded-full bg-white/12" />
+      <div className="mt-8 grid grid-cols-2 gap-3">
+        <div className="h-12 rounded-full bg-ink/[0.05]" />
+        <div className="h-12 rounded-full bg-ink/[0.1]" />
       </div>
     </div>
   );

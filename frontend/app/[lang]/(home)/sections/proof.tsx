@@ -12,7 +12,8 @@ type Field = "name" | "contact" | "experience" | "dates" | "education" | "skills
 const text = copy({
   en: {
     title: "So it reads right, to people and to parsers.",
-    lead: "LaTeX sets one clean column of real text, so the ATS reads the same page the recruiter does. Point at a field to see where it came from.",
+    lead: "LaTeX sets one clean column of real text, so an ATS reads the page the way a recruiter does.",
+    hint: "Point at or tap a field to see where it sits on the page.",
     file: "lucas-mendes-nubank.pdf",
     pages: "1\u00a0page",
     parsed: "What an ATS reads",
@@ -21,7 +22,8 @@ const text = copy({
   },
   "pt-BR": {
     title: "Por isso é lido certo, por pessoas e por sistemas.",
-    lead: "O LaTeX monta uma coluna limpa de texto de verdade, então o ATS lê a mesma página que o recrutador. Aponte para um campo e veja de onde ele veio.",
+    lead: "O LaTeX monta uma coluna limpa de texto de verdade, então o ATS lê a página do jeito que o recrutador lê.",
+    hint: "Aponte ou toque em um campo e veja onde ele está na página.",
     file: "lucas-mendes-nubank.pdf",
     pages: "1\u00a0página",
     parsed: "O que um ATS lê",
@@ -33,13 +35,21 @@ const text = copy({
 // Lucas's Nubank version, as its PDF says it (in English: resumes keep their own language).
 const r = story.en;
 const role = r.employer.split(", ")[1];
-const dates = "Feb 2025 – Present";
+const roles = [
+  { at: "Lumen Labs", role, dates: "Feb 2025 – Present", lines: r.tailored },
+  {
+    at: "Trilha",
+    role: "Software Engineering Intern",
+    dates: "Jul 2024 – Jan 2025",
+    lines: ["Built the course progress API in TypeScript and NestJS for 30,000 students", "Set up GitHub Actions pipelines with linting, tests and preview deployments for every pull request"],
+  },
+];
 const skills = ["Go", "PostgreSQL", "Kafka", "gRPC", "TypeScript", "Docker"];
-const values: Record<Exclude<Field, "keywords">, string> = {
+const values: Record<Exclude<Field, "keywords">, string | string[]> = {
   name: person.name,
   contact: person.email,
-  experience: `${role}, Lumen Labs`,
-  dates: "02/2025 – present",
+  experience: [`${role}, Lumen\u00a0Labs`, "Software Engineering Intern, Trilha"],
+  dates: ["02/2025 – present", "07/2024 – 01/2025"],
   education: "B.S. Computer Science, PUC-SP, 2026",
   skills: skills.join(", "),
 };
@@ -78,8 +88,8 @@ export function Proof() {
             <span className="shrink-0">{t.pages}</span>
           </p>
           <div lang="en" aria-hidden className={`@container bg-white px-[7%] pb-[9%] pt-[7%] shadow-card ${serif}`}>
-            <div className="text-[2.1cqw] leading-[1.35]">
-              <p className="text-center text-[4.6cqw] font-bold leading-none tracking-[0.01em]">
+            <div className="text-[2.35cqw] leading-[1.32]">
+              <p className="text-center text-[4.8cqw] font-bold leading-none tracking-[0.01em]">
                 <Hl on={active === "name"}>{person.name.toUpperCase()}</Hl>
               </p>
               <p className="mt-[1.6%] text-center">
@@ -87,22 +97,35 @@ export function Proof() {
               </p>
 
               <Rule>Experience</Rule>
-              <p className="flex justify-between font-bold">
-                <span>Lumen Labs</span>
-                <span className="font-normal">São Paulo, Brazil</span>
+              {roles.map((x, n) => (
+                <div key={x.at} className={n ? "mt-[2.2%]" : ""}>
+                  <p className="flex justify-between font-bold">
+                    <span>{x.at}</span>
+                    <span className="font-normal">São Paulo, Brazil</span>
+                  </p>
+                  <p className="flex justify-between">
+                    <Hl on={active === "experience"} className="font-bold">{x.role}</Hl>
+                    <Hl on={active === "dates"}>{x.dates}</Hl>
+                  </p>
+                  <ul className="mt-[0.8%] space-y-[0.4%]">
+                    {x.lines.map((l) => (
+                      <li key={l} className="flex gap-[1.6%] pl-[2%]">
+                        <span>•</span>
+                        <span>{keyed(l)}.</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+
+              <Rule>Projects</Rule>
+              <p>
+                <b>Bandejão PUC</b> • Next.js, Supabase, {keyed("PostgreSQL")}
               </p>
-              <p className="flex justify-between">
-                <Hl on={active === "experience"} className="font-bold">{role}</Hl>
-                <Hl on={active === "dates"}>{dates}</Hl>
+              <p className="mt-[0.8%] flex gap-[1.6%] pl-[2%]">
+                <span>•</span>
+                <span>Built a web app that publishes the PUC-SP cafeteria menu and live queue estimates, used by about 2,000 students each month.</span>
               </p>
-              <ul className="mt-[1.2%] space-y-[0.6%]">
-                {r.tailored.map((l) => (
-                  <li key={l} className="flex gap-[1.6%] pl-[2%]">
-                    <span>•</span>
-                    <span>{keyed(l)}.</span>
-                  </li>
-                ))}
-              </ul>
 
               <Rule>Education</Rule>
               <p className="flex justify-between">
@@ -132,10 +155,15 @@ export function Proof() {
         {/* the parse */}
         <div className="p-5 sm:p-8 lg:col-span-5 lg:p-10">
           <h3 className="text-[15px] font-medium">{t.parsed}</h3>
+          <p className="mt-1 text-[13px] text-ink/70">{t.hint}</p>
           <dl className="mt-4 divide-y divide-ink/10 border-y border-ink/10">
             {(Object.keys(values) as Exclude<Field, "keywords">[]).map((f) => (
               <Row key={f} f={f} label={t.fields[f]} active={active} set={setActive}>
-                <span lang="en">{values[f]}</span>
+                {[values[f]].flat().map((v) => (
+                  <span key={v} lang="en" className="block">
+                    {v}
+                  </span>
+                ))}
               </Row>
             ))}
             <Row f="keywords" label={t.fields.keywords} active={active} set={setActive}>
@@ -176,7 +204,7 @@ function Row({ f, label, active, set, children }: { f: Field; label: string; act
       tabIndex={0}
       onMouseEnter={() => set(f)}
       onFocus={() => set(f)}
-      className={`-mx-2 grid grid-cols-[7.5rem_1fr] gap-3 rounded-lg px-2 py-3 text-[14px] outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-accent-text sm:grid-cols-[9rem_1fr] ${on ? "bg-accent/[0.06]" : ""}`}
+      className={`-mx-2 grid grid-cols-[7.5rem_1fr] gap-4 rounded-lg px-2 py-3 text-[14px] outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-accent-text ${on ? "bg-accent/[0.06]" : ""}`}
     >
       <dt className={on ? "text-ink" : "text-ink/70"}>{label}</dt>
       <dd className="min-w-0 break-words">{children}</dd>

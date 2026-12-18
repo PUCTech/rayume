@@ -153,7 +153,7 @@ export function Demo() {
                 <Image src={job.logo} alt="" width={20} height={20} className="size-5" />
               </span>
               <span className="min-w-0">
-                <span className="block truncate text-[14px] font-medium">{s.role}</span>
+                <span className="block text-[14px] font-medium leading-snug">{s.role}</span>
                 <span className="block truncate text-[13px] text-ink/70">{s.where}</span>
               </span>
             </div>

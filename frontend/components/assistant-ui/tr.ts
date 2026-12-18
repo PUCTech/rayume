@@ -33,7 +33,7 @@ const pt: Record<string, string> = {
   "Resume generating": "Continuar a resposta",
   Resume: "Continuar",
   Refresh: "Gerar de novo",
-  "Assistant is working": "O assistente está trabalhando",
+  "Writing a new version": "Escrevendo uma nova versão",
   Helpful: "Útil",
   "Not helpful": "Não ajudou",
   More: "Mais",

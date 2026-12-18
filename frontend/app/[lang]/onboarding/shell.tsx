@@ -182,7 +182,8 @@ export function Shell({ children }: { children: ReactNode }) {
             })}
           </ol>
         </nav>
-        <div className="mt-auto max-lg:hidden">{later}</div>
+        {/* the last step has its own, under the sheet, until the resume is written */}
+        {at < steps.length - 1 && <div className="mt-auto max-lg:hidden">{later}</div>}
       </aside>
       <main className="flex min-h-[calc(100dvh-4.75rem)] flex-col lg:min-h-0 lg:overflow-y-auto lg:[scrollbar-width:thin]">
         <div

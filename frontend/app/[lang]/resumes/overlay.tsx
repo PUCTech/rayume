@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { useStill } from "@/components/site";
 import type { Page, Span } from "../templates/pdf";
 import type { Entry } from "../app/data";
 import { plain, regions, type Box, type Bullet } from "./regions";
@@ -78,6 +80,7 @@ export function Overlay({
   onMove,
   onLive,
   onDrawn,
+  flash,
 }: {
   page: Page;
   entries: Entry[];
@@ -95,7 +98,10 @@ export function Overlay({
   onMove: (up: boolean, text: string, at: number) => boolean;
   onLive: (text: string, at: number) => void;
   onDrawn: (page: Page) => void;
+  // lines of text a chat change just wrote: each lights up behind its words, then fades
+  flash?: string[];
 }) {
+  const still = useStill();
   const found = useMemo(() => regions(page.spans, entries).map((r) => ({ ...r, ...grow(r, 8), bullets: r.bullets.map((b) => ({ ...b, ...grow(b, 3) })) })), [page, entries]);
   const [deltas, setDeltas] = useState<Record<string, number>>({});
   // where the pointer went down: a click is a press that didn't travel, anything longer was a drag
@@ -291,6 +297,26 @@ export function Overlay({
         {written.some((w) => w.moved) &&
           written.map((w, i) => <Band key={w.key} page={page} from={w.from} to={written[i + 1]?.from ?? page.height} top={w.from + w.moved} />)}
         {total < 0 && <div aria-hidden style={{ left: 0, top: page.height + total, width: page.width, height: -total }} className="absolute bg-white" />}
+      </div>
+
+      {/* under the text: the lines a change just wrote, marked as a highlighter would, then gone */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 z-[2] mix-blend-multiply">
+        <AnimatePresence>
+          {!!flash?.length &&
+            page.spans
+              .filter((sp) => flash.includes(sp.text.trim()))
+              .map((sp, i) => (
+                <motion.span
+                  key={`${i}:${sp.x}:${sp.y}`}
+                  initial={{ opacity: 0, scaleX: still ? 1 : 0.6 }}
+                  animate={{ opacity: 1, scaleX: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: still ? 0 : 0.5, delay: still ? 0 : 0.15 + Math.min(i, 10) * 0.04, ease: [0.22, 1, 0.36, 1], opacity: { duration: still ? 0 : 0.6 } }}
+                  style={{ left: sp.x - 2, top: sp.y - 1, width: sp.w + 4, height: sp.h + 2, transformOrigin: "left" }}
+                  className="absolute rounded-[2px] bg-accent/15"
+                />
+              ))}
+        </AnimatePresence>
       </div>
 
       {/* over the text: what's written */}

@@ -3,7 +3,7 @@
 import { useRef } from "react";
 import { motion, useInView } from "motion/react";
 import { copy } from "@/lib/i18n";
-import { Section, SectionHead, useStill, ease } from "@/components/site";
+import { Section, SectionHead, keepLast, useStill, ease } from "@/components/site";
 import { useLang } from "../../lang";
 import { story } from "../story";
 
@@ -39,7 +39,7 @@ export function Experience() {
 
   return (
     <Section id="how" labelledBy="experience-title">
-      <SectionHead id="experience-title" title={t.title} lead={t.lead} titleWidth="max-w-[19ch]" />
+      <SectionHead id="experience-title" title={keepLast(t.title)} lead={keepLast(t.lead)} titleWidth="max-w-[19ch]" />
 
       <div ref={sheet} role="group" aria-label={t.label} className="mt-12 overflow-hidden rounded-[20px] bg-surface shadow-card lg:mt-16">
         {/* column heads, desktop only; phones label each pair instead */}
@@ -56,8 +56,8 @@ export function Experience() {
             <li key={i} className="grid grid-cols-1 md:grid-cols-[minmax(0,5fr)_3rem_minmax(0,7fr)]">
               {/* the note, as typed: lowercase, a little rough */}
               <div className="bg-mist/50 px-5 pb-3 pt-5 md:px-7 md:py-6">
-                <p className="mb-1.5 text-[12px] text-ink/70 md:hidden">{t.typed}</p>
-                <p className="text-[15px] leading-relaxed text-ink/70">{note}</p>
+                {i === 0 && <p className="mb-1.5 text-[12px] text-ink/70 md:hidden">{t.typed}</p>}
+                <p className="text-[15px] leading-relaxed text-ink/70">{note.replace(" + ", "\u00a0+\u00a0")}</p>
               </div>
               {/* the hand-off: a hairline that draws across */}
               <div aria-hidden className="relative hidden bg-mist/50 md:block">
@@ -69,14 +69,14 @@ export function Experience() {
                 />
               </div>
               <div className="px-5 pb-6 pt-3 md:px-7 md:py-6">
-                <p className="mb-1.5 text-[12px] text-ink/70 md:hidden">{t.made}</p>
+                {i === 0 && <p className="mb-1.5 text-[12px] text-ink/70 md:hidden">{t.made}</p>}
                 <motion.p
                   initial={{ opacity: 0, y: 8 }}
                   animate={on ? { opacity: 1, y: 0 } : { opacity: 0, y: 8 }}
                   transition={at(0.55 + i * 0.45)}
                   className="font-heading text-[19px] leading-[1.35] tracking-[-0.005em] sm:text-[21px]"
                 >
-                  {s.master[i]}
+                  {keepLast(s.master[i])}
                 </motion.p>
               </div>
             </li>

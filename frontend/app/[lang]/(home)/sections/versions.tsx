@@ -4,15 +4,15 @@ import { useRef, useState, type KeyboardEvent } from "react";
 import Image from "next/image";
 import { AnimatePresence, motion } from "motion/react";
 import { copy } from "@/lib/i18n";
-import { Section, SectionHead, useStill, ease } from "@/components/site";
+import { Section, SectionHead, keepLast, useStill, ease } from "@/components/site";
 import { useLang } from "../../lang";
 import { Marked } from "../hero/demo";
 import { job, otherJobs, person, story } from "../story";
 
 const text = copy({
   en: {
-    title: "Then one Master Resume becomes a version for every job.",
-    lead: "Each version keeps the same facts and changes the words, so the post's own terms come first. Your Master Resume stays as it is.",
+    title: "Then one Master\u00a0Resume becomes a version for every job.",
+    lead: "Each version keeps the same facts and changes the words, so the post's own terms come first. Your Master Resume never changes.",
     master: "Master Resume",
     versions: "Versions",
     forJob: (c: string) => `For ${c}`,
@@ -50,7 +50,7 @@ const text = copy({
   },
   "pt-BR": {
     title: "Então um currículo mestre vira uma versão para cada vaga.",
-    lead: "Cada versão mantém os mesmos fatos e muda as palavras, para os termos da vaga virem primeiro. O seu currículo mestre fica como está.",
+    lead: "Cada versão mantém os mesmos fatos e muda as palavras, para os termos da vaga virem primeiro. O seu currículo mestre não muda.",
     master: "Currículo mestre",
     versions: "Versões",
     forJob: (c: string) => `Para ${c}`,
@@ -118,13 +118,13 @@ export function Versions() {
 
   return (
     <Section id="tailoring" labelledBy="versions-title">
-      <SectionHead id="versions-title" title={t.title} lead={t.lead} titleWidth="max-w-[21ch]" />
+      <SectionHead id="versions-title" title={keepLast(t.title)} lead={keepLast(t.lead)} titleWidth="max-w-[21ch]" />
 
       <div className="mt-12 grid grid-cols-1 gap-6 lg:mt-16 lg:grid-cols-12 lg:gap-8">
         {/* the master: the source every version is made from */}
-        <div className="lg:col-span-5">
-          <p className="mb-3 text-[13px] text-ink/70">{t.master}</p>
-          <div className="rounded-2xl bg-surface p-6 shadow-card sm:p-7">
+        <div className="flex flex-col lg:col-span-5">
+          <p className="flex h-11 items-center text-[13px] text-ink/70 sm:h-9 lg:mb-3">{t.master}</p>
+          <div className="flex-1 rounded-2xl bg-surface p-6 shadow-card sm:p-7">
             <p className="font-heading text-[22px] leading-tight tracking-[-0.01em]">{person.name}</p>
             <p className="mt-1 text-[13px] text-ink/70">{s.degree}</p>
             <p className="mt-6 border-b border-ink/10 pb-2 text-[13px] text-ink/70">{s.employer}</p>
@@ -140,8 +140,8 @@ export function Versions() {
         </div>
 
         {/* the versions: a tab per post, and its sheet in front of the others */}
-        <div className="lg:col-span-7">
-          <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="flex flex-col lg:col-span-7">
+          <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 max-lg:mt-4">
             <p className="text-[13px] text-ink/70">{t.versions}</p>
             <div role="tablist" aria-label={t.versions} onKeyDown={onKey} className="flex flex-wrap gap-1">
               {companies.map((c, i) => {
@@ -180,14 +180,14 @@ export function Versions() {
           </div>
 
           {/* the other versions sit behind, a sheet's edge each, so the master reads as fanning out */}
-          <div className="relative pb-4 pr-4 sm:pb-5 sm:pr-5">
+          <div className="relative flex flex-1 flex-col pb-4 pr-4 sm:pb-5 sm:pr-5">
             <span aria-hidden className="absolute inset-0 left-4 top-4 rounded-2xl bg-surface/60 shadow-card sm:left-5 sm:top-5" />
             <span aria-hidden className="absolute inset-0 bottom-2 left-2 right-2 top-2 rounded-2xl bg-surface/80 shadow-card sm:bottom-2.5 sm:left-2.5 sm:right-2.5 sm:top-2.5" />
             <div
               id="version-panel"
               role="tabpanel"
               aria-labelledby={`version-tab-${pick}`}
-              className="relative overflow-hidden rounded-2xl bg-surface p-6 shadow-card sm:p-7"
+              className="relative flex-1 overflow-hidden rounded-2xl bg-surface p-6 shadow-card sm:p-7"
             >
               <AnimatePresence mode="wait" initial={false}>
                 <motion.div

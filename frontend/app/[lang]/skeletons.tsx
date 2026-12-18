@@ -203,7 +203,7 @@ export function FormSkeleton({ fields = 5 }: { fields?: number }) {
       {Array.from({ length: fields }, (_, i) => (
         <div key={i}>
           <Line className="h-3 w-24" />
-          <Skeleton className="mt-2 h-11 rounded-full" />
+          <Skeleton className="mt-2 h-12 rounded-2xl" />
         </div>
       ))}
       <Skeleton className="h-11 w-36 rounded-full" />
@@ -214,13 +214,13 @@ export function FormSkeleton({ fields = 5 }: { fields?: number }) {
 // /settings/profile: the photo card beside a form of paired fields
 export function ProfileSkeleton() {
   return (
-    <Busy className="grid grid-cols-1 gap-10 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-14">
-      <Skeleton className="h-32 rounded-card lg:h-80" />
+    <Busy className="grid grid-cols-1 gap-10 xl:grid-cols-[15rem_minmax(0,1fr)] xl:gap-12">
+      <Skeleton className="h-44 rounded-2xl xl:h-80" />
       <div className="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2">
         {Array.from({ length: 7 }, (_, i) => (
           <div key={i} className={i === 2 ? "sm:col-span-2" : ""}>
             <Line className="h-3 w-24" />
-            <Skeleton className="mt-2 h-11 rounded-full" />
+            <Skeleton className="mt-2 h-12 rounded-2xl" />
           </div>
         ))}
         <Skeleton className="h-11 w-36 rounded-full" />
@@ -233,33 +233,18 @@ export function ProfileSkeleton() {
 export function SettingsSkeleton() {
   return (
     <>
-      {/* the settings bar: its title in the middle (settings/frame.tsx) */}
-      <div className="grid h-14 place-items-center">
-        <Skeleton className="h-6 w-44 rounded-full" />
+      {/* the page's title, left-aligned (settings/frame.tsx, SettingsHeader), then its form */}
+      <div className="px-5 pb-6 pt-6 sm:px-8 lg:px-10 lg:pt-12">
+        <Skeleton className="h-9 w-56 rounded-full" />
+        <Line className="mt-3 h-3.5 w-72 max-w-full" />
       </div>
-      <div className="mx-auto max-w-2xl px-4 pb-24 pt-8 sm:px-6">
+      <div className="max-w-3xl px-5 pb-24 sm:px-8 lg:px-10">
         <FormSkeleton />
       </div>
     </>
   );
 }
 
-// The editor and /resumes/new: the bar on top and the sheet on the desk.
-export function EditorSkeleton() {
-  return (
-    <Busy className="flex h-dvh flex-col overflow-hidden bg-paper">
-      <div className="flex h-14 shrink-0 items-center gap-3 border-b border-ink/10 px-3 sm:px-4">
-        <Skeleton className="size-9 rounded-full" />
-        <Line className="w-40" />
-        <Skeleton className="ml-auto h-9 w-24 rounded-full" />
-        <Skeleton className="h-9 w-28 rounded-full max-sm:hidden" />
-      </div>
-      <div className="flex flex-1 justify-center overflow-hidden bg-mist/60 px-4 py-6 sm:py-10">
-        <Skeleton className="aspect-[8.5/11] h-fit w-full max-w-[560px] rounded-sm bg-surface shadow-float" />
-      </div>
-    </Busy>
-  );
-}
 
 // An onboarding step: a question, its answer and the button; inside the card the layout already draws.
 export function StepSkeleton() {
@@ -274,52 +259,75 @@ export function StepSkeleton() {
   );
 }
 
-// Onboarding's whole story card, while the session is checked: the step bars and a step.
-export function OnboardingSkeleton() {
-  return (
-    <div className="relative flex min-h-dvh w-full flex-col bg-paper px-4 pt-3 pb-6 sm:px-6 lg:h-[min(48rem,calc(100dvh-4rem))] lg:min-h-0 lg:w-[30rem] lg:rounded-card lg:bg-surface lg:px-8 lg:pt-4 lg:shadow-float lg:ring-1 lg:ring-ink/5">
-      <div aria-hidden className="flex gap-1.5 py-3">
-        {Array.from({ length: 4 }, (_, i) => (
-          <Skeleton key={i} className="h-1 flex-1 rounded-full" />
-        ))}
-      </div>
-      <StepSkeleton />
-    </div>
-  );
-}
 
 // ---- the public site ---------------------------------------------------------------------------------------------
 
-// the floating nav pill of the landing (its own page draws it, so its loading screen draws it too)
-function NavSkeleton() {
+// the floating glass nav pill of the landing (its own page draws it, so its loading screen draws it too)
+export function NavSkeleton() {
   return (
     <div className="fixed inset-x-0 top-3 z-40 px-3 sm:top-4">
-      <div className="glass mx-auto flex h-14 max-w-5xl items-center gap-3 rounded-full px-4">
-        <Mark className="h-6 w-auto" />
-        <Line className="w-20" />
-        <Skeleton className="ml-auto h-9 w-28 rounded-full" />
+      <div className="glass mx-auto flex h-14 max-w-5xl items-center gap-3 rounded-full pl-4 pr-2">
+        <span className="inline-flex items-center gap-2">
+          <Mark className="h-6 w-auto" />
+          <span className={`${serif} text-[22px] leading-none`}>Rayume</span>
+        </span>
+        <div className="ml-8 flex gap-6 max-lg:hidden">
+          {["w-16", "w-20", "w-14", "w-16"].map((w, i) => (
+            <Line key={i} className={`h-3 ${w}`} />
+          ))}
+        </div>
+        <Skeleton className="ml-auto h-9 w-20 rounded-full max-sm:hidden" />
+        <Skeleton className="h-10 w-32 rounded-full max-sm:ml-auto" />
       </div>
     </div>
   );
 }
 
-// The landing's hero: headline, lede, buttons, the resume beside them.
+// The landing's hero: the headline, lead and buttons on the left, the product window on the right.
 export function LandingSkeleton() {
   return (
     <Busy className="min-h-dvh bg-paper">
       <NavSkeleton />
-      <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-14 px-4 pb-24 pt-28 sm:px-6 sm:pt-32 lg:grid-cols-[1.08fr_0.92fr] lg:gap-10 lg:pt-40">
-        <div>
-          <Skeleton className="h-14 w-full rounded-full sm:h-16" />
-          <Skeleton className="mt-3 h-14 w-4/5 rounded-full sm:h-16" />
+      <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 px-5 pb-24 pt-28 sm:px-8 sm:pt-36 lg:grid-cols-12 lg:gap-8 lg:pt-44">
+        <div className="lg:col-span-5">
+          <Skeleton className="h-12 w-full rounded-full sm:h-14" />
+          <Skeleton className="mt-3 h-12 w-11/12 rounded-full sm:h-14" />
+          <Skeleton className="mt-3 h-12 w-2/3 rounded-full sm:h-14" />
           <Line className="mt-8 w-full max-w-md" />
-          <Line className="mt-2 w-2/3 max-w-sm" />
+          <Line className="mt-2.5 w-4/5 max-w-sm" />
           <div className="mt-9 flex gap-3">
-            <Skeleton className="h-12 w-36 rounded-full" />
+            <Skeleton className="h-12 w-40 rounded-full" />
             <Skeleton className="h-12 w-32 rounded-full" />
           </div>
         </div>
-        <Skeleton className="mx-auto aspect-[8.5/11] w-full max-w-[29rem] rounded-xl max-lg:hidden" />
+        {/* the product window: its bar, then the sheet beside a chat column */}
+        <div className="overflow-hidden rounded-[20px] bg-surface shadow-float lg:col-span-7">
+          <div className="flex h-11 items-center gap-1.5 border-b border-ink/10 px-4">
+            {[0, 1, 2].map((i) => (
+              <span key={i} className="size-2.5 rounded-full bg-ink/10" />
+            ))}
+            <Line className="ml-4 h-3 w-40" />
+          </div>
+          <div className="grid grid-cols-1 gap-4 bg-paper/60 p-4 sm:grid-cols-[minmax(0,1fr)_12rem] sm:p-6">
+            <div className="aspect-[8.5/11] rounded-md bg-surface p-[7%] shadow-card max-sm:max-h-80">
+              <Line className="mx-auto h-3 w-1/2" />
+              <Line className="mx-auto mt-2 h-2 w-3/4" />
+              {[0, 1, 2].map((k) => (
+                <div key={k} className="mt-6 space-y-2">
+                  <Line className="h-2.5 w-1/3" />
+                  <Line className="h-2 w-full" />
+                  <Line className="h-2 w-11/12" />
+                </div>
+              ))}
+            </div>
+            <div className="flex flex-col gap-2.5 max-sm:hidden">
+              <Skeleton className="h-14 rounded-2xl" />
+              <Skeleton className="ml-6 h-10 rounded-2xl" />
+              <Skeleton className="h-20 rounded-2xl" />
+              <Skeleton className="mt-auto h-10 rounded-full" />
+            </div>
+          </div>
+        </div>
       </div>
     </Busy>
   );
@@ -405,19 +413,3 @@ export function PageSkeleton() {
   );
 }
 
-// Sign in, sign up and the password pages, beside the photo the layout already shows
-export function AuthSkeleton() {
-  return (
-    <Busy className="flex flex-col">
-      <Skeleton className="h-10 w-3/4 rounded-full" />
-      <Line className="mt-4 w-full" />
-      <div className="mt-8 flex flex-col gap-3">
-        <Skeleton className="h-12 rounded-full" />
-        <Skeleton className="h-12 rounded-full" />
-        <Skeleton className="h-12 rounded-full" />
-      </div>
-      <Skeleton className="mt-8 h-12 rounded-full" />
-      <Skeleton className="mt-3 h-12 rounded-full" />
-    </Busy>
-  );
-}

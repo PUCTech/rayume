@@ -50,13 +50,13 @@ export async function Footer() {
             <Status />
           </div>
           {t.columns.map(([title, items], i) => (
-            <nav key={title} aria-label={title} className={i === 0 ? "lg:col-span-2 lg:col-start-6" : "lg:col-span-2"}>
+            <nav key={title} aria-label={title} className={i === 0 ? "lg:col-span-2 lg:col-start-5" : "lg:col-span-2"}>
               <h3 className="text-[13px] text-ink/70">{title}</h3>
               <ul className="mt-4 space-y-1">
                 {items.map(([label, href]) => (
                   <li key={label}>
                     {href ? (
-                      <Link href={href} className="inline-flex min-h-8 items-center text-ink/85 underline-offset-4 transition-colors hover:text-ink hover:underline pointer-coarse:min-h-11">
+                      <Link href={href} className="inline-flex min-h-8 items-center py-1 leading-snug text-ink/85 underline-offset-4 transition-colors hover:text-ink hover:underline pointer-coarse:min-h-11">
                         {label}
                       </Link>
                     ) : (

@@ -232,8 +232,7 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean }> = ({
       className="aui-root aui-thread-root bg-background @container flex h-full flex-col"
       style={{
         ["--thread-max-width" as string]: "44rem",
-        ["--composer-bg" as string]:
-          "color-mix(in oklab, var(--color-muted) 30%, transparent)",
+        ["--composer-bg" as string]: "var(--color-surface)",
         ["--composer-radius" as string]: "1rem",
         ["--composer-padding" as string]: "8px",
       }}
@@ -473,7 +472,7 @@ const ThreadWelcome: FC = () => {
 
 const ThreadSuggestions: FC = () => {
   return (
-    <div className="aui-thread-welcome-suggestions flex w-full flex-col">
+    <div className="aui-thread-welcome-suggestions flex w-full flex-wrap gap-2">
       <ThreadPrimitive.Suggestions>
         {() => <ThreadSuggestionItem />}
       </ThreadPrimitive.Suggestions>
@@ -483,15 +482,10 @@ const ThreadSuggestions: FC = () => {
 
 const ThreadSuggestionItem: FC = () => {
   return (
-    <div className="aui-thread-welcome-suggestion-display fade-in slide-in-from-bottom-2 animate-in fill-mode-both duration-200">
-      <SuggestionPrimitive.Trigger send render={<button type="button" className="aui-thread-welcome-suggestion group hover:bg-foreground/[0.03] focus-visible:ring-ring/50 flex w-full items-baseline gap-2.5 rounded-md px-2 py-2 text-start text-sm transition-colors outline-none focus-visible:ring-1 motion-reduce:transition-none" />}><span
-                      aria-hidden
-                      className="text-muted-foreground/60 group-hover:text-foreground font-mono text-xs transition-colors motion-reduce:transition-none"
-                    >
-                      {">"}
-                    </span><span className="min-w-0 flex-1 truncate">
-                      <SuggestionPrimitive.Title className="aui-thread-welcome-suggestion-text-1 text-foreground" />{" "}
-                      <SuggestionPrimitive.Description className="aui-thread-welcome-suggestion-text-2 text-muted-foreground empty:hidden" />
+    <div className="aui-thread-welcome-suggestion-display fade-in slide-in-from-bottom-1 animate-in fill-mode-both duration-300 max-w-full">
+      <SuggestionPrimitive.Trigger send render={<button type="button" className="aui-thread-welcome-suggestion inline-flex max-w-full items-center whitespace-nowrap rounded-full bg-surface px-3.5 py-2 text-start text-[13px] text-ink/80 shadow-card transition duration-200 outline-none hover:-translate-y-px hover:text-ink focus-visible:ring-2 focus-visible:ring-accent-text active:scale-[0.98] motion-reduce:transition-none pointer-coarse:py-2.5" />}><span className="min-w-0 truncate">
+                      <SuggestionPrimitive.Title className="aui-thread-welcome-suggestion-text-1" />{" "}
+                      <SuggestionPrimitive.Description className="aui-thread-welcome-suggestion-text-2 text-ink/60 empty:hidden" />
                     </span></SuggestionPrimitive.Trigger>
     </div>
   );
@@ -501,9 +495,9 @@ const Composer: FC<{ autoFocus: boolean }> = ({ autoFocus }) => {
   const { placeholder = "Send a message..." } = useContext(ThreadComponentsContext);
   return (
     <ComposerPrimitive.Root className="aui-composer-root relative flex w-full flex-col">
-      <ComposerPrimitive.AttachmentDropzone render={<div data-slot="aui_composer-shell" className="border-foreground/10 focus-within:border-accent-text focus-within:ring-1 focus-within:ring-accent-text data-[dragging=true]:border-ring flex w-full cursor-text flex-col gap-2 rounded-(--composer-radius) border bg-(--composer-bg) p-(--composer-padding) transition-[border-color] data-[dragging=true]:border-dashed data-[dragging=true]:bg-[color-mix(in_oklab,var(--color-muted)_70%,var(--color-background))]" />}><ComposerAttachments /><ComposerPrimitive.Input
+      <ComposerPrimitive.AttachmentDropzone render={<div data-slot="aui_composer-shell" className="flex w-full cursor-text flex-col gap-1 rounded-(--composer-radius) bg-(--composer-bg) p-(--composer-padding) shadow-card transition-[box-shadow] duration-200 focus-within:shadow-[0_0_0_1px_var(--color-accent-text),0_0_0_4px_color-mix(in_oklab,var(--color-accent)_12%,transparent),0_8px_24px_-12px_rgb(22_27_34/0.2)] data-[dragging=true]:border data-[dragging=true]:border-ring data-[dragging=true]:border-dashed data-[dragging=true]:bg-[color-mix(in_oklab,var(--color-muted)_70%,var(--color-background))]" />}><ComposerAttachments /><ComposerPrimitive.Input
                       placeholder={placeholder}
-                      className="aui-composer-input caret-primary placeholder:text-muted-foreground/60 max-h-48 min-h-10 w-full resize-none bg-transparent px-2.5 py-1 text-base leading-6 outline-none"
+                      className="aui-composer-input caret-primary placeholder:text-ink/50 max-h-48 min-h-12 w-full resize-none bg-transparent px-2.5 pt-1.5 text-base leading-6 outline-none sm:text-[15px]"
                       rows={1}
                       autoFocus={autoFocus}
                       enterKeyHint="send"
@@ -543,7 +537,7 @@ const ComposerAction: FC = () => {
             !shouldShowComposerResume(s)
           }
         >
-          <ComposerPrimitive.Send render={<TooltipIconButton tooltip={tr("Send message")} side="bottom" type="button" variant="default" size="icon" className="aui-composer-send size-7 rounded-full" aria-label={tr("Send message")} />}><ArrowUpIcon className="aui-composer-send-icon size-4" /></ComposerPrimitive.Send>
+          <ComposerPrimitive.Send render={<TooltipIconButton tooltip={tr("Send message")} side="bottom" type="button" variant="default" size="icon" className="aui-composer-send size-8 rounded-full bg-accent-deep text-white transition hover:bg-accent-hover active:scale-90 disabled:bg-ink/10 disabled:text-ink/40 disabled:opacity-100 pointer-coarse:size-10" aria-label={tr("Send message")} />}><ArrowUpIcon className="aui-composer-send-icon size-4" /></ComposerPrimitive.Send>
         </AuiIf>
         <AuiIf condition={shouldShowComposerResume}>
           <ComposerPrimitive.Resume render={<TooltipIconButton tooltip={tr("Resume generating")} side="bottom" type="button" variant="default" size="icon" className="aui-composer-resume size-7 rounded-full" aria-label={tr("Resume generating")} />}><PlayIcon className="aui-composer-resume-icon size-4" /></ComposerPrimitive.Resume>
@@ -599,7 +593,7 @@ const AssistantMessage: FC = () => {
     >
       <div
         data-slot="aui_assistant-message-content"
-        className="text-foreground px-2 leading-relaxed wrap-break-word"
+        className="text-foreground px-2 text-[14px] leading-relaxed wrap-break-word"
       >
         <MessagePrimitive.GroupedParts groupBy={groupBy}>
           {({ part, children }) => {
@@ -658,12 +652,13 @@ const AssistantMessage: FC = () => {
                 );
               case "indicator":
                 return (
-                  <span
-                    data-slot="aui_assistant-message-indicator"
-                    className="animate-pulse font-sans"
-                    aria-label={tr("Assistant is working")}
-                  >
-                    {"●"}
+                  <span data-slot="aui_assistant-message-indicator" role="status" className="inline-flex items-center gap-2 text-[14px] text-ink/70">
+                    <span aria-hidden className="flex gap-1">
+                      {[0, 1, 2].map((i) => (
+                        <span key={i} className="size-1.5 animate-bounce rounded-full bg-accent/70 motion-reduce:animate-none" style={{ animationDelay: `${i * 120}ms`, animationDuration: "1s" }} />
+                      ))}
+                    </span>
+                    <span className="shimmer motion-reduce:animate-none">{tr("Writing a new version")}</span>
                   </span>
                 );
               default:
@@ -755,7 +750,7 @@ const UserMessage: FC = () => {
       <UserMessageAttachments />
 
       <div className="aui-user-message-content-wrapper relative col-start-2 min-w-0">
-        <div className="aui-user-message-content peer bg-muted text-foreground rounded-(--composer-radius) px-4 py-2 wrap-break-word empty:hidden">
+        <div className="aui-user-message-content peer rounded-2xl rounded-br-md bg-ink/[0.06] px-3.5 py-2 text-[14px] leading-relaxed text-ink wrap-break-word empty:hidden">
           <MessagePrimitive.Parts
             components={{ File: UserFilePart, Image: UserImagePart }}
           />

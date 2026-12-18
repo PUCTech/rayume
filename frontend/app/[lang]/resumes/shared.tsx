@@ -344,7 +344,7 @@ function Sidebar({ current, onNavigate, onShortcuts }: { current: string; onNavi
           <span className="flex-1 text-left">{t.search}</span>
           <kbd className="rounded-md bg-ink/[0.05] px-1.5 font-sans text-[12px] leading-5 text-ink/65 max-lg:hidden">⌘K</kbd>
         </button>
-        <Link href="/resumes/new" onClick={onNavigate} aria-label={t.newResume} title={t.newResume} className="grid size-9 shrink-0 place-items-center rounded-full bg-accent-deep text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.22),0_1px_2px_rgb(22_27_34/0.18)] transition duration-200 hover:bg-accent-hover active:scale-95 pointer-coarse:size-11">
+        <Link href="/resumes/new?choose" onClick={onNavigate} aria-label={t.newResume} title={t.newResume} className="grid size-9 shrink-0 place-items-center rounded-full bg-accent-deep text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.22),0_1px_2px_rgb(22_27_34/0.18)] transition duration-200 hover:bg-accent-hover active:scale-95 pointer-coarse:size-11">
           <Plus aria-hidden weight="bold" className="size-4" />
         </Link>
       </div>

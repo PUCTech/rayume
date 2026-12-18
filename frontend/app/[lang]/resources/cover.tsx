@@ -1,5 +1,4 @@
 import type { CSSProperties, ReactNode } from "react";
-import { GeistSerifRegular } from "geist/font/serif/regular";
 import { Play } from "./covers/play";
 
 const c = { mist: "var(--color-mist)", paper: "var(--color-paper)", ink: "var(--color-ink)", accent: "var(--color-accent)", deep: "var(--color-accent-deep)" };
