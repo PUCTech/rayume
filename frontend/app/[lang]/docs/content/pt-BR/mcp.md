@@ -43,7 +43,7 @@ Cada ferramenta publica um schema de saída, então os resultados também chegam
 
 ## A view do currículo
 
-Mostrar currículo (`get_resume_pdf`) traz uma view MCP Apps em `ui://rayume/resume-v2.html`, que o Claude e o ChatGPT desenham no chat. O conteúdo estruturado do resultado é o cartão do currículo (título, versão, modelo, um link assinado, o endereço dele no rayume.com), e o `_meta["rayume/pdf"]` é o próprio PDF, que os apps passam para a view e nunca para o modelo. O cartão também traz o `setup` do currículo (fonte, tamanho, margens). A view carrega só o pdf.js, do cdn.jsdelivr.net. O painel Estilo chama `set_template`, `set_resume_style` e `get_resume_pdf` pelo app (`tools/call`) e avisa o modelo com `ui/update-model-context`; o texto selecionado vai para o chat com `ui/message`.
+Mostrar currículo (`get_resume_pdf`) traz uma view MCP Apps em `ui://rayume/resume-v3.html`, que o Claude e o ChatGPT desenham no chat. O conteúdo estruturado do resultado é o cartão do currículo (título, versão, modelo, um link assinado, o endereço dele no rayume.com), e o `_meta["rayume/pdf"]` é o próprio PDF, que os apps passam para a view e nunca para o modelo. O cartão também traz o `setup` do currículo (fonte, tamanho, margens). A view carrega só o pdf.js, do cdn.jsdelivr.net. O painel Estilo chama `set_template`, `set_resume_style` e `get_resume_pdf` pelo app (`tools/call`) e avisa o modelo com `ui/update-model-context`; o texto selecionado vai para o chat com `ui/message`.
 
 ## O que o Rayume registra
 

@@ -63,3 +63,8 @@ Nas páginas você também pode:
 
 - **Estilo:** escolher o modelo, a fonte, o tamanho e as margens, e **Aplicar**. O Rayume salva como uma nova versão e mostra as páginas de novo, sem perguntar à sua IA nem usar a IA do Rayume.
 - **Selecionar texto** numa página e então **Reescrever**, **Encurtar** ou pedir outra coisa. Vai para o chat como sua mensagem, e a sua IA faz a mudança.
+- **Zoom:** faça pinça no trackpad, ou use **−** e **+**. Clique numa página para ler em tela cheia.
+
+## Comparar com o mestre
+
+Mostra o currículo ao lado do seu currículo mestre (seu perfil e todas as experiências), os dois diagramados no modelo e no estilo do currículo. As palavras que o currículo adicionou ou mudou ficam destacadas em verde nele, e as palavras do mestre que ele deixou de fora ficam em vermelho no mestre, nas próprias páginas diagramadas. Baixar PDF continua dando o currículo limpo. Zoom e tela cheia funcionam como em Mostrar currículo; no celular, abas trocam entre os dois.

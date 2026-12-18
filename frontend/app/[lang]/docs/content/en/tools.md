@@ -63,3 +63,8 @@ In the pages you can also:
 
 - **Style:** pick the template, font, size and margins, then **Apply**. Rayume saves them as a new version and shows the pages again, without asking your AI or using Rayume's AI.
 - **Select text** on a page, then **Rewrite**, **Shorten** or ask for something else. It goes to the chat as your message, and your AI makes the change.
+- **Zoom:** pinch on a trackpad, or use **−** and **+**. Click a page to read it full screen.
+
+## Compare with master
+
+Shows the resume beside your Master Resume (your profile and every experience), both typeset in the resume's template and style. Words the resume added or changed are highlighted green on it, and the master's words it left out are highlighted red on the master, right in the typeset pages. Download PDF still gives the clean resume. Zoom and full screen work as in Show resume; on a phone, tabs switch between the two.

@@ -116,7 +116,7 @@ def test_lists_the_tools(client, db):
     tools = {t["name"]: t for t in rpc(client, token, "tools/list").json()["result"]["tools"]}
     assert set(tools) == {
         "get_profile", "update_profile", "list_experiences", "add_experience", "list_jobs", "get_job", "save_job",
-        "mark_applied", "list_resumes", "get_resume", "create_resume", "change_resume", "get_resume_pdf", "list_templates",
+        "mark_applied", "list_resumes", "get_resume", "create_resume", "change_resume", "get_resume_pdf", "compare_with_master", "list_templates",
         "update_experience", "refine_experience", "reorder_experiences", "import_cv", "regenerate_resume", "rename_resume",
         "duplicate_resume", "list_resume_versions", "get_resume_version", "restore_resume_version", "get_template",
         "set_template", "set_resume_style", "edit_resume", "get_resume_latex", "edit_resume_latex",
@@ -352,3 +352,38 @@ def test_latex_round_trip(client, db, world, monkeypatch):
     assert out["version"] == 2 and out["content"]["tex"] == tex
     again = data(call(client, token, "get_resume_latex", resume_id=world.resume.public_id))
     assert again["hand_written"] is True and again["tex"] == tex
+
+
+def test_compare_with_master_typesets_the_master_like_the_resume(client, db, world, monkeypatch):
+    import base64
+    from backend import latex
+    from backend.compile_client import CompileResult
+    from backend.routers import renders
+    monkeypatch.setattr(renders, "queue_render", lambda *a, **k: _render("ok", url="https://api.example/files/t").model_copy(update={"template": world.tpl.slug}))
+    monkeypatch.setitem(latex.BODY_TEMPLATES, world.tpl.slug, latex.build_body)
+    make_experience(db, world.alice, position=1, title="Zz Second job")
+    make_experience(db, world.alice, position=0, title="Zz First job")
+    world.tpl.tex_source = "\\documentclass{article}\n\\begin{document}\n\\input{body}\n\\end{document}"
+    world.resume.content = world.resume.content | {"setup": {"font": "palatino", "size": None, "margin": None}}
+    db.flush()
+    token = new_token(client, world.alice)["token"]
+
+    # no worker: the resume still shows, the master doesn't
+    result = call(client, token, "compare_with_master", resume_id=world.resume.public_id)
+    out = data(result)
+    assert out["resume"]["resume_id"] == world.resume.public_id and out["master"] == {"template": world.tpl.slug, "entries": 2}
+    assert result["_meta"]["rayume/master_pdf"] is None
+
+    sent = []
+    monkeypatch.setattr(mcp_server.settings, "render_worker_url", "http://worker")
+    monkeypatch.setattr(mcp_server.settings, "compile_token", "t")
+    monkeypatch.setattr(mcp_server, "compile_pdf", lambda **k: (sent.append(k), CompileResult(200, pdf=b"%PDF-" + str(len(sent)).encode()))[1])
+    result = call(client, token, "compare_with_master", resume_id=world.resume.public_id)
+    # both typeset now, marked: the master first, then the resume (not its stored, unmarked render)
+    assert base64.b64decode(result["_meta"]["rayume/master_pdf"]) == b"%PDF-1"
+    assert base64.b64decode(result["_meta"]["rayume/pdf"]) == b"%PDF-2"
+    master, resume = sent
+    # every entry in the user's order, in the resume's template and style, with the mark macros defined
+    assert master["template"] == world.tpl.slug and master["body"].index("{First}") < master["body"].index("{Second}")
+    assert "pagella" in master["tex"].lower() and "\\DeclareRobustCommand{\\raydel}" in master["tex"]
+    assert "\\raydel{" in master["body"]  # the resume left both entries out
