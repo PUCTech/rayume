@@ -60,10 +60,14 @@
   .skeleton i.s { width: 28%; margin-top: 14px; height: 11px; }
   @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
   .sheet:not(.skeleton) { position: relative; max-width: none; flex: none; cursor: zoom-in; }
+  /* a redraw of pages already shown (zoom, resize, the reader) swaps them in place: no second landing */
+  .sheet.still { animation: none; opacity: 1; transform: none; }
   body.reading .sheet:not(.skeleton) { cursor: auto; }
   /* the pages pan inside the well when zoomed past its width; the page itself never scrolls sideways */
   /* start, not the grid's center: Chrome centres block children too, and an overflowing board centred is cut off on the left */
-  .well { overflow: auto; display: block; justify-items: start; overscroll-behavior: contain; }
+  /* contain sideways only: the well never scrolls up and down inline, and contain on y swallowed a plain vertical
+     scroll over the pages instead of passing it to the host (the reader, which does scroll, contains both) */
+  .well { overflow: auto; display: block; justify-items: start; overscroll-behavior-x: contain; }
   .well > .skeleton, .well > .note { margin: 0 auto; }
   .board { display: flex; gap: 16px; width: max-content; min-width: 100%; justify-content: center; align-items: flex-start; }
   /* a column never shrinks below its pages: a zoomed page that overflowed its column could not be scrolled to */
@@ -99,7 +103,7 @@
   body.reading .well {
     position: fixed; inset: 0; z-index: 20; margin: 0; border-radius: 0; padding: 72px 16px 32px;
     background: rgb(244 240 234 / 0.55); -webkit-backdrop-filter: blur(18px) saturate(1.1); backdrop-filter: blur(18px) saturate(1.1);
-    animation: fade 200ms ease;
+    animation: fade 200ms ease; overscroll-behavior: contain;
   }
   :root[data-theme="dark"] body.reading .well { background: rgb(22 27 34 / 0.6); }
   @keyframes fade { from { opacity: 0; } }
@@ -264,6 +268,7 @@
   let card = null;
   let pdfB64 = null;
   let shown = null;
+  let landed = null; // the key of the PDFs whose pages have been drawn once: later draws of them don't fade in again
 
   // ---- the host: MCP Apps (JSON-RPC over postMessage), or ChatGPT's window.openai -----------------------------
   let nextId = 1;
@@ -548,6 +553,7 @@
     board.className = "board";
     board.append(...columns);
     pages.replaceChildren(board);
+    landed = shown;
     hideAsk();
     pages.setAttribute("aria-busy", "false");
   }
@@ -564,7 +570,7 @@
     canvas.setAttribute("aria-label", t.page(n));
     await page.render({ canvas, canvasContext: canvas.getContext("2d"), viewport }).promise;
     const sheet = document.createElement("div");
-    sheet.className = "sheet";
+    sheet.className = landed === shown ? "sheet still" : "sheet";
     sheet.dataset.ratio = String(base.height / base.width);
     sheet.style.cssText = `width:${width}px;aspect-ratio:${base.width} / ${base.height};animation-delay:${(n - 1) * 70}ms;--total-scale-factor:${css};--scale-round-x:1px;--scale-round-y:1px`;
     sheet.append(canvas);

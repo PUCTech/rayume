@@ -497,7 +497,7 @@ def _check_compiles(template: str, tex: str) -> None:
 # ---- showing the resume: an MCP Apps view (ui://), which Claude and ChatGPT draw beside the tool call ------------
 
 PDF_WAIT_SECONDS = 45
-VIEW_URI = "ui://rayume/resume-v3.html"
+VIEW_URI = "ui://rayume/resume-v4.html"
 # pdf.js, which the view loads; the host's sandbox allows only what's declared here
 PDF_JS_ORIGIN = "https://cdn.jsdelivr.net"
 VIEW_HTML = (Path(__file__).parent / "mcp_view.html").read_text()
