@@ -31,8 +31,9 @@ jobs:
                     --jq 'if (.files | length) < 300 then .files[].filename else "*" end') || files='*'
           if grep -qE '^(\*|backend/|\.github/workflows/backend\.yml)' <<<"$files"; then hit=true; else hit=false; fi
           echo "hit=$hit" | tee -a "$GITHUB_OUTPUT"
-          # what goes into the image or the database (Dockerfile + .dockerignore); tests, docs and smoke.py don't redeploy
-          if grep -qE '^(\*|backend/(src/|migrations/|alembic\.ini|Dockerfile|\.dockerignore|pyproject\.toml|uv\.lock))' <<<"$files"; then deploy=true; else deploy=false; fi
+          # what goes into the image or the database (Dockerfile + .dockerignore; frontend/resumes/ is the templates'
+          # LaTeX, which the seed writes); tests, docs and smoke.py don't redeploy
+          if grep -qE '^(\*|backend/(src/|migrations/|alembic\.ini|Dockerfile|\.dockerignore|pyproject\.toml|uv\.lock)|frontend/resumes/)' <<<"$files"; then deploy=true; else deploy=false; fi
           echo "deploy=$deploy" | tee -a "$GITHUB_OUTPUT"
 
   test:
@@ -199,6 +200,9 @@ jobs:
           uv sync --locked
           uv run alembic upgrade head
           uv run alembic current
+          # the six templates' LaTeX from frontend/resumes/ (only templates against a non-local host): without it a
+          # template change reached the worker but not the database, and classic failed to compile (issue #183)
+          uv run python -m backend.seed
 
       - name: Start Render's deploy of this commit and record it
         shell: bash  # adds pipefail: the default `bash -e` let a failed curl pass through jq
