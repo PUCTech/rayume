@@ -34,9 +34,10 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from .compile_client import compile_pdf
 from .config import settings
 from .db import engine
-from .latex import BODY_TEMPLATES, document, inline
-from .models import ApiToken, JobPosting, Log, LogLevel, RenderKind, Resume, User
+from .latex import BODY_TEMPLATES, document, inline, styled
+from .models import ApiToken, Experience, JobPosting, Log, LogLevel, RenderKind, Resume, Template, User
 from .routers import experiences, job_postings, renders, resumes, templates, users
+from .resume_diff import marked_bodies, with_marks
 from .storage import get_storage
 from .schemas import (
     ExperienceCreate, ExperienceData, ExperienceImport, ExperienceImportOut, ExperienceOrder, ExperienceOut,
@@ -496,7 +497,7 @@ def _check_compiles(template: str, tex: str) -> None:
 # ---- showing the resume: an MCP Apps view (ui://), which Claude and ChatGPT draw beside the tool call ------------
 
 PDF_WAIT_SECONDS = 45
-VIEW_URI = "ui://rayume/resume-v2.html"
+VIEW_URI = "ui://rayume/resume-v3.html"
 # pdf.js, which the view loads; the host's sandbox allows only what's declared here
 PDF_JS_ORIGIN = "https://cdn.jsdelivr.net"
 VIEW_HTML = (Path(__file__).parent / "mcp_view.html").read_text()
@@ -531,23 +532,7 @@ async def get_resume_pdf(resume_id: str) -> Annotated[CallToolResult, ResumePdf]
     minutes. Call it after any change so the user sees the result."""
 
     def work(u: User, db: Session):
-        out = renders.queue_render(resume_id, "pdf", u, db, Response())
-        until = time.monotonic() + PDF_WAIT_SECONDS
-        while out.status in ("queued", "running") and time.monotonic() < until:
-            db.commit()  # hands the connection back to the pool while waiting, and expires what was read
-            time.sleep(1)
-            out = renders.get_render(resume_id, "pdf", u, db)
-        out = RenderOut.model_validate(out)
-        if out.status != "ok":
-            raise HTTPException(status_code=504 if out.status in ("queued", "running") else 502,
-                                detail="render_still_running" if out.status in ("queued", "running") else (out.error or "render_failed"))
-        resume = renders.find_resume(db, u, resume_id, out.version)
-        tpl = renders.resolve_template(db, resume, None)
-        row = renders.find_render(db, resume, RenderKind.pdf, tpl, renders.content_hash(resume.content, tpl.tex_source))
-        pdf = get_storage().get(row.file_url) if row and row.file_url else None
-        data = ResumePdf(resume_id=resume.public_id, title=resume.title, version=out.version, template=out.template,
-                         url=out.url, editor_url=f"{settings.frontend_url.rstrip('/')}/resumes/{resume.public_id}",
-                         setup=resume.content.get("setup"))
+        data, pdf = _stored_pdf(resume_id, u, db)
         return CallToolResult(
             # for hosts that can't draw the view (or have an old tool list): enough for the model to tell the user
             content=[TextContent(type="text", text=(
@@ -556,10 +541,116 @@ async def get_resume_pdf(resume_id: str) -> Annotated[CallToolResult, ResumePdf]
                 f"{data.url} and the resume on Rayume, which doesn't expire: {data.editor_url}"))],
             structured_content=data.model_dump(mode="json"),
             # the PDF itself, for the view only: _meta never reaches the model
-            _meta={"rayume/pdf": base64.b64encode(pdf).decode() if pdf else None},
+            _meta={"rayume/pdf": _b64(pdf)},
         )
 
     return await _run("get_resume_pdf", work)
+
+
+def _b64(pdf: bytes | None) -> str | None:
+    return base64.b64encode(pdf).decode() if pdf else None
+
+
+def _stored_pdf(resume_id: str, u: User, db: Session) -> tuple[ResumePdf, bytes | None]:
+    """The current version's stored render (queued if needed, waited for up to PDF_WAIT_SECONDS): its card, and the
+    PDF's bytes or None when storage can't hand them over."""
+    out = renders.queue_render(resume_id, "pdf", u, db, Response())
+    until = time.monotonic() + PDF_WAIT_SECONDS
+    while out.status in ("queued", "running") and time.monotonic() < until:
+        db.commit()  # hands the connection back to the pool while waiting, and expires what was read
+        time.sleep(1)
+        out = renders.get_render(resume_id, "pdf", u, db)
+    out = RenderOut.model_validate(out)
+    if out.status != "ok":
+        raise HTTPException(status_code=504 if out.status in ("queued", "running") else 502,
+                            detail="render_still_running" if out.status in ("queued", "running") else (out.error or "render_failed"))
+    resume = renders.find_resume(db, u, resume_id, out.version)
+    tpl = renders.resolve_template(db, resume, None)
+    row = renders.find_render(db, resume, RenderKind.pdf, tpl, renders.content_hash(resume.content, tpl.tex_source))
+    pdf = get_storage().get(row.file_url) if row and row.file_url else None
+    data = ResumePdf(resume_id=resume.public_id, title=resume.title, version=out.version, template=out.template,
+                     url=out.url, editor_url=f"{settings.frontend_url.rstrip('/')}/resumes/{resume.public_id}",
+                     setup=resume.content.get("setup"))
+    return data, pdf
+
+
+class MasterPdf(BaseModel):
+    template: str  # the resume's own when Rayume writes it, else classic
+    entries: int
+
+
+class Comparison(BaseModel):
+    resume: ResumePdf
+    master: MasterPdf
+
+
+def _master_content(u: User, db: Session, setup: Any) -> ResumeContent:
+    """The Master Resume as a resume: the profile and every experience, in the user's order."""
+    rows = db.scalars(select(Experience).where(*experiences.mine(u)).order_by(Experience.position, Experience.id)).all()
+    return ResumeContent.model_validate({
+        "profile": {"name": u.name, "profession": u.profession, "summary": u.summary, "email": u.email,
+                    "phone": u.phone, "address": u.address, "links": u.links or []},
+        "entries": [{**e.data, "type": e.type.value} for e in rows],
+        "setup": setup,
+    })
+
+
+def _compile(slug: str, tex: str, body: str) -> bytes | None:
+    """A PDF from the worker now, never stored; None when it's missing, busy or down, or the LaTeX fails."""
+    if not settings.render_worker_url or not settings.compile_token:
+        return None
+    try:
+        result = compile_pdf(url=settings.render_worker_url, token=settings.compile_token, template=slug, tex=tex,
+                             body=body, timeout=settings.render_timeout_seconds)
+    except httpx.HTTPError:
+        return None
+    return result.pdf if result.status_code == 200 else None
+
+
+def _compared(u: User, db: Session, resume_id: str, data: "ResumePdf", stored: bytes | None) -> tuple[MasterPdf, bytes | None, bytes | None]:
+    """Both sides typeset alike (the resume's template, font, size and margins) with their differences marked in
+    the PDF (resume_diff.py): (the master's card, the marked resume, the marked master). A resume in hand-written
+    LaTeX, or on a template Rayume doesn't write, shows its stored PDF unmarked; its master is set in classic."""
+    resume = renders.find_resume(db, u, resume_id, data.version)
+    content = ResumeContent.model_validate(resume.content)
+    master = _master_content(u, db, content.setup)
+    writes = data.template in BODY_TEMPLATES and not content.tex
+    slug = data.template if writes else "classic"
+    meta = MasterPdf(template=slug, entries=len(master.entries))
+    tpl = db.scalar(select(Template).where(Template.slug == slug))
+    if tpl is None:
+        return meta, stored, None
+    master_body, resume_body = marked_bodies(master, content)
+    tex = with_marks(styled(tpl.tex_source, content.setup))
+    db.commit()  # the compiles take seconds: give the connection back meanwhile
+    master_pdf = _compile(slug, tex, master_body)
+    resume_pdf = (_compile(slug, tex, resume_body) or stored) if writes else stored
+    return meta, resume_pdf, master_pdf
+
+
+# not read-only for the same reason as Show resume: it may queue the resume's render
+@mcp.tool(title="Compare with master", annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False),
+          meta={"ui": {"resourceUri": VIEW_URI}, "openai/outputTemplate": VIEW_URI,
+                "openai/toolInvocation/invoking": "Typesetting both", "openai/toolInvocation/invoked": "Side by side"})
+async def compare_with_master(resume_id: str) -> Annotated[CallToolResult, Comparison]:
+    """Show the resume beside the Master Resume (the profile and every experience), both typeset in the resume's
+    template and style, with the words the resume added or changed marked green on it and the master's words it
+    left out marked red on the master (up to a minute)."""
+
+    def work(u: User, db: Session):
+        data, stored = _stored_pdf(resume_id, u, db)
+        master, pdf, master_pdf = _compared(u, db, resume_id, data, stored)
+        out = Comparison(resume=data, master=master)
+        return CallToolResult(
+            content=[TextContent(type="text", text=(
+                f"Showing “{data.title}” (version {data.version}) beside the Master Resume ({master.entries} entries) in the "
+                f"resume view. If the pages don't show there, the resume's PDF, for a few minutes: {data.url}"))],
+            structured_content=out.model_dump(mode="json"),
+            # both PDFs, marked, for the view only (Download takes the signed link: the clean one)
+            _meta={"rayume/pdf": _b64(pdf), "rayume/master_pdf": _b64(master_pdf)},
+        )
+
+    return await _run("compare_with_master", work)
 
 
 TEMPLATE_PAGE = 25
