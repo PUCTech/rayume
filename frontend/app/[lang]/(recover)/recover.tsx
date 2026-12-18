@@ -2,17 +2,13 @@
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { GeistSerifRegular } from "geist/font/serif/regular";
 import { ApiError, currentUser, forgotPassword, resetPassword, verifyResetCode } from "@/lib/auth";
 import { CheckCircle, WarningCircle } from "@/components/icons";
 import { copy, } from "@/lib/i18n";
 import { useLang } from "../lang";
-import { Mark } from "../logo";
-import { LangSwitch } from "../lang-switch";
-import { FieldError, input, setSharedEmail, submit, useSharedEmail } from "../(auth)/form";
+import { FieldError, Spin, input, lead as leadClass, setSharedEmail, submit, title as titleClass, useSharedEmail } from "../(auth)/form";
+import { buttonClass } from "@/components/site";
 import { failure } from "../(auth)/messages";
-
-const serif = GeistSerifRegular.className;
 
 const text = copy({
   en: {
@@ -134,79 +130,74 @@ export function Recover() {
   }, []);
   const at = order.indexOf(step);
   return (
-    <main className="w-full max-w-md">
-      <Link href={signedIn ? "/resumes" : "/"} aria-label={t.home} className="mx-auto mb-6 flex w-fit items-center gap-2 transition hover:opacity-80">
-        <Mark className="h-7 w-auto" />
-        <span className={`${serif} text-[24px] leading-none`}>Rayume</span>
-      </Link>
-      <div className="rounded-card bg-paper/85 p-6 shadow-float backdrop-blur-xl sm:p-8">
-        <ol aria-label={t.progress} className="mb-7 flex gap-1.5">
-          {t.steps.map((label, i) => (
-            <li key={label} className="h-1 flex-1 overflow-hidden rounded-full bg-ink/10">
-              <span className="sr-only">
-                {label}: {t.stepState(i === at, i < at)}
-              </span>
-              <span aria-hidden className={`block h-full rounded-full bg-accent-deep transition-[width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${i < at ? "w-full" : i === at ? "w-1/3" : "w-0"}`} />
-            </li>
-          ))}
-        </ol>
-        {/* each step slides in as the last one finishes; keyed, so it remounts and its first field takes focus */}
-        <div key={step} className="transition duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none starting:translate-x-6 starting:opacity-0">
-          {step === "email" && (
-            <EmailStep
-              t={t}
-              email={email}
-              signedIn={signedIn}
-              onEmail={(e) => (setTyped(e), setSharedEmail(e))}
-              onSent={() => setStep("code")}
+    <div>
+      <ol aria-label={t.progress} className="mb-10 flex gap-1.5">
+        {t.steps.map((label, i) => (
+          <li key={label} className="h-1 flex-1 overflow-hidden rounded-full bg-ink/10">
+            <span className="sr-only">
+              {label}: {t.stepState(i === at, i < at)}
+            </span>
+            <span
+              aria-hidden
+              className={`block h-full origin-left rounded-full bg-accent-deep transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${i < at ? "scale-x-100" : i === at ? "scale-x-[0.35]" : "scale-x-0"}`}
             />
-          )}
-          {step === "code" && <CodeStep t={t} email={email} signedIn={signedIn} onBack={() => setStep("email")} onVerified={(tk) => (setToken(tk), setStep("password"))} />}
-          {step === "password" && <PasswordStep t={t} token={token} onDone={() => setStep("done")} onExpired={() => setStep("email")} />}
-          {step === "done" && <DoneStep t={t} signedIn={signedIn} />}
-        </div>
+          </li>
+        ))}
+      </ol>
+      {/* each step slides in as the last one finishes; keyed, so it remounts and its first field takes focus */}
+      <div key={step} className="transition duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none starting:translate-x-6 starting:opacity-0">
+        {step === "email" && (
+          <EmailStep
+            t={t}
+            email={email}
+            signedIn={signedIn}
+            onEmail={(e) => (setTyped(e), setSharedEmail(e))}
+            onSent={() => setStep("code")}
+          />
+        )}
+        {step === "code" && <CodeStep t={t} email={email} signedIn={signedIn} onBack={() => setStep("email")} onVerified={(tk) => (setToken(tk), setStep("password"))} />}
+        {step === "password" && <PasswordStep t={t} token={token} onDone={() => setStep("done")} onExpired={() => setStep("email")} />}
+        {step === "done" && <DoneStep t={t} signedIn={signedIn} />}
       </div>
       {step !== "done" && (
-        <p className="mt-6 text-center text-sm text-ink/65">
+        <p className="mt-8 text-[14px] text-ink/70">
           {signedIn ? (
-            <Link href="/settings/account" className="font-medium text-accent-text">
+            <Link href="/settings/account" className="font-medium text-accent-text underline-offset-4 hover:underline">
               {t.toSettings}
             </Link>
           ) : (
             <>
               {t.remembered}{" "}
-              <Link href={"/login"} className="font-medium text-accent-text">
+              <Link href={"/login"} className="font-medium text-accent-text underline-offset-4 hover:underline">
                 {t.signIn}
               </Link>
             </>
           )}
         </p>
       )}
-      {/* English | Português, as in the footer: this page has no footer of its own */}
-      <LangSwitch className="mt-4 justify-center text-xs text-ink/65" />
-    </main>
+    </div>
   );
 }
 
 function Heading({ title, lead }: { title: string; lead: ReactNode }) {
   return (
     <>
-      <h1 className={`font-heading text-title leading-[1.05] tracking-[-0.03em]`}>{title}</h1>
-      <p className="mt-3 text-ink/65">{lead}</p>
+      <h1 className={titleClass}>{title}</h1>
+      <p className={leadClass}>{lead}</p>
     </>
   );
 }
 
 function Problem({ children }: { children: ReactNode }) {
   return (
-    <p role="alert" className="flex items-start gap-2 rounded-2xl bg-error/15 px-4 py-3 text-sm text-error-text transition duration-300 motion-reduce:transition-none starting:-translate-y-1 starting:opacity-0">
-      <WarningCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-error" />
+    <p role="alert" className="flex items-start gap-2.5 rounded-xl bg-error/[0.06] px-4 py-3 text-[14px] leading-snug text-error-text shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--color-error)_22%,transparent)] transition duration-300 motion-reduce:transition-none starting:-translate-y-1 starting:opacity-0">
+      <WarningCircle aria-hidden weight="fill" className="mt-px size-4 shrink-0 text-error" />
       <span>{children}</span>
     </p>
   );
 }
 
-const quiet = "font-medium text-accent-text transition hover:underline disabled:pointer-events-none disabled:text-ink/45 pointer-coarse:min-h-11";
+const quiet = "font-medium text-accent-text tabular-nums underline-offset-4 transition hover:underline disabled:pointer-events-none disabled:text-ink/70 pointer-coarse:min-h-11";
 
 function EmailStep({ t, email, signedIn, onEmail, onSent }: { t: Text; email: string; signedIn: boolean; onEmail: (e: string) => void; onSent: () => void }) {
   const lang = useLang();
@@ -241,13 +232,13 @@ function EmailStep({ t, email, signedIn, onEmail, onSent }: { t: Text; email: st
     }
   };
   return (
-    <form noValidate onSubmit={send} className="grid gap-5">
+    <form noValidate onSubmit={send} className="grid gap-6">
       <div>
         <Heading title={signedIn ? t.changeTitle : t.resetTitle} lead={t.emailLead} />
       </div>
       {error && <Problem>{error}</Problem>}
       <label className="block">
-        <span className="text-sm font-medium">{t.email}</span>
+        <span className="text-[14px] font-medium">{t.email}</span>
         <input
           name="email"
           type="email"
@@ -263,7 +254,8 @@ function EmailStep({ t, email, signedIn, onEmail, onSent }: { t: Text; email: st
         />
         {bad && <FieldError id="recover-email-error">{bad}</FieldError>}
       </label>
-      <button type="submit" disabled={busy} className={`${submit} disabled:opacity-70`}>
+      <button type="submit" disabled={busy} className={submit}>
+        {busy && <Spin />}
         {busy ? t.sending : t.sendCode}
       </button>
     </form>
@@ -316,7 +308,7 @@ function CodeStep({ t, email, signedIn, onBack, onVerified }: { t: Text; email: 
     );
   };
   return (
-    <div className="grid gap-5">
+    <div className="grid gap-6">
       <div>
         <Heading title={t.codeTitle} lead={t.codeLead(email)} />
       </div>
@@ -337,23 +329,26 @@ function CodeStep({ t, email, signedIn, onBack, onVerified }: { t: Text; email: 
           aria-invalid={state === "bad"}
           className="absolute inset-0 z-10 size-full cursor-text bg-transparent text-transparent caret-transparent outline-none selection:bg-transparent"
         />
-        <div aria-hidden className="grid grid-cols-6 gap-2">
+        <div aria-hidden className="grid grid-cols-[repeat(3,minmax(0,1fr))_10px_repeat(3,minmax(0,1fr))] items-center gap-2">
           {Array.from({ length: 6 }, (_, i) => {
             const digit = code[i];
             const current = focused && !state && i === Math.min(code.length, 5);
             const tone =
               state === "ok"
-                ? "bg-success/10 ring-2 ring-success text-success-text"
+                ? "bg-success/[0.08] text-success-text shadow-[0_0_0_2px_var(--color-success)]"
                 : state === "bad"
-                  ? "bg-surface ring-2 ring-error"
+                  ? "bg-surface shadow-[0_0_0_2px_var(--color-error)]"
                   : current
-                    ? "bg-surface ring-2 ring-accent-text"
-                    : "bg-surface ring-1 ring-ink/10";
-            return (
+                    ? "bg-surface shadow-[0_0_0_2px_var(--color-accent-text),0_0_0_6px_color-mix(in_oklab,var(--color-accent)_12%,transparent)]"
+                    : digit
+                      ? "bg-surface shadow-card"
+                      : "bg-surface/60 shadow-card";
+            return [
+              i === 3 && <span key="dash" className="mx-auto h-px w-2.5 bg-ink/30" />,
               <div
                 key={i}
                 style={{ transitionDelay: state === "ok" ? `${i * 45}ms` : undefined }}
-                className={`grid h-14 place-items-center rounded-2xl text-2xl font-medium tabular-nums transition duration-200 motion-reduce:transition-none sm:h-16 ${tone} ${state === "checking" ? "animate-pulse motion-reduce:animate-none" : ""}`}
+                className={`grid h-14 place-items-center rounded-xl font-heading text-[28px] tabular-nums transition duration-200 motion-reduce:transition-none sm:h-16 ${tone} ${state === "checking" ? "animate-pulse motion-reduce:animate-none" : ""}`}
               >
                 {digit && (
                   <span key={digit + i} className="transition duration-200 ease-out motion-reduce:transition-none starting:scale-50 starting:opacity-0">
@@ -361,15 +356,15 @@ function CodeStep({ t, email, signedIn, onBack, onVerified }: { t: Text; email: 
                   </span>
                 )}
                 {current && !digit && <span className="h-6 w-px animate-pulse bg-accent-text motion-reduce:animate-none" />}
-              </div>
-            );
+              </div>,
+            ];
           })}
         </div>
       </div>
-      <p role="status" className="min-h-5 text-sm text-ink/65">
+      <p role="status" className="-mt-2 min-h-5 text-[14px] text-ink/70">
         {state === "checking" ? t.checking : resent && !error ? t.resent : ""}
       </p>
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm">
+      <div className="-mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[14px]">
         <button type="button" onClick={resend} disabled={wait > 0} className={quiet}>
           {wait > 0 ? t.resendIn(wait) : t.resend}
         </button>
@@ -419,7 +414,7 @@ function PasswordStep({ t, token, onDone, onExpired }: { t: Text; token: string;
   };
   const field = (name: "next" | "again", label: string, value: string, set: (v: string) => void, autoFocus = false) => (
     <label className="block">
-      <span className="text-sm font-medium">{label}</span>
+      <span className="text-[14px] font-medium">{label}</span>
       <input
         type="password"
         autoComplete="new-password"
@@ -435,7 +430,7 @@ function PasswordStep({ t, token, onDone, onExpired }: { t: Text; token: string;
     </label>
   );
   return (
-    <form noValidate onSubmit={save} className="grid gap-5">
+    <form noValidate onSubmit={save} className="grid gap-6">
       <div>
         <Heading title={t.passwordTitle} lead={t.passwordLead} />
       </div>
@@ -451,7 +446,8 @@ function PasswordStep({ t, token, onDone, onExpired }: { t: Text; token: string;
           </li>
         ))}
       </ul>
-      <button type="submit" disabled={busy} className={`${submit} disabled:opacity-70`}>
+      <button type="submit" disabled={busy} className={submit}>
+        {busy && <Spin />}
         {busy ? t.saving : t.save}
       </button>
     </form>
@@ -460,11 +456,11 @@ function PasswordStep({ t, token, onDone, onExpired }: { t: Text; token: string;
 
 function DoneStep({ t, signedIn }: { t: Text; signedIn: boolean }) {
   return (
-    <div className="grid justify-items-center gap-5 text-center" role="status">
+    <div className="grid gap-6" role="status">
       {/* the tick pops in, and one ring spreads from it */}
-      <span className="relative grid size-16 place-items-center">
+      <span className="relative grid size-14 place-items-center">
         <span aria-hidden className="absolute inset-0 rounded-full bg-success/25 opacity-0 transition duration-700 ease-out motion-reduce:hidden starting:scale-50 starting:opacity-100" />
-        <CheckCircle aria-hidden weight="fill" className="size-16 text-success transition duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] motion-reduce:transition-none starting:scale-50 starting:opacity-0" />
+        <CheckCircle aria-hidden weight="fill" className="size-14 text-success transition duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] motion-reduce:transition-none starting:scale-50 starting:opacity-0" />
       </span>
       <div>
         <Heading title={t.doneTitle} lead={t.doneLead} />
@@ -474,7 +470,7 @@ function DoneStep({ t, signedIn }: { t: Text; signedIn: boolean }) {
           {t.toResumes}
         </Link>
         {signedIn && (
-          <Link href="/settings/account" className="inline-flex w-full items-center justify-center rounded-full px-6 py-3.5 text-[15px] font-medium text-ink/80 ring-1 ring-ink/15 transition hover:bg-ink/5 active:scale-[0.97]">
+          <Link href="/settings/account" className={buttonClass({ variant: "secondary", size: "lg", className: "w-full" })}>
             {t.toSettings}
           </Link>
         )}

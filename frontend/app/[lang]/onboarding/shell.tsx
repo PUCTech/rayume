@@ -3,7 +3,9 @@
 import { createContext, use, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { X } from "@/components/icons";
+import { Check, X } from "@/components/icons";
+import { buttonClass } from "@/components/site";
+import { GeistSerifRegular } from "geist/font/serif/regular";
 import { ApiError, authed, currentUser, type User } from "@/lib/auth";
 import { Mark } from "../logo";
 import { steps } from "./store";
@@ -39,12 +41,12 @@ const text = copy({
   },
 });
 
-export const heading = "text-title leading-[1.05] tracking-[-0.03em] text-balance";
-export const lede = "mt-3 text-pretty text-ink/65";
+// a step's title and the line under it (docs/design/SYSTEM.md, Type: page title in the app); callers add font-heading
+export const heading = "max-w-[20ch] text-[30px] leading-[1.08] tracking-[-0.02em] sm:text-[36px]";
+export const lede = "mt-3 max-w-[52ch] text-[15px] leading-relaxed text-ink/70 sm:text-[16px]";
 // the design doc's primary button, at the auth forms' size
-export const next =
-  "inline-flex items-center justify-center gap-2 rounded-full bg-accent-deep px-6 py-3.5 text-[15px] font-medium text-white transition hover:bg-accent-hover active:scale-[0.97] disabled:pointer-events-none disabled:opacity-70";
-const secondary = "rounded-full bg-paper px-5 py-3.5 text-[15px] font-medium text-ink/70 ring-1 ring-ink/10 transition hover:text-ink hover:ring-ink/25 active:scale-[0.97] lg:bg-surface";
+export const next = buttonClass({ size: "lg" });
+const secondary = buttonClass({ variant: "secondary", size: "lg" });
 
 // what to tell the user when a call fails; "empty" means there's nothing to write a resume from
 export function explain(e: unknown): string {
@@ -114,53 +116,78 @@ export function Shell({ children }: { children: ReactNode }) {
       .catch((e) => e instanceof ApiError && e.status === 401 && router.replace("/login"));
   }, [path, router, lang]);
 
+  const later = (
+    <Link href="/resumes" aria-label={t.later} className="grid size-11 place-items-center rounded-full text-ink/70 transition hover:bg-ink/[0.05] hover:text-ink lg:flex lg:h-10 lg:w-auto lg:-ml-3 lg:px-3 lg:text-[14px] lg:font-medium">
+      <X aria-hidden className="size-5 lg:hidden" />
+      <span aria-hidden className="max-lg:hidden">{t.later}</span>
+    </Link>
+  );
+
   return (
-    <div className="relative flex min-h-dvh w-full flex-col bg-paper px-4 pt-3 pb-6 sm:px-6 lg:h-[min(48rem,calc(100dvh-4rem))] lg:min-h-0 lg:w-[30rem] lg:rounded-card lg:bg-surface lg:px-8 lg:pt-4 lg:shadow-float lg:ring-1 lg:ring-ink/5">
-      {/* a done bar goes back to its step, as tapping back does in a story; py-3 makes each a usable target */}
-      <nav aria-label={t.steps} className="-my-3 flex gap-1.5">
-        {steps.map((s, i) => {
-          const bar = (
-            <span className="block h-1 overflow-hidden rounded-full bg-ink/10 transition group-hover:bg-ink/20">
-              {i <= at && (
-                <span
-                  key={i === at ? path : undefined}
-                  className={`block h-full w-full rounded-full bg-accent-deep ${i === at ? "transition-[width] duration-700 ease-out motion-reduce:transition-none starting:w-0" : ""}`}
-                />
-              )}
+    <div className="min-h-dvh w-full lg:grid lg:h-dvh lg:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[19rem_minmax(0,1fr)]">
+      {/* Phones: a bar on top with the step's name, the four bars and the way out. Desktop: a rail on the left that
+          lists the steps, the done ones going back to theirs */}
+      <aside className="sticky top-0 z-10 bg-paper/95 px-5 pt-2 backdrop-blur sm:px-8 lg:static lg:flex lg:flex-col lg:border-r lg:border-ink/10 lg:bg-transparent lg:px-8 lg:py-6 lg:backdrop-blur-none">
+        <div className="flex h-12 items-center justify-between lg:h-auto">
+          <span aria-hidden className="flex items-center gap-2">
+            <Mark className="h-6 w-auto text-ink" />
+            <span className={`${GeistSerifRegular.className} text-[21px] leading-none max-lg:hidden`}>Rayume</span>
+            {/* keyed: the label slides in with its step */}
+            <span key={path} className="text-[14px] text-ink/70 transition duration-500 ease-out motion-reduce:transition-none starting:translate-y-1 starting:opacity-0 lg:hidden">
+              {steps[at].label[lang]}
             </span>
-          );
-          // the last step writes the resume: going back from it would leave it half done
-          return i < at && at < steps.length - 1 ? (
-            <Link key={s.path} href={s.path} aria-label={t.backTo(s.label[lang])} className="group flex-1 py-3">
-              {bar}
-            </Link>
-          ) : (
-            <span key={s.path} aria-current={i === at ? "step" : undefined} className="flex-1 py-3">
-              {bar}
-              <span className="sr-only">
-                {t.step(i + 1, steps.length, s.label[lang])}
-              </span>
-            </span>
-          );
-        })}
-      </nav>
-      <div className="mt-3 flex items-center justify-between">
-        <span className="flex items-center gap-2 text-sm text-ink/65">
-          <Mark className="h-5 w-auto text-ink" />
-          {/* keyed: the label slides in with its step */}
-          <span key={path} className="transition duration-500 ease-out motion-reduce:transition-none starting:translate-y-1 starting:opacity-0">
-            {steps[at].label[lang]}
           </span>
-        </span>
-        <Link href="/resumes" aria-label={t.later} className="-mr-2 grid size-10 place-items-center rounded-full text-ink/65 transition hover:bg-ink/5 hover:text-ink pointer-coarse:size-11">
-          <X aria-hidden className="size-5" />
-        </Link>
-      </div>
-      {/* -mx-1 px-1: room for the selected card's ring and focus rings inside the scroller */}
-      <main className="mt-6 -mx-1 flex min-h-0 flex-1 flex-col px-1 lg:overflow-y-auto lg:[scrollbar-width:thin]">
+          <div className="-mr-2.5 lg:hidden">{later}</div>
+        </div>
+        <nav aria-label={t.steps} className="lg:mt-16">
+          <ol className="flex gap-1.5 lg:flex-col lg:gap-1">
+            {steps.map((s, i) => {
+              const done = i < at;
+              const inside = (
+                <>
+                  {/* phones: a bar, filling as the step opens */}
+                  <span className="block h-1 overflow-hidden rounded-full bg-ink/10 transition group-hover:bg-ink/20 lg:hidden">
+                    {i <= at && (
+                      <span
+                        key={i === at ? path : undefined}
+                        className={`block h-full w-full origin-left rounded-full bg-accent-deep ${i === at ? "transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none starting:scale-x-0" : ""}`}
+                      />
+                    )}
+                  </span>
+                  {/* desktop: a numbered mark, a tick once done, and the step's name */}
+                  <span
+                    className={`hidden size-7 shrink-0 place-items-center rounded-full text-[13px] font-medium tabular-nums transition duration-300 lg:grid ${done ? "bg-accent-deep text-white" : i === at ? "bg-surface text-ink shadow-[0_0_0_1.5px_var(--color-ink)]" : "text-ink/70 shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--color-ink)_18%,transparent)]"}`}
+                  >
+                    {done ? <Check weight="bold" className="size-3.5" /> : i + 1}
+                  </span>
+                  <span className={`hidden text-[14px] transition-colors lg:block ${i === at ? "font-medium text-ink" : "text-ink/70 group-hover:text-ink"}`}>{s.label[lang]}</span>
+                </>
+              );
+              const row = "group block flex-1 py-3 lg:flex lg:items-center lg:gap-3 lg:rounded-full lg:py-2 lg:pr-3 lg:pl-1";
+              // the last step writes the resume: going back from it would leave it half done
+              return (
+                <li key={s.path} className="flex-1 lg:flex-none">
+                  {done && at < steps.length - 1 ? (
+                    <Link href={s.path} aria-label={t.backTo(s.label[lang])} className={`${row} transition hover:bg-ink/[0.04]`}>
+                      {inside}
+                    </Link>
+                  ) : (
+                    <span aria-current={i === at ? "step" : undefined} className={row}>
+                      {inside}
+                      <span className="sr-only">{t.step(i + 1, steps.length, s.label[lang])}</span>
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        </nav>
+        <div className="mt-auto max-lg:hidden">{later}</div>
+      </aside>
+      <main className="flex min-h-[calc(100dvh-4.75rem)] flex-col lg:min-h-0 lg:overflow-y-auto lg:[scrollbar-width:thin]">
         <div
           key={path}
-          className={`flex flex-1 flex-col transition duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none starting:opacity-0 ${was.back ? "starting:-translate-x-6" : "starting:translate-x-6"}`}
+          className={`mx-auto flex w-full max-w-[600px] flex-1 flex-col px-5 pt-6 transition duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none starting:opacity-0 sm:px-8 lg:pt-[min(14vh,8rem)] ${was.back ? "starting:-translate-x-6" : "starting:translate-x-6"}`}
         >
           <SignedIn value={!!user}>{children}</SignedIn>
         </div>
@@ -174,14 +201,14 @@ export function Actions({ back, skip, children }: { back?: string; skip?: string
   const t = text[useLang()];
   return (
     // sticky, so on a phone the buttons stay on screen under a long step; the fade keeps what scrolls under it legible
-    <div className="sticky bottom-0 mt-auto flex flex-wrap items-center gap-3 bg-gradient-to-t from-paper from-75% to-transparent pt-8 pb-1 lg:from-surface">
+    <div className="sticky bottom-0 mt-auto flex flex-wrap items-center gap-3 bg-gradient-to-t from-paper from-70% to-transparent pt-10 pb-6 lg:pb-10">
       {back && (
         <Link href={back} className={secondary}>
           {t.back}
         </Link>
       )}
       {skip && (
-        <Link href={skip} className="px-2 py-3.5 text-[15px] font-medium text-ink/65 transition hover:text-ink">
+        <Link href={skip} className={buttonClass({ variant: "ghost", size: "lg" })}>
           {t.skip}
         </Link>
       )}

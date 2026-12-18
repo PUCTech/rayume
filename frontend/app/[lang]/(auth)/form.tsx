@@ -10,7 +10,8 @@ import { badField, failure } from "./messages";
 import { templates } from "../templates/data";
 import { copy, } from "@/lib/i18n";
 import { useLang } from "../lang";
-import { WarningCircle } from "@/components/icons";
+import { CheckCircle, CircleNotch, WarningCircle } from "@/components/icons";
+import { buttonClass } from "@/components/site";
 
 const text = copy({
   en: {
@@ -146,13 +147,20 @@ type Text = (typeof text)["en"];
 
 // 16px on phones, or iOS Safari zooms the page when an input takes focus
 export const input =
-  "mt-1.5 w-full rounded-2xl bg-surface px-4 py-3 text-base ring-1 ring-ink/10 transition placeholder:text-ink/40 hover:ring-ink/20 focus:outline-none focus:ring-2 focus:ring-accent-text sm:text-[15px] aria-invalid:ring-2 aria-invalid:ring-error aria-invalid:focus:ring-error-text aria-invalid:duration-400 aria-invalid:animate-shake motion-reduce:animate-none";
+  "mt-2 block w-full rounded-xl bg-surface px-3.5 py-3 text-base text-ink shadow-card transition-shadow duration-150 placeholder:text-ink/50 hover:shadow-[0_0_0_1px_color-mix(in_oklab,var(--color-ink)_20%,transparent),0_1px_2px_rgb(22_27_34/0.06)] focus:outline-none focus:shadow-[0_0_0_2px_var(--color-accent-text),0_0_0_6px_color-mix(in_oklab,var(--color-accent)_12%,transparent)] disabled:opacity-60 sm:text-[15px] aria-invalid:shadow-[0_0_0_1px_var(--color-error),0_0_0_5px_color-mix(in_oklab,var(--color-error)_10%,transparent)] aria-invalid:focus:shadow-[0_0_0_2px_var(--color-error-text),0_0_0_6px_color-mix(in_oklab,var(--color-error)_12%,transparent)] aria-invalid:animate-shake motion-reduce:animate-none";
+
+// the auth pages' title and the line under it (docs/design/SYSTEM.md, Type: page title)
+export const title = "font-heading max-w-[18ch] text-[32px] leading-[1.05] tracking-[-0.02em] sm:text-[38px]";
+export const lead = "mt-3 max-w-[40ch] text-[15px] leading-relaxed text-ink/70 sm:text-[16px]";
+
+// a busy button keeps its width-giving label and gains a spinner
+export const Spin = () => <CircleNotch aria-hidden className="animate-spin motion-reduce:animate-none" />;
 
 // a field's message, under it; the jobs page's save dialog uses it too
 export function FieldError({ id, children }: { id: string; children: ReactNode }) {
   return (
-    <span id={id} role="alert" className="mt-2 flex items-start gap-1.5 text-xs font-medium text-error-text transition duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none starting:-translate-y-1 starting:opacity-0">
-      <WarningCircle aria-hidden className="mt-px size-3.5 shrink-0 text-error" />
+    <span id={id} role="alert" className="mt-2 flex items-start gap-1.5 text-[13px] font-medium text-error-text transition duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none starting:-translate-y-1 starting:opacity-0">
+      <WarningCircle aria-hidden weight="fill" className="mt-[2px] size-3.5 shrink-0 text-error" />
       {children}
     </span>
   );
@@ -162,12 +170,12 @@ function Field({ label, hint, error, ...props }: { label: string; hint?: string;
   const id = useId();
   return (
     <label className="block">
-      <span className="text-sm font-medium">{label}</span>
+      <span className="text-[14px] font-medium">{label}</span>
       <input required {...props} aria-invalid={!!error} aria-describedby={error || hint ? id : undefined} className={input} />
       {error ? (
         <FieldError id={id}>{error}</FieldError>
       ) : (
-        hint && <span id={id} className="mt-1.5 block text-xs text-ink/65">{hint}</span>
+        hint && <span id={id} className="mt-2 block text-[13px] text-ink/70">{hint}</span>
       )}
     </label>
   );
@@ -204,9 +212,9 @@ function useErrors() {
 // like the account-link notice
 function Notice({ className = "mt-6", children }: { className?: string; children: ReactNode }) {
   return (
-    <p role="alert" className={`${className} flex items-start gap-2 rounded-2xl bg-error/15 px-4 py-3 text-sm text-error-text`}>
-      <WarningCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-error" />
-      {children}
+    <p role="alert" className={`${className} flex items-start gap-2.5 rounded-xl bg-error/[0.06] px-4 py-3 text-[14px] leading-snug text-error-text shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--color-error)_22%,transparent)] transition duration-300 ease-out motion-reduce:transition-none starting:-translate-y-1 starting:opacity-0`}>
+      <WarningCircle aria-hidden weight="fill" className="mt-px size-4 shrink-0 text-error" />
+      <span>{children}</span>
     </p>
   );
 }
@@ -242,11 +250,9 @@ export function LinkedIn() {
   );
 }
 
-const provider =
-  "flex w-full items-center justify-center gap-2.5 rounded-full bg-surface px-5 py-3 text-[15px] font-medium ring-1 ring-ink/10 transition hover:ring-ink/25 active:scale-[0.98]";
+const provider = buttonClass({ variant: "secondary", size: "lg", className: "w-full gap-2.5" });
 
-export const submit =
-  "inline-flex w-full items-center justify-center rounded-full bg-accent-deep px-6 py-3.5 text-[15px] font-medium text-white transition hover:bg-accent-hover active:scale-[0.97]";
+export const submit = buttonClass({ size: "lg", className: "w-full" });
 
 
 // plain links: the API redirects to the provider and back, then sets the refresh cookie (docs/backend/endpoints/auth.md#oauth-github-google-linkedin)
@@ -255,7 +261,7 @@ function Providers({ redirectTo = "/resumes" }: { redirectTo?: string }) {
   const t = text[lang];
   return (
     <>
-      <div className="mt-6 grid gap-3 lg:mt-8">
+      <div className="mt-8 grid gap-2.5">
         <a href={signInUrl("github", redirectTo, lang)} className={provider}>
           <GitHub />
           {t.github}
@@ -269,7 +275,7 @@ function Providers({ redirectTo = "/resumes" }: { redirectTo?: string }) {
           {t.linkedin}
         </a>
       </div>
-      <div className="mt-5 flex items-center gap-4 text-xs text-ink/65 lg:mt-7">
+      <div className="mt-7 flex items-center gap-4 text-[13px] text-ink/70">
         <span className="h-px flex-1 bg-ink/10" />
         {t.orEmail}
         <span className="h-px flex-1 bg-ink/10" />
@@ -383,12 +389,13 @@ export function LoginForm({ oauthFailed, reason, provider: failed, linking, redi
   if (linking && session)
     return (
       <>
-        <p role="status" className="mt-6 rounded-2xl bg-accent/10 px-4 py-3 text-sm text-accent-text">
+        <p role="status" className="mt-8 rounded-xl bg-accent/[0.06] px-4 py-3 text-[14px] leading-snug text-accent-text shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--color-accent)_20%,transparent)]">
           {t.signedInAs(session.email, names[linking])}
         </p>
         {error && <Notice className="mt-4">{error}</Notice>}
         <div className="mt-6 grid gap-3">
-          <button type="button" disabled={busy} onClick={connect} className={`${submit} disabled:opacity-70`}>
+          <button type="button" disabled={busy} onClick={connect} className={submit}>
+            {busy && <Spin />}
             {busy ? t.connecting : t.connect(names[linking])}
           </button>
           <button type="button" onClick={() => logout().then(() => setSession(null))} className={provider}>
@@ -402,7 +409,7 @@ export function LoginForm({ oauthFailed, reason, provider: failed, linking, redi
     <>
       {notice && <Notice>{notice}</Notice>}
       {linking && (
-        <p role="status" className="mt-6 rounded-2xl bg-accent/10 px-4 py-3 text-sm text-accent-text">
+        <p role="status" className="mt-8 rounded-xl bg-accent/[0.06] px-4 py-3 text-[14px] leading-snug text-accent-text shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--color-accent)_20%,transparent)]">
           {t.linkFirst(names[linking])}
         </p>
       )}
@@ -417,21 +424,25 @@ export function LoginForm({ oauthFailed, reason, provider: failed, linking, redi
           e.preventDefault();
           if (check(e.currentTarget)) signIn(e.currentTarget);
         }}
-        className="mt-5 grid gap-4 lg:mt-7"
+        className="mt-7 grid gap-5"
       >
         {error && <Notice className="">{error}</Notice>}
         <Field label={t.email} name="email" type="email" autoComplete="email" placeholder={t.emailPlaceholder} data-message={t.emailMessage} error={errors.email} value={email} onChange={(e) => setSharedEmail(e.target.value)} />
-        <Field label={t.password} name="password" type="password" autoComplete="current-password" maxLength={128} data-message={t.passwordMessage} error={errors.password} />
-        <Link href={"/forgot-password"} className="-my-3 justify-self-end py-3 text-sm font-medium text-accent-text">
-          {t.forgot}
-        </Link>
-        <button type="submit" disabled={busy} className={`${submit} mt-2 disabled:opacity-70`}>
+        {/* the link sits on the label's row but after the field in the DOM, so Tab goes email, password, then here */}
+        <div className="relative">
+          <Field label={t.password} name="password" type="password" autoComplete="current-password" maxLength={128} data-message={t.passwordMessage} error={errors.password} />
+          <Link href={"/forgot-password"} className="absolute -top-2.5 right-0 rounded-full py-2.5 text-[13px] font-medium text-accent-text transition hover:text-ink">
+            {t.forgot}
+          </Link>
+        </div>
+        <button type="submit" disabled={busy} className={`${submit} mt-2`}>
+          {busy && <Spin />}
           {busy ? t.signingIn : t.signIn}
         </button>
       </form>
-      <p className="mt-6 text-sm text-ink/65">
+      <p className="mt-8 text-[14px] text-ink/70">
         {t.newHere}{" "}
-        <Link href={"/signup"} className="font-medium text-accent-text">
+        <Link href={"/signup"} className="font-medium text-accent-text underline-offset-4 hover:underline">
           {t.create}
         </Link>
       </p>
@@ -516,26 +527,29 @@ export function SignupForm() {
     }
   };
   // each step slides in from the side it's coming from
-  const enter = `grid gap-4 transition duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none starting:opacity-0 ${back ? "starting:-translate-x-6" : "starting:translate-x-6"}`;
+  const enter = `grid gap-5 transition duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none starting:opacity-0 ${back ? "starting:-translate-x-6" : "starting:translate-x-6"}`;
 
   return (
     <>
-      {/* mt-auto here and on the terms splits the free height, centring the form above the terms line */}
-      <div aria-hidden={!email} className={`mt-auto mb-8 transition-opacity duration-500 ${email ? "opacity-100" : "opacity-0"}`}>
-        <div className="flex gap-1.5">
-          {steps.map((s, i) => (
-            <span key={s} className="h-1 flex-1 overflow-hidden rounded-full bg-ink/10">
-              <span className={`block h-full rounded-full bg-accent-deep transition-[width] duration-500 ease-out ${i <= step ? "w-full" : "w-0"}`} />
-            </span>
-          ))}
-        </div>
-        <p className="mt-2 text-xs text-ink/65">
-          {t.step(step + 1, steps.length, steps[step])}
-        </p>
-      </div>
+      <h1 className={title}>{t.createTitle}</h1>
+      <p className={lead}>{t.createLead}</p>
 
-      <h1 className={`font-heading text-title leading-[1.05] tracking-[-0.03em]`}>{t.createTitle}</h1>
-      <p className="mt-3 text-ink/65">{t.createLead}</p>
+      {/* the steps' progress unfolds where the providers fold away, so the title never moves */}
+      <div
+        aria-hidden={!email}
+        className={`grid transition-[grid-template-rows,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${email ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
+      >
+        <div className="min-h-0 overflow-hidden">
+          <div className="flex gap-1.5 pt-8">
+            {steps.map((s, i) => (
+              <span key={s} className="h-1 flex-1 overflow-hidden rounded-full bg-ink/10">
+                <span className={`block h-full origin-left rounded-full bg-accent-deep transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${i <= step ? "scale-x-100" : "scale-x-0"}`} />
+              </span>
+            ))}
+          </div>
+          <p className="mt-2.5 text-[13px] text-ink/70">{t.step(step + 1, steps.length, steps[step])}</p>
+        </div>
+      </div>
 
       {/* grid rows 1fr to 0fr folds the providers away to nothing once the email route starts */}
       <div
@@ -559,7 +573,7 @@ export function SignupForm() {
           if (step < steps.length - 1) go(step + 1);
           else create();
         }}
-        className="mt-5 grid gap-4 lg:mt-7"
+        className="mt-7 grid gap-5"
       >
         {error && <Notice className="">{error}</Notice>}
         {step === 0 && (
@@ -602,7 +616,7 @@ export function SignupForm() {
                 className={`-mx-1 grid transition-[grid-template-rows,opacity] duration-1000 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${confirm ? "-mb-1 grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
               >
                 <div className="min-h-0 overflow-hidden">
-                  <div className="px-1 pt-4 pb-1">
+                  <div className="px-1 pt-5 pb-1">
                     <Field label={t.confirm} type="password" autoComplete="new-password" maxLength={128} disabled={!confirm} data-message={t.mismatch} error={errors.confirm} {...bind("confirm")} />
                   </div>
                 </div>
@@ -617,23 +631,24 @@ export function SignupForm() {
         )}
         <div className="mt-2 flex gap-3">
           {step > 0 && (
-            <button type="button" onClick={() => go(step - 1)} className="rounded-full px-5 py-3.5 text-[15px] font-medium text-ink/70 ring-1 ring-ink/10 transition hover:text-ink hover:ring-ink/25">
+            <button type="button" onClick={() => go(step - 1)} className={buttonClass({ variant: "secondary", size: "lg" })}>
               {t.back}
             </button>
           )}
-          <button type="submit" disabled={busy} className={`${submit} flex-1 disabled:opacity-70`}>
+          <button type="submit" disabled={busy} className={`${submit} flex-1`}>
+            {busy && <Spin />}
             {step < steps.length - 1 ? t.next : busy ? t.creating : t.createAccount}
           </button>
         </div>
       </form>
-      <p className="mt-6 text-sm text-ink/65">
+      <p className="mt-8 text-[14px] text-ink/70">
         {t.haveOne}{" "}
-        <Link href={"/login"} className="font-medium text-accent-text">
+        <Link href={"/login"} className="font-medium text-accent-text underline-offset-4 hover:underline">
           {t.signIn}
         </Link>
       </p>
 
-      <p className="mt-auto pt-8 text-center text-xs leading-relaxed text-ink/65">
+      <p className="mt-4 max-w-[44ch] text-[13px] leading-relaxed text-ink/70">
         {t.agree[0]}
         <Link href={"/legal/terms"} className="underline underline-offset-2 hover:text-ink">
           {t.agree[1]}
@@ -707,12 +722,13 @@ export function ResetForm() {
         e.preventDefault();
         if (check(e.currentTarget)) save();
       }}
-      className="mt-8 grid gap-4"
+      className="mt-8 grid gap-5"
     >
       {error && <Notice className="">{error}</Notice>}
       <Field label={t.newPassword} name="password" type="password" autoComplete="new-password" minLength={8} maxLength={128} hint={t.newPasswordHint} data-message={t.newPasswordMessage} error={errors.password} autoFocus value={v.password} onChange={(e) => setV((o) => ({ ...o, password: e.target.value }))} />
       <Field label={t.confirm} name="confirm" type="password" autoComplete="new-password" maxLength={128} data-message={t.mismatch} error={errors.confirm} value={v.confirm} onChange={(e) => setV((o) => ({ ...o, confirm: e.target.value }))} />
-      <button type="submit" disabled={busy} className={`${submit} mt-2 disabled:opacity-70`}>
+      <button type="submit" disabled={busy} className={`${submit} mt-2`}>
+        {busy && <Spin />}
         {busy ? t.saving : t.saveSignIn}
       </button>
     </form>
@@ -747,12 +763,12 @@ export function VerifyForm() {
 
   if (token === null) return null;
   if (!token) return <Notice>{t.noCodeVerify}</Notice>;
-  if (state === "busy") return <p role="status" className="mt-6 animate-pulse text-ink/65 motion-reduce:animate-none">{t.confirming}</p>;
+  if (state === "busy") return <p role="status" className="mt-6 flex items-center gap-2 text-[15px] text-ink/70 [&_svg]:size-4"><Spin />{t.confirming}</p>;
   if (state === "bad") return <Notice>{t.verifyExpired}</Notice>;
   if (state !== "done") return <Notice>{state}</Notice>;
   return (
     <div className="mt-6 grid gap-6 transition duration-300 ease-out starting:translate-y-1 starting:opacity-0">
-      <p className="text-ink/65">{t.confirmed}</p>
+      <p className="flex items-center gap-2 text-[15px] text-success-text"><CheckCircle aria-hidden weight="fill" className="size-5 text-success" />{t.confirmed}</p>
       <Link href="/resumes" className={submit}>
         {t.toResumes}
       </Link>

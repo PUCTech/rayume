@@ -154,17 +154,17 @@ export function Cv() {
         }}
         onDragLeave={() => setOver(false)}
         onDrop={drop}
-        className={`group mt-7 flex cursor-pointer items-center gap-4 rounded-card border-2 border-dashed px-5 py-5 transition duration-300 has-focus-visible:outline-2 has-focus-visible:outline-offset-3 has-focus-visible:outline-accent-text ${over ? "scale-[1.02] border-accent bg-accent/10" : file ? "border-transparent bg-accent/[0.07]" : "border-ink/15 hover:border-ink/30"}`}
+        className={`group mt-8 flex cursor-pointer items-center gap-4 rounded-2xl border border-dashed px-5 py-5 transition duration-300 has-focus-visible:outline-2 has-focus-visible:outline-offset-3 has-focus-visible:outline-accent-text ${over ? "scale-[1.01] border-accent-text bg-accent/[0.06]" : file ? "border-transparent bg-surface shadow-card" : "border-ink/20 bg-surface/50 hover:border-ink/35 hover:bg-surface"}`}
       >
         <span
           aria-hidden
-          className={`grid size-12 shrink-0 place-items-center rounded-2xl transition duration-300 ${file ? "bg-accent-deep text-white" : "bg-accent/10 text-accent-text group-hover:-translate-y-0.5"} ${over ? "-translate-y-1 rotate-[-6deg]" : ""}`}
+          className={`grid size-11 shrink-0 place-items-center rounded-xl transition duration-300 ${file ? "bg-accent-deep text-white" : "bg-ink/[0.05] text-ink/70 group-hover:-translate-y-0.5 group-hover:text-ink"} ${over ? "-translate-y-1 rotate-[-6deg] text-accent-text" : ""}`}
         >
           {reading ? <Loader2 className="size-6 animate-spin motion-reduce:animate-none" /> : file ? <FileText className="ob-pop size-6" /> : <FileUp className="size-6" />}
         </span>
         <span className="min-w-0">
           <span className="block truncate text-[15px] font-medium">{reading ? t.readingPdf : over ? t.drop : file ? file.name : t.choose}</span>
-          <span className="mt-0.5 block text-xs text-ink/65">
+          <span className="mt-0.5 block text-[13px] text-ink/70">
             {file ? t.read(file.pages) : t.limit}
           </span>
         </span>
@@ -172,7 +172,7 @@ export function Cv() {
       </label>
       {error && <FieldError id="cv-error">{error}</FieldError>}
 
-      <label className="mt-6 block text-sm font-medium">
+      <label className="mt-7 block text-[14px] font-medium">
         {file ? t.willRead : t.paste}
         <textarea
           value={cvText}
@@ -181,7 +181,7 @@ export function Cv() {
           rows={file ? 4 : 6}
           placeholder={t.placeholder}
           aria-describedby={error ? "cv-error" : undefined}
-          className={`${input} resize-y font-normal`}
+          className={`${input} min-h-36 resize-y font-normal leading-relaxed`}
         />
       </label>
 
@@ -222,7 +222,7 @@ function Reading({ text: cv }: { text: string }) {
       <h1 className={`font-heading ${heading}`}>{t.reading}</h1>
       <p className={lede}>{slow ? t.slow : t.seconds}</p>
 
-      <div aria-hidden className="relative mt-7 overflow-hidden rounded-xl bg-white px-5 py-5 shadow-float" data-theme="light">
+      <div aria-hidden className="relative mt-8 overflow-hidden rounded-xl bg-white px-6 py-6 shadow-float" data-theme="light">
         <div className="grid gap-1.5 font-serif text-[11px] leading-snug text-ink/70 [mask-image:linear-gradient(to_bottom,black_70%,transparent)]">
           {lines.map((l, i) => (
             <p key={i} className={`truncate ${i === 0 ? "text-[13px] font-semibold text-ink" : ""}`}>
@@ -231,15 +231,15 @@ function Reading({ text: cv }: { text: string }) {
           ))}
         </div>
         <div className="pointer-events-none absolute inset-0">
-          <div className="ob-scan h-1/3 bg-gradient-to-b from-transparent via-accent/15 to-transparent">
-            <div className="absolute inset-x-0 top-1/2 h-px bg-accent/60 shadow-[0_0_12px_2px_color-mix(in_srgb,var(--color-accent)_45%,transparent)]" />
+          <div className="ob-scan h-1/3 bg-gradient-to-b from-transparent via-accent/[0.07] to-transparent">
+            <div className="absolute inset-x-0 top-1/2 h-px bg-accent/50" />
           </div>
         </div>
       </div>
 
-      <ol className="mt-6 grid gap-3">
+      <ol className="mt-7 grid gap-3.5">
         {t.phases.map((p, i) => (
-          <li key={p} className={`flex items-center gap-3 text-[15px] transition-colors duration-300 motion-reduce:transition-none ${i <= at ? "text-ink" : "text-ink/65"}`}>
+          <li key={p} className={`flex items-center gap-3 text-[15px] transition-colors duration-300 motion-reduce:transition-none ${i <= at ? "text-ink" : "text-ink/70"}`}>
             <Tick state={i < at ? "done" : i === at ? "now" : "todo"} />
             {p}
           </li>

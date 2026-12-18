@@ -122,20 +122,20 @@ export function Review() {
       </p>
 
       {found === null ? (
-        <div aria-hidden className="mt-7 grid gap-2">
+        <div aria-hidden className="mt-8 grid gap-2">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="ob-breathe h-14 rounded-2xl bg-ink/5" style={{ "--d": `${i * 0.15}s` } as React.CSSProperties} />
+            <div key={i} className="ob-breathe h-16 rounded-2xl bg-ink/[0.05]" style={{ "--d": `${i * 0.15}s` } as React.CSSProperties} />
           ))}
         </div>
       ) : (
         !empty && <Found entries={found} />
       )}
 
-      <fieldset className="mt-7">
-        {!empty && <legend className="mb-3 text-sm font-medium text-ink/65">{t.atTop}</legend>}
+      <fieldset className="mt-8">
+        {!empty && <legend className="mb-3 text-[14px] font-medium text-ink/70">{t.atTop}</legend>}
         <div className="grid gap-4">
           {fields.map((f) => (
-            <label key={f.k} className="block text-sm font-medium">
+            <label key={f.k} className="block text-[14px] font-medium">
               {t.fields[f.k][0]}
               <input
                 name={f.k}
@@ -166,7 +166,7 @@ export function Review() {
         )}
       </Actions>
       {empty && (
-        <p className="pt-3 text-center text-sm text-ink/65">
+        <p className="-mt-3 pb-6 text-[14px] text-ink/70">
           {t.or[0]}
           <Link href="/settings/experience" className="font-medium text-accent-text underline-offset-2 hover:underline">
             {t.or[1]}
@@ -183,7 +183,7 @@ function Found({ entries }: { entries: Experience[] }) {
   const t = text[useLang()];
   let n = 0;
   return (
-    <div className="mt-7 grid gap-6">
+    <div className="mt-8 grid gap-6">
       {kinds
         .filter((k) => entries.some((e) => e.type === k))
         .map((k) => {
@@ -191,7 +191,7 @@ function Found({ entries }: { entries: Experience[] }) {
           const Icon = icons[k];
           return (
             <section key={k} aria-label={title}>
-              <h2 className="text-sm font-medium text-ink/65">{title}</h2>
+              <h2 className="text-[14px] font-medium text-ink/70">{title}</h2>
               <ul className="mt-2 grid gap-2">
                 {entries
                   .filter((e) => e.type === k)
@@ -202,15 +202,15 @@ function Found({ entries }: { entries: Experience[] }) {
                       <li
                         key={e.public_id}
                         style={{ transitionDelay: `${n++ * 70}ms` }}
-                        className="flex items-start gap-3 rounded-2xl bg-mist/70 px-3.5 py-3 transition duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none starting:translate-y-2 starting:opacity-0 lg:bg-paper"
+                        className="flex items-start gap-3 rounded-2xl bg-surface px-4 py-3.5 shadow-card transition duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none starting:translate-y-2 starting:opacity-0"
                       >
-                        <span aria-hidden className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-surface text-accent-text shadow-card">
+                        <span aria-hidden className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-ink/[0.05] text-ink/80">
                           <Icon className="size-4" />
                         </span>
                         <span className="min-w-0">
                           <span className="block text-[15px] font-medium leading-snug">{d.title}</span>
                           {(d.organization || when) && (
-                            <span className="mt-0.5 block text-sm text-ink/65">
+                            <span className="mt-0.5 block text-[14px] text-ink/70">
                               {d.organization}
                               {d.organization && when && ", "}
                               {when}
@@ -219,11 +219,11 @@ function Found({ entries }: { entries: Experience[] }) {
                           {d.hard_skills.length > 0 && (
                             <span className="mt-2 flex flex-wrap gap-1">
                               {d.hard_skills.slice(0, 5).map((s) => (
-                                <span key={s} className="rounded-full bg-surface px-2 py-0.5 text-xs text-ink/70 ring-1 ring-ink/5">
+                                <span key={s} className="rounded-full bg-ink/[0.04] px-2 py-0.5 text-[12px] text-ink/70">
                                   {s}
                                 </span>
                               ))}
-                              {d.hard_skills.length > 5 && <span className="px-1 py-0.5 text-xs text-ink/65">{t.more(d.hard_skills.length - 5)}</span>}
+                              {d.hard_skills.length > 5 && <span className="px-1 py-0.5 text-[12px] text-ink/70">{t.more(d.hard_skills.length - 5)}</span>}
                             </span>
                           )}
                         </span>

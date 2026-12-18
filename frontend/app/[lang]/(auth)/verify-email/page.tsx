@@ -3,7 +3,7 @@ import { share } from "../../share";
 import { copy } from "@/lib/i18n";
 import { getLang } from "../../server-lang";
 
-import { VerifyForm } from "../form";
+import { VerifyForm, lead, title } from "../form";
 
 
 // the link's token is in the fragment; no-referrer anyway, in case the page links out
@@ -21,7 +21,7 @@ export default async function Verify() {
   const t = text[await getLang()];
   return (
     <>
-      <h1 className={`font-heading text-title leading-[1.05] tracking-[-0.03em]`}>{t.title}</h1>
+      <h1 className={title}>{t.title}</h1>
       <VerifyForm />
     </>
   );

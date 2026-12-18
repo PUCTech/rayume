@@ -6,11 +6,13 @@ import { useRouter } from "next/navigation";
 import { Dialog } from "@base-ui/react/dialog";
 import { templates } from "../templates/data";
 import { renderPdf, say } from "@/lib/api";
-import { ArrowRight, ClockCounterClockwise, MagnifyingGlass, PaperPlaneTilt, Plus, PushPin, Rows, Sparkle, SquaresFour, WarningCircle } from "@/components/icons";
+import { AnimatePresence, motion } from "motion/react";
+import { ArrowRight, Briefcase, CaretDown, ClockCounterClockwise, FileText, MagnifyingGlass, PaperPlaneTilt, Plus, PushPin, Rows, Sparkle, SquaresFour, Stack, WarningCircle, X, EnvelopeSimple, CheckCircle } from "@/components/icons";
+import { ease, keepLast, useStill } from "@/components/site";
 import type { Posting } from "../app/data";
 import { deleteResume, duplicateResume, listVersions, prefetchResume, restoreVersion, useExperiences, useJobs, useMe, useResumes, useResumesError, type VersionSummary } from "./store";
 import { master, type Saved } from "./data";
-import { Logo, More, day, item, localDay, menuPanel, primary, tabButton, tabTrack, useMenu, useTailor } from "./shared";
+import { Logo, More, day, item, localDay, menuPanel, primary, secondary, tabButton, tabTrack, useMenu, useTailor } from "./shared";
 import { ResumeSheet } from "./sheet";
 import { CardsSkeleton, RowsSkeleton } from "../skeletons";
 import { dismiss, toast } from "../toast";
@@ -88,6 +90,12 @@ const text = copy({
     sentCheck: "Sent. Check your inbox.",
     sending: "Sending…",
     sendAgain: "Send it again",
+    masterLead: "Everything you've done, in one place. Every new resume starts here.",
+    noMatchHint: "Try another word, or clear the search to see them all.",
+    noneYetHint: "Start one from your master resume and tailor it to a job.",
+    clear: "Clear search",
+    nextExperienceTitle: "Add what you've done",
+    nextJobTitle: "Save a job you want",
   },
   "pt-BR": {
     tabs: { all: "Todos", tailored: "Adaptados", general: "Gerais" },
@@ -158,6 +166,12 @@ const text = copy({
     sentCheck: "Enviado. Olhe sua caixa de entrada.",
     sending: "Enviando…",
     sendAgain: "Enviar de novo",
+    masterLead: "Tudo o que você já fez, num lugar só. Todo currículo novo começa daqui.",
+    noMatchHint: "Tente outra palavra ou limpe a busca para ver todos.",
+    noneYetHint: "Comece um a partir do seu currículo mestre e adapte a uma vaga.",
+    clear: "Limpar a busca",
+    nextExperienceTitle: "Adicione o que você já fez",
+    nextJobTitle: "Salve uma vaga que você quer",
   },
 });
 
@@ -189,6 +203,7 @@ export function Home() {
   const me = useMe();
   const tailor = useTailor();
   const router = useRouter();
+  const still = useStill();
   const lang = useLang();
   const t = text[lang];
   // the master's title is the app's own words, so it reads in the page's language
@@ -339,36 +354,82 @@ export function Home() {
       </>
     );
 
+  const sheetCard = (r: Saved, className = "") => (
+    // the preview is a picture of the resume; the link lies over it, empty, so its name is only "Open <title>"
+    // and the sheet's tiny text never mixes into it (axe label-content-name-mismatch)
+    <div className={`relative ${className}`}>
+      <div
+        aria-hidden
+        data-resume-card={r.id}
+        style={{ viewTransitionName: `resume-${r.id}`, viewTransitionClass: "resume" } as CSSProperties}
+        className={`relative aspect-[8.5/11] overflow-hidden rounded-xl bg-white transition duration-300 ease-out group-hover:-translate-y-1 group-hover:shadow-float motion-reduce:group-hover:translate-y-0 ${fresh === r.id ? "ring-2 ring-accent-deep" : "shadow-card"}`}
+      >
+        <ResumeSheet r={r} />
+        {fresh === r.id && (
+          <span className="absolute right-2 top-2 z-10 rounded-full bg-accent-deep px-2 py-0.5 text-[12px] font-medium text-white transition duration-300 motion-reduce:transition-none starting:scale-50 starting:opacity-0">
+            {t.fresh}
+          </span>
+        )}
+      </div>
+      <Link
+        href={`/resumes/${r.id}`}
+        onPointerEnter={() => prefetchResume(r.id)}
+        onFocus={() => prefetchResume(r.id)}
+        className="absolute inset-0 z-20 rounded-xl"
+        aria-label={t.openTitle(title(r))}
+      />
+    </div>
+  );
+  // items arrive with a short rise and leave by fading; the rest of the grid slides into place
+  const motionItem = (i: number) => ({
+    layout: !still,
+    initial: { opacity: 0, y: 10 },
+    animate: { opacity: 1, y: 0 },
+    exit: { opacity: 0, scale: 0.97 },
+    transition: still ? { duration: 0 } : { duration: 0.45, delay: Math.min(i, 8) * 0.04, ease },
+  });
+
   return (
     <>
-      <header className="mx-auto flex max-w-7xl flex-wrap items-end gap-x-4 gap-y-3 px-4 pt-8 sm:px-6 lg:pt-10">
+      <header className="mx-auto flex max-w-6xl flex-wrap items-end gap-x-4 gap-y-4 px-5 pt-8 sm:px-8 lg:pt-12">
         <div className="mr-auto min-w-0">
-          <p className="text-sm text-ink/65">{longDate(lang).format(new Date())}</p>
-          <h1 className={`font-heading mt-1 text-[2rem] leading-tight tracking-[-0.02em] sm:text-[2.4rem]`}>
+          <p className="text-[13px] text-ink/70">{longDate(lang).format(new Date())}</p>
+          <h1 className="font-heading mt-1.5 max-w-[22ch] text-[30px] leading-tight tracking-[-0.015em] sm:text-[34px]">
             {greeting(lang)}
             {me ? `, ${me.name.split(" ")[0]}` : ""}
           </h1>
         </div>
         <div data-menu className="relative shrink-0">
-          <button type="button" aria-expanded={menu === "new"} onClick={() => setMenu(menu === "new" ? null : "new")} className={`${primary} pointer-coarse:py-3`}>
+          <button type="button" aria-expanded={menu === "new"} onClick={() => setMenu(menu === "new" ? null : "new")} className={primary}>
             <Plus aria-hidden weight="bold" className="size-4" />
             {t.newResume}
+            <CaretDown aria-hidden className={`size-3.5 opacity-80 transition-transform duration-200 ${menu === "new" ? "rotate-180" : ""}`} />
           </button>
           {menu === "new" && (
-            <div className="absolute right-0 top-full z-40 mt-2 w-72 rounded-2xl bg-surface p-1.5 shadow-float transition duration-200 ease-out starting:-translate-y-1 starting:opacity-0">
-              <button type="button" onClick={() => create()} className={item}>
-                <span className="block font-medium text-ink">{t.fromMaster}</span>
-                <span className="block text-xs text-ink/65">{t.fromMasterHint}</span>
+            <div className={`${menuPanel} z-40 w-[min(20rem,calc(100vw-2.5rem))] p-1.5`}>
+              <button type="button" onClick={() => create()} className={`${item} items-start`}>
+                <FileText aria-hidden className="mt-0.5 size-4 shrink-0 text-ink/65" />
+                <span className="min-w-0">
+                  <span className="block font-medium text-ink">{t.fromMaster}</span>
+                  <span className="block text-[13px] text-ink/70">{t.fromMasterHint}</span>
+                </span>
               </button>
-              {postings.length > 0 && <p className="px-3 pb-1 pt-3 text-xs font-medium text-ink/65">{t.tailorSaved}</p>}
-              {postings.map((p) => (
-                <button key={p.id} type="button" onClick={() => create(p)} className={`${item} flex items-center gap-2.5`}>
-                  <Logo p={p} className="size-5" />
-                  <span className="min-w-0 truncate">
-                    {p.company} · {p.title}
-                  </span>
-                </button>
-              ))}
+              {postings.length > 0 && (
+                <>
+                  <div className="mx-2 my-1.5 h-px bg-ink/10" />
+                  <p className="px-3 pb-1 pt-1 text-[13px] text-ink/70">{t.tailorSaved}</p>
+                </>
+              )}
+              <div className="max-h-64 overflow-y-auto">
+                {postings.map((p) => (
+                  <button key={p.id} type="button" onClick={() => create(p)} className={item}>
+                    <Logo p={p} className="size-5" />
+                    <span className="min-w-0 truncate">
+                      {p.company} · {p.title}
+                    </span>
+                  </button>
+                ))}
+              </div>
             </div>
           )}
         </div>
@@ -376,63 +437,55 @@ export function Home() {
 
       {me && !me.email_verified && <Unverified email={me.email} />}
 
-      <div className="mx-auto max-w-7xl px-4 pb-24 pt-8 sm:px-6">
+      <div className="mx-auto max-w-6xl px-5 pb-24 pt-10 sm:px-8">
         {today.length > 0 && (
-          <section aria-labelledby="today-h" className="mb-12">
+          <section aria-labelledby="today-h" className="mb-14">
             <div className="flex items-baseline justify-between gap-4">
-              <h2 id="today-h" className="text-sm font-medium">
-                {t.today} <span className="font-normal text-ink/65">· {t.needYou(today.length)}</span>
+              <h2 id="today-h" className="text-[15px] font-medium">
+                {t.today} <span className="font-normal text-ink/70">· {t.needYou(today.length)}</span>
               </h2>
-              <Link href="/jobs" className="group inline-flex shrink-0 items-center gap-1 text-sm text-ink/65 transition hover:text-ink">
+              <Link href="/jobs" className="group inline-flex shrink-0 items-center gap-1 rounded-full text-[14px] text-ink/70 transition hover:text-ink">
                 {t.allJobs}
                 <ArrowRight aria-hidden className="size-3.5 transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none" />
               </Link>
             </div>
             {/* the four that have waited longest (two on a phone); the rest are on /jobs */}
-            <ul className="mt-3 grid grid-cols-1 gap-2 lg:grid-cols-2">
+            <ul className="mt-4 divide-y divide-ink/10 rounded-2xl bg-surface shadow-card">
               {today.slice(0, 4).map(({ p, step }, i) => (
-                <li
-                  key={p.id}
-                  style={{ transitionDelay: `${i * 50}ms` }}
-                  className={`flex items-center gap-3 rounded-2xl bg-paper/60 p-3 pr-3.5 ring-1 ring-ink/[0.08] transition duration-300 ease-out hover:bg-paper hover:ring-ink/15 motion-reduce:transition-none starting:translate-y-1 starting:opacity-0 ${i >= 2 ? "max-sm:hidden" : ""}`}
-                >
-                  <Logo p={p} className="size-10" />
+                <motion.li key={p.id} {...motionItem(i)} className={`flex items-center gap-3.5 px-4 py-3.5 ${i >= 2 ? "max-sm:hidden" : ""}`}>
+                  <Logo p={p} className="size-9" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[15px] font-medium">{step === "send" ? t.send(p.company) : t.tailorFor(p.company)}</p>
-                    <p className="truncate text-[13px] text-ink/65">
-                      <Link href={`/jobs?job=${p.id}`} className="transition hover:text-ink">
+                    <p className="truncate text-[13px] text-ink/70">
+                      <Link href={`/jobs?job=${p.id}`} className="transition hover:text-ink hover:underline">
                         {p.title}
                       </Link>{" "}
                       · {t.saved(ago(p.saved, lang))}
                     </p>
                   </div>
                   {step === "tailor" ? (
-                    <button type="button" onClick={() => create(p)} aria-label={t.tailorFor(p.company)} className={`${primary} shrink-0 max-sm:size-11 max-sm:justify-center max-sm:px-0`}>
+                    <button type="button" onClick={() => create(p)} aria-label={t.tailorFor(p.company)} className={`${primary} max-sm:w-11 max-sm:px-0`}>
                       <Sparkle aria-hidden weight="fill" className="size-4" />
                       <span className="max-sm:hidden">{t.tailor}</span>
                     </button>
                   ) : (
-                    <Link
-                      href={`/jobs?job=${p.id}`}
-                      aria-label={t.markSent(p.company)}
-                      className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium text-accent-text ring-1 ring-accent/30 transition hover:bg-accent/5 active:scale-[0.97] max-sm:size-11 max-sm:justify-center max-sm:px-0"
-                    >
+                    <Link href={`/jobs?job=${p.id}`} aria-label={t.markSent(p.company)} className={`${secondary} max-sm:w-11 max-sm:px-0`}>
                       <PaperPlaneTilt aria-hidden className="size-4" />
                       <span className="max-sm:hidden">{t.markAsSent}</span>
                     </Link>
                   )}
-                </li>
+                </motion.li>
               ))}
             </ul>
           </section>
         )}
 
         <section aria-labelledby="resumes-h">
-          <div className="flex flex-wrap items-center gap-3">
-            <h2 id="resumes-h" className="mr-auto text-sm font-medium">
-              {t.resumes} {!loading && <span className="font-normal text-ink/65">· {list.length}</span>}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 id="resumes-h" className="mr-auto text-[15px] font-medium">
+              {t.resumes} {!loading && <span className="font-normal tabular-nums text-ink/70">· {list.length}</span>}
             </h2>
-            <div role="search" className="flex h-9 items-center gap-2 rounded-full bg-surface px-3 ring-1 ring-ink/10 focus-within:ring-2 focus-within:ring-accent-text max-sm:order-last max-sm:w-full pointer-coarse:h-11">
+            <div role="search" className="flex h-9 items-center gap-2 rounded-full bg-surface px-3 shadow-card transition focus-within:ring-2 focus-within:ring-accent-text max-sm:order-last max-sm:w-full pointer-coarse:h-11">
               <MagnifyingGlass aria-hidden className="size-4 shrink-0 text-ink/65" />
               <label htmlFor="resume-search" className="sr-only">
                 {t.search}
@@ -443,7 +496,7 @@ export function Home() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={t.search}
-                className="w-40 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-ink/45 sm:text-sm [&::-webkit-search-cancel-button]:hidden"
+                className="w-40 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-ink/50 sm:text-[14px] [&::-webkit-search-cancel-button]:hidden"
               />
             </div>
             <div role="group" aria-label={t.show} className={tabTrack}>
@@ -456,18 +509,21 @@ export function Home() {
             <label htmlFor="resume-sort" className="sr-only">
               {t.sortBy}
             </label>
-            <select
-              id="resume-sort"
-              value={sort}
-              onChange={(e) => setSort(e.target.value as Sort)}
-              className="h-9 rounded-full bg-surface pl-3 pr-2 text-sm text-ink/75 ring-1 ring-ink/10 outline-none focus-visible:ring-2 focus-visible:ring-accent-text pointer-coarse:h-11"
-            >
-              {Object.entries(t.sorts).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </select>
+            <div className="relative">
+              <select
+                id="resume-sort"
+                value={sort}
+                onChange={(e) => setSort(e.target.value as Sort)}
+                className="h-9 appearance-none rounded-full bg-surface pl-3.5 pr-8 text-[14px] text-ink/80 shadow-card outline-none transition focus-visible:ring-2 focus-visible:ring-accent-text pointer-coarse:h-11"
+              >
+                {Object.entries(t.sorts).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+              <CaretDown aria-hidden className="pointer-events-none absolute right-3 top-1/2 size-3.5 -translate-y-1/2 text-ink/65" />
+            </div>
             <div role="group" aria-label={t.view} className={tabTrack}>
               {(["grid", "list"] as Layout[]).map((k) => {
                 const Icon = k === "grid" ? SquaresFour : Rows;
@@ -482,7 +538,8 @@ export function Home() {
 
           {loading ? (
             failed ? (
-              <p role="alert" className="mt-8 text-sm text-ink/65">
+              <p role="alert" className="mt-8 flex items-start gap-2 text-[14px] text-error-text">
+                <WarningCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-error" />
                 {say(failed)}
               </p>
             ) : layout === "grid" ? (
@@ -493,128 +550,124 @@ export function Home() {
               </div>
             )
           ) : !shown.length ? (
-            <div className="mt-8 rounded-card bg-mist/60 px-6 py-20 text-center">
-              <p className="font-medium">{q ? t.noMatch : t.noneYet}</p>
-              <button type="button" onClick={() => create()} className="mt-3 text-sm font-medium text-accent-text">
-                {t.start}
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={still ? { duration: 0 } : { duration: 0.4, ease }} className="mt-6 rounded-2xl border border-dashed border-ink/15 px-6 py-16">
+              <p className="font-heading text-[22px] leading-tight tracking-[-0.01em]">{q ? t.noMatch : t.noneYet}</p>
+              <p className="mt-2 max-w-[44ch] text-[14px] text-ink/70">{q ? t.noMatchHint : t.noneYetHint}</p>
+              <button type="button" onClick={() => (q ? setQuery("") : create())} className={`${secondary} mt-5`}>
+                {q ? t.clear : t.start}
               </button>
-            </div>
+            </motion.div>
           ) : layout === "list" ? (
-            <ul className="mt-6 divide-y divide-ink/[0.08] rounded-card ring-1 ring-ink/[0.08]">
-              {shown.map((r, i) => {
-                const p = r.job ? postings.find((x) => x.id === r.job) : undefined;
-                return (
-                  <li
-                    key={r.id}
-                    style={{ transitionDelay: `${Math.min(i, 10) * 30}ms` }}
-                    className={`group relative flex items-center gap-4 px-3 py-2.5 transition duration-300 ease-out first:rounded-t-[22px] last:rounded-b-[22px] hover:bg-paper/60 motion-reduce:transition-none starting:opacity-0 ${menu === r.id ? "z-20" : ""}`}
-                  >
-                    <Link href={`/resumes/${r.id}`} onPointerEnter={() => prefetchResume(r.id)} aria-label={t.openTitle(title(r))} className="relative aspect-[8.5/11] w-11 shrink-0 overflow-hidden rounded-md ring-1 ring-ink/10">
-                      <ResumeSheet r={r} />
-                    </Link>
-                    <div className="min-w-0 flex-1">
-                      <p className="flex items-center gap-2">
-                        <Link href={`/resumes/${r.id}`} className="truncate text-[15px] font-medium transition hover:text-accent-text">
-                          {title(r)}
-                        </Link>
-                        {r.id === master.id && (
-                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-ink px-2 py-0.5 text-[11px] font-medium text-on-ink">
-                            <PushPin aria-hidden weight="fill" className="size-3" />
-                            {t.master}
-                          </span>
-                        )}
-                      </p>
-                      <p className="truncate text-[13px] text-ink/65">{meta(r)}</p>
-                    </div>
-                    {p && (
-                      <Link href={`/jobs?job=${p.id}`} className="flex min-w-0 max-w-[16rem] items-center gap-2 text-[13px] text-ink/65 transition hover:text-ink max-md:hidden">
-                        <Logo p={p} className="size-5" />
-                        <span className="truncate">
-                          {p.company}
-                          {p.sent === r.id && p.applied ? t.sent(day(p.applied)) : ""}
-                        </span>
-                      </Link>
-                    )}
-                    {resumeMenu(r, p)}
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <ul className="mt-6 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4 xl:grid-cols-5">
-              {shown.map((r, i) => {
-                const p = r.job ? postings.find((x) => x.id === r.job) : undefined;
-                return (
-                  <li
-                    key={r.id}
-                    style={{ transitionDelay: `${Math.min(i, 8) * 40}ms` }}
-                    className={`group relative transition duration-500 ease-out motion-reduce:transition-none starting:translate-y-2 starting:opacity-0 ${menu === r.id ? "z-20" : ""}`}
-                  >
-                    {/* the preview is a picture of the resume; the link lies over it, empty, so its name is only "Open <title>"
-                        and the sheet's tiny text never mixes into it (axe label-content-name-mismatch) */}
-                    <div className="relative">
-                      <div
-                        aria-hidden
-                        data-resume-card={r.id}
-                        style={{ viewTransitionName: `resume-${r.id}`, viewTransitionClass: "resume" } as CSSProperties}
-                        className={`relative aspect-[8.5/11] overflow-hidden rounded-xl bg-white transition duration-500 group-hover:-translate-y-1 group-hover:shadow-float motion-reduce:group-hover:translate-y-0 ${fresh === r.id ? " ring-2 ring-accent-deep" : "shadow-float"}`}
-                      >
+            <motion.ul initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={still ? { duration: 0 } : { duration: 0.35 }} className="mt-6 divide-y divide-ink/10 rounded-2xl bg-surface shadow-card">
+              <AnimatePresence initial={false}>
+                {shown.map((r, i) => {
+                  const p = r.job ? postings.find((x) => x.id === r.job) : undefined;
+                  return (
+                    <motion.li key={r.id} {...motionItem(i)} className={`group relative flex items-center gap-4 px-3 py-2.5 transition-colors first:rounded-t-2xl last:rounded-b-2xl hover:bg-ink/[0.02] ${menu === r.id ? "z-20" : ""}`}>
+                      <Link href={`/resumes/${r.id}`} onPointerEnter={() => prefetchResume(r.id)} aria-label={t.openTitle(title(r))} className="relative aspect-[8.5/11] w-11 shrink-0 overflow-hidden rounded-md shadow-card">
                         <ResumeSheet r={r} />
-                        {r.id === master.id && (
-                          <span data-theme="light" className="absolute bottom-2 left-2 z-10 inline-flex items-center gap-1 rounded-full bg-ink px-2 py-0.5 text-[11px] font-medium text-on-ink">
-                            <PushPin aria-hidden weight="fill" className="size-3" />
-                            {t.master}
-                          </span>
-                        )}
-                        {fresh === r.id && (
-                          <span className="absolute right-2 top-2 z-10 rounded-full bg-accent-deep px-2 py-0.5 text-[11px] font-medium text-white transition duration-300 motion-reduce:transition-none starting:scale-50 starting:opacity-0">
-                            {t.fresh}
-                          </span>
-                        )}
-                      </div>
-                      <Link
-                        href={`/resumes/${r.id}`}
-                        onPointerEnter={() => prefetchResume(r.id)}
-                        onFocus={() => prefetchResume(r.id)}
-                        className="absolute inset-0 z-20 rounded-xl"
-                        aria-label={t.openTitle(title(r))}
-                      />
-                    </div>
-                    <div className="mt-3 flex items-start gap-2.5 px-0.5">
-                      {p && <Logo p={p} className="mt-0.5 size-6" />}
+                      </Link>
                       <div className="min-w-0 flex-1">
-                        <h3 className="truncate text-[15px] font-medium" title={title(r)}>
-                          {title(r)}
-                        </h3>
-                        <p className="mt-0.5 truncate text-[13px] text-ink/65">{meta(r)}</p>
-                        {p && (
-                          <Link href={`/jobs?job=${p.id}`} className="block truncate text-[13px] text-ink/65 transition hover:text-ink pointer-coarse:py-2.5" title={t.jobAt(p.title, p.company)}>
-                            {t.forJob(p.company, p.title)}
-                            {p.sent === r.id && p.applied && t.sent(day(p.applied))}
+                        <p className="flex items-center gap-2">
+                          <Link href={`/resumes/${r.id}`} className="truncate text-[15px] font-medium transition hover:text-accent-text">
+                            {title(r)}
                           </Link>
-                        )}
+                          {r.id === master.id && <MasterTag label={t.master} />}
+                        </p>
+                        <p className="truncate text-[13px] text-ink/70">{meta(r)}</p>
                       </div>
+                      {p && (
+                        <Link href={`/jobs?job=${p.id}`} className="flex min-w-0 max-w-[16rem] items-center gap-2 text-[13px] text-ink/70 transition hover:text-ink max-md:hidden">
+                          <Logo p={p} className="size-5" />
+                          <span className="truncate">
+                            {p.company}
+                            {p.sent === r.id && p.applied ? t.sent(day(p.applied)) : ""}
+                          </span>
+                        </Link>
+                      )}
                       {resumeMenu(r, p)}
-                    </div>
-                  </li>
-                );
-              })}
-              {next && (
-                <li className="flex aspect-[8.5/11] flex-col justify-end rounded-xl bg-[color-mix(in_oklab,var(--color-accent)_8%,var(--color-surface))] p-4 ring-1 ring-accent/15">
-                  <p className="text-[13px] leading-snug text-ink/70">
-                    {next === "experience" ? t.nextExperience : t.nextJob}
-                  </p>
-                  <Link href={next === "experience" ? "/settings/experience" : "/jobs?save=1"} className={`${primary} mt-3 self-start pointer-coarse:py-3`}>
-                    {next === "experience" ? t.addExperienceButton : t.saveJob}
-                  </Link>
-                </li>
-              )}
+                    </motion.li>
+                  );
+                })}
+              </AnimatePresence>
+            </motion.ul>
+          ) : (
+            <ul className="mt-6 grid grid-cols-2 gap-x-4 gap-y-9 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4">
+              <AnimatePresence initial={false} mode="popLayout">
+                {shown.map((r, i) => {
+                  const p = r.job ? postings.find((x) => x.id === r.job) : undefined;
+                  // the master leads: its page beside what it's built from, across two columns
+                  if (r.id === master.id)
+                    return (
+                      <motion.li key={r.id} {...motionItem(i)} className={`group relative col-span-2 grid grid-cols-2 gap-x-4 rounded-2xl bg-mist/60 p-3 sm:gap-x-6 sm:p-4 ${menu === r.id ? "z-20" : ""}`}>
+                        {sheetCard(r)}
+                        <div className="flex min-w-0 flex-col py-1">
+                          <div className="flex items-start gap-2">
+                            <div className="min-w-0 flex-1">
+                              <MasterTag label={t.master} />
+                              <h3 className="font-heading mt-3 text-[20px] leading-tight tracking-[-0.01em] sm:text-[26px]">{keepLast(title(r))}</h3>
+                            </div>
+                            {resumeMenu(r)}
+                          </div>
+                          <p className="mt-2 max-w-[30ch] text-[13px] leading-snug text-ink/70 max-sm:hidden sm:text-[14px]">{t.masterLead}</p>
+                          <p className="mt-auto pt-4 text-[13px] text-ink/70">{meta(r)}</p>
+                          <div className="mt-3 flex flex-wrap gap-2">
+                            <Link href={`/resumes/${r.id}`} onPointerEnter={() => prefetchResume(r.id)} className={`${secondary} relative z-30 max-sm:h-11 max-sm:px-3.5`}>
+                              {t.open}
+                            </Link>
+                          </div>
+                        </div>
+                      </motion.li>
+                    );
+                  return (
+                    <motion.li key={r.id} {...motionItem(i)} className={`group relative ${menu === r.id ? "z-20" : ""}`}>
+                      {sheetCard(r)}
+                      <div className="mt-3 flex items-start gap-2.5 px-0.5">
+                        {p && <Logo p={p} className="mt-0.5 size-6" />}
+                        <div className="min-w-0 flex-1">
+                          <h3 className="truncate text-[15px] font-medium" title={title(r)}>
+                            {title(r)}
+                          </h3>
+                          <p className="mt-0.5 truncate text-[13px] text-ink/70">{meta(r)}</p>
+                          {p && (
+                            <Link href={`/jobs?job=${p.id}`} className="block truncate text-[13px] text-ink/70 transition hover:text-ink pointer-coarse:py-2.5" title={t.jobAt(p.title, p.company)}>
+                              {t.forJob(p.company, p.title)}
+                              {p.sent === r.id && p.applied && t.sent(day(p.applied))}
+                            </Link>
+                          )}
+                        </div>
+                        {resumeMenu(r, p)}
+                      </div>
+                    </motion.li>
+                  );
+                })}
+                {next && (
+                  <motion.li key="next" {...motionItem(shown.length)} className="flex aspect-[8.5/11] flex-col rounded-xl border border-dashed border-ink/20 p-4 max-sm:col-span-2 max-sm:aspect-auto">
+                    {next === "experience" ? <Stack aria-hidden weight="duotone" className="size-6 text-accent-text" /> : <Briefcase aria-hidden weight="duotone" className="size-6 text-accent-text" />}
+                    <p className="font-heading mt-auto text-[19px] leading-tight tracking-[-0.01em] max-sm:mt-4">{next === "experience" ? t.nextExperienceTitle : t.nextJobTitle}</p>
+                    <p className="mt-1.5 text-[13px] leading-snug text-ink/70">{next === "experience" ? t.nextExperience : t.nextJob}</p>
+                    <Link href={next === "experience" ? "/settings/experience" : "/jobs?save=1"} className={`${primary} mt-4 self-start`}>
+                      {next === "experience" ? t.addExperienceButton : t.saveJob}
+                    </Link>
+                  </motion.li>
+                )}
+              </AnimatePresence>
             </ul>
           )}
         </section>
       </div>
       <History r={showing} onClose={() => setShowing(null)} />
     </>
+  );
+}
+
+// the master's tag: an ink chip with a pin, the same on the card, the row and in the editor's words
+function MasterTag({ label }: { label: string }) {
+  return (
+    <span data-theme="light" className="inline-flex shrink-0 items-center gap-1 rounded-full bg-ink px-2 py-0.5 text-[12px] font-medium text-on-ink">
+      <PushPin aria-hidden weight="fill" className="size-3" />
+      {label}
+    </span>
   );
 }
 
@@ -658,16 +711,20 @@ function History({ r, onClose }: { r: Saved | null; onClose: () => void }) {
     <Dialog.Root open={!!r} onOpenChange={(o) => !o && onClose()}>
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-[70] bg-ink/25 transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none" />
-        <Dialog.Popup className="fixed inset-y-2 right-2 z-[70] flex w-[min(24rem,calc(100vw-1rem))] flex-col rounded-card bg-surface shadow-float outline-none transition duration-200 ease-out data-[ending-style]:translate-x-6 data-[ending-style]:opacity-0 data-[starting-style]:translate-x-6 data-[starting-style]:opacity-0 motion-reduce:transition-none">
-          <div className="flex items-start gap-3 border-b border-ink/10 p-5">
-            <ClockCounterClockwise aria-hidden className="mt-1.5 size-5 text-ink/65" />
+        <Dialog.Popup className="fixed inset-y-2 right-2 z-[70] flex w-[min(26rem,calc(100vw-1rem))] flex-col rounded-[20px] bg-surface shadow-float outline-none transition duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] data-[ending-style]:translate-x-8 data-[ending-style]:opacity-0 data-[starting-style]:translate-x-8 data-[starting-style]:opacity-0 motion-reduce:transition-none">
+          <div className="flex items-start gap-3 border-b border-ink/10 px-6 pb-5 pt-6">
             <div className="min-w-0 flex-1">
-              <Dialog.Title className={`font-heading text-2xl leading-tight`}>{t.history}</Dialog.Title>
-              <p className="truncate text-sm text-ink/65">{last?.title}</p>
+              <p className="flex items-center gap-1.5 text-[13px] text-ink/70">
+                <ClockCounterClockwise aria-hidden className="size-4" />
+                <span className="truncate">{last?.title}</span>
+              </p>
+              <Dialog.Title className="font-heading mt-1.5 text-[22px] leading-tight tracking-[-0.01em]">{t.history}</Dialog.Title>
             </div>
-            <Dialog.Close className="rounded-full px-3 py-1.5 text-sm text-ink/65 transition hover:bg-ink/5 hover:text-ink pointer-coarse:min-h-11">{t.close}</Dialog.Close>
+            <Dialog.Close aria-label={t.close} className="-mr-2 -mt-1 grid size-10 shrink-0 place-items-center rounded-full text-ink/70 transition hover:bg-ink/[0.06] hover:text-ink active:scale-95 pointer-coarse:size-11">
+              <X aria-hidden className="size-5" />
+            </Dialog.Close>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto p-3">
+          <div className="min-h-0 flex-1 overflow-y-auto px-3 py-4">
             {failed ? (
               <p role="alert" className="flex items-start gap-1.5 p-3 text-sm text-error-text">
                 <WarningCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-error" />
@@ -676,20 +733,22 @@ function History({ r, onClose }: { r: Saved | null; onClose: () => void }) {
             ) : !versions ? (
               <RowsSkeleton count={4} />
             ) : (
-              <ol>
+              <ol className="relative">
+                {/* the timeline's rule, behind the dots */}
+                <span aria-hidden className="absolute bottom-5 left-[1.4rem] top-5 w-px bg-ink/10" />
                 {versions.map((v, i) => (
                   <li
                     key={v.version}
-                    style={{ transitionDelay: `${Math.min(i, 10) * 30}ms` }}
-                    className="flex items-center gap-3 rounded-xl px-3 py-2.5 transition duration-300 ease-out hover:bg-paper/60 motion-reduce:transition-none starting:opacity-0"
+                    style={{ transitionDelay: `${Math.min(i, 10) * 35}ms` }}
+                    className="relative flex items-center gap-3.5 rounded-xl px-3 py-3 transition duration-300 ease-out hover:bg-ink/[0.03] motion-reduce:transition-none starting:translate-y-1 starting:opacity-0"
                   >
-                    <span aria-hidden className={`size-2.5 shrink-0 rounded-full ${i === 0 ? "bg-accent-deep" : "bg-ink/25"}`} />
+                    <span aria-hidden className={`relative ml-1.5 size-2.5 shrink-0 rounded-full ring-4 ring-surface ${i === 0 ? "bg-accent-deep" : "bg-ink/25"}`} />
                     <div className="min-w-0 flex-1">
                       <p className="text-[15px] font-medium">
                         {t.version(v.version)}
-                        {i === 0 && <span className="ml-2 rounded-full bg-accent/[0.12] px-2 py-0.5 text-[11px] font-medium text-accent-text">{t.current}</span>}
+                        {i === 0 && <span className="ml-2 rounded-full bg-accent/10 px-2 py-0.5 text-[12px] font-medium text-accent-text">{t.current}</span>}
                       </p>
-                      <p className="text-[13px] text-ink/65">
+                      <p className="text-[13px] text-ink/70">
                         {at(lang).format(new Date(v.created_at))} · {templateName(v.template)}
                       </p>
                     </div>
@@ -698,7 +757,7 @@ function History({ r, onClose }: { r: Saved | null; onClose: () => void }) {
                         type="button"
                         disabled={!!busy}
                         onClick={() => restore(v.version)}
-                        className="shrink-0 rounded-full px-3 py-1.5 text-sm font-medium text-accent-text ring-1 ring-accent/30 transition hover:bg-accent/5 active:scale-[0.97] disabled:opacity-50 pointer-coarse:min-h-11"
+                        className={`${secondary} h-9`}
                       >
                         {busy === v.version ? t.restoring : t.restore}
                       </button>
@@ -729,17 +788,18 @@ function Unverified({ email }: { email: string }) {
     );
   };
   return (
-    <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6">
-      <div role="status" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-accent/8 px-4 py-3 ring-1 ring-accent/20 transition duration-300 ease-out starting:-translate-y-1 starting:opacity-0">
-        <p className="mr-auto min-w-0 text-sm text-ink/80">
+    <div className="mx-auto max-w-6xl px-5 pt-6 sm:px-8">
+      <div role="status" className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl bg-surface px-4 py-3 shadow-card transition duration-300 ease-out starting:-translate-y-1 starting:opacity-0">
+        <EnvelopeSimple aria-hidden className="size-5 shrink-0 text-accent-text" />
+        <p className="mr-auto min-w-[min(100%,15rem)] flex-1 text-[14px] text-ink/80 max-sm:basis-[calc(100%-2.5rem)]">
           <span className="font-medium text-ink">{t.confirm}</span> {t.sentLink[0]}
-          <span className="break-all">{email}</span>
+          <span className="[overflow-wrap:anywhere]">{email}</span>
           {t.sentLink[1]}
         </p>
         {state === "sent" ? (
-          <span className="text-sm text-success-text">{t.sentCheck}</span>
+          <span className="inline-flex items-center gap-1.5 text-[14px] text-success-text"><CheckCircle aria-hidden className="size-4 text-success" />{t.sentCheck}</span>
         ) : (
-          <button type="button" disabled={state === "busy"} onClick={resend} className="inline-flex items-center rounded-full px-4 py-2 text-sm font-medium text-accent-text ring-1 ring-accent/30 transition hover:bg-accent/10 active:scale-[0.97] disabled:opacity-60 pointer-coarse:min-h-11">
+          <button type="button" disabled={state === "busy"} onClick={resend} className={`${secondary} h-9 max-sm:ml-9`}>
             {state === "busy" ? t.sending : t.sendAgain}
           </button>
         )}

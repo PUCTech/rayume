@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { GeistSerifRegular } from "geist/font/serif/regular";
 import { AnimatePresence, motion } from "motion/react";
 import { Mark } from "./logo";
@@ -17,8 +18,8 @@ const text = copy({
 
 const spring = { type: "spring", stiffness: 420, damping: 34 } as const;
 
-// The public site's nav: a floating liquid-glass pill. A glass lozenge glides under the link you point at; the pill
-// firms up (more paper, a touch narrower) once the page scrolls. On a phone the links open in a glass sheet that
+// The public site's nav: a floating liquid-glass pill. A lozenge rests under the current page's link and glides to the
+// link you point at; the pill firms up (more paper, a touch narrower) once the page scrolls. On a phone the links open in a glass sheet that
 // springs down from the pill. Signed in, your photo replaces the sign-in links and opens your resumes.
 // overlay: the page draws under the pill (the landing's hero); otherwise the pill keeps its own room above the page.
 export function Nav({ overlay = false }: { overlay?: boolean }) {
@@ -30,12 +31,16 @@ export function Nav({ overlay = false }: { overlay?: boolean }) {
   const toggle = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const t = text[useLang()];
+  const path = usePathname();
   const links = [
     [t.how, "/#how"],
     [t.templates, "/templates"],
     [t.resources, "/resources"],
     [t.resumes, "/resumes"],
   ];
+  // the link of the page you're on (a hash link is a place on the landing, never "current")
+  const current = links.find(([, href]) => !href.includes("#") && (path === href || path.startsWith(`${href}/`)))?.[1] ?? null;
+  const lozenge = hover ?? current;
 
   // shortcut: every visit asks POST /auth/refresh, a 401 when signed out; a readable "signed in" hint cookie would skip it
   useEffect(() => {
@@ -77,8 +82,8 @@ export function Nav({ overlay = false }: { overlay?: boolean }) {
     >
       <nav
         aria-label={t.main}
-        className={`glass mx-auto flex h-14 items-center rounded-full pl-4 pr-2 transition-[max-width,background-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-          scrolled ? "max-w-4xl bg-paper/70!" : "max-w-5xl"
+        className={`glass mx-auto flex h-14 items-center rounded-full pl-5 pr-2 transition-[max-width,background-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          scrolled ? "max-w-[60rem] bg-paper/80!" : "max-w-5xl bg-paper/50!"
         }`}
       >
         <Link href="/" aria-label={t.home} className="inline-flex shrink-0 items-center gap-2 rounded-full pr-2">
@@ -94,16 +99,19 @@ export function Nav({ overlay = false }: { overlay?: boolean }) {
                 onPointerEnter={() => setHover(href)}
                 onFocus={() => setHover(href)}
                 onBlur={() => setHover(null)}
-                className="relative z-10 block whitespace-nowrap rounded-full px-4 py-2 text-[14px] text-ink/70 transition-colors hover:text-ink focus-visible:text-ink"
+                aria-current={href === current ? "page" : undefined}
+                className={`relative z-10 block whitespace-nowrap rounded-full px-4 py-2 text-[14px] transition-colors hover:text-ink focus-visible:text-ink ${
+                  href === lozenge ? "text-ink" : "text-ink/70"
+                }`}
               >
                 {label}
               </Link>
-              {hover === href && (
+              {lozenge === href && (
                 <motion.span
                   layoutId="nav-hover"
                   transition={spring}
                   aria-hidden
-                  className="absolute inset-0 rounded-full bg-surface/70 shadow-[inset_0_1px_0_rgb(255_255_255/0.9),0_1px_2px_rgb(22_27_34/0.08)]"
+                  className="absolute inset-0 rounded-full bg-surface/80 shadow-[0_0_0_1px_color-mix(in_oklab,var(--color-ink)_6%,transparent),0_1px_2px_rgb(22_27_34/0.06)]"
                 />
               )}
             </li>
@@ -157,7 +165,13 @@ export function Nav({ overlay = false }: { overlay?: boolean }) {
             className="glass absolute inset-x-3 top-full mx-auto mt-2 max-w-5xl origin-top rounded-[28px] bg-paper/80! p-2 md:hidden"
           >
             {(user ? links : [...links, [t.signIn, "/login"]]).map(([label, href]) => (
-              <Link key={href} href={href} onClick={() => setOpen(false)} className="block rounded-full px-4 py-3 text-[16px] text-ink/80 transition hover:bg-surface/60 hover:text-ink">
+              <Link
+                key={href}
+                href={href}
+                onClick={() => setOpen(false)}
+                aria-current={href === current ? "page" : undefined}
+                className={`block rounded-full px-4 py-3 text-[16px] transition hover:bg-surface/60 hover:text-ink ${href === current ? "bg-surface/70 text-ink" : "text-ink/80"}`}
+              >
                 {label}
               </Link>
             ))}

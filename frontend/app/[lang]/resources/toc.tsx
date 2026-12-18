@@ -63,20 +63,20 @@ export function Toc({ items }: { items: Item[] }) {
   return (
     <>
       <div aria-hidden className="fixed inset-x-0 top-0 z-50 h-0.5 print:hidden">
-        {/* slid in rather than scaled, so the glow at its leading edge keeps its shape */}
+        {/* slid in rather than scaled, so its leading edge stays crisp */}
         <div
           ref={bar}
-          className="relative h-full -translate-x-full bg-accent opacity-0 after:absolute after:inset-y-0 after:right-0 after:w-10 after:rounded-full after:shadow-[0_0_10px_2px_color-mix(in_srgb,var(--color-accent)_70%,transparent)]"
+          className="relative h-full -translate-x-full bg-accent opacity-0"
         />
       </div>
       <nav aria-label={onPage} className="hidden lg:block print:hidden">
         <div className="sticky top-28 max-h-[calc(100dvh-8rem)] overflow-y-auto">
-          <p className="text-sm text-ink/65">{onPage}</p>
-          <ol ref={list} className="relative mt-4 space-y-2 border-l border-ink/10 text-sm">
+          <p className="text-[13px] font-medium text-ink">{onPage}</p>
+          <ol ref={list} className="relative mt-4 space-y-1 border-l border-ink/10 text-[13px] leading-snug">
             {mark && (
               <li
                 aria-hidden
-                className="absolute -left-px top-0 w-px bg-accent transition-[translate,height] duration-500 ease-[cubic-bezier(0.34,1.4,0.64,1)] motion-reduce:transition-none"
+                className="absolute -left-px top-0 w-0.5 rounded-full bg-accent-text transition-[translate,height] duration-500 ease-[cubic-bezier(0.34,1.4,0.64,1)] motion-reduce:transition-none"
                 style={{ translate: `0 ${mark.top}px`, height: mark.height }}
               />
             )}
@@ -87,7 +87,7 @@ export function Toc({ items }: { items: Item[] }) {
                   <a
                     href={`#${s.id}`}
                     aria-current={on ? "location" : undefined}
-                    className={`-ml-px block border-l py-0.5 pl-4 transition hover:border-accent hover:text-ink ${on ? `font-medium text-ink ${mark ? "border-transparent" : "border-accent"}` : "border-transparent text-ink/65"}`}
+                    className={`-ml-px block border-l py-1 pl-4 transition duration-200 hover:text-ink ${on ? `text-ink ${mark ? "border-transparent" : "border-accent-text"}` : "border-transparent text-ink/70"}`}
                   >
                     {s.title}
                   </a>

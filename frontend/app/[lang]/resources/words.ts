@@ -4,6 +4,7 @@ import { copy, intl, type Lang } from "@/lib/i18n";
 export const words = copy({
   en: {
     resources: "Resources",
+    indexLead: "Six guides that follow the hunt in order, from the first draft to the offer, and shorter notes on the blog. Every claim sourced.",
     blog: "Blog",
     crumbs: "Breadcrumb",
     by: (who: string) => `By ${who}`,
@@ -34,6 +35,7 @@ export const words = copy({
   },
   "pt-BR": {
     resources: "Conteúdos",
+    indexLead: "Seis guias que seguem a busca em ordem, do primeiro rascunho à proposta, e notas mais curtas no blog. Tudo com fonte.",
     blog: "Blog",
     crumbs: "Navegação estrutural",
     by: (who: string) => `Por ${who}`,

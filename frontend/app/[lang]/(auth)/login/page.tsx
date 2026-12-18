@@ -3,7 +3,7 @@ import { shareIn } from "../../share";
 import { copy } from "@/lib/i18n";
 import { getLang } from "../../server-lang";
 
-import { LoginForm } from "../form";
+import { LoginForm, lead, title } from "../form";
 import { safePath } from "../../../../lib/auth";
 
 
@@ -30,8 +30,8 @@ export default async function Login({ searchParams }: PageProps<"/[lang]/login">
   const t = text[await getLang()];
   return (
     <>
-      <h1 className={`font-heading text-title leading-[1.05] tracking-[-0.03em]`}>{t.title}</h1>
-      <p className="mt-3 text-ink/65">{t.lead}</p>
+      <h1 className={title}>{t.title}</h1>
+      <p className={lead}>{t.lead}</p>
       <Suspense fallback={<LoginForm redirectTo="/resumes" idle />}>
         <Form searchParams={searchParams} />
       </Suspense>

@@ -6,7 +6,7 @@ import { useParams } from "next/navigation";
 import { ApiError, renderPdf, say, type Resume } from "@/lib/api";
 import { askChange, chatLog, getResume, loadMaster, regenerate, saveMaster, saveVersion, syncedOf, useResumes, type ChatLog, type Master } from "../store";
 import { Editor } from "../editor";
-import { EditorSkeleton } from "../../skeletons";
+import { EditorSkeleton } from "./skeleton";
 import { master as masterCard } from "../data";
 import type { Folded } from "../model";
 import { useLang } from "../../lang";

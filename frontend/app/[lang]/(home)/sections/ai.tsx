@@ -1,4 +1,289 @@
-// placeholder: being rebuilt (docs/design/SYSTEM.md)
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { motion, useInView } from "motion/react";
+import { ButtonLink, Section, SectionHead, ease, keepLast, useStill } from "@/components/site";
+import { ArrowUp, Check, CircleNotch, Copy } from "@/components/icons";
+import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
+import { copy } from "@/lib/i18n";
+import { useLang } from "../../lang";
+import { Mark } from "../../logo";
+import { person, story } from "../story";
+
+// "Ask your AI" (#ai-apps): Lucas asks Claude for the Nubank version and the chat shows the calls Claude really makes
+// on Rayume's MCP server (list_jobs, create_resume, get_resume_pdf; docs/backend/endpoints/mcp.md) and the typeset
+// page landing inline, as the MCP Apps view does. Beside it, the one address and the three steps to connect.
+// Research and the taste taken from it: docs/design/references/mcp.md.
+
+const MCP = "https://api.rayume.com/mcp";
+
+const text = copy({
+  en: {
+    title: "Then ask the AI you already pay for",
+    lead: "Connect Rayume to Claude, ChatGPT or Cursor once. After that, one sentence gets you a tailored resume, typeset, right in the chat.",
+    chat: "Nubank resume",
+    ask: "Tailor my resume to the Nubank backend job I saved",
+    tools: [
+      { title: "List saved jobs", name: "list_jobs", result: "Backend Engineer, Nubank" },
+      { title: "Write tailored resume", name: "create_resume", result: "Lucas Mendes, Nubank" },
+      { title: "Show resume", name: "get_resume_pdf", result: "1 page" },
+    ],
+    answer: "Done. The Nubank version leads with Go, PostgreSQL, Kafka and gRPC, the stack the posting asks for, and it's saved in Rayume as a new resume.",
+    download: "Download PDF",
+    open: "Open in Rayume",
+    reply: "Reply to Claude",
+    send: "Send",
+    sections: { exp: "Experience", edu: "Education", skills: "Skills" },
+    setup: "Connect it once",
+    steps: ["Copy the address below.", "Add it as a connector in your AI app.", "Sign in to Rayume and choose Allow."],
+    address: "Rayume's MCP address",
+    copy: "Copy",
+    copied: "Copied",
+    how: "Claude, ChatGPT and Grok connect by address. Claude Code, Codex and Cursor use a token you make in Settings.",
+    connect: "Connect an app",
+    docs: "Read the docs",
+  },
+  "pt-BR": {
+    title: "Depois, peça à IA que você já assina",
+    lead: "Conecte o Rayume ao Claude, ao ChatGPT ou ao Cursor uma vez. Depois disso, uma frase te dá um currículo adaptado e diagramado, ali mesmo no chat.",
+    chat: "Currículo Nubank",
+    ask: "Adapta meu currículo pra vaga de backend do Nubank que eu salvei",
+    tools: [
+      { title: "List saved jobs", name: "list_jobs", result: "Engenheiro de Backend, Nubank" },
+      { title: "Write tailored resume", name: "create_resume", result: "Lucas Mendes, Nubank" },
+      { title: "Show resume", name: "get_resume_pdf", result: "1 página" },
+    ],
+    answer: "Pronto. A versão do Nubank abre com Go, PostgreSQL, Kafka e gRPC, a stack que a vaga pede, e já está salva no Rayume como um currículo novo.",
+    download: "Baixar PDF",
+    open: "Abrir no Rayume",
+    reply: "Responder ao Claude",
+    send: "Enviar",
+    sections: { exp: "Experiência", edu: "Formação", skills: "Habilidades" },
+    setup: "Conecte uma vez",
+    steps: ["Copie o endereço abaixo.", "Adicione como conector no seu app de IA.", "Entre no Rayume e escolha Permitir."],
+    address: "Endereço MCP do Rayume",
+    copy: "Copiar",
+    copied: "Copiado",
+    how: "Claude, ChatGPT e Grok conectam pelo endereço. Claude Code, Codex e Cursor usam um token que você cria em Configurações.",
+    connect: "Conectar um app",
+    docs: "Ler a documentação",
+  },
+});
+
+const apps: [string, string][] = [
+  ["claude", "Claude"],
+  ["openai", "ChatGPT"],
+  ["grok", "Grok"],
+  ["claude-code", "Claude Code"],
+  ["codex", "Codex"],
+  ["cursor", "Cursor"],
+];
+
+// ms after the previous beat: the question, then each call starting and finishing, the answer, the page
+const beats = [0, 650, 750, 1500, 800, 350, 450];
+const LAST = beats.length;
+
+type T = (typeof text)["en"];
+
 export function AskYourAi() {
-  return null;
+  const t = text[useLang()];
+  return (
+    <Section id="ai-apps" labelledBy="ai-apps-h">
+      <SectionHead id="ai-apps-h" title={keepLast(t.title)} titleWidth="max-w-[17ch]" lead={t.lead} />
+      <div className="mt-12 grid grid-cols-1 gap-12 lg:mt-16 lg:grid-cols-12 lg:gap-8">
+        <Chat t={t} />
+        <Setup t={t} />
+      </div>
+    </Section>
+  );
+}
+
+function Chat({ t }: { t: T }) {
+  const ref = useRef<HTMLElement>(null);
+  const seen = useInView(ref, { once: true, amount: 0.35 });
+  const still = useStill();
+  const [beat, setBeat] = useState(0);
+  // the conversation plays once, the first time it's on screen; reduced motion lands on its last frame
+  useEffect(() => {
+    if (!seen) return;
+    if (still) {
+      const id = requestAnimationFrame(() => setBeat(LAST));
+      return () => cancelAnimationFrame(id);
+    }
+    let at = 300;
+    const ids = beats.map((d, i) => setTimeout(() => setBeat(i + 1), (at += d)));
+    return () => ids.forEach(clearTimeout);
+  }, [seen, still]);
+
+  // every part is always rendered (its space reserved), so the window never grows while it plays
+  const show = (k: number) => ({
+    initial: { opacity: 0, y: 10 },
+    animate: beat >= k ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 },
+    transition: still ? { duration: 0 } : { duration: 0.55, ease },
+  });
+
+  return (
+    <figure ref={ref} className="min-w-0 lg:col-span-7">
+      <div className="overflow-hidden rounded-[20px] bg-surface shadow-float">
+        {/* the app's title bar */}
+        <div className="flex h-12 items-center gap-2.5 border-b border-ink/10 px-4">
+          {/* eslint-disable-next-line @next/next/no-img-element -- tiny static SVG */}
+          <img src="/logos/apps/claude.svg" alt="" className="size-5" />
+          <span className="text-[14px] font-medium">Claude</span>
+          <span aria-hidden className="text-ink/30">/</span>
+          <span className="truncate text-[14px] text-ink/70">{t.chat}</span>
+        </div>
+
+        <div className="space-y-5 px-4 py-6 sm:px-7">
+          <motion.p {...show(1)} className="ml-auto w-fit max-w-[34ch] rounded-2xl rounded-br-md bg-mist px-4 py-2.5 text-[15px] leading-snug [text-wrap:balance]">
+            {t.ask}
+          </motion.p>
+
+          {/* the calls, as quiet rows: the server's mark, the tool's title and name, then what it returned */}
+          <ol className="divide-y divide-ink/[0.07] rounded-2xl bg-ink/[0.03] px-3.5">
+            {t.tools.map((tool, i) => {
+              const done = beat >= 3 + i;
+              return (
+                <motion.li key={tool.name} {...show(2 + i)} className="flex min-h-11 items-center gap-3 py-2 text-[14px]">
+                  <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-md bg-ink text-on-ink">
+                    <Mark className="h-3.5 w-auto" />
+                  </span>
+                  <span className="min-w-0 flex-1 truncate">
+                    <span className="font-medium">{tool.title}</span>
+                    <code className="ml-2 font-mono text-[12px] text-ink/70 max-sm:hidden">{tool.name}</code>
+                  </span>
+                  <motion.span
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: done ? 1 : 0 }}
+                    transition={still ? { duration: 0 } : { duration: 0.3 }}
+                    className="truncate text-[13px] text-ink/70 max-sm:hidden"
+                  >
+                    {tool.result}
+                  </motion.span>
+                  <span className="grid size-5 shrink-0 place-items-center" aria-hidden>
+                    {done ? (
+                      <Check weight="bold" className="size-4 text-success-text" />
+                    ) : (
+                      <CircleNotch className="size-4 animate-spin text-ink/50 motion-reduce:animate-none" />
+                    )}
+                  </span>
+                </motion.li>
+              );
+            })}
+          </ol>
+
+          <motion.p {...show(6)} className="max-w-[56ch] text-[15px] leading-relaxed text-ink/85">
+            {t.answer}
+          </motion.p>
+
+          <motion.div
+            initial={{ opacity: 0, y: 14, scale: 0.985 }}
+            animate={beat >= 7 ? { opacity: 1, y: 0, scale: 1 } : { opacity: 0, y: 14, scale: 0.985 }}
+            transition={still ? { duration: 0 } : { duration: 0.7, ease }}
+          >
+            <ResumeView t={t} />
+          </motion.div>
+        </div>
+
+        {/* the composer, with Rayume switched on among the app's tools */}
+        <div aria-hidden className="border-t border-ink/10 p-3 sm:px-5">
+          <div className="flex h-12 items-center gap-2 rounded-full bg-paper pl-4 pr-1.5 shadow-card">
+            <span className="flex-1 truncate text-[14px] text-ink/50">{t.reply}</span>
+            <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-surface px-3 text-[13px] shadow-card">
+              <Mark className="h-3.5 w-auto" />
+              Rayume
+            </span>
+            <span className="grid size-9 place-items-center rounded-full bg-ink text-on-ink">
+              <ArrowUp weight="bold" className="size-4" />
+            </span>
+          </div>
+        </div>
+      </div>
+    </figure>
+  );
+}
+
+// The MCP Apps view as it shows in the chat: the typeset page in a well, Download PDF and Open in Rayume under it
+function ResumeView({ t }: { t: T }) {
+  const s = story[useLang()];
+  return (
+    <div className="overflow-hidden rounded-2xl bg-mist">
+      <div className="h-[236px] overflow-hidden px-4 pt-4 [mask-image:linear-gradient(to_bottom,black_75%,transparent)] sm:h-[292px] sm:px-10 sm:pt-7">
+        {/* a PDF page stays white in dark mode, as in the real view */}
+        <div aria-hidden className="mx-auto max-w-[460px] rounded-t-[4px] bg-white px-5 pb-8 pt-5 font-heading text-black/85 shadow-card sm:px-9 sm:pt-8">
+          <p className="text-center text-[19px] leading-none sm:text-[22px]">{person.name}</p>
+          <p className="mt-1.5 text-center text-[9px] text-black/65 sm:text-[10px]">
+            {person.email} · {person.github} · {s.where}
+          </p>
+          <PageHeading>{t.sections.exp}</PageHeading>
+          <p className="mt-1.5 text-[10px] sm:text-[11px]">{s.employer}</p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-3.5 text-[9px] leading-snug sm:text-[10px]">
+            {s.tailored.map((b) => (
+              <li key={b}>{b}</li>
+            ))}
+          </ul>
+          <PageHeading>{t.sections.edu}</PageHeading>
+          <p className="mt-1.5 text-[10px] sm:text-[11px]">{s.degree}</p>
+          <PageHeading>{t.sections.skills}</PageHeading>
+          <p className="mt-1.5 text-[9px] sm:text-[10px]">Go, PostgreSQL, Kafka, gRPC, Docker, Python</p>
+        </div>
+      </div>
+      <div aria-hidden className="flex items-center justify-end gap-1.5 border-t border-ink/10 bg-surface px-3 py-2.5">
+        <span className="inline-flex h-9 items-center whitespace-nowrap rounded-full px-3.5 text-[13px] font-medium text-ink/80">{t.open}</span>
+        <span className="inline-flex h-9 items-center whitespace-nowrap rounded-full bg-ink px-3.5 text-[13px] font-medium text-on-ink">{t.download}</span>
+      </div>
+    </div>
+  );
+}
+
+const PageHeading = ({ children }: { children: string }) => <p className="mt-4 border-b border-black/50 pb-0.5 text-[11px] sm:text-[12px]">{children}</p>;
+
+function Setup({ t }: { t: T }) {
+  const { isCopied, copyToClipboard } = useCopyToClipboard({ copiedDuration: 2000 });
+  return (
+    <div className="flex flex-col self-start lg:sticky lg:top-28 lg:col-span-4 lg:col-start-9 lg:pt-2">
+      <h3 className="font-heading text-[22px] leading-tight tracking-[-0.01em]">{t.setup}</h3>
+      <ol className="mt-5 space-y-3 text-[15px] leading-relaxed">
+        {t.steps.map((s, i) => (
+          <li key={s} className="flex gap-3">
+            <span aria-hidden className="mt-px grid size-6 shrink-0 place-items-center rounded-full bg-ink/[0.06] text-[13px] tabular-nums">
+              {i + 1}
+            </span>
+            {s}
+          </li>
+        ))}
+      </ol>
+
+      <div className="mt-6 flex h-12 items-center gap-2 rounded-full bg-surface pl-4 pr-1.5 shadow-card">
+        <code aria-label={t.address} className="min-w-0 flex-1 truncate font-mono text-[13px]">
+          {MCP}
+        </code>
+        <button
+          type="button"
+          onClick={() => copyToClipboard(MCP)}
+          className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-ink px-3.5 text-[13px] font-medium text-on-ink transition duration-200 hover:bg-ink/85 active:scale-[0.97] pointer-coarse:h-10"
+        >
+          {isCopied ? <Check aria-hidden weight="bold" className="size-3.5" /> : <Copy aria-hidden className="size-3.5" />}
+          <span aria-live="polite">{isCopied ? t.copied : t.copy}</span>
+        </button>
+      </div>
+
+      <ul className="mt-7 flex flex-wrap gap-2">
+        {apps.map(([file, name]) => (
+          <li key={file} title={name} className="grid size-10 place-items-center rounded-xl bg-surface shadow-card">
+            {/* eslint-disable-next-line @next/next/no-img-element -- tiny static SVG */}
+            <img src={`/logos/apps/${file}.svg`} alt={name} className="size-5" />
+          </li>
+        ))}
+      </ul>
+      <p className="mt-3 max-w-[44ch] text-[13px] leading-relaxed text-ink/70">{t.how}</p>
+
+      <div className="mt-8 flex flex-wrap gap-3">
+        <ButtonLink href="/docs/connect">{t.connect}</ButtonLink>
+        <ButtonLink href="/docs" variant="ghost">
+          {t.docs}
+        </ButtonLink>
+      </div>
+    </div>
+  );
 }

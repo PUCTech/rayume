@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { Gate } from "../../gate";
-import { EditorSkeleton } from "../../skeletons";
+import { EditorSkeleton } from "./skeleton";
 import { sources } from "../../templates/detail";
 import { Open } from "./open";
 import { privateTitle } from "../../share";

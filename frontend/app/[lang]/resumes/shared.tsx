@@ -52,6 +52,7 @@ const text = copy({
     home: "Rayume home",
     openMenu: "Open menu",
     menu: "Menu",
+    getIt: "Get the extension",
   },
   "pt-BR": {
     resumes: "Currículos",
@@ -85,6 +86,7 @@ const text = copy({
     home: "Início do Rayume",
     openMenu: "Abrir menu",
     menu: "Menu",
+    getIt: "Baixar a extensão",
   },
 });
 
@@ -103,15 +105,19 @@ export const day = (iso: string) => {
   return formats(d.slice(0, 4) !== String(new Date().getFullYear())).format(new Date(d));
 };
 
+// the app's one main action per view (the site's primary Button, a size down for dense UI)
 export const primary =
-  "inline-flex items-center gap-1.5 rounded-full bg-accent-deep px-4 py-2 text-sm font-medium text-white transition hover:bg-accent-hover active:scale-[0.97]";
-export const item = "block w-full rounded-lg px-3 py-2 text-left text-sm text-ink/80 transition hover:bg-ink/5 hover:text-ink";
-// a card's menu, under its ••• button
+  "inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-accent-deep px-4 text-[14px] font-medium text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.22),0_1px_2px_rgb(22_27_34/0.18)] transition duration-200 ease-out hover:-translate-y-px hover:bg-accent-hover active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60 pointer-coarse:h-11";
+// a quiet button beside it: white with a hairline
+export const secondary =
+  "inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-surface px-4 text-[14px] font-medium text-ink shadow-card transition duration-200 ease-out hover:-translate-y-px hover:shadow-[0_0_0_1px_color-mix(in_oklab,var(--color-ink)_14%,transparent),0_4px_12px_-4px_rgb(22_27_34/0.12)] active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60 pointer-coarse:h-11";
+export const item = "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[14px] text-ink/80 transition-colors duration-150 hover:bg-ink/[0.05] hover:text-ink focus-visible:bg-ink/[0.05] pointer-coarse:py-3";
+// a card's menu, under its ••• button: it grows out of the button's corner
 export const menuPanel =
-  "absolute right-0 top-full z-20 mt-1 w-44 rounded-xl bg-surface p-1 shadow-float transition duration-200 ease-out starting:-translate-y-1 starting:opacity-0";
-export const tabTrack = "flex rounded-full bg-ink/5 p-1";
+  "absolute right-0 top-full z-20 mt-1.5 w-48 origin-top-right rounded-xl bg-surface p-1 shadow-float transition duration-150 ease-out starting:scale-95 starting:opacity-0 motion-reduce:transition-none";
+export const tabTrack = "flex rounded-full bg-ink/[0.05] p-1";
 export const tabButton = (on: boolean) =>
-  `rounded-full px-3.5 py-1.5 text-sm transition pointer-coarse:py-2.5 ${on ? "bg-surface font-medium text-ink shadow-sm" : "text-ink/65 hover:text-ink"}`;
+  `whitespace-nowrap rounded-full px-3.5 py-1.5 text-[14px] transition duration-200 ease-out pointer-coarse:py-2.5 ${on ? "bg-surface font-medium text-ink shadow-card" : "text-ink/70 hover:text-ink"}`;
 
 export function More({ label, open, onClick }: { label: string; open: boolean; onClick: () => void }) {
   return (
@@ -120,7 +126,7 @@ export function More({ label, open, onClick }: { label: string; open: boolean; o
       aria-label={label}
       aria-expanded={open}
       onClick={onClick}
-      className="-mr-1 grid size-8 place-items-center rounded-full text-ink/65 transition hover:bg-ink/5 hover:text-ink pointer-coarse:size-11"
+      className="-mr-1 grid size-8 place-items-center rounded-full text-ink/70 transition duration-150 hover:bg-ink/[0.06] hover:text-ink active:scale-95 aria-expanded:bg-ink/[0.06] aria-expanded:text-ink pointer-coarse:size-11"
     >
       <DotsThree aria-hidden weight="bold" className="size-4" />
     </button>
@@ -180,9 +186,9 @@ export const settingsPages = [
 const menuItem = "flex cursor-default items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-ink/80 outline-none select-none data-highlighted:bg-ink/5 data-highlighted:text-ink pointer-coarse:py-3";
 const menuPopup =
   "w-60 origin-(--transform-origin) rounded-2xl bg-surface p-1.5 shadow-float outline-none transition-[scale,opacity] duration-150 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none";
-// the current page is the accent pill (its icon filled); the rest ease to a light wash on hover
+// the current page is a white chip on the paper (its icon filled); the rest ease to a light wash on hover
 const navItem = (on: boolean) =>
-  `group flex h-9 items-center gap-2.5 rounded-xl px-3 text-sm transition duration-200 ease-out pointer-coarse:h-11 ${on ? "bg-accent-deep font-medium text-white" : "text-ink/70 hover:bg-ink/[0.05] hover:text-ink active:scale-[0.98]"}`;
+  `group flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[14px] transition duration-200 ease-out pointer-coarse:h-11 ${on ? "bg-surface font-medium text-ink shadow-card" : "text-ink/70 hover:bg-ink/[0.05] hover:text-ink active:scale-[0.98]"}`;
 // the built zip itself: the release page also lists GitHub's "Source code" zips, which people grab by mistake
 export const extensionUrl = "https://github.com/PUCTech/rayume/releases/latest/download/rayume-extension.zip";
 
@@ -197,12 +203,12 @@ function Account() {
     <Menu.Root>
       {/* its name is what it shows (name, email) plus "Your account", so voice control finds it by what's on screen */}
       <Menu.Trigger
-        className="flex w-full items-center gap-2.5 rounded-xl p-1.5 pr-2 text-left transition hover:bg-ink/[0.05] data-popup-open:bg-ink/[0.05] pointer-coarse:py-2"
+        className="flex w-full items-center gap-2.5 rounded-xl p-1.5 pr-2 text-left transition duration-200 hover:bg-ink/[0.05] data-popup-open:bg-ink/[0.05] pointer-coarse:py-2"
       >
         {me ? <UserPhoto name={me.name} src={me.picture_url} className="size-8" /> : <span className="size-8 animate-pulse rounded-full bg-mist motion-reduce:animate-none" />}
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-medium">{me?.name ?? " "}</span>
-          <span className="block truncate text-xs text-ink/65">{me?.email ?? " "}</span>
+          <span className="block truncate text-[14px] font-medium leading-tight">{me?.name ?? " "}</span>
+          <span className="mt-0.5 block truncate text-[12px] leading-tight text-ink/70">{me?.email ?? " "}</span>
           <span className="sr-only">{t.yourAccount}</span>
         </span>
         <CaretUpDown aria-hidden className="size-4 shrink-0 text-ink/65" />
@@ -273,8 +279,8 @@ function Shortcuts({ open, onOpenChange }: { open: boolean; onOpenChange: (o: bo
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-[70] bg-ink/25 transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none" />
-        <Dialog.Popup className="fixed left-1/2 top-1/2 z-[70] w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-card bg-surface p-6 shadow-float outline-none transition duration-200 ease-out data-[ending-style]:scale-[0.97] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.97] data-[starting-style]:opacity-0 motion-reduce:transition-none">
-          <Dialog.Title className={`font-heading text-2xl`}>{t.shortcuts}</Dialog.Title>
+        <Dialog.Popup className="fixed left-1/2 top-1/2 z-[70] w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-[20px] bg-surface p-6 shadow-float outline-none transition duration-200 ease-out data-[ending-style]:scale-[0.97] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.97] data-[starting-style]:opacity-0 motion-reduce:transition-none">
+          <Dialog.Title className="font-heading text-[22px] leading-tight tracking-[-0.01em]">{t.shortcuts}</Dialog.Title>
           <dl className="mt-4 divide-y divide-ink/10">
             {t.keys.map(([k, v]) => (
               <div key={k} className="flex items-center justify-between gap-4 py-2.5 text-sm">
@@ -285,7 +291,7 @@ function Shortcuts({ open, onOpenChange }: { open: boolean; onOpenChange: (o: bo
               </div>
             ))}
           </dl>
-          <Dialog.Close className="mt-5 rounded-full px-4 py-2 text-sm font-medium text-ink/70 ring-1 ring-ink/15 transition hover:bg-ink/5 pointer-coarse:min-h-11">{t.done}</Dialog.Close>
+          <Dialog.Close className={`${secondary} mt-5`}>{t.done}</Dialog.Close>
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>
@@ -295,7 +301,7 @@ function Shortcuts({ open, onOpenChange }: { open: boolean; onOpenChange: (o: bo
 // a count beside a section, once it's known
 function Count({ n, on }: { n?: number; on: boolean }) {
   if (n === undefined || n === 0) return null;
-  return <span className={`ml-auto rounded-full px-1.5 text-[11px] tabular-nums leading-5 ${on ? "bg-white/20 text-white" : "text-ink/65"}`}>{n}</span>;
+  return <span className={`ml-auto text-[12px] tabular-nums ${on ? "text-ink/70" : "text-ink/65"}`}>{n}</span>;
 }
 
 // Account, search, New resume, the sections with their counts, the settings, then the extension and help.
@@ -322,8 +328,8 @@ function Sidebar({ current, onNavigate, onShortcuts }: { current: string; onNavi
     </li>
   );
   return (
-    <div className="flex h-full flex-col px-3 py-3">
-      <Link href="/" onClick={onNavigate} aria-label={t.home} className="mb-3 inline-flex items-center gap-2 self-start rounded-full px-1.5 py-1 transition hover:opacity-80">
+    <div className="flex h-full flex-col px-3 py-4">
+      <Link href="/" onClick={onNavigate} aria-label={t.home} className="mb-4 inline-flex items-center gap-2 self-start rounded-full px-2 py-1 transition hover:opacity-80">
         <Mark className="h-6 w-auto" />
         <span className={`${serif} text-[22px] leading-none`}>Rayume</span>
       </Link>
@@ -332,35 +338,41 @@ function Sidebar({ current, onNavigate, onShortcuts }: { current: string; onNavi
         <button
           type="button"
           onClick={() => (onNavigate?.(), openCommand())}
-          className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-xl bg-surface px-3 text-sm text-ink/65 ring-1 ring-ink/10 transition hover:text-ink hover:ring-ink/20 pointer-coarse:h-11"
+          className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-full bg-surface px-3 text-[14px] text-ink/70 shadow-card transition duration-200 hover:text-ink active:scale-[0.99] pointer-coarse:h-11"
         >
           <MagnifyingGlass aria-hidden className="size-4 shrink-0" />
           <span className="flex-1 text-left">{t.search}</span>
-          <kbd className="rounded-md bg-ink/[0.06] px-1.5 font-sans text-[11px] leading-5 text-ink/65 max-lg:hidden">⌘K</kbd>
+          <kbd className="rounded-md bg-ink/[0.05] px-1.5 font-sans text-[12px] leading-5 text-ink/65 max-lg:hidden">⌘K</kbd>
         </button>
-        <Link href="/resumes/new" onClick={onNavigate} aria-label={t.newResume} title={t.newResume} className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent-deep text-white transition hover:bg-accent-hover active:scale-95 pointer-coarse:size-11">
+        <Link href="/resumes/new" onClick={onNavigate} aria-label={t.newResume} title={t.newResume} className="grid size-9 shrink-0 place-items-center rounded-full bg-accent-deep text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.22),0_1px_2px_rgb(22_27_34/0.18)] transition duration-200 hover:bg-accent-hover active:scale-95 pointer-coarse:size-11">
           <Plus aria-hidden weight="bold" className="size-4" />
         </Link>
       </div>
-      <nav aria-label={t.app} className="mt-5 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto">
+      <nav aria-label={t.app} className="mt-6 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-px">
         <ul className="flex flex-col gap-0.5">{sections.map((s) => link(s))}</ul>
-        <ul className="flex flex-col gap-0.5">{link({ href: "/settings", name: "settings", Icon: Gear }, isSettings(current))}</ul>
+        <ul className="flex flex-col gap-0.5 border-t border-ink/10 pt-4">{link({ href: "/settings", name: "settings", Icon: Gear }, isSettings(current))}</ul>
       </nav>
       <div className="mt-3 flex flex-col gap-2">
         <a
           href={extensionUrl}
           target="_blank"
           rel="noreferrer noopener"
-          className="group rounded-2xl bg-[color-mix(in_oklab,var(--color-accent)_9%,var(--color-surface))] p-3 ring-1 ring-accent/15 transition hover:ring-accent/30"
+          className="group block rounded-2xl bg-surface p-3.5 shadow-card transition duration-200 hover:-translate-y-px"
         >
-          <span className="flex items-center gap-2 text-sm font-medium text-accent-text">
-            <PuzzlePiece aria-hidden weight="duotone" className="size-[18px]" />
-            {t.saveJobs}
+          <span className="flex items-start gap-2.5">
+            <PuzzlePiece aria-hidden weight="duotone" className="mt-0.5 size-[18px] shrink-0 text-accent-text" />
+            <span className="min-w-0">
+              <span className="block text-[14px] font-medium leading-snug">{t.saveJobs}</span>
+              <span className="mt-1 block text-[13px] leading-snug text-ink/70">{t.saveJobsBody}</span>
+              <span className="mt-2 inline-flex items-center gap-1 text-[13px] font-medium text-accent-text">
+                {t.getIt}
+                <ArrowSquareOut aria-hidden className="size-3.5" />
+              </span>
+            </span>
           </span>
-          <span className="mt-1 block text-xs leading-snug text-ink/65">{t.saveJobsBody}</span>
         </a>
         <Help onShortcuts={onShortcuts} />
-        <LangSwitch className="px-1 text-xs text-ink/65" />
+        <LangSwitch className="px-2.5 text-[12px] text-ink/65" />
       </div>
     </div>
   );
@@ -387,7 +399,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <aside className="fixed inset-y-0 left-0 w-64 max-lg:hidden">
             <Sidebar current={current} onShortcuts={() => setKeys(true)} />
           </aside>
-          <div className="sticky top-0 z-30 flex h-14 items-center gap-1 border-b border-ink/10 bg-paper/90 pl-4 pr-2 backdrop-blur-md lg:hidden">
+          <div className="sticky top-0 z-30 flex h-14 items-center gap-1 border-b border-ink/10 bg-paper/90 pl-5 pr-2 backdrop-blur-md lg:hidden">
             <Link href={"/"} className="mr-auto inline-flex items-center gap-2" aria-label={t.home}>
               <Mark className="h-6 w-auto" />
               <span className={`${serif} text-[22px] leading-none`}>Rayume</span>
@@ -401,7 +413,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               </Dialog.Trigger>
               <Dialog.Portal>
                 <Dialog.Backdrop className="fixed inset-0 z-50 bg-ink/30 transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none" />
-                <Dialog.Popup className="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] bg-paper shadow-float outline-none transition-transform duration-200 ease-out data-[ending-style]:-translate-x-full data-[starting-style]:-translate-x-full motion-reduce:transition-none">
+                <Dialog.Popup className="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] bg-paper shadow-float outline-none transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] data-[ending-style]:-translate-x-full data-[starting-style]:-translate-x-full motion-reduce:transition-none">
                   <Dialog.Title className="sr-only">{t.menu}</Dialog.Title>
                   <Sidebar current={current} onNavigate={() => setOpen(false)} onShortcuts={() => (setOpen(false), setKeys(true))} />
                 </Dialog.Popup>
@@ -413,7 +425,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {shell ? (
         // the page on its panel; on a phone the panel is the screen
         <div className="lg:py-2 lg:pr-2">
-          <div className="min-h-[calc(100dvh-3.5rem)] bg-surface pb-px lg:min-h-[calc(100dvh-1rem)] lg:rounded-card lg:shadow-float lg:ring-1 lg:ring-ink/[0.07]">{children}</div>
+          <div className="min-h-[calc(100dvh-3.5rem)] bg-surface pb-px lg:min-h-[calc(100dvh-1rem)] lg:rounded-[20px] lg:shadow-card">{children}</div>
         </div>
       ) : (
         children
@@ -427,12 +439,12 @@ export function AppShell({ children }: { children: ReactNode }) {
 
 // A shell page's header row: its title on the left, its search and main action on the right. On a phone the
 // search drops to its own full-width row under the title.
-export function PageHeader({ title, label, query, onQuery, className = "max-w-7xl", children }: { title: string; label?: string; query?: string; onQuery?: (q: string) => void; className?: string; children?: ReactNode }) {
+export function PageHeader({ title, label, query, onQuery, className = "max-w-6xl", children }: { title: string; label?: string; query?: string; onQuery?: (q: string) => void; className?: string; children?: ReactNode }) {
   return (
-    <header className={`mx-auto flex flex-wrap items-center gap-x-4 gap-y-3 px-4 pt-8 sm:px-6 ${className}`}>
-      <h1 className={`font-heading mr-auto text-[2rem] leading-none tracking-[-0.02em]`}>{title}</h1>
+    <header className={`mx-auto flex flex-wrap items-center gap-x-3 gap-y-4 px-5 pt-8 sm:px-8 lg:pt-12 ${className}`}>
+      <h1 className="font-heading mr-auto text-[30px] leading-tight tracking-[-0.015em] sm:text-[34px]">{title}</h1>
       {onQuery && (
-        <div role="search" className="flex w-full items-center gap-2.5 rounded-full bg-surface px-4 ring-1 ring-ink/10 focus-within:ring-2 focus-within:ring-accent-text max-sm:order-last sm:w-72">
+        <div role="search" className="flex h-10 w-full items-center gap-2.5 rounded-full bg-surface px-4 shadow-card transition focus-within:ring-2 focus-within:ring-accent-text max-sm:order-last sm:w-64 pointer-coarse:h-11">
           <MagnifyingGlass aria-hidden className="size-4 shrink-0 text-ink/65" />
           <label htmlFor="page-search" className="sr-only">{label}</label>
           <input
@@ -441,7 +453,7 @@ export function PageHeader({ title, label, query, onQuery, className = "max-w-7x
             value={query}
             onChange={(e) => onQuery(e.target.value)}
             placeholder={label}
-            className="min-w-0 flex-1 bg-transparent py-2 text-base outline-none placeholder:text-ink/45 sm:text-sm pointer-coarse:py-3 [&::-webkit-search-cancel-button]:hidden"
+            className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-ink/50 sm:text-[14px] [&::-webkit-search-cancel-button]:hidden"
           />
         </div>
       )}

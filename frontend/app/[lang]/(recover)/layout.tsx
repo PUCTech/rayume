@@ -1,17 +1,18 @@
 import type { ReactNode } from "react";
-import Image from "next/image";
-import background from "../../../public/auth/reset-bg.jpg";
+import { Foot, Wordmark } from "../(auth)/chrome";
 
-// Getting back into an account (/forgot-password): one card in the middle of the screen over the sign-up page's
-// manta, blurred and faint, so the steps are the only thing to read. The photo is the Unsplash one the auth
-// pages credit (docs/design/README.md#assets), cropped to 1920x1080.
+// Getting back into an account (/forgot-password): the auth pages' form column on its own, centred on the paper, so
+// the steps are the only thing to read.
 export default function RecoverLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="relative isolate grid min-h-dvh place-items-center overflow-hidden bg-paper px-4 py-10 font-sans text-ink antialiased sm:px-6">
-      <Image src={background} alt="" priority placeholder="blur" sizes="100vw" className="pointer-events-none absolute inset-0 -z-10 size-full scale-110 object-cover opacity-35 blur-md" />
-      {/* paper wash at the edges, so the card's ring and the small print stay on a calm ground */}
-      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_center,transparent_30%,var(--color-paper)_95%)]" />
-      {children}
+    <div className="flex min-h-dvh flex-col bg-paper px-5 font-sans text-ink antialiased sm:px-8 lg:px-12">
+      <header className="flex h-20 shrink-0 items-center">
+        <Wordmark />
+      </header>
+      <main className="mx-auto flex w-full max-w-[400px] flex-1 flex-col justify-center pt-4 pb-16">
+        <div className="transition duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none starting:translate-y-3 starting:opacity-0">{children}</div>
+      </main>
+      <Foot className="border-t border-ink/10 py-5" />
     </div>
   );
 }

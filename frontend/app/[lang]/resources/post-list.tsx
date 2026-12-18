@@ -5,6 +5,7 @@ import { day, words } from "./words";
 import { Cover } from "./cover";
 import { Tilt } from "./motion/tilt";
 import "./motion/motion.css";
+import { buttonClass } from "@/components/site";
 
 // a cover rises off the page with its link's hover or focus (the tilt itself is in motion/tilt.tsx)
 const lift = "transition-[translate,box-shadow] duration-300 motion-safe:group-hover:-translate-y-1 motion-safe:group-focus-visible:-translate-y-1 group-hover:shadow-float";
@@ -15,24 +16,24 @@ export async function PostList({ posts, compact = false }: { posts: Article[]; c
   const lang = await getLang();
   const w = words[lang];
   return (
-    <ul className={`divide-y divide-ink/10 ${compact ? "-mt-6" : "border-t border-ink"}`}>
+    <ul className={`divide-y divide-ink/10 ${compact ? "-mt-6 lg:-mt-6" : "border-t border-ink/10"}`}>
       {posts.map((p) => (
         <li key={p.slug}>
-          <Link href={`/resources/blog/${p.slug}`} className={`group grid gap-2 py-6 ${compact ? "" : "sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-8 lg:grid-cols-[11rem_minmax(0,1fr)_17rem] lg:items-start"}`}>
+          <Link href={`/resources/blog/${p.slug}`} className={`group grid gap-2 py-6 ${compact ? "" : "py-8 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-8 lg:grid-cols-[10rem_minmax(0,1fr)_18rem] lg:items-start"}`}>
             {!compact && (
-              <Tilt className={`mb-3 sm:col-span-2 sm:mb-0 lg:order-last lg:col-span-1 ${lift}`}>
+              <Tilt className={`mb-3 shadow-card sm:col-span-2 sm:mb-0 lg:order-last lg:col-span-1 ${lift}`}>
                 <Cover slug={p.slug} />
               </Tilt>
             )}
-            <time dateTime={p.updated} className="text-sm text-ink/65 sm:pt-1">
+            <time dateTime={p.updated} className="text-[13px] text-ink/70 sm:pt-1.5">
               {day(p.updated, lang)}
             </time>
             <span className="min-w-0">
-              <span className={`font-heading block text-xl leading-tight lg:text-[1.375rem] tracking-[-0.015em]`}>
+              <span className={`font-heading block max-w-[30ch] leading-tight tracking-[-0.015em] ${compact ? "text-[20px]" : "text-[22px] lg:text-[24px]"}`}>
                 <span className="draw-line">{p.title}</span>
               </span>
-              <span className={`mt-2 block text-[15px] leading-relaxed text-ink/70 ${compact ? "line-clamp-2" : ""}`}>{p.description}</span>
-              {!compact && <span className="mt-3 block text-sm text-ink/65">{w.minutes(p.minutes)}</span>}
+              <span className={`mt-2 block max-w-[56ch] text-[15px] leading-relaxed text-ink/70 ${compact ? "line-clamp-2" : ""}`}>{p.description}</span>
+              {!compact && <span className="mt-3 block text-[13px] text-ink/70">{w.minutes(p.minutes)}</span>}
             </span>
           </Link>
         </li>
@@ -49,28 +50,29 @@ export async function Latest({ posts }: { posts: Article[] }) {
   const rest = more.slice(0, 3);
   if (!lead) return null;
   return (
-    <section aria-labelledby="blog-h" className="mt-24">
+    <section aria-labelledby="blog-h" className="mt-24 lg:mt-32">
       <div className="flex items-end justify-between gap-6">
-        <h2 id="blog-h" className={`font-heading text-title leading-none tracking-[-0.03em]`}>
+        <h2 id="blog-h" className="font-heading text-[clamp(2rem,3.4vw,3rem)] leading-[1.05] tracking-[-0.02em]">
           {w.fromBlog}
         </h2>
-        <Link href={"/resources/blog"} className="inline-flex min-h-11 items-center text-sm font-medium text-accent-text underline underline-offset-2">
+        <Link href={"/resources/blog"} className={buttonClass({ variant: "secondary" })}>
           {w.allPosts}
         </Link>
       </div>
-      <div className={`mt-6 grid grid-cols-1 gap-10 border-t border-ink pt-8 ${rest.length ? "lg:grid-cols-[1.2fr_1fr]" : ""}`}>
-        <Link href={`/resources/blog/${lead.slug}`} className="group flex flex-col rounded-card bg-mist p-6 sm:p-8">
-          <Tilt className={`mb-6 ${lift}`}>
-            <Cover slug={lead.slug} onMist />
+      <div className={`mt-10 grid grid-cols-1 gap-10 lg:mt-12 lg:gap-14 ${rest.length ? "lg:grid-cols-[1.25fr_1fr]" : ""}`}>
+        <Link href={`/resources/blog/${lead.slug}`} className="group flex flex-col">
+          <Tilt className={`shadow-card ${lift}`}>
+            <Cover slug={lead.slug} />
           </Tilt>
-          <time dateTime={lead.updated} className="text-sm text-ink/65">
-            {day(lead.updated, lang)}
-          </time>
-          <h3 className={`font-heading mt-4 max-w-xl text-title leading-[1.1] tracking-[-0.02em]`}>
+          <p className="mt-6 text-[13px] text-ink/70">
+            <time dateTime={lead.updated}>{day(lead.updated, lang)}</time>
+            <span aria-hidden className="mx-2 text-ink/30">·</span>
+            {w.minutes(lead.minutes)}
+          </p>
+          <h3 className="font-heading mt-3 max-w-[26ch] text-[clamp(1.6rem,2.6vw,2.1rem)] leading-[1.1] tracking-[-0.02em]">
             <span className="draw-line">{lead.title}</span>
           </h3>
-          <p className="mt-4 max-w-[34rem] text-[15px] leading-relaxed text-ink/70">{lead.description}</p>
-          <p className="mt-6 text-sm text-ink/65 lg:mt-auto lg:pt-6">{w.minutes(lead.minutes)}</p>
+          <p className="mt-3 max-w-[52ch] text-[15px] leading-relaxed text-ink/70">{lead.description}</p>
         </Link>
         {rest.length > 0 && <PostList posts={rest} compact />}
       </div>
