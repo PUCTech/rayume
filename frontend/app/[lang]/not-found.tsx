@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { GeistSerifRegular } from "geist/font/serif/regular";
 import { Mark } from "./logo";
 import { copy, } from "@/lib/i18n";
 import { getLang } from "./server-lang";
@@ -21,7 +20,7 @@ export default async function NotFound() {
       <div className="w-full max-w-md text-center transition duration-500 ease-out motion-reduce:transition-none starting:translate-y-2 starting:opacity-0">
         <Mark className="mx-auto h-10 w-auto text-accent-deep" />
         <p className="mt-8 text-sm font-medium tabular-nums text-ink/65">404</p>
-        <h1 className={`${GeistSerifRegular.className} mt-2 text-[2.4rem] leading-tight tracking-[-0.02em]`}>{t.title}</h1>
+        <h1 className={`font-display mt-2 text-[2.4rem] leading-tight tracking-[-0.02em]`}>{t.title}</h1>
         <p className="mt-3 text-[15px] text-ink/65">{t.body}</p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           <Link href="/resumes" className="inline-flex items-center rounded-full bg-accent-deep px-5 py-2.5 text-sm font-medium text-white transition active:scale-[0.97] pointer-coarse:py-3">

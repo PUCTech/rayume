@@ -3,7 +3,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { GeistSerifRegular } from "geist/font/serif/regular";
 import { Dialog } from "@base-ui/react/dialog";
 import { Menu } from "@base-ui/react/menu";
 import { ArrowSquareOut, Briefcase, CaretUpDown, CircleHalf, DotsThree, FileText, Gear, Keyboard, Lifebuoy, MagnifyingGlass, MenuIcon, Plugs, Plus, PuzzlePiece, Question, SignOut, Stack, Translate, User, UserGear } from "@/components/icons";
@@ -17,6 +16,7 @@ import { UserPhoto } from "../user-photo";
 import { logout } from "@/lib/auth";
 import { copy, intl, pageLang } from "@/lib/i18n";
 import { useLang } from "../lang";
+import { field, sheet } from "../tone";
 import { LangSwitch } from "../lang-switch";
 
 const text = copy({
@@ -91,7 +91,7 @@ const text = copy({
 // What the signed-in pages share: the app shell and page header, the class strings, a company's logo, the dates, the menus,
 // and starting a resume from the master.
 
-export const serif = GeistSerifRegular.className;
+export const serif = "font-display";
 // in the page's language: the signed-in pages only draw in the browser (behind Gate), where <html lang> is set
 const formats = (year: boolean) => new Intl.DateTimeFormat(intl[pageLang()], { month: "short", day: "numeric", ...(year ? { year: "numeric" } : {}), timeZone: "UTC" });
 // the day something happened, as YYYY-MM-DD in the person's own time zone: a day is kept as it is, a full
@@ -180,9 +180,9 @@ export const settingsPages = [
 const menuItem = "flex cursor-default items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-ink/80 outline-none select-none data-highlighted:bg-ink/5 data-highlighted:text-ink pointer-coarse:py-3";
 const menuPopup =
   "w-60 origin-(--transform-origin) rounded-2xl bg-surface p-1.5 shadow-float outline-none transition-[scale,opacity] duration-150 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none";
-// the current page is the accent pill (its icon filled); the rest ease to a light wash on hover
+// on the blue sidebar the current page is a paper pill (its icon filled); the rest ease to a light wash on hover
 const navItem = (on: boolean) =>
-  `group flex h-9 items-center gap-2.5 rounded-xl px-3 text-sm transition duration-200 ease-out pointer-coarse:h-11 ${on ? "bg-accent-deep font-medium text-white" : "text-ink/70 hover:bg-ink/[0.05] hover:text-ink active:scale-[0.98]"}`;
+  `group flex h-9 items-center gap-2.5 rounded-full px-3 text-sm transition duration-200 ease-out pointer-coarse:h-11 ${on ? "bg-paper font-medium text-navy" : "text-ink/75 hover:bg-ink/10 hover:text-ink active:scale-[0.98]"}`;
 // the built zip itself: the release page also lists GitHub's "Source code" zips, which people grab by mistake
 export const extensionUrl = "https://github.com/PUCTech/rayume/releases/latest/download/rayume-extension.zip";
 
@@ -295,7 +295,7 @@ function Shortcuts({ open, onOpenChange }: { open: boolean; onOpenChange: (o: bo
 // a count beside a section, once it's known
 function Count({ n, on }: { n?: number; on: boolean }) {
   if (n === undefined || n === 0) return null;
-  return <span className={`ml-auto rounded-full px-1.5 text-[11px] tabular-nums leading-5 ${on ? "bg-white/20 text-white" : "text-ink/65"}`}>{n}</span>;
+  return <span className={`ml-auto rounded-full px-1.5 text-[11px] tabular-nums leading-5 ${on ? "bg-navy/10 text-navy" : "text-ink/70"}`}>{n}</span>;
 }
 
 // Account, search, New resume, the sections with their counts, the settings, then the extension and help.
@@ -332,13 +332,13 @@ function Sidebar({ current, onNavigate, onShortcuts }: { current: string; onNavi
         <button
           type="button"
           onClick={() => (onNavigate?.(), openCommand())}
-          className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-xl bg-surface px-3 text-sm text-ink/65 ring-1 ring-ink/10 transition hover:text-ink hover:ring-ink/20 pointer-coarse:h-11"
+          className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-full bg-surface px-3 text-sm text-ink/65 ring-1 ring-ink/10 transition hover:text-ink hover:ring-ink/20 pointer-coarse:h-11"
         >
           <MagnifyingGlass aria-hidden className="size-4 shrink-0" />
           <span className="flex-1 text-left">{t.search}</span>
           <kbd className="rounded-md bg-ink/[0.06] px-1.5 font-sans text-[11px] leading-5 text-ink/65 max-lg:hidden">⌘K</kbd>
         </button>
-        <Link href="/resumes/new" onClick={onNavigate} aria-label={t.newResume} title={t.newResume} className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent-deep text-white transition hover:bg-accent-hover active:scale-95 pointer-coarse:size-11">
+        <Link href="/resumes/new" onClick={onNavigate} aria-label={t.newResume} title={t.newResume} className="grid size-9 shrink-0 place-items-center rounded-full bg-paper text-navy transition hover:bg-white active:scale-95 pointer-coarse:size-11">
           <Plus aria-hidden weight="bold" className="size-4" />
         </Link>
       </div>
@@ -351,9 +351,9 @@ function Sidebar({ current, onNavigate, onShortcuts }: { current: string; onNavi
           href={extensionUrl}
           target="_blank"
           rel="noreferrer noopener"
-          className="group rounded-2xl bg-[color-mix(in_oklab,var(--color-accent)_9%,var(--color-surface))] p-3 ring-1 ring-accent/15 transition hover:ring-accent/30"
+          className="group rounded-2xl p-3 ring-1 ring-ink/20 transition hover:bg-ink/10"
         >
-          <span className="flex items-center gap-2 text-sm font-medium text-accent-text">
+          <span className="flex items-center gap-2 text-sm font-medium">
             <PuzzlePiece aria-hidden weight="duotone" className="size-[18px]" />
             {t.saveJobs}
           </span>
@@ -370,8 +370,7 @@ const shellRoutes: string[] = sections.map((s) => s.href);
 // /settings and its pages, but not /settings/experience, a section of its own
 export const isSettings = (path: string) => /^\/settings(?:\/|$)/.test(path) && !path.startsWith("/settings/experience");
 
-// The signed-in app's frame: a sidebar from lg and the page on a raised panel beside it (the frame Linear, Vercel
-// and Notion use); on a phone, a slim bar with search and a menu that opens the same sidebar as a sheet. It also
+// The signed-in app's frame: the blue table with the sidebar on it from lg, and the page as a paper sheet beside it; on a phone, a slim bar with search and a menu that opens the same sidebar as a sheet. It also
 // mounts what every signed-in page shares: the command menu (⌘K), the toasts and the shortcuts dialog.
 export function AppShell({ children }: { children: ReactNode }) {
   const current = usePathname();
@@ -381,13 +380,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   const t = text[lang];
   const shell = shellRoutes.includes(current) || isSettings(current);
   return (
-    <div className={`min-h-dvh bg-paper font-sans text-ink antialiased ${shell ? "lg:pl-64" : ""}`}>
+    <div data-theme="light" data-field={shell || undefined} style={shell ? field : undefined} className={`min-h-dvh font-sans text-ink antialiased ${shell ? "bg-accent-deep lg:pl-64" : "bg-paper"}`}>
       {shell && (
         <>
           <aside className="fixed inset-y-0 left-0 w-64 max-lg:hidden">
             <Sidebar current={current} onShortcuts={() => setKeys(true)} />
           </aside>
-          <div className="sticky top-0 z-30 flex h-14 items-center gap-1 border-b border-ink/10 bg-paper/90 pl-4 pr-2 backdrop-blur-md lg:hidden">
+          <div className="sticky top-0 z-30 flex h-14 items-center gap-1 bg-accent-deep pl-4 pr-2 lg:hidden">
             <Link href={"/"} className="mr-auto inline-flex items-center gap-2" aria-label={t.home}>
               <Mark className="h-6 w-auto" />
               <span className={`${serif} text-[22px] leading-none`}>Rayume</span>
@@ -401,7 +400,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               </Dialog.Trigger>
               <Dialog.Portal>
                 <Dialog.Backdrop className="fixed inset-0 z-50 bg-ink/30 transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none" />
-                <Dialog.Popup className="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] bg-paper shadow-float outline-none transition-transform duration-200 ease-out data-[ending-style]:-translate-x-full data-[starting-style]:-translate-x-full motion-reduce:transition-none">
+                <Dialog.Popup data-theme="light" data-field style={field} className="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] bg-accent-deep text-ink shadow-float outline-none transition-transform duration-200 ease-out data-[ending-style]:-translate-x-full data-[starting-style]:-translate-x-full motion-reduce:transition-none">
                   <Dialog.Title className="sr-only">{t.menu}</Dialog.Title>
                   <Sidebar current={current} onNavigate={() => setOpen(false)} onShortcuts={() => (setOpen(false), setKeys(true))} />
                 </Dialog.Popup>
@@ -413,7 +412,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {shell ? (
         // the page on its panel; on a phone the panel is the screen
         <div className="lg:py-2 lg:pr-2">
-          <div className="min-h-[calc(100dvh-3.5rem)] bg-surface pb-px lg:min-h-[calc(100dvh-1rem)] lg:rounded-card lg:shadow-float lg:ring-1 lg:ring-ink/[0.07]">{children}</div>
+          <div style={sheet} className="min-h-[calc(100dvh-3.5rem)] rounded-t-card bg-surface pb-px text-ink lg:min-h-[calc(100dvh-1rem)] lg:rounded-card">{children}</div>
         </div>
       ) : (
         children

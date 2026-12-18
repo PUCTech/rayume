@@ -1,11 +1,10 @@
 import { shareIn } from "../share";
 import { copy } from "@/lib/i18n";
 import { getLang } from "../server-lang";
-import { GeistSerifRegular } from "geist/font/serif/regular";
 import { Browser } from "./browser";
 import { listTemplates } from "./api";
 
-const serif = GeistSerifRegular.className;
+const serif = "font-display";
 
 export const generateMetadata = shareIn({
   en: ["Templates · Rayume", "Every LaTeX resume template Rayume can typeset, shown filled in with a real resume."],

@@ -57,6 +57,8 @@
   --color-paper: #f4f0ea;
   --color-ink: #161b22;
   --color-mist: #e9e3d9;
+  /* ink that stays ink where a part turns --color-ink white (the blue table on the landing) */
+  --color-navy: #161b22;
   /* ultramarine; deeper shades keep AA contrast: white text on accent-deep, accent-text on paper */
   --color-accent: #4338f5;
   --color-accent-deep: #271bf4;
@@ -76,15 +78,15 @@
   /* one container radius: cards, panels, dialogs, frames. Controls stay rounded-full */
   --radius-card: 24px;
   /* three heading sizes for every page (Geist Serif): the hero, a page or section title, a smaller title */
-  --text-display: clamp(2.5rem, 6.2vw, 5.25rem);
-  --text-display--line-height: 0.96;
+  --text-display: clamp(3.25rem, 9.5vw, 8.5rem);
+  --text-display--line-height: 0.88;
   --text-display--letter-spacing: -0.035em;
-  --text-section: clamp(2.1rem, 4vw, 3.25rem);
-  --text-section--line-height: 1.02;
-  --text-section--letter-spacing: -0.03em;
-  --text-title: clamp(1.75rem, 5vw, 2.25rem);
-  --text-title--line-height: 1.08;
-  --text-title--letter-spacing: -0.02em;
+  --text-section: clamp(2.4rem, 5.6vw, 4.75rem);
+  --text-section--line-height: 0.94;
+  --text-section--letter-spacing: -0.04em;
+  --text-title: clamp(1.9rem, 5.5vw, 2.6rem);
+  --text-title--line-height: 1;
+  --text-title--letter-spacing: -0.03em;
   --animate-shake: shake 0.4s cubic-bezier(0.36, 0.07, 0.19, 0.97);
 
   @keyframes shake {
@@ -191,6 +193,15 @@ body {
   p, li, figcaption, blockquote {
     text-wrap: pretty;
   }
+}
+
+/* The display face: Bricolage Grotesque, heavy and a little condensed, tight. Sentence case, never coloured or
+   slanted word by word (docs/design/README.md, Typography). */
+@utility font-display {
+  font-family: var(--font-display), var(--font-geist-sans), sans-serif;
+  font-weight: 700;
+  font-variation-settings: "wdth" 82, "opsz" 96;
+  letter-spacing: -0.035em;
 }
 
 /* Liquid glass: thin tinted body, heavy saturation, a bright rim and an inner glow. */
@@ -417,6 +428,12 @@ body {
     --color-muted-foreground: color-mix(in oklab, var(--color-ink) 90%, transparent);
     --color-border: color-mix(in oklab, var(--color-ink) 40%, transparent);
     --color-input: color-mix(in oklab, var(--color-ink) 45%, transparent);
+  }
+
+  /* On the blue table (data-field, with tone.ts's field) white below 70% misses AA on accent-deep (65% is 4.3:1), so the
+     muted shades read at 75% there */
+  :where([data-field]) :is(.text-ink\/40, .text-ink\/45, .text-ink\/50, .text-ink\/55, .text-ink\/60, .text-ink\/65) {
+    color: color-mix(in oklab, var(--color-ink) 75%, transparent);
   }
 
   /* Underline links (Settings → Appearance): every text link. Pills and cards are links too (every control is a

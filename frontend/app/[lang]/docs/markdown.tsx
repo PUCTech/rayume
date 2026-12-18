@@ -1,11 +1,10 @@
 import Link from "next/link";
-import { GeistSerifRegular } from "geist/font/serif/regular";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Code } from "./code";
 import { anchor } from "./pages";
 
-const serif = GeistSerifRegular.className;
+const serif = "font-display";
 
 const text = (node: React.ReactNode): string =>
   typeof node === "string" || typeof node === "number" ? String(node) : Array.isArray(node) ? node.map(text).join("") : node && typeof node === "object" && "props" in node ? text((node.props as { children?: React.ReactNode }).children) : "";

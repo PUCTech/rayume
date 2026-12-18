@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { GeistSerifRegular } from "geist/font/serif/regular";
 import { shareIn } from "../../share";
 import { getLang } from "../../server-lang";
 import { words } from "../words";
@@ -9,7 +8,7 @@ import { PostList } from "../post-list";
 import { Crumbs } from "../article";
 import { rise } from "../motion/rise";
 
-const serif = GeistSerifRegular.className;
+const serif = "font-display";
 
 export const generateMetadata = shareIn({
   en: ["Blog · Rayume", "Notes from the Rayume team on resumes, applicant tracking systems and getting hired for your first tech job."],

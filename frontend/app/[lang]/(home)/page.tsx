@@ -1,20 +1,18 @@
 import { Fragment } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { GeistSerifRegular } from "geist/font/serif/regular";
 import { BrandMark, type Brand } from "../brands";
 import { Mark } from "../logo";
-import { Lens, Refraction } from "../lens";
 import { Nav } from "../nav";
 import { Footer } from "../footer";
-import { OceanScene } from "../ocean";
 import { Steps } from "../steps";
-import { PhoneHero } from "../hero-phone";
+import { HeroSheet } from "../hero-sheet";
+import { field, sheet } from "../tone";
 import { AiApps, Extension, Tailoring } from "../features";
 import { copy, } from "@/lib/i18n";
 import { getLang } from "../server-lang";
 
-const serif = GeistSerifRegular.className;
+const serif = "font-display";
 
 type Mark3 = "yes" | "part" | "no";
 type Source = { from: string; line: string; skills: string[] };
@@ -57,7 +55,7 @@ const text = copy({
     tool: "Tool",
     note: "Note",
     editorPoints: ["Titles, dates and bullets: click any of them and write", "Ask Rayume to rewrite a line, with your guidance", "It tells you the moment it runs past one page"],
-    title: "Your day to day tool to jobhunt.",
+    title: "Write it once. Tailor it to every job.",
     pitch: "Turn class projects, hackathons and internships into a resume recruiters actually read. Rayume writes it with you, tailors it to every posting and typesets it in LaTeX.",
     build: "Build my resume",
     seeTemplates: "See the templates",
@@ -103,7 +101,7 @@ const text = copy({
     tool: "Ferramenta",
     note: "Observação",
     editorPoints: ["Títulos, datas e tópicos: clique em qualquer um e escreva", "Peça ao Rayume para reescrever uma linha, do seu jeito", "Ele avisa na hora em que passar de uma página"],
-    title: "Sua caça a vagas, todo dia.",
+    title: "Escreva uma vez. Adapte a cada vaga.",
     pitch: "Transforme projetos da faculdade, hackathons e estágios em um currículo que recrutador lê. O Rayume escreve com você, adapta a cada vaga e diagrama em LaTeX.",
     build: "Criar meu currículo",
     seeTemplates: "Ver os modelos",
@@ -200,59 +198,49 @@ export default async function Landing() {
   const t = text[lang];
   const compare: Row[] = marks.map((m, i) => ({ ...m, note: t.notes[i] }));
   return (
-    <div className="min-h-screen overflow-x-clip bg-paper font-sans text-ink antialiased">
-      <Refraction />
-
-      <Nav serif={serif} />
+    // The blue table: the public site's ground. Paper only where there's a document: the hero's resume, then one
+    // sheet holding the rest of the page. Ink is white out here (--color-ink), so every ink class reads on the blue.
+    <div data-theme="light" data-field style={field} className="min-h-screen overflow-x-clip bg-accent-deep font-sans text-ink antialiased">
+      <Nav serif={serif} tone="field" />
 
       {/* hero */}
-      <section className="relative mx-auto grid max-w-6xl grid-cols-1 items-center gap-14 px-4 pb-24 pt-8 sm:px-6 sm:pt-16 lg:grid-cols-[1.08fr_0.92fr] lg:gap-10 lg:pt-24">
-        <div className="relative">
-          <h1 className={`${serif} text-display leading-[1.04] tracking-[-0.035em]`}>
-            {t.title}
-          </h1>
-          <p className="mt-5 max-w-[34rem] text-[17px] leading-[1.55] text-ink/70 sm:mt-7 sm:text-[19px]">
-            {t.pitch}
-          </p>
-          <PhoneHero />
+      <section className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-16 px-4 pb-28 pt-6 sm:px-6 sm:pt-12 lg:grid-cols-[1.15fr_0.85fr] lg:gap-12 lg:pb-36 lg:pt-16">
+        <div>
+          <h1 className={`${serif} text-display`}>{t.title}</h1>
+          <p className="mt-6 max-w-[32rem] text-[17px] leading-[1.55] text-ink/80 sm:mt-8 sm:text-[19px]">{t.pitch}</p>
           {/* side by side from 360px so the whole hero fits the first screen of a phone */}
-          <div className="mt-6 flex flex-col gap-3 min-[360px]:flex-row lg:mt-9">
-            <Link href={"/signup"} className={`${primary} max-sm:flex-1 max-sm:px-4`}>{t.build}</Link>
-            <Link href={"/templates"} className={`${btn} bg-surface text-ink shadow-card hover:bg-mist max-sm:flex-1 max-sm:px-4`}>{t.seeTemplates}</Link>
+          <div className="mt-8 flex flex-col gap-3 min-[360px]:flex-row lg:mt-10">
+            <Link href={"/signup"} className={`${btn} bg-paper text-navy hover:bg-white max-sm:flex-1 max-sm:px-4`}>{t.build}</Link>
+            <Link href={"/templates"} className={`${btn} ring-1 ring-ink/35 hover:bg-ink/10 max-sm:flex-1 max-sm:px-4`}>{t.seeTemplates}</Link>
           </div>
-          <p className="mt-5 text-sm text-ink/65">{t.beta}</p>
+          <p className="mt-5 text-sm text-ink/70">{t.beta}</p>
         </div>
-        <div className="relative mx-auto w-full max-w-[29rem] max-lg:hidden">
-          <Lens />
-        </div>
+        <HeroSheet />
       </section>
 
-      {/* accent band: what counts as experience. White text: navy on ultramarine is only 2.6:1 */}
-      <section aria-labelledby="sources" className="relative overflow-hidden bg-(--ocean-sea) py-24 text-white sm:py-32">
-        <OceanScene />
-        <div className="relative mx-auto max-w-6xl px-4 sm:px-6">
-          <h2 id="sources" className={`${serif} max-w-3xl text-section leading-[1] tracking-[-0.03em]`}>
-            {t.bandTitle}
-          </h2>
-          <p className="mt-6 max-w-xl text-lg leading-relaxed">
-            {t.bandBody}
-          </p>
-          <div className="mt-14 grid gap-4 md:grid-cols-2">
-            {t.sources.map((s, i) => (
-              <article key={s.from} className={`glass glass-dark glass-prism rounded-card p-6 sm:p-7 ${i % 2 ? "md:translate-y-10" : ""}`}>
-                <p className="text-sm">{s.from}</p>
-                <p className={`${serif} mt-3 text-[22px] leading-snug sm:text-2xl`}>{s.line}</p>
-                <ul className="mt-5 flex flex-wrap gap-2" aria-label={t.skillsFound}>
-                  {s.skills.map((k) => (
-                    <li key={k} className="rounded-full bg-surface px-3 py-1 text-[13px] font-medium text-ink">{k}</li>
-                  ))}
-                </ul>
-              </article>
-            ))}
-          </div>
+      {/* what counts as experience: four rough notes and what Rayume makes of them, read as a list */}
+      <section aria-labelledby="sources" className="mx-auto grid max-w-6xl grid-cols-1 gap-12 px-4 pb-28 sm:px-6 lg:grid-cols-[0.9fr_1.1fr] lg:gap-16 lg:pb-36">
+        <div className="lg:sticky lg:top-24 lg:self-start">
+          <h2 id="sources" className={`${serif} text-section`}>{t.bandTitle}</h2>
+          <p className="mt-6 max-w-md text-lg leading-relaxed text-ink/80">{t.bandBody}</p>
         </div>
+        <ul className="divide-y divide-ink/20 border-y border-ink/20">
+          {t.sources.map((s) => (
+            <li key={s.from} className="py-7">
+              <p className="text-sm text-ink/70">{s.from}</p>
+              <p className="mt-2 text-[22px] font-medium leading-snug tracking-[-0.01em] sm:text-2xl">{s.line}</p>
+              <ul className="mt-4 flex flex-wrap gap-2" aria-label={t.skillsFound}>
+                {s.skills.map((k) => (
+                  <li key={k} className="rounded-full bg-paper px-3 py-1 text-[13px] font-medium text-navy">{k}</li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ul>
       </section>
 
+      {/* the sheet: back to the real palette (ink is ink again) for everything that shows the product */}
+      <main data-sheet style={sheet} className="relative mx-2 overflow-clip rounded-card bg-paper text-ink sm:mx-4 lg:mx-6">
       {/* how it works: a real sequence, so it is numbered */}
       <section id="how" aria-labelledby="how-h" className="mx-auto max-w-6xl px-4 py-28 sm:px-6 lg:py-36">
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-end">
@@ -370,22 +358,17 @@ export default async function Landing() {
         </div>
       </section>
 
-      {/* final call */}
-      <section className="px-4 pb-6 sm:px-6">
-        {/* light tokens: the ink panel stays ink in dark mode too */}
-        <div data-theme="light" className="relative mx-auto max-w-6xl overflow-hidden rounded-card bg-ink px-6 py-24 text-center text-white sm:py-32">
-          <Mark className="relative mx-auto h-14 w-auto text-paper" />
-          <h2 className={`${serif} relative mx-auto mt-8 max-w-3xl text-section leading-[1] tracking-[-0.03em]`}>
-            {t.endTitle}
-          </h2>
-          <p className="relative mx-auto mt-6 max-w-md text-lg text-white/70">
-            {t.endBody}
-          </p>
-          <div className="relative mt-10 flex flex-col justify-center gap-3 sm:flex-row">
-            <Link href={"/signup"} className={primary}>{t.build}</Link>
-            {/* shortcut: GitHub's newest release, where every release is an extension one (released on a manifest version bump); point at the Chrome Web Store once it's listed there */}
-            <a href="https://github.com/PUCTech/rayume/releases/latest/download/rayume-extension.zip" className={`glass glass-dark glass-prism ${btn} text-white hover:bg-white/15`}>{t.extension}</a>
-          </div>
+      </main>
+
+      {/* final call, back on the table */}
+      <section className="mx-auto max-w-6xl px-4 py-28 sm:px-6 lg:py-40">
+        <Mark className="h-12 w-auto" />
+        <h2 className={`${serif} mt-8 max-w-4xl text-section`}>{t.endTitle}</h2>
+        <p className="mt-6 max-w-md text-lg text-ink/80">{t.endBody}</p>
+        <div className="mt-10 flex flex-col gap-3 sm:flex-row">
+          <Link href={"/signup"} className={`${btn} bg-paper text-navy hover:bg-white`}>{t.build}</Link>
+          {/* shortcut: GitHub's newest release, where every release is an extension one (released on a manifest version bump); point at the Chrome Web Store once it's listed there */}
+          <a href="https://github.com/PUCTech/rayume/releases/latest/download/rayume-extension.zip" className={`${btn} ring-1 ring-ink/35 hover:bg-ink/10`}>{t.extension}</a>
         </div>
       </section>
 

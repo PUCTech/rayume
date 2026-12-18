@@ -13,13 +13,11 @@ const text = copy({
   "pt-BR": { how: "Como funciona", templates: "Modelos", resources: "Conteúdos", resumes: "Currículos", home: "Início do Rayume", main: "Principal", yours: (name: string) => `Seus currículos, ${name}`, signIn: "Entrar", start: "Começar", menu: "Menu" },
 });
 
-const ease = "duration-300 ease-out";
-
-// Floating glass nav. A sustained scroll down shrinks it to the mark, the links and "Start free";
-// a deliberate scroll back up (or reaching the top) brings back the wordmark and "Sign in".
-// Signed in, your photo takes the place of both and opens your resumes.
-export function Nav({ serif }: { serif: string }) {
-  const [compact, setCompact] = useState(false);
+// A plain bar in the page's own tone, no glass: white on the blue field (the landing), ink on paper. Once the page
+// scrolls it takes a solid, slightly see-through ground so it stays readable over what passes under it.
+// Signed in, your photo takes the place of the sign-in links and opens your resumes.
+export function Nav({ serif, tone = "paper" }: { serif: string; tone?: "field" | "paper" }) {
+  const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const header = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -27,12 +25,16 @@ export function Nav({ serif }: { serif: string }) {
   const [user, setUser] = useState<User | null>(null);
   const lang = useLang();
   const t = text[lang];
+  const field = tone === "field";
   const links = [
     [t.how, "/#how"],
     [t.templates, "/templates"],
     [t.resources, "/resources"],
     [t.resumes, "/resumes"],
   ];
+  const ground = field ? "bg-accent-deep/90" : "bg-paper/90";
+  const quiet = field ? "text-white/80 hover:bg-white/10 hover:text-white" : "text-ink/70 hover:bg-ink/5 hover:text-ink";
+  const solid = field ? "bg-paper text-navy hover:bg-white" : "bg-accent-deep text-white hover:bg-accent-hover";
 
   // shortcut: every visit asks POST /auth/refresh, a 401 when signed out; a readable "signed in" hint cookie would skip it
   useEffect(() => {
@@ -40,19 +42,8 @@ export function Nav({ serif }: { serif: string }) {
   }, []);
 
   useEffect(() => {
-    let compacted = false;
-    let anchor = window.scrollY; // where the current scroll direction started
-    let last = anchor;
-    const onScroll = () => {
-      const y = window.scrollY;
-      if (y === last) return;
-      if ((y > last) !== (last > anchor)) anchor = last; // direction flipped
-      last = y;
-      // hysteresis: small flicks either way don't toggle it
-      if (!compacted && y > 160 && y - anchor > 32) compacted = true;
-      else if (compacted && (y < 80 || anchor - y > 120)) compacted = false;
-      setCompact(compacted);
-    };
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
@@ -82,48 +73,33 @@ export function Nav({ serif }: { serif: string }) {
       ref={header}
       // tabbing out of the menu closes it, so it never hangs open behind the page
       onBlur={(e) => !header.current?.contains(e.relatedTarget) && setOpen(false)}
-      className="sticky top-3 z-40 px-4"
+      className={`sticky top-0 z-40 transition-colors duration-300 ${field ? "text-white focus-visible:*:outline-white" : "text-ink"} ${
+        scrolled || open ? `${ground} backdrop-blur-md` : ""
+      }`}
     >
-      <nav
-        aria-label={t.main}
-        className={`glass glass-prism mx-auto flex items-center justify-between rounded-full py-2 pr-2 transition-[max-width,padding,background-color] ${ease} ${
-          compact ? "max-w-48 bg-paper/75! pl-4 md:max-w-[40rem]" : "max-w-6xl pl-5"
-        }`}
-      >
-        <Link href={"/"} className="inline-flex items-center" aria-label={t.home}>
+      <nav aria-label={t.main} className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+        <Link href={"/"} className="inline-flex items-center gap-2" aria-label={t.home}>
           <Mark className="h-6 w-auto" />
-          <span
-            className={`${serif} overflow-hidden whitespace-nowrap text-[22px] leading-none transition-all ${ease} ${
-              compact ? "ml-0 max-w-0 opacity-0" : "ml-2 max-w-28 opacity-100"
-            }`}
-          >
-            Rayume
-          </span>
+          <span className={`${serif} text-[24px] leading-none`}>Rayume</span>
         </Link>
         <div className="hidden items-center text-sm md:flex">
           {links.map(([label, href]) => (
-            <Link key={label} href={href} className="whitespace-nowrap rounded-full px-4 py-2 text-ink/70 transition hover:bg-surface/50 hover:text-ink">
+            <Link key={label} href={href} className={`whitespace-nowrap rounded-full px-4 py-2 transition ${quiet}`}>
               {label}
             </Link>
           ))}
         </div>
-        <div className="flex items-center text-sm">
+        <div className="flex items-center gap-1 text-sm">
           {user ? (
             <Link href="/resumes" aria-label={t.yours(user.name)} className="rounded-full transition hover:opacity-85">
               <UserPhoto name={user.name} src={user.picture_url} className="size-9" />
             </Link>
           ) : (
             <>
-              <Link
-                href={"/login"}
-                tabIndex={compact ? -1 : undefined}
-                className={`hidden overflow-hidden whitespace-nowrap rounded-full py-2 transition-all hover:bg-surface/50 sm:inline-block ${ease} ${
-                  compact ? "max-w-0 px-0 opacity-0" : "mr-1 max-w-24 px-4 opacity-100"
-                }`}
-              >
+              <Link href={"/login"} className={`hidden whitespace-nowrap rounded-full px-4 py-2 transition sm:inline-block ${quiet}`}>
                 {t.signIn}
               </Link>
-              <Link href={"/signup"} className="whitespace-nowrap rounded-full bg-ink px-4 py-2 font-medium text-on-ink transition hover:bg-ink/85">
+              <Link href={"/signup"} className={`whitespace-nowrap rounded-full px-4 py-2 font-medium transition ${solid}`}>
                 {t.start}
               </Link>
             </>
@@ -135,7 +111,7 @@ export function Nav({ serif }: { serif: string }) {
             aria-controls="mobile-menu"
             aria-label={t.menu}
             onClick={() => setOpen((o) => !o)}
-            className="ml-1 grid size-9 place-items-center rounded-full transition hover:bg-surface/50 md:hidden"
+            className={`grid size-11 place-items-center rounded-full transition md:hidden ${quiet}`}
           >
             <svg viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden>
               {open ? <path d="M5 5l10 10M15 5L5 15" /> : <path d="M3.5 7.5h13M3.5 12.5h13" />}
@@ -144,9 +120,9 @@ export function Nav({ serif }: { serif: string }) {
         </div>
       </nav>
       {open && (
-        <div id="mobile-menu" ref={menu} className="glass glass-prism absolute inset-x-4 top-full mt-2 rounded-card bg-paper/90! p-2 text-[15px] md:hidden">
+        <div id="mobile-menu" ref={menu} className="px-2 pb-3 text-[17px] md:hidden">
           {(user ? links : [...links, [t.signIn, "/login"]]).map(([label, href]) => (
-            <Link key={label} href={href} onClick={() => setOpen(false)} className="block rounded-full px-4 py-3 text-ink/80 transition hover:bg-surface/50 hover:text-ink">
+            <Link key={label} href={href} onClick={() => setOpen(false)} className={`block rounded-full px-4 py-3 transition ${quiet}`}>
               {label}
             </Link>
           ))}

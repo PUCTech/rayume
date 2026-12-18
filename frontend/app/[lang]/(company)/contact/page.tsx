@@ -1,13 +1,12 @@
 import Link from "next/link";
 import { Bug, Mail, ShieldCheck } from "lucide-react";
-import { GeistSerifRegular } from "geist/font/serif/regular";
 import { shareIn } from "../../share";
 import { copy, } from "@/lib/i18n";
 import { getLang } from "../../server-lang";
 import { legal } from "../../legal/info";
 import { Stamp } from "../stamp";
 
-const serif = GeistSerifRegular.className;
+const serif = "font-display";
 
 export const generateMetadata = shareIn({
   en: ["Contact · Rayume", "How to reach the Rayume team: questions, bugs and your data."],

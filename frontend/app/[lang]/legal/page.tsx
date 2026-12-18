@@ -2,10 +2,9 @@ import { shareIn } from "../share";
 import { copy, intl, } from "@/lib/i18n";
 import { getLang } from "../server-lang";
 import Link from "next/link";
-import { GeistSerifRegular } from "geist/font/serif/regular";
 import { legal } from "./info";
 
-const serif = GeistSerifRegular.className;
+const serif = "font-display";
 
 export const generateMetadata = shareIn({
   en: ["Legal · Rayume", "Rayume's privacy policy, terms of service and cookie policy."],

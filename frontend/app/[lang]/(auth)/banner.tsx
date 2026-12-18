@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { GeistSerifRegular } from "geist/font/serif/regular";
 import { Mark } from "../logo";
 import { Slogan } from "./slogan";
 import { photos, photoSizes } from "./photos";
@@ -12,7 +11,7 @@ const text = copy({
   "pt-BR": { by: "Foto de", on: " no Unsplash", home: "Início do Rayume" },
 });
 
-const serif = GeistSerifRegular.className;
+const serif = "font-display";
 
 // One ray per deploy, picked by its commit, so the photo is in the static shell and the page's first HTML preloads
 // it. A pick per request streamed in after the shell and only then started loading, so the photo flashed in; a

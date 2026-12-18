@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { GeistSerifRegular } from "geist/font/serif/regular";
 import type { Article } from "./content";
 import { getLang } from "../server-lang";
 import { day, words } from "./words";
@@ -7,7 +6,7 @@ import { Cover } from "./cover";
 import { Tilt } from "./motion/tilt";
 import "./motion/motion.css";
 
-const serif = GeistSerifRegular.className;
+const serif = "font-display";
 // a cover rises off the page with its link's hover or focus (the tilt itself is in motion/tilt.tsx)
 const lift = "transition-[translate,box-shadow] duration-300 motion-safe:group-hover:-translate-y-1 motion-safe:group-focus-visible:-translate-y-1 group-hover:shadow-float";
 

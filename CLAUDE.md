@@ -103,7 +103,7 @@ This file loads at the start of every session, including after `/clear`. Before 
 
 ### Design system (`docs/design/README.md`, accepted)
 
-- **Look:** warm paper, navy ink and one ultramarine accent. Liquid glass only where there is colour behind it.
+- **Look (Blue field, pass 2 in progress, `docs/design/README.md` top section):** the site and the app frame are a blue table (`bg-accent-deep` + `tone.ts` `field`), with paper only where there's a document (sheets). Display font is Bricolage Grotesque (`font-display`), text is Geist Sans; Geist Serif is gone.
 - **Tokens:** only these, never raw hex.
   - `paper #F4F0EA`, `ink #161B22`, `mist #E9E3D9`.
   - `accent #4338F5` for fields. White text only; ink on accent fails contrast.

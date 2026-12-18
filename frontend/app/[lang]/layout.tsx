@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { share, site } from "./share";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Bricolage_Grotesque, Geist, Geist_Mono } from "next/font/google";
 import "../globals.css";
 import "../prism.css";
 import { Precache } from "./precache";
@@ -14,6 +14,13 @@ import { Suggest } from "./suggest";
 const geistSans = Geist({
   variable: "--font-geist-sans",
   subsets: ["latin"],
+});
+
+// the display face (headings, the wordmark, big numbers): variable, so .font-display sets its width and optical size
+const display = Bricolage_Grotesque({
+  variable: "--font-display",
+  subsets: ["latin"],
+  axes: ["opsz", "wdth"],
 });
 
 const geistMono = Geist_Mono({
@@ -48,8 +55,8 @@ export function generateStaticParams() {
 // the paper the pages are on, for the browser's bar on phones (the dark paper too, while dark mode is flagged on)
 export const viewport: Viewport = {
   themeColor: darkMode
-    ? [{ media: "(prefers-color-scheme: dark)", color: "#171615" }, { media: "(prefers-color-scheme: light)", color: "#f4f0ea" }]
-    : "#f4f0ea",
+    ? [{ media: "(prefers-color-scheme: dark)", color: "#171615" }, { media: "(prefers-color-scheme: light)", color: "#271bf4" }]
+    : "#271bf4",
 };
 
 // Appearance (behind the dark mode flag): sets <html data-theme, data-contrast, data-links, data-motion, data-colors> before the first paint
@@ -63,7 +70,7 @@ export default async function RootLayout({ children }: LayoutProps<"/[lang]">) {
   return (
     <html
       lang={lang}
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${display.variable} h-full antialiased`}
       // the theme script sets data-theme before React hydrates
       suppressHydrationWarning={darkMode}
     >
