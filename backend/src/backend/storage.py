@@ -13,8 +13,11 @@ from typing import Protocol
 
 from .config import settings
 
-# a render's PDF, or an imported template's sample PDF (templates/ isn't under the renders/ expiry rule)
-KEY = re.compile(r"^(renders/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|templates/[a-z0-9-]{1,120})\.pdf$")
+# a render's PDF, an imported template's sample PDF, a profile picture or a company logo (only renders/ expires)
+KEY = re.compile(
+    r"^(renders/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.pdf|templates/[a-z0-9-]{1,120}\.pdf|pictures/[A-Za-z0-9_-]{22}\.webp|logos/[A-Za-z0-9_-]{22}\.webp)$"
+)
+TYPES = {".pdf": "application/pdf", ".webp": "image/webp"}
 
 
 def check_key(key: str) -> str:
@@ -28,6 +31,10 @@ class RenderStorage(Protocol):
 
     def get(self, key: str) -> bytes | None:
         """The file's bytes, or None when it doesn't exist (never written, or expired)."""
+        ...
+
+    def delete(self, key: str) -> None:
+        """Gone; already gone is fine."""
         ...
 
 
@@ -53,6 +60,9 @@ class LocalStorage:
         path = self.path_for(key)
         return path.read_bytes() if path.is_file() else None
 
+    def delete(self, key: str) -> None:
+        self.path_for(key).unlink(missing_ok=True)
+
 
 class R2Storage:
     """A private R2 bucket over its S3 API. The bucket's lifecycle rule deletes renders/ after RENDER_RETENTION_DAYS."""
@@ -62,13 +72,16 @@ class R2Storage:
         self.bucket = bucket
 
     def put(self, key: str, data: bytes) -> None:
-        self.client.put_object(Bucket=self.bucket, Key=check_key(key), Body=data, ContentType="application/pdf")
+        self.client.put_object(Bucket=self.bucket, Key=check_key(key), Body=data, ContentType=TYPES[Path(key).suffix])
 
     def get(self, key: str) -> bytes | None:
         try:
             return self.client.get_object(Bucket=self.bucket, Key=check_key(key))["Body"].read()
         except self.client.exceptions.NoSuchKey:
             return None
+
+    def delete(self, key: str) -> None:
+        self.client.delete_object(Bucket=self.bucket, Key=check_key(key))
 
 
 @functools.cache

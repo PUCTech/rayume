@@ -29,6 +29,10 @@ erDiagram
   USERS ||--o{ RESUMES : owns
   USERS ||--o{ REFRESH_TOKENS : has
   USERS ||--o{ PASSWORD_RESET_TOKENS : resets
+  USERS ||--o{ API_TOKENS : "connects apps with"
+  OAUTH_CLIENTS ||--o{ OAUTH_CODES : "asks for"
+  USERS ||--o{ OAUTH_CODES : approves
+  API_TOKENS |o--o{ OAUTH_CODES : "issued from"
   USERS |o--o{ LOGS : triggers
   JOB_POSTINGS |o--o{ RESUMES : tailors
   RESUMES |o--o{ JOB_POSTINGS : "sent with"
@@ -55,7 +59,9 @@ erDiagram
     text picture_url
     text language
     jsonb links
+    jsonb preferences
     timestamptz onboarded_at
+    timestamptz email_verified_at
     timestamptz disabled_at
     timestamptz created_at
     timestamptz updated_at
@@ -134,6 +140,9 @@ erDiagram
     text token_hash UK
     timestamptz expires_at
     timestamptz revoked_at
+    text user_agent
+    varchar2 country
+    boolean extension
     timestamptz created_at
   }
 
@@ -166,7 +175,7 @@ Enums:
 - `log_level`: `info | warning | error`
 - `chat_role`: `user | assistant`
 
-Result: 10 tables. That is above the "about 2 to 5" guideline from the proposal round; the extra tables come from in-scope features (job tailoring, async LaTeX compilation, the chat) and the logging requirement. `chat_messages` came after the schema was accepted (December 2026), for the extension's chat, and `password_reset_tokens` for "Forgot password".
+Result: 13 tables. That is above the "about 2 to 5" guideline from the proposal round; the extra tables come from in-scope features (job tailoring, async LaTeX compilation, the chat) and the logging requirement. `chat_messages` came after the schema was accepted (December 2026), for the extension's chat, `password_reset_tokens` for "Forgot password", and `api_tokens`, `oauth_clients` and `oauth_codes` for the MCP server.
 
 ## Public IDs
 
@@ -210,16 +219,18 @@ The Master Resume owner. One row per person.
 - `email` is unique. `password_hash` is null for OAuth-only users.
 - **`username`** (`text not null`) gives clean URLs (`/u/raulkolaric`).
   - Unique **case-insensitively**: `unique index on lower(username)`, and the backend stores it lowercased.
-  - Validated in the backend: 3 to 30 characters, `^[a-z0-9_-]+$`, not in a reserved list (`RESERVED_USERNAMES` in `schemas.py`: the frontend's top-level routes plus names like `admin` and `rayume`) so it can't collide with app routes or pass as official.
+  - Validated in the backend: 3 to 30 characters, `^[a-z0-9_-]+$`, not in a reserved list (`RESERVED_USERNAMES` in `schemas.py`: the frontend's top-level routes, `docs` among them, plus names like `admin` and `rayume`) so it can't collide with app routes or pass as official.
   - Email signups choose it; OAuth signups get a suggestion (GitHub login, or the email's local part) with a number added on collision, which the user can change later.
   - Changing it breaks old profile links; we don't keep redirects for the MVP. A disabled user keeps their username, like their email.
 - `github_id` / `google_id` / `linkedin_id`: the provider's user id (LinkedIn's OpenID `sub`), unique and nullable. Columns instead of an `accounts` table, since there are three fixed providers.
 - `phone` is **text** (keeps the leading `+` and zeros). `summary` is the "about me" text, not an experience.
 - `language` is the UI preference: `en` | `pt-BR`.
 - `links` is a JSON array: `[{ "label": "GitHub", "url": "https://..." }]`.
+- **`preferences`** (`jsonb`, null): what the user picked in Settings, validated by `Preferences` in `schemas.py`: `template` (a `templates.slug`, default `classic`) `tailor_action` (`ask` | `tailor` | `save`, default `ask`: the extension's main button), `page_button` (default true: the extension's pill on job sites) and `side_panel` (default false: open the extension in the side panel). Null or a missing key means the default, so adding a setting needs no migration, only a field in `Preferences`. It lives on the account, not in the browser, so the site and the extension read the same values (migration `25c391557657`).
 - `picture_url` holds whichever picture comes first: the provider's avatar URL from a GitHub or Google sign-up (linking another provider later doesn't replace it), or an upload, which points to object storage and replaces any earlier value. Files never go in the DB. Renders only ever use an upload: the worker has no network, so it never fetches a provider URL.
 - No `age` column, on purpose (risk of age discrimination).
 - **`onboarded_at`** (`timestamptz`, null): when the user finished onboarding, set once by `PATCH /me {"onboarded": true}` and never cleared; the API returns it as the bool `onboarded`. A timestamp rather than a bool, like `disabled_at`, so we know when. Accounts from before the column were filled from their first resume (migration `d869d0c55d44`); closing onboarding early leaves it null, so `/onboarding` stays open to them.
+- **`email_verified_at`** (`timestamptz`, null): when the user proved they own `email` (the link [`POST /auth/register`](../backend/endpoints/auth.md#email-verification) sends, a provider's verified email, or a password reset). Null means unconfirmed, which blocks nothing. Accounts from before the column were set to their `created_at` (migration `b4d1e28b668b`).
 - **`disabled_at` (soft delete)**: null means active. Disabling a user sets it to `now()` and revokes all their refresh tokens in the same transaction. Their rows stay in place (nothing is cascaded or deleted), login and JWT validation reject them, and reactivating means setting it back to null. A timestamp instead of a boolean, so we also know *when* it happened.
   - `email`, `github_id`, `google_id` and `linkedin_id` stay unique while disabled, so a disabled user can't sign up again with the same email; they must be reactivated. A hard delete (e.g. a LGPD erasure request) is a separate, explicit operation.
 
@@ -237,6 +248,8 @@ A job captured by the browser extension or pasted in the app (feature 3, job tai
 - `description` is the raw job text; `keywords` is the AI-extracted list (jsonb array of strings) used for tailoring.
 - One posting can be used by several resumes. Replaces Raul's `resumes.job_description` column.
 - `applied_on date null`: the day the user says they applied (the UI picks a day and never shows a time, so it's a `date`, not a timestamp). Null means saved, not applied.
+- `notes text null`: the user's own notes on the job (up to 5000 characters, checked by the API), never sent to the AI.
+- `logo_url text null`: the API's own copy of the company's logo (`{API}/logos/<name>`, stored as `logos/<22 random chars>.webp`), made once when the job is saved from LinkedIn. Null for pasted jobs or when the copy failed; the UI then shows the company's initial. Deleting the job deletes the file.
 - `sent_resume_id uuid null references resumes(id) on delete set null`: the exact resume version sent with the application. Deleting the resume keeps the application. A check (`ck_job_postings_sent_needs_applied`) keeps it null while `applied_on` is null.
 
 ### resumes
@@ -247,6 +260,7 @@ A generated resume. **Each row is one version**; old versions are kept.
 - Each change (AI regeneration, user edit, template switch) inserts a new row with `version = current + 1`, copying `title` and `job_posting_id`. Restoring an old version copies it into a new row, so history is never rewritten.
   - Two concurrent saves can compute the same `version`; the unique key makes one fail and the backend retries.
 - `content` is a **complete, independent snapshot** (Thierry): name, contact details and the tailored entries as they were when the version was made. Rendering it never pulls newer data from `users` or `experiences`, so editing the Master Resume never changes a saved version.
+- `content` also holds the version's look: `setup` (font, type size and margins, from a fixed list, or null for the template's own) and `tex` (the whole document written by hand, typeset instead of the template; dropped by an AI rewrite or a template switch). See [resumes.md](../backend/endpoints/resumes.md#resume-object). No column: they're part of the snapshot.
 - `content` and `template_id` are never updated after insert. `title` is the one exception: renaming updates it on every row of that `public_id`, which is what `updated_at` tracks.
 - `template_id` is per version, so the old version still renders as it was after a template switch. Rendering an existing `content` with another template doesn't need a new AI call.
 - `job_posting_id` is the job it's tailored to; null for a generic resume. `on delete set null`, so deleting a posting doesn't delete resumes.
@@ -282,13 +296,32 @@ The LaTeX template gallery, written by the team (not uploaded by users).
 One row per issued refresh token; one `family_id` per login session (device). See the auth section.
 - `family_id` is `uuid not null` and indexed.
 - No `updated_at`: the only change is setting `revoked_at`.
+- Device list ([`GET /auth/sessions`](../backend/endpoints/auth.md#sessions)): every new row copies the caller's `user_agent` (capped at 512 chars, nullable), `country` (ISO alpha-2 from Cloudflare's `CF-IPCountry`, nullable; the IP is never stored here) and `extension` (`not null default false`: set when a refresh comes from `Origin: chrome-extension://…`, then carried by every later row of the family). The live row's `created_at` is when the device was last used.
 
 ### password_reset_tokens
 One row per "Forgot password" email ([`POST /auth/password/forgot`](../backend/endpoints/auth.md#password-reset)).
 - Only the SHA-256 of the token is stored (`token_hash`, unique); the raw token is only in the email's link.
-- `expires_at` is 30 minutes after `created_at`. A reset sets `used_at` on this row and on every other unused row of the user.
+- A row starts as an emailed code: `token_hash` is the code's HMAC and `expires_at` is 15 minutes after `created_at`. `POST /auth/password/verify` turns it into a token: `token_hash` becomes the token's SHA-256 and `expires_at` 10 minutes from then (rows from before codes hold a link token's SHA-256 and 30 minutes). A reset sets `used_at` on this row and on every other unused row of the user.
 - `user_id` FK, `on delete cascade`, indexed. No `updated_at`: the only change is setting `used_at`.
 - Expired and used rows can go in the same cleanup job as expired refresh tokens.
+
+### api_tokens
+Personal tokens that let an AI app use the MCP server ([`mcp.md`](../backend/endpoints/mcp.md)), managed at `/me/tokens` and on Settings → Connected apps.
+- `public_id` (12-char nanoid) is how the API and the page address a token. `name` is the user's label for the app (1 to 60 chars).
+- Only the SHA-256 of the token is stored (`token_hash`, unique); the raw token (`rym_` + 43 url-safe chars) is shown once, in the create response.
+- `last_used_at` is written at most once a minute per token; `revoked_at` ends it at once and the row stays, so the list can say when.
+- `user_id` FK, `on delete cascade`, indexed. No `updated_at`: only `last_used_at` and `revoked_at` change. At most 10 active per user.
+
+### oauth_clients
+Apps registered for Connect Rayume ([`mcp.md`](../backend/endpoints/mcp.md#connect-rayume-oauth)), by themselves (`POST /oauth/register`). Public clients: no secret.
+- `client_id` is `rc_` + 24 url-safe chars, unique; `name` is what the consent page and Connected apps show; `redirect_uris` is jsonb, 1 to 5 checked URIs.
+- No `user_id`: an app is registered once and used by anyone who allows it. No `updated_at`: never changed.
+
+### oauth_codes
+One row per Allow on the consent page.
+- Only the SHA-256 of the code is stored (`code_hash`, unique). `expires_at` is 60 s after `created_at`; `used_at` is set on the first swap, good or bad.
+- `redirect_uri` and `code_challenge` (PKCE S256) are checked on the swap. `token_id` is the API token the swap gave, so a second use can revoke it (`on delete set null`).
+- `client_id` FK to `oauth_clients` and `user_id` FK to `users`, both `on delete cascade`; every FK indexed. Used and expired rows can go in the same cleanup job as expired refresh tokens.
 
 ### chat_messages
 Every chat in the app, one row per message, never updated (no `updated_at`). Read with [`GET /chat`](../backend/endpoints/chat.md).
@@ -302,7 +335,7 @@ An append-only record of what happened in the app: security events, user actions
 - `user_id` is who did it; null for anonymous events (e.g. a failed login for an unknown email). `on delete set null`, so logs survive a hard delete of the user.
 - `level` is `info | warning | error`.
 - `event` is a dotted name defined in one backend module, e.g.:
-  - written today, auth: `auth.login` (also written on signup), `auth.login_failed`, `auth.logout`, `auth.refresh_reuse_detected`, `auth.password_reset_requested` (with `ip`, for its rate limit), `auth.password_reset`, `user.disabled`;
+  - written today, auth: `auth.login` (also written on signup), `auth.login_failed`, `auth.logout`, `auth.refresh_reuse_detected`, `auth.password_reset_requested` (with `ip`, for its rate limit), `auth.password_reset`, `auth.email_verification_sent` (counted per user for the resend limit), `auth.email_verified`, `user.disabled`;
   - written today, rendering (by the dispatcher, `entity_type = resume_render`, `data` holds ids and status codes): `render.ok`, `render.failed`, `render.timeout`, `render.unavailable`, `render.error`, `render.store_failed`, `render.layout_error`, `render.too_long`, `render.unsupported_template`;
   - planned, not written yet: `user.reactivated`, `resume.version_created`, `job_posting.created`, `experience.updated`, `ai.call` (model, tokens, latency, success).
 - The login rate limit reads this table: it counts recent `auth.login_failed` rows (and signup's `auth.login` rows) per `ip`, which is why `logs (event, created_at)` matters.
@@ -316,7 +349,7 @@ An append-only record of what happened in the app: security events, user actions
 
 Beyond PKs and the `UK` columns in the diagram:
 - `unique (lower(username))` on `users`, instead of a plain unique on `username`.
-- Index every FK: `experiences.user_id`, `job_postings.user_id`, `resumes.user_id`, `resumes.template_id`, `resumes.job_posting_id`, `job_postings.sent_resume_id`, `resume_renders.resume_id`, `resume_renders.template_id`, `refresh_tokens.user_id`, `refresh_tokens.family_id`, `password_reset_tokens.user_id`.
+- Index every FK: `experiences.user_id`, `job_postings.user_id`, `resumes.user_id`, `resumes.template_id`, `resumes.job_posting_id`, `job_postings.sent_resume_id`, `resume_renders.resume_id`, `resume_renders.template_id`, `refresh_tokens.user_id`, `refresh_tokens.family_id`, `password_reset_tokens.user_id`, `api_tokens.user_id`, `oauth_codes.client_id`, `oauth_codes.user_id`, `oauth_codes.token_id`.
 - `unique (public_id, version)` on `resumes` (also serves "latest version" lookups).
 - `unique (resume_id, kind, template_id, content_hash)` on `resume_renders`.
 - `resume_renders (status, created_at)` for the worker's queue.

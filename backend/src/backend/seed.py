@@ -121,7 +121,7 @@ DEMO_JOBS = [
 def seed_demo(db: Session) -> None:
     if db.scalar(select(User).where(User.public_id == DEMO_USER_PUBLIC_ID)) is None:
         db.add(User(public_id=DEMO_USER_PUBLIC_ID, username="demo-user", email="demo@example.com",
-                    name="Demo Person", password_hash=None, links=[]))
+                    name="Demo Person", password_hash=None, links=[], email_verified_at=func.now()))
         db.flush()
     user = db.scalar(select(User).where(User.public_id == DEMO_USER_PUBLIC_ID))
     if db.scalar(select(Resume).where(Resume.public_id == DEMO_RESUME_PUBLIC_ID, Resume.version == 1)) is None:

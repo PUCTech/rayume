@@ -1,0 +1,18 @@
+$kind: http-request
+description: The app swaps the one-time code for an API token (shown on Settings, Connected apps). Running it twice revokes that token.
+url: "{{baseUrl}}/oauth/token"
+method: POST
+auth:
+  type: noauth
+headers:
+  Content-Type: application/x-www-form-urlencoded
+body:
+  type: text
+  content: |-
+    grant_type=authorization_code&code={{oauthCode}}&redirect_uri=https%3A%2F%2Foauth.pstmn.io%2Fv1%2Fcallback&client_id={{oauthClientId}}&code_verifier={{oauthVerifier}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 200', () => pm.response.to.have.status(200));
+      pm.test('an API token', () => pm.expect(pm.response.json().access_token).to.match(/^rym_/));
+order: 2800

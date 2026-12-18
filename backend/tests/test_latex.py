@@ -172,9 +172,60 @@ def test_every_template_that_inputs_the_body_has_a_builder():
         assert BODY_TEMPLATES[slug] is build_body
 
 
+def test_no_template_uses_a_type1_text_font():
+    # Tectonic is XeTeX: Type 1 fonts have no ć, š, ł... and the letter drops with only a log warning (issue #175).
+    # Use the OpenType twin through fontspec instead (texgyretermes for Times, texgyreheros for Helvetica...).
+    type1 = re.compile(r"\\(?:usepackage|RequirePackage)(?:\[[^]]*\])?\{(?:mathptmx|times|helvet|mathpazo|palatino|"
+                       r"charter|XCharter|newtxtext|courier|avant|bookman|newcent|tgtermes|tgheros|tgpagella)\}")
+    for t in TEMPLATES:
+        assert not type1.search((RESUMES / f"{t['slug']}.tex").read_text()), t["slug"]
+
+
 def test_empty_resume_has_only_the_header():
     content = ResumeContent.model_validate({
         "profile": {"name": "Ana", "email": "ana@example.com", "links": []}, "entries": [],
     })
     body = build_body(content)
     assert "\\ressection" not in body and body.startswith("\\resheader{Ana}")
+
+
+# ---- the document's font, size and margins (tex.ts `styled`) -------------------------------------------------------
+
+def test_setup_choices_match_the_frontends():
+    import json
+    from typing import get_args
+    from backend import latex
+    from backend.schemas import SetupFont, SetupMargin, SetupSize
+    shared = json.loads((RESUMES / "setup.json").read_text())
+    assert {k: (f["file"], tuple(f["faces"])) for k, f in shared["fonts"].items()} == latex.SETUP_FONTS
+    assert tuple(shared["sizes"]) == latex.SETUP_SIZES == get_args(SetupSize)
+    assert shared["margins"] == latex.SETUP_MARGINS and set(get_args(SetupMargin)) == set(shared["margins"])
+    assert set(get_args(SetupFont)) == set(shared["fonts"])
+
+
+@pytest.mark.parametrize("template, expected", [
+    (r"\documentclass[letterpaper,11pt]{article}", r"\documentclass[letterpaper,12pt]{article}"),
+    (r"\documentclass[a4paper]{article}", r"\documentclass[12pt,a4paper]{article}"),
+    (r"\documentclass{article}", r"\documentclass[12pt]{article}"),
+])
+def test_styled_sets_the_size_in_the_class_options(template, expected):
+    from backend.latex import styled
+    from backend.schemas import ResumeSetup
+    assert styled(template, ResumeSetup(size="12")) == expected
+
+
+def test_styled_sets_font_and_margins_last_in_the_preamble():
+    from backend.latex import styled
+    from backend.schemas import ResumeSetup
+    out = styled("\\documentclass{article}\n\\begin{document}\nx\n\\end{document}", ResumeSetup(font="charter", margin="narrow"))
+    preamble = out.split("\\begin{document}")[0]
+    assert "\\setmainfont{XCharter}" in preamble and "margin=0.3in" in preamble
+    assert styled("\\documentclass{article}", None) == "\\documentclass{article}"
+
+
+def test_document_is_the_hand_written_tex_when_there_is_one():
+    from backend.latex import document, inline
+    content = ResumeContent.model_validate({"profile": {"name": "Zz", "email": "zz@example.com"}, "entries": [], "tex": "\\documentclass{article}"})
+    assert document("classic", "unused", content) == ("\\documentclass{article}", None)
+    tex, body = document("classic", "\\documentclass{article}\\begin{document}\\input{body}\\end{document}", content.model_copy(update={"tex": None}))
+    assert "\\resheader{Zz}" in inline(tex, body) and "\\input{body}" not in inline(tex, body)

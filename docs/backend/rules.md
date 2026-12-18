@@ -60,7 +60,8 @@ Bulk loads, seeds and anything that writes files rows point at (the Overleaf imp
 4. **Host what we serve.** Don't link or proxy third-party files (signed links expire, proxies get rate-limited). Images the frontend shows go in `frontend/public/`; PDFs and other large files go in storage (R2) behind an API route, never in the repo.
 5. **One field, one meaning.** Don't infer a capability from an unrelated field (a preview image is not "has a PDF", and neither is "can be used"). Add the field you need.
 6. **Verify the real thing.** After a write, request every URL the API returns (one at a time, so you don't get rate-limited), then open the pages in a browser: a team template and an imported one, PDF view, Code, Download, search and each filter. A correct API response is not a working site.
-7. **Labels are promises.** A tag users filter by (ATS-friendly above all) is checked by a person before it ships, whoever or whatever proposed it.
+7. **Template LaTeX reaches production twice.** A merge that changes `frontend/resumes/` rebuilds the LaTeX worker (whose offline cache holds only the packages the templates use) and, in `Deploy to Render`, rewrites the six templates' `tex_source` with `seed.py`. The VM updates on its own schedule, so for a while the old worker compiles the new LaTeX, or the new worker the old: keep the old packages loadable, or switch in two PRs (cache the new ones first, change the template after). Issue #183 was the template change reaching the worker and never the database.
+8. **Labels are promises.** A tag users filter by (ATS-friendly above all) is checked by a person before it ships, whoever or whatever proposed it.
 
 ## The PR
 

@@ -1,0 +1,48 @@
+import { pageLang } from "@/lib/i18n";
+
+// The chat kit's own words in the page's language. The kit only draws in the editor, in the browser, where
+// <html lang> says the language (lib/i18n.ts's pageLang); a word missing here shows in English.
+const pt: Record<string, string> = {
+  "Remove the quote": "Remover a citação",
+  "Add Attachment": "Anexar",
+  "Search threads": "Buscar conversas",
+  Today: "Hoje",
+  Yesterday: "Ontem",
+  Earlier: "Antes",
+  "Loading threads": "Carregando conversas",
+  Running: "Respondendo",
+  "Rename thread": "Renomear conversa",
+  "More options": "Mais opções",
+  Archive: "Arquivar",
+  Delete: "Apagar",
+  "Loading conversation": "Carregando a conversa",
+  "Voice conversation": "Conversa por voz",
+  "You said": "Você disse",
+  "Assistant said": "O assistente disse",
+  "Assistant is speaking": "O assistente está falando",
+  Copy: "Copiar",
+  "Loading earlier messages": "Carregando mensagens anteriores",
+  "Load earlier messages": "Carregar mensagens anteriores",
+  "Scroll to bottom": "Ir para o fim",
+  "Message input": "Mensagem",
+  "Voice input": "Falar",
+  "Start voice input": "Começar a falar",
+  "Stop dictation": "Parar de ditar",
+  "Stop voice input": "Parar de falar",
+  "Send message": "Enviar mensagem",
+  "Resume generating": "Continuar a resposta",
+  Resume: "Continuar",
+  Refresh: "Gerar de novo",
+  "Assistant is working": "O assistente está trabalhando",
+  Helpful: "Útil",
+  "Not helpful": "Não ajudou",
+  More: "Mais",
+  "Export as Markdown": "Exportar em Markdown",
+  Edit: "Editar",
+  Cancel: "Cancelar",
+  Update: "Atualizar",
+  Previous: "Anterior",
+  Next: "Próxima",
+};
+
+export const tr = (en: string) => (pageLang() === "en" ? en : (pt[en] ?? en));

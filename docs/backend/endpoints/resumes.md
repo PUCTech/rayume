@@ -36,10 +36,14 @@ Table: `resumes`. Each row is one **version**; all versions of a resume share it
   "entries": [
     { "type": "professional", "title": "...", "organization": "...", "start": "2024-03", "end": null,
       "location": "...", "bullets": ["..."], "hard_skills": ["..."], "soft_skills": ["..."] }
-  ]
+  ],
+  "setup": { "font": "charter", "size": "11", "margin": null },
+  "tex": null
 }
 ```
 
+- `setup` (optional): the font, type size and margins, where they differ from the template's (`null` is the template's own). Each is one of the fixed choices in [`frontend/resumes/setup.json`](../../../frontend/resumes/setup.json) (fonts `times`, `palatino`, `charter`, `modern`, `helvetica`; sizes `10`, `11`, `12`; margins `narrow`, `wide`), never free text into TeX; anything else is `422`. Renders apply it to the template the way the editor does (`latex.styled`, `tex.ts` `styled`).
+- `tex` (optional, up to 100,000 characters): the whole document written by hand (an assistant over MCP, `edit_resume_latex`). When set, it's typeset instead of the template with the body, raw, in the sandbox ([security](../../security/README.md#1-latex-injection)). Changes that rewrite the content drop it, since it would no longer match: an AI rewrite (`regenerate`, `changes`) keeps `setup` and sets `tex` to null, and a template switch without `content` drops `tex` too. A client that saves `content` sends what it wants kept (the editor sends `setup` and no `tex`).
 - Caps (`ResumeContent`); past them, `422`: `profile` like `PATCH /me` (`name` 1 to 100, `profession` 100, `summary` 2000, `email` 254, `phone` 30, `address` 200, up to 10 `links`), up to 50 `entries`, each with the [experience caps](experiences.md#experience-object) and a `type`.
 
 `VersionSummary` (history list, no `content`): `{ "version", "template", "created_at" }`.
@@ -85,14 +89,17 @@ Flow: load user + live experiences (+ job posting) → AI call → copy the fact
 The AI call (`resume_tailor.py`) follows the [security doc, 2](../../security/README.md#2-prompt-injection):
 
 - The model gets the entries' `data` with their `public_id`s, the user's `profession` and `summary`, and the posting's title, company and description, each inside its own delimiter (`<master_resume>`, `<profile>`, `<job_posting>`). It never sees contacts.
-- It returns only `{summary, entries: [{experience_id, bullets}]}`: which entries, in which order, with rewritten bullets. The schema sent to Gemini lists the offered ids as an enum. Gemini refuses the nested length caps ("too many states"), so they are applied to the output instead: `ai.fit` cuts what is past them.
-- Everything else is copied from the database: the profile (`name`, `profession`, `email`, `phone`, `address`, `links`) from `users`, and each entry's `title`, `organization`, dates, `location` and skills from `experiences.data`. An entry the model returns no bullets for keeps the master's.
+- It returns only `{summary, headline, entries: [{experience_id, bullets, hard_skills}]}`: which entries, in which order, with rewritten bullets and, per entry, which of its own hard skills to show first (anything not in the entry's list is ignored). The schema sent to Gemini lists the offered ids as an enum. Gemini refuses the nested length caps ("too many states"), so they are applied to the output instead: `ai.fit` cuts what is past them.
+- With a posting, `headline` replaces `profession` on this resume when its names come from the user's data or the job title and it claims no seniority (`senior`, `lead`, …) the data doesn't. Everything else is copied from the database: the profile (`name`, `profession` otherwise, `email`, `phone`, `address`, `links`) from `users`, and each entry's `title`, `organization`, dates, `location` and soft skills from `experiences.data`. An entry the model returns no bullets (or no known skills) for keeps the master's.
+- Grounding (`grounded` in `resume_tailor.py`): a bullet is dropped when it has a number, a capitalised or symbol-bearing name (`Django`, `AWS`, `Next.js`) or a claim word (`led`, `expert`, `scalable`, …) that its own master entry doesn't; a summary sentence, when the whole Master Resume and profile don't. So a tool from the posting, the change request or another entry can't land on a bullet.
+- No summary on the Master Resume (`users.summary` empty) means no summary on the resume: the model's is discarded.
+- With a posting, at most a third of the entries may be left out: past that, the skipped ones come back after the chosen ones, in Master Resume order, with their master bullets (the model cuts far more than asked). A change request may cut freely.
 - URLs, emails and phone numbers in model text that aren't in the user's own data are removed; `ai.call` flags it as `contacts_removed`.
 
 - `201` Resume. Logs `ai.call` and `resume.version_created` (`{"version": n}`, never content).
 - `404` `template_not_found`, `job_posting_not_found`, or `experience_not_found` (an id that isn't one of the user's live entries). All checked before the AI, so they spend no call.
 - `400` `no_experiences`: the user has no live entries.
-- `422` validation. `429` `rate_limited`: 10 AI calls a minute per user, shared with `/experiences` and `/job-postings`.
+- `422` validation. `429` `rate_limited`: 10 AI calls a minute per user, shared with `/experiences` and `/job-postings`. Also `429` `rate_limited` at once, before any check, while another AI call of the same user is still running (one AI call in flight per user).
 - `502` `tailor_failed`: the AI failed, returned invalid JSON, an id it wasn't offered or the same id twice (bullets past their caps are cut instead, `ai.fit`). Nothing is saved; the failed call still counts toward the limit.
 
 ### GET /resumes/{public_id}
@@ -117,6 +124,10 @@ Rename only. Updates `title` on **every** version row; no new version.
 
 ## Versions
 
+### POST /resumes/{public_id}/duplicate
+
+A new resume (its own `public_id`, version 1) with the current version's content, template and job, titled "Copy of …". No AI call. `201` `Resume`; `404` for someone else's or an unknown resume.
+
 ### GET /resumes/{public_id}/versions
 
 - `200` `[VersionSummary]`, newest first. `404`.
@@ -131,7 +142,7 @@ Saves a user edit and/or a template switch as a new version. No AI call.
 | `content` | ResumeContent | optional, default: copy the current one |
 | `template` | string | optional slug, default: keep the current one |
 
-At least one of `content` / `template` must be sent.
+At least one of `content` / `template` must be sent. A `template` switch without `content` drops the current version's hand-written `tex` (it was written for the old template); `setup` stays.
 
 - `201` Resume (`version = current + 1`, `title` and `job_posting_id` copied). Logs `resume.version_created`.
 - `409` `version_conflict`: `base_version` is no longer the current version (someone saved in between, e.g. another tab). The client reloads instead of overwriting.
@@ -160,11 +171,11 @@ Runs the AI again from the **current** Master Resume and the linked job posting 
 | `experience_ids` | string[] | optional, same as on create |
 
 - `201` Resume (new version). Logs `ai.call` and `resume.version_created`.
-- `404` `resume_not_found` or `experience_not_found`. `400` `no_experiences`. `422`, `429` `rate_limited`, `502` `tailor_failed` (nothing saved). The same AI call and rules as create.
+- `404` `resume_not_found` or `experience_not_found`. `400` `no_experiences`. `422`, `429` `rate_limited` (as on create, in flight included), `502` `tailor_failed` (nothing saved). The same AI call and rules as create.
 
 ### POST /resumes/{public_id}/changes
 
-A change asked for in words, like "make the summary shorter" or "lead with the Python project": one AI call on the **current** version, saved as a new one. The extension's chat and (later) the editor's use it.
+A change asked for in words, like "make the summary shorter" or "lead with the Python project": one AI call on the **current** version, saved as a new one. The extension's chat and the editor's use it.
 
 | Body field | Type | Rules |
 |------------|------|-------|
@@ -173,6 +184,6 @@ A change asked for in words, like "make the summary shorter" or "lead with the P
 The same call and rules as create (`resume_tailor.py`, [security doc, 2](../../security/README.md#2-prompt-injection)), plus two delimited inputs: `<current_resume>` (the current summary and entries, each entry with its experience's `public_id` when its title, organization and start match one) and `<change_request>` (the message). The model keeps what the request doesn't touch and may add an entry only from the Master Resume. The facts are copied from the database again, so an edit the user made by hand to an entry's title, organization or dates goes back to the Master Resume's. The message is the user's wish, never a source of facts.
 
 - `201` Resume plus `reply`: the model's one line for the chat ("Shortened your summary to two lines."), with new links, emails and phone numbers removed like the rest. The message and the reply join the resume's chat ([`chat.md`](chat.md), `GET /chat?resume_id=`) in the same commit. Logs `ai.call` and `resume.version_created`, never the message.
-- `404` `resume_not_found`. `400` `no_experiences`. `422` validation. `429` `rate_limited`. `502` `tailor_failed` (nothing saved).
+- `404` `resume_not_found`. `400` `no_experiences`. `422` validation. `429` `rate_limited` (as on create, in flight included). `502` `tailor_failed` (nothing saved).
 
 Every route answers `401` `invalid_token` without a valid access token.

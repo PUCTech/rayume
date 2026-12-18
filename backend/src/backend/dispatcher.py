@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session, undefer
 from .compile_client import compile_pdf
 from .config import settings
 from .db import engine
-from .latex import BODY_TEMPLATES
+from .latex import BODY_TEMPLATES, document
 from .dispatcher_channel import RENDERS_CHANNEL
 from .models import Log, LogLevel, RenderStatus, Resume, ResumeRender, Template
 from .schemas import ResumeContent
@@ -69,9 +69,27 @@ def requeue_stale(db: Session, now: datetime) -> int:
     return result.rowcount
 
 
+# when process_one claimed its row; one render at a time per process, so a module value is enough
+_claimed_at = 0.0
+
+
 def _record(db: Session, row: ResumeRender, resume: Resume, event: str, level: LogLevel, **data) -> None:
     db.add(Log(user_id=resume.user_id, level=level, event=event, entity_type="resume_render",
                entity_id=row.id, data=data))
+    ship_render_log(event, round((time.monotonic() - _claimed_at) * 1000), data)
+
+
+def ship_render_log(event: str, duration_ms: int, data: dict) -> None:
+    """Sends one line about a finished render to Better Stack, for the status page. No ids, no user, no content."""
+    if not settings.render_logs_token or not settings.render_logs_url:
+        return
+    line = {"dt": datetime.now(timezone.utc).isoformat(), "message": event, "event": event, "ok": event == "render.ok",
+            "duration_ms": duration_ms, "template": data.get("template"), "kind": data.get("kind")}
+    try:
+        httpx.post(settings.render_logs_url, json=line, timeout=2,
+                   headers={"Authorization": f"Bearer {settings.render_logs_token}"})
+    except httpx.HTTPError as exc:  # a lost line only thins the chart; never hold up rendering over it
+        log.warning("render log not sent: %s", type(exc).__name__)
 
 
 def _finish_failed(db, row, resume, message, detail, event, level=LogLevel.warning, **data):
@@ -83,13 +101,13 @@ def _finish_failed(db, row, resume, message, detail, event, level=LogLevel.warni
     return "done"
 
 
-def _compile(template: Template, body: str):
+def _compile(template: Template, tex: str, body: str | None):
     # settings are read at call time, so a test or a restart sees the current values
     return compile_pdf(
         url=settings.render_worker_url,
         token=settings.compile_token,
         template=template.slug,
-        tex=template.tex_source,
+        tex=tex,
         body=body,
         timeout=settings.render_timeout_seconds,
     )
@@ -97,19 +115,21 @@ def _compile(template: Template, body: str):
 
 def process_one(db: Session) -> str:
     """Handles one queued render. Returns "idle" (nothing queued), "done" (ok or failed) or "requeued" (worker busy)."""
+    global _claimed_at
     row = claim_next(db)
     if row is None:
         return "idle"
+    _claimed_at = time.monotonic()
     resume = db.get(Resume, row.resume_id)
     template = db.get(Template, row.template_id, options=[undefer(Template.tex_source)])
     base = {"kind": row.kind.value, "template": template.slug}
     try:
-        builder = BODY_TEMPLATES.get(template.slug)
-        if builder is None:
+        content = ResumeContent.model_validate(resume.content)
+        # hand-written LaTeX (content.tex) compiles on any template; otherwise the template needs a body builder
+        if not content.tex and template.slug not in BODY_TEMPLATES:
             return _finish_failed(db, row, resume, MSG_NO_TEMPLATE, [], "render.unsupported_template",
                                   **base)
-        body = builder(ResumeContent.model_validate(resume.content))
-        result = _compile(template, body)
+        result = _compile(template, *document(template.slug, template.tex_source, content))
     except httpx.TimeoutException:
         return _finish_failed(db, row, resume, MSG_TIMEOUT,
                               [f"worker did not answer within {settings.render_timeout_seconds:g} s"],

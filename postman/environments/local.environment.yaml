@@ -16,6 +16,8 @@ values:
     value: ''
   - key: resetToken
     value: ''
+  - key: verifyToken
+    value: ''
   - key: templateSlug
     value: ''
   - key: overleafTemplateSlug

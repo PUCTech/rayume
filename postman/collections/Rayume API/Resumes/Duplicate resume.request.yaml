@@ -1,0 +1,13 @@
+$kind: http-request
+description: A copy of the current version as a new resume, without an AI call.
+url: "{{baseUrl}}/resumes/{{newResumePublicId}}/duplicate"
+method: POST
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 201', () => pm.response.to.have.status(201));
+      pm.test('a new resume, version 1', () => {
+        pm.expect(pm.response.json().public_id).to.not.eql(pm.environment.get('newResumePublicId'));
+        pm.expect(pm.response.json().version).to.eql(1);
+      });
+order: 8800

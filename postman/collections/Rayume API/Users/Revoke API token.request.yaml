@@ -1,0 +1,8 @@
+$kind: http-request
+url: "{{baseUrl}}/me/tokens/{{apiTokenId}}"
+method: DELETE
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 204', () => pm.response.to.have.status(204));
+order: 2400

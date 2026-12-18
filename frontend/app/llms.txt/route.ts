@@ -1,0 +1,50 @@
+import { guides } from "../[lang]/resources/articles";
+import { posts } from "../[lang]/resources/posts";
+import { doc, href, slugs } from "../[lang]/docs/pages";
+
+// /llms.txt (llmstxt.org): what Rayume is and how an AI tool works with it, in plain Markdown, for AI tools that
+// read the site. Outside app/[lang] (proxy.ts skips addresses with a dot), English only; it reads nothing per
+// request, so the build prerenders it.
+
+const site = `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL ?? "rayume.com"}`;
+const server = `${process.env.NEXT_PUBLIC_API_URL}/mcp`;
+
+const link = (title: string, path: string, about: string) => `- [${title}](${site}${path}): ${about}`;
+
+export function GET() {
+  const body = `# Rayume
+
+> Rayume writes ATS-friendly LaTeX resumes for tech students and early-career developers. AI writes and tailors the content to each job; the user never touches LaTeX. Available in English and Brazilian Portuguese.
+
+What a user can do on rayume.com: keep a Master Resume (profile and experiences), save job postings (on the site or with the browser extension), have a resume written and tailored to a saved job, edit it on the typeset PDF or by asking in a chat, pick from the template gallery, and download the PDF. Every change is a new version that can be restored.
+
+Rayume does not list jobs, score resumes, apply to jobs or offer recruiter tools.
+
+## Use Rayume from an AI app (MCP)
+
+Rayume is an MCP server: ${server} (streamable HTTP). Apps that connect by address (Claude, ChatGPT, Grok) sign in with OAuth 2.1 and dynamic client registration, starting from the 401's \`resource_metadata\`. Other clients (Claude Code, Codex, Cursor, any MCP client) send \`Authorization: Bearer <token>\`, with a token the user makes in Settings, Connected apps.
+
+Once connected, an assistant can read the user's profile, experience, saved jobs and resumes with their versions; save jobs and mark them applied; write or change resumes with Rayume's AI; change a resume's template, font, size and margins, or save text and LaTeX the assistant wrote itself; and show the typeset resume (in Claude and ChatGPT, as an interactive view in the chat). No tool deletes anything.
+
+## Docs
+
+${slugs.map((s) => doc(s, "en")).map((d) => link(d.title, href(d.slug), d.description)).join("\n")}
+- [All the docs in one file](${site}/llms-full.txt): every docs page above, in Markdown
+
+## Product
+
+${link("Templates", "/templates", "the resume template gallery, with ATS-friendly ones marked, each with a real PDF")}
+${link("Home", "/", "what Rayume does and how it compares")}
+
+## Guides
+
+${guides.en.map((g) => link(g.title, `/resources/${g.slug}`, g.description)).join("\n")}
+
+## Optional
+
+${posts.en.map((p) => link(p.title, `/resources/blog/${p.slug}`, p.description)).join("\n")}
+${link("Privacy Policy", "/legal/privacy", "what Rayume collects, who processes it and your rights")}
+${link("Terms of Service", "/legal/terms", "accounts, content and AI-written text")}
+`;
+  return new Response(body, { headers: { "Content-Type": "text/markdown; charset=utf-8" } });
+}

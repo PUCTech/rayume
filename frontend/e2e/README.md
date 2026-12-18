@@ -1,6 +1,6 @@
 # End-to-end tests
 
-Playwright Test against the built site (`next build && next start`), the real API (and its dispatcher) and Postgres. Only the outside services are faked: Gemini and the LaTeX worker by [`fake-upstream.py`](fake-upstream.py), and Resend by leaving `RESEND_API_KEY` empty, so the API logs the reset link to `.e2e/api.log`, where `helpers.ts` reads it. CI runs them in the **End-to-end** job of `.github/workflows/frontend.yml` on any change under `frontend/` or `backend/`.
+Playwright Test against the built site (`next build && next start`), the real API (and its dispatcher) and Postgres. Only the outside services are faked: Gemini and the LaTeX worker by [`fake-upstream.py`](fake-upstream.py), and Resend by leaving `RESEND_API_KEY` empty, so the API logs the reset link to `.e2e/api.log`, where `helpers.ts` reads it. CI runs them in the **End-to-end** jobs of `.github/workflows/frontend.yml` (two shards on two runners, each uploading its own `playwright-report-<shard>` on failure) on any change under `frontend/` or `backend/`.
 
 ## Run them
 
@@ -32,9 +32,11 @@ npx playwright show-report                      # after a failure: traces with D
 | `auth` | Sign-up, a reload on the refresh cookie, sign-out, sign-in; a wrong password is refused |
 | `password-reset` | The emailed link sets a new password; the old one stops working; a spent link fails |
 | `onboarding` | A pasted CV → about you → template → a typeset resume, downloadable and listed in `/resumes` |
-| `editor` | An edit saves a new version and gets a live preview; Code mode shows it; it survives a reload |
+| `editor` | An edit saves a new version and gets a live preview; Code mode shows it; it survives a reload. A chat message makes a new version through the AI (`/changes`) and keeps the exchange; a `502` says nothing changed |
 | `jobs` | Save a job (keywords), tailor a resume to it, mark it applied |
 | `privacy` | Someone else's resume URL is a 404 and shows none of their data |
+| `language` | A Portuguese browser gets pt-BR at the same address; a Brazilian IP with an English browser is offered pt-BR and the choice sticks (or stays English); `?lang=` picks and sticks; an account made in pt-BR is in Portuguese, wins over a stale cookie and switches from Settings → Languages → Display language; `/en/x` and `/pt-br/x` redirect to `/x?lang=`, hreflang is sent |
+| `settings` | Change password in Settings needs the current one (a wrong one is an error on its field) and signing in takes the new one; Delete account waits for the username; each Account and data row opens its own page |
 | `phone` | No sideways scroll on the public pages; the landing hero fits the first screen |
 | `a11y` | axe (WCAG 2.1 A and AA) on the public and signed-in pages, minus two rules [still failing](../../docs/todo/contradiction-muted-text-contrast.md) |
 

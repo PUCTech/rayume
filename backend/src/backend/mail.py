@@ -8,24 +8,57 @@ from .config import settings
 
 log = logging.getLogger(__name__)
 
-# the designed version; `text` below is the plain one for clients that don't show HTML
-RESET_HTML = (Path(__file__).parent / "emails" / "password_reset.html").read_text()
+# the designed versions, one per language (users.language: "en" or "pt-BR"); `text` below is the plain one for
+# clients that don't show HTML. A language we don't have falls back to English.
+EMAILS = Path(__file__).parent / "emails"
+LANGUAGES = ("en", "pt-BR")
+RESET_HTML = {lang: (EMAILS / f"password_reset{'' if lang == 'en' else '.' + lang}.html").read_text() for lang in LANGUAGES}
+VERIFY_HTML = {lang: (EMAILS / f"verify_email{'' if lang == 'en' else '.' + lang}.html").read_text() for lang in LANGUAGES}
+
+RESET = {
+    "en": (
+        "Reset your Rayume password",
+        "Enter this code on Rayume to choose a new password:\n\n{code}\n\n"
+        "It expires in 15 minutes. A new password signs you out on all your devices.\n\n"
+        "Didn't ask for this? Ignore this email. Your password won't change.",
+    ),
+    "pt-BR": (
+        "Redefina sua senha do Rayume",
+        "Digite este código no Rayume para escolher uma nova senha:\n\n{code}\n\n"
+        "Ele expira em 15 minutos. Uma senha nova encerra a sessão em todos os seus dispositivos.\n\n"
+        "Não foi você? Ignore este email. Sua senha não muda.",
+    ),
+}
+VERIFY = {
+    "en": (
+        "Confirm your Rayume email",
+        "Confirm this is your email to finish setting up your Rayume account.\n\n"
+        "Confirm it here (the link works for 24 hours):\n{link}\n\n"
+        "If you didn't sign up for Rayume, ignore this email.",
+    ),
+    "pt-BR": (
+        "Confirme seu email do Rayume",
+        "Confirme que este é o seu email para terminar de criar sua conta no Rayume.\n\n"
+        "Confirme aqui (o link funciona por 24 horas):\n{link}\n\n"
+        "Se você não criou uma conta no Rayume, ignore este email.",
+    ),
+}
 
 
-def send_password_reset(to: str, link: str, idempotency_key: str) -> None:
-    """Email a reset link through Resend. Runs as a background task, so it logs a failure instead of raising."""
+def _lang(language: str | None) -> str:
+    return language if language in LANGUAGES else "en"
+
+
+def send(to: str, subject: str, html: str, text: str, secret: str, idempotency_key: str) -> None:
+    """Email `secret` (a link, or a reset code) through Resend; the HTML takes it as {{link}} or {{code}}. Runs as a
+    background task, so it logs a failure instead of raising."""
     if not settings.resend_api_key:
-        # the link only on a local run: anywhere else it's a live token in the host's logs
+        # only on a local run: anywhere else it's a live secret in the host's logs
         if settings.frontend_url.startswith(("http://localhost", "http://127.0.0.1")):
-            log.warning("RESEND_API_KEY is unset, so the reset link goes here: %s", link)
+            log.warning("RESEND_API_KEY is unset, so %s's goes here: %s", to, secret)
         else:
-            log.error("RESEND_API_KEY is unset: reset email not sent")
+            log.error("RESEND_API_KEY is unset: %r email not sent", subject)
         return
-    text = (
-        "Someone asked to reset the password of your Rayume account.\n\n"
-        f"Choose a new one here (the link works for 30 minutes, once):\n{link}\n\n"
-        "If it wasn't you, ignore this email. Your password stays as it is."
-    )
     try:
         res = httpx.post(
             "https://api.resend.com/emails",
@@ -33,13 +66,32 @@ def send_password_reset(to: str, link: str, idempotency_key: str) -> None:
             json={
                 "from": settings.email_from,
                 "to": [to],
-                "subject": "Reset your Rayume password",
-                "html": RESET_HTML.replace("{{link}}", escape(link)),
+                "subject": subject,
+                "html": html.replace("{{link}}", escape(secret)).replace("{{code}}", escape(secret)),
                 "text": text,
             },
             timeout=10,
         )
         res.raise_for_status()
     except httpx.HTTPError as exc:
-        # shortcut: no retry; the person can ask for another link. Add backoff on 429/5xx if this shows in logs.
-        log.error("password reset email failed: %s", exc)
+        # shortcut: no retry; the person can ask for another one. Add backoff on 429/5xx if this shows in logs.
+        log.error("%r email failed: %s", subject, exc)
+
+
+def send_password_reset(to: str, code: str, idempotency_key: str, language: str | None = "en") -> None:
+    lang = _lang(language)
+    subject, text = RESET[lang]
+    send(to, subject, RESET_HTML[lang], text.format(code=code), code, idempotency_key)
+
+
+def send_email_verification(to: str, link: str, idempotency_key: str, language: str | None = "en") -> None:
+    lang = _lang(language)
+    subject, text = VERIFY[lang]
+    send(to, subject, VERIFY_HTML[lang], text.format(link=link), link, idempotency_key)
+
+
+def frontend_page(path: str, language: str | None) -> str:
+    """The site's address of a page in a language: /reset-password, or /reset-password?lang=pt-br (before any #)."""
+    page, sep, fragment = path.partition("#")
+    query = "?lang=pt-br" if _lang(language) == "pt-BR" else ""
+    return f"{settings.frontend_url}{page}{query}{sep}{fragment}"

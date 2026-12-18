@@ -110,6 +110,20 @@ def test_success_stores_the_pdf_and_marks_ok(db, world, store, monkeypatch):
     assert "Zz Secret Title" in calls[0]["body"] and calls[0]["token"] == settings.compile_token
 
 
+def test_style_is_set_in_the_template_and_hand_written_tex_goes_alone(db, world, monkeypatch):
+    world.resume.content = RESUME_CONTENT | {"setup": {"font": None, "size": "12", "margin": None}}
+    db.flush()
+    calls = worker(monkeypatch, CompileResult(200, pdf=PDF))
+    dispatcher.process_one(db)
+    assert calls[0]["tex"].startswith(r"\documentclass[12pt]{article}") and calls[0]["body"]
+
+    world.resume.content = RESUME_CONTENT | {"tex": r"\documentclass{article} % by hand"}
+    world.render.status = RenderStatus.queued
+    db.flush()
+    dispatcher.process_one(db)
+    assert calls[1]["tex"] == r"\documentclass{article} % by hand" and calls[1]["body"] is None
+
+
 def test_claim_takes_the_oldest_queued_row_and_marks_it_running(db, world):
     older = world.render
     newer = ResumeRender(resume_id=world.resume.id, template_id=world.tpl.id, kind="pdf",
@@ -318,3 +332,24 @@ def test_a_queued_render_wakes_the_dispatcher_before_its_poll():
         assert time.monotonic() - start < 2  # woken by the notify, not the 5 s poll
     finally:
         conn.close()
+
+
+def test_render_log_line_has_no_ids_and_survives_a_failed_send(monkeypatch):
+    sent = []
+
+    def fake_post(url, json, timeout, headers):
+        sent.append((url, json, headers))
+        raise httpx.ConnectError("down")
+
+    monkeypatch.setattr(dispatcher.httpx, "post", fake_post)
+    monkeypatch.setattr(settings, "render_logs_token", "")
+    monkeypatch.setattr(settings, "render_logs_url", "https://logs.test")
+    dispatcher.ship_render_log("render.ok", 840, {"kind": "export", "template": "jake"})
+    assert sent == []
+
+    monkeypatch.setattr(settings, "render_logs_token", "tok")
+    dispatcher.ship_render_log("render.timeout", 30000, {"kind": "export", "template": "jake"})
+    (url, line, headers), = sent
+    assert url == "https://logs.test" and headers == {"Authorization": "Bearer tok"}
+    assert {k: v for k, v in line.items() if k != "dt"} == {"message": "render.timeout", "event": "render.timeout", "ok": False,
+                                                            "duration_ms": 30000, "template": "jake", "kind": "export"}

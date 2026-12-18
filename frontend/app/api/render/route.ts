@@ -4,7 +4,7 @@ import { cp, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/pro
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import { templates } from "../../templates/data";
+import { templates } from "../../[lang]/templates/data";
 
 const run = promisify(execFile);
 const resumes = path.join(process.cwd(), "resumes");

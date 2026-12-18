@@ -3,11 +3,13 @@ from unittest.mock import MagicMock
 
 import httpx
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
+from sqlalchemy.orm import Session
 
 from backend import ai, experience_refine
 from backend.config import settings
-from backend.models import Experience, ExperienceType, Log
+from backend.db import engine
+from backend.models import Experience, ExperienceType, Log, User
 from backend.routers import experiences
 from test_renders import auth, client, db, make_user
 
@@ -316,6 +318,37 @@ def test_refine_is_rate_limited(client, db, generate, monkeypatch, alice):
     experience = make_experience(db, alice)
     assert client.post(f"{PATH}/{experience.public_id}/refine", headers=auth(alice)).status_code == 200
     assert client.post(f"{PATH}/{experience.public_id}/refine", headers=auth(alice)).status_code == 429
+    generate.assert_called_once()
+
+
+@pytest.fixture
+def committed_user():
+    """A user other connections can see (the db fixture's rows never commit), deleted afterwards."""
+    with Session(engine, expire_on_commit=False) as s:
+        user = make_user(s)
+        s.commit()
+    yield user
+    with Session(engine) as s:
+        s.execute(delete(User).where(User.id == user.id))
+        s.commit()
+
+
+@pytest.mark.parametrize("path, body", [
+    (PATH, {"type": "professional", "raw_text": RAW}),
+    (f"{PATH}/import", {"text": RAW}),
+    ("/job-postings", {"title": "Engineer", "company": "Acme", "description": "Build with Python"}),
+])
+# committed_user comes first so it's torn down last: its delete would wait on the test transaction's rows
+def test_second_ai_call_in_flight_is_429_not_a_wait(committed_user, client, db, generate, path, body):
+    # another request holds the user's row lock, as an AI call in flight does
+    with engine.connect() as other, other.begin():
+        other.execute(select(User.id).where(User.id == committed_user.id).with_for_update())
+        res = client.post(path, json=body, headers=auth(committed_user))
+        assert res.status_code == 429 and res.json() == {"detail": "rate_limited"}
+        assert res.headers["Retry-After"] == "60"
+    generate.assert_not_called()
+    # the 429 rolled back cleanly: once the lock is free the same session reaches the model
+    client.post(path, json=body, headers=auth(committed_user))
     generate.assert_called_once()
 
 

@@ -1,0 +1,13 @@
+$kind: http-request
+description: Every signed-in device (OS, browser, country, last use, extension), this one first.
+url: "{{baseUrl}}/auth/sessions"
+method: GET
+headers:
+  Authorization: "Bearer {{accessToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 200', () => pm.response.to.have.status(200));
+      pm.test('a count', () => pm.expect(pm.response.json().others).to.be.a('number'));
+      pm.test('a list of devices', () => pm.expect(pm.response.json().sessions).to.be.an('array'));
+order: 8800

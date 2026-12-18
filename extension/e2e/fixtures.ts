@@ -7,6 +7,8 @@ import { api, site } from "../../frontend/e2e/stack";
 
 export { api, site };
 export const JOB_URL = "https://www.linkedin.com/jobs/view/4123456789/";
+// any other job page: read from its JSON-LD JobPosting
+export const GREENHOUSE_URL = "https://job-boards.greenhouse.io/lumenlabs/jobs/123";
 const dist = join(import.meta.dirname, "..", "dist");
 
 // capture() as the popup injects it, run in the fixture page the way chrome.scripting would
@@ -36,7 +38,9 @@ export async function account() {
   return { ...user, token: access_token as string };
 }
 
-export const test = base.extend<{ context: BrowserContext; extensionId: string; job: Job; popup: () => Promise<Page> }>({
+export const test = base.extend<{ context: BrowserContext; extensionId: string; jobUrl: string; job: Job; popup: () => Promise<Page> }>({
+  // the page the job is read from; a test can switch it with test.use({ jobUrl })
+  jobUrl: [JOB_URL, { option: true }],
   // the extension only loads in a persistent context
   context: async ({}, use) => {
     const context = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), "rayume-ext-")), {
@@ -45,6 +49,7 @@ export const test = base.extend<{ context: BrowserContext; extensionId: string; 
     });
     // LinkedIn is a saved page, so CI never depends on its markup or network
     await context.route(JOB_URL, (route) => route.fulfill({ contentType: "text/html", body: readFileSync(join(import.meta.dirname, "linkedin-job.html"), "utf8") }));
+    await context.route(GREENHOUSE_URL, (route) => route.fulfill({ contentType: "text/html", body: readFileSync(join(import.meta.dirname, "greenhouse-job.html"), "utf8") }));
     await use(context);
     await context.close();
   },
@@ -52,9 +57,9 @@ export const test = base.extend<{ context: BrowserContext; extensionId: string; 
     const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker"));
     await use(new URL(worker.url()).host);
   },
-  job: async ({ context }, use) => {
+  job: async ({ context, jobUrl }, use) => {
     const tab = await context.newPage();
-    await tab.goto(JOB_URL);
+    await tab.goto(jobUrl);
     const job = (await tab.evaluate(`(() => { ${capture}; return capture(); })()`)) as Job | null;
     if (!job) throw new Error("capture() read nothing from the fixture page");
     await use(job);

@@ -17,7 +17,7 @@
   /* the shadcn tokens assistant-ui's copied components (components/) use, in Rayume's palette. Not accent:
      ours is the ultramarine, theirs a hover grey, so those components were pointed at muted instead */
   --color-muted: var(--color-mist);
-  --color-muted-foreground: color-mix(in oklab, var(--color-ink) 58%, transparent);
+  --color-muted-foreground: color-mix(in oklab, var(--color-ink) 65%, transparent);
   --color-primary: var(--color-accent-deep);
   --color-primary-foreground: #fff;
   --color-secondary: var(--color-mist);
@@ -30,6 +30,11 @@
   --color-popover-foreground: var(--color-ink);
   --color-card: var(--color-surface);
   --color-card-foreground: var(--color-ink);
+  /* the clean pass (docs/design/README.md, Shape and depth): one hover for the primary button, and elevation as a
+     hairline plus a whisper. Inline so they follow the theme blocks that redefine ink and accent */
+  --color-accent-hover: color-mix(in oklab, var(--color-accent) 45%, var(--color-accent-deep));
+  --shadow-card: 0 0 0 1px color-mix(in oklab, var(--color-ink) 8%, transparent), 0 1px 2px rgb(22 27 34 / 0.06);
+  --shadow-float: 0 0 0 1px color-mix(in oklab, var(--color-ink) 8%, transparent), 0 20px 48px -20px rgb(22 27 34 / 0.3);
   @keyframes collapsible-down {
   from {
     height: 0;
@@ -68,16 +73,37 @@
      only change under [data-theme="dark"] */
   --color-surface: #fff;
   --color-on-ink: #fff;
+  /* one container radius: cards, panels, dialogs, frames. Controls stay rounded-full */
+  --radius-card: 24px;
+  /* three heading sizes for every page (Geist Serif): the hero, a page or section title, a smaller title */
+  --text-display: clamp(2.5rem, 6.2vw, 5.25rem);
+  --text-display--line-height: 0.96;
+  --text-display--letter-spacing: -0.035em;
+  --text-section: clamp(2.1rem, 4vw, 3.25rem);
+  --text-section--line-height: 1.02;
+  --text-section--letter-spacing: -0.03em;
+  --text-title: clamp(1.75rem, 5vw, 2.25rem);
+  --text-title--line-height: 1.08;
+  --text-title--letter-spacing: -0.02em;
   --animate-shake: shake 0.4s cubic-bezier(0.36, 0.07, 0.19, 0.97);
 
   @keyframes shake {
     20%, 60% { translate: -4px; }
     40%, 80% { translate: 3px; }
   }
+
+  /* a light running from the app to Rayume on /connect */
+  --animate-flow: flow 1.8s cubic-bezier(0.6, 0, 0.4, 1) infinite;
+  @keyframes flow {
+    from { left: 0; opacity: 0; }
+    20%, 80% { opacity: 1; }
+    to { left: 100%; opacity: 0; }
+  }
 }
 
 /* the ocean in the accent band: shades derived from the accent, so it follows the colour */
 :root {
+  --ocean-sea: var(--color-accent);
   --ocean-deep: var(--color-accent-text);
   --ocean-shade: color-mix(in oklab, var(--color-accent-text), var(--color-accent-deep));
   --ocean-mid: color-mix(in oklab, var(--color-accent-deep) 80%, var(--color-accent));
@@ -85,30 +111,37 @@
 }
 
 /* Dark mode, behind NEXT_PUBLIC_FLAG_DARK_MODE: only the root layout's script sets data-theme on <html>, so
-   with the flag off none of this matches. A navy-black ground from ink, paper-toned text, raised mist; the
-   accent and status bases are lifted so they keep 3:1 on the ground and white text keeps 4.5:1 on them. */
+   with the flag off none of this matches. Designed for dark, not inverted: near-neutral charcoals with a trace
+   of the paper's warmth (like the OS's own dark greys), a neutral off-white, a softer ultramarine, the band
+   dropped to night water and glass rims dimmed. Accent and status bases keep 3:1 on every ground and white
+   text keeps 4.5:1 on them. */
 [data-theme="dark"] {
   color-scheme: dark;
-  --background: #0e1218;
-  --foreground: #eee8df;
-  --color-paper: #0e1218;
-  --color-ink: #eee8df;
-  --color-mist: #1a2029;
-  --color-surface: #232a34;
-  --color-on-ink: #0e1218;
-  --color-accent: #625aff;
-  --color-accent-text: #a9a3ff;
+  --background: #171615;
+  --foreground: #edebe8;
+  --color-paper: #171615;
+  --color-ink: #edebe8;
+  --color-mist: #201f1d;
+  --color-surface: #2a2927;
+  --color-on-ink: #171615;
+  --color-accent: #655eff;
+  --color-accent-deep: #4a42f0;
+  --color-accent-text: #aaa5ff;
   --color-error: #d0443a;
   --color-error-text: #ff9c92;
   --color-warning-text: #f2bc63;
   --color-success: #228457;
   --color-success-text: #6fd3a2;
-  /* the ocean keeps its light-mode shades: it is colour, not ground */
-  --ocean-deep: #180bea;
-  --ocean-shade: color-mix(in oklab, #180bea, #271bf4);
-  --ocean-mid: color-mix(in oklab, #271bf4 80%, #4338f5);
-  --ocean-light: color-mix(in oklab, #4338f5 60%, white);
-  --glass-tint: rgb(255 255 255 / 0.08);
+  /* the band is night water: deep enough to sit in a dark page, white text 11:1 on it */
+  --ocean-sea: #2a23a6;
+  --ocean-deep: #15107a;
+  --ocean-shade: #1c1690;
+  --ocean-mid: #3029c0;
+  --ocean-light: #5a53e0;
+  --glass-tint: rgb(255 255 255 / 0.06);
+  --glass-edge: 0.3;
+  /* full saturation turns the backdrop neon over the deep band */
+  --glass-sat: 115%;
 }
 
 /* a part that keeps its light look in dark mode (the lens's sheet of paper, an ink panel): light tokens back */
@@ -122,13 +155,21 @@
   --color-surface: #fff;
   --color-on-ink: #fff;
   --color-accent: #4338f5;
+  --color-accent-deep: #271bf4;
   --color-accent-text: #180bea;
   --color-error: #c2362b;
   --color-error-text: #9a1f1a;
   --color-warning-text: #7a4700;
   --color-success: #1e7b52;
   --color-success-text: #135c3c;
+  --ocean-sea: var(--color-accent);
+  --ocean-deep: var(--color-accent-text);
+  --ocean-shade: color-mix(in oklab, var(--color-accent-text), var(--color-accent-deep));
+  --ocean-mid: color-mix(in oklab, var(--color-accent-deep) 80%, var(--color-accent));
+  --ocean-light: color-mix(in oklab, var(--color-accent) 60%, white);
   --glass-tint: rgb(255 255 255 / 0.22);
+  --glass-edge: 1;
+  --glass-sat: initial;
 }
 
 html,
@@ -157,13 +198,13 @@ body {
   position: relative;
   isolation: isolate;
   background: var(--glass-tint, rgb(255 255 255 / 0.22));
-  -webkit-backdrop-filter: blur(10px) saturate(190%);
-  backdrop-filter: blur(10px) saturate(190%);
+  -webkit-backdrop-filter: blur(10px) saturate(var(--glass-sat, 190%));
+  backdrop-filter: blur(10px) saturate(var(--glass-sat, 190%));
   box-shadow:
-    inset 0 1px 0.5px rgb(255 255 255 / 0.9),
-    inset 0 -1px 0.5px rgb(255 255 255 / 0.35),
-    inset 0 0 0 0.5px rgb(255 255 255 / 0.5),
-    inset 0 12px 28px -18px rgb(255 255 255 / 0.9),
+    inset 0 1px 0.5px rgb(255 255 255 / calc(0.9 * var(--glass-edge, 1))),
+    inset 0 -1px 0.5px rgb(255 255 255 / calc(0.35 * var(--glass-edge, 1))),
+    inset 0 0 0 0.5px rgb(255 255 255 / calc(0.5 * var(--glass-edge, 1))),
+    inset 0 12px 28px -18px rgb(255 255 255 / calc(0.9 * var(--glass-edge, 1))),
     0 12px 36px -14px rgb(22 27 34 / 0.28);
 
   /* specular edge: a gradient hairline, brightest top-left and bottom-right */
@@ -174,6 +215,7 @@ body {
     z-index: -1;
     border-radius: inherit;
     padding: 1px;
+    opacity: var(--glass-edge, 1);
     /* the rim also catches the cursor's light (--mx/--my/--glow are set by <Refraction />) */
     background:
       radial-gradient(
@@ -225,8 +267,8 @@ body {
 /* Chromium only (set by <Refraction/>): bend the backdrop through an SVG displacement map.
    Other engines keep the plain blur above instead of losing the backdrop entirely. */
 [data-refract] .glass {
-  -webkit-backdrop-filter: url(#lg-refract) blur(6px) saturate(190%);
-  backdrop-filter: url(#lg-refract) blur(6px) saturate(190%);
+  -webkit-backdrop-filter: url(#lg-refract) blur(6px) saturate(var(--glass-sat, 190%));
+  backdrop-filter: url(#lg-refract) blur(6px) saturate(var(--glass-sat, 190%));
 }
 
 /* Hero lens: registered so its radius and zoom can transition. */
@@ -244,6 +286,30 @@ body {
 @custom-variant data-open (&:where([data-state="open"], [data-open]:not([data-open="false"])));
 
 @custom-variant data-closed (&:where([data-state="closed"], [data-closed]:not([data-closed="false"])));
+
+/* Reduce motion (Settings → Appearance → Accessibility): the root layout's script sets <html data-motion> from the
+   choice, else from the device, and these follow it. Without the attribute (the script is behind the dark mode
+   flag) they're Tailwind's own media queries. */
+@custom-variant motion-reduce {
+  &:where([data-motion="reduce"], [data-motion="reduce"] *) {
+    @slot;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &:where(:root:not([data-motion]) *) {
+      @slot;
+    }
+  }
+}
+@custom-variant motion-safe {
+  &:where([data-motion="full"], [data-motion="full"] *) {
+    @slot;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    &:where(:root:not([data-motion]) *) {
+      @slot;
+    }
+  }
+}
 /* Long documents (the legal pages): Tailwind Typography's `prose`, coloured from the tokens, so it follows dark
    mode with them and needs no `prose-invert`. */
 @utility prose-rayume {
@@ -273,4 +339,109 @@ body {
 ::view-transition-group(.resume) {
   animation-duration: 0.7s;
   animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Increase contrast also moves the grounds apart from the ink: white paper and black ink in light mode, black and
+   white in dark. Cards then stand on their (stronger) rings. Two attributes, so it outweighs the theme blocks. */
+[data-contrast="more"][data-theme="light"] {
+  --background: #fff;
+  --foreground: #000;
+  --color-paper: #fff;
+  --color-ink: #000;
+  --color-mist: #ededed;
+  --color-surface: #fff;
+}
+[data-contrast="more"][data-theme="dark"] {
+  --background: #000;
+  --foreground: #fff;
+  --color-paper: #000;
+  --color-ink: #fff;
+  --color-mist: #141414;
+  --color-surface: #1c1c1c;
+}
+
+/* Color-blind friendly colors (Settings → Appearance → Accessibility; data-colors="colorblind", off until turned
+   on). The usual statuses collapse for red-green colour blindness (error and warning text are the same colour to a
+   deuteranope), so these move them onto the blue-yellow axis and apart in lightness: a dark rust error, amber
+   warning, teal-blue success. Picked by simulating protanopia and deuteranopia (Machado 2009) against each other,
+   the accent and the ink, in both themes and with Increase contrast, keeping the same AA rules as the defaults.
+   Tritanopia (rare) still sees success near the accent; the words and icons beside every status cover it. Also
+   under a part that pins its own theme (the resume sheet), which redefines the defaults. */
+[data-colors="colorblind"],
+[data-colors="colorblind"] [data-theme="light"] {
+  --color-error: #763518;
+  --color-error-text: #702e16;
+  --color-warning: #9a6e19;
+  --color-warning-text: #8f5d02;
+  --color-success: #1c7ca0;
+  --color-success-text: #00698f;
+}
+[data-colors="colorblind"][data-theme="dark"],
+[data-colors="colorblind"] [data-theme="dark"] {
+  --color-error: #974f3e;
+  --color-error-text: #ea988d;
+  --color-warning: #a16a05;
+  --color-warning-text: #feae2e;
+  --color-success: #317ca8;
+  --color-success-text: #7ed8fc;
+}
+
+/* Increase contrast (Settings → Appearance; the root layout's script sets data-contrast="more" from the choice, else
+   from prefers-contrast). Muted ink is opacities baked into classes, so the ones in use are raised here: text to
+   90%, faint icons to 65%, hairlines and rings to 40%. :where() keeps each rule at a utility's own weight, after
+   them in the layer, so hover: and other variants still win over it. */
+@layer utilities {
+  :where([data-contrast="more"]) :is(.text-ink\/65, .text-ink\/70, .text-ink\/75, .text-ink\/80, .text-ink\/85) {
+    color: color-mix(in oklab, var(--color-ink) 90%, transparent);
+  }
+  :where([data-contrast="more"]) :is(.text-ink\/25, .text-ink\/30, .text-ink\/35, .text-ink\/40) {
+    color: color-mix(in oklab, var(--color-ink) 65%, transparent);
+  }
+  :where([data-contrast="more"]) :is(.placeholder\:text-ink\/45, .placeholder\:text-ink\/50)::placeholder {
+    color: color-mix(in oklab, var(--color-ink) 65%, transparent);
+  }
+  :where([data-contrast="more"]) :is(.border-ink\/10, .border-ink\/15, .border-ink\/20) {
+    border-color: color-mix(in oklab, var(--color-ink) 40%, transparent);
+  }
+  /* dividers and an off switch's track */
+  :where([data-contrast="more"]) .bg-ink\/15 {
+    background-color: color-mix(in oklab, var(--color-ink) 40%, transparent);
+  }
+  :where([data-contrast="more"]) :is(.ring-ink\/5, .ring-ink\/\[0\.08\], .ring-ink\/10, .ring-ink\/15) {
+    --tw-ring-color: color-mix(in oklab, var(--color-ink) 40%, transparent);
+  }
+  :where([data-contrast="more"]) :is(.divide-ink\/10, .divide-ink\/\[0\.08\]) > :not(:last-child) {
+    border-color: color-mix(in oklab, var(--color-ink) 40%, transparent);
+  }
+  :where([data-contrast="more"]) {
+    --color-muted-foreground: color-mix(in oklab, var(--color-ink) 90%, transparent);
+    --color-border: color-mix(in oklab, var(--color-ink) 40%, transparent);
+    --color-input: color-mix(in oklab, var(--color-ink) 45%, transparent);
+  }
+
+  /* Underline links (Settings → Appearance): every text link. Pills and cards are links too (every control is a
+     pill, docs/design/README.md), so anything rounded is left as it is. */
+  :where([data-links="underline"]) a:not([class*="rounded"]) {
+    text-decoration-line: underline;
+    text-underline-offset: 0.2em;
+  }
+}
+
+/* Reduce motion also stills the plain CSS animations (letter.css, covers.css, motion.css, onboarding.css and any
+   animate-* without a motion- variant): each jumps to its end, so the page lands in its final, readable state and
+   animationend/transitionend still fire. shortcut: with the setting off on a reduced-motion device, those files'
+   own @media queries still hold them still; move them to motion-safe/[data-motion] if that matters. */
+[data-motion="reduce"],
+[data-motion="reduce"] *,
+[data-motion="reduce"] *::before,
+[data-motion="reduce"] *::after,
+[data-motion="reduce"]::view-transition-group(*),
+[data-motion="reduce"]::view-transition-old(*),
+[data-motion="reduce"]::view-transition-new(*) {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  transition-delay: 0s !important;
+  scroll-behavior: auto !important;
 }

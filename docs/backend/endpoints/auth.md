@@ -68,7 +68,7 @@ Email signup. Creates the user and logs them in.
 | `language` | string | optional, `en` (default) or `pt-BR` |
 
 Responses:
-- `201` `TokenResponse` + refresh cookie. Logs `auth.login` with the client `ip`. Only sign-ups log it with an `ip` (here and in the OAuth callback; a login's `auth.login` has none), which is how the limit below counts accounts created, whichever way they sign up.
+- `201` `TokenResponse` + refresh cookie, with `user.email_verified` false. Emails a confirmation link after the response (see [Email verification](#email-verification)). Logs `auth.login` with the client `ip`. Only sign-ups log it with an `ip` (here and in the OAuth callback; a login's `auth.login` has none), which is how the limit below counts accounts created, whichever way they sign up.
 - `409` email or username taken (`{"detail": "email_taken"}` / `"username_taken"`). A disabled account still holds its email.
 - `422` validation (a reserved username fails here, not as `409`).
 - `429` `{"detail": "rate_limited"}` after 5 sign-ups from the same IP in the last hour. `Retry-After: 3600`. Checked before anything else.
@@ -105,9 +105,36 @@ No body, no bearer token needed (it works even after the access token expired). 
 - `204` always. If the cookie matches a token, its family gets `revoked_at = now()` and `auth.logout` is logged. The cookie is cleared.
 - Other devices (other families) stay logged in. The access token in hand stays valid until its `exp`; the client drops it.
 
+## Email verification
+
+An email sign-up proves it owns its address by clicking a link. **Nothing is blocked while unconfirmed**: the account signs in and works as usual, and `/resumes` shows a "Confirm your email" banner with a resend button. `users.email_verified_at` holds when it was confirmed; the API returns it as the bool `email_verified`.
+
+- Already verified: accounts from before this existed (the migration set them to `created_at`), OAuth sign-ups (every provider path needs a verified email), an account that links a provider whose verified email is its own, and anyone who completes a password reset (the link came to their inbox).
+- The link is `{FRONTEND_URL}/verify-email#token=<token>` (`{FRONTEND_URL}/verify-email?lang=pt-br#token=<token>` for a `pt-BR` account, so the page opens in its language), sent through Resend like the reset email (`send_email_verification` in `mail.py`, template `emails/verify_email.html`, or `verify_email.pt-BR.html` with a pt-BR subject and text, by `users.language`), `Idempotency-Key: email-verify/<jti>`. Without a key the link goes to the API's console locally.
+- The token is a JWT signed with `JWT_SECRET`, audience `rayume-email-verify`, 24 hours, claims `sub` (the user's `public_id`) and `email`. No table: it can be used again (verifying twice changes nothing), and it dies when the account's email changes. Every email sent logs `auth.email_verification_sent` (with `user_id`).
+
+### POST /auth/email/verify
+
+| Body field | Type | Rules |
+|------------|------|-------|
+| `token` | string | required, from the link, max 1024 chars |
+
+No bearer: the link may open in another browser.
+
+- `204`: confirmed. Logs `auth.email_verified` the first time; a second use answers `204` and logs nothing.
+- `400` `{"detail": "invalid_token"}` for a token that is forged, expired, for a disabled user, or names an email the account no longer has.
+
+### POST /auth/email/resend
+
+Bearer. No body.
+
+- `202`: a new link is emailed. Already confirmed: `202` and nothing is sent.
+- `429` `{"detail": "rate_limited"}` after 3 verification emails to the account in the last hour (the sign-up's counts). `Retry-After: 3600`.
+- `401` without a valid bearer.
+
 ## Password reset
 
-"Forgot password?" on the login page. The email goes through [Resend](https://resend.com) (`backend/src/backend/mail.py`, a plain `httpx` call with a sending-only `RESEND_API_KEY`, from `EMAIL_FROM`). Without a key the link is printed to the API's console instead, which is how local runs and tests work. The email is `backend/src/backend/emails/password_reset.html` (email-safe HTML in the design tokens; its grey is ink faded toward white, as email can't do opacity; `{{link}}` filled in by `mail.py`), with a plain-text version in `mail.py`.
+Two ways in, both on Settings → Account and data → Change your password (`/settings/account/password`) when signed in: the current password calls `POST /auth/password/change`; Forgot password? there, or Set a password on an account with only GitHub, Google or LinkedIn, runs the emailed code below on the same page. Signed out, "Forgot password?" on the login page opens `/forgot-password`, one card that walks through three steps: the email, the 6-digit code from it, the new password. A stolen session alone can't change the password: it needs the current one or the inbox. The email goes through [Resend](https://resend.com) (`backend/src/backend/mail.py`, a plain `httpx` call with a sending-only `RESEND_API_KEY`, from `EMAIL_FROM`). Without a key the code is printed to the API's console instead, which is how local runs and tests work. The email is `backend/src/backend/emails/password_reset.html` (email-safe HTML in the design tokens, drawn as one of our resume sheets on paper, a layout `verify_email.html` shares; its grey is ink faded toward white, as email can't do opacity; `{{code}}` filled in by `mail.py`), with a plain-text version in `mail.py`.
 
 ### POST /auth/password/forgot
 
@@ -115,23 +142,72 @@ No body, no bearer token needed (it works even after the access token expired). 
 |------------|------|-------|
 | `email` | string | required, valid email, matched lowercased |
 
-- `202`, no body, **whether or not the email has an account**, so it can't be used to find accounts. The email is sent after the response (a background task), so both cases answer equally fast.
-- For an active account it stores a token (`password_reset_tokens`, hash only, 30 minutes) and emails `{FRONTEND_URL}/reset-password#token=<token>`. The token is in the fragment: browsers never send it to a server or in a `Referer`. Resend gets `Idempotency-Key: password-reset/<row id>`.
+- `202`, no body, when an active account has the email; the email is sent after the response (a background task).
+- `404` `{"detail": "no_account"}` when none does (a disabled account counts as none), so the page can say so and offer sign-up. It does reveal whether an email has an account, as `POST /auth/register`'s `409 email_taken` already did; the request still counts toward the per-IP limit below, so it can't be used to try emails freely.
+- For an active account it stores a 6-digit code (`password_reset_tokens`, an HMAC of it tied to the account, 15 minutes) and emails it in the account's language (`emails/password_reset.pt-BR.html` and a pt-BR subject and text for a `pt-BR` account). Resend gets `Idempotency-Key: password-reset/<row id>`.
 - At most 3 emails per account per hour, whoever asks: past that it still answers `202` and sends nothing, so nobody can flood someone's inbox.
 - Logs `auth.password_reset_requested` with the client `ip` (and the `user_id` when there is one).
 - `422` for an invalid email. `429` `{"detail": "rate_limited"}` after 5 requests from the same IP in the last hour, `Retry-After: 3600`.
 - An account without a password (OAuth only) gets the email too: resetting gives it one.
 
+### POST /auth/password/verify
+
+| Body field | Type | Rules |
+|------------|------|-------|
+| `email` | string | required, valid email, matched lowercased |
+| `code` | string | required, exactly 6 digits |
+
+- `200` `{"token": "..."}`: the code was right. The code stops working, and the token (32 random bytes, SHA-256 stored on the same row) is good for one `POST /auth/password/reset` in the next 10 minutes. Logs `auth.password_code_verified`.
+- `400` `{"detail": "invalid_code"}` for a wrong, used or expired code, or an email with no active account (the same answer, so it finds no accounts). Logs `auth.password_code_failed` with the `ip` (and `user_id` when there is one).
+- `429` `{"detail": "rate_limited"}` after 5 wrong codes for the account in 15 minutes (`Retry-After: 900`; the right code is refused too until then), or 20 wrong codes from the IP in an hour (`Retry-After: 3600`).
+- `422` for a code that isn't 6 digits or an invalid email.
+
 ### POST /auth/password/reset
 
 | Body field | Type | Rules |
 |------------|------|-------|
-| `token` | string | required, from the link, max 128 chars |
+| `token` | string | required, from `/password/verify` (or a link from before codes), max 128 chars |
 | `password` | string | required, 8 to 128 chars |
 
-- `200` `TokenResponse` + refresh cookie: the new password is set, this token and every other unused one of the user are spent, **every refresh token of the user is revoked** (signed out everywhere: whoever knew the old password is out), and a new session starts. Logs `auth.password_reset`.
-- `400` `{"detail": "invalid_token"}` for a token that is unknown, used, expired, or whose user is disabled.
+- `200` `TokenResponse` + refresh cookie: the new password is set, this token and every other unused one of the user are spent, **every refresh token of the user is revoked** (signed out everywhere: whoever knew the old password is out), and a new session starts here. Logs `auth.password_reset`.
+- `400` `{"detail": "invalid_token"}` for a token that is unknown, used, expired, or whose user is disabled. A code sent here as a token is unknown.
+- `429` `{"detail": "too_many_password_changes"}` once the account has set 3 new passwords in the last 24 hours (`auth.password_reset` and `auth.password_changed` logs together), with `Retry-After` in seconds until the oldest of them is a day old. The token isn't spent: it works again after that, until it expires. The user row is locked while counting, so two tokens used at once can't both slip under the cap.
 - `422` for a short or long password.
+
+### POST /auth/password/change
+
+Bearer. Changing the password in Settings, with the current one.
+
+| Body field | Type | Rules |
+|------------|------|-------|
+| `current_password` | string | required, 1 to 128 chars |
+| `new_password` | string | required, 8 to 128 chars |
+
+- `200` `TokenResponse` + refresh cookie: the new password is set, any unused reset token is spent, every refresh token of the user is revoked and a new session starts here (you stay signed in on this device only). Logs `auth.password_changed`.
+- `400` `{"detail": "wrong_password"}` (logs `auth.password_change_failed`), or `{"detail": "no_password"}` for an account without one: it sets one by the emailed code, so a session alone never sets a password.
+- `401` without a valid access token.
+- `429` `{"detail": "rate_limited"}` after 5 wrong current passwords in 15 minutes, or `{"detail": "too_many_password_changes"}` past 3 changes a day (shared with the reset), both with `Retry-After`.
+- `422` for a missing current password or a short or long new one.
+
+## Sessions
+
+### GET /auth/sessions
+
+Bearer, plus the refresh cookie (path `/auth`) to know which session is this one. `200 {"others": n, "sessions": [...]}`: one entry per refresh-token family with a token that's neither revoked nor expired (one per signed-in device), this one first, then most recently used.
+
+```json
+{"current": true, "os": "macOS", "browser": "Chrome", "mobile": false, "country": "BR", "extension": true, "last_used_at": "2026-12-14T18:00:00Z"}
+```
+
+- `os` and `browser` are parsed from the user agent of the last sign-in or refresh (`null` when unknown). `mobile` picks the phone icon.
+- `country` is Cloudflare's `CF-IPCountry` (ISO alpha-2, `null` locally, for unknown or Tor). No IP is returned or stored for this.
+- `extension`: the browser extension has refreshed this session (it signs in with the site's cookie, so it shows as a badge on that browser, not a device of its own).
+- `last_used_at` is the last sign-in or refresh: a session open in a tab refreshes about every 15 minutes.
+- `others` (the count of non-current sessions) stays for frontends deployed before `sessions`; drop it later.
+
+### DELETE /auth/sessions/others
+
+Bearer, plus the refresh cookie. Revokes every other family; this one stays signed in. Their access tokens still work until they expire (minutes). `204`. Logs `auth.signed_out_others` with the count.
 
 ## OAuth (GitHub, Google, LinkedIn)
 
@@ -163,6 +239,7 @@ sequenceDiagram
 |-------|----|------|-------|
 | `provider` | path | string | `github`, `google` or `linkedin`, else `404` `{"detail": "unknown_provider"}` |
 | `redirect_to` | query | string | optional frontend path to land on, must start with `/` (no open redirects); default `/` |
+| `language` | query | string | optional, `en` or `pt-BR`: the language of the page the sign-in started on. Kept in the signed state and stored on an account the callback **creates**; an existing account keeps its own. `422` for any other value |
 
 - `302` to the provider's authorize URL with a random `state` and a PKCE `code_challenge` (S256). The `state`, `redirect_to` and PKCE verifier are kept in a signed `oauth_state` cookie: `HttpOnly; Secure; SameSite=Lax; Path=/auth/{provider}/callback; Max-Age=600`.
 - `400` `{"detail": "invalid_redirect_to"}` if `redirect_to` doesn't start with `/` or starts with `//`, contains a backslash or non-printable characters. Checked before the 503.
@@ -189,7 +266,7 @@ LinkedIn ("Sign In with LinkedIn using OpenID Connect", scopes `openid profile e
 Account resolution, in order:
 1. A user with this `github_id` / `google_id` / `linkedin_id` exists: log them in (in a link request, only if it is the account being linked, else `oauth_failed` with reason `identity_taken`).
 2. An active user with the provider's **verified** email and an available provider slot exists: request sign-in to the existing account (`account_link_required`). An authenticated link request attaches the identity when the provider's verified email equals the linked account's email, the account is active and the provider slot is free. GitHub's verified email is its primary one; Google and LinkedIn need `email_verified`. LinkedIn may leave the email out entirely: a returning user (step 1) still signs in, but a first sign-in without a verified email fails with `oauth_failed` (reason `email_missing`, as for an unverified Google email).
-3. Otherwise create a user, unless the client IP already made 5 accounts in the last hour (the register limit, counted from the same `auth.login` rows): `oauth_failed` with reason `rate_limited`. `username` suggested from the GitHub login or the email's local part (number appended on collision), `name` and `picture_url` from the provider, `password_hash` null.
+3. Otherwise create a user, unless the client IP already made 5 accounts in the last hour (the register limit, counted from the same `auth.login` rows): `oauth_failed` with reason `rate_limited`. `username` suggested from the GitHub login or the email's local part (number appended on collision), `name` and `picture_url` from the provider, `password_hash` null, `language` from the start's `language` (else `en`).
 
 Responses:
 - `302` to `{FRONTEND_URL}{redirect_to}` with the refresh cookie set (new token family). Logs `auth.login`, with the client `ip` only when step 3 created the account. The frontend then calls `POST /auth/refresh` to get an access token.

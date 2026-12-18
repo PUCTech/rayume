@@ -109,7 +109,12 @@ def main(base, email, password, is_full):
 
         # a fresh comment each run, so the worker's cache can't answer and Tectonic really runs
         tex = f"\\documentclass{{article}}\n\\begin{{document}}\nSmoke {secrets.token_hex(4)}\n\\end{{document}}\n"
-        status, out, took = call(base, "POST", "/renders/live", {"template": "classic", "tex": tex}, token)
+        # 429 is the worker's busy answer and 0 a dropped connection: a deploy's smoke and a scheduled one can overlap
+        for wait in (2, 4, 8, 0):
+            status, out, took = call(base, "POST", "/renders/live", {"template": "classic", "tex": tex}, token)
+            if status not in (0, 429) or not wait:
+                break
+            time.sleep(wait)
         check("POST /renders/live (worker over the tunnel)", status == 200 and out.startswith(b"%PDF-"), f"{status}, {took:.1f} s")
 
         if is_full:

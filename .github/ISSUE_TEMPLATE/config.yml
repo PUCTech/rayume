@@ -1,0 +1,2 @@
+# Blank issues stay open for the team; the extension's report link goes straight to extension-bug.yml; MCP bugs use mcp-bug.yml.
+blank_issues_enabled: true

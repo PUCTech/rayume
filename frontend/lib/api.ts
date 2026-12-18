@@ -1,6 +1,7 @@
 // The browser's side of the bearer routes (docs/backend/endpoints/). Requests go through lib/auth.ts's authed
 // (bearer token, refreshed as needed); signed out, the page goes to sign-in and comes back.
 import { authed, ApiError, type Link } from "./auth";
+import { copy, pageLang, type Lang } from "./i18n";
 
 export { ApiError };
 
@@ -18,7 +19,10 @@ export type ExperienceData = {
 export type Experience = { public_id: string; type: ExperienceType; raw_text: string; data: ExperienceData; position: number; created_at: string; updated_at: string };
 export type ResumeEntry = ExperienceData & { type: ExperienceType };
 export type ResumeProfile = { name: string; profession: string | null; summary: string | null; email: string; phone: string | null; address: string | null; links: Link[] };
-export type ResumeContent = { profile: ResumeProfile; entries: ResumeEntry[] };
+// a resume's font, type size and margins (frontend/resumes/setup.json's keys); null is the template's own
+export type ResumeSetup = { font: string | null; size: string | null; margin: string | null };
+// tex: the whole document written by hand (an assistant over MCP), typeset instead of the template with the body
+export type ResumeContent = { profile: ResumeProfile; entries: ResumeEntry[]; setup?: ResumeSetup | null; tex?: string | null };
 export type ResumeItem = { public_id: string; version: number; title: string; template: string; job_posting_id: string | null; created_at: string; updated_at: string };
 export type Resume = ResumeItem & { content: ResumeContent };
 export type JobPosting = {
@@ -28,10 +32,12 @@ export type JobPosting = {
   url: string | null;
   description?: string; // left out of the list
   keywords: string[];
+  logo_url: string | null; // the API's copy of the company's logo
   applied_on: string | null;
   sent_resume: { public_id: string; version: number; title: string } | null;
   created_at: string;
   updated_at: string;
+  notes?: string | null;
 };
 export type Render = { kind: "pdf" | "preview"; version: number; template: string; status: "queued" | "running" | "ok" | "failed"; url: string | null; error: string | null };
 
@@ -89,19 +95,43 @@ export const livePdf = (template: string, tex: string) =>
   api<Blob>("/renders/live", { method: "POST", body: { template, tex }, read: (res) => res.blob() }).then((blob) => URL.createObjectURL(blob));
 
 // what an API error means to the person, for a status line
-export const say = (e: unknown) =>
-  e instanceof ApiError
+const sayings = copy({
+  en: {
+    offline: "Can't reach Rayume. Check your connection.",
+    busy: "Too many requests. Wait a minute and try again.",
+    ai: "Rayume's AI didn't answer. Try again.",
+    conflict: "This changed in another tab. Reload to see it.",
+    invalid: "Something here is too long or missing.",
+    slow: "The PDF is taking longer than usual. Try again in a minute.",
+    other: "Something went wrong. Try again.",
+  },
+  "pt-BR": {
+    offline: "Não conseguimos falar com o Rayume. Confira sua conexão.",
+    busy: "Muitos pedidos. Espere um minuto e tente de novo.",
+    ai: "A IA do Rayume não respondeu. Tente de novo.",
+    conflict: "Isso mudou em outra aba. Recarregue para ver.",
+    invalid: "Algo aqui está longo demais ou faltando.",
+    slow: "O PDF está demorando mais que o normal. Tente de novo em um minuto.",
+    other: "Algo deu errado. Tente de novo.",
+  },
+});
+
+// What to tell the person about a failed request, in the page's language (<html lang>, set from the route)
+export const say = (e: unknown, lang: Lang = pageLang()) => {
+  const t = sayings[lang];
+  return e instanceof ApiError
     ? e.status === 0
-      ? "Can't reach Rayume. Check your connection."
+      ? t.offline
       : e.status === 429
-        ? "Too many requests. Wait a minute and try again."
+        ? t.busy
         : e.status === 502
-          ? "Rayume's AI didn't answer. Try again."
+          ? t.ai
           : e.status === 409
-            ? "This changed in another tab. Reload to see it."
+            ? t.conflict
             : e.status === 422
-              ? "Something here is too long or missing."
+              ? t.invalid
               : e.detail === "render_timeout"
-                ? "The PDF is taking longer than usual. Try again in a minute."
-                : "Something went wrong. Try again."
-    : "Something went wrong. Try again.";
+                ? t.slow
+                : t.other
+    : t.other;
+};

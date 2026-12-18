@@ -1,0 +1,10 @@
+$kind: http-request
+description: What the consent page at /connect shows. Signed in (the collection's bearer token).
+url: "{{baseUrl}}/oauth/clients/{{oauthClientId}}?redirect_uri=https://oauth.pstmn.io/v1/callback"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 200', () => pm.response.to.have.status(200));
+      pm.test('names the app', () => pm.expect(pm.response.json().client_name).to.eql('Postman'));
+order: 2600

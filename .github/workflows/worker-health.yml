@@ -59,7 +59,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Check out the checks, templates and settings
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           sparse-checkout: |
@@ -71,7 +71,8 @@ jobs:
         run: curl -sS --fail --max-time 10 --retry 3 --retry-delay 10 --retry-all-errors https://latex.rayume.com/health
 
       - name: Run the smoke checks
-        if: env.WORKER_FULL == 'true'
+        # Dependabot's PRs get no secrets, so the signed-in checks are skipped for them
+        if: env.WORKER_FULL == 'true' && github.actor != 'dependabot[bot]'
         env:
           # the worker's COMPILE_TOKEN (the VM's latex-worker.env); fork PRs don't get it and fail here
           LATEX_WORKER_TOKEN: ${{ secrets.LATEX_WORKER_TOKEN }}
@@ -79,11 +80,12 @@ jobs:
 
   api:
     name: API, signed in
+    if: github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - name: Check out the check
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           sparse-checkout: backend/smoke.py
@@ -99,6 +101,7 @@ jobs:
 
   site:
     name: Site, signed in
+    if: github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -106,7 +109,7 @@ jobs:
         working-directory: frontend
     steps:
       - name: Check out
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 

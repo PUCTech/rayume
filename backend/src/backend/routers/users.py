@@ -8,13 +8,17 @@ from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 
+import re
+import secrets
 from io import BytesIO
-from PIL import Image
+from PIL import Image, ImageOps
 
 from ..dependencies import get_current_user
-from ..models import User, LogLevel, Log, RefreshToken
+from ..models import User, LogLevel, Log, RefreshToken, Template
 from ..schemas import UserOut, UserUpdate, PublicUserOut
 from ..db import get_db
+from ..config import settings
+from ..storage import get_storage
 
 router = APIRouter(tags=["Users"])
 MAX_PICTURE_BYTES = 2 * 1024 * 1024
@@ -27,10 +31,15 @@ def get_me(current_user: Annotated[User, Depends(get_current_user)]) -> User:
     """The signed-in account, with its private fields."""
     return current_user
 
-@router.patch("/me", summary="Update me", response_model=UserOut, responses={401: {"description": "invalid_token"}, 409: {"description": "username_taken"}})
+@router.patch("/me", summary="Update me", response_model=UserOut, responses={401: {"description": "invalid_token"}, 404: {"description": "template_not_found"}, 409: {"description": "username_taken"}})
 def update_me(body: UserUpdate, current_user: Annotated[User, Depends(get_current_user)], db: Annotated[Session, Depends(get_db)]) -> User:
     """Partial edit of the signed-in account: send only the fields to change."""
     changes = body.model_dump(exclude_unset=True, mode="json")
+    if body.preferences is not None:
+        picked = body.preferences.model_dump(exclude_unset=True)
+        if "template" in picked and db.scalar(select(Template.id).where(Template.slug == picked["template"])) is None:
+            raise HTTPException(status_code=404, detail="template_not_found")
+        changes["preferences"] = {**(current_user.preferences or {}), **picked}
     # onboarded: true stamps the time once; sending it again keeps the first
     if changes.pop("onboarded", None) and current_user.onboarded_at is None:
         current_user.onboarded_at = datetime.now(timezone.utc)
@@ -74,9 +83,26 @@ def get_user(username: str, db: Annotated[Session, Depends(get_db)])-> User:
     return user
 
 
-@router.put("/me/picture", summary="Upload picture", response_model=UserOut, responses={401: {"description": "invalid_token"}, 413: {"description": "picture_too_large"}, 422: {"description": "invalid_picture"}, 501: {"description": "picture_storage_pending"}})
-def update_picture(file: UploadFile, current_user: Annotated[User, Depends(get_current_user)]) -> User:
-    """Profile picture: JPEG, PNG or WebP, up to 2 MB and 4096×4096. Storage isn't built yet, so a valid image gets 501."""
+PICTURE_SIDE = 512
+PICTURE_NAME = re.compile(r"^[A-Za-z0-9_-]{22}\.webp$")
+
+
+def picture_base() -> str:
+    return f"{settings.api_public_url.rstrip('/')}/pictures/"
+
+
+def drop_stored_picture(user: User) -> None:
+    """Delete the user's uploaded picture, if the current one is ours (a provider's avatar URL isn't)."""
+    if user.picture_url and user.picture_url.startswith(picture_base()):
+        name = user.picture_url.removeprefix(picture_base())
+        if PICTURE_NAME.fullmatch(name):
+            get_storage().delete(f"pictures/{name}")
+
+
+@router.put("/me/picture", summary="Upload picture", response_model=UserOut, responses={401: {"description": "invalid_token"}, 413: {"description": "picture_too_large"}, 422: {"description": "invalid_picture"}})
+def update_picture(file: UploadFile, current_user: Annotated[User, Depends(get_current_user)], db: Annotated[Session, Depends(get_db)]) -> User:
+    """Profile picture: JPEG, PNG or WebP, up to 2 MB and 4096×4096. Stored re-encoded as a 512 px WebP with no
+    metadata (no EXIF, no location), under a new random name; the previous upload is deleted."""
     contents = file.file.read(MAX_PICTURE_BYTES + 1)
 
     if len(contents) > MAX_PICTURE_BYTES:
@@ -94,8 +120,42 @@ def update_picture(file: UploadFile, current_user: Annotated[User, Depends(get_c
     except (OSError, SyntaxError, ValueError, Image.DecompressionBombError) as exc:
         raise HTTPException(status_code=422, detail="invalid_picture") from exc
     
-    # shortcut: no picture storage yet, so a valid upload stops here; store it and return 200 once storage lands
-    raise HTTPException(status_code=501, detail="picture_storage_pending")
+    # re-encoded from the pixels only: whatever else the file carried (EXIF, GPS, scripts in metadata) is dropped
+    with Image.open(BytesIO(contents), formats=PICTURE_FORMATS) as img:
+        img = ImageOps.exif_transpose(img).convert("RGBA" if img.mode in ("RGBA", "LA", "P") else "RGB")
+        img.thumbnail((PICTURE_SIDE, PICTURE_SIDE))
+        out = BytesIO()
+        img.save(out, format="WEBP", quality=85)
+    name = f"{secrets.token_urlsafe(16)}.webp"
+    get_storage().put(f"pictures/{name}", out.getvalue())
+    drop_stored_picture(current_user)
+    current_user.picture_url = picture_base() + name
+    db.add(Log(user_id=current_user.id, level=LogLevel.info, event="user.picture_updated"))
+    db.commit()
+    db.refresh(current_user)
+    return current_user
+
+
+@router.delete("/me/picture", summary="Remove picture", response_model=UserOut, responses={401: {"description": "invalid_token"}})
+def remove_picture(current_user: Annotated[User, Depends(get_current_user)], db: Annotated[Session, Depends(get_db)]) -> User:
+    """Back to initials: the uploaded file is deleted, and a provider's avatar is forgotten."""
+    drop_stored_picture(current_user)
+    current_user.picture_url = None
+    db.commit()
+    db.refresh(current_user)
+    return current_user
+
+
+@router.get("/pictures/{name}", summary="Picture", include_in_schema=False)
+def get_picture(name: str) -> Response:
+    """A stored profile picture. Public like an avatar anywhere; its name is random and changes with every upload,
+    so it can be cached for good."""
+    if not PICTURE_NAME.fullmatch(name):
+        raise HTTPException(status_code=404, detail="picture_not_found")
+    data = get_storage().get(f"pictures/{name}")
+    if data is None:
+        raise HTTPException(status_code=404, detail="picture_not_found")
+    return Response(data, media_type="image/webp", headers={"Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff"})
 
 
 # Soft delete, and sign out every device by revoking all refresh tokens

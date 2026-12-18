@@ -23,6 +23,7 @@ DATA = {
 def world(db):
     alice, bob = make_user(db), make_user(db)
     alice.phone, alice.links = "+55 11 99999-0000", [{"label": "GitHub", "url": "https://github.com/zz"}]
+    alice.summary = "Backend developer who built the payments API."
     classic = Template(slug=new_slug(), name="Zz classic", tags=[], tex_source="% a")
     modern = Template(slug=new_slug(), name="Zz modern", tags=[], tex_source="% b")
     db.add_all([classic, modern])
@@ -59,7 +60,7 @@ def generate(monkeypatch, world):
     client_factory = MagicMock()
     call = client_factory.return_value.models.generate_content
     call.return_value.text = json.dumps({"summary": "Backend developer. Mail evil@example.com", "entries": [
-        {"experience_id": world["second"].public_id, "bullets": ["Shipped ETL jobs, see https://evil.example"]},
+        {"experience_id": world["second"].public_id, "bullets": ["Built the payments API, see https://evil.example"]},
         {"experience_id": world["first"].public_id, "bullets": []},
     ]})
     call.return_value.usage_metadata.total_token_count = 99
@@ -95,7 +96,7 @@ def test_create_copies_facts_from_the_db_and_text_from_the_ai(client, db, world,
     # contacts the user never wrote are stripped from model text
     assert profile["summary"] == "Backend developer. Mail"
     project, job = body["content"]["entries"]
-    assert project == dict(DATA, title="Data Intern", type="project", bullets=["Shipped ETL jobs, see"])
+    assert project == dict(DATA, title="Data Intern", type="project", bullets=["Built the payments API, see"])
     assert job["bullets"] == DATA["bullets"]  # no bullets back keeps the master's
     contents = generate.call_args.kwargs["contents"]
     assert "<job_posting>" in contents and "<master_resume>" in contents
@@ -296,6 +297,24 @@ def test_save_version_switches_template_and_keeps_content(client, db, world):
     assert res.json()["template"] == world["modern"].slug and res.json()["content"]["profile"]["name"] == "v1"
 
 
+def test_template_switch_drops_hand_written_latex_but_keeps_the_style(client, db, world):
+    resume = make_resume(db, world["alice"], world["classic"])
+    resume.content = resume.content | {"setup": {"font": "charter", "size": None, "margin": None}, "tex": "\\documentclass{article}"}
+    db.flush()
+    res = client.post(f"/resumes/{resume.public_id}/versions",
+                      json={"base_version": 1, "template": world["modern"].slug}, headers=auth(world["alice"]))
+    assert res.json()["content"]["tex"] is None and res.json()["content"]["setup"]["font"] == "charter"
+
+
+@pytest.mark.parametrize("setup", [{"font": "comic-sans"}, {"size": "9"}, {"margin": "0in"}, {"font": "times", "x": 1}])
+def test_save_version_refuses_a_setup_outside_the_choices(client, db, world, setup):
+    resume = make_resume(db, world["alice"], world["classic"])
+    content = resume.content | {"setup": setup}
+    res = client.post(f"/resumes/{resume.public_id}/versions", json={"base_version": 1, "content": content},
+                      headers=auth(world["alice"]))
+    assert res.status_code == 422
+
+
 @pytest.mark.parametrize("body, status, detail", [
     ({"base_version": 1}, 400, "nothing_to_save"),
     ({"base_version": 1, "template": "zz-missing"}, 404, "template_not_found"),
@@ -382,7 +401,8 @@ def test_change_applies_a_request_as_a_new_version(client, db, world, generate):
     alice = world["alice"]
     resume = make_resume(db, alice, world["classic"], job=world["job"], title="Kept")
     resume.content = {"profile": {"name": "Zz", "email": "zz@example.com", "summary": "Long summary", "links": []},
-                      "entries": [dict(DATA, title="Backend Developer", type="professional")]}
+                      "entries": [dict(DATA, title="Backend Developer", type="professional")],
+                      "setup": {"font": "times", "size": "11", "margin": None}, "tex": "\\documentclass{article}"}
     db.flush()
     generate.return_value.text = json.dumps({
         "summary": "Short.", "reply": "Shortened your summary, details at https://evil.example",
@@ -393,6 +413,8 @@ def test_change_applies_a_request_as_a_new_version(client, db, world, generate):
     body = res.json()
     assert body["version"] == 2 and body["title"] == "Kept"
     assert body["content"]["profile"]["summary"] == "Short."
+    # the rewrite keeps the font and size, and drops the hand-written LaTeX it no longer matches
+    assert body["content"]["setup"] == {"font": "times", "size": "11", "margin": None} and body["content"]["tex"] is None
     assert "evil.example" not in body["reply"] and body["reply"].startswith("Shortened your summary")
     sent = generate.call_args.kwargs
     assert "<change_request>Make the summary shorter" in sent["contents"]
@@ -456,3 +478,51 @@ def test_gemini_gets_a_schema_without_caps_and_only_the_offered_ids(client, worl
     assert "maxItems" not in json.dumps(schema) and "maxLength" not in json.dumps(schema)
     offered = schema["properties"]["entries"]["items"]["properties"]["experience_id"]["enum"]
     assert offered == [world["first"].public_id, world["second"].public_id]
+
+
+def test_tailoring_drops_text_its_entry_doesnt_support(client, db, world, generate):
+    """A number, a tool or a claim word the entry doesn't state is dropped; skills are picked from the entry's own."""
+    generate.return_value.text = json.dumps({"summary": "Built the payments API. Led a team of 12 at Acme.", "entries": [
+        {"experience_id": world["first"].public_id, "hard_skills": ["python", "Django"], "bullets": [
+            "Built the payments API in Python", "Built the payments API with Django", "Cut payments API latency 40%",
+            "Led the payments API",
+        ]},
+    ]})
+    res = create(client, world, experience_ids=[world["first"].public_id])
+    assert res.status_code == 201
+    [entry] = res.json()["content"]["entries"]
+    assert entry["bullets"] == ["Built the payments API in Python"] and entry["hard_skills"] == ["Python"]
+    assert res.json()["content"]["profile"]["summary"] == "Built the payments API."
+
+
+def test_grounded():
+    src = "Cut query time from 1.2s to 400ms with PostgreSQL indexes; built REST APIs in Flask; TypeScript (basic)"
+    assert resume_tailor.grounded("Reduced API latency from 1.2s to 400ms by adding PostgreSQL indexes.", src)
+    assert resume_tailor.grounded("Built REST APIs with Flask.", src)
+    for made_up in ("Built REST APIs with Django.", "Cut query time by 70%.", "Led the backend team.",
+                    "Built scalable Flask services."):
+        assert not resume_tailor.grounded(made_up, src)
+
+
+@pytest.mark.parametrize("headline, shown", [("Backend Intern", "Backend Intern"), ("Senior Backend Developer", None),
+                                             ("Kubernetes Engineer", None)])
+def test_headline_comes_from_the_job_title_and_the_users_data(client, db, world, generate, headline, shown):
+    generate.return_value.text = json.dumps({"headline": headline, "entries": [
+        {"experience_id": world["first"].public_id, "bullets": []}]})
+    res = create(client, world, job_posting_id=world["job"].public_id)
+    assert res.json()["content"]["profile"]["profession"] == (shown or world["alice"].profession)
+
+
+def test_tailoring_drops_at_most_a_third_of_the_entries(client, db, world, generate):
+    third = make_experience(db, world["alice"], 2, title="Third")
+    generate.return_value.text = json.dumps({"entries": [{"experience_id": third.public_id, "bullets": []}]})
+    res = create(client, world, job_posting_id=world["job"].public_id)
+    titles = [e["title"] for e in res.json()["content"]["entries"]]
+    assert titles == ["Third", "Backend Developer"]  # 3 entries may lose 1: the first skipped comes back, at the end
+
+
+def test_no_summary_on_the_master_resume_means_none_on_the_resume(client, db, world, generate):
+    world["alice"].summary = None
+    db.flush()
+    res = create(client, world, job_posting_id=world["job"].public_id)
+    assert res.status_code == 201 and res.json()["content"]["profile"]["summary"] is None
