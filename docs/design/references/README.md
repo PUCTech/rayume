@@ -22,3 +22,14 @@ Three outside systems we studied for the clean pass (December 2026). These are r
 - **Mono uppercase eyebrows (Vercel):** our copy rules ban tracked-out labels.
 - **Small-radius rectangular buttons (Ramp, Vercel):** every control stays a pill.
 - **Weight-based headings (shadcn's 600):** Geist Serif has one weight.
+
+## Pass 1 results (2026-12-18): not enough
+
+Pass 1 shipped the token cleanup above on `design/clean-system` (commit `46709bb`): 66 files and about 50 shadows, 7 radii and 21 heading sizes routed through shared tokens. Lint, types and the 45 unit tests passed. The landing page, `/templates`, `/login`, `/about` and `/legal` were checked at 1440 and 390 px in English and pt-BR.
+
+The verdict was that it looked like the same site, just a little better. The layouts, the composition, the type voice and the interaction model didn't change, so the result read as a polish rather than a redesign. What we learned:
+
+- Tokens standardize, but they don't change how the site feels. A redesign has to change composition, type and the product's flow, not only the surfaces.
+- The fonts can change. The colours (paper, ink, mist, the ultramarine, the status colours) stay.
+
+Pass 2 is a full UI/UX redesign built on top of these tokens.
