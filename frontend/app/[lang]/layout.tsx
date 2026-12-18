@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { share, site } from "./share";
 import { Geist, Geist_Mono } from "next/font/google";
+import { GeistSerifRegular } from "geist/font/serif/regular";
 import "../globals.css";
 import "../prism.css";
 import { Precache } from "./precache";
@@ -63,7 +64,7 @@ export default async function RootLayout({ children }: LayoutProps<"/[lang]">) {
   return (
     <html
       lang={lang}
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${GeistSerifRegular.variable} h-full antialiased`}
       // the theme script sets data-theme before React hydrates
       suppressHydrationWarning={darkMode}
     >

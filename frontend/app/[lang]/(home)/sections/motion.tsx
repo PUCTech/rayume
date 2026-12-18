@@ -13,14 +13,14 @@ export const useStill = () => useSyncExternalStore(noop, reducedMotion, () => fa
 // Rises into place the first time it scrolls into view; `delay` staggers siblings. Reduced motion: no movement.
 export function Reveal({ children, delay = 0, className = "" }: { children: ReactNode; delay?: number; className?: string }) {
   const still = useStill();
-  if (still) return <div className={className}>{children}</div>;
+  // one element either way, so hydration never strands the server's hidden first frame
   return (
     <motion.div
       className={className}
       initial={{ opacity: 0, y: 24 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.25 }}
-      transition={{ duration: 0.8, delay, ease }}
+      transition={still ? { duration: 0 } : { duration: 0.8, delay, ease }}
     >
       {children}
     </motion.div>

@@ -9,7 +9,7 @@ import { LoopVideo, Reveal } from "./motion";
 // The landing below the hero, in the hero's language: centred section heads, white cards on hairlines, liquid glass
 // only over colour (the experience panel and the closing panel), one entrance per block as it scrolls in.
 
-const h2 = "font-heading text-[clamp(2.1rem,4.6vw,3.5rem)] leading-[1.02] tracking-[-0.045em]";
+const h2 = "font-heading text-[clamp(2.1rem,4.6vw,3.5rem)] leading-[1.02] tracking-[-0.03em]";
 const lede = "mt-5 text-[17px] leading-[1.6] text-ink/65 sm:text-[18px]";
 const card = "rounded-[28px] bg-surface shadow-card";
 

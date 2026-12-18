@@ -44,14 +44,12 @@ export function Hero() {
 
   // the words of the headline, each rising out of a soft blur in turn
   const words = t.title.split(" ");
-  const rise = (delay: number) =>
-    still
-      ? {}
-      : {
-          initial: { opacity: 0, y: 14, filter: "blur(8px)" },
-          animate: { opacity: 1, y: 0, filter: "blur(0px)" },
-          transition: { duration: 0.8, delay, ease },
-        };
+  // always animated props, so the server's first frame (opacity 0) is always resolved; reduced motion just jumps there
+  const rise = (delay: number) => ({
+    initial: { opacity: 0, y: 14, filter: "blur(8px)" },
+    animate: { opacity: 1, y: 0, filter: "blur(0px)" },
+    transition: still ? { duration: 0 } : { duration: 0.8, delay, ease },
+  });
 
   return (
     <section ref={root} data-paused={visible ? undefined : ""} className="relative isolate pt-28 sm:pt-36 lg:pt-40">
@@ -67,7 +65,7 @@ export function Hero() {
           </Link>
         </motion.p>
 
-        <h1 className="font-heading mx-auto mt-7 max-w-[15ch] text-[clamp(2.75rem,7.6vw,5.5rem)] leading-[0.98] tracking-[-0.045em]">
+        <h1 className="font-heading mx-auto mt-7 max-w-[17ch] text-[clamp(2.75rem,7.6vw,5.5rem)] leading-[0.98] tracking-[-0.03em]">
           {words.map((w, i) => (
             <motion.span key={`${w}-${i}`} {...rise(0.08 + i * 0.06)} className="inline-block whitespace-pre">
               {w}
@@ -100,7 +98,9 @@ export function Hero() {
       </div>
 
       <motion.div
-        {...(still ? {} : { initial: { opacity: 0, y: 40, scale: 0.98 }, animate: { opacity: 1, y: 0, scale: 1 }, transition: { duration: 1.1, delay: 0.7, ease } })}
+        initial={{ opacity: 0, y: 40, scale: 0.98 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={still ? { duration: 0 } : { duration: 1.1, delay: 0.7, ease }}
         className="relative mx-auto mt-16 max-w-5xl px-3 pb-24 sm:mt-20 sm:px-6 lg:pb-32"
       >
         <Demo />

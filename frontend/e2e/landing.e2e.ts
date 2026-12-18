@@ -36,3 +36,12 @@ test("with reduced motion the demo is already finished", async ({ page }) => {
   await expect(page.getByText("Ready to send", { exact: true })).toBeVisible({ timeout: 3_000 });
   await expect(page.getByRole("button", { name: "Play again" })).toHaveCount(0);
 });
+
+test("with reduced motion the hero is fully shown, not left at its first frame", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open(page, "/?lang=en");
+  // toBeVisible counts opacity 0 as visible, so read the opacity itself
+  const h1 = page.getByRole("heading", { level: 1 }).locator("span").first();
+  await expect.poll(() => h1.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
+  await expect.poll(() => page.getByRole("link", { name: "Build my resume" }).first().evaluate((el) => getComputedStyle(el.parentElement!).opacity)).toBe("1");
+});

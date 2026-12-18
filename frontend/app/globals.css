@@ -193,11 +193,12 @@ body {
   }
 }
 
-/* Headings: Geist Sans, semibold and tight (docs/design/README.md, Typography). The wordmark keeps Geist Serif. */
+/* Headings: Geist Serif, its one weight, tight (docs/design/README.md, Typography); the same face as the wordmark.
+   Emphasis comes from size, never bold or italic. */
 @utility font-heading {
-  font-family: var(--font-geist-sans), sans-serif;
-  font-weight: 600;
-  letter-spacing: -0.04em;
+  font-family: var(--font-geist-serif-regular), "Times New Roman", serif;
+  font-weight: 400;
+  letter-spacing: -0.03em;
 }
 
 /* Liquid glass: thin tinted body, heavy saturation, a bright rim and an inner glow. */
