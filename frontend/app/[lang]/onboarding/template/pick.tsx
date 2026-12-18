@@ -3,7 +3,6 @@
 import { useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { serif } from "../../resumes/shared";
 import { templates } from "../../templates/data";
 import { Actions, heading, lede, next as button } from "../shell";
 import { readOnboarding, saveOnboarding } from "../store";
@@ -31,7 +30,7 @@ export function Template() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <h1 className={`${serif} ${heading}`}>{t.title}</h1>
+      <h1 className={`font-heading ${heading}`}>{t.title}</h1>
       <p className={lede}>{t.lead}</p>
       <fieldset className="mt-7">
         <legend className="sr-only">{t.template}</legend>

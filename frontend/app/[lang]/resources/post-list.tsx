@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { GeistSerifRegular } from "geist/font/serif/regular";
 import type { Article } from "./content";
 import { getLang } from "../server-lang";
 import { day, words } from "./words";
@@ -7,7 +6,6 @@ import { Cover } from "./cover";
 import { Tilt } from "./motion/tilt";
 import "./motion/motion.css";
 
-const serif = GeistSerifRegular.className;
 // a cover rises off the page with its link's hover or focus (the tilt itself is in motion/tilt.tsx)
 const lift = "transition-[translate,box-shadow] duration-300 motion-safe:group-hover:-translate-y-1 motion-safe:group-focus-visible:-translate-y-1 group-hover:shadow-float";
 
@@ -30,7 +28,7 @@ export async function PostList({ posts, compact = false }: { posts: Article[]; c
               {day(p.updated, lang)}
             </time>
             <span className="min-w-0">
-              <span className={`${serif} block text-xl leading-tight lg:text-[1.375rem] tracking-[-0.015em]`}>
+              <span className={`font-heading block text-xl leading-tight lg:text-[1.375rem] tracking-[-0.015em]`}>
                 <span className="draw-line">{p.title}</span>
               </span>
               <span className={`mt-2 block text-[15px] leading-relaxed text-ink/70 ${compact ? "line-clamp-2" : ""}`}>{p.description}</span>
@@ -53,7 +51,7 @@ export async function Latest({ posts }: { posts: Article[] }) {
   return (
     <section aria-labelledby="blog-h" className="mt-24">
       <div className="flex items-end justify-between gap-6">
-        <h2 id="blog-h" className={`${serif} text-title leading-none tracking-[-0.03em]`}>
+        <h2 id="blog-h" className={`font-heading text-title leading-none tracking-[-0.03em]`}>
           {w.fromBlog}
         </h2>
         <Link href={"/resources/blog"} className="inline-flex min-h-11 items-center text-sm font-medium text-accent-text underline underline-offset-2">
@@ -68,7 +66,7 @@ export async function Latest({ posts }: { posts: Article[] }) {
           <time dateTime={lead.updated} className="text-sm text-ink/65">
             {day(lead.updated, lang)}
           </time>
-          <h3 className={`${serif} mt-4 max-w-xl text-title leading-[1.1] tracking-[-0.02em]`}>
+          <h3 className={`font-heading mt-4 max-w-xl text-title leading-[1.1] tracking-[-0.02em]`}>
             <span className="draw-line">{lead.title}</span>
           </h3>
           <p className="mt-4 max-w-[34rem] text-[15px] leading-relaxed text-ink/70">{lead.description}</p>

@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { GeistSerifRegular } from "geist/font/serif/regular";
 import { shareIn } from "../share";
 import { getLang } from "../server-lang";
 import { guides } from "./articles";
@@ -10,7 +9,6 @@ import { day, words } from "./words";
 import { rise } from "./motion/rise";
 import "./motion/motion.css";
 
-const serif = GeistSerifRegular.className;
 
 export const generateMetadata = shareIn({
   en: ["Resources · Rayume", "Free guides for your first tech job: writing the resume, getting it past applicant tracking systems, and preparing for the interview."],
@@ -42,7 +40,7 @@ export default async function ResourcesIndex() {
           <h2
             id="first-h"
            
-            className={`${serif} ${rise} mt-3 max-w-[48rem] text-section leading-[1.04] tracking-[-0.03em]`}
+            className={`font-heading ${rise} mt-3 max-w-[48rem] text-section leading-[1.04] tracking-[-0.03em]`}
           >
             {first.title}
           </h2>
@@ -75,7 +73,7 @@ export default async function ResourcesIndex() {
               >
                 <h3
                   id={`${sec.id}-h`}
-                  className={`${serif} text-[1.75rem] leading-tight tracking-[-0.02em]`}
+                  className={`font-heading text-[1.75rem] leading-tight tracking-[-0.02em]`}
                 >
                   {sec.title}
                 </h3>
@@ -94,7 +92,7 @@ export default async function ResourcesIndex() {
           aria-labelledby="guides-h"
           className="lg:sticky lg:top-28 lg:col-start-1 lg:row-start-1 lg:self-start"
         >
-          <h2 id="guides-h" className={`${serif} text-xl leading-tight`}>
+          <h2 id="guides-h" className={`font-heading text-xl leading-tight`}>
             {w.allGuides}
           </h2>
           <ol className="mt-4 border-t border-ink">

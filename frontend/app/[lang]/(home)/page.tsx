@@ -4,12 +4,12 @@ import Link from "next/link";
 import { GeistSerifRegular } from "geist/font/serif/regular";
 import { BrandMark, type Brand } from "../brands";
 import { Mark } from "../logo";
-import { Lens, Refraction } from "../lens";
+import { Refraction } from "../lens";
 import { Nav } from "../nav";
 import { Footer } from "../footer";
 import { OceanScene } from "../ocean";
 import { Steps } from "../steps";
-import { PhoneHero } from "../hero-phone";
+import { Hero } from "./hero/hero";
 import { AiApps, Extension, Tailoring } from "../features";
 import { copy, } from "@/lib/i18n";
 import { getLang } from "../server-lang";
@@ -203,35 +203,15 @@ export default async function Landing() {
     <div className="min-h-screen overflow-x-clip bg-paper font-sans text-ink antialiased">
       <Refraction />
 
-      <Nav serif={serif} />
+      <Nav overlay />
 
-      {/* hero */}
-      <section className="relative mx-auto grid max-w-6xl grid-cols-1 items-center gap-14 px-4 pb-24 pt-8 sm:px-6 sm:pt-16 lg:grid-cols-[1.08fr_0.92fr] lg:gap-10 lg:pt-24">
-        <div className="relative">
-          <h1 className={`${serif} text-display leading-[1.04] tracking-[-0.035em]`}>
-            {t.title}
-          </h1>
-          <p className="mt-5 max-w-[34rem] text-[17px] leading-[1.55] text-ink/70 sm:mt-7 sm:text-[19px]">
-            {t.pitch}
-          </p>
-          <PhoneHero />
-          {/* side by side from 360px so the whole hero fits the first screen of a phone */}
-          <div className="mt-6 flex flex-col gap-3 min-[360px]:flex-row lg:mt-9">
-            <Link href={"/signup"} className={`${primary} max-sm:flex-1 max-sm:px-4`}>{t.build}</Link>
-            <Link href={"/templates"} className={`${btn} bg-surface text-ink shadow-card hover:bg-mist max-sm:flex-1 max-sm:px-4`}>{t.seeTemplates}</Link>
-          </div>
-          <p className="mt-5 text-sm text-ink/65">{t.beta}</p>
-        </div>
-        <div className="relative mx-auto w-full max-w-[29rem] max-lg:hidden">
-          <Lens />
-        </div>
-      </section>
+      <Hero />
 
       {/* accent band: what counts as experience. White text: navy on ultramarine is only 2.6:1 */}
       <section aria-labelledby="sources" className="relative overflow-hidden bg-(--ocean-sea) py-24 text-white sm:py-32">
         <OceanScene />
         <div className="relative mx-auto max-w-6xl px-4 sm:px-6">
-          <h2 id="sources" className={`${serif} max-w-3xl text-section leading-[1] tracking-[-0.03em]`}>
+          <h2 id="sources" className={`font-heading max-w-3xl text-section leading-[1] tracking-[-0.03em]`}>
             {t.bandTitle}
           </h2>
           <p className="mt-6 max-w-xl text-lg leading-relaxed">
@@ -241,7 +221,7 @@ export default async function Landing() {
             {t.sources.map((s, i) => (
               <article key={s.from} className={`glass glass-dark glass-prism rounded-card p-6 sm:p-7 ${i % 2 ? "md:translate-y-10" : ""}`}>
                 <p className="text-sm">{s.from}</p>
-                <p className={`${serif} mt-3 text-[22px] leading-snug sm:text-2xl`}>{s.line}</p>
+                <p className={`font-heading mt-3 text-[22px] leading-snug sm:text-2xl`}>{s.line}</p>
                 <ul className="mt-5 flex flex-wrap gap-2" aria-label={t.skillsFound}>
                   {s.skills.map((k) => (
                     <li key={k} className="rounded-full bg-surface px-3 py-1 text-[13px] font-medium text-ink">{k}</li>
@@ -256,21 +236,21 @@ export default async function Landing() {
       {/* how it works: a real sequence, so it is numbered */}
       <section id="how" aria-labelledby="how-h" className="mx-auto max-w-6xl px-4 py-28 sm:px-6 lg:py-36">
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-end">
-          <h2 id="how-h" className={`${serif} text-section leading-[1] tracking-[-0.03em]`}>
+          <h2 id="how-h" className={`font-heading text-section leading-[1] tracking-[-0.03em]`}>
             {t.howTitle}
           </h2>
           <p className="max-w-md text-lg leading-relaxed text-ink/65 lg:justify-self-end">
             {t.howBody}
           </p>
         </div>
-        <Steps serif={serif} />
+        <Steps />
       </section>
 
       {/* editor: the resume as a page you write on, shown on the real render with a bullet clicked into */}
       <section id="editor" aria-labelledby="editor-h" className="relative overflow-hidden bg-mist py-28 lg:py-36">
         <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-4 sm:px-6 lg:grid-cols-2 lg:gap-20">
           <div>
-            <h2 id="editor-h" className={`${serif} max-w-xl text-section leading-[1] tracking-[-0.03em]`}>
+            <h2 id="editor-h" className={`font-heading max-w-xl text-section leading-[1] tracking-[-0.03em]`}>
               {t.editorTitle}
             </h2>
             <p className="mt-5 max-w-md text-lg leading-relaxed text-ink/65">
@@ -316,13 +296,13 @@ export default async function Landing() {
       </section>
 
       {/* job tailoring and the browser extension: the footer's Product links land here */}
-      <Tailoring serif={serif} />
-      <Extension serif={serif} />
-      <AiApps serif={serif} />
+      <Tailoring />
+      <Extension />
+      <AiApps />
 
       {/* comparison */}
       <section id="why" aria-labelledby="why-h" className="mx-auto max-w-6xl px-4 py-28 sm:px-6 lg:py-36">
-        <h2 id="why-h" className={`${serif} max-w-2xl text-section leading-[1] tracking-[-0.03em]`}>
+        <h2 id="why-h" className={`font-heading max-w-2xl text-section leading-[1] tracking-[-0.03em]`}>
           {t.whyTitle}
         </h2>
         <PhoneCompare t={t} compare={compare} />
@@ -375,7 +355,7 @@ export default async function Landing() {
         {/* light tokens: the ink panel stays ink in dark mode too */}
         <div data-theme="light" className="relative mx-auto max-w-6xl overflow-hidden rounded-card bg-ink px-6 py-24 text-center text-white sm:py-32">
           <Mark className="relative mx-auto h-14 w-auto text-paper" />
-          <h2 className={`${serif} relative mx-auto mt-8 max-w-3xl text-section leading-[1] tracking-[-0.03em]`}>
+          <h2 className={`font-heading relative mx-auto mt-8 max-w-3xl text-section leading-[1] tracking-[-0.03em]`}>
             {t.endTitle}
           </h2>
           <p className="relative mx-auto mt-6 max-w-md text-lg text-white/70">

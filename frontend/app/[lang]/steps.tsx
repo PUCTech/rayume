@@ -138,7 +138,7 @@ function Keyword({ delay, children }: { delay: string; children: string }) {
   );
 }
 
-export function Steps({ serif }: { serif: string }) {
+export function Steps() {
   const ref = useRef<HTMLOListElement>(null);
   const [seen, setSeen] = useState(false);
   const steps = stepsIn(text[useLang()]);
@@ -170,7 +170,7 @@ export function Steps({ serif }: { serif: string }) {
             <span className={`${anim} block h-full origin-left scale-x-0 rounded-full bg-accent duration-700 delay-(--d) group-data-seen:scale-x-100`} />
           </span>
           <h3 className="mt-6 flex items-baseline gap-3 text-lg font-medium tracking-tight">
-            <span className={`${serif} text-3xl leading-none text-accent`}>{i + 1}</span>
+            <span className={`font-heading text-3xl leading-none text-accent`}>{i + 1}</span>
             {s.title}
           </h3>
           <p className="mt-2 text-[15px] leading-relaxed text-ink/65">{s.body}</p>

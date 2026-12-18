@@ -10,7 +10,7 @@ import { ArrowRight, ClockCounterClockwise, MagnifyingGlass, PaperPlaneTilt, Plu
 import type { Posting } from "../app/data";
 import { deleteResume, duplicateResume, listVersions, prefetchResume, restoreVersion, useExperiences, useJobs, useMe, useResumes, useResumesError, type VersionSummary } from "./store";
 import { master, type Saved } from "./data";
-import { Logo, More, day, item, localDay, menuPanel, primary, serif, tabButton, tabTrack, useMenu, useTailor } from "./shared";
+import { Logo, More, day, item, localDay, menuPanel, primary, tabButton, tabTrack, useMenu, useTailor } from "./shared";
 import { ResumeSheet } from "./sheet";
 import { CardsSkeleton, RowsSkeleton } from "../skeletons";
 import { dismiss, toast } from "../toast";
@@ -344,7 +344,7 @@ export function Home() {
       <header className="mx-auto flex max-w-7xl flex-wrap items-end gap-x-4 gap-y-3 px-4 pt-8 sm:px-6 lg:pt-10">
         <div className="mr-auto min-w-0">
           <p className="text-sm text-ink/65">{longDate(lang).format(new Date())}</p>
-          <h1 className={`${serif} mt-1 text-[2rem] leading-tight tracking-[-0.02em] sm:text-[2.4rem]`}>
+          <h1 className={`font-heading mt-1 text-[2rem] leading-tight tracking-[-0.02em] sm:text-[2.4rem]`}>
             {greeting(lang)}
             {me ? `, ${me.name.split(" ")[0]}` : ""}
           </h1>
@@ -662,7 +662,7 @@ function History({ r, onClose }: { r: Saved | null; onClose: () => void }) {
           <div className="flex items-start gap-3 border-b border-ink/10 p-5">
             <ClockCounterClockwise aria-hidden className="mt-1.5 size-5 text-ink/65" />
             <div className="min-w-0 flex-1">
-              <Dialog.Title className={`${serif} text-2xl leading-tight`}>{t.history}</Dialog.Title>
+              <Dialog.Title className={`font-heading text-2xl leading-tight`}>{t.history}</Dialog.Title>
               <p className="truncate text-sm text-ink/65">{last?.title}</p>
             </div>
             <Dialog.Close className="rounded-full px-3 py-1.5 text-sm text-ink/65 transition hover:bg-ink/5 hover:text-ink pointer-coarse:min-h-11">{t.close}</Dialog.Close>

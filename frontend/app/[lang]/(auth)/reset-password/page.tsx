@@ -1,12 +1,10 @@
 import type { Metadata } from "next";
-import { GeistSerifRegular } from "geist/font/serif/regular";
 import { share } from "../../share";
 import { copy } from "@/lib/i18n";
 import { getLang } from "../../server-lang";
 
 import { ResetForm } from "../form";
 
-const serif = GeistSerifRegular.className;
 
 // the link's token is in the fragment; no-referrer anyway, in case the page links out
 const text = copy({
@@ -23,7 +21,7 @@ export default async function Reset() {
   const t = text[await getLang()];
   return (
     <>
-      <h1 className={`${serif} text-title leading-[1.05] tracking-[-0.03em]`}>{t.title}</h1>
+      <h1 className={`font-heading text-title leading-[1.05] tracking-[-0.03em]`}>{t.title}</h1>
       <p className="mt-3 text-ink/65">{t.lead}</p>
       <ResetForm />
     </>

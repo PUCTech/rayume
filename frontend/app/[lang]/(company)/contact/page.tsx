@@ -1,13 +1,11 @@
 import Link from "next/link";
 import { Bug, Mail, ShieldCheck } from "lucide-react";
-import { GeistSerifRegular } from "geist/font/serif/regular";
 import { shareIn } from "../../share";
 import { copy, } from "@/lib/i18n";
 import { getLang } from "../../server-lang";
 import { legal } from "../../legal/info";
 import { Stamp } from "../stamp";
 
-const serif = GeistSerifRegular.className;
 
 export const generateMetadata = shareIn({
   en: ["Contact · Rayume", "How to reach the Rayume team: questions, bugs and your data."],
@@ -51,7 +49,7 @@ export default async function Contact() {
     <section className="mx-auto max-w-6xl px-4 pb-28 pt-12 sm:px-6 lg:pt-24">
       <div className="flex items-start justify-between gap-8">
         <div>
-          <h1 className={`${serif} text-section leading-[1.02] tracking-[-0.03em]`}>{t.title}</h1>
+          <h1 className={`font-heading text-section leading-[1.02] tracking-[-0.03em]`}>{t.title}</h1>
           <p className="mt-5 max-w-[34rem] text-lg leading-relaxed text-ink/70">
             {t.lead}
           </p>
@@ -69,7 +67,7 @@ export default async function Contact() {
             <span className="grid size-10 place-items-center rounded-full bg-accent/10 text-accent-text">
               <Icon aria-hidden className="size-5" />
             </span>
-            <h2 className={`${serif} mt-6 text-[1.75rem] leading-tight tracking-[-0.02em]`}>{title}</h2>
+            <h2 className={`font-heading mt-6 text-[1.75rem] leading-tight tracking-[-0.02em]`}>{title}</h2>
             <p className="mt-2 text-[15px] leading-relaxed text-ink/70">{body}</p>
             {/* the dashed rule is the postcard's address line */}
             <div className="mt-auto pt-8">

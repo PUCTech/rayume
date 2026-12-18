@@ -6,7 +6,7 @@ import { Dialog } from "@base-ui/react/dialog";
 import { FieldError, input } from "../(auth)/form";
 import type { Posting } from "../app/data";
 import { say } from "@/lib/api";
-import { primary, serif } from "../resumes/shared";
+import { primary } from "../resumes/shared";
 
 export type { JobFields } from "../resumes/store";
 import type { JobFields } from "../resumes/store";
@@ -128,7 +128,7 @@ export function JobDialog({ open, job, onClose, onSave, back }: { open: boolean;
           finalFocus={back}
           className="fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-card bg-paper p-5 shadow-float outline-none transition duration-200 data-[ending-style]:scale-[0.97] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.97] data-[starting-style]:opacity-0 sm:p-7"
         >
-          <Dialog.Title className={`${serif} text-[1.75rem] leading-tight tracking-[-0.02em]`}>{job ? t.edit : t.save}</Dialog.Title>
+          <Dialog.Title className={`font-heading text-[1.75rem] leading-tight tracking-[-0.02em]`}>{job ? t.edit : t.save}</Dialog.Title>
           <Dialog.Description className="mt-1 text-sm text-ink/65">{t.lead}</Dialog.Description>
           <form
             noValidate

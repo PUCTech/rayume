@@ -10,7 +10,7 @@ import type { Posting } from "../app/data";
 import { master, type Saved } from "../resumes/data";
 import { say } from "@/lib/api";
 import { deleteJob, loadJob, prefetchResume, saveJob, updateJob, useJobs, useJobsError, useResumes } from "../resumes/store";
-import { Logo, More, PageHeader, day, item, localDay, menuPanel, primary, serif, useMenu, useTailor } from "../resumes/shared";
+import { Logo, More, PageHeader, day, item, localDay, menuPanel, primary, useMenu, useTailor } from "../resumes/shared";
 import { RowsSkeleton } from "../skeletons";
 import { FieldError } from "../(auth)/form";
 import { sheetSizes } from "../precache";
@@ -697,7 +697,7 @@ function JobView({ open, j, list, sendable, onClose, onTailor, onApply, onUnappl
           <div className="flex items-start gap-3.5 border-b border-ink/10 p-5 lg:px-8 lg:pt-7">
             <Logo p={j} className="mt-1 size-10" />
             <div className="min-w-0 flex-1">
-              <Dialog.Title className={`${serif} break-words text-[1.75rem] leading-tight tracking-[-0.02em]`}>{j.title}</Dialog.Title>
+              <Dialog.Title className={`font-heading break-words text-[1.75rem] leading-tight tracking-[-0.02em]`}>{j.title}</Dialog.Title>
               <p className="mt-0.5 break-words text-[15px] text-ink/65">{j.company}</p>
               <p className="mt-2 text-[13px] text-ink/65">
                 {t.saved} <time dateTime={j.saved}>{day(j.saved)}</time>

@@ -3,11 +3,9 @@ import { shareIn } from "../../share";
 import { copy } from "@/lib/i18n";
 import { getLang } from "../../server-lang";
 
-import { GeistSerifRegular } from "geist/font/serif/regular";
 import { LoginForm } from "../form";
 import { safePath } from "../../../../lib/auth";
 
-const serif = GeistSerifRegular.className;
 
 export const generateMetadata = shareIn({
   en: ["Sign in · Rayume", "Sign in to Rayume to pick up your resumes where you left them."],
@@ -32,7 +30,7 @@ export default async function Login({ searchParams }: PageProps<"/[lang]/login">
   const t = text[await getLang()];
   return (
     <>
-      <h1 className={`${serif} text-title leading-[1.05] tracking-[-0.03em]`}>{t.title}</h1>
+      <h1 className={`font-heading text-title leading-[1.05] tracking-[-0.03em]`}>{t.title}</h1>
       <p className="mt-3 text-ink/65">{t.lead}</p>
       <Suspense fallback={<LoginForm redirectTo="/resumes" idle />}>
         <Form searchParams={searchParams} />

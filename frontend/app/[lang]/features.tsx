@@ -65,13 +65,13 @@ function Points({ items }: { items: string[] }) {
   );
 }
 
-export async function Tailoring({ serif }: { serif: string }) {
+export async function Tailoring() {
   const t = text[await getLang()];
   return (
     <section id="tailoring" aria-labelledby="tailoring-h" className="scroll-mt-24 mx-auto max-w-6xl px-4 py-28 sm:px-6 lg:py-36">
       <div className="grid items-center gap-14 lg:grid-cols-2 lg:gap-20">
         <div>
-          <h2 id="tailoring-h" className={`${serif} ${heading} max-w-xl`}>
+          <h2 id="tailoring-h" className={`font-heading ${heading} max-w-xl`}>
             {t.tTitle}
           </h2>
           <p className="mt-5 max-w-md text-lg leading-relaxed text-ink/65">
@@ -95,14 +95,14 @@ export async function Tailoring({ serif }: { serif: string }) {
 // the built zip itself: the release page also lists GitHub's "Source code" zips, which people grab by mistake
 const extensionUrl = "https://github.com/PUCTech/rayume/releases/latest/download/rayume-extension.zip";
 
-export async function Extension({ serif }: { serif: string }) {
+export async function Extension() {
   const t = text[await getLang()];
   return (
     <section id="extension" aria-labelledby="extension-h" className="relative scroll-mt-24 overflow-hidden bg-mist py-28 lg:py-36">
       <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-4 sm:px-6 lg:grid-cols-2 lg:gap-20">
 
         <div>
-          <h2 id="extension-h" className={`${serif} ${heading} max-w-xl`}>
+          <h2 id="extension-h" className={`font-heading ${heading} max-w-xl`}>
             {t.eTitle}
           </h2>
           {/* /75: the accent glow behind it takes /65 under AA */}
@@ -127,13 +127,13 @@ const primary =
   "inline-flex min-h-11 items-center justify-center rounded-full bg-accent-deep px-6 text-[15px] font-medium text-white transition hover:bg-accent-hover active:scale-[0.97]";
 
 // Same build as the two above, with the AI app's window playing the change on the right (ai-demo.tsx)
-export async function AiApps({ serif }: { serif: string }) {
+export async function AiApps() {
   const t = text[await getLang()];
   return (
     <section id="ai-apps" aria-labelledby="ai-apps-h" className="scroll-mt-24 mx-auto max-w-6xl px-4 py-28 sm:px-6 lg:py-36">
       <div className="grid items-center gap-14 lg:grid-cols-2 lg:gap-20">
         <div>
-          <h2 id="ai-apps-h" className={`${serif} ${heading} max-w-xl`}>
+          <h2 id="ai-apps-h" className={`font-heading ${heading} max-w-xl`}>
             {t.aTitle}
           </h2>
           <p className="mt-5 max-w-md text-lg leading-relaxed text-ink/65">{t.aBody}</p>

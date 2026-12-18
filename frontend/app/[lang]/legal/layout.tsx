@@ -9,7 +9,7 @@ export default function LegalLayout({ children }: LayoutProps<"/[lang]/legal">) 
   return (
     <div className="min-h-screen overflow-x-clip bg-paper font-sans text-ink antialiased">
       <Refraction />
-      <Nav serif={serif} />
+      <Nav />
       <main>{children}</main>
       <Footer serif={serif} />
     </div>

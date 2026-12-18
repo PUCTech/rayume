@@ -7,7 +7,6 @@ import { Medal as Award, Briefcase, GitBranch as FolderGit2, GraduationCap, Hand
 import { ApiError, authed, type User } from "@/lib/auth";
 import { kinds, listExperiences, type Experience, type Kind } from "@/lib/experiences";
 import { FieldError, input } from "../../(auth)/form";
-import { serif } from "../../resumes/shared";
 import { dates } from "../../resumes/tex";
 import { Actions, heading, lede, next as button } from "../shell";
 import { clearOnboarding, readOnboarding } from "../store";
@@ -117,7 +116,7 @@ export function Review() {
 
   return (
     <form noValidate onSubmit={submit} className="flex flex-1 flex-col">
-      <h1 className={`${serif} ${heading}`}>{found === null ? t.found : empty ? t.top : t.hereFound}</h1>
+      <h1 className={`font-heading ${heading}`}>{found === null ? t.found : empty ? t.top : t.hereFound}</h1>
       <p className={lede}>
         {empty ? (imported ? t.noneFound : t.opens) : t.writtenFrom}
       </p>

@@ -8,7 +8,6 @@ import { authed, type User } from "@/lib/auth";
 import { kinds, listExperiences } from "@/lib/experiences";
 import { FieldError } from "../../(auth)/form";
 import { createResume } from "../../resumes/store";
-import { serif } from "../../resumes/shared";
 import { dates } from "../../resumes/tex";
 import { templates } from "../../templates/data";
 import { Tick } from "../cv/cv";
@@ -174,7 +173,7 @@ export function Write() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <h1 className={`${serif} ${heading}`}>{done ? w.ready : empty ? w.nothing : error ? w.snag : w.writing}</h1>
+      <h1 className={`font-heading ${heading}`}>{done ? w.ready : empty ? w.nothing : error ? w.snag : w.writing}</h1>
       <p className={lede}>
         {done ? w.opening : empty ? w.empty : error ? w.nothingSaved : slow ? w.slow : w.from(tpl.name)}
       </p>

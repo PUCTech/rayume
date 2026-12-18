@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { GeistSerifRegular } from "geist/font/serif/regular";
 import type { Article } from "./content";
 import { Toc } from "./toc";
 import { FollowGlow } from "./motion-article/follow-glow";
@@ -8,7 +7,6 @@ import { day, words } from "./words";
 
 export { day };
 
-const serif = GeistSerifRegular.className;
 
 // Tailwind Typography in the tokens (prose-rayume in globals.css), as on the legal pages: a plain, mature document
 // quotes stay upright and use the marks the writing already has, so the plugin's own quote marks are off
@@ -52,7 +50,7 @@ export async function ArticlePage({ article: a, trail, prev, next }: { article: 
 
       <div className="min-w-0 max-w-[44rem]">
         <Crumbs trail={trail} />
-        <h1 className={`${serif} mt-2 text-section leading-[1.05] tracking-[-0.03em]`}>{a.title}</h1>
+        <h1 className={`font-heading mt-2 text-section leading-[1.05] tracking-[-0.03em]`}>{a.title}</h1>
         <p className="mt-6 text-[19px] leading-[1.55] text-ink/75">{a.description}</p>
         <p className="mt-6 flex flex-wrap gap-x-5 gap-y-1 text-sm text-ink/65">
           <span>{w.by(a.author)}</span>
@@ -152,7 +150,7 @@ export async function TryRayume({ className = "" }: { className?: string }) {
   return (
     <aside aria-labelledby="try-h" data-theme="light" className={`relative overflow-hidden rounded-card bg-ink px-6 py-12 text-white sm:px-10 print:hidden ${className}`}>
       <FollowGlow />
-      <h2 id="try-h" className={`${serif} relative max-w-md text-title leading-[1.1] tracking-[-0.02em]`}>
+      <h2 id="try-h" className={`font-heading relative max-w-md text-title leading-[1.1] tracking-[-0.02em]`}>
         {w.tryTitle}
       </h2>
       <p className="relative mt-4 max-w-md text-white/70">

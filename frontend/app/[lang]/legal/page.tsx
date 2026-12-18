@@ -2,10 +2,8 @@ import { shareIn } from "../share";
 import { copy, intl, } from "@/lib/i18n";
 import { getLang } from "../server-lang";
 import Link from "next/link";
-import { GeistSerifRegular } from "geist/font/serif/regular";
 import { legal } from "./info";
 
-const serif = GeistSerifRegular.className;
 
 export const generateMetadata = shareIn({
   en: ["Legal · Rayume", "Rayume's privacy policy, terms of service and cookie policy."],
@@ -56,7 +54,7 @@ export default async function LegalIndex() {
     <section className="mx-auto max-w-6xl px-4 pb-24 pt-16 sm:px-6 lg:pt-24">
       <div className="max-w-3xl">
         <h1
-          className={`${serif} text-[2.5rem] leading-none tracking-[-0.02em]`}
+          className={`font-heading text-[2.5rem] leading-none tracking-[-0.02em]`}
         >
           {t.title}
         </h1>

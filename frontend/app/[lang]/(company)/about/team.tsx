@@ -67,7 +67,7 @@ const pt: Record<string, string> = {
   Undergraduate: "Graduação",
 };
 
-export async function Team({ serif }: { serif: string }) {
+export async function Team() {
   const lang = await getLang();
   const role = (r: string) => (lang === "en" ? r : (pt[r] ?? r));
   return (
@@ -78,7 +78,7 @@ export async function Team({ serif }: { serif: string }) {
       data-theme="light"
       className="relative mt-28 scroll-mt-28 overflow-hidden rounded-card bg-ink px-4 py-16 text-white sm:px-8 sm:py-20 lg:mt-36 lg:px-12"
     >
-      <h2 id="team-title" className={`${serif} relative text-section leading-[1] tracking-[-0.03em]`}>
+      <h2 id="team-title" className={`font-heading relative text-section leading-[1] tracking-[-0.03em]`}>
         {lang === "en" ? "More about ourselves" : "Um pouco mais sobre nós"}
       </h2>
 
@@ -96,7 +96,7 @@ export async function Team({ serif }: { serif: string }) {
                   height={128}
                   className="size-16 shrink-0 rounded-2xl object-cover ring-1 ring-white/20"
                 />
-                <h3 className={`${serif} text-[26px] leading-[1.05] tracking-[-0.01em]`}>{m.name}</h3>
+                <h3 className={`font-heading text-[26px] leading-[1.05] tracking-[-0.01em]`}>{m.name}</h3>
               </div>
 
               {/* a timeline: the logos are the stops, a hairline joins them */}

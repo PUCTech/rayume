@@ -1,11 +1,9 @@
 import Link from "next/link";
-import { GeistSerifRegular } from "geist/font/serif/regular";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Code } from "./code";
 import { anchor } from "./pages";
 
-const serif = GeistSerifRegular.className;
 
 const text = (node: React.ReactNode): string =>
   typeof node === "string" || typeof node === "number" ? String(node) : Array.isArray(node) ? node.map(text).join("") : node && typeof node === "object" && "props" in node ? text((node.props as { children?: React.ReactNode }).children) : "";
@@ -16,7 +14,7 @@ const components: Components = {
   h2: ({ children }) => {
     const id = anchor(text(children));
     return (
-      <h2 id={id} className={`${serif} scroll-mt-28`}>
+      <h2 id={id} className={`font-heading scroll-mt-28`}>
         <a href={`#${id}`} className="text-inherit no-underline">
           {children}
         </a>

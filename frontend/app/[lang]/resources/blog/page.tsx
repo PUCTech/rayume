@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { GeistSerifRegular } from "geist/font/serif/regular";
 import { shareIn } from "../../share";
 import { getLang } from "../../server-lang";
 import { words } from "../words";
@@ -9,7 +8,6 @@ import { PostList } from "../post-list";
 import { Crumbs } from "../article";
 import { rise } from "../motion/rise";
 
-const serif = GeistSerifRegular.className;
 
 export const generateMetadata = shareIn({
   en: ["Blog · Rayume", "Notes from the Rayume team on resumes, applicant tracking systems and getting hired for your first tech job."],
@@ -24,7 +22,7 @@ export default async function Blog() {
       <header className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-end">
         <div>
           <Crumbs trail={[{ href: "/resources", label: w.resources }]} />
-          <h1 className={`${serif} ${rise} mt-2 text-section leading-[1.02] tracking-[-0.03em]`}>Blog</h1>
+          <h1 className={`font-heading ${rise} mt-2 text-section leading-[1.02] tracking-[-0.03em]`}>Blog</h1>
         </div>
         <p className={`${rise} max-w-[34rem] text-[19px] leading-[1.55] text-ink/70 motion-safe:delay-150 lg:justify-self-end`}>
           {w.blogLead}
@@ -51,7 +49,7 @@ export default async function Blog() {
           {guides[lang].map((g, i) => (
             <li key={g.slug}>
               <Link href={`/resources/${g.slug}`} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-paper px-5 text-[15px] font-medium text-ink transition hover:bg-white">
-                <span aria-hidden className={`${serif} text-accent-text`}>
+                <span aria-hidden className={`font-heading text-accent-text`}>
                   {i + 1}
                 </span>
                 {g.title}

@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { FileText, FileArrowUp as FileUp, CircleNotch as Loader2 } from "@/components/icons";
 import { importCv } from "@/lib/experiences";
 import { FieldError, input } from "../../(auth)/form";
-import { serif } from "../../resumes/shared";
 import { Actions, explain, heading, lede, next as button, useSlow } from "../shell";
 import { readOnboarding, saveOnboarding } from "../store";
 import { copy, pageLang } from "@/lib/i18n";
@@ -145,7 +144,7 @@ export function Cv() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <h1 className={`${serif} ${heading}`}>{t.title}</h1>
+      <h1 className={`font-heading ${heading}`}>{t.title}</h1>
       <p className={lede}>{t.lead}</p>
 
       <label
@@ -220,7 +219,7 @@ function Reading({ text: cv }: { text: string }) {
 
   return (
     <div className="flex flex-1 flex-col">
-      <h1 className={`${serif} ${heading}`}>{t.reading}</h1>
+      <h1 className={`font-heading ${heading}`}>{t.reading}</h1>
       <p className={lede}>{slow ? t.slow : t.seconds}</p>
 
       <div aria-hidden className="relative mt-7 overflow-hidden rounded-xl bg-white px-5 py-5 shadow-float" data-theme="light">

@@ -7,7 +7,7 @@ import { Check } from "@/components/icons";
 import { ApiError, say, type Resume } from "@/lib/api";
 import type { Posting } from "../../app/data";
 import { createResume, useJobs, useMe } from "../store";
-import { Logo, primary, serif } from "../shared";
+import { Logo, primary } from "../shared";
 import { copy } from "@/lib/i18n";
 import { useLang } from "../../lang";
 
@@ -109,7 +109,7 @@ export function New() {
       {error ? (
         <main className="grid flex-1 place-items-center px-4">
           <div className="w-full max-w-md">
-            <h1 className={`${serif} text-[2rem] leading-tight tracking-[-0.02em]`}>{t.failed}</h1>
+            <h1 className={`font-heading text-[2rem] leading-tight tracking-[-0.02em]`}>{t.failed}</h1>
             <p className="mt-3 text-ink/65">
               {error.text} {t.nothingSaved}
             </p>
@@ -150,7 +150,7 @@ function Steps({ title, list, step, logo, done }: { title: string; list: string[
     <main className="grid flex-1 place-items-center px-4 py-10">
       <div className="w-full max-w-md">
         {logo && <Logo p={logo} className="mb-5 size-12" />}
-        <h1 className={`${serif} text-title leading-tight tracking-[-0.02em]`}>{title}</h1>
+        <h1 className={`font-heading text-title leading-tight tracking-[-0.02em]`}>{title}</h1>
         <ol className="mt-7 grid gap-3.5">
           {list.map((s, i) => (
             <li key={s} className={`flex items-center gap-3 text-[15px] transition-colors duration-300 motion-reduce:transition-none ${i <= step ? "text-ink" : "text-ink/65"}`}>

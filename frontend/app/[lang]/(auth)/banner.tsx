@@ -54,7 +54,7 @@ export async function Banner() {
           </Link>
         </div>
         <Photo lang={lang} />
-        <Slogan className={`${serif} absolute bottom-14 left-4 right-4 text-title leading-[1.02] tracking-[-0.03em] text-white sm:left-6 lg:bottom-16 lg:left-10 lg:right-10 lg:max-w-md lg:text-section`} />
+        <Slogan className={`font-heading absolute bottom-14 left-4 right-4 text-title leading-[1.02] tracking-[-0.03em] text-white sm:left-6 lg:bottom-16 lg:left-10 lg:right-10 lg:max-w-md lg:text-section`} />
       </div>
     </aside>
   );

@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { GeistSerifRegular } from "geist/font/serif/regular";
 import Image from "next/image";
 import Link from "next/link";
 import { Select } from "@base-ui/react/select";
@@ -24,7 +23,6 @@ import { copy } from "@/lib/i18n";
 import { useLang } from "../lang";
 import { blank, fonts, inline, margins, projectBullets, sizes, strip, settle, styled, symbols, tidy, withBullet, withDoc, type Doc, type Setup } from "./tex";
 
-const serif = GeistSerifRegular.className;
 
 const text = copy({
   en: {
@@ -213,7 +211,7 @@ function Title({ r }: { r: Saved }) {
         requestAnimationFrame(() => el.blur());
       }}
       // as wide as the name, not the bar: a pill around it, tall enough for its descenders
-      className={`${serif} block h-8 max-w-full min-w-[4ch] truncate rounded-full bg-transparent px-2 text-xl leading-8 tracking-[-0.01em] outline-none transition [field-sizing:content] hover:ring-1 hover:ring-ink/15 focus:bg-surface focus:ring-2 focus:ring-accent-text`}
+      className={`font-heading block h-8 max-w-full min-w-[4ch] truncate rounded-full bg-transparent px-2 text-xl leading-8 tracking-[-0.01em] outline-none transition [field-sizing:content] hover:ring-1 hover:ring-ink/15 focus:bg-surface focus:ring-2 focus:ring-accent-text`}
     />
   );
 }
@@ -779,7 +777,7 @@ export function Editor({
             {/* the pill's inset is the heading's, not the field's: a field's negative margin made the heading
                 shrink-wrap it 8px short, and max-w-full then clipped the name to that */}
             <h1 className="-ml-2 min-w-0">
-              {isMaster ? <span className={`${serif} block truncate px-2 text-xl leading-8 tracking-[-0.01em]`}>{t.masterTitle}</span> : <Title key={r.title} r={r} />}
+              {isMaster ? <span className={`font-heading block truncate px-2 text-xl leading-8 tracking-[-0.01em]`}>{t.masterTitle}</span> : <Title key={r.title} r={r} />}
             </h1>
             {/* Saved once, by the name, as a document says it. Saving is the document catching up with the typing;
                 typesetting the PDF after it isn't, so the word stays and only its icon turns. A phone shows the icon */}
@@ -892,13 +890,13 @@ export function Editor({
         <Pick label={t.marginsLabel} value={doc.setup?.margin ?? ""} items={marginItems(t)} disabled={!wired || !!setupOff} why={setupOff} onChange={(margin) => setup({ margin })} />
         </div>
         <span aria-hidden className="mx-1.5 h-4 w-px bg-ink/15" />
-        <button type="button" aria-label={t.bold} title={rich ? t.withKey(t.bold, "⌘B") : t.bulletFirst(t.bold)} aria-pressed={rich && fmt.bold} disabled={!rich} onClick={() => document.execCommand("bold")} className={`${tool} ${serif} text-[17px] font-bold`}>
+        <button type="button" aria-label={t.bold} title={rich ? t.withKey(t.bold, "⌘B") : t.bulletFirst(t.bold)} aria-pressed={rich && fmt.bold} disabled={!rich} onClick={() => document.execCommand("bold")} className={`${tool} font-heading text-[17px] font-bold`}>
           B
         </button>
-        <button type="button" aria-label={t.italic} title={rich ? t.withKey(t.italic, "⌘I") : t.bulletFirst(t.italic)} aria-pressed={rich && fmt.italic} disabled={!rich} onClick={() => document.execCommand("italic")} className={`${tool} ${serif} text-[17px] italic`}>
+        <button type="button" aria-label={t.italic} title={rich ? t.withKey(t.italic, "⌘I") : t.bulletFirst(t.italic)} aria-pressed={rich && fmt.italic} disabled={!rich} onClick={() => document.execCommand("italic")} className={`${tool} font-heading text-[17px] italic`}>
           I
         </button>
-        <button type="button" aria-label={t.underline} title={rich ? t.withKey(t.underline, "⌘U") : t.bulletFirst(t.underline)} aria-pressed={rich && fmt.underline} disabled={!rich} onClick={() => document.execCommand("underline")} className={`${tool} ${serif} text-[17px] underline underline-offset-2`}>
+        <button type="button" aria-label={t.underline} title={rich ? t.withKey(t.underline, "⌘U") : t.bulletFirst(t.underline)} aria-pressed={rich && fmt.underline} disabled={!rich} onClick={() => document.execCommand("underline")} className={`${tool} font-heading text-[17px] underline underline-offset-2`}>
           U
         </button>
         <div className="relative">
@@ -909,7 +907,7 @@ export function Editor({
           {rich && sym && (
             <div className="absolute left-0 top-full z-40 mt-1.5 flex gap-0.5 rounded-xl bg-surface p-1 shadow-float transition duration-150 starting:-translate-y-1 starting:opacity-0">
               {symbols.map((c) => (
-                <button key={c} type="button" aria-label={t.insert(c)} onClick={() => document.execCommand("insertText", false, c)} className={`${tool} ${serif} text-[15px]`}>
+                <button key={c} type="button" aria-label={t.insert(c)} onClick={() => document.execCommand("insertText", false, c)} className={`${tool} font-heading text-[15px]`}>
                   {c}
                 </button>
               ))}

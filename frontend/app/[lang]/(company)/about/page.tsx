@@ -109,8 +109,8 @@ const letter = (lang: Lang): ReactNode[] => {
     <>
       <Stamp className="letter-stamp absolute right-0 top-0 xl:right-8 xl:top-8" />
       <p className="pt-[7rem] text-sm text-ink/65 xl:pt-0">{t.place}</p>
-      <h1 className={`${serif} mt-2 max-w-[30rem] text-[1.65rem] leading-[1.05] tracking-[-0.03em] text-ink xl:text-[2.6rem]`}>{t.title}</h1>
-      <p className={`${serif} mt-5 text-xl text-ink xl:mt-7`}>{t.dear}</p>
+      <h1 className={`font-heading mt-2 max-w-[30rem] text-[1.65rem] leading-[1.05] tracking-[-0.03em] text-ink xl:text-[2.6rem]`}>{t.title}</h1>
+      <p className={`font-heading mt-5 text-xl text-ink xl:mt-7`}>{t.dear}</p>
       <div className="mt-3">
         {/* wide: on a phone the first page has no room for this aside */}
         <Para wide note={t.hiNote}>
@@ -166,7 +166,7 @@ const letter = (lang: Lang): ReactNode[] => {
             />
             <figure className="bg-white p-1.5 pb-2.5 shadow-float sm:p-2 sm:pb-3">
               <Image src={`/team/${p.github}.jpg`} alt={p.name} width={200} height={200} sizes="(min-width: 640px) 140px, 30vw" className="aspect-square w-full object-cover" />
-              <figcaption className={`${serif} mt-1.5 text-[15px] leading-tight text-ink sm:mt-2`}>{p.name}</figcaption>
+              <figcaption className={`font-heading mt-1.5 text-[15px] leading-tight text-ink sm:mt-2`}>{p.name}</figcaption>
             </figure>
             <a href={`https://github.com/${p.github}`} className="mt-2 block truncate text-xs text-ink/65 transition hover:text-accent-text">
               @{p.github}
@@ -220,7 +220,7 @@ export default async function About() {
       </div>
 
       {/* the footer's Team link (/about#team) lands here */}
-      <Team serif={serif} />
+      <Team />
     </section>
   );
 }

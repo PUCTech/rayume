@@ -2,7 +2,6 @@ import type { CSSProperties, ReactNode } from "react";
 import { GeistSerifRegular } from "geist/font/serif/regular";
 import { Play } from "./covers/play";
 
-const serif = GeistSerifRegular.className;
 const c = { mist: "var(--color-mist)", paper: "var(--color-paper)", ink: "var(--color-ink)", accent: "var(--color-accent)", deep: "var(--color-accent-deep)" };
 const W = 320;
 const H = 220;
@@ -131,7 +130,7 @@ function Latex({ r, sheet }: P) {
       <g className="cv-tilt">
         <g className="cv-rise">
           <Resume r={r} x={200} y={30} w={96} h={160} fill={sheet} hot={0} sections={3} />
-          <text x={292} y={208} textAnchor="end" fontSize={15} className={serif} fill={c.ink}>
+          <text x={292} y={208} textAnchor="end" fontSize={15} className="font-heading" fill={c.ink}>
             T<tspan dy={3}>E</tspan>
             <tspan dy={-3}>X</tspan>
           </text>
@@ -203,7 +202,7 @@ function First({ r, sheet }: P) {
           </g>
         </g>
       </g>
-      <text x={40} y={190} fontSize={34} className={serif} fill={c.ink} opacity={0.9}>
+      <text x={40} y={190} fontSize={34} className="font-heading" fill={c.ink} opacity={0.9}>
         01
       </text>
     </>
@@ -324,7 +323,7 @@ function Glyph({ r, sheet, slug }: P) {
         ))}
       </g>
       <line x1={0} x2={W} y1={162} y2={162} stroke={c.accent} strokeWidth={1.5} />
-      <text x={gx} y={162} fontSize={150} className={`${serif} cv-ink`} fill={c.ink}>
+      <text x={gx} y={162} fontSize={150} className={`font-heading cv-ink`} fill={c.ink}>
         {letter}
       </text>
       <g className="cv-bob">

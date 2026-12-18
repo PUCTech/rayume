@@ -15,7 +15,7 @@ export default async function DocsLayout({ children }: LayoutProps<"/[lang]/docs
   return (
     <div className="min-h-screen overflow-x-clip bg-paper font-sans text-ink antialiased">
       <Refraction />
-      <Nav serif={serif} />
+      <Nav />
       <div className="mx-auto grid max-w-6xl grid-cols-1 gap-8 px-4 pb-24 pt-10 sm:px-6 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-12 lg:pt-16">
         <Sidebar groups={nav} label={lang === "en" ? "Docs" : "Documentação"} />
         <main className="min-w-0">{children}</main>

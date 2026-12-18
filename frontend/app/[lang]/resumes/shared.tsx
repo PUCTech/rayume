@@ -274,7 +274,7 @@ function Shortcuts({ open, onOpenChange }: { open: boolean; onOpenChange: (o: bo
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-[70] bg-ink/25 transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none" />
         <Dialog.Popup className="fixed left-1/2 top-1/2 z-[70] w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-card bg-surface p-6 shadow-float outline-none transition duration-200 ease-out data-[ending-style]:scale-[0.97] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.97] data-[starting-style]:opacity-0 motion-reduce:transition-none">
-          <Dialog.Title className={`${serif} text-2xl`}>{t.shortcuts}</Dialog.Title>
+          <Dialog.Title className={`font-heading text-2xl`}>{t.shortcuts}</Dialog.Title>
           <dl className="mt-4 divide-y divide-ink/10">
             {t.keys.map(([k, v]) => (
               <div key={k} className="flex items-center justify-between gap-4 py-2.5 text-sm">
@@ -430,7 +430,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 export function PageHeader({ title, label, query, onQuery, className = "max-w-7xl", children }: { title: string; label?: string; query?: string; onQuery?: (q: string) => void; className?: string; children?: ReactNode }) {
   return (
     <header className={`mx-auto flex flex-wrap items-center gap-x-4 gap-y-3 px-4 pt-8 sm:px-6 ${className}`}>
-      <h1 className={`${serif} mr-auto text-[2rem] leading-none tracking-[-0.02em]`}>{title}</h1>
+      <h1 className={`font-heading mr-auto text-[2rem] leading-none tracking-[-0.02em]`}>{title}</h1>
       {onQuery && (
         <div role="search" className="flex w-full items-center gap-2.5 rounded-full bg-surface px-4 ring-1 ring-ink/10 focus-within:ring-2 focus-within:ring-accent-text max-sm:order-last sm:w-72">
           <MagnifyingGlass aria-hidden className="size-4 shrink-0 text-ink/65" />

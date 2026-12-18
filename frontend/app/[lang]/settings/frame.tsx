@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation";
 import { ArrowLeft, CaretRight, MagnifyingGlass, type Icon } from "@/components/icons";
 import { copy } from "@/lib/i18n";
 import { useLang } from "../lang";
-import { isSettings, serif, settingsPages } from "../resumes/shared";
+import { isSettings, settingsPages } from "../resumes/shared";
 import { useMe } from "../resumes/store";
 
 const text = copy({
@@ -55,7 +55,7 @@ export function SettingsFrame({ children }: { children: ReactNode }) {
   return (
     <div className="mx-auto max-w-6xl lg:grid lg:min-h-[calc(100dvh-1rem)] lg:grid-cols-[21rem_minmax(0,1fr)]">
       <nav aria-label={t.settings} className={`px-3 pt-4 lg:sticky lg:top-2 lg:self-start lg:px-5 lg:pb-8 ${list ? "" : "max-lg:hidden"}`}>
-        <h1 className={`${serif} px-3 pb-3 text-[2rem] leading-none tracking-[-0.02em] lg:hidden`}>{t.settings}</h1>
+        <h1 className={`font-heading px-3 pb-3 text-[2rem] leading-none tracking-[-0.02em] lg:hidden`}>{t.settings}</h1>
         <div role="search" className="flex h-11 items-center gap-2.5 rounded-full bg-ink/[0.05] px-4 ring-ink/10 transition focus-within:bg-surface focus-within:ring-2 focus-within:ring-accent-text">
           <MagnifyingGlass aria-hidden className="size-4 shrink-0 text-ink/65" />
           <label htmlFor="settings-search" className="sr-only">{t.search}</label>
@@ -111,7 +111,7 @@ export function SettingsHeader({ title, back }: { title: string; back?: string }
       >
         <ArrowLeft aria-hidden className="size-5" />
       </Link>
-      <h1 className={`${serif} truncate text-center text-[1.375rem] leading-none tracking-[-0.01em]`}>{title}</h1>
+      <h1 className={`font-heading truncate text-center text-[1.375rem] leading-none tracking-[-0.01em]`}>{title}</h1>
     </header>
   );
 }

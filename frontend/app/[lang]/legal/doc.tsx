@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { GeistSerifRegular } from "geist/font/serif/regular";
 import { legal } from "./info";
 import { copy, intl, } from "@/lib/i18n";
 import { getLang } from "../server-lang";
@@ -14,7 +13,6 @@ const text = copy({
 });
 
 
-const serif = GeistSerifRegular.className;
 
 export type Section = { id: string; title: string; body: ReactNode };
 
@@ -55,7 +53,7 @@ export async function LegalDoc({
 
       <div className="min-w-0 max-w-[44rem]">
         <p className="text-sm text-ink/65">{t.updated(updated)}</p>
-        <h1 className={`${serif} mt-3 text-section leading-[1.02] tracking-[-0.03em]`}>{title}</h1>
+        <h1 className={`font-heading mt-3 text-section leading-[1.02] tracking-[-0.03em]`}>{title}</h1>
         {/* a plain document: Tailwind Typography's prose, in the tokens (prose-rayume in globals.css) */}
         <div className="prose prose-rayume mt-8 max-w-none wrap-break-word">
           <div className="text-lg">{intro}</div>

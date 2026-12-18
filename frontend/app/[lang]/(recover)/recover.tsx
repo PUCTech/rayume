@@ -191,7 +191,7 @@ export function Recover() {
 function Heading({ title, lead }: { title: string; lead: ReactNode }) {
   return (
     <>
-      <h1 className={`${serif} text-title leading-[1.05] tracking-[-0.03em]`}>{title}</h1>
+      <h1 className={`font-heading text-title leading-[1.05] tracking-[-0.03em]`}>{title}</h1>
       <p className="mt-3 text-ink/65">{lead}</p>
     </>
   );

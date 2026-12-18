@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { GeistSerifRegular } from "geist/font/serif/regular";
 import type { Metadata } from "next";
 import { Toc } from "../resources/toc";
 import { getLang } from "../server-lang";
@@ -7,7 +6,6 @@ import { share } from "../share";
 import { Markdown } from "./markdown";
 import { doc, href, slugs } from "./pages";
 
-const serif = GeistSerifRegular.className;
 
 export async function docMeta(slug: string): Promise<Metadata> {
   const lang = await getLang();
@@ -24,7 +22,7 @@ export async function DocPage({ slug }: { slug: string }) {
   return (
     <div className="grid grid-cols-1 gap-12 xl:grid-cols-[minmax(0,1fr)_13rem]">
       <article className="min-w-0 transition duration-300 ease-out starting:translate-y-1 starting:opacity-0 motion-reduce:transition-none">
-        <h1 className={`${serif} text-section leading-[1.05] tracking-[-0.03em]`}>{d.title}</h1>
+        <h1 className={`font-heading text-section leading-[1.05] tracking-[-0.03em]`}>{d.title}</h1>
         <div className="prose prose-rayume mt-6 max-w-none prose-h2:mt-14 prose-h2:text-[1.6rem] prose-h2:font-normal prose-headings:tracking-[-0.01em] prose-p:text-[16px] prose-li:text-[16px]">
           <Markdown body={d.body} />
         </div>

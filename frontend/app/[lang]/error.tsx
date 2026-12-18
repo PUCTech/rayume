@@ -2,7 +2,6 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
-import { GeistSerifRegular } from "geist/font/serif/regular";
 import { Mark } from "./logo";
 import { copy } from "@/lib/i18n";
 import { useLang } from "./lang";
@@ -23,7 +22,7 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
     <main className="grid min-h-dvh place-items-center bg-paper px-4 py-16 font-sans text-ink antialiased">
       <div role="alert" className="w-full max-w-md text-center transition duration-500 ease-out motion-reduce:transition-none starting:translate-y-2 starting:opacity-0">
         <Mark className="mx-auto h-10 w-auto text-accent-deep" />
-        <h1 className={`${GeistSerifRegular.className} mt-8 text-[2.4rem] leading-tight tracking-[-0.02em]`}>{t.title}</h1>
+        <h1 className={`font-heading mt-8 text-[2.4rem] leading-tight tracking-[-0.02em]`}>{t.title}</h1>
         <p className="mt-3 text-[15px] text-ink/65">{t.body}</p>
         {error.digest && <p className="mt-2 text-xs text-ink/65">{t.ref} {error.digest}</p>}
         <div className="mt-8 flex flex-wrap justify-center gap-3">

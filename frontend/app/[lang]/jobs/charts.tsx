@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { Posting } from "../app/data";
 import type { Saved } from "../resumes/data";
-import { day, localDay, serif } from "../resumes/shared";
+import { day, localDay } from "../resumes/shared";
 import { copy, intl } from "@/lib/i18n";
 import { useLang } from "../lang";
 
@@ -84,7 +84,7 @@ export function Activity({ jobs, list }: { jobs: Posting[]; list: Saved[] }) {
         <h2 id="pulse" className="text-sm text-ink/65">
           {w.week}
         </h2>
-        <p className={`${serif} mt-1.5 text-[2.5rem] leading-none lg:text-[3rem] tracking-[-0.03em]`}>
+        <p className={`font-heading mt-1.5 text-[2.5rem] leading-none lg:text-[3rem] tracking-[-0.03em]`}>
           {now.applied} <span className="text-[1.5rem] tracking-[-0.02em] text-ink/70">{w.sent(now.applied)}</span>
         </p>
         <p className="mt-3 min-h-5 text-sm text-ink/65">{w.rest(now)}</p>

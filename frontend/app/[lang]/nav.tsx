@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { GeistSerifRegular } from "geist/font/serif/regular";
+import { AnimatePresence, motion } from "motion/react";
 import { Mark } from "./logo";
 import { UserPhoto } from "./user-photo";
 import { currentUser, type User } from "@/lib/auth";
-import { copy, } from "@/lib/i18n";
+import { copy } from "@/lib/i18n";
 import { useLang } from "./lang";
 
 const text = copy({
@@ -13,20 +15,21 @@ const text = copy({
   "pt-BR": { how: "Como funciona", templates: "Modelos", resources: "Conteúdos", resumes: "Currículos", home: "Início do Rayume", main: "Principal", yours: (name: string) => `Seus currículos, ${name}`, signIn: "Entrar", start: "Começar", menu: "Menu" },
 });
 
-const ease = "duration-300 ease-out";
+const spring = { type: "spring", stiffness: 420, damping: 34 } as const;
 
-// Floating glass nav. A sustained scroll down shrinks it to the mark, the links and "Start free";
-// a deliberate scroll back up (or reaching the top) brings back the wordmark and "Sign in".
-// Signed in, your photo takes the place of both and opens your resumes.
-export function Nav({ serif }: { serif: string }) {
-  const [compact, setCompact] = useState(false);
+// The public site's nav: a floating liquid-glass pill. A glass lozenge glides under the link you point at; the pill
+// firms up (more paper, a touch narrower) once the page scrolls. On a phone the links open in a glass sheet that
+// springs down from the pill. Signed in, your photo replaces the sign-in links and opens your resumes.
+// overlay: the page draws under the pill (the landing's hero); otherwise a spacer keeps the page clear of it.
+export function Nav({ overlay = false }: { overlay?: boolean }) {
+  const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
+  const [hover, setHover] = useState<string | null>(null);
+  const [user, setUser] = useState<User | null>(null);
   const header = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
-  const [user, setUser] = useState<User | null>(null);
-  const lang = useLang();
-  const t = text[lang];
+  const t = text[useLang()];
   const links = [
     [t.how, "/#how"],
     [t.templates, "/templates"],
@@ -40,24 +43,13 @@ export function Nav({ serif }: { serif: string }) {
   }, []);
 
   useEffect(() => {
-    let compacted = false;
-    let anchor = window.scrollY; // where the current scroll direction started
-    let last = anchor;
-    const onScroll = () => {
-      const y = window.scrollY;
-      if (y === last) return;
-      if ((y > last) !== (last > anchor)) anchor = last; // direction flipped
-      last = y;
-      // hysteresis: small flicks either way don't toggle it
-      if (!compacted && y > 160 && y - anchor > 32) compacted = true;
-      else if (compacted && (y < 80 || anchor - y > 120)) compacted = false;
-      setCompact(compacted);
-    };
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  // Mobile menu: focus moves into it on open; Escape hands focus back to the toggle; a tap outside closes it.
+  // the sheet: focus moves into it, Escape hands focus back to the toggle, a tap outside closes it
   useEffect(() => {
     if (!open) return;
     menu.current?.querySelector("a")?.focus();
@@ -66,9 +58,7 @@ export function Nav({ serif }: { serif: string }) {
       setOpen(false);
       toggle.current?.focus();
     };
-    const onDown = (e: PointerEvent) => {
-      if (!header.current?.contains(e.target as Node)) setOpen(false);
-    };
+    const onDown = (e: PointerEvent) => !header.current?.contains(e.target as Node) && setOpen(false);
     document.addEventListener("keydown", onKey);
     document.addEventListener("pointerdown", onDown);
     return () => {
@@ -78,52 +68,62 @@ export function Nav({ serif }: { serif: string }) {
   }, [open]);
 
   return (
+    <>
+    {!overlay && <div aria-hidden className="h-20 sm:h-24" />}
     <header
       ref={header}
-      // tabbing out of the menu closes it, so it never hangs open behind the page
       onBlur={(e) => !header.current?.contains(e.relatedTarget) && setOpen(false)}
-      className="sticky top-3 z-40 px-4"
+      className="fixed inset-x-0 top-3 z-50 px-3 sm:top-4"
     >
       <nav
         aria-label={t.main}
-        className={`glass glass-prism mx-auto flex items-center justify-between rounded-full py-2 pr-2 transition-[max-width,padding,background-color] ${ease} ${
-          compact ? "max-w-48 bg-paper/75! pl-4 md:max-w-[40rem]" : "max-w-6xl pl-5"
+        className={`glass mx-auto flex h-14 items-center rounded-full pl-4 pr-2 transition-[max-width,background-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          scrolled ? "max-w-4xl bg-paper/70!" : "max-w-5xl"
         }`}
       >
-        <Link href={"/"} className="inline-flex items-center" aria-label={t.home}>
+        <Link href="/" aria-label={t.home} className="inline-flex shrink-0 items-center gap-2 rounded-full pr-2">
           <Mark className="h-6 w-auto" />
-          <span
-            className={`${serif} overflow-hidden whitespace-nowrap text-[22px] leading-none transition-all ${ease} ${
-              compact ? "ml-0 max-w-0 opacity-0" : "ml-2 max-w-28 opacity-100"
-            }`}
-          >
-            Rayume
-          </span>
+          <span className={`${GeistSerifRegular.className} text-[22px] leading-none`}>Rayume</span>
         </Link>
-        <div className="hidden items-center text-sm md:flex">
+
+        <ul className="mx-auto hidden items-center md:flex" onPointerLeave={() => setHover(null)}>
           {links.map(([label, href]) => (
-            <Link key={label} href={href} className="whitespace-nowrap rounded-full px-4 py-2 text-ink/70 transition hover:bg-surface/50 hover:text-ink">
-              {label}
-            </Link>
+            <li key={href} className="relative">
+              <Link
+                href={href}
+                onPointerEnter={() => setHover(href)}
+                onFocus={() => setHover(href)}
+                onBlur={() => setHover(null)}
+                className="relative z-10 block whitespace-nowrap rounded-full px-4 py-2 text-[14px] text-ink/70 transition-colors hover:text-ink focus-visible:text-ink"
+              >
+                {label}
+              </Link>
+              {hover === href && (
+                <motion.span
+                  layoutId="nav-hover"
+                  transition={spring}
+                  aria-hidden
+                  className="absolute inset-0 rounded-full bg-surface/70 shadow-[inset_0_1px_0_rgb(255_255_255/0.9),0_1px_2px_rgb(22_27_34/0.08)]"
+                />
+              )}
+            </li>
           ))}
-        </div>
-        <div className="flex items-center text-sm">
+        </ul>
+
+        <div className="ml-auto flex items-center gap-1 md:ml-0">
           {user ? (
             <Link href="/resumes" aria-label={t.yours(user.name)} className="rounded-full transition hover:opacity-85">
-              <UserPhoto name={user.name} src={user.picture_url} className="size-9" />
+              <UserPhoto name={user.name} src={user.picture_url} className="size-10" />
             </Link>
           ) : (
             <>
-              <Link
-                href={"/login"}
-                tabIndex={compact ? -1 : undefined}
-                className={`hidden overflow-hidden whitespace-nowrap rounded-full py-2 transition-all hover:bg-surface/50 sm:inline-block ${ease} ${
-                  compact ? "max-w-0 px-0 opacity-0" : "mr-1 max-w-24 px-4 opacity-100"
-                }`}
-              >
+              <Link href="/login" className="hidden whitespace-nowrap rounded-full px-4 py-2 text-[14px] text-ink/75 transition hover:bg-surface/50 hover:text-ink sm:inline-block">
                 {t.signIn}
               </Link>
-              <Link href={"/signup"} className="whitespace-nowrap rounded-full bg-ink px-4 py-2 font-medium text-on-ink transition hover:bg-ink/85">
+              <Link
+                href="/signup"
+                className="inline-flex h-10 items-center whitespace-nowrap rounded-full bg-ink px-4 text-[14px] font-medium text-on-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.15)] transition hover:bg-ink/85 active:scale-[0.97]"
+              >
                 {t.start}
               </Link>
             </>
@@ -132,26 +132,39 @@ export function Nav({ serif }: { serif: string }) {
             ref={toggle}
             type="button"
             aria-expanded={open}
-            aria-controls="mobile-menu"
+            aria-controls="site-menu"
             aria-label={t.menu}
             onClick={() => setOpen((o) => !o)}
-            className="ml-1 grid size-9 place-items-center rounded-full transition hover:bg-surface/50 md:hidden"
+            className="grid size-11 place-items-center rounded-full text-ink/75 transition hover:bg-surface/50 md:hidden"
           >
             <svg viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden>
-              {open ? <path d="M5 5l10 10M15 5L5 15" /> : <path d="M3.5 7.5h13M3.5 12.5h13" />}
+              <motion.path initial={false} animate={{ d: open ? "M5 5l10 10" : "M3.5 7.5h13" }} transition={spring} />
+              <motion.path initial={false} animate={{ d: open ? "M15 5L5 15" : "M3.5 12.5h13" }} transition={spring} />
             </svg>
           </button>
         </div>
       </nav>
-      {open && (
-        <div id="mobile-menu" ref={menu} className="glass glass-prism absolute inset-x-4 top-full mt-2 rounded-card bg-paper/90! p-2 text-[15px] md:hidden">
-          {(user ? links : [...links, [t.signIn, "/login"]]).map(([label, href]) => (
-            <Link key={label} href={href} onClick={() => setOpen(false)} className="block rounded-full px-4 py-3 text-ink/80 transition hover:bg-surface/50 hover:text-ink">
-              {label}
-            </Link>
-          ))}
-        </div>
-      )}
+
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            id="site-menu"
+            ref={menu}
+            initial={{ opacity: 0, y: -8, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -8, scale: 0.97 }}
+            transition={spring}
+            className="glass mx-auto mt-2 max-w-5xl origin-top rounded-[28px] bg-paper/80! p-2 md:hidden"
+          >
+            {(user ? links : [...links, [t.signIn, "/login"]]).map(([label, href]) => (
+              <Link key={href} href={href} onClick={() => setOpen(false)} className="block rounded-full px-4 py-3 text-[16px] text-ink/80 transition hover:bg-surface/60 hover:text-ink">
+                {label}
+              </Link>
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </header>
+    </>
   );
 }

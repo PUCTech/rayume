@@ -1,4 +1,3 @@
-import { GeistSerifRegular } from "geist/font/serif/regular";
 import Link from "next/link";
 import type { Template } from "./api";
 import { usable } from "./data";
@@ -11,7 +10,6 @@ const text = copy({
   "pt-BR": { author: "Autor", license: "Licença", ats: "Bom para ATS", twoColumns: "Duas colunas podem confundir o ATS", like: "Como ele é", use: "Usar este modelo", imported: "Importado do Overleaf. O Rayume ainda não consegue preenchê-lo com o seu currículo.", download: "Baixar PDF", abstract: "Resumo" },
 });
 
-const serif = GeistSerifRegular.className;
 
 // a template's PDF/code viewer and its details, led by the one thing to do here: use it; the full page and
 // the grid's drawer both render it. An imported template shows its sample PDF (or only its source, without
@@ -33,7 +31,7 @@ export function Detail({ t, tex, lang }: { t: Template; tex: string; lang: Lang 
     <div className="flex flex-col lg:h-full lg:flex-row">
       <Viewer file={t.slug} name={t.name} tex={tex} src={t.pdf_url ?? undefined} rendered={!!t.pdf_url} />
       <aside className="shrink-0 border-t border-ink/10 p-6 lg:w-80 lg:overflow-y-auto lg:border-l lg:border-t-0 lg:p-8">
-        <h1 id="tpl-title" className={`${serif} text-3xl lg:pr-12 leading-tight tracking-[-0.02em]`}>
+        <h1 id="tpl-title" className={`font-heading text-3xl lg:pr-12 leading-tight tracking-[-0.02em]`}>
           {t.name}
         </h1>
         {subtitle && <p className="mt-2 text-sm text-ink/65">{subtitle}</p>}

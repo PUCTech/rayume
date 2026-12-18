@@ -5,7 +5,6 @@ import { useSearchParams } from "next/navigation";
 import { api, say } from "@/lib/api";
 import { Plugs, WarningCircle } from "@/components/icons";
 import { Mark } from "../logo";
-import { serif } from "../resumes/shared";
 import { logoFor } from "../settings/apps/apps";
 import { copy } from "@/lib/i18n";
 import { useLang } from "../lang";
@@ -65,7 +64,7 @@ export function Connect() {
     return (
       <section role="alert" className="relative w-full max-w-lg animate-in fade-in duration-700 motion-reduce:animate-none">
         <Mark className="h-9 w-auto" />
-        <p className={`${serif} mt-6 text-title leading-tight tracking-[-0.02em]`}>{failed}</p>
+        <p className={`font-heading mt-6 text-title leading-tight tracking-[-0.02em]`}>{failed}</p>
       </section>
     );
   if (!app) return <Skeleton />;
@@ -100,7 +99,7 @@ export function Connect() {
           <Mark className="h-8 w-auto" />
         </span>
       </div>
-      <h1 id="connect-h" style={{ animationDelay: "120ms" }} className={`${serif} ${rise} mt-10 text-section leading-[1.02] tracking-[-0.03em]`}>
+      <h1 id="connect-h" style={{ animationDelay: "120ms" }} className={`font-heading ${rise} mt-10 text-section leading-[1.02] tracking-[-0.03em]`}>
         {t.title(app.client_name)}
       </h1>
       <p style={{ animationDelay: "220ms" }} className={`${rise} mt-6 text-[15px] text-white/85`}>

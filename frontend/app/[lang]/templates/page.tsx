@@ -1,11 +1,9 @@
 import { shareIn } from "../share";
 import { copy } from "@/lib/i18n";
 import { getLang } from "../server-lang";
-import { GeistSerifRegular } from "geist/font/serif/regular";
 import { Browser } from "./browser";
 import { listTemplates } from "./api";
 
-const serif = GeistSerifRegular.className;
 
 export const generateMetadata = shareIn({
   en: ["Templates · Rayume", "Every LaTeX resume template Rayume can typeset, shown filled in with a real resume."],
@@ -24,7 +22,7 @@ export default async function Templates() {
     <div className="mx-auto max-w-7xl px-4 pb-24 pt-8 sm:px-6 lg:pt-10">
       <Browser templates={templates}>
         <div>
-          <h1 className={`${serif} text-section leading-none tracking-[-0.03em]`}>{t.title}</h1>
+          <h1 className={`font-heading text-section leading-none tracking-[-0.03em]`}>{t.title}</h1>
           <p className="mt-2 text-ink/65">{t.lead}</p>
         </div>
       </Browser>
