@@ -50,6 +50,9 @@ def call(base, method, path, body=None, token=None, timeout=60):
             return resp.status, resp.headers.get("Content-Type", ""), resp.read(), time.monotonic() - t0
     except urllib.error.HTTPError as err:
         return err.code, err.headers.get("Content-Type", ""), err.read(), time.monotonic() - t0
+    # a dropped connection through the tunnel (SSL EOF, reset) is status 0, retried like a busy worker
+    except (urllib.error.URLError, TimeoutError, ConnectionError) as err:
+        return 0, "", str(err).encode(), time.monotonic() - t0
 
 
 def check(name, ok, detail=""):
@@ -63,7 +66,7 @@ def compiles(base, token, name, template, tex, body):
     # suites side by side. Only a compile that keeps failing, or answers anything else, is a failure.
     for wait in (2, 4, 8, 0):
         status, ctype, out, took = call(base, "POST", "/compile", {"template": template, "tex": tex, "body": body}, token)
-        if status != 429 or not wait:
+        if status not in (0, 429) or not wait:
             break
         time.sleep(wait)
     ok = status == 200 and ctype.startswith("application/pdf") and out.startswith(b"%PDF")

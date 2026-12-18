@@ -40,6 +40,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     defaults:
       run:
@@ -90,11 +91,16 @@ jobs:
   # Playwright starts the fake, the API (plus the dispatcher) and next start itself (playwright.config.ts).
   # Not a required check yet.
   e2e:
-    name: End-to-end
+    name: End-to-end (${{ matrix.shard }}/2)
     needs: changes
     if: needs.changes.outputs.e2e == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # two runners at two workers each: twice the speed without more load (and flakes) on one 4-core runner
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     permissions:
       contents: read
 
@@ -149,14 +155,14 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Run the end-to-end tests
-        run: npx playwright test
+        run: npx playwright test --shard=${{ matrix.shard }}/2
 
       # the HTML report holds a trace (DOM, network, console) of every failed test
       - name: Upload the report
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: |
             frontend/playwright-report
             frontend/.e2e/api.log
