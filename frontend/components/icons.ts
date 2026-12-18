@@ -21,6 +21,7 @@ export {
   CircleHalf,
   CircleHalfTilt,
   CircleNotch,
+  Copy,
   CursorClick,
   ClockCounterClockwise,
   DeviceMobile,
