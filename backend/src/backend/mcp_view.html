@@ -2,7 +2,9 @@
 <!-- Rayume's resume view for MCP Apps (docs/backend/endpoints/mcp.md, "Show resume"): Claude and ChatGPT draw it in a
      sandboxed iframe beside get_resume_pdf. The tool result brings the resume's card (structuredContent) and the PDF
      itself (_meta["rayume/pdf"], base64, which the model never sees); pdf.js draws its pages. Nothing is fetched but
-     pdf.js, from the one origin the resource declares. Colours are the site's tokens (frontend/app/globals.css). -->
+     pdf.js, from the one origin the resource declares. Style changes the template, font, size and margins through the
+     host (tools/call set_template, set_resume_style, get_resume_pdf), with no model turn and no Rayume AI; selecting
+     text on a page offers Rewrite, Shorten or Ask, which the host sends to the chat as the user's message (ui/message). Colours are the site's tokens (frontend/app/globals.css). -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -57,13 +59,68 @@
   .skeleton i.h { height: 16px; width: 42%; margin: 0 auto 6px; }
   .skeleton i.s { width: 28%; margin-top: 14px; height: 11px; }
   @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+  .sheet:not(.skeleton) { position: relative; }
+  .well[aria-busy="true"] .sheet:not(.skeleton) { opacity: 0.45; transition: opacity 200ms ease; }
+
+  /* Style: the template, font, size and margins, as pill radios */
+  .panel { margin: 0 8px 8px; padding: 12px 16px 16px; border: 1px solid var(--line); border-radius: 16px; display: grid; gap: 12px; }
+  .panel[hidden] { display: none; }
+  fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+  fieldset:disabled { opacity: 0.45; }
+  legend { padding: 0; margin-bottom: 6px; font-size: 12px; color: var(--muted); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips label { position: relative; }
+  .chips input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .chips span {
+    display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border-radius: 999px; font-size: 13px;
+    border: 1px solid var(--line); background: var(--ghost); transition: background-color 150ms ease, color 150ms ease;
+  }
+  .chips input:checked + span { background: var(--fg); color: var(--bg); border-color: transparent; }
+  .chips input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }
+  @media (pointer: coarse) { .chips span { min-height: 44px; } }
+  .apply { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .status { margin: 0; font-size: 12px; color: var(--muted); }
+  .status.error { color: var(--error-text); }
+  :root[data-theme="dark"] .status.error { color: #FFB4AB; }
+  button:disabled { opacity: 0.5; cursor: default; }
+  button:disabled:active { transform: none; }
+
+  /* pdf.js's text layer: the page's text, invisible and selectable, over the canvas (from pdfjs-dist's pdf_viewer.css,
+     as frontend/app/[lang]/templates/pdf.css). The sheet sets --total-scale-factor. */
+  .textLayer { position: absolute; inset: 0; overflow: clip; line-height: 1; text-size-adjust: none; forced-color-adjust: none; transform-origin: 0 0;
+    --min-font-size: 1; --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size)); --min-font-size-inv: calc(1 / var(--min-font-size)); }
+  .textLayer :is(span, br) { color: transparent; position: absolute; white-space: pre; cursor: text; transform-origin: 0% 0%; user-select: text; }
+  .textLayer > :not(.markedContent), .textLayer .markedContent span:not(.markedContent) {
+    z-index: 1; --font-height: 0; font-size: calc(var(--text-scale-factor) * var(--font-height));
+    --scale-x: 1; --rotate: 0deg; transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv)); }
+  .textLayer .markedContent { display: contents; }
+  .textLayer ::selection { background: rgb(67 56 245 / 0.3); color: transparent; }
+  .textLayer br::selection { background: transparent; }
+  .textLayer .endOfContent { display: block; position: absolute; inset: 100% 0 0; z-index: 0; cursor: default; user-select: none; }
+
+  /* what to do with the selected text */
+  .ask {
+    position: absolute; z-index: 10; width: min(360px, calc(100vw - 16px)); padding: 10px; display: grid; gap: 8px;
+    background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 20px;
+    box-shadow: 0 12px 32px -12px rgb(22 27 34 / 0.35); animation: pop 160ms cubic-bezier(.2,.7,.2,1);
+  }
+  .ask[hidden] { display: none; }
+  .ask .row { display: flex; gap: 6px; }
+  .ask input {
+    flex: 1; min-width: 0; min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line);
+    background: var(--ghost); color: var(--fg); font: inherit; font-size: 16px;
+  }
+  .ask input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  @media (pointer: coarse) { .ask input { min-height: 44px; } }
+  @keyframes pop { from { opacity: 0; transform: translateY(4px); } }
   .note { margin: 0; padding: 32px 16px; text-align: center; color: var(--muted); max-width: 420px; }
   .note.error { color: var(--error-text); }
   :root[data-theme="dark"] .note.error { color: #FFB4AB; }
   @media (prefers-reduced-motion: reduce) {
     .sheet { animation: none; opacity: 1; transform: none; }
     .skeleton i { animation: none; }
-    button { transition: none; }
+    button, .chips span, .well[aria-busy="true"] .sheet { transition: none; }
+    .ask { animation: none; }
   }
 </style>
 </head>
@@ -74,10 +131,21 @@
       <p class="meta" id="meta">Typesetting</p>
     </div>
     <div class="actions">
+      <button type="button" id="styleToggle" aria-expanded="false" aria-controls="style" hidden>Style</button>
       <button type="button" id="open" hidden>Open in Rayume</button>
       <button type="button" class="primary" id="download" hidden>Download PDF</button>
     </div>
   </header>
+  <div class="panel" id="style" hidden>
+    <fieldset><legend id="lTemplate">Template</legend><div class="chips" data-name="template"></div></fieldset>
+    <fieldset class="look"><legend id="lFont">Font</legend><div class="chips" data-name="font"></div></fieldset>
+    <fieldset class="look"><legend id="lSize">Size</legend><div class="chips" data-name="size"></div></fieldset>
+    <fieldset class="look"><legend id="lMargin">Margins</legend><div class="chips" data-name="margin"></div></fieldset>
+    <div class="apply">
+      <button type="button" class="primary" id="apply" disabled>Apply</button>
+      <p class="status" id="status" aria-live="polite"></p>
+    </div>
+  </div>
   <main class="well" id="pages" aria-live="polite" aria-busy="true">
     <div class="sheet skeleton" aria-label="Loading the resume">
       <i class="h"></i><i></i><i style="width:80%"></i>
@@ -86,12 +154,46 @@
       <i class="s"></i><i></i><i style="width:72%"></i>
     </div>
   </main>
+  <div class="ask" id="ask" role="dialog" aria-labelledby="askLabel" hidden>
+    <span id="askLabel" hidden>Ask about the selected text</span>
+    <div class="row">
+      <button type="button" id="rewrite">Rewrite</button>
+      <button type="button" id="shorten">Shorten</button>
+    </div>
+    <div class="row">
+      <input id="askInput" autocomplete="off" maxlength="300" placeholder="Ask for something else" aria-label="Ask for something else">
+      <button type="button" class="primary" id="send">Send</button>
+    </div>
+  </div>
 <script type="module">
   const PDFJS = "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build";
   const $ = (id) => document.getElementById(id);
+  // the six templates Rayume writes (latex.BODY_TEMPLATES), the only ones the font, size and margins work on, and
+  // those choices (frontend/resumes/setup.json, schemas.SetupFont/SetupSize/SetupMargin)
+  const TEMPLATES = [["classic", "Classic"], ["modern", "Modern"], ["jake", "Jake"], ["awesome", "Awesome"], ["altacv", "AltaCV"], ["moderncv", "ModernCV"]];
+  const FONTS = [["times", "Times"], ["palatino", "Palatino"], ["charter", "Charter"], ["modern", "Latin Modern"], ["helvetica", "Helvetica"]];
+  const SIZES = [["10", "10 pt"], ["11", "11 pt"], ["12", "12 pt"]];
   const copy = {
-    en: { meta: (v, t) => `Version ${v} · ${t}`, open: "Open in Rayume", download: "Download PDF", noPdf: "The PDF couldn't be shown here. Download it instead.", failed: "This resume couldn't be typeset. Try again in a minute.", page: (n) => `Page ${n}` },
-    "pt-BR": { meta: (v, t) => `Versão ${v} · ${t}`, open: "Abrir no Rayume", download: "Baixar PDF", noPdf: "Não deu para mostrar o PDF aqui. Baixe-o.", failed: "Não deu para diagramar este currículo. Tente de novo em um minuto.", page: (n) => `Página ${n}` },
+    en: {
+      meta: (v, t) => `Version ${v} · ${t}`, open: "Open in Rayume", download: "Download PDF", noPdf: "The PDF couldn't be shown here. Download it instead.", failed: "This resume couldn't be typeset. Try again in a minute.", page: (n) => `Page ${n}`,
+      style: "Style", template: "Template", font: "Font", size: "Size", margin: "Margins", own: "Template's", narrow: "Narrow", wide: "Wide",
+      apply: "Apply", applying: "Typesetting", applied: (v) => `Saved as version ${v}.`, notApplied: (why) => `Not saved: ${why}`,
+      onlySix: "Font, size and margins work on the six templates above.",
+      rewrite: "Rewrite", shorten: "Shorten", other: "Ask for something else", send: "Send", askLabel: "Ask about the selected text",
+      ask: (c, text, what) => `${what}, in my resume “${c.title}” (resume_id ${c.resume_id}):\n\n“${text}”\n\nWrite the change yourself, save it with edit_resume, then show it with get_resume_pdf.`,
+      doRewrite: "Rewrite this part", doShorten: "Make this part shorter",
+      told: (c, s) => `In the resume view the user changed “${c.title}” (resume_id ${c.resume_id}): template ${c.template}, font ${s.font ?? "the template's"}, size ${s.size ?? "the template's"}, margins ${s.margin ?? "the template's"}. It's now version ${c.version}.`,
+    },
+    "pt-BR": {
+      meta: (v, t) => `Versão ${v} · ${t}`, open: "Abrir no Rayume", download: "Baixar PDF", noPdf: "Não deu para mostrar o PDF aqui. Baixe-o.", failed: "Não deu para diagramar este currículo. Tente de novo em um minuto.", page: (n) => `Página ${n}`,
+      style: "Estilo", template: "Modelo", font: "Fonte", size: "Tamanho", margin: "Margens", own: "Do modelo", narrow: "Estreitas", wide: "Largas",
+      apply: "Aplicar", applying: "Diagramando", applied: (v) => `Salvo como versão ${v}.`, notApplied: (why) => `Não salvo: ${why}`,
+      onlySix: "Fonte, tamanho e margens funcionam nos seis modelos acima.",
+      rewrite: "Reescrever", shorten: "Encurtar", other: "Pedir outra coisa", send: "Enviar", askLabel: "Pedir algo sobre o texto selecionado",
+      ask: (c, text, what) => `${what}, no meu currículo “${c.title}” (resume_id ${c.resume_id}):\n\n“${text}”\n\nEscreva a mudança você mesmo, salve com edit_resume e mostre com get_resume_pdf.`,
+      doRewrite: "Reescreva este trecho", doShorten: "Encurte este trecho",
+      told: (c, s) => `Na visualização do currículo o usuário mudou “${c.title}” (resume_id ${c.resume_id}): modelo ${c.template}, fonte ${s.font ?? "do modelo"}, tamanho ${s.size ?? "do modelo"}, margens ${s.margin ?? "do modelo"}. Agora é a versão ${c.version}.`,
+    },
   };
   let t = copy.en;
   let card = null;
@@ -132,6 +234,12 @@
     document.documentElement.lang = t === copy.en ? "en" : "pt-BR";
     $("open").textContent = t.open;
     $("download").textContent = t.download;
+    $("styleToggle").textContent = t.style;
+    $("apply").textContent = t.apply;
+    $("lTemplate").textContent = t.template; $("lFont").textContent = t.font; $("lSize").textContent = t.size; $("lMargin").textContent = t.margin;
+    for (const [id, key] of [["rewrite", "rewrite"], ["shorten", "shorten"], ["send", "send"], ["askLabel", "askLabel"]]) $(id).textContent = t[key];
+    $("askInput").placeholder = t.other; $("askInput").setAttribute("aria-label", t.other);
+    if (card) chips();
     if (card) $("meta").textContent = t.meta(card.version, card.template);
   }
 
@@ -147,6 +255,8 @@
     $("meta").textContent = t.meta(data.version, data.template);
     $("open").hidden = !data.editor_url;
     $("download").hidden = !(pdfB64 || data.url);
+    $("styleToggle").hidden = false;
+    chips();
     if (pdfB64 && shown !== pdfB64) draw(pdfB64);
     else if (!pdfB64) fail(t.noPdf);
   }
@@ -166,6 +276,130 @@
     }
     openLink(card.url);
   });
+
+  // ---- Style: template, font, size, margins, saved through the host's tools/call (no model turn, no Rayume AI) ----
+  // ChatGPT gives the tool result itself; MCP Apps hosts answer tools/call with it
+  async function callTool(name, args) {
+    const out = openai?.callTool ? await openai.callTool(name, args) : await request("tools/call", { name, arguments: args });
+    if (out?.isError) throw new Error(out.content?.[0]?.text || name);
+    return out;
+  }
+  const tellModel = (text) => openai?.setWidgetState
+    ? openai.setWidgetState({ note: text })
+    : request("ui/update-model-context", { content: [{ type: "text", text }] }).catch(() => {});
+
+  const form = $("style");
+  const setupOf = (c) => ({ font: c.setup?.font ?? null, size: c.setup?.size ?? null, margin: c.setup?.margin ?? null });
+  const picked = () => {
+    const v = (name) => form.querySelector(`input[name="${name}"]:checked`)?.value || null;
+    return { template: v("template"), font: v("font"), size: v("size"), margin: v("margin") };
+  };
+  function chips() {
+    const now = { template: card.template, ...setupOf(card) };
+    const own = ["", t.own];
+    const groups = { template: TEMPLATES, font: [own, ...FONTS], size: [own, ...SIZES], margin: [own, ["narrow", t.narrow], ["wide", t.wide]] };
+    for (const [name, options] of Object.entries(groups)) {
+      // a template outside the six shows as its own chip, so the current one is always checked
+      const list = name === "template" && !TEMPLATES.some(([v]) => v === now.template) ? [[now.template, now.template], ...options] : options;
+      form.querySelector(`[data-name="${name}"]`).replaceChildren(...list.map(([value, label]) => {
+        const chip = document.createElement("label");
+        const input = Object.assign(document.createElement("input"), { type: "radio", name, value, checked: (now[name] ?? "") === value });
+        const span = document.createElement("span");
+        span.textContent = label;
+        chip.append(input, span);
+        return chip;
+      }));
+    }
+    changed();
+  }
+  function changed() {
+    const want = picked();
+    const now = { template: card.template, ...setupOf(card) };
+    const six = TEMPLATES.some(([v]) => v === want.template);
+    for (const f of form.querySelectorAll(".look")) f.disabled = !six;
+    $("apply").disabled = ["template", "font", "size", "margin"].every((k) => (want[k] ?? null) === (now[k] ?? null));
+    status(six ? "" : t.onlySix);
+  }
+  function status(text, error = false) {
+    $("status").textContent = text;
+    $("status").classList.toggle("error", error);
+  }
+  form.addEventListener("change", changed);
+  $("styleToggle").addEventListener("click", () => {
+    const open = form.hidden;
+    form.hidden = !open;
+    $("styleToggle").setAttribute("aria-expanded", String(open));
+  });
+  // buttons, not form submits: hosts' sandboxes block form submission (no allow-forms)
+  $("apply").addEventListener("click", async () => {
+    if (!card || $("apply").disabled) return;
+    const want = picked();
+    const was = setupOf(card);
+    const id = card.resume_id;
+    $("apply").disabled = true;
+    $("apply").textContent = t.applying;
+    $("pages").setAttribute("aria-busy", "true");
+    status("");
+    try {
+      if (want.template !== card.template) await callTool("set_template", { template: want.template, resume_id: id });
+      if (["font", "size", "margin"].some((k) => want[k] !== was[k]))
+        await callTool("set_resume_style", { resume_id: id, font: want.font, size: want.size, margin: want.margin });
+      const out = await callTool("get_resume_pdf", { resume_id: id });
+      take({ structuredContent: out.structuredContent, _meta: out._meta ?? out.meta });
+      status(t.applied(card.version));
+      tellModel(t.told(card, setupOf(card)));
+    } catch (err) {
+      $("pages").setAttribute("aria-busy", "false");
+      status(t.notApplied(err.message), true);
+      changed();
+    } finally {
+      $("apply").textContent = t.apply;
+    }
+  });
+
+  // ---- select text on a page, then Rewrite, Shorten or Ask: a message to the chat, as the user's own ----------
+  const askBox = $("ask");
+  let selected = "";
+  function hideAsk() {
+    askBox.hidden = true;
+    selected = "";
+  }
+  function showAsk() {
+    const sel = getSelection();
+    const text = sel?.toString().replace(/\s+/g, " ").trim().slice(0, 600);
+    if (!text || !sel.rangeCount || !$("pages").contains(sel.anchorNode)) {
+      // typing in the box clears the selection; keep the box (and what was selected) then
+      if (!askBox.contains(document.activeElement)) hideAsk();
+      return;
+    }
+    selected = text;
+    const rect = sel.getRangeAt(0).getBoundingClientRect();
+    askBox.hidden = false;
+    const width = askBox.offsetWidth;
+    askBox.style.left = `${Math.max(8, Math.min(rect.left + rect.width / 2 - width / 2, innerWidth - width - 8)) + scrollX}px`;
+    askBox.style.top = `${rect.bottom + scrollY + 8}px`;
+  }
+  let pending;
+  // after the selection settles, so a drag or a phone's handles don't move the box on every step
+  document.addEventListener("selectionchange", () => {
+    clearTimeout(pending);
+    pending = setTimeout(showAsk, 250);
+  });
+  document.addEventListener("pointerdown", (e) => { if (!askBox.contains(e.target) && !$("pages").contains(e.target)) hideAsk(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !askBox.hidden) hideAsk(); });
+  function ask(what) {
+    if (!card || !selected || !what) return;
+    const text = t.ask(card, selected, what);
+    if (openai?.sendFollowUpMessage) openai.sendFollowUpMessage({ prompt: text });
+    else request("ui/message", { role: "user", content: [{ type: "text", text }] }).catch(() => {});
+    getSelection()?.removeAllRanges();
+    $("askInput").value = "";
+    hideAsk();
+  }
+  $("rewrite").addEventListener("click", () => ask(t.doRewrite));
+  $("shorten").addEventListener("click", () => ask(t.doShorten));
+  $("send").addEventListener("click", () => ask($("askInput").value.trim()));
+  $("askInput").addEventListener("keydown", (e) => { if (e.key === "Enter") ask($("askInput").value.trim()); });
 
   // ---- the pages ----------------------------------------------------------------------------------------------
   async function draw(b64) {
@@ -194,11 +428,19 @@
         sheet.className = "sheet";
         sheet.style.aspectRatio = `${base.width} / ${base.height}`;
         sheet.style.animationDelay = `${(n - 1) * 70}ms`;
-        sheet.append(canvas);
+        // the text layer is laid out in CSS pixels at the sheet's width
+        const cssScale = width / base.width;
+        sheet.style.cssText += `;--total-scale-factor:${cssScale};--scale-round-x:1px;--scale-round-y:1px`;
+        const layer = document.createElement("div");
+        layer.className = "textLayer";
+        sheet.append(canvas, layer);
+        await new pdfjs.TextLayer({ textContentSource: page.streamTextContent(), container: layer, viewport: page.getViewport({ scale: cssScale }) })
+          .render().catch(() => {});
         sheets.push(sheet);
       }
       if (shown !== b64) return;
       pages.replaceChildren(...sheets);
+      hideAsk();
       pages.setAttribute("aria-busy", "false");
     } catch {
       fail(t.noPdf);

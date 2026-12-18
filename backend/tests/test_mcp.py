@@ -197,6 +197,7 @@ def test_pdf_waits_for_the_render_and_returns_its_link(client, db, world, monkey
     assert out["url"] == "https://api.example/files/t" and out["version"] == 1 and out["template"] == "classic"
     assert out["resume_id"] == world.resume.public_id and out["editor_url"].endswith(f"/resumes/{world.resume.public_id}")
     assert "rayume/pdf" in result["_meta"]  # the view's copy of the PDF (none here: the render is faked)
+    assert out["setup"] is None  # the Style panel's starting point; none set on this resume
 
 
 @pytest.mark.parametrize("final,message", [("failed", "The renderer is unavailable."), ("queued", "render_still_running")])
@@ -299,7 +300,10 @@ def test_show_resume_has_a_view(client, db):
     [resource] = [r for r in rpc(client, token, "resources/list").json()["result"]["resources"] if r["uri"] == uri]
     assert resource["mimeType"] == "text/html;profile=mcp-app"
     [content] = rpc(client, token, "resources/read", {"uri": uri}).json()["result"]["contents"]
-    assert "ui/initialize" in content["text"] and content["_meta"]["ui"]["csp"]["resourceDomains"] == [mcp_server.PDF_JS_ORIGIN]
+    # the view calls the look tools itself (Style panel) and sends the chat a message (selected text)
+    for used in ("ui/initialize", "tools/call", "set_template", "set_resume_style", "ui/message", "ui/update-model-context"):
+        assert used in content["text"]
+    assert content["_meta"]["ui"]["csp"]["resourceDomains"] == [mcp_server.PDF_JS_ORIGIN]
 
 
 def test_set_template_and_style_make_new_versions(client, db, world):

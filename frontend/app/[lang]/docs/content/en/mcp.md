@@ -43,7 +43,7 @@ Every tool publishes an output schema, so results also come as structured conten
 
 ## The resume view
 
-Show resume (`get_resume_pdf`) carries an MCP Apps view at `ui://rayume/resume-v1.html`, which Claude and ChatGPT draw in the chat. The result's structured content is the resume's card (title, version, template, a signed link, its address on rayume.com), and its `_meta["rayume/pdf"]` is the PDF itself, which hosts pass to the view and never to the model. The view loads only pdf.js, from cdn.jsdelivr.net.
+Show resume (`get_resume_pdf`) carries an MCP Apps view at `ui://rayume/resume-v2.html`, which Claude and ChatGPT draw in the chat. The result's structured content is the resume's card (title, version, template, a signed link, its address on rayume.com), and its `_meta["rayume/pdf"]` is the PDF itself, which hosts pass to the view and never to the model. The card also has the resume's `setup` (font, size, margins). The view loads only pdf.js, from cdn.jsdelivr.net. Its Style panel calls `set_template`, `set_resume_style` and `get_resume_pdf` through the host (`tools/call`) and tells the model with `ui/update-model-context`; selected text goes to the chat with `ui/message`.
 
 ## What Rayume logs
 

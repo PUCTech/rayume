@@ -58,3 +58,8 @@ Reescrever o texto de um currículo (Editar currículo, Mudar currículo, Regera
 ## Mostrar currículo
 
 Diagrama o currículo, esperando até 45 segundos, e dá ao seu app um link de download que vale por alguns minutos. No Claude e no ChatGPT também mostra as páginas no chat, com **Baixar PDF** e **Abrir no Rayume** embaixo. Apps que não mostram views recebem o link.
+
+Nas páginas você também pode:
+
+- **Estilo:** escolher o modelo, a fonte, o tamanho e as margens, e **Aplicar**. O Rayume salva como uma nova versão e mostra as páginas de novo, sem perguntar à sua IA nem usar a IA do Rayume.
+- **Selecionar texto** numa página e então **Reescrever**, **Encurtar** ou pedir outra coisa. Vai para o chat como sua mensagem, e a sua IA faz a mudança.

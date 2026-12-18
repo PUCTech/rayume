@@ -58,3 +58,8 @@ Rewriting a resume's text (Edit resume, Change resume, Regenerate resume) or swi
 ## Show resume
 
 Typesets the resume, waiting up to 45 seconds, and gives your app a download link that works for a few minutes. In Claude and ChatGPT it also shows the pages in the chat, with **Download PDF** and **Open in Rayume** under them. Apps that don't show views get the link.
+
+In the pages you can also:
+
+- **Style:** pick the template, font, size and margins, then **Apply**. Rayume saves them as a new version and shows the pages again, without asking your AI or using Rayume's AI.
+- **Select text** on a page, then **Rewrite**, **Shorten** or ask for something else. It goes to the chat as your message, and your AI makes the change.
