@@ -17,6 +17,8 @@ test("a Greenhouse page, read from its JSON-LD, in the account's language and pr
   // sign in on the site, as the extension uses its session
   let page = await popup();
   const [login] = await Promise.all([context.waitForEvent("page"), page.getByRole("button", { name: "Sign in" }).first().click()]);
+  // as the site's own logIn (frontend/e2e/helpers.ts): typing before it hydrates is lost and Sign in sends an empty form
+  await login.waitForLoadState("networkidle");
   await login.getByRole("textbox", { name: "Email" }).fill(user.email);
   await login.getByRole("textbox", { name: /Senha|Password/ }).fill(user.password);
   await login.getByRole("button", { name: /^(Entrar|Sign in)$/ }).click();
