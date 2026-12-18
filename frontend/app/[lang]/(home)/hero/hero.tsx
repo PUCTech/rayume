@@ -94,7 +94,7 @@ export function Hero() {
             {t.templates}
           </Link>
         </motion.div>
-        <motion.p {...rise(0.62)} className="mt-5 text-[13px] text-ink/60">
+        <motion.p {...rise(0.62)} className="mt-5 text-[13px] text-ink/70">
           {t.beta}
         </motion.p>
       </div>

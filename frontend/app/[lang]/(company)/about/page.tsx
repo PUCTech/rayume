@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { GeistSerifRegular } from "geist/font/serif/regular";
 import { shareIn } from "../../share";
 import { copy, type Lang } from "@/lib/i18n";
 import { getLang } from "../../server-lang";
@@ -11,7 +10,6 @@ import { Tilt } from "../tilt";
 import { Team } from "./team";
 import "../letter.css";
 
-const serif = GeistSerifRegular.className;
 
 export const generateMetadata = shareIn({
   en: ["About · Rayume", "An open letter from the three students at PUCTech who build Rayume."],

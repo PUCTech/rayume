@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { GeistSerifRegular } from "geist/font/serif/regular";
 import { copy, } from "@/lib/i18n";
 import { getLang } from "./server-lang";
 import { Mark } from "./logo";
@@ -30,28 +31,30 @@ const text = copy<{ columns: Column[]; home: string; tagline: string }>({
   },
 });
 
-export async function Footer({ serif }: { serif: string }) {
+// The public site's footer: the wordmark, the tagline and the live status on the left, four quiet columns of links,
+// then a hairline bar with the year and the language switch.
+export async function Footer() {
   const lang = await getLang();
   const t = text[lang];
   return (
-    <footer className="mx-auto max-w-6xl px-4 pb-10 pt-20 text-sm sm:px-6">
-      <div className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-4 lg:grid-cols-[1.6fr_repeat(4,1fr)]">
+    <footer className="mx-auto max-w-6xl px-4 pb-10 pt-24 text-[14px] sm:px-6">
+      <div className="grid grid-cols-2 gap-x-6 gap-y-12 sm:grid-cols-4 lg:grid-cols-[1.7fr_repeat(4,1fr)]">
         <div className="col-span-2 sm:col-span-4 lg:col-span-1">
           <Link href={"/"} className="inline-flex items-center gap-2" aria-label={t.home}>
             <Mark className="h-6 w-auto" />
-            <span className={`${serif} text-[22px] leading-none`}>Rayume</span>
+            <span className={`${GeistSerifRegular.className} text-[22px] leading-none`}>Rayume</span>
           </Link>
-          <p className="mt-4 max-w-60 leading-relaxed text-ink/65">{t.tagline}</p>
+          <p className="mt-4 max-w-64 leading-relaxed text-ink/70">{t.tagline}</p>
           <Status />
         </div>
         {t.columns.map(([title, items]) => (
-          <div key={title}>
-            <h3 className="font-medium">{title}</h3>
-            <ul className="mt-4 space-y-3 text-ink/65">
+          <nav key={title} aria-label={title}>
+            <h3 className="text-[13px] font-medium text-ink">{title}</h3>
+            <ul className="mt-4 space-y-3 text-ink/70">
               {items.map(([label, href]) => (
                 <li key={label}>
                   {href ? (
-                    <Link href={href} className="transition hover:text-ink">
+                    <Link href={href} className="transition-colors hover:text-ink">
                       {label}
                     </Link>
                   ) : (
@@ -60,10 +63,10 @@ export async function Footer({ serif }: { serif: string }) {
                 </li>
               ))}
             </ul>
-          </div>
+          </nav>
         ))}
       </div>
-      <div className="mt-16 flex flex-col gap-3 border-t border-ink/10 pt-6 text-ink/65 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mt-20 flex flex-col gap-3 border-t border-ink/[0.08] pt-6 text-[13px] text-ink/70 sm:flex-row sm:items-center sm:justify-between">
         <p>© 2026 Rayume</p>
         <LangSwitch className="-mx-2" />
       </div>

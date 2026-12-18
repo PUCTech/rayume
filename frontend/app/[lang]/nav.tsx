@@ -20,7 +20,7 @@ const spring = { type: "spring", stiffness: 420, damping: 34 } as const;
 // The public site's nav: a floating liquid-glass pill. A glass lozenge glides under the link you point at; the pill
 // firms up (more paper, a touch narrower) once the page scrolls. On a phone the links open in a glass sheet that
 // springs down from the pill. Signed in, your photo replaces the sign-in links and opens your resumes.
-// overlay: the page draws under the pill (the landing's hero); otherwise a spacer keeps the page clear of it.
+// overlay: the page draws under the pill (the landing's hero); otherwise the pill keeps its own room above the page.
 export function Nav({ overlay = false }: { overlay?: boolean }) {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
@@ -69,11 +69,11 @@ export function Nav({ overlay = false }: { overlay?: boolean }) {
 
   return (
     <>
-    {!overlay && <div aria-hidden className="h-20 sm:h-24" />}
     <header
       ref={header}
       onBlur={(e) => !header.current?.contains(e.relatedTarget) && setOpen(false)}
-      className="fixed inset-x-0 top-3 z-50 px-3 sm:top-4"
+      // sticky, not fixed, so a banner above it (the language suggestion) pushes it down instead of hiding under it
+      className={`sticky top-3 z-50 mt-3 px-3 sm:top-4 sm:mt-4 ${overlay ? "-mb-[4.25rem] sm:-mb-[4.5rem]" : "mb-6 sm:mb-10"}`}
     >
       <nav
         aria-label={t.main}
@@ -154,7 +154,7 @@ export function Nav({ overlay = false }: { overlay?: boolean }) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -8, scale: 0.97 }}
             transition={spring}
-            className="glass mx-auto mt-2 max-w-5xl origin-top rounded-[28px] bg-paper/80! p-2 md:hidden"
+            className="glass absolute inset-x-3 top-full mx-auto mt-2 max-w-5xl origin-top rounded-[28px] bg-paper/80! p-2 md:hidden"
           >
             {(user ? links : [...links, [t.signIn, "/login"]]).map(([label, href]) => (
               <Link key={href} href={href} onClick={() => setOpen(false)} className="block rounded-full px-4 py-3 text-[16px] text-ink/80 transition hover:bg-surface/60 hover:text-ink">

@@ -1,9 +1,7 @@
-import { GeistSerifRegular } from "geist/font/serif/regular";
 import { Refraction } from "../lens";
 import { Nav } from "../nav";
 import { Footer } from "../footer";
 
-const serif = GeistSerifRegular.className;
 
 export default function CompanyLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -11,7 +9,7 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
       <Refraction />
       <Nav />
       <main>{children}</main>
-      <Footer serif={serif} />
+      <Footer />
     </div>
   );
 }

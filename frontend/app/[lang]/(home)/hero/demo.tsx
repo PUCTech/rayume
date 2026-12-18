@@ -132,7 +132,7 @@ function Count({ to }: { to: number }) {
 function Panel({ title, children, className = "" }: { title: ReactNode; children: ReactNode; className?: string }) {
   return (
     <div className={`rounded-2xl bg-surface/85 p-4 shadow-card sm:p-5 ${className}`}>
-      <p className="text-[12px] font-medium text-ink/60">{title}</p>
+      <p className="text-[12px] font-medium text-ink/70">{title}</p>
       {children}
     </div>
   );
@@ -172,7 +172,7 @@ export function Demo() {
               <span className="size-2.5 rounded-full bg-ink/15" />
               <span className="size-2.5 rounded-full bg-ink/15" />
             </span>
-            <span className="mx-auto rounded-full bg-ink/[0.05] px-3 py-1 text-[12px] text-ink/60 max-sm:hidden">{t.url}</span>
+            <span className="mx-auto rounded-full bg-ink/[0.05] px-3 py-1 text-[12px] text-ink/70 max-sm:hidden">{t.url}</span>
             <AnimatePresence mode="wait" initial={false}>
               <motion.span
                 key={done ? "ready" : tailored ? "busy" : "idle"}
@@ -209,10 +209,10 @@ export function Demo() {
                 </span>
                 <span className="min-w-0">
                   <span className="block truncate text-[15px] font-semibold tracking-[-0.01em]">{t.role}</span>
-                  <span className="block text-[13px] text-ink/60">Nubank · {t.where}</span>
+                  <span className="block text-[13px] text-ink/70">Nubank · {t.where}</span>
                 </span>
               </div>
-              <p className="mt-4 text-[12px] font-medium text-ink/60">{t.asks}</p>
+              <p className="mt-4 text-[12px] font-medium text-ink/70">{t.asks}</p>
               <ul className="mt-2 space-y-2 text-[13.5px] leading-snug text-ink/80">
                 {t.reqs.map((r) => (
                   <li key={r} className="flex gap-2">
@@ -230,7 +230,7 @@ export function Demo() {
                     initial={false}
                     animate={lit ? { opacity: 1, scale: 1, y: 0 } : { opacity: 0.45, scale: 0.96, y: 2 }}
                     transition={{ delay: lit && !still ? i * 0.18 : 0, duration: 0.4, ease }}
-                    className={`rounded-full px-2.5 py-1 text-[12px] font-medium transition-colors duration-500 ${lit ? "bg-accent-deep text-white" : "bg-ink/[0.06] text-ink/60"}`}
+                    className={`rounded-full px-2.5 py-1 text-[12px] font-medium transition-colors duration-500 ${lit ? "bg-accent-deep text-white" : "bg-ink/[0.06] text-ink/70"}`}
                   >
                     {k}
                   </motion.span>
@@ -245,7 +245,7 @@ export function Demo() {
                   {t.resume}
                   <span className="flex items-center gap-2 text-ink">
                     <span className="text-right">
-                      <span className="block text-[11px] font-normal text-ink/60">{t.match}</span>
+                      <span className="block text-[11px] font-normal text-ink/70">{t.match}</span>
                       <span className="block text-[15px] font-semibold leading-none">
                         <Count to={tailored ? 92 : 54} />
                       </span>
@@ -309,7 +309,7 @@ export function Demo() {
         <button
           type="button"
           onClick={() => (setStep(0), setRun((r) => r + 1))}
-          className="absolute -bottom-12 left-1/2 -translate-x-1/2 rounded-full px-3 py-1.5 text-[13px] text-ink/60 transition hover:bg-ink/5 hover:text-ink"
+          className="absolute -bottom-12 left-1/2 -translate-x-1/2 rounded-full px-3 py-1.5 text-[13px] text-ink/70 transition hover:bg-ink/5 hover:text-ink"
         >
           {t.replay}
         </button>
