@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { GeistSerifRegular } from "geist/font/serif/regular";
 import { shareIn } from "../share";
 import { getLang } from "../server-lang";
 import { guides } from "./articles";
@@ -9,7 +10,7 @@ import { day, words } from "./words";
 import { rise } from "./motion/rise";
 import "./motion/motion.css";
 
-const serif = "font-display";
+const serif = GeistSerifRegular.className;
 
 export const generateMetadata = shareIn({
   en: ["Resources · Rayume", "Free guides for your first tech job: writing the resume, getting it past applicant tracking systems, and preparing for the interview."],

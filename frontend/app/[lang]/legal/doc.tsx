@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { GeistSerifRegular } from "geist/font/serif/regular";
 import { legal } from "./info";
 import { copy, intl, } from "@/lib/i18n";
 import { getLang } from "../server-lang";
@@ -13,7 +14,7 @@ const text = copy({
 });
 
 
-const serif = "font-display";
+const serif = GeistSerifRegular.className;
 
 export type Section = { id: string; title: string; body: ReactNode };
 

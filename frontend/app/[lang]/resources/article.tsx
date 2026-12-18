@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { GeistSerifRegular } from "geist/font/serif/regular";
 import type { Article } from "./content";
 import { Toc } from "./toc";
 import { FollowGlow } from "./motion-article/follow-glow";
@@ -7,7 +8,7 @@ import { day, words } from "./words";
 
 export { day };
 
-const serif = "font-display";
+const serif = GeistSerifRegular.className;
 
 // Tailwind Typography in the tokens (prose-rayume in globals.css), as on the legal pages: a plain, mature document
 // quotes stay upright and use the marks the writing already has, so the plugin's own quote marks are off

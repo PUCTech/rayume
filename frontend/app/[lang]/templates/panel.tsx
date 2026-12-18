@@ -1,3 +1,4 @@
+import { GeistSerifRegular } from "geist/font/serif/regular";
 import Link from "next/link";
 import type { Template } from "./api";
 import { usable } from "./data";
@@ -10,7 +11,7 @@ const text = copy({
   "pt-BR": { author: "Autor", license: "Licença", ats: "Bom para ATS", twoColumns: "Duas colunas podem confundir o ATS", like: "Como ele é", use: "Usar este modelo", imported: "Importado do Overleaf. O Rayume ainda não consegue preenchê-lo com o seu currículo.", download: "Baixar PDF", abstract: "Resumo" },
 });
 
-const serif = "font-display";
+const serif = GeistSerifRegular.className;
 
 // a template's PDF/code viewer and its details, led by the one thing to do here: use it; the full page and
 // the grid's drawer both render it. An imported template shows its sample PDF (or only its source, without

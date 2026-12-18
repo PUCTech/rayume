@@ -1,6 +1,6 @@
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
+import { GeistSerifRegular } from "geist/font/serif/regular";
 import { Skeleton } from "@/components/ui/skeleton";
-import { field, sheet } from "./tone";
 import { Mark } from "./logo";
 import { LoadingLabel } from "./loading-label";
 
@@ -8,12 +8,12 @@ import { LoadingLabel } from "./loading-label";
 // as mist bones, so nothing jumps when the content lands. loading.tsx files show them on a navigation, and the
 // signed-in pages show them while the session and their lists load.
 
-const serif = "font-display";
+const serif = GeistSerifRegular.className;
 
 // Screen readers hear one "Loading" per page; the bones themselves are hidden from them.
-function Busy({ className, style, theme, children }: { className?: string; style?: CSSProperties; theme?: "light"; children: ReactNode }) {
+function Busy({ className, children }: { className?: string; children: ReactNode }) {
   return (
-    <div role="status" aria-busy="true" data-theme={theme} style={style} className={className}>
+    <div role="status" aria-busy="true" className={className}>
       <LoadingLabel />
       <div aria-hidden className="contents">
         {children}
@@ -47,7 +47,7 @@ export function ShellSkeleton({ children }: { children: ReactNode }) {
     </span>
   );
   return (
-    <div data-theme="light" data-field style={field} className="min-h-dvh bg-accent-deep font-sans text-ink antialiased lg:pl-64">
+    <div className="min-h-dvh bg-paper font-sans text-ink antialiased lg:pl-64">
       <aside aria-hidden className="fixed inset-y-0 left-0 flex w-64 flex-col px-3 py-3 max-lg:hidden">
         <div className="flex items-center gap-2.5 p-1.5">
           <Skeleton className="size-8 rounded-full" />
@@ -72,12 +72,12 @@ export function ShellSkeleton({ children }: { children: ReactNode }) {
         <Skeleton className="mt-auto h-20 rounded-2xl" />
         <Skeleton className="mt-2 h-9 w-1/2 rounded-xl" />
       </aside>
-      <div aria-hidden className="sticky top-0 z-30 flex h-14 items-center justify-between bg-accent-deep pl-1.5 pr-2 lg:hidden">
+      <div aria-hidden className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-ink/10 bg-paper/95 pl-1.5 pr-2 lg:hidden">
         {brand}
         <Skeleton className="size-9 rounded-full" />
       </div>
       <div className="lg:py-2 lg:pr-2">
-        <div style={sheet} className="min-h-[calc(100dvh-3.5rem)] rounded-t-card bg-surface pb-px text-ink lg:min-h-[calc(100dvh-1rem)] lg:rounded-card">{children}</div>
+        <div className="min-h-[calc(100dvh-3.5rem)] bg-surface pb-px lg:min-h-[calc(100dvh-1rem)] lg:rounded-card lg:ring-1 lg:ring-ink/[0.07]">{children}</div>
       </div>
     </div>
   );
@@ -254,34 +254,36 @@ export function OnboardingSkeleton() {
 
 // ---- the public site ---------------------------------------------------------------------------------------------
 
-// the landing's bar on the blue table (its own page draws it, so its loading screen draws it too)
+// the floating nav pill of the landing (its own page draws it, so its loading screen draws it too)
 function NavSkeleton() {
   return (
-    <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-4 sm:px-6">
-      <Mark className="h-6 w-auto" />
-      <Line className="w-20" />
-      <Skeleton className="ml-auto h-9 w-28 rounded-full" />
+    <div className="fixed inset-x-0 top-3 z-40 px-3 sm:top-4">
+      <div className="glass mx-auto flex h-14 max-w-5xl items-center gap-3 rounded-full px-4">
+        <Mark className="h-6 w-auto" />
+        <Line className="w-20" />
+        <Skeleton className="ml-auto h-9 w-28 rounded-full" />
+      </div>
     </div>
   );
 }
 
-// The landing's hero on the blue table: headline, lede, buttons, the resume beside them.
+// The landing's hero: headline, lede, buttons, the resume beside them.
 export function LandingSkeleton() {
   return (
-    <Busy theme="light" style={field} className="min-h-dvh bg-accent-deep text-ink">
+    <Busy className="min-h-dvh bg-paper">
       <NavSkeleton />
-      <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-16 px-4 pb-28 pt-6 sm:px-6 sm:pt-12 lg:grid-cols-[1.15fr_0.85fr] lg:gap-12 lg:pt-16">
+      <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-14 px-4 pb-24 pt-28 sm:px-6 sm:pt-32 lg:grid-cols-[1.08fr_0.92fr] lg:gap-10 lg:pt-40">
         <div>
-          <Skeleton className="h-16 w-full rounded-full sm:h-24" />
-          <Skeleton className="mt-3 h-16 w-4/5 rounded-full sm:h-24" />
+          <Skeleton className="h-14 w-full rounded-full sm:h-16" />
+          <Skeleton className="mt-3 h-14 w-4/5 rounded-full sm:h-16" />
           <Line className="mt-8 w-full max-w-md" />
           <Line className="mt-2 w-2/3 max-w-sm" />
-          <div className="mt-10 flex gap-3">
+          <div className="mt-9 flex gap-3">
             <Skeleton className="h-12 w-36 rounded-full" />
             <Skeleton className="h-12 w-32 rounded-full" />
           </div>
         </div>
-        <Skeleton className="mx-auto aspect-[8.5/11] w-full max-w-[34rem] rounded-xl" />
+        <Skeleton className="mx-auto aspect-[8.5/11] w-full max-w-[29rem] rounded-xl max-lg:hidden" />
       </div>
     </Busy>
   );

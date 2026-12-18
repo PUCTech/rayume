@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { GeistSerifRegular } from "geist/font/serif/regular";
 import type { Metadata } from "next";
 import { Toc } from "../resources/toc";
 import { getLang } from "../server-lang";
@@ -6,7 +7,7 @@ import { share } from "../share";
 import { Markdown } from "./markdown";
 import { doc, href, slugs } from "./pages";
 
-const serif = "font-display";
+const serif = GeistSerifRegular.className;
 
 export async function docMeta(slug: string): Promise<Metadata> {
   const lang = await getLang();

@@ -3,10 +3,11 @@ import { shareIn } from "../../share";
 import { copy } from "@/lib/i18n";
 import { getLang } from "../../server-lang";
 
+import { GeistSerifRegular } from "geist/font/serif/regular";
 import { LoginForm } from "../form";
 import { safePath } from "../../../../lib/auth";
 
-const serif = "font-display";
+const serif = GeistSerifRegular.className;
 
 export const generateMetadata = shareIn({
   en: ["Sign in · Rayume", "Sign in to Rayume to pick up your resumes where you left them."],

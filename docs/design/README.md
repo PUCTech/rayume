@@ -7,26 +7,6 @@
 
 **The idea in one line:** warm paper, navy ink and one loud ultramarine, with Apple-style liquid glass where there is colour behind it to bend. Sophisticated enough to trust with your career, modern enough for a Gen Z job hunter.
 
-## Blue field (pass 2, in progress)
-
-> Started 2026-12-18 on `design/clean-system`. This replaces the look described in the rest of this doc. Where they disagree, this section wins, and the other sections are rewritten as each page moves over. Why it happened: [`references/README.md`](references/README.md).
-
-**The idea:** the public site and the app's frame are a **blue table** (`bg-accent-deep`, the ultramarine that keeps white text AA). Paper appears only where there's a document: the resume in the hero, one big sheet holding the rest of the landing, and the signed-in page beside the blue sidebar.
-
-| Part | Rule |
-|---|---|
-| **Table** | `bg-accent-deep` with `data-theme="light" data-field style={field}` (`app/[lang]/tone.ts`). `field` turns `--color-ink` white, so every ink class (`text-ink/70`, `ring-ink/20`, `shadow-card`) reads on the blue with no second set of classes. Muted text there is raised to 75% in `globals.css`. |
-| **Sheet** | `style={sheet}` sets the light values back, on `bg-paper` (landing) or `bg-surface` (app), `rounded-card`. |
-| **Ink that stays ink** | `text-navy`, for paper buttons and chips sitting on the table. |
-| **Buttons on the table** | Primary: `bg-paper text-navy hover:bg-white`. Secondary: `ring-1 ring-ink/35 hover:bg-ink/10`. On paper, the primary is still `bg-accent-deep`. |
-| **Type** | Display: **Bricolage Grotesque** (`font-display`: 700, width 82, optical size 96, tight), at `text-display` (52 to 136 px), `text-section` and `text-title`. Text: Geist Sans. Geist Serif is gone. Sentence case. |
-| **Nav** | A plain bar in the page's tone (`<Nav tone="field" />` on the blue), with no glass. It takes a see-through ground once the page scrolls. |
-| **App shell** | The blue sidebar sits on the table. The current item is a paper pill (`bg-paper text-navy`), others are white text, New resume is a paper circle. The page is a sheet. |
-| **The one loud moment** | The hero's resume (`hero-sheet.tsx`): a real render with one bullet picked out, and Rayume's rewrite typed in once beside it (finished at once under reduced motion). |
-| **Gone** | The ocean scene, glass cards, decorative glows, the phone hero story, the lens. |
-
-Done so far: foundations (font, tokens, `tone.ts`), the landing, the nav, the footer on the table, the app shell and its skeletons. Still to move over: auth, onboarding, `/templates`, `/about`, `/docs`, `/resources`, `/legal`, the editor, `/connect` and the extension.
-
 ## Contents
 
 1. [Principles](#principles)

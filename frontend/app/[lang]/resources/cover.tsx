@@ -1,7 +1,8 @@
 import type { CSSProperties, ReactNode } from "react";
+import { GeistSerifRegular } from "geist/font/serif/regular";
 import { Play } from "./covers/play";
 
-const serif = "font-display";
+const serif = GeistSerifRegular.className;
 const c = { mist: "var(--color-mist)", paper: "var(--color-paper)", ink: "var(--color-ink)", accent: "var(--color-accent)", deep: "var(--color-accent-deep)" };
 const W = 320;
 const H = 220;

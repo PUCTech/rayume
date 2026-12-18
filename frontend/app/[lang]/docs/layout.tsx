@@ -1,3 +1,4 @@
+import { GeistSerifRegular } from "geist/font/serif/regular";
 import { Refraction } from "../lens";
 import { Nav } from "../nav";
 import { Footer } from "../footer";
@@ -5,7 +6,7 @@ import { getLang } from "../server-lang";
 import { doc, groups, href, overview } from "./pages";
 import { Sidebar } from "./sidebar";
 
-const serif = "font-display";
+const serif = GeistSerifRegular.className;
 
 // rayume.com/docs: the site's nav and footer around a sidebar of pages and the page (docs/design/README.md, Docs)
 export default async function DocsLayout({ children }: LayoutProps<"/[lang]/docs">) {

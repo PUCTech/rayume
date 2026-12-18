@@ -1,8 +1,9 @@
+import { GeistSerifRegular } from "geist/font/serif/regular";
 import { Refraction } from "../lens";
 import { Nav } from "../nav";
 import { Footer } from "../footer";
 
-const serif = "font-display";
+const serif = GeistSerifRegular.className;
 
 export default function ResourcesLayout({ children }: LayoutProps<"/[lang]/resources">) {
   return (

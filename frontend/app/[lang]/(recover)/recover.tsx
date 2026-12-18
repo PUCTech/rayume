@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
+import { GeistSerifRegular } from "geist/font/serif/regular";
 import { ApiError, currentUser, forgotPassword, resetPassword, verifyResetCode } from "@/lib/auth";
 import { CheckCircle, WarningCircle } from "@/components/icons";
 import { copy, } from "@/lib/i18n";
@@ -11,7 +12,7 @@ import { LangSwitch } from "../lang-switch";
 import { FieldError, input, setSharedEmail, submit, useSharedEmail } from "../(auth)/form";
 import { failure } from "../(auth)/messages";
 
-const serif = "font-display";
+const serif = GeistSerifRegular.className;
 
 const text = copy({
   en: {
