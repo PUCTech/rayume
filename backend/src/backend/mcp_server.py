@@ -497,7 +497,7 @@ def _check_compiles(template: str, tex: str) -> None:
 # ---- showing the resume: an MCP Apps view (ui://), which Claude and ChatGPT draw beside the tool call ------------
 
 PDF_WAIT_SECONDS = 45
-VIEW_URI = "ui://rayume/resume-v4.html"
+VIEW_URI = "ui://rayume/resume-v5.html"
 # pdf.js, which the view loads; the host's sandbox allows only what's declared here
 PDF_JS_ORIGIN = "https://cdn.jsdelivr.net"
 VIEW_HTML = (Path(__file__).parent / "mcp_view.html").read_text()
@@ -536,8 +536,8 @@ async def get_resume_pdf(resume_id: str) -> Annotated[CallToolResult, ResumePdf]
         return CallToolResult(
             # for hosts that can't draw the view (or have an old tool list): enough for the model to tell the user
             content=[TextContent(type="text", text=(
-                f"Showing “{data.title}” (version {data.version}, {data.template}) in the resume view beside this message. "
-                f"If the pages don't show there, give the user these links: the PDF, which works for a few minutes: "
+                f"“{data.title}” (version {data.version}, {data.template}) is typeset. If your app shows the resume view, "
+                f"the pages are beside this call; if it doesn't, give the user these links: the PDF, which works for a few minutes: "
                 f"{data.url} and the resume on Rayume, which doesn't expire: {data.editor_url}"))],
             structured_content=data.model_dump(mode="json"),
             # the PDF itself, for the view only: _meta never reaches the model
@@ -643,8 +643,9 @@ async def compare_with_master(resume_id: str) -> Annotated[CallToolResult, Compa
         out = Comparison(resume=data, master=master)
         return CallToolResult(
             content=[TextContent(type="text", text=(
-                f"Showing “{data.title}” (version {data.version}) beside the Master Resume ({master.entries} entries) in the "
-                f"resume view. If the pages don't show there, the resume's PDF, for a few minutes: {data.url}"))],
+                f"“{data.title}” (version {data.version}) and the Master Resume ({master.entries} entries) are typeset with "
+                f"their differences marked. If your app shows the resume view, they're side by side beside this call; if it "
+                f"doesn't, give the user the resume's PDF, for a few minutes: {data.url}, and the resume on Rayume: {data.editor_url}"))],
             structured_content=out.model_dump(mode="json"),
             # both PDFs, marked, for the view only (Download takes the signed link: the clean one)
             _meta={"rayume/pdf": _b64(pdf), "rayume/master_pdf": _b64(master_pdf)},

@@ -182,7 +182,7 @@ export function Apps() {
                     role="radio"
                     aria-checked={on}
                     onClick={() => setPick(a.id)}
-                    className={`flex items-center gap-3 rounded-3xl p-3 pr-4 text-left transition duration-200 active:scale-[0.98] ${on ? "bg-surface shadow-[0_12px_32px_-16px_color-mix(in_srgb,var(--color-accent)_60%,transparent)] ring-2 ring-accent" : "bg-mist/60 ring-1 ring-ink/5 hover:bg-mist"}`}
+                    className={`flex items-center gap-3 rounded-card p-3 pr-4 text-left transition duration-200 active:scale-[0.98] ${on ? "bg-surface ring-2 ring-accent" : "bg-mist/60 ring-1 ring-ink/5 hover:bg-mist"}`}
                   >
                     <Logo src={a.logo} />
                     <span className="min-w-0">
@@ -257,7 +257,7 @@ function Steps({ app, onMade }: { app: App; onMade: (t: Made) => void }) {
   };
 
   return (
-    <div className="grid gap-4 rounded-[28px] bg-mist/60 p-5 ring-1 ring-ink/5 transition duration-300 ease-out starting:translate-y-1 starting:opacity-0 motion-reduce:transition-none sm:p-6">
+    <div className="grid gap-4 rounded-card bg-mist/60 p-5 ring-1 ring-ink/5 transition duration-300 ease-out starting:translate-y-1 starting:opacity-0 motion-reduce:transition-none sm:p-6">
       <div className="flex items-center gap-3">
         <Logo src={app.logo} size="size-9" />
         <h2 className="text-[17px] font-medium">{t.connect(name)}</h2>

@@ -151,7 +151,7 @@ export function Lens() {
     <figure className="relative">
       {/* liquid-glass bezel around the page */}
       {/* container: the notes and the lens shrink with the page below its 29rem desktop size */}
-      <div className="glass @container rounded-[34px] p-3">
+      <div className="glass @container rounded-card p-3">
         <div
           ref={stage}
           data-full={full ? "" : undefined}
@@ -159,7 +159,7 @@ export function Lens() {
           onPointerLeave={() => (userMoved.current = false)}
           // a sheet of paper, so it keeps the light tokens in dark mode
           data-theme="light"
-          className="group relative aspect-[8.5/11] select-none overflow-hidden rounded-[24px] shadow-[0_1px_2px_rgb(22_27_34/0.1)] [--r:min(84px,18.1cqw)] [--x:62%] [--y:38%] [--zoom:2] transition-[--r,--zoom] duration-700 ease-[cubic-bezier(0.2,0.8,0.2,1)] data-full:[--r:900px] data-full:[--zoom:1] motion-reduce:transition-none"
+          className="group relative aspect-[8.5/11] select-none overflow-hidden rounded-card shadow-card [--r:min(84px,18.1cqw)] [--x:62%] [--y:38%] [--zoom:2] transition-[--r,--zoom] duration-700 ease-[cubic-bezier(0.2,0.8,0.2,1)] data-full:[--r:900px] data-full:[--zoom:1] motion-reduce:transition-none"
         >
           <div aria-hidden>
             <Notes />

@@ -36,7 +36,7 @@ export function Suggest() {
             <X aria-hidden className="size-4" />
           </button>
           <div className="flex w-full shrink-0 items-center gap-1 whitespace-nowrap lg:w-auto">
-            <button type="button" onClick={() => switchLanguage("pt-BR")} className="rounded-full bg-accent-deep px-5 py-2 text-sm font-medium text-white transition hover:bg-[color-mix(in_oklab,var(--color-accent)_45%,var(--color-accent-deep))] active:scale-[0.97] pointer-coarse:py-3">
+            <button type="button" onClick={() => switchLanguage("pt-BR")} className="rounded-full bg-accent-deep px-5 py-2 text-sm font-medium text-white transition hover:bg-accent-hover active:scale-[0.97] pointer-coarse:py-3">
               Mudar para português
             </button>
             <button type="button" onClick={stay} className="rounded-full px-4 py-2 text-sm font-medium text-white transition hover:bg-white/15 pointer-coarse:py-3">

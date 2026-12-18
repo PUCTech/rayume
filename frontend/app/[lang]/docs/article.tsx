@@ -24,7 +24,7 @@ export async function DocPage({ slug }: { slug: string }) {
   return (
     <div className="grid grid-cols-1 gap-12 xl:grid-cols-[minmax(0,1fr)_13rem]">
       <article className="min-w-0 transition duration-300 ease-out starting:translate-y-1 starting:opacity-0 motion-reduce:transition-none">
-        <h1 className={`${serif} text-[clamp(2.4rem,4.6vw,3.4rem)] leading-[1.05] tracking-[-0.03em]`}>{d.title}</h1>
+        <h1 className={`${serif} text-section leading-[1.05] tracking-[-0.03em]`}>{d.title}</h1>
         <div className="prose prose-rayume mt-6 max-w-none prose-h2:mt-14 prose-h2:text-[1.6rem] prose-h2:font-normal prose-headings:tracking-[-0.01em] prose-p:text-[16px] prose-li:text-[16px]">
           <Markdown body={d.body} />
         </div>

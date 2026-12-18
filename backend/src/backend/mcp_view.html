@@ -68,6 +68,10 @@
   /* contain sideways only: the well never scrolls up and down inline, and contain on y swallowed a plain vertical
      scroll over the pages instead of passing it to the host (the reader, which does scroll, contains both) */
   .well { overflow: auto; display: block; justify-items: start; overscroll-behavior-x: contain; }
+  /* zoomed (not 100%): the well keeps the height it had at 100% and scrolls both ways, like a PDF viewer. The
+     document's height doesn't change with zoom, so the host never resizes the iframe mid-zoom (a resize can show a
+     blank frame), and one trackpad gesture pans diagonally, since both axes belong to this one scroller */
+  .well.locked { height: var(--locked); }
   .well > .skeleton, .well > .note { margin: 0 auto; }
   .board { display: flex; gap: 16px; width: max-content; min-width: 100%; justify-content: center; align-items: flex-start; }
   /* a column never shrinks below its pages: a zoomed page that overflowed its column could not be scrolled to */
@@ -103,7 +107,7 @@
   body.reading .well {
     position: fixed; inset: 0; z-index: 20; margin: 0; border-radius: 0; padding: 72px 16px 32px;
     background: rgb(244 240 234 / 0.55); -webkit-backdrop-filter: blur(18px) saturate(1.1); backdrop-filter: blur(18px) saturate(1.1);
-    animation: fade 200ms ease; overscroll-behavior: contain;
+    animation: fade 200ms ease; overscroll-behavior: contain; height: auto;
   }
   :root[data-theme="dark"] body.reading .well { background: rgb(22 27 34 / 0.6); }
   @keyframes fade { from { opacity: 0; } }
@@ -522,6 +526,19 @@
     const narrow = compare && innerWidth < 720;  // phones: one side at a time, picked with the tabs
     const avail = pages.clientWidth - 32;
     const fit = compare && !narrow ? Math.min((avail - 16) / 2, reading ? 760 : 640) : Math.min(avail, reading ? 900 : 640);
+    // the same pages at a new size (zoom, the reader, a resize): each sheet takes its sharp canvas and text in
+    // place once they're drawn, so nothing is rebuilt and nothing blinks; a new PDF or layout builds the board anew
+    const layout = `${compare}|${narrow}|${docs.map((d) => d.doc.numPages).join(",")}`;
+    const board0 = pages.querySelector(".board");
+    if (landed === shown && board0?.dataset.layout === layout) {
+      const sheets = [...board0.querySelectorAll(".sheet")];
+      let k = 0;
+      for (const side of docs) for (let n = 1; n <= side.doc.numPages; n++) {
+        await sheetOf(side, n, fit * zoom, sheets[k++]);
+        if (run !== drawing) return;
+      }
+      return;
+    }
     const columns = [];
     for (const side of docs) {
       const sheets = [];
@@ -551,6 +568,7 @@
     }
     const board = document.createElement("div");
     board.className = "board";
+    board.dataset.layout = layout;
     board.append(...columns);
     pages.replaceChildren(board);
     landed = shown;
@@ -558,7 +576,8 @@
     pages.setAttribute("aria-busy", "false");
   }
 
-  async function sheetOf(side, n, width) {
+  // a page drawn at a width: into a new sheet, or into `into` (the same page already shown), swapped in whole
+  async function sheetOf(side, n, width, into) {
     const page = await side.doc.getPage(n);
     const base = page.getViewport({ scale: 1 });
     const css = width / base.width;
@@ -569,19 +588,28 @@
     canvas.setAttribute("role", "img");
     canvas.setAttribute("aria-label", t.page(n));
     await page.render({ canvas, canvasContext: canvas.getContext("2d"), viewport }).promise;
+    // selectable text on the resume only: what's selected goes to the chat about this resume. Laid out off the
+    // page first (pdf.js measures it in a hidden canvas), then shown with its canvas in one step
+    let layer = null;
+    if (side.key === "resume") {
+      layer = document.createElement("div");
+      layer.className = "textLayer";
+      await new pdfjs.TextLayer({ textContentSource: page.streamTextContent(), container: layer, viewport: page.getViewport({ scale: css }) }).render().catch(() => {});
+    }
+    const look = `width:${width}px;aspect-ratio:${base.width} / ${base.height};--total-scale-factor:${css};--scale-round-x:1px;--scale-round-y:1px`;
+    if (into) {
+      into.style.cssText = look;
+      into.querySelector("canvas")?.replaceWith(canvas);
+      const old = into.querySelector(".textLayer");
+      if (old && layer) old.replaceWith(layer);
+      return into;
+    }
     const sheet = document.createElement("div");
     sheet.className = landed === shown ? "sheet still" : "sheet";
     sheet.dataset.ratio = String(base.height / base.width);
-    sheet.style.cssText = `width:${width}px;aspect-ratio:${base.width} / ${base.height};animation-delay:${(n - 1) * 70}ms;--total-scale-factor:${css};--scale-round-x:1px;--scale-round-y:1px`;
+    sheet.style.cssText = `${look};animation-delay:${(n - 1) * 70}ms`;
     sheet.append(canvas);
-    const cssView = page.getViewport({ scale: css });
-    // selectable text on the resume only: what's selected goes to the chat about this resume
-    if (side.key === "resume") {
-      const layer = document.createElement("div");
-      layer.className = "textLayer";
-      sheet.append(layer);
-      await new pdfjs.TextLayer({ textContentSource: page.streamTextContent(), container: layer, viewport: cssView }).render().catch(() => {});
-    }
+    if (layer) sheet.append(layer);
     return sheet;
   }
 
@@ -605,6 +633,15 @@
     const fx = (pages.scrollLeft + ox) / Math.max(pages.scrollWidth, 1);
     const fy = (pages.scrollTop + oy) / Math.max(pages.scrollHeight, 1);
     const ratio = next / zoom;
+    // leaving 100%: the well keeps this height and scrolls both ways; back at 100% the pages are this tall again,
+    // so it lets go without the iframe changing size
+    if (zoom === 1 && next !== 1) {
+      // the exact height: offsetHeight rounds, and a pixel lost would resize the iframe after all
+      pages.style.setProperty("--locked", `${pages.getBoundingClientRect().height}px`);
+      pages.classList.add("locked");
+    } else if (next === 1) {
+      pages.classList.remove("locked");
+    }
     zoom = next;
     $("zoomLevel").textContent = `${Math.round(zoom * 100)}%`;
     $("zoomOut").disabled = zoom <= ZOOM_MIN;
@@ -615,9 +652,9 @@
       sheet.style.setProperty("--total-scale-factor", String(parseFloat(sheet.style.getPropertyValue("--total-scale-factor")) * ratio));
     }
     pages.scrollLeft = fx * pages.scrollWidth - ox;
-    if (reading) pages.scrollTop = fy * pages.scrollHeight - oy;
+    if (reading || pages.classList.contains("locked")) pages.scrollTop = fy * pages.scrollHeight - oy;
     clearTimeout(redraw);
-    redraw = setTimeout(render, 220);
+    redraw = setTimeout(render, 260);
   }
   // the buttons step through fixed levels, so 100% is always a click away; a pinch moves freely between them
   const STEPS = [0.5, 0.67, 0.75, 0.9, 1, 1.25, 1.5, 1.75, 2, 2.5, 3];
@@ -668,9 +705,13 @@
 
   // the iframe takes the view's height, which changes as pages land; the reader keeps the height it had, since
   // its pages float over the view instead of filling it
+  // A height already sent isn't sent again: the body's other changes (a scrollbar, the lock) would repeat it
+  let sentHeight = 0;
   new ResizeObserver(() => {
     if (reading) return;
     const height = Math.ceil(document.documentElement.getBoundingClientRect().height);
+    if (height === sentHeight) return;
+    sentHeight = height;
     send({ method: "ui/notifications/size-changed", params: { height } });
     openai?.notifyIntrinsicHeight?.(height);
   }).observe(document.body);

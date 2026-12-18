@@ -225,7 +225,7 @@ export function Browser({ templates, children }: { templates: Template[]; childr
           <ul className="mt-8 grid grid-cols-2 gap-x-4 gap-y-9 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4">
             {shown.map((tpl, i) => (
               <li key={tpl.slug} data-slug={tpl.slug} className="group">
-                <div className="relative aspect-[8.5/11] overflow-hidden rounded-xl bg-white shadow-[0_1px_2px_rgb(22_27_34/0.08),0_12px_32px_-16px_rgb(22_27_34/0.3)] ring-1 ring-ink/10 transition duration-300 group-hover:-translate-y-1 group-hover:shadow-[0_2px_4px_rgb(22_27_34/0.08),0_24px_48px_-20px_rgb(22_27_34/0.4)] motion-reduce:group-hover:translate-y-0">
+                <div className="relative aspect-[8.5/11] overflow-hidden rounded-xl bg-white shadow-float transition duration-300 group-hover:-translate-y-1 group-hover:shadow-float motion-reduce:group-hover:translate-y-0">
                   {tpl.preview_url ? (
                     <Image
                       src={tpl.preview_url}
@@ -251,7 +251,7 @@ export function Browser({ templates, children }: { templates: Template[]; childr
                   <div data-theme="light" className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center bg-gradient-to-t from-ink/25 to-transparent p-3 pt-10 opacity-0 transition duration-300 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
                     <Link
                       href={`/signup?template=${tpl.slug}`}
-                      className="pointer-events-auto rounded-full bg-accent-deep px-4 py-2 text-[13px] font-medium text-white shadow-[0_8px_24px_-8px_color-mix(in_srgb,var(--color-accent)_70%,transparent)] transition hover:bg-[color-mix(in_oklab,var(--color-accent)_45%,var(--color-accent-deep))] active:scale-[0.97]"
+                      className="pointer-events-auto rounded-full bg-accent-deep px-4 py-2 text-[13px] font-medium text-white transition hover:bg-accent-hover active:scale-[0.97]"
                     >
                       {t.use}
                     </Link>
@@ -266,7 +266,7 @@ export function Browser({ templates, children }: { templates: Template[]; childr
             ))}
           </ul>
         ) : (
-          <div className="mt-8 rounded-[28px] bg-mist px-6 py-20 text-center">
+          <div className="mt-8 rounded-card bg-mist px-6 py-20 text-center">
             <p className="font-medium">{t.none}</p>
             <button type="button" onClick={clear} className="mt-3 text-sm font-medium text-accent-text">
               {t.clearAll}

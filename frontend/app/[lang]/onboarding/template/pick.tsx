@@ -46,11 +46,11 @@ export function Template() {
               >
                 <input type="radio" name="template" value={tpl.file} checked={on} onChange={() => setPicked(tpl.file)} className="peer sr-only" />
                 <span
-                  className={`relative block aspect-[8.5/11] overflow-hidden rounded-xl bg-white transition duration-300 ease-out peer-focus-visible:outline-2 peer-focus-visible:outline-offset-3 peer-focus-visible:outline-accent-text motion-reduce:transition-none ${on ? "-translate-y-1 shadow-[0_18px_40px_-16px_color-mix(in_srgb,var(--color-accent)_60%,transparent)] ring-2 ring-accent-deep" : "shadow-[0_1px_2px_rgb(22_27_34/0.08),0_12px_32px_-16px_rgb(22_27_34/0.3)] ring-1 ring-ink/10 group-hover:-translate-y-0.5 group-hover:ring-ink/25"}`}
+                  className={`relative block aspect-[8.5/11] overflow-hidden rounded-xl bg-white transition duration-300 ease-out peer-focus-visible:outline-2 peer-focus-visible:outline-offset-3 peer-focus-visible:outline-accent-text motion-reduce:transition-none ${on ? "-translate-y-1 ring-2 ring-accent-deep" : "shadow-float group-hover:-translate-y-0.5 group-hover:ring-ink/25"}`}
                 >
                   <Image src={`/resumes/${tpl.file}.png`} alt="" fill draggable={false} sizes="(min-width: 1024px) 210px, 45vw" className={`object-cover object-top transition duration-500 motion-reduce:transition-none ${on ? "scale-[1.03]" : ""}`} />
                   {on && (
-                    <span className="ob-pop absolute top-2 right-2 grid size-7 place-items-center rounded-full bg-accent-deep text-white shadow-[0_4px_12px_-4px_color-mix(in_srgb,var(--color-accent)_70%,transparent)]">
+                    <span className="ob-pop absolute top-2 right-2 grid size-7 place-items-center rounded-full bg-accent-deep text-white">
                       <svg aria-hidden viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                         <path d="m3.5 8.5 3 3 6-7" />
                       </svg>

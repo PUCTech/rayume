@@ -77,7 +77,7 @@ export function ShellSkeleton({ children }: { children: ReactNode }) {
         <Skeleton className="size-9 rounded-full" />
       </div>
       <div className="lg:py-2 lg:pr-2">
-        <div className="min-h-[calc(100dvh-3.5rem)] bg-surface pb-px lg:min-h-[calc(100dvh-1rem)] lg:rounded-[22px] lg:ring-1 lg:ring-ink/[0.07]">{children}</div>
+        <div className="min-h-[calc(100dvh-3.5rem)] bg-surface pb-px lg:min-h-[calc(100dvh-1rem)] lg:rounded-card lg:ring-1 lg:ring-ink/[0.07]">{children}</div>
       </div>
     </div>
   );
@@ -179,7 +179,7 @@ export function FormSkeleton({ fields = 5 }: { fields?: number }) {
 export function ProfileSkeleton() {
   return (
     <Busy className="grid grid-cols-1 gap-10 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-14">
-      <Skeleton className="h-32 rounded-[28px] lg:h-80" />
+      <Skeleton className="h-32 rounded-card lg:h-80" />
       <div className="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2">
         {Array.from({ length: 7 }, (_, i) => (
           <div key={i} className={i === 2 ? "sm:col-span-2" : ""}>
@@ -219,7 +219,7 @@ export function EditorSkeleton() {
         <Skeleton className="h-9 w-28 rounded-full max-sm:hidden" />
       </div>
       <div className="flex flex-1 justify-center overflow-hidden bg-mist/60 px-4 py-6 sm:py-10">
-        <Skeleton className="aspect-[8.5/11] h-fit w-full max-w-[560px] rounded-sm bg-surface shadow-[0_1px_2px_rgb(22_27_34/0.08),0_12px_32px_-16px_rgb(22_27_34/0.3)] ring-1 ring-ink/10" />
+        <Skeleton className="aspect-[8.5/11] h-fit w-full max-w-[560px] rounded-sm bg-surface shadow-float" />
       </div>
     </Busy>
   );
@@ -232,7 +232,7 @@ export function StepSkeleton() {
       <Skeleton className="mt-10 h-9 w-3/4 rounded-full" />
       <Line className="mt-4 w-full" />
       <Line className="mt-2 w-2/3" />
-      <Skeleton className="mt-8 h-40 rounded-3xl" />
+      <Skeleton className="mt-8 h-40 rounded-card" />
       <Skeleton className="mt-auto h-12 rounded-full" />
     </Busy>
   );
@@ -241,7 +241,7 @@ export function StepSkeleton() {
 // Onboarding's whole story card, while the session is checked: the step bars and a step.
 export function OnboardingSkeleton() {
   return (
-    <div className="relative flex min-h-dvh w-full flex-col bg-paper px-4 pt-3 pb-6 sm:px-6 lg:h-[min(48rem,calc(100dvh-4rem))] lg:min-h-0 lg:w-[30rem] lg:rounded-[36px] lg:bg-surface lg:px-8 lg:pt-4 lg:shadow-[0_32px_80px_-32px_rgb(22_27_34/0.45),0_1px_2px_rgb(22_27_34/0.06)] lg:ring-1 lg:ring-ink/5">
+    <div className="relative flex min-h-dvh w-full flex-col bg-paper px-4 pt-3 pb-6 sm:px-6 lg:h-[min(48rem,calc(100dvh-4rem))] lg:min-h-0 lg:w-[30rem] lg:rounded-card lg:bg-surface lg:px-8 lg:pt-4 lg:shadow-float lg:ring-1 lg:ring-ink/5">
       <div aria-hidden className="flex gap-1.5 py-3">
         {Array.from({ length: 4 }, (_, i) => (
           <Skeleton key={i} className="h-1 flex-1 rounded-full" />
@@ -319,7 +319,7 @@ export function TemplateSkeleton() {
   return (
     <Busy className="mx-auto max-w-6xl px-4 pb-24 pt-10 sm:px-6">
       <Line className="w-28" />
-      <div className="mt-6 grid gap-6 rounded-[28px] p-4 ring-1 ring-ink/10 sm:p-6 lg:h-[calc(100vh-10rem)] lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="mt-6 grid gap-6 rounded-card p-4 ring-1 ring-ink/10 sm:p-6 lg:h-[calc(100vh-10rem)] lg:grid-cols-[minmax(0,1fr)_20rem]">
         <Skeleton className="aspect-[8.5/11] h-full max-h-full w-full justify-self-center rounded-sm lg:w-auto" />
         <div>
           <Skeleton className="h-9 w-2/3 rounded-full" />
@@ -362,8 +362,8 @@ export function PageSkeleton() {
     <Busy className="mx-auto max-w-6xl px-4 pb-28 pt-16 sm:px-6 lg:pt-24">
       <TitleSkeleton />
       <div className="mt-14 grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Skeleton className="h-48 rounded-[28px]" />
-        <Skeleton className="h-48 rounded-[28px]" />
+        <Skeleton className="h-48 rounded-card" />
+        <Skeleton className="h-48 rounded-card" />
       </div>
     </Busy>
   );

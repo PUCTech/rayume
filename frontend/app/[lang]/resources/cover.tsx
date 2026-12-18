@@ -352,7 +352,7 @@ export function Cover({ slug, onMist = false, className = "" }: { slug: string; 
   const Drawing = drawings[slug];
   const Family = families[Math.floor(r() * families.length)];
   return (
-    <Play viewBox={`0 0 ${W} ${H}`} className={`block aspect-[32/22] w-full rounded-[22px] ${onMist ? "bg-paper" : "bg-mist"} ${className}`}>
+    <Play viewBox={`0 0 ${W} ${H}`} className={`block aspect-[32/22] w-full rounded-card ${onMist ? "bg-paper" : "bg-mist"} ${className}`}>
       {Drawing ? <Drawing r={r} sheet={sheet} slug={slug} /> : <Family r={r} sheet={sheet} slug={slug} />}
     </Play>
   );

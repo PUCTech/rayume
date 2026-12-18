@@ -170,7 +170,7 @@ function PhoneCompare({ t, compare }: { t: Text; compare: Row[] }) {
           const cell = us ? "border-y-2 border-accent bg-surface py-3.5" : "border-t border-ink/10 py-3.5";
           return (
             <Fragment key={r.name}>
-              <tr className={us ? "shadow-[0_18px_44px_-22px_color-mix(in_srgb,var(--color-accent)_75%,transparent)]" : ""}>
+              <tr className={us ? "" : ""}>
                 <th scope="row" className={`${cell} pl-3 text-[15px] font-medium ${us ? "rounded-l-2xl border-l-2" : ""}`}>
                   <span className="inline-flex items-center gap-2.5">
                     {r.brand ? <BrandMark brand={r.brand} className="size-4 shrink-0 text-ink/70" /> : <Mark className="h-5 w-auto shrink-0 text-accent" />}
@@ -193,7 +193,7 @@ function PhoneCompare({ t, compare }: { t: Text; compare: Row[] }) {
 }
 
 const btn = "inline-flex items-center justify-center rounded-full px-6 py-3.5 text-[15px] font-medium transition active:scale-[0.97]";
-const primary = `${btn} bg-accent-deep text-white shadow-[0_8px_24px_-8px_color-mix(in_srgb,var(--color-accent)_70%,transparent),inset_0_1px_0_rgb(255_255_255/0.25)] hover:bg-[color-mix(in_oklab,var(--color-accent)_45%,var(--color-accent-deep))]`;
+const primary = `${btn} bg-accent-deep text-white hover:bg-accent-hover`;
 
 export default async function Landing() {
   const lang = await getLang();
@@ -207,9 +207,8 @@ export default async function Landing() {
 
       {/* hero */}
       <section className="relative mx-auto grid max-w-6xl grid-cols-1 items-center gap-14 px-4 pb-24 pt-8 sm:px-6 sm:pt-16 lg:grid-cols-[1.08fr_0.92fr] lg:gap-10 lg:pt-24">
-        <div aria-hidden className="pointer-events-none absolute right-[-10%] top-16 -z-0 size-[34rem] rounded-full bg-accent/35 blur-[110px] max-lg:hidden" />
         <div className="relative">
-          <h1 className={`${serif} text-[clamp(2.5rem,7.4vw,6.4rem)] leading-[1.04] tracking-[-0.035em]`}>
+          <h1 className={`${serif} text-display leading-[1.04] tracking-[-0.035em]`}>
             {t.title}
           </h1>
           <p className="mt-5 max-w-[34rem] text-[17px] leading-[1.55] text-ink/70 sm:mt-7 sm:text-[19px]">
@@ -219,7 +218,7 @@ export default async function Landing() {
           {/* side by side from 360px so the whole hero fits the first screen of a phone */}
           <div className="mt-6 flex flex-col gap-3 min-[360px]:flex-row lg:mt-9">
             <Link href={"/signup"} className={`${primary} max-sm:flex-1 max-sm:px-4`}>{t.build}</Link>
-            <Link href={"/templates"} className={`glass glass-prism ${btn} text-ink hover:bg-surface/40 max-sm:flex-1 max-sm:px-4`}>{t.seeTemplates}</Link>
+            <Link href={"/templates"} className={`${btn} bg-surface text-ink shadow-card hover:bg-mist max-sm:flex-1 max-sm:px-4`}>{t.seeTemplates}</Link>
           </div>
           <p className="mt-5 text-sm text-ink/65">{t.beta}</p>
         </div>
@@ -232,7 +231,7 @@ export default async function Landing() {
       <section aria-labelledby="sources" className="relative overflow-hidden bg-(--ocean-sea) py-24 text-white sm:py-32">
         <OceanScene />
         <div className="relative mx-auto max-w-6xl px-4 sm:px-6">
-          <h2 id="sources" className={`${serif} max-w-3xl text-[clamp(2.4rem,5vw,4.2rem)] leading-[1] tracking-[-0.03em]`}>
+          <h2 id="sources" className={`${serif} max-w-3xl text-section leading-[1] tracking-[-0.03em]`}>
             {t.bandTitle}
           </h2>
           <p className="mt-6 max-w-xl text-lg leading-relaxed">
@@ -240,7 +239,7 @@ export default async function Landing() {
           </p>
           <div className="mt-14 grid gap-4 md:grid-cols-2">
             {t.sources.map((s, i) => (
-              <article key={s.from} className={`glass glass-dark glass-prism rounded-[28px] p-6 sm:p-7 ${i % 2 ? "md:translate-y-10" : ""}`}>
+              <article key={s.from} className={`glass glass-dark glass-prism rounded-card p-6 sm:p-7 ${i % 2 ? "md:translate-y-10" : ""}`}>
                 <p className="text-sm">{s.from}</p>
                 <p className={`${serif} mt-3 text-[22px] leading-snug sm:text-2xl`}>{s.line}</p>
                 <ul className="mt-5 flex flex-wrap gap-2" aria-label={t.skillsFound}>
@@ -257,7 +256,7 @@ export default async function Landing() {
       {/* how it works: a real sequence, so it is numbered */}
       <section id="how" aria-labelledby="how-h" className="mx-auto max-w-6xl px-4 py-28 sm:px-6 lg:py-36">
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-end">
-          <h2 id="how-h" className={`${serif} text-[clamp(2.4rem,4.6vw,3.8rem)] leading-[1] tracking-[-0.03em]`}>
+          <h2 id="how-h" className={`${serif} text-section leading-[1] tracking-[-0.03em]`}>
             {t.howTitle}
           </h2>
           <p className="max-w-md text-lg leading-relaxed text-ink/65 lg:justify-self-end">
@@ -269,10 +268,9 @@ export default async function Landing() {
 
       {/* editor: the resume as a page you write on, shown on the real render with a bullet clicked into */}
       <section id="editor" aria-labelledby="editor-h" className="relative overflow-hidden bg-mist py-28 lg:py-36">
-        <div aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 size-[40rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent/25 blur-[120px]" />
         <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-4 sm:px-6 lg:grid-cols-2 lg:gap-20">
           <div>
-            <h2 id="editor-h" className={`${serif} max-w-xl text-[clamp(2.4rem,4.6vw,3.8rem)] leading-[1] tracking-[-0.03em]`}>
+            <h2 id="editor-h" className={`${serif} max-w-xl text-section leading-[1] tracking-[-0.03em]`}>
               {t.editorTitle}
             </h2>
             <p className="mt-5 max-w-md text-lg leading-relaxed text-ink/65">
@@ -295,7 +293,7 @@ export default async function Landing() {
           </div>
           {/* the highlight and Rayume's rewrite sit over the dashboard bullet, placed in % of the render so they scale with it */}
           <figure className="relative mx-auto w-full max-w-[30rem]">
-            <div className="rounded-[28px] bg-surface p-3 shadow-[0_24px_60px_-28px_rgb(22_27_34/0.45)] ring-1 ring-ink/5">
+            <div className="rounded-card bg-surface p-3 shadow-float">
               <div className="relative aspect-[8.5/11] overflow-hidden rounded-xl">
                 <Image src="/resumes/classic.png" alt={t.editorAlt} fill sizes="(min-width: 1024px) 480px, 100vw" className="object-cover" />
                 <span aria-hidden className="absolute left-[5%] top-[16.25%] h-[2%] w-[90%] rounded-[3px] bg-accent/10 ring-2 ring-accent/50">
@@ -303,7 +301,7 @@ export default async function Landing() {
                 </span>
               </div>
             </div>
-            <figcaption className="absolute -bottom-6 right-2 w-[78%] rounded-2xl bg-paper p-4 text-[13px] leading-relaxed shadow-[0_18px_40px_-18px_rgb(22_27_34/0.45)] ring-1 ring-ink/10 sm:-right-6">
+            <figcaption className="absolute -bottom-6 right-2 w-[78%] rounded-2xl bg-paper p-4 text-[13px] leading-relaxed shadow-float sm:-right-6">
               <span className="flex items-center gap-2 font-medium">
                 <span className="grid size-6 place-items-center rounded-full bg-accent-deep text-white">
                   <Mark className="h-3.5 w-auto" />
@@ -324,7 +322,7 @@ export default async function Landing() {
 
       {/* comparison */}
       <section id="why" aria-labelledby="why-h" className="mx-auto max-w-6xl px-4 py-28 sm:px-6 lg:py-36">
-        <h2 id="why-h" className={`${serif} max-w-2xl text-[clamp(2.4rem,4.6vw,3.8rem)] leading-[1] tracking-[-0.03em]`}>
+        <h2 id="why-h" className={`${serif} max-w-2xl text-section leading-[1] tracking-[-0.03em]`}>
           {t.whyTitle}
         </h2>
         <PhoneCompare t={t} compare={compare} />
@@ -351,7 +349,7 @@ export default async function Landing() {
                 const cell = us ? "border-y-2 border-accent bg-surface py-[18px]" : "border-t border-ink/10 py-5";
                 return (
                   <Fragment key={r.name}>
-                    <tr className={us ? "shadow-[0_18px_44px_-22px_color-mix(in_srgb,var(--color-accent)_75%,transparent)]" : ""}>
+                    <tr className={us ? "" : ""}>
                       <th scope="row" className={`${cell} pl-4 ${us ? "rounded-l-2xl border-l-2" : ""} font-medium`}>
                         <span className="inline-flex items-center gap-2.5">
                           {r.brand ? <BrandMark brand={r.brand} className="size-4 text-ink/70" /> : <Mark className="h-5 w-auto text-accent" />}
@@ -375,10 +373,9 @@ export default async function Landing() {
       {/* final call */}
       <section className="px-4 pb-6 sm:px-6">
         {/* light tokens: the ink panel stays ink in dark mode too */}
-        <div data-theme="light" className="relative mx-auto max-w-6xl overflow-hidden rounded-[36px] bg-ink px-6 py-24 text-center text-white sm:py-32">
-          <div aria-hidden className="pointer-events-none absolute left-1/2 top-[150%] size-[46rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent/70 blur-[100px]" />
+        <div data-theme="light" className="relative mx-auto max-w-6xl overflow-hidden rounded-card bg-ink px-6 py-24 text-center text-white sm:py-32">
           <Mark className="relative mx-auto h-14 w-auto text-paper" />
-          <h2 className={`${serif} relative mx-auto mt-8 max-w-3xl text-[clamp(2.4rem,5.4vw,4.6rem)] leading-[1] tracking-[-0.03em]`}>
+          <h2 className={`${serif} relative mx-auto mt-8 max-w-3xl text-section leading-[1] tracking-[-0.03em]`}>
             {t.endTitle}
           </h2>
           <p className="relative mx-auto mt-6 max-w-md text-lg text-white/70">

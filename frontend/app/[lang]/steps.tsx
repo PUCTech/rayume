@@ -46,7 +46,7 @@ const stepsIn = (t: Text) => [
     title: t.s1[0],
     body: t.s1[1],
     demo: (
-      <div className="rounded-2xl bg-surface p-4 text-sm shadow-[0_1px_2px_rgb(22_27_34/0.08)]">
+      <div className="rounded-2xl bg-surface p-4 text-sm shadow-card">
         <p
           className={`${anim} text-ink/65 duration-[1400ms] ease-linear [clip-path:inset(0_100%_0_0)] delay-[calc(var(--d)_+_0.5s)] group-data-seen:[clip-path:inset(0_0_0_0)]`}
         >
@@ -64,7 +64,7 @@ const stepsIn = (t: Text) => [
     title: t.s2[0],
     body: t.s2[1],
     demo: (
-      <div className="rounded-2xl bg-surface p-4 text-sm leading-relaxed shadow-[0_1px_2px_rgb(22_27_34/0.08)]">
+      <div className="rounded-2xl bg-surface p-4 text-sm leading-relaxed shadow-card">
         <p className="font-medium">{t.job}</p>
         <p className="mt-2 text-ink/65">
           {t.post[0]}
@@ -87,7 +87,7 @@ const stepsIn = (t: Text) => [
     demo: (
       <>
         {/* the page prints top to bottom while the compile bar fills */}
-        <div className="relative mb-3 h-36 overflow-hidden rounded-2xl bg-white shadow-[0_1px_2px_rgb(22_27_34/0.08)]">
+        <div className="relative mb-3 h-36 overflow-hidden rounded-2xl bg-white shadow-card">
           <Image
             src="/resumes/classic.png"
             alt=""
@@ -97,7 +97,7 @@ const stepsIn = (t: Text) => [
             className={`${anim} object-cover object-top duration-[1100ms] ease-linear [clip-path:inset(0_0_100%_0)] delay-[calc(var(--d)_+_0.5s)] group-data-seen:[clip-path:inset(0_0_0_0)]`}
           />
         </div>
-        <div className="flex items-center gap-3 rounded-2xl bg-surface p-4 text-sm shadow-[0_1px_2px_rgb(22_27_34/0.08)]">
+        <div className="flex items-center gap-3 rounded-2xl bg-surface p-4 text-sm shadow-card">
           <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent text-xs font-semibold text-white">PDF</span>
           <span className="min-w-0 flex-1">
             <span className="block truncate font-medium">lucas-mendes-orbita.pdf</span>
@@ -163,7 +163,7 @@ export function Steps({ serif }: { serif: string }) {
         <li
           key={s.title}
           style={{ "--d": `${i * 0.9}s` } as CSSProperties}
-          className="flex flex-col rounded-[28px] bg-mist p-5 sm:p-6"
+          className="flex flex-col rounded-card bg-mist p-5 sm:p-6"
         >
           {/* together the three bars read as one progress line across the row */}
           <span aria-hidden className="block h-1 overflow-hidden rounded-full bg-ink/10">

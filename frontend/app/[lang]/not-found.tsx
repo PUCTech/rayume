@@ -24,7 +24,7 @@ export default async function NotFound() {
         <h1 className={`${GeistSerifRegular.className} mt-2 text-[2.4rem] leading-tight tracking-[-0.02em]`}>{t.title}</h1>
         <p className="mt-3 text-[15px] text-ink/65">{t.body}</p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
-          <Link href="/resumes" className="inline-flex items-center rounded-full bg-accent-deep px-5 py-2.5 text-sm font-medium text-white shadow-[0_8px_24px_-8px_color-mix(in_srgb,var(--color-accent)_70%,transparent)] transition active:scale-[0.97] pointer-coarse:py-3">
+          <Link href="/resumes" className="inline-flex items-center rounded-full bg-accent-deep px-5 py-2.5 text-sm font-medium text-white transition active:scale-[0.97] pointer-coarse:py-3">
             {t.resumes}
           </Link>
           <Link href={"/"} className="inline-flex items-center rounded-full px-5 py-2.5 text-sm font-medium text-ink/75 ring-1 ring-ink/15 transition hover:bg-ink/5 pointer-coarse:py-3">

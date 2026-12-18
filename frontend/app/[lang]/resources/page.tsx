@@ -42,7 +42,7 @@ export default async function ResourcesIndex() {
           <h2
             id="first-h"
            
-            className={`${serif} ${rise} mt-3 max-w-[48rem] text-[clamp(2.1rem,4.4vw,3.5rem)] leading-[1.04] tracking-[-0.03em]`}
+            className={`${serif} ${rise} mt-3 max-w-[48rem] text-section leading-[1.04] tracking-[-0.03em]`}
           >
             {first.title}
           </h2>

@@ -16,7 +16,7 @@ export const prose =
   "prose prose-rayume max-w-none wrap-break-word prose-blockquote:font-normal prose-blockquote:not-italic [&_blockquote_p]:before:content-none [&_blockquote_p]:after:content-none";
 
 const btn = "inline-flex items-center justify-center rounded-full px-6 py-3.5 text-[15px] font-medium transition active:scale-[0.97]";
-export const primary = `${btn} bg-accent-deep text-white shadow-[0_8px_24px_-8px_color-mix(in_srgb,var(--color-accent)_70%,transparent),inset_0_1px_0_rgb(255_255_255/0.25)] hover:bg-[color-mix(in_oklab,var(--color-accent)_45%,var(--color-accent-deep))]`;
+export const primary = `${btn} bg-accent-deep text-white hover:bg-accent-hover`;
 
 type Crumb = { href: string; label: string };
 type Neighbour = Crumb & { title: string };
@@ -52,7 +52,7 @@ export async function ArticlePage({ article: a, trail, prev, next }: { article: 
 
       <div className="min-w-0 max-w-[44rem]">
         <Crumbs trail={trail} />
-        <h1 className={`${serif} mt-2 text-[clamp(2.1rem,3.6vw,3rem)] leading-[1.05] tracking-[-0.03em]`}>{a.title}</h1>
+        <h1 className={`${serif} mt-2 text-section leading-[1.05] tracking-[-0.03em]`}>{a.title}</h1>
         <p className="mt-6 text-[19px] leading-[1.55] text-ink/75">{a.description}</p>
         <p className="mt-6 flex flex-wrap gap-x-5 gap-y-1 text-sm text-ink/65">
           <span>{w.by(a.author)}</span>
@@ -64,7 +64,7 @@ export async function ArticlePage({ article: a, trail, prev, next }: { article: 
 
         {/* the side contents is desktop only, so smaller screens get it folded here */}
         {toc.length > 1 && (
-          <details className="group mt-10 rounded-[28px] ring-1 ring-ink/10 lg:hidden print:hidden">
+          <details className="group mt-10 rounded-card ring-1 ring-ink/10 lg:hidden print:hidden">
             <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-6 font-medium [&::-webkit-details-marker]:hidden">
               {w.onPage}
               <span aria-hidden className="text-ink/65 transition group-open:rotate-45">+</span>
@@ -150,9 +150,9 @@ export async function TryRayume({ className = "" }: { className?: string }) {
   const lang = await getLang();
   const w = words[lang];
   return (
-    <aside aria-labelledby="try-h" data-theme="light" className={`relative overflow-hidden rounded-[28px] bg-ink px-6 py-12 text-white sm:px-10 print:hidden ${className}`}>
+    <aside aria-labelledby="try-h" data-theme="light" className={`relative overflow-hidden rounded-card bg-ink px-6 py-12 text-white sm:px-10 print:hidden ${className}`}>
       <FollowGlow />
-      <h2 id="try-h" className={`${serif} relative max-w-md text-[clamp(1.6rem,2.8vw,2.1rem)] leading-[1.1] tracking-[-0.02em]`}>
+      <h2 id="try-h" className={`${serif} relative max-w-md text-title leading-[1.1] tracking-[-0.02em]`}>
         {w.tryTitle}
       </h2>
       <p className="relative mt-4 max-w-md text-white/70">

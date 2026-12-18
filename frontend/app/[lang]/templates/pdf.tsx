@@ -24,7 +24,7 @@ const max = zooms.at(-1)!;
 const start = 0.75;
 // a US Letter sheet at its real size, in CSS pixels: what the editor's 100% is
 const sheet = 816;
-const shadow = "shadow-[0_1px_2px_rgb(22_27_34/0.08),0_12px_32px_-16px_rgb(22_27_34/0.3)]";
+const shadow = "shadow-float";
 
 // A drawn page as an overlay sees it: the sheet element, its size, and every run of text on it with its
 // box in CSS pixels from the sheet's top left, all in reading order. font is the PDF's own embedded font,

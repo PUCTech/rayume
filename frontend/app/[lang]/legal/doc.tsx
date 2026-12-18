@@ -55,7 +55,7 @@ export async function LegalDoc({
 
       <div className="min-w-0 max-w-[44rem]">
         <p className="text-sm text-ink/65">{t.updated(updated)}</p>
-        <h1 className={`${serif} mt-3 text-[clamp(2.6rem,5vw,4rem)] leading-[1.02] tracking-[-0.03em]`}>{title}</h1>
+        <h1 className={`${serif} mt-3 text-section leading-[1.02] tracking-[-0.03em]`}>{title}</h1>
         {/* a plain document: Tailwind Typography's prose, in the tokens (prose-rayume in globals.css) */}
         <div className="prose prose-rayume mt-8 max-w-none wrap-break-word">
           <div className="text-lg">{intro}</div>
@@ -68,7 +68,7 @@ export async function LegalDoc({
           </ul>
 
           {/* the side contents is desktop only, so smaller screens get it folded here */}
-          <details className="not-prose group mt-8 rounded-[28px] ring-1 ring-ink/10 lg:hidden">
+          <details className="not-prose group mt-8 rounded-card ring-1 ring-ink/10 lg:hidden">
           <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-6 font-medium [&::-webkit-details-marker]:hidden">
             {t.onPage}
             <span aria-hidden className="text-ink/65 transition group-open:rotate-45">+</span>

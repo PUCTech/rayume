@@ -178,9 +178,11 @@ Geist Serif ships one weight (400) and no italic. Emphasis comes from **size and
 
 | Name | Class | Size | Line height | Tracking |
 |---|---|---|---|---|
-| Display (hero `h1`) | `text-[clamp(3.1rem,7.4vw,6.4rem)]` | 50 to 102 px | `leading-[0.94]` | `-0.035em` |
-| Section (`h2`) | `text-[clamp(2.4rem,4.6vw,3.8rem)]` | 38 to 61 px | `leading-[1]` | `-0.03em` |
-| Closing (`h2` in the dark panel) | `text-[clamp(2.4rem,5.4vw,4.6rem)]` | 38 to 74 px | `leading-[1]` | `-0.03em` |
+| Display (hero `h1`) | `text-display` | 40 to 84 px | 0.96 | `-0.035em` |
+| Section (`h2`, page `h1`, the closing panel) | `text-section` | 34 to 52 px | 1.02 | `-0.03em` |
+| Title (auth, onboarding, smaller page titles) | `text-title` | 28 to 36 px | 1.08 | `-0.02em` |
+
+The three heading sizes are tokens in `globals.css` (`--text-display`, `--text-section`, `--text-title`), each with its line height and tracking. Never write a new `text-[clamp(...)]` for a heading: pick one of the three.
 | Card quote | `text-[22px] sm:text-2xl` (serif) | 22 to 24 px | `leading-snug` | default |
 | Lead | `text-[19px]` / `text-lg` | 18 to 19 px | `leading-[1.55]` | default |
 | Body | `text-[15px]` | 15 px | `leading-relaxed` | default |
@@ -300,7 +302,7 @@ The phone hero tells the product in one loop instead of showing a static picture
 Two Tailwind utilities, defined with `@utility` in `globals.css`:
 
 ```html
-<div class="glass rounded-[28px] p-6">…</div>        <!-- light glass, on colour or content -->
+<div class="glass rounded-card p-6">…</div>        <!-- light glass, on colour or content -->
 <a class="glass glass-dark rounded-full …">…</a>   <!-- on dark panels -->
 ```
 
@@ -333,10 +335,16 @@ flowchart LR
 
 ![Corner radius scale](images/radii.svg)
 
+The clean pass (December 2026) took what makes shadcn/ui, Ramp and Vercel feel clean, kept our colours and fonts, and turned it into a handful of tokens every page uses. The references are in [`references/`](references/README.md).
+
 - **Everything interactive is a pill** (`rounded-full`): buttons, chips, filter tabs, the nav.
-- Radius grows with size: thumbnails `rounded-xl`, inner panels `rounded-2xl`, cards `rounded-[26px]`/`rounded-[28px]`, big frames `rounded-[34px]`/`rounded-[36px]`.
-- **Shadows are tinted, never grey.** Navy shadows for objects on paper (`shadow-[0_12px_32px_-16px_rgb(22_27_34/0.3)]`), ultramarine glow for the primary button and the highlighted table row (`shadow-[0_8px_24px_-8px_color-mix(in_srgb,var(--color-accent)_70%,transparent)]`).
-- Big soft colour glows (`bg-accent/25 blur-[120px]`) sit behind the hero visual, the editor section and the closing panel so the glass has colour to pick up.
+- **One container radius:** `rounded-card` (24 px) for cards, panels, dialogs and big frames. Inside them, `rounded-2xl` for nested panels and `rounded-xl` for thumbnails. No other arbitrary radius.
+- **Elevation is a hairline plus a whisper**, never a drop shadow:
+  - `shadow-card`: a 1 px ink hairline and a 1–2 px navy shade. Cards and controls on paper.
+  - `shadow-float`: the same hairline with a soft navy lift. Menus, dialogs, drawers, the product shots.
+  - Don't add `ring-1 ring-ink/…` next to them: the hairline is already in the shadow. Both follow dark mode (the hairline is mixed from `ink`).
+- **Buttons are flat.** No glow under the primary; it changes tone on hover (`hover:bg-accent-hover`).
+- **No decorative glows.** The big blurred accent blobs are gone. Colour lives in the ocean band, the auth photo and the `/connect` page, which is where glass stays.
 
 ---
 
@@ -370,7 +378,7 @@ Signed in, the user's photo (`picture_url`, or their initials) replaces "Sign in
 
 The signed-in pages (`/resumes`, `/jobs`, `/settings/experience`, `/settings/profile`, `/settings/apps`, `/settings/account`) share `AppShell`, set by their layouts. The editor and `/resumes/new` keep their own bars. Rebuilt on 2026-12-14 from the signed-in screens of 20 unicorns ([the references](#dashboard-references-20-unicorns)).
 
-- **Frame:** the sidebar sits on paper, and the page on a raised white panel beside it (`rounded-[22px]`, a faint ink ring and a long soft shadow), the frame Linear, Notion and Vercel use. On a phone the panel is the whole screen.
+- **Frame:** the sidebar sits on paper, and the page on a raised white panel beside it (`rounded-card` and `shadow-float`), the frame Linear, Notion and Vercel use. On a phone the panel is the whole screen.
 - **Sidebar, top to bottom:** the brand (the mark and "Rayume" in the serif, linking to the landing, as the phone bar's), then you (photo, name and email, opening Personal information, Account and data, Sign out), then Search (opens the command menu, shows `⌘K`) beside a square New resume button, then Resumes, Jobs and Experience with a count each (resumes, jobs not applied to yet, experiences), then one Settings item (lit on any of its pages), then a card for the browser extension and Help (Keyboard shortcuts, Get the browser extension, Contact us, Terms and privacy). No border, no glass. Items are rounded rectangles; the current one is the accent fill (`bg-accent-deep`, white text, its icon filled, its count on a white tint) with `aria-current="page"`, the rest ease to a light wash on hover.
 - **Command menu (`app/[lang]/command.tsx`):** ⌘K or Ctrl+K anywhere in the app, or Search. With nothing typed it lists the actions (New resume, Save a job) and every page; typing searches pages, resumes and jobs too. ↑ ↓ and Enter, Esc closes; it scales in over a blurred backdrop.
 - **Toasts (`app/[lang]/toast.tsx`):** an ink pill at the bottom centre after an action (deleted, downloaded, restored, copied), with an icon in a lightened success or error tint, an optional action (Undo) and Dismiss; three at most, gone after 3.5 s (7 s with an action). They rise in and are announced by the status region.
@@ -489,8 +497,9 @@ Every page has a skeleton with its real frame and spacing, so nothing jumps when
 
 | Variant | When | Classes |
 |---|---|---|
-| **Primary** | The one action per section ("Build my resume") | `btn` + `bg-accent-deep text-white shadow-[0_8px_24px_-8px_color-mix(in_srgb,var(--color-accent)_70%,transparent),inset_0_1px_0_rgb(255_255_255/0.25)] hover:bg-[color-mix(in_oklab,var(--color-accent)_45%,var(--color-accent-deep))]` |
-| **Glass** | Secondary action on paper or colour | `glass` + `btn` + `text-ink hover:bg-surface/40` |
+| **Primary** | The one action per section ("Build my resume") | `btn` + `bg-accent-deep text-white hover:bg-accent-hover` |
+| **Secondary** | Second action on paper | `btn` + `bg-surface text-ink shadow-card hover:bg-mist` |
+| **Glass** | Secondary action on colour (photo, ultramarine) | `glass` + `btn` + `text-ink hover:bg-surface/40` |
 | **Dark glass** | Secondary action on `ink` | `glass glass-dark` + `btn` + `text-white hover:bg-white/15` |
 | **Ink** | Compact actions in chrome ("Start free" in the nav) | `rounded-full bg-ink px-4 py-2 font-medium text-on-ink hover:bg-ink/85` |
 
@@ -500,7 +509,8 @@ Base: `btn = "inline-flex items-center justify-center rounded-full px-6 py-3.5 t
 flowchart TD
   Q{"Is it the main action<br/>of this section?"} -->|yes| P["Primary · bg-accent-deep"]
   Q -->|no| S{"What is behind it?"}
-  S -->|paper or ultramarine| G["Glass"]
+  S -->|paper| SE["Secondary · bg-surface shadow-card"]
+  S -->|ultramarine or a photo| G["Glass"]
   S -->|ink panel| D["Dark glass"]
   S -->|inside the nav| I["Ink pill"]
 ```
@@ -511,9 +521,9 @@ flowchart TD
 
 | Card | Classes | Use |
 |---|---|---|
-| **Step card** | `flex flex-col rounded-[28px] bg-mist p-5 sm:p-6` | Numbered sequences on paper, three in a row (`lg:grid-cols-3`). A thin ultramarine bar on top fills in turn, the numeral (Geist Serif `text-3xl text-accent`) sits inline with the title, and the demo is pinned to the bottom (`mt-auto`). |
-| **Glass card** | `glass glass-dark rounded-[28px] p-6 sm:p-7` | On the accent band, white text. Serif quote, navy chips. |
-| **Demo panel** | `rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgb(22_27_34/0.08)]` | Small fake UI inside a card (chat, job post, PDF row). |
+| **Step card** | `flex flex-col rounded-card bg-mist p-5 sm:p-6` | Numbered sequences on paper, three in a row (`lg:grid-cols-3`). A thin ultramarine bar on top fills in turn, the numeral (Geist Serif `text-3xl text-accent`) sits inline with the title, and the demo is pinned to the bottom (`mt-auto`). |
+| **Glass card** | `glass glass-dark rounded-card p-6 sm:p-7` | On the accent band, white text. Serif quote, navy chips. |
+| **Demo panel** | `rounded-2xl bg-white p-4 shadow-card` | Small fake UI inside a card (chat, job post, PDF row). |
 | **Template card** | `rounded-xl bg-white ring-1 ring-ink/10` + navy shadow, `group-hover:-translate-y-1` | A resume thumbnail on `/templates`; "Use this template" fades in on hover (always shown on touch). |
 
 Numbering (1, 2, 3) is only for real sequences.

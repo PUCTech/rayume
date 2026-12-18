@@ -125,7 +125,7 @@ export function ThemeMenu<T extends string>({
         aria-label={themeLabel}
         inert={!shown}
         onKeyDown={onKey}
-        className={`absolute right-0 top-full z-20 mt-2 w-60 origin-top-right rounded-2xl bg-paper p-1.5 shadow-[0_18px_48px_-16px_rgb(22_27_34/0.35)] ring-1 ring-ink/10 transition duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${shown ? "scale-100 opacity-100" : "pointer-events-none -translate-y-1 scale-95 opacity-0 duration-150"}`}
+        className={`absolute right-0 top-full z-20 mt-2 w-60 origin-top-right rounded-2xl bg-paper p-1.5 shadow-float transition duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${shown ? "scale-100 opacity-100" : "pointer-events-none -translate-y-1 scale-95 opacity-0 duration-150"}`}
       >
         {names.map((t, i) => (
           <li

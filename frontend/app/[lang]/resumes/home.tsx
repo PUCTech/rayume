@@ -355,7 +355,7 @@ export function Home() {
             {t.newResume}
           </button>
           {menu === "new" && (
-            <div className="absolute right-0 top-full z-40 mt-2 w-72 rounded-2xl bg-surface p-1.5 shadow-[0_16px_40px_-14px_rgb(22_27_34/0.4)] ring-1 ring-ink/10 transition duration-200 ease-out starting:-translate-y-1 starting:opacity-0">
+            <div className="absolute right-0 top-full z-40 mt-2 w-72 rounded-2xl bg-surface p-1.5 shadow-float transition duration-200 ease-out starting:-translate-y-1 starting:opacity-0">
               <button type="button" onClick={() => create()} className={item}>
                 <span className="block font-medium text-ink">{t.fromMaster}</span>
                 <span className="block text-xs text-ink/65">{t.fromMasterHint}</span>
@@ -493,14 +493,14 @@ export function Home() {
               </div>
             )
           ) : !shown.length ? (
-            <div className="mt-8 rounded-[28px] bg-mist/60 px-6 py-20 text-center">
+            <div className="mt-8 rounded-card bg-mist/60 px-6 py-20 text-center">
               <p className="font-medium">{q ? t.noMatch : t.noneYet}</p>
               <button type="button" onClick={() => create()} className="mt-3 text-sm font-medium text-accent-text">
                 {t.start}
               </button>
             </div>
           ) : layout === "list" ? (
-            <ul className="mt-6 divide-y divide-ink/[0.08] rounded-[22px] ring-1 ring-ink/[0.08]">
+            <ul className="mt-6 divide-y divide-ink/[0.08] rounded-card ring-1 ring-ink/[0.08]">
               {shown.map((r, i) => {
                 const p = r.job ? postings.find((x) => x.id === r.job) : undefined;
                 return (
@@ -557,7 +557,7 @@ export function Home() {
                         aria-hidden
                         data-resume-card={r.id}
                         style={{ viewTransitionName: `resume-${r.id}`, viewTransitionClass: "resume" } as CSSProperties}
-                        className={`relative aspect-[8.5/11] overflow-hidden rounded-xl bg-white transition duration-500 group-hover:-translate-y-1 group-hover:shadow-[0_2px_4px_rgb(22_27_34/0.08),0_24px_48px_-20px_rgb(22_27_34/0.4)] motion-reduce:group-hover:translate-y-0 ${fresh === r.id ? "shadow-[0_18px_40px_-16px_color-mix(in_srgb,var(--color-accent)_60%,transparent)] ring-2 ring-accent-deep" : "shadow-[0_1px_2px_rgb(22_27_34/0.08),0_12px_32px_-16px_rgb(22_27_34/0.3)] ring-1 ring-ink/10"}`}
+                        className={`relative aspect-[8.5/11] overflow-hidden rounded-xl bg-white transition duration-500 group-hover:-translate-y-1 group-hover:shadow-float motion-reduce:group-hover:translate-y-0 ${fresh === r.id ? " ring-2 ring-accent-deep" : "shadow-float"}`}
                       >
                         <ResumeSheet r={r} />
                         {r.id === master.id && (
@@ -658,7 +658,7 @@ function History({ r, onClose }: { r: Saved | null; onClose: () => void }) {
     <Dialog.Root open={!!r} onOpenChange={(o) => !o && onClose()}>
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-[70] bg-ink/25 transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none" />
-        <Dialog.Popup className="fixed inset-y-2 right-2 z-[70] flex w-[min(24rem,calc(100vw-1rem))] flex-col rounded-[22px] bg-surface shadow-[0_32px_80px_-24px_rgb(22_27_34/0.5)] ring-1 ring-ink/10 outline-none transition duration-200 ease-out data-[ending-style]:translate-x-6 data-[ending-style]:opacity-0 data-[starting-style]:translate-x-6 data-[starting-style]:opacity-0 motion-reduce:transition-none">
+        <Dialog.Popup className="fixed inset-y-2 right-2 z-[70] flex w-[min(24rem,calc(100vw-1rem))] flex-col rounded-card bg-surface shadow-float outline-none transition duration-200 ease-out data-[ending-style]:translate-x-6 data-[ending-style]:opacity-0 data-[starting-style]:translate-x-6 data-[starting-style]:opacity-0 motion-reduce:transition-none">
           <div className="flex items-start gap-3 border-b border-ink/10 p-5">
             <ClockCounterClockwise aria-hidden className="mt-1.5 size-5 text-ink/65" />
             <div className="min-w-0 flex-1">

@@ -33,7 +33,7 @@ export function DemoVideo({ name, label }: { name: string; label: string }) {
       playsInline
       // nothing until it's on screen: play() loads it then (the poster covers the wait)
       preload="none"
-      className="aspect-[1440/900] w-full rounded-[28px] bg-surface object-cover shadow-[0_24px_60px_-28px_rgb(22_27_34/0.45)] ring-1 ring-ink/5"
+      className="aspect-[1440/900] w-full rounded-card bg-surface object-cover shadow-float"
     >
       <source src={`/demos/${name}.webm`} type="video/webm" />
       <source src={`/demos/${name}.mp4`} type="video/mp4" />

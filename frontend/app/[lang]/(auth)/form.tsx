@@ -247,7 +247,7 @@ const provider =
   "flex w-full items-center justify-center gap-2.5 rounded-full bg-surface px-5 py-3 text-[15px] font-medium ring-1 ring-ink/10 transition hover:ring-ink/25 active:scale-[0.98]";
 
 export const submit =
-  "inline-flex w-full items-center justify-center rounded-full bg-accent-deep px-6 py-3.5 text-[15px] font-medium text-white shadow-[0_8px_24px_-8px_color-mix(in_srgb,var(--color-accent)_70%,transparent),inset_0_1px_0_rgb(255_255_255/0.25)] transition hover:bg-[color-mix(in_oklab,var(--color-accent)_45%,var(--color-accent-deep))] active:scale-[0.97]";
+  "inline-flex w-full items-center justify-center rounded-full bg-accent-deep px-6 py-3.5 text-[15px] font-medium text-white transition hover:bg-accent-hover active:scale-[0.97]";
 
 const serif = GeistSerifRegular.className;
 
@@ -536,7 +536,7 @@ export function SignupForm() {
         </p>
       </div>
 
-      <h1 className={`${serif} text-[clamp(2.25rem,10vw,2.6rem)] leading-[1.05] tracking-[-0.03em]`}>{t.createTitle}</h1>
+      <h1 className={`${serif} text-title leading-[1.05] tracking-[-0.03em]`}>{t.createTitle}</h1>
       <p className="mt-3 text-ink/65">{t.createLead}</p>
 
       {/* grid rows 1fr to 0fr folds the providers away to nothing once the email route starts */}

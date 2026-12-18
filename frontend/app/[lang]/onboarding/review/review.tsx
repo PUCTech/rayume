@@ -205,7 +205,7 @@ function Found({ entries }: { entries: Experience[] }) {
                         style={{ transitionDelay: `${n++ * 70}ms` }}
                         className="flex items-start gap-3 rounded-2xl bg-mist/70 px-3.5 py-3 transition duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none starting:translate-y-2 starting:opacity-0 lg:bg-paper"
                       >
-                        <span aria-hidden className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-surface text-accent-text shadow-[0_1px_2px_rgb(22_27_34/0.08)]">
+                        <span aria-hidden className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-surface text-accent-text shadow-card">
                           <Icon className="size-4" />
                         </span>
                         <span className="min-w-0">

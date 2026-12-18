@@ -162,9 +162,9 @@ const letter = (lang: Lang): ReactNode[] => {
           <li key={p.github} className={`relative ${["-rotate-3", "rotate-2 translate-y-1.5", "-rotate-1"][i]}`}>
             <span
               aria-hidden
-              className={`absolute -top-2 left-1/2 z-10 h-4 w-12 -translate-x-1/2 bg-mist/90 shadow-[0_1px_2px_rgb(22_27_34/0.1)] ${["rotate-3", "-rotate-6", "rotate-2"][i]}`}
+              className={`absolute -top-2 left-1/2 z-10 h-4 w-12 -translate-x-1/2 bg-mist/90 shadow-card ${["rotate-3", "-rotate-6", "rotate-2"][i]}`}
             />
-            <figure className="bg-white p-1.5 pb-2.5 shadow-[0_10px_24px_-12px_rgb(22_27_34/0.45)] ring-1 ring-ink/5 sm:p-2 sm:pb-3">
+            <figure className="bg-white p-1.5 pb-2.5 shadow-float sm:p-2 sm:pb-3">
               <Image src={`/team/${p.github}.jpg`} alt={p.name} width={200} height={200} sizes="(min-width: 640px) 140px, 30vw" className="aspect-square w-full object-cover" />
               <figcaption className={`${serif} mt-1.5 text-[15px] leading-tight text-ink sm:mt-2`}>{p.name}</figcaption>
             </figure>
@@ -193,18 +193,13 @@ export default async function About() {
   const parts = letter(await getLang());
   return (
     <section className="relative mx-auto max-w-6xl px-4 pb-28 pt-10 sm:px-6 lg:pt-16">
-      {/* colour for the paper to sit on, so the sheet has somewhere to cast its shadow */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute left-[18%] top-40 size-[36rem] -translate-x-1/2 rounded-full bg-accent/20 blur-[120px]"
-      />
 
       <div className="letter-in relative max-w-[26rem] xl:w-[816px] xl:max-w-none">
         <Tilt className="relative">
           {/* the pile under the page on xl: two sheets fanned out a little (paper stays light in dark mode) */}
           <div data-theme="light" aria-hidden className="max-xl:hidden">
-            <div className="letter-fan letter-under absolute inset-0 -rotate-[1.3deg] translate-x-[-6px] translate-y-3 [--depth:10] rounded-2xl bg-white shadow-[0_16px_40px_-24px_rgb(22_27_34/0.4)] ring-1 ring-ink/5" />
-            <div className="letter-fan letter-under absolute inset-0 rotate-[0.9deg] translate-x-2 translate-y-1.5 [--depth:5] rounded-2xl bg-white shadow-[0_16px_40px_-24px_rgb(22_27_34/0.4)] ring-1 ring-ink/5" />
+            <div className="letter-fan letter-under absolute inset-0 -rotate-[1.3deg] translate-x-[-6px] translate-y-3 [--depth:10] rounded-2xl bg-white shadow-float" />
+            <div className="letter-fan letter-under absolute inset-0 rotate-[0.9deg] translate-x-2 translate-y-1.5 [--depth:5] rounded-2xl bg-white shadow-float" />
           </div>
 
           {/* one US Letter page at its real size on xl (816 × 1056, the editor's 100%), with 0.75 in margins */}

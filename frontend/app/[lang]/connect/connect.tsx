@@ -65,7 +65,7 @@ export function Connect() {
     return (
       <section role="alert" className="relative w-full max-w-lg animate-in fade-in duration-700 motion-reduce:animate-none">
         <Mark className="h-9 w-auto" />
-        <p className={`${serif} mt-6 text-[clamp(1.8rem,5vw,2.4rem)] leading-tight tracking-[-0.02em]`}>{failed}</p>
+        <p className={`${serif} mt-6 text-title leading-tight tracking-[-0.02em]`}>{failed}</p>
       </section>
     );
   if (!app) return <Skeleton />;
@@ -79,7 +79,7 @@ export function Connect() {
     }
   })();
   const logo = logoFor(app.client_name);
-  const tile = "grid size-16 place-items-center rounded-[22px] ring-1 sm:size-[72px]";
+  const tile = "grid size-16 place-items-center rounded-card ring-1 sm:size-[72px]";
   const rise = "animate-in fade-in slide-in-from-bottom-3 fill-mode-both duration-700 motion-reduce:animate-none";
   return (
     // no card: the words sit on the water, white (6.7:1 on accent; the shader darkens the water behind them)
@@ -100,7 +100,7 @@ export function Connect() {
           <Mark className="h-8 w-auto" />
         </span>
       </div>
-      <h1 id="connect-h" style={{ animationDelay: "120ms" }} className={`${serif} ${rise} mt-10 text-[clamp(2.3rem,7vw,3.4rem)] leading-[1.02] tracking-[-0.03em]`}>
+      <h1 id="connect-h" style={{ animationDelay: "120ms" }} className={`${serif} ${rise} mt-10 text-section leading-[1.02] tracking-[-0.03em]`}>
         {t.title(app.client_name)}
       </h1>
       <p style={{ animationDelay: "220ms" }} className={`${rise} mt-6 text-[15px] text-white/85`}>
@@ -152,9 +152,9 @@ export function Skeleton() {
   return (
     <div aria-hidden className="relative w-full max-w-lg animate-pulse motion-reduce:animate-none">
       <div className="flex items-center gap-4">
-        <div className="size-16 rounded-[22px] bg-white/20 sm:size-[72px]" />
+        <div className="size-16 rounded-card bg-white/20 sm:size-[72px]" />
         <div className="h-px flex-1 bg-white/25" />
-        <div className="size-16 rounded-[22px] bg-white/20 sm:size-[72px]" />
+        <div className="size-16 rounded-card bg-white/20 sm:size-[72px]" />
       </div>
       <div className="mt-10 h-11 w-4/5 rounded-full bg-white/15" />
       <div className="mt-8 grid gap-3.5">

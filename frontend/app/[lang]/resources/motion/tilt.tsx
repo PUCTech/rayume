@@ -22,7 +22,7 @@ export function Tilt({ className = "", children }: { className?: string; childre
     for (const v of vars) e.currentTarget.style.removeProperty(v);
   }
   return (
-    <div data-tilt="" onPointerMove={move} onPointerLeave={leave} className={`overflow-hidden rounded-[22px] ${className}`}>
+    <div data-tilt="" onPointerMove={move} onPointerLeave={leave} className={`overflow-hidden rounded-card ${className}`}>
       {children}
     </div>
   );

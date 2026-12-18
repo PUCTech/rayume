@@ -23,7 +23,7 @@ export default async function Verify() {
   const t = text[await getLang()];
   return (
     <>
-      <h1 className={`${serif} text-[clamp(2.25rem,10vw,2.6rem)] leading-[1.05] tracking-[-0.03em]`}>{t.title}</h1>
+      <h1 className={`${serif} text-title leading-[1.05] tracking-[-0.03em]`}>{t.title}</h1>
       <VerifyForm />
     </>
   );

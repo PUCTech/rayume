@@ -104,11 +104,11 @@ export const day = (iso: string) => {
 };
 
 export const primary =
-  "inline-flex items-center gap-1.5 rounded-full bg-accent-deep px-4 py-2 text-sm font-medium text-white shadow-[0_8px_24px_-8px_color-mix(in_srgb,var(--color-accent)_70%,transparent),inset_0_1px_0_rgb(255_255_255/0.25)] transition hover:bg-[color-mix(in_oklab,var(--color-accent)_45%,var(--color-accent-deep))] active:scale-[0.97]";
+  "inline-flex items-center gap-1.5 rounded-full bg-accent-deep px-4 py-2 text-sm font-medium text-white transition hover:bg-accent-hover active:scale-[0.97]";
 export const item = "block w-full rounded-lg px-3 py-2 text-left text-sm text-ink/80 transition hover:bg-ink/5 hover:text-ink";
 // a card's menu, under its ••• button
 export const menuPanel =
-  "absolute right-0 top-full z-20 mt-1 w-44 rounded-xl bg-surface p-1 shadow-[0_12px_32px_-12px_rgb(22_27_34/0.35)] ring-1 ring-ink/10 transition duration-200 ease-out starting:-translate-y-1 starting:opacity-0";
+  "absolute right-0 top-full z-20 mt-1 w-44 rounded-xl bg-surface p-1 shadow-float transition duration-200 ease-out starting:-translate-y-1 starting:opacity-0";
 export const tabTrack = "flex rounded-full bg-ink/5 p-1";
 export const tabButton = (on: boolean) =>
   `rounded-full px-3.5 py-1.5 text-sm transition pointer-coarse:py-2.5 ${on ? "bg-surface font-medium text-ink shadow-sm" : "text-ink/65 hover:text-ink"}`;
@@ -179,10 +179,10 @@ export const settingsPages = [
 ] as const;
 const menuItem = "flex cursor-default items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-ink/80 outline-none select-none data-highlighted:bg-ink/5 data-highlighted:text-ink pointer-coarse:py-3";
 const menuPopup =
-  "w-60 origin-(--transform-origin) rounded-2xl bg-surface p-1.5 shadow-[0_16px_40px_-14px_rgb(22_27_34/0.4)] ring-1 ring-ink/10 outline-none transition-[scale,opacity] duration-150 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none";
+  "w-60 origin-(--transform-origin) rounded-2xl bg-surface p-1.5 shadow-float outline-none transition-[scale,opacity] duration-150 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none";
 // the current page is the accent pill (its icon filled); the rest ease to a light wash on hover
 const navItem = (on: boolean) =>
-  `group flex h-9 items-center gap-2.5 rounded-xl px-3 text-sm transition duration-200 ease-out pointer-coarse:h-11 ${on ? "bg-accent-deep font-medium text-white shadow-[0_8px_20px_-10px_color-mix(in_srgb,var(--color-accent)_80%,transparent)]" : "text-ink/70 hover:bg-ink/[0.05] hover:text-ink active:scale-[0.98]"}`;
+  `group flex h-9 items-center gap-2.5 rounded-xl px-3 text-sm transition duration-200 ease-out pointer-coarse:h-11 ${on ? "bg-accent-deep font-medium text-white" : "text-ink/70 hover:bg-ink/[0.05] hover:text-ink active:scale-[0.98]"}`;
 // the built zip itself: the release page also lists GitHub's "Source code" zips, which people grab by mistake
 export const extensionUrl = "https://github.com/PUCTech/rayume/releases/latest/download/rayume-extension.zip";
 
@@ -273,7 +273,7 @@ function Shortcuts({ open, onOpenChange }: { open: boolean; onOpenChange: (o: bo
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-[70] bg-ink/25 transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none" />
-        <Dialog.Popup className="fixed left-1/2 top-1/2 z-[70] w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-[22px] bg-surface p-6 shadow-[0_32px_80px_-24px_rgb(22_27_34/0.5)] ring-1 ring-ink/10 outline-none transition duration-200 ease-out data-[ending-style]:scale-[0.97] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.97] data-[starting-style]:opacity-0 motion-reduce:transition-none">
+        <Dialog.Popup className="fixed left-1/2 top-1/2 z-[70] w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-card bg-surface p-6 shadow-float outline-none transition duration-200 ease-out data-[ending-style]:scale-[0.97] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.97] data-[starting-style]:opacity-0 motion-reduce:transition-none">
           <Dialog.Title className={`${serif} text-2xl`}>{t.shortcuts}</Dialog.Title>
           <dl className="mt-4 divide-y divide-ink/10">
             {t.keys.map(([k, v]) => (
@@ -338,7 +338,7 @@ function Sidebar({ current, onNavigate, onShortcuts }: { current: string; onNavi
           <span className="flex-1 text-left">{t.search}</span>
           <kbd className="rounded-md bg-ink/[0.06] px-1.5 font-sans text-[11px] leading-5 text-ink/65 max-lg:hidden">⌘K</kbd>
         </button>
-        <Link href="/resumes/new" onClick={onNavigate} aria-label={t.newResume} title={t.newResume} className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent-deep text-white shadow-[0_8px_20px_-10px_color-mix(in_srgb,var(--color-accent)_80%,transparent)] transition hover:bg-[color-mix(in_oklab,var(--color-accent)_45%,var(--color-accent-deep))] active:scale-95 pointer-coarse:size-11">
+        <Link href="/resumes/new" onClick={onNavigate} aria-label={t.newResume} title={t.newResume} className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent-deep text-white transition hover:bg-accent-hover active:scale-95 pointer-coarse:size-11">
           <Plus aria-hidden weight="bold" className="size-4" />
         </Link>
       </div>
@@ -401,7 +401,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               </Dialog.Trigger>
               <Dialog.Portal>
                 <Dialog.Backdrop className="fixed inset-0 z-50 bg-ink/30 transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none" />
-                <Dialog.Popup className="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] bg-paper shadow-[0_12px_32px_-16px_rgb(22_27_34/0.3)] outline-none transition-transform duration-200 ease-out data-[ending-style]:-translate-x-full data-[starting-style]:-translate-x-full motion-reduce:transition-none">
+                <Dialog.Popup className="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] bg-paper shadow-float outline-none transition-transform duration-200 ease-out data-[ending-style]:-translate-x-full data-[starting-style]:-translate-x-full motion-reduce:transition-none">
                   <Dialog.Title className="sr-only">{t.menu}</Dialog.Title>
                   <Sidebar current={current} onNavigate={() => setOpen(false)} onShortcuts={() => (setOpen(false), setKeys(true))} />
                 </Dialog.Popup>
@@ -413,7 +413,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {shell ? (
         // the page on its panel; on a phone the panel is the screen
         <div className="lg:py-2 lg:pr-2">
-          <div className="min-h-[calc(100dvh-3.5rem)] bg-surface pb-px lg:min-h-[calc(100dvh-1rem)] lg:rounded-[22px] lg:shadow-[0_1px_2px_rgb(22_27_34/0.05),0_24px_60px_-36px_rgb(22_27_34/0.3)] lg:ring-1 lg:ring-ink/[0.07]">{children}</div>
+          <div className="min-h-[calc(100dvh-3.5rem)] bg-surface pb-px lg:min-h-[calc(100dvh-1rem)] lg:rounded-card lg:shadow-float lg:ring-1 lg:ring-ink/[0.07]">{children}</div>
         </div>
       ) : (
         children

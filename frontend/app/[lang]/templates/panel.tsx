@@ -50,7 +50,7 @@ export function Detail({ t, tex, lang }: { t: Template; tex: string; lang: Lang 
           {usableHere ? (
             <Link
               href={`/signup?template=${t.slug}`}
-              className="inline-flex items-center justify-center rounded-full bg-accent-deep px-5 py-3 text-[15px] font-medium text-white shadow-[0_8px_24px_-8px_color-mix(in_srgb,var(--color-accent)_70%,transparent),inset_0_1px_0_rgb(255_255_255/0.25)] transition hover:bg-[color-mix(in_oklab,var(--color-accent)_45%,var(--color-accent-deep))] active:scale-[0.97]"
+              className="inline-flex items-center justify-center rounded-full bg-accent-deep px-5 py-3 text-[15px] font-medium text-white transition hover:bg-accent-hover active:scale-[0.97]"
             >
               {w.use}
             </Link>

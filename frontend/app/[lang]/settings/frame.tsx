@@ -177,7 +177,7 @@ export function SwitchRow({ id, Icon, title, hint, on, onChange, thumb }: { id: 
         aria-describedby={hint ? `${id}-hint` : undefined}
         className="relative flex h-7 w-12 shrink-0 cursor-pointer rounded-full bg-ink/15 p-0.5 transition-colors duration-200 ease-out after:absolute after:-inset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text data-checked:bg-accent-deep motion-reduce:transition-none"
       >
-        <Switch.Thumb className="grid size-6 place-items-center rounded-full bg-white text-ink/70 shadow-[0_2px_6px_-1px_rgb(22_27_34/0.35)] transition-transform duration-200 ease-out data-checked:translate-x-5 data-checked:text-accent-deep motion-reduce:transition-none">
+        <Switch.Thumb className="grid size-6 place-items-center rounded-full bg-white text-ink/70 shadow-card transition-transform duration-200 ease-out data-checked:translate-x-5 data-checked:text-accent-deep motion-reduce:transition-none">
           {thumb}
         </Switch.Thumb>
       </Switch.Root>

@@ -47,7 +47,7 @@ const text = copy({
 // (#ai-apps).
 // Same build as the editor section: a heading, a short claim, ticked points and a picture of the product.
 
-const heading = "text-[clamp(2.4rem,4.6vw,3.8rem)] leading-[1] tracking-[-0.03em]";
+const heading = "text-section leading-[1] tracking-[-0.03em]";
 const link = "mt-9 inline-flex min-h-11 items-center text-[15px] font-medium text-accent-text underline-offset-4 hover:underline";
 
 function Points({ items }: { items: string[] }) {
@@ -99,7 +99,6 @@ export async function Extension({ serif }: { serif: string }) {
   const t = text[await getLang()];
   return (
     <section id="extension" aria-labelledby="extension-h" className="relative scroll-mt-24 overflow-hidden bg-mist py-28 lg:py-36">
-      <div aria-hidden className="pointer-events-none absolute right-[10%] top-1/2 size-[36rem] -translate-y-1/2 rounded-full bg-accent/20 blur-[120px]" />
       <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-4 sm:px-6 lg:grid-cols-2 lg:gap-20">
 
         <div>
@@ -125,7 +124,7 @@ export async function Extension({ serif }: { serif: string }) {
 }
 
 const primary =
-  "inline-flex min-h-11 items-center justify-center rounded-full bg-accent-deep px-6 text-[15px] font-medium text-white shadow-[0_8px_24px_-8px_color-mix(in_srgb,var(--color-accent)_70%,transparent),inset_0_1px_0_rgb(255_255_255/0.25)] transition hover:bg-[color-mix(in_oklab,var(--color-accent)_45%,var(--color-accent-deep))] active:scale-[0.97]";
+  "inline-flex min-h-11 items-center justify-center rounded-full bg-accent-deep px-6 text-[15px] font-medium text-white transition hover:bg-accent-hover active:scale-[0.97]";
 
 // Same build as the two above, with the AI app's window playing the change on the right (ai-demo.tsx)
 export async function AiApps({ serif }: { serif: string }) {

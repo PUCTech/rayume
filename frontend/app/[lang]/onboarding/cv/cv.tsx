@@ -155,7 +155,7 @@ export function Cv() {
         }}
         onDragLeave={() => setOver(false)}
         onDrop={drop}
-        className={`group mt-7 flex cursor-pointer items-center gap-4 rounded-[26px] border-2 border-dashed px-5 py-5 transition duration-300 has-focus-visible:outline-2 has-focus-visible:outline-offset-3 has-focus-visible:outline-accent-text ${over ? "scale-[1.02] border-accent bg-accent/10" : file ? "border-transparent bg-accent/[0.07]" : "border-ink/15 hover:border-ink/30"}`}
+        className={`group mt-7 flex cursor-pointer items-center gap-4 rounded-card border-2 border-dashed px-5 py-5 transition duration-300 has-focus-visible:outline-2 has-focus-visible:outline-offset-3 has-focus-visible:outline-accent-text ${over ? "scale-[1.02] border-accent bg-accent/10" : file ? "border-transparent bg-accent/[0.07]" : "border-ink/15 hover:border-ink/30"}`}
       >
         <span
           aria-hidden
@@ -223,7 +223,7 @@ function Reading({ text: cv }: { text: string }) {
       <h1 className={`${serif} ${heading}`}>{t.reading}</h1>
       <p className={lede}>{slow ? t.slow : t.seconds}</p>
 
-      <div aria-hidden className="relative mt-7 overflow-hidden rounded-xl bg-white px-5 py-5 shadow-[0_1px_2px_rgb(22_27_34/0.08),0_12px_32px_-16px_rgb(22_27_34/0.3)] ring-1 ring-ink/10" data-theme="light">
+      <div aria-hidden className="relative mt-7 overflow-hidden rounded-xl bg-white px-5 py-5 shadow-float" data-theme="light">
         <div className="grid gap-1.5 font-serif text-[11px] leading-snug text-ink/70 [mask-image:linear-gradient(to_bottom,black_70%,transparent)]">
           {lines.map((l, i) => (
             <p key={i} className={`truncate ${i === 0 ? "text-[13px] font-semibold text-ink" : ""}`}>

@@ -76,12 +76,9 @@ export async function Team({ serif }: { serif: string }) {
       id="team"
       aria-labelledby="team-title"
       data-theme="light"
-      className="relative mt-28 scroll-mt-28 overflow-hidden rounded-[36px] bg-ink px-4 py-16 text-white sm:px-8 sm:py-20 lg:mt-36 lg:px-12"
+      className="relative mt-28 scroll-mt-28 overflow-hidden rounded-card bg-ink px-4 py-16 text-white sm:px-8 sm:py-20 lg:mt-36 lg:px-12"
     >
-      {/* the colour the glass cards bend */}
-      <div aria-hidden className="pointer-events-none absolute -bottom-1/2 left-1/2 size-[40rem] -translate-x-1/2 rounded-full bg-accent/35 blur-[120px]" />
-
-      <h2 id="team-title" className={`${serif} relative text-[clamp(2.4rem,5vw,3.6rem)] leading-[1] tracking-[-0.03em]`}>
+      <h2 id="team-title" className={`${serif} relative text-section leading-[1] tracking-[-0.03em]`}>
         {lang === "en" ? "More about ourselves" : "Um pouco mais sobre nós"}
       </h2>
 
@@ -89,7 +86,7 @@ export async function Team({ serif }: { serif: string }) {
         {team.map((m) => (
           <li key={m.github}>
             {/* leans toward the pointer, with a light following it across the glass (letter.css) */}
-            <Tilt className="team-card glass glass-dark glass-prism flex h-full flex-col rounded-[28px] p-6 sm:p-7">
+            <Tilt className="team-card glass glass-dark glass-prism flex h-full flex-col rounded-card p-6 sm:p-7">
               <span aria-hidden className="team-sheen pointer-events-none absolute inset-0 rounded-[inherit]" />
               <div className="flex items-center gap-4">
                 <Image

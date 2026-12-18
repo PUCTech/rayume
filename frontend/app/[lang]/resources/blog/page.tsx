@@ -24,7 +24,7 @@ export default async function Blog() {
       <header className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-end">
         <div>
           <Crumbs trail={[{ href: "/resources", label: w.resources }]} />
-          <h1 className={`${serif} ${rise} mt-2 text-[clamp(2.25rem,4vw,3.25rem)] leading-[1.02] tracking-[-0.03em]`}>Blog</h1>
+          <h1 className={`${serif} ${rise} mt-2 text-section leading-[1.02] tracking-[-0.03em]`}>Blog</h1>
         </div>
         <p className={`${rise} max-w-[34rem] text-[19px] leading-[1.55] text-ink/70 motion-safe:delay-150 lg:justify-self-end`}>
           {w.blogLead}
@@ -38,7 +38,7 @@ export default async function Blog() {
       )}
 
       {/* the way back to the long-form half of resources; with no posts yet it is the whole page */}
-      <section aria-labelledby="guides-h" className="mt-16 rounded-[28px] bg-mist p-6 sm:p-8">
+      <section aria-labelledby="guides-h" className="mt-16 rounded-card bg-mist p-6 sm:p-8">
         <h2 id="guides-h" className="font-medium">
           {posts[lang].length ? w.startGuides : w.noPosts}
         </h2>

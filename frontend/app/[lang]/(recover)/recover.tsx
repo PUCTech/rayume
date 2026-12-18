@@ -139,7 +139,7 @@ export function Recover() {
         <Mark className="h-7 w-auto" />
         <span className={`${serif} text-[24px] leading-none`}>Rayume</span>
       </Link>
-      <div className="rounded-[28px] bg-paper/85 p-6 shadow-[0_1px_2px_rgb(22_27_34/0.06),0_32px_80px_-32px_rgb(22_27_34/0.45)] ring-1 ring-ink/10 backdrop-blur-xl sm:p-8">
+      <div className="rounded-card bg-paper/85 p-6 shadow-float backdrop-blur-xl sm:p-8">
         <ol aria-label={t.progress} className="mb-7 flex gap-1.5">
           {t.steps.map((label, i) => (
             <li key={label} className="h-1 flex-1 overflow-hidden rounded-full bg-ink/10">
@@ -191,7 +191,7 @@ export function Recover() {
 function Heading({ title, lead }: { title: string; lead: ReactNode }) {
   return (
     <>
-      <h1 className={`${serif} text-[clamp(2rem,8vw,2.4rem)] leading-[1.05] tracking-[-0.03em]`}>{title}</h1>
+      <h1 className={`${serif} text-title leading-[1.05] tracking-[-0.03em]`}>{title}</h1>
       <p className="mt-3 text-ink/65">{lead}</p>
     </>
   );
