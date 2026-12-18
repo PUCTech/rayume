@@ -117,7 +117,7 @@ This file loads at the start of every session, including after `/clear`. Before 
   - Never scroll sideways. On phones, the hero must fit on the first screen.
   - Inputs use 16px text on mobile, and touch targets are 44px tall.
 - **Glass:** `glass`, `glass-dark` and `glass-prism` (prism only on the nav, band cards and a few buttons). Never on flat paper.
-- **Shape:** every interactive element is a pill. Shadows are tinted navy or ultramarine, never grey.
+- **Shape:** every interactive element is a pill; containers are `rounded-card`. Elevation is `shadow-card` (hairline) or `shadow-float` (menus, dialogs), never a hand-written shadow. Flat buttons, no decorative glows. Headings use `text-display`, `text-section` or `text-title`.
 - **Buttons:** primary uses `bg-accent-deep`. Secondary uses glass on paper or colour, dark glass on ink, and an ink pill in the nav. Labels are verbs, with no arrows.
 - **Every new page or component** ships with smooth animations and skeletons already in, and is checked responsive (390 px and 1440 px) before it's done.
 - **Motion:** it must answer the user or tell the story. Ambient motion lives only in the ocean band. Always respect `prefers-reduced-motion` and pause motion off screen.

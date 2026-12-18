@@ -248,7 +248,7 @@ function Page({ sheet, final, leaving, id }: { sheet: Sheet | null; final: boole
     <div className={`relative mt-6 ${leaving ? "ob-file" : ""}`} data-theme="light" style={final && id ? { viewTransitionName: `resume-${id}`, viewTransitionClass: "resume" } as CSSProperties : undefined}>
       <div
         aria-hidden
-        className={`overflow-hidden rounded-xl bg-white ring-1 transition duration-500 ${final ? "shadow-[0_18px_40px_-16px_color-mix(in_srgb,var(--color-accent)_55%,transparent)] ring-accent-deep/40" : "shadow-[0_1px_2px_rgb(22_27_34/0.08),0_12px_32px_-16px_rgb(22_27_34/0.3)] ring-ink/10"}`}
+        className={`overflow-hidden rounded-xl bg-white ring-1 transition duration-500 ${final ? " ring-accent-deep/40" : "shadow-float ring-ink/10"}`}
       >
         {/* keyed by draft or final: the finished resume sets again from the top; the page runs on past the fade */}
         <div key={final ? "final" : "draft"} className="h-[15.5rem] px-6 pt-6 font-serif text-[9.5px] leading-[1.45] text-ink [mask-image:linear-gradient(to_bottom,black_70%,transparent)] lg:h-[17rem]">
@@ -304,7 +304,7 @@ function Page({ sheet, final, leaving, id }: { sheet: Sheet | null; final: boole
         </div>
       </div>
       {final && (
-        <span className="ob-pop absolute top-3 right-3 grid size-9 place-items-center rounded-full bg-accent-deep text-white shadow-[0_8px_24px_-8px_color-mix(in_srgb,var(--color-accent)_70%,transparent)] ring-4 ring-white" style={{ animationDelay: "0.35s" }}>
+        <span className="ob-pop absolute top-3 right-3 grid size-9 place-items-center rounded-full bg-accent-deep text-white ring-4 ring-white" style={{ animationDelay: "0.35s" }}>
           <svg aria-hidden viewBox="0 0 16 16" className="size-4.5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <path d="m3.5 8.5 3 3 6-7" />
           </svg>

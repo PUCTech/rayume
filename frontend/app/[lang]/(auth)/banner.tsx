@@ -44,7 +44,7 @@ export async function Banner() {
   const lang = await getLang();
   return (
     <aside className="lg:w-1/2 lg:shrink-0 lg:p-3">
-      <div className="relative h-[clamp(11rem,28svh,15rem)] overflow-hidden bg-accent lg:sticky lg:top-3 lg:h-[calc(100dvh-1.5rem)] lg:rounded-[36px] lg:shadow-[0_24px_60px_-28px_color-mix(in_srgb,var(--color-accent)_60%,transparent)]">
+      <div className="relative h-[clamp(11rem,28svh,15rem)] overflow-hidden bg-accent lg:sticky lg:top-3 lg:h-[calc(100dvh-1.5rem)] lg:rounded-card">
         {/* glass over the photo: there's colour behind it to bend. First in the DOM so it's first in tab order,
             z-10 to stay over the photo that follows */}
         <div className="absolute left-4 top-4 z-10 lg:left-6 lg:top-6">
@@ -54,7 +54,7 @@ export async function Banner() {
           </Link>
         </div>
         <Photo lang={lang} />
-        <Slogan className={`${serif} absolute bottom-14 left-4 right-4 text-[clamp(2rem,9vw,2.6rem)] leading-[1.02] tracking-[-0.03em] text-white sm:left-6 lg:bottom-16 lg:left-10 lg:right-10 lg:max-w-md lg:text-[clamp(2.6rem,3.8vw,3.8rem)]`} />
+        <Slogan className={`${serif} absolute bottom-14 left-4 right-4 text-title leading-[1.02] tracking-[-0.03em] text-white sm:left-6 lg:bottom-16 lg:left-10 lg:right-10 lg:max-w-md lg:text-section`} />
       </div>
     </aside>
   );

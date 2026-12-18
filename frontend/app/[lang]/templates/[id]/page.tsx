@@ -48,7 +48,7 @@ export default async function TemplatePage({ params }: PageProps<"/[lang]/templa
       <Link href={"/templates"} className="text-sm font-medium text-ink/65 transition hover:text-ink">
         {text[lang].all}
       </Link>
-      <div className="mt-6 overflow-hidden rounded-[28px] bg-paper shadow-[0_24px_80px_-32px_rgb(22_27_34/0.35)] ring-1 ring-ink/10 lg:h-[calc(100vh-10rem)]">
+      <div className="mt-6 overflow-hidden rounded-card bg-paper shadow-float lg:h-[calc(100vh-10rem)]">
         <TemplateDetail params={params} />
       </div>
     </div>

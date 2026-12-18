@@ -51,7 +51,7 @@ export default async function Contact() {
     <section className="mx-auto max-w-6xl px-4 pb-28 pt-12 sm:px-6 lg:pt-24">
       <div className="flex items-start justify-between gap-8">
         <div>
-          <h1 className={`${serif} text-[clamp(2.6rem,5vw,4rem)] leading-[1.02] tracking-[-0.03em]`}>{t.title}</h1>
+          <h1 className={`${serif} text-section leading-[1.02] tracking-[-0.03em]`}>{t.title}</h1>
           <p className="mt-5 max-w-[34rem] text-lg leading-relaxed text-ink/70">
             {t.lead}
           </p>
@@ -64,7 +64,7 @@ export default async function Contact() {
         {cards.map(({ Icon, title, body, label, href }, i) => (
           <li
             key={title}
-            className={`flex flex-col rounded-2xl bg-white p-6 text-ink shadow-[0_20px_48px_-24px_rgb(22_27_34/0.45)] sm:p-7 ${tilt[i]}`}
+            className={`flex flex-col rounded-2xl bg-white p-6 text-ink shadow-float sm:p-7 ${tilt[i]}`}
           >
             <span className="grid size-10 place-items-center rounded-full bg-accent/10 text-accent-text">
               <Icon aria-hidden className="size-5" />

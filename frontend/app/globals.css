@@ -30,6 +30,11 @@
   --color-popover-foreground: var(--color-ink);
   --color-card: var(--color-surface);
   --color-card-foreground: var(--color-ink);
+  /* the clean pass (docs/design/README.md, Shape and depth): one hover for the primary button, and elevation as a
+     hairline plus a whisper. Inline so they follow the theme blocks that redefine ink and accent */
+  --color-accent-hover: color-mix(in oklab, var(--color-accent) 45%, var(--color-accent-deep));
+  --shadow-card: 0 0 0 1px color-mix(in oklab, var(--color-ink) 8%, transparent), 0 1px 2px rgb(22 27 34 / 0.06);
+  --shadow-float: 0 0 0 1px color-mix(in oklab, var(--color-ink) 8%, transparent), 0 20px 48px -20px rgb(22 27 34 / 0.3);
   @keyframes collapsible-down {
   from {
     height: 0;
@@ -68,6 +73,18 @@
      only change under [data-theme="dark"] */
   --color-surface: #fff;
   --color-on-ink: #fff;
+  /* one container radius: cards, panels, dialogs, frames. Controls stay rounded-full */
+  --radius-card: 24px;
+  /* three heading sizes for every page (Geist Serif): the hero, a page or section title, a smaller title */
+  --text-display: clamp(2.5rem, 6.2vw, 5.25rem);
+  --text-display--line-height: 0.96;
+  --text-display--letter-spacing: -0.035em;
+  --text-section: clamp(2.1rem, 4vw, 3.25rem);
+  --text-section--line-height: 1.02;
+  --text-section--letter-spacing: -0.03em;
+  --text-title: clamp(1.75rem, 5vw, 2.25rem);
+  --text-title--line-height: 1.08;
+  --text-title--letter-spacing: -0.02em;
   --animate-shake: shake 0.4s cubic-bezier(0.36, 0.07, 0.19, 0.97);
 
   @keyframes shake {

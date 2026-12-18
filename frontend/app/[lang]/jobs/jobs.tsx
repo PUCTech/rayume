@@ -319,7 +319,7 @@ export function Jobs() {
         }}
         onDragEnd={() => (setDrag(null), setOver(null))}
         // a card with its menu or popover open sits over the cards below it
-        className={`relative min-w-0 cursor-grab rounded-[22px] bg-surface p-4 ring-1 ring-ink/10 transition duration-300 ease-out hover:-translate-y-0.5 hover:shadow-[0_2px_4px_rgb(22_27_34/0.08),0_24px_48px_-20px_rgb(22_27_34/0.4)] active:cursor-grabbing motion-reduce:transition-none motion-reduce:hover:translate-y-0 starting:translate-y-1 starting:opacity-0 ${drag?.j.id === j.id ? "opacity-40" : ""} ${menu?.split(":").pop() === j.id ? "z-20" : ""}`}
+        className={`relative min-w-0 cursor-grab rounded-card bg-surface p-4 ring-1 ring-ink/10 transition duration-300 ease-out hover:-translate-y-0.5 hover:shadow-float active:cursor-grabbing motion-reduce:transition-none motion-reduce:hover:translate-y-0 starting:translate-y-1 starting:opacity-0 ${drag?.j.id === j.id ? "opacity-40" : ""} ${menu?.split(":").pop() === j.id ? "z-20" : ""}`}
       >
         <div className="flex min-w-0 items-start gap-3">
           <Logo p={j} className="size-9" />
@@ -433,7 +433,7 @@ export function Jobs() {
             <RowsSkeleton />
           )
         ) : jobs.length === 0 ? (
-          <div className="rounded-[28px] bg-mist px-6 py-16 text-center">
+          <div className="rounded-card bg-mist px-6 py-16 text-center">
             <p className="mx-auto max-w-md text-ink/70">{t.none}</p>
             <div className="mt-5 flex justify-center">{saveButton("empty")}</div>
           </div>
@@ -444,7 +444,7 @@ export function Jobs() {
         ) : layout === "list" ? (
           <>
             <LayoutToggle layout={layout} onChange={setLayout} />
-            <ul className="mt-4 divide-y divide-ink/10 overflow-hidden rounded-[22px] bg-surface ring-1 ring-ink/10">
+            <ul className="mt-4 divide-y divide-ink/10 overflow-hidden rounded-card bg-surface ring-1 ring-ink/10">
               {[...shown]
                 .sort((a, b) => lanes.indexOf(laneOf(a)) - lanes.indexOf(laneOf(b)) || b.saved.localeCompare(a.saved))
                 .map((j, i) => {
@@ -516,7 +516,7 @@ export function Jobs() {
                     setOver(null);
                   }}
                   // while a card is held, the lanes it can go to light up, the one under it most
-                  className={`min-w-0 rounded-[24px] transition-colors duration-150 ${here.length ? "lg:flex-1" : "lg:w-52 lg:shrink-0"} ${over === lane ? "bg-accent/10 outline-2 outline-offset-8 outline-accent/40" : drag && accepts(lane) ? "bg-accent/[0.04] outline-2 outline-dashed outline-offset-8 outline-accent/25" : ""}`}
+                  className={`min-w-0 rounded-card transition-colors duration-150 ${here.length ? "lg:flex-1" : "lg:w-52 lg:shrink-0"} ${over === lane ? "bg-accent/10 outline-2 outline-offset-8 outline-accent/40" : drag && accepts(lane) ? "bg-accent/[0.04] outline-2 outline-dashed outline-offset-8 outline-accent/25" : ""}`}
                 >
                   {/* the lane's name on a rule; the accent dot marks where the next step is */}
                   <h2 id={`lane-${lane}`} className="flex items-center gap-2 border-b border-ink/15 pb-2.5 text-sm font-medium">
@@ -528,7 +528,7 @@ export function Jobs() {
                       {here.map((j) => card(j, lane))}
                     </ul>
                   ) : (
-                    <p className="mt-3 rounded-[22px] border border-dashed border-ink/15 px-4 py-5 text-[13px] text-ink/65">{q ? t.noMatchHere : t.empty[lane]}</p>
+                    <p className="mt-3 rounded-card border border-dashed border-ink/15 px-4 py-5 text-[13px] text-ink/65">{q ? t.noMatchHere : t.empty[lane]}</p>
                   )}
                 </section>
               );
@@ -560,7 +560,7 @@ export function Jobs() {
       {/* mounted all along, so a screen reader hears it when the text arrives */}
       <div role="status" className="pointer-events-none fixed inset-x-0 bottom-4 z-[60] flex flex-col items-center gap-2 px-4">
         {note && (
-          <p className="pointer-events-auto flex items-center gap-3 rounded-full bg-surface py-1.5 pl-4 pr-1.5 text-sm text-error-text shadow-[0_12px_32px_-12px_rgb(22_27_34/0.35)] ring-1 ring-ink/10">
+          <p className="pointer-events-auto flex items-center gap-3 rounded-full bg-surface py-1.5 pl-4 pr-1.5 text-sm text-error-text shadow-float">
             <WarningCircle aria-hidden className="size-4 shrink-0 text-error" />
             {note}
             <button type="button" onClick={() => setNote("")} className="rounded-full px-3 py-1 font-medium text-ink/70 transition hover:bg-ink/5 pointer-coarse:py-2.5">
@@ -569,7 +569,7 @@ export function Jobs() {
           </p>
         )}
         {undo && (
-          <p className="pointer-events-auto flex items-center gap-3 rounded-full bg-surface py-1.5 pl-4 pr-1.5 text-sm text-ink/70 shadow-[0_12px_32px_-12px_rgb(22_27_34/0.35)] ring-1 ring-ink/10 transition duration-200 starting:translate-y-1 starting:opacity-0">
+          <p className="pointer-events-auto flex items-center gap-3 rounded-full bg-surface py-1.5 pl-4 pr-1.5 text-sm text-ink/70 shadow-float transition duration-200 starting:translate-y-1 starting:opacity-0">
             {t.marked}
             <button
               type="button"
@@ -631,7 +631,7 @@ function Apply({ j, list, preset, onDone, inline }: { j: Posting; list: Saved[];
         else if (when < min) setError(t.fromSaved(day(min)));
         else onDone(when, resume);
       }}
-      className={`grid gap-3 rounded-2xl bg-surface p-4 text-left ring-1 ring-ink/10 ${inline ? "sm:grid-cols-2 sm:items-start" : "absolute right-0 top-full z-30 mt-2 w-[min(20rem,calc(100vw-3rem))] shadow-[0_16px_40px_-14px_rgb(22_27_34/0.4)] transition duration-200 ease-out starting:-translate-y-1 starting:opacity-0"}`}
+      className={`grid gap-3 rounded-2xl bg-surface p-4 text-left ${inline ? "sm:grid-cols-2 sm:items-start" : "absolute right-0 top-full z-30 mt-2 w-[min(20rem,calc(100vw-3rem))] shadow-float transition duration-200 ease-out starting:-translate-y-1 starting:opacity-0"}`}
     >
       <label className="block text-sm font-medium">
         {t.when}
@@ -692,7 +692,7 @@ function JobView({ open, j, list, sendable, onClose, onTailor, onApply, onUnappl
         <Dialog.Backdrop className="fixed inset-0 z-50 bg-ink/30 transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none" />
         <Dialog.Popup
           finalFocus={() => document.getElementById(`job-${j.id}`)}
-          className="fixed z-50 flex flex-col overflow-hidden bg-paper shadow-[0_24px_64px_-24px_rgb(22_27_34/0.5)] outline-none transition duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none max-lg:inset-x-0 max-lg:bottom-0 max-lg:top-3 max-lg:rounded-t-[28px] max-lg:data-[ending-style]:translate-y-8 max-lg:data-[starting-style]:translate-y-8 lg:left-1/2 lg:top-1/2 lg:h-[88dvh] lg:w-[calc(100%-4rem)] lg:max-w-6xl lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-[36px]"
+          className="fixed z-50 flex flex-col overflow-hidden bg-paper shadow-float outline-none transition duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none max-lg:inset-x-0 max-lg:bottom-0 max-lg:top-3 max-lg:rounded-t-[28px] max-lg:data-[ending-style]:translate-y-8 max-lg:data-[starting-style]:translate-y-8 lg:left-1/2 lg:top-1/2 lg:h-[88dvh] lg:w-[calc(100%-4rem)] lg:max-w-6xl lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-card"
         >
           <div className="flex items-start gap-3.5 border-b border-ink/10 p-5 lg:px-8 lg:pt-7">
             <Logo p={j} className="mt-1 size-10" />
@@ -737,7 +737,7 @@ function JobView({ open, j, list, sendable, onClose, onTailor, onApply, onUnappl
                     onPointerEnter={() => prefetchResume(r.id)}
                     onFocus={() => prefetchResume(r.id)}
                     aria-label={t.openIn(r.title)}
-                    className={`${sheet} overflow-hidden rounded-sm bg-white shadow-[0_1px_2px_rgb(22_27_34/0.08),0_12px_32px_-16px_rgb(22_27_34/0.3)] ring-1 ring-ink/10 transition duration-300 hover:-translate-y-1 hover:shadow-[0_2px_4px_rgb(22_27_34/0.08),0_24px_48px_-20px_rgb(22_27_34/0.4)] motion-reduce:hover:translate-y-0`}
+                    className={`${sheet} overflow-hidden rounded-sm bg-white shadow-float transition duration-300 hover:-translate-y-1 hover:shadow-float motion-reduce:hover:translate-y-0`}
                   >
                     <Image src={`/resumes/${r.template}.png`} alt="" fill sizes={sheetSizes.job} className="object-cover object-top" />
                   </Link>

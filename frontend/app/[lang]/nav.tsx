@@ -144,7 +144,7 @@ export function Nav({ serif }: { serif: string }) {
         </div>
       </nav>
       {open && (
-        <div id="mobile-menu" ref={menu} className="glass glass-prism absolute inset-x-4 top-full mt-2 rounded-[28px] bg-paper/90! p-2 text-[15px] md:hidden">
+        <div id="mobile-menu" ref={menu} className="glass glass-prism absolute inset-x-4 top-full mt-2 rounded-card bg-paper/90! p-2 text-[15px] md:hidden">
           {(user ? links : [...links, [t.signIn, "/login"]]).map(([label, href]) => (
             <Link key={label} href={href} onClick={() => setOpen(false)} className="block rounded-full px-4 py-3 text-ink/80 transition hover:bg-surface/50 hover:text-ink">
               {label}

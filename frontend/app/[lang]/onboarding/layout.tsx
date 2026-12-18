@@ -12,7 +12,6 @@ export const generateMetadata = privateTitle({ en: "Set up your resume", "pt-BR"
 export default function OnboardingLayout({ children }: { children: ReactNode }) {
   return (
     <div className="relative grid min-h-dvh bg-paper font-sans text-ink antialiased lg:place-items-center lg:overflow-hidden lg:py-8">
-      <div aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 size-[36rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent/25 blur-[120px] max-lg:hidden" />
       <Gate fallback={<OnboardingSkeleton />}>
         <Shell>{children}</Shell>
       </Gate>

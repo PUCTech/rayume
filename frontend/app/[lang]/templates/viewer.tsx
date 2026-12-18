@@ -249,7 +249,7 @@ export function Viewer({
                   </Menu.Trigger>
                   <Menu.Portal>
                     <Menu.Positioner side="top" sideOffset={6} align="start" className="z-[70] outline-none">
-                      <Menu.Popup className="max-h-72 min-w-48 origin-(--transform-origin) overflow-y-auto rounded-xl bg-surface p-1 shadow-[0_16px_40px_-14px_rgb(22_27_34/0.4)] ring-1 ring-ink/10 outline-none transition-[scale,opacity] duration-150 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0">
+                      <Menu.Popup className="max-h-72 min-w-48 origin-(--transform-origin) overflow-y-auto rounded-xl bg-surface p-1 shadow-float outline-none transition-[scale,opacity] duration-150 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0">
                         {outline.map((h) => (
                           <Menu.Item key={h.line} onClick={() => setJump({ line: h.line })} className="flex cursor-default items-center justify-between gap-6 rounded-lg px-2.5 py-1.5 text-[13px] outline-none select-none data-highlighted:bg-ink/5">
                             {h.title}

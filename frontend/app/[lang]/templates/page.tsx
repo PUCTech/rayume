@@ -24,7 +24,7 @@ export default async function Templates() {
     <div className="mx-auto max-w-7xl px-4 pb-24 pt-8 sm:px-6 lg:pt-10">
       <Browser templates={templates}>
         <div>
-          <h1 className={`${serif} text-[clamp(2.2rem,4vw,3rem)] leading-none tracking-[-0.03em]`}>{t.title}</h1>
+          <h1 className={`${serif} text-section leading-none tracking-[-0.03em]`}>{t.title}</h1>
           <p className="mt-2 text-ink/65">{t.lead}</p>
         </div>
       </Browser>

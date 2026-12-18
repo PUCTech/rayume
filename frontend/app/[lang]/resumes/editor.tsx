@@ -172,7 +172,7 @@ function Pick({ label, value, items, disabled, why, onChange }: { label: string;
       </Select.Trigger>
       <Select.Portal>
         <Select.Positioner sideOffset={6} alignItemWithTrigger={false} className="z-[70] outline-none">
-          <Select.Popup className="min-w-(--anchor-width) origin-(--transform-origin) rounded-xl bg-surface p-1 shadow-[0_16px_40px_-14px_rgb(22_27_34/0.4)] ring-1 ring-ink/10 outline-none transition-[scale,opacity] duration-150 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0">
+          <Select.Popup className="min-w-(--anchor-width) origin-(--transform-origin) rounded-xl bg-surface p-1 shadow-float outline-none transition-[scale,opacity] duration-150 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0">
             {items.map((i) => (
               <Select.Item key={i.value} value={i.value} className="flex cursor-default items-center justify-between gap-4 rounded-lg px-2.5 py-1.5 text-[13px] outline-none select-none data-highlighted:bg-ink/5">
                 <Select.ItemText>{i.label}</Select.ItemText>
@@ -827,7 +827,7 @@ export function Editor({
               </span>
             </button>
             {jobOpen && (
-              <div className="absolute right-0 top-full z-40 mt-2 w-72 rounded-2xl bg-surface p-4 shadow-[0_16px_40px_-14px_rgb(22_27_34/0.4)] ring-1 ring-ink/10 transition duration-200 ease-out starting:-translate-y-1 starting:opacity-0">
+              <div className="absolute right-0 top-full z-40 mt-2 w-72 rounded-2xl bg-surface p-4 shadow-float transition duration-200 ease-out starting:-translate-y-1 starting:opacity-0">
                 <p className="text-sm font-medium">
                   {job.company} · {job.title}
                 </p>
@@ -907,7 +907,7 @@ export function Editor({
           </button>
           {/* plain buttons, not a menu: a menu would take the caret out of the text the symbol goes into */}
           {rich && sym && (
-            <div className="absolute left-0 top-full z-40 mt-1.5 flex gap-0.5 rounded-xl bg-surface p-1 shadow-[0_16px_40px_-14px_rgb(22_27_34/0.4)] ring-1 ring-ink/10 transition duration-150 starting:-translate-y-1 starting:opacity-0">
+            <div className="absolute left-0 top-full z-40 mt-1.5 flex gap-0.5 rounded-xl bg-surface p-1 shadow-float transition duration-150 starting:-translate-y-1 starting:opacity-0">
               {symbols.map((c) => (
                 <button key={c} type="button" aria-label={t.insert(c)} onClick={() => document.execCommand("insertText", false, c)} className={`${tool} ${serif} text-[15px]`}>
                   {c}
@@ -971,7 +971,7 @@ export function Editor({
                   a resume the API renders), so the content panel is where it's changed */}
               {!src ? (
                 <div className="grid flex-1 place-items-center overflow-auto bg-mist p-6">
-                  <div className="grid aspect-[8.5/11] w-full max-w-[560px] place-content-center rounded-sm bg-white p-8 text-center text-sm text-ink/65 shadow-[0_1px_2px_rgb(22_27_34/0.08),0_12px_32px_-16px_rgb(22_27_34/0.3)] ring-1 ring-ink/10">
+                  <div className="grid aspect-[8.5/11] w-full max-w-[560px] place-content-center rounded-sm bg-white p-8 text-center text-sm text-ink/65 shadow-float">
                     {offline && !pdf ? t.cantTypeset : t.typesetting}
                   </div>
                 </div>
@@ -1036,7 +1036,7 @@ export function Editor({
                 setPick(null);
               }}
               style={{ left: pick.x, top: Math.max(8, pick.y - 44) }}
-              className="fixed z-[60] inline-flex -translate-x-1/2 items-center gap-1.5 rounded-lg bg-surface px-2.5 py-1.5 text-[13px] font-medium text-ink shadow-[0_8px_24px_-10px_rgb(22_27_34/0.45)] ring-1 ring-ink/10 transition duration-150 ease-out hover:bg-mist starting:translate-y-1 starting:opacity-0 pointer-coarse:py-2.5"
+              className="fixed z-[60] inline-flex -translate-x-1/2 items-center gap-1.5 rounded-lg bg-surface px-2.5 py-1.5 text-[13px] font-medium text-ink shadow-float transition duration-150 ease-out hover:bg-mist starting:translate-y-1 starting:opacity-0 pointer-coarse:py-2.5"
             >
               <MessageSquareQuote aria-hidden className="size-4 text-accent-text" />
               {t.sendChat}

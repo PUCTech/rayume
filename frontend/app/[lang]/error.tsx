@@ -27,7 +27,7 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
         <p className="mt-3 text-[15px] text-ink/65">{t.body}</p>
         {error.digest && <p className="mt-2 text-xs text-ink/65">{t.ref} {error.digest}</p>}
         <div className="mt-8 flex flex-wrap justify-center gap-3">
-          <button type="button" onClick={reset} className="inline-flex items-center rounded-full bg-accent-deep px-5 py-2.5 text-sm font-medium text-white shadow-[0_8px_24px_-8px_color-mix(in_srgb,var(--color-accent)_70%,transparent)] transition active:scale-[0.97] pointer-coarse:py-3">
+          <button type="button" onClick={reset} className="inline-flex items-center rounded-full bg-accent-deep px-5 py-2.5 text-sm font-medium text-white transition active:scale-[0.97] pointer-coarse:py-3">
             {t.retry}
           </button>
           <Link href="/resumes" className="inline-flex items-center rounded-full px-5 py-2.5 text-sm font-medium text-ink/75 ring-1 ring-ink/15 transition hover:bg-ink/5 pointer-coarse:py-3">

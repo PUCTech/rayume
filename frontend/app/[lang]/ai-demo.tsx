@@ -113,8 +113,7 @@ export function AiDemo() {
   const done = (step: number) => shown >= step + 3;
   return (
     <div ref={box} className="relative">
-      <div aria-hidden className="pointer-events-none absolute -inset-8 rounded-full bg-accent/20 blur-[90px]" />
-      <figure aria-label={t.alt} className="relative rounded-[28px] bg-surface p-3 shadow-[0_24px_60px_-28px_rgb(22_27_34/0.45)] ring-1 ring-ink/10 sm:p-4">
+      <figure aria-label={t.alt} className="relative rounded-card bg-surface p-3 shadow-float sm:p-4">
         {/* the window's bar: whichever app it is this round */}
         <div className="flex items-center gap-2 px-2 pb-3">
           <span aria-hidden className="flex gap-1">
@@ -157,7 +156,7 @@ export function AiDemo() {
               <span className="rounded-full bg-accent-deep px-3 py-1 text-[11px] font-medium text-white">{t.download}</span>
             </div>
             <div className="bg-mist px-6 pt-4 sm:px-10">
-              <div className="relative aspect-[8.5/6.4] overflow-hidden rounded-t-[3px] bg-white shadow-[0_1px_2px_rgb(22_27_34/0.08),0_12px_32px_-16px_rgb(22_27_34/0.3)]">
+              <div className="relative aspect-[8.5/6.4] overflow-hidden rounded-t-[3px] bg-white shadow-float">
                 <Image src="/resumes/classic.png" alt="" fill sizes="(min-width: 1024px) 420px, 90vw" className={`object-cover object-top transition-[opacity,filter] duration-700 ${shown >= 5 ? "opacity-0 blur-[2px]" : "opacity-100"}`} />
                 <Image src="/resumes/modern.png" alt="" fill sizes="(min-width: 1024px) 420px, 90vw" className={`object-cover object-top transition-[opacity,filter] duration-700 ${shown >= 5 ? "opacity-100" : "opacity-0 blur-[2px]"}`} />
               </div>

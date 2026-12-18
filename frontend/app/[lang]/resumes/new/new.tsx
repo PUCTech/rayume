@@ -150,7 +150,7 @@ function Steps({ title, list, step, logo, done }: { title: string; list: string[
     <main className="grid flex-1 place-items-center px-4 py-10">
       <div className="w-full max-w-md">
         {logo && <Logo p={logo} className="mb-5 size-12" />}
-        <h1 className={`${serif} text-[clamp(1.9rem,6vw,2.4rem)] leading-tight tracking-[-0.02em]`}>{title}</h1>
+        <h1 className={`${serif} text-title leading-tight tracking-[-0.02em]`}>{title}</h1>
         <ol className="mt-7 grid gap-3.5">
           {list.map((s, i) => (
             <li key={s} className={`flex items-center gap-3 text-[15px] transition-colors duration-300 motion-reduce:transition-none ${i <= step ? "text-ink" : "text-ink/65"}`}>

@@ -643,7 +643,7 @@ function New({ kind, add }: { kind: Kind; add: (kind: Kind, data: ExperienceData
           <button
             type="submit"
             disabled={!ready}
-            className="flex items-center gap-1.5 rounded-full bg-accent-deep px-3.5 py-1.5 text-[13px] font-medium text-white transition hover:bg-[color-mix(in_oklab,var(--color-accent)_45%,var(--color-accent-deep))] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40 pointer-coarse:py-2.5"
+            className="flex items-center gap-1.5 rounded-full bg-accent-deep px-3.5 py-1.5 text-[13px] font-medium text-white transition hover:bg-accent-hover active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40 pointer-coarse:py-2.5"
           >
             {working && <LoaderCircle aria-hidden className="size-3.5 animate-spin motion-reduce:animate-none" />}
             {working ? t.adding : s.add}

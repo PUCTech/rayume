@@ -330,7 +330,7 @@ function Photo({ me }: { me: User }) {
       .finally(() => setBusy(""));
   };
   return (
-    <section aria-label={t.photo} className="flex flex-wrap items-center gap-5 self-start rounded-[28px] bg-mist/60 p-5 ring-1 ring-ink/5 lg:sticky lg:top-8 lg:flex-col lg:p-6 lg:text-center">
+    <section aria-label={t.photo} className="flex flex-wrap items-center gap-5 self-start rounded-card bg-mist/60 p-5 ring-1 ring-ink/5 lg:sticky lg:top-8 lg:flex-col lg:p-6 lg:text-center">
       <div className="relative">
         <UserPhoto name={me.name} src={me.picture_url} className={`size-20 text-lg transition duration-300 lg:size-28 lg:text-2xl ${busy === "up" ? "opacity-50" : ""}`} />
         {busy === "up" && <span aria-hidden className="absolute inset-0 animate-pulse rounded-full ring-2 ring-accent/40 motion-reduce:animate-none" />}

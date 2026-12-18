@@ -39,11 +39,11 @@ const text = copy({
   },
 });
 
-export const heading = "text-[clamp(2rem,8vw,2.4rem)] leading-[1.05] tracking-[-0.03em] text-balance";
+export const heading = "text-title leading-[1.05] tracking-[-0.03em] text-balance";
 export const lede = "mt-3 text-pretty text-ink/65";
 // the design doc's primary button, at the auth forms' size
 export const next =
-  "inline-flex items-center justify-center gap-2 rounded-full bg-accent-deep px-6 py-3.5 text-[15px] font-medium text-white shadow-[0_8px_24px_-8px_color-mix(in_srgb,var(--color-accent)_70%,transparent),inset_0_1px_0_rgb(255_255_255/0.25)] transition hover:bg-[color-mix(in_oklab,var(--color-accent)_45%,var(--color-accent-deep))] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-70";
+  "inline-flex items-center justify-center gap-2 rounded-full bg-accent-deep px-6 py-3.5 text-[15px] font-medium text-white transition hover:bg-accent-hover active:scale-[0.97] disabled:pointer-events-none disabled:opacity-70";
 const secondary = "rounded-full bg-paper px-5 py-3.5 text-[15px] font-medium text-ink/70 ring-1 ring-ink/10 transition hover:text-ink hover:ring-ink/25 active:scale-[0.97] lg:bg-surface";
 
 // what to tell the user when a call fails; "empty" means there's nothing to write a resume from
@@ -115,7 +115,7 @@ export function Shell({ children }: { children: ReactNode }) {
   }, [path, router, lang]);
 
   return (
-    <div className="relative flex min-h-dvh w-full flex-col bg-paper px-4 pt-3 pb-6 sm:px-6 lg:h-[min(48rem,calc(100dvh-4rem))] lg:min-h-0 lg:w-[30rem] lg:rounded-[36px] lg:bg-surface lg:px-8 lg:pt-4 lg:shadow-[0_32px_80px_-32px_rgb(22_27_34/0.45),0_1px_2px_rgb(22_27_34/0.06)] lg:ring-1 lg:ring-ink/5">
+    <div className="relative flex min-h-dvh w-full flex-col bg-paper px-4 pt-3 pb-6 sm:px-6 lg:h-[min(48rem,calc(100dvh-4rem))] lg:min-h-0 lg:w-[30rem] lg:rounded-card lg:bg-surface lg:px-8 lg:pt-4 lg:shadow-float lg:ring-1 lg:ring-ink/5">
       {/* a done bar goes back to its step, as tapping back does in a story; py-3 makes each a usable target */}
       <nav aria-label={t.steps} className="-my-3 flex gap-1.5">
         {steps.map((s, i) => {

@@ -50,7 +50,7 @@ export function Drawer({ children, onClose }: { children: ReactNode; onClose?: (
         aria-modal="true"
         aria-labelledby="tpl-title"
         tabIndex={-1}
-        className="absolute inset-y-2 left-8 right-2 overflow-y-auto overscroll-contain sm:left-12 rounded-[28px] bg-paper shadow-[0_24px_80px_-24px_rgb(22_27_34/0.5)] outline-none transition duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-data-closing:translate-x-6 group-data-closing:opacity-0 group-data-closing:duration-200 group-data-closing:ease-in starting:translate-x-10 starting:opacity-0 motion-reduce:transition-none md:left-auto md:w-[min(76rem,calc(100vw-10rem))] lg:overflow-hidden"
+        className="absolute inset-y-2 left-8 right-2 overflow-y-auto overscroll-contain sm:left-12 rounded-card bg-paper shadow-float outline-none transition duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-data-closing:translate-x-6 group-data-closing:opacity-0 group-data-closing:duration-200 group-data-closing:ease-in starting:translate-x-10 starting:opacity-0 motion-reduce:transition-none md:left-auto md:w-[min(76rem,calc(100vw-10rem))] lg:overflow-hidden"
       >
         <button
           type="button"
