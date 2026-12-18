@@ -1,0 +1,80 @@
+# Rayume design system: Editorial (pass 4)
+
+> Status: **building** on `design/clean-system` (2026-12-18). Every page follows this file. Where `README.md` disagrees, this file wins, and README is rewritten from it when the pass lands. Sources: `references/README.md` (the Made Good Designs *editorial* screens, the [board](https://madegooddesigns.com/inspiration/board/3gnjjeyfrymdiv)) and the Taste Skill rules (github.com/Leonxlnx/taste-skill).
+
+**In one line:** a calm, editorial product. Warm paper, ink, Geist Serif titles, Geist Sans text, 1px hairlines, white cards and one ultramarine used only where something happens. Quality comes from spacing, type, real product detail and a few motions done fully. It does not come from decoration.
+
+## 1. Tokens (all in `frontend/app/globals.css`, never raw hex)
+
+| Role | Token / class | Notes |
+|---|---|---|
+| Page | `bg-paper` (#F4F0EA) | Every page, light only. Dark mode is opt-in from Settings; design light first. |
+| Card, input, panel | `bg-surface` (white) + `shadow-card` | `shadow-card` is a 1px hairline plus a whisper shadow. Never add a `ring-1` next to it. |
+| Floating (menu, dialog, toast, product window) | `bg-surface` + `shadow-float` | |
+| Wells, quiet fills, chips | `bg-mist` or `bg-ink/[0.04]` | |
+| Hairline rules and dividers | `border-ink/10` (`divide-ink/10`) | |
+| Text | `text-ink`, muted `text-ink/70` | **Never under `/65` on paper** (AA). Placeholders are `/50`. |
+| Accent | `bg-accent-deep text-white` (buttons), `text-accent-text` (links and small accent text), `bg-accent/10` (soft highlight) | One accent per view, where the action is. Never as decoration or a background wash. |
+| Status | `error`/`warning`/`success` + their `-text` shade | The word goes in `-text`, always with an icon or word, never colour alone. |
+
+No purple-blue gradient blobs, no glows, no `blur-[100px]` backgrounds. **Liquid glass** (`glass` utility) only on the floating nav pill and on things that float over the product picture (a toast over the demo, a menu). Never on flat paper cards.
+
+## 2. Type
+
+| Use | Classes |
+|---|---|
+| Hero `h1` | `font-heading text-[clamp(2.6rem,5.4vw,4.5rem)] leading-[1.02] tracking-[-0.025em]` |
+| Section `h2` | `font-heading text-[clamp(2rem,3.4vw,3rem)] leading-[1.05] tracking-[-0.02em]` |
+| Card or panel title `h3` | `font-heading text-[22px] leading-tight tracking-[-0.01em]` (or Geist Sans `text-[15px] font-medium` inside dense UI) |
+| Page title in the app | `font-heading text-[30px] leading-tight sm:text-[34px]` |
+| Lead | `text-[17px] leading-[1.6] text-ink/70 sm:text-[18px]` |
+| Body | `text-[15px] leading-relaxed` |
+| UI and small | `text-[14px]`, captions `text-[13px] text-ink/70`, never under 12px |
+
+- `font-heading` is Geist Serif (one weight, no italic). Emphasis comes from size, never from bold, italic or a coloured word.
+- Sentence case. **No eyebrows, no uppercase or tracked labels, no mono labels, no 01/02 numbering** (except a real sequence shown as a list), no `→` appended to links, no emoji.
+
+### Line breaks (non-negotiable)
+
+- Headings already get `text-wrap: balance` and paragraphs `pretty` from `globals.css`. Don't override them.
+- Every heading and lead gets a **width in `ch`**: titles `max-w-[18ch]` to `max-w-[22ch]`, leads `max-w-[52ch]`, card text `max-w-[44ch]`. Set the width first, then check.
+- **Check every heading at 390, 768, 1024 and 1440 px in English *and* pt-BR** (pt-BR runs about 20% longer). No line may hold a single word. The shorter phrase goes on top. Never break inside a name, a number and its unit, or a brand ("Rayume", "Nubank", "3.8 s", "1 page"): join them with ` `.
+- Buttons and chips never wrap (`whitespace-nowrap`). Make the label shorter if it would.
+
+## 3. Layout
+
+- Container: `mx-auto max-w-6xl px-5 sm:px-8` (`<Container>`).
+- Section rhythm: `py-24 lg:py-32` (`<Section>`). The hero has its own spacing.
+- Section head (`<SectionHead>`): left-aligned. Title on the left (`lg:col-span-7`), an optional lead on the right (`lg:col-span-4 lg:col-start-9`, aligned to the title's baseline with `lg:self-end`). Content goes below it at `mt-12 lg:mt-16`. Everything is left-aligned. Only the closing call may centre.
+- Grids start at `grid-cols-1`. Cards in a row are **not** three identical cards. Vary their span (bento) or turn the row into a list.
+- Radii: controls `rounded-full` (pills), cards `rounded-2xl` (16px), large panels and product windows `rounded-[20px]`, thumbnails and chips inside cards `rounded-lg`.
+
+## 4. Components (`frontend/components/site/`; use them, don't fork them)
+
+`Container`, `Section`, `SectionHead`, `Button` (variants `primary`, `secondary`, `ghost`; sizes `md`, `lg`; a link when given `href`), `Card`, `Reveal`, `Stagger`/`StaggerItem`, `Counter`, `useStill`. Read `components/site/index.ts`. If a page needs a new shared piece, build it inside your own area and report it, don't edit `components/site` yourself.
+
+Buttons: primary `bg-accent-deep` for the one main action, secondary white with a hairline, ghost text-only. Labels are 1–3 word verbs ("Build my resume", "Save job"). Touch targets are at least 44px.
+
+## 5. Motion (one vocabulary, `components/site/motion.tsx`)
+
+- Curve: `[0.22, 1, 0.36, 1]`. Durations: hover and press 150–200ms, reveals 600–800ms, the hero entrance in by about 900ms.
+- **Hero entrance:** the picture or window settles (fades in, rises 40px or scales from 1.03), then the headline word by word, then the rest in reading order, with the last part starting by 300ms.
+- **Reveals:** fade plus 14px rise, once, 70–90ms apart, on **only a third to a half of the sections**. Headings arrive the same way on every page (fade-up). Pictures don't move on scroll.
+- **One big moment per page.** On the landing it's the hero's tailoring demo. Other pages get at most one considered moment, such as the editor's live retypeset or the jobs board's drag.
+- **Motion that answers the user** is welcome and expected: press (`active:scale-[0.98]`), hover lift (`hover:-translate-y-px`), menus and dialogs opening from their trigger (scale 0.96 to 1 plus fade), list items entering and leaving, toasts, a skeleton turning into content (crossfade, not a jump), number counters when a value changes.
+- **Reduced motion** goes straight to the finished state. Use `useStill()` and *always render the same element* with `transition={{ duration: 0 }}`. Never swap a `motion.div` for a `div`, or the server's hidden first frame sticks.
+- Pause anything looping while it's off screen (`useInView`).
+
+## 6. Continuity: one thing travels
+
+The landing (and the app's empty states and examples) follows one person and one job: **Lucas Mendes**, a computer science student at PUC-SP, and a **Backend Engineer** job at **Nubank**. They come back in a new state in each section: his rough notes, then the Master Resume, the Nubank version, the job saved from LinkedIn, the version asked for from Claude, the PDF and ATS parse, the templates showing his data, and "Applied" in the job notebook at the close. Use the same name, the same bullets and the same numbers everywhere (`app/[lang]/(home)/story.ts` holds them). Never invent outcomes ("he got the job"), fake metrics or testimonials.
+
+Read the headings in order: each joins the one before with *so*, *but* or *then*, never *and also*.
+
+## 7. Copy
+
+Plain and direct, a little sassy about competitors and never about the user. No exclamation marks. One short paragraph at most per block. Every page ships in English and pt-BR (`copy({ en, "pt-BR" })`) and you can switch between them on the page.
+
+## 8. Done means
+
+- Typecheck and lint have no errors in your files. 390 and 1440 px screenshots in English and pt-BR are reviewed by eye. No sideways scroll. Headings checked for single-word lines. Reduced motion shows the final state. Skeletons match the loaded layout. Focus is visible (2px `accent-text`). axe stays clean (`e2e/a11y.e2e.ts`).
