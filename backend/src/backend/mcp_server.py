@@ -496,16 +496,16 @@ def _check_compiles(template: str, tex: str) -> None:
 # ---- showing the resume: an MCP Apps view (ui://), which Claude and ChatGPT draw beside the tool call ------------
 
 PDF_WAIT_SECONDS = 45
-VIEW_URI = "ui://rayume/resume-v1.html"
+VIEW_URI = "ui://rayume/resume-v2.html"
 # pdf.js, which the view loads; the host's sandbox allows only what's declared here
 PDF_JS_ORIGIN = "https://cdn.jsdelivr.net"
 VIEW_HTML = (Path(__file__).parent / "mcp_view.html").read_text()
 
 
 @mcp.resource(VIEW_URI, name="Resume", title="Resume preview", mime_type="text/html;profile=mcp-app",
-              description="The resume's pages, typeset, with Download PDF and Open in Rayume.",
+              description="The resume's pages, typeset: the user changes its template and style there, or selects text to ask for a change.",
               meta={"ui": {"prefersBorder": False, "csp": {"resourceDomains": [PDF_JS_ORIGIN], "connectDomains": []}},
-                    "openai/widgetDescription": "Shows the resume's pages; the user can download the PDF or open it in Rayume.",
+                    "openai/widgetDescription": "Shows the resume's pages; the user can change its template and style there, select text to ask for a change, download the PDF or open it in Rayume.",
                     "openai/widgetPrefersBorder": False,
                     "openai/widgetCSP": {"resource_domains": [PDF_JS_ORIGIN], "connect_domains": []}})
 def resume_view() -> str:
@@ -519,6 +519,7 @@ class ResumePdf(BaseModel):
     template: str
     url: str  # signed, works for a few minutes
     editor_url: str  # the resume on rayume.com
+    setup: ResumeSetup | None = None  # font, size and margins; the view's Style panel starts from them
 
 
 # not read-only: it may queue a render (a resume_renders row); asking twice gives the same file
@@ -545,7 +546,8 @@ async def get_resume_pdf(resume_id: str) -> Annotated[CallToolResult, ResumePdf]
         row = renders.find_render(db, resume, RenderKind.pdf, tpl, renders.content_hash(resume.content, tpl.tex_source))
         pdf = get_storage().get(row.file_url) if row and row.file_url else None
         data = ResumePdf(resume_id=resume.public_id, title=resume.title, version=out.version, template=out.template,
-                         url=out.url, editor_url=f"{settings.frontend_url.rstrip('/')}/resumes/{resume.public_id}")
+                         url=out.url, editor_url=f"{settings.frontend_url.rstrip('/')}/resumes/{resume.public_id}",
+                         setup=resume.content.get("setup"))
         return CallToolResult(
             # for hosts that can't draw the view (or have an old tool list): enough for the model to tell the user
             content=[TextContent(type="text", text=(

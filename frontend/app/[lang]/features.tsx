@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { DemoVideo } from "./demo-video";
+import { AiDemo } from "./ai-demo";
 import { copy } from "@/lib/i18n";
 import { getLang } from "./server-lang";
 
@@ -16,6 +17,11 @@ const text = copy({
     ePoints: ["Open a job and click Rayume", "Save it for later, or tailor your resume to it right there", "Download the PDF, or ask for changes in the chat", "Close the popup any time: it picks up where you left off"],
     eLink: "Get the extension",
     eVideo: "The Rayume extension tailoring a resume from a LinkedIn job and taking a change in its chat",
+    aTitle: "Or ask your AI for it.",
+    aBody: "Connect Rayume to the AI app you already pay for, and ask for a resume the way you'd ask a friend.",
+    aPoints: ["Works in Claude, ChatGPT, Grok, Claude Code, Codex and Cursor", "It writes and tailors from your real experience and saved jobs", "Switches the template, the font and the margins on request", "Shows you the PDF right in the chat, and can't delete anything"],
+    aConnect: "Connect an app",
+    aDocs: "Read the docs",
   },
   "pt-BR": {
     tTitle: "Um currículo, adaptado a cada vaga.",
@@ -29,10 +35,16 @@ const text = copy({
     ePoints: ["Abra uma vaga e clique no Rayume", "Salve para depois, ou adapte seu currículo ali mesmo", "Baixe o PDF, ou peça mudanças no chat", "Feche o popup quando quiser: ele continua de onde parou"],
     eLink: "Baixar a extensão",
     eVideo: "A extensão do Rayume adaptando um currículo a partir de uma vaga do LinkedIn e fazendo uma mudança pelo chat",
+    aTitle: "Ou peça para a sua IA.",
+    aBody: "Conecte o Rayume ao app de IA que você já paga e peça um currículo do jeito que pediria a um amigo.",
+    aPoints: ["Funciona no Claude, ChatGPT, Grok, Claude Code, Codex e Cursor", "Escreve e adapta a partir da sua experiência real e das vagas salvas", "Troca o modelo, a fonte e as margens quando você pede", "Mostra o PDF ali mesmo no chat, e não consegue apagar nada"],
+    aConnect: "Conectar um app",
+    aDocs: "Ler a documentação",
   },
 });
 
-// Two landing sections the footer links to: job tailoring (#tailoring) and the browser extension (#extension).
+// Landing sections the footer links to: job tailoring (#tailoring), the browser extension (#extension) and AI apps
+// (#ai-apps).
 // Same build as the editor section: a heading, a short claim, ticked points and a picture of the product.
 
 const heading = "text-[clamp(2.4rem,4.6vw,3.8rem)] leading-[1] tracking-[-0.03em]";
@@ -107,6 +119,36 @@ export async function Extension({ serif }: { serif: string }) {
         <figure className="relative mx-auto w-full lg:order-first">
           <DemoVideo name="extension" label={t.eVideo} />
         </figure>
+      </div>
+    </section>
+  );
+}
+
+const primary =
+  "inline-flex min-h-11 items-center justify-center rounded-full bg-accent-deep px-6 text-[15px] font-medium text-white shadow-[0_8px_24px_-8px_color-mix(in_srgb,var(--color-accent)_70%,transparent),inset_0_1px_0_rgb(255_255_255/0.25)] transition hover:bg-[color-mix(in_oklab,var(--color-accent)_45%,var(--color-accent-deep))] active:scale-[0.97]";
+
+// Same build as the two above, with the AI app's window playing the change on the right (ai-demo.tsx)
+export async function AiApps({ serif }: { serif: string }) {
+  const t = text[await getLang()];
+  return (
+    <section id="ai-apps" aria-labelledby="ai-apps-h" className="scroll-mt-24 mx-auto max-w-6xl px-4 py-28 sm:px-6 lg:py-36">
+      <div className="grid items-center gap-14 lg:grid-cols-2 lg:gap-20">
+        <div>
+          <h2 id="ai-apps-h" className={`${serif} ${heading} max-w-xl`}>
+            {t.aTitle}
+          </h2>
+          <p className="mt-5 max-w-md text-lg leading-relaxed text-ink/65">{t.aBody}</p>
+          <Points items={t.aPoints} />
+          <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-2">
+            <Link href="/settings/apps" className={primary}>
+              {t.aConnect}
+            </Link>
+            <Link href="/docs/connect" className="inline-flex min-h-11 items-center text-[15px] font-medium text-accent-text underline-offset-4 hover:underline">
+              {t.aDocs}
+            </Link>
+          </div>
+        </div>
+        <AiDemo />
       </div>
     </section>
   );

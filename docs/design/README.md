@@ -386,7 +386,6 @@ Phosphor (`@phosphor-icons/react`, MIT), chosen over Lucide in [the product revi
 
 - **Weights:** `regular` in the UI; `fill` for the current or toggled thing (the sidebar's current page, the board/list toggle, Tailor's sparkle, an applied tick); `duotone` for empty states.
 - **Sizes:** `size-4` beside text, `size-[18px]` in the sidebar, `size-5` for a lone icon button. Every icon is `aria-hidden` unless it's the only thing that says what a button does, and then the button carries `aria-label`.
-- **Server components** can't use the default build (it reads a React context): they import from `components/icons-ssr.ts`, Phosphor's `/ssr` build, which lists only the icons a server page uses. Add one there when a server page needs it.
 - The logo and the brand marks stay custom. Every signed-in page (the dashboard, the editor, `/resumes/new`, onboarding) is on Phosphor; the public pages' few icons (contact, the template viewer) and the unused `components/assistant-ui` kit still import Lucide.
 
 ### Logo tiles (`Logo` in `resumes/shared.tsx`)
@@ -562,13 +561,13 @@ The landing page no longer has a gallery section; the templates live on their ow
 - Ticks: yes = filled `ink` circle, partly = `ink/10` circle with `~`, no = a faint dash. Each has an `sr-only` label.
 - Below `lg` it becomes the compact matrix described in [Responsive](#responsive): same ticks, Rayume's row outlined first, no one-liners.
 
-### Use Rayume from your AI (`/ai`)
+### Docs (`/docs`)
 
-A public page in the landing's language: paper hero with one star, then sections that alternate paper, mist, paper and the closing ink panel.
+Documentation in the shape Stripe's and Vercel's take, on the site's own paper and type: the site's nav and footer, a sidebar of pages in groups (sticky from `lg`; above the page on phones, folded under the page you're on), the page, and "On this page" from `xl` (the guides' `Toc`). Pages are Markdown, one file per page and language in `docs/content/<lang>/` (`pages.ts` lists them), rendered on `prose-rayume` with serif section headings that link to themselves and code blocks in an ink box with Copy (`docs/code.tsx`). The same files make `/llms.txt`'s links and `/llms-full.txt`. A new page is a Markdown file in both languages and a slug in `pages.ts`.
 
-- **Hero visual (`ai/demo.tsx`):** an AI app's chat (a white `rounded-[28px]` card on a soft accent glow): the user's ask in an ink bubble, two tool steps ticking in, then Rayume's resume view as Claude and ChatGPT draw it (`mcp_view.html`: the card's bar with Download PDF, the page on mist), around the real sample render. Each part rises in once, in turn (`ai/ai.css`, CSS only); reduced motion shows it finished. On phones it sits under the buttons, so title, pitch and both buttons fit the first screen.
-- **Pick your app (`ai/picker.tsx`):** the six apps as mist tiles (the picked one ink), a radio group; beside it a mist panel with the numbered steps and, for apps that connect by address, the address to copy, or Make a token (Settings → Connected apps) for token apps. The panel eases in on each pick.
-- **What it can do:** four white cards on mist. **What it can't do** and **Things to ask** side by side: a hairline list, and lines to copy (white pills with Copy, which turns to a tick and Copied).
+### AI apps (`#ai-apps` in `features.tsx`, `ai-demo.tsx`)
+
+After the extension, built like it and Tailoring: heading, claim, ticked points, Connect an app (to Settings → Connected apps) and Read the docs on the left; on the right an AI app's window telling the story. The ask types out ("Switch my Nubank resume to the Modern template and show me"), Set template and Show resume spin then tick, Rayume's view (as `mcp_view.html` draws it) slides in with the real Classic render and the page turns into the real Modern one, its version line moving from 4 to 5. Each round the window wears the next app (Claude, ChatGPT, Grok, Claude Code, Codex, Cursor), which is how the section shows what it works with. It plays only while on screen and starts a fresh round when it comes back; every element holds its space from the start so nothing jumps; reduced motion shows the finished frame, still.
 
 ### Footer
 
@@ -584,6 +583,7 @@ Brand column (mark, wordmark, tagline, and a link to `status.rayume.com` that sa
 |---|---|---|---|
 | Ocean (`ocean.tsx`) | Mantas glide and beat their wings, a fish school passes, god rays sway, caustics shimmer, seagrass bends, specks drift and bubbles rise | SVG + SMIL only (no per-frame JS), loops of 20 to 90 s with negative `begin` so it never visibly restarts; paused while off screen | Frozen on a calm frame |
 | Deep water (`connect/sea.tsx`) | `/connect` only: a 3D underwater space under the consent words. Dark water from a still camera: the surface seen from below (Snell's window), a fan of hard god rays from a sun above the top edge over light shafts marched through the volume, a manta gliding overhead, a shark crossing the haze very slowly (~80 s) | One WebGL fragment shader at ~0.6× resolution, no library; no WebGL leaves `bg-accent`; the water is darkened behind the words so white text keeps AA | One still frame |
+| AI apps (`ai-demo.tsx`) | An AI app's window: the ask types out, two tools spin then tick, Rayume's view slides in and its page turns from Classic to Modern; the next round wears the next app | Loops about every 9 s while on screen (IntersectionObserver), typing 28 ms a character; 500 ms eases on transform and opacity, a 700 ms cross-fade on the page | The finished frame, still |
 | Steps (`steps.tsx`) | Progress bars fill in turn, the note types out, keywords light up, the PDF compiles and prints | Once, when the row's top passes 65% of the screen height (a stacked row on a short phone never reaches "35% visible"); CSS transitions staggered by `--d` (0.9 s per card) | Final state, no transitions |
 | Phone hero (`hero-phone.tsx`) | Rayume asks, he rants (lines fly up with a blur), "thats about it", Rayume answers, his card compiles, then a camera move over his new resume and his reaction | One loop of about 24 s; timers for the typing, Web Animations for the camera (eased holds, motion blur mid-move) | Final frame: the finished resume, still |
 | About letter (`(company)/letter.css`, `tilt.tsx`) | The letter slides off its pile, the stamp is pressed on, the cliché bullet is struck out and the real line highlighted; afterwards the letter's shadow and the sheets under it follow a mouse | Once on load (about 2.8 s in all), pure CSS; the pointer moves only the shadow and the sheets below, never the letter, so its text stays sharp | The finished letter, still |
