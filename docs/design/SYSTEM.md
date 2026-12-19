@@ -17,6 +17,19 @@
 | Accent | `bg-accent-deep text-white` (buttons), `text-accent-text` (links and small accent text), `bg-accent/10` (soft highlight) | One accent per view, where the action is. Never as decoration or a background wash. |
 | Status | `error`/`warning`/`success` + their `-text` shade | The word goes in `-text`, always with an icon or word, never colour alone. |
 
+### Colour, subtly (added 2026-12-18)
+
+More colour, never louder. Use the tints mixed from our own accent and success colours, not new hues:
+
+| Token | Use |
+|---|---|
+| `bg-wash` | A section band on paper (every other landing section, with `border-y border-ink/[0.06]`), the hero's top fade, quiet page heads. |
+| `bg-tint` | Chips, icon tiles, the selected row or filter, a highlighted card, a keyword mark (`bg-tint text-accent-text`). |
+| `bg-sky` | A stronger mark: an active filter's fill, a focused field's halo, a progress track. |
+| `bg-mint` + `text-success-text` | Positive facts: metrics, "Applied", "Ready to send". |
+
+Company and app logos keep their **real brand colours** (Nubank purple, iFood red, Stripe indigo, the AI apps), which is colour taken from the material. Keep ink text on every tint (AA).
+
 No purple-blue gradient blobs, no glows, no `blur-[100px]` backgrounds. **Liquid glass** (`glass` utility) only on the floating nav pill and on things that float over the product picture (a toast over the demo, a menu). Never on flat paper cards.
 
 ## 2. Type

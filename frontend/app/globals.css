@@ -33,6 +33,13 @@
   /* the clean pass (docs/design/README.md, Shape and depth): one hover for the primary button, and elevation as a
      hairline plus a whisper. Inline so they follow the theme blocks that redefine ink and accent */
   --color-accent-hover: color-mix(in oklab, var(--color-accent) 45%, var(--color-accent-deep));
+  /* Subtle colour (docs/design/SYSTEM.md, Colour): tints mixed from the accent and success, never new hues.
+     wash: a section band on paper; tint: chips, icon tiles, selected rows; sky: a stronger tint for marks and rings;
+     mint: the success tint (metrics, "Applied") */
+  --color-wash: color-mix(in oklab, var(--color-accent) 5%, var(--color-paper));
+  --color-tint: color-mix(in oklab, var(--color-accent) 9%, var(--color-surface));
+  --color-sky: color-mix(in oklab, var(--color-accent) 20%, var(--color-surface));
+  --color-mint: color-mix(in oklab, var(--color-success) 11%, var(--color-surface));
   --shadow-card: 0 0 0 1px color-mix(in oklab, var(--color-ink) 8%, transparent), 0 1px 2px rgb(22 27 34 / 0.06);
   --shadow-float: 0 0 0 1px color-mix(in oklab, var(--color-ink) 8%, transparent), 0 20px 48px -20px rgb(22 27 34 / 0.3);
   @keyframes collapsible-down {
