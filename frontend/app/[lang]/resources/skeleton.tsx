@@ -7,7 +7,7 @@ const Line = ({ className }: { className: string }) => <Skeleton className={`h-4
 // description and the byline, then the contents beside the wide reading column. The water arrives with the page.
 export function ArticleSkeleton() {
   return (
-    <div role="status" aria-busy="true" className="mx-auto max-w-[70rem] px-5 pb-20 pt-8 sm:px-8 lg:pt-12">
+    <div role="status" aria-busy="true" className="mx-auto max-w-7xl px-5 pb-20 pt-8 sm:px-8 lg:pt-12">
       <LoadingLabel />
       <div aria-hidden>
         <Line className="mt-3 h-3 w-24" />

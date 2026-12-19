@@ -53,7 +53,7 @@ export async function ArticlePage({ article: a, trail, prev, next }: { article: 
   const toc = [...a.sections.map((s) => ({ id: s.id, title: s.title })), ...(a.sources?.length ? [{ id: "sources", title: w.sources }] : [])];
 
   return (
-    <article className="mx-auto max-w-[70rem] px-5 pb-20 pt-8 sm:px-8 lg:pt-12 print:block print:pt-0">
+    <article className="mx-auto max-w-7xl px-5 pb-20 pt-8 sm:px-8 lg:pt-12 print:block print:pt-0">
       {/* the header lies on the post's own water (cover.tsx), which fades out into the page under it */}
       <header className="relative isolate pb-2">
         <CoverGround slug={a.slug} />
