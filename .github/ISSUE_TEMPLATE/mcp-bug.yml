@@ -18,6 +18,7 @@ body:
       description: The Rayume tool the AI called. Most apps show it on the call ("Show resume" is `get_resume_pdf`).
       options:
         - get_resume_pdf (Show resume)
+        - compare_with_master (Compare with master)
         - change_resume
         - create_resume
         - regenerate_resume
@@ -95,7 +96,7 @@ body:
     id: view
     attributes:
       label: Did a view show?
-      description: Only for tools with a view beside the call (`get_resume_pdf`).
+      description: Only for tools with a view beside the call (`get_resume_pdf`, `compare_with_master`).
       options:
         - Not a view tool
         - The view drew
