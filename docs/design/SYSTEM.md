@@ -30,7 +30,7 @@ More colour, never louder. Use the tints mixed from our own accent and success c
 
 Company and app logos keep their **real brand colours** (Nubank purple, iFood red, Stripe indigo, the AI apps), which is colour taken from the material. Keep ink text on every tint (AA).
 
-No purple-blue gradient blobs, no glows, no `blur-[100px]` backgrounds, with one exception on the landing only: the ultramarine ribbon (`app/[lang]/(home)/ribbon.tsx`, a small WebGL shader) behind the hero's resume and again under the close. One bold brand shape, the way Stripe and Raycast do it, never a tiled pattern (grids, dots) or page-wide grain.
+No purple-blue gradient blobs, no glows, no `blur-[100px]` backgrounds, with one exception on the landing only: light through water (the Taste Skill `caustics` ground, `public/fx`, loaded by `app/[lang]/(home)/backdrop.tsx`), a pale baby-blue pool behind the hero and the same water at night under the close. One piece of art, never a tiled pattern (grids, dots) or page-wide grain.
 
 ## 2. Type
 
