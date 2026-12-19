@@ -36,8 +36,8 @@ export default async function ResourcesIndex() {
 
       {/* the lead: the guide the hunt starts with */}
       <article aria-labelledby="lead-h" className={`${rise} grid grid-cols-1 overflow-hidden rounded-[20px] bg-surface shadow-card motion-safe:delay-150 lg:grid-cols-12`}>
-        <Link href={`/resources/${first.slug}`} tabIndex={-1} aria-hidden className="block bg-mist/60 p-5 sm:p-8 lg:col-span-5">
-          <Cover slug={first.slug} className="h-full shadow-card" />
+        <Link href={`/resources/${first.slug}`} tabIndex={-1} aria-hidden className="block border-ink/10 max-lg:border-b lg:col-span-5 lg:border-r">
+          <Cover slug={first.slug} tall className="aspect-[32/22] rounded-none lg:aspect-auto lg:h-full" />
         </Link>
         <div className="flex flex-col p-6 sm:p-8 lg:col-span-7 lg:p-10">
           <p className="text-[14px] text-ink/70">
@@ -101,8 +101,8 @@ export default async function ResourcesIndex() {
                 href={`/resources/${g.slug}`}
                 className="group flex h-full flex-col overflow-hidden rounded-2xl bg-surface shadow-card transition duration-200 hover:-translate-y-0.5 hover:shadow-float"
               >
-                <span className="block bg-mist/60 p-4">
-                  <Cover slug={g.slug} className="shadow-card" />
+                <span className="block border-b border-ink/10">
+                  <Cover slug={g.slug} className="rounded-none" />
                 </span>
                 <span className="flex flex-1 flex-col p-5">
                   <span className="text-[13px] tabular-nums text-ink/60">

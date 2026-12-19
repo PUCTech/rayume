@@ -1,13 +1,12 @@
-import type { CSSProperties, ReactNode } from "react";
-import { Play } from "./covers/play";
+import type { CSSProperties } from "react";
+import "./cover.css";
 
-const c = { mist: "var(--color-mist)", paper: "var(--color-paper)", ink: "var(--color-ink)", accent: "var(--color-accent)", deep: "var(--color-accent-deep)" };
-const W = 320;
-const H = 220;
-// per-element stagger index (and optional start delay) for the cover stories in covers/covers.css
-const v = (i: number, d?: string) => ({ "--i": i, ...(d && { "--d": d }) }) as CSSProperties;
+// A post's cover: water drawn as a pen plotter would, in code. Level lines run across the sheet, bend around one
+// to three stones and ring them, a band of the pool's blue sits in the current, and the main stone holds the one
+// accent dot. Everything comes from the slug through a seeded random source, so a cover is the same on every
+// render (server and browser) and differs from post to post. Decorative: the title says it all.
 
-// a small seeded random source, so a post's cover is the same on every render (server and browser alike)
+// a small seeded random source (FNV-1a into a 32-bit mix)
 function random(seed: string) {
   let h = 2166136261;
   for (const ch of seed) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
@@ -17,341 +16,146 @@ function random(seed: string) {
     return ((h ^= h >>> 16) >>> 0) / 4294967296;
   };
 }
-type R = () => number;
-const pick = <T,>(r: R, xs: readonly T[]) => xs[Math.floor(r() * xs.length)];
-const between = (r: R, a: number, b: number) => a + r() * (b - a);
 
-// sheet: the colour of a page lying on the cover (the opposite of the cover's own ground)
-type P = { r: R; sheet: string; slug: string };
+type Stone = { x: number; y: number; r: number; rings: number; out: number };
+type Art = { w: number; h: number; lines: string[]; rings: string[]; band: string; dot: { x: number; y: number; r: number }; pond: { x: number; y: number; r: number } };
 
-// a fine dot grid, the engineering-paper ground every cover shares
-function Dots({ step = 16, opacity = 0.16 }: { step?: number; opacity?: number }) {
-  const dots: ReactNode[] = [];
-  for (let x = step; x < W; x += step) for (let y = step; y < H; y += step) dots.push(<circle key={`${x}-${y}`} cx={x} cy={y} r={0.7} />);
-  return (
-    <g fill={c.ink} opacity={opacity}>
-      {dots}
-    </g>
-  );
-}
+const f = (n: number) => Math.round(n * 10) / 10;
+// a pen line through the points; where a line splits around a stone the pen lifts instead of crossing it
+const path = (pts: [number, number][], lift = Infinity) =>
+  pts.map(([x, y], k) => `${k && Math.hypot(x - pts[k - 1][0], y - pts[k - 1][1]) < lift ? "L" : "M"}${f(x)} ${f(y)}`).join("");
 
-// a page with a soft navy shadow
-function Page({ x, y, w, h, fill, children }: { x: number; y: number; w: number; h: number; fill: string; children?: ReactNode }) {
-  return (
-    <g>
-      <rect x={x + 3} y={y + 5} width={w} height={h} rx={4} fill={c.ink} opacity={0.08} />
-      <rect x={x} y={y} width={w} height={h} rx={4} fill={fill} stroke={c.ink} strokeOpacity={0.14} strokeWidth={0.75} />
-      {children}
-    </g>
-  );
-}
-
-// a line of text, abstracted into a bar
-function Bar({ x, y, w, h = 3, color = c.ink, opacity = 0.22 }: { x: number; y: number; w: number; h?: number; color?: string; opacity?: number }) {
-  return <rect x={x} y={y} width={Math.max(w, h)} height={h} rx={h / 2} fill={color} opacity={opacity} />;
-}
-
-// a resume, abstracted: name, contact line, then sections of a rule and a few bullets
-function Resume({ r, x, y, w, h, fill, hot = -1, sections = 3, dashed = false }: { r: R; x: number; y: number; w: number; h: number; fill: string; hot?: number; sections?: number; dashed?: boolean }) {
-  const pad = w * 0.12;
-  const inner = w - pad * 2;
-  const rows: ReactNode[] = [];
-  let cy = y + pad + 14;
-  const gap = (h - pad * 2 - 20) / sections;
-  for (let s = 0; s < sections; s++) {
-    rows.push(<Bar key={`h${s}`} x={x + pad} y={cy} w={inner * 0.3} h={3.5} opacity={0.6} />);
-    rows.push(<line key={`l${s}`} x1={x + pad} x2={x + pad + inner} y1={cy + 7} y2={cy + 7} stroke={c.ink} strokeOpacity={0.18} strokeWidth={0.75} />);
-    const n = Math.max(1, Math.floor((gap - 16) / 8));
-    for (let i = 0; i < n; i++) {
-      const by = cy + 13 + i * 8;
-      const bw = inner * between(r, 0.55, 0.95);
-      const isHot = s === hot && i === 0;
-      rows.push(
-        dashed && s > 0 ? (
-          <line key={`b${s}-${i}`} x1={x + pad} x2={x + pad + bw} y1={by + 1.5} y2={by + 1.5} stroke={c.ink} strokeOpacity={0.25} strokeWidth={1} strokeDasharray="2 3" strokeLinecap="round" />
-        ) : (
-          <Bar key={`b${s}-${i}`} x={x + pad} y={by} w={bw} color={isHot ? c.accent : c.ink} opacity={isHot ? 1 : 0.2} />
-        ),
-      );
-    }
-    cy += gap;
-  }
-  return (
-    <Page x={x} y={y} w={w} h={h} fill={fill}>
-      <Bar x={x + pad} y={y + pad} w={inner * 0.5} h={5} opacity={0.85} />
-      <Bar x={x + pad} y={y + pad + 8} w={inner * 0.7} h={2} opacity={0.25} />
-      {rows}
-    </Page>
-  );
-}
-
-// --- the three posts ---------------------------------------------------------------------------------------------
-
-// LaTeX: the source on the left, set in ink like a terminal; the typeset page it becomes on the right
-function Latex({ r, sheet }: P) {
-  const code = [
-    ["\\section", 0.5, true],
-    ["", 0.78, false],
-    ["", 0.62, false],
-    ["\\item", 0.7, true],
-    ["", 0.5, false],
-    ["\\item", 0.66, true],
-    ["", 0.42, false],
-  ] as const;
-  return (
-    <>
-      <Dots />
-      <rect x={28} y={40} width={140} height={140} rx={10} fill={c.ink} />
-      <circle cx={42} cy={53} r={2.5} fill={c.paper} opacity={0.3} />
-      <circle cx={51} cy={53} r={2.5} fill={c.paper} opacity={0.3} />
-      <circle cx={60} cy={53} r={2.5} fill={c.paper} opacity={0.3} />
-      {code.map(([kw, w], i) => (
-        <g key={i}>
-          <text x={40} y={80 + i * 13} fontSize={7} fontFamily="ui-monospace, monospace" fill={c.paper} opacity={0.35}>
-            {String(i + 1).padStart(2, "0")}
-          </text>
-          {kw ? (
-            <text className="cv-type" style={v(i)} x={56} y={80 + i * 13} fontSize={8} fontFamily="ui-monospace, monospace" fill={c.accent}>
-              {kw}
-              <tspan fill={c.paper} opacity={0.5}>{"{ }"}</tspan>
-            </text>
-          ) : (
-            <rect className="cv-type" style={v(i)} x={64} y={75 + i * 13} width={90 * w} height={3} rx={1.5} fill={c.paper} opacity={0.25} />
-          )}
-        </g>
-      ))}
-      <g className="cv-nudge">
-        <g className="cv-slide">
-          <path d="M 176 110 H 190" stroke={c.accent} strokeWidth={2} strokeLinecap="round" />
-          <path d="M 186 105 L 191 110 L 186 115" fill="none" stroke={c.accent} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-        </g>
-      </g>
-      <g className="cv-tilt">
-        <g className="cv-rise">
-          <Resume r={r} x={200} y={30} w={96} h={160} fill={sheet} hot={0} sections={3} />
-          <text x={292} y={208} textAnchor="end" fontSize={15} className="font-heading" fill={c.ink}>
-            T<tspan dy={3}>E</tspan>
-            <tspan dy={-3}>X</tspan>
-          </text>
-        </g>
-      </g>
-    </>
-  );
-}
-
-// Tailoring: a job posting on the left; the lines of the resume that answer it move to the top, joined by rules
-function Tailoring({ r, sheet }: P) {
-  const ys = [76, 100, 124];
-  const ts = [70, 82, 94];
-  return (
-    <>
-      <Dots />
-      <Page x={30} y={44} w={104} h={132} fill={c.ink}>
-        <rect x={42} y={56} width={22} height={22} rx={11} fill={c.accent} />
-        <rect x={70} y={60} width={50} height={4} rx={2} fill={c.paper} opacity={0.8} />
-        <rect x={70} y={69} width={34} height={3} rx={1.5} fill={c.paper} opacity={0.35} />
-        {ys.map((y, i) => (
-          <g key={y}>
-            <rect x={42} y={y + 14} width={6} height={6} rx={3} fill={c.accent} />
-            <rect x={54} y={y + 15} width={[64, 52, 58][i]} height={3.5} rx={1.75} fill={c.paper} opacity={0.6} />
-          </g>
-        ))}
-        <rect x={42} y={150} width={70} height={3} rx={1.5} fill={c.paper} opacity={0.2} />
-        <rect x={42} y={158} width={50} height={3} rx={1.5} fill={c.paper} opacity={0.2} />
-      </Page>
-      <Page x={196} y={28} w={96} h={164} fill={sheet}>
-        <Bar x={208} y={40} w={46} h={5} opacity={0.85} />
-        <Bar x={208} y={49} w={60} h={2} opacity={0.25} />
-        <line x1={208} x2={280} y1={62} y2={62} stroke={c.ink} strokeOpacity={0.18} strokeWidth={0.75} />
-        {ts.map((y, i) => (
-          <g key={y} className="cv-lift" style={v(i)}>
-            <Bar x={214} y={y} w={[56, 48, 60][i]} color={c.accent} opacity={1} />
-          </g>
-        ))}
-        {[110, 118, 126, 140, 148, 156, 164, 172].map((y) => (
-          <Bar key={y} x={208} y={y} w={72 * between(r, 0.5, 0.95)} />
-        ))}
-      </Page>
-      {ys.map((y, i) => (
-        <g key={y}>
-          <path className="cv-draw" style={v(i)} pathLength={1} d={`M 134 ${y + 17} C 165 ${y + 17}, 170 ${ts[i] + 1.5}, 206 ${ts[i] + 1.5}`} fill="none" stroke={c.accent} strokeWidth={1.25} />
-          <g className="cv-grow" style={v(i)}>
-            <circle className="cv-pop" style={v(i, "780ms")} cx={208} cy={ts[i] + 1.5} r={2.5} fill={c.accent} />
-          </g>
-        </g>
-      ))}
-    </>
-  );
-}
-
-// First resume: one page, its first section set, the rest still placeholders, a cursor waiting
-function First({ r, sheet }: P) {
-  return (
-    <>
-      <Dots />
-      <circle cx={232} cy={92} r={58} fill={c.accent} opacity={0.12} />
-      <Resume r={r} x={112} y={22} w={110} h={176} fill={sheet} sections={4} dashed />
-      <rect className="cv-wipe" x={124.5} y={59} width={86} height={14} fill={sheet} />
-      <rect className="cv-caret" x={124} y={90} width={2} height={14} fill={c.accent} />
-      <g transform="translate(236 128)">
-        <g className="cv-spin">
-          <g className="cv-pop">
-            <circle r={20} fill={c.deep} />
-            <path d="M -7 0 H 7 M 0 -7 V 7" stroke={c.paper} strokeWidth={2.5} strokeLinecap="round" />
-          </g>
-        </g>
-      </g>
-      <text x={40} y={190} fontSize={34} className="font-heading" fill={c.ink} opacity={0.9}>
-        01
-      </text>
-    </>
-  );
-}
-
-// --- the generated covers, for every other slug --------------------------------------------------------------------
-
-// a stack of pages fanned from one corner, the top one carrying the accent
-function Stack({ r, sheet }: P) {
-  const n = 3;
-  const x0 = between(r, 50, 150);
-  const hot = Math.floor(between(r, 0, 3));
-  return (
-    <>
-      <Dots />
-      {Array.from({ length: n }, (_, i) => (
-        <g key={i} className="cv-spread" style={v(i)}>
-          <g className="cv-fan">
-            <Resume r={r} x={x0 + i * 26} y={50 - i * 12} w={96} h={150} fill={sheet} hot={i === n - 1 ? hot : -1} sections={3} />
-          </g>
-        </g>
-      ))}
-    </>
-  );
-}
-
-// a modular grid, one cell in accent and one quarter-circle, Swiss-poster style
-function Grid({ r, sheet }: P) {
-  const cols = 6;
-  const rows = 4;
-  const s = 40;
-  const ox = (W - cols * s) / 2;
-  const oy = (H - rows * s) / 2;
-  const hot = [Math.floor(r() * cols), Math.floor(r() * rows)];
-  let arc = [Math.floor(r() * cols), Math.floor(r() * rows)];
-  if (arc[0] === hot[0] && arc[1] === hot[1]) arc = [(arc[0] + 2) % cols, arc[1]];
-  const corner = pick(r, [0, 1, 2, 3] as const);
-  const filled = new Set(Array.from({ length: 5 }, () => `${Math.floor(r() * cols)}-${Math.floor(r() * rows)}`));
-  const cells: ReactNode[] = [];
-  for (let i = 0; i < cols; i++)
-    for (let j = 0; j < rows; j++) {
-      const x = ox + i * s;
-      const y = oy + j * s;
-      const key = `${i}-${j}`;
-      if (i === hot[0] && j === hot[1]) cells.push(<rect key={key} className="cv-fill" x={x} y={y} width={s} height={s} fill={c.accent} />);
-      else if (i === arc[0] && j === arc[1]) {
-        // a quarter circle filling the cell, centred on one of its corners
-        const quarter = [`M ${x} ${y} h ${s} a ${s} ${s} 0 0 1 ${-s} ${s} z`, `M ${x + s} ${y} v ${s} a ${s} ${s} 0 0 1 ${-s} ${-s} z`, `M ${x} ${y + s} v ${-s} a ${s} ${s} 0 0 1 ${s} ${s} z`, `M ${x + s} ${y + s} h ${-s} a ${s} ${s} 0 0 1 ${s} ${-s} z`][corner];
-        cells.push(
-          <g key={key}>
-            <rect x={x} y={y} width={s} height={s} fill={sheet} />
-            <path className="cv-turn" d={quarter} fill={c.ink} />
-          </g>,
-        );
-      } else if (filled.has(key)) cells.push(<rect key={key} x={x} y={y} width={s} height={s} fill={sheet} />);
-    }
-  return (
-    <>
-      {cells}
-      <g stroke={c.ink} strokeOpacity={0.14} strokeWidth={0.75}>
-        {Array.from({ length: cols + 1 }, (_, i) => (
-          <line key={`v${i}`} x1={ox + i * s} x2={ox + i * s} y1={oy} y2={oy + rows * s} />
-        ))}
-        {Array.from({ length: rows + 1 }, (_, j) => (
-          <line key={`h${j}`} x1={ox} x2={ox + cols * s} y1={oy + j * s} y2={oy + j * s} />
-        ))}
-      </g>
-    </>
-  );
-}
-
-// an ink terminal with bars of output, one line highlighted, and a prompt cursor
-function Terminal({ r }: P) {
-  const x = between(r, 34, 70);
-  const w = 216;
-  const lines = 8;
-  const hot = Math.floor(between(r, 1, lines - 1));
-  return (
-    <>
-      <Dots />
-      <rect x={x + 4} y={42} width={w} height={146} rx={10} fill={c.ink} opacity={0.1} />
-      <rect x={x} y={36} width={w} height={146} rx={10} fill={c.ink} />
-      {[0, 1, 2].map((i) => (
-        <circle key={i} cx={x + 14 + i * 9} cy={49} r={2.5} fill={c.paper} opacity={0.3} />
-      ))}
-      {Array.from({ length: lines }, (_, i) => {
-        const y = 68 + i * 12;
-        const indent = pick(r, [0, 0, 12, 24]);
-        const bw = between(r, 40, w - 60 - indent);
-        return i === hot ? (
-          <g key={i}>
-            <g className="cv-resweep">
-              <rect className="cv-sweep" x={x + 8} y={y - 4} width={w - 16} height={11} rx={3} fill={c.accent} />
-            </g>
-            <rect className="cv-fade" style={v(0, "480ms")} x={x + 24 + indent} y={y} width={bw} height={3} rx={1.5} fill={c.paper} opacity={0.9} />
-          </g>
-        ) : (
-          <rect key={i} x={x + 24 + indent} y={y} width={bw} height={3} rx={1.5} fill={c.paper} opacity={0.28} />
-        );
-      })}
-      <path d={`M ${x + 14} 166 l 4 3 l -4 3`} fill="none" stroke={c.accent} strokeWidth={1.5} />
-      <rect x={x + 24} y={164} width={6} height={10} fill={c.paper} opacity={0.8} />
-    </>
-  );
-}
-
-// one large serif glyph from the slug, on a baseline grid, beside a small page
-function Glyph({ r, sheet, slug }: P) {
-  const letter = (slug.match(/[a-z]/i)?.[0] ?? "R").toUpperCase();
-  const left = r() < 0.5;
-  const gx = left ? 40 : 170;
-  return (
-    <>
-      <g stroke={c.ink} strokeOpacity={0.12} strokeWidth={0.75}>
-        {Array.from({ length: 10 }, (_, i) => (
-          <line key={i} x1={0} x2={W} y1={22 + i * 20} y2={22 + i * 20} />
-        ))}
-      </g>
-      <line x1={0} x2={W} y1={162} y2={162} stroke={c.accent} strokeWidth={1.5} />
-      <text x={gx} y={162} fontSize={150} className={`font-heading cv-ink`} fill={c.ink}>
-        {letter}
-      </text>
-      <g className="cv-bob">
-        <circle className="cv-pop" style={v(0, "820ms")} cx={gx + between(r, 90, 115)} cy={between(r, 50, 80)} r={12} fill={c.accent} />
-      </g>
-      <Resume r={r} x={left ? 200 : 40} y={36} w={84} h={126} fill={sheet} hot={Math.floor(r() * 3)} sections={3} />
-    </>
-  );
-}
-
-const families = [Stack, Grid, Terminal, Glyph] as const;
-
-const drawings: Record<string, (p: P) => ReactNode> = {
-  "why-we-write-resumes-in-latex": Latex,
-  "what-tailoring-should-change": Tailoring,
-  "first-resume-no-experience": First,
-};
-
-// A post's cover: a geometric composition made in code, in the site's own colours; decorative (the title says it
-// all). Known posts get their own; any other slug gets one of a few families, seeded by the slug so it never changes.
-// It sits on mist, or on paper when it's inside a mist card
-export function Cover({ slug, onMist = false, className = "" }: { slug: string; onMist?: boolean; className?: string }) {
+// `gap` is the distance between lines; `zone` the share of the width the stones may sit in (the header keeps them
+// off the text on the left)
+export function draw(slug: string, w: number, h: number, gap: number, zone: [number, number] = [0.12, 0.88], high: [number, number] = [0.3, 0.7]): Art {
   const r = random(slug);
-  const sheet = onMist ? c.mist : c.paper;
-  const Drawing = drawings[slug];
-  const Family = families[Math.floor(r() * families.length)];
+  const between = (a: number, b: number) => a + r() * (b - a);
+  const u = gap / 7;
+
+  // the stones: one main, up to two smaller, never overlapping their rings
+  const stones: Stone[] = [];
+  const n = 1 + Math.floor(r() * 3);
+  for (let tries = 0; stones.length < n && tries < 60; tries++) {
+    const main = stones.length === 0;
+    const sr = (main ? between(9, 18) : between(4, 9)) * u;
+    const rings = main ? 3 + Math.floor(r() * 4) : 2 + Math.floor(r() * 3);
+    const out = sr + (rings + 1.5) * gap;
+    // the main stone's rings stay whole inside the frame
+    const keep = main ? Math.min(out, w * 0.45) : 0;
+    const s = { x: Math.min(w - keep, Math.max(keep, between(zone[0], zone[1]) * w)), y: Math.min(h - keep, Math.max(keep, between(high[0], high[1]) * h)), r: sr, rings, out: out + gap * 2.5 };
+    if (stones.every((o) => Math.hypot(o.x - s.x, o.y - s.y) > o.out + s.out * 0.8)) stones.push(s);
+  }
+
+  // the current: one swell shared by every line (so they never cross) plus each line's own small tremor, the hand
+  const swell = between(0.4, 2.2) * gap;
+  const fx = between(1.2, 3.4) / w;
+  const tilt = between(-0.06, 0.06) * h;
+  const phase = between(0, Math.PI * 2);
+
+  // a point pushed out of a stone's ring zone, so the lines wrap around it like water around a pebble
+  const push = (x: number, y: number): [number, number] => {
+    for (const s of stones) {
+      const dx = x - s.x;
+      const dy = y - s.y;
+      const d = Math.hypot(dx, dy);
+      if (d >= s.out || d === 0) continue;
+      const inner = s.r + (s.rings + 0.9) * gap;
+      const k = (inner + (d / s.out) * (s.out - inner)) / d;
+      x = s.x + dx * k;
+      y = s.y + dy * k;
+    }
+    return [x, y];
+  };
+
+  const step = 4 * u;
+  const rows: [number, number][][] = [];
+  for (let y0 = -gap * 3; y0 < h + gap * 3; y0 += gap) {
+    const a1 = between(0.15, 0.5) * u;
+    const p1 = between(0, 6.3);
+    const f1 = between(8, 20) / w;
+    const pts: [number, number][] = [];
+    for (let x = -step; x <= w + step; x += step) {
+      const y = y0 + swell * Math.sin(x * fx * Math.PI + phase + y0 * 0.004) + tilt * (x / w - 0.5) + a1 * Math.sin(x * f1 * Math.PI + p1);
+      pts.push(push(x, y));
+    }
+    rows.push(pts);
+  }
+
+  // the pool: a band a few lines deep, following the current, through a stretch of water no stone stands in (the
+  // stones keep their own ring of it)
+  const deep = 3 + Math.floor(r() * 5);
+  const y0 = (k: number) => -gap * 3 + k * gap;
+  const clear = (k: number) => stones.every((s) => y0(k) > s.y + s.out + swell || y0(k + deep) < s.y - s.out - swell);
+  const open = rows.map((_, k) => k).filter((k) => k + deep < rows.length - 3 && k > 2 && clear(k));
+  const top = open.length ? open[Math.floor(r() * open.length)] : Math.floor(rows.length * between(0.3, 0.55));
+  const lo = rows[Math.min(rows.length - 1, top + deep)];
+  const band = path(rows[top]) + "L" + [...lo].reverse().map(([x, y]) => `${f(x)} ${f(y)}`).join("L") + "Z";
+
+  // the rings, drawn by hand: each a little out of round and opened where the pen lifted
+  const rings: string[] = [];
+  for (const s of stones)
+    for (let i = 1; i <= s.rings; i++) {
+      const rad = s.r + i * gap * 0.92;
+      const wob = between(0.2, 0.6) * u;
+      const wp = between(0, 6.3);
+      const start = between(0, Math.PI * 2);
+      const sweep = Math.PI * 2 - between(0.05, 0.35);
+      const pts: [number, number][] = [];
+      for (let t = 0; t <= 48; t++) {
+        const a = start + (t / 48) * sweep;
+        const rr = rad + wob * Math.sin(a * 3 + wp);
+        pts.push([s.x + Math.cos(a) * rr, s.y + Math.sin(a) * rr]);
+      }
+      rings.push(path(pts));
+    }
+
+  const m = stones[0];
+  return { w, h, lines: rows.map((p) => path(p, step * 4)), rings, band, dot: { x: m.x, y: m.y, r: Math.max(2.2 * u, m.r * 0.3) }, pond: { x: m.x, y: m.y, r: m.r + (m.rings + 0.6) * gap } };
+}
+
+const i = (n: number) => ({ "--i": n }) as CSSProperties;
+
+function Drawing({ art, stroke, ink, draws = false }: { art: Art; stroke: number; ink: number; draws?: boolean }) {
+  const cls = draws ? "cv-draw" : undefined;
   return (
-    <Play viewBox={`0 0 ${W} ${H}`} className={`block aspect-[32/22] w-full rounded-card ${onMist ? "bg-paper" : "bg-mist"} ${className}`}>
-      {Drawing ? <Drawing r={r} sheet={sheet} slug={slug} /> : <Family r={r} sheet={sheet} slug={slug} />}
-    </Play>
+    <>
+      <g fill="var(--color-pool)" className={draws ? "cv-fade" : undefined}>
+        <path d={art.band} />
+        <circle cx={f(art.pond.x)} cy={f(art.pond.y)} r={f(art.pond.r)} />
+      </g>
+      <g fill="none" stroke="var(--color-ink)" strokeOpacity={ink} strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round">
+        {art.lines.map((d, n) => (
+          <path key={n} d={d} pathLength={1} className={cls} style={draws ? i(n) : undefined} />
+        ))}
+        {art.rings.map((d, n) => (
+          <path key={n} d={d} pathLength={1} className={cls} style={draws ? i(art.lines.length * 0.6 + n * 2) : undefined} />
+        ))}
+      </g>
+      <circle cx={f(art.dot.x)} cy={f(art.dot.y)} r={f(art.dot.r)} fill="var(--color-accent)" className={draws ? "cv-pop" : undefined} />
+    </>
+  );
+}
+
+// the card and list cover: a 32:22 plate on paper, or a tall one (`tall`) that fills a column of any height
+export function Cover({ slug, tall = false, className = "" }: { slug: string; tall?: boolean; className?: string }) {
+  const h = tall ? 400 : 220;
+  const art = draw(slug, 320, h, 7);
+  return (
+    <svg aria-hidden viewBox={`0 0 320 ${h}`} preserveAspectRatio="xMidYMid slice" className={`block w-full rounded-card bg-paper ${tall ? "" : "aspect-[32/22]"} ${className}`}>
+      <Drawing art={art} stroke={0.6} ink={0.42} />
+    </svg>
+  );
+}
+
+// the article header's ground: the same water, wide, kept to the right of the text and faint behind it, drawn in
+// once on load (CSS only, so reduced motion and no JS show the finished drawing) and fading into the page below
+export function CoverGround({ slug }: { slug: string }) {
+  const art = draw(slug, 1440, 640, 11, [0.62, 0.9], [0.32, 0.48]);
+  return (
+    <div aria-hidden className="cv-ground pointer-events-none absolute -top-32 left-1/2 -z-10 h-[calc(100%+8rem)] w-screen -translate-x-1/2 print:hidden">
+      <svg viewBox="0 0 1440 640" preserveAspectRatio="xMaxYMin slice" className="size-full">
+        <Drawing art={art} stroke={1} ink={0.2} draws />
+      </svg>
+    </div>
   );
 }
