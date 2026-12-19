@@ -363,25 +363,29 @@ export function TemplateSkeleton() {
   );
 }
 
-// Resources, legal and the articles: a contents column beside the text, from lg.
+// Resources, legal and the articles: the title across the page, then a contents column beside the text, from lg.
 export function ArticleSkeleton() {
   return (
-    <Busy className="mx-auto grid max-w-7xl grid-cols-1 gap-16 px-5 pb-20 pt-8 sm:px-8 lg:grid-cols-[13rem_minmax(0,1fr)] lg:pt-12">
-      <div className="flex flex-col gap-3 max-lg:hidden">
-        {["w-40", "w-32", "w-36", "w-28", "w-34"].map((w) => (
-          <Line key={w} className={`h-3 ${w}`} />
-        ))}
-      </div>
-      <div className="min-w-0 max-w-[44rem]">
+    <Busy className="mx-auto max-w-7xl px-5 pb-20 pt-8 sm:px-8 lg:pt-12">
+      <div className="max-w-[64rem]">
         <TitleSkeleton />
-        {[0, 1, 2].map((p) => (
-          <div key={p} className="mt-10 flex flex-col gap-2.5">
-            <Line className="w-full" />
-            <Line className="w-full" />
-            <Line className="w-11/12" />
-            <Line className="w-3/5" />
-          </div>
-        ))}
+      </div>
+      <div className="mt-12 grid grid-cols-1 gap-16 lg:grid-cols-[13rem_minmax(0,1fr)]">
+        <div className="flex flex-col gap-3 max-lg:hidden">
+          {["w-40", "w-32", "w-36", "w-28", "w-34"].map((w) => (
+            <Line key={w} className={`h-3 ${w}`} />
+          ))}
+        </div>
+        <div className="min-w-0 max-w-[41rem]">
+          {[0, 1, 2].map((p) => (
+            <div key={p} className="mt-10 flex flex-col gap-2.5 first:mt-0">
+              <Line className="w-full" />
+              <Line className="w-full" />
+              <Line className="w-11/12" />
+              <Line className="w-3/5" />
+            </div>
+          ))}
+        </div>
       </div>
     </Busy>
   );

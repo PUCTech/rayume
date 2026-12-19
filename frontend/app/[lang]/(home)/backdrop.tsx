@@ -8,7 +8,7 @@ import { useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 // screen, holds one still frame for reduced motion, and falls back to a CSS gradient without WebGL.
 
 // the effect reads a palette, not our CSS tokens: the pool's floor is a baby blue mixed from the accent's hue
-const pool = { bg: "#DCEBFA", surface: "#FFFFFF", ink: "#161B22", muted: "#6B6F76", accent: "#4338F5", accentInk: "#FFFFFF" };
+export const pool = { bg: "#DCEBFA", surface: "#FFFFFF", ink: "#161B22", muted: "#6B6F76", accent: "#4338F5", accentInk: "#FFFFFF" };
 // dark mode: the pool at night, its floor the dark theme's --color-pool
 const deepPool = { bg: "#16233A", surface: "#2A2927", ink: "#EDEBE8", muted: "#9BA1A9", accent: "#7FB8F0", accentInk: "#171615" };
 const night = { bg: "#161B22", surface: "#1F2630", ink: "#F4F0EA", muted: "#9BA1A9", accent: "#7FB8F0", accentInk: "#161B22" };
@@ -24,7 +24,7 @@ const onTheme = (cb: () => void) => {
 const useDark = () => useSyncExternalStore(onTheme, () => document.documentElement.dataset.theme === "dark", () => false);
 type Params = Record<string, number>;
 
-function Water({ palette, params }: { palette: Palette; params: Params }) {
+export function Water({ palette, params }: { palette: Palette; params: Params }) {
   const el = useRef<HTMLDivElement>(null);
   const key = JSON.stringify(params);
   useEffect(() => {

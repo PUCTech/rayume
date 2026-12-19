@@ -54,12 +54,12 @@ export async function ArticlePage({ article: a, trail, prev, next }: { article: 
 
   return (
     <article className="mx-auto max-w-7xl px-5 pb-20 pt-8 sm:px-8 lg:pt-12 print:block print:pt-0">
-      {/* the header spans the page, so a long title sets in a wide measure; the reading column starts under it */}
-      <header className="max-w-[48rem] lg:ml-[calc(13rem+4rem)]">
+      {/* the header starts at the page's left edge and runs wide, the title large; the columns start under it */}
+      <header className="max-w-[64rem]">
         <Crumbs trail={trail} />
-        <h1 className={`${rise} font-heading mt-4 max-w-[19ch] text-[clamp(2.5rem,5vw,4rem)] leading-[1.03] tracking-[-0.025em]`}>{keepLast(a.title)}</h1>
-        <p className={`${rise} mt-6 max-w-[48ch] text-[19px] leading-[1.55] text-ink/70 motion-safe:delay-100 sm:text-[21px]`}>{a.description}</p>
-        <p className={`${rise} mt-8 flex max-w-[38rem] flex-wrap items-center gap-x-3 gap-y-1 border-t border-ink/10 pt-5 text-[14px] text-ink/70 motion-safe:delay-150`}>
+        <h1 className={`${rise} font-heading mt-3 max-w-[22ch] text-[clamp(2.75rem,6vw,5.25rem)] leading-[1] tracking-[-0.03em]`}>{keepLast(a.title)}</h1>
+        <p className={`${rise} mt-6 max-w-[56ch] text-[20px] leading-[1.5] text-ink/70 motion-safe:delay-100 sm:text-[24px]`}>{a.description}</p>
+        <p className={`${rise} mt-8 flex max-w-[56rem] flex-wrap items-center gap-x-3 gap-y-1 border-t border-ink/10 pt-5 text-[14px] text-ink/70 motion-safe:delay-150`}>
           <span>{w.by(a.author)}</span>
           <span aria-hidden className="hidden text-ink/30 sm:inline">·</span>
           <span>

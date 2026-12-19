@@ -475,3 +475,12 @@ body {
     var(--color-paper)
   );
 }
+
+/* Footer versions (app/[lang]/footer.tsx). shortcut: four are rendered and one shown, "wordmark" unless ?footer=
+   picks another (FooterPicker sets <html data-footer>); keep the chosen one and delete this block. */
+.footer-v { display: none; }
+html:not([data-footer]) .footer-v[data-v="wordmark"],
+html[data-footer="wordmark"] .footer-v[data-v="wordmark"],
+html[data-footer="water"] .footer-v[data-v="water"],
+html[data-footer="night"] .footer-v[data-v="night"],
+html[data-footer="letter"] .footer-v[data-v="letter"] { display: block; }
