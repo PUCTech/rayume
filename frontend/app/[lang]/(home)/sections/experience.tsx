@@ -146,7 +146,7 @@ export function Experience() {
       {t.made} <span className="px-1 text-ink/30">·</span> <span className="text-ink">{s.employer}</span>
     </>
   );
-  const bubble = "w-fit max-w-full rounded-2xl rounded-bl-md bg-surface px-4 py-2.5 text-[15px] leading-relaxed text-ink/80 shadow-card";
+  const bubble = "w-fit max-w-full rounded-2xl rounded-bl-md bg-surface px-3.5 py-2 text-[14px] leading-relaxed text-ink/80 shadow-card sm:px-4 sm:py-2.5 sm:text-[15px]";
 
   return (
     <Section id="how" labelledBy="experience-title">
@@ -167,7 +167,7 @@ export function Experience() {
             return (
               <li key={i} className="grid grid-cols-1 lg:grid-cols-[minmax(0,5fr)_minmax(0,3fr)_minmax(0,6fr)]">
                 {/* what he typed: lowercase, a little rough, and the one follow-up */}
-                <div className="flex flex-col gap-2.5 bg-wash px-5 py-5 lg:px-7 lg:py-7">
+                <div className="flex flex-col gap-2 bg-wash px-4 py-4 sm:gap-2.5 sm:px-5 sm:py-5 lg:px-7 lg:py-7">
                   {i === 0 && <p className={`mb-0.5 lg:hidden ${head}`}>{t.typed}</p>}
                   <p className={bubble}>{p.note.nodes}</p>
                   {row.ask && p.answer && (
@@ -179,7 +179,7 @@ export function Experience() {
                         className="ml-8 origin-bottom-right self-end text-right"
                       >
                         <p className="mb-1 text-[12px] text-ink/70">{t.rayume}</p>
-                        <p className="rounded-2xl rounded-br-md bg-tint px-4 py-2.5 text-left text-[15px] leading-relaxed text-accent-text">{row.ask}</p>
+                        <p className="rounded-2xl rounded-br-md bg-tint px-3.5 py-2 text-left text-[14px] leading-relaxed text-accent-text sm:px-4 sm:py-2.5 sm:text-[15px]">{row.ask}</p>
                       </motion.div>
                       <p className={bubble}>{p.answer.nodes}</p>
                     </>
@@ -187,7 +187,7 @@ export function Experience() {
                 </div>
 
                 {/* what Rayume pulled out of it */}
-                <div className={`flex flex-wrap gap-2 px-5 pb-1 pt-4 lg:px-6 lg:py-7 ${row.ask ? "content-start lg:content-center" : "content-start"}`}>
+                <div className={`flex flex-wrap gap-1.5 px-4 pb-1 pt-3.5 sm:gap-2 sm:px-5 sm:pt-4 lg:px-6 lg:py-7 ${row.ask ? "content-start lg:content-center" : "content-start"}`}>
                   {i === 0 && <p className={`w-full lg:hidden ${head}`}>{t.found}</p>}
                   {row.chips.map(([label, tone], k) => (
                     <motion.span
@@ -195,7 +195,7 @@ export function Experience() {
                       initial={{ opacity: 0, scale: 0.85, y: 4 }}
                       animate={on ? { opacity: 1, scale: 1, y: 0 } : { opacity: 0, scale: 0.85, y: 4 }}
                       transition={still ? { duration: 0 } : { type: "spring", stiffness: 520, damping: 26, delay: p.chips + k * 0.09 }}
-                      className={`inline-flex h-8 items-center whitespace-nowrap rounded-lg px-2.5 text-[13px] font-medium ${chipTone[tone]}`}
+                      className={`inline-flex h-7 items-center whitespace-nowrap rounded-lg px-2 text-[12.5px] sm:h-8 sm:px-2.5 sm:text-[13px] font-medium ${chipTone[tone]}`}
                     >
                       {label}
                     </motion.span>
@@ -203,7 +203,7 @@ export function Experience() {
                 </div>
 
                 {/* the Master Resume line, the same facts in the same colours */}
-                <div className={`px-5 pb-6 pt-4 lg:flex lg:flex-col lg:border-l lg:border-ink/10 lg:px-7 lg:py-7 ${row.ask ? "lg:justify-center" : ""}`}>
+                <div className={`px-4 pb-5 pt-3 sm:px-5 sm:pb-6 sm:pt-4 lg:flex lg:flex-col lg:border-l lg:border-ink/10 lg:px-7 lg:py-7 ${row.ask ? "lg:justify-center" : ""}`}>
                   {/* phones: the employer on its own line, so the name never breaks */}
                   {i === 0 && (
                     <p className={`mb-2 lg:hidden ${head}`}>
@@ -215,7 +215,7 @@ export function Experience() {
                     initial={{ opacity: 0, y: 8 }}
                     animate={on ? { opacity: 1, y: 0 } : { opacity: 0, y: 8 }}
                     transition={at(p.bullet, 0.6)}
-                    className="relative pl-5 font-heading text-[19px] leading-[1.45] tracking-[-0.005em] sm:text-[21px]"
+                    className="relative pl-5 font-heading text-[17px] leading-[1.42] tracking-[-0.005em] sm:text-[21px]"
                   >
                     <span aria-hidden className="absolute left-0 top-[0.62em] size-1.5 rounded-full bg-ink/40" />
                     {split(keepLast(s.master[i]), row.bullet).map((run, k) =>

@@ -20,7 +20,7 @@ import { HeroField } from "./backdrop";
 // melting into the paper (globals.css, "Landing bands"), so the page has a rhythm without a new colour. docs/design/SYSTEM.md is the spec.
 export default function Landing() {
   return (
-    <div className="min-h-screen overflow-x-clip bg-paper font-sans text-ink antialiased">
+    <div data-landing className="min-h-screen overflow-x-clip bg-paper font-sans text-ink antialiased">
       {/* bends the nav's glass through an SVG map in Chromium */}
       <Refraction />
       <Nav overlay />

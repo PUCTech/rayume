@@ -24,10 +24,9 @@ const text = copy({
   },
 });
 
-// The landing's first screen, exactly one screen tall (docs/design/references/hero.md). The headline leads, set
-// large and word by word; the pitch and the two actions follow. Beside it (below on phones) Lucas's resume rises
-// from the bottom edge as a typeset page, with a switcher of jobs that rewrites it for each one. The page is cut by
-// the fold on purpose: it reads as paper coming out of the screen, and never outweighs the words.
+// The landing's first screen, one screen tall on desktop (docs/design/references/hero.md). The headline leads, set
+// large and word by word; the pitch and the two actions follow. Beside it (below on phones, whole) Lucas's resume
+// rises as a typeset page, with a switcher of jobs that rewrites it for each one.
 export function Hero() {
   const t = text[useLang()];
   const lines = t.title.map((l) => l.split(" "));
@@ -38,8 +37,8 @@ export function Hero() {
     ({ animationDelay: `${delay}s`, ...(far && { "--rise": "40px", animationDuration: "0.9s" }) }) as CSSProperties;
 
   return (
-    <section aria-labelledby="hero-title" className="relative flex min-h-[100svh] flex-col overflow-hidden">
-      <Container className="grid w-full flex-1 grid-cols-1 grid-rows-[auto_minmax(13rem,1fr)] lg:grid-cols-12 lg:grid-rows-1 lg:gap-10">
+    <section aria-labelledby="hero-title" className="relative flex flex-col overflow-hidden lg:min-h-[100svh]">
+      <Container className="grid w-full flex-1 grid-cols-1 lg:grid-cols-12 lg:grid-rows-1 lg:gap-10">
         <div className="pt-24 sm:pt-32 lg:col-span-7 lg:self-center lg:pb-10 lg:pt-28">
           <h1
             id="hero-title"
@@ -77,15 +76,15 @@ export function Hero() {
           </p>
         </div>
 
-        {/* on phones the page rises from the bottom edge and the fold cuts it; on desktop it stands whole beside the words */}
-        <div className="relative mt-10 lg:col-span-5 lg:mt-0 lg:flex lg:items-center lg:pb-10 lg:pt-28">
-          <div style={at(0, true)} className={`${rise} absolute inset-x-0 top-0 lg:relative lg:w-full`}>
+        {/* the whole page, under the words on phones (cut by the fold it hid the very thing it shows) and beside them on desktop */}
+        <div className="relative mt-10 pb-4 lg:col-span-5 lg:mt-0 lg:flex lg:items-center lg:pb-10 lg:pt-28">
+          <div style={at(0, true)} className={`${rise} lg:w-full`}>
             <Demo />
           </div>
         </div>
       </Container>
       {/* the page fades into the paper at the fold */}
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-paper" />
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-paper max-lg:hidden" />
     </section>
   );
 }
