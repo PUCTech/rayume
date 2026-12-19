@@ -11,7 +11,7 @@ import { Proof } from "./sections/proof";
 import { Templates } from "./sections/templates";
 import { Compare } from "./sections/compare";
 import { Close } from "./sections/close";
-import { HeroField } from "./backdrop";
+import { BandPicker, HeroField } from "./backdrop";
 
 // The landing follows one person and one job (story.ts) through ten beats, each answering a new question:
 // the outcome (hero), what counts as experience, one master many versions, saving the job from its page, asking
@@ -32,24 +32,25 @@ export default function Landing() {
           </HeroField>
         </div>
         <Experience />
-        <div className="border-y border-ink/[0.06] bg-wash">
+        <div className="band border-y border-ink/[0.06] bg-wash">
           <Versions />
         </div>
         <FromThePost />
-        <div className="border-y border-ink/[0.06] bg-wash">
+        <div className="band border-y border-ink/[0.06] bg-wash">
           <AskYourAi />
         </div>
         <Editor />
-        <div className="border-y border-ink/[0.06] bg-wash">
+        <div className="band border-y border-ink/[0.06] bg-wash">
           <Proof />
         </div>
         <Templates />
-        <div className="border-y border-ink/[0.06] bg-wash">
+        <div className="band border-y border-ink/[0.06] bg-wash">
           <Compare />
         </div>
         <Close />
       </main>
       <Footer />
+      <BandPicker />
     </div>
   );
 }

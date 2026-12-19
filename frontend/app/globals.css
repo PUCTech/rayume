@@ -40,6 +40,8 @@
   --color-tint: color-mix(in oklab, var(--color-accent) 9%, var(--color-surface));
   --color-sky: color-mix(in oklab, var(--color-accent) 20%, var(--color-surface));
   --color-mint: color-mix(in oklab, var(--color-success) 11%, var(--color-surface));
+  /* the landing's water: the hero pool's baby blue (app/[lang]/(home)/backdrop.tsx) */
+  --color-pool: #DCEBFA;
   --shadow-card: 0 0 0 1px color-mix(in oklab, var(--color-ink) 8%, transparent), 0 1px 2px rgb(22 27 34 / 0.06);
   --shadow-float: 0 0 0 1px color-mix(in oklab, var(--color-ink) 8%, transparent), 0 20px 48px -20px rgb(22 27 34 / 0.3);
   @keyframes collapsible-down {
@@ -459,4 +461,37 @@ body {
   transition-duration: 0.01ms !important;
   transition-delay: 0s !important;
   scroll-behavior: auto !important;
+}
+
+/* Landing bands (app/[lang]/(home)/page.tsx, class "band"): still, low-key grounds tied to the hero's water.
+   shortcut: compared with ?sbg=<id> (BandPicker in backdrop.tsx); keep the chosen one, drop the rest. */
+.band { position: relative; isolation: isolate; }
+.band::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+/* mist: two soft pools of baby blue in opposite corners */
+[data-sbg="mist"] .band::before {
+  background:
+    radial-gradient(60% 75% at -5% 0%, color-mix(in oklab, var(--color-pool) 75%, transparent), transparent),
+    radial-gradient(45% 60% at 105% 100%, color-mix(in oklab, var(--color-pool) 60%, transparent), transparent);
+}
+/* halo: a faint light behind the section's heading */
+[data-sbg="halo"] .band::before {
+  background:
+    radial-gradient(40% 50% at 24% 22%, color-mix(in oklab, var(--color-pool) 90%, transparent), transparent 72%),
+    radial-gradient(70% 80% at 24% 22%, color-mix(in oklab, var(--color-pool) 35%, transparent), transparent);
+}
+/* dusk: the band is baby blue and melts into the paper at both ends, no edge */
+[data-sbg="dusk"] .band {
+  border-color: transparent;
+  background: linear-gradient(to bottom, var(--color-paper), color-mix(in oklab, var(--color-pool) 60%, var(--color-paper)) 18%, color-mix(in oklab, var(--color-pool) 60%, var(--color-paper)) 82%, var(--color-paper));
+}
+/* ripple: a few hairline rings spreading from a corner, like a drop on still water */
+[data-sbg="ripple"] .band::before {
+  background: repeating-radial-gradient(circle at 100% 0%, transparent 0 63px, color-mix(in oklab, var(--color-accent) 9%, transparent) 63px 64px);
+  mask-image: radial-gradient(55% 75% at 100% 0%, #000, transparent 80%);
+}
+/* sunlight: light falling in from the top edge, a lit line where it enters */
+[data-sbg="sunlight"] .band::before {
+  background:
+    linear-gradient(90deg, transparent, color-mix(in oklab, white 90%, transparent) 50%, transparent) 50% 0 / 70% 1px no-repeat,
+    radial-gradient(75% 380px at 50% 0, color-mix(in oklab, var(--color-pool) 95%, transparent), transparent);
 }

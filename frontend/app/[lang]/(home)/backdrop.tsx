@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 // The landing's one piece of background art (docs/design/SYSTEM.md, Colour): light through water, the
 // Taste Skill "caustics" ground (public/fx, MIT, github.com/Leonxlnx/taste-skill). A pale baby-blue pool behind
@@ -53,6 +53,43 @@ export function CloseGlow() {
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
       <Water palette={night} params={{ calm: 1, calmX: 0.5, calmY: 0.6, intensity: 0.55, speed: 0.1, scale: 5.2 }} />
+    </div>
+  );
+}
+
+// shortcut: compares the bands' still grounds (globals.css, "Landing bands") with ?sbg=<id>; remove once one is chosen
+const bandGrounds = ["none", "mist", "halo", "dusk", "ripple", "sunlight"] as const;
+export function BandPicker() {
+  const [g, setG] = useState<string | null>(null);
+  useEffect(() => {
+    const q = new URLSearchParams(location.search).get("sbg");
+    // read after mount so the page stays static
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (q !== null) setG(q || "none");
+  }, []);
+  useEffect(() => {
+    if (g) document.documentElement.dataset.sbg = g;
+  }, [g]);
+  if (!g) return null;
+  const pick = (next: string) => {
+    setG(next);
+    const u = new URL(location.href);
+    u.searchParams.set("sbg", next);
+    history.replaceState(null, "", u);
+  };
+  return (
+    <div className="glass fixed inset-x-3 bottom-4 z-[80] mx-auto flex max-w-max flex-wrap justify-center gap-1 rounded-[22px] p-1.5 shadow-float">
+      {bandGrounds.map((x) => (
+        <button
+          key={x}
+          type="button"
+          aria-pressed={g === x}
+          onClick={() => pick(x)}
+          className={`h-9 whitespace-nowrap rounded-full px-3.5 text-[13px] capitalize transition-colors ${g === x ? "bg-ink text-white" : "text-ink/80 hover:bg-ink/5"}`}
+        >
+          {x}
+        </button>
+      ))}
     </div>
   );
 }
