@@ -23,10 +23,13 @@ const tab = (url: string) => chrome.tabs.create({ url });
 // the same screens in the side panel (panel.html, Settings → Extension): its full size, following the tab you're on
 const panel = location.pathname.endsWith("/panel.html");
 
+// set by each read: a LinkedIn job page is worth waiting for, any other page that shows no job is answered at once
+let waitLonger = false;
 // activeTab: clicking the toolbar icon grants the open tab, so the extension has no standing access to most sites
 async function readTab(): Promise<Job | null> {
   const [t] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!t?.id || !/^https?:\/\//.test(t.url ?? "")) return null;
+  waitLonger = /linkedin\.com\/jobs|[?&]currentJobId=/.test(t.url ?? "");
   const [res] = await chrome.scripting.executeScript({ target: { tabId: t.id }, func: capture });
   const found = res?.result;
   if (!found) return null;
@@ -53,6 +56,7 @@ export function Popup() {
   const key = pinned ?? tabKey;
   const shown = pinned ? entry?.job : job;
   const lastTab = useRef("");
+  const lastText = useRef(""); // the last job's description, to tell a LinkedIn pane that hasn't switched yet
 
   // opening the popup reads whatever the toolbar badge announced
   useEffect(() => void chrome.action.setBadgeText({ text: "" }), [stored?.phase]);
@@ -61,15 +65,20 @@ export function Popup() {
   // access on the job sites the pill runs on; elsewhere only the tab the toolbar icon was clicked on).
   useEffect(() => {
     let run = 0;
-    const waits = panel ? [0, 1500, 4000] : [0]; // LinkedIn's job pane lands after its URL changes
+    // LinkedIn's job pane lands a beat after its URL changes (and a page may still be loading when the popup opens):
+    // read again soon and often, about 6 s in all, instead of making the first miss cost seconds
+    const waits = [0, 200, 250, 300, 400, 500, 700, 900, 1200, 1500];
     const read = async () => {
       const mine = ++run;
       for (const [i, wait] of waits.entries()) {
         await new Promise((r) => setTimeout(r, wait));
         if (mine !== run) return;
-        const found = await readTab().catch(() => null);
+        let found = await readTab().catch(() => null);
         if (mine !== run) return;
-        if (!(found || i === waits.length - 1)) continue;
+        // a new job's address over the last job's text: the pane hasn't switched yet
+        if (found && keyFor(found) !== lastTab.current && found.description === lastText.current && i < waits.length - 1) found = null;
+        if (!found && (waitLonger ? i < waits.length - 1 : i < 2)) continue;
+        if (found) lastText.current = found.description;
         // a different job on the page wins over the list or a job picked from it
         const next = found ? keyFor(found) : "";
         if (next && next !== lastTab.current) (setPinned(undefined), setListing(false));
@@ -78,8 +87,12 @@ export function Popup() {
       }
     };
     void read();
-    const onUpdated: Parameters<typeof chrome.tabs.onUpdated.addListener>[0] = (_id, change, t) => void (t.active && (change.url || change.status === "complete") && read());
-    const onActivated = () => void read();
+    const onUpdated: Parameters<typeof chrome.tabs.onUpdated.addListener>[0] = (_id, change, t) => {
+      if (!t.active || !(change.url || change.status === "complete")) return;
+      if (change.url) setJob(undefined); // a new page: say so at once, the old job isn't this one
+      void read();
+    };
+    const onActivated = () => (setJob(undefined), void read());
     if (panel) {
       chrome.tabs.onUpdated.addListener(onUpdated);
       chrome.tabs.onActivated.addListener(onActivated);
@@ -126,7 +139,7 @@ export function Popup() {
             onPick={(k) => (setPinned(k === tabKey ? undefined : k), setListing(false))}
           />
         ) : !pinned && (job === undefined || (job && signedIn === undefined)) ? (
-          <p className="shimmer py-6 text-[15px] font-medium text-ink/45">{text[me?.language ?? guessLang()].reading}</p>
+          <JobSkeleton label={text[me?.language ?? guessLang()].reading} />
         ) : !shown ? (
           !pinned && <NoJob /> // a picked job's entry is still loading: nothing, not No job
 
@@ -288,6 +301,32 @@ function JobRow({ job }: { job: Job }) {
       <div className="min-w-0">
         <p className="truncate text-sm font-medium">{job.title}</p>
         <p className="truncate text-[13px] text-ink/60">{job.company}</p>
+      </div>
+    </div>
+  );
+}
+
+// the job card's bones while the tab is read, so the job lands in place instead of replacing a line of text
+function JobSkeleton({ label }: { label: string }) {
+  const bone = "rounded-full bg-ink/[0.07] animate-pulse motion-reduce:animate-none";
+  return (
+    <div role="status" aria-busy="true">
+      <span className="sr-only">{label}</span>
+      <div aria-hidden className="rounded-[20px] bg-surface p-5 shadow-card">
+        <div className="flex items-start gap-3">
+          <span className="size-11 shrink-0 animate-pulse rounded-lg bg-ink/[0.07] motion-reduce:animate-none" />
+          <div className="flex-1 pt-1">
+            <span className={`block h-4 w-3/4 ${bone}`} />
+            <span className={`mt-2.5 block h-3 w-1/2 ${bone}`} />
+          </div>
+        </div>
+        {["w-full", "w-11/12", "w-4/5", "w-2/3"].map((w) => (
+          <span key={w} className={`mt-3 block h-3 ${w} ${bone} first-of-type:mt-5`} />
+        ))}
+      </div>
+      <div aria-hidden className="mt-4 grid grid-cols-[2fr_3fr] gap-2.5">
+        <span className={`h-11 ${bone}`} />
+        <span className={`h-11 ${bone}`} />
       </div>
     </div>
   );
