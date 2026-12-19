@@ -7,8 +7,8 @@ import { label } from "./labels";
 import { copy, type Lang } from "@/lib/i18n";
 
 const text = copy({
-  en: { author: "Author", license: "License", ats: "ATS-friendly", twoColumns: "Two columns can confuse ATS", like: "What it's like", use: "Use this template", imported: "Imported from Overleaf. Rayume can\u2019t fill it with your resume yet.", download: "Download PDF", abstract: "Abstract" },
-  "pt-BR": { author: "Autor", license: "Licença", ats: "Bom para ATS", twoColumns: "Duas colunas podem confundir o ATS", like: "Como ele é", use: "Usar este modelo", imported: "Importado do Overleaf. O Rayume ainda não consegue preenchê-lo com o seu currículo.", download: "Baixar PDF", abstract: "Resumo" },
+  en: { author: "Author", license: "License", ats: "ATS-friendly", twoColumns: "Two columns can confuse ATS", like: "What it's like", use: "Use this template", imported: "Imported from Overleaf. Rayume can\u2019t fill it with your resume yet.", download: "Download PDF", abstract: "Abstract", ready: "Rayume fills this one in with your resume, and you can switch any time." },
+  "pt-BR": { author: "Autor", license: "Licença", ats: "Bom para ATS", twoColumns: "Duas colunas podem confundir o ATS", like: "Como ele é", use: "Usar este modelo", imported: "Importado do Overleaf. O Rayume ainda não consegue preenchê-lo com o seu currículo.", download: "Baixar PDF", abstract: "Resumo", ready: "O Rayume preenche este com o seu currículo, e você troca quando quiser." },
 });
 
 
@@ -24,8 +24,12 @@ export function Detail({ t, tex, lang }: { t: Template; tex: string; lang: Lang 
   ].filter(([, v]) => v);
   const subtitle = [t.layout && label(lang, t.layout), t.source].filter(Boolean).join(" · ");
   // the shape is curated by hand; an uncurated template (layout null) has no claims to show
-  const chips = t.layout
-    ? [t.ats ? w.ats : w.twoColumns, t.color && label(lang, t.color), t.density && label(lang, t.density)].filter((v): v is string => Boolean(v))
+  // ATS-friendly is the one positive claim, so it wears mint; the rest are plain facts
+  const chips: [string, string][] = t.layout
+    ? [
+        [t.ats ? w.ats : w.twoColumns, t.ats ? "bg-mint text-success-text" : "bg-ink/[0.05] text-ink/80"],
+        ...[t.color, t.density].filter((v): v is string => Boolean(v)).map((v): [string, string] => [label(lang, v), "bg-ink/[0.05] text-ink/80"]),
+      ]
     : [];
 
   return (
@@ -38,8 +42,13 @@ export function Detail({ t, tex, lang }: { t: Template; tex: string; lang: Lang 
         {subtitle && <p className="mt-2 text-[14px] text-ink/70">{subtitle}</p>}
         {chips.length > 0 && (
           <ul aria-label={w.like} className="mt-4 flex flex-wrap gap-1.5">
-            {chips.map((f) => (
-              <li key={f} className="whitespace-nowrap rounded-full bg-ink/[0.05] px-2.5 py-1 text-[13px] text-ink/80">
+            {chips.map(([f, tone]) => (
+              <li key={f} className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[13px] ${tone}`}>
+                {tone.includes("mint") && (
+                  <svg aria-hidden viewBox="0 0 20 20" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="m5 10.5 3.2 3L15 7" />
+                  </svg>
+                )}
                 {f}
               </li>
             ))}
@@ -47,12 +56,15 @@ export function Detail({ t, tex, lang }: { t: Template; tex: string; lang: Lang 
         )}
         <div className="mt-8 flex flex-col gap-2.5">
           {usableHere ? (
+            <>
+            <p className="mb-1.5 text-[14px] leading-relaxed text-ink/70">{w.ready}</p>
             <Link
               href={`/signup?template=${t.slug}`}
               className={buttonClass({ size: "lg" })}
             >
               {w.use}
             </Link>
+            </>
           ) : (
             <p className="rounded-xl bg-ink/[0.04] p-4 text-[14px] leading-relaxed text-ink/75">{w.imported}</p>
           )}

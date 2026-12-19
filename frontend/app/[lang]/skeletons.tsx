@@ -344,19 +344,6 @@ function TitleSkeleton() {
   );
 }
 
-// /templates: the search bar and the gallery
-export function GallerySkeleton() {
-  return (
-    <Busy className="mx-auto max-w-7xl px-4 pb-24 pt-8 sm:px-6 lg:pt-10">
-      <Skeleton className="h-12 w-full max-w-xl rounded-full" />
-      <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-9 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4">
-        {Array.from({ length: 8 }, (_, i) => (
-          <Sheet key={i} />
-        ))}
-      </div>
-    </Busy>
-  );
-}
 
 // /templates/[id]: the back link and the detail frame
 export function TemplateSkeleton() {

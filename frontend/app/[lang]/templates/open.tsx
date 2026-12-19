@@ -33,6 +33,6 @@ export function OpenDetail({ t }: { t: Template }) {
     };
   }, [t.slug]);
 
-  if (tex === null) return <div className="min-h-[75vh] animate-pulse bg-mist lg:h-full" />;
+  if (tex === null) return <div className="min-h-[60vh] animate-pulse bg-mist sm:min-h-[75vh] lg:h-full" />;
   return <Detail t={t} tex={tex} lang={lang} />;
 }

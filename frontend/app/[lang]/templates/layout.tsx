@@ -7,7 +7,8 @@ export default function TemplatesLayout({ children }: LayoutProps<"/[lang]/templ
   return (
     <div className="min-h-screen overflow-x-clip bg-paper font-sans text-ink antialiased">
       <Refraction />
-      <Nav />
+      {/* overlay: the gallery's wash head runs up under the pill */}
+      <Nav overlay />
       <main>{children}</main>
       <Footer />
     </div>

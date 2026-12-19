@@ -182,7 +182,7 @@ export function Viewer({
 
   // min-w-0: a page zoomed wider than the viewer scrolls inside it instead of pushing the side panel out
   return (
-    <div className="relative flex min-h-[75vh] min-w-0 flex-1 flex-col bg-mist lg:min-h-0">
+    <div className="relative flex min-h-[60vh] min-w-0 flex-1 sm:min-h-[75vh] flex-col bg-mist lg:min-h-0">
       {/* anchored right with the extras on the left, so PDF/Code never move out from under the cursor */}
       <div role="group" aria-label={t.view} className="glass absolute right-3 top-3 z-10 sm:right-4 sm:top-4 flex items-center rounded-full p-1">
         <ThemeMenu themes={themes} value={theme} onChange={setTheme} hidden={mode !== "code"} />

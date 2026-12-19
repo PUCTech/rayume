@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useLang } from "../lang";
 import { reducedMotion } from "@/lib/motion";
 
-// The template opened from the grid: a panel on the right, leaving a strip of the grid to click off.
+// The template opened from the grid: a panel on the right, leaving a strip of the grid to click off (a sheet
+// rising from the bottom on phones).
 // Closing goes back in history, so the URL returns to /templates with the grid as it was; a drawer that
 // didn't push a history entry passes onClose instead.
 export function Drawer({ children, onClose }: { children: ReactNode; onClose?: () => void }) {
@@ -50,7 +51,7 @@ export function Drawer({ children, onClose }: { children: ReactNode; onClose?: (
         aria-modal="true"
         aria-labelledby="tpl-title"
         tabIndex={-1}
-        className="absolute inset-y-2 left-8 right-2 overflow-y-auto overscroll-contain sm:left-12 rounded-[20px] bg-paper shadow-float outline-none transition duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-data-closing:translate-x-6 group-data-closing:opacity-0 group-data-closing:duration-200 group-data-closing:ease-in starting:translate-x-10 starting:opacity-0 motion-reduce:transition-none md:left-auto md:w-[min(76rem,calc(100vw-10rem))] lg:overflow-hidden"
+        className="absolute inset-x-0 bottom-0 top-3 overflow-y-auto overscroll-contain rounded-t-[24px] bg-paper shadow-float outline-none transition duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-data-closing:translate-y-10 group-data-closing:opacity-0 group-data-closing:duration-200 group-data-closing:ease-in starting:translate-y-16 starting:opacity-0 motion-reduce:transition-none md:inset-y-2 md:left-auto md:right-2 md:w-[min(76rem,calc(100vw-10rem))] md:rounded-[20px] md:group-data-closing:translate-x-6 md:group-data-closing:translate-y-0 md:starting:translate-x-10 md:starting:translate-y-0 lg:overflow-hidden"
       >
         <button
           type="button"

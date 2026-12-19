@@ -44,7 +44,7 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/templates/
 export default async function TemplatePage({ params }: PageProps<"/[lang]/templates/[id]">) {
   const lang = await getLang();
   return (
-    <div className="mx-auto max-w-7xl px-5 pb-24 pt-10 sm:px-8">
+    <div className="mx-auto max-w-7xl px-5 pb-24 pt-24 sm:px-8 sm:pt-28">
       <Link href={"/templates"} className="-ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-[14px] font-medium text-ink/70 transition hover:text-ink">
         <svg aria-hidden viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
           <path d="M12 15 7 10l5-5" />
