@@ -31,7 +31,7 @@ export function Cover({ slug, tall = false, className = "" }: { slug: string; ta
 // title (left on wide screens, all over on phones) so the words keep their contrast, and fading into the page below
 export function CoverGround({ slug }: { slug: string }) {
   return (
-    <div aria-hidden className="cv-ground pointer-events-none absolute -top-32 left-1/2 -z-10 h-[calc(100%+8rem)] w-screen -translate-x-1/2 print:hidden">
+    <div aria-hidden className="cv-ground pointer-events-none absolute -top-48 left-1/2 -z-10 h-[calc(100%+12rem)] w-screen -translate-x-1/2 print:hidden">
       <Pair slug={slug} wide sizes="100vw" priority className="cv-rise" />
       <div className="absolute inset-0 bg-paper/60 lg:bg-[linear-gradient(to_right,color-mix(in_oklab,var(--color-paper)_80%,transparent)_0%,color-mix(in_oklab,var(--color-paper)_62%,transparent)_38%,transparent_62%)]" />
     </div>
