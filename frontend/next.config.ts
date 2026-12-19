@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   // dev only: let a phone open the dev server through a Cloudflare quick tunnel or the LAN without its scripts being refused
+  // no floating dev badge: Safari tints its bottom bar from a fixed element near the edge
+  devIndicators: false,
   allowedDevOrigins: ["*.trycloudflare.com", "192.168.*.*", "10.*.*.*"],
   experimental: {
     agentFeedback: true,

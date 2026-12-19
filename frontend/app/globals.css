@@ -198,12 +198,6 @@ body {
   color: var(--foreground);
   font-family: var(--font-geist-sans), sans-serif;
 }
-/* the landing starts and ends on the water (the hero's wash, the footer's pool): Safari colours its bars and the
-   overscroll from the page's own background, so give it the footer's blue instead of a strip of paper */
-:root:has([data-landing]),
-:root:has([data-landing]) body {
-  background: color-mix(in oklab, var(--color-pool) 75%, var(--color-paper));
-}
 
 @layer base {
   :focus-visible {
