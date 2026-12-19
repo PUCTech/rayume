@@ -1,8 +1,8 @@
 "use client";
 
-import { motion } from "motion/react";
 import { copy } from "@/lib/i18n";
-import { ButtonLink, Container, useStill, ease } from "@/components/site";
+import { ButtonLink, Container } from "@/components/site";
+import type { CSSProperties } from "react";
 import { useLang } from "../../lang";
 import { Demo } from "./demo";
 
@@ -30,14 +30,12 @@ const text = copy({
 // the fold on purpose: it reads as paper coming out of the screen, and never outweighs the words.
 export function Hero() {
   const t = text[useLang()];
-  const still = useStill();
   const lines = t.title.map((l) => l.split(" "));
-  // always the same animated element, so the server's first frame (opacity 0) is always resolved
-  const rise = (delay: number) => ({
-    initial: { opacity: 0, y: 14 },
-    animate: { opacity: 1, y: 0 },
-    transition: still ? { duration: 0 } : { duration: 0.6, delay, ease },
-  });
+  // a CSS entrance, not motion's: the server's first frame is already the page, so nothing waits on hydration.
+  // Reduced motion skips it (motion-safe).
+  const rise = "motion-safe:animate-rise";
+  const at = (delay: number, far = false) =>
+    ({ animationDelay: `${delay}s`, ...(far && { "--rise": "40px", animationDuration: "0.9s" }) }) as CSSProperties;
 
   return (
     <section aria-labelledby="hero-title" className="relative flex min-h-[100svh] flex-col overflow-hidden">
@@ -52,43 +50,38 @@ export function Hero() {
                 {words.map((w, i) => {
                   const n = lines.slice(0, l).flat().length + i;
                   return (
-                    <motion.span key={i} {...rise(0.15 + n * 0.05)} className="inline-block whitespace-pre">
+                    <span key={i} style={at(0.15 + n * 0.05)} className={`inline-block whitespace-pre ${rise}`}>
                       {w}
                       {l < lines.length - 1 || i < words.length - 1 ? " " : ""}
-                    </motion.span>
+                    </span>
                   );
                 })}
               </span>
             ))}
           </h1>
 
-          <motion.p {...rise(0.5)} className="mt-6 max-w-[40ch] text-[17px] leading-[1.6] text-ink/70 sm:text-[18px] lg:mt-8">
+          <p style={at(0.5)} className={`${rise} mt-6 max-w-[40ch] text-[17px] leading-[1.6] text-ink/70 sm:text-[18px] lg:mt-8`}>
             {t.pitch}
-          </motion.p>
+          </p>
 
-          <motion.div {...rise(0.58)} className="mt-7 flex flex-col gap-3 min-[400px]:flex-row lg:mt-9">
+          <div style={at(0.58)} className={`${rise} mt-7 flex flex-col gap-3 min-[400px]:flex-row lg:mt-9`}>
             <ButtonLink href="/signup" size="lg">
               {t.build}
             </ButtonLink>
             <ButtonLink href="/templates" variant="secondary" size="lg">
               {t.templates}
             </ButtonLink>
-          </motion.div>
-          <motion.p {...rise(0.64)} className="mt-5 text-[13px] text-ink/70">
+          </div>
+          <p style={at(0.64)} className={`${rise} mt-5 text-[13px] text-ink/70`}>
             {t.beta}
-          </motion.p>
+          </p>
         </div>
 
         {/* on phones the page rises from the bottom edge and the fold cuts it; on desktop it stands whole beside the words */}
         <div className="relative mt-10 lg:col-span-5 lg:mt-0 lg:flex lg:items-center lg:pb-10 lg:pt-28">
-          <motion.div
-            initial={{ opacity: 0, y: 40 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={still ? { duration: 0 } : { duration: 0.9, ease }}
-            className="absolute inset-x-0 top-0 lg:relative lg:w-full"
-          >
+          <div style={at(0, true)} className={`${rise} absolute inset-x-0 top-0 lg:relative lg:w-full`}>
             <Demo />
-          </motion.div>
+          </div>
         </div>
       </Container>
       {/* the page fades into the paper at the fold */}

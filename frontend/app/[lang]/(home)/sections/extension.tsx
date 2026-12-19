@@ -6,6 +6,8 @@ import { Briefcase, DownloadSimple, FileText, MagnifyingGlass } from "@/componen
 import { useLang } from "../../lang";
 import { Mark } from "../../logo";
 import { LoopVideo } from "./motion";
+import { BrandLogo } from "../brand-logo";
+import { job, story } from "../story";
 
 const DOWNLOAD = "https://github.com/PUCTech/rayume/releases/latest/download/rayume-extension.zip";
 
@@ -21,6 +23,11 @@ const text = copy({
     ],
     get: "Get the extension",
     note: "For Chrome and other Chromium browsers.",
+    popup: "The Rayume extension open on the Nubank job",
+    myJobs: "My jobs",
+    from: "From linkedin.com",
+    save: "Save for later",
+    tailor: "Tailor my resume",
   },
   "pt-BR": {
     title: "Por isso, tudo começa na própria vaga.",
@@ -33,6 +40,11 @@ const text = copy({
     ],
     get: "Baixar a extensão",
     note: "Para o Chrome e outros navegadores Chromium.",
+    popup: "A extensão do Rayume aberta na vaga do Nubank",
+    myJobs: "Minhas vagas",
+    from: "Do linkedin.com",
+    save: "Salvar para depois",
+    tailor: "Adaptar meu currículo",
   },
 });
 
@@ -41,13 +53,16 @@ const icons = [MagnifyingGlass, Briefcase, FileText];
 // "From the post": the browser extension, shown by its real clip (public/demos/extension.*) inside a quiet browser
 // frame, playing only while in view and never under reduced motion, beside a short list of what it does.
 export function FromThePost() {
-  const t = text[useLang()];
+  const lang = useLang();
+  const t = text[lang];
   return (
     <Section id="extension" labelledBy="extension-title">
       <SectionHead id="extension-title" title={keepLast(t.title)} lead={keepLast(t.lead)} titleWidth="max-w-[16ch]" />
 
       <div className="mt-10 grid grid-cols-1 items-center gap-10 lg:mt-12 lg:grid-cols-12 lg:gap-12">
-        <figure className="overflow-hidden rounded-[20px] bg-surface shadow-float lg:col-span-8">
+        {/* phones: the clip's browser would shrink to a smudge, so the popup itself, at a size you can read */}
+        <Popup t={t} role={story[lang].role} where={story[lang].where} />
+        <figure className="overflow-hidden rounded-[20px] bg-surface shadow-float max-lg:hidden lg:col-span-8">
           <div aria-hidden className="flex h-11 items-center gap-3 border-b border-ink/10 px-4">
             <span className="flex gap-1.5">
               <span className="size-2.5 rounded-full bg-ink/15" />
@@ -87,5 +102,50 @@ export function FromThePost() {
         </div>
       </div>
     </Section>
+  );
+}
+
+// The extension's popup on the Nubank post, as it looks today (extension/src/popup.tsx): the pool banner, the job card
+// and its two actions. A picture, not a control, so none of it takes focus.
+function Popup({ t, role, where }: { t: (typeof text)["en"]; role: string; where: string }) {
+  return (
+    <figure aria-label={t.popup} className="mx-auto w-full max-w-[420px] overflow-hidden rounded-[24px] bg-paper shadow-float lg:hidden">
+      <div aria-hidden className="relative h-[88px] bg-(--color-pool)">
+        {/* eslint-disable-next-line @next/next/no-img-element -- a 17 KB still of the landing's water */}
+        <img src="/demos/pool.jpg" alt="" className="absolute inset-0 size-full object-cover" />
+        <div className="relative flex items-center justify-between px-4 pt-4">
+          <span data-theme="light" className="glass inline-flex h-9 items-center gap-1.5 rounded-full px-3 font-heading text-[17px] text-ink">
+            <Mark className="h-4 w-auto" />
+            Rayume
+          </span>
+          <span data-theme="light" className="glass inline-flex h-9 items-center rounded-full px-3.5 text-[13px] font-medium text-ink">{t.myJobs}</span>
+        </div>
+      </div>
+      <div aria-hidden className="relative -mt-6 rounded-t-[24px] bg-paper p-4">
+        <div className="rounded-[20px] bg-surface p-5 shadow-card">
+          <div className="flex items-center gap-3">
+            <BrandLogo src={job.logo} color={job.brand} size={20} tile />
+            <div className="min-w-0">
+              <p className="font-heading text-[22px] leading-tight tracking-[-0.01em]">{role}</p>
+              <p className="text-[13px] text-ink/70">
+                {job.company} · {where}
+              </p>
+            </div>
+          </div>
+          <p className="mt-4 text-[13px] text-ink/70">{t.from}</p>
+          <p className="mt-2 flex flex-wrap gap-1.5">
+            {job.keywords.map((k) => (
+              <span key={k} className="rounded-full bg-tint px-2.5 py-1 text-[12px] font-medium text-accent-text">
+                {k}
+              </span>
+            ))}
+          </p>
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <span className="inline-flex h-11 items-center justify-center whitespace-nowrap rounded-full bg-surface px-3 text-[14px] font-medium shadow-card">{t.save}</span>
+          <span className="inline-flex h-11 items-center justify-center whitespace-nowrap rounded-full bg-accent-deep px-3 text-[14px] font-medium text-white">{t.tailor}</span>
+        </div>
+      </div>
+    </figure>
   );
 }

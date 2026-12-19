@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // dev only: let a phone open the dev server through a Cloudflare quick tunnel or the LAN without its scripts being refused
+  allowedDevOrigins: ["*.trycloudflare.com", "192.168.*.*", "10.*.*.*"],
   experimental: {
     agentFeedback: true,
     // only the icons a page uses end up in its bundle
