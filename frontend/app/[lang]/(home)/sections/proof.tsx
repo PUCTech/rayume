@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { motion, useInView } from "motion/react";
+import { REST, useLoop } from "../loop";
 import { Check } from "@/components/icons";
 import {
   Section,
@@ -118,8 +119,8 @@ const esc = (x: string) => x.replace(/[\\%&]/g, (c) => (c === "\\" ? "\\textback
 
 // Why it gets read, in three states of one sheet: the LaTeX source Rayume writes, the page it typesets, and what an
 // ATS keeps of it, every line stripped to a hairline of plain text (no columns, no images, nothing to misread).
-// Once in view it plays source → page → hairlines and the parsed fields fill in on the right; the switch replays
-// any state. Pointing at a field marks where it sits, on the page or on the hairlines. No score, only what's in the
+// In view it plays source → page → hairlines and the parsed fields fill in on the right, rests, and plays again;
+// the switch picks any state (and stops the loop). Pointing at a field marks where it sits, on the page or on the hairlines. No score, only what's in the
 // text.
 export function Proof() {
   const t = text[useLang()];
@@ -127,21 +128,20 @@ export function Proof() {
   const [active, setActive] = useState<Field>("keywords");
   const sheet = useRef<HTMLDivElement>(null);
   const seen = useInView(sheet, { once: true, margin: "0px 0px -25% 0px" });
+  const onScreen = useInView(sheet, { amount: 0.2 });
   const [played, setPlayed] = useState<Stage>("tex");
   const [picked, setPicked] = useState<Stage | null>(null);
   // reduced motion opens on the finished state
   const stage = picked ?? (still ? "wire" : played);
   const read = still || stage === "wire" || played === "wire";
 
+  // source → page → hairlines, a rest on the hairlines, then from the source again; picking a state stops it
+  const cycle = useLoop(seen && onScreen && !still && !picked, 4200 + 1300 + REST);
   useEffect(() => {
     if (!seen || still || picked) return;
-    const a = setTimeout(() => setPlayed("page"), 1600);
-    const b = setTimeout(() => setPlayed("wire"), 4200);
-    return () => {
-      clearTimeout(a);
-      clearTimeout(b);
-    };
-  }, [seen, still, picked]);
+    const ids = [setTimeout(() => setPlayed("tex"), 0), setTimeout(() => setPlayed("page"), 1600), setTimeout(() => setPlayed("wire"), 4200)];
+    return () => ids.forEach(clearTimeout);
+  }, [seen, still, picked, cycle]);
 
   // marks the posting's keywords inside a line
   const keyed = (line: string) =>

@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { open } from "./helpers";
 
 // The landing hero (app/[lang]/(home)/hero/): the headline, both actions, and Lucas's resume with a switcher of jobs
-// that rewrites it for each one. It tours the jobs once and stops on Nubank; reduced motion starts there.
+// that rewrites it for each one. It tours the jobs, rests on Nubank and starts over; reduced motion stays on Nubank.
 
 const hero = (page: Page) => page.locator("section").first();
 const jobs = (page: Page) => hero(page).getByRole("group", { name: "Tailor Lucas's resume to a job" });
@@ -37,11 +37,13 @@ test("picking a job rewrites the resume for it", async ({ page }) => {
   await expect(master).toHaveAttribute("aria-pressed", "true");
 });
 
-test("on its own it tours the jobs and stops on Nubank", async ({ page }) => {
+test("on its own it tours the jobs, rests on Nubank, then starts over", async ({ page }) => {
   await open(page, "/?lang=en");
   await expect(jobs(page).getByRole("button", { name: "Stripe" })).toHaveAttribute("aria-pressed", "true", { timeout: 15_000 });
   await expect(jobs(page).getByRole("button", { name: "Nubank" })).toHaveAttribute("aria-pressed", "true", { timeout: 8_000 });
   await expect(bullet(page, "Shipped Go and PostgreSQL services for a scheduling platform used by 1,200 clinics")).toBeVisible();
+  // the rest on Nubank, then the tour loops back to the Master Resume
+  await expect(jobs(page).getByRole("button", { name: "Master Resume" })).toHaveAttribute("aria-pressed", "true", { timeout: 8_000 });
 });
 
 test("with reduced motion the resume is already tailored to Nubank", async ({ page }) => {

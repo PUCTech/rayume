@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useInView } from "motion/react";
+import { REST } from "../loop";
 import { copy } from "@/lib/i18n";
 import { useStill, ease } from "@/components/site";
 import { useLang } from "../../lang";
@@ -50,14 +51,15 @@ export function Marked({ line, on, keys = job.keywords }: { line: string; on: bo
 }
 
 // The tour it plays on its own: the Master Resume, then Nubank (the landing's story), iFood, Stripe, and back to
-// Nubank, where it stops. How long each stop holds, ms; the first lets the hero's entrance land.
+// Nubank, which rests REST before the tour starts over. How long each stop holds, ms; the first lets the hero's
+// entrance land.
 const TOUR = [0, 1, 2, 3, 1];
-const HOLD = [1900, 3300, 3300, 3300];
+const HOLD = [1900, 3300, 3300, 3300, REST];
 const LATEX = "font-[Latin_Modern_Roman,CMU_Serif,Times_New_Roman,Times,serif]";
 
 // The hero's product moment (docs/design/references/hero.md): Lucas's resume as a typeset page, and a switcher of
 // jobs floating on its top edge. Picking a job rewrites the same facts for it in place: bullets reword, reorder and
-// reflow, and the job's words are marked. It tours the jobs once while in view and stops on Nubank; a click takes
+// reflow, and the job's words are marked. It tours the jobs while in view, rests on Nubank and loops; a click takes
 // over. Reduced motion shows the Nubank version and switches without motion.
 export function Demo() {
   const lang = useLang();
@@ -69,14 +71,14 @@ export function Demo() {
   const still = useStill();
   const [stop, setStop] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
-  const touring = picked === null && !still && stop < TOUR.length - 1;
+  const touring = picked === null && !still;
   const at = picked ?? (still ? 1 : TOUR[stop]);
   const v = all[at];
   const marked = at > 0;
 
   useEffect(() => {
     if (!touring || !seen) return;
-    const id = window.setTimeout(() => setStop((n) => n + 1), HOLD[stop]);
+    const id = window.setTimeout(() => setStop((n) => (n + 1) % TOUR.length), HOLD[stop]);
     return () => window.clearTimeout(id);
   }, [touring, seen, stop]);
 

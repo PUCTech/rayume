@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { motion, AnimatePresence, useInView } from "motion/react";
+import { REST, useLoop } from "../loop";
 import { Check, Sparkle } from "@/components/icons";
 import { Section, SectionHead, Button, useStill, ease } from "@/components/site";
 import { copy } from "@/lib/i18n";
@@ -51,9 +52,14 @@ export function Editor() {
   const onScreen = useInView(ref);
   const [step, setStep] = useState<Step>(0);
   const [busy, setBusy] = useState(false);
+  // once someone accepts the suggestion themselves, the demo stops replaying
+  const [touched, setTouched] = useState(false);
   const shown: Step = still ? 3 : step;
+  // the suggestion lands at 4.2 s and the page retypesets; it rests, then the edit plays again
+  const cycle = useLoop(seen && onScreen && !still && !touched, 4200 + 600 + REST);
 
   const accept = () => {
+    setTouched(true);
     if (step === 3) return;
     setStep(3);
     setBusy(true);
@@ -66,12 +72,12 @@ export function Editor() {
   }, [busy]);
 
   useEffect(() => {
-    if (!seen || still) return;
+    if (!seen || still || touched) return;
     const at = (ms: number, s: Step) => setTimeout(() => setStep((cur) => (cur < s ? s : cur)), ms);
-    const ids = [at(500, 1), at(1400, 2)];
+    const ids = [setTimeout(() => setStep(0), 0), at(500, 1), at(1400, 2)];
     const done = setTimeout(() => setStep((cur) => (cur < 3 ? (setBusy(true), 3) : cur)), 4200);
     return () => [...ids, done].forEach(clearTimeout);
-  }, [seen, still]);
+  }, [seen, still, touched, cycle]);
 
   const status = shown < 3 ? t.status.idle : busy ? t.status.busy : t.status.done;
   const quick = still ? { duration: 0 } : { duration: 0.35, ease };

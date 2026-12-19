@@ -77,6 +77,7 @@ Buttons: primary `bg-accent-deep` for the one main action, secondary white with 
 - **Motion that answers the user** is welcome and expected: press (`active:scale-[0.98]`), hover lift (`hover:-translate-y-px`), menus and dialogs opening from their trigger (scale 0.96 to 1 plus fade), list items entering and leaving, toasts, a skeleton turning into content (crossfade, not a jump), number counters when a value changes.
 - **Reduced motion** goes straight to the finished state. Use `useStill()` and *always render the same element* with `transition={{ duration: 0 }}`. Never swap a `motion.div` for a `div`, or the server's hidden first frame sticks.
 - Pause anything looping while it's off screen (`useInView`).
+- **The landing's demos loop.** Each one (the hero tour, Experience, Versions, the AI chat, the Editor, Proof) plays, rests about 4 s on its finished frame (`REST` in `app/[lang]/(home)/loop.ts`), then plays again, only while on screen. A click that takes over (a job, a state, accepting the suggestion) stops the loop.
 
 ## 6. Continuity: one thing travels
 

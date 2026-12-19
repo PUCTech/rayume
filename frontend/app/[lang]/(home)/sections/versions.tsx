@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { motion, useInView } from "motion/react";
+import { REST, useLoop } from "../loop";
 import { copy } from "@/lib/i18n";
 import {
   Section,
@@ -104,7 +105,7 @@ const shown: Record<Company, number> = {
 
 // "One master, a version for every job". The hero already flips one sheet between jobs, so this section shows the
 // other half of the idea: all the versions at once, branching from the one Master Resume that never changes. Lines
-// draw out from the master to each version once in view; hovering a version lights its branch in the brand colour.
+// draw out from the master to each version in view, and again after a rest; hovering a version lights its branch in the brand colour.
 export function Versions() {
   const lang = useLang();
   const t = text[lang];
@@ -112,6 +113,9 @@ export function Versions() {
   const still = useStill();
   const box = useRef<HTMLDivElement>(null);
   const seen = useInView(box, { once: true, margin: "0px 0px -20% 0px" });
+  const onScreen = useInView(box, { amount: 0.2 });
+  // the branches draw in about 1.5 s; they rest, then draw again (everything below is keyed on the cycle)
+  const cycle = useLoop(seen && onScreen && !still, 1500 + REST);
   const [hot, setHot] = useState<Company | null>(null);
 
   const version = (c: Company) =>
@@ -175,7 +179,7 @@ export function Versions() {
               const y = 50 + i * 100;
               return (
                 <motion.path
-                  key={c.company}
+                  key={`${c.company}-${cycle}`}
                   d={`M0 200 C 55 200, 45 ${y}, 100 ${y}`}
                   fill="none"
                   vectorEffect="non-scaling-stroke"
@@ -205,7 +209,7 @@ export function Versions() {
               const v = version(c.company);
               return (
                 <motion.li
-                  key={c.company}
+                  key={`${c.company}-${cycle}`}
                   className="relative py-1.5 pl-5 lg:pl-0"
                   initial={{ opacity: 0, x: -10 }}
                   animate={seen ? { opacity: 1, x: 0 } : { opacity: 0, x: -10 }}

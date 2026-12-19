@@ -2,6 +2,7 @@
 
 import { Fragment, useRef } from "react";
 import { motion, useInView } from "motion/react";
+import { REST, useLoop } from "../loop";
 import { copy } from "@/lib/i18n";
 import { Section, SectionHead, keepLast, useStill, ease } from "@/components/site";
 import { useLang } from "../../lang";
@@ -84,7 +85,7 @@ const WORD = 0.045; // seconds per typed word
 // "What counts as experience", the section after the hero. Each of Lucas's rough notes (story.notes) types in,
 // Rayume pulls its facts out as coloured chips, and the Master Resume line (story.master) settles with the same
 // words marked in the same colours. On the second note Rayume asks for the missing number and Lucas gives it, the
-// honest proof that numbers come from him. Plays once when it scrolls into view; reduced motion shows the end.
+// honest proof that numbers come from him. Plays when it scrolls into view and again after a rest; reduced motion shows the end.
 // Chat shapes adapted from "UI by Made Good Designs" (chat-ai-assistant, editorial).
 export function Experience() {
   const lang = useLang();
@@ -92,6 +93,7 @@ export function Experience() {
   const s = story[lang];
   const sheet = useRef<HTMLDivElement>(null);
   const seen = useInView(sheet, { once: true, amount: 0.35 });
+  const onScreen = useInView(sheet, { amount: 0.2 });
   const still = useStill();
   const on = seen || still;
   const at = (delay: number, d = 0.5) => ({ duration: still ? 0 : d, delay: still ? 0 : delay, ease });
@@ -135,6 +137,9 @@ export function Experience() {
     plan.push({ note, ask, answer, chips, bullet });
   }
 
+  // after the last bullet lands it rests, then the whole exchange types out again (keyed on the cycle)
+  const cycle = useLoop(seen && onScreen && !still, (clock + 0.6) * 1000 + REST);
+
   const head = "text-[13px] text-ink/70";
   const employer = (
     <>
@@ -148,6 +153,7 @@ export function Experience() {
       <SectionHead id="experience-title" title={keepLast(t.title)} lead={keepLast(t.lead)} titleWidth="max-w-[19ch]" />
 
       <div ref={sheet} role="group" aria-label={t.label} className="mt-10 overflow-hidden rounded-[20px] bg-surface shadow-card lg:mt-12">
+        <div key={cycle} className="contents">
         {/* column heads, desktop only; phones label the first row instead */}
         <div className="hidden grid-cols-[minmax(0,5fr)_minmax(0,3fr)_minmax(0,6fr)] border-b border-ink/10 lg:grid">
           <p className={`bg-wash px-7 py-4 ${head}`}>{t.typed}</p>
@@ -227,6 +233,7 @@ export function Experience() {
             );
           })}
         </ol>
+        </div>
       </div>
     </Section>
   );

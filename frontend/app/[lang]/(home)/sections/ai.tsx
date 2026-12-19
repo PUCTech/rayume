@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { motion, useInView } from "motion/react";
+import { REST, useLoop } from "../loop";
 import { ButtonLink, Section, SectionHead, ease, keepLast, useStill } from "@/components/site";
 import { ArrowUp, Check, CircleNotch, Copy } from "@/components/icons";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
@@ -101,9 +102,12 @@ export function AskYourAi() {
 function Chat({ t }: { t: T }) {
   const ref = useRef<HTMLElement>(null);
   const seen = useInView(ref, { once: true, amount: 0.35 });
+  const onScreen = useInView(ref, { amount: 0.2 });
   const still = useStill();
   const [beat, setBeat] = useState(0);
-  // the conversation plays once, the first time it's on screen; reduced motion lands on its last frame
+  // the conversation plays when it's first on screen, rests on its answer, then starts over; reduced motion lands on
+  // its last frame
+  const cycle = useLoop(seen && onScreen && !still, 300 + beats.reduce((a, b) => a + b, 0) + 600 + REST);
   useEffect(() => {
     if (!seen) return;
     if (still) {
@@ -111,9 +115,9 @@ function Chat({ t }: { t: T }) {
       return () => cancelAnimationFrame(id);
     }
     let at = 300;
-    const ids = beats.map((d, i) => setTimeout(() => setBeat(i + 1), (at += d)));
+    const ids = [setTimeout(() => setBeat(0), 0), ...beats.map((d, i) => setTimeout(() => setBeat(i + 1), (at += d)))];
     return () => ids.forEach(clearTimeout);
-  }, [seen, still]);
+  }, [seen, still, cycle]);
 
   // every part is always rendered (its space reserved), so the window never grows while it plays
   const show = (k: number) => ({
