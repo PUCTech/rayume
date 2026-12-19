@@ -170,7 +170,7 @@ export function Experience() {
             return (
               <li key={i} className="grid grid-cols-1 lg:grid-cols-[minmax(0,5fr)_minmax(0,3fr)_minmax(0,6fr)]">
                 {/* what he typed: lowercase, a little rough, and the one follow-up */}
-                <div className="flex flex-col gap-2 bg-wash px-4 py-4 sm:gap-2.5 sm:px-5 sm:py-5 lg:px-7 lg:py-7">
+                <div className="flex flex-col gap-2 bg-wash px-4 py-4 sm:gap-2.5 sm:px-5 sm:py-5 lg:gap-2 lg:px-7 lg:py-5">
                   {i === 0 && <p className={`mb-0.5 lg:hidden ${head}`}>{t.typed}</p>}
                   <p className={bubble}>{p.note.nodes}</p>
                   {row.ask && p.answer && (
@@ -179,9 +179,9 @@ export function Experience() {
                         initial={{ opacity: 0, y: 6, scale: 0.97 }}
                         animate={on ? { opacity: 1, y: 0, scale: 1 } : { opacity: 0, y: 6, scale: 0.97 }}
                         transition={at(p.ask, 0.45)}
-                        className="ml-8 origin-bottom-right self-end text-right"
+                        className="ml-8 origin-bottom-right self-end"
                       >
-                        <p className="mb-1 text-[12px] text-ink/70">{t.rayume}</p>
+                        <span className="sr-only">{t.rayume}: </span>
                         <p className="rounded-2xl rounded-br-md bg-tint px-3.5 py-2 text-left text-[14px] leading-relaxed text-accent-text sm:px-4 sm:py-2.5 sm:text-[15px]">{row.ask}</p>
                       </motion.div>
                       <p className={bubble}>{p.answer.nodes}</p>
@@ -190,7 +190,7 @@ export function Experience() {
                 </div>
 
                 {/* what Rayume pulled out of it */}
-                <div className={`flex flex-wrap gap-1.5 px-4 pb-1 pt-3.5 sm:gap-2 sm:px-5 sm:pt-4 lg:px-6 lg:py-7 ${row.ask ? "content-start lg:content-center" : "content-start"}`}>
+                <div className={`flex flex-wrap gap-1.5 px-4 pb-1 pt-3.5 sm:gap-2 sm:px-5 sm:pt-4 lg:px-6 lg:py-5 ${row.ask ? "content-start lg:content-center" : "content-start"}`}>
                   {i === 0 && <p className={`w-full lg:hidden ${head}`}>{t.found}</p>}
                   {row.chips.map(([label, tone], k) => (
                     <motion.span
@@ -206,7 +206,7 @@ export function Experience() {
                 </div>
 
                 {/* the Master Resume line, the same facts in the same colours */}
-                <div className={`px-4 pb-5 pt-3 sm:px-5 sm:pb-6 sm:pt-4 lg:flex lg:flex-col lg:border-l lg:border-ink/10 lg:px-7 lg:py-7 ${row.ask ? "lg:justify-center" : ""}`}>
+                <div className={`px-4 pb-5 pt-3 sm:px-5 sm:pb-6 sm:pt-4 lg:flex lg:flex-col lg:border-l lg:border-ink/10 lg:px-7 lg:py-5 ${row.ask ? "lg:justify-center" : ""}`}>
                   {/* phones: the employer on its own line, so the name never breaks */}
                   {i === 0 && (
                     <p className={`mb-2 lg:hidden ${head}`}>
@@ -292,8 +292,8 @@ function OneNote() {
             <motion.p {...show(0.1)} className={bubble}>{marked(s.notes[i], row.note, true)}</motion.p>
             {row.ask && (
               <>
-                <motion.div {...show(ask)} className="ml-8 self-end text-right">
-                  <p className="mb-1 text-[12px] text-ink/70">{t.rayume}</p>
+                <motion.div {...show(ask)} className="ml-8 self-end">
+                  <span className="sr-only">{t.rayume}: </span>
                   <p className="rounded-2xl rounded-br-md bg-tint px-3.5 py-2 text-left text-[14px] leading-relaxed text-accent-text">{row.ask}</p>
                 </motion.div>
                 <motion.p {...show(ask + 0.7)} className={bubble}>{marked(row.answer!, row.answerMark, true)}</motion.p>

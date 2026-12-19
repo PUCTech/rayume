@@ -213,8 +213,8 @@ function svg(slug, w, h, dark) {
 fs.mkdirSync(out, { recursive: true });
 const browser = await chromium.launch();
 const page = await browser.newPage({ deviceScaleFactor: 2 });
-// card at 480x330 (shown up to ~460 wide), header at 1440x640 behind the title
-const sizes = [["", 480, 330], ["-wide", 1440, 640]];
+// card at 720x495 (the lead card crops it tall, up to ~730 wide), header at 1440x640 behind the title, both at 2x
+const sizes = [["", 720, 495], ["-wide", 1440, 640]];
 for (const slug of slugs)
   for (const [suffix, w, h] of sizes)
     for (const dark of [false, true]) {

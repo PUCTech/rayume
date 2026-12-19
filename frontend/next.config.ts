@@ -31,7 +31,8 @@ const nextConfig: NextConfig = {
   // the docs read their Markdown from disk (app/[lang]/docs/pages.ts): ship it with any function that renders them
   outputFileTracingIncludes: { "/**": ["./app/[[]lang]/docs/content/**/*.md"] },
   // optimized images keep a month in Vercel's cache (the default follows the source's max-age, a day above)
-  images: { minimumCacheTTL: 2_678_400 },
+  // 90 for the resources covers, whose hairlines blur at the default 75
+  images: { minimumCacheTTL: 2_678_400, qualities: [75, 90] },
   partialPrefetching: true,
   turbopack: {
     rules: {

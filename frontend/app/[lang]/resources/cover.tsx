@@ -12,8 +12,8 @@ const src = (slug: string, wide: boolean, dark: boolean) => `/covers/${slug}${wi
 function Pair({ slug, wide, sizes, className = "", priority = false }: { slug: string; wide: boolean; sizes: string; className?: string; priority?: boolean }) {
   return (
     <>
-      <Image src={src(slug, wide, false)} alt="" fill sizes={sizes} priority={priority} className={`object-cover [[data-theme=dark]_&]:hidden ${className}`} />
-      <Image src={src(slug, wide, true)} alt="" fill sizes={sizes} className={`hidden object-cover [[data-theme=dark]_&]:block ${className}`} />
+      <Image src={src(slug, wide, false)} alt="" fill quality={90} sizes={sizes} priority={priority} className={`object-cover [[data-theme=dark]_&]:hidden ${className}`} />
+      <Image src={src(slug, wide, true)} alt="" fill quality={90} sizes={sizes} className={`hidden object-cover [[data-theme=dark]_&]:block ${className}`} />
     </>
   );
 }
@@ -22,7 +22,7 @@ function Pair({ slug, wide, sizes, className = "", priority = false }: { slug: s
 export function Cover({ slug, tall = false, className = "" }: { slug: string; tall?: boolean; className?: string }) {
   return (
     <div aria-hidden className={`relative block w-full overflow-hidden rounded-card bg-mist ${tall ? "" : "aspect-[32/22]"} ${className}`}>
-      <Pair slug={slug} wide={false} sizes="(min-width: 1024px) 480px, 100vw" />
+      <Pair slug={slug} wide={false} sizes="(min-width: 1024px) 720px, 100vw" />
     </div>
   );
 }
