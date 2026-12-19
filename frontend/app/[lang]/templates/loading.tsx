@@ -9,8 +9,8 @@ export default function Loading() {
     <div role="status" aria-busy="true">
       <LoadingLabel />
       <div aria-hidden>
-        <div className="border-b border-ink/[0.06] bg-wash pt-28 sm:pt-32">
-          <div className="mx-auto max-w-7xl px-5 pb-12 pt-6 sm:px-8 lg:pb-16 lg:pt-12">
+        <div className="bg-wash pt-28 sm:pt-32">
+          <div className="mx-auto max-w-7xl px-5 pb-8 pt-6 sm:px-8 lg:pt-12">
             <Skeleton className={`h-14 w-56 rounded-xl lg:h-[4.5rem] lg:w-96 ${bone}`} />
           </div>
         </div>

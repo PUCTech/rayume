@@ -38,7 +38,7 @@ export function Marked({ line, on, keys = job.keywords }: { line: string; on: bo
     <>
       {parts.map((p, i) =>
         keys.includes(p) ? (
-          <span key={i} className={`-mx-[2px] rounded-[3px] px-[2px] transition-colors duration-500 ${on ? "bg-tint text-accent-text" : ""}`}>
+          <span key={i} className={`-mx-[2px] whitespace-nowrap rounded-[3px] px-[2px] transition-colors duration-500 ${on ? "bg-tint text-accent-text" : ""}`}>
             {p}
           </span>
         ) : (
@@ -178,7 +178,7 @@ export function Demo() {
         <p className="mt-2.5 flex flex-wrap gap-x-1 text-[12.5px] sm:text-[13px]">
           {skills.map((k, i) => (
             <motion.span key={k} layout={still ? false : "position"} transition={{ duration: 0.6, ease }} className="inline-block">
-              <span className={`-mx-[2px] rounded-[3px] px-[2px] transition-colors duration-500 ${marked && v.keys.includes(k) ? "bg-tint text-accent-text" : ""}`}>{k}</span>
+              <span className={`-mx-[2px] whitespace-nowrap rounded-[3px] px-[2px] transition-colors duration-500 ${marked && v.keys.includes(k) ? "bg-tint text-accent-text" : ""}`}>{k}</span>
               {i < skills.length - 1 ? "," : ""}
             </motion.span>
           ))}

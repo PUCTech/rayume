@@ -162,10 +162,10 @@ export function Browser({ templates }: { templates: Template[] }) {
   return (
     <>
       <section aria-labelledby="tpl-all">
-        {/* sticks under the nav pill; the paper above it hides the cards scrolling up behind the pill */}
-        <div ref={bar} className="sticky top-0 z-30 scroll-mt-0 bg-paper pt-[4.75rem] sm:pt-20">
+        {/* sticks under the nav pill; the wash above it hides the cards scrolling up behind the pill */}
+        <div ref={bar} className="sticky top-0 z-30 scroll-mt-0 bg-wash pt-[4.75rem] sm:pt-20">
           <div className="mx-auto flex max-w-7xl items-center gap-3 px-5 pb-3 sm:px-8 lg:gap-4">
-            <h2 id="tpl-all" className="sr-only lg:not-sr-only lg:w-56 lg:shrink-0 lg:pl-2.5 lg:font-heading lg:text-[22px] lg:leading-tight lg:tracking-[-0.01em]">
+            <h2 id="tpl-all" className="sr-only lg:not-sr-only lg:mr-6 lg:w-56 lg:shrink-0 lg:font-heading lg:text-[22px] lg:leading-tight lg:tracking-[-0.01em]">
               {t.all}
             </h2>
             <div role="search" className="flex h-11 min-w-0 flex-1 items-center gap-3 rounded-full bg-surface px-4 shadow-card transition duration-200 focus-within:shadow-[0_0_0_2px_var(--color-accent-text),0_0_0_6px_var(--color-sky)]">
