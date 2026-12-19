@@ -8,7 +8,7 @@ import { OpenDetail } from "./open";
 import type { Template } from "./api";
 import { matchesQuery } from "./search";
 import { label } from "./labels";
-import { Card, Pick } from "./cards";
+import { Card } from "./cards";
 import { Filters, Sheet, groups, type Key, type Picked } from "./filters";
 import { copy } from "@/lib/i18n";
 import { useLang } from "../lang";
@@ -17,8 +17,6 @@ import { buttonClass } from "@/components/site";
 
 const text = copy({
   en: {
-    start: "Start here",
-    startLead: "Four that every ATS reads, and that Rayume fills in with your resume. You can switch later.",
     all: "All templates",
     sorts: { popular: "Most popular", name: "Name" },
     search: "Search templates",
@@ -32,16 +30,8 @@ const text = copy({
     none: "No templates match.",
     noneLead: "Try fewer filters or a shorter search.",
     clearAll: "Clear search and filters",
-    reasons: {
-      jake: "The one most tech students send. Plain, dense, and every ATS reads it.",
-      classic: "Our own, in serif with small-caps headings. Calm and traditional.",
-      modern: "Our own, in sans serif with a thin colour rule under each section.",
-      awesome: "A bold name and coloured headings, still in one readable column.",
-    } as Record<string, string>,
   },
   "pt-BR": {
-    start: "Comece por aqui",
-    startLead: "Quatro que todo ATS lê e que o Rayume preenche com o seu currículo. Dá para trocar depois.",
     all: "Todos os modelos",
     sorts: { popular: "Mais populares", name: "Nome" },
     search: "Buscar modelos",
@@ -55,23 +45,9 @@ const text = copy({
     none: "Nenhum modelo encontrado.",
     noneLead: "Tente menos filtros ou uma busca mais curta.",
     clearAll: "Limpar busca e filtros",
-    reasons: {
-      jake: "O que mais estudantes de tecnologia enviam. Simples, denso, e todo ATS lê.",
-      classic: "O nosso, em serifa com títulos em versalete. Sóbrio e tradicional.",
-      modern: "O nosso, sem serifa, com um fio colorido sob cada seção.",
-      awesome: "Nome em destaque e títulos coloridos, ainda em uma coluna legível.",
-    } as Record<string, string>,
   },
 });
 
-// The recommended four (all ATS-friendly and typeset by Rayume), each with its own accent from its LaTeX source
-// (modern.tex, Awesome CV's awesome-red); black and white ones get ink.
-const picks = [
-  { slug: "jake", swatch: "var(--color-ink)" },
-  { slug: "classic", swatch: "var(--color-ink)" },
-  { slug: "modern", swatch: "#D63C16" },
-  { slug: "awesome", swatch: "#DC3522" },
-];
 
 // each group lists the values present in the data, most common first (so English leads the languages);
 // a null shape field (a template imported but not curated) isn't a value to filter by
@@ -108,7 +84,7 @@ function transition(update: () => void) {
 // Opening a card pushes /templates/{slug} onto the history and shows it in a drawer over the grid; Back
 // or closing pops it. A direct visit or refresh renders [id]/page.tsx. This replaced an intercepting
 // route, because next dev 16.4 re-adds interception rewrites on every rebuild until the click 404s.
-// The page reads top down: four picks to start from, then every template under a search bar that sticks
+// The page reads top down: every template under a search bar that sticks
 // under the nav, with the filters in a column beside the grid (a sheet on phones).
 export function Browser({ templates }: { templates: Template[] }) {
   const [query, setQuery] = useState("");
@@ -152,10 +128,6 @@ export function Browser({ templates }: { templates: Template[] }) {
   const values = Object.fromEntries(groups.map((k) => [k, valuesOf(templates, k)])) as Record<Key, string[]>;
   const count = (k: Key, v: string) => hits.filter((tpl) => tpl[k] === v && passes(tpl, k)).length;
   const atsCount = hits.filter((tpl) => tpl.ats && passes(tpl, "ats")).length;
-  const chosen = picks.flatMap((p) => {
-    const tpl = templates.find((x) => x.slug === p.slug);
-    return tpl ? [{ ...p, tpl }] : [];
-  });
 
   const toggle = (k: Key, v: string) =>
     transition(() => setPicked((p) => ({ ...p, [k]: p[k].includes(v) ? p[k].filter((x) => x !== v) : [...p[k], v] })));
@@ -189,22 +161,7 @@ export function Browser({ templates }: { templates: Template[] }) {
 
   return (
     <>
-      {chosen.length > 0 && (
-        <section aria-labelledby="tpl-start" className="mx-auto max-w-7xl px-5 pt-14 sm:px-8 lg:pt-20">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between lg:gap-8">
-            <h2 id="tpl-start" className="font-heading text-[30px] leading-tight tracking-[-0.01em] sm:text-[34px]">{t.start}</h2>
-            <p className="max-w-[44ch] text-[15px] leading-relaxed text-ink/70 lg:mb-1">{t.startLead}</p>
-          </div>
-          {/* a list of rows on phones (the page beside its reason), cards from sm */}
-          <ul className="mt-7 grid grid-cols-1 gap-3 sm:mt-8 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4">
-            {chosen.map(({ tpl, swatch }, i) => (
-              <Pick key={tpl.slug} tpl={tpl} i={i} onOpen={preview} swatch={swatch} reason={t.reasons[tpl.slug]} />
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <section aria-labelledby="tpl-all" className="mt-2 lg:mt-6">
+      <section aria-labelledby="tpl-all">
         {/* sticks under the nav pill; the paper above it hides the cards scrolling up behind the pill */}
         <div ref={bar} className="sticky top-0 z-30 scroll-mt-0 bg-paper pt-[4.75rem] sm:pt-20">
           <div className="mx-auto flex max-w-7xl items-center gap-3 px-5 pb-3 sm:px-8 lg:gap-4">

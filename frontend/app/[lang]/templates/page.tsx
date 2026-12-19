@@ -11,11 +11,11 @@ export const generateMetadata = shareIn({
 });
 
 const text = copy({
-  en: { title: "Templates", lead: "The Overleaf favorites and our own, each shown with a real resume. Start with a pick, or search the lot." },
-  "pt-BR": { title: "Modelos", lead: "Os favoritos do Overleaf e os nossos, cada um com um currículo de verdade. Comece por uma sugestão ou busque entre todos." },
+  en: { title: "Templates", lead: "The Overleaf favorites and our own, each shown with a real resume. Search them all, or filter by what you need." },
+  "pt-BR": { title: "Modelos", lead: "Os favoritos do Overleaf e os nossos, cada um com um currículo de verdade. Busque entre todos ou filtre pelo que precisa." },
 });
 
-// A quiet wash head (it runs up under the nav pill), then the browser: picks, a sticky search bar, filters and the grid.
+// A quiet wash head (it runs up under the nav pill), then the browser: a sticky search bar, filters and the grid.
 export default async function Templates() {
   const templates = await listTemplates();
   const t = text[await getLang()];

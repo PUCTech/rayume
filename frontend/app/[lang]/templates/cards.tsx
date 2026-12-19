@@ -115,23 +115,3 @@ export function Card({ tpl, i, onOpen }: { tpl: Template; i: number; onOpen: Ope
   );
 }
 
-// A recommended pick: bigger, its page set on a tinted mat (showing the top of the sheet, where a template
-// shows its character), a dot of the template's own accent colour, and one plain reason.
-export function Pick({ tpl, i, onOpen, reason, swatch }: { tpl: Template; i: number; onOpen: Open; reason: string; swatch: string }) {
-  return (
-    <li className="group">
-      <article className={`flex h-full items-center gap-1 rounded-2xl sm:block bg-surface p-2.5 shadow-card transition duration-300 ${ease} group-hover:shadow-float`}>
-        <Page tpl={tpl} i={i} onOpen={onOpen} sizes="(min-width: 1024px) 300px, (min-width: 640px) 45vw, 40vw" className="aspect-[4/5] w-[42%] shrink-0 rounded-xl bg-tint sm:aspect-[5/4] sm:w-auto"
-          sheet={`absolute inset-x-[13%] top-[11%] aspect-[8.5/11] rounded-t-[3px] bg-white shadow-[0_1px_2px_rgb(22_27_34/0.08),0_10px_28px_-10px_rgb(39_27_244/0.22)] transition-transform duration-500 ${ease} group-hover:-translate-y-1.5 motion-reduce:group-hover:translate-y-0`}
-        />
-        <div className="min-w-0 px-3 py-2 sm:px-2 sm:pb-2.5 sm:pt-4">
-          <div className="flex items-center gap-2">
-            <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: swatch }} />
-            <h3 className="min-w-0 text-[15px] font-medium leading-snug">{tpl.name}</h3>
-          </div>
-          <p className="mt-2 max-w-[44ch] text-[14px] leading-relaxed text-ink/70">{reason}</p>
-        </div>
-      </article>
-    </li>
-  );
-}
