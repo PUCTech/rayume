@@ -1,8 +1,9 @@
 import Link from "next/link";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { Code } from "./code";
-import { anchor } from "./pages";
+import type { Lang } from "@/lib/i18n";
+import { Code, CopyButton } from "./code";
+import { anchor, mcp } from "./pages";
 
 // a server-safe chevron (the icon set needs the client); points right, or left with `back`
 export const Chevron = ({ back = false, className = "" }: { back?: boolean; className?: string }) => (
@@ -26,8 +27,8 @@ const go = (href: string, children: React.ReactNode, className?: string) =>
   );
 
 // A docs page's Markdown on the site's prose: headings carry the anchors "On this page" uses (with a # on hover),
-// links to the site go through next/link, numbered lists are steps, tables are cards, and fenced code is a block
-// with Copy. Raw HTML isn't rendered.
+// links to the site go through next/link, numbered lists are steps, tables are hairline rows, a quote is a callout
+// on a faint tint, and fenced code is a light block with Copy. Raw HTML isn't rendered.
 const components: Components = {
   h2: ({ children }) => {
     const id = anchor(text(children));
@@ -48,57 +49,80 @@ const components: Components = {
     </h3>
   ),
   a: ({ href = "", children }) => go(href, children),
+  blockquote: ({ children }) => <aside className="not-prose my-6 rounded-xl bg-wash px-4 py-3 text-[15px] leading-relaxed text-ink/80 [&_p]:my-1">{children}</aside>,
   pre: ({ children }) => <Code code={text(children).replace(/\n$/, "")} />,
-  // steps: the number in a quiet circle, the text hanging beside it
+  // steps: the number in a small tinted circle, the text hanging beside it
   ol: ({ children }) => (
-    <ol className="list-none space-y-3 pl-0 [counter-reset:step] [&>li]:relative [&>li]:my-0 [&>li]:pl-10 [&>li]:[counter-increment:step] [&>li]:before:absolute [&>li]:before:left-0 [&>li]:before:top-[0.2em] [&>li]:before:grid [&>li]:before:size-6 [&>li]:before:place-items-center [&>li]:before:rounded-full [&>li]:before:bg-ink/[0.06] [&>li]:before:text-[13px] [&>li]:before:font-medium [&>li]:before:text-ink [&>li]:before:content-[counter(step)]">
+    <ol className="list-none space-y-2.5 pl-0 [counter-reset:step] [&>li]:relative [&>li]:my-0 [&>li]:pl-9 [&>li]:[counter-increment:step] [&>li]:before:absolute [&>li]:before:left-0 [&>li]:before:top-[0.22em] [&>li]:before:grid [&>li]:before:size-[22px] [&>li]:before:place-items-center [&>li]:before:rounded-full [&>li]:before:bg-tint [&>li]:before:text-[12px] [&>li]:before:font-medium [&>li]:before:text-accent-text [&>li]:before:content-[counter(step)]">
       {children}
     </ol>
   ),
   table: ({ children }) => (
-    // a card; cells wrap rather than scroll the page sideways
-    <div className="not-prose my-7 overflow-hidden rounded-2xl bg-surface shadow-card">
-      <table className="w-full table-fixed text-left text-[14px] leading-relaxed [&_code]:rounded [&_code]:bg-ink/[0.06] [&_code]:px-1 [&_code]:text-[0.9em] [&_strong]:font-medium [&_td]:break-words [&_td]:border-t [&_td]:border-ink/10 [&_td]:px-4 [&_td]:py-3 [&_td]:align-top [&_td:first-child]:font-medium [&_th]:bg-ink/[0.03] [&_th]:px-4 [&_th]:py-2.5 [&_th]:text-[13px] [&_th]:font-medium [&_th]:text-ink/70">
+    // hairline rows on the paper, no box; cells wrap rather than scroll the page sideways
+    <div className="not-prose my-6">
+      <table className="w-full table-fixed text-left text-[14px] leading-relaxed text-ink/80 [&_code]:rounded [&_code]:bg-ink/[0.05] [&_code]:px-1 [&_code]:text-[0.9em] [&_strong]:font-medium [&_strong]:text-ink [&_td]:break-words [&_td]:border-t [&_td]:border-ink/10 [&_td]:py-3 [&_td]:pr-4 [&_td]:align-top [&_td:first-child]:font-medium [&_td:first-child]:text-ink [&_td:last-child]:pr-0 [&_th:first-child]:w-[40%] [&_th]:pb-2.5 [&_th]:pr-4 [&_th]:text-[13px] [&_th]:font-normal [&_th]:text-ink/70">
         {children}
       </table>
     </div>
   ),
 };
 
-// "- [Title](/docs/x): what it's for" lines, a whole list of them, become a row of link cards
+// "- [Title](/docs/x): what it's for" lines, a whole list of them, become the paths through the docs, ranked: the
+// first is the main path, set apart on a wash with the MCP address to copy; the rest are quiet rows under it.
 const CARDS = /((?:^- \[[^\]]+\]\([^)]+\): .+(?:\n|$))+)/m;
 const card = /^- \[([^\]]+)\]\(([^)]+)\): (.+)$/;
+const sentence = (s: string) => `${s[0].toUpperCase()}${s.slice(1).replace(/\.$/, "")}.`;
 
-function Cards({ block }: { block: string }) {
+function Paths({ block, lang }: { block: string; lang: Lang }) {
+  const [[, title, href, about], ...rest] = block
+    .trim()
+    .split("\n")
+    .map((l) => l.match(card)!);
   return (
-    <ul className="not-prose my-7 grid grid-cols-1 gap-3 sm:grid-cols-2">
-      {block
-        .trim()
-        .split("\n")
-        .map((l) => l.match(card)!)
-        .map(([, title, href, about]) => (
-          <li key={href} className="first:sm:col-span-2">
+    <div className="not-prose my-8">
+      <div className="rounded-2xl bg-tint p-5 sm:p-6">
+        {go(
+          href,
+          <>
+            <span className="flex items-center gap-2 font-heading text-[24px] leading-tight tracking-[-0.01em] text-ink">
+              {title}
+              <Chevron className="size-4 shrink-0 text-ink/50 transition group-hover:translate-x-0.5 group-hover:text-ink" />
+            </span>
+            <span className="mt-1.5 block max-w-[46ch] text-[15px] leading-relaxed text-ink/70">{sentence(about)}</span>
+          </>,
+          "group block rounded-lg",
+        )}
+        <div className="mt-5 flex min-h-11 items-center gap-2 rounded-full bg-surface py-1 pl-4 pr-1 shadow-card">
+          <span className="shrink-0 text-[13px] text-ink/70 max-sm:sr-only">{lang === "en" ? "MCP address" : "Endereço MCP"}</span>
+          <code className="min-w-0 flex-1 truncate font-mono text-[13px]">{mcp}</code>
+          <CopyButton value={mcp} />
+        </div>
+      </div>
+      <ul className="mt-3 divide-y divide-ink/10">
+        {rest.map(([, title, href, about]) => (
+          <li key={href}>
             {go(
               href,
               <>
-                <span className="flex items-center justify-between gap-3 font-heading text-[20px] leading-tight">
-                  {title}
-                  <Chevron className="size-4 shrink-0 text-ink/40 transition group-hover:translate-x-0.5 group-hover:text-ink" />
+                <span className="min-w-0">
+                  <span className="block text-[16px] font-medium leading-snug text-ink">{title}</span>
+                  <span className="mt-1 block max-w-[60ch] text-[14px] leading-relaxed text-ink/70">{sentence(about)}</span>
                 </span>
-                <span className="mt-1.5 block max-w-[44ch] text-[14px] leading-relaxed text-ink/70">{about[0].toUpperCase() + about.slice(1).replace(/\.$/, "")}.</span>
+                <Chevron className="size-4 shrink-0 text-ink/40 transition group-hover:translate-x-0.5 group-hover:text-ink" />
               </>,
-              "group block h-full rounded-2xl bg-surface p-5 shadow-card transition duration-200 hover:-translate-y-px hover:shadow-float active:scale-[0.99]",
+              "group flex items-center justify-between gap-4 rounded-lg py-4",
             )}
           </li>
         ))}
-    </ul>
+      </ul>
+    </div>
   );
 }
 
-export function Markdown({ body }: { body: string }) {
+export function Markdown({ body, lang }: { body: string; lang: Lang }) {
   return body.split(CARDS).map((part, i) =>
     i % 2 ? (
-      <Cards key={i} block={part} />
+      <Paths key={i} block={part} lang={lang} />
     ) : (
       <ReactMarkdown key={i} remarkPlugins={[remarkGfm]} components={components}>
         {part}

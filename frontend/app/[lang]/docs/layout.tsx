@@ -14,7 +14,7 @@ export default async function DocsLayout({ children }: LayoutProps<"/[lang]/docs
     <div className="min-h-screen overflow-x-clip bg-paper font-sans text-ink antialiased">
       <Refraction />
       <Nav />
-      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-10 px-5 pb-28 pt-24 sm:px-8 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-14 lg:pt-32">
+      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-10 px-5 pb-28 pt-24 sm:px-8 lg:grid-cols-[12.5rem_minmax(0,1fr)] lg:gap-16 lg:pt-32">
         <Sidebar groups={nav} label={lang === "en" ? "Docs" : "Documentação"} mcp={mcp} address={lang === "en" ? "MCP address" : "Endereço MCP"} />
         <main className="min-w-0">{children}</main>
       </div>

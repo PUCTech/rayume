@@ -16,9 +16,9 @@ export async function docMeta(slug: string): Promise<Metadata> {
 const prose = [
   "prose prose-rayume max-w-[68ch] text-[16px] leading-[1.7]",
   "prose-headings:font-heading prose-headings:font-normal prose-headings:text-ink",
-  "prose-h2:mb-4 prose-h2:mt-16 prose-h2:text-[27px] prose-h2:leading-tight prose-h2:tracking-[-0.015em]",
-  "prose-h3:mt-10 prose-h3:text-[20px] prose-h3:tracking-[-0.01em]",
-  "prose-p:my-4 prose-li:my-1.5 prose-strong:font-medium prose-strong:text-ink",
+  "prose-h2:mb-3 prose-h2:mt-14 prose-h2:text-[26px] prose-h2:leading-tight prose-h2:tracking-[-0.015em]",
+  "prose-h3:mb-2 prose-h3:mt-9 prose-h3:font-sans prose-h3:text-[17px] prose-h3:font-medium",
+  "prose-p:my-4 prose-ul:my-4 prose-li:my-1.5 prose-strong:font-medium prose-strong:text-ink [&>*:first-child]:mt-0",
   "prose-a:font-normal prose-a:underline prose-a:decoration-accent-text/30 prose-a:underline-offset-4 hover:prose-a:decoration-accent-text",
   "prose-code:rounded-md prose-code:bg-ink/[0.06] prose-code:px-1.5 prose-code:py-0.5 prose-code:text-[0.86em] prose-code:font-normal prose-code:before:content-none prose-code:after:content-none",
 ].join(" ");
@@ -32,34 +32,33 @@ export async function DocPage({ slug }: { slug: string }) {
   // the first paragraph is the lede, set larger under the title
   const [lede, rest = ""] = d.body.split(/\n\n([\s\S]*)/);
   return (
-    <div className="grid grid-cols-1 gap-12 xl:grid-cols-[minmax(0,1fr)_12rem] xl:gap-16">
+    <div className="grid grid-cols-1 gap-12 xl:grid-cols-[minmax(0,1fr)_11rem] xl:gap-14">
       <article className="min-w-0 transition duration-500 ease-out starting:translate-y-2 starting:opacity-0 motion-reduce:transition-none">
-        <h1 className="max-w-[20ch] font-heading text-[clamp(2.4rem,4.4vw,3.25rem)] leading-[1.04] tracking-[-0.025em]">{d.title}</h1>
-        <div className="prose prose-rayume mt-5 max-w-[52ch] text-[18px] leading-[1.6] prose-p:my-0 prose-p:text-ink/70 prose-a:text-accent-text prose-a:underline-offset-4">
-          <Markdown body={lede} />
+        <h1 className="max-w-[18ch] font-heading text-[clamp(2.4rem,4.4vw,3.25rem)] leading-[1.04] tracking-[-0.025em]">{d.title}</h1>
+        <div className="prose prose-rayume mt-5 max-w-[56ch] text-[18px] leading-[1.6] prose-p:my-0 prose-p:text-ink/70 prose-a:text-accent-text prose-a:underline-offset-4">
+          <Markdown body={lede} lang={lang} />
         </div>
-        <div className="mt-10 border-t border-ink/10 pt-2">
-          <div className={prose}>
-            <Markdown body={rest} />
-          </div>
+        <div className={`mt-12 ${prose}`}>
+          <Markdown body={rest} lang={lang} />
         </div>
-        <nav aria-label={lang === "en" ? "More docs" : "Mais documentação"} className="mt-20 grid max-w-[68ch] grid-cols-1 gap-3 sm:grid-cols-2">
+        {/* the way on: two quiet links on a hairline, not two more cards */}
+        <nav aria-label={lang === "en" ? "More docs" : "Mais documentação"} className="mt-20 grid max-w-[68ch] grid-cols-2 gap-6 border-t border-ink/10 pt-6">
           {prev && (
-            <Link href={prev.href} className="group rounded-2xl bg-surface p-5 shadow-card transition duration-200 hover:-translate-y-px hover:shadow-float active:scale-[0.99]">
+            <Link href={prev.href} className="group -m-2 rounded-xl p-2 transition duration-200 hover:bg-ink/[0.03] active:scale-[0.99]">
               <span className="flex items-center gap-1 text-[13px] text-ink/70">
                 <Chevron back className="size-3.5 transition group-hover:-translate-x-0.5" />
                 {lang === "en" ? "Previous" : "Anterior"}
               </span>
-              <span className="mt-1.5 block font-heading text-[19px] leading-tight">{prev.title}</span>
+              <span className="mt-1 block text-[15px] font-medium leading-snug text-ink">{prev.title}</span>
             </Link>
           )}
           {next && (
-            <Link href={next.href} className="group rounded-2xl bg-surface p-5 text-right shadow-card transition duration-200 hover:-translate-y-px hover:shadow-float active:scale-[0.99] sm:col-start-2">
+            <Link href={next.href} className="group col-start-2 -m-2 rounded-xl p-2 text-right transition duration-200 hover:bg-ink/[0.03] active:scale-[0.99]">
               <span className="flex items-center justify-end gap-1 text-[13px] text-ink/70">
                 {lang === "en" ? "Next" : "Próxima"}
                 <Chevron className="size-3.5 transition group-hover:translate-x-0.5" />
               </span>
-              <span className="mt-1.5 block font-heading text-[19px] leading-tight">{next.title}</span>
+              <span className="mt-1 block text-[15px] font-medium leading-snug text-ink">{next.title}</span>
             </Link>
           )}
         </nav>
