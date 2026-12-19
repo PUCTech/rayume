@@ -24,6 +24,23 @@ const onTheme = (cb: () => void) => {
 const useDark = () => useSyncExternalStore(onTheme, () => document.documentElement.dataset.theme === "dark", () => false);
 type Params = Record<string, number>;
 
+// WebGL drawn on the CPU (SwiftShader, llvmpipe: no graphics card, as on CI runners and some old laptops) can't keep
+// the water moving without starving the page, so it holds the reduced-motion still frame there
+let software: boolean | undefined;
+const softwareGL = () => {
+  if (software === undefined) {
+    try {
+      const gl = document.createElement("canvas").getContext("webgl");
+      const info = gl?.getExtension("WEBGL_debug_renderer_info");
+      software = !!info && /swiftshader|llvmpipe|softpipe|software/i.test(String(gl!.getParameter(info.UNMASKED_RENDERER_WEBGL)));
+      gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    } catch {
+      software = false;
+    }
+  }
+  return software;
+};
+
 function Water({ palette, params }: { palette: Palette; params: Params }) {
   const el = useRef<HTMLDivElement>(null);
   const key = JSON.stringify(params);
@@ -34,6 +51,7 @@ function Water({ palette, params }: { palette: Palette; params: Params }) {
     import(/* webpackIgnore: true */ /* turbopackIgnore: true */ src)
       .then(async (m) => {
         if (gone || !el.current) return;
+        if (softwareGL()) m.setClock(3);
         live = await m.mount(el.current, "caustics", { palette, seed: 1219, params: JSON.parse(key) });
         if (gone) live?.destroy();
       })
