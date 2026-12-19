@@ -11,7 +11,7 @@ import { Proof } from "./sections/proof";
 import { Templates } from "./sections/templates";
 import { Compare } from "./sections/compare";
 import { Close } from "./sections/close";
-import { Grain, HeroField } from "./backdrop";
+import { HeroField } from "./backdrop";
 
 // The landing follows one person and one job (story.ts) through ten beats, each answering a new question:
 // the outcome (hero), what counts as experience, one master many versions, saving the job from its page, asking
@@ -50,7 +50,6 @@ export default function Landing() {
         <Close />
       </main>
       <Footer />
-      <Grain />
     </div>
   );
 }
