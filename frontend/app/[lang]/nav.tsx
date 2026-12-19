@@ -78,12 +78,14 @@ export function Nav({ overlay = false }: { overlay?: boolean }) {
       ref={header}
       onBlur={(e) => !header.current?.contains(e.relatedTarget) && setOpen(false)}
       // sticky, not fixed, so a banner above it (the language suggestion) pushes it down instead of hiding under it
-      className={`sticky top-3 z-50 mt-3 px-3 sm:top-4 sm:mt-4 ${overlay ? "-mb-[4.25rem] sm:-mb-[4.5rem]" : "mb-6 sm:mb-10"}`}
+      className={`sticky top-3 z-50 mt-3 px-5 sm:top-4 sm:mt-4 sm:px-8 ${overlay ? "-mb-[4.25rem] sm:-mb-[4.5rem]" : "mb-6 sm:mb-10"}`}
     >
       <nav
         aria-label={t.main}
-        className={`glass mx-auto flex h-14 items-center rounded-full pl-5 pr-2 transition-[max-width,background-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-          scrolled ? "max-w-[60rem] bg-paper/80!" : "max-w-5xl bg-paper/50!"
+        // as wide as the page's content (--page-w, 68rem = Container's max-w-6xl less its padding; a wider page sets
+        // its own), with the page's gutter, so the pill's edges line up with the content at every width
+        className={`glass mx-auto flex h-14 max-w-[var(--page-w,68rem)] items-center rounded-full pl-5 pr-2 transition-[background-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          scrolled ? "bg-paper/80!" : "bg-paper/50!"
         }`}
       >
         <Link href="/" aria-label={t.home} className="inline-flex shrink-0 items-center gap-2 rounded-full pr-2">
@@ -162,7 +164,7 @@ export function Nav({ overlay = false }: { overlay?: boolean }) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -8, scale: 0.97 }}
             transition={spring}
-            className="glass absolute inset-x-3 top-full mx-auto mt-2 max-w-5xl origin-top rounded-[28px] bg-paper/80! p-2 md:hidden"
+            className="glass absolute inset-x-5 top-full mx-auto mt-2 max-w-[var(--page-w,68rem)] origin-top sm:inset-x-8 rounded-[28px] bg-paper/80! p-2 md:hidden"
           >
             {(user ? links : [...links, [t.signIn, "/login"]]).map(([label, href]) => (
               <Link
