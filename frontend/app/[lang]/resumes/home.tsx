@@ -543,82 +543,87 @@ export function Home() {
 
   return (
     <>
-      {/* the greeting on the landing's water: a band of the pool, the date and the name in ink over its calm side */}
-      <div className="mx-auto max-w-6xl px-5 pt-6 sm:px-8 lg:pt-8">
-        <header className="relative isolate flex flex-wrap items-end gap-x-4 gap-y-5 rounded-[20px] px-6 pb-7 pt-10 shadow-card sm:px-8 lg:pb-8 lg:pt-14">
-          <Pool className="rounded-[20px]" />
-          <div className="mr-auto min-w-0">
-            <p className="text-[13px] text-ink/70">
-              {longDate(lang).format(new Date())}
-            </p>
-            <h1 className="font-heading mt-1.5 max-w-[22ch] text-[34px] leading-[1.05] tracking-[-0.02em] sm:text-[46px]">
-              {greeting(lang)}
-              {me ? `, ${me.name.split(" ")[0]}` : ""}
-            </h1>
-          </div>
-          <div data-menu className="relative shrink-0">
-            <button
-              type="button"
-              aria-expanded={menu === "new"}
-              onClick={() => setMenu(menu === "new" ? null : "new")}
-              className={primary}
-            >
-              <Plus aria-hidden weight="bold" className="size-4" />
-              {t.newResume}
-              <CaretDown
-                aria-hidden
-                className={`size-3.5 opacity-80 transition-transform duration-200 ${menu === "new" ? "rotate-180" : ""}`}
-              />
-            </button>
-            {menu === "new" && (
-              <div
-                className={`${menuPanel} z-40 w-[min(20rem,calc(100vw-2.5rem))] p-1.5`}
+      {/* the greeting over the landing's water, faint and without a frame: the pool shows through the top of the
+          page and melts into the paper under the name */}
+      <div className="relative isolate">
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[300px] opacity-35 [mask-image:linear-gradient(to_bottom,black_30%,transparent)] [[data-theme=dark]_&]:opacity-60">
+          <Pool />
+        </div>
+        <div className="mx-auto max-w-6xl px-5 pt-10 sm:px-8 lg:pt-16">
+          <header className="flex flex-wrap items-end gap-x-4 gap-y-5">
+            <div className="mr-auto min-w-0">
+              <p className="text-[13px] text-ink/70">
+                {longDate(lang).format(new Date())}
+              </p>
+              <h1 className="font-heading mt-1.5 max-w-[22ch] text-[34px] leading-[1.05] tracking-[-0.02em] sm:text-[46px]">
+                {greeting(lang)}
+                {me ? `, ${me.name.split(" ")[0]}` : ""}
+              </h1>
+            </div>
+            <div data-menu className="relative shrink-0">
+              <button
+                type="button"
+                aria-expanded={menu === "new"}
+                onClick={() => setMenu(menu === "new" ? null : "new")}
+                className={primary}
               >
-                <button
-                  type="button"
-                  onClick={() => create()}
-                  className={`${item} items-start`}
+                <Plus aria-hidden weight="bold" className="size-4" />
+                {t.newResume}
+                <CaretDown
+                  aria-hidden
+                  className={`size-3.5 opacity-80 transition-transform duration-200 ${menu === "new" ? "rotate-180" : ""}`}
+                />
+              </button>
+              {menu === "new" && (
+                <div
+                  className={`${menuPanel} z-40 w-[min(20rem,calc(100vw-2.5rem))] p-1.5`}
                 >
-                  <FileText
-                    aria-hidden
-                    className="mt-0.5 size-4 shrink-0 text-ink/65"
-                  />
-                  <span className="min-w-0">
-                    <span className="block font-medium text-ink">
-                      {t.fromMaster}
-                    </span>
-                    <span className="block text-[13px] text-ink/70">
-                      {t.fromMasterHint}
-                    </span>
-                  </span>
-                </button>
-                {postings.length > 0 && (
-                  <>
-                    <div className="mx-2 my-1.5 h-px bg-ink/10" />
-                    <p className="px-3 pb-1 pt-1 text-[13px] text-ink/70">
-                      {t.tailorSaved}
-                    </p>
-                  </>
-                )}
-                <div className="max-h-64 overflow-y-auto">
-                  {postings.map((p) => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => create(p)}
-                      className={item}
-                    >
-                      <Logo p={p} className="size-5" />
-                      <span className="min-w-0 truncate">
-                        {p.company} · {p.title}
+                  <button
+                    type="button"
+                    onClick={() => create()}
+                    className={`${item} items-start`}
+                  >
+                    <FileText
+                      aria-hidden
+                      className="mt-0.5 size-4 shrink-0 text-ink/65"
+                    />
+                    <span className="min-w-0">
+                      <span className="block font-medium text-ink">
+                        {t.fromMaster}
                       </span>
-                    </button>
-                  ))}
+                      <span className="block text-[13px] text-ink/70">
+                        {t.fromMasterHint}
+                      </span>
+                    </span>
+                  </button>
+                  {postings.length > 0 && (
+                    <>
+                      <div className="mx-2 my-1.5 h-px bg-ink/10" />
+                      <p className="px-3 pb-1 pt-1 text-[13px] text-ink/70">
+                        {t.tailorSaved}
+                      </p>
+                    </>
+                  )}
+                  <div className="max-h-64 overflow-y-auto">
+                    {postings.map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => create(p)}
+                        className={item}
+                      >
+                        <Logo p={p} className="size-5" />
+                        <span className="min-w-0 truncate">
+                          {p.company} · {p.title}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            )}
-          </div>
-        </header>
+              )}
+            </div>
+          </header>
+        </div>
       </div>
 
       {me && !me.email_verified && <Unverified email={me.email} />}
