@@ -31,7 +31,7 @@ A guide or a post is **data**: an `Article` object whose sections are JSX in pla
 | `posts/<slug>.tsx`, `posts/pt-BR/<slug>.tsx`, `posts/index.ts` | One file per post and its Portuguese version; `posts`, per language, newest first |
 | `blog/[slug]/page.tsx` | One dynamic route for every post (static params from `posts`) |
 | `page.tsx` | The index, a publication front page: a small masthead, then `guides[0]` as the lead story (meta line, title, dek, its opening faded out, "In this guide" with every section), then the other guides as ruled rows (title, dek, reading time, sections, sources), then the blog and the closing call |
-| `cover.tsx`, `cover.css` | Covers, generated from the slug: `Cover` for cards and lists, `CoverGround` behind an article's header (fading into the page) |
+| `cover.tsx`, `cover.css`, `frontend/scripts/covers.mjs`, `public/covers/` | Covers: generated art per slug, drawn into images by the script; `Cover` for cards and lists, `CoverGround` behind an article's header (washed behind the title, fading into the page) |
 | `article.tsx` | The one page every guide and post renders through |
 
 ## Guide or post?
@@ -150,7 +150,7 @@ The index's lead story shows **`guides[0]`'s opening section**, capped in height
 
    No route folder: `blog/[slug]/page.tsx` prerenders every slug in `posts.en`. Add the Portuguese version too ([Both languages](#both-languages)).
 
-3. **The cover.** Nothing to do. `cover.tsx` draws it on the server as SVG from the slug (a seeded random source, never `Math.random()`): plotter-style ink lines of water bending around one to three stones, a band of pool blue and one accent dot in the main stone. Every post gets the same family, the same drawing on every render; changing the slug changes the cover. Colours are only `var(--color-*)` tokens, so dark mode follows. On an article the same drawing sits behind the header and fades into the page (`CoverGround`, mask and draw-in in `cover.css`, CSS only and off under reduced motion).
+3. **The cover.** Run `node scripts/covers.mjs` in `frontend/` and commit what it writes to `public/covers/` (`<slug>.webp`, `<slug>-wide.webp` and a `-dark` version of each). It draws generative art in code, seeded by the slug: flow fields, contour maps, harmonographs and warped rings over soft gradients, in six palettes, each with a dark version the page shows in dark mode. A new slug gets a recipe and palette from its hash; to choose one by eye, add the slug to `pick` in the script. Rendered to images because a dense field is megabytes of SVG. On an article the wide one sits behind the header, washed toward the page colour behind the title so it keeps its contrast, and fading into the page below.
 
 ## The Article fields
 

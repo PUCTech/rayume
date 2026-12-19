@@ -50,8 +50,12 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "chroma-js": "^3.3.0",
+    "d3-contour": "^4.0.3",
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
+    "sharp": "^0.35.6",
+    "simplex-noise": "^4.0.3",
     "tailwindcss": "^4",
     "typescript": "^6",
     "vitest": "^5.1.2"
