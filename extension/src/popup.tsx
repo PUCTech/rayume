@@ -173,7 +173,8 @@ function Banner({ signedIn, me, onSignOut }: { signedIn?: boolean; me?: Me; onSi
             {t.myJobs}
           </a>
           {/* every extension setting lives on the site, on the account: this only opens that page */}
-          {signedIn && (
+          {/* shown while sign-in is still unknown too, so My jobs doesn't slide when it's known */}
+          {signedIn !== false && (
             <a href={`${SITE}/settings/extension`} target="_blank" rel="noreferrer" aria-label={t.settings} title={t.settings} className="glass grid size-11 place-items-center rounded-full text-ink">
               <Gear aria-hidden className="size-5" />
             </a>
