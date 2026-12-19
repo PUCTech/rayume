@@ -20,20 +20,17 @@ export default async function Blog() {
   const w = words[lang];
   return (
     <div className="mx-auto max-w-6xl px-5 pb-24 pt-16 sm:px-8 lg:pt-24">
-      <header className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:gap-8">
-        <div className="lg:col-span-7">
+      {/* the same small masthead as the index, so the posts' own titles lead */}
+      <header className="flex flex-col gap-3 pb-6 lg:flex-row lg:items-end lg:justify-between lg:gap-10">
+        <div>
           <Crumbs trail={[{ href: "/resources", label: w.resources }]} />
-          <h1 className={`font-heading ${rise} mt-2 text-[clamp(2.6rem,5.4vw,4.5rem)] leading-[1.02] tracking-[-0.025em]`}>{w.blog}</h1>
+          <h1 className={`font-heading ${rise} text-[34px] leading-tight tracking-[-0.015em] sm:text-[40px]`}>{w.blog}</h1>
         </div>
-        <p className={`${rise} max-w-[46ch] text-[17px] leading-[1.6] text-ink/70 motion-safe:delay-150 sm:text-[18px] lg:col-span-5 lg:col-start-8 lg:self-end`}>
-          {w.blogLead}
-        </p>
+        <p className={`${rise} max-w-[52ch] text-[15px] leading-relaxed text-ink/70 motion-safe:delay-100 lg:pb-1.5`}>{w.blogLead}</p>
       </header>
 
       {posts[lang].length > 0 && (
-        <div className="mt-12 lg:mt-16">
-          <PostList posts={posts[lang]} />
-        </div>
+        <PostList posts={posts[lang]} />
       )}
 
       {/* the way back to the long-form half of resources; with no posts yet it is the whole page */}

@@ -1,40 +1,54 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { open } from "./helpers";
 
-// The landing hero (app/[lang]/(home)/hero/): the headline, both actions, and the product window playing a
-// tailoring to its end. Reduced motion skips straight to the finished window.
+// The landing hero (app/[lang]/(home)/hero/): the headline, both actions, and Lucas's resume with a switcher of jobs
+// that rewrites it for each one. It tours the jobs once and stops on Nubank; reduced motion starts there.
+
+const hero = (page: Page) => page.locator("section").first();
+const jobs = (page: Page) => hero(page).getByRole("group", { name: "Tailor Lucas's resume to a job" });
+// other sections show Lucas's bullets too, so look inside the hero only
+const bullet = (page: Page, text: string) => hero(page).getByRole("listitem").filter({ hasText: text });
 
 test("the hero shows the headline and both actions", async ({ page }) => {
   await open(page, "/?lang=en");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your resume, rewritten for every job.");
-  const main = page.locator("section").first();
-  await expect(main.getByRole("link", { name: "Build my resume" })).toHaveAttribute("href", "/signup");
-  await expect(main.getByRole("link", { name: "See the templates" })).toHaveAttribute("href", "/templates");
+  await expect(hero(page).getByRole("link", { name: "Build my resume" })).toHaveAttribute("href", "/signup");
+  await expect(hero(page).getByRole("link", { name: "See the templates" })).toHaveAttribute("href", "/templates");
 });
 
 test("the hero is in Portuguese too", async ({ page }) => {
   await open(page, "/?lang=pt-BR");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Seu currículo, reescrito para cada vaga.");
   await expect(page.getByRole("link", { name: "Criar meu currículo" }).first()).toBeVisible();
+  await expect(hero(page).getByRole("group", { name: "Adaptar o currículo do Lucas a uma vaga" })).toBeVisible();
 });
 
-test("the demo tailors the resume and ends ready to send", async ({ page }) => {
+test("picking a job rewrites the resume for it", async ({ page }) => {
   await open(page, "/?lang=en");
-  const demo = page.getByRole("img", { name: /tailoring Lucas Mendes's resume/ });
-  await demo.scrollIntoViewIfNeeded();
-  // the whole story runs in about five seconds
-  await expect(page.getByText("Ready to send", { exact: true })).toBeVisible({ timeout: 12_000 });
-  await expect(page.getByText("92%", { exact: true })).toBeVisible();
-  // and it can be watched again
-  await page.getByRole("button", { name: "Play again" }).click();
-  await expect(page.getByText("Ready to send", { exact: true })).toBeHidden();
+  const ifood = jobs(page).getByRole("button", { name: "iFood" });
+  await ifood.click();
+  await expect(ifood).toHaveAttribute("aria-pressed", "true");
+  await expect(bullet(page, "Built event-driven Go and PostgreSQL services for a platform used by 1,200 clinics")).toBeVisible();
+  // the Master Resume is the untailored wording, and a pick stops the tour
+  const master = jobs(page).getByRole("button", { name: /^Master/ });
+  await master.click();
+  await expect(bullet(page, "Built backend services for a scheduling platform in Go and PostgreSQL")).toBeVisible();
+  await page.waitForTimeout(4_000);
+  await expect(master).toHaveAttribute("aria-pressed", "true");
 });
 
-test("with reduced motion the demo is already finished", async ({ page }) => {
+test("on its own it tours the jobs and stops on Nubank", async ({ page }) => {
+  await open(page, "/?lang=en");
+  await expect(jobs(page).getByRole("button", { name: "Stripe" })).toHaveAttribute("aria-pressed", "true", { timeout: 15_000 });
+  await expect(jobs(page).getByRole("button", { name: "Nubank" })).toHaveAttribute("aria-pressed", "true", { timeout: 8_000 });
+  await expect(bullet(page, "Shipped Go and PostgreSQL services for a scheduling platform used by 1,200 clinics")).toBeVisible();
+});
+
+test("with reduced motion the resume is already tailored to Nubank", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await open(page, "/?lang=en");
-  await expect(page.getByText("Ready to send", { exact: true })).toBeVisible({ timeout: 3_000 });
-  await expect(page.getByRole("button", { name: "Play again" })).toHaveCount(0);
+  await expect(jobs(page).getByRole("button", { name: "Nubank" })).toHaveAttribute("aria-pressed", "true", { timeout: 3_000 });
+  await expect(bullet(page, "Shipped Go and PostgreSQL services for a scheduling platform used by 1,200 clinics")).toBeVisible();
 });
 
 test("with reduced motion the hero is fully shown, not left at its first frame", async ({ page }) => {

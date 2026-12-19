@@ -12,8 +12,11 @@ const LINE = 140;
 // The article's side contents (desktop) with the section being read marked, plus a thin reading progress bar
 // across the top of the window. The bar follows the scroll directly; the marker springs from item to item
 // (instant under reduced motion). Until it has been measured, the active link draws its own border instead.
-export function Toc({ items }: { items: Item[] }) {
-  const onPage = words[useLang()].onPage;
+// `minutes` (optional; /docs and /legal leave it out) adds how much reading is left under the heading.
+export function Toc({ items, minutes }: { items: Item[]; minutes?: number }) {
+  const w = words[useLang()];
+  const onPage = w.onPage;
+  const [left, setLeft] = useState(minutes);
   const [active, setActive] = useState(items[0]?.id);
   const bar = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLOListElement>(null);
@@ -42,6 +45,7 @@ export function Toc({ items }: { items: Item[] }) {
       const top = els[0].getBoundingClientRect().top;
       const bottom = els[els.length - 1].getBoundingClientRect().bottom;
       const p = Math.min(1, Math.max(0, (window.innerHeight / 2 - top) / (bottom - top)));
+      if (minutes) setLeft(Math.ceil(minutes * (1 - p)));
       if (bar.current) {
         bar.current.style.transform = `translateX(${(p - 1) * 100}%)`;
         bar.current.style.opacity = p > 0 ? "1" : "0";
@@ -58,7 +62,7 @@ export function Toc({ items }: { items: Item[] }) {
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
     };
-  }, [items]);
+  }, [items, minutes]);
 
   return (
     <>
@@ -72,6 +76,7 @@ export function Toc({ items }: { items: Item[] }) {
       <nav aria-label={onPage} className="hidden lg:block print:hidden">
         <div className="sticky top-28 max-h-[calc(100dvh-8rem)] overflow-y-auto">
           <p className="text-[13px] font-medium text-ink">{onPage}</p>
+          {left !== undefined && <p className="mt-1 text-[13px] tabular-nums text-ink/70">{w.minLeft(left)}</p>}
           <ol ref={list} className="relative mt-4 space-y-1 border-l border-ink/10 text-[13px] leading-snug">
             {mark && (
               <li

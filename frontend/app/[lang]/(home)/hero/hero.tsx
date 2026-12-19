@@ -10,23 +10,24 @@ const text = copy({
   en: {
     // the headline, already broken where it reads best (the shorter phrase on top, never one word alone)
     title: ["Your resume,", "rewritten for", "every job."],
-    pitch: "Turn class projects, hackathons and internships into a resume recruiters actually read. Rayume writes it with you, tailors it to every posting and typesets it in LaTeX.",
+    pitch: "Rayume writes your resume from your projects and internships, tailors it to each posting and typesets it in LaTeX.",
     build: "Build my resume",
     templates: "See the templates",
     beta: "Free while in beta. Sign in with GitHub or Google.",
   },
   "pt-BR": {
     title: ["Seu currículo,", "reescrito para", "cada vaga."],
-    pitch: "Transforme projetos da faculdade, hackathons e estágios em um currículo que recrutador lê. O Rayume escreve com você, adapta a cada vaga e diagrama em LaTeX.",
+    pitch: "O Rayume escreve seu currículo a partir dos seus projetos e estágios, adapta a cada vaga e diagrama em LaTeX.",
     build: "Criar meu currículo",
     templates: "Ver os modelos",
     beta: "Grátis durante o beta. Entre com GitHub ou Google.",
   },
 });
 
-// The landing's first screen and its one big moment. Left: the headline, the pitch and the two actions. Right (below
-// on phones): the product window tailoring Lucas's Master Resume to the Nubank post (story.ts). Entrance: the window
-// settles, the headline arrives word by word, then the rest in reading order. Reduced motion lands on the last frame.
+// The landing's first screen, exactly one screen tall (docs/design/references/hero.md). The headline leads, set
+// large and word by word; the pitch and the two actions follow. Beside it (below on phones) Lucas's resume rises
+// from the bottom edge as a typeset page, with a switcher of jobs that rewrites it for each one. The page is cut by
+// the fold on purpose: it reads as paper coming out of the screen, and never outweighs the words.
 export function Hero() {
   const t = text[useLang()];
   const still = useStill();
@@ -39,12 +40,12 @@ export function Hero() {
   });
 
   return (
-    <section aria-labelledby="hero-title" className="pb-24 pt-28 sm:pt-36 lg:pb-32 lg:pt-44">
-      <Container className="grid grid-cols-1 items-center gap-14 lg:grid-cols-12 lg:gap-10">
-        <div className="lg:col-span-6">
+    <section aria-labelledby="hero-title" className="relative flex min-h-[100svh] flex-col overflow-hidden">
+      <Container className="grid w-full flex-1 grid-cols-1 grid-rows-[auto_minmax(13rem,1fr)] lg:grid-cols-12 lg:grid-rows-1 lg:gap-10">
+        <div className="pt-24 sm:pt-32 lg:col-span-7 lg:self-center lg:pb-10 lg:pt-28">
           <h1
             id="hero-title"
-            className="font-heading text-[clamp(2.5rem,4.5vw,4.25rem)] leading-[1.02] tracking-[-0.025em]"
+            className="font-heading text-[clamp(2.75rem,11.4vw,4.75rem)] leading-[0.98] tracking-[-0.03em] lg:text-[clamp(4.25rem,6.6vw,6.25rem)]"
           >
             {lines.map((words, l) => (
               <span key={l} className="block whitespace-nowrap">
@@ -61,11 +62,11 @@ export function Hero() {
             ))}
           </h1>
 
-          <motion.p {...rise(0.5)} className="mt-6 max-w-[44ch] text-[17px] leading-[1.6] text-ink/70 sm:text-[18px]">
+          <motion.p {...rise(0.5)} className="mt-6 max-w-[40ch] text-[17px] leading-[1.6] text-ink/70 sm:text-[18px] lg:mt-8">
             {t.pitch}
           </motion.p>
 
-          <motion.div {...rise(0.58)} className="mt-8 flex flex-col gap-3 min-[400px]:flex-row">
+          <motion.div {...rise(0.58)} className="mt-7 flex flex-col gap-3 min-[400px]:flex-row lg:mt-9">
             <ButtonLink href="/signup" size="lg">
               {t.build}
             </ButtonLink>
@@ -78,15 +79,20 @@ export function Hero() {
           </motion.p>
         </div>
 
-        <motion.div
-          initial={{ opacity: 0, y: 40 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={still ? { duration: 0 } : { duration: 0.9, ease }}
-          className="lg:col-span-6"
-        >
-          <Demo />
-        </motion.div>
+        {/* on phones the page rises from the bottom edge and the fold cuts it; on desktop it stands whole beside the words */}
+        <div className="relative mt-10 lg:col-span-5 lg:mt-0 lg:flex lg:items-center lg:pb-10 lg:pt-28">
+          <motion.div
+            initial={{ opacity: 0, y: 40 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={still ? { duration: 0 } : { duration: 0.9, ease }}
+            className="absolute inset-x-0 top-0 lg:relative lg:w-full"
+          >
+            <Demo />
+          </motion.div>
+        </div>
       </Container>
+      {/* the page fades into the paper at the fold */}
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-paper" />
     </section>
   );
 }
