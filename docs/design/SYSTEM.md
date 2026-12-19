@@ -77,7 +77,7 @@ Buttons: primary `bg-accent-deep` for the one main action, secondary white with 
 - **Motion that answers the user** is welcome and expected: press (`active:scale-[0.98]`), hover lift (`hover:-translate-y-px`), menus and dialogs opening from their trigger (scale 0.96 to 1 plus fade), list items entering and leaving, toasts, a skeleton turning into content (crossfade, not a jump), number counters when a value changes.
 - **Reduced motion** goes straight to the finished state. Use `useStill()` and *always render the same element* with `transition={{ duration: 0 }}`. Never swap a `motion.div` for a `div`, or the server's hidden first frame sticks.
 - Pause anything looping while it's off screen (`useInView`).
-- **The landing's demos loop.** Each one (the hero tour, Experience, Versions, the AI chat, the Editor, Proof) plays, rests about 4 s on its finished frame (`REST` in `app/[lang]/(home)/loop.ts`), then plays again, only while on screen. A click that takes over (a job, a state, accepting the suggestion) stops the loop.
+- **The landing's demos loop.** Each one (the hero tour, Experience, Versions, the AI chat, the Editor, Proof) plays, rests about 4 s on its finished frame (`REST` in `app/[lang]/(home)/loop.ts`), then plays again, only while on screen. A click that takes over (a job, a state, a note's dot) stops the loop.
 
 ## 6. Continuity: one thing travels
 
@@ -92,3 +92,45 @@ Plain and direct, a little sassy about competitors and never about the user. No 
 ## 8. Done means
 
 - Typecheck and lint have no errors in your files. 390 and 1440 px screenshots in English and pt-BR are reviewed by eye. No sideways scroll. Headings checked for single-word lines. Reduced motion shows the final state. Skeletons match the loaded layout. Focus is visible (2px `accent-text`). axe stays clean (`e2e/a11y.e2e.ts`).
+
+## 9. Pages beyond the landing (added 2026-12-19)
+
+### The page's edges (Safari)
+- Safari 26 on iPhone ignores `theme-color`. It paints the status bar by the island and the toolbar at the bottom in the page's own background, read live from `<html>` and `<body>`. The same colour shows in the overscroll gap (the rubber-band bounce past the top or bottom).
+- A page whose top or bottom isn't paper names its edge colour with `<Edge color="…" />` (`app/[lang]/edge.tsx`), so the bars continue the page instead of cutting it with a strip of paper. Today:
+  - the landing and sign up use `var(--color-pool)`;
+  - sign in, reset and verify use the pool mixed into the paper.
+- Use `<Edge>`, never a `:has()` stylesheet: Next keeps visited routes mounted but hidden, and `<Edge>`'s cleanup runs when a page hides.
+- Safari can tint from a fixed element near an edge, so no floating fixed badges near the bottom (the Next.js dev badge is off).
+
+### Phones get their own version of a demo
+- When a desktop demo would be screens tall on a phone, build a phone version (`lg:hidden`) instead of stacking the desktop one:
+  - Experience plays one note at a time in one card, with dots to pick a note.
+  - Versions draws the same branches turned down from the master's foot.
+  - Sign up opens on the water with one white card.
+- Same story, same copy, same tokens.
+
+### Auth (`app/[lang]/(auth)/frame.tsx`)
+- **Sign up** keeps the split:
+  - desktop: the form on paper beside the ultramarine story (`story.tsx`, Lucas's page with the Nubank terms falling in);
+  - phones: the whole page on the water, a line and the job's terms rising, then the form in one `bg-surface` card, the three providers side by side.
+- **Sign in, reset and verify** are one quiet card (`rounded-[24px] bg-surface shadow-float`) on the water.
+
+### The editor demo (landing)
+- Five Rayume cursors, each labelled with its job ("Nubank terms", "Number first", "Shorter", "Stronger verb", "ATS keywords"), take turns:
+  - one glides to a line, selects it and retypesets it every 0.7 s;
+  - every round they swap lines, so the order keeps changing;
+  - desktop stacks the latest four changes beside the page.
+- Rewrites keep the facts already on the page: no new numbers.
+
+### Resources covers
+- Generative art drawn in code per slug: flow fields, contour maps, harmonographs and warped rings over soft gradients.
+- Six palettes, each with a dark version the page swaps in dark mode.
+- This is the one place colours outside the tokens are allowed, since it's art taken from the material, like brand logos.
+- Behind an article's header the art is washed toward the paper behind the title, so the text keeps AA contrast, and fades out below.
+- Never ridgelines ("album cover" waves) or a two-colour split.
+- How to add one: `docs/resources/README.md`.
+
+### Extension
+- The popup and side panel use the landing's pool banner (`extension/src/pool.jpg`) and the site's buttons, cards and shadows, with tokens copied from `globals.css` (`docs/extension/README.md`).
+
