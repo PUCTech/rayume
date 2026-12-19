@@ -11,13 +11,13 @@ import { Proof } from "./sections/proof";
 import { Templates } from "./sections/templates";
 import { Compare } from "./sections/compare";
 import { Close } from "./sections/close";
-import { BandPicker, HeroField } from "./backdrop";
+import { HeroField } from "./backdrop";
 
 // The landing follows one person and one job (story.ts) through ten beats, each answering a new question:
 // the outcome (hero), what counts as experience, one master many versions, saving the job from its page, asking
 // your own AI, editing it like a document, why it gets read (LaTeX + ATS), templates, why not other tools, and the
-// close that brings the hero's job back as applied. Every other section sits on a faint accent wash (bg-wash),
-// so the page has a rhythm without a new colour. docs/design/SYSTEM.md is the spec.
+// close that brings the hero's job back as applied. Every other section is a band of the hero's pool blue
+// melting into the paper (globals.css, "Landing bands"), so the page has a rhythm without a new colour. docs/design/SYSTEM.md is the spec.
 export default function Landing() {
   return (
     <div className="min-h-screen overflow-x-clip bg-paper font-sans text-ink antialiased">
@@ -32,25 +32,24 @@ export default function Landing() {
           </HeroField>
         </div>
         <Experience />
-        <div className="band border-y border-ink/[0.06] bg-wash">
+        <div className="band">
           <Versions />
         </div>
         <FromThePost />
-        <div className="band border-y border-ink/[0.06] bg-wash">
+        <div className="band">
           <AskYourAi />
         </div>
         <Editor />
-        <div className="band border-y border-ink/[0.06] bg-wash">
+        <div className="band">
           <Proof />
         </div>
         <Templates />
-        <div className="band border-y border-ink/[0.06] bg-wash">
+        <div className="band">
           <Compare />
         </div>
         <Close />
       </main>
       <Footer />
-      <BandPicker />
     </div>
   );
 }

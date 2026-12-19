@@ -87,7 +87,7 @@ export function Demo() {
     <div ref={root} className="relative">
       {/* the switcher floats on the page's top edge */}
       <div className="relative z-10 flex justify-center px-2">
-        <div role="group" aria-label={t.group} className="glass flex items-center gap-0.5 rounded-full p-1 shadow-float">
+        <div role="group" aria-label={t.group} data-theme="light" className="glass flex items-center gap-0.5 rounded-full p-1 shadow-float">
           {all.map((ver, i) => {
             const on = i === at;
             return (

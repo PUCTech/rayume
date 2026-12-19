@@ -30,7 +30,7 @@ More colour, never louder. Use the tints mixed from our own accent and success c
 
 Company and app logos keep their **real brand colours** (Nubank purple, iFood red, Stripe indigo, the AI apps), which is colour taken from the material. Keep ink text on every tint (AA).
 
-No purple-blue gradient blobs, no glows, no `blur-[100px]` backgrounds, with one exception on the landing only: light through water (the Taste Skill `caustics` ground, `public/fx`, loaded by `app/[lang]/(home)/backdrop.tsx`), a pale baby-blue pool behind the hero and the same water at night under the close. One piece of art, never a tiled pattern (grids, dots) or page-wide grain.
+No purple-blue gradient blobs, no glows, no `blur-[100px]` backgrounds, with one exception on the landing only: light through water (the Taste Skill `caustics` ground, `public/fx`, loaded by `app/[lang]/(home)/backdrop.tsx`), a pale baby-blue pool behind the hero and the same water at night under the close (dark mode swaps the two). The landing's other bands carry it down the page, still: `.band` in `globals.css` is the pool blue (`--color-pool`) melting into the paper at both ends, with no edge. One piece of art, never a tiled pattern (grids, dots) or page-wide grain.
 
 ## 2. Type
 
