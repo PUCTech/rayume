@@ -42,6 +42,12 @@
   --color-mint: color-mix(in oklab, var(--color-success) 11%, var(--color-surface));
   /* the landing's water: the hero pool's baby blue (app/[lang]/(home)/backdrop.tsx) */
   --color-pool: #DCEBFA;
+  /* the hero's water at its top edge (lit caustics over the pool), for the bars and bounce above the landing */
+  --color-water-top: #CFDEED;
+  /* the same water at 70% over paper, behind sign in, reset and verify */
+  --color-water-quiet: #DAE3EC;
+  /* the pool thinned into the paper: the ground a resume page sits on in the editor and the template drawer */
+  --color-shallows: color-mix(in oklab, var(--color-pool) 55%, var(--color-paper));
   --shadow-card: 0 0 0 1px color-mix(in oklab, var(--color-ink) 8%, transparent), 0 1px 2px rgb(22 27 34 / 0.06);
   --shadow-float: 0 0 0 1px color-mix(in oklab, var(--color-ink) 8%, transparent), 0 20px 48px -20px rgb(22 27 34 / 0.3);
   @keyframes collapsible-down {
@@ -101,6 +107,13 @@
     40%, 80% { translate: 3px; }
   }
 
+  /* the hero's entrance, in CSS so the first screen shows even before the scripts run (a slow phone); the distance
+     is --rise, the delay an inline animation-delay */
+  --animate-rise: rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+  @keyframes rise {
+    from { opacity: 0; translate: 0 var(--rise, 14px); }
+  }
+
   /* a light running from the app to Rayume on /connect */
   --animate-flow: flow 1.8s cubic-bezier(0.6, 0, 0.4, 1) infinite;
   @keyframes flow {
@@ -129,6 +142,9 @@
   --background: #171615;
   --foreground: #edebe8;
   --color-pool: #16233A;
+  --color-water-top: #1B3347;
+  --color-water-quiet: #192936;
+  --color-shallows: color-mix(in oklab, #16233A 55%, #171615);
   --color-paper: #171615;
   --color-ink: #edebe8;
   --color-mist: #201f1d;
@@ -187,6 +203,28 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-geist-sans), sans-serif;
+}
+
+/* The page's edges. Safari paints its status bar and toolbar, and the overscroll bounce past either end shows, the
+   root background, so a page whose top isn't paper names its edge (edge.tsx sets <html data-edge>). One colour
+   serves both ends: the landing's top is the water and its footer ends on the same colour (--footer-end). */
+html[data-edge="water"],
+html[data-edge="water"] body {
+  background: var(--color-water-top);
+}
+html[data-edge="water"] {
+  --footer-end: var(--color-water-top);
+}
+/* sign up: the water on phones, paper beside the story on desktop */
+@media (width < 64rem) {
+  html[data-edge="signup"],
+  html[data-edge="signup"] body {
+    background: var(--color-water-top);
+  }
+}
+html[data-edge="quiet"],
+html[data-edge="quiet"] body {
+  background: var(--color-water-quiet);
 }
 
 @layer base {

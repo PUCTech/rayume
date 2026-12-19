@@ -1202,7 +1202,7 @@ export function Editor({
                 )}
                 <AnimatePresence>
                   {!src && (
-                    <motion.div key="bones" exit={{ opacity: 0 }} transition={{ duration: still ? 0 : 0.35 }} className="absolute inset-0 z-[5] flex justify-center overflow-hidden bg-mist px-4 pt-16 sm:px-8">
+                    <motion.div key="bones" exit={{ opacity: 0 }} transition={{ duration: still ? 0 : 0.35 }} className="absolute inset-0 z-[5] flex justify-center overflow-hidden bg-shallows px-4 pt-16 sm:px-8">
                       {cant ? (
                         <Cant t={t} isMaster={isMaster} onRetry={retry} />
                       ) : (

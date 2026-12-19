@@ -28,7 +28,7 @@ try {
   let popup = await ctx.newPage();
   await popup.setViewportSize({ width: 600, height: 600 });
   await popup.goto(popupUrl);
-  const signIn = popup.getByRole("button", { name: "Sign in" });
+  const signIn = popup.getByRole("button", { name: "Sign in" }).first();
   await signIn.waitFor({ timeout: 15000 });
   await popup.screenshot({ path: `${OUT}/1-signed-out.png` });
   const [opened] = await Promise.all([ctx.waitForEvent("page"), signIn.click()]);
@@ -107,7 +107,7 @@ try {
 
     // tailor it: the AI writes the resume, the dispatcher compiles it, and the PDF downloads as a real PDF
     const started = Date.now();
-    await send({ type: "tailor", key, job: captured });
+    await send({ type: "tailor", key, job: captured, template: "classic" });
     let done;
     for (let i = 0; i < 150; i++) {
       done = await entry();
@@ -151,7 +151,7 @@ try {
   await popup.reload();
   await popup.getByRole("button", { name: /Your account/ }).click();
   await popup.getByRole("button", { name: "Sign out" }).click();
-  await popup.getByRole("button", { name: "Sign in" }).waitFor({ timeout: 10000 });
+  await popup.getByRole("button", { name: "Sign in" }).first().waitFor({ timeout: 10000 });
   const left = await popup.evaluate(() => chrome.storage.local.get(null).then((a) => Object.keys(a).filter((k) => k.startsWith("job:")).length));
   check("sign out forgets local jobs", left === 0, `${left} left`);
   await popup.screenshot({ path: `${OUT}/4-signed-out-again.png` });

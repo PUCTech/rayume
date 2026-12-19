@@ -1,11 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import Image from "next/image";
 import { motion, AnimatePresence, useInView } from "motion/react";
-import { REST, useLoop } from "../loop";
-import { Check, Sparkle } from "@/components/icons";
-import { Section, SectionHead, Button, useStill, ease } from "@/components/site";
+import { Section, SectionHead, useStill, ease } from "@/components/site";
 import { copy } from "@/lib/i18n";
 import { useLang } from "../../lang";
 import { job, story } from "../story";
@@ -13,74 +11,105 @@ import { job, story } from "../story";
 const text = copy({
   en: {
     title: "Then edit it like a document.",
-    lead: "Click any line and type. The LaTeX PDF is typeset again in under a second.",
+    lead: "Click any line and type, or let Rayume rewrite them for the job. The LaTeX PDF is typeset again in under a second.",
     role: "Backend Engineer",
     status: { idle: "Up to date", busy: "Typesetting…", done: "Typeset in 0.3\u00a0s" },
     alt: "Lucas Mendes's resume in the Rayume editor, with one bullet clicked into",
-    suggested: `Suggested for ${job.company}`,
-    replace: "Replace in resume",
-    replaced: "Replaced",
+    cursors: [`${job.company} terms`, "Number first", "Shorter", "Stronger verb", "ATS keywords"],
   },
   "pt-BR": {
     title: "Depois, edite como um documento.",
-    lead: "Clique em qualquer linha e digite. O\u00a0PDF em LaTeX é diagramado de novo em menos de um segundo.",
+    lead: "Clique em qualquer linha e digite, ou deixe o Rayume reescrever para a vaga. O\u00a0PDF em LaTeX é diagramado de novo em menos de um segundo.",
     role: "Engenheiro de Backend",
     status: { idle: "Em dia", busy: "Diagramando…", done: "Diagramado em 0,3\u00a0s" },
     alt: "O currículo de Lucas Mendes no editor do Rayume, com um tópico selecionado",
-    suggested: `Sugestão para a ${job.company}`,
-    replace: "Trocar no currículo",
-    replaced: "Trocado",
+    cursors: [`Termos da ${job.company}`, "Número primeiro", "Mais curto", "Verbo mais forte", "Palavras-chave ATS"],
   },
 });
 
-// The resume is in English (resumes keep their own language), so its lines don't follow the page's language.
-const before = "Review pull requests and mentor two interns on testing; raised backend test coverage from 41% to 78%.";
-const after = `${story.en.tailored[2]}.`;
+// Five lines of Lucas's page (classic.png), where they sit (centre, % of the page) and where a cursor rests on
+// each, with the rewrites Rayume cycles through. The resume is in English (resumes keep their own language), so
+// these don't follow the page's language. No new facts: every rewrite keeps the numbers already on the page.
+const lines = [
+  { y: 17.77, x: 70, v: [
+    "Cut the main dashboard’s median load time from 3.8 s to 1.1 s with cursor pagination, Redis caching and lazy-loaded charts.",
+    "Cut median dashboard load from 3.8 s to 1.1 s through cursor pagination, Redis caching and lazy charts.",
+    "Cut the dashboard’s median load time from 3.8 s to 1.1 s with cursor pagination and Redis caching.",
+  ] },
+  { y: 22.34, x: 30, v: [
+    "Review pull requests and mentor two interns on testing; raised backend test coverage from 41% to 78%.",
+    `${story.en.tailored[2]}.`,
+    "Raised backend test coverage from 41% to 78% while reviewing pull requests and mentoring two interns.",
+  ] },
+  { y: 28.0, x: 60, v: [
+    "Built the course progress API in TypeScript and NestJS for 30,000 students, with role-based access for teachers and admins.",
+    "Built a course progress API serving 30,000 students, with role-based access for teachers and admins.",
+    "Designed the course progress REST API in NestJS for 30,000 students, with role-based access control.",
+  ] },
+  { y: 31.1, x: 22, v: [
+    "Set up GitHub Actions pipelines with linting, tests and preview deployments for every pull request.",
+    "Set up CI in GitHub Actions running lint, tests and a preview deployment on every pull request.",
+    "Automated linting, tests and preview deployments for every pull request with GitHub Actions.",
+  ] },
+  { y: 36.8, x: 48, v: [
+    "Developed a real-time delivery tracking map with Next.js and WebSockets covering 400 daily routes.",
+    "Built a live delivery tracking map in Next.js and WebSockets covering 400 routes a day.",
+    "Tracked 400 daily delivery routes on a real-time map built with Next.js and WebSockets.",
+  ] },
+];
+const N = lines.length;
+const TICK = 700; // a cursor moves every 0.7 s, so the page changes about once a second
+const SWAP = 450; // after it lands on its line
 
-// 0 idle, 1 the line is clicked into, 2 Rayume's rewrite opens, 3 accepted and typeset again
-type Step = 0 | 1 | 2 | 3;
+type Edit = { id: number; c: number; l: number; v: number };
 
-// The editor beat: Lucas's real render (classic.png) in the editor's frame. On view, the fourth bullet is clicked
-// into, Rayume's rewrite for the Nubank job opens under it, and accepting it (on a timer, or by the reader's click)
-// retypesets the line. Reduced motion shows the accepted frame. The bullet is drawn in HTML over a white mask at its
-// exact place on the page, so it can change.
+// "Edit it like a document": five Rayume cursors, each with its own job (the Nubank terms, the number first,
+// shorter...), work over Lucas's page at once like a team in a shared doc. In turn each one glides to a line,
+// selects it and retypesets it; every round they swap lines, so the order keeps changing. Each line is drawn in
+// HTML over a white mask at its exact place on the page, so it can change. Only while on screen; reduced motion
+// shows each cursor resting on its line with the first rewrite in place.
 export function Editor() {
   const t = text[useLang()];
   const still = useStill();
   const ref = useRef<HTMLDivElement>(null);
-  const seen = useInView(ref, { once: true, amount: 0.5 });
+  const seen = useInView(ref, { once: true, amount: 0.4 });
   const onScreen = useInView(ref);
-  const [step, setStep] = useState<Step>(0);
+  const run = seen && onScreen && !still;
+  const [tick, setTick] = useState(0);
+  const [pos, setPos] = useState<number[]>(() => Array.from({ length: N }, () => -1));
+  const [variant, setVariant] = useState<number[]>(() => Array(N).fill(0));
+  const [hot, setHot] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
-  // once someone accepts the suggestion themselves, the demo stops replaying
-  const [touched, setTouched] = useState(false);
-  const shown: Step = still ? 3 : step;
-  // the suggestion lands at 4.2 s and the page retypesets; it rests, then the edit plays again
-  const cycle = useLoop(seen && onScreen && !still && !touched, 4200 + 600 + REST);
-
-  const accept = () => {
-    setTouched(true);
-    if (step === 3) return;
-    setStep(3);
-    setBusy(true);
-  };
+  const [log, setLog] = useState<Edit[]>([]);
 
   useEffect(() => {
-    if (!busy) return;
-    const id = setTimeout(() => setBusy(false), 420);
-    return () => clearTimeout(id);
-  }, [busy]);
+    if (!run) return;
+    // round r sends cursor c to line (c + 2r) mod 5: every line gets one cursor a round, a different one each time
+    const c = tick % N;
+    const l = (c + Math.floor(tick / N) * 2) % N;
+    const move = setTimeout(() => {
+      setPos((p) => p.map((x, i) => (i === c ? l : x)));
+      setHot((h) => [...h.filter((x) => x !== l), l]);
+    }, 0);
+    const swap = setTimeout(() => {
+      setVariant((v) => v.map((x, i) => (i === l ? (x + 1) % 3 : x)));
+      setLog((g) => [{ id: tick, c, l, v: (Math.floor(tick / N) + 1) % 3 }, ...g].slice(0, 4));
+      setBusy(true);
+      setTimeout(() => setBusy(false), 320);
+      setTimeout(() => setHot((h) => h.filter((x) => x !== l)), 380);
+    }, SWAP);
+    const next = setTimeout(() => setTick((k) => k + 1), TICK);
+    return () => {
+      clearTimeout(move);
+      clearTimeout(swap);
+      clearTimeout(next);
+    };
+  }, [run, tick]);
 
-  useEffect(() => {
-    if (!seen || still || touched) return;
-    const at = (ms: number, s: Step) => setTimeout(() => setStep((cur) => (cur < s ? s : cur)), ms);
-    const ids = [setTimeout(() => setStep(0), 0), at(500, 1), at(1400, 2)];
-    const done = setTimeout(() => setStep((cur) => (cur < 3 ? (setBusy(true), 3) : cur)), 4200);
-    return () => [...ids, done].forEach(clearTimeout);
-  }, [seen, still, touched, cycle]);
-
-  const status = shown < 3 ? t.status.idle : busy ? t.status.busy : t.status.done;
-  const quick = still ? { duration: 0 } : { duration: 0.35, ease };
+  const at = (c: number) => (still ? c : pos[c]);
+  const shown = (l: number) => (still ? 1 : variant[l]);
+  const status = !still && log.length === 0 ? t.status.idle : busy ? t.status.busy : t.status.done;
+  const quick = still ? { duration: 0 } : { duration: 0.3, ease };
 
   return (
     <Section id="editor" labelledBy="editor-h">
@@ -104,93 +133,84 @@ export function Editor() {
 
         {/* the canvas: the page runs past the bottom edge, like a long PDF in a viewer */}
         <div className="relative overflow-hidden bg-mist/60 px-4 pt-5 sm:px-10 sm:pt-10 lg:h-[480px] lg:px-14 lg:pt-12">
-          <div className="relative w-full max-lg:aspect-[2000/860] max-lg:overflow-hidden lg:w-[62%]">
+          <div className="relative w-full max-lg:aspect-[2000/1250] max-lg:overflow-hidden lg:w-[62%]">
             <div className="@container relative aspect-[2000/2589] w-full bg-white shadow-card">
               <Image src="/resumes/classic.png" alt={t.alt} fill sizes="(min-width: 1024px) 680px, 92vw" className="object-cover" />
 
-              {/* the fourth bullet, redrawn so it can be selected and retypeset */}
-              <div aria-hidden className="absolute left-[7.35%] right-[4.6%] top-[21.6%] h-[1.5%] bg-white">
-                <motion.span
-                  initial={false}
-                  animate={{ opacity: shown === 1 || shown === 2 ? 1 : 0 }}
-                  transition={quick}
-                  className="absolute -inset-x-[0.8%] -inset-y-[22%] rounded-[3px] bg-accent/10 ring-1 ring-accent/40"
-                />
-                <span className="absolute inset-0 flex items-center whitespace-nowrap font-['Times_New_Roman',Times,serif] text-[1.86cqw] leading-none text-[#111]">
-                  <AnimatePresence initial={false} mode="popLayout">
-                    <motion.span
-                      key={shown === 3 ? "after" : "before"}
-                      initial={{ opacity: 0, filter: "blur(2px)" }}
-                      animate={{ opacity: 1, filter: "blur(0px)" }}
-                      exit={{ opacity: 0, filter: "blur(2px)" }}
-                      transition={quick}
-                      className="relative"
-                    >
-                      {shown === 3 ? after : before}
-                    </motion.span>
-                  </AnimatePresence>
-                  <Caret blink={onScreen && !still} visible={shown === 1 || shown === 2} />
-                </span>
-              </div>
+              {lines.map((line, l) => (
+                <div key={l} aria-hidden className="absolute left-[7.35%] right-[4.6%] h-[1.5%] bg-white" style={{ top: `${line.y - 0.75}%` }}>
+                  <motion.span
+                    initial={false}
+                    animate={{ opacity: hot.includes(l) ? 1 : 0 }}
+                    transition={quick}
+                    className="absolute -inset-x-[0.8%] -inset-y-[22%] rounded-[3px] bg-accent/10 ring-1 ring-accent/40"
+                  />
+                  <span className="absolute inset-0 flex items-center whitespace-nowrap font-['Times_New_Roman',Times,serif] text-[1.86cqw] leading-none text-[#111]">
+                    <AnimatePresence initial={false} mode="popLayout">
+                      <motion.span
+                        key={shown(l)}
+                        initial={{ opacity: 0, filter: "blur(2px)" }}
+                        animate={{ opacity: 1, filter: "blur(0px)" }}
+                        exit={{ opacity: 0, filter: "blur(2px)" }}
+                        transition={quick}
+                        className="relative"
+                      >
+                        {line.v[shown(l)]}
+                      </motion.span>
+                    </AnimatePresence>
+                  </span>
+                </div>
+              ))}
 
-              {/* desktop: the rewrite sits beside the page, level with its line, tied to it by a hairline */}
-              <motion.span
-                aria-hidden
-                initial={false}
-                animate={{ opacity: shown >= 2 ? 1 : 0, scaleX: shown >= 2 ? 1 : 0 }}
-                transition={quick}
-                style={{ transformOrigin: "left" }}
-                className="absolute left-[95.4%] top-[22.3%] h-px w-[calc(4.6%+32px)] bg-accent/40 max-lg:hidden"
-              />
-              <Suggestion t={t} step={shown} onAccept={accept} still={still} className="absolute left-[calc(100%+32px)] top-[19.6%] z-10 w-[min(340px,calc(61%-32px))] max-lg:hidden" />
+              {/* the cursors, waiting under the page until the demo starts, then flying in one by one */}
+              {t.cursors.map((label, c) => {
+                const l = at(c);
+                const style: CSSProperties = l < 0 ? { left: `${14 + c * 16}%`, top: "105%" } : { left: `${lines[l].x}%`, top: `${lines[l].y}%` };
+                return (
+                  <motion.div
+                    key={c}
+                    aria-hidden
+                    initial={false}
+                    animate={style as never}
+                    transition={still ? { duration: 0 } : { type: "spring", stiffness: 140, damping: 20, mass: 0.8 }}
+                    className="pointer-events-none absolute z-10"
+                  >
+                    <svg viewBox="0 0 16 20" className="size-3.5 drop-shadow-[0_1px_1px_rgb(0_0_0/0.2)] sm:size-4">
+                      <path d="M1 1 L1 16 L5.2 12.2 L8 18.5 L10.6 17.4 L7.9 11.2 L13.5 11.2 Z" className="fill-accent-deep stroke-white" strokeWidth="1.2" strokeLinejoin="round" />
+                    </svg>
+                    <span className="ml-2.5 -mt-0.5 block w-max rounded-full bg-accent-deep px-2 py-0.5 text-[10px] font-medium text-white shadow-card sm:text-[11.5px]">{label}</span>
+                  </motion.div>
+                );
+              })}
+
+              {/* desktop: the newest changes, beside the page */}
+              <ol aria-hidden className="absolute left-[calc(100%+32px)] top-[4%] grid w-[min(320px,calc(61%-32px))] gap-2.5 max-lg:hidden">
+                <AnimatePresence initial={false} mode="popLayout">
+                  {(still ? lines.map((_, l) => ({ id: l, c: l, l, v: 1 })).slice(0, 4) : log).map((e) => (
+                    <motion.li
+                      key={e.id}
+                      layout={!still}
+                      initial={{ opacity: 0, y: -10, scale: 0.97 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.97 }}
+                      transition={quick}
+                      className="rounded-2xl bg-surface p-3.5 shadow-card"
+                    >
+                      <p className="flex items-center gap-2 text-[12.5px] text-ink/70">
+                        <span className="size-1.5 rounded-full bg-accent-deep" />
+                        {t.cursors[e.c]}
+                      </p>
+                      <p lang="en" className="mt-1.5 line-clamp-2 text-[13.5px] leading-snug text-ink">
+                        {lines[e.l].v[e.v]}
+                      </p>
+                    </motion.li>
+                  ))}
+                </AnimatePresence>
+              </ol>
             </div>
           </div>
         </div>
-
-        {/* phones and tablets: the rewrite sits under the page */}
-        <div className="border-t border-ink/10 bg-mist/60 p-3 sm:p-4 lg:hidden">
-          <Suggestion t={t} step={shown} onAccept={accept} still={still} className="w-full" />
-        </div>
       </div>
     </Section>
-  );
-}
-
-function Caret({ blink, visible }: { blink: boolean; visible: boolean }) {
-  return (
-    <motion.span
-      initial={false}
-      animate={visible ? (blink ? { opacity: [1, 1, 0, 0] } : { opacity: 1 }) : { opacity: 0 }}
-      transition={visible && blink ? { duration: 1.1, repeat: Infinity, times: [0, 0.5, 0.5, 1] } : { duration: 0 }}
-      className="ml-[0.25%] h-[1.2em] w-px shrink-0 bg-accent-text"
-    />
-  );
-}
-
-function Suggestion({ t, step, onAccept, still, className }: { t: (typeof text)["en"]; step: Step; onAccept: () => void; still: boolean; className: string }) {
-  const open = step >= 2;
-  const done = step === 3;
-  return (
-    <motion.div
-      initial={false}
-      animate={open ? { opacity: 1, scale: 1, y: 0 } : { opacity: 0, scale: 0.96, y: -6 }}
-      transition={still ? { duration: 0 } : { duration: 0.45, ease }}
-      style={{ transformOrigin: "top left" }}
-      className={`rounded-2xl bg-surface p-4 shadow-float ${open ? "" : "pointer-events-none"} ${className}`}
-    >
-      <p className="flex items-center gap-2 text-[13px] text-ink/70">
-        <Sparkle aria-hidden weight="fill" className="size-3.5 text-accent-text" />
-        {t.suggested}
-      </p>
-      <p lang="en" className="mt-2 max-w-[44ch] text-[15px] leading-snug text-ink">
-        {after}
-      </p>
-      <div className="mt-4">
-        <Button size="sm" variant={done ? "secondary" : "primary"} onClick={onAccept} disabled={done} tabIndex={open ? 0 : -1} className="disabled:opacity-100">
-          {done && <Check aria-hidden weight="bold" className="text-success" />}
-          {done ? t.replaced : t.replace}
-        </Button>
-      </div>
-    </motion.div>
   );
 }

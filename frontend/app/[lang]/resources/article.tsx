@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Article } from "./content";
 import { Toc } from "./toc";
-import { Cover } from "./cover";
+import { CoverGround } from "./cover";
 import { ButtonLink, keepLast } from "@/components/site";
 import { getLang } from "../server-lang";
 import { day, words } from "./words";
@@ -13,7 +13,7 @@ export { day };
 
 // Tailwind Typography in the tokens (prose-rayume in globals.css), as on the legal pages: a plain, mature document
 // quotes stay upright and use the marks the writing already has, so the plugin's own quote marks are off
-// Body at 17px (18 from lg) with a 1.75 line, so a line holds about 66 characters in the reading column. A quote
+// Body at 17px (18 from lg) with a 1.75 line, so a line holds about 75 characters in the reading column. A quote
 // that stands alone is set as a pull-quote: serif, larger, on a hairline, still upright (Geist Serif has no italic)
 export const prose =
   "prose prose-rayume max-w-none wrap-break-word text-[17px] lg:text-[18px] prose-h2:font-heading prose-h2:text-[clamp(1.6rem,2.4vw,2.05rem)] prose-h2:font-normal prose-h2:leading-[1.12] prose-h2:tracking-[-0.018em] prose-h3:text-[1.05em] prose-h3:font-medium prose-blockquote:my-10 prose-blockquote:border-l prose-blockquote:border-ink/20 prose-blockquote:pl-6 prose-blockquote:font-heading prose-blockquote:text-[1.3em] prose-blockquote:font-normal prose-blockquote:not-italic prose-blockquote:leading-[1.35] prose-blockquote:tracking-[-0.01em] prose-blockquote:text-ink prose-code:rounded-md prose-code:bg-ink/[0.05] prose-code:px-1.5 prose-code:py-0.5 prose-code:text-[0.86em] prose-code:font-medium prose-code:before:content-none prose-code:after:content-none [&_blockquote_p]:before:content-none [&_blockquote_p]:after:content-none";
@@ -54,8 +54,9 @@ export async function ArticlePage({ article: a, trail, prev, next }: { article: 
 
   return (
     <article className="mx-auto max-w-7xl px-5 pb-20 pt-8 sm:px-8 lg:pt-12 print:block print:pt-0">
-      {/* the header starts at the page's left edge and runs wide, the title large; the columns start under it */}
-      <header className="max-w-[64rem]">
+      {/* the header lies on the post's own water (cover.tsx), which fades out into the page under it */}
+      <header className="relative isolate pb-2">
+        <CoverGround slug={a.slug} />
         <Crumbs trail={trail} />
         <h1 className={`${rise} font-heading mt-3 max-w-[22ch] text-[clamp(2.75rem,6vw,5.25rem)] leading-[1] tracking-[-0.03em]`}>{keepLast(a.title)}</h1>
         <p className={`${rise} mt-6 max-w-[56ch] text-[20px] leading-[1.5] text-ink/70 motion-safe:delay-100 sm:text-[24px]`}>{a.description}</p>
@@ -78,14 +79,13 @@ export async function ArticlePage({ article: a, trail, prev, next }: { article: 
         </p>
       </header>
 
-      {/* three columns on wide screens: the contents, the reading column, and a rail with the guide's cover and the
-          call, so the margins carry something instead of paper */}
-      <div className="mt-10 grid grid-cols-1 gap-x-16 lg:mt-12 lg:grid-cols-[13rem_minmax(0,1fr)] xl:grid-cols-[13rem_minmax(0,41rem)_minmax(0,1fr)]">
+      {/* two columns on wide screens, the contents and the reading column, and no empty rail beside them */}
+      <div className="mt-10 grid grid-cols-1 gap-x-14 lg:mt-12 lg:grid-cols-[12rem_minmax(0,1fr)]">
       <Toc items={toc} minutes={a.minutes} />
 
-      {/* the reading column: about 66 to 72 characters a line at 18px (Geist's ch is narrower than its average letter,
+      {/* the reading column: about 75 characters a line at 18px (Geist's ch is narrower than its average letter,
           so the measure is in rem) */}
-      <div className="min-w-0 max-w-[41rem]">
+      <div className="min-w-0 max-w-[48rem]">
 
         {/* the side contents is desktop only, so smaller screens get it folded here */}
         {toc.length > 1 && (
@@ -176,24 +176,9 @@ export async function ArticlePage({ article: a, trail, prev, next }: { article: 
             )}
           </nav>
         )}
-        <TryRayume className="mt-20 xl:hidden" />
+        <TryRayume className="mt-20" />
       </div>
 
-      {/* the rail: the guide's cover, then the call, held in view while you read */}
-      <aside className="hidden xl:block print:hidden">
-        <div className="sticky top-28 space-y-5">
-          <div className="rounded-2xl bg-mist/60 p-3">
-            <Cover slug={a.slug} className="shadow-card" />
-          </div>
-          <div className="rounded-2xl bg-surface p-5 shadow-card">
-            <p className="font-heading text-[22px] leading-tight tracking-[-0.012em]">{w.tryTitle}</p>
-            <p className="mt-2 text-[14px] leading-relaxed text-ink/70">{w.tryBody}</p>
-            <ButtonLink href="/signup" className="mt-4 w-full">
-              {w.build}
-            </ButtonLink>
-          </div>
-        </div>
-      </aside>
       </div>
     </article>
   );

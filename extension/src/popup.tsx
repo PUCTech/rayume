@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Mark } from "../../frontend/app/[lang]/logo";
 import resumePng from "../../frontend/public/resumes/classic.png";
-import manta from "./manta.jpg";
+import pool from "./pool.jpg";
 import { capture } from "./capture";
 import { guessLang, text } from "./i18n";
 import { keyFor, REPO, send, SITE, STALE, type Change, type Entry, type Job, type Me, type Session } from "./state";
@@ -11,22 +11,25 @@ import { Thumb } from "./thumb";
 // The popup shows the open LinkedIn job and whatever the service worker (background.ts) is doing with it, from
 // chrome.storage.local. It never calls the API itself: closing it mid-tailoring loses nothing.
 
-// the app's class strings (frontend/app/[lang]/resumes/shared.tsx), so the popup reads as Rayume
+// the site's class strings (frontend/components/site/layout.tsx, docs/design/SYSTEM.md), so the popup reads as Rayume
 const primary =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-accent-deep px-5 text-[15px] font-medium text-white shadow-[0_8px_24px_-8px_color-mix(in_srgb,var(--color-accent)_70%,transparent),inset_0_1px_0_rgb(255_255_255/0.25)] transition hover:bg-[color-mix(in_oklab,var(--color-accent)_45%,var(--color-accent-deep))] active:scale-[0.97] disabled:opacity-60";
+  "inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-accent-deep px-5 text-[15px] font-medium text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.22),0_1px_2px_rgb(22_27_34/0.18)] transition duration-200 hover:-translate-y-px hover:bg-accent-hover active:scale-[0.98] disabled:opacity-60";
 const secondary =
-  "inline-flex min-h-11 items-center justify-center rounded-full px-5 text-[15px] font-medium text-ink/80 ring-1 ring-ink/10 transition hover:text-ink hover:ring-ink/25 active:scale-[0.97] disabled:opacity-60";
-const heading = "font-serif text-[1.65rem] leading-[1.05] tracking-[-0.02em]";
-const sheet = "overflow-hidden rounded-xl bg-white ring-1 ring-ink/10 shadow-[0_12px_32px_-16px_rgb(22_27_34/0.3)]";
+  "inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full bg-surface px-5 text-[15px] font-medium text-ink shadow-card transition duration-200 hover:-translate-y-px active:scale-[0.98] disabled:opacity-60";
+const heading = "font-serif text-[1.75rem] leading-[1.04] tracking-[-0.025em]";
+const sheet = "overflow-hidden rounded-xl bg-surface shadow-card";
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const tab = (url: string) => chrome.tabs.create({ url });
 // the same screens in the side panel (panel.html, Settings → Extension): its full size, following the tab you're on
 const panel = location.pathname.endsWith("/panel.html");
 
+// set by each read: a LinkedIn job page is worth waiting for, any other page that shows no job is answered at once
+let waitLonger = false;
 // activeTab: clicking the toolbar icon grants the open tab, so the extension has no standing access to most sites
 async function readTab(): Promise<Job | null> {
   const [t] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!t?.id || !/^https?:\/\//.test(t.url ?? "")) return null;
+  waitLonger = /linkedin\.com\/jobs|[?&]currentJobId=/.test(t.url ?? "");
   const [res] = await chrome.scripting.executeScript({ target: { tabId: t.id }, func: capture });
   const found = res?.result;
   if (!found) return null;
@@ -53,6 +56,7 @@ export function Popup() {
   const key = pinned ?? tabKey;
   const shown = pinned ? entry?.job : job;
   const lastTab = useRef("");
+  const lastText = useRef(""); // the last job's description, to tell a LinkedIn pane that hasn't switched yet
 
   // opening the popup reads whatever the toolbar badge announced
   useEffect(() => void chrome.action.setBadgeText({ text: "" }), [stored?.phase]);
@@ -61,15 +65,20 @@ export function Popup() {
   // access on the job sites the pill runs on; elsewhere only the tab the toolbar icon was clicked on).
   useEffect(() => {
     let run = 0;
-    const waits = panel ? [0, 1500, 4000] : [0]; // LinkedIn's job pane lands after its URL changes
+    // LinkedIn's job pane lands a beat after its URL changes (and a page may still be loading when the popup opens):
+    // read again soon and often, about 6 s in all, instead of making the first miss cost seconds
+    const waits = [0, 200, 250, 300, 400, 500, 700, 900, 1200, 1500];
     const read = async () => {
       const mine = ++run;
       for (const [i, wait] of waits.entries()) {
         await new Promise((r) => setTimeout(r, wait));
         if (mine !== run) return;
-        const found = await readTab().catch(() => null);
+        let found = await readTab().catch(() => null);
         if (mine !== run) return;
-        if (!(found || i === waits.length - 1)) continue;
+        // a new job's address over the last job's text: the pane hasn't switched yet
+        if (found && keyFor(found) !== lastTab.current && found.description === lastText.current && i < waits.length - 1) found = null;
+        if (!found && (waitLonger ? i < waits.length - 1 : i < 2)) continue;
+        if (found) lastText.current = found.description;
         // a different job on the page wins over the list or a job picked from it
         const next = found ? keyFor(found) : "";
         if (next && next !== lastTab.current) (setPinned(undefined), setListing(false));
@@ -78,8 +87,12 @@ export function Popup() {
       }
     };
     void read();
-    const onUpdated: Parameters<typeof chrome.tabs.onUpdated.addListener>[0] = (_id, change, t) => void (t.active && (change.url || change.status === "complete") && read());
-    const onActivated = () => void read();
+    const onUpdated: Parameters<typeof chrome.tabs.onUpdated.addListener>[0] = (_id, change, t) => {
+      if (!t.active || !(change.url || change.status === "complete")) return;
+      if (change.url) setJob(undefined); // a new page: say so at once, the old job isn't this one
+      void read();
+    };
+    const onActivated = () => (setJob(undefined), void read());
     if (panel) {
       chrome.tabs.onUpdated.addListener(onUpdated);
       chrome.tabs.onActivated.addListener(onActivated);
@@ -113,7 +126,7 @@ export function Popup() {
     <Words.Provider value={text[me?.language ?? guessLang()]}>
     <div className={`relative flex flex-col ${panel ? "h-screen w-full" : "max-h-[600px] w-[600px]"}`}>
       <Banner signedIn={signedIn} me={signedIn ? me : undefined} onSignOut={() => send({ type: "logout" }).then(() => (setSignedIn(false), setMe(undefined)))} />
-      <main className={`relative -mt-7 flex min-h-0 flex-1 flex-col rounded-t-[28px] bg-paper shadow-[0_-12px_32px_-16px_rgb(22_27_34/0.3)] ${panel ? "px-4 pb-4 pt-3" : "px-5 pb-5 pt-5"}`}>
+      <main className={`relative -mt-6 flex min-h-0 flex-1 flex-col rounded-t-[24px] bg-paper shadow-[0_-1px_0_color-mix(in_oklab,var(--color-ink)_6%,transparent)] ${panel ? "px-4 pb-4 pt-3" : "px-5 pb-5 pt-5"}`}>
         {/* always there in the panel, so it's found before the first job, not only after */}
         {panel && signedIn && !listing && (
           <SessionBar working={session.filter(([, e]) => isWorking(e)).length} count={session.length} onOpen={() => setListing(true)} />
@@ -126,7 +139,7 @@ export function Popup() {
             onPick={(k) => (setPinned(k === tabKey ? undefined : k), setListing(false))}
           />
         ) : !pinned && (job === undefined || (job && signedIn === undefined)) ? (
-          <p className="shimmer py-6 text-[15px] font-medium text-ink/45">{text[me?.language ?? guessLang()].reading}</p>
+          <JobSkeleton label={text[me?.language ?? guessLang()].reading} />
         ) : !shown ? (
           !pinned && <NoJob /> // a picked job's entry is still loading: nothing, not No job
 
@@ -142,34 +155,35 @@ export function Popup() {
   );
 }
 
-// the auth pages' look (frontend/app/[lang]/(auth)/banner.tsx): a manta over open water, the wordmark in dark glass
+// the landing's water (frontend/app/[lang]/(home)/backdrop.tsx): a still of the baby-blue pool, the controls in light
+// glass with ink text, the paper sheet rising over it
 function Banner({ signedIn, me, onSignOut }: { signedIn?: boolean; me?: Me; onSignOut: () => void }) {
   const t = useT();
   return (
     // no z-index or overflow here: the account menu (z-20) has to land over the paper sheet below
-    <header className={`relative shrink-0 bg-accent ${panel ? "h-[96px]" : "h-[116px]"}`}>
-      <img src={manta} alt="" className="absolute inset-0 size-full object-cover object-[45%_42%]" />
-      <div aria-hidden className="absolute inset-0 bg-linear-to-b from-ink/45 via-ink/5 to-ink/25" />
+    <header className={`relative shrink-0 bg-pool ${panel ? "h-[96px]" : "h-[116px]"}`}>
+      <img src={pool} alt="" className="absolute inset-0 size-full object-cover" />
       <div className={`relative flex items-center justify-between px-4 ${panel ? "pt-2.5" : "pt-3.5"}`}>
-        <a href={SITE} target="_blank" rel="noreferrer" aria-label={t.home} className="glass glass-dark inline-flex h-11 items-center gap-2 rounded-full pl-3.5 pr-4 text-white focus-visible:outline-white">
+        <a href={SITE} target="_blank" rel="noreferrer" aria-label={t.home} className="glass inline-flex h-11 items-center gap-2 rounded-full pl-3.5 pr-4 text-ink">
           <Mark className="h-5 w-auto" />
           <span className="font-serif text-[20px] leading-none max-[400px]:hidden">Rayume</span>
         </a>
         <div className="flex items-center gap-2">
-          <a href={`${SITE}/jobs`} target="_blank" rel="noreferrer" className="glass glass-dark inline-flex h-11 items-center rounded-full px-4 text-[14px] font-medium text-white focus-visible:outline-white">
+          <a href={`${SITE}/jobs`} target="_blank" rel="noreferrer" className="glass inline-flex h-11 items-center rounded-full px-4 text-[14px] font-medium text-ink">
             {t.myJobs}
           </a>
           {/* every extension setting lives on the site, on the account: this only opens that page */}
-          {signedIn && (
-            <a href={`${SITE}/settings/extension`} target="_blank" rel="noreferrer" aria-label={t.settings} title={t.settings} className="glass glass-dark grid size-11 place-items-center rounded-full text-white focus-visible:outline-white">
+          {/* shown while sign-in is still unknown too, so My jobs doesn't slide when it's known */}
+          {signedIn !== false && (
+            <a href={`${SITE}/settings/extension`} target="_blank" rel="noreferrer" aria-label={t.settings} title={t.settings} className="glass grid size-11 place-items-center rounded-full text-ink">
               <Gear aria-hidden className="size-5" />
             </a>
           )}
           {me && <Account me={me} onSignOut={onSignOut} />}
           {/* while the worker says who's signed in: the avatar's place, so My jobs doesn't jump when it lands */}
-          {signedIn !== false && !me && <span aria-hidden className="glass glass-dark size-11 rounded-full" />}
+          {signedIn !== false && !me && <span aria-hidden className="glass size-11 rounded-full" />}
           {signedIn === false && (
-            <button type="button" onClick={() => tab(`${SITE}/login`)} className="glass glass-dark inline-flex h-11 items-center rounded-full px-4 text-[14px] font-medium text-white focus-visible:outline-white">
+            <button type="button" onClick={() => tab(`${SITE}/login`)} className="glass inline-flex h-11 items-center rounded-full px-4 text-[14px] font-medium text-ink">
               {t.signIn}
             </button>
           )}
@@ -208,11 +222,11 @@ function Account({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
 
   return (
     <div ref={root} className="relative z-20">
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={t.account(me.name)} className="glass glass-dark grid size-11 place-items-center rounded-full p-1 focus-visible:outline-white">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={t.account(me.name)} className="glass grid size-11 place-items-center rounded-full p-1">
         <Avatar me={me} className="size-full" />
       </button>
       {open && (
-        <div className="absolute right-0 top-full mt-2 w-60 rounded-2xl bg-surface p-1.5 text-ink shadow-[0_16px_40px_-14px_rgb(22_27_34/0.4)] ring-1 ring-ink/10">
+        <div className="absolute right-0 top-full mt-2 w-60 rounded-2xl bg-surface p-1.5 text-ink shadow-float">
           <div className="flex items-center gap-3 px-2.5 pb-3 pt-2">
             <Avatar me={me} className="size-9 shrink-0" />
             <div className="min-w-0">
@@ -274,7 +288,7 @@ function Problem({ error }: { error?: string }) {
 
 function Logo({ job, size = "size-11" }: { job: Job; size?: string }) {
   return (
-    <span className={`grid ${size} shrink-0 place-items-center overflow-hidden bg-white ring-1 ring-ink/10`}>
+    <span className={`grid ${size} shrink-0 place-items-center overflow-hidden rounded-lg bg-surface shadow-card`}>
       {job.logo ? <img src={job.logo} alt="" className="size-full object-cover" /> : <span className="font-serif text-lg text-ink/60">{job.company.charAt(0)}</span>}
     </span>
   );
@@ -293,6 +307,32 @@ function JobRow({ job }: { job: Job }) {
   );
 }
 
+// the job card's bones while the tab is read, so the job lands in place instead of replacing a line of text
+function JobSkeleton({ label }: { label: string }) {
+  const bone = "rounded-full bg-ink/[0.07] animate-pulse motion-reduce:animate-none";
+  return (
+    <div role="status" aria-busy="true">
+      <span className="sr-only">{label}</span>
+      <div aria-hidden className="rounded-[20px] bg-surface p-5 shadow-card">
+        <div className="flex items-start gap-3">
+          <span className="size-11 shrink-0 animate-pulse rounded-lg bg-ink/[0.07] motion-reduce:animate-none" />
+          <div className="flex-1 pt-1">
+            <span className={`block h-4 w-3/4 ${bone}`} />
+            <span className={`mt-2.5 block h-3 w-1/2 ${bone}`} />
+          </div>
+        </div>
+        {["w-full", "w-11/12", "w-4/5", "w-2/3"].map((w) => (
+          <span key={w} className={`mt-3 block h-3 ${w} ${bone} first-of-type:mt-5`} />
+        ))}
+      </div>
+      <div aria-hidden className="mt-4 grid grid-cols-[2fr_3fr] gap-2.5">
+        <span className={`h-11 ${bone}`} />
+        <span className={`h-11 ${bone}`} />
+      </div>
+    </div>
+  );
+}
+
 // Everything Rayume picked up from the listing, shown before anything is saved: hidden text on the page can't
 // ride along unseen (docs/security/README.md, prompt injection).
 function JobScreen({ job, saving, onSave, onTailor, error }: { job: Job; saving: boolean; onSave?: () => void; onTailor?: () => void; error?: string }) {
@@ -301,7 +341,7 @@ function JobScreen({ job, saving, onSave, onTailor, error }: { job: Job; saving:
 
   return (
     <>
-      <article className="flex min-h-0 flex-col rounded-[24px] bg-white p-5 shadow-[0_12px_32px_-16px_rgb(22_27_34/0.3)] ring-1 ring-ink/5">
+      <article className="flex min-h-0 flex-col rounded-[20px] bg-surface p-5 shadow-card">
         <div className="flex items-start gap-3">
           <Logo job={job} />
           <div className="min-w-0">
@@ -505,7 +545,7 @@ function Result({ job, entry, jobKey, busy, error }: { job: Job; entry: Entry; j
       </div>
       <Problem error={error} />
 
-      <form onSubmit={submit} className="mt-3 flex shrink-0 items-center gap-2 rounded-full bg-surface p-1.5 pl-4 ring-1 ring-ink/10 transition focus-within:ring-2 focus-within:ring-accent-text">
+      <form onSubmit={submit} className="mt-3 flex shrink-0 items-center gap-2 rounded-full bg-surface p-1.5 pl-4 shadow-card transition focus-within:shadow-[0_0_0_2px_var(--color-accent-text),0_0_0_6px_color-mix(in_oklab,var(--color-accent)_18%,transparent)]">
         <input
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
@@ -514,7 +554,7 @@ function Result({ job, entry, jobKey, busy, error }: { job: Job; entry: Entry; j
           aria-label={t.ask}
           className="min-w-0 flex-1 bg-transparent text-[15px] placeholder:text-ink/40 focus:outline-none"
         />
-        <button type="submit" disabled={!draft.trim() || busy} aria-label={t.send} className="grid size-9 shrink-0 place-items-center rounded-full bg-accent-deep text-white transition hover:bg-[color-mix(in_oklab,var(--color-accent)_45%,var(--color-accent-deep))] active:scale-[0.94] disabled:bg-ink/15">
+        <button type="submit" disabled={!draft.trim() || busy} aria-label={t.send} className="grid size-9 shrink-0 place-items-center rounded-full bg-accent-deep text-white transition hover:bg-accent-hover active:scale-[0.94] disabled:bg-ink/15">
           <ArrowUp aria-hidden weight="bold" className="size-4" />
         </button>
       </form>
@@ -541,7 +581,7 @@ function Bubble({ from, changes, children }: { from: "you" | "rayume"; changes?:
 function Changes({ changes }: { changes: Change[] }) {
   const t = useT();
   return (
-    <div className="mt-2.5 overflow-hidden rounded-xl bg-surface text-[13px] leading-snug ring-1 ring-ink/10">
+    <div className="mt-2.5 overflow-hidden rounded-xl bg-surface text-[13px] leading-snug shadow-card">
       {changes.map((c, i) => (
         <section key={i} className={i ? "border-t border-ink/10" : ""}>
           <h3 className="bg-mist/60 px-3 py-1.5 text-xs font-medium text-ink/65">{c.title}</h3>

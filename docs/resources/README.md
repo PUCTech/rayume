@@ -31,7 +31,7 @@ A guide or a post is **data**: an `Article` object whose sections are JSX in pla
 | `posts/<slug>.tsx`, `posts/pt-BR/<slug>.tsx`, `posts/index.ts` | One file per post and its Portuguese version; `posts`, per language, newest first |
 | `blog/[slug]/page.tsx` | One dynamic route for every post (static params from `posts`) |
 | `page.tsx` | The index, a publication front page: a small masthead, then `guides[0]` as the lead story (meta line, title, dek, its opening faded out, "In this guide" with every section), then the other guides as ruled rows (title, dek, reading time, sections, sources), then the blog and the closing call |
-| `cover.tsx`, `covers/` | Post covers: bespoke per slug, or generated from the slug |
+| `cover.tsx`, `cover.css`, `frontend/scripts/covers.mjs`, `public/covers/` | Covers: generated art per slug, drawn into images by the script; `Cover` for cards and lists, `CoverGround` behind an article's header (washed behind the title, fading into the page) |
 | `article.tsx` | The one page every guide and post renders through |
 
 ## Guide or post?
@@ -150,34 +150,7 @@ The index's lead story shows **`guides[0]`'s opening section**, capped in height
 
    No route folder: `blog/[slug]/page.tsx` prerenders every slug in `posts.en`. Add the Portuguese version too ([Both languages](#both-languages)).
 
-3. **The cover.** Nothing to do for a generated one. `Cover` seeds a random source with the slug and picks one of four families (`Stack`, `Grid`, `Terminal`, `Glyph`), so the cover is the same on every render. Changing the slug changes the cover.
-
-### A bespoke cover
-
-Worth it for a post the index will lead with for a while. Three posts have one today (`why-we-write-resumes-in-latex`, `what-tailoring-should-change`, `first-resume-no-experience`).
-
-1. In `cover.tsx`, write a drawing function next to `Latex`, `Tailoring` and `First`:
-
-   ```tsx
-   function ReadmeFirst({ r, sheet }: P) {
-     return (
-       <>
-         <Dots />
-         <Resume r={r} x={40} y={36} w={84} h={126} fill={sheet} hot={0} />
-         <Bar x={150} y={60} w={120} color={c.accent} opacity={1} />
-       </>
-     );
-   }
-   ```
-
-2. Add it to `drawings` under the post's exact slug: `"readme-before-resume": ReadmeFirst,`.
-
-Rules for a drawing:
-- The canvas is the `viewBox` `0 0 320 220` (`W`, `H`). Colours come only from `c` (mist, paper, ink, accent, deep), which maps to the theme tokens. `sheet` is the colour of a page lying on the cover.
-- Use `r()` for any variation, never `Math.random()`: server and browser must draw the same thing.
-- Reuse `Dots`, `Page`, `Bar` and `Resume` before drawing from scratch.
-- The cover is decorative (`aria-hidden`); the title says it all. No text that matters.
-- Motion is optional, through the `cv-*` classes in `covers/covers.css`, with `v(i, delay)` for the stagger. Every story animates **from** a start frame **to** the element's natural state, and only once `covers/play.tsx` has armed the svg. So the drawing as written is the finished frame: no JS, reduced motion and a cover already on screen show it as is. Keep it that way.
+3. **The cover.** Run `node scripts/covers.mjs` in `frontend/` and commit what it writes to `public/covers/` (`<slug>.webp`, `<slug>-wide.webp` and a `-dark` version of each). It draws generative art in code, seeded by the slug: flow fields, contour maps, harmonographs and warped rings over soft gradients, in six palettes, each with a dark version the page shows in dark mode. A new slug gets a recipe and palette from its hash; to choose one by eye, add the slug to `pick` in the script. Rendered to images because a dense field is megabytes of SVG. On an article the wide one sits behind the header, washed toward the page colour behind the title so it keeps its contrast, and fading into the page below.
 
 ## The Article fields
 

@@ -19,7 +19,15 @@ export const logoSrc = (logo: string) => (logo.includes("/") ? logo : `/logos/${
 // a company's logo, or its initial on a coloured tile when there is none (a job saved by hand)
 export function Logo({ p, className }: { p: Pick<Posting, "company" | "logo">; className: string }) {
   return p.logo ? (
-    <Image src={logoSrc(p.logo)} alt="" width={24} height={24} unoptimized className={`${className} shrink-0 rounded-md`} />
+    // our logos are one-colour (ink) SVGs, so on the dark theme they turn light; a site's own image keeps its colours
+    <Image
+      src={logoSrc(p.logo)}
+      alt=""
+      width={24}
+      height={24}
+      unoptimized
+      className={`${className} shrink-0 rounded-md ${logoSrc(p.logo).endsWith(".svg") ? "[[data-theme=dark]_&]:invert" : ""}`}
+    />
   ) : (
     <span aria-hidden className={`${className} grid shrink-0 place-items-center rounded-md text-[0.8em] font-semibold ${tileOf(p.company)}`}>
       <span className="text-[11px] leading-none">{p.company.trim()[0]?.toUpperCase()}</span>

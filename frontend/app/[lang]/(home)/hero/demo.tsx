@@ -120,7 +120,7 @@ export function Demo() {
                     )}
                   </motion.span>
                 )}
-                <span className="relative inline-flex items-center gap-1.5">
+                <span className="relative z-10 inline-flex items-center gap-1.5">
                   {ver.company ? (
                     <BrandLogo src={ver.company.logo} color={ver.company.brand} size={14} />
                   ) : (

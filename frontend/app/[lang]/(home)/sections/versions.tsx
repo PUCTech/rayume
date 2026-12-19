@@ -143,7 +143,7 @@ export function Versions() {
         className="mt-10 grid grid-cols-1 lg:mt-12 lg:grid-cols-12 lg:items-center"
       >
         {/* the master: the source every version is made from */}
-        <div className="relative z-10 rounded-2xl bg-surface p-6 shadow-float sm:p-7 lg:col-span-4">
+        <div className="relative z-10 rounded-2xl bg-surface p-5 shadow-float sm:p-7 lg:col-span-4">
           <p className="text-[13px] text-ink/70">{t.master}</p>
           <p className="mt-3 font-heading text-[22px] leading-tight tracking-[-0.01em]">
             {person.name}
@@ -154,7 +154,7 @@ export function Versions() {
           </p>
           <ul className="mt-4 space-y-2.5">
             {s.master.map((b) => (
-              <li key={b} className="flex gap-3 text-[14px] leading-relaxed">
+              <li key={b} className="flex gap-3 text-[13.5px] leading-snug sm:text-[14px] sm:leading-relaxed">
                 <span
                   aria-hidden
                   className="mt-[9px] size-1 shrink-0 rounded-full bg-ink/40"
@@ -200,17 +200,33 @@ export function Versions() {
         </div>
 
         {/* the versions, one per post; on phones they hang off a spine under the master */}
-        <div className="ml-5 border-l border-ink/15 pt-3 lg:col-span-6 lg:ml-0 lg:border-0 lg:pt-0">
-          <p className="pb-1 pl-5 pt-3 text-[13px] text-ink/70 lg:sr-only">
-            {t.versions}
-          </p>
-          <ul aria-label={t.versions}>
+        {/* phones: the same branches, turned down: they leave the master's foot and curve into each version */}
+        <div className="relative pl-9 pt-3 lg:col-span-6 lg:pl-0 lg:pt-0">
+          <svg aria-hidden viewBox="0 0 100 400" preserveAspectRatio="none" className="absolute inset-y-0 left-0 w-9 overflow-visible lg:hidden">
+            {companies.map((c, i) => {
+              const y = 12 + (i + 0.5) * 97;
+              return (
+                <motion.path
+                  key={`${c.company}-${cycle}`}
+                  d={`M40 0 C 40 ${y * 0.75}, 50 ${y}, 100 ${y}`}
+                  fill="none"
+                  vectorEffect="non-scaling-stroke"
+                  strokeWidth={1.25}
+                  stroke="color-mix(in oklab, var(--color-ink) 22%, transparent)"
+                  initial={{ pathLength: 0 }}
+                  animate={{ pathLength: seen ? 1 : 0 }}
+                  transition={draw(i)}
+                />
+              );
+            })}
+          </svg>
+          <ul aria-label={t.versions} className="grid auto-rows-fr">
             {companies.map((c, i) => {
               const v = version(c.company);
               return (
                 <motion.li
                   key={`${c.company}-${cycle}`}
-                  className="relative py-1.5 pl-5 lg:pl-0"
+                  className="relative py-1.5"
                   initial={{ opacity: 0, x: -10 }}
                   animate={seen ? { opacity: 1, x: 0 } : { opacity: 0, x: -10 }}
                   transition={
@@ -221,18 +237,14 @@ export function Versions() {
                   onMouseEnter={() => setHot(c.company)}
                   onMouseLeave={() => setHot(null)}
                 >
-                  <span
-                    aria-hidden
-                    className="absolute left-0 top-1/2 h-px w-4 bg-ink/15 lg:hidden"
-                  />
-                  <div className="flex gap-4 rounded-2xl bg-surface p-4 shadow-card transition duration-200 hover:-translate-y-px hover:shadow-float sm:p-5">
+                  <div className="flex h-full gap-3 rounded-2xl bg-surface p-3.5 shadow-card transition duration-200 hover:-translate-y-px hover:shadow-float sm:gap-4 sm:p-5">
                     <BrandLogo src={c.logo} color={c.brand} size={18} tile />
                     <div className="min-w-0">
                       <p className="text-[14px] leading-snug">
                         <span className="font-medium">{c.company}</span>
                         <span className="text-ink/70">, {v.role}</span>
                       </p>
-                      <p className="mt-1.5 max-w-[52ch] text-[14px] leading-relaxed text-ink/85">
+                      <p className="mt-1 max-w-[52ch] text-[13.5px] leading-snug text-ink/85 sm:mt-1.5 sm:text-[14px] sm:leading-relaxed">
                         <Marked
                           line={v.bullets[shown[c.company]]}
                           on

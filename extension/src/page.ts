@@ -40,15 +40,15 @@ function show({ label, panel, mark }: NonNullable<PageReply>) {
   // closed: the page's scripts and styles can't reach in, and ours can't leak out
   const root = host.attachShadow({ mode: "closed" });
   const style = document.createElement("style");
-  // the design tokens: accent-deep, white text, a navy shadow (docs/design/README.md)
+  // the site's primary button (docs/design/SYSTEM.md): accent-deep, white text, the float shadow, a lift on hover
   style.textContent = `
     button { all: initial; position: fixed; right: 24px; bottom: 24px; z-index: 2147483647; display: inline-flex;
       align-items: center; gap: 8px; min-height: 44px; padding: 0 20px 0 16px; border-radius: 999px; cursor: pointer;
       background: #271BF4; color: #fff; font: 500 15px/1 ui-sans-serif, system-ui, sans-serif;
-      box-shadow: 0 12px 28px -10px rgb(22 27 34 / .55), inset 0 1px 0 rgb(255 255 255 / .25);
+      box-shadow: inset 0 1px 0 rgb(255 255 255 / .22), 0 0 0 1px rgb(22 27 34 / .08), 0 20px 48px -20px rgb(22 27 34 / .45);
       transition: transform .2s ease-out, opacity .2s ease-out; }
-    button:hover { background: #3328f4; }
-    button:active { transform: scale(.97); }
+    button:hover { background: #3328f4; transform: translateY(-1px); }
+    button:active { transform: scale(.98); }
     button:focus-visible { outline: 2px solid #180BEA; outline-offset: 2px; }
     svg { width: auto; height: 18px; }
     @starting-style { button { opacity: 0; transform: translateY(8px); } }

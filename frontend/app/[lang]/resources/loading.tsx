@@ -15,9 +15,7 @@ export default function Loading() {
           <Skeleton className={`h-5 w-72 rounded-full lg:w-[28rem] ${bone}`} />
         </div>
         <div className="grid grid-cols-1 overflow-hidden rounded-[20px] bg-surface shadow-card lg:grid-cols-12">
-          <div className="p-5 sm:p-8 lg:col-span-5">
-            <Skeleton className={`aspect-[32/22] w-full rounded-card ${bone}`} />
-          </div>
+          <Skeleton className={`aspect-[32/22] w-full rounded-none lg:col-span-5 lg:aspect-auto ${bone}`} />
           <div className="p-6 sm:p-8 lg:col-span-7 lg:p-10">
             <Skeleton className={`h-4 w-56 rounded-full ${bone}`} />
             <Skeleton className={`mt-4 h-10 w-4/5 rounded-xl ${bone}`} />
@@ -29,9 +27,7 @@ export default function Loading() {
         <div className="mt-16 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:mt-20 lg:grid-cols-3">
           {Array.from({ length: 3 }, (_, i) => (
             <div key={i} className="overflow-hidden rounded-2xl bg-surface shadow-card">
-              <div className="p-4">
-                <Skeleton className={`aspect-[32/22] w-full rounded-card ${bone}`} />
-              </div>
+              <Skeleton className={`aspect-[32/22] w-full rounded-none ${bone}`} />
               <div className="p-5">
                 <Skeleton className={`h-3 w-40 rounded-full ${bone}`} />
                 <Skeleton className={`mt-3 h-6 w-4/5 rounded-lg ${bone}`} />

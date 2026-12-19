@@ -67,7 +67,7 @@ export function EditorSkeleton() {
             <Bone className="mt-4 h-3.5 w-24" />
             <Skeleton className="h-24 rounded-xl" />
           </div>
-          <div className="flex min-w-0 flex-1 justify-center overflow-hidden bg-mist px-4 pt-16 sm:px-8">
+          <div className="flex min-w-0 flex-1 justify-center overflow-hidden bg-shallows px-4 pt-16 sm:px-8">
             <SheetBones className="h-fit max-w-[620px]" />
           </div>
           <div className="hidden w-[400px] shrink-0 flex-col border-l border-ink/10 lg:flex">

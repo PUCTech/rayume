@@ -51,7 +51,7 @@ const text = copy({
     signInInstead: "Sign in instead",
     usernameTaken: "That username is taken. Try another.",
     username: "Username",
-    usernameHint: "3 to 30 characters: lowercase letters, numbers, - and _.",
+    usernameHint: "3 to 30 characters: lowercase letters, numbers, -\u00a0and\u00a0_.",
     usernameMessage: "Use 3 to 30 lowercase letters, numbers, - or _.",
     newPasswordHint: "At least 8 characters.",
     newPasswordMessage: "Use at least 8 characters.",
@@ -115,7 +115,7 @@ const text = copy({
     signInInstead: "Entrar nela",
     usernameTaken: "Esse nome de usuário já existe. Tente outro.",
     username: "Nome de usuário",
-    usernameHint: "De 3 a 30 caracteres: letras minúsculas, números, - e _.",
+    usernameHint: "De 3 a 30 caracteres: letras minúsculas, números, -\u00a0e\u00a0_.",
     usernameMessage: "Use de 3 a 30 letras minúsculas, números, - ou _.",
     newPasswordHint: "Pelo menos 8 caracteres.",
     newPasswordMessage: "Use pelo menos 8 caracteres.",
@@ -150,7 +150,7 @@ export const input =
   "mt-2 block w-full rounded-xl bg-surface px-3.5 py-3 text-base text-ink shadow-card transition-shadow duration-150 placeholder:text-ink/50 hover:shadow-[0_0_0_1px_color-mix(in_oklab,var(--color-ink)_20%,transparent),0_1px_2px_rgb(22_27_34/0.06)] focus:outline-none focus:shadow-[0_0_0_2px_var(--color-accent-text),0_0_0_6px_color-mix(in_oklab,var(--color-accent)_12%,transparent)] disabled:opacity-60 sm:text-[15px] aria-invalid:shadow-[0_0_0_1px_var(--color-error),0_0_0_5px_color-mix(in_oklab,var(--color-error)_10%,transparent)] aria-invalid:focus:shadow-[0_0_0_2px_var(--color-error-text),0_0_0_6px_color-mix(in_oklab,var(--color-error)_12%,transparent)] aria-invalid:animate-shake motion-reduce:animate-none";
 
 // the auth pages' title and the line under it (docs/design/SYSTEM.md, Type: page title)
-export const title = "font-heading max-w-[18ch] text-[32px] leading-[1.05] tracking-[-0.02em] sm:text-[38px]";
+export const title = "font-heading max-w-[18ch] text-[28px] leading-[1.05] tracking-[-0.02em] sm:text-[38px]";
 export const lead = "mt-3 max-w-[40ch] text-[15px] leading-relaxed text-ink/70 sm:text-[16px]";
 
 // a busy button keeps its width-giving label and gains a spinner
@@ -261,21 +261,21 @@ function Providers({ redirectTo = "/resumes" }: { redirectTo?: string }) {
   const t = text[lang];
   return (
     <>
-      <div className="mt-8 grid gap-2.5">
-        <a href={signInUrl("github", redirectTo, lang)} className={provider}>
-          <GitHub />
-          {t.github}
-        </a>
-        <a href={signInUrl("google", redirectTo, lang)} className={provider}>
-          <Google />
-          {t.google}
-        </a>
-        <a href={signInUrl("linkedin", redirectTo, lang)} className={provider}>
-          <LinkedIn />
-          {t.linkedin}
-        </a>
+      {/* phones: the three side by side, named by the provider alone (the full label stays their accessible name) */}
+      <div className="mt-6 grid grid-cols-3 gap-2 sm:mt-8 sm:grid-cols-1 sm:gap-2.5">
+        {([
+          ["github", <GitHub key="i" />, t.github, "GitHub"],
+          ["google", <Google key="i" />, t.google, "Google"],
+          ["linkedin", <LinkedIn key="i" />, t.linkedin, "LinkedIn"],
+        ] as const).map(([p, icon, label, short]) => (
+          <a key={p} href={signInUrl(p, redirectTo, lang)} aria-label={label} className={`${provider} max-sm:gap-1.5 max-sm:px-2 max-sm:text-[14px]`}>
+            {icon}
+            <span className="max-sm:hidden">{label}</span>
+            <span className="sm:hidden">{short}</span>
+          </a>
+        ))}
       </div>
-      <div className="mt-7 flex items-center gap-4 text-[13px] text-ink/70">
+      <div className="mt-5 flex items-center gap-4 text-[13px] text-ink/70 sm:mt-7">
         <span className="h-px flex-1 bg-ink/10" />
         {t.orEmail}
         <span className="h-px flex-1 bg-ink/10" />

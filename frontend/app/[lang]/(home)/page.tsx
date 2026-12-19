@@ -12,6 +12,7 @@ import { Templates } from "./sections/templates";
 import { Compare } from "./sections/compare";
 import { Close } from "./sections/close";
 import { HeroField } from "./backdrop";
+import { Edge } from "../edge";
 
 // The landing follows one person and one job (story.ts) through ten beats, each answering a new question:
 // the outcome (hero), what counts as experience, one master many versions, saving the job from its page, asking
@@ -22,6 +23,8 @@ export default function Landing() {
   return (
     <div className="min-h-screen overflow-x-clip bg-paper font-sans text-ink antialiased">
       {/* bends the nav's glass through an SVG map in Chromium */}
+      {/* Safari's bars take the hero's water at the top and the footer's at the bottom (edge.tsx) */}
+      <Edge name="water" />
       <Refraction />
       <Nav overlay />
       <main>

@@ -192,7 +192,7 @@ export async function Footer() {
   const lang = await getLang();
   const t = text[lang];
   return (
-    <footer className="mt-12 overflow-hidden bg-[linear-gradient(to_bottom,var(--color-paper),color-mix(in_oklab,var(--color-pool)_75%,var(--color-paper))_50%)] text-[14px] lg:mt-16">
+    <footer className="mt-12 overflow-hidden bg-[linear-gradient(to_bottom,var(--color-paper),color-mix(in_oklab,var(--color-pool)_75%,var(--color-paper))_50%,var(--footer-end,var(--color-pool)))] text-[14px] lg:mt-16">
       <Container className="pt-12 lg:pt-16">
         <Grid t={t} />
         <div className="mt-12">

@@ -245,7 +245,7 @@ const PageHeading = ({ children }: { children: string }) => <p className="mt-4 b
 function Setup({ t }: { t: T }) {
   const { isCopied, copyToClipboard } = useCopyToClipboard({ copiedDuration: 2000 });
   return (
-    <div className="flex flex-col self-start lg:sticky lg:top-28 lg:col-span-4 lg:col-start-9 lg:pt-2">
+    <div className="flex flex-col lg:col-span-4 lg:col-start-9 lg:self-center">
       <h3 className="font-heading text-[22px] leading-tight tracking-[-0.01em]">{t.setup}</h3>
       <ol className="mt-5 space-y-3 text-[15px] leading-relaxed">
         {t.steps.map((s, i) => (

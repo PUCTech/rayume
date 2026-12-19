@@ -1,0 +1,10 @@
+/* The article header's cover (cover.tsx) fades into the page below the description. It settles in once on load:
+   CSS only, from a start frame to the finished one, so no JS and reduced motion show it as is. */
+.cv-ground {
+  mask-image: linear-gradient(to bottom, #000 55%, transparent 98%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cv-rise { animation: cv-rise 1.2s cubic-bezier(0.22, 1, 0.36, 1) both; }
+}
+@keyframes cv-rise { from { opacity: 0; scale: 1.03; } }
