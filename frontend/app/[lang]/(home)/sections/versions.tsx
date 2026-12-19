@@ -1,13 +1,13 @@
 "use client";
 
 import { useRef, useState, type KeyboardEvent } from "react";
-import Image from "next/image";
 import { AnimatePresence, motion } from "motion/react";
 import { copy } from "@/lib/i18n";
 import { Section, SectionHead, keepLast, useStill, ease } from "@/components/site";
 import { useLang } from "../../lang";
 import { Marked } from "../hero/demo";
 import { job, otherJobs, person, story } from "../story";
+import { BrandLogo } from "../brand-logo";
 
 const text = copy({
   en: {
@@ -88,7 +88,7 @@ const text = copy({
 });
 
 type Company = "Nubank" | "iFood" | "Stripe" | "VTEX";
-const companies = [{ company: job.company as Company, logo: job.logo }, ...(otherJobs as { company: Company; logo: string }[])];
+const companies = [{ company: job.company as Company, logo: job.logo, brand: job.brand }, ...(otherJobs as { company: Company; logo: string; brand: string }[])];
 
 // "One master, a version for every job": Lucas's Master Resume on the left, and the versions it fans into on the
 // right, one per post (Nubank, iFood, Stripe, VTEX). Pick a company to bring its sheet to the front; the post's
@@ -171,7 +171,7 @@ export function Versions() {
                         className="absolute inset-0 rounded-full bg-surface shadow-card"
                       />
                     )}
-                    <Image src={c.logo} alt="" width={16} height={16} className="relative size-4" />
+                    <BrandLogo src={c.logo} color={c.brand} size={16} className="relative" />
                     <span className="relative">{c.company}</span>
                   </button>
                 );

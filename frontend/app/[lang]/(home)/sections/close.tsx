@@ -1,8 +1,8 @@
-import Image from "next/image";
 import { copy } from "@/lib/i18n";
 import { Container, ButtonLink, Reveal } from "@/components/site";
 import { getLang } from "../../server-lang";
 import { job, story } from "../story";
+import { BrandLogo } from "../brand-logo";
 
 const extensionUrl = "https://github.com/PUCTech/rayume/releases/latest/download/rayume-extension.zip";
 
@@ -48,7 +48,7 @@ export async function Close() {
             <p className="text-[13px] text-on-ink/70">{t.label}</p>
             <div className="mt-3 rounded-2xl bg-surface p-4 text-ink shadow-float sm:p-5">
               <div className="flex items-center gap-3 sm:gap-4">
-                <Image src={job.logo} alt="" width={40} height={40} className="size-10 shrink-0 rounded-[10px]" />
+                <BrandLogo src={job.logo} color={job.brand} size={22} tile className="rounded-[10px]" />
                 <div className="min-w-0 flex-1">
                   <p className="text-[15px] font-medium leading-snug">{s.role}</p>
                   <p className="truncate text-[13px] text-ink/70">

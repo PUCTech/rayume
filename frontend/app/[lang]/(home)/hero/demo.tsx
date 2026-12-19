@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Image from "next/image";
 import { AnimatePresence, motion, useInView } from "motion/react";
 import { copy } from "@/lib/i18n";
 import { useStill, ease } from "@/components/site";
 import { useLang } from "../../lang";
 import { Mark } from "../../logo";
 import { job, person, story } from "../story";
+import { BrandLogo } from "../brand-logo";
 
 const KEYS = job.keywords;
 
@@ -149,9 +149,7 @@ export function Demo() {
           {/* the job post */}
           <div className="border-ink/10 p-4 max-md:border-b sm:p-5 md:border-r">
             <div className="flex items-center gap-3">
-              <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-mist">
-                <Image src={job.logo} alt="" width={20} height={20} className="size-5" />
-              </span>
+              <BrandLogo src={job.logo} color={job.brand} size={20} tile />
               <span className="min-w-0">
                 <span className="block text-[14px] font-medium leading-snug">{s.role}</span>
                 <span className="block truncate text-[13px] text-ink/70">{s.where}</span>

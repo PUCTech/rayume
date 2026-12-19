@@ -7,9 +7,9 @@ export const person = { name: "Lucas Mendes", email: "lucas@lucasmendes.dev", gi
 export const job = { company: "Nubank", logo: "/logos/nubank.svg", brand: "#820ad1", keywords: ["Go", "PostgreSQL", "Kafka", "gRPC"] };
 // other postings his Master Resume is tailored to (logos in public/logos)
 export const otherJobs = [
-  { company: "iFood", logo: "/logos/ifood.svg" },
-  { company: "Stripe", logo: "/logos/stripe.svg" },
-  { company: "VTEX", logo: "/logos/vtex.svg" },
+  { company: "iFood", logo: "/logos/ifood.svg", brand: "#ea1d2c" },
+  { company: "Stripe", logo: "/logos/stripe.svg", brand: "#635bff" },
+  { company: "VTEX", logo: "/logos/vtex.svg", brand: "#f71963" },
 ];
 
 export const story = copy({
