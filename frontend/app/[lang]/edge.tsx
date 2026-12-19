@@ -2,16 +2,19 @@
 
 import { useEffect } from "react";
 
+export type EdgeName = "water" | "signup" | "quiet";
+
 // Safari 26 on iPhone paints the bars around the page (the status bar by the island, the toolbar at the bottom) in
-// the page's background colour, read live from <html>/<body>, not from theme-color. A page whose top isn't paper
-// (the landing's water, sign in on the pool) names its edge colour here so the bars continue the page instead of
-// cutting it with a strip of paper. An effect, not a stylesheet: a route Next keeps hidden in the background must
-// stop colouring the bars, and an effect's cleanup runs when it hides.
-export function Edge({ color }: { color: string }) {
+// the root background, read live, not from theme-color; the overscroll bounce past either end shows it too. A page
+// whose top isn't paper names its edge here and globals.css colours <html> for it, per breakpoint where it
+// changes. An effect, not a :has() stylesheet: Next keeps a visited route mounted but hidden, and the effect's
+// cleanup runs when it hides.
+export function Edge({ name }: { name: EdgeName }) {
   useEffect(() => {
-    const els = [document.documentElement, document.body];
-    els.forEach((el) => el.style.setProperty("background-color", color));
-    return () => els.forEach((el) => el.style.removeProperty("background-color"));
-  }, [color]);
+    document.documentElement.dataset.edge = name;
+    return () => {
+      if (document.documentElement.dataset.edge === name) delete document.documentElement.dataset.edge;
+    };
+  }, [name]);
   return null;
 }

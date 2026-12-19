@@ -27,7 +27,7 @@ export function Frame({ head, foot, story, children }: { head: ReactNode; foot: 
       <div className="grid min-h-dvh bg-paper font-sans text-ink antialiased lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)]">
         {/* phones: the whole page on the landing's water, the form one white card on it; desktop: paper and the story */}
         <div className="relative isolate flex min-h-dvh flex-col px-4 sm:px-8 lg:px-12">
-          <Edge color="var(--color-pool)" />
+          <Edge name="signup" />
           <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 lg:hidden">
             <Pool />
           </div>
@@ -45,7 +45,7 @@ export function Frame({ head, foot, story, children }: { head: ReactNode; foot: 
   return (
     <div className="relative isolate min-h-dvh overflow-hidden bg-paper font-sans text-ink antialiased">
       {/* the water covers the whole page, so Safari's bars (the page's colour, see edge.tsx) meet it at both ends */}
-      <Edge color="color-mix(in srgb, var(--color-pool) 70%, var(--color-paper))" />
+      <Edge name="quiet" />
       <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 opacity-70">
         <Pool />
       </div>

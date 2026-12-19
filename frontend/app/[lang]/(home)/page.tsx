@@ -24,7 +24,7 @@ export default function Landing() {
     <div className="min-h-screen overflow-x-clip bg-paper font-sans text-ink antialiased">
       {/* bends the nav's glass through an SVG map in Chromium */}
       {/* Safari's bars take the hero's water at the top and the footer's at the bottom (edge.tsx) */}
-      <Edge color="var(--color-pool)" />
+      <Edge name="water" />
       <Refraction />
       <Nav overlay />
       <main>
