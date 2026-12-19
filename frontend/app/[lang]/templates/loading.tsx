@@ -3,15 +3,16 @@ import { LoadingLabel } from "../loading-label";
 
 const bone = "bg-ink/[0.06]";
 
-// The gallery's own frame as bones: the wash head, then the bar, the filter column and the grid.
+// The gallery's own frame as bones: the head, then the bar, the filter column and the grid.
 export default function Loading() {
   return (
     <div role="status" aria-busy="true">
       <LoadingLabel />
       <div aria-hidden>
-        <div className="bg-wash pt-28 sm:pt-32">
-          <div className="mx-auto max-w-7xl px-5 pb-8 pt-6 sm:px-8 lg:pt-12">
-            <Skeleton className={`h-14 w-56 rounded-xl lg:h-[4.5rem] lg:w-96 ${bone}`} />
+        <div>
+          <div className="mx-auto flex max-w-7xl flex-col gap-3 px-5 pb-5 sm:px-8 lg:flex-row lg:items-end lg:justify-between lg:pb-6">
+            <Skeleton className={`h-12 w-56 rounded-xl lg:h-14 lg:w-80 ${bone}`} />
+            <Skeleton className={`h-5 w-72 rounded-full lg:w-[28rem] ${bone}`} />
           </div>
         </div>
         <div className="mx-auto max-w-7xl px-5 pt-6 sm:px-8">

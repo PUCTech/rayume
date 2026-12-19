@@ -147,7 +147,7 @@ export function Experience() {
     <Section id="how" labelledBy="experience-title">
       <SectionHead id="experience-title" title={keepLast(t.title)} lead={keepLast(t.lead)} titleWidth="max-w-[19ch]" />
 
-      <div ref={sheet} role="group" aria-label={t.label} className="mt-12 overflow-hidden rounded-[20px] bg-surface shadow-card lg:mt-16">
+      <div ref={sheet} role="group" aria-label={t.label} className="mt-10 overflow-hidden rounded-[20px] bg-surface shadow-card lg:mt-12">
         {/* column heads, desktop only; phones label the first row instead */}
         <div className="hidden grid-cols-[minmax(0,5fr)_minmax(0,3fr)_minmax(0,6fr)] border-b border-ink/10 lg:grid">
           <p className={`bg-wash px-7 py-4 ${head}`}>{t.typed}</p>

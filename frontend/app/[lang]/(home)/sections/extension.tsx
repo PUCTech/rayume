@@ -46,7 +46,7 @@ export function FromThePost() {
     <Section id="extension" labelledBy="extension-title">
       <SectionHead id="extension-title" title={keepLast(t.title)} lead={keepLast(t.lead)} titleWidth="max-w-[16ch]" />
 
-      <div className="mt-12 grid grid-cols-1 items-center gap-10 lg:mt-16 lg:grid-cols-12 lg:gap-12">
+      <div className="mt-10 grid grid-cols-1 items-center gap-10 lg:mt-12 lg:grid-cols-12 lg:gap-12">
         <figure className="overflow-hidden rounded-[20px] bg-surface shadow-float lg:col-span-8">
           <div aria-hidden className="flex h-11 items-center gap-3 border-b border-ink/10 px-4">
             <span className="flex gap-1.5">

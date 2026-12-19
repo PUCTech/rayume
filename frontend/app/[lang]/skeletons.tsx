@@ -288,7 +288,7 @@ export function LandingSkeleton() {
   return (
     <Busy className="min-h-dvh bg-paper">
       <NavSkeleton />
-      <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 px-5 pb-24 pt-28 sm:px-8 sm:pt-36 lg:grid-cols-12 lg:gap-8 lg:pt-44">
+      <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 px-5 pb-24 pt-28 sm:px-8 sm:pt-36 lg:grid-cols-12 lg:gap-8 lg:pt-44">
         <div className="lg:col-span-5">
           <Skeleton className="h-12 w-full rounded-full sm:h-14" />
           <Skeleton className="mt-3 h-12 w-11/12 rounded-full sm:h-14" />
@@ -348,7 +348,7 @@ function TitleSkeleton() {
 // /templates/[id]: the back link and the detail frame
 export function TemplateSkeleton() {
   return (
-    <Busy className="mx-auto max-w-6xl px-4 pb-24 pt-10 sm:px-6">
+    <Busy className="mx-auto max-w-7xl px-5 pb-20 pt-8 sm:px-8">
       <Line className="w-28" />
       <div className="mt-6 grid gap-6 rounded-card p-4 ring-1 ring-ink/10 sm:p-6 lg:h-[calc(100vh-10rem)] lg:grid-cols-[minmax(0,1fr)_20rem]">
         <Skeleton className="aspect-[8.5/11] h-full max-h-full w-full justify-self-center rounded-sm lg:w-auto" />
@@ -366,7 +366,7 @@ export function TemplateSkeleton() {
 // Resources, legal and the articles: a contents column beside the text, from lg.
 export function ArticleSkeleton() {
   return (
-    <Busy className="mx-auto grid max-w-6xl grid-cols-1 gap-16 px-4 pb-24 pt-16 sm:px-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:pt-24">
+    <Busy className="mx-auto grid max-w-7xl grid-cols-1 gap-16 px-5 pb-20 pt-8 sm:px-8 lg:grid-cols-[13rem_minmax(0,1fr)] lg:pt-12">
       <div className="flex flex-col gap-3 max-lg:hidden">
         {["w-40", "w-32", "w-36", "w-28", "w-34"].map((w) => (
           <Line key={w} className={`h-3 ${w}`} />
@@ -390,7 +390,7 @@ export function ArticleSkeleton() {
 // About and contact: a title, a lede and two blocks
 export function PageSkeleton() {
   return (
-    <Busy className="mx-auto max-w-6xl px-4 pb-28 pt-16 sm:px-6 lg:pt-24">
+    <Busy className="mx-auto max-w-7xl px-5 pb-20 pt-8 sm:px-8 lg:pt-12">
       <TitleSkeleton />
       <div className="mt-14 grid grid-cols-1 gap-4 md:grid-cols-2">
         <Skeleton className="h-48 rounded-card" />

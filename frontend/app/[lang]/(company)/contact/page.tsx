@@ -45,7 +45,7 @@ export default async function Contact() {
   const t = text[lang];
   const cards = t.cards.map(([title, body, label], i) => ({ Icon: icons[i], title, body, label, href: hrefs[i] }));
   return (
-    <section className="mx-auto max-w-6xl px-5 pb-28 pt-16 sm:px-8 lg:pt-24">
+    <section className="mx-auto max-w-7xl px-5 pb-20 pt-8 sm:px-8 lg:pt-12">
       <div className="flex items-start justify-between gap-8">
         <div>
           <h1 className="font-heading max-w-[16ch] text-[clamp(2.6rem,5.4vw,4.5rem)] leading-[1.02] tracking-[-0.025em]">{t.title}</h1>

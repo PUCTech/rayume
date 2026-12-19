@@ -113,7 +113,8 @@ const found = job.keywords.filter((k) =>
 );
 
 const serif = "font-['Times_New_Roman',Times,serif] text-[#111]";
-const esc = (x: string) => x.replace(/%/g, "\\%").replace(/&/g, "\\&");
+// how the source shows LaTeX's special characters (display only: this text is never compiled)
+const esc = (x: string) => x.replace(/[\\%&]/g, (c) => (c === "\\" ? "\\textbackslash{}" : `\\${c}`));
 
 // Why it gets read, in three states of one sheet: the LaTeX source Rayume writes, the page it typesets, and what an
 // ATS keeps of it, every line stripped to a hairline of plain text (no columns, no images, nothing to misread).
@@ -165,7 +166,7 @@ export function Proof() {
         titleWidth="max-w-[17ch]"
       />
 
-      <Reveal className="mt-12 grid grid-cols-1 overflow-hidden rounded-[20px] bg-surface shadow-float lg:mt-16 lg:grid-cols-12">
+      <Reveal className="mt-10 grid grid-cols-1 overflow-hidden rounded-[20px] bg-surface shadow-float lg:mt-12 lg:grid-cols-12">
         {/* the sheet, in its three states */}
         <div className="bg-mist/60 p-4 sm:p-8 lg:col-span-7 lg:p-10">
           <div className="mb-3 flex items-center justify-between gap-4">

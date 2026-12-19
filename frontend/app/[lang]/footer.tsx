@@ -32,31 +32,32 @@ const text = copy<{ columns: Column[]; home: string; tagline: string }>({
   },
 });
 
-// The public site's footer, calm and editorial: the serif wordmark, one line on what Rayume is and the live status
-// on the left, four quiet columns of links on the right, then a hairline with the year and the language switch.
+// The public site's footer: the hero's pool blue rising from the paper, the wordmark, one line on Rayume and the live
+// status beside four columns of links, the year and the language switch, then the wordmark again, set as large as
+// the page is wide and cut by the bottom edge, like the masthead of a printed page turned upside down.
 export async function Footer() {
   const lang = await getLang();
   const t = text[lang];
   return (
-    <footer className="mt-16 border-t border-ink/10 text-[14px] lg:mt-24">
-      <Container className="pb-10 pt-16 lg:pt-20">
-        <div className="grid grid-cols-2 gap-x-6 gap-y-12 sm:grid-cols-4 lg:grid-cols-12 lg:gap-x-8">
+    <footer className="mt-12 overflow-hidden bg-[linear-gradient(to_bottom,var(--color-paper),color-mix(in_oklab,var(--color-pool)_70%,var(--color-paper))_55%)] text-[14px] lg:mt-16">
+      <Container className="pt-12 lg:pt-16">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-4 lg:grid-cols-12 lg:gap-x-8">
           <div className="col-span-2 sm:col-span-4 lg:col-span-4">
             <Link href={"/"} className="inline-flex items-center gap-2.5 rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent-text" aria-label={t.home}>
               <Mark className="h-7 w-auto" />
               <span className={`${GeistSerifRegular.className} text-[28px] leading-none tracking-[-0.01em]`}>Rayume</span>
             </Link>
-            <p className="mt-5 max-w-[34ch] leading-relaxed text-ink/70">{t.tagline}</p>
+            <p className="mt-4 max-w-[34ch] leading-relaxed text-ink/70">{t.tagline}</p>
             <Status />
           </div>
           {t.columns.map(([title, items], i) => (
             <nav key={title} aria-label={title} className={i === 0 ? "lg:col-span-2 lg:col-start-5" : "lg:col-span-2"}>
-              <h3 className="text-[13px] text-ink/70">{title}</h3>
-              <ul className="mt-4 space-y-1">
+              <h3 className="text-[13px] font-medium text-ink">{title}</h3>
+              <ul className="mt-3 space-y-0.5">
                 {items.map(([label, href]) => (
                   <li key={label}>
                     {href ? (
-                      <Link href={href} className="inline-flex min-h-8 items-center py-1 leading-snug text-ink/85 underline-offset-4 transition-colors hover:text-ink hover:underline pointer-coarse:min-h-11">
+                      <Link href={href} className="inline-flex min-h-8 items-center py-0.5 leading-snug text-ink/75 underline-offset-4 transition-colors hover:text-ink hover:underline pointer-coarse:min-h-11">
                         {label}
                       </Link>
                     ) : (
@@ -68,11 +69,18 @@ export async function Footer() {
             </nav>
           ))}
         </div>
-        <div className="mt-16 flex flex-col gap-3 border-t border-ink/10 pt-6 text-[13px] text-ink/70 sm:flex-row sm:items-center sm:justify-between lg:mt-20">
+        <div className="mt-12 flex flex-col gap-3 border-t border-ink/10 pt-5 text-[13px] text-ink/70 sm:flex-row sm:items-center sm:justify-between">
           <p>© 2026 Rayume</p>
           <LangSwitch className="-mx-2" />
         </div>
       </Container>
+      {/* the wordmark as wide as the page, cut by the bottom edge; decorative (the logo link above names it) */}
+      <p
+        aria-hidden
+        className={`${GeistSerifRegular.className} pointer-events-none mt-4 select-none whitespace-nowrap text-center text-[25.5vw] leading-[0.72] tracking-[-0.045em] text-ink/[0.07] [margin-bottom:-0.12em]`}
+      >
+        Rayume
+      </p>
     </footer>
   );
 }

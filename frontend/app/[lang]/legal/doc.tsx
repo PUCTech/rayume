@@ -34,7 +34,7 @@ export async function LegalDoc({
   const lang = await getLang();
   const t = text[lang];
   return (
-    <article className="mx-auto max-w-6xl px-5 pb-24 pt-16 sm:px-8 lg:pt-24">
+    <article className="mx-auto max-w-7xl px-5 pb-20 pt-8 sm:px-8 lg:pt-12">
       <header className="max-w-[46rem] lg:ml-[calc(13rem+4rem)]">
         <Link href={"/legal"} className="-ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-[14px] font-medium text-ink/70 transition hover:text-ink">
           <svg aria-hidden viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">

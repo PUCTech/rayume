@@ -56,9 +56,9 @@ No purple-blue gradient blobs, no glows, no `blur-[100px]` backgrounds, with one
 
 ## 3. Layout
 
-- Container: `mx-auto max-w-6xl px-5 sm:px-8` (`<Container>`).
-- Section rhythm: `py-24 lg:py-32` (`<Section>`). The hero has its own spacing.
-- Section head (`<SectionHead>`): left-aligned. Title on the left (`lg:col-span-7`), an optional lead on the right (`lg:col-span-4 lg:col-start-9`, aligned to the title's baseline with `lg:self-end`). Content goes below it at `mt-12 lg:mt-16`. Everything is left-aligned. Only the closing call may centre.
+- Container: `mx-auto max-w-7xl px-5 sm:px-8` (`<Container>`), 80rem: use the width. The nav pill matches it (`--page-w`, 76rem).
+- Section rhythm: `py-16 lg:py-24` (`<Section>`). The hero has its own spacing. Dense beats sparse: a screen should show more content than paper.
+- Section head (`<SectionHead>`): left-aligned. Title on the left (`lg:col-span-7`), an optional lead on the right (`lg:col-span-4 lg:col-start-9`, aligned to the title's baseline with `lg:self-end`). Content goes below it at `mt-10 lg:mt-12`. Everything is left-aligned. Only the closing call may centre.
 - Grids start at `grid-cols-1`. Cards in a row are **not** three identical cards. Vary their span (bento) or turn the row into a list.
 - Radii: controls `rounded-full` (pills), cards `rounded-2xl` (16px), large panels and product windows `rounded-[20px]`, thumbnails and chips inside cards `rounded-lg`.
 

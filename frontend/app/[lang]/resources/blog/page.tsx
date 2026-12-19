@@ -19,7 +19,7 @@ export default async function Blog() {
   const lang = await getLang();
   const w = words[lang];
   return (
-    <div className="mx-auto max-w-6xl px-5 pb-24 pt-16 sm:px-8 lg:pt-24">
+    <div className="mx-auto max-w-7xl px-5 pb-20 pt-8 sm:px-8 lg:pt-12">
       {/* the same small masthead as the index, so the posts' own titles lead */}
       <header className="flex flex-col gap-3 pb-6 lg:flex-row lg:items-end lg:justify-between lg:gap-10">
         <div>

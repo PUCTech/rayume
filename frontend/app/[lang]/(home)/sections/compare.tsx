@@ -62,7 +62,7 @@ export async function Compare() {
   return (
     <Section id="why" labelledBy="why-h">
       <SectionHead id="why-h" title={t.title} lead={t.lead} titleWidth="max-w-[20ch]" />
-      <Reveal className="mt-12 lg:mt-16">
+      <Reveal className="mt-10 lg:mt-12">
         <table className="w-full table-fixed border-separate border-spacing-0 text-left text-[15px]">
           <caption className="sr-only">{t.caption}</caption>
           <colgroup>

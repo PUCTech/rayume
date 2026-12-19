@@ -90,7 +90,7 @@ export function AskYourAi() {
   return (
     <Section id="ai-apps" labelledBy="ai-apps-h">
       <SectionHead id="ai-apps-h" title={keepLast(t.title)} titleWidth="max-w-[17ch]" lead={t.lead} />
-      <div className="mt-12 grid grid-cols-1 gap-12 lg:mt-16 lg:grid-cols-12 lg:gap-8">
+      <div className="mt-10 grid grid-cols-1 gap-12 lg:mt-12 lg:grid-cols-12 lg:gap-8">
         <Chat t={t} />
         <Setup t={t} />
       </div>

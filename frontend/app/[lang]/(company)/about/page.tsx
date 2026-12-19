@@ -190,7 +190,7 @@ const letter = (lang: Lang): ReactNode[] => {
 export default async function About() {
   const parts = letter(await getLang());
   return (
-    <section className="relative mx-auto max-w-6xl px-5 pb-28 pt-10 sm:px-8 lg:pt-16">
+    <section className="relative mx-auto max-w-7xl px-5 pb-20 pt-8 sm:px-8 lg:pt-12">
 
       <div className="letter-in relative max-w-[26rem] xl:w-[816px] xl:max-w-none">
         <Tilt className="relative">

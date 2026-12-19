@@ -80,7 +80,7 @@ export function Editor() {
     <Section id="editor" labelledBy="editor-h">
       <SectionHead id="editor-h" title={t.title} lead={t.lead} titleWidth="max-w-[16ch]" />
 
-      <div ref={ref} className="mt-12 overflow-hidden rounded-[20px] bg-surface shadow-float lg:mt-16">
+      <div ref={ref} className="mt-10 overflow-hidden rounded-[20px] bg-surface shadow-float lg:mt-12">
         {/* the editor's bar: which version, and whether the PDF is current */}
         <div className="flex h-12 items-center justify-between gap-4 border-b border-ink/10 px-4 sm:px-5">
           <p className="flex min-w-0 items-center gap-2.5 text-[14px] font-medium">

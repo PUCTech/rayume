@@ -5,18 +5,18 @@ import { Reveal } from "./motion";
 // Layout and control primitives for every page (docs/design/SYSTEM.md). Server-safe; Reveal is the only client part.
 
 export function Container({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <div className={`mx-auto max-w-6xl px-5 sm:px-8 ${className}`}>{children}</div>;
+  return <div className={`mx-auto max-w-7xl px-5 sm:px-8 ${className}`}>{children}</div>;
 }
 
 export function Section({ children, id, labelledBy, className = "" }: { children: ReactNode; id?: string; labelledBy?: string; className?: string }) {
   return (
-    <section id={id} aria-labelledby={labelledBy} className={`scroll-mt-24 py-24 lg:py-32 ${className}`}>
+    <section id={id} aria-labelledby={labelledBy} className={`scroll-mt-24 py-16 lg:py-24 ${className}`}>
       <Container>{children}</Container>
     </section>
   );
 }
 
-// Title on the left (serif), an optional lead on the right; content goes below at mt-12 lg:mt-16.
+// Title on the left (serif), an optional lead on the right; content goes below at mt-10 lg:mt-12.
 export function SectionHead({ id, title, lead, titleWidth = "max-w-[20ch]", className = "" }: { id: string; title: ReactNode; lead?: ReactNode; titleWidth?: string; className?: string }) {
   return (
     <div className={`grid grid-cols-1 gap-5 lg:grid-cols-12 lg:gap-8 ${className}`}>

@@ -54,9 +54,9 @@ export async function Latest({ posts }: { posts: Article[] }) {
   const rest = more.slice(0, 3);
   if (!lead) return null;
   return (
-    <section aria-labelledby="blog-h" className="mt-24 lg:mt-32">
+    <section aria-labelledby="blog-h" className="mt-16 lg:mt-20">
       <div className="flex items-end justify-between gap-6">
-        <h2 id="blog-h" className="font-heading text-[clamp(2rem,3.4vw,3rem)] leading-[1.05] tracking-[-0.02em]">
+        <h2 id="blog-h" className="font-heading text-[clamp(1.75rem,2.8vw,2.25rem)] leading-[1.08] tracking-[-0.02em]">
           {w.fromBlog}
         </h2>
         <Link href={"/resources/blog"} className={buttonClass({ variant: "secondary" })}>
@@ -65,7 +65,7 @@ export async function Latest({ posts }: { posts: Article[] }) {
       </div>
       <Link
         href={`/resources/blog/${lead.slug}`}
-        className="group mt-10 grid grid-cols-1 gap-8 border-t border-ink/15 pt-8 lg:mt-14 lg:grid-cols-12 lg:gap-8 lg:pt-10"
+        className="group mt-6 grid grid-cols-1 gap-8 border-t border-ink/15 pt-6 lg:mt-8 lg:grid-cols-12 lg:gap-8 lg:pt-8"
       >
         <span className="min-w-0 lg:col-span-7">
           <span className="block text-[13px] text-ink/70">
@@ -83,7 +83,7 @@ export async function Latest({ posts }: { posts: Article[] }) {
         </Tilt>
       </Link>
       {rest.length > 0 && (
-        <ul className="mt-12 grid grid-cols-1 divide-y divide-ink/10 border-t border-ink/10 lg:mt-14 lg:grid-cols-3 lg:gap-8 lg:divide-y-0">
+        <ul className="mt-8 grid grid-cols-1 divide-y divide-ink/10 border-t border-ink/10 lg:mt-10 lg:grid-cols-3 lg:gap-8 lg:divide-y-0">
           {rest.map((p) => (
             <li key={p.slug} className="lg:border-t-0">
               <Link href={`/resources/blog/${p.slug}`} className="group block py-6 lg:pt-8">

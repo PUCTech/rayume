@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Article } from "./content";
 import { Toc } from "./toc";
+import { Cover } from "./cover";
 import { ButtonLink, keepLast } from "@/components/site";
 import { getLang } from "../server-lang";
 import { day, words } from "./words";
@@ -52,9 +53,9 @@ export async function ArticlePage({ article: a, trail, prev, next }: { article: 
   const toc = [...a.sections.map((s) => ({ id: s.id, title: s.title })), ...(a.sources?.length ? [{ id: "sources", title: w.sources }] : [])];
 
   return (
-    <article className="mx-auto max-w-6xl px-5 pb-24 pt-16 sm:px-8 lg:pt-24 print:block print:pt-0">
+    <article className="mx-auto max-w-7xl px-5 pb-20 pt-8 sm:px-8 lg:pt-12 print:block print:pt-0">
       {/* the header spans the page, so a long title sets in a wide measure; the reading column starts under it */}
-      <header className="max-w-[48rem] lg:ml-[calc(13rem+5rem)]">
+      <header className="max-w-[48rem] lg:ml-[calc(13rem+4rem)]">
         <Crumbs trail={trail} />
         <h1 className={`${rise} font-heading mt-4 max-w-[19ch] text-[clamp(2.5rem,5vw,4rem)] leading-[1.03] tracking-[-0.025em]`}>{keepLast(a.title)}</h1>
         <p className={`${rise} mt-6 max-w-[48ch] text-[19px] leading-[1.55] text-ink/70 motion-safe:delay-100 sm:text-[21px]`}>{a.description}</p>
@@ -77,12 +78,14 @@ export async function ArticlePage({ article: a, trail, prev, next }: { article: 
         </p>
       </header>
 
-      <div className="mt-10 grid grid-cols-1 gap-x-20 lg:mt-16 lg:grid-cols-[13rem_minmax(0,1fr)]">
+      {/* three columns on wide screens: the contents, the reading column, and a rail with the guide's cover and the
+          call, so the margins carry something instead of paper */}
+      <div className="mt-10 grid grid-cols-1 gap-x-16 lg:mt-12 lg:grid-cols-[13rem_minmax(0,1fr)] xl:grid-cols-[13rem_minmax(0,41rem)_minmax(0,1fr)]">
       <Toc items={toc} minutes={a.minutes} />
 
       {/* the reading column: about 66 to 72 characters a line at 18px (Geist's ch is narrower than its average letter,
           so the measure is in rem) */}
-      <div className="min-w-0 max-w-[38rem]">
+      <div className="min-w-0 max-w-[41rem]">
 
         {/* the side contents is desktop only, so smaller screens get it folded here */}
         {toc.length > 1 && (
@@ -173,8 +176,24 @@ export async function ArticlePage({ article: a, trail, prev, next }: { article: 
             )}
           </nav>
         )}
-        <TryRayume className="mt-20" />
+        <TryRayume className="mt-20 xl:hidden" />
       </div>
+
+      {/* the rail: the guide's cover, then the call, held in view while you read */}
+      <aside className="hidden xl:block print:hidden">
+        <div className="sticky top-28 space-y-5">
+          <div className="rounded-2xl bg-mist/60 p-3">
+            <Cover slug={a.slug} className="shadow-card" />
+          </div>
+          <div className="rounded-2xl bg-surface p-5 shadow-card">
+            <p className="font-heading text-[22px] leading-tight tracking-[-0.012em]">{w.tryTitle}</p>
+            <p className="mt-2 text-[14px] leading-relaxed text-ink/70">{w.tryBody}</p>
+            <ButtonLink href="/signup" className="mt-4 w-full">
+              {w.build}
+            </ButtonLink>
+          </div>
+        </div>
+      </aside>
       </div>
     </article>
   );
@@ -185,7 +204,7 @@ export async function TryRayume({ className = "" }: { className?: string }) {
   const lang = await getLang();
   const w = words[lang];
   return (
-    <aside aria-labelledby="try-h" className={`rounded-[20px] border border-ink/[0.06] bg-wash px-6 py-10 sm:px-10 sm:py-12 lg:flex lg:items-end lg:justify-between lg:gap-10 print:hidden ${className}`}>
+    <aside aria-labelledby="try-h" className={`rounded-[20px] bg-surface px-6 py-8 shadow-card sm:px-10 sm:py-10 lg:flex lg:items-end lg:justify-between lg:gap-10 print:hidden ${className}`}>
       <div>
         <h2 id="try-h" className="font-heading max-w-[18ch] text-[clamp(1.8rem,3vw,2.4rem)] leading-[1.08] tracking-[-0.02em]">
           {w.tryTitle}

@@ -162,8 +162,11 @@ export function Browser({ templates }: { templates: Template[] }) {
   return (
     <>
       <section aria-labelledby="tpl-all">
-        {/* sticks under the nav pill; the wash above it hides the cards scrolling up behind the pill */}
-        <div ref={bar} className="sticky top-0 z-30 scroll-mt-0 bg-wash pt-[4.75rem] sm:pt-20">
+        {/* sticks under the nav pill; its paper reaches up behind the pill (before:), so cards never show between them */}
+        <div
+          ref={bar}
+          className="sticky top-[4.5rem] z-30 scroll-mt-[4.5rem] bg-paper pt-2 before:absolute before:inset-x-0 before:bottom-full before:h-[4.5rem] before:bg-paper sm:top-20 sm:scroll-mt-20 sm:before:h-20"
+        >
           <div className="mx-auto flex max-w-7xl items-center gap-3 px-5 pb-3 sm:px-8 lg:gap-4">
             <h2 id="tpl-all" className="sr-only lg:not-sr-only lg:mr-6 lg:w-56 lg:shrink-0 lg:font-heading lg:text-[22px] lg:leading-tight lg:tracking-[-0.01em]">
               {t.all}
@@ -213,12 +216,12 @@ export function Browser({ templates }: { templates: Template[] }) {
               {ticked.length + (ats ? 1 : 0) > 0 && <span className="grid min-w-5 place-items-center rounded-full bg-accent-deep px-1.5 text-[12px] tabular-nums text-white">{ticked.length + (ats ? 1 : 0)}</span>}
             </button>
           </div>
-          <div aria-hidden className="h-px bg-ink/[0.06]" />
+          <div aria-hidden className="h-px bg-ink/10" />
         </div>
 
-        <div className="mx-auto grid max-w-7xl grid-cols-1 gap-10 px-5 pb-24 pt-8 sm:px-8 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-10 lg:pt-10">
+        <div className="mx-auto grid max-w-7xl grid-cols-1 gap-10 px-5 pb-20 pt-6 sm:px-8 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-10 lg:pt-8">
           <aside className="max-lg:hidden">
-            <div className="sticky top-[10.5rem] -mx-2.5 max-h-[calc(100dvh-11.5rem)] overflow-y-auto overscroll-contain px-0 pb-6 [scrollbar-width:thin]">{filters}</div>
+            <div className="sticky top-[10rem] -mx-2.5 max-h-[calc(100dvh-11rem)] overflow-y-auto overscroll-contain px-0 pb-6 [scrollbar-width:thin]">{filters}</div>
           </aside>
 
           {/* no scroll anchoring: when the card in view disappears Chrome would scroll to keep another in place */}

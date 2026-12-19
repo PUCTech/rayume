@@ -136,7 +136,7 @@ export function Versions() {
 
       <div
         ref={box}
-        className="mt-12 grid grid-cols-1 lg:mt-16 lg:grid-cols-12 lg:items-center"
+        className="mt-10 grid grid-cols-1 lg:mt-12 lg:grid-cols-12 lg:items-center"
       >
         {/* the master: the source every version is made from */}
         <div className="relative z-10 rounded-2xl bg-surface p-6 shadow-float sm:p-7 lg:col-span-4">

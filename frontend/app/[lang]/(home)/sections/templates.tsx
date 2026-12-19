@@ -40,7 +40,7 @@ export function Templates() {
     <Section labelledBy="templates-h">
       <SectionHead id="templates-h" title={t.title} lead={t.lead} titleWidth="max-w-[22ch]" />
 
-      <Reveal className="mt-12 grid grid-cols-1 gap-6 lg:mt-16 lg:grid-cols-12 lg:gap-8">
+      <Reveal className="mt-10 grid grid-cols-1 gap-6 lg:mt-12 lg:grid-cols-12 lg:gap-8">
         {/* the large page, cut by the bottom of its well like a viewer */}
         <div className="relative h-[340px] overflow-hidden rounded-[20px] bg-mist/70 px-6 pt-6 sm:h-[520px] sm:px-12 sm:pt-10 lg:col-span-8 lg:h-[600px] lg:px-16 lg:pt-12">
           <div className="relative mx-auto aspect-[1000/1295] w-full max-w-[560px] bg-white shadow-float">
