@@ -42,6 +42,8 @@
   --color-mint: color-mix(in oklab, var(--color-success) 11%, var(--color-surface));
   /* the landing's water: the hero pool's baby blue (app/[lang]/(home)/backdrop.tsx) */
   --color-pool: #DCEBFA;
+  /* the pool thinned into the paper: the ground a resume page sits on in the editor and the template drawer */
+  --color-shallows: color-mix(in oklab, var(--color-pool) 55%, var(--color-paper));
   --shadow-card: 0 0 0 1px color-mix(in oklab, var(--color-ink) 8%, transparent), 0 1px 2px rgb(22 27 34 / 0.06);
   --shadow-float: 0 0 0 1px color-mix(in oklab, var(--color-ink) 8%, transparent), 0 20px 48px -20px rgb(22 27 34 / 0.3);
   @keyframes collapsible-down {
@@ -129,6 +131,7 @@
   --background: #171615;
   --foreground: #edebe8;
   --color-pool: #16233A;
+  --color-shallows: color-mix(in oklab, #16233A 55%, #171615);
   --color-paper: #171615;
   --color-ink: #edebe8;
   --color-mist: #201f1d;

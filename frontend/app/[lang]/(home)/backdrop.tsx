@@ -70,3 +70,14 @@ export function CloseGlow() {
   );
 }
 
+
+// the water as a band inside a page (the signed-in home's greeting): fills its positioned parent, rounded with it,
+// calm on the left where the words sit
+export function Pool({ className = "" }: { className?: string }) {
+  const dark = useDark();
+  return (
+    <div aria-hidden className={`pointer-events-none absolute inset-0 -z-10 overflow-hidden bg-(--color-pool) ${className}`}>
+      <Water palette={dark ? deepPool : pool} params={{ calm: 1, calmX: 0.25, calmY: 0.6, intensity: 0.6, speed: 0.1, scale: 4 }} />
+    </div>
+  );
+}
