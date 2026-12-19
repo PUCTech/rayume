@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { buttonClass } from "@/components/site";
 import { useParams } from "next/navigation";
 import { ApiError, renderPdf, say, type Resume } from "@/lib/api";
-import { askChange, chatLog, getResume, loadMaster, regenerate, saveMaster, saveVersion, syncedOf, useResumes, type ChatLog, type Master } from "../store";
+import { askChange, chatLog, listVersions, restoreVersion, getResume, loadMaster, regenerate, saveMaster, saveVersion, syncedOf, useResumes, type ChatLog, type Master } from "../store";
 import { Editor } from "../editor";
-import { EditorSkeleton } from "../../skeletons";
+import { EditorSkeleton } from "./skeleton";
 import { master as masterCard } from "../data";
 import type { Folded } from "../model";
 import { useLang } from "../../lang";
@@ -17,10 +18,10 @@ const notHere = { en: "This resume isn't here.", "pt-BR": "Este currículo não 
 export function Missing({ text }: { text?: string }) {
   const lang = useLang();
   return (
-    <div className="grid min-h-screen place-items-center px-4 text-center">
-      <div>
-        <p className="font-medium">{text ?? notHere[lang]}</p>
-        <Link href="/resumes" className="mt-3 inline-block text-sm font-medium text-accent-text">
+    <div className="grid min-h-dvh place-items-center bg-paper px-5">
+      <div className="w-full max-w-sm animate-in fade-in slide-in-from-bottom-2 duration-500 fill-mode-both">
+        <h1 className="font-heading max-w-[20ch] text-[30px] leading-tight tracking-[-0.01em]">{text ?? notHere[lang]}</h1>
+        <Link href="/resumes" className={buttonClass({ variant: "secondary", className: "mt-6" })}>
           {lang === "en" ? "Back to your resumes" : "Voltar para seus currículos"}
         </Link>
       </div>
@@ -101,6 +102,8 @@ function ResumeEditor({
       ask={(message) => askChange(r.public_id, message).then((resume) => onChanged(resume, message))}
       log={log}
       chatOpen={chatOpen}
+      flash={chatOpen}
+      versions={{ current: card.version ?? r.version, list: () => listVersions(r.public_id), restore: (n) => restoreVersion(r.public_id, n).then(onReplaced) }}
     />
   );
 }

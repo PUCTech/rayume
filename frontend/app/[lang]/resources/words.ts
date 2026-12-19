@@ -4,6 +4,7 @@ import { copy, intl, type Lang } from "@/lib/i18n";
 export const words = copy({
   en: {
     resources: "Resources",
+    indexLead: "Six guides that follow the hunt in order, from the first draft to the offer, and shorter notes on the blog. Every claim sourced.",
     blog: "Blog",
     crumbs: "Breadcrumb",
     by: (who: string) => `By ${who}`,
@@ -31,9 +32,15 @@ export const words = copy({
     startGuides: "Start with the guides",
     noPosts: "No posts yet",
     beingWritten: "The first ones are being written. Until then, the guides cover the whole hunt.",
+    inThisGuide: "In this guide",
+    restTitle: "Then, the rest of the hunt",
+    sourcesN: (n: number) => `${n} sources`,
+    sectionsN: (n: number) => `${n} sections`,
+    minLeft: (n: number) => (n > 0 ? `${n} min left` : "Done"),
   },
   "pt-BR": {
     resources: "Conteúdos",
+    indexLead: "Seis guias que seguem a busca em ordem, do primeiro rascunho à proposta, e notas mais curtas no blog. Tudo com fonte.",
     blog: "Blog",
     crumbs: "Navegação estrutural",
     by: (who: string) => `Por ${who}`,
@@ -61,6 +68,11 @@ export const words = copy({
     startGuides: "Comece pelos guias",
     noPosts: "Nenhum post ainda",
     beingWritten: "Os primeiros estão sendo escritos. Até lá, os guias cobrem a busca inteira.",
+    inThisGuide: "Neste guia",
+    restTitle: "Depois, o resto da busca",
+    sourcesN: (n: number) => `${n} fontes`,
+    sectionsN: (n: number) => `${n} seções`,
+    minLeft: (n: number) => (n > 0 ? `Faltam ${n} min` : "Fim"),
   },
 });
 

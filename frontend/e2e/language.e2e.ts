@@ -30,7 +30,9 @@ test.describe("a Brazilian with an English browser", () => {
   test("can stay in English", async ({ page }) => {
     await open(page, "/");
     await page.getByRole("button", { name: "Continuar em inglês" }).click();
-    await open(page, "/");
+    // "load", not open()'s networkidle: Next keeps the landing's segment prefetch of /templates streaming once the
+    // locale cookie is set, so the network never goes idle (navigating there still works at once); the asserts wait
+    await page.goto("/", { waitUntil: "load" });
     await expect(page.getByText("Ver o Rayume em português?")).toHaveCount(0);
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
   });

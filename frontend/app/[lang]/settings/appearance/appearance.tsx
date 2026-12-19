@@ -4,7 +4,7 @@ import { useState } from "react";
 import { CircleHalfTilt, Eye, Moon, PersonArmsSpread, PersonSimpleWalk, Sun, TextUnderline } from "@/components/icons";
 import { copy } from "@/lib/i18n";
 import { useLang } from "../../lang";
-import { SettingsHeader, SettingsRow, SwitchRow } from "../frame";
+import { SettingsHeader, SettingsRow, SwitchRow, group, settingsMain } from "../frame";
 
 const text = copy({
   en: {
@@ -61,9 +61,9 @@ export function Appearance() {
   const [dark, setDark] = useState(() => now("theme", "dark"));
   return (
     <div className="text-ink">
-      <SettingsHeader title={t.title} />
-      <main className="mx-auto max-w-3xl px-2 pb-24 pt-2 sm:px-4">
-        <p className="px-3 pb-3 text-sm leading-relaxed text-ink/65">{t.lead}</p>
+      <SettingsHeader title={t.title} lead={t.lead} />
+      <main className={settingsMain}>
+        <div className={`${group} mb-4`}>
         <SwitchRow
           id="dark"
           Icon={Moon}
@@ -72,7 +72,8 @@ export function Appearance() {
           onChange={(on) => (setDark(on), save("theme", on ? "dark" : "light"))}
           thumb={dark ? <Moon aria-hidden weight="fill" className="size-3.5" /> : <Sun aria-hidden weight="fill" className="size-3.5" />}
         />
-        <ul className="flex flex-col">
+        </div>
+        <ul className={group}>
           <SettingsRow href="/settings/appearance/accessibility" Icon={PersonArmsSpread} title={t.a11y} hint={t.a11yHint} />
         </ul>
       </main>
@@ -90,13 +91,14 @@ export function Accessibility() {
   const [colors, setColors] = useState(() => now("colors", "colorblind"));
   return (
     <div className="text-ink">
-      <SettingsHeader title={t.a11y} back="/settings/appearance" />
-      <main className="mx-auto max-w-3xl px-2 pb-24 pt-2 sm:px-4">
-        <p className="px-3 pb-3 text-sm leading-relaxed text-ink/65">{t.a11yLead}</p>
+      <SettingsHeader title={t.a11y} back="/settings/appearance" lead={t.a11yLead} />
+      <main className={settingsMain}>
+        <div className={group}>
         <SwitchRow id="contrast" Icon={CircleHalfTilt} title={t.contrast} hint={t.contrastHint} on={contrast} onChange={(on) => (setContrast(on), save("contrast", on ? "on" : "off"))} />
         <SwitchRow id="colors" Icon={Eye} title={t.colors} hint={t.colorsHint} on={colors} onChange={(on) => (setColors(on), save("colors", on ? "on" : "off"))} />
         <SwitchRow id="links" Icon={TextUnderline} title={t.links} hint={t.linksHint} on={links} onChange={(on) => (setLinks(on), save("links", on ? "on" : "off"))} />
         <SwitchRow id="motion" Icon={PersonSimpleWalk} title={t.motion} hint={t.motionHint} on={motion} onChange={(on) => (setMotion(on), save("motion", on ? "on" : "off"))} />
+        </div>
       </main>
     </div>
   );

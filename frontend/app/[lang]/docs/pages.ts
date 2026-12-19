@@ -16,7 +16,7 @@ export const overview: Record<Lang, string> = { en: "Overview", "pt-BR": "Visão
 
 const dir = path.join(process.cwd(), "app/[lang]/docs/content");
 // where AI apps connect (docs/backend/endpoints/mcp.md), written {{mcp}} in the Markdown
-const mcp = `${process.env.NEXT_PUBLIC_API_URL}/mcp`;
+export const mcp = `${process.env.NEXT_PUBLIC_API_URL}/mcp`;
 
 export type Heading = { id: string; title: string };
 export type Doc = { slug: string; title: string; description: string; body: string; headings: Heading[] };

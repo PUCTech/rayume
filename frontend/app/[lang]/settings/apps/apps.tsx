@@ -128,9 +128,9 @@ export const logoFor = (name: string) => {
 
 function Logo({ src, size = "size-10" }: { src?: string; size?: string }) {
   return (
-    <span aria-hidden className={`grid shrink-0 place-items-center rounded-xl bg-surface ring-1 ring-ink/10 ${size}`}>
+    <span aria-hidden className={`grid shrink-0 place-items-center rounded-xl bg-surface shadow-card ${size}`}>
       {!src ? (
-        <Plugs className="size-1/2 text-ink/65" />
+        <Plugs className="size-1/2 text-ink/70" />
       ) : src.includes("claude") ? (
         // eslint-disable-next-line @next/next/no-img-element -- tiny static SVGs, nothing for next/image to optimise
         <img src={src} alt="" className="size-1/2" />
@@ -167,7 +167,7 @@ export function Apps() {
   return (
     <div className="text-ink">
       <SettingsHeader title={t.title} />
-      <main className="mx-auto max-w-5xl px-4 pb-24 pt-3 sm:px-6">
+      <main className="max-w-5xl px-5 pb-24 sm:px-8 lg:px-10">
         <p className="max-w-2xl text-[15px] leading-relaxed text-ink/70">{t.lead}</p>
 
         <div className="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-12">
@@ -182,12 +182,12 @@ export function Apps() {
                     role="radio"
                     aria-checked={on}
                     onClick={() => setPick(a.id)}
-                    className={`flex items-center gap-3 rounded-card p-3 pr-4 text-left transition duration-200 active:scale-[0.98] ${on ? "bg-surface ring-2 ring-accent" : "bg-mist/60 ring-1 ring-ink/5 hover:bg-mist"}`}
+                    className={`flex items-center gap-3 rounded-2xl p-3 pr-4 text-left transition duration-200 active:scale-[0.98] ${on ? "bg-surface ring-2 ring-accent" : "bg-ink/[0.035] hover:bg-mist"}`}
                   >
                     <Logo src={a.logo} />
                     <span className="min-w-0">
                       <span className="block truncate text-[15px] font-medium">{a.id === "other" ? t.another : a.name}</span>
-                      <span className="block truncate text-[13px] text-ink/65 max-sm:hidden">{t.apps[a.id].blurb}</span>
+                      <span className="block truncate text-[13px] text-ink/70 max-sm:hidden">{t.apps[a.id].blurb}</span>
                     </span>
                   </button>
                 );
@@ -199,7 +199,7 @@ export function Apps() {
           </section>
 
           <section aria-labelledby="tokens-h" className="grid content-start gap-3">
-            <h2 id="tokens-h" className="text-sm font-medium text-ink/65">
+            <h2 id="tokens-h" className="text-sm font-medium text-ink/70">
               {t.connections}
             </h2>
             {failed && (
@@ -211,7 +211,7 @@ export function Apps() {
             {!tokens ? (
               !failed && <RowsSkeleton count={2} />
             ) : tokens.length === 0 ? (
-              <p className="rounded-2xl bg-mist px-4 py-5 text-sm text-ink/65">{t.none}</p>
+              <p className="rounded-2xl bg-mist px-4 py-5 text-sm text-ink/70">{t.none}</p>
             ) : (
               <ul className="grid gap-2">
                 {tokens.map((k) => (
@@ -219,7 +219,7 @@ export function Apps() {
                     <Logo src={logoFor(k.name)} size="size-9" />
                     <div className="min-w-0 flex-1">
                       <p className={`truncate text-sm font-medium ${k.revoked_at ? "line-through" : ""}`}>{k.name}</p>
-                      <p className="truncate text-[12px] text-ink/65">
+                      <p className="truncate text-[12px] text-ink/70">
                         {k.revoked_at ? t.revoked(day(k.revoked_at)) : k.last_used_at ? t.used(day(k.last_used_at)) : t.added(day(k.created_at))}
                       </p>
                     </div>
@@ -257,7 +257,7 @@ function Steps({ app, onMade }: { app: App; onMade: (t: Made) => void }) {
   };
 
   return (
-    <div className="grid gap-4 rounded-card bg-mist/60 p-5 ring-1 ring-ink/5 transition duration-300 ease-out starting:translate-y-1 starting:opacity-0 motion-reduce:transition-none sm:p-6">
+    <div className="grid gap-4 rounded-2xl bg-mist/60 p-5 ring-1 ring-ink/5 transition duration-300 ease-out starting:translate-y-1 starting:opacity-0 motion-reduce:transition-none sm:p-6">
       <div className="flex items-center gap-3">
         <Logo src={app.logo} size="size-9" />
         <h2 className="text-[17px] font-medium">{t.connect(name)}</h2>
@@ -297,7 +297,7 @@ function Copyable({ text: value, label, block }: { text: string; label: string; 
   const { isCopied, copyToClipboard } = useCopyToClipboard();
   const copied = text[useLang()].copied;
   return (
-    <div className={`relative rounded-2xl ${block ? "bg-ink text-on-ink" : "bg-surface ring-1 ring-ink/10"}`}>
+    <div className={`relative rounded-2xl ${block ? "bg-ink text-on-ink" : "bg-surface shadow-card"}`}>
       <pre className={`overflow-x-auto py-3 pl-4 pr-24 font-mono text-[13px] ${block ? "whitespace-pre-wrap break-all" : ""}`}>{value}</pre>
       <button
         type="button"

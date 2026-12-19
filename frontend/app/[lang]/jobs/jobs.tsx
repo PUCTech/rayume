@@ -10,7 +10,7 @@ import type { Posting } from "../app/data";
 import { master, type Saved } from "../resumes/data";
 import { say } from "@/lib/api";
 import { deleteJob, loadJob, prefetchResume, saveJob, updateJob, useJobs, useJobsError, useResumes } from "../resumes/store";
-import { Logo, More, PageHeader, day, item, localDay, menuPanel, primary, serif, useMenu, useTailor } from "../resumes/shared";
+import { Logo, More, PageHeader, day, item, localDay, menuPanel, primary, secondary, useMenu, useTailor } from "../resumes/shared";
 import { RowsSkeleton } from "../skeletons";
 import { FieldError } from "../(auth)/form";
 import { sheetSizes } from "../precache";
@@ -75,6 +75,7 @@ const text = copy({
     retry: "Couldn't save. Keep typing to retry.",
     notesPlaceholder: "Who you talked to, the interview day, what to follow up on",
     view: "View",
+    emptyTitle: "Every job you want, and where it stands",
   },
   "pt-BR": {
     lanes: { todo: "Para adaptar", ready: "Pronto para enviar", applied: "Candidatura enviada" },
@@ -130,6 +131,7 @@ const text = copy({
     retry: "Não deu para salvar. Continue digitando para tentar de novo.",
     notesPlaceholder: "Com quem você falou, o dia da entrevista, o que acompanhar",
     view: "Visualização",
+    emptyTitle: "Cada vaga que você quer, e em que pé está",
   },
 });
 
@@ -144,10 +146,12 @@ const lanes = ["todo", "ready", "applied"] as const;
 type Lane = (typeof lanes)[number];
 // each stage's pill: words always, the colour only backs them up (ink to start, accent while ready, success once sent)
 const stage: Record<Lane, string> = {
-  todo: "bg-ink/[0.07] text-ink/75",
-  ready: "bg-accent/[0.12] text-accent-text",
-  applied: "bg-success/15 text-success-text",
+  todo: "bg-ink/[0.06] text-ink/80",
+  ready: "bg-accent/10 text-accent-text",
+  applied: "bg-success/[0.12] text-success-text",
 };
+// the lane's dot, beside its name (the name says it; the dot only backs it up)
+const dot: Record<Lane, string> = { todo: "bg-ink/35", ready: "bg-accent-deep", applied: "bg-success" };
 const layouts = ["board", "list"] as const;
 type Layout = (typeof layouts)[number];
 const templateName = (slug: string) => templates.find((t) => t.file === slug)?.name ?? slug;
@@ -295,7 +299,7 @@ export function Jobs() {
     deleteJob(j.id).catch(oops);
   };
   const saveButton = (label: string) => (
-    <button type="button" onClick={(e) => open(undefined, e.currentTarget)} className={`${primary} shrink-0 pointer-coarse:py-3`}>
+    <button type="button" onClick={(e) => open(undefined, e.currentTarget)} className={primary}>
       <Plus aria-hidden weight="bold" className="size-4" />
       <span className={label === "bar" ? "max-sm:sr-only" : ""}>{t.saveJob}</span>
     </button>
@@ -319,7 +323,7 @@ export function Jobs() {
         }}
         onDragEnd={() => (setDrag(null), setOver(null))}
         // a card with its menu or popover open sits over the cards below it
-        className={`relative min-w-0 cursor-grab rounded-card bg-surface p-4 ring-1 ring-ink/10 transition duration-300 ease-out hover:-translate-y-0.5 hover:shadow-float active:cursor-grabbing motion-reduce:transition-none motion-reduce:hover:translate-y-0 starting:translate-y-1 starting:opacity-0 ${drag?.j.id === j.id ? "opacity-40" : ""} ${menu?.split(":").pop() === j.id ? "z-20" : ""}`}
+        className={`relative min-w-0 cursor-grab rounded-xl bg-surface p-4 shadow-card duration-300 ease-out hover:shadow-[0_0_0_1px_color-mix(in_oklab,var(--color-ink)_12%,transparent),0_8px_20px_-10px_rgb(22_27_34/0.25)] active:cursor-grabbing motion-reduce:transition-none starting:translate-y-1.5 starting:opacity-0 [transition-property:box-shadow,opacity,translate,scale] ${drag?.j.id === j.id ? "scale-[0.98] opacity-40" : ""} ${menu?.split(":").pop() === j.id ? "z-20" : ""}`}
       >
         <div className="flex min-w-0 items-start gap-3">
           <Logo p={j} className="size-9" />
@@ -338,7 +342,7 @@ export function Jobs() {
               {j.company}
             </p>
           </div>
-          <p className="shrink-0 pt-0.5 text-[12px] text-ink/65">
+          <p className="shrink-0 pt-0.5 text-[12px] tabular-nums text-ink/70">
             {j.applied ? (
               <>
                 <span className="sr-only">{t.appliedOn}</span>
@@ -356,7 +360,7 @@ export function Jobs() {
         {j.keywords.length > 0 && (
           <ul aria-label={t.asksFor} className="mt-3 flex flex-wrap gap-1.5">
             {j.keywords.slice(0, 3).map((k) => (
-              <li key={k} className="rounded-full bg-mist px-2.5 py-0.5 text-[12px] text-ink/70">
+              <li key={k} className="rounded-md bg-ink/[0.05] px-2 py-0.5 text-[12px] text-ink/80">
                 {k}
               </li>
             ))}
@@ -368,7 +372,7 @@ export function Jobs() {
             <ResumeNote j={j} list={list} onTailor={() => tailor(j)} />
           </div>
           {lane === "ready" && (
-            <button type="button" onClick={() => send(j)} className="rounded-full bg-ink px-3.5 py-1.5 text-[13px] font-medium text-on-ink transition hover:bg-ink/85 pointer-coarse:py-3">
+            <button type="button" onClick={() => send(j)} className="h-8 shrink-0 whitespace-nowrap rounded-full bg-ink px-3.5 text-[13px] font-medium text-on-ink transition duration-200 hover:bg-ink/85 active:scale-[0.98] pointer-coarse:h-11">
               {t.markApplied}
             </button>
           )}
@@ -421,30 +425,28 @@ export function Jobs() {
         {saveButton("bar")}
       </PageHeader>
 
-      <div className="mx-auto max-w-7xl px-4 pb-24 pt-8 sm:px-6">
+      <div className="mx-auto max-w-6xl px-5 pb-24 pt-8 sm:px-8">
         {jobs.length > 0 && <Activity jobs={jobs} list={list} />}
 
         {!loaded ? (
           failed ? (
-            <p role="alert" className="text-sm text-ink/65">
+            <p role="alert" className="flex items-start gap-2 text-[14px] text-error-text">
+              <WarningCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-error" />
               {say(failed)}
             </p>
           ) : (
             <RowsSkeleton />
           )
         ) : jobs.length === 0 ? (
-          <div className="rounded-card bg-mist px-6 py-16 text-center">
-            <p className="mx-auto max-w-md text-ink/70">{t.none}</p>
-            <div className="mt-5 flex justify-center">{saveButton("empty")}</div>
-          </div>
+          <EmptyJobs>{saveButton("empty")}</EmptyJobs>
         ) : q && !shown.length ? (
-          <p className="mt-8 text-sm text-ink/65">
+          <p className="mt-8 text-[14px] text-ink/70">
             {t.noMatch} <q>{query.trim()}</q>
           </p>
         ) : layout === "list" ? (
           <>
             <LayoutToggle layout={layout} onChange={setLayout} />
-            <ul className="mt-4 divide-y divide-ink/10 overflow-hidden rounded-card bg-surface ring-1 ring-ink/10">
+            <ul className="mt-4 divide-y divide-ink/10 overflow-hidden rounded-2xl bg-surface shadow-card">
               {[...shown]
                 .sort((a, b) => lanes.indexOf(laneOf(a)) - lanes.indexOf(laneOf(b)) || b.saved.localeCompare(a.saved))
                 .map((j, i) => {
@@ -453,7 +455,7 @@ export function Jobs() {
                     <li
                       key={j.id}
                       style={{ transitionDelay: `${Math.min(i, 10) * 30}ms` }}
-                      className="relative flex items-center gap-3 px-4 py-3 transition duration-300 ease-out hover:bg-ink/[0.025] motion-reduce:transition-none starting:opacity-0"
+                      className="relative flex items-center gap-3 px-4 py-3 transition duration-300 ease-out hover:bg-ink/[0.02] motion-reduce:transition-none starting:translate-y-1 starting:opacity-0"
                     >
                       <Logo p={j} className="size-9" />
                       <div className="min-w-0 flex-1">
@@ -470,8 +472,11 @@ export function Jobs() {
                           <span className="sm:hidden"> · {t.lanes[lane]}</span>
                         </p>
                       </div>
-                      <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[12px] max-sm:hidden ${stage[lane]}`}>{t.lanes[lane]}</span>
-                      <time dateTime={j.applied ?? j.saved} className="w-14 shrink-0 text-right text-[12px] text-ink/65 max-md:hidden">
+                      <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[12px] font-medium max-sm:hidden ${stage[lane]}`}>
+                        <span aria-hidden className={`size-1.5 rounded-full ${dot[lane]}`} />
+                        {t.lanes[lane]}
+                      </span>
+                      <time dateTime={j.applied ?? j.saved} className="w-14 shrink-0 text-right text-[12px] tabular-nums text-ink/70 max-md:hidden">
                         {day(j.applied ?? j.saved)}
                       </time>
                       <div className="relative z-10 shrink-0">
@@ -496,7 +501,7 @@ export function Jobs() {
           <>
           <LayoutToggle layout={layout} onChange={setLayout} />
           {/* empty lanes shrink to their note from lg, so the full ones take the width and their cards wrap */}
-          <div className="mt-8 flex flex-col gap-10 lg:flex-row lg:items-start lg:gap-6">
+          <div className="mt-4 flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-4">
             {lanes.map((lane) => {
               const here = shown.filter((j) => laneOf(j) === lane);
               return (
@@ -516,19 +521,20 @@ export function Jobs() {
                     setOver(null);
                   }}
                   // while a card is held, the lanes it can go to light up, the one under it most
-                  className={`min-w-0 rounded-card transition-colors duration-150 ${here.length ? "lg:flex-1" : "lg:w-52 lg:shrink-0"} ${over === lane ? "bg-accent/10 outline-2 outline-offset-8 outline-accent/40" : drag && accepts(lane) ? "bg-accent/[0.04] outline-2 outline-dashed outline-offset-8 outline-accent/25" : ""}`}
+                  className={`min-w-0 rounded-2xl p-2 transition duration-200 ease-out ${here.length ? "lg:flex-1" : "lg:w-56 lg:shrink-0"} ${over === lane ? "bg-accent/[0.08] ring-2 ring-accent/40" : drag && accepts(lane) ? "bg-accent/[0.04] ring-2 ring-dashed ring-accent/20" : "bg-ink/[0.035]"}`}
                 >
-                  {/* the lane's name on a rule; the accent dot marks where the next step is */}
-                  <h2 id={`lane-${lane}`} className="flex items-center gap-2 border-b border-ink/15 pb-2.5 text-sm font-medium">
-                    <span className={`rounded-full px-2.5 py-0.5 text-[13px] ${stage[lane]}`}>{t.lanes[lane]}</span>
-                    <span className="text-[13px] font-normal tabular-nums text-ink/65">{here.length}</span>
+                  {/* the lane's name with its dot and count; the dot backs up the name, never replaces it */}
+                  <h2 id={`lane-${lane}`} className="flex items-center gap-2 px-2 pb-2.5 pt-1.5 text-[14px] font-medium">
+                    <span aria-hidden className={`size-2 rounded-full ${dot[lane]}`} />
+                    {t.lanes[lane]}
+                    <span className="text-[13px] font-normal tabular-nums text-ink/70">{here.length}</span>
                   </h2>
                   {here.length ? (
-                    <ul className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] gap-3">
+                    <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-2">
                       {here.map((j) => card(j, lane))}
                     </ul>
                   ) : (
-                    <p className="mt-3 rounded-card border border-dashed border-ink/15 px-4 py-5 text-[13px] text-ink/65">{q ? t.noMatchHere : t.empty[lane]}</p>
+                    <p className="rounded-xl border border-dashed border-ink/15 px-4 py-5 text-[13px] leading-snug text-ink/70">{q ? t.noMatchHere : t.empty[lane]}</p>
                   )}
                 </section>
               );
@@ -560,7 +566,7 @@ export function Jobs() {
       {/* mounted all along, so a screen reader hears it when the text arrives */}
       <div role="status" className="pointer-events-none fixed inset-x-0 bottom-4 z-[60] flex flex-col items-center gap-2 px-4">
         {note && (
-          <p className="pointer-events-auto flex items-center gap-3 rounded-full bg-surface py-1.5 pl-4 pr-1.5 text-sm text-error-text shadow-float">
+          <p className="pointer-events-auto flex items-center gap-3 rounded-full bg-surface py-1.5 pl-4 pr-1.5 text-[14px] text-error-text shadow-float transition duration-300 ease-out starting:translate-y-2 starting:opacity-0">
             <WarningCircle aria-hidden className="size-4 shrink-0 text-error" />
             {note}
             <button type="button" onClick={() => setNote("")} className="rounded-full px-3 py-1 font-medium text-ink/70 transition hover:bg-ink/5 pointer-coarse:py-2.5">
@@ -569,7 +575,8 @@ export function Jobs() {
           </p>
         )}
         {undo && (
-          <p className="pointer-events-auto flex items-center gap-3 rounded-full bg-surface py-1.5 pl-4 pr-1.5 text-sm text-ink/70 shadow-float transition duration-200 starting:translate-y-1 starting:opacity-0">
+          <p className="pointer-events-auto flex items-center gap-3 rounded-full bg-ink py-1.5 pl-4 pr-1.5 text-[14px] text-on-ink shadow-float transition duration-300 ease-out starting:translate-y-2 starting:scale-95 starting:opacity-0">
+            <CheckCircle aria-hidden className="size-4 shrink-0 text-[color-mix(in_oklab,var(--color-success)_45%,white)]" />
             {t.marked}
             <button
               type="button"
@@ -577,7 +584,7 @@ export function Jobs() {
                 updateJob(undo.id, applied(undo.applied ?? null, undo.sent)).catch(oops);
                 setUndo(null);
               }}
-              className="rounded-full px-3 py-1 font-medium text-accent-text transition hover:bg-ink/5 pointer-coarse:py-2.5"
+              className="rounded-full px-3 py-1 font-medium text-on-ink transition hover:bg-white/15 pointer-coarse:py-2.5"
             >
               {t.undo}
             </button>
@@ -631,7 +638,7 @@ function Apply({ j, list, preset, onDone, inline }: { j: Posting; list: Saved[];
         else if (when < min) setError(t.fromSaved(day(min)));
         else onDone(when, resume);
       }}
-      className={`grid gap-3 rounded-2xl bg-surface p-4 text-left ${inline ? "sm:grid-cols-2 sm:items-start" : "absolute right-0 top-full z-30 mt-2 w-[min(20rem,calc(100vw-3rem))] shadow-float transition duration-200 ease-out starting:-translate-y-1 starting:opacity-0"}`}
+      className={`grid gap-3 rounded-2xl bg-surface p-4 text-left ${inline ? "shadow-card sm:grid-cols-2 sm:items-start" : "absolute right-0 top-full z-30 mt-2 w-[min(20rem,calc(100vw-3rem))] origin-top-right shadow-float transition duration-150 ease-out starting:scale-95 starting:opacity-0"}`}
     >
       <label className="block text-sm font-medium">
         {t.when}
@@ -647,13 +654,13 @@ function Apply({ j, list, preset, onDone, inline }: { j: Posting; list: Saved[];
           }}
           aria-invalid={!!error}
           aria-describedby={error ? `${id}-error` : undefined}
-          className="mt-1.5 block w-full rounded-full bg-surface px-3.5 py-2 text-base font-normal ring-1 ring-ink/10 outline-none focus:ring-2 focus:ring-accent-text aria-invalid:ring-2 aria-invalid:ring-error sm:text-sm"
+          className="mt-1.5 block h-10 w-full rounded-xl bg-surface px-3.5 text-base font-normal shadow-card outline-none focus:ring-2 focus:ring-accent-text aria-invalid:ring-2 aria-invalid:ring-error sm:text-[14px] pointer-coarse:h-11"
         />
         {error && <FieldError id={`${id}-error`}>{error}</FieldError>}
       </label>
       <label className="block text-sm font-medium">
         {t.which}
-        <select value={resume} onChange={(e) => setResume(e.target.value)} className="mt-1.5 block w-full rounded-full bg-surface px-3 py-2 text-base font-normal ring-1 ring-ink/10 outline-none focus:ring-2 focus:ring-accent-text sm:text-sm">
+        <select value={resume} onChange={(e) => setResume(e.target.value)} className="mt-1.5 block h-10 w-full rounded-xl bg-surface px-3 text-base font-normal shadow-card outline-none focus:ring-2 focus:ring-accent-text sm:text-[14px] pointer-coarse:h-11">
           <option value="">{t.noneOfThese}</option>
           {[...list].sort(byEdited).map((r) => (
             <option key={r.id} value={r.id}>
@@ -662,7 +669,7 @@ function Apply({ j, list, preset, onDone, inline }: { j: Posting; list: Saved[];
           ))}
         </select>
       </label>
-      <button type="submit" className={`rounded-full bg-ink px-4 py-2 text-sm font-medium text-on-ink transition hover:bg-ink/85 pointer-coarse:py-3 ${inline ? "sm:col-span-2 sm:justify-self-start" : ""}`}>
+      <button type="submit" className={`${primary} ${inline ? "sm:col-span-2 sm:justify-self-start" : ""}`}>
         {j.applied ? t.saveDetails : t.markApplied}
       </button>
     </form>
@@ -683,7 +690,7 @@ function JobView({ open, j, list, sendable, onClose, onTailor, onApply, onUnappl
   const url = safeUrl(j.url);
   const r = j.applied ? list.find((x) => x.id === j.sent) : tailored(list, j)[0];
   const preset = list.find((x) => x.id === j.sent)?.id ?? (tailored(list, j)[0] ?? sendable[0])?.id ?? "";
-  const button = "rounded-full px-4 py-2 text-sm font-medium text-ink/75 ring-1 ring-ink/10 transition hover:text-ink hover:ring-ink/25 pointer-coarse:py-3";
+  const button = secondary;
   // the sheet: as wide as the column, up to the page's own 816px; on a phone short enough to see what's below
   const sheet = "relative mx-auto block aspect-[8.5/11] w-[min(100%,calc(60dvh*8.5/11))] lg:w-full lg:max-w-[816px]";
   return (
@@ -692,14 +699,14 @@ function JobView({ open, j, list, sendable, onClose, onTailor, onApply, onUnappl
         <Dialog.Backdrop className="fixed inset-0 z-50 bg-ink/30 transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none" />
         <Dialog.Popup
           finalFocus={() => document.getElementById(`job-${j.id}`)}
-          className="fixed z-50 flex flex-col overflow-hidden bg-paper shadow-float outline-none transition duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none max-lg:inset-x-0 max-lg:bottom-0 max-lg:top-3 max-lg:rounded-t-[28px] max-lg:data-[ending-style]:translate-y-8 max-lg:data-[starting-style]:translate-y-8 lg:left-1/2 lg:top-1/2 lg:h-[88dvh] lg:w-[calc(100%-4rem)] lg:max-w-6xl lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-card"
+          className="fixed z-50 flex flex-col overflow-hidden bg-surface shadow-float outline-none transition duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none max-lg:inset-x-0 max-lg:bottom-0 max-lg:top-3 max-lg:rounded-t-[24px] max-lg:data-[ending-style]:translate-y-8 max-lg:data-[starting-style]:translate-y-8 lg:left-1/2 lg:top-1/2 lg:h-[88dvh] lg:w-[calc(100%-4rem)] lg:max-w-6xl lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-[20px] lg:data-[ending-style]:scale-[0.98] lg:data-[starting-style]:scale-[0.98]"
         >
           <div className="flex items-start gap-3.5 border-b border-ink/10 p-5 lg:px-8 lg:pt-7">
             <Logo p={j} className="mt-1 size-10" />
             <div className="min-w-0 flex-1">
-              <Dialog.Title className={`${serif} break-words text-[1.75rem] leading-tight tracking-[-0.02em]`}>{j.title}</Dialog.Title>
-              <p className="mt-0.5 break-words text-[15px] text-ink/65">{j.company}</p>
-              <p className="mt-2 text-[13px] text-ink/65">
+              <Dialog.Title className="font-heading max-w-[28ch] break-words text-[26px] leading-tight tracking-[-0.015em] sm:text-[30px]">{j.title}</Dialog.Title>
+              <p className="mt-0.5 break-words text-[15px] text-ink/70">{j.company}</p>
+              <p className="mt-2 text-[13px] text-ink/70">
                 {t.saved} <time dateTime={j.saved}>{day(j.saved)}</time>
                 {j.applied && (
                   <>
@@ -722,7 +729,7 @@ function JobView({ open, j, list, sendable, onClose, onTailor, onApply, onUnappl
               <JobDetails j={j} />
             </div>
 
-            <div className="order-1 bg-mist px-5 py-6 lg:order-2 lg:overflow-y-auto lg:overscroll-contain lg:px-8">
+            <div className="order-1 bg-paper px-5 py-6 lg:order-2 lg:overflow-y-auto lg:overscroll-contain lg:px-8">
               {r ? (
                 <>
                   <p className="mx-auto mb-3 max-w-[816px] text-[13px] text-ink/65">
@@ -737,13 +744,13 @@ function JobView({ open, j, list, sendable, onClose, onTailor, onApply, onUnappl
                     onPointerEnter={() => prefetchResume(r.id)}
                     onFocus={() => prefetchResume(r.id)}
                     aria-label={t.openIn(r.title)}
-                    className={`${sheet} overflow-hidden rounded-sm bg-white shadow-float transition duration-300 hover:-translate-y-1 hover:shadow-float motion-reduce:hover:translate-y-0`}
+                    className={`${sheet} overflow-hidden rounded-md bg-white shadow-card transition duration-300 ease-out hover:-translate-y-1 hover:shadow-float motion-reduce:hover:translate-y-0`}
                   >
                     <Image src={`/resumes/${r.template}.png`} alt="" fill sizes={sheetSizes.job} className="object-cover object-top" />
                   </Link>
                 </>
               ) : (
-                <div className={`${sheet} grid place-content-center justify-items-center gap-2 rounded-sm bg-paper/70 p-6 text-center ring-1 ring-ink/15`}>
+                <div className={`${sheet} grid place-content-center justify-items-center gap-2 rounded-md border border-dashed border-ink/20 bg-surface/60 p-6 text-center`}>
                   <p className="text-sm text-ink/65">{j.applied ? t.sentDeleted : t.noResume}</p>
                   {!j.applied && (
                     <button type="button" onClick={onTailor} className="rounded-full px-2 py-1 text-sm font-medium text-accent-text transition hover:underline pointer-coarse:py-3">
@@ -782,7 +789,7 @@ function JobView({ open, j, list, sendable, onClose, onTailor, onApply, onUnappl
                 </>
               ) : (
                 <>
-                  <button type="button" onClick={() => onApply(fromToday(), tailored(list, j)[0]?.id ?? "")} className={`${primary} pointer-coarse:py-3`}>
+                  <button type="button" onClick={() => onApply(fromToday(), tailored(list, j)[0]?.id ?? "")} className={primary}>
                     {t.markApplied}
                   </button>
                   <button type="button" onClick={onEdit} className={button}>
@@ -809,7 +816,7 @@ function JobView({ open, j, list, sendable, onClose, onTailor, onApply, onUnappl
 // AI) and the description as plain text.
 function JobDetails({ j }: { j: Posting }) {
   const t = text[useLang()];
-  const heading = "text-sm font-medium text-ink/65";
+  const heading = "text-[14px] font-medium";
   return (
     <>
       {j.keywords.length > 0 && (
@@ -817,7 +824,7 @@ function JobDetails({ j }: { j: Posting }) {
           <h3 className={heading}>{t.requirements}</h3>
           <ul className="mt-2 flex flex-wrap gap-1.5">
             {j.keywords.map((k) => (
-              <li key={k} className="rounded-full bg-mist px-2.5 py-1 text-[13px] text-ink/80">
+              <li key={k} className="rounded-md bg-ink/[0.05] px-2 py-0.5 text-[13px] text-ink/80">
                 {k}
               </li>
             ))}
@@ -855,7 +862,7 @@ function Notes({ j }: { j: Posting }) {
   return (
     <section className="mb-6">
       <div className="flex items-baseline justify-between gap-3">
-        <label htmlFor={`notes-${j.id}`} className="text-sm font-medium text-ink/65">
+        <label htmlFor={`notes-${j.id}`} className="text-[14px] font-medium">
           {t.notes}
         </label>
         <span role="status" className={`text-xs transition-opacity duration-300 ${state === "failed" ? "text-error-text" : "text-ink/65"} ${state ? "opacity-100" : "opacity-0"}`}>
@@ -876,7 +883,7 @@ function Notes({ j }: { j: Posting }) {
           timer.current = setTimeout(() => save(text), 800);
         }}
         onBlur={() => save(v)}
-        className="mt-2 w-full resize-y rounded-2xl bg-surface px-4 py-3 text-base leading-relaxed ring-1 ring-ink/10 transition placeholder:text-ink/40 hover:ring-ink/20 focus:outline-none focus:ring-2 focus:ring-accent-text sm:text-[15px]"
+        className="mt-2 w-full resize-y rounded-xl bg-surface px-4 py-3 text-base leading-relaxed shadow-card transition placeholder:text-ink/50 focus:outline-none focus:ring-2 focus:ring-accent-text sm:text-[15px]"
       />
     </section>
   );
@@ -886,7 +893,7 @@ function Notes({ j }: { j: Posting }) {
 function LayoutToggle({ layout, onChange }: { layout: Layout; onChange: (l: Layout) => void }) {
   const t = text[useLang()];
   return (
-    <div role="group" aria-label={t.view} className="mt-8 flex w-fit rounded-full bg-ink/5 p-1">
+    <div role="group" aria-label={t.view} className="mt-10 flex w-fit rounded-full bg-ink/[0.05] p-1">
       {layouts.map((k) => {
         const Icon = k === "board" ? SquaresFour : Rows;
         return (
@@ -895,13 +902,51 @@ function LayoutToggle({ layout, onChange }: { layout: Layout; onChange: (l: Layo
             type="button"
             aria-pressed={layout === k}
             onClick={() => onChange(k)}
-            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm transition duration-200 pointer-coarse:py-2.5 ${layout === k ? "bg-surface font-medium text-ink shadow-sm" : "text-ink/65 hover:text-ink"}`}
+            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-[14px] transition duration-200 pointer-coarse:py-2.5 ${layout === k ? "bg-surface font-medium text-ink shadow-card" : "text-ink/70 hover:text-ink"}`}
           >
             <Icon aria-hidden weight={layout === k ? "fill" : "regular"} className="size-4" />
             {t.layouts[k]}
           </button>
         );
       })}
+    </div>
+  );
+}
+
+// No jobs yet: what the notebook does, beside a small board drawn with one job in each lane, the same three a
+// real board has. The picture is the product, not decoration.
+function EmptyJobs({ children }: { children: React.ReactNode }) {
+  const lang = useLang();
+  const t = text[lang];
+  const sample: { lane: Lane; title: string; company: string; logo: string }[] = [
+    { lane: "todo", title: "Backend Developer", company: "iFood", logo: "ifood" },
+    { lane: "ready", title: "Backend Engineer", company: "Nubank", logo: "nubank" },
+    { lane: "applied", title: "Software Engineer", company: "Stripe", logo: "stripe" },
+  ];
+  return (
+    <div className="grid grid-cols-1 items-center gap-10 rounded-2xl bg-ink/[0.035] p-6 sm:p-10 lg:grid-cols-12 lg:gap-8">
+      <div className="lg:col-span-5">
+        <h2 className="font-heading max-w-[18ch] text-[26px] leading-tight tracking-[-0.015em] sm:text-[30px]">{t.emptyTitle}</h2>
+        <p className="mt-3 max-w-[44ch] text-[15px] leading-relaxed text-ink/70">{t.none}</p>
+        <div className="mt-6">{children}</div>
+      </div>
+      <div aria-hidden className="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:col-span-7">
+        {sample.map((s, i) => (
+          <div key={s.lane} className={`rounded-xl bg-surface/60 p-2 ${i > 0 ? "max-sm:hidden" : ""}`}>
+            <p className="flex items-center gap-1.5 px-1.5 pb-2 pt-1 text-[12px] font-medium">
+              <span className={`size-1.5 rounded-full ${dot[s.lane]}`} />
+              {t.lanes[s.lane]}
+            </p>
+            <div className="rounded-lg bg-surface p-3 shadow-card">
+              <div className="flex items-center gap-2">
+                <Image src={`/logos/${s.logo}.svg`} alt="" width={20} height={20} unoptimized className="size-5 shrink-0 rounded" />
+                <p className="min-w-0 truncate text-[13px] font-medium">{s.title}</p>
+              </div>
+              <p className="mt-0.5 pl-7 text-[12px] text-ink/70">{s.company}</p>
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

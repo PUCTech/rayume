@@ -30,7 +30,7 @@ A guide or a post is **data**: an `Article` object whose sections are JSX in pla
 | `guide.tsx` | Builds a guide's page and metadata from its slug, links its neighbours |
 | `posts/<slug>.tsx`, `posts/pt-BR/<slug>.tsx`, `posts/index.ts` | One file per post and its Portuguese version; `posts`, per language, newest first |
 | `blog/[slug]/page.tsx` | One dynamic route for every post (static params from `posts`) |
-| `page.tsx` | The index: the first guide's opening, the list of every guide, the latest posts |
+| `page.tsx` | The index, a publication front page: a small masthead, then `guides[0]` as the lead story (meta line, title, dek, its opening faded out, "In this guide" with every section), then the other guides as ruled rows (title, dek, reading time, sections, sources), then the blog and the closing call |
 | `cover.tsx`, `covers/` | Post covers: bespoke per slug, or generated from the slug |
 | `article.tsx` | The one page every guide and post renders through |
 
@@ -42,11 +42,11 @@ A guide or a post is **data**: an `Article` object whose sections are JSX in pla
 | Length | 6 to 10 min, 1,300 to 2,300 words, 6 to 11 sections | 3 to 5 min, 500 to 950 words, 4 or 5 sections (more for a numbered list) |
 | Tone | Calm and complete. Ends on something to do (often a `Checklist`) | Sharper, more opinion. Links back to the guide that goes deeper |
 | Lives at | `/resources/{slug}` | `/resources/blog/{slug}` |
-| Listed on | The index's sidebar list; the blog page's "Start with the guides" chips; the previous and next guide links | The blog page (all, with covers); the index's "From the blog" (the newest as lead, three more beside it); the older and newer post links |
+| Listed on | The index (the first as the lead story, the rest as ruled rows); the blog page's numbered guide list; the previous and next guide links | The blog page (all, with covers); the index's "From the blog" (the newest as lead, three more beside it); the older and newer post links |
 
-Guides are read in order. `guides` in `articles/index.ts` is that order: the index lists them in it, numbered 01 to 06 in a sidebar, and each guide's "Next guide" link follows it; the last one hands over to the blog. Put a new guide where it falls in the job hunt (write, send, land).
+Guides are read in order. `guides` in `articles/index.ts` is that order: the index lists them in it (the first as the lead story, then 2 to 6 as ruled rows), and each guide's "Next guide" link follows it; the last one hands over to the blog. Put a new guide where it falls in the job hunt (write, send, land).
 
-The index opens on **`guides[0]`'s first two sections**, capped in height and faded out, with its `<Cite>` marks hidden. If you change the first guide or its opening, those sections have to read well alone and get to the point in the first two paragraphs.
+The index's lead story shows **`guides[0]`'s opening section**, capped in height and faded out, with its `<Cite>` marks hidden, beside the guide's full list of sections. If you change the first guide or its opening, those sections have to read well alone and get to the point in the first two paragraphs.
 
 ## Add a guide
 

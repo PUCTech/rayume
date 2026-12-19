@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { GeistSerifRegular } from "geist/font/serif/regular";
 import { legal } from "./info";
 import { copy, intl, } from "@/lib/i18n";
 import { getLang } from "../server-lang";
+import { Toc } from "../resources/toc";
+import { prose } from "../resources/article";
 
 // info.ts keeps its dates in English ("December 14, 2026"); a Brazilian page shows "14 de dezembro de 2026"
 const ptDate = (d: string) => new Date(d).toLocaleDateString(intl["pt-BR"], { day: "numeric", month: "long", year: "numeric" });
@@ -14,7 +15,6 @@ const text = copy({
 });
 
 
-const serif = GeistSerifRegular.className;
 
 export type Section = { id: string; title: string; body: ReactNode };
 
@@ -34,44 +34,43 @@ export async function LegalDoc({
   const lang = await getLang();
   const t = text[lang];
   return (
-    <article className="mx-auto grid max-w-6xl grid-cols-1 gap-12 px-4 pb-24 pt-16 sm:px-6 lg:grid-cols-[14rem_1fr] lg:pt-24">
-      <nav aria-label={t.onPage} className="hidden lg:block">
-        {/* scrolls on its own when twelve sections outgrow a short laptop screen */}
-        <div className="sticky top-28 max-h-[calc(100dvh-8rem)] overflow-y-auto">
-          <Link href={"/legal"} className="text-sm text-ink/65 transition hover:text-ink">
-            {t.legal}
-          </Link>
-          <ol className="mt-4 space-y-2 border-l border-ink/10 text-sm">
-            {sections.map((s, i) => (
-              <li key={s.id}>
-                <a href={`#${s.id}`} className="-ml-px block border-l border-transparent py-0.5 pl-4 text-ink/65 transition hover:border-accent hover:text-ink">
-                  {i + 1}. {s.title}
-                </a>
+    <article className="mx-auto max-w-7xl px-5 pb-20 pt-8 sm:px-8 lg:pt-12">
+      <header className="max-w-[46rem] lg:ml-[calc(13rem+4rem)]">
+        <Link href={"/legal"} className="-ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-[14px] font-medium text-ink/70 transition hover:text-ink">
+          <svg aria-hidden viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 15 7 10l5-5" />
+          </svg>
+          {t.legal}
+        </Link>
+        <h1 className="font-heading mt-3 max-w-[18ch] text-[clamp(2.4rem,4.6vw,3.6rem)] leading-[1.04] tracking-[-0.025em]">{title}</h1>
+        <p className="mt-6 border-t border-ink/10 pt-5 text-[14px] text-ink/70">{t.updated(updated)}</p>
+      </header>
+
+      <div className="mt-10 grid grid-cols-1 gap-16 lg:mt-14 lg:grid-cols-[13rem_minmax(0,1fr)]">
+      <Toc items={sections.map((s, i) => ({ id: s.id, title: `${i + 1}. ${s.title}` }))} />
+
+      <div className="min-w-0 max-w-[42rem]">
+        {/* a plain document: Tailwind Typography's prose, in the tokens (prose-rayume in globals.css) */}
+        <div className={`${prose} prose-h2:scroll-mt-28`}>
+          <div className="text-[18px] leading-[1.6] text-ink/80 [&>p:first-child]:mt-0">{intro}</div>
+
+          <div className="not-prose my-10 rounded-2xl bg-surface p-6 shadow-card sm:p-7">
+          <h2 className="font-heading text-[22px] leading-tight tracking-[-0.01em]">{t.short}</h2>
+          <ul className="mt-4 space-y-2.5 text-[15px] leading-relaxed text-ink/80">
+            {summary.map((line) => (
+              <li key={line} className="flex gap-3">
+                <span aria-hidden className="mt-[0.7em] size-1 shrink-0 rounded-full bg-ink/40" />
+                {line}
               </li>
             ))}
-          </ol>
-        </div>
-      </nav>
-
-      <div className="min-w-0 max-w-[44rem]">
-        <p className="text-sm text-ink/65">{t.updated(updated)}</p>
-        <h1 className={`${serif} mt-3 text-section leading-[1.02] tracking-[-0.03em]`}>{title}</h1>
-        {/* a plain document: Tailwind Typography's prose, in the tokens (prose-rayume in globals.css) */}
-        <div className="prose prose-rayume mt-8 max-w-none wrap-break-word">
-          <div className="text-lg">{intro}</div>
-
-          <h2>{t.short}</h2>
-          <ul>
-            {summary.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
           </ul>
+          </div>
 
           {/* the side contents is desktop only, so smaller screens get it folded here */}
-          <details className="not-prose group mt-8 rounded-card ring-1 ring-ink/10 lg:hidden">
+          <details className="not-prose group mt-8 rounded-2xl bg-surface shadow-card lg:hidden">
           <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-6 font-medium [&::-webkit-details-marker]:hidden">
             {t.onPage}
-            <span aria-hidden className="text-ink/65 transition group-open:rotate-45">+</span>
+            <span aria-hidden className="text-ink/70 transition duration-200 group-open:rotate-45">+</span>
           </summary>
             <ol className="px-6 pb-4 text-[15px]">
               {sections.map((s, i) => (
@@ -93,6 +92,7 @@ export async function LegalDoc({
             </section>
           ))}
         </div>
+      </div>
       </div>
     </article>
   );

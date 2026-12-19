@@ -60,7 +60,7 @@ export async function Example({
   // played once on the way in (PlayOnce): the weak line dims and gets struck through in reading order, then the
   // strong one slides in. The finished state is the resting look, so no JS shows it as is
   return (
-    <PlayOnce className={`${panel} group/ex overflow-hidden text-[15px] leading-relaxed`}>
+    <PlayOnce className={`${panel} group/ex overflow-hidden text-[0.9em] leading-relaxed`}>
       <div className={row}>
         <span className={`${label} text-ink/65`}>
           <Cross className="text-ink/40" />
@@ -104,7 +104,7 @@ export async function Note({ kind = "tip", title, children }: { kind?: "tip" | "
         </svg>
         {title ?? (warning ? t.warning : t.tip)}
       </p>
-      <div className={`mt-1.5 text-[15px] leading-relaxed ${flush}`}>{children}</div>
+      <div className={`mt-1.5 text-[0.9em] leading-relaxed ${flush}`}>{children}</div>
     </aside>
   );
 }
@@ -117,7 +117,7 @@ export async function Takeaways({ title, items }: { title?: ReactNode; items: Re
       <p className="mt-0! mb-0! font-medium">{title}</p>
       <ul className={`${bare} mt-3! space-y-2.5`}>
         {items.map((it, i) => (
-          <li key={i} className={`${item} flex gap-3 text-[15px] leading-relaxed`}>
+          <li key={i} className={`${item} flex gap-3 text-[0.9em] leading-relaxed`}>
             <span className="mt-[0.4em] text-accent-text">
               <Check />
             </span>
@@ -140,7 +140,7 @@ export function Steps({ items }: { items: { title: ReactNode; detail?: ReactNode
           </span>
           <div className="min-w-0">
             <span className="block font-medium text-ink">{it.title}</span>
-            {it.detail && <div className={`mt-1 text-[15px] leading-relaxed text-ink/70 ${flush}`}>{it.detail}</div>}
+            {it.detail && <div className={`mt-1 text-[0.9em] leading-relaxed text-ink/70 ${flush}`}>{it.detail}</div>}
           </div>
         </li>
       ))}
@@ -162,7 +162,7 @@ export async function DoDont({ do: yes, dont: no }: { do: ReactNode[]; dont: Rea
           <p className={`mt-0! mb-0! text-[13px] font-medium ${c.head}`}>{c.label}</p>
           <ul className={`${bare} mt-2! space-y-2`}>
             {c.items.map((it, i) => (
-              <li key={i} className={`${item} flex gap-2.5 text-[15px] leading-relaxed ${c.text}`}>
+              <li key={i} className={`${item} flex gap-2.5 text-[0.9em] leading-relaxed ${c.text}`}>
                 <span className="mt-[0.4em]">{c.icon}</span>
                 <span className="min-w-0">{it}</span>
               </li>

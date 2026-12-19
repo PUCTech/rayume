@@ -1,6 +1,6 @@
 # Rayume Design System
 
-> Status: **accepted**. This is the visual language for the whole site, taken from the shipped landing page (`frontend/app/`).
+> Status: **superseded in part.** The current look is the editorial system in [`SYSTEM.md`](SYSTEM.md) (December 2026), which wins wherever the two disagree: colours in use, glass, the hero, motion and components. This file still holds the rules on behaviour, accessibility, i18n, voice and the history of earlier passes. It will be rewritten from SYSTEM.md.
 > Stack: Next.js 16, Tailwind CSS 4, Geist Sans + Geist Serif. Product context: [`../PROJECT.md`](../PROJECT.md).
 
 ![The landing page hero: serif headline on cream, vermilion button, a glass-bezel resume with the lens](images/hero.png)

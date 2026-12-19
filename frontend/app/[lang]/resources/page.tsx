@@ -1,150 +1,129 @@
 import Link from "next/link";
-import { GeistSerifRegular } from "geist/font/serif/regular";
 import { shareIn } from "../share";
 import { getLang } from "../server-lang";
 import { guides } from "./articles";
 import { posts } from "./posts";
 import { Latest } from "./post-list";
-import { primary, prose, TryRayume } from "./article";
+import { primary, TryRayume } from "./article";
+import { Cover } from "./cover";
+import { Container, keepLast } from "@/components/site";
 import { day, words } from "./words";
 import { rise } from "./motion/rise";
 import "./motion/motion.css";
 
-const serif = GeistSerifRegular.className;
 
 export const generateMetadata = shareIn({
   en: ["Resources · Rayume", "Free guides for your first tech job: writing the resume, getting it past applicant tracking systems, and preparing for the interview."],
   "pt-BR": ["Conteúdos · Rayume", "Guias gratuitos para o seu primeiro emprego em tecnologia: escrever o currículo, passar pelos sistemas de recrutamento (ATS) e se preparar para a entrevista."],
 });
 
+const dot = <span aria-hidden className="mx-2 text-ink/30">·</span>;
 
-// The resources index: the first guide's opening beside the list of every guide, then the newest posts
-// (no blog section at all until there is a post), then the call to try Rayume.
+// The resources index, dense like a good magazine's contents page: a one-line masthead; the first guide as the
+// lead, a wide card with its cover, title, dek and the whole contents at a glance; the other guides as a grid of
+// cover cards in reading order; then the blog and the call. The covers (cover.tsx) are drawn per guide in code.
 export default async function ResourcesIndex() {
   const lang = await getLang();
   const w = words[lang];
-  const first = guides[lang][0];
-  // the opening the preview shows; the rest fades out
-  const opening = first.sections.slice(0, 2);
+  const [first, ...rest] = guides[lang];
+  const meta = (g: typeof first) => [w.minutes(g.minutes), w.sectionsN(g.sections.length), ...(g.sources?.length ? [w.sourcesN(g.sources.length)] : [])];
   return (
-    <div className="mx-auto max-w-6xl px-4 pb-24 pt-16 sm:px-6 lg:pt-24">
-      {/* phone: the preview, then the list; desktop: the list as a sticky sidebar left of the preview */}
-      <div className="grid grid-cols-1 gap-x-16 gap-y-16 lg:grid-cols-[15rem_minmax(0,1fr)]">
-        {/* the guides are read in order, so the page opens on the first one: its header and opening, fading out
-            into the link to read on */}
-        <article
-          aria-labelledby="first-h"
-          className="min-w-0 lg:col-start-2 lg:row-start-1"
-        >
-          <h1 className={`${rise} text-sm font-medium text-ink/65`}>
-            {w.resources}
-          </h1>
-          <h2
-            id="first-h"
-           
-            className={`${serif} ${rise} mt-3 max-w-[48rem] text-section leading-[1.04] tracking-[-0.03em]`}
-          >
-            {first.title}
-          </h2>
-          <p
-           
-            className={`${rise} mt-6 max-w-[40rem] text-[19px] leading-[1.55] text-ink/75 motion-safe:delay-150`}
-          >
-            {first.description}
-          </p>
-          <p
-            className={`${rise} mt-6 flex flex-wrap gap-x-5 gap-y-1 text-sm text-ink/65 motion-safe:delay-200`}
-          >
-            <span>{w.by(first.author)}</span>
-            <span>
-              {w.updated} <time dateTime={first.updated}>{day(first.updated, lang)}</time>
-            </span>
-            <span>{w.minutes(first.minutes)}</span>
-          </p>
-          {/* the opening sections, capped and masked into the paper; source marks are hidden because the sources
-              they point to live on the guide's own page */}
-          <div
-           
-            className={`${rise} mt-10 max-h-[34rem] max-w-[44rem] overflow-hidden [mask-image:linear-gradient(to_bottom,black_55%,transparent)] motion-safe:delay-300 lg:max-h-[44rem]`}
-          >
-            {opening.map((sec, k) => (
-              <section
-                key={sec.id}
-                aria-labelledby={`${sec.id}-h`}
-                className={k ? "mt-12" : ""}
-              >
-                <h3
-                  id={`${sec.id}-h`}
-                  className={`${serif} text-[1.75rem] leading-tight tracking-[-0.02em]`}
-                >
-                  {sec.title}
-                </h3>
-                <div className={`${prose} lg:text-[17px] [&_sup]:hidden`}>
-                  {sec.body}
-                </div>
-              </section>
-            ))}
-          </div>
-          <Link href={`/resources/${first.slug}`} className={`${primary} mt-2`}>
-            {w.readGuide}
-          </Link>
-        </article>
+    <Container className="pb-20 pt-8 lg:pt-12">
+      <header className="flex flex-col gap-3 pb-6 lg:flex-row lg:items-end lg:justify-between lg:gap-10">
+        <h1 className={`${rise} font-heading text-[clamp(2.4rem,4.4vw,3.5rem)] leading-[1.02] tracking-[-0.025em]`}>{w.resources}</h1>
+        <p className={`${rise} max-w-[52ch] text-[16px] leading-[1.55] text-ink/70 motion-safe:delay-100 lg:pb-1.5`}>{w.indexLead}</p>
+      </header>
 
-        <nav
-          aria-labelledby="guides-h"
-          className="lg:sticky lg:top-28 lg:col-start-1 lg:row-start-1 lg:self-start"
-        >
-          <h2 id="guides-h" className={`${serif} text-xl leading-tight`}>
-            {w.allGuides}
+      {/* the lead: the guide the hunt starts with */}
+      <article aria-labelledby="lead-h" className={`${rise} grid grid-cols-1 overflow-hidden rounded-[20px] bg-surface shadow-card motion-safe:delay-150 lg:grid-cols-12`}>
+        <Link href={`/resources/${first.slug}`} tabIndex={-1} aria-hidden className="block bg-mist/60 p-5 sm:p-8 lg:col-span-5">
+          <Cover slug={first.slug} className="h-full shadow-card" />
+        </Link>
+        <div className="flex flex-col p-6 sm:p-8 lg:col-span-7 lg:p-10">
+          <p className="text-[14px] text-ink/70">
+            <span className="font-medium text-accent-text">{w.startHere}</span>
+            {meta(first).map((m) => (
+              <span key={m}>
+                {dot}
+                {m}
+              </span>
+            ))}
+          </p>
+          <h2 id="lead-h" className="font-heading mt-3 max-w-[18ch] text-[clamp(2rem,3.6vw,3rem)] leading-[1.04] tracking-[-0.022em]">
+            <Link href={`/resources/${first.slug}`} className="transition hover:text-ink/80">
+              {keepLast(first.title)}
+            </Link>
           </h2>
-          <ol className="mt-4 border-t border-ink">
-            {guides[lang].map((g, i) => {
-              return (
-                // staggered in on load, in reading order
-                <li
-                  key={g.slug}
-                  className={`${rise} border-b border-ink/10`}
-                  style={{ animationDelay: `${300 + i * 70}ms` }}
-                >
-                  {/* hover or focus: a mist panel settles behind the row, the number steps forward, the title
-                          underlines. The previewed guide keeps its panel */}
-                  <Link
-                    href={`/resources/${g.slug}`}
-                    className={`group relative isolate grid min-h-11 grid-cols-[1.75rem_minmax(0,1fr)] gap-x-2 py-3 before:absolute before:-inset-x-3 before:inset-y-1 before:-z-10 before:rounded-2xl before:bg-mist before:transition-opacity before:duration-300 hover:before:opacity-100 focus-visible:before:opacity-100 motion-reduce:before:transition-none ${i === 0 ? "" : "before:opacity-0"}`}
-                  >
-                    <span
-                      aria-hidden
-                      className="pt-0.5 text-sm font-medium tabular-nums text-accent-text transition-transform duration-300 ease-out motion-safe:group-hover:translate-x-0.5 motion-safe:group-focus-visible:translate-x-0.5"
-                    >
-                      {String(i + 1).padStart(2, "0")}
+          <p className="mt-4 max-w-[52ch] text-[17px] leading-[1.55] text-ink/70">{first.description}</p>
+
+          {/* the whole contents, two columns, each a way straight into that section */}
+          <nav aria-labelledby="inside-h" className="mt-6 border-t border-ink/10 pt-5">
+            <h3 id="inside-h" className="sr-only">
+              {w.inThisGuide}
+            </h3>
+            <ol className="grid grid-cols-1 gap-x-8 sm:grid-cols-2">
+              {first.sections.map((s, i) => (
+                <li key={s.id}>
+                  <Link href={`/resources/${first.slug}#${s.id}`} className="group grid min-h-10 grid-cols-[1.5rem_minmax(0,1fr)] items-baseline py-1.5 text-[14px] leading-snug">
+                    <span aria-hidden className="tabular-nums text-ink/50 transition group-hover:text-accent-text">
+                      {i + 1}
                     </span>
-                    <span className="min-w-0">
-                      <span className="block text-balance text-[15px] font-medium leading-snug">
-                        <span className="draw-line">{g.title}</span>
-                      </span>
-                      <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink/65">
-                        {i === 0 && (
-                          <span
-                            data-cue
-                            className="relative rounded-full bg-accent-deep px-2 py-0.5 text-white"
-                          >
-                            {w.startHere}
-                          </span>
-                        )}
-                        {w.minutes(g.minutes)}
-                      </span>
+                    <span className="text-ink/80 transition group-hover:text-ink">
+                      <span className="draw-line">{s.title}</span>
                     </span>
                   </Link>
                 </li>
-              );
-            })}
-          </ol>
-        </nav>
-      </div>
+              ))}
+            </ol>
+          </nav>
+          <div className="mt-auto flex flex-wrap items-center gap-x-5 gap-y-3 pt-6">
+            <Link href={`/resources/${first.slug}`} className={primary}>
+              {w.readGuide}
+            </Link>
+            {first.sources?.length ? (
+              <p className="text-[13px] text-ink/70">
+                {w.updated} <time dateTime={first.updated}>{day(first.updated, lang)}</time>
+              </p>
+            ) : null}
+          </div>
+        </div>
+      </article>
+
+      {/* the other guides, in the order the hunt needs them */}
+      <section aria-labelledby="rest-h" className="mt-16 lg:mt-20">
+        <h2 id="rest-h" className="font-heading text-[clamp(1.75rem,2.8vw,2.25rem)] leading-[1.08] tracking-[-0.02em]">
+          {w.restTitle}
+        </h2>
+        <ol className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:mt-8 lg:grid-cols-3">
+          {rest.map((g, i) => (
+            <li key={g.slug} className={i < 2 ? "lg:col-span-1" : ""}>
+              <Link
+                href={`/resources/${g.slug}`}
+                className="group flex h-full flex-col overflow-hidden rounded-2xl bg-surface shadow-card transition duration-200 hover:-translate-y-0.5 hover:shadow-float"
+              >
+                <span className="block bg-mist/60 p-4">
+                  <Cover slug={g.slug} className="shadow-card" />
+                </span>
+                <span className="flex flex-1 flex-col p-5">
+                  <span className="text-[13px] tabular-nums text-ink/60">
+                    {i + 2}
+                    {dot}
+                    {meta(g).join(" · ")}
+                  </span>
+                  <span className="font-heading mt-2 block text-[22px] leading-[1.15] tracking-[-0.012em]">
+                    <span className="draw-line">{keepLast(g.title)}</span>
+                  </span>
+                  <span className="mt-2 block text-[14px] leading-relaxed text-ink/70">{g.description}</span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ol>
+      </section>
 
       <Latest posts={posts[lang]} />
 
-      <TryRayume className="mt-24" />
-    </div>
+      <TryRayume className="mt-16 lg:mt-20" />
+    </Container>
   );
 }

@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { GeistSerifRegular } from "geist/font/serif/regular";
 import Image from "next/image";
 import Link from "next/link";
 import { Select } from "@base-ui/react/select";
-import { Warning, Check, CaretDown as ChevronDown, DownloadSimple as Download, CircleNotch as LoaderCircle, Quotes as MessageSquareQuote, Sigma as Omega, SidebarSimple as PanelLeft, ArrowClockwise as Redo2, ArrowCounterClockwise as Undo2, WarningCircle } from "@/components/icons";
+import { Popover } from "@base-ui/react/popover";
+import { AnimatePresence, motion } from "motion/react";
+import { useStill } from "@/components/site";
+import { Warning, Check, CaretLeft, ClockCounterClockwise, Keyboard, ArrowClockwise, CaretDown as ChevronDown, DownloadSimple as Download, CircleNotch as LoaderCircle, Quotes as MessageSquareQuote, Sigma as Omega, SidebarSimple as PanelLeft, ArrowClockwise as Redo2, ArrowCounterClockwise as Undo2, WarningCircle } from "@/components/icons";
 import { Group, Panel, Separator, usePanelRef } from "react-resizable-panels";
 import { Mark } from "../logo";
 import { logoSrc } from "./company";
@@ -16,7 +18,8 @@ import type { Quote } from "../app/resume";
 import type { ResumeContent } from "@/lib/api";
 import { ApiError, livePdf, say } from "@/lib/api";
 import { master as masterCard, type Saved } from "./data";
-import { renameResume, useJobs, useResumes, type ChatLog } from "./store";
+import { renameResume, useJobs, useResumes, type ChatLog, type VersionSummary } from "./store";
+import { SheetBones } from "./[id]/skeleton";
 import { buildBody, entriesOf as entriesIn, fold as foldDoc, startDoc, type Folded } from "./model";
 import { Overlay, type Target } from "./overlay";
 import { Content } from "./content";
@@ -24,7 +27,6 @@ import { copy } from "@/lib/i18n";
 import { useLang } from "../lang";
 import { blank, fonts, inline, margins, projectBullets, sizes, strip, settle, styled, symbols, tidy, withBullet, withDoc, type Doc, type Setup } from "./tex";
 
-const serif = GeistSerifRegular.className;
 
 const text = copy({
   en: {
@@ -84,6 +86,19 @@ const text = copy({
     about: (lines: string[]) => `About ${lines.length === 1 ? "this line" : "these lines"}: ${lines.map((l) => `"${l}"`).join(" ")}`,
     improve: "Rewrite it around its impact.",
     sendChat: "Send to chat",
+    versions: "Versions",
+    version: (n: number) => `Version ${n}`,
+    current: "Current",
+    restore: (n: number) => `Restore version ${n}`,
+    restoreHint: "Puts it back on top as a new version. Nothing is lost.",
+    shortcuts: "Keyboard shortcuts",
+    keys: [["Click", "Change any text"], ["Enter", "New bullet"], ["⌥↑ ⌥↓", "Move a bullet"], ["⌘B", "Bold"], ["⌘J", "Ask Rayume"], ["⌘Z", "Undo"], ["⌘S", "Save now"]] as [string, string][],
+    typesettingShort: "Typesetting",
+    slow: "Typesetting your last save on the server. This can take a minute.",
+    lastSave: "Live preview is off: this is your last save",
+    retry: "Try again",
+    cantTitle: "Can't typeset right now",
+    cantResume: "The typesetter isn't answering. Everything you change is still saved, and the page comes back when it does.",
   },
   "pt-BR": {
     templateFont: "Fonte do modelo",
@@ -142,6 +157,19 @@ const text = copy({
     about: (lines: string[]) => `Sobre ${lines.length === 1 ? "esta linha" : "estas linhas"}: ${lines.map((l) => `"${l}"`).join(" ")}`,
     improve: "Reescreva destacando o impacto.",
     sendChat: "Mandar para o chat",
+    versions: "Versões",
+    version: (n: number) => `Versão ${n}`,
+    current: "Atual",
+    restore: (n: number) => `Restaurar a versão ${n}`,
+    restoreHint: "Ela volta ao topo como uma nova versão. Nada se perde.",
+    shortcuts: "Atalhos de teclado",
+    keys: [["Clique", "Mudar qualquer texto"], ["Enter", "Novo tópico"], ["⌥↑ ⌥↓", "Mover um tópico"], ["⌘B", "Negrito"], ["⌘J", "Perguntar ao Rayume"], ["⌘Z", "Desfazer"], ["⌘S", "Salvar agora"]] as [string, string][],
+    typesettingShort: "Diagramando",
+    slow: "Diagramando seu último salvo no servidor. Isso pode levar um minuto.",
+    lastSave: "Prévia ao vivo desligada: este é o seu último salvo",
+    retry: "Tentar de novo",
+    cantTitle: "Não dá para diagramar agora",
+    cantResume: "O diagramador não está respondendo. Tudo o que você muda continua salvo, e a página volta quando ele voltar.",
   },
 });
 type Text = (typeof text)["en"];
@@ -155,7 +183,9 @@ async function localPdf(file: string, tex: string) {
 }
 
 // toolbar buttons take the press without taking the caret out of the text
-const tool = "grid size-8 place-items-center rounded-full text-ink/70 transition hover:bg-ink/5 hover:text-ink disabled:pointer-events-none disabled:opacity-30 aria-pressed:bg-accent/15 aria-pressed:text-accent-text pointer-coarse:size-10";
+const tool = "grid size-8 shrink-0 place-items-center rounded-full text-ink/70 transition hover:bg-ink/[0.05] hover:text-ink active:scale-95 disabled:pointer-events-none disabled:opacity-30 aria-pressed:bg-accent/10 aria-pressed:text-accent-text pointer-coarse:size-10";
+// the hairline between the toolbar's groups
+const rule = "mx-2 h-4 w-px shrink-0 bg-ink/10";
 // the line between two panels: a hairline that lights up under the pointer, dragged to resize them
 const handle = "w-px bg-ink/10 outline-none transition-colors data-[separator=hover]:bg-accent data-[separator=active]:bg-accent focus-visible:bg-accent";
 
@@ -213,10 +243,139 @@ function Title({ r }: { r: Saved }) {
         requestAnimationFrame(() => el.blur());
       }}
       // as wide as the name, not the bar: a pill around it, tall enough for its descenders
-      className={`${serif} block h-8 max-w-full min-w-[4ch] truncate rounded-full bg-transparent px-2 text-xl leading-8 tracking-[-0.01em] outline-none transition [field-sizing:content] hover:ring-1 hover:ring-ink/15 focus:bg-surface focus:ring-2 focus:ring-accent-text`}
+      className={`font-heading block h-8 max-w-full min-w-[4ch] truncate rounded-full bg-transparent px-2 text-xl leading-8 tracking-[-0.01em] outline-none transition [field-sizing:content] hover:ring-1 hover:ring-ink/15 focus:bg-surface focus:ring-2 focus:ring-accent-text`}
     />
   );
 }
+
+// a popover opening from its trigger: scale from 0.96 and fade, as menus do
+const popup = "origin-(--transform-origin) rounded-2xl bg-surface p-1.5 shadow-float outline-none transition-[scale,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] data-ending-style:scale-[0.96] data-ending-style:opacity-0 data-starting-style:scale-[0.96] data-starting-style:opacity-0";
+
+// The resume's history in the bar: every version, newest first, fetched when it opens. Picking an older one
+// puts it back on top as a new version (restore), and the page reopens on it; typing not saved yet is saved first.
+function Versions({ current, list, restore, flush, t }: { current: number; list: () => Promise<VersionSummary[]>; restore: (n: number) => Promise<void>; flush: () => void; t: Text }) {
+  const lang = useLang();
+  const [items, setItems] = useState<VersionSummary[]>();
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState<number>();
+  const when = (iso: string) => new Date(iso).toLocaleString(lang, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const load = () => list().then(setItems, (e) => setError(say(e)));
+  const pick = (n: number) => {
+    flush();
+    setBusy(n);
+    restore(n).catch((e) => {
+      setError(say(e));
+      setBusy(undefined);
+    });
+  };
+  return (
+    <Popover.Root onOpenChange={(open) => open && (setError(""), load())}>
+      <Popover.Trigger
+        aria-label={`${t.versions}: ${t.version(current)}`}
+        className="inline-flex size-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full text-[13px] text-ink/70 transition hover:bg-ink/[0.05] hover:text-ink active:scale-[0.98] data-popup-open:bg-ink/[0.05] data-popup-open:text-ink md:w-auto md:px-3 pointer-coarse:size-11 md:pointer-coarse:w-auto"
+      >
+        <ClockCounterClockwise aria-hidden className="size-4" />
+        <span className="tabular-nums max-md:hidden">v{current}</span>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Positioner sideOffset={8} align="end" className="z-[70] outline-none">
+          <Popover.Popup className={`${popup} w-72`}>
+            <Popover.Title className="px-2.5 pb-1 pt-1.5 text-[13px] font-medium">{t.versions}</Popover.Title>
+            <div className="max-h-[50vh] overflow-y-auto">
+              {!items && !error && (
+                <div aria-hidden className="grid gap-1 p-1">
+                  {[0, 1, 2].map((i) => (
+                    <div key={i} className="h-10 animate-pulse rounded-xl bg-mist motion-reduce:animate-none" />
+                  ))}
+                </div>
+              )}
+              {items && (
+                <ul className="grid gap-px">
+                  {items.map((v, i) => (
+                    <li key={v.version} className="animate-in fade-in slide-in-from-top-0.5 fill-mode-both duration-200" style={{ animationDelay: `${Math.min(i, 8) * 25}ms` }}>
+                      <button
+                        type="button"
+                        disabled={i === 0 || busy !== undefined}
+                        onClick={() => pick(v.version)}
+                        aria-label={i === 0 ? `${t.version(v.version)}, ${t.current}` : t.restore(v.version)}
+                        className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left text-[13px] transition hover:bg-ink/[0.04] disabled:hover:bg-transparent [&:disabled:not([aria-busy])]:cursor-default"
+                        aria-busy={busy === v.version || undefined}
+                      >
+                        <span className="w-6 tabular-nums text-ink/70">v{v.version}</span>
+                        <span className="min-w-0 flex-1 truncate">{when(v.created_at)}</span>
+                        {i === 0 ? (
+                          <span className="rounded-full bg-ink/[0.05] px-2 py-0.5 text-[12px] text-ink/70">{t.current}</span>
+                        ) : busy === v.version ? (
+                          <LoaderCircle aria-hidden className="size-3.5 animate-spin text-ink/50 motion-reduce:animate-none" />
+                        ) : (
+                          <ArrowClockwise aria-hidden className="size-3.5 -scale-x-100 text-ink/40" />
+                        )}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {error && <p className="px-2.5 py-2 text-[13px] text-error-text">{error}</p>}
+            </div>
+            <p className="mt-1 border-t border-ink/10 px-2.5 pb-1 pt-2 text-[12px] leading-snug text-ink/70">{t.restoreHint}</p>
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+}
+
+// The editing keys, on one card behind the toolbar's last button, instead of a line of them under the title
+function Shortcuts({ t }: { t: Text }) {
+  return (
+    <Popover.Root>
+      <Popover.Trigger aria-label={t.shortcuts} title={t.shortcuts} className={`${tool} ml-auto data-popup-open:bg-ink/[0.05] data-popup-open:text-ink max-sm:hidden`}>
+        <Keyboard aria-hidden className="size-[18px]" />
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Positioner sideOffset={8} align="end" className="z-[70] outline-none">
+          <Popover.Popup className={`${popup} w-64 p-3`}>
+            <Popover.Title className="text-[13px] font-medium">{t.shortcuts}</Popover.Title>
+            <dl className="mt-2 grid gap-1.5">
+              {t.keys.map(([k, what]) => (
+                <div key={k} className="flex items-center justify-between gap-3 text-[13px]">
+                  <dt className="text-ink/70">{what}</dt>
+                  <dd>
+                    <kbd className="whitespace-nowrap rounded-md bg-ink/[0.05] px-1.5 py-0.5 font-sans text-[12px] font-medium text-ink/80">{k}</kbd>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+}
+
+// What the canvas says when no page can be typeset: the sheet's outline, quiet, with why and a way to try again
+function Cant({ t, isMaster, onRetry }: { t: Text; isMaster: boolean; onRetry: () => void }) {
+  return (
+    <div className="relative h-fit w-full max-w-[620px]">
+      <div aria-hidden className="aspect-[8.5/11] w-full rounded-[3px] border border-dashed border-ink/15 bg-surface/50" />
+      <div className="absolute inset-x-0 top-[18%] mx-auto w-[min(26rem,calc(100%-2rem))] rounded-2xl bg-surface p-6 shadow-float">
+        <span aria-hidden className="grid size-10 place-items-center rounded-full bg-warning/12">
+          <WarningCircle className="size-5 text-warning" />
+        </span>
+        <h2 className="font-heading mt-4 max-w-[20ch] text-[22px] leading-tight tracking-[-0.01em]">{t.cantTitle}</h2>
+        <p className="mt-2 max-w-[44ch] text-[14px] leading-relaxed text-ink/70">{isMaster ? t.cantTypeset : t.cantResume}</p>
+        <button type="button" onClick={onRetry} className="mt-5 inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-full bg-accent-deep px-4 text-[14px] font-medium text-white transition hover:-translate-y-px hover:bg-accent-hover active:scale-[0.98] pointer-coarse:h-11">
+          <ArrowClockwise aria-hidden className="size-4" />
+          {t.retry}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// The text on each resume's pages as last drawn, kept across the editor reopening on a new version, so the page
+// a chat change wrote can light up what it changed: the lines it doesn't share with the page before it
+const seen = new Map<string, string[]>();
 
 const key = (t: Target | null) => (!t ? "" : t.kind === "run" ? `run:${t.key}` : `${t.kind}:${t.id}`);
 
@@ -263,6 +422,8 @@ export function Editor({
   ask,
   log,
   chatOpen,
+  versions,
+  flash: retypeset,
 }: {
   r: Saved;
   // the content the page opened with: every edit is laid over it, and every save folds them out of it
@@ -280,6 +441,10 @@ export function Editor({
   log?: ChatLog;
   // the chat starts open even on a narrow screen: the page reopened on the version a message asked for
   chatOpen?: boolean;
+  // the resume's history (none on the master): listed in the bar, an older one restored as a new version
+  versions?: { current: number; list: () => Promise<VersionSummary[]>; restore: (n: number) => Promise<void> };
+  // the page opened on a version the chat asked for: what it changed lights up once, when it's typeset
+  flash?: boolean;
 }) {
   const isMaster = r.id === masterCard.id;
   const t = text[useLang()];
@@ -321,6 +486,9 @@ export function Editor({
   const [sym, setSym] = useState(false);
   // set once a render fails: the PDF can't be typeset here, so the page is the API's render of the last save
   const [offline, setOffline] = useState(false);
+  // set when not even the API's render of the last save came back: there's no page to show at all
+  const [noPdf, setNoPdf] = useState(false);
+  const still = useStill();
   // the newest page asked for, so a retry after "busy" never typesets over a newer one
   const wanted = useRef<Doc | null>(null);
   const away = useRef(false);
@@ -384,7 +552,7 @@ export function Editor({
         landing.current = d;
         setSrc(url);
       })
-      .catch(() => {})
+      .catch(() => n === asked.current && setNoPdf(true))
       .finally(() => n === asked.current && setBusy(false));
   };
   // the whole document as LaTeX, typeset into a PDF: locally on the dev server, by the sandbox elsewhere
@@ -424,6 +592,13 @@ export function Editor({
       else if (again && !away.current) timers.current.push(window.setTimeout(() => wanted.current === next && render(next), 1000));
       else setBusy(false);
     }
+  };
+  // the typesetter tried again after it failed: the live preview first, as on opening
+  const retry = () => {
+    away.current = false;
+    setOffline(false);
+    setNoPdf(false);
+    render(doc);
   };
   // Saves one at a time, the newest waiting for the one in flight; each is the whole page (fold) as a new
   // version, so a save that fails is made good by the next. Off the dev server each save fetches its PDF.
@@ -474,8 +649,25 @@ export function Editor({
   // only bullets take bold and italic: any other run is matched back to the LaTeX by its whole text
   const rich = !!editing && editing.kind !== "run";
   // the new pages are on screen: what the render held is now in the PDF
+  const [flash, setFlash] = useState<Record<number, string[]>>({});
+  const flashed = useRef(new Set<number>());
+  // the page as it was before this version opened
+  const [prior] = useState(() => seen.get(r.id));
   const drawn = (page: Page) => {
     setPages(page.of);
+    const lines = page.spans.map((x) => x.text.trim()).filter((x) => x.length > 1 && x !== "•");
+    const before = prior;
+    if (retypeset && before && !flashed.current.has(page.n)) {
+      flashed.current.add(page.n);
+      const was = new Set(before);
+      const changed = lines.filter((l) => !was.has(l));
+      // a whole page that changed is a new layout, not a change to point at
+      if (changed.length && changed.length < lines.length * 0.6) {
+        setFlash((f) => ({ ...f, [page.n]: changed }));
+        timers.current.push(window.setTimeout(() => setFlash((f) => ({ ...f, [page.n]: [] })), 2600));
+      }
+    }
+    seen.set(r.id, page.n === 1 ? lines : [...(seen.get(r.id) ?? []), ...lines]);
     if (!landing.current) return;
     setInPdf(landing.current);
     landing.current = null;
@@ -744,6 +936,8 @@ export function Editor({
   const setupOff = offline && isMaster ? t.setupOff : undefined;
   const stale = wired && !isMaster && !!regenerate && master.updated > r.updated;
   const failed = !!saving && saving !== "saving";
+  // no page and none coming: the typesetter is down, and there's no saved render to show instead
+  const cant = (offline && !pdf) || noPdf;
   const [rewriting, setRewriting] = useState(false);
   const rewrite = () => {
     setRewriting(true);
@@ -768,79 +962,72 @@ export function Editor({
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
-      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-ink/10 bg-paper px-3 sm:px-4">
-        <Link href="/resumes" aria-label={t.back} className="grid size-9 shrink-0 place-items-center rounded-full text-ink/65 transition hover:bg-ink/5 hover:text-ink">
-          <svg aria-hidden viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M12 5 7 10l5 5" />
-          </svg>
+      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-ink/10 bg-paper px-2.5 sm:gap-3 sm:px-4">
+        <Link href="/resumes" aria-label={t.back} title={t.back} className="grid size-9 shrink-0 place-items-center rounded-full text-ink/70 transition hover:bg-ink/[0.05] hover:text-ink active:scale-95 pointer-coarse:size-11">
+          <CaretLeft aria-hidden className="size-[18px]" />
         </Link>
-        <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 items-center gap-2">
-            {/* the pill's inset is the heading's, not the field's: a field's negative margin made the heading
-                shrink-wrap it 8px short, and max-w-full then clipped the name to that */}
-            <h1 className="-ml-2 min-w-0">
-              {isMaster ? <span className={`${serif} block truncate px-2 text-xl leading-8 tracking-[-0.01em]`}>{t.masterTitle}</span> : <Title key={r.title} r={r} />}
-            </h1>
-            {/* Saved once, by the name, as a document says it. Saving is the document catching up with the typing;
-                typesetting the PDF after it isn't, so the word stays and only its icon turns. A phone shows the icon */}
-            <span
-              role="status"
-              title={failed ? saving : dirty || saving ? undefined : busy ? t.savedUpdating : steps[0] ? t.saved : undefined}
-              className={`flex shrink-0 items-center gap-1.5 text-xs ${failed ? "text-error-text" : "text-ink/65"}`}
-            >
-              {failed ? (
-                <WarningCircle aria-hidden className="size-3.5 shrink-0 text-error" />
-              ) : null}
-              {failed ? (
-                <span className="max-w-64 truncate">
-                  {t.notSaved} {saving}
-                </span>
-              ) : (
-                (dirty || saving || steps[0] > 0 || busy) && (
-                  <>
-                    {dirty || saving || busy ? <LoaderCircle aria-hidden className="size-3.5 animate-spin motion-reduce:animate-none" /> : <Check aria-hidden className="size-3.5 text-accent-text" />}
-                    <span className="max-sm:sr-only">{dirty || saving ? t.saving : steps[0] ? t.saved : t.updating}</span>
-                  </>
-                )
-              )}
-            </span>
-          </div>
-          <p className="hidden truncate text-xs text-ink/65 md:block">
-            {/* the keys for a bullet: ⌥↑ ⌥↓ as in the form, with the same caveat (content.tsx's onMove) */}
-            {isMaster ? t.masterHint : t.hint}
-          </p>
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          {/* the pill's inset is the heading's, not the field's: a field's negative margin made the heading
+              shrink-wrap it 8px short, and max-w-full then clipped the name to that */}
+          <h1 className="-ml-2 min-w-0">
+            {isMaster ? <span className="font-heading block truncate px-2 text-[20px] leading-8 tracking-[-0.01em]">{t.masterTitle}</span> : <Title key={r.title} r={r} />}
+          </h1>
+          {/* Saved once, by the name, as a document says it. Saving is the document catching up with the typing;
+              typesetting the PDF after it isn't, so the word stays and only its icon turns. A phone shows the icon */}
+          <span
+            role="status"
+            title={failed ? saving : dirty || saving ? undefined : busy ? t.savedUpdating : steps[0] ? t.saved : undefined}
+            className={`flex shrink-0 items-center gap-1.5 text-[13px] ${failed ? "text-error-text" : "text-ink/70"}`}
+          >
+            {failed ? <WarningCircle aria-hidden className="size-4 shrink-0 text-error" /> : null}
+            {failed ? (
+              <span className="max-w-64 truncate">
+                {t.notSaved} {saving}
+              </span>
+            ) : (
+              (dirty || saving || steps[0] > 0 || busy) && (
+                <>
+                  {dirty || saving || busy ? (
+                    <LoaderCircle aria-hidden className="size-3.5 animate-spin text-ink/50 motion-reduce:animate-none" />
+                  ) : (
+                    <Check aria-hidden weight="bold" className="size-3.5 text-success animate-in fade-in zoom-in-75 duration-200" />
+                  )}
+                  <span className="max-sm:sr-only">{dirty || saving ? t.saving : steps[0] ? t.saved : t.updating}</span>
+                </>
+              )
+            )}
+          </span>
+          {isMaster && <p className="hidden min-w-0 truncate border-l border-ink/10 pl-3 text-[13px] text-ink/70 xl:block">{t.masterHint}</p>}
         </div>
         {job && (
-          <div className="relative shrink-0">
+          <div className="relative shrink-0 max-sm:hidden">
             <button
               type="button"
               aria-expanded={jobOpen}
               onClick={() => setJobOpen((o) => !o)}
-              className="inline-flex items-center gap-2 rounded-full py-1.5 pl-1.5 pr-3 text-sm ring-1 ring-ink/10 transition hover:ring-ink/25"
+              className="inline-flex h-9 items-center gap-2 rounded-full bg-surface pl-1.5 pr-3 text-[13px] shadow-card transition hover:-translate-y-px active:scale-[0.98] aria-expanded:bg-mist pointer-coarse:h-11"
             >
-              {job.logo ? <Image src={logoSrc(job.logo)} alt="" width={20} height={20} unoptimized className="size-5 rounded" /> : <span aria-hidden className="grid size-5 place-items-center rounded bg-ink/10 text-[10px] font-medium">{job.company[0]}</span>}
+              {job.logo ? <Image src={logoSrc(job.logo)} alt="" width={22} height={22} unoptimized className="size-[22px] rounded-md" /> : <span aria-hidden className="grid size-[22px] place-items-center rounded-md bg-ink/10 text-[11px] font-medium">{job.company[0]}</span>}
               <span className="hidden max-w-48 truncate lg:inline">
                 {job.company} · {job.title}
               </span>
-              <span className="text-xs text-ink/65">
+              <span className="tabular-nums text-ink/70">
                 {covered.length}/{job.keywords.length}
               </span>
             </button>
             {jobOpen && (
-              <div className="absolute right-0 top-full z-40 mt-2 w-72 rounded-2xl bg-surface p-4 shadow-float transition duration-200 ease-out starting:-translate-y-1 starting:opacity-0">
-                <p className="text-sm font-medium">
+              <div className="absolute right-0 top-full z-40 mt-2 w-80 origin-top-right rounded-2xl bg-surface p-4 shadow-float transition duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] starting:scale-[0.96] starting:opacity-0 max-sm:fixed max-sm:inset-x-3 max-sm:top-16 max-sm:w-auto">
+                <p className="text-[14px] font-medium">
                   {job.company} · {job.title}
                 </p>
-                <p className="mt-1 text-xs text-ink/65">
-                  {t.says(covered.length, job.keywords.length)}
-                </p>
+                <p className="mt-1 max-w-[44ch] text-[13px] leading-snug text-ink/70">{t.says(covered.length, job.keywords.length)}</p>
                 <ul className="mt-3 flex flex-wrap gap-1.5">
                   {job.keywords.map((k) => (
                     <li
                       key={k}
-                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${covered.includes(k) ? "bg-accent/10 text-accent-text" : "bg-warning/12 text-warning-text"}`}
+                      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[12px] font-medium ${covered.includes(k) ? "bg-accent/10 text-accent-text" : "bg-ink/[0.05] text-ink/70"}`}
                     >
-                      <span aria-hidden>{covered.includes(k) ? "✓" : "·"}</span>
+                      {covered.includes(k) ? <Check aria-hidden weight="bold" className="size-3" /> : <span aria-hidden className="size-1 rounded-full bg-current" />}
                       {k}
                       <span className="sr-only">{covered.includes(k) ? t.covered : t.missing}</span>
                     </li>
@@ -851,14 +1038,22 @@ export function Editor({
           </div>
         )}
         {pages > 1 && (
-          <span role="status" className="inline-flex shrink-0 items-center gap-1 rounded-full bg-warning/15 px-2.5 py-1 text-xs font-medium text-warning-text">
-            <Warning aria-hidden className="size-3.5 text-warning" />
+          <span role="status" className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-warning/12 px-3 py-1.5 text-[13px] font-medium text-warning-text max-md:hidden">
+            <Warning aria-hidden className="size-4 text-warning" />
             {t.pages(pages)}
           </span>
         )}
+        {versions && <Versions {...versions} t={t} flush={() => flush.current()} />}
         {/* on a phone too, as an icon: the PDF is what the resume is for */}
-        <button type="button" onClick={download} disabled={!pdf && !src} aria-label={t.download} title={t.download} className="grid size-9 shrink-0 place-items-center rounded-full text-sm font-medium text-ink/75 ring-1 ring-ink/10 transition hover:text-ink hover:ring-ink/25 sm:inline-flex sm:size-auto sm:px-4 sm:py-2 pointer-coarse:size-11 sm:pointer-coarse:size-auto">
-          <Download aria-hidden className="size-4 sm:hidden" />
+        <button
+          type="button"
+          onClick={download}
+          disabled={!pdf && !src}
+          aria-label={t.download}
+          title={t.download}
+          className="inline-flex size-9 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-surface text-[13px] font-medium text-ink shadow-card transition hover:-translate-y-px active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 sm:w-auto sm:px-3.5 pointer-coarse:size-11 sm:pointer-coarse:w-auto"
+        >
+          <Download aria-hidden className="size-4" />
           <span className="max-sm:hidden">{t.download}</span>
         </button>
         {ask && (
@@ -866,18 +1061,18 @@ export function Editor({
             type="button"
             aria-pressed={chat}
             onClick={() => fold(right)}
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-medium transition ${chat ? "bg-ink text-on-ink" : "text-ink/75 ring-1 ring-ink/10 hover:text-ink hover:ring-ink/25"}`}
+            className={`inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[13px] font-medium transition active:scale-[0.98] pointer-coarse:h-11 ${chat ? "bg-ink text-on-ink hover:bg-ink/85" : "bg-surface text-ink shadow-card hover:-translate-y-px"}`}
           >
             <Mark className="h-3.5 w-auto" />
             Rayume
           </button>
         )}
       </header>
-      <div role="toolbar" aria-label={t.editing} onMouseDown={(e) => e.preventDefault()} className="flex h-10 shrink-0 items-center gap-0.5 border-b border-ink/10 bg-paper px-3 sm:px-4">
+      <div role="toolbar" aria-label={t.editing} onMouseDown={(e) => e.preventDefault()} className="flex h-11 shrink-0 items-center gap-0.5 border-b border-ink/10 bg-paper px-2.5 sm:px-4">
         <button type="button" aria-label={t.content} title={leftOpen ? t.hideContent : t.showContent} aria-pressed={leftOpen} onClick={() => fold(left)} className={tool}>
-          <PanelLeft aria-hidden className="size-4" />
+          <PanelLeft aria-hidden className="size-[18px]" />
         </button>
-        <span aria-hidden className="mx-1.5 h-4 w-px bg-ink/15" />
+        <span aria-hidden className={rule} />
         <button type="button" aria-label={t.undo} title={t.undoKey} disabled={!dirty && !steps[0]} onClick={() => history(true)} className={tool}>
           <Undo2 aria-hidden className="size-4" />
         </button>
@@ -886,19 +1081,19 @@ export function Editor({
         </button>
         {/* the page's look waits for a wider screen: on a phone the toolbar keeps to writing, without scrolling sideways */}
         <div className="flex items-center max-sm:hidden">
-        <span aria-hidden className="mx-1.5 h-4 w-px bg-ink/15" />
-        <Pick label={t.font} value={doc.setup?.font ?? ""} items={fontItems(t)} disabled={!wired || !!setupOff} why={setupOff} onChange={(font) => setup({ font })} />
-        <Pick label={t.typeSize} value={doc.setup?.size ?? ""} items={sizeItems(t)} disabled={!wired || !!setupOff} why={setupOff} onChange={(size) => setup({ size })} />
-        <Pick label={t.marginsLabel} value={doc.setup?.margin ?? ""} items={marginItems(t)} disabled={!wired || !!setupOff} why={setupOff} onChange={(margin) => setup({ margin })} />
+          <span aria-hidden className={rule} />
+          <Pick label={t.font} value={doc.setup?.font ?? ""} items={fontItems(t)} disabled={!wired || !!setupOff} why={setupOff} onChange={(font) => setup({ font })} />
+          <Pick label={t.typeSize} value={doc.setup?.size ?? ""} items={sizeItems(t)} disabled={!wired || !!setupOff} why={setupOff} onChange={(size) => setup({ size })} />
+          <Pick label={t.marginsLabel} value={doc.setup?.margin ?? ""} items={marginItems(t)} disabled={!wired || !!setupOff} why={setupOff} onChange={(margin) => setup({ margin })} />
         </div>
-        <span aria-hidden className="mx-1.5 h-4 w-px bg-ink/15" />
-        <button type="button" aria-label={t.bold} title={rich ? t.withKey(t.bold, "⌘B") : t.bulletFirst(t.bold)} aria-pressed={rich && fmt.bold} disabled={!rich} onClick={() => document.execCommand("bold")} className={`${tool} ${serif} text-[17px] font-bold`}>
+        <span aria-hidden className={rule} />
+        <button type="button" aria-label={t.bold} title={rich ? t.withKey(t.bold, "⌘B") : t.bulletFirst(t.bold)} aria-pressed={rich && fmt.bold} disabled={!rich} onClick={() => document.execCommand("bold")} className={`${tool} font-heading text-[17px] font-bold`}>
           B
         </button>
-        <button type="button" aria-label={t.italic} title={rich ? t.withKey(t.italic, "⌘I") : t.bulletFirst(t.italic)} aria-pressed={rich && fmt.italic} disabled={!rich} onClick={() => document.execCommand("italic")} className={`${tool} ${serif} text-[17px] italic`}>
+        <button type="button" aria-label={t.italic} title={rich ? t.withKey(t.italic, "⌘I") : t.bulletFirst(t.italic)} aria-pressed={rich && fmt.italic} disabled={!rich} onClick={() => document.execCommand("italic")} className={`${tool} font-heading text-[17px] italic`}>
           I
         </button>
-        <button type="button" aria-label={t.underline} title={rich ? t.withKey(t.underline, "⌘U") : t.bulletFirst(t.underline)} aria-pressed={rich && fmt.underline} disabled={!rich} onClick={() => document.execCommand("underline")} className={`${tool} ${serif} text-[17px] underline underline-offset-2`}>
+        <button type="button" aria-label={t.underline} title={rich ? t.withKey(t.underline, "⌘U") : t.bulletFirst(t.underline)} aria-pressed={rich && fmt.underline} disabled={!rich} onClick={() => document.execCommand("underline")} className={`${tool} font-heading text-[17px] underline underline-offset-2`}>
           U
         </button>
         <div className="relative">
@@ -907,9 +1102,9 @@ export function Editor({
           </button>
           {/* plain buttons, not a menu: a menu would take the caret out of the text the symbol goes into */}
           {rich && sym && (
-            <div className="absolute left-0 top-full z-40 mt-1.5 flex gap-0.5 rounded-xl bg-surface p-1 shadow-float transition duration-150 starting:-translate-y-1 starting:opacity-0">
+            <div className="absolute left-0 top-full z-40 mt-1.5 flex origin-top-left gap-0.5 rounded-xl bg-surface p-1 shadow-float transition duration-150 ease-out starting:scale-[0.96] starting:opacity-0">
               {symbols.map((c) => (
-                <button key={c} type="button" aria-label={t.insert(c)} onClick={() => document.execCommand("insertText", false, c)} className={`${tool} ${serif} text-[15px]`}>
+                <button key={c} type="button" aria-label={t.insert(c)} onClick={() => document.execCommand("insertText", false, c)} className={`${tool} font-heading text-[15px]`}>
                   {c}
                 </button>
               ))}
@@ -917,17 +1112,21 @@ export function Editor({
           )}
         </div>
         {ask && (
-          <button
-            type="button"
-            title={rich ? t.askBullet : t.bulletFirst(t.ask)}
-            disabled={!rich}
-            onClick={askAbout}
-            className="flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[13px] text-ink/75 transition hover:bg-ink/5 hover:text-ink disabled:pointer-events-none disabled:opacity-30 max-sm:w-8 max-sm:justify-center max-sm:px-0 pointer-coarse:h-10 max-sm:pointer-coarse:w-10"
-          >
-            <MessageSquareQuote aria-hidden className="size-4 shrink-0 text-accent-text" />
-            <span className="max-sm:sr-only">{t.ask}</span>
-          </button>
+          <>
+            <span aria-hidden className={`${rule} max-sm:hidden`} />
+            <button
+              type="button"
+              title={rich ? t.askBullet : t.bulletFirst(t.ask)}
+              disabled={!rich}
+              onClick={askAbout}
+              className="flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-medium text-accent-text transition hover:bg-accent/10 active:scale-[0.97] disabled:pointer-events-none disabled:text-ink/30 max-sm:w-8 max-sm:justify-center max-sm:px-0 pointer-coarse:h-10 max-sm:pointer-coarse:w-10"
+            >
+              <MessageSquareQuote aria-hidden className="size-4 shrink-0" />
+              <span className="max-sm:sr-only">{t.ask}</span>
+            </button>
+          </>
         )}
+        <Shortcuts t={t} />
       </div>
       {!wired && (
         <div role="status" className="shrink-0 border-b border-ink/10 bg-mist px-4 py-2 text-sm text-ink/75">
@@ -967,43 +1166,89 @@ export function Editor({
               // min-h-0 down to the viewer: otherwise Code grows to the whole LaTeX and pushes Preview off the panel
               className="flex min-h-0 min-w-0 flex-1 flex-col *:min-h-0"
             >
-              {/* a blank sheet until the first PDF is typeset; with the live preview off the master has none (it isn't
-                  a resume the API renders), so the content panel is where it's changed */}
-              {!src ? (
-                <div className="grid flex-1 place-items-center overflow-auto bg-mist p-6">
-                  <div className="grid aspect-[8.5/11] w-full max-w-[560px] place-content-center rounded-sm bg-white p-8 text-center text-sm text-ink/65 shadow-float">
-                    {offline && !pdf ? t.cantTypeset : t.typesetting}
-                  </div>
-                </div>
-              ) : (
-              <Viewer
-                file={r.template}
-                name={r.title}
-                tex={handShown ?? inline(styled(template, doc.setup), latex)}
-                src={src}
-                compile={offline ? undefined : (tex) => compile(tex)}
-                overlay={(page) => (
-                  <Overlay
-                    page={page}
-                    entries={shown}
-                    pending={pending}
-                    editing={editing}
-                    editAt={mine ? undefined : editAt}
-                    editStart={mine ? mine.at : editStart}
-                    runKeys={inPdf.runs}
-                    text={(t) => (mine && key(t) === mine.key ? mine.text : textIn(doc, t, fresh))}
-                    busy={busy}
-                    onEdit={edit}
-                    onCommit={commit}
-                    onSplit={split}
-                    onRemove={remove}
-                    onMove={move}
-                    onLive={(text, at) => setLive({ key: key(editing), text, at })}
-                    onDrawn={drawn}
+              {/* the page arrives over its bones, crossfading; the bones stay until the first PDF is drawn */}
+              <div className="relative flex min-h-0 flex-1 flex-col">
+                {src && (
+                  <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: still ? 0 : 0.45, ease: [0.22, 1, 0.36, 1] }} className="flex min-h-0 flex-1 flex-col">
+                  <Viewer
+                    file={r.template}
+                    name={r.title}
+                    tex={handShown ?? inline(styled(template, doc.setup), latex)}
+                    src={src}
+                    compile={offline ? undefined : (tex) => compile(tex)}
+                    overlay={(page) => (
+                      <Overlay
+                        page={page}
+                        entries={shown}
+                        pending={pending}
+                        editing={editing}
+                        editAt={mine ? undefined : editAt}
+                        editStart={mine ? mine.at : editStart}
+                        runKeys={inPdf.runs}
+                        text={(t) => (mine && key(t) === mine.key ? mine.text : textIn(doc, t, fresh))}
+                        busy={busy}
+                        onEdit={edit}
+                        onCommit={commit}
+                        onSplit={split}
+                        onRemove={remove}
+                        onMove={move}
+                        onLive={(text, at) => setLive({ key: key(editing), text, at })}
+                        onDrawn={drawn}
+                        flash={flash[page.n]}
+                      />
+                    )}
                   />
+                  </motion.div>
                 )}
-              />
-              )}
+                <AnimatePresence>
+                  {!src && (
+                    <motion.div key="bones" exit={{ opacity: 0 }} transition={{ duration: still ? 0 : 0.35 }} className="absolute inset-0 z-[5] flex justify-center overflow-hidden bg-mist px-4 pt-16 sm:px-8">
+                      {cant ? (
+                        <Cant t={t} isMaster={isMaster} onRetry={retry} />
+                      ) : (
+                        <div className="relative h-fit w-full max-w-[620px]">
+                          <SheetBones />
+                          <p role="status" className="mt-4 flex items-center justify-center gap-2 text-[13px] text-ink/70">
+                            <LoaderCircle aria-hidden className="size-3.5 animate-spin motion-reduce:animate-none" />
+                            {offline ? t.slow : t.typesetting}
+                          </p>
+                        </div>
+                      )}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+                {/* over the page, top left (PDF and Code sit top right): typesetting, or why the page is the last save */}
+                <AnimatePresence>
+                  {src && (busy || offline) && (
+                    <motion.div
+                      key={busy ? "busy" : "offline"}
+                      initial={{ opacity: 0, y: -4, scale: 0.98 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, transition: { duration: still ? 0 : 0.25, delay: still ? 0 : 0.15 } }}
+                      transition={{ duration: still ? 0 : 0.25, ease: [0.22, 1, 0.36, 1] }}
+                      className="glass absolute left-3 top-3 z-10 flex h-9 items-center gap-2 rounded-full pl-3 pr-1.5 text-[13px] text-ink/80 sm:left-4 sm:top-4"
+                    >
+                      {busy ? (
+                        <span role="status" className="flex items-center gap-2 pr-2">
+                          <span aria-hidden className="relative flex size-2">
+                            <span className="absolute inset-0 animate-ping rounded-full bg-accent/40 motion-reduce:animate-none" />
+                            <span className="relative size-2 rounded-full bg-accent" />
+                          </span>
+                          {t.typesettingShort}
+                        </span>
+                      ) : (
+                        <>
+                          <WarningCircle aria-hidden className="size-4 shrink-0 text-warning" />
+                          <span className="max-w-[30ch] truncate max-sm:max-w-[18ch]">{t.lastSave}</span>
+                          <button type="button" onClick={retry} className="whitespace-nowrap rounded-full px-2.5 py-1 font-medium text-accent-text transition hover:bg-accent/10 active:scale-[0.97]">
+                            {t.retry}
+                          </button>
+                        </>
+                      )}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
             </div>
         </Panel>
         {ask && <Separator className={handle} />}

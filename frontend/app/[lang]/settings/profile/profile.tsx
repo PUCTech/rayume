@@ -11,7 +11,7 @@ import { BehanceLogo, Camera, CheckCircle, DribbbleLogo, GitlabLogo, Globe, Link
 import { UserPhoto } from "../../user-photo";
 import { toast } from "../../toast";
 import { FieldError, GitHub, LinkedIn, input } from "../../(auth)/form";
-import { primary } from "../../resumes/shared";
+import { primary, secondary } from "../../resumes/shared";
 import { ProfileSkeleton } from "../../skeletons";
 import { setMe, updateMe, useMe } from "../../resumes/store";
 
@@ -24,7 +24,7 @@ const reserved = new Set(["admin", "api", "login", "settings"]);
 // PATCH /me's limits (docs/backend/endpoints/users.md)
 const limits = { name: 100, profession: 100, summary: 2000, phone: 30, address: 200, label: 40, links: 10 } as const;
 
-const heading = "text-sm font-medium text-ink/65";
+const heading = "text-[15px] font-medium";
 
 const text = copy({
   en: {
@@ -145,9 +145,9 @@ export function Profile() {
   return (
     <div className="text-ink">
       <SettingsHeader title={t.title} />
-      <main className="mx-auto max-w-5xl px-4 pb-24 pt-8 sm:px-6">
+      <main className="max-w-5xl px-5 pb-24 sm:px-8 lg:px-10">
         {me ? (
-          <div className="grid grid-cols-1 gap-10 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-14">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-10 xl:grid-cols-[15rem_minmax(0,1fr)] xl:gap-12">
             <Photo me={me} />
             <Form me={asForm(me)} />
           </div>
@@ -240,7 +240,7 @@ function Form({ me }: { me: Me }) {
         <FieldError id={`me-${k}-error`}>{errors[k]!}</FieldError>
       ) : (
         extra.hint && (
-          <span id={`me-${k}-hint`} className="mt-1.5 block text-xs font-normal text-ink/65">
+          <span id={`me-${k}-hint`} className="mt-1.5 block text-[12px] font-normal text-ink/70">
             {extra.hint}
           </span>
         )
@@ -248,8 +248,8 @@ function Form({ me }: { me: Me }) {
     </label>
   );
   return (
-    <form noValidate onSubmit={submit} className="grid gap-9">
-      <section className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2">
+    <form noValidate onSubmit={submit} className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-9">
+      <section className="grid grid-cols-[minmax(0,1fr)] gap-x-4 gap-y-5 sm:grid-cols-2">
         {field("name", t.name, { autoComplete: "name" })}
         {field("username", t.username, { autoComplete: "username", hint: t.usernameHint })}
         {field("profession", t.profession, { autoComplete: "organization-title", hint: t.professionHint, wide: true })}
@@ -267,13 +267,13 @@ function Form({ me }: { me: Me }) {
           {errors.summary ? (
             <FieldError id="me-summary-error">{errors.summary}</FieldError>
           ) : (
-            <span id="me-summary-hint" className="mt-1.5 block text-xs font-normal text-ink/65">
+            <span id="me-summary-hint" className="mt-1.5 block text-[12px] font-normal text-ink/70">
               {t.summaryHint}
             </span>
           )}
         </label>
       </section>
-      <section className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2">
+      <section className="grid grid-cols-[minmax(0,1fr)] gap-x-4 gap-y-5 border-t border-ink/10 pt-8 sm:grid-cols-2">
         <h2 className={`${heading} sm:col-span-2`}>{t.contact}</h2>
         {field("email", t.email, { type: "email", disabled: true, hint: t.emailHint })}
         {field("phone", t.phone, { type: "tel", autoComplete: "tel" })}
@@ -291,8 +291,8 @@ function Form({ me }: { me: Me }) {
           if (next) setLinks(next);
         }}
       />
-      <div className="flex flex-wrap items-center gap-4 border-t border-ink/10 pt-6">
-        <button type="submit" disabled={busy} className={`${primary} pointer-coarse:py-3 disabled:opacity-60`}>
+      <div className="sticky bottom-0 -mx-1 flex flex-wrap items-center gap-4 border-t border-ink/10 bg-surface/90 px-1 py-4 backdrop-blur-md">
+        <button type="submit" disabled={busy} className={primary}>
           {busy ? t.saving : t.save}
         </button>
         <p role="status" className={`flex items-start gap-1.5 text-sm ${failed ? "text-error-text" : "text-success-text"}`}>
@@ -330,30 +330,30 @@ function Photo({ me }: { me: User }) {
       .finally(() => setBusy(""));
   };
   return (
-    <section aria-label={t.photo} className="flex flex-wrap items-center gap-5 self-start rounded-card bg-mist/60 p-5 ring-1 ring-ink/5 lg:sticky lg:top-8 lg:flex-col lg:p-6 lg:text-center">
+    <section aria-label={t.photo} className="flex flex-wrap items-center gap-5 self-start rounded-2xl bg-ink/[0.035] p-5 xl:sticky xl:top-8 xl:flex-col xl:items-start xl:p-6">
       <div className="relative">
-        <UserPhoto name={me.name} src={me.picture_url} className={`size-20 text-lg transition duration-300 lg:size-28 lg:text-2xl ${busy === "up" ? "opacity-50" : ""}`} />
+        <UserPhoto name={me.name} src={me.picture_url} className={`size-20 text-lg transition duration-300 xl:size-24 xl:text-xl ${busy === "up" ? "opacity-50" : ""}`} />
         {busy === "up" && <span aria-hidden className="absolute inset-0 animate-pulse rounded-full ring-2 ring-accent/40 motion-reduce:animate-none" />}
       </div>
       {/* the saved details, as the app shows you */}
-      <div className="min-w-0 flex-1 lg:flex-none">
+      <div className="min-w-0 flex-1 xl:flex-none">
         <p className="truncate text-[17px] font-medium">{me.name}</p>
         <p className="truncate text-sm text-ink/65">@{me.username}</p>
         {me.profession && <p className="mt-1 truncate text-sm text-ink/70">{me.profession}</p>}
       </div>
-      <div className="flex w-full flex-wrap gap-2 lg:justify-center">
+      <div className="flex w-full flex-wrap gap-2">
         <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" id="photo-file" onChange={(e) => pick(e.target.files?.[0])} />
-        <label htmlFor="photo-file" className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium text-ink/80 ring-1 ring-ink/15 transition hover:bg-ink/5 active:scale-[0.97] has-[+input:focus-visible]:ring-2 pointer-coarse:min-h-11">
+        <label htmlFor="photo-file" className={`${secondary} cursor-pointer has-[+input:focus-visible]:ring-2 has-[+input:focus-visible]:ring-accent-text`}>
           <Camera aria-hidden className="size-4" />
           {busy === "up" ? t.uploading : me.picture_url ? t.change : t.upload}
         </label>
         {me.picture_url && (
-          <button type="button" onClick={remove} disabled={!!busy} className="rounded-full px-4 py-2 text-sm font-medium text-ink/65 transition hover:bg-ink/5 hover:text-ink disabled:opacity-60 pointer-coarse:min-h-11">
+          <button type="button" onClick={remove} disabled={!!busy} className="h-10 rounded-full px-4 text-[14px] font-medium text-ink/70 transition hover:bg-ink/[0.05] hover:text-ink disabled:opacity-60 pointer-coarse:h-11">
             {busy === "remove" ? t.removing : t.remove}
           </button>
         )}
       </div>
-      <p className="w-full text-xs text-ink/65">{t.photoHint}</p>
+      <p className="w-full max-w-[44ch] text-[12px] leading-snug text-ink/70">{t.photoHint}</p>
     </section>
   );
 }
@@ -397,14 +397,14 @@ function Links({ t, links, onChange, errors, draft, onDraft, onAdd }: { t: Text;
     requestAnimationFrame(() => field?.setSelectionRange(starts[site].length, starts[site].length));
   };
   return (
-    <section aria-labelledby="me-links" className="grid gap-3">
+    <section aria-labelledby="me-links" className="grid grid-cols-[minmax(0,1fr)] gap-3 border-t border-ink/10 pt-8">
       <div>
         <h2 id="me-links" className={heading}>
           {t.links}
         </h2>
-        <p className="mt-1 text-xs text-ink/65">{t.linksHint}</p>
+        <p className="mt-1 max-w-[52ch] text-[13px] text-ink/70">{t.linksHint}</p>
       </div>
-      <ul className="divide-y divide-ink/10 rounded-2xl bg-surface ring-1 ring-ink/10">
+      <ul className="divide-y divide-ink/10 rounded-2xl bg-surface shadow-card">
         {links.map((l, i) => {
           const error = errors[`link-${i}`];
           return (
@@ -455,7 +455,7 @@ function Links({ t, links, onChange, errors, draft, onDraft, onAdd }: { t: Text;
               type="button"
               onClick={onAdd}
               disabled={!draft.trim()}
-              className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full px-3.5 text-sm font-medium text-ink/80 ring-1 ring-ink/15 transition hover:bg-ink/5 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-0 pointer-coarse:h-11"
+              className={`${secondary} h-9 px-3.5 disabled:opacity-0`}
             >
               <Plus aria-hidden className="size-4" />
               {t.add}
@@ -467,7 +467,7 @@ function Links({ t, links, onChange, errors, draft, onDraft, onAdd }: { t: Text;
       {!full && missing.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {missing.map((site) => (
-            <button key={site} type="button" onClick={() => start(site)} className="inline-flex items-center gap-2 rounded-full py-1.5 pl-2.5 pr-3.5 text-sm text-ink/75 ring-1 ring-ink/10 transition hover:bg-ink/5 hover:text-ink active:scale-[0.97] pointer-coarse:min-h-11">
+            <button key={site} type="button" onClick={() => start(site)} className={`${secondary} h-9 pl-3 font-normal`}>
               {site === "GitHub" ? <GitHub /> : <LinkedIn />}
               {t.addSite(site)}
             </button>

@@ -29,6 +29,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Quote } from "./resume";
 import { copy, pageLang } from "@/lib/i18n";
 import { useLang } from "../lang";
+import { Mark } from "../logo";
 
 const text = copy({
   en: {
@@ -88,7 +89,7 @@ function Header() {
   const title = useAuiState((s) => s.threadListItem.title) || t.newChat;
   const aui = useAui();
   return (
-    <div className="flex h-11 shrink-0 items-center gap-1 border-b border-ink/10 px-2">
+    <div className="flex h-12 shrink-0 items-center gap-1 border-b border-ink/10 px-2.5">
       <Popover.Root>
         <Popover.Trigger aria-label={t.yourChats(title)} className="flex min-w-0 items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[13px] font-medium text-ink/80 transition hover:bg-ink/5 hover:text-ink data-popup-open:bg-ink/5">
           <MessagesSquare aria-hidden className="size-4 shrink-0 text-ink/65" />
@@ -124,9 +125,10 @@ class Chats extends InMemoryThreadListAdapter {
 function Welcome({ name }: { name: string }) {
   const t = text[useLang()];
   return (
-    <div className="mb-6 flex flex-col gap-1.5 px-2">
-      <p className="animate-in fade-in slide-in-from-bottom-1 fill-mode-both text-xl font-medium tracking-tight duration-200">{t.hi(name)}</p>
-      <p className="text-[14px] leading-relaxed text-ink/65">{t.welcome}</p>
+    <div className="mb-6 flex flex-col gap-2 px-2">
+      <Mark className="mb-2 h-5 w-auto self-start animate-in fade-in duration-500 fill-mode-both" />
+      <h2 className="font-heading animate-in fade-in slide-in-from-bottom-1 fill-mode-both text-[26px] leading-tight tracking-[-0.01em] duration-500">{t.hi(name)}</h2>
+      <p className="max-w-[40ch] animate-in fade-in slide-in-from-bottom-1 fill-mode-both text-[14px] leading-relaxed text-ink/70 duration-500 [animation-delay:80ms]">{t.welcome}</p>
     </div>
   );
 }

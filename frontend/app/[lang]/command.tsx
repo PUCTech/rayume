@@ -21,7 +21,7 @@ const OPEN = "rayume:command";
 export const openCommand = () => window.dispatchEvent(new Event(OPEN));
 
 type Item = { id: string; group: string; label: string; hint?: string; icon: ReactNode; go: string };
-const icon = (I: Icon) => <I aria-hidden className="size-4 text-ink/65" />;
+const icon = (I: Icon) => <I aria-hidden className="size-4 text-ink/70" />;
 
 export function CommandMenu() {
   const router = useRouter();
@@ -86,8 +86,8 @@ export function CommandMenu() {
       }}
     >
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-[70] bg-ink/25 backdrop-blur-[2px] transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none" />
-        <Dialog.Popup className="fixed left-1/2 top-[12vh] z-[70] w-[min(36rem,calc(100vw-2rem))] -translate-x-1/2 overflow-hidden rounded-card bg-surface shadow-float outline-none transition duration-200 ease-out data-[ending-style]:scale-[0.97] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.97] data-[starting-style]:opacity-0 motion-reduce:transition-none">
+        <Dialog.Backdrop className="fixed inset-0 z-[70] bg-ink/20 transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none" />
+        <Dialog.Popup className="fixed left-1/2 top-[12vh] z-[70] w-[min(36rem,calc(100vw-2rem))] -translate-x-1/2 origin-top overflow-hidden rounded-[20px] bg-surface shadow-float outline-none transition duration-200 ease-out data-[ending-style]:scale-[0.97] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.97] data-[starting-style]:opacity-0 motion-reduce:transition-none">
           <Dialog.Title className="sr-only">{t.title}</Dialog.Title>
           <div className="flex items-center gap-3 border-b border-ink/10 px-4">
             <MagnifyingGlass aria-hidden className="size-5 shrink-0 text-ink/65" />
@@ -105,15 +105,15 @@ export function CommandMenu() {
               aria-controls="command-list"
               aria-activedescendant={items[at] ? `cmd-${items[at].id}` : undefined}
               placeholder={t.search}
-              className="min-w-0 flex-1 bg-transparent py-4 text-base outline-none placeholder:text-ink/45"
+              className="min-w-0 flex-1 bg-transparent py-4 text-base outline-none placeholder:text-ink/50 sm:text-[15px]"
             />
-            <kbd className="hidden rounded-md bg-ink/5 px-1.5 py-0.5 text-[11px] text-ink/65 sm:block">esc</kbd>
+            <kbd className="hidden rounded-md bg-ink/[0.05] px-1.5 py-0.5 font-sans text-[12px] text-ink/70 sm:block">esc</kbd>
           </div>
           <ul ref={listRef} id="command-list" role="listbox" className="max-h-[min(24rem,60vh)] overflow-y-auto p-2">
-            {items.length === 0 && <li className="px-3 py-8 text-center text-sm text-ink/65">{t.none}</li>}
+            {items.length === 0 && <li className="px-3 py-10 text-center text-[14px] text-ink/70">{t.none}</li>}
             {items.map((i, n) => (
               <li key={i.id} className="contents">
-                {(n === 0 || items[n - 1].group !== i.group) && <p className="px-3 pb-1 pt-3 text-[11px] font-medium uppercase tracking-wide text-ink/65 first:pt-1">{i.group}</p>}
+                {(n === 0 || items[n - 1].group !== i.group) && <p className="px-3 pb-1.5 pt-3 text-[12px] text-ink/70 first:pt-1.5">{i.group}</p>}
                 <div
                   id={`cmd-${i.id}`}
                   data-i={n}
@@ -121,21 +121,21 @@ export function CommandMenu() {
                   aria-selected={n === at}
                   onMouseMove={() => at !== n && setAt(n)}
                   onClick={() => run(i)}
-                  className={`flex cursor-default items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors duration-100 ${n === at ? "bg-accent/[0.08] text-ink" : "text-ink/80"}`}
+                  className={`flex cursor-default items-center gap-3 rounded-lg px-3 py-2.5 text-[14px] transition-colors duration-100 ${n === at ? "bg-ink/[0.05] text-ink" : "text-ink/80"}`}
                 >
                   {i.icon}
                   <span className="min-w-0 flex-1 truncate">{i.label}</span>
-                  {i.hint && <span className="shrink-0 text-xs text-ink/65 max-sm:hidden">{i.hint}</span>}
+                  {i.hint && <span className="shrink-0 text-[12px] text-ink/70 max-sm:hidden">{i.hint}</span>}
                 </div>
               </li>
             ))}
           </ul>
-          <div className="flex items-center gap-4 border-t border-ink/10 px-4 py-2 text-[11px] text-ink/65 max-sm:hidden">
+          <div className="flex items-center gap-4 border-t border-ink/10 px-4 py-2.5 text-[12px] text-ink/70 max-sm:hidden">
             <span>
-              <kbd className="font-sans">↑↓</kbd> {t.move}
+              <kbd className="rounded bg-ink/[0.05] px-1 font-sans">↑↓</kbd> {t.move}
             </span>
             <span>
-              <kbd className="font-sans">↵</kbd> {t.open}
+              <kbd className="rounded bg-ink/[0.05] px-1 font-sans">↵</kbd> {t.open}
             </span>
           </div>
         </Dialog.Popup>

@@ -103,24 +103,24 @@ This file loads at the start of every session, including after `/clear`. Before 
 
 ### Design system (`docs/design/README.md`, accepted)
 
-- **Look:** warm paper, navy ink and one ultramarine accent. Liquid glass only where there is colour behind it.
+- **Look (Editorial, `docs/design/SYSTEM.md` wins over README):** calm and editorial: warm paper, ink, Geist Serif titles, Geist Sans text, 1px hairlines, white cards, one ultramarine used only where something happens. Light by default; dark only when chosen in Settings. Build from `components/site` (Container, Section, SectionHead, Button/ButtonLink, Card, Reveal, Stagger, Counter, useStill, keepLast).
 - **Tokens:** only these, never raw hex.
   - `paper #F4F0EA`, `ink #161B22`, `mist #E9E3D9`.
   - `accent #4338F5` for fields. White text only; ink on accent fails contrast.
   - `accent-deep #271BF4` for buttons with white text.
   - `accent-text #180BEA` for small accent text.
   - Status only: `error #C2362B` / `error-text #9A1F1A`, `warning #B26A00` / `warning-text #7A4700`, `success #1E7B52` / `success-text #135C3C`; info is the accent. Words use the `-text` shade, never white on `warning`, never colour alone.
-- **Type:** Geist Serif (one weight, no italic) for display headings, Geist Sans for everything else. Sentence case. Never colour or italicise a single word in a headline.
+- **Type:** Geist Serif (one weight, no italic) for titles (`font-heading`), Geist Sans for everything else. Sentence case, no eyebrows or uppercase labels. Every heading gets a `ch` width and is checked at 390/768/1024/1440 in en and pt-BR for single-word lines (`keepLast`, `\u00a0`).
 - **Layout:** `max-w-6xl`, `px-4 sm:px-6`, `py-28 lg:py-36`, left-aligned. Grids start at `grid-cols-1`.
 - **Responsive:**
   - `lg` switches compositions. Build a separate phone version instead of squeezing desktop.
   - Never scroll sideways. On phones, the hero must fit on the first screen.
   - Inputs use 16px text on mobile, and touch targets are 44px tall.
-- **Glass:** `glass`, `glass-dark` and `glass-prism` (prism only on the nav, band cards and a few buttons). Never on flat paper.
+- **Glass:** only the floating nav pill and things floating over a product picture. Never on flat paper cards. No gradient blobs, no glows.
 - **Shape:** every interactive element is a pill; containers are `rounded-card`. Elevation is `shadow-card` (hairline) or `shadow-float` (menus, dialogs), never a hand-written shadow. Flat buttons, no decorative glows. Headings use `text-display`, `text-section` or `text-title`.
-- **Buttons:** primary uses `bg-accent-deep`. Secondary uses glass on paper or colour, dark glass on ink, and an ink pill in the nav. Labels are verbs, with no arrows.
+- **Buttons:** `ButtonLink`/`Button` from `components/site`: primary `bg-accent-deep` for the one main action, secondary white with a hairline, ghost. Labels are 1–3 word verbs, no arrows.
 - **Every new page or component** ships with smooth animations and skeletons already in, and is checked responsive (390 px and 1440 px) before it's done.
-- **Motion:** it must answer the user or tell the story. Ambient motion lives only in the ocean band. Always respect `prefers-reduced-motion` and pause motion off screen.
+- **Motion:** one vocabulary (`components/site/motion.tsx`): one big moment per page, 14px reveals on a third to a half of sections, motion that answers the user. Reduced motion renders the same element at its final frame (never swap a motion element for a plain one). Pause loops off screen.
 - **Copy:** plain and direct, a little sassy about competitors, never about the user. No exclamation marks.
 - **Accessibility:** every pair passes AA. Focus ring is 2px `accent-text`.
 - **Build approach:** Tailwind first, server components by default. Reuse the existing class strings; add no new colours, fonts or radii.

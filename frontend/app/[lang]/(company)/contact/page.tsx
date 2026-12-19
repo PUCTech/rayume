@@ -1,13 +1,12 @@
 import Link from "next/link";
 import { Bug, Mail, ShieldCheck } from "lucide-react";
-import { GeistSerifRegular } from "geist/font/serif/regular";
 import { shareIn } from "../../share";
 import { copy, } from "@/lib/i18n";
 import { getLang } from "../../server-lang";
 import { legal } from "../../legal/info";
 import { Stamp } from "../stamp";
+import { Stagger, StaggerItem } from "@/components/site";
 
-const serif = GeistSerifRegular.className;
 
 export const generateMetadata = shareIn({
   en: ["Contact · Rayume", "How to reach the Rayume team: questions, bugs and your data."],
@@ -40,51 +39,41 @@ const text = copy({
 const icons = [Mail, Bug, ShieldCheck];
 const hrefs = [`mailto:${legal.contact}`, "https://github.com/PUCTech/rayume/issues/new", `mailto:${legal.email}`];
 
-// Three postcards, tilted a little from lg like they were dropped on a desk; straight on phones so they read cleanly.
-const tilt = ["lg:-rotate-1", "lg:translate-y-6 lg:rotate-1", "lg:-rotate-[0.5deg]"];
-
+// Three ways to reach us, as rows on one white sheet: what it's for on the left, the address to use on the right.
 export default async function Contact() {
   const lang = await getLang();
   const t = text[lang];
   const cards = t.cards.map(([title, body, label], i) => ({ Icon: icons[i], title, body, label, href: hrefs[i] }));
   return (
-    <section className="mx-auto max-w-6xl px-4 pb-28 pt-12 sm:px-6 lg:pt-24">
+    <section className="mx-auto max-w-7xl px-5 pb-20 pt-8 sm:px-8 lg:pt-12">
       <div className="flex items-start justify-between gap-8">
         <div>
-          <h1 className={`${serif} text-section leading-[1.02] tracking-[-0.03em]`}>{t.title}</h1>
-          <p className="mt-5 max-w-[34rem] text-lg leading-relaxed text-ink/70">
-            {t.lead}
-          </p>
+          <h1 className="font-heading max-w-[16ch] text-[clamp(2.6rem,5.4vw,4.5rem)] leading-[1.02] tracking-[-0.025em]">{t.title}</h1>
+          <p className="mt-5 max-w-[44ch] text-[17px] leading-[1.6] text-ink/70 sm:text-[18px]">{t.lead}</p>
         </div>
         <Stamp className="relative mr-2 mt-2 shrink-0 max-sm:hidden" />
       </div>
 
-      {/* white sheets keep their light look in dark mode */}
-      <ul data-theme="light" className="mt-14 grid grid-cols-1 gap-5 lg:grid-cols-3">
-        {cards.map(({ Icon, title, body, label, href }, i) => (
-          <li
-            key={title}
-            className={`flex flex-col rounded-2xl bg-white p-6 text-ink shadow-float sm:p-7 ${tilt[i]}`}
-          >
-            <span className="grid size-10 place-items-center rounded-full bg-accent/10 text-accent-text">
-              <Icon aria-hidden className="size-5" />
-            </span>
-            <h2 className={`${serif} mt-6 text-[1.75rem] leading-tight tracking-[-0.02em]`}>{title}</h2>
-            <p className="mt-2 text-[15px] leading-relaxed text-ink/70">{body}</p>
-            {/* the dashed rule is the postcard's address line */}
-            <div className="mt-auto pt-8">
-              <a
-                href={href}
-                className="block border-t border-dashed border-ink/20 pt-4 font-medium break-all text-accent-text underline-offset-4 hover:underline"
-              >
-                {label}
-              </a>
-            </div>
-          </li>
+      <Stagger as="ul" className="mt-14 divide-y divide-ink/10 rounded-[20px] bg-surface shadow-card lg:mt-20">
+        {cards.map(({ Icon, title, body, label, href }) => (
+          <StaggerItem as="li" key={title}>
+            <a href={href} className="group grid grid-cols-[2.5rem_minmax(0,1fr)] gap-x-4 gap-y-3 p-6 transition duration-200 hover:bg-ink/[0.02] sm:p-8 lg:grid-cols-[2.5rem_minmax(0,1fr)_auto] lg:items-center lg:gap-x-6">
+              <span className="grid size-10 place-items-center rounded-full bg-accent/10 text-accent-text">
+                <Icon aria-hidden className="size-[18px]" />
+              </span>
+              <span className="min-w-0">
+                <span className="font-heading block text-[22px] leading-tight tracking-[-0.01em]">{title}</span>
+                <span className="mt-1.5 block max-w-[52ch] text-[15px] leading-relaxed text-ink/70">{body}</span>
+              </span>
+              <span className="col-start-2 inline-flex items-center gap-2 text-[15px] font-medium text-accent-text lg:col-start-3 lg:justify-self-end">
+                <span className="break-all underline decoration-current/30 underline-offset-4 transition group-hover:decoration-current">{label}</span>
+              </span>
+            </a>
+          </StaggerItem>
         ))}
-      </ul>
+      </Stagger>
 
-      <p className="mt-16 text-[15px] text-ink/65 lg:mt-20">
+      <p className="mt-12 text-[15px] text-ink/70">
         {t.curious[0]}
         <Link href={"/about"} className="font-medium text-accent-text underline underline-offset-2">
           {t.curious[1]}

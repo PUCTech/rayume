@@ -5,7 +5,7 @@ import { CircleNotch, Translate } from "@/components/icons";
 import { copy, langs, type Lang } from "@/lib/i18n";
 import { useLang } from "../../lang";
 import { switchLanguage } from "../../language";
-import { radio, SettingsHeader, SettingsRow } from "../frame";
+import { radio, SettingsHeader, SettingsRow, group, settingsMain } from "../frame";
 
 const text = copy({
   en: {
@@ -36,10 +36,9 @@ export function Languages() {
   const t = text[lang];
   return (
     <div className="text-ink">
-      <SettingsHeader title={t.title} />
-      <main className="mx-auto max-w-3xl px-2 pb-24 pt-2 sm:px-4">
-        <p className="px-3 pb-3 text-sm text-ink/65">{t.lead}</p>
-        <ul className="flex flex-col">
+      <SettingsHeader title={t.title} lead={t.lead} />
+      <main className={settingsMain}>
+        <ul className={group}>
           <SettingsRow href="/settings/languages/display" Icon={Translate} title={t.display} hint={t.displayHint} value={t.names[lang]} />
         </ul>
       </main>
@@ -61,15 +60,15 @@ export function DisplayLanguage() {
   return (
     <div className="text-ink">
       <SettingsHeader title={t.display} back="/settings/languages" />
-      <main className="mx-auto max-w-3xl px-2 pb-24 pt-2 sm:px-4">
-        <p id="display-lead" className="px-3 pb-3 text-sm leading-relaxed text-ink/65">{t.displayLead}</p>
-        <div role="radiogroup" aria-labelledby="display-lead" className="flex flex-col">
+      <main className={settingsMain}>
+        <p id="display-lead" className="max-w-[52ch] pb-6 text-[15px] leading-relaxed text-ink/70">{t.displayLead}</p>
+        <div role="radiogroup" aria-labelledby="display-lead" className={group}>
           {langs.map((l) => (
-            <label key={l} className="flex min-h-16 cursor-pointer items-center gap-3 rounded-2xl px-3 py-3 transition hover:bg-ink/[0.05] has-disabled:cursor-default has-disabled:hover:bg-transparent">
+            <label key={l} className="flex min-h-16 cursor-pointer items-center gap-3 px-4 py-3 transition-colors duration-200 first:rounded-t-2xl last:rounded-b-2xl hover:bg-ink/[0.025] has-disabled:cursor-default has-disabled:hover:bg-transparent">
               <span className="min-w-0 flex-1">
                 <span className="block text-[15px] font-medium">{t.names[l]}</span>
                 {native[l] !== t.names[l] && (
-                  <span lang={l} className="block text-sm text-ink/65">
+                  <span lang={l} className="block text-[13px] text-ink/70">
                     {native[l]}
                   </span>
                 )}

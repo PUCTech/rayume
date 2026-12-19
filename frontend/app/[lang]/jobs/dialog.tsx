@@ -6,7 +6,7 @@ import { Dialog } from "@base-ui/react/dialog";
 import { FieldError, input } from "../(auth)/form";
 import type { Posting } from "../app/data";
 import { say } from "@/lib/api";
-import { primary, serif } from "../resumes/shared";
+import { primary, secondary } from "../resumes/shared";
 
 export type { JobFields } from "../resumes/store";
 import type { JobFields } from "../resumes/store";
@@ -123,13 +123,13 @@ export function JobDialog({ open, job, onClose, onSave, back }: { open: boolean;
   return (
     <Dialog.Root open={open} onOpenChange={(o) => !o && onClose()}>
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-50 bg-ink/30 transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0" />
+        <Dialog.Backdrop className="fixed inset-0 z-50 bg-ink/25 transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0" />
         <Dialog.Popup
           finalFocus={back}
-          className="fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-card bg-paper p-5 shadow-float outline-none transition duration-200 data-[ending-style]:scale-[0.97] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.97] data-[starting-style]:opacity-0 sm:p-7"
+          className="fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[20px] bg-surface p-5 shadow-float outline-none transition duration-200 ease-out data-[ending-style]:scale-[0.97] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.97] data-[starting-style]:opacity-0 sm:p-7"
         >
-          <Dialog.Title className={`${serif} text-[1.75rem] leading-tight tracking-[-0.02em]`}>{job ? t.edit : t.save}</Dialog.Title>
-          <Dialog.Description className="mt-1 text-sm text-ink/65">{t.lead}</Dialog.Description>
+          <Dialog.Title className="font-heading text-[26px] leading-tight tracking-[-0.015em]">{job ? t.edit : t.save}</Dialog.Title>
+          <Dialog.Description className="mt-1.5 max-w-[44ch] text-[14px] text-ink/70">{t.lead}</Dialog.Description>
           <form
             noValidate
             onSubmit={(e) => {
@@ -150,7 +150,7 @@ export function JobDialog({ open, job, onClose, onSave, back }: { open: boolean;
             </label>
             <label className="block">
               <span className="text-sm font-medium">
-                {t.link} <span className="font-normal text-ink/65">{t.optional}</span>
+                {t.link} <span className="font-normal text-ink/70">{t.optional}</span>
               </span>
               <input {...bind("url")} type="url" inputMode="url" autoComplete="off" placeholder="https://" className={input} />
               {errors.url && <FieldError id={`${id}-url`}>{errors.url}</FieldError>}
@@ -165,8 +165,8 @@ export function JobDialog({ open, job, onClose, onSave, back }: { open: boolean;
               {errors.description && <FieldError id={`${id}-description`}>{errors.description}</FieldError>}
             </label>
             <div className="mt-2 flex justify-end gap-3">
-              <Dialog.Close className="rounded-full px-5 py-2 text-sm font-medium text-ink/70 ring-1 ring-ink/10 transition hover:text-ink hover:ring-ink/25 pointer-coarse:py-3">{t.cancel}</Dialog.Close>
-              <button type="submit" disabled={busy} className={`${primary} pointer-coarse:py-3 disabled:opacity-60`}>
+              <Dialog.Close className={secondary}>{t.cancel}</Dialog.Close>
+              <button type="submit" disabled={busy} className={primary}>
                 {busy ? t.reading : job ? t.saveChanges : t.saveJob}
               </button>
             </div>

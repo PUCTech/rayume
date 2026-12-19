@@ -8,7 +8,6 @@ import { authed, type User } from "@/lib/auth";
 import { kinds, listExperiences } from "@/lib/experiences";
 import { FieldError } from "../../(auth)/form";
 import { createResume } from "../../resumes/store";
-import { serif } from "../../resumes/shared";
 import { dates } from "../../resumes/tex";
 import { templates } from "../../templates/data";
 import { Tick } from "../cv/cv";
@@ -18,6 +17,7 @@ import { copy } from "@/lib/i18n";
 import { useLang } from "../../lang";
 import { reducedMotion } from "@/lib/motion";
 import { X } from "@/components/icons";
+import { buttonClass } from "@/components/site";
 
 const text = copy({
   en: {
@@ -174,7 +174,7 @@ export function Write() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <h1 className={`${serif} ${heading}`}>{done ? w.ready : empty ? w.nothing : error ? w.snag : w.writing}</h1>
+      <h1 className={`font-heading ${heading}`}>{done ? w.ready : empty ? w.nothing : error ? w.snag : w.writing}</h1>
       <p className={lede}>
         {done ? w.opening : empty ? w.empty : error ? w.nothingSaved : slow ? w.slow : w.from(tpl.name)}
       </p>
@@ -182,9 +182,9 @@ export function Write() {
       {!empty && <Page sheet={done ?? draft} final={!!done} leaving={leaving} id={id} />}
 
       {!empty && (
-        <ol className="mt-6 grid gap-3">
+        <ol className="mt-7 grid gap-3.5">
           {steps.map((s, i) => (
-            <li key={s} className={`flex items-center gap-3 text-[15px] transition-colors duration-300 motion-reduce:transition-none ${i <= step ? "text-ink" : "text-ink/65"}`}>
+            <li key={s} className={`flex items-center gap-3 text-[15px] transition-colors duration-300 motion-reduce:transition-none ${i <= step ? "text-ink" : "text-ink/70"}`}>
               {error && i === step ? (
                 <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full ring-2 ring-error ring-inset">
                   {/* a cross, not only the red: the failed step reads without colour */}
@@ -212,10 +212,10 @@ export function Write() {
         </div>
       )}
 
-      <div className="mt-auto flex flex-wrap items-center justify-end gap-3 pt-8">
+      <div className="mt-auto flex flex-wrap items-center justify-end gap-3 pt-10 pb-6 lg:pb-10">
         {empty ? (
           <>
-            <Link href="/resumes" className="px-2 py-3.5 text-[15px] font-medium text-ink/65 transition hover:text-ink">
+            <Link href="/resumes" className={buttonClass({ variant: "ghost", size: "lg" })}>
               {w.toResumes}
             </Link>
             <Link href="/settings/experience" className={button}>
@@ -224,7 +224,7 @@ export function Write() {
           </>
         ) : (
           !done && (
-            <Link href="/resumes" className="px-2 py-3.5 text-[15px] font-medium text-ink/65 transition hover:text-ink">
+            <Link href="/resumes" className={buttonClass({ variant: "ghost", size: "lg" })}>
               {w.later}
             </Link>
           )
@@ -245,10 +245,10 @@ function Page({ sheet, final, leaving, id }: { sheet: Sheet | null; final: boole
   const groups = sheet ? kinds.filter((k) => sheet.entries.some((e) => e.type === k)) : [];
 
   return (
-    <div className={`relative mt-6 ${leaving ? "ob-file" : ""}`} data-theme="light" style={final && id ? { viewTransitionName: `resume-${id}`, viewTransitionClass: "resume" } as CSSProperties : undefined}>
+    <div className={`relative mt-8 ${leaving ? "ob-file" : ""}`} data-theme="light" style={final && id ? { viewTransitionName: `resume-${id}`, viewTransitionClass: "resume" } as CSSProperties : undefined}>
       <div
         aria-hidden
-        className={`overflow-hidden rounded-xl bg-white ring-1 transition duration-500 ${final ? " ring-accent-deep/40" : "shadow-float ring-ink/10"}`}
+        className={`overflow-hidden rounded-xl bg-white shadow-float transition-shadow duration-500 ${final ? "shadow-[0_0_0_2px_var(--color-accent-deep),0_20px_48px_-20px_rgb(22_27_34/0.3)]" : ""}`}
       >
         {/* keyed by draft or final: the finished resume sets again from the top; the page runs on past the fade */}
         <div key={final ? "final" : "draft"} className="h-[15.5rem] px-6 pt-6 font-serif text-[9.5px] leading-[1.45] text-ink [mask-image:linear-gradient(to_bottom,black_70%,transparent)] lg:h-[17rem]">

@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { Tilt } from "../tilt";
+import { SectionHead, Stagger, StaggerItem, buttonClass } from "@/components/site";
 import { getLang } from "../../server-lang";
 
 // Who builds Rayume, from each member's LinkedIn (December 2026), shortened and in English. Logos are LinkedIn's,
@@ -67,80 +67,60 @@ const pt: Record<string, string> = {
   Undergraduate: "Graduação",
 };
 
-export async function Team({ serif }: { serif: string }) {
+export async function Team() {
   const lang = await getLang();
   const role = (r: string) => (lang === "en" ? r : (pt[r] ?? r));
   return (
-    // light tokens: the ink panel stays ink in dark mode, as on the landing's closing panel
-    <section
-      id="team"
-      aria-labelledby="team-title"
-      data-theme="light"
-      className="relative mt-28 scroll-mt-28 overflow-hidden rounded-card bg-ink px-4 py-16 text-white sm:px-8 sm:py-20 lg:mt-36 lg:px-12"
-    >
-      <h2 id="team-title" className={`${serif} relative text-section leading-[1] tracking-[-0.03em]`}>
-        {lang === "en" ? "More about ourselves" : "Um pouco mais sobre nós"}
-      </h2>
+    <section id="team" aria-labelledby="team-title" className="mt-28 scroll-mt-28 border-t border-ink/10 pt-16 lg:mt-36 lg:pt-24">
+      <SectionHead
+        id="team-title"
+        title={lang === "en" ? "More about ourselves" : "Um pouco mais sobre nós"}
+        lead={lang === "en" ? "Three computer science students at PUC‑SP, building Rayume between internships and classes." : "Três estudantes de Ciência da Computação na PUC‑SP, fazendo o Rayume entre estágios e aulas."}
+      />
 
-      <ul className="relative mt-10 grid grid-cols-1 gap-6 lg:mt-12 lg:grid-cols-3 lg:gap-8">
+      <Stagger as="ul" className="mt-12 grid grid-cols-1 gap-5 lg:mt-16 lg:grid-cols-3 lg:gap-6">
         {team.map((m) => (
-          <li key={m.github}>
-            {/* leans toward the pointer, with a light following it across the glass (letter.css) */}
-            <Tilt className="team-card glass glass-dark glass-prism flex h-full flex-col rounded-card p-6 sm:p-7">
-              <span aria-hidden className="team-sheen pointer-events-none absolute inset-0 rounded-[inherit]" />
-              <div className="flex items-center gap-4">
-                <Image
-                  src={`/team/${m.photo}.jpg`}
-                  alt=""
-                  width={128}
-                  height={128}
-                  className="size-16 shrink-0 rounded-2xl object-cover ring-1 ring-white/20"
-                />
-                <h3 className={`${serif} text-[26px] leading-[1.05] tracking-[-0.01em]`}>{m.name}</h3>
-              </div>
+          <StaggerItem as="li" key={m.github} className="flex flex-col rounded-2xl bg-surface p-6 shadow-card sm:p-7">
+            <div className="flex items-center gap-4">
+              <Image src={`/team/${m.photo}.jpg`} alt="" width={128} height={128} className="size-14 shrink-0 rounded-full object-cover" />
+              <h3 className="font-heading text-[22px] leading-tight tracking-[-0.01em]">{m.name}</h3>
+            </div>
 
-              {/* a timeline: the logos are the stops, a hairline joins them */}
-              <ol className="relative mt-8 grid gap-5">
-                <span aria-hidden className="absolute bottom-5 left-[17px] top-5 w-px bg-white/15" />
-                {m.stops.map((s) => (
-                  <li key={s.place + s.role} className="relative flex items-center gap-3.5">
-                    <Image
-                      src={`/companies/${s.logo}.jpg`}
-                      alt=""
-                      width={72}
-                      height={72}
-                      className="size-9 shrink-0 rounded-xl object-cover ring-2 ring-ink"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="flex items-baseline justify-between gap-3">
-                        <span className="truncate font-medium">{s.place}</span>
-                        <span className="shrink-0 text-xs tabular-nums text-white/55">{s.years}</span>
-                      </p>
-                      <p className="truncate text-sm text-white/70">{role(s.role)}</p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
+            {/* a timeline: the logos are the stops, a hairline joins them */}
+            <ol className="relative mt-7 grid gap-5 border-t border-ink/10 pt-6">
+              <span aria-hidden className="absolute bottom-4 left-[17px] top-10 w-px bg-ink/10" />
+              {m.stops.map((s) => (
+                <li key={s.place + s.role} className="relative flex items-center gap-3.5">
+                  <Image src={`/companies/${s.logo}.jpg`} alt="" width={72} height={72} className="size-9 shrink-0 rounded-lg object-cover ring-4 ring-surface" />
+                  <div className="min-w-0 flex-1">
+                    <p className="flex items-baseline justify-between gap-3 text-[15px]">
+                      <span className="truncate font-medium">{s.place}</span>
+                      <span className="shrink-0 text-[13px] tabular-nums text-ink/70">{s.years}</span>
+                    </p>
+                    <p className="truncate text-[14px] text-ink/70">{role(s.role)}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
 
-              <div className="mt-auto flex gap-2 pt-8">
-                {(["LinkedIn", "GitHub"] as const).map((k) => (
-                  <a
-                    key={k}
-                    href={k === "LinkedIn" ? `https://www.linkedin.com/in/${m.linkedin}/` : `https://github.com/${m.github}`}
-                    className="inline-flex min-h-11 items-center gap-2 rounded-full bg-white/8 px-4 text-sm font-medium text-white/85 ring-1 ring-white/15 transition hover:bg-white/15 hover:text-white focus-visible:outline-white"
-                  >
-                    <svg aria-hidden viewBox="0 0 24 24" fill="currentColor" className="size-4">
-                      <path d={icons[k]} />
-                    </svg>
-                    {k}
-                    <span className="sr-only">: {m.name}</span>
-                  </a>
-                ))}
-              </div>
-            </Tilt>
-          </li>
+            <div className="mt-auto flex gap-2 pt-8">
+              {(["LinkedIn", "GitHub"] as const).map((k) => (
+                <a
+                  key={k}
+                  href={k === "LinkedIn" ? `https://www.linkedin.com/in/${m.linkedin}/` : `https://github.com/${m.github}`}
+                  className={buttonClass({ variant: "secondary", size: "sm", className: "h-11 px-4" })}
+                >
+                  <svg aria-hidden viewBox="0 0 24 24" fill="currentColor">
+                    <path d={icons[k]} />
+                  </svg>
+                  {k}
+                  <span className="sr-only">: {m.name}</span>
+                </a>
+              ))}
+            </div>
+          </StaggerItem>
         ))}
-      </ul>
+      </Stagger>
     </section>
   );
 }

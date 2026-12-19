@@ -1,41 +1,43 @@
 import Link from "next/link";
-import { GeistSerifRegular } from "geist/font/serif/regular";
 import type { Article } from "./content";
 import { getLang } from "../server-lang";
 import { day, words } from "./words";
 import { Cover } from "./cover";
 import { Tilt } from "./motion/tilt";
 import "./motion/motion.css";
+import { buttonClass, keepLast } from "@/components/site";
 
-const serif = GeistSerifRegular.className;
 // a cover rises off the page with its link's hover or focus (the tilt itself is in motion/tilt.tsx)
 const lift = "transition-[translate,box-shadow] duration-300 motion-safe:group-hover:-translate-y-1 motion-safe:group-focus-visible:-translate-y-1 group-hover:shadow-float";
 
-// a column of posts as rows: date, title, description; the blog page shows the date in its own column and the
-// post's cover beside it (above it on a phone)
-export async function PostList({ posts, compact = false }: { posts: Article[]; compact?: boolean }) {
+// The blog as a ruled list, text first: date, then the title and dek, with the cover as a small plate beside them
+// from sm (a phone gives the words the whole width).
+export async function PostList({ posts }: { posts: Article[] }) {
   const lang = await getLang();
   const w = words[lang];
   return (
-    <ul className={`divide-y divide-ink/10 ${compact ? "-mt-6" : "border-t border-ink"}`}>
+    <ul className={"divide-y divide-ink/10 border-y border-ink/10"}>
       {posts.map((p) => (
         <li key={p.slug}>
-          <Link href={`/resources/blog/${p.slug}`} className={`group grid gap-2 py-6 ${compact ? "" : "sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-8 lg:grid-cols-[11rem_minmax(0,1fr)_17rem] lg:items-start"}`}>
-            {!compact && (
-              <Tilt className={`mb-3 sm:col-span-2 sm:mb-0 lg:order-last lg:col-span-1 ${lift}`}>
-                <Cover slug={p.slug} />
-              </Tilt>
-            )}
-            <time dateTime={p.updated} className="text-sm text-ink/65 sm:pt-1">
+          <Link
+            href={`/resources/blog/${p.slug}`}
+            className="group grid grid-cols-1 gap-x-5 py-8 sm:grid-cols-[9rem_minmax(0,1fr)_12rem] sm:gap-x-8 lg:grid-cols-[11rem_minmax(0,1fr)_15rem] lg:py-10"
+          >
+            <time dateTime={p.updated} className="text-[13px] text-ink/70 sm:pt-2">
               {day(p.updated, lang)}
             </time>
-            <span className="min-w-0">
-              <span className={`${serif} block text-xl leading-tight lg:text-[1.375rem] tracking-[-0.015em]`}>
-                <span className="draw-line">{p.title}</span>
+            <span className="mt-2 min-w-0 sm:mt-0">
+              <span className="font-heading block max-w-[28ch] text-[22px] leading-[1.15] tracking-[-0.015em] sm:text-[26px]">
+                <span className="draw-line">{keepLast(p.title)}</span>
               </span>
-              <span className={`mt-2 block text-[15px] leading-relaxed text-ink/70 ${compact ? "line-clamp-2" : ""}`}>{p.description}</span>
-              {!compact && <span className="mt-3 block text-sm text-ink/65">{w.minutes(p.minutes)}</span>}
+              <span className="mt-2.5 block max-w-[56ch] text-[15px] leading-relaxed text-ink/70">{p.description}</span>
+              <span className="mt-3 block text-[13px] text-ink/70">
+                {[w.minutes(p.minutes), ...(p.sources?.length ? [w.sourcesN(p.sources.length)] : [])].join(" · ")}
+              </span>
             </span>
+            <Tilt className={`self-start shadow-card max-sm:hidden ${lift}`}>
+              <Cover slug={p.slug} />
+            </Tilt>
           </Link>
         </li>
       ))}
@@ -43,7 +45,8 @@ export async function PostList({ posts, compact = false }: { posts: Article[]; c
   );
 }
 
-// the index's blog section: the newest post as the lead, up to three more beside it, nothing without posts
+// the index's blog section: the newest post leads in words with its cover beside it, the next three in a row of
+// columns under it; nothing without posts
 export async function Latest({ posts }: { posts: Article[] }) {
   const lang = await getLang();
   const w = words[lang];
@@ -51,31 +54,51 @@ export async function Latest({ posts }: { posts: Article[] }) {
   const rest = more.slice(0, 3);
   if (!lead) return null;
   return (
-    <section aria-labelledby="blog-h" className="mt-24">
+    <section aria-labelledby="blog-h" className="mt-16 lg:mt-20">
       <div className="flex items-end justify-between gap-6">
-        <h2 id="blog-h" className={`${serif} text-title leading-none tracking-[-0.03em]`}>
+        <h2 id="blog-h" className="font-heading text-[clamp(1.75rem,2.8vw,2.25rem)] leading-[1.08] tracking-[-0.02em]">
           {w.fromBlog}
         </h2>
-        <Link href={"/resources/blog"} className="inline-flex min-h-11 items-center text-sm font-medium text-accent-text underline underline-offset-2">
+        <Link href={"/resources/blog"} className={buttonClass({ variant: "secondary" })}>
           {w.allPosts}
         </Link>
       </div>
-      <div className={`mt-6 grid grid-cols-1 gap-10 border-t border-ink pt-8 ${rest.length ? "lg:grid-cols-[1.2fr_1fr]" : ""}`}>
-        <Link href={`/resources/blog/${lead.slug}`} className="group flex flex-col rounded-card bg-mist p-6 sm:p-8">
-          <Tilt className={`mb-6 ${lift}`}>
-            <Cover slug={lead.slug} onMist />
-          </Tilt>
-          <time dateTime={lead.updated} className="text-sm text-ink/65">
-            {day(lead.updated, lang)}
-          </time>
-          <h3 className={`${serif} mt-4 max-w-xl text-title leading-[1.1] tracking-[-0.02em]`}>
-            <span className="draw-line">{lead.title}</span>
-          </h3>
-          <p className="mt-4 max-w-[34rem] text-[15px] leading-relaxed text-ink/70">{lead.description}</p>
-          <p className="mt-6 text-sm text-ink/65 lg:mt-auto lg:pt-6">{w.minutes(lead.minutes)}</p>
-        </Link>
-        {rest.length > 0 && <PostList posts={rest} compact />}
-      </div>
+      <Link
+        href={`/resources/blog/${lead.slug}`}
+        className="group mt-6 grid grid-cols-1 gap-8 border-t border-ink/15 pt-6 lg:mt-8 lg:grid-cols-12 lg:gap-8 lg:pt-8"
+      >
+        <span className="min-w-0 lg:col-span-7">
+          <span className="block text-[13px] text-ink/70">
+            <time dateTime={lead.updated}>{day(lead.updated, lang)}</time>
+            <span aria-hidden className="mx-2 text-ink/30">·</span>
+            {w.minutes(lead.minutes)}
+          </span>
+          <span className="font-heading mt-3 block max-w-[22ch] text-[clamp(1.8rem,3vw,2.5rem)] leading-[1.08] tracking-[-0.02em]">
+            <span className="draw-line">{keepLast(lead.title)}</span>
+          </span>
+          <span className="mt-4 block max-w-[52ch] text-[17px] leading-[1.6] text-ink/70">{lead.description}</span>
+        </span>
+        <Tilt className={`max-w-[26rem] self-start shadow-card lg:col-span-4 lg:col-start-9 lg:max-w-none ${lift}`}>
+          <Cover slug={lead.slug} />
+        </Tilt>
+      </Link>
+      {rest.length > 0 && (
+        <ul className="mt-8 grid grid-cols-1 divide-y divide-ink/10 border-t border-ink/10 lg:mt-10 lg:grid-cols-3 lg:gap-8 lg:divide-y-0">
+          {rest.map((p) => (
+            <li key={p.slug} className="lg:border-t-0">
+              <Link href={`/resources/blog/${p.slug}`} className="group block py-6 lg:pt-8">
+                <time dateTime={p.updated} className="block text-[13px] text-ink/70">
+                  {day(p.updated, lang)}
+                </time>
+                <span className="font-heading mt-2 block max-w-[24ch] text-[21px] leading-[1.15] tracking-[-0.015em]">
+                  <span className="draw-line">{keepLast(p.title)}</span>
+                </span>
+                <span className="mt-2.5 block max-w-[44ch] text-[15px] leading-relaxed text-ink/70">{p.description}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

@@ -17,7 +17,7 @@ export async function sources() {
 // the full page streams the template in: reading params outside <Suspense> would block the navigation
 export function TemplateDetail({ params }: { params: Promise<{ id: string }> }) {
   return (
-    <Suspense fallback={<div className="min-h-[75vh] animate-pulse bg-mist lg:h-full" />}>
+    <Suspense fallback={<div className="min-h-[60vh] animate-pulse bg-mist sm:min-h-[75vh] lg:h-full" />}>
       <Loaded params={params} />
     </Suspense>
   );

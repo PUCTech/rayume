@@ -33,6 +33,15 @@
   /* the clean pass (docs/design/README.md, Shape and depth): one hover for the primary button, and elevation as a
      hairline plus a whisper. Inline so they follow the theme blocks that redefine ink and accent */
   --color-accent-hover: color-mix(in oklab, var(--color-accent) 45%, var(--color-accent-deep));
+  /* Subtle colour (docs/design/SYSTEM.md, Colour): tints mixed from the accent and success, never new hues.
+     wash: a section band on paper; tint: chips, icon tiles, selected rows; sky: a stronger tint for marks and rings;
+     mint: the success tint (metrics, "Applied") */
+  --color-wash: color-mix(in oklab, var(--color-accent) 5%, var(--color-paper));
+  --color-tint: color-mix(in oklab, var(--color-accent) 9%, var(--color-surface));
+  --color-sky: color-mix(in oklab, var(--color-accent) 20%, var(--color-surface));
+  --color-mint: color-mix(in oklab, var(--color-success) 11%, var(--color-surface));
+  /* the landing's water: the hero pool's baby blue (app/[lang]/(home)/backdrop.tsx) */
+  --color-pool: #DCEBFA;
   --shadow-card: 0 0 0 1px color-mix(in oklab, var(--color-ink) 8%, transparent), 0 1px 2px rgb(22 27 34 / 0.06);
   --shadow-float: 0 0 0 1px color-mix(in oklab, var(--color-ink) 8%, transparent), 0 20px 48px -20px rgb(22 27 34 / 0.3);
   @keyframes collapsible-down {
@@ -119,6 +128,7 @@
   color-scheme: dark;
   --background: #171615;
   --foreground: #edebe8;
+  --color-pool: #16233A;
   --color-paper: #171615;
   --color-ink: #edebe8;
   --color-mist: #201f1d;
@@ -191,6 +201,14 @@ body {
   p, li, figcaption, blockquote {
     text-wrap: pretty;
   }
+}
+
+/* Headings: Geist Serif, its one weight, tight (docs/design/README.md, Typography); the same face as the wordmark.
+   Emphasis comes from size, never bold or italic. */
+@utility font-heading {
+  font-family: var(--font-geist-serif-regular), "Times New Roman", serif;
+  font-weight: 400;
+  letter-spacing: -0.03em;
 }
 
 /* Liquid glass: thin tinted body, heavy saturation, a bright rim and an inner glow. */
@@ -445,3 +463,16 @@ body {
   transition-delay: 0s !important;
   scroll-behavior: auto !important;
 }
+
+/* Landing bands (app/[lang]/(home)/page.tsx, class "band"): the hero's water carried down the page, still. Each
+   band turns pool blue and melts into the paper at both ends, so sections change without an edge. */
+.band {
+  background: linear-gradient(
+    to bottom,
+    var(--color-paper),
+    color-mix(in oklab, var(--color-pool) 60%, var(--color-paper)) 18%,
+    color-mix(in oklab, var(--color-pool) 60%, var(--color-paper)) 82%,
+    var(--color-paper)
+  );
+}
+

@@ -118,7 +118,7 @@ export function Ticks({ id, items }: { id: string; items: { label: ReactNode; de
                       {it.label}
                     </span>
                   </span>
-                  {it.detail && <span className="mt-1 block text-[15px] leading-relaxed text-ink/65">{it.detail}</span>}
+                  {it.detail && <span className="mt-1 block text-[0.9em] leading-relaxed text-ink/65">{it.detail}</span>}
                 </span>
               </label>
             </li>

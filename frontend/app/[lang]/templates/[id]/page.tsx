@@ -13,14 +13,14 @@ const text = copy({
     description: (name: string, layout: string | null, by: string | null) =>
       `${name}, ${layout ? `a ${layout.toLowerCase()} ` : "a "}LaTeX resume template${by ? ` by ${by}` : ""}, shown filled in with a real resume. Make yours with Rayume.`,
     alt: (name: string) => `The ${name} resume template, filled in with a real resume, on Rayume`,
-    all: "← All templates",
+    all: "All templates",
   },
   "pt-BR": {
     title: (name: string) => `${name} · Modelos do Rayume`,
     description: (name: string, layout: string | null, by: string | null) =>
       `${name}, um modelo de currículo em LaTeX${layout ? ` de ${layout.toLowerCase()}` : ""}${by ? ` por ${by}` : ""}, preenchido com um currículo de verdade. Faça o seu com o Rayume.`,
     alt: (name: string) => `O modelo de currículo ${name}, preenchido com um currículo de verdade, no Rayume`,
-    all: "← Todos os modelos",
+    all: "Todos os modelos",
   },
 });
 
@@ -44,11 +44,14 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/templates/
 export default async function TemplatePage({ params }: PageProps<"/[lang]/templates/[id]">) {
   const lang = await getLang();
   return (
-    <div className="mx-auto max-w-6xl px-4 pb-24 pt-10 sm:px-6">
-      <Link href={"/templates"} className="text-sm font-medium text-ink/65 transition hover:text-ink">
+    <div className="mx-auto max-w-7xl px-5 pb-24 pt-24 sm:px-8 sm:pt-28">
+      <Link href={"/templates"} className="-ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-[14px] font-medium text-ink/70 transition hover:text-ink">
+        <svg aria-hidden viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 15 7 10l5-5" />
+        </svg>
         {text[lang].all}
       </Link>
-      <div className="mt-6 overflow-hidden rounded-card bg-paper shadow-float lg:h-[calc(100vh-10rem)]">
+      <div className="mt-4 overflow-hidden rounded-[20px] bg-paper shadow-float lg:h-[calc(100vh-10rem)]">
         <TemplateDetail params={params} />
       </div>
     </div>

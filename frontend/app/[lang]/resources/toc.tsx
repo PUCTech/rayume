@@ -12,8 +12,11 @@ const LINE = 140;
 // The article's side contents (desktop) with the section being read marked, plus a thin reading progress bar
 // across the top of the window. The bar follows the scroll directly; the marker springs from item to item
 // (instant under reduced motion). Until it has been measured, the active link draws its own border instead.
-export function Toc({ items }: { items: Item[] }) {
-  const onPage = words[useLang()].onPage;
+// `minutes` (optional; /docs and /legal leave it out) adds how much reading is left under the heading.
+export function Toc({ items, minutes }: { items: Item[]; minutes?: number }) {
+  const w = words[useLang()];
+  const onPage = w.onPage;
+  const [left, setLeft] = useState(minutes);
   const [active, setActive] = useState(items[0]?.id);
   const bar = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLOListElement>(null);
@@ -42,6 +45,7 @@ export function Toc({ items }: { items: Item[] }) {
       const top = els[0].getBoundingClientRect().top;
       const bottom = els[els.length - 1].getBoundingClientRect().bottom;
       const p = Math.min(1, Math.max(0, (window.innerHeight / 2 - top) / (bottom - top)));
+      if (minutes) setLeft(Math.ceil(minutes * (1 - p)));
       if (bar.current) {
         bar.current.style.transform = `translateX(${(p - 1) * 100}%)`;
         bar.current.style.opacity = p > 0 ? "1" : "0";
@@ -58,25 +62,26 @@ export function Toc({ items }: { items: Item[] }) {
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
     };
-  }, [items]);
+  }, [items, minutes]);
 
   return (
     <>
       <div aria-hidden className="fixed inset-x-0 top-0 z-50 h-0.5 print:hidden">
-        {/* slid in rather than scaled, so the glow at its leading edge keeps its shape */}
+        {/* slid in rather than scaled, so its leading edge stays crisp */}
         <div
           ref={bar}
-          className="relative h-full -translate-x-full bg-accent opacity-0 after:absolute after:inset-y-0 after:right-0 after:w-10 after:rounded-full after:shadow-[0_0_10px_2px_color-mix(in_srgb,var(--color-accent)_70%,transparent)]"
+          className="relative h-full -translate-x-full bg-accent opacity-0"
         />
       </div>
       <nav aria-label={onPage} className="hidden lg:block print:hidden">
         <div className="sticky top-28 max-h-[calc(100dvh-8rem)] overflow-y-auto">
-          <p className="text-sm text-ink/65">{onPage}</p>
-          <ol ref={list} className="relative mt-4 space-y-2 border-l border-ink/10 text-sm">
+          <p className="text-[13px] font-medium text-ink">{onPage}</p>
+          {left !== undefined && <p className="mt-1 text-[13px] tabular-nums text-ink/70">{w.minLeft(left)}</p>}
+          <ol ref={list} className="relative mt-4 space-y-1 border-l border-ink/10 text-[13px] leading-snug">
             {mark && (
               <li
                 aria-hidden
-                className="absolute -left-px top-0 w-px bg-accent transition-[translate,height] duration-500 ease-[cubic-bezier(0.34,1.4,0.64,1)] motion-reduce:transition-none"
+                className="absolute -left-px top-0 w-0.5 rounded-full bg-accent-text transition-[translate,height] duration-500 ease-[cubic-bezier(0.34,1.4,0.64,1)] motion-reduce:transition-none"
                 style={{ translate: `0 ${mark.top}px`, height: mark.height }}
               />
             )}
@@ -87,7 +92,7 @@ export function Toc({ items }: { items: Item[] }) {
                   <a
                     href={`#${s.id}`}
                     aria-current={on ? "location" : undefined}
-                    className={`-ml-px block border-l py-0.5 pl-4 transition hover:border-accent hover:text-ink ${on ? `font-medium text-ink ${mark ? "border-transparent" : "border-accent"}` : "border-transparent text-ink/65"}`}
+                    className={`-ml-px block border-l py-1 pl-4 transition duration-200 hover:text-ink ${on ? `text-ink ${mark ? "border-transparent" : "border-accent-text"}` : "border-transparent text-ink/70"}`}
                   >
                     {s.title}
                   </a>

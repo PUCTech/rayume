@@ -3,7 +3,6 @@
 import { useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { serif } from "../../resumes/shared";
 import { templates } from "../../templates/data";
 import { Actions, heading, lede, next as button } from "../shell";
 import { readOnboarding, saveOnboarding } from "../store";
@@ -31,24 +30,25 @@ export function Template() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <h1 className={`${serif} ${heading}`}>{t.title}</h1>
+      <h1 className={`font-heading ${heading}`}>{t.title}</h1>
       <p className={lede}>{t.lead}</p>
-      <fieldset className="mt-7">
+      <fieldset className="mt-8">
         <legend className="sr-only">{t.template}</legend>
-        <div className="grid grid-cols-2 gap-x-4 gap-y-6">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3">
           {templates.map((tpl, i) => {
             const on = picked === tpl.file;
             return (
               <label
                 key={tpl.file}
-                style={{ transitionDelay: `${i * 40}ms` }}
+                style={{ transitionDelay: `${i * 60}ms` }}
                 className="group cursor-pointer transition duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none starting:translate-y-2 starting:opacity-0"
               >
                 <input type="radio" name="template" value={tpl.file} checked={on} onChange={() => setPicked(tpl.file)} className="peer sr-only" />
                 <span
-                  className={`relative block aspect-[8.5/11] overflow-hidden rounded-xl bg-white transition duration-300 ease-out peer-focus-visible:outline-2 peer-focus-visible:outline-offset-3 peer-focus-visible:outline-accent-text motion-reduce:transition-none ${on ? "-translate-y-1 ring-2 ring-accent-deep" : "shadow-float group-hover:-translate-y-0.5 group-hover:ring-ink/25"}`}
+                  data-theme="light"
+                  className={`relative block aspect-[8.5/11] overflow-hidden rounded-lg bg-white transition duration-300 ease-out peer-focus-visible:outline-2 peer-focus-visible:outline-offset-3 peer-focus-visible:outline-accent-text motion-reduce:transition-none ${on ? "-translate-y-1 shadow-[0_0_0_2px_var(--color-accent-deep),0_20px_40px_-20px_rgb(22_27_34/0.35)]" : "shadow-card group-hover:-translate-y-0.5 group-hover:shadow-float"}`}
                 >
-                  <Image src={`/resumes/${tpl.file}.png`} alt="" fill draggable={false} sizes="(min-width: 1024px) 210px, 45vw" className={`object-cover object-top transition duration-500 motion-reduce:transition-none ${on ? "scale-[1.03]" : ""}`} />
+                  <Image src={`/resumes/${tpl.file}.png`} alt="" fill draggable={false} sizes="(min-width: 640px) 180px, 45vw" className={`object-cover object-top transition duration-500 motion-reduce:transition-none ${on ? "scale-[1.03]" : ""}`} />
                   {on && (
                     <span className="ob-pop absolute top-2 right-2 grid size-7 place-items-center rounded-full bg-accent-deep text-white">
                       <svg aria-hidden viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -57,8 +57,8 @@ export function Template() {
                     </span>
                   )}
                 </span>
-                <span className={`mt-2.5 block text-sm font-medium transition-colors ${on ? "text-accent-text" : ""}`}>{tpl.name}</span>
-                <span className="block text-xs text-ink/65">
+                <span className={`mt-3 block text-[14px] font-medium transition-colors ${on ? "text-accent-text" : ""}`}>{tpl.name}</span>
+                <span className="block text-[13px] text-ink/70">
                   {label(lang, tpl.layout)}, {label(lang, tpl.color).toLowerCase()}
                 </span>
               </label>

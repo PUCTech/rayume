@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { Posting } from "../app/data";
 import type { Saved } from "../resumes/data";
-import { day, localDay, serif } from "../resumes/shared";
+import { day, localDay } from "../resumes/shared";
 import { copy, intl } from "@/lib/i18n";
 import { useLang } from "../lang";
 
@@ -79,16 +79,16 @@ export function Activity({ jobs, list }: { jobs: Posting[]; list: Saved[] }) {
   const months = firsts.map((f, i) => (!i || f.slice(5, 7) !== firsts[i - 1].slice(5, 7) ? new Date(f + "T12:00").toLocaleDateString(intl[lang], { month: "short" }).replace(".", "") : ""));
 
   return (
-    <section aria-labelledby="pulse" className="grid grid-cols-1 gap-6 border-b border-ink/10 pb-8 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-end lg:gap-12">
+    <section aria-labelledby="pulse" className="grid grid-cols-1 gap-6 rounded-2xl bg-surface p-5 shadow-card sm:p-6 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-end lg:gap-12">
       <div className="transition duration-300 ease-out motion-reduce:transition-none starting:translate-y-1 starting:opacity-0">
-        <h2 id="pulse" className="text-sm text-ink/65">
+        <h2 id="pulse" className="text-[14px] font-medium">
           {w.week}
         </h2>
-        <p className={`${serif} mt-1.5 text-[2.5rem] leading-none lg:text-[3rem] tracking-[-0.03em]`}>
-          {now.applied} <span className="text-[1.5rem] tracking-[-0.02em] text-ink/70">{w.sent(now.applied)}</span>
+        <p className="font-heading mt-3 text-[44px] leading-none tracking-[-0.03em] lg:text-[52px]">
+          <span className="tabular-nums">{now.applied}</span> <span className="text-[20px] tracking-[-0.01em] text-ink/70">{w.sent(now.applied)}</span>
         </p>
-        <p className="mt-3 min-h-5 text-sm text-ink/65">{w.rest(now)}</p>
-        <ul className="mt-3 flex lg:mt-5 flex-wrap gap-x-4 gap-y-1 text-[12px] text-ink/65">
+        <p className="mt-3 min-h-5 text-[14px] text-ink/70">{w.rest(now)}</p>
+        <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-ink/70 lg:mt-6">
           {kinds.map((k) => (
             <li key={k} className="inline-flex items-center gap-1.5">
               <span aria-hidden className={`size-2.5 rounded-[3px] ${fill[k]}`} />
@@ -99,13 +99,13 @@ export function Activity({ jobs, list }: { jobs: Posting[]; list: Saved[] }) {
       </div>
 
       <figure className="min-w-0">
-        <figcaption aria-live="polite" className="mb-2 min-h-5 text-[13px] lg:mb-3 text-ink/65">
+        <figcaption aria-live="polite" className="mb-2 min-h-5 text-[13px] text-ink/70 lg:mb-3">
           {hover === undefined ? w.last : w.readout(day(firsts[hover]), weeks[hover])}
         </figcaption>
         <div role="img" aria-label={w.summary(all)} className="grid h-20 grid-cols-[repeat(13,minmax(0,1fr))] items-end gap-1.5 sm:gap-2 lg:h-32" onMouseLeave={() => setHover(undefined)}>
           {weeks.map((t, i) => (
             <div key={i} onMouseEnter={() => setHover(i)} className="group flex h-full flex-col justify-end">
-              <span aria-hidden className="mb-1 text-center text-[11px] tabular-nums text-ink/65">
+              <span aria-hidden className="mb-1 text-center text-[12px] tabular-nums text-ink/70">
                 {total(t) || ""}
               </span>
               {total(t) ? (
@@ -116,12 +116,12 @@ export function Activity({ jobs, list }: { jobs: Posting[]; list: Saved[] }) {
                   {kinds.map((k) => t[k] > 0 && <span key={k} style={{ flexGrow: t[k] }} className={`min-h-[3px] basis-0 rounded-[4px] ${fill[k]}`} />)}
                 </div>
               ) : (
-                <span className="h-[3px] rounded-full bg-ink/[0.08]" />
+                <span className="h-[3px] rounded-full bg-ink/[0.06]" />
               )}
             </div>
           ))}
         </div>
-        <div aria-hidden className="mt-2 grid grid-cols-[repeat(13,minmax(0,1fr))] gap-1.5 text-[11px] text-ink/65 sm:gap-2">
+        <div aria-hidden className="mt-2 grid grid-cols-[repeat(13,minmax(0,1fr))] gap-1.5 border-t border-ink/10 pt-2 text-[12px] text-ink/70 sm:gap-2">
           {months.map((m, i) => (
             <span key={i} className="overflow-visible whitespace-nowrap">
               {m}
