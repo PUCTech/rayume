@@ -9,7 +9,8 @@ export default function ResourcesLayout({ children }: LayoutProps<"/[lang]/resou
     <div className="min-h-screen overflow-x-clip bg-paper font-sans text-ink antialiased print:bg-white print:[&>footer]:hidden print:[&>header]:hidden">
       <Refraction />
       <Nav />
-      <main>{children}</main>
+      {/* at least a screen tall, so the footer never shows under a loading article for a moment */}
+      <main className="min-h-svh">{children}</main>
       <Footer />
     </div>
   );
