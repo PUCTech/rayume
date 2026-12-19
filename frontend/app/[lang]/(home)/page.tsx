@@ -11,6 +11,7 @@ import { Proof } from "./sections/proof";
 import { Templates } from "./sections/templates";
 import { Compare } from "./sections/compare";
 import { Close } from "./sections/close";
+import { Grain, HeroField } from "./backdrop";
 
 // The landing follows one person and one job (story.ts) through ten beats, each answering a new question:
 // the outcome (hero), what counts as experience, one master many versions, saving the job from its page, asking
@@ -26,7 +27,9 @@ export default function Landing() {
       <main>
         {/* a faint wash of the accent at the very top, fading into the paper under the hero */}
         <div className="bg-[linear-gradient(to_bottom,var(--color-wash),var(--color-paper)_70%)]">
-          <Hero />
+          <HeroField>
+            <Hero />
+          </HeroField>
         </div>
         <Experience />
         <div className="border-y border-ink/[0.06] bg-wash">
@@ -47,6 +50,7 @@ export default function Landing() {
         <Close />
       </main>
       <Footer />
+      <Grain />
     </div>
   );
 }

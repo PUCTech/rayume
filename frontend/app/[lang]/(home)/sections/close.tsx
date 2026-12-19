@@ -3,6 +3,7 @@ import { Container, ButtonLink, Reveal } from "@/components/site";
 import { getLang } from "../../server-lang";
 import { job, story } from "../story";
 import { BrandLogo } from "../brand-logo";
+import { CloseGlow } from "../backdrop";
 
 const extensionUrl = "https://github.com/PUCTech/rayume/releases/latest/download/rayume-extension.zip";
 
@@ -42,7 +43,8 @@ export async function Close() {
   return (
     <section aria-labelledby="close-h" className="pb-8 pt-8 lg:pb-12">
       <Container>
-        <Reveal className="relative overflow-hidden rounded-[20px] bg-ink px-5 py-14 text-on-ink sm:px-12 sm:py-20 lg:px-16 lg:py-24">
+        <Reveal className="relative isolate overflow-hidden rounded-[20px] bg-ink px-5 py-14 text-on-ink sm:px-12 sm:py-20 lg:px-16 lg:py-24">
+          <CloseGlow />
           {/* the notebook row, as /jobs shows it */}
           <div className="mx-auto max-w-xl">
             <p className="text-[13px] text-on-ink/70">{t.label}</p>
