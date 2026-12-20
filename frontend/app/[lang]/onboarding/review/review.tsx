@@ -8,6 +8,7 @@ import { ApiError, authed, type User } from "@/lib/auth";
 import { importCv, kinds, listExperiences, type Experience, type Kind } from "@/lib/experiences";
 import { FieldError, input } from "../../(auth)/form";
 import { dates } from "../../resumes/tex";
+import { asks } from "../details/ask";
 import { Actions, explain, heading, lede, next as button } from "../shell";
 import { clearOnboarding, markOnboarded, readOnboarding, saveOnboarding } from "../store";
 import { copy } from "@/lib/i18n";
@@ -83,7 +84,7 @@ const icons: Record<Kind, LucideIcon> = {
 
 // The second step, the import's result to check: the entries the AI found in the CV, grouped as a resume groups
 // them, and the details at the top of every resume (already filled from the CV where it had them), saved with
-// PATCH /me. With no entries there's nothing to write a resume from, so onboarding ends here, on /resumes.
+// PATCH /me. Then on to the questions about what the CV left out (details), or to the template when it left nothing. With no entries there's nothing to write a resume from, so onboarding ends here, on /resumes.
 export function Review() {
   const router = useRouter();
   const t = text[useLang()];
@@ -138,7 +139,7 @@ export function Review() {
       if (empty) {
         clearOnboarding();
         router.push("/resumes");
-      } else router.push("/onboarding/template");
+      } else router.push(asks(found ?? []).length ? "/onboarding/details" : "/onboarding/template");
     } catch (err) {
       setBusy(false);
       setError(err instanceof ApiError && err.status === 422 ? t.check : t.noSave);

@@ -23,6 +23,27 @@ test("the review shows what the CV import found, grouped as a resume groups it",
   await expect(page.getByRole("region").first().getByRole("listitem")).toHaveCount(1);
 });
 
+test("Rayume asks for what the CV left out, and the answers update the entry", async ({ page }) => {
+  await signUp(page);
+  await page.getByRole("textbox", { name: "Or paste it" }).fill("Software engineering intern, Acme [gaps]");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { name: "Here's what we found" })).toBeVisible();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { name: "A few questions" })).toBeVisible();
+  const log = page.getByRole("log");
+  await expect(log).toContainText("When were you at Acme?");
+  const answer = page.getByRole("textbox", { name: "Your answer" });
+  await answer.fill("2024, the whole year");
+  await answer.press("Enter");
+  await expect(log).toContainText("What did you do at Acme?");
+  await page.getByRole("button", { name: "Skip" }).click();
+  await expect(log).toContainText("That's everything.");
+  // refined from the CV's line and the answer (faked: the entry comes back dated)
+  await expect(log).toContainText("Updated Acme, January 2024 – December 2024.");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { name: "Pick a look" })).toBeVisible();
+});
+
 test("starting from scratch skips the AI and ends on /resumes", async ({ page }) => {
   await signUp(page);
   await page.getByRole("link", { name: "Start from scratch" }).click();
