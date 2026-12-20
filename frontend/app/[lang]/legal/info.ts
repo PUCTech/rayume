@@ -9,7 +9,7 @@ export const legal = {
   termsEffective: "January 13, 2027",
   // the Cookie Policy and the Privacy Policy's cookie line changed for the language cookies
   cookiesUpdated: "December 14, 2026",
-  // the Privacy Policy added Vercel Web Analytics and Speed Insights
+  // the Privacy Policy added Vercel Web Analytics and Speed Insights, and the extension's fit score on LinkedIn
   privacyUpdated: "December 20, 2026",
   // confirm: the governing law. No US entity yet, so a neutral state; the consumer's own state laws still apply.
   governingState: "Delaware",

@@ -1,0 +1,33 @@
+<!doctype html>
+<!-- LinkedIn's job search with one job open, in the signed-in shape: the list's cards carry data-occludable-job-id
+     (src/page.ts cardsOf), the open job's pane is as in linkedin-job.html. Served at linkedin.com by the tests.
+     All text is made up. -->
+<html lang="en">
+  <head><meta charset="utf-8"><title>Backend Developer Intern | Lumen Labs | LinkedIn</title></head>
+  <body style="display: flex; gap: 24px; font: 14px system-ui, sans-serif; margin: 24px">
+    <ul style="list-style: none; padding: 0; margin: 0; width: 360px">
+      <li data-occludable-job-id="4123456789" style="border-bottom: 1px solid #ddd; padding: 8px 0">
+        <div data-job-id="4123456789">
+          <a href="/jobs/search/?currentJobId=4123456789"><strong>Backend Developer Intern</strong></a>
+          <div>Lumen Labs · São Paulo, Brazil</div>
+        </div>
+      </li>
+      <li data-occludable-job-id="4987654321" style="border-bottom: 1px solid #ddd; padding: 8px 0">
+        <div data-job-id="4987654321">
+          <a href="/jobs/search/?currentJobId=4987654321"><strong>Data Analyst Intern</strong></a>
+          <div>Acme · Remote</div>
+        </div>
+      </li>
+    </ul>
+    <div data-testid="lazy-column" style="flex: 1">
+      <a href="https://www.linkedin.com/company/lumen-labs/">Lumen Labs<br>37,902 followers</a>
+      <p><a href="/jobs/view/4123456789/">Backend Developer Intern</a></p>
+      <p>Backend Developer Intern</p>
+      <p>São Paulo, Brazil · Reposted 2 days ago · 40 applicants</p>
+      <section componentkey="about">
+        <h2>About the job</h2>
+        <div data-testid="expandable-text-box"><span>We are hiring a backend intern.<br>You will build APIs with Python and FastAPI.</span></div>
+      </section>
+    </div>
+  </body>
+</html>

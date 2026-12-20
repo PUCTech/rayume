@@ -1,4 +1,4 @@
-import type { Command, PageReply } from "./state";
+import type { Command, FitReply, PageReply } from "./state";
 
 // The content script on the job sites in the manifest: a "Tailor with Rayume" pill on a job page. It reads nothing
 // itself: it asks the worker, which runs capture() in this tab as the popup does and answers with the pill's words,
@@ -7,6 +7,9 @@ import type { Command, PageReply } from "./state";
 // No imports: it ships as a plain script, so the worker sends the words and the mark.
 
 let shown: HTMLElement | undefined;
+let words: Text | undefined; // the pill's label, which gains the fit score once the worker has it
+let scores: Record<string, number> = {}; // this account's cached scores by LinkedIn job id, for the list's badges
+let fitName = "";
 let seen = "";
 let timer: ReturnType<typeof setInterval> | undefined;
 // After the extension is reloaded or updated, Chrome leaves this copy running in tabs that were already open, cut off
@@ -16,6 +19,7 @@ async function ask(command: Command): Promise<unknown> {
   if (!chrome.runtime?.id) {
     clearInterval(timer);
     shown?.remove();
+    document.querySelectorAll("rayume-fit").forEach((b) => b.remove());
     return null;
   }
   return chrome.runtime.sendMessage(command);
@@ -23,6 +27,7 @@ async function ask(command: Command): Promise<unknown> {
 
 // LinkedIn changes the job without loading a page, and its job pane lands after the URL: check each new URL a few times
 async function check() {
+  badges();
   if (location.href === seen) return;
   const url = (seen = location.href);
   shown?.remove();
@@ -31,7 +36,52 @@ async function check() {
     await new Promise((r) => setTimeout(r, wait));
     if (location.href !== url) return;
     const reply = (await ask({ type: "page" }).catch(() => null)) as PageReply;
-    if (reply) return show(reply);
+    if (reply) return fit(show(reply));
+  }
+}
+
+// The open job's fit score, on the pill ("82/100 · Tailor with Rayume"). The worker scores only the job this tab
+// shows (LinkedIn only), never another one in the list; null means no score (signed out, failed, not LinkedIn).
+async function fit(pill: HTMLElement) {
+  const reply = (await ask({ type: "fit" }).catch(() => null)) as FitReply;
+  if (!reply) return;
+  scores = reply.scores;
+  fitName = reply.name;
+  if (reply.score !== null && shown === pill && words) words.data = `${reply.score}/100 · ${words.data}`;
+  badges();
+}
+
+// LinkedIn's job list: the card of each job with a cached score gets an "82/100" badge. These selectors are the only
+// place that knows LinkedIn's list markup (signed-in search and collections; checked against a fixture, not live): a
+// card they miss gets no badge and the page is left alone. LinkedIn re-renders the list, so this runs every second.
+function cardsOf(id: string): Element[] {
+  for (const selector of [`[data-occludable-job-id="${id}"]`, `[data-job-id="${id}"]`]) {
+    const found = document.querySelectorAll(selector);
+    if (found.length) return [...found];
+  }
+  return [...document.querySelectorAll(`li a[href*="currentJobId=${id}"]`)].map((a) => a.closest("li")!);
+}
+function badges() {
+  for (const [id, score] of Object.entries(scores)) {
+    if (!/^[0-9]+$/.test(id)) continue; // ids go into selectors
+    for (const card of cardsOf(id)) {
+      if (card.querySelector(":scope > rayume-fit")) continue;
+      const host = document.createElement("rayume-fit");
+      const root = host.attachShadow({ mode: "closed" });
+      const style = document.createElement("style");
+      // a pill in the site's accent-text on white with a hairline: the number carries the meaning, not the colour
+      style.textContent = `
+        span { all: initial; display: inline-block; margin: 4px 12px 8px; padding: 2px 8px; border-radius: 999px;
+          background: #fff; color: #180BEA; box-shadow: 0 0 0 1px rgb(22 27 34 / .12);
+          font: 600 12px/18px ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums; }`;
+      const badge = document.createElement("span");
+      badge.textContent = `${score}/100`;
+      badge.title = fitName;
+      badge.setAttribute("role", "img"); // read as one thing, with what the number is
+      badge.setAttribute("aria-label", `${fitName}: ${score}/100`);
+      root.append(style, badge);
+      card.append(host);
+    }
   }
 }
 
@@ -63,12 +113,14 @@ function show({ label, panel, mark }: NonNullable<PageReply>) {
   path.setAttribute("fill", "currentColor");
   path.setAttribute("fill-rule", "evenodd");
   svg.append(path);
-  button.append(svg, label);
+  words = document.createTextNode(label);
+  button.append(svg, words);
   // a user gesture: the worker opens the side panel or the popup straight away
   button.addEventListener("click", () => void ask({ type: "open", panel }).catch(() => undefined));
   root.append(style, button);
   document.documentElement.append(host);
   shown = host;
+  return host;
 }
 
 void check();
