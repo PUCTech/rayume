@@ -8,7 +8,8 @@ from pydantic import BaseModel, ConfigDict, Field, HttpUrl, EmailStr, field_vali
 from .models import ChatRole, ExperienceType, RenderKind, RenderStatus
 
 # "2024-03"
-YearMonth = Annotated[str, Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")]
+# YYYY-MM, or YYYY when only the year is known ("2022 – 2026"): the resume prints the year alone
+YearMonth = Annotated[str, Field(pattern=r"^\d{4}(-(0[1-9]|1[0-2]))?$")]
 # the frontend's top-level routes, plus names that read as official
 RESERVED_USERNAMES = frozenset({
     "admin", "api", "app", "auth", "docs", "forgot-password", "jobs", "legal", "login", "logout", "me", "onboarding",
@@ -154,6 +155,8 @@ class ResumeContent(BaseModel):
     skills: list[SkillGroup] = Field([], max_length=8)
     setup: ResumeSetup | None = None
     tex: str | None = Field(None, min_length=1, max_length=MAX_TEX)
+    # the language its text is written in, so headings, months and "Present" match; null (older versions) is English
+    language: Literal["en", "pt-BR"] | None = None
 
 
 Title = Annotated[str, Field(min_length=1, max_length=200)]

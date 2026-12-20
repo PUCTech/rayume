@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ResumeContent } from "@/lib/api";
 import { buildBody, entriesOf, fold, startDoc } from "./model";
-import { outline, withDoc, withJob, withLine, withLink, withoutEntry, withoutJob, withProject, type Doc } from "./tex";
+import { dates, outline, styled, undates, withDoc, withJob, withLine, withLink, withoutEntry, withoutJob, withProject, type Doc } from "./tex";
 
 const base: ResumeContent = {
   profile: {
@@ -59,7 +59,7 @@ describe("fold", () => {
     expect(keys).toEqual(["job-1", "e0", "new-p", "e2", "e3", "line-1"]);
     expect(content.entries[0]).toMatchObject({ type: "professional", organization: "Gamma", start: "2025-06", end: null, bullets: ["Led the platform team"] });
     expect(content.entries[2]).toMatchObject({ type: "project", hard_skills: ["FastAPI", "PostGIS"] });
-    expect(content.entries[5]).toMatchObject({ type: "education", organization: "FGV", start: "2027-01", end: "2028-01" });
+    expect(content.entries[5]).toMatchObject({ type: "education", organization: "FGV", start: "2027", end: "2028" }); // years alone stay years
   });
 
   it("reads the header: name, links added and the summary", () => {
@@ -116,5 +116,32 @@ describe("the document's setup", () => {
     expect(doc.setup).toEqual({ font: "charter", margin: "wide" });
     const out = fold(saved, buildBody(saved), { ...doc, setup: { ...doc.setup, size: "12", margin: "" } });
     expect(out.content.setup).toEqual({ font: "charter", size: "12", margin: null });
+  });
+});
+
+describe("dates in the resume's language", () => {
+  it("writes and reads back years alone and Portuguese months", () => {
+    expect(dates("2022", "2026")).toBe("2022 – 2026");
+    expect(dates("2025-03", null, "pt-BR")).toBe("Março 2025 – Atual");
+    expect(undates("Março 2025 – Atual")).toEqual({ start: "2025-03", end: null });
+    expect(undates("2022 – 2026")).toEqual({ start: "2022", end: "2026" });
+    expect(dates("2024", "2024")).toBe("2024");
+    expect(undates("2024")).toEqual({ start: "2024", end: "2024" });
+    expect(undates("February 2025 – Present")).toEqual({ start: "2025-02", end: null });
+  });
+  it("prints a Portuguese resume's headings in Portuguese, keeping the body's English keys", () => {
+    const pt = { ...base, language: "pt-BR" as const };
+    expect(buildBody(pt)).toContain("\\ressection{Experience}");
+    expect(styled("\\documentclass{article}\n\\begin{document}", {}, "pt-BR")).toContain("\\csname rs@Experience\\endcsname{Experiência}");
+    expect(styled("\\begin{document}", {})).toBe("\\begin{document}");
+    expect(fold(pt, buildBody(pt), startDoc(pt)).content.language).toBe("pt-BR");
+  });
+});
+
+describe("form labels", () => {
+  it("keeps a job's labels when its company and place are empty", () => {
+    const c: ResumeContent = { ...base, entries: [{ type: "professional", title: "Monitor de Cálculo I", organization: null, location: null, start: "2024", end: "2024", bullets: ["Ajudei 60 alunos"], hard_skills: [], soft_skills: [] }] };
+    const job = outline(buildBody(c), startDoc(c), entriesOf(c).flatMap((e) => e.bullets)).find((s) => s.title === "Experience")!.groups[0];
+    expect(job.fields.map((f) => [f.hint, f.was])).toEqual([["Title", "Monitor de Cálculo I"], ["Dates", "2024"]]);
   });
 });

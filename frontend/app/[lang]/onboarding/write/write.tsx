@@ -8,7 +8,7 @@ import { authed, type User } from "@/lib/auth";
 import { kinds, listExperiences } from "@/lib/experiences";
 import { FieldError } from "../../(auth)/form";
 import { createResume } from "../../resumes/store";
-import { dates } from "../../resumes/tex";
+import { dates, words, type ResumeLang } from "../../resumes/tex";
 import { templates } from "../../templates/data";
 import { Tick } from "../cv/cv";
 import { explain, heading, lede, next as button, useSlow } from "../shell";
@@ -63,12 +63,14 @@ const STEP_MS = 1600;
 const READY_MS = 1700;
 const LEAVE_MS = 700;
 const sections: Record<string, string> = { professional: "Experience", education: "Education", project: "Projects", certification: "Certifications", volunteering: "Volunteering" };
+// a heading as the resume prints it, in its language
+const titleOf = (k: string, lang: ResumeLang) => words[lang].headings[sections[k]] ?? sections[k];
 
 // One POST per visit: React runs an effect twice in development, and a second call would write (and spend) a
 // second resume. Keyed by the template and the attempt.
 const asked = new Map<string, Promise<Resume>>();
 
-type Sheet = { profile: Pick<ResumeProfile, "name" | "email" | "phone" | "address" | "profession">; entries: ResumeEntry[] };
+type Sheet = { profile: Pick<ResumeProfile, "name" | "email" | "phone" | "address" | "profession">; entries: ResumeEntry[]; lang: ResumeLang };
 
 // The last step: the AI writes the first resume from the experience (POST /resumes) while a sheet in the picked
 // template sets the user's own entries, line by line. When the API answers, the sheet swaps to what it wrote
@@ -91,7 +93,7 @@ export function Write() {
   // the sheet starts from what the user has: their profile and entries as imported, before the AI touches them
   useEffect(() => {
     Promise.all([authed<User>("GET", "/me"), listExperiences()]).then(
-      ([me, list]) => setDraft({ profile: me, entries: kinds.flatMap((k) => list.filter((e) => e.type === k).map((e) => ({ ...e.data, type: e.type }))) }),
+      ([me, list]) => setDraft({ profile: me, entries: kinds.flatMap((k) => list.filter((e) => e.type === k).map((e) => ({ ...e.data, type: e.type }))), lang: me.language }),
       () => {},
     );
   }, []);
@@ -112,7 +114,7 @@ export function Write() {
         saveOnboarding({ resume: r.public_id });
         markOnboarded();
         setId(r.public_id);
-        setDone({ profile: r.content.profile, entries: r.content.entries });
+        setDone({ profile: r.content.profile, entries: r.content.entries, lang: r.content.language ?? "en" });
       },
       (e) => !gone && setError(explain(e)),
     );
@@ -265,7 +267,7 @@ function Page({ sheet, final, leaving, id }: { sheet: Sheet | null; final: boole
               {groups.map((k) => (
                 <section key={k} className="mt-3">
                   <p className="ob-ink border-b border-ink pb-px text-[10.5px] font-bold" style={at()}>
-                    {sections[k]}
+                    {titleOf(k, sheet!.lang)}
                   </p>
                   {sheet!.entries
                     .filter((e) => e.type === k)
@@ -274,7 +276,7 @@ function Page({ sheet, final, leaving, id }: { sheet: Sheet | null; final: boole
                       <div key={i} className="mt-1.5">
                         <p className="ob-ink flex justify-between gap-3" style={at()}>
                           <span className="truncate font-bold">{e.organization ?? e.title}</span>
-                          {e.start && <span className="shrink-0 text-ink/80">{dates(e.start, e.end)}</span>}
+                          {e.start && <span className="shrink-0 text-ink/80">{dates(e.start, e.end, sheet!.lang)}</span>}
                         </p>
                         {e.organization && (
                           <p className="ob-ink truncate italic" style={at()}>

@@ -8,7 +8,7 @@ The model only picks and orders entries (by public id) and rewrites their bullet
 import json
 import re
 from html import escape
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
@@ -64,7 +64,7 @@ INSTRUCTION = (
     "(a concrete project, result or tool from the entries) and nothing the entries don't show. Never name the "
     "hiring company, never write 'applying for', no empty praise like passionate, eager or hard-working, and no "
     "strength the entries don't prove ('strong', 'extensive'): one project is a project, not experience.\n"
-    "Write in the language of the master_resume."
+    "Write in the language of the master_resume. language: the one the resume is written in, en or pt-BR."
 )
 
 CHANGE = (
@@ -130,6 +130,7 @@ class Tailored(BaseModel):
     skills: list[TailoredSkills] = Field([], max_length=8)
     reply: str | None = Field(None, max_length=300)  # only asked for on a change
     headline: str | None = Field(None, max_length=100)  # only asked for with a job
+    language: Literal["en", "pt-BR"] | None = None  # the language the resume is written in, for its headings
 
 
 def response_schema(ids: list[str], change: bool = False, job: bool = False) -> dict:
@@ -144,12 +145,13 @@ def response_schema(ids: list[str], change: bool = False, job: bool = False) -> 
         "label": {"type": "string"}, "items": {"type": "array", "items": {"type": "string"}},
     }}
     properties = {"summary": {"type": "string"}, "entries": {"type": "array", "items": entry},
-                  "skills": {"type": "array", "items": group}}
+                  "skills": {"type": "array", "items": group},
+                  "language": {"type": "string", "enum": ["en", "pt-BR"]}}
     if change:
         properties["reply"] = {"type": "string"}
     if job:
         properties["headline"] = {"type": "string"}
-    return {"type": "object", "required": ["entries", "skills", "reply"] if change else ["entries", "skills"],
+    return {"type": "object", "required": ["entries", "skills", "language", "reply"] if change else ["entries", "skills", "language"],
             "properties": properties}
 
 
@@ -243,6 +245,7 @@ def tailor_resume(user: User, experiences: list[Experience], job: JobPosting | N
                     "phone": user.phone, "address": user.address, "links": user.links or []},
         "entries": entries,
         "skills": skills[:8],
+        "language": tailored.language,
     })
     reply = (clean(tailored.reply or "") or "Done.") if change else None
     return content.model_dump(mode="json"), tokens, removed, reply

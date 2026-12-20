@@ -218,6 +218,8 @@ export const masterOf = (u: User, list: Experience[]): Master => ({
   content: {
     profile: { name: u.name, profession: u.profession, summary: u.summary, email: u.email, phone: u.phone, address: u.address, links: u.links },
     entries: list.map((e) => ({ type: e.type, ...e.data })),
+    // the master has no version to say what language it's in: the account's, which the user writes in
+    language: u.language,
   },
   ids: list.map((e) => e.public_id),
 });

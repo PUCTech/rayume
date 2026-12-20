@@ -466,7 +466,30 @@ def test_chat_keeps_each_change_and_its_reply(client, db, world, generate):
     assert client.get("/chat").status_code == 401
     # deleting the resume deletes its chat
     assert client.delete(f"/resumes/{resume.public_id}", headers=auth(alice)).status_code == 204
-    assert db.scalar(select(func.count()).select_from(ChatMessage)) == 0
+    assert db.scalar(select(func.count()).select_from(ChatMessage).where(ChatMessage.user_id == alice.id)) == 0
+
+
+def test_a_change_that_changes_nothing_saves_no_version(client, db, world, generate):
+    alice = world["alice"]
+    resume = make_resume(db, alice, world["classic"])
+    path = f"/resumes/{resume.public_id}/changes"
+    generate.return_value.text = json.dumps({"reply": "Tightened it.", "entries": [
+        {"experience_id": world["first"].public_id, "bullets": ["Built the payments API"]}], "skills": [], "language": "en"})
+    assert client.post(path, json={"message": "shorter"}, headers=auth(alice)).json()["version"] == 2
+    # the same resume back (a request it can't do): the reply, but no version 3
+    generate.return_value.text = json.dumps({"reply": "Sections print in a fixed order, so nothing changed.", "entries": [
+        {"experience_id": world["first"].public_id, "bullets": ["Built the payments API"]}], "skills": [], "language": "en"})
+
+    res = client.post(path, json={"message": "education first"}, headers=auth(alice))
+
+    assert res.status_code == 201 and res.json()["version"] == 2
+    assert res.json()["reply"].startswith("Sections print")
+    assert versions(db, resume.public_id) == 2
+    chat = client.get("/chat", params={"resume_id": resume.public_id}, headers=auth(alice)).json()
+    # all on version 2 (one test transaction gives them one timestamp, so their order isn't the point here)
+    assert sorted((m["role"], m["version"], m["text"]) for m in chat)[2:] == [
+        ("user", 2, "education first"), ("user", 2, "shorter")]
+    assert len(chat) == 4
 
 
 def test_the_model_gets_a_schema_without_caps_and_only_the_offered_ids(client, world, generate):
@@ -535,3 +558,13 @@ def test_no_summary_on_the_master_resume_means_none_on_the_resume(client, db, wo
     db.flush()
     res = create(client, world, job_posting_id=world["job"].public_id)
     assert res.status_code == 201 and res.json()["content"]["profile"]["summary"] is None
+
+
+def test_entries_moved_across_sections_print_the_same():
+    from backend.routers.resumes import printed
+    profile = {"name": "Zz", "email": "zz@example.com", "links": []}
+    job, school = dict(DATA, type="professional"), dict(DATA, title="B.Sc.", type="education")
+    other = dict(DATA, title="Intern", type="professional")
+    assert printed({"profile": profile, "entries": [school, job]}) == printed({"profile": profile, "entries": [job, school]})
+    # within a section the order is what prints
+    assert printed({"profile": profile, "entries": [job, other]}) != printed({"profile": profile, "entries": [other, job]})

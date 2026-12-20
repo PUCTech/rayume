@@ -131,6 +131,8 @@ def test_output_past_a_cap_or_pattern_is_repaired_not_refused(client, db, genera
     generate.return_value.text = output(
         profile=dict(PROFILE, phone="+55 81 98888-1234 / +1 415 555-0100"),
         entries=[dict(JOB, bullets=["x" * 301] * 9, hard_skills=[f"skill {i}" for i in range(31)]),
+                 dict(SCHOOL, start="Jan 2022", end="2026"),
+                 # a year alone is kept as one: the resume prints "2022 – 2026"
                  dict(SCHOOL, start="2022", end="2026")],
     )
     cv = CV.replace("+55 81 98888-1234", "+55 81 98888-1234 / +1 415 555-0100")
@@ -138,10 +140,11 @@ def test_output_past_a_cap_or_pattern_is_repaired_not_refused(client, db, genera
     res = client.post(PATH, json={"text": cv}, headers=auth(mariana))
 
     assert res.status_code == 201
-    job, school = (e["data"] for e in res.json()["experiences"])
+    job, school, years = (e["data"] for e in res.json()["experiences"])
     assert job["bullets"] == ["x" * 300] * 8
     assert len(job["hard_skills"]) == 30
     assert (school["start"], school["end"]) == (None, None)  # not "– Present", which a null end alone would print
+    assert (years["start"], years["end"]) == ("2022", "2026")
     db.refresh(mariana)
     assert mariana.phone == "+55 81 98888-1234"
 

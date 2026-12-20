@@ -35,6 +35,17 @@ test("starting from scratch skips the AI and ends on /resumes", async ({ page })
   await expect(page).toHaveURL(/\/resumes$/);
 });
 
+test("without a CV, a few lines in your own words go through the same import", async ({ page }) => {
+  await signUp(page);
+  await page.getByRole("link", { name: "Start from scratch" }).click();
+  await page.getByRole("textbox", { name: /What you've done/ }).fill("Software engineering intern at Acme in 2025");
+  await page.getByRole("button", { name: "Read it" }).click();
+  await expect(page.getByRole("heading", { name: "Here's what we found" })).toBeVisible();
+  await expect(page.getByRole("region").first().getByRole("listitem")).toHaveCount(1);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page).toHaveURL(/\/onboarding\/template$/);
+});
+
 test("closing onboarding early leaves it open to come back to", async ({ page }) => {
   await signUp(page);
   await page.getByRole("link", { name: "Finish later" }).click();

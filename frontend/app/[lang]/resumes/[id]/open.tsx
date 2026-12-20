@@ -55,9 +55,11 @@ export function Open({ tex }: { tex: Record<string, string> }) {
   const r = loaded.resume!;
   // the card from the list, so a rename shows; until the list loads, the resume's own
   const card = list?.find((x) => x.id === r.public_id) ?? { id: r.public_id, title: r.title, template: r.template, job: r.job_posting_id ?? undefined, updated: r.updated_at, version: r.version };
-  // a change from the chat: its message and reply join the log, and the editor opens on its version, chat open
+  // a change from the chat: its message and reply join the log, and the editor opens on its version, chat open.
+  // When it changed nothing, the API answers with the version on screen: the chat shows the reply where it is.
   const changed = (resume: Resume & { reply: string }, message: string) => {
     setLog((l) => [...(l ?? []), { role: "user", text: message }, { role: "assistant", text: resume.reply }]);
+    if (resume.version === r.version) return resume.reply;
     setLoaded({ resume, asked: true });
   };
   return (
@@ -80,7 +82,7 @@ function ResumeEditor({
   log?: ChatLog;
   chatOpen?: boolean;
   onReplaced: (r: Resume) => void;
-  onChanged: (r: Resume & { reply: string }, message: string) => void;
+  onChanged: (r: Resume & { reply: string }, message: string) => string | undefined;
 }) {
   // the version the next save builds on, and what it saved, so a save that changes nothing isn't a version
   const last = useRef({ version: r.version, content: JSON.stringify(r.content) });

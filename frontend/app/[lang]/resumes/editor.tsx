@@ -436,7 +436,8 @@ export function Editor({
   // rewrites the resume from the master with the AI; the page then opens on the new version
   regenerate?: () => Promise<void>;
   // a change asked for in words, written by the AI as a new version that the page then opens on; unset on the master
-  ask?: (message: string) => Promise<void>;
+  // resolves with Rayume's reply when nothing changed (no new version to open, so the chat shows it)
+  ask?: (message: string) => Promise<string | void>;
   // the resume's chat so far (GET /chat), shown at the top of this one
   log?: ChatLog;
   // the chat starts open even on a narrow screen: the page reopened on the version a message asked for
@@ -511,7 +512,7 @@ export function Editor({
   // the version's hand-written LaTeX, shown until the first change (which saves the page as the template's again)
   const hand = useRef(base.tex ?? null);
   const [handShown, setHandShown] = useState(base.tex ?? null);
-  const whole = (d: Doc) => hand.current ?? inline(styled(template, d.setup), withDoc(body, d, originals));
+  const whole = (d: Doc) => hand.current ?? inline(styled(template, d.setup, d.lang), withDoc(body, d, originals));
   const [inPdf, setInPdf] = useState<Doc>(blank);
   const past = useRef<Doc[]>([]);
   const future = useRef<Doc[]>([]);
@@ -909,7 +910,7 @@ export function Editor({
   };
 
   // What's sent goes to the API as one change in words, the quoted lines leading it; the new version replaces the
-  // page (ask), so a success says nothing here. A failure is Rayume's line, and nothing changed.
+  // page (ask), so a success says nothing here, unless nothing changed and the reply is all there is. A failure is Rayume's line, and nothing changed.
   const reply = async (typed: string, sent: Quote[]) => {
     const message = [sent.length ? t.about(sent.map((q) => q.text)) : "", typed || (sent.length ? t.improve : "")].filter(Boolean).join("\n");
     if (message.length > 500) return t.tooLong;
@@ -919,8 +920,7 @@ export function Editor({
     // what's on screen isn't on the server, and the new version would drop it
     if (saved.current.error) return `${saved.current.error} ${t.unchanged}`;
     try {
-      await ask!(message);
-      return "";
+      return (await ask!(message)) ?? "";
     } catch (e) {
       return `${say(e)} ${t.unchanged}`;
     }
@@ -1173,7 +1173,7 @@ export function Editor({
                   <Viewer
                     file={r.template}
                     name={r.title}
-                    tex={handShown ?? inline(styled(template, doc.setup), latex)}
+                    tex={handShown ?? inline(styled(template, doc.setup, doc.lang), latex)}
                     src={src}
                     compile={offline ? undefined : (tex) => compile(tex)}
                     overlay={(page) => (

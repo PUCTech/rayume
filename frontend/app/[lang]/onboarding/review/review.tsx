@@ -5,11 +5,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Medal as Award, Briefcase, GitBranch as FolderGit2, GraduationCap, HandHeart as HeartHandshake, type Icon as LucideIcon } from "@/components/icons";
 import { ApiError, authed, type User } from "@/lib/auth";
-import { kinds, listExperiences, type Experience, type Kind } from "@/lib/experiences";
+import { importCv, kinds, listExperiences, type Experience, type Kind } from "@/lib/experiences";
 import { FieldError, input } from "../../(auth)/form";
 import { dates } from "../../resumes/tex";
-import { Actions, heading, lede, next as button } from "../shell";
-import { clearOnboarding, readOnboarding } from "../store";
+import { Actions, explain, heading, lede, next as button } from "../shell";
+import { clearOnboarding, markOnboarded, readOnboarding, saveOnboarding } from "../store";
 import { copy } from "@/lib/i18n";
 import { useLang } from "../../lang";
 
@@ -24,7 +24,12 @@ const text = copy({
     top: "The top of your resume",
     hereFound: "Here's what we found",
     noneFound: "Rayume found no jobs, projects or schools in that. Add them in Experience once you're in, or go back and paste more.",
-    opens: "Every resume opens with these. Then add your jobs, projects and schools in Experience, and Rayume writes from them.",
+    opens: "Every resume opens with these. Then tell Rayume what you've studied, built or worked on, in your own words, and it sets it out as a resume.",
+    tell: "What you've done",
+    tellHint: "Where you study, what you built, any job or volunteering. A few lines is enough.",
+    tellExample: "Computer Science at PUC-SP since 2023. Built a bus arrival app with Next.js. Teaching assistant for Data Structures in 2024.",
+    tellGo: "Read it",
+    telling: "Reading…",
     writtenFrom: "Every resume is written from this. Check it now; you can change any of it later.",
     atTop: "At the top",
     saving: "Saving…",
@@ -43,7 +48,12 @@ const text = copy({
     top: "O topo do seu currículo",
     hereFound: "Olha o que encontramos",
     noneFound: "O Rayume não encontrou empregos, projetos nem estudos nisso. Adicione em Experiência depois de entrar, ou volte e cole mais.",
-    opens: "Todo currículo começa com isto. Depois adicione seus empregos, projetos e estudos em Experiência, e o Rayume escreve a partir deles.",
+    opens: "Todo currículo começa com isto. Depois conte ao Rayume o que você estudou, construiu ou onde trabalhou, do seu jeito, e ele organiza como currículo.",
+    tell: "O que você já fez",
+    tellHint: "Onde você estuda, o que construiu, algum emprego ou voluntariado. Poucas linhas bastam.",
+    tellExample: "Ciência da Computação na PUC-SP desde 2023. Fiz um app de horários de ônibus com Next.js. Monitor de Estrutura de Dados em 2024.",
+    tellGo: "Ler",
+    telling: "Lendo…",
     writtenFrom: "Todo currículo é escrito a partir disto. Confira agora; dá para mudar qualquer coisa depois.",
     atTop: "No topo",
     saving: "Salvando…",
@@ -82,7 +92,28 @@ export function Review() {
   const [found, setFound] = useState<Experience[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [imported] = useState(() => !!readOnboarding().imported);
+  const [imported, setImported] = useState(() => !!readOnboarding().imported);
+  // no CV: a few lines in the user's own words go through the same import (POST /experiences/import)
+  const [told, setTold] = useState("");
+  const [telling, setTelling] = useState(false);
+  const tell = async () => {
+    const said = told.trim();
+    if (!said) return;
+    setTelling(true);
+    setError("");
+    try {
+      await importCv(said);
+      saveOnboarding({ imported: said });
+      setImported(true);
+      // the import fills the profile's empty fields too: show them, keeping anything typed here already
+      const [list, u] = await Promise.all([listExperiences(), authed<User>("GET", "/me")]);
+      setV((was) => ({ profession: was?.profession || u.profession || "", phone: was?.phone || u.phone || "", address: was?.address || u.address || "" }));
+      setFound(list);
+    } catch (e) {
+      setError(explain(e));
+    }
+    setTelling(false);
+  };
 
   // GET /me, not the cached session: the CV step's import just changed the profile
   useEffect(() => {
@@ -131,6 +162,26 @@ export function Review() {
         !empty && <Found entries={found} />
       )}
 
+      {empty && !imported && (
+        <div className="mt-8">
+          <label className="block text-[14px] font-medium">
+            {t.tell}
+            <span className="mt-0.5 block font-normal text-ink/70">{t.tellHint}</span>
+            <textarea
+              value={told}
+              maxLength={20000}
+              rows={4}
+              disabled={telling}
+              onChange={(e) => setTold(e.target.value)}
+              placeholder={t.tellExample}
+              className={`${input} min-h-28 resize-y font-normal leading-relaxed transition-opacity disabled:opacity-60`}
+            />
+          </label>
+          <button type="button" onClick={tell} disabled={telling || !told.trim()} className={`${button} mt-3`}>
+            {telling ? t.telling : t.tellGo}
+          </button>
+        </div>
+      )}
       <fieldset className="mt-8">
         {!empty && <legend className="mb-3 text-[14px] font-medium text-ink/70">{t.atTop}</legend>}
         <div className="grid gap-4">
@@ -157,7 +208,15 @@ export function Review() {
       {empty && (
         <p className="mt-6 text-[14px] text-ink/70">
           {t.or[0]}
-          <Link href="/settings/experience" className="font-medium text-accent-text underline-offset-2 hover:underline">
+          <Link
+            href="/settings/experience"
+            // leaving for Experience ends onboarding too: it isn't offered again on the next sign-in
+            onClick={() => {
+              clearOnboarding();
+              markOnboarded();
+            }}
+            className="font-medium text-accent-text underline-offset-2 hover:underline"
+          >
             {t.or[1]}
           </Link>
           {t.or[2]}
@@ -180,7 +239,8 @@ export function Review() {
 
 // the entries, one group per resume section; they land one after another, as if laid out on the page
 function Found({ entries }: { entries: Experience[] }) {
-  const t = text[useLang()];
+  const lang = useLang();
+  const t = text[lang];
   let n = 0;
   return (
     <div className="mt-8 grid gap-6">
@@ -197,7 +257,7 @@ function Found({ entries }: { entries: Experience[] }) {
                   .filter((e) => e.type === k)
                   .map((e) => {
                     const d = e.data;
-                    const when = d.start ? dates(d.start, d.end) : null;
+                    const when = d.start ? dates(d.start, d.end, lang) : null;
                     return (
                       <li
                         key={e.public_id}

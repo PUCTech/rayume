@@ -114,6 +114,20 @@ def test_dates_match_the_frontend_form():
     assert dates("2025-02", None) == "February 2025 -- Present"
     assert dates("2022-01", "2023-12") == "January 2022 -- December 2023"
     assert dates(None, None) == ""
+    # a date the CV gave only as a year prints as that year
+    assert dates("2022", "2026") == "2022 -- 2026"
+    assert dates("2024", "2024") == "2024"
+    assert dates("2024", None, "pt-BR") == "2024 -- Atual"
+    assert dates("2025-03", "2025-12", "pt-BR") == "Março 2025 -- Dezembro 2025"
+
+
+def test_a_portuguese_resume_has_portuguese_headings():
+    content = payload_content().model_copy(update={"language": "pt-BR", "skills": []})
+    body = build_body(content)
+    for section in ("Experiência", "Projetos", "Formação", "Certificações", "Habilidades Técnicas"):
+        assert f"\\ressection{{{section}}}" in body
+    assert "\\textbf{Habilidades:}" in body
+    assert "Experience" not in build_body(content.model_copy(update={"language": "pt-BR"}))
 
 
 def payload_content():

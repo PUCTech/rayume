@@ -34,9 +34,10 @@ def answer(schema: dict) -> object:
     item = props.get("entries", {}).get("items", {}).get("properties", {})
     if "experience_id" in item:
         ids = item["experience_id"]["enum"]
-        out = {"summary": "Developer who ships tested web apps.",
+        out = {"summary": "Developer who ships tested web apps.", "language": "en",
                "entries": [{"experience_id": i, "bullets": ["Shipped a React dashboard used by 40 people"]} for i in ids]}
-        return out | ({"reply": "Done."} if "reply" in props else {})
+        # a change answers with something changed (a shorter summary): one that changes nothing saves no version
+        return out | ({"reply": "Done.", "summary": "Ships tested web apps."} if "reply" in props else {})
     if "type" in item:
         return {"profile": {"profession": "Software engineer", "summary": "Student who builds web apps."},
                 "entries": [ENTRY | {"type": item["type"]["enum"][0], "source": "Software engineering intern, Acme"}]}

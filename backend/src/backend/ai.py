@@ -67,7 +67,7 @@ def decide(*, state: str, questions: dict, timeout_s: float) -> dict:
 def fit(model: type[M], text: str) -> M:
     """The model's JSON as `model`, repaired where only a cap or a pattern rejects it. One long bullet or a year-only
     date used to fail the whole call with a 502, and the user's retry the same way. A string or list over its cap is
-    cut to it; a date that isn't YYYY-MM clears both dates of its entry (a null end alone would print "Present").
+    cut to it; a date that isn't YYYY-MM or YYYY clears both dates of its entry (a null end alone would print "Present").
     Any other error raises ValueError (ValidationError is one), as strict validation did."""
     data = json.loads(text)
     for _ in range(20):
