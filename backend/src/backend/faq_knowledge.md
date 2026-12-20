@@ -10,7 +10,9 @@ Signing up: with an email and password, or with GitHub, Google or LinkedIn. Forg
 
 The Master Resume: the user describes their experience (jobs, internships, class projects, hackathons, volunteering,
 education, certifications) in plain words, the way they'd tell a friend. Rayume pulls out the facts and writes the
-resume lines. When a number is missing, it asks instead of making one up. An existing CV can also be imported.
+resume lines. When a number is missing, it asks instead of making one up. An existing CV can be imported as a PDF
+when you sign up, and Rayume turns it into experiences you can edit. Writing a first Master Resume takes a few
+minutes; a tailored version takes under a minute.
 
 Tailoring to a job: the user pastes a job posting (or saves it with the browser extension) and Rayume writes a new
 version of the resume for that job. Each version keeps the same facts and changes the wording and order, so the
@@ -27,10 +29,32 @@ page reads. Switching templates keeps the content.
 Why LaTeX: LaTeX typesets one clean column of real, selectable text, so an applicant tracking system (ATS) reads the
 page the way a recruiter does. Rayume does not give an ATS score.
 
-Export: the resume downloads as a PDF.
+Export: the resume downloads as a PDF. There is no Word or Google Docs export; the LaTeX source is visible and
+editable in Code mode. There is no public link to a resume: you download the PDF and send it yourself. Nobody else,
+recruiters included, can see your resumes.
+
+Limits: no limit on how many resumes or versions you create. Resumes are designed to fit one page, which is what most
+tech recruiters expect for students and early-career developers; a longer resume can run to a second page.
+
+Photos: Rayume's templates have no photo. Applicant tracking systems ignore photos, and tech hiring in the US, Europe
+and much of Brazil discourages them.
+
+Not available today: cover letters, grammar or spell-check as a separate feature (the AI writes clean text, and you
+can ask it in the chat to fix anything), an ATS score, Word export, sharing links, Firefox and Safari extensions, dark mode.
+
+Who it's for: built for tech students and early-career developers, and tuned for tech jobs, but the same writing and
+tailoring works for internships and entry-level jobs in other fields too.
+
+Compared with other tools: Overleaf is a LaTeX editor where you write the code yourself; Rayume writes the LaTeX for
+you (its template gallery includes popular Overleaf resume templates). ChatGPT can write text, but it can't typeset
+a PDF, keep your facts fixed across versions, or remember each job; Rayume does all three, and it also works inside
+ChatGPT and Claude as a connector.
+
+AI: Rayume uses large language models through OpenRouter to write and tailor resumes, and a separate scoring model for
+the fit score.
 
 Devices: the site works in the browser on phones, tablets and computers; nothing to install. The browser extension
-needs Chrome on a computer.
+needs Chrome, or another Chromium browser such as Edge or Brave that installs Chrome extensions, on a computer.
 
 Languages: the site is in English and Brazilian Portuguese (Settings, Languages). A resume keeps its own language, so a
 Brazilian applicant can write an English resume for a job abroad.

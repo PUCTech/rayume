@@ -19,7 +19,7 @@ No auth. Answers a question about Rayume from the facts in [`faq_knowledge.md`](
 { "answer": "Yes, Rayume is currently free because it is in beta, and there is no paid plan." }
 ```
 
-At most 800 characters, plain text. URLs, emails and phone numbers that aren't in the facts are removed. A question the facts don't cover, or one that isn't about Rayume, gets a short "I don't know" pointing to `support@rayume.com`.
+At most 800 characters, plain text. URLs, emails and phone numbers that aren't in the facts are removed. Questions about Rayume are answered from the facts; a feature they don't list is answered as "not today", with the closest thing Rayume does. General resume and job-search questions get general advice. Anything else gets a one-line refusal.
 
 **Errors**
 
