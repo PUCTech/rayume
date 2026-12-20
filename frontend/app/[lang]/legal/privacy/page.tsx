@@ -56,7 +56,7 @@ const sections: Section[] = [
             ],
             [
               "Job postings",
-              "Title, company, link and description of jobs you save, and the keywords we extract from them. With the extension's job page button on, the title, company and description of the LinkedIn job you open are sent to score how well your resume fits it; that score is kept in your browser, and the job is not stored on our servers unless you save it",
+              "Title, company, link and description of jobs you save, and the keywords we extract from them. The title, company and description of the job you open are sent to score how well your resume fits it, when you open the extension on that job or, with the extension's job page button on, when you open a LinkedIn job; that score is kept in your browser, and the job is not stored on our servers unless you save it",
               "You, or the browser extension when you choose to capture a page",
             ],
             [
@@ -173,6 +173,11 @@ const sections: Section[] = [
           </li>
         </ul>
         <p>Resumes and PDFs you download and send to employers are shared by you, under those employers&apos; own privacy policies.</p>
+        <p>
+          The browser extension&apos;s use of information follows the{" "}
+          <a href="https://developer.chrome.com/docs/webstore/program-policies/limited-use">Chrome Web Store User Data Policy</a>, including
+          the Limited Use requirements.
+        </p>
       </>
     ),
   },
