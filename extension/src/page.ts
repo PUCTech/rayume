@@ -55,7 +55,9 @@ async function fit(pill: HTMLElement) {
 // place that knows LinkedIn's list markup (signed-in search and collections; checked against a fixture, not live): a
 // card they miss gets no badge and the page is left alone. LinkedIn re-renders the list, so this runs every second.
 function cardsOf(id: string): Element[] {
-  for (const selector of [`[data-occludable-job-id="${id}"]`, `[data-job-id="${id}"]`]) {
+  // LinkedIn's jobs search (2026): each card is a div[role=button] keyed "job-card-component-ref-<id>" (an inner div
+  // repeats the key: only the outer one, the card's box, gets a badge); older layouts carry the id as data attributes
+  for (const selector of [`[role="button"][componentkey="job-card-component-ref-${id}"]`, `[data-occludable-job-id="${id}"]`, `[data-job-id="${id}"]`]) {
     const found = document.querySelectorAll(selector);
     if (found.length) return [...found];
   }
@@ -67,11 +69,14 @@ function badges() {
     for (const card of cardsOf(id)) {
       if (card.querySelector(":scope > rayume-fit")) continue;
       const host = document.createElement("rayume-fit");
+      // the card's bottom right corner: a static card becomes the box it's placed in
+      host.style.cssText = "position:absolute;right:12px;bottom:10px;z-index:1;pointer-events:none";
+      if (getComputedStyle(card).position === "static") (card as HTMLElement).style.position = "relative";
       const root = host.attachShadow({ mode: "closed" });
       const style = document.createElement("style");
       // a pill in the site's accent-text on white with a hairline: the number carries the meaning, not the colour
       style.textContent = `
-        span { all: initial; display: inline-block; margin: 4px 12px 8px; padding: 2px 8px; border-radius: 999px;
+        span { all: initial; display: inline-block; padding: 2px 8px; border-radius: 999px;
           background: #fff; color: #180BEA; box-shadow: 0 0 0 1px rgb(22 27 34 / .12);
           font: 600 12px/18px ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums; }`;
       const badge = document.createElement("span");

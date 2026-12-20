@@ -198,6 +198,8 @@ type Fits = Record<string, { score: number; at: number }>;
 const FIT_DAYS = 7;
 const FIT_KEEP = 500;
 const linkedInId = (url: string) => url.match(/linkedin\.com\/jobs\/view\/(\d+)/)?.[1];
+// the cache key: the LinkedIn job id, else the page's address (a JSON-LD job elsewhere; never a badge, ids only)
+const jobKey = (url: string) => linkedInId(url) ?? url;
 async function cachedFits(): Promise<[string, Fits]> {
   const key = `fits:${await whoami()}`;
   const all = ((await chrome.storage.local.get(key))[key] ?? {}) as Fits;
@@ -213,7 +215,7 @@ function scoreJob(id: string, job: Job): Promise<number | null> {
   const work = (async () => {
     const [key, fits] = await cachedFits();
     if (fits[id]) return fits[id].score;
-    const saved = (await api<{ url: string | null; fit: { score: number } | null }[]>("/job-postings")).find((p) => p.url && linkedInId(p.url) === id);
+    const saved = (await api<{ url: string | null; fit: { score: number } | null }[]>("/job-postings")).find((p) => p.url && jobKey(p.url) === id);
     const score =
       saved?.fit?.score ??
       (await api<{ fit: { score: number } }>("/job-postings/fit", {
@@ -388,6 +390,8 @@ chrome.runtime.onMessage.addListener((command: Command, sender, reply) => {
       }
       case "fit":
         return (sender.tab?.id ? fitReply(sender.tab.id) : null) satisfies Promise<FitReply> | null;
+      case "score":
+        return scoreJob(jobKey(command.job.url), command.job);
       case "open":
         // the pill's click is a user gesture, and it ends at the first await: open before anything else
         return (command.panel ? chrome.sidePanel.open({ tabId: sender.tab!.id! }) : chrome.action.openPopup({ windowId: sender.tab!.windowId })).then(

@@ -58,6 +58,8 @@ export type Command =
   | { type: "regenerate"; key: string }
   | { type: "pdf"; key: string }
   | { type: "logout" }
+  // the popup's job: its fit score (null: none), from the same cache as the badges
+  | { type: "score"; job: Job }
   // from the job sites' content script (page.ts): is this tab a job (and the pill wanted)? / the pill was clicked
   | { type: "page" }
   | { type: "open"; panel: boolean }
