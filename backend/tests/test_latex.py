@@ -135,6 +135,7 @@ def payload_content():
             {"type": "certification", "title": p[4], "organization": p[5], "start": "2024-05", "end": None,
              "location": None, "bullets": [], "hard_skills": [], "soft_skills": []},
         ],
+        "skills": [{"label": p[6], "items": [p[5], p[6]]}],
     })
 
 
@@ -159,6 +160,17 @@ def test_body_writes_the_sections_the_classic_template_expects():
     assert body.startswith("\\resheader{")
     for section in ("Experience", "Projects", "Education", "Certifications", "Technical Skills"):
         assert f"\\ressection{{{section}}}" in body
+
+
+def test_skills_are_the_resumes_groups_else_one_line_of_hard_skills_never_soft():
+    content = payload_content().model_copy(update={"skills": []})
+    content.entries[0].hard_skills, content.entries[0].soft_skills = ["Python", "Go"], ["Mentoring"]
+    content.entries[1].hard_skills = ["Go", "Docker"]
+    assert "\\textbf{Skills:} Python, Go, Docker\\\\" in build_body(content)
+    assert "Mentoring" not in build_body(content)
+    grouped = content.model_copy(update={"skills": ResumeContent.model_validate({**content.model_dump(), "skills": [
+        {"label": "Languages", "items": ["Python", "Go"]}, {"label": "Tools", "items": ["Docker"]}]}).skills})
+    assert "\\textbf{Languages:} Python, Go\\\\\n\\textbf{Tools:} Docker\\\\" in build_body(grouped)
 
 
 def test_every_template_that_inputs_the_body_has_a_builder():

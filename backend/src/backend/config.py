@@ -9,8 +9,12 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=Path(__file__).parents[2] / ".env")
 
     database_url: str
-    gemini_api_key: str = ""
-    gemini_model: str = "gemini-2.5-flash"
+    # every AI call goes through OpenRouter (ai.py); the model is any OpenRouter slug with structured outputs
+    openrouter_api_key: str = ""
+    openrouter_base_url: str = "https://openrouter.ai/api/v1"
+    ai_model: str = "anthropic/claude-haiku-5.5"
+    # the job fit score (job_fit.py): an OpenRouter Decisions model, which answers typed questions, never text
+    decision_model: str = "liquid/d1.3-ultra"
     # frontend origins allowed by CORS; in env as JSON: CORS_ORIGINS='["https://rayume.app"]'
     cors_origins: list[str] = ["http://localhost:3000"]
     jwt_secret: str = Field(min_length=32)

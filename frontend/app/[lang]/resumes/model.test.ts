@@ -90,6 +90,25 @@ describe("fold", () => {
   });
 });
 
+describe("grouped skills", () => {
+  const grouped: ResumeContent = { ...base, skills: [{ label: "Languages", items: ["Python", "TypeScript"] }, { label: "Databases", items: ["PostgreSQL"] }] };
+
+  it("writes a resume's groups, and one line of hard skills without them, never soft skills", () => {
+    expect(buildBody(grouped)).toContain("\\textbf{Languages:} Python, TypeScript\\\\\n\\textbf{Databases:} PostgreSQL");
+    expect(buildBody(base)).toContain("\\textbf{Skills:} Python, Redis, React, TypeScript");
+    expect(buildBody(base)).not.toContain("Mentoring");
+  });
+
+  it("saves a group edited on the page as the resume's own", () => {
+    const b = buildBody(grouped);
+    const doc = startDoc(grouped);
+    const line = outline(b, doc, []).find((s) => s.title === "Technical Skills")!.groups[1].fields.at(-1)!;
+    const { content } = fold(grouped, b, { ...doc, runs: { [line.key]: "PostgreSQL, Redis" } });
+    expect(content.skills).toEqual([{ label: "Languages", items: ["Python", "TypeScript"] }, { label: "Databases", items: ["PostgreSQL", "Redis"] }]);
+    expect(content.entries.map((e) => e.hard_skills)).toEqual(base.entries.map((e) => e.hard_skills));
+  });
+});
+
 describe("the document's setup", () => {
   it("opens with the saved font, size and margins and saves them back", () => {
     const saved = { ...base, setup: { font: "charter", size: null, margin: "wide" } };

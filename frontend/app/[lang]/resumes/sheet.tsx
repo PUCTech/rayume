@@ -53,7 +53,7 @@ const span = (e: ResumeEntry) => [year(e.start), e.end === null ? (e.start ? "No
 
 function Page({ c }: { c: ResumeContent }) {
   const contact = [c.profile.address, c.profile.email, c.profile.phone, ...c.profile.links.map((l) => l.label)].filter(Boolean).join("  ·  ");
-  const skills = [...new Set(c.entries.flatMap((e) => e.hard_skills))].slice(0, 14);
+  const skills = [...new Set(c.skills?.length ? c.skills.flatMap((g) => g.items) : c.entries.flatMap((e) => e.hard_skills))].slice(0, 14);
   return (
     <div className="font-serif text-[1.55cqw] leading-[1.35] text-ink">
       <p className="text-center text-[4.6cqw] font-semibold uppercase leading-none tracking-[0.04em]">{c.profile.name}</p>

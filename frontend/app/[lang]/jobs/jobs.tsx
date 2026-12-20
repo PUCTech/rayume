@@ -30,6 +30,10 @@ const text = copy({
     appliedOn: "Applied ",
     savedOn: "Saved ",
     asksFor: "Asks for",
+    fit: (n: number) => `${n}% fit`,
+    fitTitle: "How you fit",
+    fitNote: "From your Master Resume against this posting.",
+    fitChecks: { stack: ["You've used most of its tools", "Some of its tools are new to you"], level: ["Your experience matches its level", "It asks for more experience"], education: ["You meet its education ask", "It asks for different education"] },
     markApplied: "Mark as applied",
     more: (what: string) => `More for ${what}`,
     openPosting: "Open posting",
@@ -86,6 +90,10 @@ const text = copy({
     appliedOn: "Candidatura em ",
     savedOn: "Salva em ",
     asksFor: "Pede",
+    fit: (n: number) => `${n}% de match`,
+    fitTitle: "Seu match",
+    fitNote: "Do seu Currículo Mestre comparado a esta vaga.",
+    fitChecks: { stack: ["Você já usou a maioria das ferramentas", "Algumas ferramentas são novas para você"], level: ["Sua experiência bate com o nível", "A vaga pede mais experiência"], education: ["Você atende à formação pedida", "A vaga pede outra formação"] },
     markApplied: "Registrar candidatura",
     more: (what: string) => `Mais opções para ${what}`,
     openPosting: "Abrir a vaga",
@@ -357,6 +365,7 @@ export function Jobs() {
           </p>
         </div>
 
+        {j.fit && <p className="mt-3 text-[12px] font-medium tabular-nums text-accent-text">{t.fit(j.fit.score)}</p>}
         {j.keywords.length > 0 && (
           <ul aria-label={t.asksFor} className="mt-3 flex flex-wrap gap-1.5">
             {j.keywords.slice(0, 3).map((k) => (
@@ -819,6 +828,22 @@ function JobDetails({ j }: { j: Posting }) {
   const heading = "text-[14px] font-medium";
   return (
     <>
+      {j.fit && (
+        <section className="mb-6">
+          <h3 className={heading}>
+            {t.fitTitle}: <span className="tabular-nums text-accent-text">{j.fit.score}%</span>
+          </h3>
+          <p className="mt-1 text-[13px] text-ink/65">{t.fitNote}</p>
+          <ul className="mt-2 space-y-1 text-[14px]">
+            {(["stack", "level", "education"] as const).map((k) => (
+              <li key={k} className={j.fit![k] ? "text-success-text" : "text-warning-text"}>
+                {j.fit![k] ? "✓ " : "– "}
+                {t.fitChecks[k][j.fit![k] ? 0 : 1]}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {j.keywords.length > 0 && (
         <section className="mb-6">
           <h3 className={heading}>{t.requirements}</h3>

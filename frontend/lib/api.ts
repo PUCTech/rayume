@@ -22,7 +22,9 @@ export type ResumeProfile = { name: string; profession: string | null; summary: 
 // a resume's font, type size and margins (frontend/resumes/setup.json's keys); null is the template's own
 export type ResumeSetup = { font: string | null; size: string | null; margin: string | null };
 // tex: the whole document written by hand (an assistant over MCP), typeset instead of the template with the body
-export type ResumeContent = { profile: ResumeProfile; entries: ResumeEntry[]; setup?: ResumeSetup | null; tex?: string | null };
+// one line of Technical Skills, "Languages: TypeScript, Python"; a resume without any lists every entry's hard skills
+export type SkillGroup = { label: string; items: string[] };
+export type ResumeContent = { profile: ResumeProfile; entries: ResumeEntry[]; skills?: SkillGroup[]; setup?: ResumeSetup | null; tex?: string | null };
 export type ResumeItem = { public_id: string; version: number; title: string; template: string; job_posting_id: string | null; created_at: string; updated_at: string };
 export type Resume = ResumeItem & { content: ResumeContent };
 export type JobPosting = {
@@ -33,6 +35,8 @@ export type JobPosting = {
   description?: string; // left out of the list
   keywords: string[];
   logo_url: string | null; // the API's copy of the company's logo
+  // how well the Master Resume fits it (a Decisions model), null when never scored
+  fit?: { score: number; stack: boolean; level: boolean; education: boolean; seniority: "intern" | "junior" | "mid" | "senior"; scored_at: string } | null;
   applied_on: string | null;
   sent_resume: { public_id: string; version: number; title: string } | null;
   created_at: string;

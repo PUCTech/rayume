@@ -1,11 +1,11 @@
-"""The API's outside services, faked for the end-to-end tests: the LaTeX worker and Gemini. Stdlib only.
+"""The API's outside services, faked for the end-to-end tests: the LaTeX worker and OpenRouter. Stdlib only.
 
     python3 e2e/fake-upstream.py [port]      (default 8200)
 
-Point the API at it with RENDER_WORKER_URL=http://127.0.0.1:<port> and GOOGLE_GEMINI_BASE_URL=http://127.0.0.1:<port>.
+Point the API at it with RENDER_WORKER_URL=http://127.0.0.1:<port> and OPENROUTER_BASE_URL=http://127.0.0.1:<port>.
 - POST /compile answers with a real PDF (the classic template's sample), so the editor's viewer has pages to draw.
-- POST /v1beta/models/<model>:generateContent answers by the shape of the JSON schema the API asks for: CV import,
-  refine, tailoring (one entry per id the schema allows) or job keywords. Anything else is a 500, so a new AI call
+- POST /chat/completions answers by the shape of the JSON schema the API asks for: CV import,
+  refine, tailoring (one entry per id the schema allows) or job keywords. Anything else is a 400, so a new AI call
   fails loudly here instead of passing with nonsense. A prompt holding "[slow]" (put it in a job description) waits
   3 s first, so a test can look at a step halfway.
 Resend needs no fake: with RESEND_API_KEY empty and FRONTEND_URL on localhost, the API logs the reset link.
@@ -52,17 +52,17 @@ class Handler(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
         if self.path == "/compile":
             return self.send(200, PDF, "application/pdf")
-        if ":generateContent" in self.path:
-            if "[slow]" in json.dumps(body.get("contents")):
+        if self.path == "/chat/completions":
+            if "[slow]" in json.dumps(body.get("messages")):
                 time.sleep(3)
-            config = body.get("generationConfig", {})
-            schema = config.get("responseJsonSchema") or config.get("responseSchema") or {}
+            schema = body.get("response_format", {}).get("json_schema", {}).get("schema", {})
             try:
                 text = json.dumps(answer(schema))
             except ValueError as e:
-                return self.send(500, json.dumps({"error": {"code": 500, "message": str(e)}}).encode(), "application/json")
-            out = {"candidates": [{"content": {"role": "model", "parts": [{"text": text}]}, "finishReason": "STOP"}],
-                   "usageMetadata": {"totalTokenCount": 42}}
+                # 400, not 5xx: the API retries a 5xx, and a missing canned answer should fail at once
+                return self.send(400, json.dumps({"error": {"code": 400, "message": str(e)}}).encode(), "application/json")
+            out = {"choices": [{"message": {"role": "assistant", "content": text}, "finish_reason": "stop"}],
+                   "usage": {"total_tokens": 42}}
             return self.send(200, json.dumps(out).encode(), "application/json")
         self.send(404, b"{}", "application/json")
 

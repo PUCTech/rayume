@@ -135,6 +135,8 @@ class JobPosting(Timestamps, Base):
     description: Mapped[str]
     keywords: Mapped[list] = mapped_column(JSONB)
     logo_url: Mapped[str | None]  # our copy of the company's logo (logos.py), or null
+    # How well the Master Resume fits it (job_fit.py, schemas.JobFit), or null: never scored, or the model failed.
+    fit: Mapped[dict | None] = mapped_column(JSONB)
     # The day the user says they applied (they pick a day, never a time); null means saved, not applied.
     applied_on: Mapped[date | None]
     # The exact resume version sent with the application.

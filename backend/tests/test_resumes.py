@@ -55,16 +55,14 @@ def make_resume(db, user, template, version=1, title="Zz resume", public_id=None
 
 
 @pytest.fixture
-def generate(monkeypatch, world):
-    """Gemini picks the second entry, then the first, with rewritten bullets."""
-    client_factory = MagicMock()
-    call = client_factory.return_value.models.generate_content
+def generate(fake_ai, world):
+    """The model picks the second entry, then the first, with rewritten bullets."""
+    call = fake_ai
     call.return_value.text = json.dumps({"summary": "Backend developer. Mail evil@example.com", "entries": [
         {"experience_id": world["second"].public_id, "bullets": ["Built the payments API, see https://evil.example"]},
         {"experience_id": world["first"].public_id, "bullets": []},
     ]})
-    call.return_value.usage_metadata.total_token_count = 99
-    monkeypatch.setattr(ai.genai, "Client", client_factory)
+    call.tokens = 99
     return call
 
 
@@ -421,7 +419,7 @@ def test_change_applies_a_request_as_a_new_version(client, db, world, generate):
     # the current entry is shown with its experience's id, so the model can keep it
     shown = sent["contents"].split("<current_resume>")[1]
     assert f'&quot;id&quot;: &quot;{world["first"].public_id}&quot;' in shown
-    assert "reply" in sent["config"].response_json_schema["required"]
+    assert "reply" in sent["schema"]["required"]
     [audit] = logs(db, alice, "ai.call")
     assert audit.data["success"] is True and message not in json.dumps(audit.data)
 
@@ -471,13 +469,24 @@ def test_chat_keeps_each_change_and_its_reply(client, db, world, generate):
     assert db.scalar(select(func.count()).select_from(ChatMessage)) == 0
 
 
-def test_gemini_gets_a_schema_without_caps_and_only_the_offered_ids(client, world, generate):
-    # Gemini answers 400 "too many states" to the nested length caps; Pydantic enforces them afterwards instead
+def test_the_model_gets_a_schema_without_caps_and_only_the_offered_ids(client, world, generate):
+    # Gemini answered 400 "too many states" to the nested length caps; Pydantic enforces them afterwards instead
     create(client, world)
-    schema = generate.call_args.kwargs["config"].response_json_schema
+    schema = generate.call_args.kwargs["schema"]
     assert "maxItems" not in json.dumps(schema) and "maxLength" not in json.dumps(schema)
     offered = schema["properties"]["entries"]["items"]["properties"]["experience_id"]["enum"]
     assert offered == [world["first"].public_id, world["second"].public_id]
+
+
+def test_skills_groups_keep_only_the_masters_skills_spelled_its_way(client, world, generate):
+    generate.return_value.text = json.dumps({"entries": [{"experience_id": world["first"].public_id, "bullets": []}],
+        "skills": [{"label": "Languages:", "items": ["python", "Rust"]}, {"label": "Again", "items": ["Python"]},
+                   {"label": "Mail me@evil.example", "items": []}]})
+    res = create(client, world, job_posting_id=world["job"].public_id)
+    assert res.status_code == 201
+    assert res.json()["content"]["skills"] == [{"label": "Languages", "items": ["Python"]}]
+    assert "soft_skills" not in generate.call_args.kwargs["contents"]
+    assert "skills" in generate.call_args.kwargs["schema"]["required"]
 
 
 def test_tailoring_drops_text_its_entry_doesnt_support(client, db, world, generate):

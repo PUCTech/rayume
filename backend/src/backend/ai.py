@@ -1,55 +1,65 @@
-"""The one place that calls the LLM (Gemini) for structured JSON, shared by import, refine, tailoring and keywords.
+"""The one place that calls the LLM (any model on OpenRouter) for structured JSON, shared by import, refine,
+tailoring and keywords.
 
 Callers still validate the text with Pydantic and treat everything coming back as untrusted (security doc, 2).
 """
 
 import json
-import threading
-from functools import cache
+import time
 from typing import TypeVar
 
-from google import genai
-from google.genai import types
+import httpx
 from pydantic import BaseModel, ValidationError
 
 from .config import settings
 
 M = TypeVar("M", bound=BaseModel)
 
-# Gemini's free tier often answers 503 "high demand"; retry transient 5xx a few times. Never 429: a spent quota stays spent.
-GEMINI_RETRY = types.HttpRetryOptions(attempts=4, http_status_codes=[500, 502, 503, 504])
-
-
-@cache
-def _client(timeout_s: float) -> genai.Client:
-    return genai.Client(
-        api_key=settings.gemini_api_key,
-        http_options=types.HttpOptions(timeout=int(timeout_s * 1000), retry_options=GEMINI_RETRY),
-    )
-
-
-_made = threading.Lock()
-
-
-def gemini(timeout_s: float) -> genai.Client:
-    """A shared client per timeout, so calls reuse its connections instead of a new TLS handshake each. Made under a
-    lock: two first calls at once each made one, the cache kept the second, and the first, held only through
-    `.models`, was collected mid-request, its `__del__` closing the connection under it (a 500)."""
-    with _made:
-        return _client(timeout_s)
+# One shared client: calls reuse its connections instead of a new TLS handshake each. httpx.Client is thread-safe.
+_http = httpx.Client(base_url=settings.openrouter_base_url)
+# A provider's transient 5xx is retried a few times. Never 429: a spent quota or credit stays spent.
+RETRY_STATUSES = {500, 502, 503, 504}
+ATTEMPTS = 4
 
 
 def generate_json(*, system: str, contents: str | list, schema: dict, max_tokens: int, timeout_s: float) -> tuple[str | None, int | None]:
-    """The model's JSON text and the tokens used. Errors (APIError, httpx errors) propagate for the route's 502."""
-    config = types.GenerateContentConfig(
-        system_instruction=system,
-        response_mime_type="application/json",
-        response_json_schema=schema,
-        max_output_tokens=max_tokens,
-    )
-    result = gemini(timeout_s).models.generate_content(model=settings.gemini_model, config=config, contents=contents)
-    tokens = result.usage_metadata.total_token_count if result.usage_metadata else None
-    return result.text, tokens
+    """The model's JSON text and the tokens used. `contents` is the user message: text, or OpenAI-style content parts
+    (an image). HTTP errors (httpx.HTTPError) propagate for the route's 502; a reply without a message is a ValueError."""
+    body = {
+        "model": settings.ai_model,
+        "messages": [{"role": "system", "content": system}, {"role": "user", "content": contents}],
+        "response_format": {"type": "json_schema", "json_schema": {"name": "output", "strict": True, "schema": schema}},
+        # only providers that honour response_format, so the schema is enforced, not a hint
+        "provider": {"require_parameters": True},
+        "max_tokens": max_tokens,
+    }
+    headers = {"Authorization": f"Bearer {settings.openrouter_api_key}"}
+    for attempt in range(ATTEMPTS):
+        res = _http.post("/chat/completions", json=body, headers=headers, timeout=timeout_s)
+        if res.status_code not in RETRY_STATUSES or attempt == ATTEMPTS - 1:
+            break
+        time.sleep(0.5 * 2**attempt)
+    res.raise_for_status()
+    data = res.json()
+    try:
+        text = data["choices"][0]["message"]["content"]
+    except (KeyError, IndexError, TypeError):
+        # OpenRouter can answer 200 with {"error": ...} when the provider fails mid-request
+        raise ValueError(f"No message in the AI reply: {str(data.get('error'))[:200]}") from None
+    return text, (data.get("usage") or {}).get("total_tokens")
+
+
+def decide(*, state: str, questions: dict, timeout_s: float) -> dict:
+    """A Decisions model's typed answers (OpenRouter's /decisions: score, noul, choice) about `state`, by question key.
+    No retries: a decision is a nice-to-have its caller can do without. httpx.HTTPError or ValueError on failure."""
+    body = {"model": settings.decision_model, "state": state, "questions": questions}
+    res = _http.post("/decisions", json=body, headers={"Authorization": f"Bearer {settings.openrouter_api_key}"},
+                     timeout=timeout_s)
+    res.raise_for_status()
+    answers = res.json().get("answers")
+    if not isinstance(answers, dict) or set(answers) != set(questions):
+        raise ValueError("Missing answers in the decision")
+    return answers
 
 
 def fit(model: type[M], text: str) -> M:

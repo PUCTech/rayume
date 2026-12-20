@@ -1,0 +1,12 @@
+$kind: http-request
+description: |-
+  Score again how well the Master Resume fits the job (after the Master changed), with the Decisions model (DECISION_MODEL). No body. 200 with the job and its new `fit` (`score` 0-100, `stack`, `level`, `education`, `seniority`, `scored_at`). Counts toward the AI quota: 429 `rate_limited` as in Create. 502 `fit_failed` when the model fails (the old `fit` stays). 404 `job_posting_not_found` for someone else's job.
+url: "{{baseUrl}}/job-postings/{{jobPostingPublicId}}/fit"
+method: POST
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 200', () => pm.response.to.have.status(200));
+      const job = pm.response.json();
+      pm.test('has a fit score from 0 to 100', () => pm.expect(job.fit.score).to.be.within(0, 100));
+order: 3500

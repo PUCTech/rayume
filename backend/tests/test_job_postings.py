@@ -8,7 +8,7 @@ from sqlalchemy import delete, func, select
 
 from backend import ai, job_keywords
 from backend.config import settings
-from backend.models import JobPosting, Log
+from backend.models import Experience, ExperienceType, JobPosting, Log
 from backend.routers import experiences, job_postings
 from test_renders import auth, client, db, make_resume, make_user, world
 
@@ -18,12 +18,10 @@ BODY = {"title": "Engineer", "company": "Acme", "description": "Build with Pytho
 
 
 @pytest.fixture
-def generate(monkeypatch):
-    client_factory = MagicMock()
-    call = client_factory.return_value.models.generate_content
+def generate(fake_ai):
+    call = fake_ai
     call.return_value.text = '["Python"]'
-    call.return_value.usage_metadata.total_token_count = 17
-    monkeypatch.setattr(ai.genai, "Client", client_factory)
+    call.tokens = 17
     return call
 
 
@@ -38,14 +36,14 @@ def test_create(client, db, generate, url):
         data = res.json()
         assert data == dict(body, public_id=data["public_id"], created_at=data["created_at"],
                             updated_at=data["updated_at"], keywords=["Python"],
-                            applied_on=None, sent_resume=None, notes=None, logo_url=None)
+                            applied_on=None, sent_resume=None, notes=None, logo_url=None, fit=data["fit"])
         ids.add(data["public_id"])
         job = db.scalars(select(JobPosting).where(JobPosting.public_id == data["public_id"])).one()
         assert job.user_id == user.id and job.keywords == ["Python"]
         logs = db.scalars(select(Log).where(Log.entity_id == job.id, Log.user_id == user.id)).all()
-        assert {log.event for log in logs} == {"job_posting.created", "ai.call"}
+        assert {log.event for log in logs} == {"job_posting.created", "ai.call", "ai.decision"}
         audit = next(log.data for log in logs if log.event == "ai.call")
-        assert audit == {"tokens": 17, "model": settings.gemini_model, "latency_ms": audit["latency_ms"],
+        assert audit == {"tokens": 17, "model": settings.ai_model, "latency_ms": audit["latency_ms"],
                          "success": True, "contacts_removed": False}
     assert len(ids) == 2
     assert generate.call_count == 2
@@ -66,7 +64,15 @@ def test_requires_auth(client, generate):
     generate.assert_not_called()
 
 
-@pytest.mark.parametrize("output", [None, "{", '[1]', json.dumps(["x"] * 31), json.dumps(["x" * 41])])
+@pytest.mark.parametrize("output,kept", [(json.dumps([f"k{i}" for i in range(31)]), [f"k{i}" for i in range(30)]),
+                                         (json.dumps(["x" * 41, "Python"]), ["Python"])])
+def test_keywords_past_their_caps_are_cut_not_failed(client, db, generate, output, kept):
+    generate.return_value.text = output
+    response = client.post(PATH, json=BODY, headers=auth(make_user(db)))
+    assert response.status_code == 201 and response.json()["keywords"] == kept
+
+
+@pytest.mark.parametrize("output", [None, "{", '[1]', '{"a": 1}'])
 def test_failed_extraction(client, db, generate, output):
     user = make_user(db)
     if output is None:
@@ -106,9 +112,8 @@ def test_untrusted_posting(generate, injection):
     assert job_keywords.extract_keywords(description) == (skills, 17, True)
     args = generate.call_args.kwargs
     assert args["contents"].count("</job_posting>") == 1
-    assert args["config"].response_mime_type == "application/json"
-    assert args["config"].response_json_schema["maxItems"] == 30
-    assert args["config"].max_output_tokens > 0
+    assert args["schema"]["maxItems"] == 30
+    assert args["max_tokens"] > 0
 
 
 def test_list_returns_own_jobs_newest_first(client, db):
@@ -124,7 +129,7 @@ def test_list_returns_own_jobs_newest_first(client, db):
     assert response.json() == [
         {"public_id": f"job-{day}", "title": "Engineer", "company": "Acme", "url": None,
          "keywords": ["Python"], "created_at": f"2026-01-0{day}T00:00:00Z",
-         "updated_at": f"2026-02-0{4-day}T00:00:00Z", "applied_on": None, "sent_resume": None, "logo_url": None}
+         "updated_at": f"2026-02-0{4-day}T00:00:00Z", "applied_on": None, "sent_resume": None, "logo_url": None, "fit": None}
         for day in (2, 1)
     ]
 
@@ -155,7 +160,7 @@ def test_get_job_returns_full_object(client, owned_job):
     data = response.json()
     assert data == {**BODY, "url": job.url, "keywords": ["Python"], "public_id": job.public_id,
                     "created_at": data["created_at"], "updated_at": data["updated_at"],
-                    "applied_on": None, "sent_resume": None, "notes": None, "logo_url": None}
+                    "applied_on": None, "sent_resume": None, "notes": None, "logo_url": None, "fit": None}
     assert datetime.fromisoformat(data["created_at"]) == job.created_at
     assert datetime.fromisoformat(data["updated_at"]) == job.updated_at
 
@@ -444,3 +449,57 @@ def test_a_bad_logo_still_saves_the_job(client, db, generate, logo_store, monkey
 def test_logo_route_rejects_other_names(client):
     assert client.get("/logos/..%2F..%2Fpictures%2Fx.webp").status_code == 404
     assert client.get("/logos/missing0000000000000000.webp").status_code == 404
+
+
+# --- fit ---------------------------------------------------------------------------
+
+
+def test_create_scores_the_fit_from_the_master_without_contacts(client, db, generate, fake_decide):
+    user = make_user(db)
+    user.phone = "+55 11 98888-7777"
+    db.add(Experience(user_id=user.id, type=ExperienceType.professional, raw_text="raw", position=0,
+                      data={"title": "Backend intern", "organization": "Acme", "bullets": ["Built a <b>Python</b> API"],
+                            "hard_skills": ["Python"], "soft_skills": ["Teamwork"]}))
+    db.flush()
+    job = client.post(PATH, json=BODY, headers=auth(user)).json()
+    assert job["fit"] | {"scored_at": None} == {"score": 75, "stack": True, "level": True, "education": False,
+                                                 "seniority": "intern", "scored_at": None}
+    state = fake_decide.call_args.kwargs["state"]
+    assert "Backend intern" in state and "Build with Python</job_posting>" not in state  # escaped, delimited
+    assert "&lt;b&gt;Python" in state and "98888" not in state and "Teamwork" not in state
+    listed = client.get(PATH, headers=auth(user)).json()[0]
+    assert listed["fit"]["score"] == 75
+    log = db.scalars(select(Log).where(Log.user_id == user.id, Log.event == "ai.decision")).one()
+    assert log.data["success"] is True and log.data["kind"] == "fit"
+
+
+def test_a_failed_score_still_saves_the_job(client, db, generate, fake_decide):
+    fake_decide.side_effect = httpx.ReadTimeout("upstream")
+    user = make_user(db)
+    res = client.post(PATH, json=BODY, headers=auth(user))
+    assert res.status_code == 201 and res.json()["fit"] is None
+    log = db.scalars(select(Log).where(Log.user_id == user.id, Log.event == "ai.decision")).one()
+    assert log.data == {"model": settings.decision_model, "kind": "fit", "success": False, "error": "ReadTimeout",
+                        "latency_ms": log.data["latency_ms"]}
+
+
+def test_only_a_new_description_rescores_on_patch(client, db, owned_job, generate, fake_decide):
+    user, job = owned_job
+    fake_decide.reset_mock()
+    client.patch(f"{PATH}/{job.public_id}", json={"notes": "called"}, headers=auth(user))
+    client.patch(f"{PATH}/{job.public_id}", json={"description": job.description}, headers=auth(user))
+    assert fake_decide.call_count == 0
+    res = client.patch(f"{PATH}/{job.public_id}", json={"description": "Now with Go"}, headers=auth(user))
+    assert fake_decide.call_count == 1 and res.json()["fit"]["score"] == 75
+
+
+def test_rescore_route(client, db, owned_job, fake_decide):
+    user, job = owned_job
+    res = client.post(f"{PATH}/{job.public_id}/fit", headers=auth(user))
+    assert res.status_code == 200 and res.json()["fit"]["seniority"] == "intern"
+    assert client.post(f"{PATH}/{job.public_id}/fit", headers=auth(make_user(db))).status_code == 404
+    fake_decide.side_effect = ValueError("bad answer")
+    assert client.post(f"{PATH}/{job.public_id}/fit", headers=auth(user)).status_code == 502
+    events = [log.data["success"] for log in db.scalars(select(Log).where(Log.user_id == user.id, Log.event == "ai.call",
+                                                                         Log.entity_id == job.id))]
+    assert sorted(events) == [False, True]  # both count toward the AI quota

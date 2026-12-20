@@ -3,7 +3,6 @@ from time import monotonic
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Response
-from google.genai.errors import APIError
 from psycopg.errors import LockNotAvailable
 from sqlalchemy import func, select
 from sqlalchemy.exc import OperationalError
@@ -63,11 +62,11 @@ def refine(kind: ExperienceType, raw_text: str, user: User, db: Session) -> tupl
     On failure, logs the failed call, commits it (it counts toward the quota) and answers 502, saving nothing else.
     """
     audit = Log(user_id=user.id, level=LogLevel.info, event="ai.call", entity_type="experience",
-                created_at=datetime.now(timezone.utc), data={"model": settings.gemini_model, "tokens": None})
+                created_at=datetime.now(timezone.utc), data={"model": settings.ai_model, "tokens": None})
     started = monotonic()
     try:
         data, tokens, stripped = experience_refine.refine_experience(kind, raw_text)
-    except (APIError, httpx.HTTPError, ValueError) as e:
+    except (httpx.HTTPError, ValueError) as e:
         audit.level = LogLevel.error
         # the kind of failure only (a Gemini 429 or 503, a timeout, output that fails validation), never its text
         audit.data.update(success=False, error=type(e).__name__, status=getattr(e, "code", None), latency_ms=round((monotonic() - started) * 1000))
@@ -115,11 +114,11 @@ def import_experiences(body: ExperienceImport, user: CurrentUser, db: Session = 
     lock_user(user, db, nowait=True)
     check_ai_quota(user, db)
     audit = Log(user_id=user.id, level=LogLevel.info, event="ai.call", entity_type="experience",
-                created_at=datetime.now(timezone.utc), data={"model": settings.gemini_model, "tokens": None})
+                created_at=datetime.now(timezone.utc), data={"model": settings.ai_model, "tokens": None})
     started = monotonic()
     try:
         entries, profile, tokens, stripped = experience_import.import_cv(body.text)
-    except (APIError, httpx.HTTPError, ValueError) as e:
+    except (httpx.HTTPError, ValueError) as e:
         audit.level = LogLevel.error
         # the kind of failure only (a Gemini 429 or 503, a timeout, output that fails validation), never its text
         audit.data.update(success=False, error=type(e).__name__, status=getattr(e, "code", None), latency_ms=round((monotonic() - started) * 1000))

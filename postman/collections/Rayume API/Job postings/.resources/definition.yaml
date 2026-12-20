@@ -1,7 +1,7 @@
 $kind: collection
 order: 6000
 # private routes inherit Bearer {{accessToken}} from the collection. Create and Update (when description changes)
-# call Gemini: set GEMINI_API_KEY in backend/.env or they answer 502 keyword_extraction_failed.
+# call the AI: set OPENROUTER_API_KEY in backend/.env or they answer 502 keyword_extraction_failed.
 # Get, Update and Delete start on demojob00001, a job the seed gives the demo user, so the folder signs in as them.
 # One-time setup, from backend/: uv run python -m backend.seed --demo-password "<demoPassword from the environment>"
 scripts:

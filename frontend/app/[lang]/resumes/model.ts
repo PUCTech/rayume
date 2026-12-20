@@ -30,7 +30,11 @@ const unmark = (s: string) => s.replace(/&(amp|lt);/g, (_, e) => (e === "amp" ? 
 // the entries in the order the body writes them, each with its index in content.entries
 const ordered = (c: ResumeContent) => sections.flatMap(([type]) => c.entries.flatMap((e, i) => (e.type === type ? [{ e, i }] : [])));
 const bulletId = (i: number, j: number) => `b${i}-${j}`;
-const skillsOf = (c: ResumeContent, k: "hard_skills" | "soft_skills") => [...new Set(c.entries.flatMap((e) => e[k]))];
+const hardSkills = (c: ResumeContent) => [...new Set(c.entries.flatMap((e) => e.hard_skills))];
+// the Technical Skills lines, as latex.py's skill_groups: the resume's own groups, else one line of every entry's
+// hard skills. Soft skills are never listed: a resume shows them in its bullets.
+const skillGroups = (c: ResumeContent): [string, string[]][] =>
+  c.skills?.length ? c.skills.map((g) => [g.label, g.items]) : hardSkills(c).length ? [["Skills", hardSkills(c)]] : [];
 
 const bulletLines = (b: string[]) => (b.length ? ["\\begin{itemize}", ...b.map((x) => `\\item ${t(x)}`), "\\end{itemize}"] : [""]);
 const role = (e: ResumeEntry) => `\\role{${t(e.organization ?? "")}}{${t(e.location ?? "")}}{${t(e.title)}}{${t(datesOf(e))}}`;
@@ -57,10 +61,7 @@ export function buildBody(c: ResumeContent): string {
     for (const { e } of own) lines.push(heads[type](e), ...(type === "certification" ? [] : bulletLines(e.bullets)), "\\vspace{3pt}");
   }
   lines.push("\\ressection{Technical Skills}");
-  const hard = skillsOf(c, "hard_skills");
-  const soft = skillsOf(c, "soft_skills");
-  if (hard.length) lines.push(`\\textbf{Hard skills:} ${t(hard.join(", "))}\\\\`);
-  if (soft.length) lines.push(`\\textbf{Soft skills:} ${t(soft.join(", "))}\\\\`);
+  for (const [label, items] of skillGroups(c)) lines.push(`\\textbf{${t(label)}:} ${t(items.join(", "))}\\\\`);
   return lines.join("\n") + "\n";
 }
 
@@ -173,16 +174,15 @@ export function fold(base: ResumeContent, body: string, doc: Doc): Folded {
   };
   const ids = (id: string, n: number) => Array.from({ length: n }, (_, k) => `${id}-${k}`);
 
-  let skillsShown: { hard: string[]; soft: string[] } | null = null;
+  let skillsShown: { label: string; items: string[] }[] | null = null;
   for (const s of out) {
     const type = sections.find(([, title]) => title === s.title)?.[0];
     if (s.title === "Contact") continue;
     if (s.title === "Technical Skills") {
-      skillsShown = { hard: [], soft: [] };
-      for (const g of s.groups) {
+      skillsShown = s.groups.map((g) => {
         const [label, values] = g.fields.length > 1 ? [run(g.fields[0]), run(g.fields.at(-1)!)] : ["", run(g.fields[0] ?? { key: "", was: "" })];
-        skillsShown[/soft/i.test(label) ? "soft" : "hard"].push(...split(values));
-      }
+        return { label: label.replace(/:$/, "").trim(), items: split(values) };
+      });
       continue;
     }
     if (!type) continue;
@@ -210,23 +210,24 @@ export function fold(base: ResumeContent, body: string, doc: Doc): Folded {
     });
   }
 
-  // The skills section is every entry's skills together, as the body wrote it: a skill taken off it leaves
-  // every entry, one added goes to the first entry that doesn't have it yet. Untouched, entries keep their own.
-  if (skillsShown) {
-    for (const k of ["hard", "soft"] as const) {
-      const key = `${k}_skills` as const;
-      const was = skillsOf(base, key);
-      const now = skillsShown[k];
-      const gone = was.filter((x) => !now.includes(x));
-      const extra = now.filter((x) => !was.includes(x) && !entries.some((e) => e[key].includes(x)));
-      if (gone.length) entries.forEach((e, i) => (entries[i] = { ...e, [key]: e[key].filter((x) => !gone.includes(x)) }));
-      if (extra.length && entries[0]) entries[0] = { ...entries[0], [key]: [...entries[0][key], ...extra].slice(0, 30) };
-    }
+  // A resume with its own skills groups keeps them as the page has them now. Without (the Master), the line is
+  // every entry's hard skills together: a skill taken off it leaves every entry, one added goes to the first
+  // entry. Untouched, entries keep their own.
+  let skills = base.skills;
+  if (skillsShown && base.skills?.length) {
+    skills = skillsShown.filter((g) => g.label && g.items.length).slice(0, 8).map((g) => ({ label: g.label.slice(0, 40), items: g.items.slice(0, 20) }));
+  } else if (skillsShown) {
+    const was = hardSkills(base);
+    const now = skillsShown.flatMap((g) => g.items);
+    const gone = was.filter((x) => !now.includes(x));
+    const extra = now.filter((x) => !was.includes(x) && !entries.some((e) => e.hard_skills.includes(x)));
+    if (gone.length) entries.forEach((e, i) => (entries[i] = { ...e, hard_skills: e.hard_skills.filter((x) => !gone.includes(x)) }));
+    if (extra.length && entries[0]) entries[0] = { ...entries[0], hard_skills: [...entries[0].hard_skills, ...extra].slice(0, 30) };
   }
 
   // the setup is saved with the version; LaTeX written by hand (base.tex) isn't: the page is the template's again
   const setup = { font: doc.setup?.font || null, size: doc.setup?.size || null, margin: doc.setup?.margin || null };
-  return { content: { profile: profileOf(base, out[0]?.groups[0]?.fields ?? [], run, doc), entries, setup }, keys };
+  return { content: { profile: profileOf(base, out[0]?.groups[0]?.fields ?? [], run, doc), entries, ...(skills?.length ? { skills } : {}), setup }, keys };
 }
 
 // The header: the name, then the city, then the underlined texts (the email, the phone and the links, each

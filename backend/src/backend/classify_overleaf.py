@@ -1,21 +1,20 @@
 """Tags each imported Overleaf template's shape (layout, color, density, language, ats) from its preview image.
 
-Run from backend/: uv run python -m backend.classify_overleaf   (needs GEMINI_API_KEY)
+Run from backend/: uv run python -m backend.classify_overleaf   (needs OPENROUTER_API_KEY and an AI_MODEL that reads images)
 
 The gallery's filters only match templates whose shape is set, and nobody is tagging 300 templates
-by hand. Gemini looks at frontend/public/previews/<id>.jpg and answers in a fixed schema; the
+by hand. The model looks at frontend/public/previews/<id>.jpg and answers in a fixed schema; the
 answers go to scripts/overleaf/shapes.json (committed, so they can be reviewed and corrected by hand),
 which load_overleaf.py writes to the templates table. Ids already in the file are skipped, so a run
 that hits the quota can simply be started again.
 """
 
+import base64
 import json
 import sys
-import time
 from pathlib import Path
 from typing import Literal
 
-from google.genai import types
 from pydantic import BaseModel, Field, ValidationError
 
 from .ai import generate_json
@@ -51,9 +50,10 @@ def main() -> int:
     todo = [i for i in dict.fromkeys(ids) if i not in shapes and (PREVIEWS / f"{i}.jpg").exists()]
     print(f"{len(shapes)} tagged, {len(todo)} to go")
     for n, id_ in enumerate(todo, 1):
-        image = types.Part.from_bytes(data=(PREVIEWS / f"{id_}.jpg").read_bytes(), mime_type="image/jpeg")
+        jpeg = base64.b64encode((PREVIEWS / f"{id_}.jpg").read_bytes()).decode()
+        image = {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{jpeg}"}}
         try:
-            text, _ = generate_json(system=SYSTEM, contents=[image, "Classify this resume template."],
+            text, _ = generate_json(system=SYSTEM, contents=[image, {"type": "text", "text": "Classify this resume template."}],
                                     schema=Shape.model_json_schema(), max_tokens=2000, timeout_s=60)
             shape = Shape.model_validate_json(text or "")
         except ValidationError as e:
@@ -67,7 +67,6 @@ def main() -> int:
         SHAPES.write_text(json.dumps(shapes, indent=1, sort_keys=True) + "\n")
         if n % 25 == 0:
             print(f"  {n}/{len(todo)}")
-        time.sleep(4.5)  # the free tier allows 15 requests a minute
     print(f"{len(shapes)} tagged in {SHAPES}")
     return 0
 

@@ -3,19 +3,19 @@ from time import monotonic
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Response
-from google.genai.errors import APIError
 from sqlalchemy import select
 from sqlalchemy.orm import Session, defer, joinedload
 
 from ..config import settings
 from ..db import get_db
 from ..dependencies import CurrentUser
+from ..job_fit import score_fit
 from ..job_keywords import extract_keywords
 from ..logos import LOGO_NAME, copy_logo, drop_logo
 from ..storage import get_storage
-from ..models import JobPosting, Log, LogLevel, Resume, User
+from ..models import Experience, JobPosting, Log, LogLevel, Resume, User
 from ..schemas import JobPostingCreate, JobPostingListItem, JobPostingOut, JobPostingUpdate
-from .experiences import check_ai_quota, lock_user
+from .experiences import check_ai_quota, lock_user, mine
 
 router = APIRouter(prefix="/job-postings", tags=["Job postings"])
 # the stored logos sit outside /job-postings: public, with random names
@@ -25,21 +25,41 @@ logos = APIRouter(tags=["Job postings"])
 SENT = joinedload(JobPosting.sent_resume).load_only(Resume.public_id, Resume.version)
 
 
+def rescore(job: JobPosting, user: User, db: Session, event: str = "ai.decision") -> bool:
+    """Set job.fit from the user's live Master Resume, logging the call (metadata only). On a failure the old fit
+    stays and it returns False: a score is never worth failing a save for. `ai.call` counts toward the AI quota
+    (the rescore route); `ai.decision`, made with a save that already counted, doesn't."""
+    experiences = db.scalars(select(Experience).where(*mine(user)).order_by(Experience.position, Experience.id)).all()
+    log = Log(user_id=user.id, level=LogLevel.info, event=event, entity_type="job_posting", entity_id=job.id,
+              data={"model": settings.decision_model, "kind": "fit"})
+    started = monotonic()
+    try:
+        job.fit = score_fit(user, experiences, job.title, job.company, job.description)
+        log.data["success"] = True
+    except (httpx.HTTPError, ValueError) as e:
+        log.level = LogLevel.error
+        log.data.update(success=False, error=type(e).__name__)
+    log.data["latency_ms"] = round((monotonic() - started) * 1000)
+    db.add(log)
+    return log.data["success"]
+
+
 @router.post("", summary="Create job posting", status_code=201, response_model=JobPostingOut, responses={
     401: {"description": "invalid_token"}, 429: {"description": "rate_limited"},
     502: {"description": "keyword_extraction_failed"},
 })
 def create_job_posting(body: JobPostingCreate, user: CurrentUser, db: Session = Depends(get_db)):
-    """Save a job and extract its keywords with Gemini (synchronous). On 502 nothing is saved."""
+    """Save a job, extract its keywords and score its fit (synchronous). On 502 nothing is saved; a failed
+    score only leaves `fit` null."""
     lock_user(user, db, nowait=True)
     check_ai_quota(user, db)
 
     call_started_at = datetime.now(timezone.utc)
     started = monotonic()
-    metadata = {"model": settings.gemini_model, "tokens": None, "success": False}
+    metadata = {"model": settings.ai_model, "tokens": None, "success": False}
     try:
         keywords, tokens, stripped = extract_keywords(body.description)
-    except (APIError, httpx.HTTPError, ValueError):
+    except (httpx.HTTPError, ValueError):
         metadata["latency_ms"] = round((monotonic() - started) * 1000)
         db.add(Log(user_id=user.id, level=LogLevel.error, event="ai.call", created_at=call_started_at, data=metadata))
         db.commit()
@@ -51,6 +71,7 @@ def create_job_posting(body: JobPostingCreate, user: CurrentUser, db: Session = 
     job = JobPosting(user_id=user.id, keywords=keywords, logo_url=copy_logo(body.logo_source and str(body.logo_source)), **body.model_dump(mode="json"))
     db.add(job)
     db.flush()
+    rescore(job, user, db)
     db.add(Log(user_id=user.id, level=LogLevel.info, event="ai.call", entity_type="job_posting",
                entity_id=job.id, created_at=call_started_at, data=metadata))
     db.add(Log(user_id=user.id, level=LogLevel.info, event="job_posting.created",
@@ -89,7 +110,7 @@ def get_job_posting(public_id: str, user: CurrentUser, db: Session = Depends(get
 def update_job_posting(public_id: str, body: JobPostingUpdate, user: CurrentUser, db: Session = Depends(get_db)):
     """Partial edit: send only the fields to change; `"url": null` clears the link.
 
-    Changing `description` re-extracts the keywords with Gemini, so only then can it answer 429 or 502 (on 502 nothing changes).
+    Changing `description` re-extracts the keywords and rescores the fit, so only then can it answer 429 or 502 (on 502 nothing changes).
     `applied_on` (a day) marks the job applied, `sent_resume` (`{"public_id"}`, optional `version`) records the resume sent with it,
     and `"applied_on": null` moves it back to saved.
     """
@@ -97,17 +118,18 @@ def update_job_posting(public_id: str, body: JobPostingUpdate, user: CurrentUser
     lock_user(user, db, nowait="description" in body)
     job = get_job_posting(public_id, user, db)
     application = application_changes(body, job, user, db)  # checked first, so a 404 or 422 spends no AI call
-    if "description" in body and body["description"] != job.description:
+    new_description = "description" in body and body["description"] != job.description
+    if new_description:
         check_ai_quota(user, db)
         started = monotonic()
         audit = Log(user_id=user.id, entity_type="job_posting", entity_id=job.id, event="ai.call",
                     created_at=datetime.now(timezone.utc), level=LogLevel.info,
-                    data={"model": settings.gemini_model, "tokens": None})
+                    data={"model": settings.ai_model, "tokens": None})
         try:
             keywords, tokens, stripped = extract_keywords(body["description"])
-        except (APIError, httpx.HTTPError, ValueError) as e:
+        except (httpx.HTTPError, ValueError) as e:
             audit.level = LogLevel.error
-            # the kind of failure only (a Gemini 429 or 503, a timeout, output that fails validation), never its text
+            # the kind of failure only (an AI 429 or 503, a timeout, output that fails validation), never its text
             audit.data.update(success=False, error=type(e).__name__, status=getattr(e, "code", None), latency_ms=round((monotonic() - started) * 1000))
             db.add(audit)
             db.commit()
@@ -122,6 +144,26 @@ def update_job_posting(public_id: str, body: JobPostingUpdate, user: CurrentUser
             setattr(job, field, str(value) if field == "url" and value is not None else value)
     for field, value in application.items():
         setattr(job, field, value)
+    if new_description:
+        rescore(job, user, db)
+    db.flush()
+    snapshot = JobPostingOut.model_validate(job)
+    db.commit()
+    return snapshot
+
+
+@router.post("/{public_id}/fit", summary="Rescore job posting", response_model=JobPostingOut, responses={
+    401: {"description": "invalid_token"}, 404: {"description": "job_posting_not_found"},
+    429: {"description": "rate_limited"}, 502: {"description": "fit_failed"},
+})
+def rescore_job_posting(public_id: str, user: CurrentUser, db: Session = Depends(get_db)):
+    """Score how well the Master Resume fits the job again (after the Master changed). Counts toward the AI quota."""
+    lock_user(user, db, nowait=True)
+    job = get_job_posting(public_id, user, db)
+    check_ai_quota(user, db)
+    if not rescore(job, user, db, event="ai.call"):
+        db.commit()  # the failed call counts toward the quota
+        raise HTTPException(502, "fit_failed")
     db.flush()
     snapshot = JobPostingOut.model_validate(job)
     db.commit()

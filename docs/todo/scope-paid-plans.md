@@ -27,4 +27,4 @@ The common shape: tracker and builder free, AI tailoring and cover letters meter
 ## What it means for us now
 
 - Being free with real AI is a selling point today; the landing page can say it.
-- Our cost is Gemini calls. Before more users arrive we need a per-user daily cap anyway: [`security-ai-daily-cap.md`](security-ai-daily-cap.md). Design that cap so a paid tier could later raise it (one number per user), without building billing.
+- Our cost is AI calls (OpenRouter credits). Before more users arrive we need a per-user daily cap anyway: [`security-ai-daily-cap.md`](security-ai-daily-cap.md). Design that cap so a paid tier could later raise it (one number per user), without building billing.

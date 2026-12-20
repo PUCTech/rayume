@@ -19,7 +19,7 @@ Shared logins and the team inbox are `rayume.app@gmail.com` unless a row says ot
 
 | Service | What we use it for | Where it's set up | Secrets / settings |
 |---------|-------------------|-------------------|--------------------|
-| **Google Gemini** (`google-genai`) | Every AI call: CV import, refine, tailoring, job keywords ([`ai.py`](../../backend/src/backend/ai.py)) | An API key from Google AI Studio | `GEMINI_API_KEY`, `GEMINI_MODEL` on Render |
+| **OpenRouter** (plain `httpx`, OpenAI-compatible API) | Every AI call: CV import, refine, tailoring, job keywords ([`ai.py`](../../backend/src/backend/ai.py)). The model is `AI_MODEL` (default `anthropic/claude-haiku-5.5`); any slug with structured outputs works | Prepaid credits on an OpenRouter account; the key is made there | `OPENROUTER_API_KEY`, `AI_MODEL` on Render |
 | **Resend** | Password-reset and email-verification emails from `no-reply@mail.rayume.com` ([`mail.py`](../../backend/src/backend/mail.py)); click and open tracking off | Domain `mail.rayume.com` verified there. To give your Claude Code access (sent emails, delivery status, domains): `claude mcp add --scope user --transport http resend https://mcp.resend.com/mcp`, then `/mcp` → resend → Authenticate (your own Resend login, OAuth) | `RESEND_API_KEY` (sending only), `EMAIL_FROM` on Render |
 | **GitHub OAuth** | "Continue with GitHub" | An OAuth app (`rayume-dev` for local) | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_REDIRECT_URI` |
 | **Google OAuth** | "Continue with Google" | A web client in Google Cloud console → APIs & Services → Credentials; branding verification still open | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` |
