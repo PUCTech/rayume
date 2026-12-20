@@ -63,8 +63,18 @@ export const sections: Section[] = [
         />
         <p>
           Não usamos cookies de análise, de publicidade, de redes sociais ou de rastreamento, e nenhum terceiro define cookies pelo Rayume. GitHub, Google e LinkedIn definem os
-          próprios cookies nos próprios sites quando você entra por eles, sob as políticas deles. Não guardamos dados pessoais no armazenamento local do seu navegador.
+          próprios cookies nos próprios sites quando você entra por eles, sob as políticas deles.
         </p>
+        <h3>Armazenamento no navegador</h3>
+        <ul>
+          <li>Escolhas de exibição (lista ou quadro, tema) e os itens que você marca nos nossos guias ficam no armazenamento local do seu navegador.</li>
+          <li>Durante o cadastro, o texto do currículo que você cola ou importa fica no armazenamento da sessão daquela aba até você terminar, para não se perder ao recarregar.</li>
+          <li>
+            A extensão de navegador guarda as vagas que você abre com ela (a vaga, a nota de compatibilidade e o currículo feito para ela) no armazenamento da própria extensão,
+            e o token de login, de curta duração, na memória até você fechar o navegador.
+          </li>
+        </ul>
+        <p>Nada disso é enviado a lugar nenhum além do Rayume, para fazer o que você pediu. Limpar os dados do site no navegador apaga tudo.</p>
       </>
     ),
   },

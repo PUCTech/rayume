@@ -21,7 +21,7 @@ const text = copy({
     ],
     facts: [
       "We don't sell your data, show ads or use tracking cookies.",
-      "Google's Gemini API writes and tailors your resumes, and isn't allowed to train on your text.",
+      "AI models, reached through OpenRouter, write and tailor your resumes, and aren't allowed to train on your text.",
       `Security logs are deleted after ${legal.logRetentionDays} days. Everything else stays until you ask us to erase it.`,
     ],
     title: "Legal",
@@ -37,7 +37,7 @@ const text = copy({
     ],
     facts: [
       "Não vendemos seus dados, não mostramos anúncios e não usamos cookies de rastreamento.",
-      "A API Gemini do Google escreve e adapta seus currículos, e não pode treinar com o seu texto.",
+      "Modelos de IA, acessados pelo OpenRouter, escrevem e adaptam seus currículos, e não podem treinar com o seu texto.",
       `Os registros de segurança são apagados depois de ${legal.logRetentionDays} dias. O resto fica até você pedir para apagar.`,
     ],
     title: "Legal",

@@ -18,7 +18,7 @@ export const intro = (
 
 export const summary = [
   "Coletamos seus dados de conta, o conteúdo de carreira que você escreve, as vagas que você salva e os currículos que fazemos a partir deles.",
-  "A API Gemini do Google processa seu texto para escrever e adaptar currículos, e não pode treinar modelos com ele.",
+  "Modelos de IA, acessados pelo OpenRouter, processam seu texto para escrever e adaptar currículos, e não podem treinar com ele.",
   "Não vendemos seus dados, não mostramos anúncios e não usamos cookies de rastreamento.",
   "Seus dados são guardados em servidores fora do Brasil, principalmente nos EUA, por fornecedores obrigados por contrato a protegê-los.",
   `Os registros de segurança são apagados depois de ${legal.logRetentionDays} dias. O resto fica até você pedir para apagar.`,
@@ -41,7 +41,8 @@ export const sections: Section[] = [
         </p>
         <p>
           Esta política vale para o site, o app, a API e a extensão de navegador do Rayume (o &ldquo;Serviço&rdquo;). Ela não vale para sites de terceiros que você visita,
-          incluindo os sites de vagas em que você usa a extensão, nem para o GitHub, o Google ou o LinkedIn quando você os usa para entrar.
+          incluindo os sites de vagas em que você usa a extensão, nem para o GitHub, o Google ou o LinkedIn quando você os usa para entrar, nem para
+          os apps de IA que você conecta ao Rayume.
         </p>
       </>
     ),
@@ -68,7 +69,7 @@ export const sections: Section[] = [
             ],
             [
               "Conteúdo de carreira",
-              "O que você escreve sobre sua experiência, formação, projetos e habilidades; a versão estruturada que nossa IA produz a partir disso; seus currículos e cada versão salva; os PDFs e prévias que compilamos",
+              "O que você escreve sobre sua experiência, formação, projetos e habilidades; o texto de um currículo que você importa (o PDF é lido no seu navegador, e só o texto é enviado); a versão estruturada que nossa IA produz a partir disso; seus currículos e cada versão salva; sua conversa com a IA do editor; os PDFs e prévias que compilamos",
               "Você, e o nosso tratamento do que você fornece",
             ],
             [
@@ -80,6 +81,16 @@ export const sections: Section[] = [
               "Registros de segurança e de uso",
               "Eventos de login e de conta, o endereço IP de origem, o navegador, o sistema operacional e o país de cada dispositivo conectado (que você vê em Conta e dados), um registro de cada pedido à IA (modelo, tamanho, horário, sucesso) e erros",
               "Coletados automaticamente quando você usa o Serviço",
+            ],
+            [
+              "Apps conectados",
+              "Os apps de IA que você conecta à sua conta (como Claude ou ChatGPT) ou os tokens de API que você cria: o nome, quando foram usados pela última vez e o próprio token, guardado só como hash",
+              "Você, quando conecta um app em Configurações ou pelo próprio app",
+            ],
+            [
+              "Perguntas no FAQ do site",
+              "A pergunta que você digita na caixa no fim do FAQ, enviada ao nosso provedor de IA para ser respondida e não guardada, e o seu endereço IP, guardado com o registro do pedido para limitar quantas perguntas cada visitante faz",
+              "Você, quando pergunta; não precisa de conta",
             ],
             ["Cookies", "Um token de sessão, uma verificação de login de curta duração e o seu idioma, todos descritos na Política de Cookies", "Definidos pelo Serviço"],
             [
@@ -118,6 +129,8 @@ export const sections: Section[] = [
               "Perfil, conteúdo de carreira, vagas",
               "Execução de contrato (art. 7º, V)",
             ],
+            ["Fazer o que você pede por um app de IA que você conecta", "Perfil, conteúdo de carreira, vagas, apps conectados", "Execução de contrato (art. 7º, V)"],
+            ["Responder perguntas feitas no FAQ do site, e limitar quantas cada visitante faz", "Perguntas no FAQ do site", "Legítimo interesse (art. 7º, IX)"],
             ["Mostrar seu perfil público, se você preenchê-lo", "Nome de usuário, nome, profissão, resumo, foto, links", "Execução de contrato (art. 7º, V)"],
             [
               "Manter o Serviço e sua conta seguros: detectar sessões roubadas, abuso e tentativas de login falhas",
@@ -143,14 +156,15 @@ export const sections: Section[] = [
     body: (
       <>
         <p>
-          O Rayume usa os modelos Gemini do Google, pela API Gemini, para reescrever sua experiência, separar habilidades técnicas e comportamentais, comparar sua experiência
-          com uma vaga e encaixar seu conteúdo num modelo. Quando você pede uma dessas coisas, mandamos ao Google o texto necessário para aquele pedido (por exemplo um item da
-          sua experiência, ou seus itens mais a descrição de uma vaga). O Google devolve um resultado estruturado, que validamos e guardamos na sua conta.
+          O Rayume usa modelos de linguagem, acessados pelo OpenRouter, para ler um currículo que você importa, reescrever sua experiência, adaptar seu currículo a uma vaga,
+          fazer as mudanças que você pede no chat do editor, responder perguntas no FAQ do site e medir o quanto seu currículo combina com uma vaga salva. Quando você pede uma
+          dessas coisas, mandamos o texto necessário para aquele pedido (por exemplo um item da sua experiência, ou seus itens mais a descrição de uma vaga) ao OpenRouter, que o
+          repassa à empresa que roda o modelo, como a Anthropic. O resultado volta estruturado, e nós o validamos antes de guardar na sua conta.
         </p>
         <ul>
           <li>
-            O Google atua como nosso <strong>operador</strong> nesses pedidos. Usamos a API Gemini em termos nos quais o Google não usa o conteúdo dos nossos pedidos para treinar
-            ou melhorar os modelos dele.
+            O OpenRouter e os provedores dos modelos atuam como nossos <strong>operadores</strong> nesses pedidos. Todo pedido exige que o OpenRouter use só provedores que não
+            guardam o pedido nem treinam com ele, então o conteúdo dos seus pedidos não é usado para treinar ou melhorar nenhum modelo.
           </li>
           <li>
             Nada do que a IA do Rayume faz é uma decisão automatizada que afete seus interesses (art. 20 da LGPD): ela escreve rascunhos que você revisa, edita ou descarta. Você
@@ -169,14 +183,19 @@ export const sections: Section[] = [
         <p>Não vendemos seus dados pessoais. Compartilhamos só:</p>
         <ul>
           <li>
-            <strong>Com operadores</strong> que executam partes do Serviço por nós e só podem usar seus dados para isso: provedores de hospedagem e de banco de dados,
-            armazenamento de arquivos para seus PDFs e fotos, envio de emails e o Google, para a API Gemini. Eles são obrigados por contrato a proteger os dados.
+            <strong>Com operadores</strong> que executam partes do Serviço por nós e só podem usar seus dados para isso: Vercel e Render (hospedagem), Supabase (banco de
+            dados), Cloudflare (armazenamento dos seus PDFs e fotos, e o nosso domínio), Resend (emails de login) e o OpenRouter com os provedores de modelos para onde ele
+            encaminha os pedidos (IA). Eles são obrigados por contrato a proteger os dados.
           </li>
           <li>
             <strong>Com GitHub, Google ou LinkedIn</strong>, só no necessário para te conectar, quando você escolhe entrar por eles.
           </li>
           <li>
-            <strong>Publicamente</strong>, no seu perfil público, que mostra seu nome de usuário, nome, profissão, resumo, foto e links. Seu email, telefone, cidade e currículos
+            <strong>Com apps de IA que você conecta</strong>, como Claude ou ChatGPT: os dados que você pede para eles lerem ou mudarem pelo Rayume, sob as políticas de
+            privacidade desses apps. Você pode desconectar um app quando quiser em Configurações, Apps conectados.
+          </li>
+          <li>
+            <strong>Publicamente</strong>, no seu perfil público, que qualquer pessoa que saiba seu nome de usuário pode consultar, e que mostra seu nome de usuário, nome, profissão, resumo, foto e links. Seu email, telefone, cidade e currículos
             nunca aparecem lá. Deixe esses campos vazios se você não quiser que fiquem públicos.
           </li>
           <li>
@@ -204,7 +223,7 @@ export const sections: Section[] = [
       <>
         <p>
           Nossos operadores guardam e processam seus dados fora do Brasil, principalmente nos Estados Unidos (banco de dados, hospedagem, armazenamento de arquivos, envio de
-          emails e a API Gemini do Google). Essa transferência é necessária para executar o serviço que você pediu (art. 33, IX da LGPD) e acontece com operadores obrigados por
+          emails e IA). Essa transferência é necessária para executar o serviço que você pediu (art. 33, IX da LGPD) e acontece com operadores obrigados por
           contrato a proteger os dados como esta política descreve.
         </p>
         <p>Se você quiser saber quais são os fornecedores e onde cada um guarda os dados, escreva para {mail}.</p>

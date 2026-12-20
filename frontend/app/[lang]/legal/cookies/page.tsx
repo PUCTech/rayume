@@ -38,7 +38,7 @@ const sections: Section[] = [
             ],
             [
               <code key="o">oauth_state</code>,
-              "Protects sign-in with GitHub or Google from forged requests by checking that the response belongs to the sign-in you started.",
+              "Protects sign-in with GitHub, Google or LinkedIn from forged requests by checking that the response belongs to the sign-in you started.",
               "10 minutes, or until sign-in finishes",
               "First-party, strictly necessary",
             ],
@@ -57,10 +57,19 @@ const sections: Section[] = [
           ]}
         />
         <p>
-          We don&apos;t use analytics, advertising, social media or tracking cookies, and no third party sets cookies through Rayume. GitHub
-          and Google set their own cookies on their own sites when you sign in with them, under their policies. We don&apos;t store personal
-          data in your browser&apos;s local storage.
+          We don&apos;t use analytics, advertising, social media or tracking cookies, and no third party sets cookies through Rayume. GitHub,
+          Google and LinkedIn set their own cookies on their own sites when you sign in with them, under their policies.
         </p>
+        <h3>Browser storage</h3>
+        <ul>
+          <li>Display choices (list or board view, theme) and the boxes you tick in our guides stay in your browser&apos;s local storage.</li>
+          <li>While you sign up, the CV text you paste or import stays in that tab&apos;s session storage until you finish, so a reload loses nothing.</li>
+          <li>
+            The browser extension keeps the jobs you open with it (the job, its fit score and the resume made for it) in the extension&apos;s own
+            storage, and its short-lived sign-in token in memory until you close the browser.
+          </li>
+        </ul>
+        <p>None of it is sent anywhere except to Rayume, to do what you asked. Clearing your browser&apos;s site data removes it.</p>
       </>
     ),
   },

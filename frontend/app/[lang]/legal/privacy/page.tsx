@@ -24,7 +24,8 @@ const sections: Section[] = [
         </p>
         <p>
           This policy covers the Rayume website, web app, API and browser extension (the &ldquo;Service&rdquo;). It does not cover
-          third-party sites you visit, including job boards you use the extension on, or GitHub and Google when you use them to sign in.
+          third-party sites you visit, including job boards you use the extension on, GitHub, Google or LinkedIn when you use them to sign in, or
+          AI apps you connect to Rayume.
         </p>
       </>
     ),
@@ -40,9 +41,9 @@ const sections: Section[] = [
           rows={[
             ["Account", "Name, email address, username, password (stored only as a one-way hash), language preference", "You"],
             [
-              "Sign-in with GitHub or Google",
+              "Sign-in with GitHub, Google or LinkedIn",
               "Your account ID at that provider, and the name, email and profile picture it shares with us",
-              "GitHub or Google, when you choose to sign in with them",
+              "The provider, when you choose to sign in with it",
             ],
             [
               "Profile",
@@ -51,7 +52,7 @@ const sections: Section[] = [
             ],
             [
               "Career content",
-              "What you write about your experience, education, projects and skills; the structured version our AI produces from it; your resumes and every saved version of them; the PDFs and previews we compile",
+              "What you write about your experience, education, projects and skills; the text of a CV you import (the PDF is read in your browser, and only its text is sent); the structured version our AI produces from it; your resumes and every saved version of them; your chat with the editor's AI; the PDFs and previews we compile",
               "You, and our processing of what you provide",
             ],
             [
@@ -63,6 +64,16 @@ const sections: Section[] = [
               "Security and usage records",
               "Sign-in and account events, the IP address they came from, the browser, operating system and country of each signed-in device (shown to you under Account and data), a record of each AI request (model, size, time, success) and errors",
               "Collected automatically when you use the Service",
+            ],
+            [
+              "Connected apps",
+              "The AI apps you connect to your account (such as Claude or ChatGPT) or the API tokens you create: their name, when they were last used, and the token itself, stored only as a hash",
+              "You, when you connect an app in Settings or from the app itself",
+            ],
+            [
+              "Questions in the site's FAQ",
+              "The question you type in the box at the end of the FAQ, sent to our AI provider to answer it and not stored, and your IP address, kept with a record of the request to limit how many questions each visitor asks",
+              "You, when you ask; no account needed",
             ],
             ["Session cookies", "A sign-in session token, a short-lived sign-in check and your language, all described in the Cookie Policy", "Set by the Service"],
             [
@@ -95,12 +106,14 @@ const sections: Section[] = [
         <Table
           head={["Purpose", "Information used"]}
           rows={[
-            ["Create and run your account, including sign-in with GitHub or Google", "Account, sign-in, session cookies"],
+            ["Create and run your account, including sign-in with GitHub, Google or LinkedIn", "Account, sign-in, session cookies"],
             [
               "Write, structure and tailor your resume content with AI, compile it in LaTeX and keep its version history",
               "Profile, career content, job postings",
             ],
-            ["Show your public profile page, if you fill it in", "Username, name, profession, summary, picture, links"],
+            ["Do what you ask through an AI app you connect", "Profile, career content, job postings, connected apps"],
+            ["Answer questions asked in the site's FAQ, and limit how many each visitor asks", "Questions in the site's FAQ"],
+            ["Show your public profile, if you fill it in", "Username, name, profession, summary, picture, links"],
             [
               "Keep the Service and your account secure: detect stolen sessions, abuse and failed sign-ins",
               "Security and usage records, session cookies",
@@ -124,15 +137,17 @@ const sections: Section[] = [
     body: (
       <>
         <p>
-          Rayume uses Google&apos;s Gemini models, through the Gemini API, to rewrite your experience, pick out hard and soft skills, match
-          your experience to a job posting and fit your content to a template. When you ask for one of these, we send Google the text
-          needed for that request (for example one experience entry, or your entries plus a job description). Google returns a structured
-          result, which we validate and store in your account.
+          Rayume uses large language models, reached through OpenRouter, to read a CV you import, rewrite your experience, tailor your resume
+          to a job posting, make the changes you ask for in the editor&apos;s chat, answer questions in the site&apos;s FAQ, and score how
+          well your resume fits a saved job. When you ask for one of these, we send the text needed for that request (for example one
+          experience entry, or your entries plus a job description) to OpenRouter, which passes it to the company that runs the model, such
+          as Anthropic. The result comes back structured, and we validate it before storing it in your account.
         </p>
         <ul>
           <li>
-            Google acts as our service provider (processor) for these requests. We use the Gemini API under terms in which Google does not
-            use the content of our requests to train or improve its models.
+            OpenRouter and the model providers act as our service providers (processors) for these requests. Every request asks OpenRouter
+            to use only providers that don&apos;t store it or train on it, so the content of your requests is not used to train or improve
+            any model.
           </li>
           <li>
             Nothing Rayume&apos;s AI does produces a legal or similarly significant decision about you: it drafts text that you review, edit
@@ -152,15 +167,19 @@ const sections: Section[] = [
         <ul>
           <li>
             <strong>With service providers</strong> that run parts of the Service on our behalf and may only use your data to provide it to
-            us: hosting and database providers, file storage for your PDFs and pictures, and Google for the Gemini API. They are bound by
-            contract to protect it.
+            us: Vercel and Render (hosting), Supabase (database), Cloudflare (file storage for your PDFs and pictures, and our domain),
+            Resend (sign-in emails), and OpenRouter with the model providers it routes to (AI). They are bound by contract to protect it.
           </li>
           <li>
-            <strong>With GitHub or Google</strong>, only to the extent needed to sign you in, when you choose to use them.
+            <strong>With GitHub, Google or LinkedIn</strong>, only to the extent needed to sign you in, when you choose to use them.
           </li>
           <li>
-            <strong>Publicly</strong>, for your public profile page (<code>/u/your-username</code>), which shows your username, name,
-            profession, summary, picture and links. Your email, phone number, location and resumes are never shown there. Leave those fields
+            <strong>With AI apps you connect</strong>, such as Claude or ChatGPT: the data you ask them to read or change through Rayume,
+            under those apps&apos; own privacy policies. You can disconnect an app at any time in Settings, Connected apps.
+          </li>
+          <li>
+            <strong>Publicly</strong>, in your public profile, which anyone who knows your username can look up, and which shows your
+            username, name, profession, summary, picture and links. Your email, phone number, location and resumes are never shown there. Leave those fields
             empty if you don&apos;t want them public.
           </li>
           <li>
@@ -243,7 +262,8 @@ const sections: Section[] = [
       <>
         <p>
           You can ask us to tell you what data we hold about you, give you a copy, correct it, export it, or erase it.
-          You can edit or delete most of your data yourself in the app. For anything else, write to {mail}. We may ask you to confirm your
+          You can edit or delete most of your data yourself in the app, and download all of it as a JSON file in Settings, Account and data.
+          For anything else, write to {mail}. We may ask you to confirm your
           identity, usually by replying from your account&apos;s email address. We won&apos;t charge you or treat you differently for
           exercising your rights.
         </p>
@@ -332,7 +352,7 @@ export default async function Privacy() {
       }
       summary={[
         "We collect your account details, the career content you write, the jobs you save and the resumes we make from them.",
-        "Google's Gemini API processes your text to write and tailor resumes, and is not allowed to train on it.",
+        "AI models, reached through OpenRouter, process your text to write and tailor resumes, and are not allowed to train on it.",
         "We don't sell your data, show ads, or use tracking cookies.",
         "Your public profile shows only your name, profession, summary, picture and links, if you fill them in.",
         "Security logs are deleted after 90 days. Everything else stays until you ask us to erase it.",
