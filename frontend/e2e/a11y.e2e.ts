@@ -3,6 +3,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { onboard, open } from "./helpers";
 
 // every pair must pass AA (docs/design/README.md); axe checks what a machine can.
+// With reduced motion every animation renders its final frame (docs/design/README.md, Motion), so axe checks the page as
+// it ends up. Without it, axe sometimes sampled /signup's story mid-fade (text at opacity 0.001) and failed on contrast.
+test.use({ reducedMotion: "reduce" });
 const axe = (page: Page) =>
   new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
