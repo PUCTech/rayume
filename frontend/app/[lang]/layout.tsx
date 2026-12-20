@@ -5,6 +5,7 @@ import { GeistSerifRegular } from "geist/font/serif/regular";
 import "../globals.css";
 import "../prism.css";
 import { Precache } from "./precache";
+import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { darkMode } from "@/lib/flags";
 import { copy, langs } from "@/lib/i18n";
@@ -80,6 +81,7 @@ export default async function RootLayout({ children }: LayoutProps<"/[lang]">) {
           {children}
         </LangProvider>
         <Precache />
+        <Analytics />
         <SpeedInsights />
       </body>
     </html>

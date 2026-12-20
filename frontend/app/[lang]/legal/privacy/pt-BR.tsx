@@ -82,6 +82,11 @@ export const sections: Section[] = [
               "Coletados automaticamente quando você usa o Serviço",
             ],
             ["Cookies", "Um token de sessão, uma verificação de login de curta duração e o seu idioma, todos descritos na Política de Cookies", "Definidos pelo Serviço"],
+            [
+              "Visitas ao site",
+              "As páginas vistas, de onde veio a visita, o navegador, o sistema operacional, o tipo de dispositivo e o país, e o tempo de carregamento de cada página, contados de forma agregada pelo Vercel Web Analytics e pelo Speed Insights, sem cookies",
+              "Coletados automaticamente quando você visita o site",
+            ],
           ]}
         />
         <h3>O que não coletamos</h3>
@@ -120,6 +125,7 @@ export const sections: Section[] = [
               "Legítimo interesse (art. 7º, IX)",
             ],
             ["Corrigir bugs e controlar custo e qualidade da IA", "Registros de segurança e de uso (nunca o seu conteúdo)", "Legítimo interesse (art. 7º, IX)"],
+            ["Ver quais páginas as pessoas usam e quão rápido elas carregam, para melhorar o site", "Visitas ao site", "Legítimo interesse (art. 7º, IX)"],
             ["Responder quando você fala com a gente", "Sua mensagem e seus contatos", "Execução de contrato e legítimo interesse"],
             ["Cumprir a lei e responder a pedidos legais válidos", "O que o pedido exigir legalmente", "Cumprimento de obrigação legal (art. 7º, II)"],
           ]}
