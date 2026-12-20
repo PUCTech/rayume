@@ -65,12 +65,17 @@ export async function POST(request: Request) {
     warm.synced = body === undefined ? now : "";
     await writeFile(path.join(dir, `${file}.tex`), tex);
     if (body !== undefined) await writeFile(path.join(dir, "body.tex"), body);
+    const compile = () => run("tectonic", ["-X", "compile", `${file}.tex`, "--keep-intermediates"], { cwd: dir, timeout: 30_000 });
     try {
-      await run("tectonic", ["-X", "compile", `${file}.tex`, "--keep-intermediates"], { cwd: dir, timeout: 30_000 });
+      await compile();
     } catch (e) {
       // a failed compile can leave a half-written aux: the next one starts clean
       await rm(path.join(dir, `${file}.aux`), { force: true });
-      throw e;
+      // the OS can clear a temp folder under a long-running dev server (a .cls gone): copy resumes/ again, once
+      if (warm.synced !== now) throw e;
+      await cp(resumes, dir, { recursive: true });
+      await writeFile(path.join(dir, `${file}.tex`), tex);
+      await compile();
     }
     return new Uint8Array(await readFile(path.join(dir, `${file}.pdf`)));
   });

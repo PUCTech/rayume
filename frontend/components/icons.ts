@@ -8,6 +8,7 @@ export {
   ArrowRight,
   ArrowSquareOut,
   ArrowUp,
+  ArrowsOut,
   BehanceLogo,
   Briefcase,
   Camera,

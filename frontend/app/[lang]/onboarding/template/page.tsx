@@ -1,10 +1,13 @@
 import { Signed } from "../shell";
+import { sources } from "../../templates/detail";
 import { Template } from "./pick";
 
-export default function Page() {
+// every template's LaTeX, so the step can set each one with the user's own details
+export default async function Page() {
+  const tex = await sources();
   return (
     <Signed>
-      <Template />
+      <Template tex={tex} />
     </Signed>
   );
 }

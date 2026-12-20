@@ -20,8 +20,6 @@ import "./pdf.css";
 const zooms = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
 const vectorZooms = [0.25, ...zooms];
 const max = zooms.at(-1)!;
-// pages open at three quarters of the box's width, with room around them; Reset comes back here
-const start = 0.75;
 // a US Letter sheet at its real size, in CSS pixels: what the editor's 100% is
 const sheet = 816;
 const shadow = "shadow-float";
@@ -55,7 +53,8 @@ const zoomButton = "grid size-8 place-items-center rounded-full text-ink/70 tran
 // scrolling sideways inside the box once it's wider. Fit to width fits it again, and so does resizing the
 // window, until you zoom yourself. Until the first page is drawn a blank sheet of that size stands where it
 // will land, so the editor doesn't open on an empty desk.
-export function Pdf({ src, title, overlay }: { src: string; title: string; overlay?: (page: Page) => ReactNode }) {
+// start: the zoom it opens at (and Reset comes back to), 1 filling the box's width
+export function Pdf({ src, title, overlay, start = 0.75 }: { src: string; title: string; overlay?: (page: Page) => ReactNode; start?: number }) {
   const box = useRef<HTMLDivElement>(null);
   const t = text[useLang()];
   const [doc, setDoc] = useState<PDFDocumentProxy>();

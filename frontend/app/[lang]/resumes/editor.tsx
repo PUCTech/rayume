@@ -23,6 +23,7 @@ import { SheetBones } from "./[id]/skeleton";
 import { buildBody, entriesOf as entriesIn, fold as foldDoc, startDoc, type Folded } from "./model";
 import { Overlay, type Target } from "./overlay";
 import { Content } from "./content";
+import { local, localPdf } from "./typeset";
 import { copy } from "@/lib/i18n";
 import { useLang } from "../lang";
 import { blank, fonts, inline, margins, projectBullets, sizes, strip, settle, styled, symbols, tidy, withBullet, withDoc, type Doc, type Setup } from "./tex";
@@ -173,14 +174,6 @@ const text = copy({
   },
 });
 type Text = (typeof text)["en"];
-// On the dev server the page is typeset by the local Tectonic (/api/render), which needs no API; anywhere else by
-// the compile sandbox, through the API's live preview (POST /renders/live). Both answer a PDF as you type.
-const local = process.env.NODE_ENV === "development";
-async function localPdf(file: string, tex: string) {
-  const res = await fetch("/api/render", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ file, tex }) });
-  if (!res.ok) throw new Error(await res.text());
-  return URL.createObjectURL(await res.blob());
-}
 
 // toolbar buttons take the press without taking the caret out of the text
 const tool = "grid size-8 shrink-0 place-items-center rounded-full text-ink/70 transition hover:bg-ink/[0.05] hover:text-ink active:scale-95 disabled:pointer-events-none disabled:opacity-30 aria-pressed:bg-accent/10 aria-pressed:text-accent-text pointer-coarse:size-10";
