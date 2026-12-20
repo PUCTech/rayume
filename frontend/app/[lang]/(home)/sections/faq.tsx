@@ -46,8 +46,10 @@ export async function Faq() {
       </Reveal>
       <div className="mx-auto mt-10 max-w-4xl lg:mt-12">
         <Stagger as="ul" className="border-t border-ink/15" gap={0.05}>
-          {t.items.map(([q, a]) => (
-            <StaggerItem as="li" key={q} className="border-b border-ink/15">
+          {/* keyed by position, not text: a row remounted after the list has shown stays hidden at opacity 0 (a language switch
+              or an edit used to leave blank gaps) */}
+          {t.items.map(([q, a], i) => (
+            <StaggerItem as="li" key={i} className="border-b border-ink/15">
               <details className="group">
                 <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-6 rounded-sm py-4 text-[17px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-accent-text [&::-webkit-details-marker]:hidden">
                   {q}
