@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{baseUrl}}/faq/ask"
+description: "No auth. 10 questions per IP every 6 hours; past that, 429 rate_limited."
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "question": "Is Rayume free?",
+      "lang": "en"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 200', () => pm.response.to.have.status(200));
+      pm.test('returns an answer', () => pm.expect(pm.response.json().answer).to.be.a('string').and.not.empty);
+order: 1000

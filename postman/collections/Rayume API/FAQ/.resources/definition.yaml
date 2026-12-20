@@ -1,0 +1,5 @@
+$kind: collection
+order: 10000
+# the FAQ box is public, so no bearer token
+auth:
+  type: noauth

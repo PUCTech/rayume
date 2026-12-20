@@ -5,7 +5,7 @@ from fastapi.responses import RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
-from .routers import templates, auth, renders, resumes, files, users, job_postings, experiences, live, chat, tokens, oauth
+from .routers import templates, auth, renders, resumes, files, users, job_postings, experiences, live, chat, tokens, oauth, faq
 from . import mcp_server
 
 
@@ -59,6 +59,7 @@ app.include_router(experiences.router)
 app.include_router(job_postings.router)
 app.include_router(job_postings.logos)
 app.include_router(templates.router)
+app.include_router(faq.router)
 
 app.include_router(auth.router)
 app.include_router(oauth.router)

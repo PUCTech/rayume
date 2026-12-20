@@ -45,6 +45,13 @@ export const landingLd = (lang: Lang, description: string) => ({
   ],
 });
 
+// The landing's FAQ (sections/faq.tsx): our own questions and answers, never the AI box's
+export const faqLd = (items: [question: string, answer: string][]) => ({
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: items.map(([name, text]) => ({ "@type": "Question", name, acceptedAnswer: { "@type": "Answer", text } })),
+});
+
 type Crumb = { href: string; label: string };
 
 // A guide (Article) or a post (BlogPosting) at path, with its breadcrumb (the page's trail, then the page).

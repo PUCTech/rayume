@@ -22,11 +22,12 @@ RETRY_STATUSES = {500, 502, 503, 504}
 ATTEMPTS = 4
 
 
-def generate_json(*, system: str, contents: str | list, schema: dict, max_tokens: int, timeout_s: float) -> tuple[str | None, int | None]:
+def generate_json(*, system: str, contents: str | list, schema: dict, max_tokens: int, timeout_s: float,
+                  model: str | None = None) -> tuple[str | None, int | None]:
     """The model's JSON text and the tokens used. `contents` is the user message: text, or OpenAI-style content parts
-    (an image). HTTP errors (httpx.HTTPError) propagate for the route's 502; a reply without a message is a ValueError."""
+    (an image); `model` overrides AI_MODEL. HTTP errors (httpx.HTTPError) propagate for the route's 502; a reply without a message is a ValueError."""
     body = {
-        "model": settings.ai_model,
+        "model": model or settings.ai_model,
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": contents}],
         "response_format": {"type": "json_schema", "json_schema": {"name": "output", "strict": True, "schema": schema}},
         # only providers that honour response_format, so the schema is enforced, not a hint
