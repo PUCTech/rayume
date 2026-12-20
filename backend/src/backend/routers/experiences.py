@@ -32,7 +32,7 @@ def mine(user: User):
 def lock_user(user: User, db: Session, nowait: bool = False) -> None:
     """Serialize this user's writes across API instances: AI quota, new positions and reorders.
 
-    AI routes pass nowait: they hold the lock through the Gemini call, so a second one waiting would sit on a pooled
+    AI routes pass nowait: they hold the lock through the AI call, so a second one waiting would sit on a pooled
     connection for up to a minute (a dozen of those drain the pool for everyone). Instead it answers 429 at once:
     one AI call in flight per user."""
     try:

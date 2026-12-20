@@ -164,7 +164,7 @@ def _hinted(code: str) -> str:
 
 
 async def _run(tool: str, work: Callable[[User, Session], Any]) -> Any:
-    # the routes are sync and some wait seconds on Gemini: off the event loop
+    # the routes are sync and some wait seconds on the AI: off the event loop
     return await anyio.to_thread.run_sync(_call, tool, work)
 
 

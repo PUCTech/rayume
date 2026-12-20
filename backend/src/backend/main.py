@@ -29,9 +29,9 @@ app = FastAPI(
     openapi_tags=[
         {"name": "Auth", "description": "Email and password, GitHub and Google sign-in, and the refresh cookie."},
         {"name": "Users", "description": "The signed-in account (`/me`) and public profiles."},
-        {"name": "Experiences", "description": "The Master Resume entries, structured by Gemini from what the user typed."},
-        {"name": "Job postings", "description": "Saved and applied jobs, with keywords extracted by Gemini."},
-        {"name": "Resumes", "description": "Resumes written and tailored by Gemini, and their immutable versions."},
+        {"name": "Experiences", "description": "The Master Resume entries, structured by the AI from what the user typed."},
+        {"name": "Job postings", "description": "Saved and applied jobs, with keywords extracted by the AI and a fit score."},
+        {"name": "Resumes", "description": "Resumes written and tailored by the AI, and their immutable versions."},
         {"name": "Templates", "description": "The public template gallery. No auth."},
         {"name": "Renders", "description": "Queued PDF and preview compiles, the signed URLs to download them, and the editor's live preview."},
         {"name": "OAuth", "description": "Connect Rayume from an AI app (the MCP server's sign-in): register, approve, swap a code for a token."},

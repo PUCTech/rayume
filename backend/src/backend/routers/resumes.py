@@ -80,7 +80,7 @@ def tailor(db: Session, user: User, experiences: list[Experience], job: JobPosti
         content, tokens, stripped, reply = resume_tailor.tailor_resume(user, experiences, job, change)
     except (httpx.HTTPError, ValueError) as e:
         audit.level = LogLevel.error
-        # the kind of failure only (a Gemini 429 or 503, a timeout, output that fails validation), never its text
+        # the kind of failure only (an AI 429 or 503, a timeout, output that fails validation), never its text
         audit.data.update(success=False, error=type(e).__name__, status=getattr(e, "code", None), latency_ms=round((monotonic() - started) * 1000))
         db.add(audit)
         db.commit()
@@ -137,7 +137,7 @@ def list_resumes(user: CurrentUser, db: DbSession, job_posting_id: str | None = 
     **AUTH, **AI, 404: {"description": "template_not_found, job_posting_not_found or experience_not_found"},
 })
 def create_resume(body: ResumeCreate, user: CurrentUser, db: DbSession):
-    """Version 1, written by Gemini from the current Master Resume (synchronous). With `job_posting_id` it's tailored to
+    """Version 1, written by the AI from the current Master Resume (synchronous). With `job_posting_id` it's tailored to
     that posting. `experience_ids` limits the entries the AI may pick from. On 429 or 502 nothing is saved."""
     lock_user(user, db, nowait=True)
     template = find_template(db, body.template)
