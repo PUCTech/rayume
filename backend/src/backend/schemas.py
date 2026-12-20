@@ -516,6 +516,22 @@ class JobFit(BaseModel):
     scored_at: datetime
 
 
+class JobFitRequest(BaseModel):
+    """POST /job-postings/fit: the job to score, with JobPostingCreate's caps."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(min_length=1, max_length=200)
+    company: str = Field(min_length=1, max_length=200)
+    description: str = Field(min_length=1, max_length=20000)
+
+
+class JobFitPreview(BaseModel):
+    """POST /job-postings/fit: a job's fit, scored and not saved."""
+
+    fit: JobFit
+
+
 class SentResumeRef(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

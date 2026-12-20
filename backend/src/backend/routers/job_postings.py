@@ -3,7 +3,7 @@ from time import monotonic
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Response
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, defer, joinedload
 
 from ..config import settings
@@ -14,7 +14,7 @@ from ..job_keywords import extract_keywords
 from ..logos import LOGO_NAME, copy_logo, drop_logo
 from ..storage import get_storage
 from ..models import Experience, JobPosting, Log, LogLevel, Resume, User
-from ..schemas import JobPostingCreate, JobPostingListItem, JobPostingOut, JobPostingUpdate
+from ..schemas import JobFitPreview, JobFitRequest, JobPostingCreate, JobPostingListItem, JobPostingOut, JobPostingUpdate
 from .experiences import check_ai_quota, lock_user, mine
 
 router = APIRouter(prefix="/job-postings", tags=["Job postings"])
@@ -42,6 +42,52 @@ def rescore(job: JobPosting, user: User, db: Session, event: str = "ai.decision"
     log.data["latency_ms"] = round((monotonic() - started) * 1000)
     db.add(log)
     return log.data["success"]
+
+
+# The extension scores each job the user opens; its own limits, apart from the AI quota. The day cap is a cost cap,
+# so it applies even with RATE_LIMITS_ENABLED off (the minute one follows that switch, as check_ai_quota does).
+FIT_PREVIEWS_PER_MINUTE = 30
+FIT_PREVIEWS_PER_DAY = 300
+
+
+def check_fit_quota(user: User, db: Session) -> None:
+    """429 past 30 fit previews a minute or 300 a day, counted from their ai.decision logs. No user lock: a preview
+    must not wait on, or 429 because of, a tailoring in flight, so two parallel ones can pass the cap by one."""
+    now = datetime.now(timezone.utc)
+    previews = select(func.count()).select_from(Log).where(
+        Log.user_id == user.id, Log.event == "ai.decision", Log.data["kind"].astext == "fit_preview")
+    if db.scalar(previews.where(Log.created_at > now - timedelta(days=1))) >= FIT_PREVIEWS_PER_DAY:
+        raise HTTPException(429, "rate_limited", headers={"Retry-After": "3600"})
+    if settings.rate_limits_enabled and db.scalar(previews.where(Log.created_at > now - timedelta(minutes=1))) >= FIT_PREVIEWS_PER_MINUTE:
+        raise HTTPException(429, "rate_limited", headers={"Retry-After": "60"})
+
+
+@router.post("/fit", summary="Preview job fit", response_model=JobFitPreview, responses={
+    400: {"description": "no_experiences"}, 401: {"description": "invalid_token"},
+    429: {"description": "rate_limited"}, 502: {"description": "fit_failed"},
+})
+def preview_fit(body: JobFitRequest, user: CurrentUser, db: Session = Depends(get_db)):
+    """Score how well the Master Resume fits a job without saving it (the extension, on the job the user opened).
+    Saves nothing but a log of the call, never the job's text."""
+    check_fit_quota(user, db)
+    experiences = db.scalars(select(Experience).where(*mine(user)).order_by(Experience.position, Experience.id)).all()
+    if not experiences:
+        raise HTTPException(400, "no_experiences")
+    log = Log(user_id=user.id, level=LogLevel.info, event="ai.decision",
+              data={"model": settings.decision_model, "kind": "fit_preview", "success": True})
+    started = monotonic()
+    try:
+        fit = score_fit(user, experiences, body.title, body.company, body.description)
+    except (httpx.HTTPError, ValueError) as e:
+        fit = None
+        log.level = LogLevel.error
+        log.data.update(success=False, error=type(e).__name__)
+    log.data["latency_ms"] = round((monotonic() - started) * 1000)
+    db.add(log)
+    db.commit()
+    if fit is None:
+        raise HTTPException(502, "fit_failed")
+    return {"fit": fit}
 
 
 @router.post("", summary="Create job posting", status_code=201, response_model=JobPostingOut, responses={

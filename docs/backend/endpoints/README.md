@@ -106,6 +106,7 @@ flowchart LR
 | ✅ | GET | `/job-postings/{public_id}` | bearer | One job |
 | ✅ | PATCH | `/job-postings/{public_id}` | bearer | Edit job, mark it applied |
 | ✅ | POST | `/job-postings/{public_id}/fit` | bearer | Score the Master's fit again |
+| ✅ | POST | `/job-postings/fit` | bearer | Score a job's fit without saving it (the extension) |
 | ✅ | DELETE | `/job-postings/{public_id}` | bearer | Delete job |
 | ✅ | GET | `/resumes` | bearer | List resumes (current versions) |
 | ✅ | POST | `/resumes` | bearer | Generate a resume (AI) |
