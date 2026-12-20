@@ -6,6 +6,7 @@ import { ButtonLink, keepLast } from "@/components/site";
 import { getLang } from "../server-lang";
 import { day, words } from "./words";
 import { rise } from "./motion/rise";
+import { JsonLd, articleLd } from "../json-ld";
 import "./motion/motion.css";
 
 export { day };
@@ -50,11 +51,14 @@ export async function Crumbs({ trail }: { trail: Crumb[] }) {
 export async function ArticlePage({ article: a, trail, prev, next }: { article: Article; trail: Crumb[]; prev?: Neighbour; next?: Neighbour }) {
   const lang = await getLang();
   const w = words[lang];
+  // a guide sits under /resources, a post under /resources/blog: the trail's last link is the page's parent
+  const path = `${trail.at(-1)!.href}/${a.slug}`;
   const toc = [...a.sections.map((s) => ({ id: s.id, title: s.title })), ...(a.sources?.length ? [{ id: "sources", title: w.sources }] : [])];
 
   return (
     <article className="mx-auto max-w-7xl px-5 pb-20 pt-8 sm:px-8 lg:pt-12 print:block print:pt-0">
       {/* the header lies on the post's own water (cover.tsx), which fades out into the page under it */}
+      <JsonLd data={articleLd(a, path, trail, lang)} />
       <header className="relative isolate pb-2">
         <CoverGround slug={a.slug} />
         <Crumbs trail={trail} />
