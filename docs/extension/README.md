@@ -1,6 +1,6 @@
 # Browser extension
 
-> Status: **draft**. Built in [`extension/`](../../extension/) and working end to end against the API: it reads the job from the open tab (LinkedIn, or any page with a JSON-LD `JobPosting`), saves it, tailors a resume with Gemini, shows the real PDF and changes it through the chat. Not published to the Chrome Web Store. Product context: feature 3, job tailoring, in [`../PROJECT.md`](../PROJECT.md). Open work: [`../todo/`](../todo/README.md) (the `extension` items).
+> Status: **draft**. Built in [`extension/`](../../extension/) and working end to end against the API: it reads the job from the open tab (LinkedIn, or any page with a JSON-LD `JobPosting`), saves it, tailors a resume with Gemini, shows the real PDF and changes it through the chat. Submitted to the Chrome Web Store (version 0.6.0, review pending), with `support@rayume.com` as the contact. Product context: feature 3, job tailoring, in [`../PROJECT.md`](../PROJECT.md). Open work: [`../todo/`](../todo/README.md) (the `extension` items).
 
 The extension is the fast way into tailoring: on a job page (LinkedIn, Greenhouse, Lever, Ashby, Workday, Indeed, Gupy and most career pages), one click opens Rayume on that job, already filled in. No form to fill, no copy and paste. The web app's `/jobs` page keeps a manual path for jobs saved anywhere else.
 
