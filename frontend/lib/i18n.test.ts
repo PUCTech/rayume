@@ -3,9 +3,9 @@ import { fromAcceptLanguage, isPublic, toLang } from "./i18n";
 
 describe("isPublic", () => {
   it("knows the indexed pages from the app", () => {
-    for (const p of ["/", "/#how", "/templates", "/templates/jake", "/resources/blog/x", "/legal/terms#opt-out", "/login?redirect_to=/jobs", "/about"])
+    for (const p of ["/", "/#how", "/templates", "/templates/jake", "/resources/blog/x", "/legal/terms#opt-out", "/login?redirect_to=/jobs", "/about", "/docs", "/docs/mcp"])
       expect(isPublic(p), p).toBe(true);
-    for (const p of ["/resumes", "/resumes/abc", "/jobs", "/settings/profile", "/onboarding", "/connect", "/templatesx", "/aboutus"])
+    for (const p of ["/resumes", "/resumes/abc", "/jobs", "/settings/profile", "/onboarding", "/connect", "/templatesx", "/aboutus", "/docsx"])
       expect(isPublic(p), p).toBe(false);
   });
 });
