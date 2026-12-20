@@ -56,7 +56,7 @@ const sections: Section[] = [
             ],
             [
               "Job postings",
-              "Title, company, link and description of jobs you save, and the keywords we extract from them",
+              "Title, company, link and description of jobs you save, and the keywords we extract from them. With the extension's job page button on, the title, company and description of the LinkedIn job you open are sent to score how well your resume fits it; that score is kept in your browser, and the job is not stored on our servers unless you save it",
               "You, or the browser extension when you choose to capture a page",
             ],
             [

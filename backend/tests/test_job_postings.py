@@ -503,3 +503,80 @@ def test_rescore_route(client, db, owned_job, fake_decide):
     events = [log.data["success"] for log in db.scalars(select(Log).where(Log.user_id == user.id, Log.event == "ai.call",
                                                                          Log.entity_id == job.id))]
     assert sorted(events) == [False, True]  # both count toward the AI quota
+
+
+# --- fit preview (the extension, on the job the user opened) -------------------------------------------------------
+
+FIT_PATH = f"{PATH}/fit"
+
+
+@pytest.fixture
+def master(db):
+    user = make_user(db)
+    db.add(Experience(user_id=user.id, type=ExperienceType.professional, raw_text="raw", position=0,
+                      data={"title": "Backend intern", "organization": "Acme", "bullets": ["Built an API"]}))
+    db.flush()
+    return user
+
+
+def preview_log(user, minutes_ago, kind="fit_preview"):
+    return Log(user_id=user.id, level="info", event="ai.decision", data={"kind": kind},
+               created_at=datetime.now(timezone.utc) - timedelta(minutes=minutes_ago))
+
+
+def test_fit_preview_scores_and_saves_nothing(client, db, master, fake_decide):
+    body = {**BODY, "description": "Secret sauce: build with Python"}
+    res = client.post(FIT_PATH, json=body, headers=auth(master))
+    assert res.status_code == 200
+    assert res.json()["fit"] | {"scored_at": None} == {"score": 75, "stack": True, "level": True, "education": False,
+                                                        "seniority": "intern", "scored_at": None}
+    assert "Secret sauce" in fake_decide.call_args.kwargs["state"]
+    assert db.scalar(select(func.count()).select_from(JobPosting).where(JobPosting.user_id == master.id)) == 0
+    log = db.scalars(select(Log).where(Log.user_id == master.id)).one()
+    assert log.event == "ai.decision" and log.entity_id is None
+    assert log.data == {"model": settings.decision_model, "kind": "fit_preview", "success": True,
+                        "latency_ms": log.data["latency_ms"]}
+    assert "Secret sauce" not in json.dumps(log.data)
+
+
+def test_fit_preview_failure_is_502_and_logged(client, db, master, fake_decide):
+    fake_decide.side_effect = httpx.ReadTimeout("upstream")
+    res = client.post(FIT_PATH, json=BODY, headers=auth(master))
+    assert res.status_code == 502 and res.json() == {"detail": "fit_failed"}
+    log = db.scalars(select(Log).where(Log.user_id == master.id)).one()
+    assert log.level.value == "error" and log.data["success"] is False and log.data["error"] == "ReadTimeout"
+
+
+def test_fit_preview_needs_experiences_auth_and_a_clean_body(client, db, fake_decide):
+    assert client.post(FIT_PATH, json=BODY).status_code == 401
+    user = make_user(db)
+    res = client.post(FIT_PATH, json=BODY, headers=auth(user))
+    assert res.status_code == 400 and res.json() == {"detail": "no_experiences"}
+    for extra in ({"url": "https://example.com"}, {"description": "x" * 20001}, {"title": ""}):
+        assert client.post(FIT_PATH, json={**BODY, **extra}, headers=auth(user)).status_code == 422
+    fake_decide.assert_not_called()
+
+
+def test_fit_preview_minute_cap(client, db, master, fake_decide, monkeypatch):
+    monkeypatch.setattr(settings, "rate_limits_enabled", True)
+    monkeypatch.setattr(job_postings, "FIT_PREVIEWS_PER_MINUTE", 2)
+    # an older preview and a saved job's score don't count toward the minute
+    db.add_all([preview_log(master, 2), preview_log(master, 0, kind="fit")])
+    db.flush()
+    assert [client.post(FIT_PATH, json=BODY, headers=auth(master)).status_code for _ in range(2)] == [200, 200]
+    res = client.post(FIT_PATH, json=BODY, headers=auth(master))
+    assert res.status_code == 429 and res.json() == {"detail": "rate_limited"} and res.headers["Retry-After"] == "60"
+    assert fake_decide.call_count == 2
+    monkeypatch.setattr(settings, "rate_limits_enabled", False)
+    assert client.post(FIT_PATH, json=BODY, headers=auth(master)).status_code == 200
+
+
+def test_fit_preview_day_cap_applies_even_without_rate_limits(client, db, master, fake_decide, monkeypatch):
+    monkeypatch.setattr(settings, "rate_limits_enabled", False)
+    monkeypatch.setattr(job_postings, "FIT_PREVIEWS_PER_DAY", 2)
+    db.add_all([preview_log(master, 23 * 60), preview_log(master, 25 * 60)])
+    db.flush()
+    assert client.post(FIT_PATH, json=BODY, headers=auth(master)).status_code == 200
+    res = client.post(FIT_PATH, json=BODY, headers=auth(master))
+    assert res.status_code == 429 and res.headers["Retry-After"] == "3600"
+    assert fake_decide.call_count == 1

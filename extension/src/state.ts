@@ -58,11 +58,18 @@ export type Command =
   | { type: "regenerate"; key: string }
   | { type: "pdf"; key: string }
   | { type: "logout" }
+  // the popup's job: its fit score (null: none), from the same cache as the badges
+  | { type: "score"; job: Job }
   // from the job sites' content script (page.ts): is this tab a job (and the pill wanted)? / the pill was clicked
   | { type: "page" }
-  | { type: "open"; panel: boolean };
+  | { type: "open"; panel: boolean }
+  // the open LinkedIn job's fit score, and every score this account has cached, for the job list's badges
+  | { type: "fit" };
 // the worker's answer to "page": the pill's words and mark, and where its click opens Rayume; null for no pill
 export type PageReply = { label: string; panel: boolean; mark: string } | null;
+// the worker's answer to "fit": the open job's score (null: none), the cached scores by LinkedIn job id, and the
+// badges' accessible name ("Fit with your resume"); null when signed out or the pill is off
+export type FitReply = { score: number | null; scores: Record<string, number>; name: string } | null;
 // preferences come from Settings → Extension on the site (users.preferences)
 export type Preferences = { template: string; tailor_action: "ask" | "tailor" | "save"; page_button: boolean; side_panel: boolean };
 export type Me = { public_id: string; name: string; email: string; picture_url: string | null; language: Lang; preferences: Preferences };

@@ -8,6 +8,7 @@ Point the API at it with RENDER_WORKER_URL=http://127.0.0.1:<port> and OPENROUTE
   refine, tailoring (one entry per id the schema allows) or job keywords. Anything else is a 400, so a new AI call
   fails loudly here instead of passing with nonsense. A prompt holding "[slow]" (put it in a job description) waits
   3 s first, so a test can look at a step halfway.
+- POST /decisions answers the job fit's questions with a 75/100 fit.
 Resend needs no fake: with RESEND_API_KEY empty and FRONTEND_URL on localhost, the API logs the reset link.
 """
 
@@ -52,6 +53,11 @@ class Handler(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
         if self.path == "/compile":
             return self.send(200, PDF, "application/pdf")
+        if self.path == "/decisions":
+            # the job fit (backend/src/backend/job_fit.py QUESTIONS): a "Good fit", so 75/100
+            out = {"answers": {"score": {"type": "score", "score": 3.0}, "stack": {"noul": 0.9}, "level": {"noul": 0.8},
+                               "education": {"noul": 0.7}, "seniority": {"choice": "intern"}}, "usage": {"total_tokens": 42}}
+            return self.send(200, json.dumps(out).encode(), "application/json")
         if self.path == "/chat/completions":
             if "[slow]" in json.dumps(body.get("messages")):
                 time.sleep(3)

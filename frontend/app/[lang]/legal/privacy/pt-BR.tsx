@@ -73,7 +73,7 @@ export const sections: Section[] = [
             ],
             [
               "Vagas",
-              "Cargo, empresa, link e descrição das vagas que você salva, e as palavras-chave que extraímos delas",
+              "Cargo, empresa, link e descrição das vagas que você salva, e as palavras-chave que extraímos delas. Com o botão da extensão nas páginas de vaga ligado, o cargo, a empresa e a descrição da vaga do LinkedIn que você abre são enviados para medir o quanto o seu currículo combina com ela; essa nota fica no seu navegador, e a vaga não é guardada nos nossos servidores, a não ser que você a salve",
               "Você, ou a extensão de navegador quando você escolhe capturar uma página",
             ],
             [

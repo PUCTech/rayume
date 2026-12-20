@@ -1,7 +1,7 @@
 import { MARK_D } from "../../frontend/app/[lang]/logo";
 import { capture } from "./capture";
 import { guessLang, text, type Lang } from "./i18n";
-import { API, diffResume, type Change, type Command, type Entry, type Job, type Me, type PageReply, type Preferences } from "./state";
+import { API, diffResume, type Change, type Command, type Entry, type FitReply, type Job, type Me, type PageReply, type Preferences } from "./state";
 
 // The service worker: signs in with the site's refresh cookie, calls the API and writes each job's progress to
 // chrome.storage.local, where the popup reads it. It outlives the popup, so a tailoring keeps going after a click away.
@@ -79,7 +79,7 @@ async function write(key: string, change: Partial<Entry>) {
 }
 async function forgetJobs() {
   const all = await chrome.storage.local.get(null);
-  await chrome.storage.local.remove(Object.keys(all).filter((k) => k.startsWith("job:")));
+  await chrome.storage.local.remove(Object.keys(all).filter((k) => k.startsWith("job:") || k.startsWith("fits:")));
 }
 
 // Settings → Extension as GET /me last said, in chrome.storage.local so the worker knows them before asking again;
@@ -190,6 +190,77 @@ async function savePosting(key: string, job: Job): Promise<string> {
 }
 // the same job saved twice: LinkedIn's by id, any other site's by its address
 const postingKey = (url: string) => url.match(/linkedin\.com\/jobs\/view\/(\d+)/)?.[1] ?? url;
+
+// ---- the fit score (docs/extension/README.md#the-fit-score) ----
+// Only the LinkedIn job the user opened is scored: nothing is fetched for the rest of the list, whose cards get a
+// badge only once they've been opened. Cached per account in chrome.storage.local as `fits:<public_id>`.
+type Fits = Record<string, { score: number; at: number }>;
+const FIT_DAYS = 7;
+const FIT_KEEP = 500;
+const linkedInId = (url: string) => url.match(/linkedin\.com\/jobs\/view\/(\d+)/)?.[1];
+// the cache key: the LinkedIn job id, else the page's address (a JSON-LD job elsewhere; never a badge, ids only)
+const jobKey = (url: string) => linkedInId(url) ?? url;
+async function cachedFits(): Promise<[string, Fits]> {
+  const key = `fits:${await whoami()}`;
+  const all = ((await chrome.storage.local.get(key))[key] ?? {}) as Fits;
+  const fresh = Object.entries(all).filter(([, f]) => Date.now() - f.at < FIT_DAYS * 86_400_000);
+  return [key, Object.fromEntries(fresh)];
+}
+const scoring = new Map<string, Promise<number | null>>(); // one call per job, shared by tabs asking together
+// the job's score: cached, else the saved posting's `fit`, else POST /job-postings/fit (saves nothing). Any failure
+// (429, 502, offline, no experience) is null and not retried: the next time the job is opened asks again.
+function scoreJob(id: string, job: Job): Promise<number | null> {
+  const running = scoring.get(id);
+  if (running) return running;
+  const work = (async () => {
+    const [key, fits] = await cachedFits();
+    if (fits[id]) return fits[id].score;
+    const saved = (await api<{ url: string | null; fit: { score: number } | null }[]>("/job-postings")).find((p) => p.url && jobKey(p.url) === id);
+    const score =
+      saved?.fit?.score ??
+      (await api<{ fit: { score: number } }>("/job-postings/fit", {
+        method: "POST",
+        body: JSON.stringify({ title: job.title.slice(0, 200), company: (job.company || "Unknown company").slice(0, 200), description: job.description }),
+      })).fit.score;
+    const kept = Object.entries({ ...fits, [id]: { score, at: Date.now() } }).sort(([, a], [, b]) => b.at - a.at).slice(0, FIT_KEEP);
+    await chrome.storage.local.set({ [key]: Object.fromEntries(kept) });
+    return score;
+  })()
+    .catch(() => null)
+    .finally(() => scoring.delete(id));
+  scoring.set(id, work);
+  return work;
+}
+// LinkedIn's pane lands after the address changes, so a read can hold the last job's text under the new id: the
+// last description each tab scored tells it apart, and the read waits for the pane to switch
+const lastScored = new Map<number, { id: string; description: string }>();
+async function readOpenJob(tabId: number): Promise<Job | null> {
+  for (let i = 0; i < 4; i++) {
+    const [read] = await chrome.scripting.executeScript({ target: { tabId }, func: capture }).catch(() => []);
+    const job = read?.result as Job | null | undefined;
+    const id = job && linkedInId(job.url);
+    if (!job || !id) return null;
+    const last = lastScored.get(tabId);
+    if (!last || last.id === id || last.description !== job.description) {
+      lastScored.set(tabId, { id, description: job.description });
+      return job;
+    }
+    await new Promise((r) => setTimeout(r, 1500));
+  }
+  return null;
+}
+async function fitReply(tabId: number) {
+  if (!(await prefs()).page_button) return null;
+  try {
+    await accessToken(); // signed out: no score and no badges
+  } catch {
+    return null;
+  }
+  const job = await readOpenJob(tabId);
+  const score = job ? await scoreJob(linkedInId(job.url)!, job) : null;
+  const [, fits] = await cachedFits().catch(() => ["", {} as Fits] as const);
+  return { score, scores: Object.fromEntries(Object.entries(fits).map(([id, f]) => [id, f.score])), name: (await words()).fitName };
+}
 
 type Render = { status: "queued" | "running" | "ok" | "failed"; url: string | null; error: string | null };
 
@@ -305,9 +376,9 @@ async function change(key: string, message?: string) {
 }
 
 chrome.runtime.onMessage.addListener((command: Command, sender, reply) => {
-  // a job site's content script (page.ts) may only ask about its own tab and open Rayume on it
+  // a job site's content script (page.ts) may only ask about its own tab, its fit score and open Rayume on it
   const fromPage = !sender.url?.startsWith(chrome.runtime.getURL(""));
-  if (fromPage && (command.type !== "page" && command.type !== "open" || !sender.tab?.id)) return false;
+  if (fromPage && (!["page", "open", "fit"].includes(command.type) || !sender.tab?.id)) return false;
   const run = async () => {
     switch (command.type) {
       case "page": {
@@ -317,6 +388,10 @@ chrome.runtime.onMessage.addListener((command: Command, sender, reply) => {
         const [read] = await chrome.scripting.executeScript({ target: { tabId: sender.tab!.id! }, func: capture }).catch(() => []);
         return (read?.result ? { label: (await words()).pill, panel: picked.side_panel, mark: MARK_D } : null) satisfies PageReply;
       }
+      case "fit":
+        return (sender.tab?.id ? fitReply(sender.tab.id) : null) satisfies Promise<FitReply> | null;
+      case "score":
+        return scoreJob(jobKey(command.job.url), command.job);
       case "open":
         // the pill's click is a user gesture, and it ends at the first await: open before anything else
         return (command.panel ? chrome.sidePanel.open({ tabId: sender.tab!.id! }) : chrome.action.openPopup({ windowId: sender.tab!.windowId })).then(

@@ -80,6 +80,9 @@ Saving the same `url` twice creates two rows (no unique constraint in the schema
 - `404` `job_posting_not_found`; `404` `{"detail": "resume_not_found"}`: unknown resume or version, **or someone else's**.
 - `422` (including an explicit `null` for `title`, `company` or `description`); `422` `{"detail": "applied_on_out_of_range"}`; `422` `{"detail": "not_applied"}`: `sent_resume` on a job that isn't applied. These are checked before the AI call, so they never spend one, and nothing is changed.
 - `applied_on` and `sent_resume` never trigger keyword extraction. A new `description` rescores `fit` too (a failure keeps the old one).
+- `429` `rate_limited` and `502` `keyword_extraction_failed` only when `description` changes. On `502` nothing is changed, not even the other fields in the body.
+
+Existing resumes keep the content they were tailored with; only new generations see the edit.
 
 ### POST /job-postings/{public_id}/fit
 
@@ -88,9 +91,21 @@ Scores `fit` again from the current Master Resume (after the user changed it). N
 - `200` JobPosting with the new `fit`. Logs `ai.call` (`kind: fit`), which counts toward the AI quota.
 - `404` `job_posting_not_found`; `429` `rate_limited` (quota, or another AI call in flight).
 - `502` `{"detail": "fit_failed"}`: the model failed; the old `fit` stays.
-- `429` `rate_limited` and `502` `keyword_extraction_failed` only when `description` changes. On `502` nothing is changed, not even the other fields in the body.
 
-Existing resumes keep the content they were tailored with; only new generations see the edit.
+### POST /job-postings/fit
+
+Scores a job that isn't saved: the extension calls it for the job the user opened on LinkedIn ([extension](../../extension/README.md#the-fit-score)). Same model and Master Resume as `fit` above. **Saves nothing**: no posting, no description; the job's text goes to the model and nowhere else.
+
+```json
+{ "title": "Backend Intern", "company": "Acme", "description": "..." }
+```
+
+`title` and `company` 1–200 characters, `description` 1–20,000 (the caps of `POST /job-postings`). Any other field is `422`.
+
+- `200` `{"fit": {...}}`, the `fit` object above. Logs one `ai.decision` row: `kind: fit_preview`, the model, `success`, `latency_ms` and on a failure the error's type, never the job's text.
+- `400` `{"detail": "no_experiences"}`: the Master Resume is empty.
+- `429` `{"detail": "rate_limited"}` with `Retry-After`: its own limits, counted from those log rows and apart from the AI quota. **30 a minute** (only with `RATE_LIMITS_ENABLED`, like the quota) and **300 a day**, which always applies: it's a cost cap (about $0.0001 a score, so $0.03 a user a day at worst). No per-user lock, so a preview never waits on or 429s because of a tailoring in flight; two at the same instant can pass a cap by one.
+- `502` `{"detail": "fit_failed"}`: the model failed, timed out (15 s) or answered off-schema. Logged, nothing else.
 
 ### DELETE /job-postings/{public_id}
 

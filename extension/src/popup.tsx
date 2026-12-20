@@ -338,6 +338,14 @@ function JobSkeleton({ label }: { label: string }) {
 function JobScreen({ job, saving, onSave, onTailor, error }: { job: Job; saving: boolean; onSave?: () => void; onTailor?: () => void; error?: string }) {
   const t = useT();
   const [open, setOpen] = useState(false);
+  // undefined while it's scored, null when there's none (signed out, a limit, the model failed)
+  const [score, setScore] = useState<number | null>();
+  useEffect(() => {
+    let live = true;
+    setScore(undefined);
+    send<number | null>({ type: "score", job }).then((s) => live && setScore(s ?? null), () => live && setScore(null));
+    return () => void (live = false);
+  }, [job]);
 
   return (
     <>
@@ -347,6 +355,11 @@ function JobScreen({ job, saving, onSave, onTailor, error }: { job: Job; saving:
           <div className="min-w-0">
             <h1 className="font-serif text-[1.3rem] leading-[1.12] tracking-[-0.02em]">{job.title}</h1>
             <p className="mt-1 text-sm text-ink/60">{[job.company, job.place].filter(Boolean).join(", ")}</p>
+            {score === undefined ? (
+              <span aria-hidden className="mt-2 block h-4 w-36 rounded-full bg-ink/[0.07] animate-pulse motion-reduce:animate-none" />
+            ) : (
+              score !== null && <p className="mt-1.5 text-[13px] font-medium tabular-nums text-accent-text motion-safe:animate-[rise_.3s_ease-out_both]">{t.fitLine(score)}</p>
+            )}
           </div>
         </div>
         <div className={`relative mt-4 min-h-0 ${open ? `${panel ? "max-h-[45vh]" : "max-h-56"} overflow-y-auto [scrollbar-width:thin]` : `${panel ? "max-h-40" : "max-h-28"} overflow-hidden`}`}>

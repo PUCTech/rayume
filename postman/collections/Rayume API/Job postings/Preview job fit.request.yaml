@@ -1,0 +1,24 @@
+$kind: http-request
+description: |-
+  Score how well the Master Resume fits a job without saving it, with the Decisions model (DECISION_MODEL). The extension calls it on the job the user opened. Body: `title`, `company` and `description` (the same caps as Create; any other field is 422). 200 `{"fit": {...}}` (`score` 0-100, `stack`, `level`, `education`, `seniority`, `scored_at`). Saves nothing but an `ai.decision` log row (`kind: fit_preview`, metadata only).
+
+  400 `no_experiences` when the Master is empty. 429 `rate_limited` past 30 previews a minute (only with RATE_LIMITS_ENABLED=true) or 300 a day (always): its own limits, apart from the AI quota. 502 `fit_failed` when the model fails.
+url: "{{baseUrl}}/job-postings/fit"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "title": "Software Development Engineer Intern",
+      "company": "Amazon",
+      "description": "Software Development Engineer Intern, Greater São Paulo Area. Full-time internship.\n\nBasic qualifications\n- Currently enrolled in a Bachelor's degree in Computer Science or a related field.\n- Proficiency in one of: Java, Python, Ruby, Node.js, C#, or C++.\n- Knowledge of the fundamentals of networking, databases and operating systems.\n- High intermediate proficiency in English."
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 200', () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      pm.test('has a fit score from 0 to 100', () => pm.expect(body.fit.score).to.be.within(0, 100));
+order: 3600
