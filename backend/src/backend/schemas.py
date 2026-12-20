@@ -607,3 +607,13 @@ class ApiTokenOut(BaseModel):
 class ApiTokenCreated(ApiTokenOut):
     # the only time the token is shown; only its hash is stored
     token: str
+
+
+class FaqAsk(BaseModel):
+    """A visitor's own question for the landing FAQ (POST /faq/ask), answered in its language, else `lang` (the page's)."""
+    question: str = Field(min_length=3, max_length=300)
+    lang: Literal["en", "pt-BR"] = "en"
+
+
+class FaqAnswer(BaseModel):
+    answer: str = Field(min_length=1, max_length=800)
