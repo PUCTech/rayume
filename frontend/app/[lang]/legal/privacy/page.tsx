@@ -65,6 +65,11 @@ const sections: Section[] = [
               "Collected automatically when you use the Service",
             ],
             ["Session cookies", "A sign-in session token, a short-lived sign-in check and your language, all described in the Cookie Policy", "Set by the Service"],
+            [
+              "Site visits",
+              "The pages viewed, where the visit came from, the browser, operating system, device type and country, and how fast each page loaded, counted in aggregate by Vercel Web Analytics and Speed Insights without cookies",
+              "Collected automatically when you visit the site",
+            ],
           ]}
         />
         <h3>What we don&apos;t collect</h3>
@@ -101,6 +106,7 @@ const sections: Section[] = [
               "Security and usage records, session cookies",
             ],
             ["Fix bugs and keep AI costs and quality under control", "Security and usage records (never your content)"],
+            ["See which pages people use and how fast they load, to improve the site", "Site visits"],
             ["Answer you when you contact us", "Your message and contact details"],
             ["Comply with the law and respond to valid legal requests", "Whatever the request lawfully requires"],
           ]}
@@ -308,10 +314,10 @@ const sections: Section[] = [
 
 // people in Brazil get their own document under Brazilian law (./pt-BR.tsx), not a translation of this one
 export default async function Privacy() {
-  if ((await getLang()) === "pt-BR") return <LegalDoc updated={legal.cookiesUpdated} title={pt.title} intro={pt.intro} summary={pt.summary} sections={pt.sections} />;
+  if ((await getLang()) === "pt-BR") return <LegalDoc updated={legal.privacyUpdated} title={pt.title} intro={pt.intro} summary={pt.summary} sections={pt.sections} />;
   return (
     <LegalDoc
-      updated={legal.cookiesUpdated}
+      updated={legal.privacyUpdated}
       title="Privacy Policy"
       intro={
         <p>
