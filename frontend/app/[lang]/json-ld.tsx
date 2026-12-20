@@ -58,7 +58,7 @@ export const articleLd = (a: Article, path: string, trail: Crumb[], lang: Lang) 
         "@type": path.startsWith("/resources/blog/") ? "BlogPosting" : "Article",
         headline: a.title,
         description: a.description,
-        dateModified: a.updated,
+        dateModified: `${a.updated}T00:00:00Z`, // Google wants a full datetime with a time zone
         // the bylines name the team, so the author is the organization under that name
         author: { "@type": "Organization", name: a.author, url: origin },
         publisher: organization,
