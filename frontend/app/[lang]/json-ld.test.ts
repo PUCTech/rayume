@@ -23,7 +23,7 @@ describe("articleLd", () => {
       "@type": "BlogPosting",
       headline: "Verbos",
       description: "Desc",
-      dateModified: "2026-11-15",
+      dateModified: "2026-11-15T00:00:00Z",
       author: { "@type": "Organization", name: "Time do Rayume" },
       publisher: { name: "Rayume" },
       inLanguage: "pt-BR",
