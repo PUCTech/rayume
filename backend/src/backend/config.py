@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     ai_model: str = "anthropic/claude-haiku-5.5"
     # the job fit score (job_fit.py): an OpenRouter Decisions model, which answers typed questions, never text
     decision_model: str = "liquid/d1.3-ultra"
+    # the landing FAQ's public "ask a question" box (routers/faq.py): small and cheap, since anyone can call it
+    faq_model: str = "anthropic/claude-haiku-5.5"
     # frontend origins allowed by CORS; in env as JSON: CORS_ORIGINS='["https://rayume.app"]'
     cors_origins: list[str] = ["http://localhost:3000"]
     jwt_secret: str = Field(min_length=32)

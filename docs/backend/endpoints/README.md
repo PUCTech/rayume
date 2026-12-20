@@ -15,11 +15,12 @@ One file per resource:
 | [`renders.md`](renders.md) | PDF export and previews (async LaTeX), and the editor's live preview |
 | [`templates.md`](templates.md) | Template gallery |
 | [`chat.md`](chat.md) | Every chat's messages (`GET /chat`), written by the routes that answer in words |
+| [`faq.md`](faq.md) | The landing FAQ's "ask a question" box (`POST /faq/ask`), public |
 | [`mcp.md`](mcp.md) | API tokens (`/me/tokens`), Connect Rayume (OAuth) and the MCP server for AI apps (`/mcp`) |
 
 `GET /health` (already built) returns `200 {"ok": true}` and needs no auth. `GET /` redirects (`307`) to the Swagger docs at `/docs`, so `https://api.rayume.com` opens them; it's left out of the OpenAPI spec.
 
-Built so far: `GET /health`, `GET /templates`, `GET /templates/{slug}`, `GET /templates/{slug}/pdf`, the bearer check, every route in [`auth.md`](auth.md) (email, GitHub and Google, account linking), `GET/PATCH/DELETE /me`, `GET /users/{username}`, every route in [`experiences.md`](experiences.md), [`job-postings.md`](job-postings.md), [`resumes.md`](resumes.md) and [`chat.md`](chat.md), `PUT` and `DELETE /me/picture` with `GET /pictures/{name}`, `GET /logos/{name}`, `POST` and `GET /resumes/{public_id}/renders/{kind}`, `POST /renders/live`, `GET /files/{token}`, and the render dispatcher (its own process; see [`renders.md`](renders.md)). `python -m backend.seed` gives the demo user an experience, a resume and three jobs for Postman.
+Built so far: `GET /health`, `GET /templates`, `GET /templates/{slug}`, `GET /templates/{slug}/pdf`, the bearer check, every route in [`auth.md`](auth.md) (email, GitHub and Google, account linking), `GET/PATCH/DELETE /me`, `GET /users/{username}`, every route in [`experiences.md`](experiences.md), [`job-postings.md`](job-postings.md), [`resumes.md`](resumes.md) and [`chat.md`](chat.md), `PUT` and `DELETE /me/picture` with `GET /pictures/{name}`, `GET /logos/{name}`, `POST` and `GET /resumes/{public_id}/renders/{kind}`, `POST /renders/live`, `POST /faq/ask`, `GET /files/{token}`, and the render dispatcher (its own process; see [`renders.md`](renders.md)). `python -m backend.seed` gives the demo user an experience, a resume and three jobs for Postman.
 
 ## Route map
 
@@ -127,6 +128,7 @@ flowchart LR
 | ✅ | GET | `/templates` | - | Gallery list and search |
 | ✅ | GET | `/templates/{slug}` | - | One template |
 | ✅ | GET | `/templates/{slug}/pdf` | - | An imported template's sample PDF |
+| ✅ | POST | `/faq/ask` | - | Answer a visitor's question about Rayume (AI, per-IP limit) |
 
 ✅ built, blank not built yet.
 
