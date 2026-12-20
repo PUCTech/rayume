@@ -73,7 +73,7 @@ export const sections: Section[] = [
             ],
             [
               "Vagas",
-              "Cargo, empresa, link e descrição das vagas que você salva, e as palavras-chave que extraímos delas. Com o botão da extensão nas páginas de vaga ligado, o cargo, a empresa e a descrição da vaga do LinkedIn que você abre são enviados para medir o quanto o seu currículo combina com ela; essa nota fica no seu navegador, e a vaga não é guardada nos nossos servidores, a não ser que você a salve",
+              "Cargo, empresa, link e descrição das vagas que você salva, e as palavras-chave que extraímos delas. O cargo, a empresa e a descrição da vaga que você abre são enviados para medir o quanto o seu currículo combina com ela, quando você abre a extensão nessa vaga ou, com o botão da extensão nas páginas de vaga ligado, quando você abre uma vaga do LinkedIn; essa nota fica no seu navegador, e a vaga não é guardada nos nossos servidores, a não ser que você a salve",
               "Você, ou a extensão de navegador quando você escolhe capturar uma página",
             ],
             [
@@ -189,6 +189,11 @@ export const sections: Section[] = [
           </li>
         </ul>
         <p>Os currículos e PDFs que você baixa e manda para empregadores são compartilhados por você, sob as políticas de privacidade desses empregadores.</p>
+        <p>
+          O uso de informações pela extensão de navegador segue a{" "}
+          <a href="https://developer.chrome.com/docs/webstore/program-policies/limited-use">Chrome Web Store User Data Policy</a>, incluindo os
+          requisitos de Limited Use.
+        </p>
       </>
     ),
   },
