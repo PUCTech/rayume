@@ -26,7 +26,7 @@ export function proxy(req: NextRequest) {
   url.pathname = join(`/${lang}`, path);
   const res = NextResponse.rewrite(url);
   if (asked && asked !== cookie) res.cookies.set(LOCALE_COOKIE, asked, { path: "/", maxAge: 31536000, sameSite: "lax" });
-  if (isPublic(path)) res.headers.set("Link", alternates(req.nextUrl.origin + path));
+  if (isPublic(path)) res.headers.set("Link", alternates(req.nextUrl.origin + path, lang));
   // the banner offers Portuguese once to a Brazilian on an English page who chose nothing (app/[lang]/suggest.tsx)
   if (lang === "en" && !cookie && !asked && req.headers.get("x-vercel-ip-country") === "BR") res.cookies.set(HINT_COOKIE, "pt-BR", { path: "/", sameSite: "lax" });
   return res;
@@ -34,9 +34,10 @@ export function proxy(req: NextRequest) {
 
 const join = (a: string, b: string) => (b === "/" ? a : a + b);
 
-// each language's address for search engines (hreflang, as a header so no page needs it); the bare one picks itself
-const alternates = (page: string) =>
-  [...(Object.entries(langParam) as [Lang, string][]).map(([l, p]) => `<${page}?lang=${p}>; rel="alternate"; hreflang="${l}"`), `<${page}>; rel="alternate"; hreflang="x-default"`].join(", ");
+// each language's address for search engines (hreflang, as a header so no page needs it); the bare one picks itself.
+// The canonical is the ?lang= address of the language rendered, so it matches one of the hreflang set (no page sets one in HTML).
+const alternates = (page: string, lang: Lang) =>
+  [`<${page}?lang=${langParam[lang]}>; rel="canonical"`, ...(Object.entries(langParam) as [Lang, string][]).map(([l, p]) => `<${page}?lang=${p}>; rel="alternate"; hreflang="${l}"`), `<${page}>; rel="alternate"; hreflang="x-default"`].join(", ");
 
 export const config = {
   // everything but Next's files, the dev render route, files with an extension and the site's own images

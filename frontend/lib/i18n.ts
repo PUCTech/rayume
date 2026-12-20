@@ -16,7 +16,7 @@ export const HINT_COOKIE = "locale_hint";
 
 // the pages that are indexed and shared, so the proxy lists each language's address for search engines
 export const isPublic = (path: string) =>
-  /^\/(?:templates|resources|legal|about|contact|login|signup|forgot-password|reset-password|verify-email)?(?:[/?#]|$)/.test(path);
+  /^\/(?:templates|resources|docs|legal|about|contact|login|signup|forgot-password|reset-password|verify-email)?(?:[/?#]|$)/.test(path);
 
 // ?lang= in an address: /templates?lang=pt-br is the Portuguese page, whatever the cookie or the browser says
 export const langParam = { en: "en", "pt-BR": "pt-br" } as const satisfies Record<Lang, string>;
