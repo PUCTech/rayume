@@ -154,6 +154,15 @@ export function Review() {
       </fieldset>
       {error && <FieldError id="review-error">{error}</FieldError>}
 
+      {empty && (
+        <p className="mt-6 text-[14px] text-ink/70">
+          {t.or[0]}
+          <Link href="/settings/experience" className="font-medium text-accent-text underline-offset-2 hover:underline">
+            {t.or[1]}
+          </Link>
+          {t.or[2]}
+        </p>
+      )}
       <Actions back="/onboarding/cv">
         {empty ? (
           <button type="submit" disabled={busy || !v} className={button}>
@@ -165,15 +174,6 @@ export function Review() {
           </button>
         )}
       </Actions>
-      {empty && (
-        <p className="-mt-3 pb-6 text-[14px] text-ink/70">
-          {t.or[0]}
-          <Link href="/settings/experience" className="font-medium text-accent-text underline-offset-2 hover:underline">
-            {t.or[1]}
-          </Link>
-          {t.or[2]}
-        </p>
-      )}
     </form>
   );
 }

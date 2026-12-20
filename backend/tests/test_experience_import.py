@@ -106,6 +106,18 @@ def test_contacts_the_cv_does_not_have_are_dropped(client, db, generate, mariana
     assert logs(db, mariana, "ai.call")[0].data["contacts_removed"] is True
 
 
+def test_an_entry_keeps_only_a_location_its_own_lines_name(client, generate, mariana):
+    # the model copies the header's "Recife, Brazil" onto every entry; the job's own lines say Porto Digital, not Recife
+    generate.return_value.text = output(entries=[
+        dict(JOB, location="Recife, Brazil"),
+        dict(SCHOOL, source="B.Sc. Computer Science, UFPE, Recife, 2022 - 2026", location="Recife, Brazil"),
+    ])
+
+    res = client.post(PATH, json={"text": CV}, headers=auth(mariana))
+
+    assert [e["data"]["location"] for e in res.json()["experiences"]] == [None, "Recife, Brazil"]
+
+
 def test_a_cv_with_nothing_to_import_saves_nothing(client, db, generate, mariana):
     generate.return_value.text = json.dumps({"entries": []})
     res = client.post(PATH, json={"text": "hello"}, headers=auth(mariana))

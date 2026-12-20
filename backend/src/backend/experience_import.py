@@ -22,7 +22,8 @@ INSTRUCTION = (
     "entries: one per job, school, project, certification or volunteering role, in the CV's order; never merge two "
     "into one entry. A skills, languages or interests section is never an entry. type: professional for any paid "
     "or credited role (internships, teaching or research assistants, monitors included); volunteering only when the "
-    "CV says volunteer or unpaid. organization: only the name the CV gives for that entry, else null. "
+    "CV says volunteer or unpaid. organization: only the name the CV gives for that entry, else null. location: only "
+    "a place the CV gives for that entry itself, else null; never the address from the CV's header. "
     "source: the CV's own lines for that entry, copied as they are. "
     "start and end are YYYY-MM only when the text gives the month; a year alone is null, never YYYY-01 or YYYY-12. "
     "end is null while it is current. "
@@ -99,6 +100,12 @@ def _links(found: list[dict], cv: str) -> list[dict]:
     return kept
 
 
+def _placed(location: str, source: str) -> bool:
+    """Whether the entry's own CV lines name its location, or a part of it ("São Paulo" for "São Paulo, Brazil")."""
+    lines = source.casefold()
+    return any(part.strip().casefold() in lines for part in location.split(",") if part.strip())
+
+
 def import_cv(cv: str) -> tuple[list[tuple[ExperienceType, str, dict]], dict, int | None, bool]:
     """The entries as (type, source text, data), the profile fields found, the tokens used, and whether contacts the
     CV doesn't have were removed.
@@ -117,6 +124,9 @@ def import_cv(cv: str) -> tuple[list[tuple[ExperienceType, str, dict]], dict, in
     for entry in out.entries:
         data, dropped = strip_new_contacts(ExperienceData.model_validate(entry.model_dump()), cv)
         stripped = stripped or dropped
+        # the model likes to copy the CV header's city onto every entry: a place the entry's own lines don't name goes
+        if data.location and not _placed(data.location, entry.source):
+            data = data.model_copy(update={"location": None})
         # the CV's lines become raw_text, so /refine can run on the entry later; "" when the model gave none
         entries.append((entry.type, entry.source.strip(), data.model_dump(mode="json")))
 

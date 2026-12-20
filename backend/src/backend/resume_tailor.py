@@ -75,6 +75,10 @@ CHANGE = (
     "something master_resume doesn't have (a skill, leadership, a result), don't invent it: bring forward the "
     "nearest thing the entries do state, and say so plainly in reply. To shorten, first cut the weakest bullets, "
     "then only the least relevant projects; keep paid roles, education and the projects closest to the job. "
+    "Sections always print in the same order (experience, projects, education, certifications, volunteering), "
+    "so the order of entries only changes their order inside their own section: a request to put one section "
+    "above another can't be done, so say so in reply, and when the entry it names isn't already first in its "
+    "section, move it there. "
     "reply: one sentence under 200 characters, to the user, saying what changed, or why nothing could."
 )
 

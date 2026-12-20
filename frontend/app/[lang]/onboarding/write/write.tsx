@@ -70,7 +70,7 @@ const asked = new Map<string, Promise<Resume>>();
 
 type Sheet = { profile: Pick<ResumeProfile, "name" | "email" | "phone" | "address" | "profession">; entries: ResumeEntry[] };
 
-// The last step: Gemini writes the first resume from the experience (POST /resumes) while a sheet in the picked
+// The last step: the AI writes the first resume from the experience (POST /resumes) while a sheet in the picked
 // template sets the user's own entries, line by line. When the API answers, the sheet swaps to what it wrote
 // (the rewritten bullets ink in over the originals), gets its tick, and drops into /resumes, where it's listed.
 export function Write() {

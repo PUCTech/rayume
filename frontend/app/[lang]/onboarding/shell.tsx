@@ -61,7 +61,7 @@ export function explain(e: unknown): string {
   return e instanceof Error ? e.message : t.broke;
 }
 
-// Gemini's free tier sometimes answers "busy" and the API retries with backoff for up to a minute or so: after this
+// The model sometimes answers "busy" and the API retries with backoff for up to a minute or so: after this
 // long a step says so instead of spinning silently
 export const SLOW_MS = 20_000;
 export function useSlow(waiting: boolean) {

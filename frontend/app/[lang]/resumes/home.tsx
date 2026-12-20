@@ -946,7 +946,10 @@ export function Home() {
                             className="truncate text-[15px] font-medium"
                             title={title(r)}
                           >
-                            {title(r)}
+                            {/* the sheet's link is the one keyboards and screen readers get; this one is for the pointer */}
+                            <Link href={`/resumes/${r.id}`} tabIndex={-1} aria-hidden onPointerEnter={() => prefetchResume(r.id)} className="hover:underline underline-offset-2">
+                              {title(r)}
+                            </Link>
                           </h3>
                           <p className="mt-0.5 truncate text-[13px] text-ink/70">
                             {meta(r)}
