@@ -2,14 +2,14 @@
 // Both addresses forward to the team inbox through Cloudflare Email Routing (docs/PROJECT.md, Deployed):
 // a new one here needs its own routing rule. Settle anything marked "confirm" before launch.
 export const legal = {
-  updated: "November 8, 2026",
+  updated: "December 20, 2026",
   // the Terms changed on their own (arbitration added); accounts made before termsUpdated move over on termsEffective,
   // 30 days later, as the Terms' own Changes section promises
   termsUpdated: "December 14, 2026",
   termsEffective: "January 13, 2027",
-  // the Cookie Policy and the Privacy Policy's cookie line changed for the language cookies
-  cookiesUpdated: "December 14, 2026",
-  // the Privacy Policy added Vercel Web Analytics and Speed Insights, and the extension's fit score on LinkedIn
+  // the Cookie Policy added what the site and the extension keep in browser storage
+  cookiesUpdated: "December 20, 2026",
+  // the Privacy Policy: OpenRouter instead of Gemini, providers named, connected AI apps, the FAQ box, LinkedIn sign-in
   privacyUpdated: "December 20, 2026",
   // confirm: the governing law. No US entity yet, so a neutral state; the consumer's own state laws still apply.
   governingState: "Delaware",

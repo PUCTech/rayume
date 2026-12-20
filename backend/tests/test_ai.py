@@ -37,7 +37,7 @@ def test_sends_a_strict_schema_to_providers_that_enforce_it(upstream):
     assert body["model"] == settings.ai_model and body["max_tokens"] == 99
     assert body["messages"] == [{"role": "system", "content": "sys"}, {"role": "user", "content": "<x>hi</x>"}]
     assert body["response_format"]["json_schema"] == {"name": "output", "strict": True, "schema": {"type": "object"}}
-    assert body["provider"] == {"require_parameters": True}
+    assert body["provider"] == {"require_parameters": True, "data_collection": "deny"}
 
 
 def test_retries_a_transient_5xx(upstream):

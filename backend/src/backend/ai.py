@@ -29,8 +29,9 @@ def generate_json(*, system: str, contents: str | list, schema: dict, max_tokens
         "model": settings.ai_model,
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": contents}],
         "response_format": {"type": "json_schema", "json_schema": {"name": "output", "strict": True, "schema": schema}},
-        # only providers that honour response_format, so the schema is enforced, not a hint
-        "provider": {"require_parameters": True},
+        # only providers that honour response_format, so the schema is enforced, not a hint, and that neither keep
+        # nor train on what we send (the Privacy Policy's promise)
+        "provider": {"require_parameters": True, "data_collection": "deny"},
         "max_tokens": max_tokens,
     }
     headers = {"Authorization": f"Bearer {settings.openrouter_api_key}"}
