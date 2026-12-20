@@ -1,6 +1,6 @@
 $kind: collection
 order: 7000
-# private routes inherit Bearer {{accessToken}} from the collection. Create and Refine call Gemini: set GEMINI_API_KEY
+# private routes inherit Bearer {{accessToken}} from the collection. Create and Refine call the AI: set OPENROUTER_API_KEY
 # in backend/.env or they answer 502 refine_failed. Run the folder in order: Create saves experiencePublicId, List
 # saves experienceOrder (the current ids, reversed) for Reorder, and Delete removes the entry Create made.
 scripts:

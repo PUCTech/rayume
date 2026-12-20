@@ -1,22 +1,61 @@
-import threading
-import time
+import json
+
+import httpx
+import pytest
 
 from backend import ai
+from backend.config import settings
 
 
-def test_concurrent_first_calls_share_one_client(monkeypatch):
-    made = []
+@pytest.fixture
+def upstream(monkeypatch):
+    """OpenRouter faked by a transport: queue responses in `replies`, read what was sent in `sent`."""
+    replies, sent = [], []
 
-    class Slow:
-        def __init__(self, **_):
-            time.sleep(0.05)  # wide enough for both threads to miss the cache without the lock
-            made.append(self)
+    def handle(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content))
+        return replies.pop(0)
 
-    monkeypatch.setattr(ai.genai, "Client", Slow)  # conftest empties the cache around each test
-    got = []
-    threads = [threading.Thread(target=lambda: got.append(ai.gemini(1.5))) for _ in range(4)]
-    for t in threads:
-        t.start()
-    for t in threads:
-        t.join()
-    assert len(made) == 1 and all(c is made[0] for c in got)
+    monkeypatch.setattr(ai, "_http", httpx.Client(base_url="https://or.test/v1", transport=httpx.MockTransport(handle)))
+    monkeypatch.setattr(ai.time, "sleep", lambda _: None)
+    return replies, sent
+
+
+def ok(text: str) -> httpx.Response:
+    return httpx.Response(200, json={"choices": [{"message": {"content": text}}], "usage": {"total_tokens": 12}})
+
+
+def call():
+    return ai.generate_json(system="sys", contents="<x>hi</x>", schema={"type": "object"}, max_tokens=99, timeout_s=5)
+
+
+def test_sends_a_strict_schema_to_providers_that_enforce_it(upstream):
+    replies, sent = upstream
+    replies.append(ok('{"a": 1}'))
+    assert call() == ('{"a": 1}', 12)
+    body = sent[0]
+    assert body["model"] == settings.ai_model and body["max_tokens"] == 99
+    assert body["messages"] == [{"role": "system", "content": "sys"}, {"role": "user", "content": "<x>hi</x>"}]
+    assert body["response_format"]["json_schema"] == {"name": "output", "strict": True, "schema": {"type": "object"}}
+    assert body["provider"] == {"require_parameters": True}
+
+
+def test_retries_a_transient_5xx(upstream):
+    replies, sent = upstream
+    replies += [httpx.Response(503), httpx.Response(502), ok("[]")]
+    assert call() == ("[]", 12) and len(sent) == 3
+
+
+@pytest.mark.parametrize("status", [429, 400, 503])
+def test_raises_on_spent_credit_bad_request_or_5xx_that_stays(upstream, status):
+    replies, sent = upstream
+    replies += [httpx.Response(status)] * ai.ATTEMPTS
+    with pytest.raises(httpx.HTTPStatusError):
+        call()
+    assert len(sent) == (ai.ATTEMPTS if status == 503 else 1)
+
+
+def test_a_200_without_a_message_is_a_value_error(upstream):
+    upstream[0].append(httpx.Response(200, json={"error": {"message": "provider died"}}))
+    with pytest.raises(ValueError, match="provider died"):
+        call()

@@ -1,4 +1,4 @@
-"""Structured Gemini call that turns what the user typed about one experience into ExperienceData."""
+"""Structured AI call that turns what the user typed about one experience into ExperienceData."""
 
 import re
 from html import escape

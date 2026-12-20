@@ -3,7 +3,6 @@ from time import monotonic
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Response
-from google.genai.errors import APIError
 from psycopg.errors import LockNotAvailable
 from sqlalchemy import func, select
 from sqlalchemy.exc import OperationalError
@@ -33,7 +32,7 @@ def mine(user: User):
 def lock_user(user: User, db: Session, nowait: bool = False) -> None:
     """Serialize this user's writes across API instances: AI quota, new positions and reorders.
 
-    AI routes pass nowait: they hold the lock through the Gemini call, so a second one waiting would sit on a pooled
+    AI routes pass nowait: they hold the lock through the AI call, so a second one waiting would sit on a pooled
     connection for up to a minute (a dozen of those drain the pool for everyone). Instead it answers 429 at once:
     one AI call in flight per user."""
     try:
@@ -63,13 +62,13 @@ def refine(kind: ExperienceType, raw_text: str, user: User, db: Session) -> tupl
     On failure, logs the failed call, commits it (it counts toward the quota) and answers 502, saving nothing else.
     """
     audit = Log(user_id=user.id, level=LogLevel.info, event="ai.call", entity_type="experience",
-                created_at=datetime.now(timezone.utc), data={"model": settings.gemini_model, "tokens": None})
+                created_at=datetime.now(timezone.utc), data={"model": settings.ai_model, "tokens": None})
     started = monotonic()
     try:
         data, tokens, stripped = experience_refine.refine_experience(kind, raw_text)
-    except (APIError, httpx.HTTPError, ValueError) as e:
+    except (httpx.HTTPError, ValueError) as e:
         audit.level = LogLevel.error
-        # the kind of failure only (a Gemini 429 or 503, a timeout, output that fails validation), never its text
+        # the kind of failure only (an AI 429 or 503, a timeout, output that fails validation), never its text
         audit.data.update(success=False, error=type(e).__name__, status=getattr(e, "code", None), latency_ms=round((monotonic() - started) * 1000))
         db.add(audit)
         db.commit()
@@ -115,13 +114,13 @@ def import_experiences(body: ExperienceImport, user: CurrentUser, db: Session = 
     lock_user(user, db, nowait=True)
     check_ai_quota(user, db)
     audit = Log(user_id=user.id, level=LogLevel.info, event="ai.call", entity_type="experience",
-                created_at=datetime.now(timezone.utc), data={"model": settings.gemini_model, "tokens": None})
+                created_at=datetime.now(timezone.utc), data={"model": settings.ai_model, "tokens": None})
     started = monotonic()
     try:
         entries, profile, tokens, stripped = experience_import.import_cv(body.text)
-    except (APIError, httpx.HTTPError, ValueError) as e:
+    except (httpx.HTTPError, ValueError) as e:
         audit.level = LogLevel.error
-        # the kind of failure only (a Gemini 429 or 503, a timeout, output that fails validation), never its text
+        # the kind of failure only (an AI 429 or 503, a timeout, output that fails validation), never its text
         audit.data.update(success=False, error=type(e).__name__, status=getattr(e, "code", None), latency_ms=round((monotonic() - started) * 1000))
         db.add(audit)
         db.commit()
@@ -157,7 +156,7 @@ def list_experiences(user: CurrentUser, type: ExperienceType | None = None, db: 
              responses={**AUTH, **AI, 422: {"description": "data_or_raw_text_required, or a field past its cap"}})
 def create_experience(body: ExperienceCreate, user: CurrentUser, db: Session = Depends(get_db)):
     """Save an entry at the end of the list. With `data` (the fields filled in) it's saved as is: no AI, no quota.
-    With only `raw_text`, Gemini structures it first (synchronous); on 429 or 502 nothing is saved."""
+    With only `raw_text`, the AI structures it first (synchronous); on 429 or 502 nothing is saved."""
     lock_user(user, db, nowait=body.data is None)
     audit = None
     if body.data is not None:
@@ -208,7 +207,7 @@ def update_experience(public_id: str, body: ExperienceUpdate, user: CurrentUser,
 @router.post("/{public_id}/refine", summary="Refine experience", response_model=ExperienceOut,
              responses={**AUTH, **NOT_FOUND, **AI, 422: {"description": "nothing_to_refine"}})
 def refine_experience(public_id: str, user: CurrentUser, db: Session = Depends(get_db)):
-    """Re-run Gemini on the current `raw_text` and replace `data`. No body. On 502 `data` is unchanged.
+    """Re-run the AI on the current `raw_text` and replace `data`. No body. On 502 `data` is unchanged.
     An entry filled in by hand has no `raw_text` until a PATCH gives it one: until then, 422 `nothing_to_refine`."""
     lock_user(user, db, nowait=True)
     experience = get_experience(public_id, user, db)  # checked first, so a 404 spends no AI call

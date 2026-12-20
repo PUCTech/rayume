@@ -55,7 +55,9 @@ A required field with no value stops the app at startup with a validation error,
 | `R2_BUCKET` | API and dispatcher, in production | `""` | Cloudflare R2 bucket for compiled PDFs (`rayume-renders`). When set, it replaces `RENDER_STORAGE_DIR`, and the three below are required: the app refuses to start without them |
 | `R2_ACCOUNT_ID` | with `R2_BUCKET` | `""` | The Cloudflare account id; the endpoint is `https://<id>.r2.cloudflarestorage.com` |
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | with `R2_BUCKET` | `""` | An R2 API token limited to that one bucket, with Object Read & Write. Secret |
-| `GEMINI_API_KEY`, `GEMINI_MODEL` | API | `""`, `gemini-2.5-flash` | Google's LLM, used by every AI call through `ai.py`. Key is secret |
+| `OPENROUTER_API_KEY`, `AI_MODEL` | API | `""`, `anthropic/claude-haiku-5.5` | The LLM, through OpenRouter, used by every AI call in `ai.py`. `AI_MODEL` is any OpenRouter slug with structured outputs. Key is secret |
+| `DECISION_MODEL` | API | `liquid/d1.3-ultra` | The OpenRouter Decisions model behind the job fit score (`job_fit.py`) |
+| `OPENROUTER_BASE_URL` | API | `https://openrouter.ai/api/v1` | Only changed by the e2e stack, to point at its fake upstream |
 | `RESEND_API_KEY`, `EMAIL_FROM` | API | `""`, `Rayume <onboarding@resend.dev>` | Resend, for password-reset emails (`mail.py`). A sending-only key, secret. Empty prints the reset link to the console instead. `EMAIL_FROM` must be on a domain verified in Resend; `onboarding@resend.dev` only delivers to the Resend account's owner |
 | `RENDER_RETENTION_DAYS` | no | `90` | Days a stored PDF is kept. Must match the bucket's lifecycle rule. An `ok` render older than this minus one day reads as expired, see [`renders.md`](../endpoints/renders.md#expired-files) |
 | `FILE_URL_SECRET` | yes | - | HMAC key for signed render URLs. 32+ characters, separate from `JWT_SECRET`. The app refuses to start without it |

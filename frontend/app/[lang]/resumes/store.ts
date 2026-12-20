@@ -69,6 +69,7 @@ const toPosting = (j: JobPosting): Posting => ({
   keywords: j.keywords,
   missing: [],
   logo: j.logo_url ?? logoOf(j.company),
+  fit: j.fit ?? undefined,
   saved: j.created_at,
   applied: j.applied_on ?? undefined,
   sent: j.sent_resume?.public_id,

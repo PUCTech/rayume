@@ -13,7 +13,7 @@ with no new LaTeX package, since xcolor is in every template's cache already.
 import re
 from difflib import SequenceMatcher
 
-from .latex import _TAG, build_body
+from .latex import _TAG, build_body, skill_groups
 from .schemas import ResumeContent
 
 ADD = (chr(0xE000), chr(0xE001))
@@ -112,6 +112,8 @@ def _clean(content: ResumeContent) -> ResumeContent:
         e.bullets = [strip(b) for b in e.bullets]
         e.hard_skills = [strip(s) for s in e.hard_skills]
         e.soft_skills = [strip(s) for s in e.soft_skills]
+    for g in c.skills:
+        g.label, g.items = strip(g.label), [strip(s) for s in g.items]
     return c
 
 
@@ -143,13 +145,15 @@ def marked_bodies(master: ResumeContent, resume: ResumeContent) -> tuple[str, st
             e.bullets = [_all(b, DEL) for b in e.bullets]
 
     # skills by name across the whole resume, as the body lists them: one the other side lacks anywhere
-    for attr in ("hard_skills", "soft_skills"):
-        has_m = {s.lower() for e in m.entries for s in getattr(e, attr)}
-        has_r = {s.lower() for e in r.entries for s in getattr(e, attr)}
-        for e in m.entries:
-            setattr(e, attr, [s if s.lower() in has_r else _all(s, DEL) for s in getattr(e, attr)])
-        for e in r.entries:
-            setattr(e, attr, [s if s.lower() in has_m else _all(s, ADD) for s in getattr(e, attr)])
+    has_m = {s.lower() for _, items in skill_groups(m) for s in items}
+    has_r = {s.lower() for _, items in skill_groups(r) for s in items}
+    for c, other, mark in ((m, has_r, DEL), (r, has_m, ADD)):
+        keep = lambda items: [s if s.lower() in other else _all(s, mark) for s in items]  # noqa: E731
+        for g in c.skills:
+            g.items = keep(g.items)
+        if not c.skills:  # the one line of every entry's hard skills
+            for e in c.entries:
+                e.hard_skills = keep(e.hard_skills)
 
     to_tex = lambda body: _SENTINELS.sub(lambda x: _MACROS[x.group()], body)  # noqa: E731
     return to_tex(build_body(m)), to_tex(build_body(r))

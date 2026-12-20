@@ -2,7 +2,7 @@
 
 > Status: **current**. What checks production, when, as whom, and who hears about a failure. Workflow: [`.github/workflows/worker-health.yml`](../../../.github/workflows/worker-health.yml) (named **Production health**; the file keeps its old name so GitHub keeps its schedule).
 
-Unit, integration and end-to-end tests ([`frontend/e2e/`](../../../frontend/e2e/README.md)) say the code works. These say production works: the deployed API, Supabase, Gemini's key and quota, the LaTeX worker behind the tunnel, the dispatcher on the VM, R2, Resend and the site on Vercel. On 2026-12-13 the worker had stopped compiling in production and nothing noticed until a check like this was added.
+Unit, integration and end-to-end tests ([`frontend/e2e/`](../../../frontend/e2e/README.md)) say the code works. These say production works: the deployed API, Supabase, the OpenRouter key and its credits, the LaTeX worker behind the tunnel, the dispatcher on the VM, R2, Resend and the site on Vercel. On 2026-12-13 the worker had stopped compiling in production and nothing noticed until a check like this was added.
 
 ## What runs when
 
@@ -10,15 +10,15 @@ Unit, integration and end-to-end tests ([`frontend/e2e/`](../../../frontend/e2e/
 |-------|:-:|:-:|:-:|:-:|:-:|
 | **Worker** ([`latex-worker/smoke.py`](../../../latex-worker/smoke.py)): every template and editor setting compiles through `latex.rayume.com`; tokens, `422` lines, `\input{/etc/passwd}`. A `429` (both compile slots busy, as when the site and the API deploy at once and two of these run side by side) is retried after 2, 4 and 8 s before it counts as a failure. Every 5 minutes only its `/health` | `/health` | ✓ | ✓ | ✓ | ✓ |
 | **API** ([`backend/smoke.py`](../../../backend/smoke.py)): `/health`, templates (the database), sign in as the smoke account, `/me`, a live preview (`POST /renders/live`, the worker over the tunnel, uncached), sign out | ✓ | ✓ | ✓ | ✓ | ✓ |
-| **API, full** (`--full`): a resume written by Gemini (`POST /resumes`), its stored PDF (`renders/pdf`: the dispatcher, the worker over its socket, R2), the signed `/files/` URL returns a PDF, the resume deleted, a forgot-password request answers `202` | | | ✓ | ✓ | |
+| **API, full** (`--full`): a resume written by the AI (`POST /resumes`), its stored PDF (`renders/pdf`: the dispatcher, the worker over its socket, R2), the signed `/files/` URL returns a PDF, the resume deleted, a forgot-password request answers `202` | | | ✓ | ✓ | |
 | **Site** ([`frontend/e2e/production.smoke.ts`](../../../frontend/e2e/production.smoke.ts)): the landing renders; the smoke account signs in at `rayume.com/login` and sees `/resumes`; signs out | ✓ | ✓ | ✓ | ✓ | ✓ |
 
 - **After an API deploy:** the `Production health after the deploy` job in `backend.yml`, after Render reports the commit live. A failure is that push's red check.
-- **After a site deploy:** the same job in `vercel-deployments.yml`, for Vercel's production deploys only, without the Gemini call.
+- **After a site deploy:** the same job in `vercel-deployments.yml`, for Vercel's production deploys only, without the AI call.
 - **The VM** (worker and dispatcher updates from its cron, `backend/deploy/`) isn't hooked: the next run covers the worker, the next daily or deploy run the dispatcher.
-- Also by hand: Actions → Production health → Run workflow (tick **full** for the Gemini run).
+- Also by hand: Actions → Production health → Run workflow (tick **full** for the AI run).
 
-Gemini is called once a day plus once per API deploy, never on the 5-minute runs: enough to see a dead key or a spent quota, without the cost.
+The AI is called once a day plus once per API deploy, never on the 5-minute runs: enough to see a dead key or spent credits, without the cost.
 
 ## The smoke account
 
@@ -45,7 +45,7 @@ GitHub's schedule runs at best every 5 minutes, often late, so the fast "is it u
 - **Monitors**, every 3 minutes from 4 regions (free plan), each re-checking for 60 seconds before it opens an incident and emails: `rayume.com`, `api.rayume.com/health`, `latex.rayume.com/health`. An outage reaches someone in about 5 minutes. The worker's `/health` fails when its once-a-minute background compile stops working ([render worker](render-worker.md)), so that monitor sees Tectonic broken, not only the tunnel down.
 - **Heartbeat "Render dispatcher"**: the dispatcher pings `DISPATCHER_HEARTBEAT_URL` at most once a minute while its loop runs and reaches the database (60-second period, 240-second grace). No ping for 5 minutes opens an incident: the container stopped, crashed or lost Postgres. It stays `pending`, alerting nothing, until the first ping. It doesn't cover the worker's socket or R2; the full run does. They also keep the free Render instance awake. SSL-certificate and domain-expiry alerts need a paid plan, so neither is on.
 - **Status page** at `status.rayume.com` (CNAME `status` → `statuspage.betteruptime.com` in Cloudflare, proxy off; also served at `rayume.betteruptime.com`), showing the three monitors as Website, API and PDF rendering, and the dispatcher's heartbeat as PDF export.
-- Its alerts go to the team inbox. The checks above stay the deep signal (signed in, the dispatcher, R2, Gemini); Better Stack is the fast one.
+- Its alerts go to the team inbox. The checks above stay the deep signal (signed in, the dispatcher, R2, the AI); Better Stack is the fast one.
 
 ## Incident reports
 

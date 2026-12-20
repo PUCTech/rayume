@@ -176,6 +176,7 @@ export const skillGroups: [string, string][] = [
 // sent_resume (a public id and version there). The companies are real names used as demo data; the postings,
 // their text and the dates are invented. Dates agree with resumes/data.ts: a job is saved before its
 // resume was last edited and applied on or after that.
+export type JobFit = NonNullable<import("@/lib/api").JobPosting["fit"]>;
 export type Posting = {
   id: string;
   title: string;
@@ -185,6 +186,7 @@ export type Posting = {
   keywords: string[];
   missing: string[];
   logo?: string;
+  fit?: JobFit; // the API's fit score; the demo data has none
   saved: string;
   applied?: string;
   sent?: string;

@@ -10,7 +10,6 @@ from typing import Annotated
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Path, Response
-from google.genai.errors import APIError
 from sqlalchemy import delete, select, update
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session, defer, lazyload, selectinload
@@ -75,13 +74,13 @@ def tailor(db: Session, user: User, experiences: list[Experience], job: JobPosti
     On failure, logs the failed call, commits it (it counts toward the quota) and answers 502, saving nothing else.
     """
     audit = Log(user_id=user.id, level=LogLevel.info, event="ai.call", entity_type="resume",
-                created_at=datetime.now(timezone.utc), data={"model": settings.gemini_model, "tokens": None})
+                created_at=datetime.now(timezone.utc), data={"model": settings.ai_model, "tokens": None})
     started = monotonic()
     try:
         content, tokens, stripped, reply = resume_tailor.tailor_resume(user, experiences, job, change)
-    except (APIError, httpx.HTTPError, ValueError) as e:
+    except (httpx.HTTPError, ValueError) as e:
         audit.level = LogLevel.error
-        # the kind of failure only (a Gemini 429 or 503, a timeout, output that fails validation), never its text
+        # the kind of failure only (an AI 429 or 503, a timeout, output that fails validation), never its text
         audit.data.update(success=False, error=type(e).__name__, status=getattr(e, "code", None), latency_ms=round((monotonic() - started) * 1000))
         db.add(audit)
         db.commit()
@@ -138,7 +137,7 @@ def list_resumes(user: CurrentUser, db: DbSession, job_posting_id: str | None = 
     **AUTH, **AI, 404: {"description": "template_not_found, job_posting_not_found or experience_not_found"},
 })
 def create_resume(body: ResumeCreate, user: CurrentUser, db: DbSession):
-    """Version 1, written by Gemini from the current Master Resume (synchronous). With `job_posting_id` it's tailored to
+    """Version 1, written by the AI from the current Master Resume (synchronous). With `job_posting_id` it's tailored to
     that posting. `experience_ids` limits the entries the AI may pick from. On 429 or 502 nothing is saved."""
     lock_user(user, db, nowait=True)
     template = find_template(db, body.template)

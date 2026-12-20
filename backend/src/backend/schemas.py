@@ -118,6 +118,14 @@ SetupSize = Literal["10", "11", "12"]
 SetupMargin = Literal["narrow", "wide"]
 
 
+class SkillGroup(BaseModel):
+    """One line of a resume's Technical Skills section, as recruiters read them: a category and its tools
+    ("Languages: TypeScript, Python"). Never soft skills: those show in the bullets."""
+
+    label: str = Field(min_length=1, max_length=40)
+    items: list[Annotated[str, Field(min_length=1, max_length=40)]] = Field(min_length=1, max_length=20)
+
+
 class ResumeSetup(BaseModel):
     """A resume's font, type size and margins where they differ from the template's (null: the template's own).
     Each one of the fixed choices in frontend/resumes/setup.json (latex.SETUP_FONTS...), never free text into TeX."""
@@ -142,6 +150,8 @@ class ResumeContent(BaseModel):
 
     profile: ResumeProfile
     entries: list[ResumeEntry] = Field(max_length=50)
+    # the Technical Skills section; empty (the Master, a version from before) lists every entry's hard skills
+    skills: list[SkillGroup] = Field([], max_length=8)
     setup: ResumeSetup | None = None
     tex: str | None = Field(None, min_length=1, max_length=MAX_TEX)
 
@@ -495,6 +505,17 @@ class SentResume(BaseModel):
     title: str
 
 
+class JobFit(BaseModel):
+    """job_postings.fit: how well the Master Resume fits the job, from a Decisions model (job_fit.py)."""
+
+    score: int = Field(ge=0, le=100)
+    stack: bool  # has used most of the tools the job requires
+    level: bool  # experience level matches what the job asks
+    education: bool  # meets the education requirement, or there is none
+    seniority: Literal["intern", "junior", "mid", "senior"]  # the level the job is for
+    scored_at: datetime
+
+
 class SentResumeRef(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -508,6 +529,7 @@ class JobPostingOut(JobPostingCreate):
     public_id: str
     keywords: JobKeywords
     logo_url: str | None = None
+    fit: JobFit | None = None
     notes: str | None = None
     applied_on: date | None
     sent_resume: SentResume | None
@@ -524,6 +546,7 @@ class JobPostingListItem(BaseModel):
     url: HttpUrl | None
     keywords: JobKeywords
     logo_url: str | None
+    fit: JobFit | None = None
     applied_on: date | None
     sent_resume: SentResume | None
     created_at: datetime

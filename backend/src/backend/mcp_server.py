@@ -164,7 +164,7 @@ def _hinted(code: str) -> str:
 
 
 async def _run(tool: str, work: Callable[[User, Session], Any]) -> Any:
-    # the routes are sync and some wait seconds on Gemini: off the event loop
+    # the routes are sync and some wait seconds on the AI: off the event loop
     return await anyio.to_thread.run_sync(_call, tool, work)
 
 
@@ -429,11 +429,13 @@ async def edit_resume(resume_id: str, base_version: Annotated[int, Field(ge=1)],
     """Save a resume's text as you wrote it (no Rayume AI call), as a new version: the whole `profile` and every
     entry, from get_resume with your changes. `base_version` is the version you read; if the user saved since,
     this fails with version_conflict, so read it again. Keep the facts (employers, dates, contacts) the user's own.
-    The font, size and margins stay; LaTeX written by hand is dropped. Then call get_resume_pdf to show it."""
+    The font, size, margins and skills groups stay; LaTeX written by hand is dropped. Then call get_resume_pdf to show it."""
 
     def work(u: User, db: Session):
-        setup = _content_of(resume_id, u, db).get("setup")
-        content = ResumeContent(profile=profile, entries=entries, setup=setup)
+        current = _content_of(resume_id, u, db)
+        # the skills groups stay, like the setup: get_resume shows them, but this tool edits the text
+        content = ResumeContent(profile=profile, entries=entries, skills=current.get("skills") or [],
+                                setup=current.get("setup"))
         return _save(resume_id, u, db, base_version, content=content)
 
     return await _run("edit_resume", work)

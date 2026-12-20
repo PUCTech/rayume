@@ -13,10 +13,29 @@ os.environ["RESEND_API_KEY"] = ""
 import pytest
 
 
-@pytest.fixture(autouse=True)
-def fresh_gemini_client():
-    """ai._client keeps one client per timeout; each test mocks genai.Client, so it starts without one."""
+@pytest.fixture
+def fake_ai(monkeypatch):
+    """Stands in for ai.generate_json: set `.return_value.text` (the model's JSON) and `.tokens`, or `.side_effect` to
+    fail like the network. `call_args.kwargs` are what generate_json got (system, contents, schema, max_tokens)."""
+    from unittest.mock import MagicMock
+
     from backend import ai
-    ai._client.cache_clear()
-    yield
-    ai._client.cache_clear()
+    call = MagicMock()
+    monkeypatch.setattr(ai, "generate_json", lambda **kw: (call(**kw).text, call.tokens))
+    return call
+
+
+DECISION = {"score": {"type": "score", "score": 3.0}, "stack": {"noul": 0.9}, "level": {"noul": 0.8},
+            "education": {"noul": 0.2}, "seniority": {"choice": "intern"}}
+
+
+@pytest.fixture(autouse=True)
+def fake_decide(monkeypatch):
+    """No test reaches OpenRouter's Decisions API: ai.decide answers DECISION (a 75 fit). Set `.side_effect` to fail
+    it; `call_args.kwargs` has the state and questions sent."""
+    from unittest.mock import MagicMock
+
+    from backend import ai
+    call = MagicMock(return_value=DECISION)
+    monkeypatch.setattr(ai, "decide", call)
+    return call

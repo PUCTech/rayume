@@ -1,6 +1,6 @@
 $kind: http-request
 description: |-
-  Turn a whole CV's text (max 20,000 characters) into Master Resume entries with one Gemini call (synchronous). 201 with the entries saved, in the CV's order after the existing ones, and `profile`: the empty profile fields it filled (`profession`, `summary`, `phone`, `address`, `links`). Phones and links are kept only when the CV has them.
+  Turn a whole CV's text (max 20,000 characters) into Master Resume entries with one AI call (synchronous). 201 with the entries saved, in the CV's order after the existing ones, and `profile`: the empty profile fields it filled (`profession`, `summary`, `phone`, `address`, `links`). Phones and links are kept only when the CV has them.
 
   429 `rate_limited` after 10 AI calls in a minute, shared with Create, Refine and Job postings (only with RATE_LIMITS_ENABLED=true). Also 429 `rate_limited` at once while another AI call of the same user is still running (one in flight per user). 502 `import_failed` when Gemini fails or returns invalid data: nothing is saved. Each run adds new entries, so sending it twice imports twice.
 url: "{{baseUrl}}/experiences/import"

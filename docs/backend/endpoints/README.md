@@ -102,9 +102,10 @@ flowchart LR
 | ✅ | DELETE | `/experiences/{public_id}` | bearer | Delete entry |
 | ✅ | PUT | `/experiences/order` | bearer | Reorder entries |
 | ✅ | GET | `/job-postings` | bearer | List saved jobs |
-| ✅ | POST | `/job-postings` | bearer | Save job (AI extracts keywords) |
+| ✅ | POST | `/job-postings` | bearer | Save job (AI extracts keywords, scores the fit) |
 | ✅ | GET | `/job-postings/{public_id}` | bearer | One job |
 | ✅ | PATCH | `/job-postings/{public_id}` | bearer | Edit job, mark it applied |
+| ✅ | POST | `/job-postings/{public_id}/fit` | bearer | Score the Master's fit again |
 | ✅ | DELETE | `/job-postings/{public_id}` | bearer | Delete job |
 | ✅ | GET | `/resumes` | bearer | List resumes (current versions) |
 | ✅ | POST | `/resumes` | bearer | Generate a resume (AI) |

@@ -1,4 +1,4 @@
-"""Structured Gemini call that turns a whole CV (its text) into Master Resume entries and profile details.
+"""Structured AI call that turns a whole CV (its text) into Master Resume entries and profile details.
 
 The CV is the user's own text, so its facts may become entries (as /refine does for one entry). Contacts are held
 to the stricter rule: a phone or link is kept only when the CV itself has it (security doc, 2.2).

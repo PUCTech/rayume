@@ -162,6 +162,15 @@ def _unique(items: list[str]) -> list[str]:
     return list(seen)
 
 
+def skill_groups(content: ResumeContent) -> list[tuple[str, list[str]]]:
+    """The Technical Skills lines: the resume's own groups, else every entry's hard skills on one line. Soft
+    skills are never listed: a resume shows them in its bullets."""
+    if content.skills:
+        return [(g.label, g.items) for g in content.skills]
+    hard = _unique([s for e in content.entries for s in e.hard_skills])
+    return [("Skills", hard)] if hard else []
+
+
 def build_body(content: ResumeContent) -> str:
     """The body.tex for a resume: what every template \\input{body}s."""
     profile = content.profile
@@ -174,14 +183,9 @@ def build_body(content: ResumeContent) -> str:
             continue
         lines.append(f"\\ressection{{{title}}}")
         lines.extend(f"{write(e)}\n\\vspace{{3pt}}" for e in entries)
-    hard = _unique([s for e in content.entries for s in e.hard_skills])
-    soft = _unique([s for e in content.entries for s in e.soft_skills])
-    if hard or soft:
+    if groups := skill_groups(content):
         lines.append("\\ressection{Technical Skills}")
-        if hard:
-            lines.append(f"\\textbf{{Hard skills:}} {tex_text(', '.join(hard))}\\\\")
-        if soft:
-            lines.append(f"\\textbf{{Soft skills:}} {tex_text(', '.join(soft))}\\\\")
+        lines.extend(f"\\textbf{{{tex_text(label)}:}} {tex_text(', '.join(items))}\\\\" for label, items in groups)
     return "\n".join(lines) + "\n"
 
 
