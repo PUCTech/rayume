@@ -160,7 +160,7 @@ The popup closes on every click outside it, and an AI call takes 10 to 30 second
 - **End to end, by hand before a release** (`npm run e2e:live`, [`e2e/popup.mjs`](../../extension/e2e/popup.mjs)): the same flows against your local API on `:8000`, the site on `:3000` and a **live** LinkedIn job, plus layout checks (My jobs doesn't move while the popup loads, the account menu sits above the sheet, the result screen draws the PDF). It's the check that LinkedIn's real markup still matches the saved page; LinkedIn sometimes walls automated visits, and that check then says SKIP. Needs `build:local`, the test account and `npx playwright install chromium --no-shell` once.
 - **Release:** a GitHub Release, not a package, since people install it and no code pulls it. It's automatic: when a merge to `main` changes `version` in `public/manifest.json`, a read-only job builds `rayume-extension.zip` (with `manifest.json` at its root), and the release job tags `extension-v<version>` on that commit and attaches the zip and install steps. The zip keeps one name across versions so the site links straight to it (`releases/latest/download/rayume-extension.zip`): the release page also lists GitHub's "Source code" zips, which are the whole repo, and people downloaded those instead. A version that already has a tag is skipped. Only the release job can write to the repo, and it runs no `npm`, so a dependency's install script never holds write access.
 - **Rule: every PR that changes what the extension does bumps `version`** (patch for fixes, minor for features). That bump is the release; there's nothing to do after merging.
-- Testers install the zip with **Load unpacked** in `chrome://extensions`. Real users will need the Chrome Web Store (same zip, Google's review, a one-time developer fee).
+- Testers install the zip with **Load unpacked** in `chrome://extensions`. Real users install it from the Chrome Web Store once Google's review passes (the same zip as the GitHub Release).
 
 ## Trying it locally
 
@@ -170,4 +170,4 @@ The popup closes on every click outside it, and an AI call takes 10 to 30 second
 
 ## Not built
 
-1. **The Chrome Web Store** listing. Before it: a fixed extension id (`key` in the manifest) if anything ever needs to recognise it.
+1. **A fixed extension id** (`key` in the manifest), if anything ever needs to recognise it: unpacked installs from the GitHub Release get a different id from the Chrome Web Store's.
