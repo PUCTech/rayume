@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { share, site } from "./share";
+import { share, site, siteText } from "./share";
 import { Geist, Geist_Mono } from "next/font/google";
 import { GeistSerifRegular } from "geist/font/serif/regular";
 import "../globals.css";
@@ -8,7 +8,7 @@ import { Precache } from "./precache";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { darkMode } from "@/lib/flags";
-import { copy, langs } from "@/lib/i18n";
+import { langs } from "@/lib/i18n";
 import { LangProvider } from "./lang";
 import { getLang } from "./server-lang";
 import { Suggest } from "./suggest";
@@ -25,14 +25,10 @@ const geistMono = Geist_Mono({
 
 // The site's metadata and link preview, which every page starts from (public pages set their own title and
 // description with share()). The preview image is app/opengraph-image.tsx; metadataBase makes its URL
-// absolute, as previews need, on the production address even from a preview deployment.
-const text = copy({
-  en: { description: "Turn class projects, hackathons and internships into LaTeX resumes tailored to every job.", title: "Rayume: your day to day tool to jobhunt" },
-  "pt-BR": { description: "Transforme projetos da faculdade, hackathons e estágios em currículos LaTeX feitos para cada vaga.", title: "Rayume: sua ferramenta do dia a dia para buscar emprego" },
-});
+// absolute, as previews need, on the production address even from a preview deployment. Its text is siteText (share.ts).
 export async function generateMetadata(): Promise<Metadata> {
   const lang = await getLang();
-  const { description, title } = text[lang];
+  const { description, title } = siteText[lang];
   return {
     metadataBase: new URL(`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL ?? "rayume.com"}`),
     applicationName: site,

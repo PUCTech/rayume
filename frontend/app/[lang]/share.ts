@@ -1,11 +1,18 @@
 import type { Metadata } from "next";
-import type { Lang } from "@/lib/i18n";
+import { copy, type Lang } from "@/lib/i18n";
 import { getLang } from "./server-lang";
 
 // A public page's metadata with its link preview: the same title and description for the tab, Open Graph
 // (Slack, WhatsApp, LinkedIn, iMessage) and X. Metadata merges shallowly, so a page that set only its title
 // would share as "Rayume"; this sets all three together.
 export const site = "Rayume";
+
+// the site's own title and description: the layout's metadata, and the landing's structured data (json-ld.tsx)
+export const siteText = copy({
+  en: { description: "Turn class projects, hackathons and internships into LaTeX resumes tailored to every job.", title: "Rayume: your day to day tool to jobhunt" },
+  "pt-BR": { description: "Transforme projetos da faculdade, hackathons e estágios em currículos LaTeX feitos para cada vaga.", title: "Rayume: sua ferramenta do dia a dia para buscar emprego" },
+});
+
 // The image goes along too: openGraph set here replaces the layout's, image included, and wins over an
 // opengraph-image file in the page's own segment. image is a page's own (a template's), the site's banner
 // otherwise: the opengraph-image route and its twitter-image twin.
