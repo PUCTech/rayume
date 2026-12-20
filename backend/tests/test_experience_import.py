@@ -118,6 +118,16 @@ def test_an_entry_keeps_only_a_location_its_own_lines_name(client, generate, mar
     assert [e["data"]["location"] for e in res.json()["experiences"]] == [None, "Recife, Brazil"]
 
 
+def test_a_field_written_as_the_word_null_is_left_empty(client, db, generate, mariana):
+    generate.return_value.text = output(profile=dict(PROFILE, summary="null"), entries=[dict(JOB, organization="null")])
+
+    res = client.post(PATH, json={"text": CV}, headers=auth(mariana))
+
+    assert res.json()["experiences"][0]["data"]["organization"] is None
+    db.refresh(mariana)
+    assert mariana.summary is None
+
+
 def test_a_cv_with_nothing_to_import_saves_nothing(client, db, generate, mariana):
     generate.return_value.text = json.dumps({"entries": []})
     res = client.post(PATH, json={"text": "hello"}, headers=auth(mariana))

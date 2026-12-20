@@ -64,12 +64,22 @@ def decide(*, state: str, questions: dict, timeout_s: float) -> dict:
     return answers
 
 
+def _nulls(data):
+    """A field the model wrote as the text "null" (a CV with no summary came back as summary: "null", which then
+    printed on the resume) is a missing one."""
+    if isinstance(data, dict):
+        return {k: None if isinstance(v, str) and v.strip().lower() == "null" else _nulls(v) for k, v in data.items()}
+    if isinstance(data, list):
+        return [_nulls(v) for v in data]
+    return data
+
+
 def fit(model: type[M], text: str) -> M:
     """The model's JSON as `model`, repaired where only a cap or a pattern rejects it. One long bullet or a year-only
     date used to fail the whole call with a 502, and the user's retry the same way. A string or list over its cap is
     cut to it; a date that isn't YYYY-MM or YYYY clears both dates of its entry (a null end alone would print "Present").
     Any other error raises ValueError (ValidationError is one), as strict validation did."""
-    data = json.loads(text)
+    data = _nulls(json.loads(text))
     for _ in range(20):
         try:
             return model.model_validate(data)
