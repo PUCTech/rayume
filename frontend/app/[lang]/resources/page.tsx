@@ -70,11 +70,11 @@ export default async function ResourcesIndex() {
   );
 }
 
-// a heading on the left from lg, staying in view beside its rows, over its rows below that
+// a heading on the left from lg, over its rows below that
 function IndexSection({ id, title, action, children }: { id: string; title: string; action?: ReactNode; children: ReactNode }) {
   return (
     <section aria-labelledby={id} className="mt-20 grid grid-cols-1 gap-x-8 gap-y-6 lg:mt-28 lg:grid-cols-12">
-      <div className="flex items-end justify-between gap-6 lg:col-span-4 lg:sticky lg:top-28 lg:flex-col lg:items-start lg:justify-start lg:self-start">
+      <div className="flex items-end justify-between gap-6 lg:col-span-4 lg:flex-col lg:items-start lg:justify-start">
         <h2 id={id} className="font-heading max-w-[14ch] text-[clamp(1.8rem,3vw,2.4rem)] leading-[1.08] tracking-[-0.02em]">
           {keepLast(title)}
         </h2>

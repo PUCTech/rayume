@@ -30,7 +30,7 @@ A guide or a post is **data**: an `Article` object whose sections are JSX in pla
 | `guide.tsx` | Builds a guide's page and metadata from its slug, links its neighbours |
 | `posts/<slug>.tsx`, `posts/pt-BR/<slug>.tsx`, `posts/index.ts` | One file per post and its Portuguese version; `posts`, per language, newest first |
 | `blog/[slug]/page.tsx` | One dynamic route for every post (static params from `posts`) |
-| `page.tsx` | The index: the title and a line about what's here, then `guides[0]` as the lead (title, dek and Read the guide beside the page's one large cover), then two sections built the same way, a heading on the left that stays in view from `lg` and ruled rows on the right: the other guides (small cover, title, dek, reading time) and the four newest posts (title, dek, date, no cover). Then the closing call |
+| `page.tsx` | The index: the title and a line about what's here, then `guides[0]` as the lead (title, dek and Read the guide beside the page's one large cover), then two sections built the same way, a heading on the left from `lg` and ruled rows on the right: the other guides (small cover, title, dek, reading time) and the four newest posts (title, dek, date, no cover). Then the closing call |
 | `cover.tsx`, `cover.css`, `frontend/scripts/covers.mjs`, `public/covers/` | Covers: generated art per slug, drawn into images by the script; `Cover` for cards and lists, `CoverGround` behind an article's header (washed behind the title, fading into the page) |
 | `article.tsx` | The one page every guide and post renders through |
 
