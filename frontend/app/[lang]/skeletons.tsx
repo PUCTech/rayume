@@ -177,7 +177,7 @@ export function RowsSkeleton({ count = 4 }: { count?: number }) {
 // /jobs under its header: the three lanes; also alone, while the page around them is drawn
 export function LanesSkeleton() {
   return (
-    <Busy className="flex flex-col gap-4 lg:flex-row">
+    <Busy className="flex flex-col gap-4 xl:flex-row">
       {[2, 2, 1].map((n, i) => (
         <div key={i} className="flex-1 rounded-2xl bg-ink/[0.035] p-2">
           <Line className="mx-2 my-2 h-3.5 w-24" />
@@ -208,6 +208,33 @@ export function JobsSkeleton() {
         <LanesSkeleton />
       </div>
     </>
+  );
+}
+
+// /settings/experience under its header: each kind's name and Add button, and its entries in a card beside them
+export function ExperienceSkeleton() {
+  return (
+    <Busy className="pt-9">
+      {[2, 1, 1].map((n, i) => (
+        <div key={i} className="grid grid-cols-1 gap-x-10 gap-y-3 border-t border-ink/10 py-6 lg:grid-cols-[13rem_minmax(0,1fr)] lg:py-8">
+          <div className="flex items-center justify-between gap-3 lg:flex-col lg:items-start lg:justify-start">
+            <Line className="h-5 w-28" />
+            <Skeleton className="h-9 w-28 rounded-full" />
+          </div>
+          <div className="divide-y divide-ink/10 rounded-2xl bg-surface shadow-card">
+            {Array.from({ length: n }, (_, k) => (
+              <div key={k} className="flex items-center gap-4 px-4 py-4">
+                <div className="flex-1">
+                  <Line className="w-1/2" />
+                  <Line className="mt-2 h-3 w-1/4" />
+                </div>
+                <Line className="h-3 w-20" />
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </Busy>
   );
 }
 

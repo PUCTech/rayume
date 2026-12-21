@@ -1,16 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Accordion } from "@base-ui/react/accordion";
 import { WarningCircle as AlertCircle, ArrowDown, ArrowUp, Check, CaretDown as ChevronDown, CircleNotch as LoaderCircle, Plus, Sparkle as Sparkles, Trash as Trash2, X } from "@/components/icons";
 import { ApiError, currentUser } from "@/lib/auth";
 import { caps, createExperience, deleteExperience, kinds, listExperiences, refineExperience, reorderExperiences, updateExperience, type Experience as Entry, type ExperienceData, type Kind } from "@/lib/experiences";
-import { addRow, Dates, input, Labeled, quiet, Text } from "../../resumes/content";
+import { Dates, input, Labeled, quiet, Text } from "../../resumes/content";
 import { master } from "../../resumes/data";
 import { PageHeader, secondary } from "../../resumes/shared";
-import { RowsSkeleton } from "../../skeletons";
+import { ExperienceSkeleton } from "../../skeletons";
 import { tidy } from "../../resumes/tex";
 import { copy, pageLang } from "@/lib/i18n";
 import { useLang } from "../../lang";
@@ -191,11 +191,11 @@ export function Experience() {
           {t.openMaster}
         </Link>
       </PageHeader>
-      <main className="mx-auto max-w-6xl px-2 pb-24 pt-6 sm:px-5 [&>*]:max-w-3xl">
+      <main className="mx-auto max-w-6xl px-5 pb-20 pt-4 sm:px-8">
         {entries ? (
           <Editor initial={entries} />
         ) : failed ? (
-          <div role="alert" className="mx-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-error/15 px-4 py-3 text-sm text-error-text">
+          <div role="alert" className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-error/15 px-4 py-3 text-sm text-error-text">
             <AlertCircle aria-hidden className="size-4 shrink-0 text-error" />
             <span className="flex-1">{t.noLoad}</span>
             <button
@@ -210,9 +210,7 @@ export function Experience() {
             </button>
           </div>
         ) : (
-          <div className="px-3">
-            <RowsSkeleton />
-          </div>
+          <ExperienceSkeleton />
         )}
       </main>
     </div>
@@ -307,10 +305,10 @@ function Editor({ initial }: { initial: Entry[] }) {
       .finally(() => setRewriting(null));
   };
 
-  const panel = "h-(--accordion-panel-height) overflow-hidden transition-[height] duration-200 ease-out data-ending-style:h-0 data-starting-style:h-0 motion-reduce:transition-none";
   return (
-    <div className="flex flex-col">
-      <div className="flex min-h-9 items-center gap-1.5 border-b border-ink/10 px-4 py-2 text-[12px] text-ink/70">
+    <div>
+      {/* stays in sight down a long list, so a change that didn't save is never missed */}
+      <div className="sticky top-14 z-20 -mx-1 flex min-h-9 items-center bg-surface px-1 py-2 text-[13px] text-ink/70 lg:top-0">
         <span role="status" className="flex items-center gap-1.5">
           {status === "saving" && (
             <>
@@ -333,45 +331,55 @@ function Editor({ initial }: { initial: Entry[] }) {
           )}
         </span>
       </div>
-      <Accordion.Root multiple defaultValue={[...kinds]}>
-        {kinds.map((kind) => {
-          const s = t.sections[kind];
-          const mine = entries.filter((e) => e.type === kind);
-          return (
-            <Accordion.Item key={kind} value={kind} className="border-b border-ink/10">
-              <Accordion.Header>
-                <Accordion.Trigger className="group flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-[13px] font-semibold tracking-wide text-ink/80 transition hover:text-ink">
-                  {s.title}
-                  <span className="flex items-center gap-2 font-normal text-ink/70">
-                    {mine.length > 0 && <span className="text-xs tabular-nums">{mine.length}</span>}
-                    <ChevronDown aria-hidden className="size-4 transition-transform duration-200 group-data-panel-open:rotate-180" />
-                  </span>
-                </Accordion.Trigger>
-              </Accordion.Header>
-              <Accordion.Panel className={panel}>
-                <Accordion.Root className="space-y-1.5 px-3 pb-4">
-                  {mine.map((e, i) => (
-                    <Card
-                      key={e.public_id}
-                      entry={e}
-                      first={i === 0}
-                      last={i === mine.length - 1}
-                      busy={rewriting === e.public_id}
-                      edit={(change) => edit(e.public_id, change)}
-                      editRaw={(said) => editRaw(e.public_id, said)}
-                      move={(up) => move(e.public_id, up)}
-                      remove={() => remove(e.public_id)}
-                      rewrite={() => rewrite(e.public_id)}
-                    />
-                  ))}
-                  <New kind={kind} add={add} />
-                </Accordion.Root>
-              </Accordion.Panel>
-            </Accordion.Item>
-          );
-        })}
-      </Accordion.Root>
+      {kinds.map((kind) => {
+        const mine = entries.filter((e) => e.type === kind);
+        return (
+          <Kindred key={kind} kind={kind} add={add} count={mine.length}>
+            {mine.map((e, i) => (
+              <Card
+                key={e.public_id}
+                entry={e}
+                first={i === 0}
+                last={i === mine.length - 1}
+                busy={rewriting === e.public_id}
+                edit={(change) => edit(e.public_id, change)}
+                editRaw={(said) => editRaw(e.public_id, said)}
+                move={(up) => move(e.public_id, up)}
+                remove={() => remove(e.public_id)}
+                rewrite={() => rewrite(e.public_id)}
+              />
+            ))}
+          </Kindred>
+        );
+      })}
     </div>
+  );
+}
+
+// One kind of entry: its name and its Add button on the left (above, on a phone), its entries in one card beside
+// them, one open at a time. A new one's form opens over the list.
+function Kindred({ kind, add, count, children }: { kind: Kind; add: (kind: Kind, data: ExperienceData) => Promise<Entry>; count: number; children: ReactNode }) {
+  const s = text[useLang()].sections[kind];
+  const [adding, setAdding] = useState(false);
+  const id = `exp-${kind}`;
+  return (
+    <section aria-labelledby={id} className="grid grid-cols-1 gap-x-10 gap-y-3 border-t border-ink/10 py-6 lg:grid-cols-[13rem_minmax(0,1fr)] lg:py-8">
+      <div className="flex items-center justify-between gap-3 lg:flex-col lg:items-start lg:justify-start">
+        <h2 id={id} className="text-[17px] font-medium">
+          {s.title}
+        </h2>
+        <button type="button" disabled={adding} onClick={() => setAdding(true)} className={`${secondary} h-9 px-3.5 text-[13px] disabled:opacity-40`}>
+          <Plus aria-hidden className="size-3.5" />
+          {s.add}
+        </button>
+      </div>
+      {(count > 0 || adding) && (
+        <div className="min-w-0 space-y-3">
+          {adding && <New kind={kind} add={add} onClose={() => setAdding(false)} />}
+          {count > 0 && <Accordion.Root className="divide-y divide-ink/10 rounded-2xl bg-surface shadow-card">{children}</Accordion.Root>}
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -403,31 +411,32 @@ function Card({
   // what a first press on Remove or Rewrite asked about: a second one does it (there's no undo here)
   const [asking, setAsking] = useState<"remove" | "rewrite" | null>(null);
   const [adding, setAdding] = useState(false);
-  const range = d.start ? `${d.start.slice(0, 4)}${d.end ? `–${d.end.slice(0, 4)}` : `–${t.now}`}` : "";
-  const sub = [d.organization, range].filter(Boolean).join(", ");
+  const [from, to] = [d.start?.slice(0, 4), d.end ? d.end.slice(0, 4) : t.now];
+  const range = !from ? "" : from === to ? from : `${from}–${to}`;
   const second = (what: "remove" | "rewrite", act: () => void) => () => {
     if (asking !== what) return setAsking(what);
     setAsking(null);
     act();
   };
   return (
-    <Accordion.Item value={entry.public_id} className="rounded-xl bg-surface shadow-card transition-shadow duration-200 data-[open]:shadow-[0_0_0_1px_color-mix(in_oklab,var(--color-ink)_12%,transparent),0_8px_24px_-12px_rgb(22_27_34/0.2)]">
+    <Accordion.Item value={entry.public_id}>
       <Accordion.Header>
-        <Accordion.Trigger className="group/e flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left transition hover:bg-ink/5">
+        <Accordion.Trigger className="group/e flex w-full items-center gap-4 rounded-2xl px-4 py-3.5 text-left transition hover:bg-ink/[0.025]">
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[13px] font-medium text-ink">{d.title}</span>
-            {sub && <span className="block truncate text-[12px] text-ink/70">{sub}</span>}
+            <span className="block truncate text-[15px] font-medium text-ink">{d.title}</span>
+            {d.organization && <span className="mt-0.5 block truncate text-[13px] text-ink/70">{d.organization}</span>}
           </span>
-          <ChevronDown aria-hidden className="size-4 shrink-0 text-ink/40 transition-transform duration-200 group-data-panel-open/e:rotate-180" />
+          {range && <span className="shrink-0 text-[13px] tabular-nums text-ink/70">{range}</span>}
+          <ChevronDown aria-hidden className="size-4 shrink-0 text-ink/50 transition-transform duration-200 group-data-panel-open/e:rotate-180 motion-reduce:transition-none" />
         </Accordion.Trigger>
       </Accordion.Header>
       <Accordion.Panel className="h-(--accordion-panel-height) overflow-hidden transition-[height] duration-200 ease-out data-ending-style:h-0 data-starting-style:h-0 motion-reduce:transition-none">
         {/* while Rayume rewrites it, nothing here can change: its answer replaces the whole entry */}
-        <fieldset disabled={busy} aria-busy={busy} className="space-y-1.5 p-2 disabled:opacity-60">
+        <fieldset disabled={busy} aria-busy={busy} className="space-y-3 px-4 pb-4 pt-1 disabled:opacity-60">
           <Labeled label={s.name}>
             <Text value={d.title} label={s.name} maxLength={caps.title} onSave={(v) => edit((x) => ({ ...x, title: tidy(v) }))} className="font-medium" />
           </Labeled>
-          <div className="grid grid-cols-1 gap-1.5 min-[420px]:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
             <Labeled label={s.org}>
               <Text value={d.organization ?? ""} label={s.org} maxLength={caps.organization} empty onSave={(v) => edit((x) => ({ ...x, organization: tidy(v) || null }))} />
             </Labeled>
@@ -528,29 +537,16 @@ function Card({
   );
 }
 
-// The dashed row that opens a new entry's form: its fields, filled in by hand and saved as they are (POST with
+// A new entry's form: its fields, filled in by hand and saved as they are (POST with
 // data), so adding an entry spends no AI call. The form stays open, says why, and keeps what you typed if it fails.
-function New({ kind, add }: { kind: Kind; add: (kind: Kind, data: ExperienceData) => Promise<Entry> }) {
+function New({ kind, add, onClose }: { kind: Kind; add: (kind: Kind, data: ExperienceData) => Promise<Entry>; onClose: () => void }) {
   const t = text[useLang()];
   const s = t.sections[kind];
-  const [open, setOpen] = useState(false);
   const [f, setF] = useState(empty);
   const set = (patch: Partial<typeof empty>) => setF((was) => ({ ...was, ...patch }));
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const ready = !!tidy(f.title) && (!s.orgRequired || !!tidy(f.organization));
-  if (!open)
-    return (
-      <button type="button" onClick={() => setOpen(true)} className={addRow}>
-        <Plus aria-hidden className="size-4" />
-        {s.add}
-      </button>
-    );
-  const close = () => {
-    setF(empty);
-    setError(null);
-    setOpen(false);
-  };
   return (
     <form
       aria-label={s.fresh}
@@ -569,15 +565,15 @@ function New({ kind, add }: { kind: Kind; add: (kind: Kind, data: ExperienceData
           hard_skills: skills(f.hard),
           soft_skills: skills(f.soft),
         })
-          .then(close)
+          .then(onClose)
           .catch((err) => setError(say(err)))
           .finally(() => setWorking(false));
       }}
-      className="rounded-xl bg-surface p-3 ring-1 ring-accent-text/30"
+      className="rounded-2xl bg-surface p-4 shadow-card transition duration-300 ease-out starting:-translate-y-1 starting:opacity-0 motion-reduce:transition-none"
     >
       {/* disabled while it's sent, so nothing typed now is lost when it closes */}
-      <fieldset disabled={working} className="space-y-2">
-        <p className="text-[13px] font-medium">{s.fresh}</p>
+      <fieldset disabled={working} className="space-y-3">
+        <p className="text-[15px] font-medium">{s.fresh}</p>
         <Labeled label={s.name}>
           <input autoFocus value={f.title} maxLength={caps.title} onChange={(e) => set({ title: e.target.value })} placeholder={s.example} className={input} />
         </Labeled>
@@ -637,7 +633,7 @@ function New({ kind, add }: { kind: Kind; add: (kind: Kind, data: ExperienceData
           </p>
         )}
         <div className="flex items-center justify-end gap-1.5 pt-1">
-          <button type="button" onClick={close} className="rounded-full px-3 py-1.5 text-[13px] font-medium text-ink/70 transition hover:bg-ink/5 hover:text-ink disabled:opacity-40 pointer-coarse:py-2.5">
+          <button type="button" onClick={onClose} className="rounded-full px-3 py-1.5 text-[13px] font-medium text-ink/70 transition hover:bg-ink/5 hover:text-ink disabled:opacity-40 pointer-coarse:py-2.5">
             {t.cancel}
           </button>
           <button

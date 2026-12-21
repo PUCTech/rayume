@@ -397,8 +397,8 @@ export function Jobs() {
 
       <ResumeNote j={j} list={list} />
 
-      <div className="mt-3 flex items-center justify-between gap-3">
-        <p className="min-w-0 truncate text-[12px] text-ink/70">{when(j)}</p>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <p className="whitespace-nowrap text-[12px] text-ink/70">{when(j)}</p>
         {lane !== "applied" && <Step lane={lane} onTailor={() => tailor(j)} onSend={() => send(j)} />}
       </div>
     </li>
@@ -481,8 +481,8 @@ export function Jobs() {
               })}
           </ul>
         ) : (
-          // empty lanes shrink to their note from lg, so the full ones take the width and their cards wrap
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+          // empty lanes shrink to their note from xl, so the full ones take the width and their cards wrap
+          <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
             {lanes.map((lane) => {
               const here = shown.filter((j) => laneOf(j) === lane);
               return (
@@ -502,7 +502,7 @@ export function Jobs() {
                     setOver(null);
                   }}
                   // while a card is held, the lanes it can go to light up, the one under it most
-                  className={`min-w-0 rounded-2xl p-2 transition duration-200 ease-out ${here.length ? "lg:flex-1" : "lg:w-56 lg:shrink-0"} ${over === lane ? "bg-accent/[0.08] ring-2 ring-accent/40" : drag && accepts(lane) ? "bg-accent/[0.04] ring-2 ring-dashed ring-accent/20" : "bg-ink/[0.035]"}`}
+                  className={`min-w-0 rounded-2xl p-2 transition duration-200 ease-out ${here.length ? "xl:flex-1" : "xl:w-56 xl:shrink-0"} ${over === lane ? "bg-accent/[0.08] ring-2 ring-accent/40" : drag && accepts(lane) ? "bg-accent/[0.04] ring-2 ring-dashed ring-accent/20" : "bg-ink/[0.035]"}`}
                 >
                   {/* the lane's name with its dot and count; the dot backs up the name, never replaces it */}
                   <h2 id={`lane-${lane}`} className="flex items-center gap-2 px-2 pb-2.5 pt-1.5 text-[14px] font-medium">
