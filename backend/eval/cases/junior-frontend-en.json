@@ -1,0 +1,88 @@
+{
+ "user": {
+  "name": "Leo Martins",
+  "profession": "Software Developer",
+  "summary": "Developer who builds web interfaces."
+ },
+ "experiences": [
+  {
+   "id": "c2work000001",
+   "type": "professional",
+   "data": {
+    "title": "Software Developer Intern",
+    "organization": "Nimbus Labs",
+    "start": "2025-01",
+    "end": "2025-12",
+    "bullets": [
+     "Built an admin dashboard in React and TypeScript used by the support team",
+     "Wrote unit tests with Jest for the billing pages, coverage went from 40% to 72%",
+     "Fixed accessibility issues reported by QA",
+     "Worked with designers on a new onboarding flow in Figma"
+    ],
+    "hard_skills": [
+     "React",
+     "TypeScript",
+     "Jest",
+     "Figma",
+     "Git"
+    ]
+   }
+  },
+  {
+   "id": "c2proj000001",
+   "type": "project",
+   "data": {
+    "title": "Recipe finder",
+    "start": "2024-08",
+    "end": "2024-10",
+    "bullets": [
+     "Next.js app that searches recipes by ingredients",
+     "Deployed on Vercel, 150 users"
+    ],
+    "hard_skills": [
+     "Next.js",
+     "Tailwind CSS",
+     "Vercel"
+    ]
+   }
+  },
+  {
+   "id": "c2proj000002",
+   "type": "project",
+   "data": {
+    "title": "Arduino weather station",
+    "start": "2023-05",
+    "end": "2023-06",
+    "bullets": [
+     "Built a weather station with an Arduino and a DHT22 sensor"
+    ],
+    "hard_skills": [
+     "Arduino",
+     "C++"
+    ]
+   }
+  },
+  {
+   "id": "c2vol0000001",
+   "type": "volunteering",
+   "data": {
+    "title": "Coding tutor",
+    "organization": "Code Club",
+    "start": "2024-02",
+    "end": null,
+    "bullets": [
+     "Teach basic HTML and CSS to high school students on Saturdays"
+    ],
+    "hard_skills": [
+     "HTML",
+     "CSS"
+    ]
+   }
+  }
+ ],
+ "job": {
+  "title": "Junior Frontend Engineer",
+  "company": "Brightpath",
+  "description": "You'll build customer-facing features in React and TypeScript, care about accessibility and testing, and work closely with design. Nice to have: Next.js, design systems, GraphQL."
+ }
+}

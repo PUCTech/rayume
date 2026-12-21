@@ -41,9 +41,10 @@ INSTRUCTION = (
     "With a job_posting, tailor hard, so two jobs never get the same resume. First find what this job needs most "
     "(its stack, its kind of work, its domain). Then: order the entries so the closest work comes first; in each "
     "entry, order the bullets by what this job values and rewrite each so the part this job cares about leads (a "
-    "bullet copied unchanged is a miss); use the job's word for a thing only when it names what the entry did (the "
-    "entry's 'Supabase' may read 'PostgreSQL relational database' for a job asking for relational databases), "
-    "never a tool or task the entry doesn't have; cut bullets that don't help this application. Keep every entry "
+    "bullet copied unchanged is a miss); use the job's plain words for a kind of work when they describe what the "
+    "entry did (the entry's 'Supabase' may read 'relational database on Supabase' for a job asking for relational "
+    "databases), but never a product, tool or company name the entry doesn't write itself: a bullet with one is "
+    "thrown away; cut bullets that don't help this application. Keep every entry "
     "that shares a skill or a kind of work with this job; leave out projects, certifications and volunteering "
     "unrelated to it (never more than a third of the entries); always keep education and paid roles, paid roles "
     "first. headline: the user's profession aimed at this job's field (like 'Frontend Developer' for a frontend "
@@ -156,6 +157,9 @@ def tailor_resume(user: User, experiences: list[Experience], job: JobPosting | N
 
     Raises ValueError (pydantic's ValidationError included) on missing or invalid output, or an id not offered.
     """
+    if change is None and settings.tailor_pipeline == "staged":
+        from . import resume_staged  # it imports this module's helpers
+        return resume_staged.tailor_resume(user, experiences, job)
     master = [{"id": e.public_id, "type": e.type.value, **{k: v for k, v in e.data.items() if k != "soft_skills"}}
               for e in experiences]
     profile = {"profession": user.profession, "summary": user.summary}
@@ -181,12 +185,25 @@ def tailor_resume(user: User, experiences: list[Experience], job: JobPosting | N
     if not text:
         raise ValueError("Missing tailor output")
     tailored = ai.fit(Tailored, text)
+    content, removed, reply, _ = finish(user, experiences, job, tailored, change is not None)
+    return content, tokens, removed, reply
 
+
+def finish(user: User, experiences: list[Experience], job: JobPosting | None, tailored: Tailored,
+           change: bool) -> tuple[dict, bool, str | None, dict]:
+    """The model's picks made safe: ids checked, contacts and ungrounded text dropped, facts copied from the
+    database. Returns the ResumeContent (as JSON), whether contacts were removed, the reply on a change, and counts
+    of what was dropped (for the eval script, eval_tailor.py). Raises ValueError on an unknown or repeated id."""
+    master = [{"id": e.public_id, "type": e.type.value, **{k: v for k, v in e.data.items() if k != "soft_skills"}}
+              for e in experiences]
+    profile = {"profession": user.profession, "summary": user.summary}
+    stats = {"bullets_written": 0, "bullets_dropped": 0, "bullets_unchanged": 0, "entries_fell_back": 0,
+             "summary_sentences_dropped": 0, "headline_dropped": False}
     by_id = {e.public_id: e for e in experiences}
     ids = [entry.experience_id for entry in tailored.entries]
     if any(i not in by_id for i in ids) or len(set(ids)) != len(ids):
         raise ValueError("Unknown or repeated experience id")
-    if job is not None and change is None:
+    if job is not None and not change:
         # the model cuts far more than asked; a tailored resume drops at most a third, the rest come back at the end
         missing = [e.public_id for e in experiences if e.public_id not in ids]
         back = missing[:max(0, len(missing) - len(experiences) // 3)]
@@ -207,7 +224,12 @@ def tailor_resume(user: User, experiences: list[Experience], job: JobPosting | N
         experience = by_id[entry.experience_id]
         # each bullet is checked against its own entry only, so a tool can't hop from a project to a job
         own = json.dumps(experience.data, ensure_ascii=False)
-        bullets = [b for b in map(clean, entry.bullets) if b and grounded(b, own)]
+        written = [b for b in map(clean, entry.bullets) if b]
+        bullets = [b for b in written if grounded(b, own)]
+        stats["bullets_written"] += len(written)
+        stats["bullets_dropped"] += len(written) - len(bullets)
+        stats["bullets_unchanged"] += sum(b in experience.data.get("bullets", []) for b in bullets)
+        stats["entries_fell_back"] += bool(written) and not bullets
         skills = {s.lower(): s for s in experience.data.get("hard_skills", [])}
         picked = list(dict.fromkeys(skills[s.lower()] for s in entry.hard_skills if s.lower() in skills))
         # no bullets back (or all stripped) keeps the master's, rather than an empty entry; the same for skills
@@ -216,12 +238,15 @@ def tailor_resume(user: User, experiences: list[Experience], job: JobPosting | N
     everything = json.dumps([master, profile], ensure_ascii=False)
     sentences = re.split(r"(?<=[.!?])\s+", clean(tailored.summary or ""))
     # no summary on the Master Resume means none on the resume: the user didn't want one
-    summary = (" ".join(s for s in sentences if s and grounded(s, everything)) or user.summary) if user.summary else None
+    kept = [s for s in sentences if s and grounded(s, everything)]
+    stats["summary_sentences_dropped"] = sum(1 for s in sentences if s) - len(kept)
+    summary = (" ".join(kept) or user.summary) if user.summary else None
     # the headline may borrow the job title's words, but a seniority claim must come from the user's own data
     headline = clean(tailored.headline or "") if job is not None else ""
     claims = {w.lower() for w in WORD.findall(headline)} & INFLATION - set(WORD.findall(everything.lower()))
     if headline and (claims or not grounded(headline, f"{everything} {job.title}")):
         headline = ""
+        stats["headline_dropped"] = True
 
     # the skills groups: only skills the Master lists, spelled as it does, each once; labels are the model's words
     known = {s.lower(): s for e in experiences for s in e.data.get("hard_skills", [])}
@@ -241,4 +266,4 @@ def tailor_resume(user: User, experiences: list[Experience], job: JobPosting | N
         "skills": skills[:8],
     })
     reply = (clean(tailored.reply or "") or "Done.") if change else None
-    return content.model_dump(mode="json"), tokens, removed, reply
+    return content.model_dump(mode="json"), removed, reply, stats

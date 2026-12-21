@@ -13,6 +13,9 @@ class Settings(BaseSettings):
     openrouter_api_key: str = ""
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     ai_model: str = "anthropic/claude-haiku-5.5"
+    # job tailoring: "single" asks for the whole resume in one call; "staged" (resume_staged.py) plans, rewrites each
+    # entry in its own small call with worked examples, then writes the summary. Compare them with eval_tailor.py
+    tailor_pipeline: Literal["single", "staged"] = "single"
     # the job fit score (job_fit.py): an OpenRouter Decisions model, which answers typed questions, never text
     decision_model: str = "liquid/d1.3-ultra"
     # the landing FAQ's public "ask a question" box (routers/faq.py): small and cheap, since anyone can call it

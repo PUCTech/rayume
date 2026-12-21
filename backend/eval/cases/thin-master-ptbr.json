@@ -1,0 +1,59 @@
+{
+ "user": {
+  "name": "Caio Ramos",
+  "profession": "Desenvolvedor",
+  "summary": null
+ },
+ "experiences": [
+  {
+   "id": "c3work000001",
+   "type": "professional",
+   "data": {
+    "title": "Monitor de Programação",
+    "organization": "Faculdade Fictícia",
+    "start": "2025-02",
+    "end": null,
+    "bullets": [
+     "tirava dúvidas dos alunos",
+     "corrigia listas de exercício"
+    ],
+    "hard_skills": [
+     "Java"
+    ]
+   }
+  },
+  {
+   "id": "c3proj000001",
+   "type": "project",
+   "data": {
+    "title": "App de tarefas",
+    "start": "2024-09",
+    "end": "2024-11",
+    "bullets": [
+     "app de tarefas com login"
+    ],
+    "hard_skills": [
+     "Flutter",
+     "Firebase"
+    ]
+   }
+  },
+  {
+   "id": "c3edu0000001",
+   "type": "education",
+   "data": {
+    "title": "Sistemas de Informação",
+    "organization": "Faculdade Fictícia",
+    "start": "2023-02",
+    "end": null,
+    "bullets": [],
+    "hard_skills": []
+   }
+  }
+ ],
+ "job": {
+  "title": "Estágio Mobile",
+  "company": "Appa",
+  "description": "Estágio em desenvolvimento mobile com Flutter. Desejável: Firebase, Git, testes, publicação na Play Store."
+ }
+}

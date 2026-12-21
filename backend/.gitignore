@@ -5,3 +5,4 @@ storage/
 deploy/dispatcher.env
 .coverage
 coverage.xml
+eval-report.md

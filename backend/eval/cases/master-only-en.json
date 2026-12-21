@@ -1,0 +1,31 @@
+{
+ "user": {
+  "name": "Ana Souza",
+  "profession": "Backend Developer",
+  "summary": "Backend developer focused on APIs."
+ },
+ "experiences": [
+  {
+   "id": "c4work000001",
+   "type": "professional",
+   "data": {
+    "title": "Backend Intern",
+    "organization": "Contoso",
+    "start": "2025-03",
+    "end": null,
+    "bullets": [
+     "was responsible for helping to build various endpoints in FastAPI for the internal tools team",
+     "set up a GitHub Actions pipeline that runs the tests on every pull request",
+     "cut the report job from 2h to 15min by adding indexes in PostgreSQL"
+    ],
+    "hard_skills": [
+     "Python",
+     "FastAPI",
+     "PostgreSQL",
+     "GitHub Actions"
+    ]
+   }
+  }
+ ],
+ "job": null
+}

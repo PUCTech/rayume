@@ -1,0 +1,82 @@
+{
+ "user": {
+  "name": "Bruna Teixeira",
+  "profession": "Estudante de Ciência da Computação",
+  "summary": "Estudante de Ciência da Computação que gosta de backend e automação."
+ },
+ "experiences": [
+  {
+   "id": "c1work000001",
+   "type": "professional",
+   "data": {
+    "title": "Estagiária de Dados",
+    "organization": "Banco Horizonte",
+    "start": "2025-07",
+    "end": null,
+    "bullets": [
+     "Criei scripts em Python que juntam planilhas de várias áreas num relatório semanal",
+     "Ajudei a migrar consultas do Excel para SQL Server",
+     "Participei das dailies do time"
+    ],
+    "hard_skills": [
+     "Python",
+     "SQL Server",
+     "Excel",
+     "pandas"
+    ]
+   }
+  },
+  {
+   "id": "c1proj000001",
+   "type": "project",
+   "data": {
+    "title": "Bot de horários da faculdade",
+    "start": "2025-03",
+    "end": "2025-06",
+    "bullets": [
+     "Fiz um bot de Telegram em Python que avisa mudanças de sala",
+     "uns 300 alunos usaram no semestre",
+     "guardava os dados no Supabase"
+    ],
+    "hard_skills": [
+     "Python",
+     "Telegram Bot API",
+     "Supabase"
+    ]
+   }
+  },
+  {
+   "id": "c1proj000002",
+   "type": "project",
+   "data": {
+    "title": "Portfólio pessoal",
+    "start": "2024-11",
+    "end": "2024-12",
+    "bullets": [
+     "Site pessoal em Next.js hospedado na Vercel"
+    ],
+    "hard_skills": [
+     "Next.js",
+     "Vercel"
+    ]
+   }
+  },
+  {
+   "id": "c1edu0000001",
+   "type": "education",
+   "data": {
+    "title": "Bacharelado em Ciência da Computação",
+    "organization": "Universidade Paulista Fictícia",
+    "start": "2023-02",
+    "end": null,
+    "bullets": [],
+    "hard_skills": []
+   }
+  }
+ ],
+ "job": {
+  "title": "Estágio em Engenharia de Software Backend",
+  "company": "Fintech Aurora",
+  "description": "Buscamos estagiário(a) para o time de pagamentos. Requisitos: Python, APIs REST, bancos de dados relacionais (PostgreSQL), noções de testes automatizados. Diferenciais: Docker, AWS, experiência com automação de processos. Vai trabalhar construindo serviços internos e integrações."
+ }
+}
