@@ -53,6 +53,7 @@ export {
   Moon,
   NotePencil,
   PaperPlaneTilt,
+  Paperclip,
   PersonArmsSpread,
   PersonSimpleWalk,
   Plugs,

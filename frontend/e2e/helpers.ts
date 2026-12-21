@@ -33,12 +33,13 @@ export async function logIn(page: Page, user: { email: string; password: string 
   await page.getByRole("button", { name: /^(Sign in|Log in)$/ }).click();
 }
 
-// sign-up, then onboarding from a pasted CV to its first resume, which ends on /resumes
+// sign-up, then onboarding from a CV pasted into Rayume's chat to its first resume, which ends on /resumes
 export async function onboard(page: Page) {
   const user = await signUp(page);
-  await page.getByRole("textbox", { name: /Or paste it/ }).fill(CV);
-  await page.getByRole("button", { name: "Set my resume" }).click();
-  await expect(page.getByRole("log")).toContainText("Here's your resume");
+  const box = page.getByRole("textbox", { name: "Message input" });
+  await box.fill(CV);
+  await box.press("Enter");
+  await expect(page.getByRole("complementary", { name: "Rayume" })).toContainText("Here's your resume", { timeout: 30_000 });
   await page.getByRole("button", { name: "Save my resume" }).click();
   // the AI writes it (faked); the page gets its tick, then drops into /resumes
   await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible({ timeout: 30_000 });

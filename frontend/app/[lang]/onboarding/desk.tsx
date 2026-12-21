@@ -1,16 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type PointerEvent } from "react";
+import { createContext, use, useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Dialog } from "@base-ui/react/dialog";
+import { AssistantRuntimeProvider, ComposerPrimitive, useLocalRuntime, type ChatModelAdapter, type ThreadMessage } from "@assistant-ui/react";
 import { GeistSerifRegular } from "geist/font/serif/regular";
-import { ArrowsOut, PaperPlaneTilt, X } from "@/components/icons";
+import { ArrowsOut, FileArrowUp, Paperclip, X } from "@/components/icons";
+import { Thread } from "@/components/assistant-ui/elements/thread.aui";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { buttonClass } from "@/components/site";
 import { ApiError, type ResumeContent } from "@/lib/api";
 import { caps, importCv, listExperiences, refineExperience, updateExperience, type Experience, type Kind } from "@/lib/experiences";
 import { reducedMotion } from "@/lib/motion";
 import { Mark } from "../logo";
+import { LangSwitch } from "../lang-switch";
 import { createResume, loadMaster, updateMe } from "../resumes/store";
 import { dates } from "../resumes/tex";
 import { typeset } from "../resumes/typeset";
@@ -18,6 +22,7 @@ import { templates } from "../templates/data";
 import { label } from "../templates/labels";
 import { Pdf } from "../templates/pdf";
 import { asks, withAnswers, type Ask, type Gap } from "./ask";
+import { CvFiles, MAX_CHARS } from "./cv";
 import { explain, useSlow } from "./shell";
 import { clearOnboarding, markOnboarded, readOnboarding, saveOnboarding } from "./store";
 import { firstPage } from "./thumb";
@@ -33,11 +38,23 @@ const text = copy({
     saving: "Saving…",
     rayume: "Rayume",
     left: (n: number) => (n ? `${n} ${n === 1 ? "question" : "questions"} left` : "All set"),
-    intro: (n: number, tpl: string) => `Here's your resume, set in ${tpl}. Your CV left ${n === 1 ? "one thing" : `${n} things`} out; answer in your own words, or skip any.`,
-    complete: (tpl: string) => `Here's your resume, set in ${tpl}. Your CV had everything I need. Try another look below, then save it.`,
-    empty: "I couldn't find any jobs, projects or schools in that. Tell me about one in a few lines: where, what you did, and when.",
-    stillEmpty: "Still nothing I can put on a resume. Try a job, a project or your course, with the place and the year.",
-    found: (n: number) => `Found ${n === 1 ? "one entry" : `${n} entries`}. It's on the page.`,
+    waiting: "Waiting for your CV",
+    hello: "Hand Rayume your CV",
+    lead: "Drop a PDF anywhere, paste it, or write a few lines about yourself. It comes back as a typeset resume, and then I ask about anything it left out.",
+    choose: "Choose a PDF",
+    write: "Write a few lines",
+    hintCv: "Paste your CV, or a few lines: where you study, what you built, any job",
+    hintAnswer: "Answer, or attach a file that says it",
+    attach: "Attach a PDF or text file",
+    notFile: "I read PDFs and text files only. Export it as a PDF, or paste the text.",
+    phases: ["Reading your CV…", "Finding your jobs, projects and schools…", "Pulling out your skills…", "Setting it on the page…"],
+    intro: (n: number, tpl: string) =>
+      `Here's your resume, set in ${tpl}. Your CV left ${n === 1 ? "one thing" : `${n} things`} out; answer in your own words, attach a file that says it, or skip any.`,
+    complete: (tpl: string) => `Here's your resume, set in ${tpl}. Your CV had everything I need. Try another look under the page, then save it.`,
+    needCv: "I need something to start from: drop your CV, or tell me about a job, a project or your course.",
+    stillEmpty: "I couldn't find any jobs, projects or schools in that. Tell me about one in a few lines: where, what you did, and when.",
+    nothingNew: "Nothing new for the resume in that one.",
+    found: (n: number) => `Found ${n === 1 ? "one entry" : `${n} entries`}. ${n === 1 ? "It's" : "They're"} on the page.`,
     profile: {
       profession: "What do you do, in a few words? It goes under your name.",
       address: "Which city are you in? Recruiters filter by it.",
@@ -55,21 +72,21 @@ const text = copy({
             : k === "certification"
               ? `When did you get ${n}?`
               : `When were you at ${n}? Month and year, or just the year, and whether you're still there.`,
-      what: (k: Kind, n: string) => (k === "project" ? `What does ${n} do, and what part did you build?` : `What did you do at ${n}? A line or two, the way you'd tell a friend.`),
+      what: (k: Kind, n: string) =>
+        k === "project" ? `What does ${n} do, and what part did you build? A README works too.` : `What did you do at ${n}? A line or two, the way you'd tell a friend.`,
       number: (_: Kind, n: string) => `Is there a number that shows how ${n} went? Users, time saved, a percentage. Skip it if there isn't one.`,
     } as Record<Gap, (k: Kind, n: string) => string>,
     said: { when: "When", what: "What I did", number: "Result" } as Record<Gap, string>,
     updated: (n: string, when: string | null) => `Updated ${n}${when ? `, ${when}` : ""}.`,
-    done: "That's everything. Pick a look below, then save it.",
+    updating: "Updating the page…",
+    done: "That's everything. Pick a look under the page, then save it. Anything else you'd like on it, tell me or attach it.",
     writing: "Polishing the wording for your first resume. About ten seconds.",
     slow: "Taking longer than usual: the AI is busy right now, and I keep trying.",
     ready: "Saved. Opening your resumes.",
     emptySave: "There's nothing on the page to save yet. Tell me about a job, a project or your course first.",
-    answer: "Your answer",
-    send: "Send",
     skip: "Skip",
-    skipped: "Skip",
-    updating: "Updating the page…",
+    letGo: "Let go: it goes to Rayume",
+    blank: "Your resume appears here",
     templates: "Templates",
     setting: "Setting your resume",
     failed: "This one couldn't be set right now. Try another look.",
@@ -84,12 +101,23 @@ const text = copy({
     saving: "Salvando…",
     rayume: "Rayume",
     left: (n: number) => (n ? `${n} ${n === 1 ? "pergunta" : "perguntas"} faltando` : "Tudo pronto"),
+    waiting: "Esperando seu CV",
+    hello: "Entregue seu CV ao Rayume",
+    lead: "Solte um PDF em qualquer lugar, cole, ou escreva algumas linhas sobre você. Ele volta diagramado como currículo, e depois eu pergunto o que ficou de fora.",
+    choose: "Escolher um PDF",
+    write: "Escrever algumas linhas",
+    hintCv: "Cole seu CV, ou algumas linhas: onde você estuda, o que construiu, algum emprego",
+    hintAnswer: "Responda, ou anexe um arquivo que diga",
+    attach: "Anexar um PDF ou arquivo de texto",
+    notFile: "Eu leio só PDFs e arquivos de texto. Exporte como PDF, ou cole o texto.",
+    phases: ["Lendo seu CV…", "Encontrando seus empregos, projetos e estudos…", "Separando suas habilidades…", "Colocando na página…"],
     intro: (n: number, tpl: string) =>
-      `Aqui está seu currículo, no ${tpl}. Seu CV deixou ${n === 1 ? "uma coisa" : `${n} coisas`} de fora; responda do seu jeito, ou pule qualquer uma.`,
-    complete: (tpl: string) => `Aqui está seu currículo, no ${tpl}. Seu CV já tinha tudo. Experimente outro visual abaixo e salve.`,
-    empty: "Não encontrei empregos, projetos nem estudos nisso. Me conte sobre um em poucas linhas: onde, o que você fez, e quando.",
-    stillEmpty: "Ainda nada que dê para pôr num currículo. Tente um emprego, um projeto ou seu curso, com o lugar e o ano.",
-    found: (n: number) => `Encontrei ${n === 1 ? "um item" : `${n} itens`}. Já está na página.`,
+      `Aqui está seu currículo, no ${tpl}. Seu CV deixou ${n === 1 ? "uma coisa" : `${n} coisas`} de fora; responda do seu jeito, anexe um arquivo que diga, ou pule qualquer uma.`,
+    complete: (tpl: string) => `Aqui está seu currículo, no ${tpl}. Seu CV já tinha tudo. Experimente outro visual embaixo da página e salve.`,
+    needCv: "Preciso de algo para começar: solte seu CV, ou me conte sobre um emprego, um projeto ou seu curso.",
+    stillEmpty: "Não encontrei empregos, projetos nem estudos nisso. Me conte sobre um em poucas linhas: onde, o que você fez, e quando.",
+    nothingNew: "Nada novo para o currículo nesse.",
+    found: (n: number) => `Encontrei ${n === 1 ? "um item" : `${n} itens`}. Já ${n === 1 ? "está" : "estão"} na página.`,
     profile: {
       profession: "O que você faz, em poucas palavras? Vai embaixo do seu nome.",
       address: "Em que cidade você está? Recrutadores filtram por ela.",
@@ -109,21 +137,20 @@ const text = copy({
               ? `${n}: quando você tirou?`
               : `${n}: quando você entrou, e ainda está lá? Mês e ano, ou só o ano.`,
       what: (k: Kind, n: string) =>
-        k === "project" ? `${n}: o que ele faz, e que parte você construiu?` : `${n}: o que você fazia lá? Uma ou duas linhas, como contaria a um amigo.`,
+        k === "project" ? `${n}: o que ele faz, e que parte você construiu? Um README também serve.` : `${n}: o que você fazia lá? Uma ou duas linhas, como contaria a um amigo.`,
       number: (_: Kind, n: string) => `${n}: tem algum número que mostre o resultado? Usuários, tempo economizado, uma porcentagem. Pule se não tiver.`,
     },
     said: { when: "Quando", what: "O que fiz", number: "Resultado" },
     updated: (n: string, when: string | null) => `Atualizei ${n}${when ? `, ${when}` : ""}.`,
-    done: "Era só isso. Escolha um visual abaixo e salve.",
+    updating: "Atualizando a página…",
+    done: "Era só isso. Escolha um visual embaixo da página e salve. Se quiser mais alguma coisa nele, me conte ou anexe.",
     writing: "Polindo o texto do seu primeiro currículo. Uns dez segundos.",
     slow: "Demorando mais que o normal: a IA está ocupada agora, e eu continuo tentando.",
     ready: "Salvo. Abrindo seus currículos.",
     emptySave: "Ainda não há nada na página para salvar. Me conte sobre um emprego, um projeto ou seu curso primeiro.",
-    answer: "Sua resposta",
-    send: "Enviar",
     skip: "Pular",
-    skipped: "Pular",
-    updating: "Atualizando a página…",
+    letGo: "Pode soltar: vai para o Rayume",
+    blank: "Seu currículo aparece aqui",
     templates: "Modelos",
     setting: "Montando seu currículo",
     failed: "Não deu para montar este agora. Tente outro visual.",
@@ -134,33 +161,44 @@ const text = copy({
   },
 });
 
-type Line = { from: "rayume" | "you"; text: string };
-type Q = { kind: "profile"; field: Field } | { kind: "entry"; ask: Ask } | { kind: "tell" };
+type Q = { kind: "profile"; field: Field } | { kind: "entry"; ask: Ask };
 // a template set with the resume as it was at rev: the PDF and a picture of its first page
 type Made = { pdf: string; pic: string; rev: number };
 
 const nameOf = (e: Experience) => e.data.organization || e.data.title;
 const tplName = (file: string) => templates.find((x) => x.file === file)?.name ?? file;
-const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+const sleep = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
+const textOf = (m: ThreadMessage) => m.content.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("");
+const entryQs = (list: Experience[]) => asks(list).map((ask): Q => ({ kind: "entry", ask }));
 
 // What to ask, in order: what you do (it sits under your name, so the page changes at once), then what the CV left
-// out of each entry (ask.ts), then the city. Nothing found: a few lines about anything, read like a CV.
+// out of each entry (ask.ts), then the city.
 function questions(p: ResumeContent["profile"], list: Experience[]): Q[] {
-  if (!list.length) return [{ kind: "tell" }];
   const profile = (f: Field): Q[] => (p[f] ? [] : [{ kind: "profile", field: f }]);
-  return [...profile("profession"), ...asks(list).map((ask): Q => ({ kind: "entry", ask })), ...profile("address")];
+  return [...profile("profession"), ...entryQs(list), ...profile("address")];
 }
 function question(q: Q, lang: Lang) {
   const t = text[lang];
   if (q.kind === "profile") return t.profile[q.field];
-  if (q.kind === "tell") return t.empty;
   return t.ask[q.ask.gap](q.ask.entry.type, nameOf(q.ask.entry));
 }
 
-// The desk: the resume, typeset for real (the Master Resume through the live preview), in the middle; Rayume in the
-// margin asking for what the CV left out, each answer landing on the page; and the templates fanned out below it,
-// each one the same resume set differently. Picking one turns the page over to it. Save writes the first resume
-// (POST /resumes, the AI polishing the wording) in the template on the page, and it drops into /resumes.
+// what the chat's own pieces (its welcome and the buttons beside the composer) need from the desk
+const DeskCtx = createContext<{ entries: number | null; asking: boolean; skip: () => void; write: () => void }>({
+  entries: null,
+  asking: false,
+  skip: () => {},
+  write: () => {},
+});
+
+// The one onboarding page. Rayume's chat (assistant-ui's Thread, the editor's chat kit) in the margin and the
+// resume on the page beside it, from the first message to the save. The chat opens asking for a CV: a PDF or text
+// file attached, dropped anywhere on the window or pasted (read on this device, cv.ts), or a few lines typed. It's
+// read (POST /experiences/import) while the page scans it, and the resume, typeset for real, takes the page. Then
+// Rayume asks for what the CV left out, one question at a time; each answer (typed, or a file that says it) lands
+// on the page. The templates fan out under it, each the same resume set differently; picking one turns the page
+// over. Save writes the first resume (POST /resumes) in the template on the page, and it drops into /resumes.
+// Rayume is a model adapter whose run is respond(): what it says is ours, never a model's free text.
 export function Desk({ tex }: { tex: Record<string, string> }) {
   const router = useRouter();
   const lang = useLang();
@@ -168,24 +206,23 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
   const [content, setContent] = useState<ResumeContent | null>(null);
   // the content's version: every change to it sets every template again
   const [rev, setRev] = useState(0);
+  // how many entries the Master Resume has; null until known. None: the chat is asking for a CV
+  const [entries, setEntries] = useState<number | null>(null);
   const [template, setTemplate] = useState(() => readOnboarding().template);
   const [made, setMade] = useState<Record<string, Made>>({});
   const [failed, setFailed] = useState<Record<string, number>>({});
-  const [queue, setQueue] = useState<Q[] | null>(null);
-  const [at, setAt] = useState(0);
-  const [log, setLog] = useState<Line[]>([]);
-  const [typed, setTyped] = useState("");
-  const [pending, setPending] = useState(0);
+  const [progress, setProgress] = useState({ at: 0, total: 0 });
+  const [working, setWorking] = useState(false);
+  // the CV's text while it's read, shown on the page under the scanning band
+  const [reading, setReading] = useState("");
+  const [over, setOver] = useState(false);
   const [note, setNote] = useState<{ text: string; n: number } | null>(null);
   const [saving, setSaving] = useState<"" | "writing" | "done">("");
   const [id, setId] = useState("");
   const [full, setFull] = useState(false);
-  const said = useRef<string[]>([]);
-  const chain = useRef<Promise<void>>(Promise.resolve());
-  const box = useRef<HTMLTextAreaElement>(null);
+  const flow = useRef<{ queue: Q[]; at: number; said: string[] }>({ queue: [], at: 0, said: [] });
   const page = useRef<HTMLDivElement>(null);
   const slow = useSlow(saving === "writing");
-  const push = (l: Line) => setLog((was) => [...was, l]);
 
   const reload = useCallback(async () => {
     const m = await loadMaster();
@@ -193,32 +230,185 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
     setRev((r) => r + 1);
     return m.content;
   }, []);
-
+  const asked = (at: number) => {
+    flow.current.at = at;
+    setProgress({ at, total: flow.current.queue.length });
+  };
+  // a change landed: a note pins to the page for a moment (Rayume says it in the chat)
+  const landed = (words: string) => setNote({ text: words, n: Date.now() });
   useEffect(() => {
+    if (!note) return;
+    const id = setTimeout(() => setNote(null), 4200);
+    return () => clearTimeout(id);
+  }, [note]);
+
+  // Rayume's turn: what was sent (typed, and the text of any files) changes the resume, then the next question.
+  // Yields what Rayume says so far; the last one stays.
+  async function* respond(words: string, files: string[]): AsyncGenerator<string> {
+    const f = flow.current;
+    const now = f.queue[f.at];
+    const skip = !files.length && words.trim().toLowerCase() === t.skip.toLowerCase();
+    const said = [skip ? "" : words.trim(), ...files].filter(Boolean).join("\n\n");
+    setWorking(true);
+    try {
+      // material for the resume: the CV, more of it, or a file once the questions are done or about you
+      if (!entries || !now || (files.length && now.kind !== "entry")) {
+        if (!said) return yield entries ? (now ? question(now, lang) : t.done) : t.needCv;
+        setReading(said);
+        yield t.phases[0];
+        const job = importCv(said.slice(0, MAX_CHARS));
+        let out: Awaited<typeof job> | undefined;
+        try {
+          for (let i = 1; !(out = await Promise.race([job, sleep(2400).then(() => undefined)])); i++) if (i < t.phases.length) yield t.phases[i];
+        } finally {
+          setReading("");
+        }
+        const [c, list] = await Promise.all([reload(), listExperiences()]);
+        setEntries(list.length);
+        if (!out.experiences.length) return yield list.length ? [t.nothingNew, now ? question(now, lang) : ""].filter(Boolean).join("\n\n") : t.stillEmpty;
+        const first = !entries;
+        f.queue = first ? questions(c.profile, list) : [...f.queue, ...entryQs(out.experiences)];
+        asked(first ? 0 : f.at);
+        landed(t.found(out.experiences.length));
+        const next = f.queue[f.at];
+        const intro = first ? (next ? t.intro(f.queue.length, tplName(template)) : t.complete(tplName(template))) : "";
+        return yield [t.found(out.experiences.length), intro, next ? question(next, lang) : t.done].filter(Boolean).join("\n\n");
+      }
+
+      let changed = "";
+      if (now.kind === "profile" && said) {
+        yield t.updating;
+        await updateMe({ [now.field]: said.slice(0, 120) });
+        await reload();
+        changed = t.set[now.field];
+      }
+      if (now.kind === "entry") {
+        if (said) f.said.push(`${t.said[now.ask.gap]}: ${said}`);
+        const after = f.queue[f.at + 1];
+        // an entry's answers go together, once its last question is answered or skipped
+        if ((after?.kind !== "entry" || after.ask.entry.public_id !== now.ask.entry.public_id) && f.said.length) {
+          const lines = f.said;
+          const e = now.ask.entry;
+          f.said = [];
+          yield t.updating;
+          await updateExperience(e.public_id, { raw_text: withAnswers(e, lines, caps.raw) });
+          const out = await refineExperience(e.public_id);
+          await reload();
+          changed = t.updated(nameOf(out), out.data.start ? dates(out.data.start, out.data.end, lang) : null);
+        }
+      }
+      if (changed) landed(changed);
+      asked(f.at + 1);
+      const next = f.queue[f.at];
+      yield [changed, next ? question(next, lang) : t.done].filter(Boolean).join("\n\n");
+    } catch (e) {
+      const m = explain(e);
+      yield [m === "empty" ? t.stillEmpty : m, entries && now ? question(now, lang) : ""].filter(Boolean).join("\n\n");
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  // assistant-ui's local runtime, made once; the run and the file errors call the latest render's functions
+  const latest = useRef(respond);
+  const [adapters] = useState(() => {
+    const model: ChatModelAdapter = {
+      async *run({ messages, abortSignal }) {
+        const last = messages.at(-1);
+        if (last?.role !== "user") return;
+        const files = (last.attachments ?? []).flatMap((a) => a.content?.flatMap((p) => (p.type === "text" ? [p.text] : [])) ?? []);
+        for await (const said of latest.current(textOf(last), files)) {
+          if (abortSignal.aborted) return;
+          yield { content: [{ type: "text", text: said }] };
+        }
+      },
+    };
+    return { model, attachments: new CvFiles() };
+  });
+  const runtime = useLocalRuntime(adapters.model, { adapters: { attachments: adapters.attachments } });
+  // Rayume says something outside a turn (the opening, a file that can't be read, saving)
+  const say = useCallback(
+    (words: string) => {
+      if (!runtime.thread.getState().isRunning) runtime.thread.append({ role: "assistant", content: [{ type: "text", text: words }] });
+    },
+    [runtime],
+  );
+  useEffect(() => {
+    latest.current = respond;
+  });
+  // a file that couldn't be read: its chip says so, and Rayume says why
+  useEffect(() => runtime.thread.composer.unstable_on("attachmentAddError", (e) => say(e.reason === "adapter-error" ? e.message : t.notFile)), [runtime, say, t]);
+
+  // What's there already: someone with entries (a reload, a second visit) opens on their resume with the questions
+  // still open; nobody else has any, and the chat asks for a CV
+  useEffect(() => {
+    let gone = false;
     Promise.all([loadMaster(), listExperiences()]).then(
       ([m, list]) => {
+        if (gone) return;
         setContent(m.content);
         setRev((r) => r + 1);
+        setEntries(list.length);
+        if (!list.length) return;
         const q = questions(m.content.profile, list);
+        flow.current = { queue: q, at: 0, said: [] };
+        setProgress({ at: 0, total: q.length });
         const name = tplName(readOnboarding().template);
-        setQueue(q);
-        setLog(
-          !list.length
-            ? [{ from: "rayume", text: question(q[0], lang) }]
-            : q.length
-              ? [
-                  { from: "rayume", text: t.intro(q.length, name) },
-                  { from: "rayume", text: question(q[0], lang) },
-                ]
-              : [{ from: "rayume", text: t.complete(name) }],
-        );
+        say(q.length ? `${t.intro(q.length, name)}\n\n${question(q[0], lang)}` : t.complete(name));
       },
       (e) => {
-        setQueue([]);
-        setLog([{ from: "rayume", text: explain(e) }]);
+        if (gone) return;
+        setEntries(0);
+        say(explain(e));
       },
     );
-  }, [lang, t]);
+    return () => {
+      gone = true;
+    };
+  }, [lang, t, say]);
+
+  // A file dragged anywhere over the window goes to the chat: the page straightens up for it, and a drop anywhere
+  // attaches it (the composer takes its own drops). One copied in Finder or Explorer and pasted outside the composer
+  // (which takes its own pastes) lands the same way.
+  useEffect(() => {
+    let depth = 0;
+    const take = (f: File | undefined) => f && runtime.thread.composer.addAttachment(f).catch(() => {});
+    const enter = (e: DragEvent) => {
+      if (!e.dataTransfer?.types.includes("Files")) return;
+      depth++;
+      setOver(true);
+    };
+    const leave = () => {
+      depth = Math.max(0, depth - 1);
+      if (!depth) setOver(false);
+    };
+    const dragover = (e: DragEvent) => e.preventDefault();
+    const drop = (e: DragEvent) => {
+      depth = 0;
+      setOver(false);
+      if (e.defaultPrevented && (e.target as Element | null)?.closest?.("[data-slot=aui_composer-shell]")) return;
+      e.preventDefault();
+      take(e.dataTransfer?.files[0]);
+    };
+    const paste = (e: ClipboardEvent) => {
+      const f = e.clipboardData?.files[0];
+      if (!f || (e.target as Element | null)?.closest?.(".aui-composer-input")) return;
+      e.preventDefault();
+      take(f);
+    };
+    addEventListener("dragenter", enter);
+    addEventListener("dragleave", leave);
+    addEventListener("dragover", dragover);
+    addEventListener("drop", drop);
+    addEventListener("paste", paste);
+    return () => {
+      removeEventListener("dragenter", enter);
+      removeEventListener("dragleave", leave);
+      removeEventListener("dragover", dragover);
+      removeEventListener("drop", drop);
+      removeEventListener("paste", paste);
+    };
+  }, [runtime]);
 
   // Every template set with the resume, the one on the page first, one at a time (the live preview allows a few a
   // second; a 429 waits a second and tries again). A template already set at this rev is skipped, so switching
@@ -228,7 +418,7 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
     kept.current = made;
   }, [made]);
   useEffect(() => {
-    if (!content) return;
+    if (!content || !entries) return;
     let gone = false;
     (async () => {
       const order = [template, ...templates.map((x) => x.file).filter((f) => f !== template)];
@@ -257,106 +447,17 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
     return () => {
       gone = true;
     };
-  }, [content, rev, template, tex]);
-
-  // what Rayume does with an answer runs one at a time, in order (the API allows one AI call in flight)
-  const run = (job: () => Promise<void>) => {
-    chain.current = chain.current.then(async () => {
-      setPending((n) => n + 1);
-      try {
-        await job();
-      } catch (e) {
-        push({ from: "rayume", text: explain(e) });
-      }
-      setPending((n) => n - 1);
-    });
-  };
-  // a change landed: Rayume says so, and a note pins to the page for a moment
-  const landed = (words: string) => {
-    push({ from: "rayume", text: words });
-    setNote({ text: words, n: Date.now() });
-  };
-  useEffect(() => {
-    if (!note) return;
-    const id = setTimeout(() => setNote(null), 4200);
-    return () => clearTimeout(id);
-  }, [note]);
-
-  const reply = (answer: string) => {
-    if (!queue || at >= queue.length || saving) return;
-    const now = queue[at];
-    const words = answer.trim();
-    push({ from: "you", text: words || t.skipped });
-    setTyped("");
-    box.current?.focus();
-
-    if (now.kind === "tell") {
-      if (!words) return push({ from: "rayume", text: t.done });
-      return run(async () => {
-        await importCv(words);
-        const [c, list] = await Promise.all([reload(), listExperiences()]);
-        if (!list.length) return push({ from: "rayume", text: t.stillEmpty });
-        const q = questions(c.profile, list);
-        landed(t.found(list.length));
-        setQueue(q);
-        setAt(0);
-        push({
-          from: "rayume",
-          text: q.length ? question(q[0], lang) : t.done,
-        });
-      });
-    }
-
-    if (now.kind === "profile" && words) {
-      const field = now.field;
-      run(async () => {
-        await updateMe({ [field]: words.slice(0, 120) });
-        await reload();
-        landed(t.set[field]);
-      });
-    }
-    if (now.kind === "entry") {
-      if (words) said.current.push(`${t.said[now.ask.gap]}: ${words}`);
-      const next = queue[at + 1];
-      // an entry's answers go together, once its last question is answered or skipped
-      if (next?.kind !== "entry" || next.ask.entry.public_id !== now.ask.entry.public_id) {
-        const lines = said.current;
-        const e = now.ask.entry;
-        said.current = [];
-        if (lines.length)
-          run(async () => {
-            await updateExperience(e.public_id, {
-              raw_text: withAnswers(e, lines, caps.raw),
-            });
-            const out = await refineExperience(e.public_id);
-            await reload();
-            landed(t.updated(nameOf(out), out.data.start ? dates(out.data.start, out.data.end, lang) : null));
-          });
-      }
-    }
-    const next = queue[at + 1];
-    push({ from: "rayume", text: next ? question(next, lang) : t.done });
-    setAt(at + 1);
-  };
-
-  const send = (e: FormEvent) => {
-    e.preventDefault();
-    if (typed.trim()) reply(typed);
-  };
-  const enter = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) send(e);
-  };
+  }, [content, rev, template, tex, entries]);
 
   const pick = (file: string) => {
     setTemplate(file);
     saveOnboarding({ template: file });
   };
 
-  // Save: what's still being refined lands first, then the AI writes the first resume from it
+  // Save: the AI writes the first resume from the Master Resume, in the template on the page
   const save = async () => {
     setSaving("writing");
-    push({ from: "rayume", text: t.writing });
-    await chain.current;
+    say(t.writing);
     saveOnboarding({ template });
     try {
       const r = await createResume({ title: t.myResume, template });
@@ -364,13 +465,16 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
       await markOnboarded();
       setId(r.public_id);
       setSaving("done");
-      push({ from: "rayume", text: t.ready });
+      say(t.ready);
     } catch (e) {
       setSaving("");
       const m = explain(e);
-      push({ from: "rayume", text: m === "empty" ? t.emptySave : m });
+      say(m === "empty" ? t.emptySave : m);
     }
   };
+  useEffect(() => {
+    if (slow) say(t.slow);
+  }, [slow, say, t]);
 
   // Saved: a beat to see the tick, then /resumes opens with ?new= so the card says it's new. Where the browser has
   // View Transitions, the page becomes that card: both are named resume-<id>, and the browser morphs one into the
@@ -417,204 +521,254 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
     page.current?.style.setProperty("--rx", "0deg");
   };
 
-  const shown = made[template];
+  const shown = entries ? made[template] : undefined;
   const stale = !!shown && shown.rev < rev;
   const broke = !shown && failed[template] === rev;
-  const total = queue?.length ?? 0;
-  const open = queue !== null && at < total && !saving;
-  const left = Math.max(0, total - at);
-  const busy = pending > 0 || stale;
-
-  const chat = (
-    <section aria-label={t.rayume} className="flex min-h-0 flex-1 flex-col">
-      <div className="flex items-center gap-3 px-5 pt-4 pb-3 lg:px-6 lg:pt-6">
-        <Progress done={total ? at / total : 1} />
-        <div className="min-w-0">
-          <p className="text-[15px] font-medium leading-tight">{t.rayume}</p>
-          <p className="text-[13px] text-ink/70">{busy ? t.updating : t.left(queue ? left : 0)}</p>
-        </div>
-      </div>
-      {/* column-reverse keeps the scroll at the newest line, whatever the box's height does */}
-      <div className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto [scrollbar-width:thin]">
-        <div role="log" aria-live="polite" className="flex flex-col gap-2.5 px-5 pb-3 lg:px-6">
-          {log.map((l, i) =>
-            l.from === "rayume" ? (
-              <p
-                key={i}
-                className="mr-8 w-fit max-w-full rounded-2xl rounded-bl-md bg-tint px-4 py-2.5 text-[15px] leading-relaxed text-accent-text transition duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none starting:translate-y-1.5 starting:opacity-0"
-              >
-                <span className="sr-only">{t.rayume}: </span>
-                {l.text}
-              </p>
-            ) : (
-              <p
-                key={i}
-                className="ml-8 w-fit max-w-full self-end whitespace-pre-wrap rounded-2xl rounded-br-md bg-surface px-4 py-2.5 text-[15px] leading-relaxed text-ink/80 shadow-card transition duration-300 ease-out motion-reduce:transition-none starting:translate-y-1.5 starting:opacity-0"
-              >
-                {l.text}
-              </p>
-            ),
-          )}
-          {(pending > 0 || saving === "writing") && (
-            <p aria-hidden className="flex w-fit gap-1 rounded-2xl rounded-bl-md bg-tint px-4 py-3.5">
-              {[0, 1, 2].map((i) => (
-                <span key={i} className="ob-dot size-1.5 rounded-full bg-accent-text" style={{ "--d": `${i * 0.15}s` } as CSSProperties} />
-              ))}
-            </p>
-          )}
-          {slow && <p className="text-[13px] text-ink/70">{t.slow}</p>}
-        </div>
-      </div>
-      {open && (
-        <form onSubmit={send} className="px-4 pt-1 pb-4 lg:px-5 lg:pb-5">
-          <label className="sr-only" htmlFor="answer">
-            {t.answer}
-          </label>
-          <div className="flex items-end gap-1 rounded-[26px] bg-surface p-1.5 pl-4 shadow-card transition focus-within:shadow-[0_0_0_2px_var(--color-accent-text)]">
-            <textarea
-              id="answer"
-              ref={box}
-              rows={1}
-              maxLength={1000}
-              value={typed}
-              onChange={(e) => setTyped(e.target.value)}
-              onKeyDown={enter}
-              className="block max-h-36 min-h-11 flex-1 resize-none bg-transparent py-2.5 text-[16px] leading-normal outline-none [field-sizing:content]"
-            />
-            <button
-              type="button"
-              onClick={() => reply("")}
-              className="h-11 shrink-0 rounded-full px-3.5 text-[14px] font-medium text-ink/70 transition hover:bg-ink/[0.05] hover:text-ink"
-            >
-              {t.skip}
-            </button>
-            <button
-              type="submit"
-              disabled={!typed.trim()}
-              aria-label={t.send}
-              className="grid size-11 shrink-0 place-items-center rounded-full bg-ink text-paper transition hover:bg-ink/85 disabled:opacity-30"
-            >
-              <PaperPlaneTilt aria-hidden weight="fill" className="size-4.5" />
-            </button>
-          </div>
-        </form>
-      )}
-    </section>
-  );
+  const left = Math.max(0, progress.total - progress.at);
+  const busy = working || stale;
+  const ctx = {
+    entries,
+    asking: !!entries && progress.at < progress.total && !working && !saving,
+    skip: () => runtime.thread.append({ role: "user", content: [{ type: "text", text: t.skip }] }),
+    write: () => document.querySelector<HTMLTextAreaElement>(".aui-composer-input")?.focus(),
+  };
+  const lines = reading
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .slice(0, 22);
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden">
-      <header className="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-ink/10 px-4 sm:px-6">
-        <span className="flex items-center gap-2">
-          <Mark className="h-6 w-auto text-ink" />
-          <span className={`${GeistSerifRegular.className} text-[21px] leading-none max-sm:hidden`}>Rayume</span>
-        </span>
-        <div className="flex items-center gap-1 sm:gap-2">
-          <Link href="/resumes" className="grid h-11 place-items-center rounded-full px-3 text-[14px] font-medium text-ink/70 transition hover:bg-ink/[0.05] hover:text-ink">
-            {t.later}
-          </Link>
-          <button type="button" onClick={save} disabled={!content || !!saving || queue === null} className={buttonClass({ size: "lg" })}>
-            {saving ? t.saving : t.save}
-          </button>
-        </div>
-      </header>
-
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        {/* desktop: Rayume in the left margin */}
-        <aside className="flex min-h-0 w-[25rem] shrink-0 flex-col border-r border-ink/10 max-lg:hidden xl:w-[27rem]">{chat}</aside>
-
-        <section aria-label={t.setting} className="relative flex min-h-0 flex-1 flex-col bg-mist/60" onPointerMove={lean} onPointerLeave={rest}>
-          {/* the page, as large as the room allows: width from the box's height through the sheet's proportions */}
-          <div className="relative min-h-0 flex-1 [container-type:size]">
-            <div className="absolute inset-0 grid place-items-center p-4 lg:p-8">
-              <div
-                ref={page}
-                data-theme="light"
-                className="ob-page relative aspect-[8.5/11] w-[min(100cqw_-_2rem,(100cqh_-_2rem)*0.7727)] lg:w-[min(100cqw_-_4rem,(100cqh_-_4rem)*0.7727)]"
-                style={
-                  saving === "done" && id
-                    ? ({
-                        viewTransitionName: `resume-${id}`,
-                        viewTransitionClass: "resume",
-                      } as CSSProperties)
-                    : ({ viewTransitionName: "ob-sheet" } as CSSProperties)
-                }
-              >
-                {/* keyed by the template: picking another turns the page over to it */}
-                <div key={template} className="ob-turn absolute inset-0 overflow-hidden rounded-[3px] bg-white shadow-float">
-                  {shown ? (
-                    <button type="button" onClick={() => setFull(true)} aria-label={t.view} className="group absolute inset-0 cursor-zoom-in">
-                      {/* keyed by the picture: a new version inks in behind a band sweeping across */}
-                      <span key={shown.pic} className="absolute inset-0">
-                        {/* eslint-disable-next-line @next/next/no-img-element -- a blob URL drawn here, nothing for next/image to optimise */}
-                        <img src={shown.pic} alt={t.pdf(tplName(template))} className="ob-fresh absolute inset-0 size-full object-cover object-top" />
-                        {shown.rev > 1 && <span aria-hidden className="ob-sweep absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-accent/[0.12] to-transparent" />}
-                      </span>
-                      <span
-                        aria-hidden
-                        className="absolute top-3 right-3 grid size-9 place-items-center rounded-full bg-white/90 text-ink/70 opacity-0 shadow-card backdrop-blur transition group-hover:opacity-100 group-focus-visible:opacity-100"
-                      >
-                        <ArrowsOut className="size-4" />
-                      </span>
-                    </button>
-                  ) : (
-                    <Blank broke={broke} label={broke ? t.failed : t.setting} />
-                  )}
-                  {(stale || saving === "writing") && (
-                    <span aria-hidden className="ob-scan pointer-events-none absolute inset-x-0 top-0 h-1/3 bg-gradient-to-b from-transparent via-accent/[0.08] to-transparent">
-                      <span className="absolute inset-x-0 top-1/2 h-px bg-accent/40" />
-                    </span>
-                  )}
-                </div>
-                {/* a margin note: what the last answer changed, pinned to the page's edge for a moment */}
-                {note && (
-                  <p
-                    key={note.n}
-                    aria-hidden
-                    className="ob-note absolute top-[12%] left-full z-10 ml-4 w-48 rounded-xl bg-surface px-3.5 py-2.5 text-[13px] leading-snug text-ink shadow-float max-xl:hidden"
-                  >
-                    <span className="absolute top-1/2 -left-1.5 size-3 -translate-y-1/2 rotate-45 bg-surface" />
-                    {note.text}
-                  </p>
-                )}
-                {saving === "done" && (
-                  <span className="ob-pop absolute -top-3 -right-3 grid size-11 place-items-center rounded-full bg-accent-deep text-white ring-4 ring-paper">
-                    <svg aria-hidden viewBox="0 0 16 16" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="m3.5 8.5 3 3 6-7" />
-                    </svg>
-                  </span>
+    <AssistantRuntimeProvider runtime={runtime}>
+      <TooltipProvider>
+        <DeskCtx value={ctx}>
+          <div className="flex h-dvh flex-col overflow-hidden">
+            <header className="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-ink/10 px-4 sm:px-6">
+              <span className="flex items-center gap-2">
+                <Mark className="h-6 w-auto text-ink" />
+                <span className={`${GeistSerifRegular.className} text-[21px] leading-none max-sm:hidden`}>Rayume</span>
+              </span>
+              <div className="flex items-center gap-1 sm:gap-2">
+                <LangSwitch className="text-[13px] text-ink/70 max-md:hidden" />
+                <Link href="/resumes" className="grid h-11 place-items-center rounded-full px-3 text-[14px] font-medium text-ink/70 transition hover:bg-ink/[0.05] hover:text-ink">
+                  {t.later}
+                </Link>
+                {!!entries && (
+                  <button type="button" onClick={save} disabled={!content || !!saving || working} className={`${buttonClass({ size: "lg" })} animate-in fade-in duration-500`}>
+                    {saving ? t.saving : t.save}
+                  </button>
                 )}
               </div>
+            </header>
+
+            <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+              {/* Rayume: the left margin on a desktop, a sheet under the page on a phone (the whole screen until a CV is in) */}
+              <aside
+                aria-label={t.rayume}
+                className={`order-last flex min-h-0 flex-col bg-paper lg:order-first lg:w-[26rem] lg:shrink-0 lg:border-r lg:border-ink/10 xl:w-[28rem] ${entries ? "max-lg:h-[46dvh] max-lg:shrink-0 max-lg:rounded-t-3xl max-lg:shadow-[0_-12px_32px_-18px_rgb(22_27_34/0.35)]" : "max-lg:flex-1"}`}
+              >
+                <div className="flex shrink-0 items-center gap-3 px-5 pt-4 pb-2 lg:px-6 lg:pt-5">
+                  <Progress done={entries ? (progress.total ? progress.at / progress.total : 1) : 0} />
+                  <div className="min-w-0">
+                    <p className="text-[15px] font-medium leading-tight">{t.rayume}</p>
+                    <p className="text-[13px] text-ink/70">{busy ? t.updating : entries ? t.left(left) : t.waiting}</p>
+                  </div>
+                </div>
+                <div className="min-h-0 flex-1">
+                  <Thread autoFocus={false} components={{ plain: true, Welcome: Hello, ComposerExtra: Extra, placeholder: entries ? t.hintAnswer : t.hintCv }} />
+                </div>
+              </aside>
+
+              <section
+                aria-label={t.setting}
+                className={`relative flex min-h-0 flex-1 flex-col bg-mist/60 ${entries ? "" : "max-lg:hidden"}`}
+                onPointerMove={lean}
+                onPointerLeave={rest}
+              >
+                {/* the page, as large as the room allows: width from the box's height through the sheet's proportions */}
+                <div className="relative min-h-0 flex-1 [container-type:size]">
+                  <div className="absolute inset-0 grid place-items-center p-4 lg:p-8">
+                    <div
+                      ref={page}
+                      data-theme="light"
+                      className={`ob-page relative aspect-[8.5/11] w-[min(100cqw_-_2rem,(100cqh_-_2rem)*0.7727)] transition duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none lg:w-[min(100cqw_-_4rem,(100cqh_-_4rem)*0.7727)] ${!entries && !over && !reading ? "lg:rotate-[-1.5deg]" : ""} ${over ? "scale-[1.02]" : ""}`}
+                      style={saving === "done" && id ? ({ viewTransitionName: `resume-${id}`, viewTransitionClass: "resume" } as CSSProperties) : undefined}
+                    >
+                      {/* keyed by the template: picking another turns the page over to it */}
+                      <div
+                        key={template}
+                        className={`ob-turn absolute inset-0 overflow-hidden rounded-[3px] bg-white transition-shadow duration-300 ${over ? "shadow-[0_0_0_2px_var(--color-accent-deep),0_30px_60px_-24px_rgb(22_27_34/0.4)]" : "shadow-float"}`}
+                      >
+                        {reading ? (
+                          // the CV's own lines, while it's read
+                          <div
+                            aria-hidden
+                            className="absolute inset-0 px-[9%] pt-[9%] font-serif text-[9px] leading-[1.6] text-ink/70 [mask-image:linear-gradient(to_bottom,black_60%,transparent)]"
+                          >
+                            {lines.map((l, i) => (
+                              <p
+                                key={i}
+                                className={`ob-dim truncate ${i === 0 ? "mb-1 text-center text-[15px] font-semibold text-ink" : ""}`}
+                                style={{ "--d": `${i * 0.06}s` } as CSSProperties}
+                              >
+                                {l}
+                              </p>
+                            ))}
+                          </div>
+                        ) : shown ? (
+                          <button type="button" onClick={() => setFull(true)} aria-label={t.view} className="group absolute inset-0 cursor-zoom-in">
+                            {/* keyed by the picture: a new version inks in behind a band sweeping across */}
+                            <span key={shown.pic} className="absolute inset-0">
+                              {/* eslint-disable-next-line @next/next/no-img-element -- a blob URL drawn here, nothing for next/image to optimise */}
+                              <img src={shown.pic} alt={t.pdf(tplName(template))} className="ob-fresh absolute inset-0 size-full object-cover object-top" />
+                              {shown.rev > 1 && (
+                                <span aria-hidden className="ob-sweep absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-accent/[0.12] to-transparent" />
+                              )}
+                            </span>
+                            <span
+                              aria-hidden
+                              className="absolute top-3 right-3 grid size-9 place-items-center rounded-full bg-white/90 text-ink/70 opacity-0 shadow-card backdrop-blur transition group-hover:opacity-100 group-focus-visible:opacity-100"
+                            >
+                              <ArrowsOut className="size-4" />
+                            </span>
+                          </button>
+                        ) : entries === 0 ? (
+                          <Waiting over={over} words={over ? t.letGo : t.blank} />
+                        ) : (
+                          <Blank broke={broke} label={broke ? t.failed : t.setting} />
+                        )}
+                        {(stale || reading || saving === "writing") && (
+                          <span
+                            aria-hidden
+                            className="ob-scan pointer-events-none absolute inset-x-0 top-0 h-1/3 bg-gradient-to-b from-transparent via-accent/[0.08] to-transparent"
+                          >
+                            <span className="absolute inset-x-0 top-1/2 h-px bg-accent/40" />
+                          </span>
+                        )}
+                      </div>
+                      {/* a margin note: what the last answer changed, pinned to the page's edge for a moment */}
+                      {note && (
+                        <p
+                          key={note.n}
+                          aria-hidden
+                          className="ob-note absolute top-[12%] left-full z-10 ml-4 w-48 rounded-xl bg-surface px-3.5 py-2.5 text-[13px] leading-snug text-ink shadow-float max-xl:hidden"
+                        >
+                          <span className="absolute top-1/2 -left-1.5 size-3 -translate-y-1/2 rotate-45 bg-surface" />
+                          {note.text}
+                        </p>
+                      )}
+                      {saving === "done" && (
+                        <span className="ob-pop absolute -top-3 -right-3 grid size-11 place-items-center rounded-full bg-accent-deep text-white ring-4 ring-paper">
+                          <svg aria-hidden viewBox="0 0 16 16" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="m3.5 8.5 3 3 6-7" />
+                          </svg>
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+                <p role="status" className="sr-only">
+                  {saving === "done" ? t.ready : busy ? t.updating : ""}
+                </p>
+
+                {!!entries && <Fan template={template} made={made} pick={pick} disabled={!!saving} />}
+              </section>
             </div>
+
+            <Dialog.Root open={full && !!shown} onOpenChange={setFull}>
+              <Dialog.Portal>
+                <Dialog.Backdrop className="fixed inset-0 z-50 bg-ink/40 transition duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0" />
+                <Dialog.Popup className="fixed inset-2 z-50 flex flex-col overflow-hidden rounded-card bg-paper shadow-float transition duration-200 ease-out data-[ending-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0 sm:inset-6 lg:inset-x-[max(1.5rem,calc(50vw-34rem))]">
+                  <div className="flex items-center gap-2 border-b border-ink/10 py-2 pr-2 pl-5">
+                    <Dialog.Title className="min-w-0 flex-1 truncate font-heading text-[22px] leading-tight">{tplName(template)}</Dialog.Title>
+                    <Dialog.Close aria-label={t.close} className="grid size-11 place-items-center rounded-full text-ink/70 transition hover:bg-ink/5 hover:text-ink">
+                      <X aria-hidden className="size-5" />
+                    </Dialog.Close>
+                  </div>
+                  <div className="flex min-h-0 flex-1 flex-col bg-mist">
+                    {shown && <Pdf src={shown.pdf} title={t.pdf(tplName(template))} start={typeof innerWidth === "number" && innerWidth < 640 ? 1 : 0.75} />}
+                  </div>
+                </Dialog.Popup>
+              </Dialog.Portal>
+            </Dialog.Root>
           </div>
-          <p role="status" className="sr-only">
-            {saving === "done" ? t.ready : busy ? t.updating : ""}
-          </p>
+        </DeskCtx>
+      </TooltipProvider>
+    </AssistantRuntimeProvider>
+  );
+}
 
-          <Fan template={template} made={made} pick={pick} disabled={!!saving} />
-        </section>
-
-        {/* phones: Rayume in a sheet under the page */}
-        <aside className="flex max-h-[42dvh] min-h-48 flex-col rounded-t-3xl bg-paper shadow-[0_-12px_32px_-18px_rgb(22_27_34/0.35)] lg:hidden">{chat}</aside>
+// The chat before a CV is in (assistant-ui's welcome slot): what to do, and the two ways to start
+function Hello() {
+  const t = text[useLang()];
+  const { entries, write } = use(DeskCtx);
+  if (entries !== 0) return null;
+  return (
+    <div className="mb-6 flex flex-col gap-3 px-2">
+      <h1 className="max-w-[14ch] font-heading text-[32px] leading-[1.04] tracking-[-0.02em] text-balance animate-in fade-in slide-in-from-bottom-1 duration-500 fill-mode-both sm:text-[38px]">
+        {t.hello}
+      </h1>
+      <p className="max-w-[44ch] text-[15px] leading-relaxed text-ink/70 animate-in fade-in slide-in-from-bottom-1 duration-500 fill-mode-both [animation-delay:80ms]">{t.lead}</p>
+      <div className="mt-2 flex flex-wrap gap-2 animate-in fade-in slide-in-from-bottom-1 duration-500 fill-mode-both [animation-delay:160ms]">
+        <ComposerPrimitive.AddAttachment render={<button type="button" className={buttonClass({ className: "gap-2" })} />}>
+          <FileArrowUp aria-hidden className="size-4.5" />
+          {t.choose}
+        </ComposerPrimitive.AddAttachment>
+        <button type="button" onClick={write} className={buttonClass({ variant: "secondary" })}>
+          {t.write}
+        </button>
       </div>
-
-      <Dialog.Root open={full && !!shown} onOpenChange={setFull}>
-        <Dialog.Portal>
-          <Dialog.Backdrop className="fixed inset-0 z-50 bg-ink/40 transition duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0" />
-          <Dialog.Popup className="fixed inset-2 z-50 flex flex-col overflow-hidden rounded-card bg-paper shadow-float transition duration-200 ease-out data-[ending-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0 sm:inset-6 lg:inset-x-[max(1.5rem,calc(50vw-34rem))]">
-            <div className="flex items-center gap-2 border-b border-ink/10 py-2 pr-2 pl-5">
-              <Dialog.Title className="min-w-0 flex-1 truncate font-heading text-[22px] leading-tight">{tplName(template)}</Dialog.Title>
-              <Dialog.Close aria-label={t.close} className="grid size-11 place-items-center rounded-full text-ink/70 transition hover:bg-ink/5 hover:text-ink">
-                <X aria-hidden className="size-5" />
-              </Dialog.Close>
-            </div>
-            <div className="flex min-h-0 flex-1 flex-col bg-mist">
-              {shown && <Pdf src={shown.pdf} title={t.pdf(tplName(template))} start={typeof innerWidth === "number" && innerWidth < 640 ? 1 : 0.75} />}
-            </div>
-          </Dialog.Popup>
-        </Dialog.Portal>
-      </Dialog.Root>
     </div>
+  );
+}
+
+// beside the composer's send button: attach a file, and skip the question being asked
+function Extra() {
+  const t = text[useLang()];
+  const { asking, skip } = use(DeskCtx);
+  return (
+    <>
+      <ComposerPrimitive.AddAttachment
+        render={
+          <button
+            type="button"
+            aria-label={t.attach}
+            title={t.attach}
+            className="grid size-8 place-items-center rounded-full text-ink/65 transition hover:bg-ink/5 hover:text-ink pointer-coarse:size-10"
+          />
+        }
+      >
+        <Paperclip aria-hidden className="size-4.5" />
+      </ComposerPrimitive.AddAttachment>
+      {asking && (
+        <button type="button" onClick={skip} className="h-8 rounded-full px-3 text-[13px] font-medium text-ink/70 transition hover:bg-ink/5 hover:text-ink pointer-coarse:h-10">
+          {t.skip}
+        </button>
+      )}
+    </>
+  );
+}
+
+// the page before a CV is in: faint rules, waiting to be written; a click opens the file picker, and a file dragged
+// over the window lights it up
+function Waiting({ over, words }: { over: boolean; words: string }) {
+  return (
+    <ComposerPrimitive.AddAttachment render={<button type="button" className="group absolute inset-0 flex cursor-pointer flex-col justify-start px-[9%] pt-[9%] text-left" />}>
+      <span aria-hidden className="grid gap-[3%] opacity-60">
+        {[38, 56, 0, 100, 92, 84, 0, 100, 76, 88, 0, 64, 90].map((w, i) =>
+          w ? <span key={i} className={`block h-1.5 rounded-full bg-ink/10 lg:h-2 ${i < 2 ? "mx-auto" : ""}`} style={{ width: `${w}%` }} /> : <span key={i} className="h-1" />,
+        )}
+      </span>
+      <span className="absolute inset-x-0 top-[46%] flex flex-col items-center gap-2.5 text-center text-[14px] text-ink/65">
+        <span
+          aria-hidden
+          className={`grid size-12 place-items-center rounded-full transition duration-300 ${over ? "-translate-y-1 bg-accent-deep text-white" : "bg-tint text-accent-text group-hover:-translate-y-0.5"}`}
+        >
+          <FileArrowUp className="size-6" />
+        </span>
+        {words}
+      </span>
+    </ComposerPrimitive.AddAttachment>
   );
 }
 

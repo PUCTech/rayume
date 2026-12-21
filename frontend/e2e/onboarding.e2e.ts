@@ -1,7 +1,14 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { onboard, signUp } from "./helpers";
 
-test("a pasted CV becomes a resume, listed in /resumes, that downloads as a typeset PDF", async ({ page }) => {
+const chat = (page: Page) => page.getByRole("complementary", { name: "Rayume" });
+const say = async (page: Page, words: string) => {
+  const box = page.getByRole("textbox", { name: "Message input" });
+  await box.fill(words);
+  await box.press("Enter");
+};
+
+test("a CV pasted into the chat becomes a resume, listed in /resumes, that downloads as a typeset PDF", async ({ page }) => {
   await onboard(page);
   await expect(page.getByRole("link", { name: "Open My resume" })).toBeVisible();
   await page.getByRole("button", { name: "More for My resume" }).click();
@@ -12,24 +19,20 @@ test("a pasted CV becomes a resume, listed in /resumes, that downloads as a type
 
 test("Rayume asks for what the CV left out, and the answers update the resume", async ({ page }) => {
   await signUp(page);
-  await page.getByRole("textbox", { name: /Or paste it/ }).fill("Software engineering intern, Acme [gaps]");
-  await page.getByRole("button", { name: "Set my resume" }).click();
-  const log = page.getByRole("log");
-  await expect(log).toContainText("Your CV left 3 things out");
-  await expect(log).toContainText("When were you at Acme?");
+  await expect(page.getByRole("heading", { name: "Hand Rayume your CV" })).toBeVisible();
+  await say(page, "Software engineering intern, Acme [gaps]");
+  await expect(chat(page)).toContainText("Your CV left 3 things out", { timeout: 30_000 });
+  await expect(chat(page)).toContainText("When were you at Acme?");
   await expect(page.getByRole("radio", { name: "Classic" })).toHaveAttribute("aria-checked", "true");
-  const answer = page.getByRole("textbox", { name: "Your answer" });
-  await answer.fill("2024, the whole year");
-  await answer.press("Enter");
-  await expect(log).toContainText("What did you do at Acme?");
+  await say(page, "2024, the whole year");
+  await expect(chat(page)).toContainText("What did you do at Acme?");
   await page.getByRole("button", { name: "Skip" }).click();
   // refined from the CV's line and the answer (faked: the entry comes back dated)
-  await expect(log).toContainText("Updated Acme, January 2024 – December 2024.");
-  await expect(log).toContainText("Which city are you in?");
-  await answer.fill("Recife, Brazil");
-  await answer.press("Enter");
-  await expect(log).toContainText("Added to your contact line.");
-  await expect(log).toContainText("That's everything.");
+  await expect(chat(page)).toContainText("Updated Acme, January 2024 – December 2024.");
+  await expect(chat(page)).toContainText("Which city are you in?");
+  await say(page, "Recife, Brazil");
+  await expect(chat(page)).toContainText("Added to your contact line.");
+  await expect(chat(page)).toContainText("That's everything.");
 
   // another look: the arrow keys move along the hand of templates, and the pick is kept for the resume
   await page.getByRole("radio", { name: "Classic" }).press("ArrowRight");
@@ -37,27 +40,63 @@ test("Rayume asks for what the CV left out, and the answers update the resume", 
   await expect(page.getByRole("radio", { name: "Jake's Resume" })).toBeFocused();
 });
 
+test("a file answers a question: its text goes in as the answer", async ({ page }) => {
+  await signUp(page);
+  await say(page, "Software engineering intern, Acme [gaps]");
+  await expect(chat(page)).toContainText("When were you at Acme?", { timeout: 30_000 });
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Attach a PDF or text file" }).click();
+  await (await chooser).setFiles({ name: "acme.md", mimeType: "text/markdown", buffer: Buffer.from("At Acme from January to December 2024.") });
+  await expect(chat(page)).toContainText("acme.md");
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect(chat(page)).toContainText("What did you do at Acme?");
+});
+
 test("a reload opens on the resume, without reading the CV again", async ({ page }) => {
   await signUp(page);
-  await page.getByRole("textbox", { name: /Or paste it/ }).fill("Software engineering intern, Acme, 2025");
-  await page.getByRole("button", { name: "Set my resume" }).click();
-  await expect(page.getByRole("log")).toContainText("Here's your resume");
+  await say(page, "Software engineering intern, Acme, 2025");
+  await expect(chat(page)).toContainText("Here's your resume", { timeout: 30_000 });
   await page.reload();
-  await expect(page.getByRole("log")).toContainText("Here's your resume");
+  await expect(chat(page)).toContainText("Here's your resume");
   await expect(page.getByRole("button", { name: "Save my resume" })).toBeEnabled();
 });
 
 test("when the CV holds nothing for a resume, Rayume asks for a few lines and reads them the same way", async ({ page }) => {
   await signUp(page);
   // the fake model finds no entries in an empty-looking CV
-  await page.getByRole("textbox", { name: /Or paste it/ }).fill("[nothing]");
-  await page.getByRole("button", { name: "Set my resume" }).click();
-  const log = page.getByRole("log");
-  await expect(log).toContainText("I couldn't find any jobs, projects or schools");
-  const answer = page.getByRole("textbox", { name: "Your answer" });
-  await answer.fill("Software engineering intern at Acme in 2025");
-  await answer.press("Enter");
-  await expect(log).toContainText("Found one entry. It's on the page.");
+  await say(page, "[nothing]");
+  await expect(chat(page)).toContainText("I couldn't find any jobs, projects or schools", { timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Save my resume" })).toHaveCount(0);
+  await say(page, "Software engineering intern at Acme in 2025");
+  await expect(chat(page)).toContainText("Found one entry. It's on the page.", { timeout: 30_000 });
+});
+
+test("a CV comes in from the file picker or pasted as a copied file, read on the device", async ({ page }) => {
+  await signUp(page);
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Choose a PDF" }).click();
+  await (await chooser).setFiles("public/resumes/classic.pdf");
+  await expect(chat(page)).toContainText("classic.pdf");
+  await page.getByRole("button", { name: /Remove classic\.pdf/ }).click();
+
+  // ⌘C on a file in Finder, then ⌘V anywhere on the page
+  await page.evaluate(async () => {
+    const bytes = await (await fetch("/resumes/classic.pdf")).arrayBuffer();
+    const data = new DataTransfer();
+    data.items.add(new File([bytes], "copied-cv.pdf", { type: "application/pdf" }));
+    window.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, cancelable: true }));
+  });
+  await expect(chat(page)).toContainText("copied-cv.pdf");
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect(chat(page)).toContainText("Here's your resume", { timeout: 30_000 });
+
+  // a file it can't read is turned away with why
+  await page.evaluate(() => {
+    const data = new DataTransfer();
+    data.items.add(new File([new Uint8Array([137, 80, 78, 71])], "photo.png", { type: "image/png" }));
+    window.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, cancelable: true }));
+  });
+  await expect(chat(page)).toContainText("I read PDFs and text files only.");
 });
 
 test("closing onboarding early leaves it open to come back to", async ({ page }) => {
@@ -67,25 +106,4 @@ test("closing onboarding early leaves it open to come back to", async ({ page })
   await page.goto("/onboarding");
   await expect(page).toHaveURL(/\/onboarding$/);
   await expect(page.getByRole("heading", { name: "Hand Rayume your CV" })).toBeVisible();
-});
-
-test("a CV comes in from the file picker or pasted as a copied file, and is read on the device", async ({ page }) => {
-  await signUp(page);
-  const box = page.getByRole("textbox", { name: /Or paste it/ });
-  const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Choose a PDF" }).click();
-  await (await chooser).setFiles("public/resumes/classic.pdf");
-  await expect(page.getByText("classic.pdf")).toBeVisible();
-  await expect(box).toHaveValue(/^LUCAS MENDES/);
-
-  // ⌘C on a file in Finder, then ⌘V on the page
-  await box.fill("");
-  await page.evaluate(async () => {
-    const bytes = await (await fetch("/resumes/classic.pdf")).arrayBuffer();
-    const data = new DataTransfer();
-    data.items.add(new File([bytes], "copied-cv.pdf", { type: "application/pdf" }));
-    window.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data }));
-  });
-  await expect(page.getByText("copied-cv.pdf")).toBeVisible();
-  await expect(box).toHaveValue(/^LUCAS MENDES/);
 });
