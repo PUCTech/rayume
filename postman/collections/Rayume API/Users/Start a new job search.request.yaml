@@ -1,0 +1,17 @@
+$kind: http-request
+url: "{{baseUrl}}/me"
+method: PATCH
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "preferences": { "past_jobs_until": "2026-12-21T10:00:00Z" }
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 200', () => pm.response.to.have.status(200));
+      pm.test('saves when the past jobs end', () => pm.expect(pm.response.json().preferences.past_jobs_until).to.eql('2026-12-21T10:00:00Z'));
+order: 2060

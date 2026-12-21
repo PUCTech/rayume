@@ -37,14 +37,23 @@ def test_preferences_default_until_picked_and_merge_key_by_key(client, db):
     db.add(Template(slug=slug, name="Zz Pref", tags=[], tex_source=r"\documentclass{article}"))
     db.commit()
 
-    assert client.get("/me", headers=auth(user)).json()["preferences"] == {"template": "classic", "tailor_action": "ask", "page_button": True, "side_panel": False}
+    assert client.get("/me", headers=auth(user)).json()["preferences"] == {"template": "classic", "tailor_action": "ask", "page_button": True, "side_panel": False, "past_jobs_until": None}
     res = client.patch("/me", json={"preferences": {"template": slug}}, headers=auth(user))
-    assert res.status_code == 200 and res.json()["preferences"] == {"template": slug, "tailor_action": "ask", "page_button": True, "side_panel": False}
+    assert res.status_code == 200 and res.json()["preferences"] == {"template": slug, "tailor_action": "ask", "page_button": True, "side_panel": False, "past_jobs_until": None}
     # a second key keeps the first
     res = client.patch("/me", json={"preferences": {"tailor_action": "tailor", "side_panel": True}}, headers=auth(user))
-    assert res.json()["preferences"] == {"template": slug, "tailor_action": "tailor", "page_button": True, "side_panel": True}
+    assert res.json()["preferences"] == {"template": slug, "tailor_action": "tailor", "page_button": True, "side_panel": True, "past_jobs_until": None}
     db.refresh(user)
     assert user.preferences == {"template": slug, "tailor_action": "tailor", "side_panel": True}
+
+
+def test_past_jobs_until_saves_and_clears(client, db):
+    user = make_user(db)
+    until = lambda v: client.patch("/me", json={"preferences": {"past_jobs_until": v}}, headers=auth(user))  # noqa: E731
+    # microseconds survive: the site compares it with the newest job's own created_at
+    assert until("2026-12-21T10:00:00.123456Z").json()["preferences"]["past_jobs_until"] == "2026-12-21T10:00:00.123456Z"
+    assert until(None).json()["preferences"]["past_jobs_until"] is None
+    assert until("2026-12-21T10:00:00").status_code == 422  # no time zone
 
 
 def test_preferences_reject_unknown_templates_and_values(client, db):
