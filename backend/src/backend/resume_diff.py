@@ -8,6 +8,8 @@ pair are compared. The resume side marks what it added or changed; the master si
 Marks travel through the escaper as private-use characters (which nothing else writes, and which are stripped from
 the user's text first) and become \\rayadd{...} and \\raydel{...} in the body: a tinted box behind each word,
 with no new LaTeX package, since xcolor is in every template's cache already.
+
+The editor's Compare matches the same way (frontend/app/[lang]/resumes/diff.ts): change both.
 """
 
 import re

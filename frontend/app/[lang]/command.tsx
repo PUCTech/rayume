@@ -3,24 +3,30 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Dialog } from "@base-ui/react/dialog";
-import { Briefcase, FileText, MagnifyingGlass, Plugs, Plus, Stack, User, UserGear, type Icon } from "@/components/icons";
+import { Briefcase, FileText, MagnifyingGlass, Moon, Plus, Stack, Sun, Translate, type Icon } from "@/components/icons";
 import { useJobs, useResumes } from "./resumes/store";
 import { Logo } from "./resumes/company";
+import { settingsPages } from "./resumes/shared";
+import { looks, setLook } from "./device";
+import { switchLanguage } from "./language";
+import { darkMode } from "@/lib/flags";
 import { copy } from "@/lib/i18n";
+import { plain } from "@/lib/utils";
 import { useLang } from "./lang";
 
 const text = copy({
-  en: { actions: "Actions", go: "Go to", resumes: "Resumes", jobs: "Jobs", newResume: "New resume", fromMaster: "From your master resume", saveJob: "Save a job", experience: "Experience", profile: "Personal information", apps: "Connected apps", account: "Account and data", title: "Search Rayume", search: "Search resumes, jobs and pages", none: "Nothing matches that.", move: "to move", open: "to open" },
-  "pt-BR": { actions: "Ações", go: "Ir para", resumes: "Currículos", jobs: "Vagas", newResume: "Novo currículo", fromMaster: "A partir do seu currículo mestre", saveJob: "Salvar uma vaga", experience: "Experiência", profile: "Dados pessoais", apps: "Apps conectados", account: "Conta e dados", title: "Buscar no Rayume", search: "Busque currículos, vagas e páginas", none: "Nada encontrado.", move: "para mover", open: "para abrir" },
+  en: { actions: "Actions", go: "Go to", resumes: "Resumes", jobs: "Jobs", newResume: "New resume", fromMaster: "From your master resume", saveJob: "Save a job", experience: "Experience", profile: "Personal information", apps: "Connected apps", account: "Account and data", extension: "Extension", languages: "Languages", appearance: "Appearance", dark: "Turn on dark mode", light: "Turn off dark mode", language: "Switch to Portuguese", settings: "Settings", title: "Search Rayume", search: "Search resumes, jobs and settings", none: "Nothing matches that.", move: "to move", open: "to open" },
+  "pt-BR": { actions: "Ações", go: "Ir para", resumes: "Currículos", jobs: "Vagas", newResume: "Novo currículo", fromMaster: "A partir do seu currículo mestre", saveJob: "Salvar uma vaga", experience: "Experiência", profile: "Dados pessoais", apps: "Apps conectados", account: "Conta e dados", extension: "Extensão", languages: "Idiomas", appearance: "Aparência", dark: "Ligar o modo escuro", light: "Desligar o modo escuro", language: "Mudar para inglês", settings: "Configurações", title: "Buscar no Rayume", search: "Busque currículos, vagas e configurações", none: "Nada encontrado.", move: "para mover", open: "para abrir" },
 });
 
-// The command menu (⌘K / Ctrl+K, or the sidebar's search): go to any page, start the main actions, or open a resume
-// or a job by typing part of its name. Keyboard first: ↑ ↓ move, Enter opens, Esc closes.
+// The command menu (⌘K / Ctrl+K, or the sidebar's search): go to any page or setting, start the main actions, flip
+// dark mode or the language, or open a resume or a job by typing part of its name. Settings are also found by the
+// words of what's in them, in either language ("password", "senha"), as Search settings does. Keyboard first: ↑ ↓ move, Enter opens, Esc closes.
 
 const OPEN = "rayume:command";
 export const openCommand = () => window.dispatchEvent(new Event(OPEN));
 
-type Item = { id: string; group: string; label: string; hint?: string; icon: ReactNode; go: string };
+type Item = { id: string; group: string; label: string; hint?: string; icon: ReactNode; words?: string; go: string | (() => void) };
 const icon = (I: Icon) => <I aria-hidden className="size-4 text-ink/70" />;
 
 export function CommandMenu() {
@@ -31,7 +37,8 @@ export function CommandMenu() {
   const listRef = useRef<HTMLUListElement>(null);
   const resumes = useResumes() ?? [];
   const jobs = useJobs() ?? [];
-  const t = text[useLang()];
+  const lang = useLang();
+  const t = text[lang];
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -49,28 +56,32 @@ export function CommandMenu() {
     };
   }, []);
 
+  // read as it opens: Settings may have changed it since
+  const dark = open && looks("theme", "dark");
   const items = useMemo<Item[]>(() => {
     const all: Item[] = [
       { id: "new-resume", group: t.actions, label: t.newResume, hint: t.fromMaster, icon: icon(Plus), go: "/resumes/new" },
       { id: "save-job", group: t.actions, label: t.saveJob, icon: icon(Plus), go: "/jobs?save=1" },
+      ...(darkMode ? [{ id: "theme", group: t.actions, label: dark ? t.light : t.dark, words: "theme dark light mode night tema escuro claro modo noturno", icon: icon(dark ? Sun : Moon), go: () => setLook("theme", dark ? "light" : "dark") }] : []),
+      { id: "language", group: t.actions, label: t.language, words: "language english portuguese idioma lingua ingles portugues", icon: icon(Translate), go: () => void switchLanguage(lang === "en" ? "pt-BR" : "en") },
       { id: "p-resumes", group: t.go, label: t.resumes, icon: icon(FileText), go: "/resumes" },
       { id: "p-jobs", group: t.go, label: t.jobs, icon: icon(Briefcase), go: "/jobs" },
       { id: "p-exp", group: t.go, label: t.experience, icon: icon(Stack), go: "/settings/experience" },
-      { id: "p-profile", group: t.go, label: t.profile, icon: icon(User), go: "/settings/profile" },
-      { id: "p-apps", group: t.go, label: t.apps, icon: icon(Plugs), go: "/settings/apps" },
-      { id: "p-account", group: t.go, label: t.account, icon: icon(UserGear), go: "/settings/account" },
+      ...settingsPages.map((p) => ({ id: `p-${p.name}`, group: t.settings, label: t[p.name], words: `settings configuracoes ${p.words}`, icon: icon(p.Icon), go: p.href })),
       ...resumes.map((r) => ({ id: `r-${r.id}`, group: t.resumes, label: r.title, icon: icon(FileText), go: `/resumes/${r.id}` })),
       ...jobs.map((j) => ({ id: `j-${j.id}`, group: t.jobs, label: `${j.company}, ${j.title}`, icon: <Logo p={j} className="size-4" />, go: `/jobs?job=${j.id}` })),
     ];
-    const typed = q.trim().toLowerCase();
-    // with nothing typed: the actions and pages; typing searches everything
-    return typed ? all.filter((i) => i.label.toLowerCase().includes(typed)).slice(0, 12) : all.filter((i) => i.group !== t.resumes && i.group !== t.jobs);
-  }, [q, resumes, jobs, t]);
+    const typed = plain(q.trim());
+    // with nothing typed: the actions and pages; typing searches everything, by each word of it
+    const has = (i: Item) => plain(`${i.label} ${i.words ?? ""}`);
+    return typed ? all.filter((i) => typed.split(/\s+/).every((w) => has(i).includes(w))).slice(0, 12) : all.filter((i) => i.group !== t.resumes && i.group !== t.jobs);
+  }, [q, resumes, jobs, t, lang, dark]);
 
   const run = (i: Item | undefined) => {
     if (!i) return;
     setOpen(false);
-    router.push(i.go);
+    if (typeof i.go === "string") router.push(i.go);
+    else i.go();
   };
   const choose = (n: number) => {
     setAt(n);

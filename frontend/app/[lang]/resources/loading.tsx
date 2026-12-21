@@ -1,38 +1,26 @@
 import { Skeleton } from "@/components/ui/skeleton";
 import { LoadingLabel } from "../loading-label";
+import { underNav } from "./under-nav";
 
-const bone = "bg-ink/[0.06]";
-
-// The index's own frame as bones: the masthead, the lead card (cover beside the text) and the grid of guide cards.
-// Guides and posts load their own article skeleton (each has its own loading.tsx or falls back to the page).
+// The index's own frame as bones: the shelf with its first panel open, then the list.
+// Guides and posts load their own article skeleton (each has its own loading.tsx).
 export default function Loading() {
   return (
-    <div role="status" aria-busy="true" className="mx-auto max-w-7xl px-5 pb-20 pt-8 sm:px-8 lg:pt-12">
+    <div role="status" aria-busy="true" className={`${underNav} pb-20`}>
       <LoadingLabel />
       <div aria-hidden>
-        <div className="flex flex-col gap-3 pb-6 lg:flex-row lg:items-end lg:justify-between">
-          <Skeleton className={`h-12 w-56 rounded-xl lg:h-14 lg:w-72 ${bone}`} />
-          <Skeleton className={`h-5 w-72 rounded-full lg:w-[28rem] ${bone}`} />
+        <div className="flex flex-col gap-px lg:h-[calc(100svh-9.5rem)] lg:min-h-[34rem] lg:flex-row">
+          {[0, 1, 2, 3, 4].map((i) => (
+            <div key={i} className={`flex flex-col justify-end bg-mist p-5 lg:basis-0 lg:p-8 ${i ? "min-h-32 lg:grow" : "min-h-[78svh] lg:min-h-0 lg:grow-[5]"}`}>
+              <Skeleton className={`rounded-xl bg-ink/[0.08] ${i ? "h-6 w-2/3 lg:w-full" : "h-[clamp(2.75rem,6.4vw,7rem)] w-4/5"}`} />
+            </div>
+          ))}
         </div>
-        <div className="grid grid-cols-1 overflow-hidden rounded-[20px] bg-surface shadow-card lg:grid-cols-12">
-          <Skeleton className={`aspect-[32/22] w-full rounded-none lg:col-span-5 lg:aspect-auto ${bone}`} />
-          <div className="p-6 sm:p-8 lg:col-span-7 lg:p-10">
-            <Skeleton className={`h-4 w-56 rounded-full ${bone}`} />
-            <Skeleton className={`mt-4 h-10 w-4/5 rounded-xl ${bone}`} />
-            <Skeleton className={`mt-3 h-10 w-3/5 rounded-xl ${bone}`} />
-            <Skeleton className={`mt-5 h-4 w-full rounded-full ${bone}`} />
-            <Skeleton className={`mt-2 h-4 w-2/3 rounded-full ${bone}`} />
-          </div>
-        </div>
-        <div className="mt-16 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:mt-20 lg:grid-cols-3">
-          {Array.from({ length: 3 }, (_, i) => (
-            <div key={i} className="overflow-hidden rounded-2xl bg-surface shadow-card">
-              <Skeleton className={`aspect-[32/22] w-full rounded-none ${bone}`} />
-              <div className="p-5">
-                <Skeleton className={`h-3 w-40 rounded-full ${bone}`} />
-                <Skeleton className={`mt-3 h-6 w-4/5 rounded-lg ${bone}`} />
-                <Skeleton className={`mt-3 h-4 w-full rounded-full ${bone}`} />
-              </div>
+        <div className="px-5 pt-5 sm:px-8">
+          <Skeleton className="mb-6 h-5 w-40 rounded-full bg-ink/[0.06]" />
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <div key={i} className="border-t border-ink/10 py-4">
+              <Skeleton className="h-4 w-full max-w-[36rem] rounded-full bg-ink/[0.06]" />
             </div>
           ))}
         </div>

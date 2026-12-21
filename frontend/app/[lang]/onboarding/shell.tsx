@@ -2,7 +2,8 @@
 
 import { createContext, use, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { usePath } from "@/lib/path";
 import { Check, X } from "@/components/icons";
 import { buttonClass } from "@/components/site";
 import { GeistSerifRegular } from "geist/font/serif/regular";
@@ -87,7 +88,7 @@ export function Signed({ children }: { children: ReactNode }) {
 // Story-style: one bar per step across the top, the done ones full, the current one filling as it opens.
 // Signed out, it sends you to sign in and back here; already onboarded, on to your resumes.
 export function Shell({ children }: { children: ReactNode }) {
-  const path = usePathname();
+  const path = usePath();
   const router = useRouter();
   const lang = useLang();
   const t = text[lang];

@@ -75,7 +75,7 @@ const sections: Section[] = [
   },
   {
     id: "consent",
-    title: "Why there's no cookie banner",
+    title: "Why there’s no cookie banner",
     body: (
       <>
         <p>

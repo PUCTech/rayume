@@ -1,23 +1,24 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ComponentProps, type ReactNode } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { usePath } from "@/lib/path";
 import { GeistSerifRegular } from "geist/font/serif/regular";
 import { Dialog } from "@base-ui/react/dialog";
 import { Menu } from "@base-ui/react/menu";
-import { ArrowSquareOut, Briefcase, CaretUpDown, CircleHalf, DotsThree, FileText, Gear, Keyboard, Lifebuoy, MagnifyingGlass, MenuIcon, Plugs, Plus, PuzzlePiece, Question, SignOut, Stack, Translate, User, UserGear } from "@/components/icons";
+import { ArrowSquareOut, Briefcase, CaretUpDown, CircleHalf, DotsThree, FileText, Gear, Keyboard, Lifebuoy, MagnifyingGlass, Plugs, Plus, PuzzlePiece, Question, SignOut, Stack, Translate, User, UserGear, X } from "@/components/icons";
 import { darkMode } from "@/lib/flags";
 import { CommandMenu, openCommand } from "../command";
+import { Confirm } from "../confirm";
 import { Toaster } from "../toast";
 import { Mark } from "../logo";
 import type { Posting } from "../app/data";
-import { useExperiences, useJobs, useMe, useResumes } from "./store";
+import { useExperiences, useJobs, useMe, usePast, useResumes } from "./store";
 import { UserPhoto } from "../user-photo";
 import { logout } from "@/lib/auth";
 import { copy, intl, pageLang } from "@/lib/i18n";
 import { useLang } from "../lang";
-import { LangSwitch } from "../lang-switch";
 
 const text = copy({
   en: {
@@ -47,12 +48,9 @@ const text = copy({
     newResume: "New resume",
     app: "App",
     settings: "Settings",
-    saveJobs: "Save jobs from any job page",
-    saveJobsBody: "The browser extension saves a posting and tailors a resume in one click.",
+    saveJobs: "Save jobs from any page",
+    hideTip: "Hide this",
     home: "Rayume home",
-    openMenu: "Open menu",
-    menu: "Menu",
-    getIt: "Get the extension",
   },
   "pt-BR": {
     resumes: "Currículos",
@@ -82,11 +80,8 @@ const text = copy({
     app: "App",
     settings: "Configurações",
     saveJobs: "Salve vagas de qualquer site",
-    saveJobsBody: "A extensão do navegador salva uma vaga e adapta um currículo com um clique.",
+    hideTip: "Esconder",
     home: "Início do Rayume",
-    openMenu: "Abrir menu",
-    menu: "Menu",
-    getIt: "Baixar a extensão",
   },
 });
 
@@ -119,13 +114,26 @@ export const tabTrack = "flex rounded-full bg-ink/[0.05] p-1";
 export const tabButton = (on: boolean) =>
   `whitespace-nowrap rounded-full px-3.5 py-1.5 text-[14px] transition duration-200 ease-out pointer-coarse:py-2.5 ${on ? "bg-surface font-medium text-ink shadow-card" : "text-ink/70 hover:text-ink"}`;
 
-export function More({ label, open, onClick }: { label: string; open: boolean; onClick: () => void }) {
+// Grid or list, board or list: icons only, named for screen readers and on hover
+export function ViewToggle<T extends string>({ label, value, onChange, options, className = "" }: { className?: string; label: string; value: T; onChange: (v: T) => void; options: { value: T; label: string; Icon: typeof FileText }[] }) {
+  return (
+    <div role="group" aria-label={label} className={`${tabTrack} shrink-0 ${className}`}>
+      {options.map(({ value: v, label: name, Icon }) => (
+        <button key={v} type="button" aria-pressed={value === v} aria-label={name} title={name} onClick={() => onChange(v)} className={`${tabButton(value === v)} px-2.5! pointer-coarse:px-3!`}>
+          <Icon aria-hidden weight={value === v ? "fill" : "regular"} className="size-4" />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function More({ label, open, ...props }: { label: string; open: boolean } & ComponentProps<"button">) {
   return (
     <button
       type="button"
+      {...props}
       aria-label={label}
       aria-expanded={open}
-      onClick={onClick}
       className="-mr-1 grid size-8 place-items-center rounded-full text-ink/70 transition duration-150 hover:bg-ink/[0.06] hover:text-ink active:scale-95 aria-expanded:bg-ink/[0.06] aria-expanded:text-ink pointer-coarse:size-11"
     >
       <DotsThree aria-hidden weight="bold" className="size-4" />
@@ -192,29 +200,36 @@ const navItem = (on: boolean) =>
 // the built zip itself: the release page also lists GitHub's "Source code" zips, which people grab by mistake
 export const extensionUrl = "https://github.com/PUCTech/rayume/releases/latest/download/rayume-extension.zip";
 
-// You, at the top of the sidebar (as a workspace switcher sits in Linear or Notion): your photo, name and email,
-// opening your settings, help and signing out. The account is GET /me's.
-function Account() {
+// You: your photo, name and email at the foot of the sidebar (compact: just the photo, in the phone's bar), opening
+// your settings and signing out; on a phone it also holds what Help holds on a wide screen, and the language.
+function Account({ compact }: { compact?: boolean }) {
   const me = useMe();
   const router = useRouter();
   const lang = useLang();
   const t = text[lang];
+  const photo = me ? <UserPhoto name={me.name} src={me.picture_url} className="size-8" /> : <span className="size-8 animate-pulse rounded-full bg-mist motion-reduce:animate-none" />;
   return (
     <Menu.Root>
       {/* its name is what it shows (name, email) plus "Your account", so voice control finds it by what's on screen */}
       <Menu.Trigger
-        className="flex w-full items-center gap-2.5 rounded-xl p-1.5 pr-2 text-left transition duration-200 hover:bg-ink/[0.05] data-popup-open:bg-ink/[0.05] pointer-coarse:py-2"
+        className={
+          compact
+            ? "grid size-11 place-items-center rounded-full transition active:scale-95 data-popup-open:bg-ink/[0.05]"
+            : "flex w-full items-center gap-2.5 rounded-xl p-1.5 pr-2 text-left transition duration-200 hover:bg-ink/[0.05] data-popup-open:bg-ink/[0.05] pointer-coarse:py-2"
+        }
       >
-        {me ? <UserPhoto name={me.name} src={me.picture_url} className="size-8" /> : <span className="size-8 animate-pulse rounded-full bg-mist motion-reduce:animate-none" />}
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-[14px] font-medium leading-tight">{me?.name ?? " "}</span>
-          <span className="mt-0.5 block truncate text-[12px] leading-tight text-ink/70">{me?.email ?? " "}</span>
-          <span className="sr-only">{t.yourAccount}</span>
-        </span>
-        <CaretUpDown aria-hidden className="size-4 shrink-0 text-ink/65" />
+        {photo}
+        {!compact && (
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[14px] font-medium leading-tight">{me?.name ?? " "}</span>
+            <span className="mt-0.5 block truncate text-[12px] leading-tight text-ink/70">{me?.email ?? " "}</span>
+          </span>
+        )}
+        <span className="sr-only">{t.yourAccount}</span>
+        {!compact && <CaretUpDown aria-hidden className="size-4 shrink-0 text-ink/65" />}
       </Menu.Trigger>
       <Menu.Portal>
-        <Menu.Positioner side="bottom" align="start" sideOffset={6} className="z-60 outline-none">
+        <Menu.Positioner side={compact ? "bottom" : "top"} align={compact ? "end" : "start"} sideOffset={6} className="z-60 outline-none">
           <Menu.Popup className={menuPopup}>
             <Menu.Item render={<Link href="/settings/profile" />} className={menuItem}>
               <User aria-hidden className="size-4 text-ink/65" />
@@ -224,6 +239,16 @@ function Account() {
               <UserGear aria-hidden className="size-4 text-ink/65" />
               {t.account}
             </Menu.Item>
+            {compact && (
+              <>
+                <Menu.Item render={<Link href="/settings/languages" />} className={menuItem}>
+                  <Translate aria-hidden className="size-4 text-ink/65" />
+                  {t.languages}
+                </Menu.Item>
+                <div className="my-1 h-px bg-ink/10" />
+                <HelpItems />
+              </>
+            )}
             <div className="my-1 h-px bg-ink/10" />
             <Menu.Item onClick={() => logout().then(() => router.push("/login"))} className={menuItem}>
               <SignOut aria-hidden className="size-4 text-ink/65" />
@@ -236,10 +261,37 @@ function Account() {
   );
 }
 
-// Help at the foot of the sidebar: the keyboard shortcuts, the extension, contact and the legal pages
+// the extension, contact and the legal pages; with onShortcuts, the keyboard shortcuts first
+function HelpItems({ onShortcuts }: { onShortcuts?: () => void }) {
+  const t = text[useLang()];
+  return (
+    <>
+      {onShortcuts && (
+        <Menu.Item onClick={onShortcuts} className={menuItem}>
+          <Keyboard aria-hidden className="size-4 text-ink/65" />
+          {t.shortcuts}
+        </Menu.Item>
+      )}
+      <Menu.Item render={<a href={extensionUrl} target="_blank" rel="noreferrer noopener" />} className={menuItem}>
+        <PuzzlePiece aria-hidden className="size-4 text-ink/65" />
+        {t.extension}
+        <ArrowSquareOut aria-hidden className="ml-auto size-3.5 text-ink/40" />
+      </Menu.Item>
+      <Menu.Item render={<Link href="/contact" />} className={menuItem}>
+        <Lifebuoy aria-hidden className="size-4 text-ink/65" />
+        {t.contact}
+      </Menu.Item>
+      <Menu.Item render={<Link href="/legal" />} className={menuItem}>
+        <FileText aria-hidden className="size-4 text-ink/65" />
+        {t.legal}
+      </Menu.Item>
+    </>
+  );
+}
+
+// Help at the foot of the sidebar
 function Help({ onShortcuts }: { onShortcuts: () => void }) {
-  const lang = useLang();
-  const t = text[lang];
+  const t = text[useLang()];
   return (
     <Menu.Root>
       <Menu.Trigger className={`${navItem(false)} w-full data-popup-open:bg-ink/[0.05]`}>
@@ -249,27 +301,47 @@ function Help({ onShortcuts }: { onShortcuts: () => void }) {
       <Menu.Portal>
         <Menu.Positioner side="top" align="start" sideOffset={6} className="z-60 outline-none">
           <Menu.Popup className={menuPopup}>
-            <Menu.Item onClick={onShortcuts} className={menuItem}>
-              <Keyboard aria-hidden className="size-4 text-ink/65" />
-              {t.shortcuts}
-            </Menu.Item>
-            <Menu.Item render={<a href={extensionUrl} target="_blank" rel="noreferrer noopener" />} className={menuItem}>
-              <PuzzlePiece aria-hidden className="size-4 text-ink/65" />
-              {t.extension}
-              <ArrowSquareOut aria-hidden className="ml-auto size-3.5 text-ink/40" />
-            </Menu.Item>
-            <Menu.Item render={<Link href={"/contact"} />} className={menuItem}>
-              <Lifebuoy aria-hidden className="size-4 text-ink/65" />
-              {t.contact}
-            </Menu.Item>
-            <Menu.Item render={<Link href={"/legal"} />} className={menuItem}>
-              <FileText aria-hidden className="size-4 text-ink/65" />
-              {t.legal}
-            </Menu.Item>
+            <HelpItems onShortcuts={onShortcuts} />
           </Menu.Popup>
         </Menu.Positioner>
       </Menu.Portal>
     </Menu.Root>
+  );
+}
+
+// The browser extension, in one line you can hide for good (on this device; Help and Settings keep the link).
+// Storage is read at once: the shell only draws in the browser, behind Gate.
+function ExtensionTip() {
+  const t = text[useLang()];
+  const [on, setOn] = useState(() => {
+    try {
+      return localStorage.getItem("rayume:extension-tip") !== "off";
+    } catch {
+      return true;
+    }
+  });
+  if (!on) return null;
+  return (
+    <div className="mb-2 flex items-center rounded-xl bg-surface pr-1 shadow-card">
+      <a href={extensionUrl} target="_blank" rel="noreferrer noopener" className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl py-2.5 pl-2.5 text-[13px] font-medium leading-snug transition hover:text-accent-text">
+        <PuzzlePiece aria-hidden className="size-[18px] shrink-0 text-accent-text" />
+        {t.saveJobs}
+      </a>
+      <button
+        type="button"
+        aria-label={t.hideTip}
+        title={t.hideTip}
+        onClick={() => {
+          setOn(false);
+          try {
+            localStorage.setItem("rayume:extension-tip", "off");
+          } catch {}
+        }}
+        className="grid size-8 shrink-0 place-items-center rounded-full text-ink/65 transition hover:bg-ink/[0.06] hover:text-ink pointer-coarse:size-11"
+      >
+        <X aria-hidden className="size-3.5" />
+      </button>
+    </div>
   );
 }
 
@@ -304,23 +376,23 @@ function Count({ n, on }: { n?: number; on: boolean }) {
   return <span className={`ml-auto text-[12px] tabular-nums ${on ? "text-ink/70" : "text-ink/65"}`}>{n}</span>;
 }
 
-// Account, search, New resume, the sections with their counts, the settings, then the extension and help.
-// onNavigate closes the phone sheet.
-function Sidebar({ current, onNavigate, onShortcuts }: { current: string; onNavigate?: () => void; onShortcuts: () => void }) {
+// Search and New resume, the sections with their counts; at the foot, settings, help and you
+function Sidebar({ current, onShortcuts }: { current: string; onShortcuts: () => void }) {
   const resumes = useResumes();
   const jobs = useJobs();
   const experiences = useExperiences();
+  const past = usePast();
   const t = text[useLang()];
   const counts: Record<string, number | undefined> = {
-    "/resumes": resumes?.length,
-    // jobs still to apply to
-    "/jobs": jobs?.filter((j) => !j.applied).length,
+    "/resumes": resumes?.filter((r) => !past.resume(r)).length,
+    // jobs still to apply to, in this search
+    "/jobs": jobs?.filter((j) => !j.applied && !past.job(j)).length,
     "/settings/experience": experiences?.length,
   };
   // on: the item is lit (Settings stays lit on each of its pages)
   const link = ({ href, name, Icon }: { href: string; name: keyof typeof t; Icon: typeof FileText }, on = href === current) => (
     <li key={href}>
-      <Link href={href} onClick={onNavigate} aria-current={href === current ? "page" : on ? "true" : undefined} className={navItem(on)}>
+      <Link href={href} aria-current={href === current ? "page" : on ? "true" : undefined} className={navItem(on)}>
         <Icon aria-hidden weight={on ? "fill" : "regular"} className="size-[18px] shrink-0" />
         <span className="truncate">{t[name] as string}</span>
         <Count n={counts[href]} on={on} />
@@ -328,53 +400,65 @@ function Sidebar({ current, onNavigate, onShortcuts }: { current: string; onNavi
     </li>
   );
   return (
-    <div className="flex h-full flex-col px-3 py-4">
-      <Link href="/" onClick={onNavigate} aria-label={t.home} className="mb-4 inline-flex items-center gap-2 self-start rounded-full px-2 py-1 transition hover:opacity-80">
+    <div className="flex h-full flex-col px-3 pb-3 pt-5">
+      <Link href="/" aria-label={t.home} className="mb-5 inline-flex items-center gap-2 self-start rounded-full px-2 transition hover:opacity-80">
         <Mark className="h-6 w-auto" />
         <span className={`${serif} text-[22px] leading-none`}>Rayume</span>
       </Link>
-      <Account />
-      <div className="mt-3 flex gap-2">
+      <div className="flex gap-2">
         <button
           type="button"
-          onClick={() => (onNavigate?.(), openCommand())}
+          onClick={openCommand}
           className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-full bg-surface px-3 text-[14px] text-ink/70 shadow-card transition duration-200 hover:text-ink active:scale-[0.99] pointer-coarse:h-11"
         >
           <MagnifyingGlass aria-hidden className="size-4 shrink-0" />
           <span className="flex-1 text-left">{t.search}</span>
-          <kbd className="rounded-md bg-ink/[0.05] px-1.5 font-sans text-[12px] leading-5 text-ink/65 max-lg:hidden">⌘K</kbd>
+          <kbd className="rounded-md bg-ink/[0.05] px-1.5 font-sans text-[12px] leading-5 text-ink/70">⌘K</kbd>
         </button>
-        <Link href="/resumes/new?choose" onClick={onNavigate} aria-label={t.newResume} title={t.newResume} className="grid size-9 shrink-0 place-items-center rounded-full bg-accent-deep text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.22),0_1px_2px_rgb(22_27_34/0.18)] transition duration-200 hover:bg-accent-hover active:scale-95 pointer-coarse:size-11">
+        <Link href="/resumes/new?choose" aria-label={t.newResume} title={t.newResume} className="grid size-9 shrink-0 place-items-center rounded-full bg-surface text-ink shadow-card transition duration-200 hover:text-accent-text active:scale-95 pointer-coarse:size-11">
           <Plus aria-hidden weight="bold" className="size-4" />
         </Link>
       </div>
-      <nav aria-label={t.app} className="mt-6 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-px">
+      <nav aria-label={t.app} className="mt-5 flex min-h-0 flex-1 flex-col overflow-y-auto p-px">
         <ul className="flex flex-col gap-0.5">{sections.map((s) => link(s))}</ul>
-        <ul className="flex flex-col gap-0.5 border-t border-ink/10 pt-4">{link({ href: "/settings", name: "settings", Icon: Gear }, isSettings(current))}</ul>
+        <ul className="mt-auto flex flex-col gap-0.5 pt-4">
+          <li>
+            <ExtensionTip />
+          </li>
+          {link({ href: "/settings", name: "settings", Icon: Gear }, isSettings(current))}
+          <li>
+            <Help onShortcuts={onShortcuts} />
+          </li>
+        </ul>
       </nav>
-      <div className="mt-3 flex flex-col gap-2">
-        <a
-          href={extensionUrl}
-          target="_blank"
-          rel="noreferrer noopener"
-          className="group block rounded-2xl bg-surface p-3.5 shadow-card transition duration-200 hover:-translate-y-px"
-        >
-          <span className="flex items-start gap-2.5">
-            <PuzzlePiece aria-hidden weight="duotone" className="mt-0.5 size-[18px] shrink-0 text-accent-text" />
-            <span className="min-w-0">
-              <span className="block text-[14px] font-medium leading-snug">{t.saveJobs}</span>
-              <span className="mt-1 block text-[13px] leading-snug text-ink/70">{t.saveJobsBody}</span>
-              <span className="mt-2 inline-flex items-center gap-1 text-[13px] font-medium text-accent-text">
-                {t.getIt}
-                <ArrowSquareOut aria-hidden className="size-3.5" />
-              </span>
-            </span>
-          </span>
-        </a>
-        <Help onShortcuts={onShortcuts} />
-        <LangSwitch className="px-2.5 text-[12px] text-ink/65" />
+      <div className="border-t border-ink/10 pt-2">
+        <Account />
       </div>
     </div>
+  );
+}
+
+// The phone's sections, under the thumb: the same four places as the sidebar, always in reach. A page that pins
+// something to the bottom (a save bar, the toasts) lifts it by --tabbar, which only this shell sets.
+function TabBar({ current }: { current: string }) {
+  const t = text[useLang()];
+  const tabs = [...sections, { href: "/settings", name: "settings", Icon: Gear }] as const;
+  return (
+    <nav aria-label={t.app} className="fixed inset-x-0 bottom-0 z-40 border-t border-ink/10 bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden">
+      <ul className="mx-auto grid h-15 max-w-lg grid-cols-4">
+        {tabs.map(({ href, name, Icon }) => {
+          const on = href === "/settings" ? isSettings(current) : href === current;
+          return (
+            <li key={href}>
+              <Link href={href} aria-current={href === current ? "page" : on ? "true" : undefined} className={`flex h-full flex-col items-center justify-center gap-1 text-[12px] leading-none transition duration-200 active:scale-95 ${on ? "font-medium text-accent-text" : "text-ink/70"}`}>
+                <Icon aria-hidden weight={on ? "fill" : "regular"} className="size-[22px]" />
+                <span className="max-w-full truncate px-1">{t[name]}</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
   );
 }
 
@@ -383,55 +467,45 @@ const shellRoutes: string[] = sections.map((s) => s.href);
 export const isSettings = (path: string) => /^\/settings(?:\/|$)/.test(path) && !path.startsWith("/settings/experience");
 
 // The signed-in app's frame: a sidebar from lg and the page on a raised panel beside it (the frame Linear, Vercel
-// and Notion use); on a phone, a slim bar with search and a menu that opens the same sidebar as a sheet. It also
-// mounts what every signed-in page shares: the command menu (⌘K), the toasts and the shortcuts dialog.
+// and Notion use); on a phone, a slim bar with search and you, and the sections as tabs at the bottom. It also mounts
+// what every signed-in page shares: the command menu (⌘K), the toasts, the "are you sure" and the shortcuts dialog.
 export function AppShell({ children }: { children: ReactNode }) {
-  const current = usePathname();
-  const [open, setOpen] = useState(false);
+  const current = usePath();
   const [keys, setKeys] = useState(false);
   const lang = useLang();
   const t = text[lang];
   const shell = shellRoutes.includes(current) || isSettings(current);
   return (
-    <div className={`min-h-dvh bg-paper font-sans text-ink antialiased ${shell ? "lg:pl-64" : ""}`}>
+    <div className={`min-h-dvh bg-paper font-sans text-ink antialiased ${shell ? "max-lg:[--tabbar:calc(3.75rem+env(safe-area-inset-bottom))] lg:pl-64" : ""}`}>
       {shell && (
         <>
           <aside className="fixed inset-y-0 left-0 w-64 max-lg:hidden">
             <Sidebar current={current} onShortcuts={() => setKeys(true)} />
           </aside>
-          <div className="sticky top-0 z-30 flex h-14 items-center gap-1 border-b border-ink/10 bg-paper/90 pl-5 pr-2 backdrop-blur-md lg:hidden">
-            <Link href={"/"} className="mr-auto inline-flex items-center gap-2" aria-label={t.home}>
+          <div className="sticky top-0 z-30 flex h-14 items-center border-b border-ink/10 bg-paper/90 pl-5 pr-2 backdrop-blur-md sm:pl-8 sm:pr-5 lg:hidden">
+            <Link href="/" className="mr-auto inline-flex h-11 items-center gap-2" aria-label={t.home}>
               <Mark className="h-6 w-auto" />
               <span className={`${serif} text-[22px] leading-none`}>Rayume</span>
             </Link>
             <button type="button" onClick={openCommand} aria-label={t.search} className="grid size-11 place-items-center rounded-full text-ink/70 transition hover:bg-ink/5 hover:text-ink">
               <MagnifyingGlass aria-hidden className="size-5" />
             </button>
-            <Dialog.Root open={open} onOpenChange={setOpen}>
-              <Dialog.Trigger aria-label={t.openMenu} className="grid size-11 place-items-center rounded-full text-ink/70 transition hover:bg-ink/5 hover:text-ink">
-                <MenuIcon aria-hidden className="size-5" />
-              </Dialog.Trigger>
-              <Dialog.Portal>
-                <Dialog.Backdrop className="fixed inset-0 z-50 bg-ink/30 transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none" />
-                <Dialog.Popup className="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] bg-paper shadow-float outline-none transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] data-[ending-style]:-translate-x-full data-[starting-style]:-translate-x-full motion-reduce:transition-none">
-                  <Dialog.Title className="sr-only">{t.menu}</Dialog.Title>
-                  <Sidebar current={current} onNavigate={() => setOpen(false)} onShortcuts={() => (setOpen(false), setKeys(true))} />
-                </Dialog.Popup>
-              </Dialog.Portal>
-            </Dialog.Root>
+            <Account compact />
           </div>
         </>
       )}
       {shell ? (
-        // the page on its panel; on a phone the panel is the screen
-        <div className="lg:py-2 lg:pr-2">
-          <div className="min-h-[calc(100dvh-3.5rem)] bg-surface pb-px lg:min-h-[calc(100dvh-1rem)] lg:rounded-[20px] lg:shadow-card">{children}</div>
+        // the page on its panel; on a phone the panel is the screen, down to the tabs
+        <div className="pb-(--tabbar) lg:py-2 lg:pr-2">
+          <div className="min-h-[calc(100dvh-3.5rem-var(--tabbar))] bg-surface pb-px lg:min-h-[calc(100dvh-1rem)] lg:rounded-[20px] lg:shadow-card">{children}</div>
         </div>
       ) : (
         children
       )}
+      {shell && <TabBar current={current} />}
       <CommandMenu />
       <Toaster />
+      <Confirm />
       <Shortcuts open={keys} onOpenChange={setKeys} />
     </div>
   );

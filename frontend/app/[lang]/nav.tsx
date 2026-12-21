@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePath } from "@/lib/path";
 import { GeistSerifRegular } from "geist/font/serif/regular";
 import { AnimatePresence, motion } from "motion/react";
 import { Mark } from "./logo";
@@ -22,7 +22,8 @@ const spring = { type: "spring", stiffness: 420, damping: 34 } as const;
 // link you point at; the pill firms up (more paper, a touch narrower) once the page scrolls. On a phone the links open in a glass sheet that
 // springs down from the pill. Signed in, your photo replaces the sign-in links and opens your resumes.
 // overlay: the page draws under the pill (the landing's hero); otherwise the pill keeps its own room above the page.
-export function Nav({ overlay = false }: { overlay?: boolean }) {
+// firm: the pill is more paper from the start, for a page that opens on a dark picture.
+export function Nav({ overlay = false, firm = false }: { overlay?: boolean; firm?: boolean }) {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const [hover, setHover] = useState<string | null>(null);
@@ -31,7 +32,7 @@ export function Nav({ overlay = false }: { overlay?: boolean }) {
   const toggle = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const t = text[useLang()];
-  const path = usePathname();
+  const path = usePath();
   const links = [
     [t.how, "/#how"],
     [t.templates, "/templates"],
@@ -85,7 +86,7 @@ export function Nav({ overlay = false }: { overlay?: boolean }) {
         // as wide as the page's content (--page-w, 76rem = Container's max-w-7xl less its padding; a wider page sets
         // its own), with the page's gutter, so the pill's edges line up with the content at every width
         className={`glass mx-auto flex h-14 max-w-[var(--page-w,76rem)] items-center rounded-full pl-5 pr-2 transition-[background-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-          scrolled ? "bg-paper/80!" : "bg-paper/50!"
+          scrolled || firm ? "bg-paper/80!" : "bg-paper/50!"
         }`}
       >
         <Link href="/" aria-label={t.home} className="inline-flex shrink-0 items-center gap-2 rounded-full pr-2">
@@ -102,7 +103,7 @@ export function Nav({ overlay = false }: { overlay?: boolean }) {
                 onFocus={() => setHover(href)}
                 onBlur={() => setHover(null)}
                 aria-current={href === current ? "page" : undefined}
-                className={`relative z-10 block whitespace-nowrap rounded-full px-4 py-2 text-[14px] transition-colors hover:text-ink focus-visible:text-ink ${
+                className={`relative z-10 block whitespace-nowrap rounded-full px-3 py-2 text-[14px] transition-colors lg:px-4 hover:text-ink focus-visible:text-ink ${
                   href === lozenge ? "text-ink" : "text-ink/70"
                 }`}
               >
@@ -127,7 +128,7 @@ export function Nav({ overlay = false }: { overlay?: boolean }) {
             </Link>
           ) : (
             <>
-              <Link href="/login" className="hidden whitespace-nowrap rounded-full px-4 py-2 text-[14px] text-ink/75 transition hover:bg-surface/50 hover:text-ink sm:inline-block">
+              <Link href="/login" className="hidden whitespace-nowrap rounded-full px-3 py-2 text-[14px] text-ink/75 lg:px-4 transition hover:bg-surface/50 hover:text-ink sm:inline-block">
                 {t.signIn}
               </Link>
               <Link

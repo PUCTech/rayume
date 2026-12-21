@@ -29,13 +29,18 @@ DECISION = {"score": {"type": "score", "score": 3.0}, "stack": {"noul": 0.9}, "l
             "education": {"noul": 0.2}, "seniority": {"choice": "intern"}}
 
 
+def decision(*, questions, **_):
+    """DECISION, plus a yes to each keyword question (k0, k1, ...) of met_keywords."""
+    return DECISION | {k: {"noul": 0.9} for k in questions if k not in DECISION}
+
+
 @pytest.fixture(autouse=True)
 def fake_decide(monkeypatch):
-    """No test reaches OpenRouter's Decisions API: ai.decide answers DECISION (a 75 fit). Set `.side_effect` to fail
+    """No test reaches OpenRouter's Decisions API: ai.decide answers a 75 fit with every keyword met. Set `.side_effect` to fail
     it; `call_args.kwargs` has the state and questions sent."""
     from unittest.mock import MagicMock
 
     from backend import ai
-    call = MagicMock(return_value=DECISION)
+    call = MagicMock(side_effect=decision)
     monkeypatch.setattr(ai, "decide", call)
     return call

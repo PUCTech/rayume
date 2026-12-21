@@ -8,7 +8,7 @@ import { switchLanguage } from "./language";
 const names: Record<Lang, string> = { en: "English", "pt-BR": "Português" };
 
 // English | Português, each in its own language: the current one marked, the other switches (and saves to the
-// account when signed in). In the footer and the app's sidebar, so nobody has to dig through settings.
+// account when signed in). In the footer and on the sign-in pages; signed in, it's Settings → Languages or ⌘K.
 export function LangSwitch({ className = "" }: { className?: string }) {
   const lang = useLang();
   return (

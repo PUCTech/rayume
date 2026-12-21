@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import Image from "next/image";
-import { usePathname } from "next/navigation";
+import { usePath } from "@/lib/path";
 import { LayoutGroup, motion, useInView } from "motion/react";
 import { ease, useStill } from "@/components/site";
 import { copy } from "@/lib/i18n";
@@ -69,7 +69,7 @@ export function Story() {
   const lang = useLang();
   const t = text[lang];
   const s = story[lang];
-  const signup = usePathname().endsWith("/signup");
+  const signup = usePath().endsWith("/signup");
   const still = useStill();
   const ref = useRef<HTMLDivElement>(null);
   const inView = useInView(ref);

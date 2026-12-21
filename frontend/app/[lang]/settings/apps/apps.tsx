@@ -6,6 +6,7 @@ import { api, say } from "@/lib/api";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { FieldError } from "../../(auth)/form";
 import { day, primary } from "../../resumes/shared";
+import { ask } from "../../confirm";
 import { RowsSkeleton } from "../../skeletons";
 import { copy } from "@/lib/i18n";
 import { useLang } from "../../lang";
@@ -31,7 +32,8 @@ const text = copy({
       other: { blurb: "Any MCP client", where: "Give the app the server address and this token as a Bearer header." },
     } as Words,
     another: "Another app",
-    revokeAsk: (name: string) => `Revoke "${name}"? Apps using it stop working at once.`,
+    revokeTitle: (name: string) => `Revoke "${name}"?`,
+    revokeBody: "Apps using it stop working at once.",
     title: "Connected apps",
     lead: "Let an AI app read your resumes and jobs, save jobs and write resumes for you. Pick the app you use.",
     connectApp: "Connect an app",
@@ -64,7 +66,8 @@ const text = copy({
       other: { blurb: "Qualquer cliente MCP", where: "Passe para o app o endereço do servidor e este token como header Bearer." },
     },
     another: "Outro app",
-    revokeAsk: (name: string) => `Revogar "${name}"? Os apps que usam esse token param de funcionar na hora.`,
+    revokeTitle: (name: string) => `Revogar "${name}"?`,
+    revokeBody: "Os apps que usam esse token param de funcionar na hora.",
     title: "Apps conectados",
     lead: "Deixe um app de IA ler seus currículos e vagas, salvar vagas e escrever currículos para você. Escolha o app que você usa.",
     connectApp: "Conectar um app",
@@ -155,8 +158,8 @@ export function Apps() {
     api<Token[]>("/me/tokens").then(setTokens, (e) => setFailed(say(e)));
   }, []);
 
-  const revoke = (k: Token) => {
-    if (!confirm(t.revokeAsk(k.name))) return;
+  const revoke = async (k: Token) => {
+    if (!(await ask({ title: t.revokeTitle(k.name), body: t.revokeBody, action: t.revoke }))) return;
     api(`/me/tokens/${k.public_id}`, { method: "DELETE" }).then(
       () => setTokens((list) => list?.map((x) => (x.public_id === k.public_id ? { ...x, revoked_at: new Date().toISOString() } : x))),
       (e) => setFailed(say(e)),
@@ -171,8 +174,8 @@ export function Apps() {
         <p className="max-w-2xl text-[15px] leading-relaxed text-ink/70">{t.lead}</p>
 
         <div className="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-12">
-          <section aria-label={t.connectApp} className="grid content-start gap-5">
-            <div role="radiogroup" aria-label={t.app} className="grid grid-cols-2 gap-2.5 xl:grid-cols-3">
+          <section aria-label={t.connectApp} className="grid grid-cols-[minmax(0,1fr)] content-start gap-5">
+            <div role="radiogroup" aria-label={t.app} className="grid grid-cols-2 gap-2.5 min-[1800px]:grid-cols-3">
               {apps.map((a) => {
                 const on = a.id === pick;
                 return (
@@ -182,7 +185,7 @@ export function Apps() {
                     role="radio"
                     aria-checked={on}
                     onClick={() => setPick(a.id)}
-                    className={`flex items-center gap-3 rounded-2xl p-3 pr-4 text-left transition duration-200 active:scale-[0.98] ${on ? "bg-surface ring-2 ring-accent" : "bg-ink/[0.035] hover:bg-mist"}`}
+                    className={`flex items-center gap-3 rounded-2xl p-3 pr-4 text-left transition duration-200 active:scale-[0.98] ${on ? "bg-surface ring-2 ring-accent" : "bg-surface shadow-card hover:bg-ink/[0.025]"}`}
                   >
                     <Logo src={a.logo} />
                     <span className="min-w-0">
@@ -211,11 +214,11 @@ export function Apps() {
             {!tokens ? (
               !failed && <RowsSkeleton count={2} />
             ) : tokens.length === 0 ? (
-              <p className="rounded-2xl bg-mist px-4 py-5 text-sm text-ink/70">{t.none}</p>
+              <p className="text-sm text-ink/70">{t.none}</p>
             ) : (
               <ul className="grid gap-2">
                 {tokens.map((k) => (
-                  <li key={k.public_id} className={`flex items-center gap-3 rounded-2xl bg-surface p-3 ring-1 ring-ink/10 transition-opacity ${k.revoked_at ? "opacity-60" : ""}`}>
+                  <li key={k.public_id} className={`flex items-center gap-3 rounded-2xl bg-surface p-3 shadow-card transition-opacity ${k.revoked_at ? "opacity-60" : ""}`}>
                     <Logo src={logoFor(k.name)} size="size-9" />
                     <div className="min-w-0 flex-1">
                       <p className={`truncate text-sm font-medium ${k.revoked_at ? "line-through" : ""}`}>{k.name}</p>
@@ -257,7 +260,7 @@ function Steps({ app, onMade }: { app: App; onMade: (t: Made) => void }) {
   };
 
   return (
-    <div className="grid gap-4 rounded-2xl bg-mist/60 p-5 ring-1 ring-ink/5 transition duration-300 ease-out starting:translate-y-1 starting:opacity-0 motion-reduce:transition-none sm:p-6">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 rounded-2xl bg-ink/[0.035] p-5 transition duration-300 ease-out starting:translate-y-1 starting:opacity-0 motion-reduce:transition-none sm:p-6">
       <div className="flex items-center gap-3">
         <Logo src={app.logo} size="size-9" />
         <h2 className="text-[17px] font-medium">{t.connect(name)}</h2>
@@ -297,12 +300,12 @@ function Copyable({ text: value, label, block }: { text: string; label: string; 
   const { isCopied, copyToClipboard } = useCopyToClipboard();
   const copied = text[useLang()].copied;
   return (
-    <div className={`relative rounded-2xl ${block ? "bg-ink text-on-ink" : "bg-surface shadow-card"}`}>
-      <pre className={`overflow-x-auto py-3 pl-4 pr-24 font-mono text-[13px] ${block ? "whitespace-pre-wrap break-all" : ""}`}>{value}</pre>
+    <div className={`${block ? "relative" : "flex items-center gap-2 pr-2"} rounded-2xl ${block ? "bg-ink text-on-ink" : "bg-surface shadow-card"}`}>
+      <pre className={`overflow-x-auto py-3 pl-4 font-mono text-[13px] ${block ? "whitespace-pre-wrap break-all pr-24" : "min-w-0 flex-1 [scrollbar-width:none]"}`}>{value}</pre>
       <button
         type="button"
         onClick={() => copyToClipboard(value)}
-        className={`absolute right-2 top-2 rounded-full px-3 py-1 text-[13px] font-medium transition pointer-coarse:min-h-11 ${block ? "bg-white/10 hover:bg-white/20" : "bg-ink/5 hover:bg-ink/10"}`}
+        className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-[13px] font-medium transition pointer-coarse:min-h-11 ${block ? "absolute right-2 top-2 bg-white/10 hover:bg-white/20" : "bg-ink/5 hover:bg-ink/10"}`}
       >
         {isCopied ? copied : label}
       </button>

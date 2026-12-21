@@ -15,25 +15,3 @@
     transition: background-size 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 }
-
-/* covers tilt toward the pointer (tilt.tsx sets the vars) and the drawing shifts the other way inside its frame;
-   mouse and pen only, never touch or reduced motion */
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  [data-tilt] {
-    transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
-    transition:
-      transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1),
-      translate 0.3s ease-out,
-      box-shadow 0.3s ease-out;
-  }
-  [data-tilt] > * {
-    transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-  [data-tilt]:hover > * {
-    transform: translate(var(--px, 0px), var(--py, 0px)) scale(1.06);
-  }
-  [data-tilt]:hover,
-  [data-tilt]:hover > * {
-    transition-duration: 0.2s;
-  }
-}

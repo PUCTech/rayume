@@ -34,8 +34,9 @@ export function SheetBones({ className = "" }: { className?: string }) {
   );
 }
 
-// The editor while the resume loads (route changes, the session, the API): the same bar, toolbar and panels as
-// the loaded page, so nothing moves when it lands. The side panels show from lg, as the editor opens them.
+// The editor while the resume loads (route changes, the session, the API): the same bar, page and chat as
+// the loaded one, so nothing moves when it lands. The chat shows from lg, as the editor opens it; what advanced mode
+// adds comes in with the editor.
 export function EditorSkeleton() {
   return (
     <div role="status" aria-busy="true" className="flex h-dvh flex-col overflow-hidden bg-paper">
@@ -47,26 +48,7 @@ export function EditorSkeleton() {
           <Skeleton className="ml-auto h-9 w-9 rounded-full sm:w-32" />
           <Skeleton className="h-9 w-24 rounded-full" />
         </div>
-        <div className="flex h-11 shrink-0 items-center gap-2 border-b border-ink/10 px-3 sm:px-4">
-          {["w-7", "w-7", "w-7"].map((w, i) => (
-            <Skeleton key={i} className={`h-7 ${w} rounded-full`} />
-          ))}
-          <Bone className="ml-2 h-3 w-24 max-sm:hidden" />
-          <Bone className="h-3 w-12 max-sm:hidden" />
-          <Bone className="h-3 w-20 max-sm:hidden" />
-        </div>
         <div className="flex min-h-0 flex-1">
-          <div className="hidden w-[320px] shrink-0 flex-col gap-4 border-r border-ink/10 p-4 lg:flex">
-            <Bone className="h-3.5 w-20" />
-            {[0, 1, 2, 3].map((i) => (
-              <div key={i} className="grid gap-2">
-                <Bone className="h-2.5 w-16" />
-                <Skeleton className="h-10 rounded-xl" />
-              </div>
-            ))}
-            <Bone className="mt-4 h-3.5 w-24" />
-            <Skeleton className="h-24 rounded-xl" />
-          </div>
           <div className="flex min-w-0 flex-1 justify-center overflow-hidden bg-shallows px-4 pt-16 sm:px-8">
             <SheetBones className="h-fit max-w-[620px]" />
           </div>

@@ -79,16 +79,16 @@ export function Activity({ jobs, list }: { jobs: Posting[]; list: Saved[] }) {
   const months = firsts.map((f, i) => (!i || f.slice(5, 7) !== firsts[i - 1].slice(5, 7) ? new Date(f + "T12:00").toLocaleDateString(intl[lang], { month: "short" }).replace(".", "") : ""));
 
   return (
-    <section aria-labelledby="pulse" className="grid grid-cols-1 gap-6 rounded-2xl bg-surface p-5 shadow-card sm:p-6 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-end lg:gap-12">
+    <section aria-labelledby="pulse" className="mt-10 grid grid-cols-1 gap-6 rounded-2xl bg-surface p-5 shadow-card sm:p-6 lg:grid-cols-[16rem_minmax(0,1fr)] lg:items-end lg:gap-12">
       <div className="transition duration-300 ease-out motion-reduce:transition-none starting:translate-y-1 starting:opacity-0">
         <h2 id="pulse" className="text-[14px] font-medium">
           {w.week}
         </h2>
-        <p className="font-heading mt-3 text-[44px] leading-none tracking-[-0.03em] lg:text-[52px]">
-          <span className="tabular-nums">{now.applied}</span> <span className="text-[20px] tracking-[-0.01em] text-ink/70">{w.sent(now.applied)}</span>
+        <p className="font-heading mt-2 text-[34px] leading-none tracking-[-0.02em]">
+          <span className="tabular-nums">{now.applied}</span> <span className="text-[18px] tracking-[-0.01em] text-ink/70">{w.sent(now.applied)}</span>
         </p>
-        <p className="mt-3 min-h-5 text-[14px] text-ink/70">{w.rest(now)}</p>
-        <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-ink/70 lg:mt-6">
+        <p className="mt-2 min-h-5 text-[14px] text-ink/70">{w.rest(now)}</p>
+        <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-ink/70">
           {kinds.map((k) => (
             <li key={k} className="inline-flex items-center gap-1.5">
               <span aria-hidden className={`size-2.5 rounded-[3px] ${fill[k]}`} />
@@ -102,7 +102,7 @@ export function Activity({ jobs, list }: { jobs: Posting[]; list: Saved[] }) {
         <figcaption aria-live="polite" className="mb-2 min-h-5 text-[13px] text-ink/70 lg:mb-3">
           {hover === undefined ? w.last : w.readout(day(firsts[hover]), weeks[hover])}
         </figcaption>
-        <div role="img" aria-label={w.summary(all)} className="grid h-20 grid-cols-[repeat(13,minmax(0,1fr))] items-end gap-1.5 sm:gap-2 lg:h-32" onMouseLeave={() => setHover(undefined)}>
+        <div role="img" aria-label={w.summary(all)} className="grid h-20 grid-cols-[repeat(13,minmax(0,1fr))] items-end gap-1.5 sm:gap-2" onMouseLeave={() => setHover(undefined)}>
           {weeks.map((t, i) => (
             <div key={i} onMouseEnter={() => setHover(i)} className="group flex h-full flex-col justify-end">
               <span aria-hidden className="mb-1 text-center text-[12px] tabular-nums text-ink/70">

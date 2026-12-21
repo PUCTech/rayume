@@ -35,7 +35,7 @@ async function current(): Promise<State | null> {
   }
 }
 
-const link = "mt-4 inline-flex items-center gap-2 transition hover:text-ink";
+const link = "mt-4 inline-flex items-center gap-2 pointer-coarse:min-h-11 transition hover:text-ink";
 
 // Read per request, after the shell: kept out of the prerender and the router's prefetch of every page that links
 // here (a cached status in that prefetch left it pending in the browser on the next navigation). The data itself is

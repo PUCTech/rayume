@@ -8,35 +8,32 @@ import { templates } from "../templates/data";
 import { renderPdf, say } from "@/lib/api";
 import { AnimatePresence, motion } from "motion/react";
 import {
-  ArrowRight,
-  Briefcase,
   CaretDown,
+  CaretRight,
   ClockCounterClockwise,
-  FileText,
-  MagnifyingGlass,
-  PaperPlaneTilt,
   Plus,
-  PushPin,
   Rows,
   Sparkle,
   SquaresFour,
-  Stack,
   WarningCircle,
   X,
   EnvelopeSimple,
   CheckCircle,
 } from "@/components/icons";
-import { ease, keepLast, useStill } from "@/components/site";
+import { ease, useStill } from "@/components/site";
 import type { Posting } from "../app/data";
 import {
+  applied,
   deleteResume,
   duplicateResume,
   listVersions,
   prefetchResume,
   restoreVersion,
+  updateJob,
   useExperiences,
   useJobs,
   useMe,
+  usePast,
   useResumes,
   useResumesError,
   type VersionSummary,
@@ -45,6 +42,7 @@ import { master, type Saved } from "./data";
 import {
   Logo,
   More,
+  PageHeader,
   day,
   item,
   localDay,
@@ -53,6 +51,7 @@ import {
   secondary,
   tabButton,
   tabTrack,
+  ViewToggle,
   useMenu,
   useTailor,
 } from "./shared";
@@ -62,11 +61,19 @@ import { dismiss, toast } from "../toast";
 import { ApiError, resendVerification } from "@/lib/auth";
 import { copy, intl, type Lang } from "@/lib/i18n";
 import { useLang } from "../lang";
-import { Pool } from "../(home)/backdrop";
+import { ask } from "../confirm";
 
 const text = copy({
   en: {
-    tabs: { all: "All", tailored: "Tailored", general: "General" },
+    deleteTitle: (title: string) => `Delete "${title}"?`,
+    deleteBody: "Every version of it goes too. You can't undo this.",
+    masterLead: "Every new resume starts here",
+    sent: (when: string) => `Sent ${when}`,
+    notSent: "Not sent yet",
+    waits: (title: string, when: string) => `${title}, saved ${when}`,
+    marked: (company: string) => `${company} marked as sent`,
+    undo: "Undo",
+    tabs: { all: "All", tailored: "Tailored", general: "General", past: "Past" },
     sorts: { edited: "Last edited", name: "Name" },
     ago: (days: number) =>
       days <= 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`,
@@ -76,7 +83,6 @@ const text = copy({
       "Good afternoon",
       "Good evening",
     ],
-    deleteAsk: (title: string) => `Delete "${title}" and every version of it?`,
     deleted: (title: string) => `Deleted "${title}"`,
     made: (title: string) => `Made "${title}"`,
     open: "Open",
@@ -84,30 +90,18 @@ const text = copy({
     downloaded: "Downloaded",
     more: (title: string) => `More for ${title}`,
     editExperience: "Edit experience",
-    editProfile: "Edit personal information",
     readJob: "Read the job",
     downloadPdf: "Download PDF",
     duplicate: "Duplicate",
     history: "Version history",
     delete: "Delete",
-    builtFrom: (n: number) =>
-      `Built from ${n === 1 ? "1 experience" : `${n} experiences`}`,
-    addExperience: "Add your experience",
-    everything: "Everything you've done",
     edited: (when: string) => `Edited ${when}`,
     newResume: "New resume",
-    fromMaster: "From your master resume",
-    fromMasterHint: "Everything you've done, to trim to the job",
-    tailorSaved: "Tailor to a saved job",
-    today: "Today",
-    needYou: (n: number) =>
-      n === 1 ? "1 job needs you" : `${n} jobs need you`,
+    next: "Next up",
     allJobs: "All jobs",
     send: (company: string) => `Send your ${company} resume`,
     tailorFor: (company: string) => `Tailor a resume for ${company}`,
-    saved: (ago: string) => `saved ${ago}`,
     tailor: "Tailor",
-    markSent: (company: string) => `Mark your ${company} resume as sent`,
     markAsSent: "Mark as sent",
     resumes: "Resumes",
     search: "Search resumes",
@@ -120,12 +114,8 @@ const text = copy({
     noneYet: "No resumes here yet.",
     start: "Start a new resume",
     openTitle: (title: string) => `Open ${title}`,
-    master: "Master",
     masterTitle: "Master resume",
-    sent: (when: string) => `, sent ${when}`,
     fresh: "New",
-    jobAt: (title: string, company: string) => `${title} at ${company}`,
-    forJob: (company: string, title: string) => `For ${company} · ${title}`,
     nextExperience:
       "Every resume is written from your jobs, projects and school. Add them once.",
     nextJob: "Save a job you want and Rayume rewrites your master for it.",
@@ -143,8 +133,6 @@ const text = copy({
     sentCheck: "Sent. Check your inbox.",
     sending: "Sending…",
     sendAgain: "Send it again",
-    masterLead:
-      "Everything you've done, in one place. Every new resume starts here.",
     noMatchHint: "Try another word, or clear the search to see them all.",
     noneYetHint: "Start one from your master resume and tailor it to a job.",
     clear: "Clear search",
@@ -152,12 +140,19 @@ const text = copy({
     nextJobTitle: "Save a job you want",
   },
   "pt-BR": {
-    tabs: { all: "Todos", tailored: "Adaptados", general: "Gerais" },
+    deleteTitle: (title: string) => `Apagar "${title}"?`,
+    deleteBody: "Todas as versões dele vão junto. Não dá para desfazer.",
+    masterLead: "Todo currículo novo começa aqui",
+    sent: (when: string) => `Enviado em ${when}`,
+    notSent: "Ainda não enviado",
+    waits: (title: string, when: string) => `${title}, salva ${when}`,
+    marked: (company: string) => `${company}: marcado como enviado`,
+    undo: "Desfazer",
+    tabs: { all: "Todos", tailored: "Adaptados", general: "Gerais", past: "Anteriores" },
     sorts: { edited: "Editados por último", name: "Nome" },
     ago: (days: number) =>
       days <= 0 ? "hoje" : days === 1 ? "ontem" : `há ${days} dias`,
     greetings: ["Trabalhando até tarde", "Bom dia", "Boa tarde", "Boa noite"],
-    deleteAsk: (title: string) => `Apagar "${title}" e todas as versões dele?`,
     deleted: (title: string) => `"${title}" apagado`,
     made: (title: string) => `"${title}" criado`,
     open: "Abrir",
@@ -165,31 +160,18 @@ const text = copy({
     downloaded: "Baixado",
     more: (title: string) => `Mais opções para ${title}`,
     editExperience: "Editar experiência",
-    editProfile: "Editar dados pessoais",
     readJob: "Ler a vaga",
     downloadPdf: "Baixar PDF",
     duplicate: "Duplicar",
     history: "Histórico de versões",
     delete: "Apagar",
-    builtFrom: (n: number) =>
-      `Feito a partir de ${n === 1 ? "1 experiência" : `${n} experiências`}`,
-    addExperience: "Adicione sua experiência",
-    everything: "Tudo o que você já fez",
     edited: (when: string) => `Editado em ${when}`,
     newResume: "Novo currículo",
-    fromMaster: "A partir do seu currículo mestre",
-    fromMasterHint: "Tudo o que você já fez, para enxugar para a vaga",
-    tailorSaved: "Adaptar a uma vaga salva",
-    today: "Hoje",
-    needYou: (n: number) =>
-      n === 1 ? "1 vaga precisa de você" : `${n} vagas precisam de você`,
+    next: "Próximos passos",
     allJobs: "Todas as vagas",
     send: (company: string) => `Envie seu currículo: ${company}`,
     tailorFor: (company: string) => `Adapte um currículo: ${company}`,
-    saved: (ago: string) => `salva ${ago}`,
     tailor: "Adaptar",
-    markSent: (company: string) =>
-      `Marcar como enviado o currículo para ${company}`,
     markAsSent: "Marcar como enviado",
     resumes: "Currículos",
     search: "Buscar currículos",
@@ -202,12 +184,8 @@ const text = copy({
     noneYet: "Nenhum currículo aqui ainda.",
     start: "Começar um novo currículo",
     openTitle: (title: string) => `Abrir ${title}`,
-    master: "Mestre",
     masterTitle: "Currículo mestre",
-    sent: (when: string) => `, enviado em ${when}`,
     fresh: "Novo",
-    jobAt: (title: string, company: string) => `${title}, ${company}`,
-    forJob: (company: string, title: string) => `Para ${company} · ${title}`,
     nextExperience:
       "Todo currículo é escrito a partir dos seus empregos, projetos e estudos. Adicione uma vez só.",
     nextJob:
@@ -227,8 +205,6 @@ const text = copy({
     sentCheck: "Enviado. Olhe sua caixa de entrada.",
     sending: "Enviando…",
     sendAgain: "Enviar de novo",
-    masterLead:
-      "Tudo o que você já fez, num lugar só. Todo currículo novo começa daqui.",
     noMatchHint: "Tente outra palavra ou limpe a busca para ver todos.",
     noneYetHint:
       "Comece um a partir do seu currículo mestre e adapte a uma vaga.",
@@ -240,7 +216,7 @@ const text = copy({
 
 const templateName = (slug: string) =>
   templates.find((t) => t.file === slug)?.name ?? slug;
-type Tab = "all" | "tailored" | "general";
+type Tab = "all" | "tailored" | "general" | "past";
 type Sort = "edited" | "name";
 type Layout = "grid" | "list";
 // "today", "yesterday", "4 days ago"
@@ -263,25 +239,23 @@ const at = (lang: Lang) =>
     hour: "numeric",
     minute: "2-digit",
   });
-const longDate = (lang: Lang) =>
-  new Intl.DateTimeFormat(intl[lang], {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-  });
 
-// The signed-in home. A greeting, then Today (what each saved job needs next), then every resume: a grid of small
-// pages drawn from each resume's own content (sheet.tsx), or a list. The Master Resume comes first: it's your
-// profile and experience, and every new resume starts from it. A resume's menu opens, downloads, shows its history
-// (every version, any one restorable) or deletes it.
+// The signed-in home. A greeting with the search and New resume, then Next up (what each saved job needs next), the
+// Master Resume on a row of its own (your profile and experience: every new resume starts from it), then the resumes
+// made from it: a grid of small pages drawn from each one's own content (sheet.tsx), or a list. A resume's menu opens,
+// downloads, copies, shows its history (every version, any one restorable) or deletes it.
 export function Home() {
   const all = useResumes();
-  const loading = !all;
   const list = all ?? [];
   const failed = useResumesError();
+  const past = usePast();
   const postings = useJobs() ?? [];
+  // this search's jobs: a past one asks for nothing
+  const current = postings.filter((p) => !past.job(p));
   const experiences = useExperiences();
   const me = useMe();
+  // me says which jobs are past: without it, past resumes would show and then leave
+  const loading = !all || (!me && !failed);
   const tailor = useTailor();
   const router = useRouter();
   const still = useStill();
@@ -327,26 +301,24 @@ export function Home() {
   }, []);
 
   const q = query.trim().toLowerCase();
-  const shown = list
-    // the master shows on every tab: everything else comes from it
+  const top = list.find((r) => r.id === master.id && title(r).toLowerCase().includes(q));
+  const made = list.filter((r) => r.id !== master.id);
+  const shown = made
     .filter(
       (r) =>
-        (tab === "all" ||
-          r.id === master.id ||
-          (tab === "tailored") === !!r.job) &&
+        (tab === "past") === past.resume(r) &&
+        (tab === "all" || tab === "past" || (tab === "tailored") === !!r.job) &&
         title(r).toLowerCase().includes(q),
     )
-    .sort(
-      (a, b) =>
-        Number(b.id === master.id) - Number(a.id === master.id) ||
-        (sort === "name"
-          ? title(a).localeCompare(title(b), intl[lang])
-          : b.updated.localeCompare(a.updated)),
+    .sort((a, b) =>
+      sort === "name"
+        ? title(a).localeCompare(title(b), intl[lang])
+        : b.updated.localeCompare(a.updated),
     );
-  const waiting = postings.filter((p) => !list.some((r) => r.job === p.id));
-  // Today: what each job needs next. A tailored resume not sent yet comes before one still to write, oldest first.
-  const today: { p: Posting; step: "send" | "tailor" }[] = [
-    ...postings
+  const waiting = current.filter((p) => !list.some((r) => r.job === p.id));
+  // Next up: what each job needs next. A tailored resume not sent yet comes before one still to write, oldest first.
+  const upNext: { p: Posting; step: "send" | "tailor" }[] = [
+    ...current
       .filter((p) => !p.applied && list.some((r) => r.job === p.id))
       .map((p) => ({ p, step: "send" as const })),
     ...waiting
@@ -367,13 +339,33 @@ export function Home() {
           ? "job"
           : null;
 
-  const create: typeof tailor = (job) => {
-    setMenu(null);
-    tailor(job);
+  // sent today, with the latest resume tailored to it; a slip is one Undo away
+  const markSent = (p: Posting) => {
+    const fail = (e: unknown) => void toast(say(e), { tone: "error" });
+    const r = made
+      .filter((x) => x.job === p.id)
+      .sort((a, b) => b.updated.localeCompare(a.updated))[0];
+    updateJob(p.id, applied(localDay(new Date().toISOString()), r?.id)).then(
+      () =>
+        toast(t.marked(p.company), {
+          action: {
+            label: t.undo,
+            run: () => updateJob(p.id, applied(null)).catch(fail),
+          },
+        }),
+      fail,
+    );
   };
-  const remove = (r: Saved) => {
+  const remove = async (r: Saved) => {
     setMenu(null);
-    if (!confirm(t.deleteAsk(r.title))) return;
+    if (
+      !(await ask({
+        title: t.deleteTitle(r.title),
+        body: t.deleteBody,
+        action: t.delete,
+      }))
+    )
+      return;
     deleteResume(r.id).then(
       () => toast(t.deleted(r.title)),
       (e) => toast(say(e), { tone: "error" }),
@@ -411,124 +403,65 @@ export function Home() {
   };
 
   const resumeMenu = (r: Saved, p?: Posting) => (
-    <div data-menu className="relative shrink-0">
+    <div data-menu className="relative z-30 shrink-0">
       <More
         label={t.more(title(r))}
         open={menu === r.id}
         onClick={() => setMenu(menu === r.id ? null : r.id)}
       />
       {menu === r.id && (
-        <div className={`${menuPanel} w-48`}>
+        <div className={menuPanel}>
           <Link href={`/resumes/${r.id}`} className={item}>
             {t.open}
           </Link>
-          {r.id === master.id ? (
-            <>
-              <Link href="/settings/experience" className={item}>
-                {t.editExperience}
-              </Link>
-              <Link href="/settings/profile" className={item}>
-                {t.editProfile}
-              </Link>
-            </>
-          ) : (
-            <>
-              {p && (
-                <Link href={`/jobs?job=${p.id}`} className={item}>
-                  {t.readJob}
-                </Link>
-              )}
-              <button
-                type="button"
-                onClick={() => download(r)}
-                className={item}
-              >
-                {t.downloadPdf}
-              </button>
-              <button
-                type="button"
-                onClick={() => duplicate(r)}
-                className={item}
-              >
-                {t.duplicate}
-              </button>
-              <button
-                type="button"
-                onClick={() => (setMenu(null), setShowing(r))}
-                className={item}
-              >
-                {t.history}
-              </button>
-              <button
-                type="button"
-                onClick={() => remove(r)}
-                className={`${item} text-error-text hover:text-error-text`}
-              >
-                {t.delete}
-              </button>
-            </>
+          {p && (
+            <Link href={`/jobs?job=${p.id}`} className={item}>
+              {t.readJob}
+            </Link>
           )}
+          <button type="button" onClick={() => download(r)} className={item}>
+            {t.downloadPdf}
+          </button>
+          <button type="button" onClick={() => duplicate(r)} className={item}>
+            {t.duplicate}
+          </button>
+          <button
+            type="button"
+            onClick={() => (setMenu(null), setShowing(r))}
+            className={item}
+          >
+            {t.history}
+          </button>
+          <button
+            type="button"
+            onClick={() => remove(r)}
+            className={`${item} text-error-text! hover:bg-error/10!`}
+          >
+            {t.delete}
+          </button>
         </div>
       )}
     </div>
   );
-  const meta = (r: Saved) =>
-    r.id === master.id ? (
-      <>
-        {experiences ? (
-          <Link
-            href="/settings/experience"
-            className={
-              experiences.length
-                ? "transition hover:text-ink"
-                : "font-medium text-accent-text"
-            }
-          >
-            {experiences.length
-              ? t.builtFrom(experiences.length)
-              : t.addExperience}
-          </Link>
-        ) : (
-          t.everything
-        )}{" "}
-        · {templateName(r.template)}
-      </>
+  const jobOf = (r: Saved) =>
+    r.job ? postings.find((x) => x.id === r.job) : undefined;
+  // where a tailored resume stands: gone to its job, or still to go
+  const wentOn = (r: Saved, p: Posting) =>
+    p.applied && p.sent === r.id ? (
+      <span className="text-success-text">{t.sent(day(p.applied))}</span>
     ) : (
-      <>
-        {t.edited(day(r.updated))} · {templateName(r.template)}
-      </>
+      t.notSent
     );
-
-  const sheetCard = (r: Saved, className = "") => (
-    // the preview is a picture of the resume; the link lies over it, empty, so its name is only "Open <title>"
-    // and the sheet's tiny text never mixes into it (axe label-content-name-mismatch)
-    <div className={`relative ${className}`}>
-      <div
-        aria-hidden
-        data-resume-card={r.id}
-        style={
-          {
-            viewTransitionName: `resume-${r.id}`,
-            viewTransitionClass: "resume",
-          } as CSSProperties
-        }
-        className={`relative aspect-[8.5/11] overflow-hidden rounded-xl bg-white transition duration-300 ease-out group-hover:-translate-y-1 group-hover:shadow-float motion-reduce:group-hover:translate-y-0 ${fresh === r.id ? "ring-2 ring-accent-deep" : "shadow-card"}`}
-      >
-        <ResumeSheet r={r} />
-        {fresh === r.id && (
-          <span className="absolute right-2 top-2 z-10 rounded-full bg-accent-deep px-2 py-0.5 text-[12px] font-medium text-white transition duration-300 motion-reduce:transition-none starting:scale-50 starting:opacity-0">
-            {t.fresh}
-          </span>
-        )}
-      </div>
-      <Link
-        href={`/resumes/${r.id}`}
-        onPointerEnter={() => prefetchResume(r.id)}
-        onFocus={() => prefetchResume(r.id)}
-        className="absolute inset-0 z-20 rounded-xl"
-        aria-label={t.openTitle(title(r))}
-      />
-    </div>
+  // the link over a whole card or row, under its menu; its name is only "Open <title>", so the sheet's tiny text
+  // never mixes into it (axe label-content-name-mismatch)
+  const cover = (r: Saved, round: string) => (
+    <Link
+      href={`/resumes/${r.id}`}
+      onPointerEnter={() => prefetchResume(r.id)}
+      onFocus={() => prefetchResume(r.id)}
+      className={`absolute inset-0 z-20 ${round}`}
+      aria-label={t.openTitle(title(r))}
+    />
   );
   // items arrive with a short rise and leave by fading; the rest of the grid slides into place
   const motionItem = (i: number) => ({
@@ -540,160 +473,81 @@ export function Home() {
       ? { duration: 0 }
       : { duration: 0.45, delay: Math.min(i, 8) * 0.04, ease },
   });
+  const heading = "text-[15px] font-medium";
 
   return (
     <>
-      {/* the greeting over the landing's water, faint and without a frame: the pool shows through the top of the
-          page and melts into the paper under the name */}
-      <div className="relative isolate">
-        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[300px] opacity-35 [mask-image:linear-gradient(to_bottom,black_30%,transparent)] [[data-theme=dark]_&]:opacity-60">
-          <Pool />
-        </div>
-        <div className="mx-auto max-w-6xl px-5 pt-10 sm:px-8 lg:pt-16">
-          <header className="flex flex-wrap items-end gap-x-4 gap-y-5">
-            <div className="mr-auto min-w-0">
-              <p className="text-[13px] text-ink/70">
-                {longDate(lang).format(new Date())}
-              </p>
-              <h1 className="font-heading mt-1.5 max-w-[22ch] text-[34px] leading-[1.05] tracking-[-0.02em] sm:text-[46px]">
-                {greeting(lang)}
-                {me ? `, ${me.name.split(" ")[0]}` : ""}
-              </h1>
-            </div>
-            <div data-menu className="relative shrink-0">
-              <button
-                type="button"
-                aria-expanded={menu === "new"}
-                onClick={() => setMenu(menu === "new" ? null : "new")}
-                className={primary}
-              >
-                <Plus aria-hidden weight="bold" className="size-4" />
-                {t.newResume}
-                <CaretDown
-                  aria-hidden
-                  className={`size-3.5 opacity-80 transition-transform duration-200 ${menu === "new" ? "rotate-180" : ""}`}
-                />
-              </button>
-              {menu === "new" && (
-                <div
-                  className={`${menuPanel} z-40 w-[min(20rem,calc(100vw-2.5rem))] p-1.5`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => create()}
-                    className={`${item} items-start`}
-                  >
-                    <FileText
-                      aria-hidden
-                      className="mt-0.5 size-4 shrink-0 text-ink/65"
-                    />
-                    <span className="min-w-0">
-                      <span className="block font-medium text-ink">
-                        {t.fromMaster}
-                      </span>
-                      <span className="block text-[13px] text-ink/70">
-                        {t.fromMasterHint}
-                      </span>
-                    </span>
-                  </button>
-                  {postings.length > 0 && (
-                    <>
-                      <div className="mx-2 my-1.5 h-px bg-ink/10" />
-                      <p className="px-3 pb-1 pt-1 text-[13px] text-ink/70">
-                        {t.tailorSaved}
-                      </p>
-                    </>
-                  )}
-                  <div className="max-h-64 overflow-y-auto">
-                    {postings.map((p) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => create(p)}
-                        className={item}
-                      >
-                        <Logo p={p} className="size-5" />
-                        <span className="min-w-0 truncate">
-                          {p.company} · {p.title}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          </header>
-        </div>
-      </div>
+      <PageHeader
+        title={`${greeting(lang)}${me ? `, ${me.name.split(" ")[0]}` : ""}`}
+        label={t.search}
+        query={query}
+        onQuery={setQuery}
+      >
+        <Link href="/resumes/new?choose" className={primary}>
+          <Plus aria-hidden weight="bold" className="size-4" />
+          <span className="max-sm:sr-only">{t.newResume}</span>
+        </Link>
+      </PageHeader>
 
       {me && !me.email_verified && <Unverified email={me.email} />}
 
-      <div className="mx-auto max-w-6xl px-5 pb-24 pt-10 sm:px-8">
-        {today.length > 0 && (
-          <section aria-labelledby="today-h" className="mb-14">
+      <div className="mx-auto max-w-6xl px-5 pb-20 pt-8 sm:px-8">
+        {upNext.length > 0 && !q && (
+          <section aria-labelledby="next-h" className="mb-10">
             <div className="flex items-baseline justify-between gap-4">
-              <h2 id="today-h" className="text-[15px] font-medium">
-                {t.today}{" "}
-                <span className="font-normal text-ink/70">
-                  · {t.needYou(today.length)}
-                </span>
+              <h2 id="next-h" className={heading}>
+                {t.next}
               </h2>
               <Link
                 href="/jobs"
-                className="group inline-flex shrink-0 items-center gap-1 rounded-full text-[14px] text-ink/70 transition hover:text-ink"
+                className="shrink-0 rounded-full text-[14px] text-ink/70 transition hover:text-ink pointer-coarse:-my-3 pointer-coarse:py-3"
               >
                 {t.allJobs}
-                <ArrowRight
-                  aria-hidden
-                  className="size-3.5 transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none"
-                />
               </Link>
             </div>
-            {/* the four that have waited longest (two on a phone); the rest are on /jobs */}
-            <ul className="mt-4 divide-y divide-ink/10 rounded-2xl bg-surface shadow-card">
-              {today.slice(0, 4).map(({ p, step }, i) => (
+            {/* the three that have waited longest; the rest are on /jobs */}
+            <ul className="mt-3 grid grid-cols-1 gap-2.5 lg:grid-cols-3 lg:gap-4">
+              {upNext.slice(0, 3).map(({ p, step }, i) => (
                 <motion.li
                   key={p.id}
                   {...motionItem(i)}
-                  className={`flex items-center gap-3.5 px-4 py-3.5 ${i >= 2 ? "max-sm:hidden" : ""}`}
+                  className="flex items-center gap-3 rounded-2xl bg-surface p-3.5 shadow-card lg:flex-col lg:items-stretch lg:gap-4 lg:p-4"
                 >
-                  <Logo p={p} className="size-9" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[15px] font-medium">
-                      {step === "send"
-                        ? t.send(p.company)
-                        : t.tailorFor(p.company)}
-                    </p>
-                    <p className="truncate text-[13px] text-ink/70">
+                  <div className="flex min-w-0 flex-1 items-start gap-3">
+                    <Logo p={p} className="size-9" />
+                    <div className="min-w-0 flex-1">
+                      <p className="line-clamp-2 text-[15px] font-medium leading-snug">
+                        {step === "send"
+                          ? t.send(p.company)
+                          : t.tailorFor(p.company)}
+                      </p>
                       <Link
                         href={`/jobs?job=${p.id}`}
-                        className="transition hover:text-ink hover:underline"
+                        className="mt-0.5 block truncate text-[13px] text-ink/70 transition hover:text-ink hover:underline"
                       >
-                        {p.title}
-                      </Link>{" "}
-                      · {t.saved(ago(p.saved, lang))}
-                    </p>
+                        {t.waits(p.title, ago(p.saved, lang))}
+                      </Link>
+                    </div>
                   </div>
-                  {step === "tailor" ? (
-                    <button
-                      type="button"
-                      onClick={() => create(p)}
-                      aria-label={t.tailorFor(p.company)}
-                      className={`${primary} max-sm:w-11 max-sm:px-0`}
-                    >
-                      <Sparkle aria-hidden weight="fill" className="size-4" />
-                      <span className="max-sm:hidden">{t.tailor}</span>
-                    </button>
-                  ) : (
-                    <Link
-                      href={`/jobs?job=${p.id}`}
-                      aria-label={t.markSent(p.company)}
-                      className={`${secondary} max-sm:w-11 max-sm:px-0`}
-                    >
-                      <PaperPlaneTilt aria-hidden className="size-4" />
-                      <span className="max-sm:hidden">{t.markAsSent}</span>
-                    </Link>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => (step === "send" ? markSent(p) : tailor(p))}
+                    aria-label={`${step === "send" ? t.markAsSent : t.tailor}: ${p.company}, ${p.title}`}
+                    className={`${secondary} h-9 max-sm:w-11 max-sm:px-0 lg:self-start`}
+                  >
+                    {step === "send" ? (
+                      <CheckCircle aria-hidden className="size-4" />
+                    ) : (
+                      <Sparkle
+                        aria-hidden
+                        weight="fill"
+                        className="size-4 text-accent-text"
+                      />
+                    )}
+                    <span className="max-sm:hidden">
+                      {step === "send" ? t.markAsSent : t.tailor}
+                    </span>
+                  </button>
                 </motion.li>
               ))}
             </ul>
@@ -701,98 +555,66 @@ export function Home() {
         )}
 
         <section aria-labelledby="resumes-h">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h2 id="resumes-h" className="mr-auto text-[15px] font-medium">
-              {t.resumes}{" "}
-              {!loading && (
-                <span className="font-normal tabular-nums text-ink/70">
-                  · {list.length}
-                </span>
-              )}
+          <div className="flex min-h-11 flex-wrap items-center gap-2.5">
+            <h2 id="resumes-h" className={`mr-auto ${heading}`}>
+              {t.resumes}
             </h2>
-            <div
-              role="search"
-              className="flex h-9 items-center gap-2 rounded-full bg-surface px-3 shadow-card transition focus-within:ring-2 focus-within:ring-accent-text max-sm:order-last max-sm:w-full pointer-coarse:h-11"
-            >
-              <MagnifyingGlass
-                aria-hidden
-                className="size-4 shrink-0 text-ink/65"
-              />
-              <label htmlFor="resume-search" className="sr-only">
-                {t.search}
-              </label>
-              <input
-                id="resume-search"
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={t.search}
-                className="w-40 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-ink/50 sm:text-[14px] [&::-webkit-search-cancel-button]:hidden"
-              />
-            </div>
-            <div role="group" aria-label={t.show} className={tabTrack}>
-              {Object.entries(t.tabs).map(([k, v]) => (
-                <button
-                  key={k}
-                  type="button"
-                  aria-pressed={tab === k}
-                  onClick={() => setTab(k as Tab)}
-                  className={tabButton(tab === k)}
-                >
-                  {v}
-                </button>
-              ))}
-            </div>
-            <label htmlFor="resume-sort" className="sr-only">
-              {t.sortBy}
-            </label>
-            <div className="relative">
-              <select
-                id="resume-sort"
-                value={sort}
-                onChange={(e) => setSort(e.target.value as Sort)}
-                className="h-9 appearance-none rounded-full bg-surface pl-3.5 pr-8 text-[14px] text-ink/80 shadow-card outline-none transition focus-visible:ring-2 focus-visible:ring-accent-text pointer-coarse:h-11"
-              >
-                {Object.entries(t.sorts).map(([k, v]) => (
-                  <option key={k} value={k}>
-                    {v}
-                  </option>
-                ))}
-              </select>
-              <CaretDown
-                aria-hidden
-                className="pointer-events-none absolute right-3 top-1/2 size-3.5 -translate-y-1/2 text-ink/65"
-              />
-            </div>
-            <div role="group" aria-label={t.view} className={tabTrack}>
-              {(["grid", "list"] as Layout[]).map((k) => {
-                const Icon = k === "grid" ? SquaresFour : Rows;
-                return (
-                  <button
-                    key={k}
-                    type="button"
-                    aria-pressed={layout === k}
-                    aria-label={k === "grid" ? t.grid : t.list}
-                    title={k === "grid" ? t.grid : t.list}
-                    onClick={() => setLayout(k)}
-                    className={`${tabButton(layout === k)} px-2.5!`}
+            {/* nothing to filter or sort until there are two */}
+            {(made.length > 1 || made.some(past.resume)) && (
+              <>
+                <div role="group" aria-label={t.show} className={tabTrack}>
+                  {Object.entries(t.tabs).filter(([k]) => k !== "past" || made.some(past.resume)).map(([k, v]) => (
+                    <button
+                      key={k}
+                      type="button"
+                      aria-pressed={tab === k}
+                      onClick={() => setTab(k as Tab)}
+                      className={tabButton(tab === k)}
+                    >
+                      {v}
+                    </button>
+                  ))}
+                </div>
+                <label htmlFor="resume-sort" className="sr-only">
+                  {t.sortBy}
+                </label>
+                <div className="relative max-sm:hidden">
+                  <select
+                    id="resume-sort"
+                    value={sort}
+                    onChange={(e) => setSort(e.target.value as Sort)}
+                    className="h-9 appearance-none rounded-full bg-surface pl-3.5 pr-8 text-[14px] text-ink/80 shadow-card outline-none transition focus-visible:ring-2 focus-visible:ring-accent-text pointer-coarse:h-11"
                   >
-                    <Icon
-                      aria-hidden
-                      weight={layout === k ? "fill" : "regular"}
-                      className="size-4"
-                    />
-                  </button>
-                );
-              })}
-            </div>
+                    {Object.entries(t.sorts).map(([k, v]) => (
+                      <option key={k} value={k}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                  <CaretDown
+                    aria-hidden
+                    className="pointer-events-none absolute right-3 top-1/2 size-3.5 -translate-y-1/2 text-ink/65"
+                  />
+                </div>
+                <ViewToggle
+                  className="max-sm:hidden"
+                  label={t.view}
+                  value={layout}
+                  onChange={setLayout}
+                  options={[
+                    { value: "grid", label: t.grid, Icon: SquaresFour },
+                    { value: "list", label: t.list, Icon: Rows },
+                  ]}
+                />
+              </>
+            )}
           </div>
 
           {loading ? (
             failed ? (
               <p
                 role="alert"
-                className="mt-8 flex items-start gap-2 text-[14px] text-error-text"
+                className="mt-6 flex items-start gap-2 text-[14px] text-error-text"
               >
                 <WarningCircle
                   aria-hidden
@@ -800,236 +622,198 @@ export function Home() {
                 />
                 {say(failed)}
               </p>
-            ) : layout === "grid" ? (
-              <CardsSkeleton />
             ) : (
-              <div className="mt-6">
-                <RowsSkeleton />
-              </div>
+              <CardsSkeleton list={layout === "list"} />
             )
-          ) : !shown.length ? (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={still ? { duration: 0 } : { duration: 0.4, ease }}
-              className="mt-6 rounded-2xl border border-dashed border-ink/15 px-6 py-16"
-            >
-              <p className="font-heading text-[22px] leading-tight tracking-[-0.01em]">
-                {q ? t.noMatch : t.noneYet}
-              </p>
-              <p className="mt-2 max-w-[44ch] text-[14px] text-ink/70">
-                {q ? t.noMatchHint : t.noneYetHint}
-              </p>
-              <button
-                type="button"
-                onClick={() => (q ? setQuery("") : create())}
-                className={`${secondary} mt-5`}
-              >
-                {q ? t.clear : t.start}
-              </button>
-            </motion.div>
-          ) : layout === "list" ? (
-            <motion.ul
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={still ? { duration: 0 } : { duration: 0.35 }}
-              className="mt-6 divide-y divide-ink/10 rounded-2xl bg-surface shadow-card"
-            >
-              <AnimatePresence initial={false}>
-                {shown.map((r, i) => {
-                  const p = r.job
-                    ? postings.find((x) => x.id === r.job)
-                    : undefined;
-                  return (
-                    <motion.li
-                      key={r.id}
-                      {...motionItem(i)}
-                      className={`group relative flex items-center gap-4 px-3 py-2.5 transition-colors first:rounded-t-2xl last:rounded-b-2xl hover:bg-ink/[0.02] ${menu === r.id ? "z-20" : ""}`}
-                    >
-                      <Link
-                        href={`/resumes/${r.id}`}
-                        onPointerEnter={() => prefetchResume(r.id)}
-                        aria-label={t.openTitle(title(r))}
-                        className="relative aspect-[8.5/11] w-11 shrink-0 overflow-hidden rounded-md shadow-card"
-                      >
-                        <ResumeSheet r={r} />
-                      </Link>
-                      <div className="min-w-0 flex-1">
-                        <p className="flex items-center gap-2">
-                          <Link
-                            href={`/resumes/${r.id}`}
-                            className="truncate text-[15px] font-medium transition hover:text-accent-text"
-                          >
-                            {title(r)}
-                          </Link>
-                          {r.id === master.id && <MasterTag label={t.master} />}
-                        </p>
-                        <p className="truncate text-[13px] text-ink/70">
-                          {meta(r)}
-                        </p>
-                      </div>
-                      {p && (
-                        <Link
-                          href={`/jobs?job=${p.id}`}
-                          className="flex min-w-0 max-w-[16rem] items-center gap-2 text-[13px] text-ink/70 transition hover:text-ink max-md:hidden"
-                        >
-                          <Logo p={p} className="size-5" />
-                          <span className="truncate">
-                            {p.company}
-                            {p.sent === r.id && p.applied
-                              ? t.sent(day(p.applied))
-                              : ""}
-                          </span>
-                        </Link>
-                      )}
-                      {resumeMenu(r, p)}
-                    </motion.li>
-                  );
-                })}
-              </AnimatePresence>
-            </motion.ul>
           ) : (
-            <ul className="mt-6 grid grid-cols-2 gap-x-4 gap-y-9 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4">
-              <AnimatePresence initial={false} mode="popLayout">
-                {shown.map((r, i) => {
-                  const p = r.job
-                    ? postings.find((x) => x.id === r.job)
-                    : undefined;
-                  // the master leads: its page beside what it's built from, across two columns
-                  if (r.id === master.id)
-                    return (
-                      <motion.li
-                        key={r.id}
-                        {...motionItem(i)}
-                        className={`group relative col-span-2 grid grid-cols-2 gap-x-4 rounded-2xl bg-shallows p-3 sm:gap-x-6 sm:p-4 ${menu === r.id ? "z-20" : ""}`}
-                      >
-                        {sheetCard(r)}
-                        <div className="flex min-w-0 flex-col py-1">
-                          <div className="flex items-start gap-2">
-                            <div className="min-w-0 flex-1">
-                              <MasterTag label={t.master} />
-                              <h3 className="font-heading mt-3 text-[20px] leading-tight tracking-[-0.01em] sm:text-[26px]">
-                                {keepLast(title(r))}
-                              </h3>
-                            </div>
-                            {resumeMenu(r)}
-                          </div>
-                          <p className="mt-2 max-w-[30ch] text-[13px] leading-snug text-ink/70 max-sm:hidden sm:text-[14px]">
-                            {t.masterLead}
-                          </p>
-                          <p className="mt-auto pt-4 text-[13px] text-ink/70">
-                            {meta(r)}
-                          </p>
-                          <div className="mt-3 flex flex-wrap gap-2">
-                            <Link
-                              href={`/resumes/${r.id}`}
-                              onPointerEnter={() => prefetchResume(r.id)}
-                              className={`${secondary} relative z-30 max-sm:h-11 max-sm:px-3.5`}
-                            >
-                              {t.open}
-                            </Link>
-                          </div>
-                        </div>
-                      </motion.li>
-                    );
-                  return (
-                    <motion.li
-                      key={r.id}
-                      {...motionItem(i)}
-                      className={`group relative ${menu === r.id ? "z-20" : ""}`}
-                    >
-                      {sheetCard(r)}
-                      <div className="mt-3 flex items-start gap-2.5 px-0.5">
-                        {p && <Logo p={p} className="mt-0.5 size-6" />}
-                        <div className="min-w-0 flex-1">
-                          <h3
-                            className="truncate text-[15px] font-medium"
-                            title={title(r)}
-                          >
-                            {title(r)}
-                          </h3>
-                          <p className="mt-0.5 truncate text-[13px] text-ink/70">
-                            {meta(r)}
-                          </p>
-                          {p && (
-                            <Link
-                              href={`/jobs?job=${p.id}`}
-                              className="block truncate text-[13px] text-ink/70 transition hover:text-ink pointer-coarse:py-2.5"
-                              title={t.jobAt(p.title, p.company)}
-                            >
-                              {t.forJob(p.company, p.title)}
-                              {p.sent === r.id &&
-                                p.applied &&
-                                t.sent(day(p.applied))}
-                            </Link>
-                          )}
-                        </div>
-                        {resumeMenu(r, p)}
-                      </div>
-                    </motion.li>
-                  );
-                })}
-                {next && (
-                  <motion.li
-                    key="next"
-                    {...motionItem(shown.length)}
-                    className="flex aspect-[8.5/11] flex-col rounded-xl border border-dashed border-ink/20 p-4 max-sm:col-span-2 max-sm:aspect-auto"
+            <>
+              {top && (
+                <motion.div
+                  {...motionItem(0)}
+                  className="group relative mt-3 flex items-center gap-4 rounded-2xl bg-surface p-3 pr-4 shadow-card transition-shadow duration-300 hover:shadow-float"
+                >
+                  <div
+                    aria-hidden
+                    data-resume-card={top.id}
+                    className="relative aspect-[8.5/11] w-12 shrink-0 overflow-hidden rounded-md shadow-card"
                   >
-                    {next === "experience" ? (
-                      <Stack
-                        aria-hidden
-                        weight="duotone"
-                        className="size-6 text-accent-text"
-                      />
-                    ) : (
-                      <Briefcase
-                        aria-hidden
-                        weight="duotone"
-                        className="size-6 text-accent-text"
-                      />
-                    )}
-                    <p className="font-heading mt-auto text-[19px] leading-tight tracking-[-0.01em] max-sm:mt-4">
+                    <ResumeSheet r={top} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="truncate text-[15px] font-medium">
+                      {title(top)}
+                    </h3>
+                    <p className="mt-0.5 text-[13px] text-ink/70">
+                      {t.masterLead}
+                    </p>
+                  </div>
+                  <Link
+                    href="/settings/experience"
+                    className={`${secondary} relative z-30 h-9 max-sm:hidden`}
+                  >
+                    {t.editExperience}
+                  </Link>
+                  <CaretRight
+                    aria-hidden
+                    className="size-4 shrink-0 text-ink/50 transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none"
+                  />
+                  {cover(top, "rounded-2xl")}
+                </motion.div>
+              )}
+
+              {next && (
+                <motion.div
+                  {...motionItem(1)}
+                  className="mt-4 flex flex-col items-start gap-5 rounded-2xl bg-ink/[0.035] p-6 sm:flex-row sm:items-center sm:p-8"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="font-heading text-[22px] leading-tight tracking-[-0.01em]">
                       {next === "experience"
                         ? t.nextExperienceTitle
                         : t.nextJobTitle}
                     </p>
-                    <p className="mt-1.5 text-[13px] leading-snug text-ink/70">
+                    <p className="mt-2 max-w-[52ch] text-[14px] leading-relaxed text-ink/70">
                       {next === "experience" ? t.nextExperience : t.nextJob}
                     </p>
-                    <Link
-                      href={
-                        next === "experience"
-                          ? "/settings/experience"
-                          : "/jobs?save=1"
-                      }
-                      className={`${primary} mt-4 self-start`}
+                  </div>
+                  <Link
+                    href={
+                      next === "experience"
+                        ? "/settings/experience"
+                        : "/jobs?save=1"
+                    }
+                    className={secondary}
+                  >
+                    {next === "experience" ? t.addExperienceButton : t.saveJob}
+                  </Link>
+                </motion.div>
+              )}
+
+              {!shown.length ? (
+                // the nudge above already says what to do on a new account
+                !next &&
+                !(q && top) && (
+                  <motion.div
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={still ? { duration: 0 } : { duration: 0.4, ease }}
+                    className="mt-4 rounded-2xl border border-dashed border-ink/20 px-6 py-12"
+                  >
+                    <p className="font-heading text-[22px] leading-tight tracking-[-0.01em]">
+                      {q ? t.noMatch : t.noneYet}
+                    </p>
+                    <p className="mt-2 max-w-[44ch] text-[14px] text-ink/70">
+                      {q ? t.noMatchHint : t.noneYetHint}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => (q ? setQuery("") : tailor())}
+                      className={`${secondary} mt-5`}
                     >
-                      {next === "experience"
-                        ? t.addExperienceButton
-                        : t.saveJob}
-                    </Link>
-                  </motion.li>
-                )}
-              </AnimatePresence>
-            </ul>
+                      {q ? t.clear : t.start}
+                    </button>
+                  </motion.div>
+                )
+              ) : layout === "list" ? (
+                <ul className="mt-4 divide-y divide-ink/10 rounded-2xl bg-surface shadow-card">
+                  <AnimatePresence initial={false}>
+                    {shown.map((r, i) => {
+                      const p = jobOf(r);
+                      return (
+                        <motion.li
+                          key={r.id}
+                          {...motionItem(i)}
+                          className={`relative flex items-center gap-4 px-3 py-2.5 transition-colors first:rounded-t-2xl last:rounded-b-2xl hover:bg-ink/[0.02] ${menu === r.id ? "z-40" : ""}`}
+                        >
+                          <div
+                            aria-hidden
+                            className="relative aspect-[8.5/11] w-10 shrink-0 overflow-hidden rounded-md shadow-card"
+                          >
+                            <ResumeSheet r={r} />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <h3 className="truncate text-[15px] font-medium">
+                              {title(r)}
+                            </h3>
+                            <p className="truncate text-[13px] text-ink/70">
+                              {t.edited(day(r.updated))} ·{" "}
+                              {templateName(r.template)}
+                            </p>
+                          </div>
+                          {p && (
+                            <p className="flex w-64 min-w-0 items-center gap-2 text-[13px] text-ink/70 max-md:hidden">
+                              <Logo p={p} className="size-5" />
+                              <span className="truncate">
+                                {p.company} · {wentOn(r, p)}
+                              </span>
+                            </p>
+                          )}
+                          {cover(r, "rounded-xl")}
+                          {resumeMenu(r, p)}
+                        </motion.li>
+                      );
+                    })}
+                  </AnimatePresence>
+                </ul>
+              ) : (
+                <ul className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4">
+                  <AnimatePresence initial={false} mode="popLayout">
+                    {shown.map((r, i) => {
+                      const p = jobOf(r);
+                      return (
+                        <motion.li
+                          key={r.id}
+                          {...motionItem(i)}
+                          className={`group relative flex min-w-0 flex-col rounded-2xl bg-surface transition-shadow duration-300 hover:shadow-float ${fresh === r.id ? "ring-2 ring-accent-deep" : "shadow-card"} ${menu === r.id ? "z-40" : ""}`}
+                        >
+                          {/* the top of the page, coming out of the card's tray: that's where a resume differs */}
+                          <div className="overflow-hidden rounded-t-2xl bg-ink/[0.045] px-3.5 pt-3.5 sm:px-5 sm:pt-5">
+                            <div
+                              aria-hidden
+                              data-resume-card={r.id}
+                              style={
+                                {
+                                  viewTransitionName: `resume-${r.id}`,
+                                  viewTransitionClass: "resume",
+                                } as CSSProperties
+                              }
+                              className="relative aspect-[8.5/6.6] overflow-hidden rounded-t-md bg-white shadow-card transition-transform duration-300 ease-out group-hover:-translate-y-1 motion-reduce:transform-none"
+                            >
+                              <ResumeSheet r={r} />
+                            </div>
+                          </div>
+                          {fresh === r.id && (
+                            <span className="absolute right-3 top-3 z-10 rounded-full bg-accent-deep px-2 py-0.5 text-[12px] font-medium text-white transition duration-300 motion-reduce:transition-none starting:scale-50 starting:opacity-0">
+                              {t.fresh}
+                            </span>
+                          )}
+                          <div className="flex items-start gap-1 border-t border-ink/10 py-3 pl-3.5 pr-2.5 sm:pl-4">
+                            <div className="min-w-0 flex-1">
+                              <h3
+                                className="truncate text-[15px] font-medium"
+                                title={title(r)}
+                              >
+                                {title(r)}
+                              </h3>
+                              <p className="mt-0.5 truncate text-[13px] text-ink/70">
+                                {p ? wentOn(r, p) : t.edited(day(r.updated))}
+                              </p>
+                            </div>
+                            {resumeMenu(r, p)}
+                          </div>
+                          {cover(r, "rounded-2xl")}
+                        </motion.li>
+                      );
+                    })}
+                  </AnimatePresence>
+                </ul>
+              )}
+            </>
           )}
         </section>
       </div>
       <History r={showing} onClose={() => setShowing(null)} />
     </>
-  );
-}
-
-// the master's tag: an ink chip with a pin, the same on the card, the row and in the editor's words
-function MasterTag({ label }: { label: string }) {
-  return (
-    <span
-      data-theme="light"
-      className="inline-flex shrink-0 items-center gap-1 rounded-full bg-ink px-2 py-0.5 text-[12px] font-medium text-on-ink"
-    >
-      <PushPin aria-hidden weight="fill" className="size-3" />
-      {label}
-    </span>
   );
 }
 

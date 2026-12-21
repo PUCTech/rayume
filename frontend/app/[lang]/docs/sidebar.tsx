@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePath } from "@/lib/path";
 import { CaretDown } from "@/components/icons";
 import { CopyButton } from "./code";
 
@@ -55,7 +55,7 @@ function Address({ mcp, label }: { mcp: string; label: string }) {
 // The docs' pages: a sticky column from lg, with the MCP address under them. On phones and tablets they fold under
 // the page you're on (a <details>, so it works before the script loads), and close on a pick.
 export function Sidebar({ groups, label, mcp, address }: { groups: Group[]; label: string; mcp: string; address: string }) {
-  const path = usePathname().replace(/^\/(en|pt-BR)(?=\/|$)/, "") || "/";
+  const path = usePath();
   const current = groups.flatMap((g) => g.items).find((i) => i.href === path);
   const fold = useRef<HTMLDetailsElement>(null);
   return (

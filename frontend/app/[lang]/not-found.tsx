@@ -9,7 +9,7 @@ export const generateMetadata = privateTitle({ en: "Page not found", "pt-BR": "P
 
 const text = copy({
   en: {
-    title: "This page isn't here",
+    title: "This page isn’t here",
     body: "The link may be old, or the resume or job it pointed to was deleted.",
     resumes: "Go to your resumes",
     home: "Rayume home",

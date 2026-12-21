@@ -42,8 +42,8 @@
   --color-mint: color-mix(in oklab, var(--color-success) 11%, var(--color-surface));
   /* the landing's water: the hero pool's baby blue (app/[lang]/(home)/backdrop.tsx) */
   --color-pool: #DCEBFA;
-  /* the hero's water at its top edge (lit caustics over the pool), for the bars and bounce above the landing */
-  --color-water-top: #CFDEED;
+  /* the top of the hero's sky (hero/world.ts), a flat colour, for the bars and bounce above the landing */
+  --color-water-top: #B5D4FA;
   /* the same water at 70% over paper, behind sign in, reset and verify */
   --color-water-quiet: #DAE3EC;
   /* the pool thinned into the paper: the ground a resume page sits on in the editor and the template drawer */
@@ -142,7 +142,7 @@
   --background: #171615;
   --foreground: #edebe8;
   --color-pool: #16233A;
-  --color-water-top: #1B3347;
+  --color-water-top: #12183A;
   --color-water-quiet: #192936;
   --color-shallows: color-mix(in oklab, #16233A 55%, #171615);
   --color-paper: #171615;
@@ -207,7 +207,7 @@ body {
 
 /* The page's edges. Safari paints its status bar and toolbar, and the overscroll bounce past either end shows, the
    root background, so a page whose top isn't paper names its edge (edge.tsx sets <html data-edge>). One colour
-   serves both ends: the landing's top is the water and its footer ends on the same colour (--footer-end). */
+   serves both ends: the landing's top is the hero's sky and its footer ends on the same colour (--footer-end). */
 html[data-edge="water"],
 html[data-edge="water"] body {
   background: var(--color-water-top);
@@ -500,17 +500,5 @@ html[data-edge="quiet"] body {
   transition-duration: 0.01ms !important;
   transition-delay: 0s !important;
   scroll-behavior: auto !important;
-}
-
-/* Landing bands (app/[lang]/(home)/page.tsx, class "band"): the hero's water carried down the page, still. Each
-   band turns pool blue and melts into the paper at both ends, so sections change without an edge. */
-.band {
-  background: linear-gradient(
-    to bottom,
-    var(--color-paper),
-    color-mix(in oklab, var(--color-pool) 60%, var(--color-paper)) 18%,
-    color-mix(in oklab, var(--color-pool) 60%, var(--color-paper)) 82%,
-    var(--color-paper)
-  );
 }
 
