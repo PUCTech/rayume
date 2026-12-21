@@ -182,7 +182,7 @@ export function Proof() {
                   type="button"
                   aria-pressed={stage === s}
                   onClick={() => setPicked(s)}
-                  className={`relative h-9 whitespace-nowrap rounded-full px-3.5 text-[13px] transition-colors active:scale-[0.97] sm:h-8 ${stage === s ? "text-ink" : "text-ink/70 hover:text-ink"}`}
+                  className={`relative h-9 whitespace-nowrap rounded-full px-3.5 text-[13px] transition-colors active:scale-[0.97] sm:h-8 pointer-coarse:h-11 ${stage === s ? "text-ink" : "text-ink/70 hover:text-ink"}`}
                 >
                   {stage === s && (
                     <motion.span

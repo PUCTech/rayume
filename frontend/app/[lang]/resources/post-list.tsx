@@ -17,7 +17,7 @@ export async function PostList({ posts }: { posts: Article[] }) {
   const w = words[lang];
   return (
     <ul className={"divide-y divide-ink/10 border-y border-ink/10"}>
-      {posts.map((p) => (
+      {posts.map((p, i) => (
         <li key={p.slug}>
           <Link
             href={`/resources/blog/${p.slug}`}
@@ -36,7 +36,7 @@ export async function PostList({ posts }: { posts: Article[] }) {
               </span>
             </span>
             <Tilt className={`self-start shadow-card max-sm:hidden ${lift}`}>
-              <Cover slug={p.slug} />
+              <Cover slug={p.slug} priority={i === 0} />
             </Tilt>
           </Link>
         </li>

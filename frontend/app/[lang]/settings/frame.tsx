@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Switch } from "@base-ui/react/switch";
-import { usePathname } from "next/navigation";
+import { usePath } from "@/lib/path";
 import { ArrowLeft, CaretRight, MagnifyingGlass, type Icon } from "@/components/icons";
 import { copy } from "@/lib/i18n";
 import { useLang } from "../lang";
@@ -44,7 +44,7 @@ const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCas
 // its title in the middle. On a phone it's one thing at a time: /settings is the list, a page fills the screen
 // with a back arrow to it. /settings/experience is a section of its own, so it passes through bare.
 export function SettingsFrame({ children }: { children: ReactNode }) {
-  const current = usePathname();
+  const current = usePath();
   const lang = useLang();
   const t = text[lang];
   const me = useMe();

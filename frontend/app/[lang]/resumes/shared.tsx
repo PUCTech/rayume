@@ -2,7 +2,8 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { usePath } from "@/lib/path";
 import { GeistSerifRegular } from "geist/font/serif/regular";
 import { Dialog } from "@base-ui/react/dialog";
 import { Menu } from "@base-ui/react/menu";
@@ -47,7 +48,7 @@ const text = copy({
     newResume: "New resume",
     app: "App",
     settings: "Settings",
-    saveJobs: "Save jobs from any job page",
+    saveJobs: "Save jobs from any job\u00a0page",
     saveJobsBody: "The browser extension saves a posting and tailors a resume in one click.",
     home: "Rayume home",
     openMenu: "Open menu",
@@ -81,7 +82,7 @@ const text = copy({
     newResume: "Novo currículo",
     app: "App",
     settings: "Configurações",
-    saveJobs: "Salve vagas de qualquer site",
+    saveJobs: "Salve vagas de qualquer\u00a0site",
     saveJobsBody: "A extensão do navegador salva uma vaga e adapta um currículo com um clique.",
     home: "Início do Rayume",
     openMenu: "Abrir menu",
@@ -386,7 +387,7 @@ export const isSettings = (path: string) => /^\/settings(?:\/|$)/.test(path) && 
 // and Notion use); on a phone, a slim bar with search and a menu that opens the same sidebar as a sheet. It also
 // mounts what every signed-in page shares: the command menu (⌘K), the toasts and the shortcuts dialog.
 export function AppShell({ children }: { children: ReactNode }) {
-  const current = usePathname();
+  const current = usePath();
   const [open, setOpen] = useState(false);
   const [keys, setKeys] = useState(false);
   const lang = useLang();

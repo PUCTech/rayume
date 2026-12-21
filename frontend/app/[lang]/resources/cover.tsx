@@ -19,10 +19,10 @@ function Pair({ slug, wide, sizes, className = "", priority = false }: { slug: s
 }
 
 // the card and list cover: a 32:22 plate, or a tall one (`tall`) that fills a column of any height
-export function Cover({ slug, tall = false, className = "" }: { slug: string; tall?: boolean; className?: string }) {
+export function Cover({ slug, tall = false, priority = false, className = "" }: { slug: string; tall?: boolean; priority?: boolean; className?: string }) {
   return (
     <div aria-hidden className={`relative block w-full overflow-hidden rounded-card bg-mist ${tall ? "" : "aspect-[32/22]"} ${className}`}>
-      <Pair slug={slug} wide={false} sizes="(min-width: 1024px) 720px, 100vw" />
+      <Pair slug={slug} wide={false} priority={priority} sizes="(min-width: 1024px) 720px, 100vw" />
     </div>
   );
 }

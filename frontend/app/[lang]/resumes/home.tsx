@@ -490,8 +490,9 @@ export function Home() {
           </Link>
         ) : (
           t.everything
-        )}{" "}
-        · {templateName(r.template)}
+        )}
+        {"\u00a0· "}
+        {templateName(r.template)}
       </>
     ) : (
       <>

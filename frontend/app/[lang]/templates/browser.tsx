@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
 import { flushSync } from "react-dom";
-import { usePathname } from "next/navigation";
+import { usePath } from "@/lib/path";
 import { Drawer } from "./drawer";
 import { OpenDetail } from "./open";
 import type { Template } from "./api";
@@ -94,7 +94,7 @@ export function Browser({ templates }: { templates: Template[] }) {
   const [sheet, setSheet] = useState(false);
   const bar = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  const pathname = usePathname();
+  const pathname = usePath();
   const lang = useLang();
   const t = text[lang];
   const open = templates.find((tpl) => pathname === `/templates/${tpl.slug}`);

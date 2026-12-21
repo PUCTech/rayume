@@ -5,7 +5,8 @@ import { Dialog } from "@base-ui/react/dialog";
 import { CheckCircle, Plus, Rows, Sparkle, SquaresFour, X, WarningCircle } from "@/components/icons";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { usePath } from "@/lib/path";
 import type { Posting } from "../app/data";
 import { master, type Saved } from "../resumes/data";
 import { say } from "@/lib/api";
@@ -189,7 +190,7 @@ export function Jobs() {
   const oops = (e: unknown) => setNote(say(e));
   const tailor = useTailor();
   const router = useRouter();
-  const path = usePathname();
+  const path = usePath();
   const params = useSearchParams();
   const jobId = params.get("job");
   const [query, setQuery] = useState("");

@@ -172,7 +172,7 @@ export function Apps() {
 
         <div className="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-12">
           <section aria-label={t.connectApp} className="grid content-start gap-5">
-            <div role="radiogroup" aria-label={t.app} className="grid grid-cols-2 gap-2.5 xl:grid-cols-3">
+            <div role="radiogroup" aria-label={t.app} className="grid grid-cols-2 gap-2.5 min-[1800px]:grid-cols-3">
               {apps.map((a) => {
                 const on = a.id === pick;
                 return (
@@ -297,12 +297,12 @@ function Copyable({ text: value, label, block }: { text: string; label: string; 
   const { isCopied, copyToClipboard } = useCopyToClipboard();
   const copied = text[useLang()].copied;
   return (
-    <div className={`relative rounded-2xl ${block ? "bg-ink text-on-ink" : "bg-surface shadow-card"}`}>
-      <pre className={`overflow-x-auto py-3 pl-4 pr-24 font-mono text-[13px] ${block ? "whitespace-pre-wrap break-all" : ""}`}>{value}</pre>
+    <div className={`${block ? "relative" : "flex items-center gap-2 pr-2"} rounded-2xl ${block ? "bg-ink text-on-ink" : "bg-surface shadow-card"}`}>
+      <pre className={`overflow-x-auto py-3 pl-4 font-mono text-[13px] ${block ? "whitespace-pre-wrap break-all pr-24" : "min-w-0 flex-1 [scrollbar-width:none]"}`}>{value}</pre>
       <button
         type="button"
         onClick={() => copyToClipboard(value)}
-        className={`absolute right-2 top-2 rounded-full px-3 py-1 text-[13px] font-medium transition pointer-coarse:min-h-11 ${block ? "bg-white/10 hover:bg-white/20" : "bg-ink/5 hover:bg-ink/10"}`}
+        className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-[13px] font-medium transition pointer-coarse:min-h-11 ${block ? "absolute right-2 top-2 bg-white/10 hover:bg-white/20" : "bg-ink/5 hover:bg-ink/10"}`}
       >
         {isCopied ? copied : label}
       </button>

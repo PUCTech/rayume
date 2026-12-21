@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePath } from "@/lib/path";
 import { GeistSerifRegular } from "geist/font/serif/regular";
 import { AnimatePresence, motion } from "motion/react";
 import { Mark } from "./logo";
@@ -31,7 +31,7 @@ export function Nav({ overlay = false }: { overlay?: boolean }) {
   const toggle = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const t = text[useLang()];
-  const path = usePathname();
+  const path = usePath();
   const links = [
     [t.how, "/#how"],
     [t.templates, "/templates"],

@@ -37,13 +37,13 @@ export default async function ResourcesIndex() {
       {/* the lead: the guide the hunt starts with */}
       <article aria-labelledby="lead-h" className={`${rise} grid grid-cols-1 overflow-hidden rounded-[20px] bg-surface shadow-card motion-safe:delay-150 lg:grid-cols-12`}>
         <Link href={`/resources/${first.slug}`} tabIndex={-1} aria-hidden className="block border-ink/10 max-lg:border-b lg:col-span-5 lg:border-r">
-          <Cover slug={first.slug} tall className="aspect-[32/22] rounded-none lg:aspect-auto lg:h-full" />
+          <Cover slug={first.slug} tall priority className="aspect-[32/22] rounded-none lg:aspect-auto lg:h-full" />
         </Link>
         <div className="flex flex-col p-6 sm:p-8 lg:col-span-7 lg:p-10">
           <p className="text-[14px] text-ink/70">
             <span className="font-medium text-accent-text">{w.startHere}</span>
             {meta(first).map((m) => (
-              <span key={m}>
+              <span key={m} className="whitespace-nowrap">
                 {dot}
                 {m}
               </span>
@@ -94,9 +94,9 @@ export default async function ResourcesIndex() {
         <h2 id="rest-h" className="font-heading text-[clamp(1.75rem,2.8vw,2.25rem)] leading-[1.08] tracking-[-0.02em]">
           {w.restTitle}
         </h2>
-        <ol className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:mt-8 lg:grid-cols-3">
+        <ol className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:mt-8 lg:grid-cols-6">
           {rest.map((g, i) => (
-            <li key={g.slug} className={i < 2 ? "lg:col-span-1" : ""}>
+            <li key={g.slug} className={`${i < 3 ? "lg:col-span-2" : "lg:col-span-3"} ${i === rest.length - 1 && rest.length % 2 ? "sm:max-lg:col-span-2" : ""}`}>
               <Link
                 href={`/resources/${g.slug}`}
                 className="group flex h-full flex-col overflow-hidden rounded-2xl bg-surface shadow-card transition duration-200 hover:-translate-y-0.5 hover:shadow-float"

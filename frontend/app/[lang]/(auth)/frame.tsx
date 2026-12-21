@@ -1,7 +1,7 @@
 "use client";
 
 import type { CSSProperties, ReactNode } from "react";
-import { usePathname } from "next/navigation";
+import { usePath } from "@/lib/path";
 import { Pool } from "../(home)/backdrop";
 import { Edge } from "../edge";
 import { BrandLogo } from "../(home)/brand-logo";
@@ -18,7 +18,7 @@ const text = copy({
 // the form alone). Sign in, reset and verify are for people who already know Rayume: one quiet sheet on the
 // landing's water, faint, nothing else to read.
 export function Frame({ head, foot, story, children }: { head: ReactNode; foot: ReactNode; story: ReactNode; children: ReactNode }) {
-  const signup = usePathname().endsWith("/signup");
+  const signup = usePath().endsWith("/signup");
   // the form settles in as the page opens
   const settle = "transition duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none starting:translate-y-3 starting:opacity-0";
 

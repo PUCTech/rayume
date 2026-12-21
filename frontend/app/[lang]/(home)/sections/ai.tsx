@@ -20,7 +20,7 @@ const MCP = "https://api.rayume.com/mcp";
 
 const text = copy({
   en: {
-    title: "Then ask the AI you already pay for",
+    title: "Then ask the AI you already pay for.",
     lead: "Connect Rayume to Claude, ChatGPT or Cursor once. After that, one sentence gets you a tailored resume, typeset, right in the chat.",
     chat: "Nubank resume",
     ask: "Tailor my resume to the Nubank backend job I saved",
@@ -45,7 +45,7 @@ const text = copy({
     docs: "Read the docs",
   },
   "pt-BR": {
-    title: "Depois, peça à IA que você já assina",
+    title: "Depois, peça à IA que você já assina.",
     lead: "Conecte o Rayume ao Claude, ao ChatGPT ou ao Cursor uma vez. Depois disso, uma frase te dá um currículo adaptado e diagramado, ali mesmo no chat.",
     chat: "Currículo Nubank",
     ask: "Adapta meu currículo pra vaga de backend do Nubank que eu salvei",
@@ -139,7 +139,7 @@ function Chat({ t }: { t: T }) {
         </div>
 
         <div className="space-y-5 px-4 py-6 sm:px-7">
-          <motion.p {...show(1)} className="ml-auto w-fit max-w-[34ch] rounded-2xl rounded-br-md bg-mist px-4 py-2.5 text-[15px] leading-snug [text-wrap:balance]">
+          <motion.p {...show(1)} className="ml-auto w-fit max-w-[27ch] rounded-2xl rounded-br-md bg-mist px-4 py-2.5 text-[15px] leading-snug [text-wrap:balance]">
             {t.ask}
           </motion.p>
 
