@@ -20,9 +20,3 @@ export const templates = [
 
 // the gallery offers "Use this template" only on these; an imported one shows its sample PDF alone
 export const usable = new Set<string>(templates.map((t) => t.file));
-
-// the one to offer beside a template that can't be filled: the same columns first, then the same use of colour
-export const closest = (t: { layout: string | null; color: string | null }) => {
-  const score = (x: (typeof templates)[number]) => (x.layout === t.layout ? 2 : 0) + (x.color === t.color ? 1 : 0);
-  return templates.reduce((best, x) => (score(x) > score(best) ? x : best));
-};

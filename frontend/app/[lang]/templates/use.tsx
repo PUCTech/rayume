@@ -5,15 +5,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check } from "@/components/icons";
 import { buttonClass } from "@/components/site";
-import { ApiError, say, toPdf } from "@/lib/api";
-import { currentUser } from "@/lib/auth";
+import { ApiError, say } from "@/lib/api";
 import { copy } from "@/lib/i18n";
 import { useLang } from "../lang";
-import { buildBody } from "../resumes/model";
-import { loadMaster, reloadResumes, saveVersion, useExperiences, useResumes, useResumesError } from "../resumes/store";
+import { reloadResumes, saveVersion, useResumes, useResumesError } from "../resumes/store";
 import { master, type Saved } from "../resumes/data";
-import { inline } from "../resumes/tex";
 import { templates } from "./data";
+import { myPdf, useMyContent, useSignedIn } from "./mine";
 
 const text = copy({
   en: {
@@ -48,39 +46,32 @@ const text = copy({
 
 const nameOf = (slug: string) => templates.find((t) => t.file === slug)?.name ?? slug;
 
-// "preview my resume" stays on while you go from one template to the next
-let wanted = false;
+// your resume shows first; "Show the sample" stays on while you go from one template to the next
+let wanted = true;
 const listeners = new Set<() => void>();
 const want = (on: boolean) => {
   wanted = on;
   listeners.forEach((l) => l());
 };
-const useWanted = () => useSyncExternalStore((l) => (listeners.add(l), () => void listeners.delete(l)), () => wanted, () => false);
+const useWanted = () => useSyncExternalStore((l) => (listeners.add(l), () => void listeners.delete(l)), () => wanted, () => true);
 
 // What to do with a template Rayume can fill. Signed out it goes to sign-up, which keeps the choice; signed in it
 // starts a new resume in it, or switches one you have (a new version, so the old look is one restore away).
-export function UseTemplate({ slug, name, tex, onPreview }: { slug: string; name: string; tex: string; onPreview: (pdf?: string) => void }) {
+export function UseTemplate({ slug, name, onPreview }: { slug: string; name: string; onPreview: (pdf?: string) => void }) {
   const t = text[useLang()];
-  const [signedIn, setSignedIn] = useState(false);
-  useEffect(() => {
-    let live = true;
-    currentUser().then((u) => live && setSignedIn(!!u), () => {});
-    return () => {
-      live = false;
-    };
-  }, []);
+  const signedIn = useSignedIn();
   return (
     <>
       <Link href={signedIn ? `/resumes/new?${new URLSearchParams({ choose: "", template: slug })}` : `/signup?template=${slug}`} className={buttonClass({ size: "lg", className: "w-full" })}>
         {t.use}
       </Link>
       <p className="mt-2.5 text-[14px] leading-relaxed text-ink/70">{signedIn ? t.in : t.out}</p>
-      {signedIn && <Yours slug={slug} name={name} tex={tex} onPreview={onPreview} />}
+      {signedIn && <Yours slug={slug} name={name} onPreview={onPreview} />}
     </>
   );
 }
 
-function Yours({ slug, name, tex, onPreview }: { slug: string; name: string; tex: string; onPreview: (pdf?: string) => void }) {
+function Yours({ slug, name, onPreview }: { slug: string; name: string; onPreview: (pdf?: string) => void }) {
   const t = text[useLang()];
   const router = useRouter();
   const list = useResumes()?.filter((r) => r.id !== master.id);
@@ -105,7 +96,7 @@ function Yours({ slug, name, tex, onPreview }: { slug: string; name: string; tex
 
   return (
     <div className="animate-in fade-in slide-in-from-top-1 duration-500 motion-reduce:animate-none">
-      <Mine slug={slug} tex={tex} onPreview={onPreview} />
+      <Mine key={slug} slug={slug} onPreview={onPreview} />
       {!failed && list?.length !== 0 && (
         <section aria-labelledby="tpl-yours" className="mt-7">
           <h2 id="tpl-yours" className="text-[14px] font-medium">
@@ -159,27 +150,24 @@ function Yours({ slug, name, tex, onPreview }: { slug: string; name: string; tex
 }
 
 // The template with your own Master Resume in it, typeset like the editor's page (nothing is saved)
-function Mine({ slug, tex, onPreview }: { slug: string; tex: string; onPreview: (pdf?: string) => void }) {
+function Mine({ slug, onPreview }: { slug: string; onPreview: (pdf?: string) => void }) {
   const t = text[useLang()];
-  const on = useWanted();
-  const has = !!useExperiences()?.length;
+  const content = useMyContent();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // one that couldn't be typeset shows its sample and can be tried again; the others still show your resume
+  const on = useWanted() && !error;
   useEffect(() => {
-    if (!on || !has || !tex) return;
+    if (!on || !content) return;
     let live = true;
     const draw = async () => {
       setBusy(true);
-      setError("");
       try {
-        const { content } = await loadMaster();
-        const pdf = await toPdf(slug, inline(tex, buildBody(content, false)));
-        if (live) onPreview(pdf);
-        else URL.revokeObjectURL(pdf);
+        const pdf = await myPdf(slug, content);
+        // the viewer frees the URL when another PDF takes its place
+        if (live) onPreview(URL.createObjectURL(pdf));
       } catch (e) {
-        if (!live) return;
-        setError(say(e));
-        want(false);
+        if (live) setError(say(e));
       } finally {
         if (live) setBusy(false);
       }
@@ -188,8 +176,8 @@ function Mine({ slug, tex, onPreview }: { slug: string; tex: string; onPreview: 
     return () => {
       live = false;
     };
-  }, [on, has, slug, tex, onPreview]);
-  if (!has) return null;
+  }, [on, content, slug, onPreview]);
+  if (!content) return null;
   return (
     <>
       <button

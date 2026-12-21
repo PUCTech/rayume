@@ -9,6 +9,8 @@ import type { Template } from "./api";
 import { matchesQuery } from "./search";
 import { label } from "./labels";
 import { Card } from "./cards";
+import { usable } from "./data";
+import { useSignedIn } from "./mine";
 import { Filters, Sheet, groups, type Key, type Picked } from "./filters";
 import { copy } from "@/lib/i18n";
 import { useLang } from "../lang";
@@ -87,6 +89,7 @@ function transition(update: () => void) {
 // The page reads top down: every template under a search bar that sticks
 // under the nav, with the filters in a column beside the grid (a sheet on phones).
 export function Browser({ templates }: { templates: Template[] }) {
+  const signedIn = useSignedIn();
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState(none);
   const [ats, setAts] = useState(false);
@@ -257,7 +260,7 @@ export function Browser({ templates }: { templates: Template[] }) {
             {shown.length ? (
               <ul className="grid grid-cols-2 gap-x-4 gap-y-9 sm:grid-cols-3 sm:gap-x-6 lg:gap-x-7 lg:gap-y-12">
                 {shown.map((tpl, i) => (
-                  <Card key={tpl.slug} tpl={tpl} i={i} onOpen={preview} />
+                  <Card key={tpl.slug} tpl={tpl} i={i} onOpen={preview} mine={signedIn && usable.has(tpl.slug)} />
                 ))}
               </ul>
             ) : (
@@ -291,7 +294,7 @@ export function Browser({ templates }: { templates: Template[] }) {
 
       {open && (
         <Drawer prev={beside(-1)} next={beside(1)}>
-          <OpenDetail key={open.slug} t={open} onOpen={swap} />
+          <OpenDetail key={open.slug} t={open} />
         </Drawer>
       )}
     </>

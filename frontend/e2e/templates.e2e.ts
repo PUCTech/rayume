@@ -32,8 +32,11 @@ test("signed in, a template previews your resume, switches one you have and star
   await page.goto("/signup?template=clean-resume");
   await expect(page).toHaveURL(/\/templates\/clean-resume$/);
 
-  const live = page.waitForRequest((r) => r.url().endsWith("/renders/live") && r.method() === "POST");
-  await page.getByRole("button", { name: "Preview my resume" }).click();
+  // the grid's cards are filled with your resume, and so is the template you open, without asking
+  const live = page.waitForRequest((r) => r.url().endsWith("/renders/live") && r.postDataJSON().template === "clean-resume");
+  await open(page, "/templates");
+  await expect(page.getByRole("img", { name: "Your resume in the Jake's Resume template" })).toBeVisible({ timeout: 20_000 });
+  await open(page, "/templates/clean-resume");
   const sent = (await live).postDataJSON();
   expect(sent.template).toBe("clean-resume");
   expect(sent.tex).toContain("Test User");

@@ -575,7 +575,7 @@ The landing page no longer has a gallery section; the templates live on their ow
 
 - A one-row header with the search, then a filter bar that sticks under the nav: ATS-friendly, layout, colour, density, and sort. Four columns on wide screens, two on phones.
 - A card opens the template in a drawer over the grid (`/templates/[id]` on a direct visit), with the pdf.js viewer: the page opens whole, and its picture stands in while the PDF loads. The arrows (and ← →) go through the grid as it's filtered and sorted, replacing the URL, so closing is one step back. The name and the action come first on phones, beside the page from `lg`.
-- Signed in, a template Rayume fills offers a new resume in it, your Master Resume typeset in it (nothing is saved) and a switch for each resume you have. An imported one it can't fill offers its LaTeX and the closest one it can.
+- Signed in with some experience, every template Rayume fills shows your own Master Resume, on its card (typeset one at a time as cards come near the screen, fading in over the sample) and in the viewer, where Show the sample goes back (`templates/mine.ts`; nothing is saved). It also offers a new resume in it and a switch for each resume you have. An imported one it can't fill keeps its sample and offers its LaTeX.
 - Filtering animates with the View Transitions API (`document.startViewTransition`, one `view-transition-name` per card) where the browser has it; elsewhere, and with reduced motion, it switches instantly.
 
 ### Comparison table

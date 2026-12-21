@@ -1,12 +1,13 @@
 "use client";
 
-import type { MouseEvent } from "react";
+import { useRef, type MouseEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { sheetSizes } from "../precache";
 import type { Template } from "./api";
 import { usable } from "./data";
 import { label } from "./labels";
+import { useMyPicture } from "./mine";
 import { hasSession } from "@/lib/auth";
 import { copy, type Lang } from "@/lib/i18n";
 import { useLang } from "../lang";
@@ -14,6 +15,7 @@ import { useLang } from "../lang";
 const text = copy({
   en: {
     alt: (name: string) => `Lucas Mendes's resume in the ${name} template`,
+    mine: (name: string) => `Your resume in the ${name} template`,
     open: (name: string) => `Preview ${name}`,
     preview: "Preview",
     use: "Use this template",
@@ -23,6 +25,7 @@ const text = copy({
   },
   "pt-BR": {
     alt: (name: string) => `O currículo de Lucas Mendes no modelo ${name}`,
+    mine: (name: string) => `Seu currículo no modelo ${name}`,
     open: (name: string) => `Ver ${name}`,
     preview: "Ver",
     use: "Usar este modelo",
@@ -57,9 +60,22 @@ export function AtsMark({ long = false }: { long?: boolean }) {
   );
 }
 
+// your own resume in the template, fading in over its sample
+function Mine({ tpl }: { tpl: Template }) {
+  const t = text[useLang()];
+  const box = useRef<HTMLDivElement>(null);
+  const src = useMyPicture(tpl.slug, box);
+  return (
+    <div ref={box} className="absolute inset-0">
+      {/* a blob URL: nothing for next/image to resize */}
+      {src && <Image src={src} alt={t.mine(tpl.name)} fill unoptimized draggable={false} className="animate-in fade-in bg-white object-cover object-top duration-700 motion-reduce:animate-none" />}
+    </div>
+  );
+}
+
 // The rendered page, the link that opens it (a drawer on a plain click), and on hover Preview plus "Use this
 // template" (only the ones Rayume can fill). Touch screens always show Use; the tap on the page is Preview.
-function Page({ tpl, i, onOpen, sizes, className, sheet = "absolute inset-0" }: { tpl: Template; i: number; onOpen: Open; sizes: string; className: string; sheet?: string }) {
+function Page({ tpl, i, onOpen, sizes, className, sheet = "absolute inset-0", mine }: { tpl: Template; i: number; onOpen: Open; sizes: string; className: string; sheet?: string; mine: boolean }) {
   const t = text[useLang()];
   return (
     <div className={`relative overflow-hidden ${className}`}>
@@ -75,6 +91,7 @@ function Page({ tpl, i, onOpen, sizes, className, sheet = "absolute inset-0" }: 
           </svg>
         </div>
       )}
+      {mine && <Mine tpl={tpl} />}
       </div>
       <Link href={`/templates/${tpl.slug}`} onClick={(e) => onOpen(e, tpl)} aria-label={t.open(tpl.name)} className="absolute inset-0 rounded-[inherit]" />
       <div data-theme="light" className={`pointer-events-none absolute inset-x-0 bottom-0 flex translate-y-1.5 justify-center gap-2 bg-gradient-to-t from-ink/[0.10] to-transparent p-3 pt-10 opacity-0 transition duration-300 ${ease} group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:translate-y-0 group-hover:opacity-100 pointer-coarse:translate-y-0 pointer-coarse:bg-none pointer-coarse:opacity-100 motion-reduce:translate-y-0`}>
@@ -93,13 +110,13 @@ function Page({ tpl, i, onOpen, sizes, className, sheet = "absolute inset-0" }: 
 }
 
 // one card in the grid: the page, its name, and one line of facts
-export function Card({ tpl, i, onOpen }: { tpl: Template; i: number; onOpen: Open }) {
+export function Card({ tpl, i, onOpen, mine }: { tpl: Template; i: number; onOpen: Open; mine: boolean }) {
   const lang = useLang();
   const t = text[lang];
   const line = tags(tpl, lang);
   return (
     <li data-slug={tpl.slug} className="group">
-      <Page tpl={tpl} i={i} onOpen={onOpen} sizes={sheetSizes.gallery} className={`aspect-[8.5/11] rounded-xl bg-white shadow-card transition duration-300 ${ease} group-hover:-translate-y-1 group-hover:shadow-float motion-reduce:group-hover:translate-y-0`} />
+      <Page tpl={tpl} i={i} onOpen={onOpen} mine={mine} sizes={sheetSizes.gallery} className={`aspect-[8.5/11] rounded-xl bg-white shadow-card transition duration-300 ${ease} group-hover:-translate-y-1 group-hover:shadow-float motion-reduce:group-hover:translate-y-0`} />
       <div className="mt-3.5 px-0.5">
         <h3 className="line-clamp-2 break-words text-[15px] font-medium leading-snug" title={tpl.name}>
           {tpl.name}

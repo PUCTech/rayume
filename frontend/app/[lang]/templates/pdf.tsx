@@ -14,6 +14,14 @@ const text = copy({
 
 // pdf.js's worker, made on the first PDF and kept: a document destroyed leaves a worker it was given running
 let worker: PDFWorker | undefined;
+export const openPdf = (url: string) =>
+  import("pdfjs-dist").then((pdfjs) => {
+    pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
+    // one worker for every PDF the page opens: without it each new render started a worker of its own
+    worker ??= new pdfjs.PDFWorker();
+    // fontExtraProperties keeps each font's PostScript name, the only thing that says which face a TeX font is
+    return pdfjs.getDocument({ url, fontExtraProperties: true, worker });
+  });
 import "./pdf.css";
 
 // the zoom buttons step through these; a pinch goes anywhere between the ends. Writing on the page goes down
@@ -205,13 +213,7 @@ export function Pdf({ src, title, overlay, poster }: { src: string; title: strin
 
   useEffect(() => {
     let cancelled = false;
-    const task = import("pdfjs-dist").then((pdfjs) => {
-      pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
-      // one worker for every PDF the page opens: without it each new render started a worker of its own
-      worker ??= new pdfjs.PDFWorker();
-      // fontExtraProperties keeps each font's PostScript name, the only thing that says which face a TeX font is
-      return pdfjs.getDocument({ url: src, fontExtraProperties: true, worker });
-    });
+    const task = openPdf(src);
     task
       .then((t) => t.promise)
       .then((d) => !cancelled && setDoc(d))

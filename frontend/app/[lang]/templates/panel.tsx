@@ -1,30 +1,26 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
-import Link from "next/link";
-import { CaretRight } from "@/components/icons";
 import { buttonClass } from "@/components/site";
 import type { Template } from "./api";
-import { closest, usable } from "./data";
+import { usable } from "./data";
+import { myPicture } from "./mine";
 import { UseTemplate } from "./use";
 import { Viewer } from "./viewer";
 import { label } from "./labels";
 import { copy, type Lang } from "@/lib/i18n";
 
 const text = copy({
-  en: { author: "Author", license: "License", ats: "ATS-friendly", twoColumns: "Two columns can confuse ATS", like: "What it's like", imported: "Rayume can\u2019t fill this one in yet. Here is its main LaTeX file to edit yourself; some also need a class file from the original project.", tex: "Download LaTeX", pdf: "Download PDF", sample: "Download sample", close: "Closest one Rayume fills in", abstract: "About it" },
-  "pt-BR": { author: "Autor", license: "Licença", ats: "Bom para ATS", twoColumns: "Duas colunas podem confundir o ATS", like: "Como ele é", imported: "O Rayume ainda não preenche este. Aqui está o arquivo LaTeX principal para você editar; alguns também precisam de uma classe do projeto original.", tex: "Baixar LaTeX", pdf: "Baixar PDF", sample: "Baixar exemplo", close: "O mais parecido que o Rayume preenche", abstract: "Sobre ele" },
+  en: { author: "Author", license: "License", ats: "ATS-friendly", twoColumns: "Two columns can confuse ATS", like: "What it's like", imported: "Rayume can\u2019t fill this one in yet. Here is its main LaTeX file to edit yourself; some also need a class file from the original project.", tex: "Download LaTeX", pdf: "Download PDF", sample: "Download sample", abstract: "About it" },
+  "pt-BR": { author: "Autor", license: "Licença", ats: "Bom para ATS", twoColumns: "Duas colunas podem confundir o ATS", like: "Como ele é", imported: "O Rayume ainda não preenche este. Aqui está o arquivo LaTeX principal para você editar; alguns também precisam de uma classe do projeto original.", tex: "Baixar LaTeX", pdf: "Baixar PDF", sample: "Baixar exemplo", abstract: "Sobre ele" },
 });
 
 // A template: its name and what to do with it, its PDF or code, and its details. The full page and the grid's
 // drawer both render it. On phones the action comes before the page; from lg it's the column beside it. An
-// imported template can't be filled until it's rewritten for the shared body: it offers its LaTeX, and the closest
-// one that can (onOpen shows that one in the drawer; without it, it's a link).
-export function Detail({ t, tex, lang, onOpen }: { t: Template; tex: string; lang: Lang; onOpen?: (slug: string) => void }) {
+// imported template can't be filled until it's rewritten for the shared body: it offers its LaTeX.
+export function Detail({ t, tex, lang }: { t: Template; tex: string; lang: Lang }) {
   const w = text[lang];
   const fills = usable.has(t.slug);
-  const near = closest(t);
   // the PDF with your own resume in it, instead of the sample
   const [mine, setMine] = useState<string>();
   const facts = [
@@ -66,7 +62,7 @@ export function Detail({ t, tex, lang, onOpen }: { t: Template; tex: string; lan
           )}
           <div className="mt-6 lg:mt-7">
             {fills ? (
-              <UseTemplate slug={t.slug} name={t.name} tex={tex} onPreview={setMine} />
+              <UseTemplate slug={t.slug} name={t.name} onPreview={setMine} />
             ) : (
               <>
                 <p className="text-[14px] leading-relaxed text-ink/75">{w.imported}</p>
@@ -78,27 +74,6 @@ export function Detail({ t, tex, lang, onOpen }: { t: Template; tex: string; lan
                 >
                   {w.tex}
                 </a>
-                <h2 className="mt-7 text-[14px] font-medium">{w.close}</h2>
-                <Link
-                  href={`/templates/${near.file}`}
-                  onClick={(e) => {
-                    if (!onOpen || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-                    e.preventDefault();
-                    onOpen(near.file);
-                  }}
-                  className="group mt-2.5 flex items-center gap-4 rounded-2xl bg-surface p-3 shadow-card transition duration-200 hover:-translate-y-px hover:shadow-float motion-reduce:hover:translate-y-0"
-                >
-                  <span className="relative block h-20 w-16 shrink-0 overflow-hidden rounded-lg bg-white shadow-card">
-                    <Image src={`/resumes/${near.file}.png`} alt="" fill sizes="64px" className="object-cover object-top" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[15px] font-medium">{near.name}</span>
-                    <span className="mt-0.5 block text-[13px] text-ink/70">
-                      {label(lang, near.layout)}, {label(lang, near.color).toLowerCase()}
-                    </span>
-                  </span>
-                  <CaretRight aria-hidden className="size-4 shrink-0 text-ink/40 transition-transform duration-200 group-hover:translate-x-0.5" />
-                </Link>
               </>
             )}
           </div>
@@ -129,7 +104,7 @@ export function Detail({ t, tex, lang, onOpen }: { t: Template; tex: string; lan
         </div>
       </aside>
       <div className="order-2 flex min-w-0 border-t border-ink/10 lg:order-first lg:min-h-0 lg:flex-1 lg:border-t-0">
-        <Viewer file={t.slug} name={t.name} tex={tex} src={mine ?? t.pdf_url ?? undefined} rendered={!!t.pdf_url} poster={t.preview_url ?? undefined} />
+        <Viewer file={t.slug} name={t.name} tex={tex} src={mine ?? t.pdf_url ?? undefined} rendered={!!t.pdf_url} poster={(fills && myPicture(t.slug)) || (t.preview_url ?? undefined)} />
       </div>
     </div>
   );
