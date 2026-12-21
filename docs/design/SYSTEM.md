@@ -30,7 +30,20 @@ More colour, never louder. Use the tints mixed from our own accent and success c
 
 Company and app logos keep their **real brand colours** (Nubank purple, iFood red, Stripe indigo, the AI apps), which is colour taken from the material. Keep ink text on every tint (AA).
 
-No purple-blue gradient blobs, no glows, no `blur-[100px]` backgrounds, with one exception on the landing only: light through water (the Taste Skill `caustics` ground, `public/fx`, loaded by `app/[lang]/(home)/backdrop.tsx`), a pale baby-blue pool behind the hero and the same water at night under the close (dark mode swaps the two). The signed-in home's greeting sits on a band of the same water (`Pool` in `backdrop.tsx`), the sidebar's current item is the pool blue, and a resume page lies on `bg-shallows` (the pool thinned into the paper) in the editor and the template drawer. The landing's other bands carry it down the page, still: `.band` in `globals.css` is the pool blue (`--color-pool`) melting into the paper at both ends, with no edge. One piece of art, never a tiled pattern (grids, dots) or page-wide grain.
+No purple-blue gradient blobs, no glows, no `blur-[100px]` backgrounds, no page-wide grain. Two kinds of background art are allowed:
+
+- **Dither, on the landing** (below): ordered dots that thin out, in palette and brand colours.
+- **Light through water, in the app:** the signed-in home's greeting sits on a band of it (`Pool` in `app/[lang]/(home)/backdrop.tsx`, the Taste Skill `caustics` ground in `public/fx`), the sidebar's current item is the pool blue, and a resume page lies on `bg-shallows` in the editor and the template drawer.
+
+### Dither (the landing, added 2026-12-21)
+
+`app/[lang]/(home)/dither.tsx`. An 8×8 Bayer matrix drawn as square 3 or 4 px cells, never blurred or antialiased.
+
+- `<Dither shape color>` fills its positioned parent and paints only the "on" cells, so the ground shows through and dark mode works. Shapes: `hills` (behind a page in a well), `fall` (a resume's header), `rise`. It swells under the pointer, and a new colour dissolves in.
+- `<Band>` is a pool-blue section band with dithered ends. Every other landing section is one.
+- **It means something:** the colour is the job's brand or the template's own. Wells that hold a product picture get one; text never sits on the dense part (labels go on the clear top).
+- Not in the signed-in app, forms, docs or legal pages.
+- **Resumes on the landing** have round corners (`rounded-[24px]`), a dithered header in the job's colour and the pixel face (`<Face />`). A page image from `public/resumes/` stays exactly as typeset; only its corners are rounded.
 
 ## 2. Type
 
@@ -60,7 +73,7 @@ No purple-blue gradient blobs, no glows, no `blur-[100px]` backgrounds, with one
 - Section rhythm: `py-16 lg:py-24` (`<Section>`). The hero has its own spacing. Dense beats sparse: a screen should show more content than paper.
 - Section head (`<SectionHead>`): left-aligned. Title on the left (`lg:col-span-7`), an optional lead on the right (`lg:col-span-4 lg:col-start-9`, aligned to the title's baseline with `lg:self-end`). Content goes below it at `mt-10 lg:mt-12`. Everything is left-aligned. Only the closing call may centre.
 - Grids start at `grid-cols-1`. Cards in a row are **not** three identical cards. Vary their span (bento) or turn the row into a list.
-- Radii: controls `rounded-full` (pills), cards `rounded-2xl` (16px), large panels and product windows `rounded-[20px]`, thumbnails and chips inside cards `rounded-lg`.
+- Radii: controls `rounded-full` (pills), cards `rounded-2xl` (16px), large panels and product windows `rounded-[20px]`, thumbnails and chips inside cards `rounded-lg`. The landing is rounder: product windows and wells `rounded-[32px]`, pages `rounded-[24px]`.
 
 ## 4. Components (`frontend/components/site/`; use them, don't fork them)
 
@@ -73,11 +86,11 @@ Buttons: primary `bg-accent-deep` for the one main action, secondary white with 
 - Curve: `[0.22, 1, 0.36, 1]`. Durations: hover and press 150–200ms, reveals 600–800ms, the hero entrance in by about 900ms.
 - **Hero entrance:** the picture or window settles (fades in, rises 40px or scales from 1.03), then the headline word by word, then the rest in reading order, with the last part starting by 300ms.
 - **Reveals:** fade plus 14px rise, once, 70–90ms apart, on **only a third to a half of the sections**. Headings arrive the same way on every page (fade-up). Pictures don't move on scroll.
-- **One big moment per page.** On the landing it's the 3D opening (below). Other pages get at most one considered moment, such as the editor's live retypeset or the jobs board's drag.
+- **One big moment per page.** On the landing it's the hero's world (below). Other pages get at most one considered moment, such as the editor's live retypeset or the jobs board's drag.
 - **Motion that answers the user** is welcome and expected: press (`active:scale-[0.98]`), hover lift (`hover:-translate-y-px`), menus and dialogs opening from their trigger (scale 0.96 to 1 plus fade), list items entering and leaving, toasts, a skeleton turning into content (crossfade, not a jump), number counters when a value changes.
 - **Reduced motion** goes straight to the finished state. Use `useStill()` and *always render the same element* with `transition={{ duration: 0 }}`. Never swap a `motion.div` for a `div`, or the server's hidden first frame sticks.
 - Pause anything looping while it's off screen (`useInView`).
-- **The landing's demos loop.** Each one (the hero tour, Experience, Versions, the AI chat, the Editor, Proof) plays, rests about 4 s on its finished frame (`REST` in `app/[lang]/(home)/loop.ts`), then plays again, only while on screen. A click that takes over (a job, a state, a note's dot) stops the loop.
+- **The landing's demos loop.** Each one (the tailoring tour, Experience, the AI chat, the Editor, Proof) plays, rests about 4 s on its finished frame (`REST` in `app/[lang]/(home)/loop.ts`), then plays again, only while on screen. A click that takes over (a job, a state, a note's dot) stops the loop.
 
 ## 6. Continuity: one thing travels
 
@@ -93,25 +106,24 @@ Plain and direct, a little sassy about competitors and never about the user. No 
 
 - Typecheck and lint have no errors in your files. 390 and 1440 px screenshots in English and pt-BR are reviewed by eye. No sideways scroll. Headings checked for single-word lines. Reduced motion shows the final state. Skeletons match the loaded layout. Focus is visible (2px `accent-text`). axe stays clean (`e2e/a11y.e2e.ts`).
 
-### The landing's opening (3D)
+### The hero's world
 
-`app/[lang]/(home)/hero/`: `opening.tsx` holds a stage pinned for 3.8 screens, `scene.ts` (three.js) draws on it and
-`paper.ts` lays the page out. One sheet goes through three acts as you scroll: it floats beside the headline and is
-rewritten for the picked job; it comes apart into the job's words, the facts and the page; it closes and deals out a
-version for every job.
+`app/[lang]/(home)/hero/`: `world.ts` is a three.js scene drawn very small, then dithered to a fixed palette and scaled up with square pixels; `world-canvas.tsx` loads it as a section's background. Resumes with faces, one per company in the story, stand on hills under the headline. The closing panel shows the same world at night.
 
-- **The words are HTML**, over a canvas that is `aria-hidden` and takes no pointer. The hero's HTML page is the poster until the scene is ready, then stays (transparent) for screen readers.
-- **Fallback:** reduced motion, no WebGL 2, WebGL drawn on the CPU (as in CI), a lost context, or a window too short for an act (`TALL`) get the HTML hero and the Versions section. Change both when you change either.
-- **Facts** come from `story.ts` and `hero/versions.ts`, as everywhere on the landing. The page is set in Latin Modern (`hero/fonts/`), the face LaTeX sets by default.
-- three.js is imported after the page is up, only by this stage; it stops off screen and draws at 2x at most. Don't add a second 3D moment to the page.
-- Headless browsers fall back too. To see the stage in Playwright, launch with `channel: "chromium"` and `--use-angle=metal` (macOS).
+- **It never holds the page.** No pinned scroll, no scroll-driven animation: people should reach the next section by scrolling once.
+- **It answers people:** the resumes watch the pointer and hop when it touches them; a click folds one into a paper plane (a new one drops in); a click on the sky throws a plane; clouds move aside.
+- **It is only decoration:** `aria-hidden`, no pointer events, and it listens on its section so links and buttons work as usual.
+- **Fallback:** reduced motion and WebGL drawn on the CPU (as in CI) hold one still frame; without WebGL the sky's gradient stays.
+- It loads three.js only when its section is near, stops off screen, and draws one pixel per cell (3 px on desktop, 2 px on phones).
+- At night the words are light, so the moon and clouds stay away from them.
+- To see it in Playwright with a graphics card, launch with `channel: "chromium"` and `--use-angle=metal` (macOS).
 
 ## 9. Pages beyond the landing (added 2026-12-19)
 
 ### The page's edges (Safari)
 - Safari 26 on iPhone ignores `theme-color`. It paints the status bar by the island and the toolbar at the bottom in the page's own background, read live from `<html>` and `<body>`. The same colour shows in the overscroll gap (the rubber-band bounce past the top or bottom).
 - A page whose top isn't paper names its edge with `<Edge name="…" />` (`app/[lang]/edge.tsx`). This sets `<html data-edge>`, and `globals.css` colours the root for it, per breakpoint where the page changes:
-  - `water`: the landing. `--color-water-top` is the hero's water measured at its top edge, not the flat pool, and the footer ends on the same colour (`--footer-end`).
+  - `water`: the landing. `--color-water-top` is the flat colour at the top of the hero's sky, and the footer ends on the same colour (`--footer-end`).
   - `signup`: the water on phones, paper on desktop.
   - `quiet`: sign in, reset and verify, at `--color-water-quiet`.
 - One colour serves both ends, so it matches the top. Paper pages keep paper, even though the footer ends on the pool.
@@ -122,7 +134,6 @@ version for every job.
 ### Phones get their own version of a demo
 - When a desktop demo would be screens tall on a phone, build a phone version (`lg:hidden`) instead of stacking the desktop one:
   - Experience plays one note at a time in one card, with dots to pick a note.
-  - Versions draws the same branches turned down from the master's foot.
   - Sign up opens on the water with one white card.
 - Same story, same copy, same tokens.
 

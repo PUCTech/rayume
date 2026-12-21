@@ -1,22 +1,23 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import { copy } from "@/lib/i18n";
 import { ButtonLink, Container } from "@/components/site";
-import type { CSSProperties, RefObject } from "react";
 import { useLang } from "../../lang";
-import { Demo } from "./demo";
+import type { Cast } from "./world";
+import { World } from "./world-canvas";
 
 const text = copy({
   en: {
-    // the headline, already broken where it reads best (the shorter phrase on top, never one word alone)
-    title: ["Your resume,", "rewritten for", "every job."],
+    // the headline, already broken where it reads best; phones break the second line once more
+    title: [["Your resume,"], ["rewritten for", "every job."]],
     pitch: "Rayume writes your resume from your projects and internships, tailors it to each posting and typesets it in LaTeX.",
     build: "Build my resume",
     templates: "See the templates",
     beta: "Free while in beta. Sign in with GitHub or Google.",
   },
   "pt-BR": {
-    title: ["Seu currículo,", "reescrito para", "cada vaga."],
+    title: [["Seu currículo,"], ["reescrito para", "cada vaga."]],
     pitch: "O Rayume escreve seu currículo a partir dos seus projetos e estágios, adapta a cada vaga e diagrama em LaTeX.",
     build: "Criar meu currículo",
     templates: "Ver os modelos",
@@ -24,71 +25,61 @@ const text = copy({
   },
 });
 
-// The landing's first screen, one screen tall on desktop (docs/design/references/hero.md). The headline leads, set
-// large and word by word; the pitch and the two actions follow. Beside it (below on phones, whole) Lucas's resume
-// rises as a typeset page, with a switcher of jobs that rewrites it for each one.
-// In the 3D stage (opening.tsx) the page is drawn by three.js instead: the HTML one is its poster until it's ready, and
-// what screen readers get after that.
-export type InStage = { ready: boolean; away: boolean; page: RefObject<HTMLDivElement | null>; onShow: (i: number) => void };
+// one resume per company in the story, wearing its colour
+const stand = (who: Cast, x: number, z: number) => ({ who, x, z });
+const desktop = {
+  cast: [stand("nubank", -0.8, 0.4), stand("stripe", -0.5, -2.2), stand("rayume", -0.2, 1), stand("ifood", 0.2, -1.6), stand("vtex", 0.53, 0.8), stand("stripe", 0.84, -0.8)],
+  tall: 172,
+  floor: 0.88,
+};
+const phone = { cast: [stand("nubank", -0.62, 0.2), stand("rayume", 0.02, 1), stand("ifood", 0.64, -0.6)], tall: 142, floor: 0.88 };
 
-export function Hero({ stage }: { stage?: InStage }) {
+// The landing's first screen (docs/design/SYSTEM.md, The hero's world): the headline in the sky of a small dithered
+// world where resumes live. The words are plain HTML on top; the world is decoration you can play with.
+export function Hero() {
   const t = text[useLang()];
-  const lines = t.title.map((l) => l.split(" "));
   // a CSS entrance, not motion's: the server's first frame is already the page, so nothing waits on hydration.
   // Reduced motion skips it (motion-safe).
   const rise = "motion-safe:animate-rise";
-  const at = (delay: number, far = false) =>
-    ({ animationDelay: `${delay}s`, ...(far && { "--rise": "40px", animationDuration: "0.9s" }) }) as CSSProperties;
+  const at = (delay: number) => ({ animationDelay: `${delay}s` }) as CSSProperties;
+  let n = 0;
 
   return (
-    <section aria-labelledby="hero-title" className="relative flex flex-col overflow-hidden lg:min-h-[100svh]">
-      <Container className="grid w-full flex-1 grid-cols-1 lg:grid-cols-12 lg:grid-rows-1 lg:gap-10">
-        <div className="pt-24 sm:pt-32 lg:col-span-7 lg:self-center lg:pb-10 lg:pt-28">
-          <h1
-            id="hero-title"
-            className="font-heading text-[clamp(2.75rem,11.4vw,4.75rem)] leading-[0.98] tracking-[-0.03em] lg:text-[clamp(4.25rem,6.6vw,6.25rem)]"
-          >
-            {lines.map((words, l) => (
-              <span key={l} className="block whitespace-nowrap">
-                {words.map((w, i) => {
-                  const n = lines.slice(0, l).flat().length + i;
-                  return (
-                    <span key={i} style={at(0.15 + n * 0.05)} className={`inline-block whitespace-pre ${rise}`}>
+    <section aria-labelledby="hero-title" className="relative isolate flex min-h-[100svh] flex-col overflow-hidden bg-[linear-gradient(to_bottom,var(--color-water-top)_5%,var(--color-paper)_72%)]">
+      <World desktop={desktop} phone={phone} melt />
+      <Container className="w-full pb-[19rem] pt-28 text-center sm:pt-32 md:pb-[21rem] lg:pt-[clamp(7rem,15svh,9.5rem)]">
+        <h1 id="hero-title" className="font-heading text-[clamp(2.9rem,12.6vw,4.75rem)] leading-[0.98] tracking-[-0.03em] md:text-[clamp(4.5rem,7.6vw,7rem)]">
+          {t.title.map((line, l) => (
+            <span key={l} className="block">
+              {line.map((part, p) => (
+                <span key={p} className="whitespace-nowrap max-md:block">
+                  {part.split(" ").map((w, i, all) => (
+                    <span key={i} style={at(0.1 + n++ * 0.05)} className={`inline-block whitespace-pre ${rise}`}>
                       {w}
-                      {l < lines.length - 1 || i < words.length - 1 ? " " : ""}
+                      {l < t.title.length - 1 || p < line.length - 1 || i < all.length - 1 ? " " : ""}
                     </span>
-                  );
-                })}
-              </span>
-            ))}
-          </h1>
+                  ))}
+                </span>
+              ))}
+            </span>
+          ))}
+        </h1>
 
-          <p style={at(0.5)} className={`${rise} mt-6 max-w-[40ch] text-[17px] leading-[1.6] text-ink/70 sm:text-[18px] lg:mt-8`}>
-            {t.pitch}
-          </p>
-
-          <div style={at(0.58)} className={`${rise} mt-7 flex flex-col gap-3 min-[400px]:flex-row lg:mt-9`}>
-            <ButtonLink href="/signup" size="lg">
-              {t.build}
-            </ButtonLink>
-            <ButtonLink href="/templates" variant="secondary" size="lg">
-              {t.templates}
-            </ButtonLink>
-          </div>
-          <p style={at(0.64)} className={`${rise} mt-5 text-[13px] text-ink/70`}>
-            {t.beta}
-          </p>
+        <p style={at(0.45)} className={`${rise} mx-auto mt-5 max-w-[46ch] text-[17px] leading-[1.55] text-ink/80 sm:text-[18px] lg:mt-7`}>
+          {t.pitch}
+        </p>
+        <div style={at(0.53)} className={`${rise} mt-6 flex flex-col items-center justify-center gap-3 min-[400px]:flex-row lg:mt-8`}>
+          <ButtonLink href="/signup" size="lg">
+            {t.build}
+          </ButtonLink>
+          <ButtonLink href="/templates" variant="secondary" size="lg">
+            {t.templates}
+          </ButtonLink>
         </div>
-
-        {/* the whole page, under the words on phones (cut by the fold it hid the very thing it shows) and beside them on desktop */}
-        <div className="relative mt-10 pb-4 lg:col-span-5 lg:mt-0 lg:flex lg:items-center lg:pb-10 lg:pt-28">
-          <div style={at(0, true)} className={`${rise} lg:w-full`}>
-            <Demo stage={stage} />
-          </div>
-        </div>
+        <p style={at(0.6)} className={`${rise} mt-4 text-[13px] text-ink/80`}>
+          {t.beta}
+        </p>
       </Container>
-      {/* the page fades into the paper at the fold */}
-      {!stage && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-paper max-lg:hidden" />}
     </section>
   );
 }

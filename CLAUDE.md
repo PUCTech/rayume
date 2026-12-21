@@ -116,7 +116,7 @@ This file loads at the start of every session, including after `/clear`. Before 
   - `lg` switches compositions. Build a separate phone version instead of squeezing desktop.
   - Never scroll sideways. On phones, the hero must fit on the first screen.
   - Inputs use 16px text on mobile, and touch targets are 44px tall.
-- **Glass:** only the floating nav pill and things floating over a product picture. Never on flat paper cards. No gradient blobs, no glows.
+- **Glass:** only the floating nav pill and things floating over a product picture. Never on flat paper cards. No gradient blobs, no glows. The landing's background art is dither (`SYSTEM.md`, Dither).
 - **Shape:** every interactive element is a pill; containers are `rounded-card`. Elevation is `shadow-card` (hairline) or `shadow-float` (menus, dialogs), never a hand-written shadow. Flat buttons, no decorative glows. Headings use `text-display`, `text-section` or `text-title`.
 - **Buttons:** `ButtonLink`/`Button` from `components/site`: primary `bg-accent-deep` for the one main action, secondary white with a hairline, ghost. Labels are 1–3 word verbs, no arrows.
 - **Every new page or component** ships with smooth animations and skeletons already in, and is checked responsive (390 px and 1440 px) before it's done.
