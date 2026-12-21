@@ -1,5 +1,6 @@
 import { plain } from "./regions";
 import setupChoices from "../../../resumes/setup.json";
+import wordsTable from "../../../resumes/words.json";
 
 // Every change written on the page, applied to the pristine LaTeX each time it's typeset:
 // bullets by id ("" deletes one), added bullets after the bullet they follow, any other run of text
@@ -173,44 +174,45 @@ const headingsTex = (lang: ResumeLang) =>
   [
     "\\let\\rsorigsection\\ressection",
     "\\renewcommand{\\ressection}[1]{\\ifcsname rs@#1\\endcsname\\edef\\rstitle{\\csname rs@#1\\endcsname}\\else\\def\\rstitle{#1}\\fi\\expandafter\\rsorigsection\\expandafter{\\rstitle}}",
-    ...Object.entries(words[lang].headings).map(([en, to]) => `\\expandafter\\def\\csname rs@${en}\\endcsname{${to}}`),
+    ...Object.entries(wordsFor(lang).headings).map(([en, to]) => `\\expandafter\\def\\csname rs@${en}\\endcsname{${to}}`),
   ].join("\n");
 export function styled(template: string, setup: Setup = {}, lang: ResumeLang = "en") {
-  const extra = [fonts[setup.font ?? ""]?.tex, margins[setup.margin ?? ""] && marginTex(margins[setup.margin!]), lang !== "en" && headingsTex(lang)].filter(Boolean);
+  const extra = [fonts[setup.font ?? ""]?.tex, margins[setup.margin ?? ""] && marginTex(margins[setup.margin!]), wordsFor(lang) !== table.en && headingsTex(lang)].filter(Boolean);
   const sized = sizes.includes(setup.size ?? "") ? sizedTo(template, setup.size!) : template;
   return extra.length ? sized.replace("\\begin{document}", () => `${extra.join("\n")}\n\\begin{document}`) : sized;
 }
 
-// The words a resume prints in its own language (latex.py's WORDS writes the same).
-export type ResumeLang = "en" | "pt-BR";
-export const words = {
-  en: { months: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"], present: "Present", skills: "Skills", headings: {} as Record<string, string> },
-  "pt-BR": {
-    months: ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"],
-    present: "Atual",
-    skills: "Habilidades",
-    headings: { Experience: "Experiência", Projects: "Projetos", Education: "Formação", Certifications: "Certificações", Volunteering: "Voluntariado", "Technical Skills": "Habilidades Técnicas" } as Record<string, string>,
-  },
-};
-export const months = words.en.months;
+// The words a resume prints in its own language: headings, "Present" and month names, from resumes/words.json
+// (latex.py's words_for reads the same table). Any BCP 47 tag; one the table lacks prints English.
+export type ResumeLang = string;
+type Words = { months: string[]; present: string; skills: string; headings: Record<string, string> };
+const table = wordsTable as Record<string, Words>;
+// the exact tag, else one of the same base language ("pt" → pt-BR's), else English
+export const wordsFor = (lang: ResumeLang = "en"): Words =>
+  table[lang] ?? Object.entries(table).find(([k]) => k.split("-")[0] === lang.split("-")[0].toLowerCase())?.[1] ?? table.en;
+
+export const months = table.en.months;
 
 // A job's dates as the body writes them ("February 2025 – Present", "2022 – 2026" when only the years are
 // known), and back, in either language: null when a text isn't dates written that way.
-export const month = (ym: string, lang: ResumeLang = "en") => (ym.length === 4 ? ym : `${words[lang].months[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`);
+export const month = (ym: string, lang: ResumeLang = "en") => (ym.length === 4 ? ym : `${wordsFor(lang).months[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`);
 // one date when it starts and ends the same ("2024", not "2024 – 2024")
 export const dates = (start: string, end: string | null, lang: ResumeLang = "en") =>
-  end === start ? month(start, lang) : `${month(start, lang)} – ${end ? month(end, lang) : words[lang].present}`;
-const presents = [words.en.present, words["pt-BR"].present];
+  end === start ? month(start, lang) : `${month(start, lang)} – ${end ? month(end, lang) : wordsFor(lang).present}`;
+// read back in any language the table has
+const presents = Object.values(table).map((w) => w.present);
+export const monthLists = Object.values(table).map((w) => w.months);
+const monthIndex = (name: string) => Math.max(...monthLists.map((m) => m.indexOf(name)));
 export function undates(s: string): { start: string; end: string | null } | null {
   const ym = (m: string) => {
     if (/^\d{4}$/.test(m)) return m;
     const [name, year] = m.split(" ");
-    const i = Math.max(words.en.months.indexOf(name), words["pt-BR"].months.indexOf(name));
+    const i = monthIndex(name);
     return i < 0 ? null : `${year}-${String(i + 1).padStart(2, "0")}`;
   };
   const one = s.trim().match(/^(?:\p{L}+ )?\d{4}$/u) && ym(s.trim());
   if (one) return { start: one, end: one };
-  const m = s.trim().match(/^((?:\p{L}+ )?\d{4})\s*[–-]+\s*((?:\p{L}+ )?\d{4}|\p{L}+)$/u);
+  const m = s.trim().match(/^((?:\p{L}+ )?\d{4})\s*[–-]+\s*((?:\p{L}+ )?\d{4}|[\p{L}']+)$/u);
   const start = m && ym(m[1]);
   if (!m || !start) return null;
   const end = presents.includes(m[2]) ? null : ym(m[2]);

@@ -268,3 +268,25 @@ def test_an_untitled_entry_is_dropped_not_the_whole_cv(client, db, generate, mar
 
     assert res.status_code == 201
     assert [e["data"]["title"] for e in res.json()["experiences"]] == ["Backend Intern"]
+
+
+def test_the_first_cv_sets_the_resume_language_and_a_later_one_keeps_it(client, db, generate, mariana):
+    # the resume prints its headings in its own text's language, not the app's (an English CV in a pt-BR account)
+    generate.return_value.text = output(language="es")
+    assert "resume_language" in client.post(PATH, json={"text": CV}, headers=auth(mariana)).json()["profile"]
+    db.refresh(mariana)
+    assert mariana.resume_language == "es"
+
+    generate.return_value.text = output(language="de")
+    client.post(PATH, json={"text": CV}, headers=auth(mariana))
+    db.refresh(mariana)
+    assert mariana.resume_language == "es"
+
+
+@pytest.mark.parametrize("language", ["english", "", "en_US; DROP"])
+def test_a_tag_that_isnt_one_is_left_out_not_a_failure(client, db, generate, mariana, language):
+    generate.return_value.text = output(language=language)
+    res = client.post(PATH, json={"text": CV}, headers=auth(mariana))
+    assert res.status_code == 201
+    db.refresh(mariana)
+    assert mariana.resume_language is None

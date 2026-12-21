@@ -73,6 +73,7 @@ Only when the code might be what's wrong: A) change the doc ... B) change the co
 | [`gap-linkedin-import.md`](gap-linkedin-import.md) | `gap` | Nothing (Teal, Rezi, Kickresume, Careerflow, Jobscan) |
 | [`gap-more-templates.md`](gap-more-templates.md) | `gap` | Nothing; six templates (Kickresume, Enhancv, Teal) |
 | [`gap-docx-export.md`](gap-docx-export.md) | `gap` | Nothing; PDF only (Teal, Rezi, Kickresume, Huntr) |
+| [`gap-resume-scripts.md`](gap-resume-scripts.md) | `gap` | Russian, Chinese, Japanese, Korean, Arabic, Hindi resumes print missing letters; Latin alphabets work |
 | [`gap-mobile-app.md`](gap-mobile-app.md) | `gap` | Nothing; no web app manifest (Simplify, Jobright, Rezi, Kickresume) |
 | [`gap-zero-input-master.md`](gap-zero-input-master.md) | `gap` | Nothing; the Master Resume is forms, should be built from a CV, LinkedIn PDF, GitHub and chat |
 | [`scope-calendar.md`](scope-calendar.md) | `scope` | A team decision: interviews and tests calendar, email in through the user's own MCP assistant |

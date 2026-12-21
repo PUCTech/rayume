@@ -77,6 +77,8 @@ class User(Timestamps, Base):
     address: Mapped[str | None]
     picture_url: Mapped[str | None]
     language: Mapped[str] = mapped_column(server_default="en")
+    # the Master Resume's language (BCP 47), set by the first CV import; null means the app's (language)
+    resume_language: Mapped[str | None]
     links: Mapped[list | None] = mapped_column(JSONB)
     # schemas.Preferences: settings that follow the account to every browser and the extension; null = all defaults
     preferences: Mapped[dict | None] = mapped_column(JSONB)

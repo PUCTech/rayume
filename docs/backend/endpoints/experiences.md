@@ -92,6 +92,7 @@ The call (`experience_import.py`) follows the [security doc, 2](../../security/R
 
 - The CV goes inside `<cv>…</cv>` and the instructions say it's data. The model returns `{profile, entries}`: up to 30 entries, each an `ExperienceData` plus its `type` and `source` (the CV's own lines for it, saved as the entry's `raw_text` so `/refine` works on it later). Nested caps are applied by Pydantic, as in tailoring.
 - URLs, emails and phone numbers in entries that aren't in the CV are removed, as on create.
+- The model also names the CV's language (`language`, a BCP 47 tag), saved as `resume_language` the same way: only when empty, and only when entries were found. A tag that isn't one is left out.
 - `profile` fills only the user's **empty** fields: `profession`, `summary`, `address` (contacts stripped the same way), `phone` (kept only when the CV has it verbatim) and `links` (kept only when the CV has the link; a PDF's text often drops the scheme, so they're saved as `https://`). Email never changes.
 - `201` `{"experiences": [Experience], "profile": ["phone", ...]}`: the new entries in order, `position` after the existing ones, and the profile fields it filled. An empty `experiences` means the model found nothing to import; nothing is saved then.
 - Logs `ai.call` (with `contacts_removed`) and `experience.imported` (`{"count", "profile"}`, field names only, never content).

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, type Resume, type ResumeContent, type ResumeEntry } from "@/lib/api";
 import { masterOf, useExperiences, useMe } from "./store";
 import { master, type Saved } from "./data";
-import { words, type ResumeLang } from "./tex";
+import { wordsFor, type ResumeLang } from "./tex";
 
 // A resume card's page: the resume's own content (name, contact, its sections and bullets) laid out as a small
 // sheet, so every card looks like the person's resume and no two look alike. It's a sketch in the site's serif, not
@@ -50,7 +50,7 @@ const order: [ResumeEntry["type"], string][] = [
   ["volunteering", "Volunteering"],
 ];
 const year = (ym: string | null) => (ym ? ym.slice(0, 4) : "");
-const span = (e: ResumeEntry, lang: ResumeLang) => [year(e.start), e.end === null ? (e.start ? words[lang].present : "") : year(e.end)].filter(Boolean).join(" – ");
+const span = (e: ResumeEntry, lang: ResumeLang) => [year(e.start), e.end === null ? (e.start ? wordsFor(lang).present : "") : year(e.end)].filter(Boolean).join(" – ");
 
 function Page({ c }: { c: ResumeContent }) {
   // the card speaks the resume's language, as its PDF does
@@ -66,7 +66,7 @@ function Page({ c }: { c: ResumeContent }) {
         if (!list.length) return null;
         return (
           <section key={type} className="mt-[3cqw]">
-            <p className="border-b border-ink/60 pb-[0.5cqw] text-[2cqw] font-semibold">{words[lang].headings[title] ?? title}</p>
+            <p className="border-b border-ink/60 pb-[0.5cqw] text-[2cqw] font-semibold">{wordsFor(lang).headings[title] ?? title}</p>
             {list.slice(0, 3).map((e, i) => (
               <div key={i} className="mt-[1.3cqw]">
                 <p className="flex justify-between gap-[2cqw]">
@@ -85,7 +85,7 @@ function Page({ c }: { c: ResumeContent }) {
       })}
       {skills.length > 0 && (
         <section className="mt-[3cqw]">
-          <p className="border-b border-ink/60 pb-[0.5cqw] text-[2cqw] font-semibold">{words[lang].skills}</p>
+          <p className="border-b border-ink/60 pb-[0.5cqw] text-[2cqw] font-semibold">{wordsFor(lang).skills}</p>
           <p className="mt-[1.3cqw] line-clamp-2">{skills.join(", ")}</p>
         </section>
       )}

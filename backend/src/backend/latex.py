@@ -6,7 +6,9 @@ Every string from the database or the model goes through here before it reaches 
 (docs/security/README.md, "LaTeX injection"). The browser's escaper is not a trust boundary.
 """
 
+import json
 import re
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from .schemas import ResumeContent
@@ -24,19 +26,16 @@ _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")  # everything but tab
 _TAG = re.compile(r"(</?[biu]>)")
 _OPEN = {"<b>": r"\textbf{", "<i>": r"\textit{", "<u>": r"\underline{"}
 _CLOSE = {"</b>": "}", "</i>": "}", "</u>": "}"}
-_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September",
-           "October", "November", "December"]
-_MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro",
-          "Novembro", "Dezembro"]
-# the words a resume prints in its own language (frontend tex.ts `words` writes the same)
-WORDS = {
-    "en": {"months": _MONTHS, "present": "Present", "Experience": "Experience", "Projects": "Projects",
-           "Education": "Education", "Certifications": "Certifications", "Volunteering": "Volunteering",
-           "Technical Skills": "Technical Skills", "Skills": "Skills"},
-    "pt-BR": {"months": _MESES, "present": "Atual", "Experience": "Experiência", "Projects": "Projetos",
-              "Education": "Formação", "Certifications": "Certificações", "Volunteering": "Voluntariado",
-              "Technical Skills": "Habilidades Técnicas", "Skills": "Habilidades"},
-}
+# the words a resume prints in its own language: headings, "Present", month names (frontend/resumes/words.json, which
+# tex.ts reads; test_latex checks this copy matches). A language not in it prints English words.
+_TABLE = json.loads((Path(__file__).parent / "words.json").read_text(encoding="utf-8"))
+
+
+def words_for(lang: str | None) -> dict:
+    """The table's words for a language: the exact tag, else one of the same base language ("pt" or "pt-AO" →
+    pt-BR's), else English. Keys are the English headings, plus months, present and Skills."""
+    found = _TABLE.get(lang or "en") or next((v for k, v in _TABLE.items() if k.split("-")[0] == (lang or "").split("-")[0].lower()), _TABLE["en"])
+    return {"months": found["months"], "present": found["present"], "Skills": found["skills"], **found["headings"]}
 
 
 
@@ -98,7 +97,7 @@ def _month(ym: str, lang: str | None = None) -> str:
     if "-" not in ym:
         return ym
     year, month = ym.split("-")
-    return f"{WORDS[lang or 'en']['months'][int(month) - 1]} {year}"
+    return f"{words_for(lang)['months'][int(month) - 1]} {year}"
 
 
 def dates(start: str | None, end: str | None, lang: str | None = None) -> str:
@@ -107,7 +106,7 @@ def dates(start: str | None, end: str | None, lang: str | None = None) -> str:
         return ""
     if end == start:
         return _month(start, lang)  # "2024", not "2024 -- 2024"
-    return f"{_month(start, lang)} -- {_month(end, lang) if end else WORDS[lang or 'en']['present']}"
+    return f"{_month(start, lang)} -- {_month(end, lang) if end else words_for(lang)['present']}"
 
 
 def _bullets(items: list[str]) -> str:
@@ -191,7 +190,7 @@ def skill_groups(content: ResumeContent) -> list[tuple[str, list[str]]]:
 def build_body(content: ResumeContent) -> str:
     """The body.tex for a resume: what every template \\input{body}s."""
     profile = content.profile
-    words = WORDS[content.language or "en"]
+    words = words_for(content.language)
     lines = [f"\\resheader{{{tex_text(profile.name)}}}{{{_contact(content)}}}"]
     if profile.summary:
         lines.append(f"\\par {tex_text(profile.summary)}")

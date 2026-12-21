@@ -10,13 +10,13 @@ import re
 from html import escape
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
 from .config import settings
 from . import ai
 from .experience_refine import remove_new_contacts
 from .models import Experience, JobPosting, User
-from .schemas import ResumeContent
+from .schemas import ResumeContent, ResumeLanguage
 
 INSTRUCTION = (
     "You are a senior tech recruiter editing a student or early-career developer's resume, for a recruiter's "
@@ -64,7 +64,7 @@ INSTRUCTION = (
     "(a concrete project, result or tool from the entries) and nothing the entries don't show. Never name the "
     "hiring company, never write 'applying for', no empty praise like passionate, eager or hard-working, and no "
     "strength the entries don't prove ('strong', 'extensive'): one project is a project, not experience.\n"
-    "Write in the language of the master_resume. language: the one the resume is written in, en or pt-BR."
+    "Write in the language of the master_resume. language: the BCP 47 tag of the language the resume is written in, like en, pt-BR, es or fr."
 )
 
 CHANGE = (
@@ -112,6 +112,8 @@ def grounded(text: str, source: str) -> bool:
 
 Bullet = Annotated[str, Field(min_length=1, max_length=300)]
 
+_LANGUAGE = TypeAdapter(ResumeLanguage)
+
 
 class TailoredEntry(BaseModel):
     experience_id: str = Field(max_length=20)
@@ -130,7 +132,7 @@ class Tailored(BaseModel):
     skills: list[TailoredSkills] = Field([], max_length=8)
     reply: str | None = Field(None, max_length=300)  # only asked for on a change
     headline: str | None = Field(None, max_length=100)  # only asked for with a job
-    language: Literal["en", "pt-BR"] | None = None  # the language the resume is written in, for its headings
+    language: str | None = Field(None, max_length=20)  # the language the resume is written in, for its headings
 
 
 def response_schema(ids: list[str], change: bool = False, job: bool = False) -> dict:
@@ -146,13 +148,21 @@ def response_schema(ids: list[str], change: bool = False, job: bool = False) -> 
     }}
     properties = {"summary": {"type": "string"}, "entries": {"type": "array", "items": entry},
                   "skills": {"type": "array", "items": group},
-                  "language": {"type": "string", "enum": ["en", "pt-BR"]}}
+                  "language": {"type": "string"}}
     if change:
         properties["reply"] = {"type": "string"}
     if job:
         properties["headline"] = {"type": "string"}
     return {"type": "object", "required": ["entries", "skills", "language", "reply"] if change else ["entries", "skills", "language"],
             "properties": properties}
+
+
+def _language(tag: str | None) -> str | None:
+    """The model's tag when it is one; anything else prints English words rather than failing the resume."""
+    try:
+        return _LANGUAGE.validate_python((tag or "").strip()) if tag else None
+    except ValidationError:
+        return None
 
 
 def tailor_resume(user: User, experiences: list[Experience], job: JobPosting | None,
@@ -245,7 +255,7 @@ def tailor_resume(user: User, experiences: list[Experience], job: JobPosting | N
                     "phone": user.phone, "address": user.address, "links": user.links or []},
         "entries": entries,
         "skills": skills[:8],
-        "language": tailored.language,
+        "language": _language(tailored.language),
     })
     reply = (clean(tailored.reply or "") or "Done.") if change else None
     return content.model_dump(mode="json"), tokens, removed, reply

@@ -1,7 +1,7 @@
 import type { Link } from "@/lib/auth";
 import type { ExperienceType, ResumeContent, ResumeEntry } from "@/lib/api";
 import type { Entry } from "../app/data";
-import { dates, esc, fromTex, linkKey, month as monthOf, outline, projectBullets, tidy, toTex, undates, words, type Doc, type Field, type Group, type ResumeLang } from "./tex";
+import { dates, esc, fromTex, linkKey, month as monthOf, outline, projectBullets, tidy, toTex, undates, wordsFor, monthLists, type Doc, type Field, type Group, type ResumeLang } from "./tex";
 
 // A resume as the API keeps it (ResumeContent) and as the editor works on it. The editor's machinery (tex.ts)
 // lays edits over a fixed LaTeX body; here that body is written from the content (the same lines the backend's
@@ -34,7 +34,7 @@ const hardSkills = (c: ResumeContent) => [...new Set(c.entries.flatMap((e) => e.
 // the Technical Skills lines, as latex.py's skill_groups: the resume's own groups, else one line of every entry's
 // hard skills. Soft skills are never listed: a resume shows them in its bullets.
 const skillGroups = (c: ResumeContent): [string, string[]][] =>
-  c.skills?.length ? c.skills.map((g) => [g.label, g.items]) : hardSkills(c).length ? [[words[c.language ?? "en"].skills, hardSkills(c)]] : [];
+  c.skills?.length ? c.skills.map((g) => [g.label, g.items]) : hardSkills(c).length ? [[wordsFor(c.language ?? "en").skills, hardSkills(c)]] : [];
 
 const bulletLines = (b: string[]) => (b.length ? ["\\begin{itemize}", ...b.map((x) => `\\item ${t(x)}`), "\\end{itemize}"] : [""]);
 const role = (e: ResumeEntry, lang?: ResumeLang) => `\\role{${t(e.organization ?? "")}}{${t(e.location ?? "")}}{${t(e.title)}}{${t(datesOf(e, lang))}}`;
@@ -100,7 +100,7 @@ function loose(s: string): { start: string | null; end: string | null } | null {
   const one = (x: string) => {
     const [a, b] = x.trim().split(/\s+/);
     const named = (list: string[]) => list.findIndex((m) => !!b && m.toLowerCase().startsWith(a.toLowerCase().slice(0, 3)));
-    const i = Math.max(named(words.en.months), named(words["pt-BR"].months));
+    const i = Math.max(...monthLists.map(named));
     const year = (b ?? a).match(/^\d{4}$/)?.[0];
     // a year alone stays a year: the resume prints "2022", not a month the user never gave
     return year ? (i >= 0 ? `${year}-${String(i + 1).padStart(2, "0")}` : year) : null;

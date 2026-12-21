@@ -568,3 +568,9 @@ def test_entries_moved_across_sections_print_the_same():
     assert printed({"profile": profile, "entries": [school, job]}) == printed({"profile": profile, "entries": [job, school]})
     # within a section the order is what prints
     assert printed({"profile": profile, "entries": [job, other]}) != printed({"profile": profile, "entries": [other, job]})
+
+
+@pytest.mark.parametrize(("tag", "kept"), [("es", "es"), ("pt-BR", "pt-BR"), (" de ", "de"), ("Spanish", None), ("", None), (None, None)])
+def test_tailoring_keeps_any_language_tag_and_drops_what_isnt_one(tag, kept):
+    from backend.resume_tailor import _language
+    assert _language(tag) == kept

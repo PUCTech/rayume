@@ -7,7 +7,7 @@ import { Popover } from "@base-ui/react/popover";
 import { Check, CaretDown as ChevronDown, CaretLeft as ChevronLeft, CaretRight as ChevronRight, LinkSimple as Link2, Plus, Trash as Trash2, X } from "@/components/icons";
 import { copy, intl, type Lang } from "@/lib/i18n";
 import { useLang } from "../lang";
-import { dates, words, kinds, mark, outline, projectBullets, strip, tidy, undates, settle, withBullet, withJob, withLine, withLink, withoutEntry, withoutJob, withoutLink, withProject, type Doc, type Field, type Group, type Job } from "./tex";
+import { dates, wordsFor, kinds, mark, outline, projectBullets, strip, tidy, undates, settle, withBullet, withJob, withLine, withLink, withoutEntry, withoutJob, withoutLink, withProject, type Doc, type Field, type Group, type Job } from "./tex";
 
 // rounded-2xl: a one-line field is a pill, a bullet's box keeps soft corners (the sign-in form's fields)
 export const input =
@@ -667,7 +667,7 @@ export function Content({
           <Accordion.Header>
             <Accordion.Trigger className="group flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-[13px] font-semibold tracking-wide text-ink/80 transition hover:text-ink">
               {/* as the PDF prints it: a Portuguese resume's headings in Portuguese */}
-              {s.title === "Contact" ? t.contactTitle : (words[doc.lang ?? "en"].headings[s.title] ?? s.title)}
+              {s.title === "Contact" ? t.contactTitle : (wordsFor(doc.lang).headings[s.title] ?? s.title)}
               <span className="flex items-center gap-2 font-normal text-ink/65">
                 {s.groups.length > 1 && <span className="text-xs tabular-nums">{s.groups.length}</span>}
                 <ChevronDown aria-hidden className="size-4 transition-transform duration-200 group-data-panel-open:rotate-180" />

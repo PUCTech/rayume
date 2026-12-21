@@ -8,12 +8,12 @@ import json
 import re
 from html import escape
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
 from . import ai
 from .experience_refine import remove_new_contacts, strip_new_contacts
 from .models import ExperienceType
-from .schemas import ExperienceData, Link
+from .schemas import ExperienceData, Link, ResumeLanguage
 
 INSTRUCTION = (
     "Turn the text of the user's CV into structured data for an ATS-friendly resume. "
@@ -38,10 +38,12 @@ INSTRUCTION = (
     "soft_skills: only ones that entry's own lines show; a soft skill listed in no entry is left out. "
     "profile: profession (a short title like Backend Developer), summary (only if the CV has one, under 600 "
     "characters), phone, address (city and country only) and links, each exactly as the CV writes it, or null. "
-    "Write in the language of the text."
+    "Write in the language of the text, and never translate it. language: the BCP 47 tag of the language the CV's "
+    "entries are written in, like en, pt-BR, es, fr or de."
 )
 
 TYPES = [t.value for t in ExperienceType]
+_LANGUAGE = TypeAdapter(ResumeLanguage)
 
 
 class ImportedEntry(ExperienceData):
@@ -58,6 +60,7 @@ class ImportedProfile(BaseModel):
 
 
 class Imported(BaseModel):
+    language: str | None = Field(None, max_length=20)  # checked against ResumeLanguage below, never trusted as is
     profile: ImportedProfile = ImportedProfile()
     entries: list[ImportedEntry] = Field([], max_length=30)
 
@@ -77,8 +80,8 @@ def response_schema() -> dict:
         "profession": nullable, "summary": nullable, "phone": nullable, "address": nullable,
         "links": {"type": "array", "items": link},
     }}
-    return {"type": "object", "required": ["entries"], "properties": {
-        "profile": profile, "entries": {"type": "array", "items": entry},
+    return {"type": "object", "required": ["entries", "language"], "properties": {
+        "language": text, "profile": profile, "entries": {"type": "array", "items": entry},
     }}
 
 
@@ -169,6 +172,13 @@ def import_cv(cv: str) -> tuple[list[tuple[ExperienceType, str, dict]], dict, in
             profile["phone"] = phone
         else:
             stripped = True
+    # the CV's language, so the resume prints its headings and months in it (a filled-only-when-empty field like the
+    # rest, so the first CV sets it); a tag that isn't one is left out rather than failing the import
+    if entries and out.language:
+        try:
+            profile["resume_language"] = _LANGUAGE.validate_python(out.language.strip())
+        except ValidationError:
+            pass
     if links := _links(out.profile.links, cv):
         profile["links"] = links
     stripped = stripped or len(profile.get("links", [])) < len(out.profile.links)

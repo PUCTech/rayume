@@ -4,10 +4,13 @@ The injection payloads are the ones in docs/security/README.md ("The attack"), p
 payloads usually come in. Every one must come out as literal text.
 """
 
+import json
 import re
+from pathlib import Path
 
 import pytest
 
+from backend import latex
 from backend.latex import BODY_TEMPLATES, build_body, dates, href, tex_escape, tex_text
 from backend.seed import RESUMES, TEMPLATES
 from backend.schemas import ResumeContent
@@ -255,3 +258,26 @@ def test_document_is_the_hand_written_tex_when_there_is_one():
     assert document("classic", "unused", content) == ("\\documentclass{article}", None)
     tex, body = document("classic", "\\documentclass{article}\\begin{document}\\input{body}\\end{document}", content.model_copy(update={"tex": None}))
     assert "\\resheader{Zz}" in inline(tex, body) and "\\input{body}" not in inline(tex, body)
+
+
+def test_words_match_the_frontend_table():
+    # one table, two copies: the API's image holds only backend/, the browser only frontend/
+    assert json.loads((RESUMES / "words.json").read_text()) == json.loads(
+        (Path(latex.__file__).parent / "words.json").read_text())
+
+
+@pytest.mark.parametrize(("lang", "heading", "present"), [
+    ("es", "Experiencia", "Actualidad"), ("de", "Berufserfahrung", "Heute"), ("fr", "Expérience", "Aujourd'hui"),
+    ("pt", "Experiência", "Atual"),  # a base language finds its variant
+    ("pt-PT", "Experiência", "Presente"),
+    ("ja", "Experience", "Present"), ("xx-YY", "Experience", "Present"), (None, "Experience", "Present"),  # English
+])
+def test_words_for_any_language(lang, heading, present):
+    words = latex.words_for(lang)
+    assert (words["Experience"], words["present"]) == (heading, present)
+    assert len(words["months"]) == 12
+
+
+def test_a_spanish_resume_prints_spanish_headings_and_months():
+    body = build_body(payload_content().model_copy(update={"language": "es", "skills": []}))
+    assert "\\ressection{Experiencia}" in body and "Experience" not in body
