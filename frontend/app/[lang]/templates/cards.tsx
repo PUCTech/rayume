@@ -7,6 +7,7 @@ import { sheetSizes } from "../precache";
 import type { Template } from "./api";
 import { usable } from "./data";
 import { label } from "./labels";
+import { hasSession } from "@/lib/auth";
 import { copy, type Lang } from "@/lib/i18n";
 import { useLang } from "../lang";
 
@@ -57,7 +58,7 @@ export function AtsMark({ long = false }: { long?: boolean }) {
 }
 
 // The rendered page, the link that opens it (a drawer on a plain click), and on hover Preview plus "Use this
-// template" (only the six Rayume can typeset). Touch screens always show Use; the tap on the page is Preview.
+// template" (only the ones Rayume can fill). Touch screens always show Use; the tap on the page is Preview.
 function Page({ tpl, i, onOpen, sizes, className, sheet = "absolute inset-0" }: { tpl: Template; i: number; onOpen: Open; sizes: string; className: string; sheet?: string }) {
   const t = text[useLang()];
   return (
@@ -81,7 +82,8 @@ function Page({ tpl, i, onOpen, sizes, className, sheet = "absolute inset-0" }: 
           {t.preview}
         </span>
         {usable.has(tpl.slug) && (
-          <Link href={`/signup?template=${tpl.slug}`} className="pointer-events-auto whitespace-nowrap rounded-full bg-accent-deep px-4 py-2 text-[13px] font-medium text-white shadow-float transition hover:bg-accent-hover active:scale-[0.97]">
+          // signed in, the drawer has the choices: a new resume in it, or one to switch
+          <Link href={`/signup?template=${tpl.slug}`} onClick={(e) => hasSession() && onOpen(e, tpl)} className="pointer-events-auto whitespace-nowrap rounded-full bg-accent-deep px-4 py-2 text-[13px] font-medium text-white shadow-float transition hover:bg-accent-hover active:scale-[0.97]">
             {t.use}
           </Link>
         )}

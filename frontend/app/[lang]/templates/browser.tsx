@@ -145,6 +145,14 @@ export function Browser({ templates }: { templates: Template[] }) {
     history.pushState(null, "", `/templates/${tpl.slug}`);
   };
 
+  // in the drawer, another template takes the open one's place, so Back and closing still return to the grid
+  const swap = (slug: string) => history.replaceState(null, "", `/templates/${slug}`);
+  const at = shown.findIndex((tpl) => tpl.slug === open?.slug);
+  const beside = (by: number) => {
+    const to = at < 0 ? undefined : shown[at + by];
+    return to && (() => swap(to.slug));
+  };
+
   const filters = <Filters values={values} picked={picked} ats={ats} count={count} atsCount={atsCount} onToggle={toggle} onAts={toggleAts} onClear={clear} filtered={filtered} />;
   const sortSelect = (id: string, className = "") => (
     <>
@@ -282,8 +290,8 @@ export function Browser({ templates }: { templates: Template[] }) {
       )}
 
       {open && (
-        <Drawer key={open.slug}>
-          <OpenDetail t={open} />
+        <Drawer prev={beside(-1)} next={beside(1)}>
+          <OpenDetail key={open.slug} t={open} onOpen={swap} />
         </Drawer>
       )}
     </>

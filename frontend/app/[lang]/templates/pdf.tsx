@@ -1,6 +1,7 @@
 // no "use client": only client components import this, so its function props never cross from the server
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import Image from "next/image";
 import { createPortal, flushSync } from "react-dom";
 import type { PDFDocumentProxy, PDFWorker } from "pdfjs-dist";
 import { copy } from "@/lib/i18n";
@@ -20,8 +21,9 @@ import "./pdf.css";
 const zooms = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
 const vectorZooms = [0.25, ...zooms];
 const max = zooms.at(-1)!;
-// pages open at three quarters of the box's width, with room around them; Reset comes back here
+// pages open whole, at up to three quarters of the box's width, or at nearly all of a phone's; Reset comes back here
 const start = 0.75;
+const startIn = ({ clientWidth: w, clientHeight: h }: HTMLElement) => (w < 480 ? 0.93 : Math.min(start, Math.max(0.5, (h - 88) / (w * (11 / 8.5)))));
 // a US Letter sheet at its real size, in CSS pixels: what the editor's 100% is
 const sheet = 816;
 const shadow = "shadow-float";
@@ -55,7 +57,7 @@ const zoomButton = "grid size-8 place-items-center rounded-full text-ink/70 tran
 // scrolling sideways inside the box once it's wider. Fit to width fits it again, and so does resizing the
 // window, until you zoom yourself. Until the first page is drawn a blank sheet of that size stands where it
 // will land, so the editor doesn't open on an empty desk.
-export function Pdf({ src, title, overlay }: { src: string; title: string; overlay?: (page: Page) => ReactNode }) {
+export function Pdf({ src, title, overlay, poster }: { src: string; title: string; overlay?: (page: Page) => ReactNode; poster?: string }) {
   const box = useRef<HTMLDivElement>(null);
   const t = text[useLang()];
   const [doc, setDoc] = useState<PDFDocumentProxy>();
@@ -109,8 +111,16 @@ export function Pdf({ src, title, overlay }: { src: string; title: string; overl
     // the window changed size since the last fit: the panels have settled by the time fit runs
     let resized = false;
     const fit = () => {
-      if (!vector) return setWidth((w) => (Math.abs(el.clientWidth - w) > 2 ? el.clientWidth : w));
       if (!el.clientWidth) return;
+      if (!vector) {
+        if (!opened.current) {
+          opened.current = true;
+          live.current = drawn.current = startIn(el);
+          setZoom(live.current);
+          setShown(live.current);
+        }
+        return setWidth((w) => (Math.abs(el.clientWidth - w) > 2 ? el.clientWidth : w));
+      }
       // the first width the box has sets the zoom; after that only the window's does (see auto)
       if (!opened.current) {
         opened.current = true;
@@ -222,7 +232,7 @@ export function Pdf({ src, title, overlay }: { src: string; title: string; overl
       const fit = width;
       const pages: HTMLElement[] = [];
       const built: { cancel(): void }[] = [];
-      const runs: { font: string; size: number; base: number; bold: boolean; italic: boolean }[][] = [];
+      const runs: { font: string; size: number; base: number; bold: boolean; italic: boolean; color: string }[][] = [];
       const { Util } = await import("pdfjs-dist");
       for (let n = 1; n <= doc.numPages; n++) {
         const page = await doc.getPage(n);
@@ -240,10 +250,16 @@ export function Pdf({ src, title, overlay }: { src: string; title: string; overl
         const text = new TextLayerBuilder({ pdfPage: page });
         built.push(text);
         sheet.append(canvas, text.div);
-        // for the editor the canvas draws everything but text, which the text layer shows instead
+        // for the editor the canvas draws everything but text, which the text layer shows instead, in the colours the
+        // canvas was asked for (the text layer has none): each glyph's colour and where it would have gone
+        const inks: { x: number; y: number; color: string }[] = [];
         if (vector) {
           const ctx = canvas.getContext("2d")!;
-          ctx.fillText = ctx.strokeText = () => {};
+          ctx.fillText = (_, x, y) => {
+            const at = ctx.getTransform().transformPoint({ x, y });
+            inks.push({ x: at.x / devicePixelRatio, y: at.y / devicePixelRatio, color: String(ctx.fillStyle) });
+          };
+          ctx.strokeText = () => {};
         }
         const [, , content] = await Promise.all([
           page.render({ canvas, viewport: page.getViewport({ scale: scale * devicePixelRatio }) }).promise,
@@ -259,7 +275,12 @@ export function Pdf({ src, title, overlay }: { src: string; title: string; overl
             const name: string = (page.commonObjs.has(item.fontName) && page.commonObjs.get(item.fontName).name) || "";
             const bold = /bold|medi(?!um)|demi|cmbx/i.test(name);
             const italic = /ital|obli|slant|cmti|cmsl/i.test(name);
-            return [{ font: item.fontName, size: Math.hypot(item.transform[2], item.transform[3]) * scale, base: Util.transform(viewport.transform, item.transform)[5], bold, italic }];
+            const [, , , , x, y] = Util.transform(viewport.transform, item.transform);
+            // the glyph it starts with; a bullet's line goes by its last one, as the "•" may have a colour of its own
+            const at = item.str.startsWith("•") ? x + item.width * scale : x;
+            const far = (i: { x: number; y: number }) => Math.hypot(i.x - at, i.y - y);
+            const ink = inks.reduce<(typeof inks)[number] | undefined>((a, b) => (a && far(a) <= far(b) ? a : b), undefined);
+            return [{ font: item.fontName, size: Math.hypot(item.transform[2], item.transform[3]) * scale, base: y, bold, italic, color: ink?.color ?? "" }];
           }),
         );
         if (cancelled) return built.forEach((l) => l.cancel());
@@ -301,19 +322,20 @@ export function Pdf({ src, title, overlay }: { src: string; title: string; overl
         if (!vector || !runs[i].length) return;
         const spans = [...el.querySelectorAll<HTMLElement>(".textLayer span:not(.markedContent)")].filter((s) => s.textContent?.trim());
         const before = spans.map((s) => s.getBoundingClientRect().width);
-        spans.forEach((s, j) => (s.style.fontFamily = `"${runs[i][j].font}"`));
+        spans.forEach((s, j) => Object.assign(s.style, { fontFamily: `"${runs[i][j].font}"`, color: runs[i][j].color }));
         const after = spans.map((s) => s.getBoundingClientRect().width);
         const top = el.getBoundingClientRect().top;
         const tops = spans.map((s) => s.getBoundingClientRect().top - top);
         spans.forEach((s, j) => {
           const x = parseFloat(s.style.getPropertyValue("--scale-x")) || 1;
           // LaTeX justifies a line by widening its spaces, so a run with spaces gets its width back the same
-          // way, glyphs at their own width;
+          // way, glyphs at their own width. Only widening: a run narrower than its glyphs was kerned, which the
+          // embedded fonts no longer do, and taking that out of the spaces alone closed them ("MARINAALVES")
           const gaps = s.textContent!.split(" ").length - 1;
-          // a run without spaces is stretched as a whole, unless that's far off its own width: then its PDF
+          // any other run is stretched as a whole, unless that's far off its own width: then its PDF
           // width holds a gap after it (a "|" separator, say) and the glyph stays as it is
           const natural = after[j] / x;
-          if (gaps && natural) {
+          if (gaps && natural && before[j] >= natural) {
             s.style.setProperty("--scale-x", "1");
             s.style.wordSpacing = `${(before[j] - natural) / gaps}px`;
           } else if (natural) s.style.setProperty("--scale-x", String(Math.abs(before[j] / natural - 1) < 0.15 ? before[j] / natural : 1));
@@ -367,6 +389,9 @@ export function Pdf({ src, title, overlay }: { src: string; title: string; overl
         <div className={`mx-auto flex w-max min-w-full flex-col items-center ${vector ? "gap-4 px-6 pt-16 pb-20" : shown === 1 ? "" : "gap-4 pt-16 pb-20"}`} />
         {/* the sheet, blank, exactly where the first page will be drawn (centred, below the same room) */}
         {vector && !pages.length && width > 0 && <div aria-hidden style={{ width: sheet * shown, height: sheet * shown * (11 / 8.5) }} className={`absolute inset-x-0 top-16 mx-auto animate-pulse bg-white ${shadow} motion-reduce:animate-none`} />}
+        {!vector && poster && !pages.length && width > 0 && (
+          <Image src={poster} alt="" width={850} height={1100} priority style={{ width: width * shown }} className={`absolute inset-x-0 top-16 mx-auto h-auto bg-white ${shadow}`} />
+        )}
       </div>
       {overlay && pages.map((p) => createPortal(overlay(p), p.el, `page-${p.n}`))}
       <div role="group" aria-label={t.zoom} className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center rounded-full bg-surface p-1 text-sm shadow-float">
@@ -375,7 +400,7 @@ export function Pdf({ src, title, overlay }: { src: string; title: string; overl
             <path d="M5 10h10" />
           </svg>
         </button>
-        <button type="button" aria-label={vector ? t.fit : t.reset} title={vector ? t.fit : undefined} onClick={() => (vector ? refit() : zoomTo(start))} className="w-14 rounded-full py-1.5 font-medium tabular-nums text-ink/70 transition hover:bg-ink/5 hover:text-ink">
+        <button type="button" aria-label={vector ? t.fit : t.reset} title={vector ? t.fit : undefined} onClick={() => (vector ? refit() : zoomTo(box.current ? startIn(box.current) : start))} className="w-14 rounded-full py-1.5 font-medium tabular-nums text-ink/70 transition hover:bg-ink/5 hover:text-ink">
           {Math.round(shown * 100)}%
         </button>
         <button type="button" aria-label={t.in} disabled={shown >= max} onClick={() => zoomTo(steps.find((z) => z > shown + 0.01) ?? max)} className={zoomButton}>

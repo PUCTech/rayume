@@ -21,9 +21,9 @@ function source(slug: string) {
 }
 
 // The drawer's detail: fetches the template's source on open, so the grid never pays for 300 sources it
-// doesn't show. The full page (app/templates/[id]/page.tsx) fetches it server-side instead.
-export function OpenDetail({ t }: { t: Template }) {
-  const [tex, setTex] = useState<string | null>(null);
+// doesn't show; its page and details are there meanwhile. The full page (app/templates/[id]/page.tsx) fetches it server-side instead.
+export function OpenDetail({ t, onOpen }: { t: Template; onOpen: (slug: string) => void }) {
+  const [tex, setTex] = useState("");
   const lang = useLang();
   useEffect(() => {
     let live = true;
@@ -33,6 +33,5 @@ export function OpenDetail({ t }: { t: Template }) {
     };
   }, [t.slug]);
 
-  if (tex === null) return <div className="min-h-[60vh] animate-pulse bg-mist sm:min-h-[75vh] lg:h-full" />;
-  return <Detail t={t} tex={tex} lang={lang} />;
+  return <Detail t={t} tex={tex} lang={lang} onOpen={onOpen} />;
 }

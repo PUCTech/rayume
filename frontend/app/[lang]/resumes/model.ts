@@ -48,7 +48,8 @@ const heads: Record<ExperienceType, (e: ResumeEntry) => string> = {
 
 // The body.tex the classic and modern templates \input. Header links are plain underlined texts: their URLs go
 // in the document's links (startDoc), as the editor keeps a link's address, so the page can change them.
-export function buildBody(c: ResumeContent): string {
+// empty: keep the titles of sections with nothing in them, which the editor writes under.
+export function buildBody(c: ResumeContent, empty = true): string {
   const p = c.profile;
   const items = [...(p.address ? [t(p.address)] : []), `\\underline{${esc(p.email)}}`, ...(p.phone ? [`\\underline{${esc(p.phone)}}`] : []), ...p.links.map((l) => `\\underline{${t(l.label)}}`)];
   const lines = [`\\resheader{${t(p.name)}}{${items.join(" $\\bullet$\n")}}`];
@@ -56,12 +57,13 @@ export function buildBody(c: ResumeContent): string {
   const list = ordered(c);
   for (const [type, title] of sections) {
     const own = list.filter((x) => x.e.type === type);
-    if (type === "volunteering" && !own.length) continue;
+    if ((type === "volunteering" || !empty) && !own.length) continue;
     lines.push(`\\ressection{${title}}`);
     for (const { e } of own) lines.push(heads[type](e), ...(type === "certification" ? [] : bulletLines(e.bullets)), "\\vspace{3pt}");
   }
-  lines.push("\\ressection{Technical Skills}");
-  for (const [label, items] of skillGroups(c)) lines.push(`\\textbf{${t(label)}:} ${t(items.join(", "))}\\\\`);
+  const skills = skillGroups(c);
+  if (empty || skills.length) lines.push("\\ressection{Technical Skills}");
+  for (const [label, items] of skills) lines.push(`\\textbf{${t(label)}:} ${t(items.join(", "))}\\\\`);
   return lines.join("\n") + "\n";
 }
 
