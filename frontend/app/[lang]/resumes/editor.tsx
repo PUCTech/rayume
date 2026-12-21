@@ -1,16 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import Image from "next/image";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Select } from "@base-ui/react/select";
 import { Popover } from "@base-ui/react/popover";
+import { Switch } from "@base-ui/react/switch";
 import { AnimatePresence, motion } from "motion/react";
 import { useStill } from "@/components/site";
-import { Warning, Check, CaretLeft, ClockCounterClockwise, Keyboard, ArrowClockwise, CaretDown as ChevronDown, DownloadSimple as Download, CircleNotch as LoaderCircle, Quotes as MessageSquareQuote, Sigma as Omega, SidebarSimple as PanelLeft, ArrowClockwise as Redo2, ArrowCounterClockwise as Undo2, WarningCircle } from "@/components/icons";
+import { Warning, Check, X, CaretLeft, DotsThree, GitDiff, ClockCounterClockwise, Keyboard, ArrowClockwise, CaretDown as ChevronDown, DownloadSimple as Download, CircleNotch as LoaderCircle, Quotes as MessageSquareQuote, Sigma as Omega, SidebarSimple as PanelLeft, ArrowClockwise as Redo2, ArrowCounterClockwise as Undo2, WarningCircle } from "@/components/icons";
 import { Group, Panel, Separator, usePanelRef } from "react-resizable-panels";
 import { Mark } from "../logo";
-import { logoSrc } from "./company";
+import { Logo } from "./shared";
 import { Viewer } from "../templates/viewer";
 import type { Page } from "../templates/pdf";
 import { Chat } from "../app/chat";
@@ -18,12 +18,14 @@ import type { Quote } from "../app/resume";
 import type { ResumeContent } from "@/lib/api";
 import { ApiError, livePdf, say } from "@/lib/api";
 import { master as masterCard, type Saved } from "./data";
-import { renameResume, useJobs, useResumes, type ChatLog, type VersionSummary } from "./store";
+import { renameResume, useJobs, useMet, useResumes, type ChatLog, type VersionSummary } from "./store";
 import { SheetBones } from "./[id]/skeleton";
 import { buildBody, entriesOf as entriesIn, fold as foldDoc, startDoc, type Folded } from "./model";
 import { Overlay, type Target } from "./overlay";
 import { Content } from "./content";
+import { Compare } from "./compare";
 import { copy } from "@/lib/i18n";
+import { says } from "@/lib/utils";
 import { useLang } from "../lang";
 import { blank, fonts, inline, margins, projectBullets, sizes, strip, settle, styled, symbols, tidy, withBullet, withDoc, type Doc, type Setup } from "./tex";
 
@@ -32,6 +34,7 @@ const text = copy({
   en: {
     templateFont: "Template font",
     size: "Size",
+    templateSize: "Template size",
     templateMargins: "Template margins",
     margins: (name: string, size: string) => `${name[0].toUpperCase()}${name.slice(1)} margins (${size})`,
     resumeName: "Resume name",
@@ -48,7 +51,6 @@ const text = copy({
     hint: "Click any text to change it. In a bullet, Enter adds one, ⌥↑ ⌥↓ move it, ⌘B bolds, ⌘J asks Rayume",
     says: (n: number, of: number) => `This resume says ${n} of the ${of} things the posting asks for.`,
     covered: "(covered)",
-    missing: "(missing)",
     pages: (n: number) => `Runs to ${n} pages`,
     download: "Download PDF",
     editing: "Editing",
@@ -79,7 +81,7 @@ const text = copy({
     rewrite: "Rewrite from master",
     rewriteHint: "Rayume writes it again from your experience; this version stays in its history",
     openSettings: "Open in settings",
-    cantTypeset: "Your master resume's PDF can't be typeset right now. Change it in the content panel: every new resume starts from it.",
+    cantTypeset: "Your master resume's PDF can't be typeset right now. Change it in the form: every new resume starts from it.",
     typesetting: "Typesetting your resume…",
     tooLong: "That's more than 500 characters. Ask for one change at a time.",
     unchanged: "Nothing on your resume changed.",
@@ -94,6 +96,18 @@ const text = copy({
     shortcuts: "Keyboard shortcuts",
     keys: [["Click", "Change any text"], ["Enter", "New bullet"], ["⌥↑ ⌥↓", "Move a bullet"], ["⌘B", "Bold"], ["⌘J", "Ask Rayume"], ["⌘Z", "Undo"], ["⌘S", "Save now"]] as [string, string][],
     typesettingShort: "Typesetting",
+    compare: "Compare",
+    compareHint: "Compare with your master resume",
+    more: "More options",
+    form: "Edit as a form",
+    history: "Version history",
+    advanced: "Advanced mode",
+    advancedHint: "Toolbar, content form and LaTeX code",
+    formatting: "Format",
+    backTo: "Back",
+    closeForm: "Close the form",
+    have: "You have these, but this resume doesn't say them",
+    lack: "Not in your experience",
     slow: "Typesetting your last save on the server. This can take a minute.",
     lastSave: "Live preview is off: this is your last save",
     retry: "Try again",
@@ -103,6 +117,7 @@ const text = copy({
   "pt-BR": {
     templateFont: "Fonte do modelo",
     size: "Tamanho",
+    templateSize: "Tamanho do modelo",
     templateMargins: "Margens do modelo",
     margins: (name: string, size: string) => `Margens ${({ narrow: "estreitas", normal: "normais", wide: "largas" } as Record<string, string>)[name] ?? name} (${size})`,
     resumeName: "Nome do currículo",
@@ -119,7 +134,6 @@ const text = copy({
     hint: "Clique em qualquer texto para mudar. Num tópico, Enter cria outro, ⌥↑ ⌥↓ movem, ⌘B deixa em negrito, ⌘J pergunta ao Rayume",
     says: (n: number, of: number) => `Este currículo diz ${n} das ${of} coisas que a vaga pede.`,
     covered: "(coberto)",
-    missing: "(faltando)",
     pages: (n: number) => `Passou para ${n} páginas`,
     download: "Baixar PDF",
     editing: "Edição",
@@ -150,7 +164,7 @@ const text = copy({
     rewrite: "Reescrever a partir do mestre",
     rewriteHint: "O Rayume escreve de novo a partir da sua experiência; esta versão fica no histórico",
     openSettings: "Abrir nas configurações",
-    cantTypeset: "O PDF do seu currículo mestre não pode ser diagramado agora. Mude pelo painel de conteúdo: todo currículo novo começa dele.",
+    cantTypeset: "O PDF do seu currículo mestre não pode ser diagramado agora. Mude pelo formulário: todo currículo novo começa dele.",
     typesetting: "Diagramando seu currículo…",
     tooLong: "Isso passa de 500 caracteres. Peça uma mudança de cada vez.",
     unchanged: "Nada mudou no seu currículo.",
@@ -165,6 +179,18 @@ const text = copy({
     shortcuts: "Atalhos de teclado",
     keys: [["Clique", "Mudar qualquer texto"], ["Enter", "Novo tópico"], ["⌥↑ ⌥↓", "Mover um tópico"], ["⌘B", "Negrito"], ["⌘J", "Perguntar ao Rayume"], ["⌘Z", "Desfazer"], ["⌘S", "Salvar agora"]] as [string, string][],
     typesettingShort: "Diagramando",
+    compare: "Comparar",
+    compareHint: "Comparar com o seu currículo mestre",
+    more: "Mais opções",
+    form: "Editar em formulário",
+    history: "Histórico de versões",
+    advanced: "Modo avançado",
+    advancedHint: "Barra de ferramentas, formulário e código LaTeX",
+    formatting: "Formatar",
+    backTo: "Voltar",
+    closeForm: "Fechar o formulário",
+    have: "Você tem, mas este currículo não diz",
+    lack: "Fora da sua experiência",
     slow: "Diagramando seu último salvo no servidor. Isso pode levar um minuto.",
     lastSave: "Prévia ao vivo desligada: este é o seu último salvo",
     retry: "Tentar de novo",
@@ -222,6 +248,25 @@ const sizeItems = (t: Text) => [{ value: "", label: t.size }, ...sizes.map((valu
 // each margin says its size: "Narrow" read as a narrow column of text looked like the opposite of what it does
 const marginItems = (t: Text) => [{ value: "", label: t.templateMargins }, ...Object.entries(margins).map(([value, m]) => ({ value, label: t.margins(value, m.replace("in", " in")) }))];
 
+// The document's look: its font, type size and margins, side by side in the toolbar or a row each in the menu
+function Looks({ value, rows, t, onChange, ...off }: { value?: Setup; rows?: boolean; disabled: boolean; why?: string; t: Text; onChange: (s: Setup) => void }) {
+  const picks = [
+    { label: t.font, value: value?.font ?? "", items: fontItems(t), onChange: (font: string) => onChange({ font }) },
+    { label: t.typeSize, value: value?.size ?? "", items: sizeItems(t), onChange: (size: string) => onChange({ size }) },
+    { label: t.marginsLabel, value: value?.margin ?? "", items: marginItems(t), onChange: (margin: string) => onChange({ margin }) },
+  ];
+  return picks.map((p) =>
+    rows ? (
+      <div key={p.label} className="flex h-9 items-center justify-between gap-2 pl-2.5 text-[14px] pointer-coarse:h-11">
+        <span>{p.label}</span>
+        <Pick {...p} items={p.label === t.typeSize ? [{ value: "", label: t.templateSize }, ...p.items.slice(1)] : p.items} {...off} />
+      </div>
+    ) : (
+      <Pick key={p.label} {...p} {...off} />
+    ),
+  );
+}
+
 // The resume's name, renamed where it's shown, as a document's is: Enter or a click away keeps it, Esc puts the
 // old one back, and an emptied name keeps the old one. Keyed by the name, so a rename elsewhere shows here.
 function Title({ r }: { r: Saved }) {
@@ -251,15 +296,21 @@ function Title({ r }: { r: Saved }) {
 // a popover opening from its trigger: scale from 0.96 and fade, as menus do
 const popup = "origin-(--transform-origin) rounded-2xl bg-surface p-1.5 shadow-float outline-none transition-[scale,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] data-ending-style:scale-[0.96] data-ending-style:opacity-0 data-starting-style:scale-[0.96] data-starting-style:opacity-0";
 
-// The resume's history in the bar: every version, newest first, fetched when it opens. Picking an older one
-// puts it back on top as a new version (restore), and the page reopens on it; typing not saved yet is saved first.
-function Versions({ current, list, restore, flush, t }: { current: number; list: () => Promise<VersionSummary[]>; restore: (n: number) => Promise<void>; flush: () => void; t: Text }) {
+type History = { current: number; list: () => Promise<VersionSummary[]>; restore: (n: number) => Promise<void> };
+
+// The resume's history: every version, newest first, fetched when it opens. Picking an older one puts it back on
+// top as a new version (restore), and the page reopens on it; typing not saved yet is saved first.
+function VersionList({ list, restore, flush, t }: History & { flush: () => void; t: Text }) {
   const lang = useLang();
   const [items, setItems] = useState<VersionSummary[]>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState<number>();
   const when = (iso: string) => new Date(iso).toLocaleString(lang, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-  const load = () => list().then(setItems, (e) => setError(say(e)));
+  useEffect(() => {
+    list().then(setItems, (e) => setError(say(e)));
+    // once, as it opens
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const pick = (n: number) => {
     flush();
     setBusy(n);
@@ -269,7 +320,53 @@ function Versions({ current, list, restore, flush, t }: { current: number; list:
     });
   };
   return (
-    <Popover.Root onOpenChange={(open) => open && (setError(""), load())}>
+    <>
+      <div className="max-h-[50vh] overflow-y-auto">
+        {!items && !error && (
+          <div aria-hidden className="grid gap-1 p-1">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="h-10 animate-pulse rounded-xl bg-mist motion-reduce:animate-none" />
+            ))}
+          </div>
+        )}
+        {items && (
+          <ul className="grid gap-px">
+            {items.map((v, i) => (
+              <li key={v.version} className="animate-in fade-in slide-in-from-top-0.5 fill-mode-both duration-200" style={{ animationDelay: `${Math.min(i, 8) * 25}ms` }}>
+                <button
+                  type="button"
+                  disabled={i === 0 || busy !== undefined}
+                  onClick={() => pick(v.version)}
+                  aria-label={i === 0 ? `${t.version(v.version)}, ${t.current}` : t.restore(v.version)}
+                  className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left text-[13px] transition hover:bg-ink/[0.04] disabled:hover:bg-transparent [&:disabled:not([aria-busy])]:cursor-default"
+                  aria-busy={busy === v.version || undefined}
+                >
+                  <span className="w-6 tabular-nums text-ink/70">v{v.version}</span>
+                  <span className="min-w-0 flex-1 truncate">{when(v.created_at)}</span>
+                  {i === 0 ? (
+                    <span className="rounded-full bg-ink/[0.05] px-2 py-0.5 text-[12px] text-ink/70">{t.current}</span>
+                  ) : busy === v.version ? (
+                    <LoaderCircle aria-hidden className="size-3.5 animate-spin text-ink/50 motion-reduce:animate-none" />
+                  ) : (
+                    <ArrowClockwise aria-hidden className="size-3.5 -scale-x-100 text-ink/40" />
+                  )}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {error && <p className="px-2.5 py-2 text-[13px] text-error-text">{error}</p>}
+      </div>
+      <p className="mt-1 border-t border-ink/10 px-2.5 pb-1 pt-2 text-[12px] leading-snug text-ink/70">{t.restoreHint}</p>
+    </>
+  );
+}
+
+// The history from the bar, in advanced mode; the ••• menu has the same list
+function Versions(p: History & { flush: () => void; t: Text }) {
+  const { current, t } = p;
+  return (
+    <Popover.Root>
       <Popover.Trigger
         aria-label={`${t.versions}: ${t.version(current)}`}
         className="inline-flex size-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full text-[13px] text-ink/70 transition hover:bg-ink/[0.05] hover:text-ink active:scale-[0.98] data-popup-open:bg-ink/[0.05] data-popup-open:text-ink md:w-auto md:px-3 pointer-coarse:size-11 md:pointer-coarse:w-auto"
@@ -281,43 +378,7 @@ function Versions({ current, list, restore, flush, t }: { current: number; list:
         <Popover.Positioner sideOffset={8} align="end" className="z-[70] outline-none">
           <Popover.Popup className={`${popup} w-72`}>
             <Popover.Title className="px-2.5 pb-1 pt-1.5 text-[13px] font-medium">{t.versions}</Popover.Title>
-            <div className="max-h-[50vh] overflow-y-auto">
-              {!items && !error && (
-                <div aria-hidden className="grid gap-1 p-1">
-                  {[0, 1, 2].map((i) => (
-                    <div key={i} className="h-10 animate-pulse rounded-xl bg-mist motion-reduce:animate-none" />
-                  ))}
-                </div>
-              )}
-              {items && (
-                <ul className="grid gap-px">
-                  {items.map((v, i) => (
-                    <li key={v.version} className="animate-in fade-in slide-in-from-top-0.5 fill-mode-both duration-200" style={{ animationDelay: `${Math.min(i, 8) * 25}ms` }}>
-                      <button
-                        type="button"
-                        disabled={i === 0 || busy !== undefined}
-                        onClick={() => pick(v.version)}
-                        aria-label={i === 0 ? `${t.version(v.version)}, ${t.current}` : t.restore(v.version)}
-                        className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left text-[13px] transition hover:bg-ink/[0.04] disabled:hover:bg-transparent [&:disabled:not([aria-busy])]:cursor-default"
-                        aria-busy={busy === v.version || undefined}
-                      >
-                        <span className="w-6 tabular-nums text-ink/70">v{v.version}</span>
-                        <span className="min-w-0 flex-1 truncate">{when(v.created_at)}</span>
-                        {i === 0 ? (
-                          <span className="rounded-full bg-ink/[0.05] px-2 py-0.5 text-[12px] text-ink/70">{t.current}</span>
-                        ) : busy === v.version ? (
-                          <LoaderCircle aria-hidden className="size-3.5 animate-spin text-ink/50 motion-reduce:animate-none" />
-                        ) : (
-                          <ArrowClockwise aria-hidden className="size-3.5 -scale-x-100 text-ink/40" />
-                        )}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {error && <p className="px-2.5 py-2 text-[13px] text-error-text">{error}</p>}
-            </div>
-            <p className="mt-1 border-t border-ink/10 px-2.5 pb-1 pt-2 text-[12px] leading-snug text-ink/70">{t.restoreHint}</p>
+            <VersionList {...p} />
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>
@@ -325,7 +386,20 @@ function Versions({ current, list, restore, flush, t }: { current: number; list:
   );
 }
 
-// The editing keys, on one card behind the toolbar's last button, instead of a line of them under the title
+// The editing keys, on one card behind the toolbar's last button or in the ••• menu, instead of a line of them
+// under the title
+const Keys = ({ t }: { t: Text }) => (
+  <dl className="mt-2 grid gap-1.5">
+    {t.keys.map(([k, what]) => (
+      <div key={k} className="flex items-center justify-between gap-3 text-[13px]">
+        <dt className="text-ink/70">{what}</dt>
+        <dd>
+          <kbd className="whitespace-nowrap rounded-md bg-ink/[0.05] px-1.5 py-0.5 font-sans text-[12px] font-medium text-ink/80">{k}</kbd>
+        </dd>
+      </div>
+    ))}
+  </dl>
+);
 function Shortcuts({ t }: { t: Text }) {
   return (
     <Popover.Root>
@@ -336,16 +410,86 @@ function Shortcuts({ t }: { t: Text }) {
         <Popover.Positioner sideOffset={8} align="end" className="z-[70] outline-none">
           <Popover.Popup className={`${popup} w-64 p-3`}>
             <Popover.Title className="text-[13px] font-medium">{t.shortcuts}</Popover.Title>
-            <dl className="mt-2 grid gap-1.5">
-              {t.keys.map(([k, what]) => (
-                <div key={k} className="flex items-center justify-between gap-3 text-[13px]">
-                  <dt className="text-ink/70">{what}</dt>
-                  <dd>
-                    <kbd className="whitespace-nowrap rounded-md bg-ink/[0.05] px-1.5 py-0.5 font-sans text-[12px] font-medium text-ink/80">{k}</kbd>
-                  </dd>
-                </div>
-              ))}
-            </dl>
+            <Keys t={t} />
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+}
+
+// Everything the simple editor keeps out of the way, behind ••• at the end of the bar: the content form, the page's
+// look, the history, the keys, and the advanced mode, which puts them all on screen. On a phone, Compare too.
+function Menu({ t, form, compare, style, versions, flush, advanced }: { t: Text; form: { on: boolean; toggle: () => void }; compare?: { on: boolean; toggle: () => void }; style: ReactNode; versions?: History; flush: () => void; advanced: { on: boolean; set: (on: boolean) => void } }) {
+  const [open, setOpen] = useState(false);
+  const [view, setView] = useState<"versions" | "keys" | null>(null);
+  const row = "flex min-h-10 w-full items-center gap-3 rounded-xl px-2.5 text-left text-[14px] transition hover:bg-ink/[0.05] active:bg-ink/[0.07] pointer-coarse:min-h-11";
+  const icon = "size-[18px] shrink-0 text-ink/70";
+  const pick = (f: () => void) => () => (setOpen(false), f());
+  return (
+    <Popover.Root
+      open={open}
+      onOpenChange={(o) => {
+        setOpen(o);
+        if (o) setView(null);
+      }}
+    >
+      <Popover.Trigger aria-label={t.more} title={t.more} className="grid size-9 shrink-0 place-items-center rounded-full text-ink/70 transition hover:bg-ink/[0.05] hover:text-ink active:scale-95 data-popup-open:bg-ink/[0.05] data-popup-open:text-ink pointer-coarse:size-11">
+        <DotsThree aria-hidden weight="bold" className="size-5" />
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Positioner sideOffset={8} align="end" collisionPadding={8} className="z-[70] outline-none">
+          <Popover.Popup aria-label={t.more} className={`${popup} w-72`}>
+            {view ? (
+              <div key={view} className="animate-in fade-in slide-in-from-right-2 duration-200 motion-reduce:animate-none">
+                <button type="button" autoFocus onClick={() => setView(null)} aria-label={`${t.backTo}: ${view === "versions" ? t.versions : t.shortcuts}`} className={`${row} mb-1 font-medium`}>
+                  <CaretLeft aria-hidden className="size-4 shrink-0 text-ink/70" />
+                  {view === "versions" ? t.versions : t.shortcuts}
+                </button>
+                {view === "versions" && versions ? (
+                  <VersionList {...versions} flush={flush} t={t} />
+                ) : (
+                  <div className="px-2.5 pb-2">
+                    <Keys t={t} />
+                  </div>
+                )}
+              </div>
+            ) : (
+              <>
+                {compare && (
+                  <button type="button" aria-pressed={compare.on} onClick={pick(compare.toggle)} className={`${row} sm:hidden`}>
+                    <GitDiff aria-hidden className={icon} />
+                    {t.compareHint}
+                  </button>
+                )}
+                <button type="button" aria-pressed={form.on} onClick={pick(form.toggle)} className={row}>
+                  <PanelLeft aria-hidden className={icon} />
+                  <span className="flex-1">{t.form}</span>
+                  {form.on && <Check aria-hidden className="size-4 text-accent-text" />}
+                </button>
+                {versions && (
+                  <button type="button" onClick={() => setView("versions")} className={row}>
+                    <ClockCounterClockwise aria-hidden className={icon} />
+                    <span className="flex-1">{t.history}</span>
+                    <span className="text-[13px] tabular-nums text-ink/70">v{versions.current}</span>
+                  </button>
+                )}
+                <button type="button" onClick={() => setView("keys")} className={`${row} pointer-coarse:hidden`}>
+                  <Keyboard aria-hidden className={icon} />
+                  {t.shortcuts}
+                </button>
+                <div className="mt-1.5 border-t border-ink/10 pt-1.5">{style}</div>
+                <label className="mt-1.5 flex cursor-pointer items-center gap-3 border-t border-ink/10 px-2.5 pb-1.5 pt-3 max-lg:hidden">
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[14px]">{t.advanced}</span>
+                    <span className="mt-0.5 block text-[12px] leading-snug text-ink/70">{t.advancedHint}</span>
+                  </span>
+                  <Switch.Root checked={advanced.on} onCheckedChange={advanced.set} aria-label={t.advanced} className="relative flex h-6 w-10 shrink-0 cursor-pointer rounded-full bg-ink/15 p-0.5 transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text data-checked:bg-accent-deep motion-reduce:transition-none">
+                    <Switch.Thumb className="size-5 rounded-full bg-white shadow-card transition-transform duration-200 ease-out data-checked:translate-x-4 motion-reduce:transition-none" />
+                  </Switch.Root>
+                </label>
+              </>
+            )}
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>
@@ -376,6 +520,9 @@ function Cant({ t, isMaster, onRetry }: { t: Text; isMaster: boolean; onRetry: (
 // The text on each resume's pages as last drawn, kept across the editor reopening on a new version, so the page
 // a chat change wrote can light up what it changed: the lines it doesn't share with the page before it
 const seen = new Map<string, string[]>();
+// the resumes being compared with the master, for the same reopening
+const compared = new Set<string>();
+const ADVANCED = "rayume:advanced-editor";
 
 const key = (t: Target | null) => (!t ? "" : t.kind === "run" ? `run:${t.key}` : `${t.kind}:${t.id}`);
 
@@ -390,9 +537,11 @@ const key = (t: Target | null) => (!t ? "" : t.kind === "run" ? `run:${t.key}` :
 // which that render doesn't have, are then off.
 // Left of the page is the content as a form (content.tsx), right of it the chat; both are panels that resize
 // and fold away (the bar's Rayume button folds the chat). The page is shown at its real size, as a document's
-// is, fitted to the width on opening and then kept whatever the panels do (pdf.tsx). A toolbar under the bar
-// has undo and redo, the document's font, type size and margins (tex.ts's styled), and bold, italic,
-// underline, symbols and Ask Rayume (bullets only).
+// is, fitted to the width on opening and then kept whatever the panels do (pdf.tsx). It opens simple: the page and
+// the chat, undo and redo once there's something to undo, bold, italic, underline, symbols and Ask Rayume while a
+// bullet is being written, and the rest in the ••• menu (Menu). Advanced mode, kept on the device, puts it all on
+// screen: a toolbar under the bar, the content form and Code. Compare (compare.tsx) swaps the page for its diff
+// from the master.
 // ⌘Z and ⇧⌘Z step through the changes, each change is saved (save: a new version, or the master's experiences,
 // from model.ts's fold), Code shows the whole LaTeX with them written in, and the bar says when the resume no
 // longer fits on one page.
@@ -442,7 +591,7 @@ export function Editor({
   // the chat starts open even on a narrow screen: the page reopened on the version a message asked for
   chatOpen?: boolean;
   // the resume's history (none on the master): listed in the bar, an older one restored as a new version
-  versions?: { current: number; list: () => Promise<VersionSummary[]>; restore: (n: number) => Promise<void> };
+  versions?: History;
   // the page opened on a version the chat asked for: what it changed lights up once, when it's typeset
   flash?: boolean;
 }) {
@@ -469,7 +618,34 @@ export function Editor({
   const [wide] = useState(() => window.matchMedia("(min-width: 1024px)").matches);
   const left = usePanelRef();
   const right = usePanelRef();
-  const [leftOpen, setLeftOpen] = useState(wide);
+  // Advanced mode, kept on the device: the toolbar, the content form and Code all on screen, on a wide one. Without
+  // it the page is alone with the chat, the writing tools come up while a bullet is being written, and the rest is
+  // in the ••• menu. The master, which has no chat beside it, opens with its form either way.
+  const [picked, setAdvanced] = useState(() => {
+    try {
+      return localStorage.getItem(ADVANCED) === "on";
+    } catch {
+      return false;
+    }
+  });
+  const advanced = picked && wide;
+  const [leftOpen, setLeftOpen] = useState(wide && (advanced || isMaster));
+  const [openForm] = useState(leftOpen);
+  const switchMode = (on: boolean) => {
+    setAdvanced(on);
+    try {
+      localStorage.setItem(ADVANCED, on ? "on" : "off");
+    } catch {}
+    if (on !== leftOpen && !isMaster) fold(left);
+  };
+  // the page swapped for what it changed from the master; a change asked for in the chat reopens the page, still so
+  const [comparing, setComparing] = useState(() => !!retypeset && compared.has(r.id));
+  const compare = () => {
+    flush.current();
+    setComparing(!comparing);
+    if (comparing) compared.delete(r.id);
+    else compared.add(r.id);
+  };
   const [chat, setChat] = useState(!!ask && (wide || !!chatOpen));
   // a fold from a button slides: the panels' flex-grow eases for its length (a drag follows the pointer instead)
   const [easing, setEasing] = useState(false);
@@ -928,7 +1104,15 @@ export function Editor({
 
   // the resume's LaTeX with its changes; a job's keyword counts as said when the text has it
   const latex = withDoc(body, doc, originals);
-  const covered = job ? job.keywords.filter((k) => latex.toLowerCase().includes(k.toLowerCase())) : [];
+  const keywords = job?.keywords;
+  const covered = useMemo(() => {
+    const said = latex.replace(/\\([#&%$_])/g, "$1");
+    return keywords?.filter((k) => says(said, k)) ?? [];
+  }, [latex, keywords]);
+  // the rest of them: the ones your experience has, which this resume could say, then the ones it doesn't
+  const { met } = useMet(jobOpen ? job : undefined);
+  const have = keywords?.filter((k) => !covered.includes(k) && met.has(k)) ?? [];
+  const lack = keywords?.filter((k) => !covered.includes(k) && !met.has(k)) ?? [];
   // Every template sets the shared content (resumes/body.tex) in its own style. One added with its own copy of
   // the text, which the document's changes can't reach, says so
   const wired = template.includes("\\input{body}");
@@ -959,6 +1143,62 @@ export function Editor({
       setSaving(say(e));
     }
   };
+
+  const look = { value: doc.setup, disabled: !wired || !!setupOff, why: setupOff, onChange: setup, t };
+  const undoRedo = (
+    <>
+        <button type="button" aria-label={t.undo} title={t.undoKey} disabled={!dirty && !steps[0]} onClick={() => history(true)} className={tool}>
+          <Undo2 aria-hidden className="size-4" />
+        </button>
+        <button type="button" aria-label={t.redo} title={t.redoKey} disabled={!dirty && !steps[1]} onClick={() => history(false)} className={tool}>
+          <Redo2 aria-hidden className="size-4" />
+        </button>
+    </>
+  );
+  // what a bullet takes while the caret is in it
+  const writing = (
+    <>
+        <button type="button" aria-label={t.bold} title={rich ? t.withKey(t.bold, "⌘B") : t.bulletFirst(t.bold)} aria-pressed={rich && fmt.bold} disabled={!rich} onClick={() => document.execCommand("bold")} className={`${tool} font-heading text-[17px] font-bold`}>
+          B
+        </button>
+        <button type="button" aria-label={t.italic} title={rich ? t.withKey(t.italic, "⌘I") : t.bulletFirst(t.italic)} aria-pressed={rich && fmt.italic} disabled={!rich} onClick={() => document.execCommand("italic")} className={`${tool} font-heading text-[17px] italic`}>
+          I
+        </button>
+        <button type="button" aria-label={t.underline} title={rich ? t.withKey(t.underline, "⌘U") : t.bulletFirst(t.underline)} aria-pressed={rich && fmt.underline} disabled={!rich} onClick={() => document.execCommand("underline")} className={`${tool} font-heading text-[17px] underline underline-offset-2`}>
+          U
+        </button>
+        <div className="relative">
+          <button type="button" aria-label={t.symbols} title={rich ? t.insertSymbol : t.bulletFirst(t.symbols)} aria-expanded={rich && sym} disabled={!rich} onClick={() => setSym((o) => !o)} className={tool}>
+            <Omega aria-hidden className="size-4" />
+          </button>
+          {/* plain buttons, not a menu: a menu would take the caret out of the text the symbol goes into */}
+          {rich && sym && (
+            <div className={`absolute z-40 flex gap-0.5 rounded-xl ${advanced ? "left-0 top-full mt-1.5 origin-top-left" : "bottom-full left-1/2 mb-2.5 origin-bottom -translate-x-1/2"} bg-surface p-1 shadow-float transition duration-150 ease-out starting:scale-[0.96] starting:opacity-0`}>
+              {symbols.map((c) => (
+                <button key={c} type="button" aria-label={t.insert(c)} onClick={() => document.execCommand("insertText", false, c)} className={`${tool} font-heading text-[15px]`}>
+                  {c}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        {ask && (
+          <>
+            <span aria-hidden className={`${rule} max-sm:hidden`} />
+            <button
+              type="button"
+              title={rich ? t.askBullet : t.bulletFirst(t.ask)}
+              disabled={!rich}
+              onClick={askAbout}
+              className="flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-medium text-accent-text transition hover:bg-accent/10 active:scale-[0.97] disabled:pointer-events-none disabled:text-ink/30 max-sm:w-8 max-sm:justify-center max-sm:px-0 pointer-coarse:h-10 max-sm:pointer-coarse:w-10"
+            >
+              <MessageSquareQuote aria-hidden className="size-4 shrink-0" />
+              <span className="max-sm:sr-only">{t.ask}</span>
+            </button>
+          </>
+        )}
+    </>
+  );
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
@@ -999,6 +1239,11 @@ export function Editor({
           </span>
           {isMaster && <p className="hidden min-w-0 truncate border-l border-ink/10 pl-3 text-[13px] text-ink/70 xl:block">{t.masterHint}</p>}
         </div>
+        {!advanced && !comparing && (steps[0] > 0 || steps[1] > 0 || dirty) && (
+          <div role="group" aria-label={t.editing} onMouseDown={(e) => e.preventDefault()} className="flex shrink-0 animate-in fade-in duration-200 max-sm:hidden">
+            {undoRedo}
+          </div>
+        )}
         {job && (
           <div className="relative shrink-0 max-sm:hidden">
             <button
@@ -1007,7 +1252,7 @@ export function Editor({
               onClick={() => setJobOpen((o) => !o)}
               className="inline-flex h-9 items-center gap-2 rounded-full bg-surface pl-1.5 pr-3 text-[13px] shadow-card transition hover:-translate-y-px active:scale-[0.98] aria-expanded:bg-mist pointer-coarse:h-11"
             >
-              {job.logo ? <Image src={logoSrc(job.logo)} alt="" width={22} height={22} unoptimized className="size-[22px] rounded-md" /> : <span aria-hidden className="grid size-[22px] place-items-center rounded-md bg-ink/10 text-[11px] font-medium">{job.company[0]}</span>}
+              <Logo p={job} className="size-[22px]" />
               <span className="hidden max-w-48 truncate lg:inline">
                 {job.company} · {job.title}
               </span>
@@ -1016,23 +1261,27 @@ export function Editor({
               </span>
             </button>
             {jobOpen && (
-              <div className="absolute right-0 top-full z-40 mt-2 w-80 origin-top-right rounded-2xl bg-surface p-4 shadow-float transition duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] starting:scale-[0.96] starting:opacity-0 max-sm:fixed max-sm:inset-x-3 max-sm:top-16 max-sm:w-auto">
+              <div className="absolute right-0 top-full z-40 mt-2 max-h-[calc(100dvh-5rem)] w-80 origin-top-right overflow-y-auto rounded-2xl bg-surface p-4 shadow-float transition duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] starting:scale-[0.96] starting:opacity-0 max-sm:fixed max-sm:inset-x-3 max-sm:top-16 max-sm:w-auto">
                 <p className="text-[14px] font-medium">
                   {job.company} · {job.title}
                 </p>
                 <p className="mt-1 max-w-[44ch] text-[13px] leading-snug text-ink/70">{t.says(covered.length, job.keywords.length)}</p>
-                <ul className="mt-3 flex flex-wrap gap-1.5">
-                  {job.keywords.map((k) => (
-                    <li
-                      key={k}
-                      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[12px] font-medium ${covered.includes(k) ? "bg-accent/10 text-accent-text" : "bg-ink/[0.05] text-ink/70"}`}
-                    >
-                      {covered.includes(k) ? <Check aria-hidden weight="bold" className="size-3" /> : <span aria-hidden className="size-1 rounded-full bg-current" />}
-                      {k}
-                      <span className="sr-only">{covered.includes(k) ? t.covered : t.missing}</span>
-                    </li>
+                {([["", covered, "bg-success/[0.12] text-success-text"], [t.have, have, "bg-accent/10 text-accent-text"], [t.lack, lack, "bg-ink/[0.05] text-ink/70"]] as const)
+                  .filter(([, list]) => list.length)
+                  .map(([head, list, look]) => (
+                    <div key={head} className="mt-3">
+                      {head && <p className="mb-1.5 text-[12px] text-ink/70">{head}</p>}
+                      <ul className="flex flex-wrap gap-1.5">
+                        {list.map((k) => (
+                          <li key={k} className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[12px] font-medium ${look}`}>
+                            {!head && <Check aria-hidden weight="bold" className="size-3 shrink-0" />}
+                            {k}
+                            {!head && <span className="sr-only">{t.covered}</span>}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
                   ))}
-                </ul>
               </div>
             )}
           </div>
@@ -1043,7 +1292,20 @@ export function Editor({
             {t.pages(pages)}
           </span>
         )}
-        {versions && <Versions {...versions} t={t} flush={() => flush.current()} />}
+        {!isMaster && (
+          <button
+            type="button"
+            aria-pressed={comparing}
+            onClick={compare}
+            aria-label={t.compareHint}
+            title={t.compareHint}
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[13px] font-medium text-ink/75 transition hover:bg-ink/[0.05] hover:text-ink active:scale-[0.98] aria-pressed:bg-accent/10 aria-pressed:text-accent-text max-sm:hidden pointer-coarse:h-11"
+          >
+            <GitDiff aria-hidden className="size-4" />
+            <span className="max-xl:hidden">{t.compare}</span>
+          </button>
+        )}
+        {versions && advanced && <Versions {...versions} t={t} flush={() => flush.current()} />}
         {/* on a phone too, as an icon: the PDF is what the resume is for */}
         <button
           type="button"
@@ -1067,67 +1329,30 @@ export function Editor({
             Rayume
           </button>
         )}
+        <Menu
+          t={t}
+          form={{ on: leftOpen, toggle: () => fold(left) }}
+          compare={isMaster ? undefined : { on: comparing, toggle: compare }}
+          style={<Looks {...look} rows />}
+          versions={versions}
+          flush={() => flush.current()}
+          advanced={{ on: advanced, set: switchMode }}
+        />
       </header>
-      <div role="toolbar" aria-label={t.editing} onMouseDown={(e) => e.preventDefault()} className="flex h-11 shrink-0 items-center gap-0.5 border-b border-ink/10 bg-paper px-2.5 sm:px-4">
+      {advanced && !comparing && (
+      <div role="toolbar" aria-label={t.editing} onMouseDown={(e) => e.preventDefault()} className="flex h-11 shrink-0 items-center gap-0.5 border-b border-ink/10 bg-paper px-2.5 animate-in fade-in slide-in-from-top-1 duration-200 motion-reduce:animate-none sm:px-4">
         <button type="button" aria-label={t.content} title={leftOpen ? t.hideContent : t.showContent} aria-pressed={leftOpen} onClick={() => fold(left)} className={tool}>
           <PanelLeft aria-hidden className="size-[18px]" />
         </button>
         <span aria-hidden className={rule} />
-        <button type="button" aria-label={t.undo} title={t.undoKey} disabled={!dirty && !steps[0]} onClick={() => history(true)} className={tool}>
-          <Undo2 aria-hidden className="size-4" />
-        </button>
-        <button type="button" aria-label={t.redo} title={t.redoKey} disabled={!dirty && !steps[1]} onClick={() => history(false)} className={tool}>
-          <Redo2 aria-hidden className="size-4" />
-        </button>
-        {/* the page's look waits for a wider screen: on a phone the toolbar keeps to writing, without scrolling sideways */}
-        <div className="flex items-center max-sm:hidden">
-          <span aria-hidden className={rule} />
-          <Pick label={t.font} value={doc.setup?.font ?? ""} items={fontItems(t)} disabled={!wired || !!setupOff} why={setupOff} onChange={(font) => setup({ font })} />
-          <Pick label={t.typeSize} value={doc.setup?.size ?? ""} items={sizeItems(t)} disabled={!wired || !!setupOff} why={setupOff} onChange={(size) => setup({ size })} />
-          <Pick label={t.marginsLabel} value={doc.setup?.margin ?? ""} items={marginItems(t)} disabled={!wired || !!setupOff} why={setupOff} onChange={(margin) => setup({ margin })} />
-        </div>
+        {undoRedo}
         <span aria-hidden className={rule} />
-        <button type="button" aria-label={t.bold} title={rich ? t.withKey(t.bold, "⌘B") : t.bulletFirst(t.bold)} aria-pressed={rich && fmt.bold} disabled={!rich} onClick={() => document.execCommand("bold")} className={`${tool} font-heading text-[17px] font-bold`}>
-          B
-        </button>
-        <button type="button" aria-label={t.italic} title={rich ? t.withKey(t.italic, "⌘I") : t.bulletFirst(t.italic)} aria-pressed={rich && fmt.italic} disabled={!rich} onClick={() => document.execCommand("italic")} className={`${tool} font-heading text-[17px] italic`}>
-          I
-        </button>
-        <button type="button" aria-label={t.underline} title={rich ? t.withKey(t.underline, "⌘U") : t.bulletFirst(t.underline)} aria-pressed={rich && fmt.underline} disabled={!rich} onClick={() => document.execCommand("underline")} className={`${tool} font-heading text-[17px] underline underline-offset-2`}>
-          U
-        </button>
-        <div className="relative">
-          <button type="button" aria-label={t.symbols} title={rich ? t.insertSymbol : t.bulletFirst(t.symbols)} aria-expanded={rich && sym} disabled={!rich} onClick={() => setSym((o) => !o)} className={tool}>
-            <Omega aria-hidden className="size-4" />
-          </button>
-          {/* plain buttons, not a menu: a menu would take the caret out of the text the symbol goes into */}
-          {rich && sym && (
-            <div className="absolute left-0 top-full z-40 mt-1.5 flex origin-top-left gap-0.5 rounded-xl bg-surface p-1 shadow-float transition duration-150 ease-out starting:scale-[0.96] starting:opacity-0">
-              {symbols.map((c) => (
-                <button key={c} type="button" aria-label={t.insert(c)} onClick={() => document.execCommand("insertText", false, c)} className={`${tool} font-heading text-[15px]`}>
-                  {c}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-        {ask && (
-          <>
-            <span aria-hidden className={`${rule} max-sm:hidden`} />
-            <button
-              type="button"
-              title={rich ? t.askBullet : t.bulletFirst(t.ask)}
-              disabled={!rich}
-              onClick={askAbout}
-              className="flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-medium text-accent-text transition hover:bg-accent/10 active:scale-[0.97] disabled:pointer-events-none disabled:text-ink/30 max-sm:w-8 max-sm:justify-center max-sm:px-0 pointer-coarse:h-10 max-sm:pointer-coarse:w-10"
-            >
-              <MessageSquareQuote aria-hidden className="size-4 shrink-0" />
-              <span className="max-sm:sr-only">{t.ask}</span>
-            </button>
-          </>
-        )}
+        <Looks {...look} />
+        <span aria-hidden className={rule} />
+        {writing}
         <Shortcuts t={t} />
       </div>
+      )}
       {!wired && (
         <div role="status" className="shrink-0 border-b border-ink/10 bg-mist px-4 py-2 text-sm text-ink/75">
           {t.ownCopy}
@@ -1148,10 +1373,19 @@ export function Editor({
         </div>
       )}
       <Group orientation="horizontal" className={`min-h-0 flex-1 ${easing ? "*:data-panel:transition-[flex-grow] *:data-panel:duration-300 *:data-panel:ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:*:data-panel:transition-none" : ""}`}>
-        <Panel id="content" panelRef={left} collapsible collapsedSize={0} defaultSize={wide ? 320 : 0} minSize={wide ? 260 : "100"} maxSize={wide ? 480 : "100"} groupResizeBehavior="preserve-pixel-size" onResize={(size) => setLeftOpen(size.inPixels > 1)} className="h-full overflow-hidden bg-surface">
+        <Panel id="content" panelRef={left} collapsible collapsedSize={0} defaultSize={openForm ? 320 : 0} minSize={wide ? 260 : "100"} maxSize={wide ? 480 : "100"} groupResizeBehavior="preserve-pixel-size" onResize={(size) => setLeftOpen(size.inPixels > 1)} className="h-full overflow-hidden bg-surface">
           {/* a folded panel has no width for its content to wrap in: it's hidden rather than left to spill, and
               while it slides it keeps its least width, clipped, instead of rewrapping at every step */}
-          <div hidden={!leftOpen && !easing} className="h-full min-w-[260px]">
+          <div hidden={!leftOpen && !easing} className="flex h-full min-w-[260px] flex-col *:last:min-h-0 *:last:flex-1 [&[hidden]]:hidden">
+          {/* without the toolbar's button, the form closes from here */}
+          {!advanced && (
+            <div className="flex h-12 shrink-0 items-center justify-between border-b border-ink/10 pl-4 pr-2 text-[14px] font-medium">
+              {t.content}
+              <button type="button" aria-label={t.closeForm} title={t.closeForm} onClick={() => fold(left)} className={tool}>
+                <X aria-hidden className="size-4" />
+              </button>
+            </div>
+          )}
           {/* the master's content is your experience: settings edits the same, from outside any resume */}
           <Content body={body} originals={originals} doc={doc} change={change} preview={render} undo settings={isMaster ? { href: "/settings/experience", label: t.openSettings } : undefined} />
           </div>
@@ -1168,10 +1402,37 @@ export function Editor({
             >
               {/* the page arrives over its bones, crossfading; the bones stay until the first PDF is drawn */}
               <div className="relative flex min-h-0 flex-1 flex-col">
+                <AnimatePresence>
+                  {comparing && (
+                    <motion.div key="compare" initial={{ opacity: 0, y: still ? 0 : 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: still ? 0 : 0.25, ease: [0.22, 1, 0.36, 1] }} className="absolute inset-0 z-20 overflow-y-auto bg-shallows">
+                      <Compare content={foldDoc(base, body, doc).content} onClose={compare} />
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+                {/* the writing tools, over the page's foot while a bullet is being written; they take the press
+                    without taking the caret out of it */}
+                <AnimatePresence>
+                  {!advanced && !comparing && rich && (
+                    <motion.div
+                      key="format"
+                      role="toolbar"
+                      aria-label={t.formatting}
+                      onMouseDown={(e) => e.preventDefault()}
+                      initial={{ opacity: 0, y: still ? 0 : 12, x: "-50%" }}
+                      animate={{ opacity: 1, y: 0, x: "-50%" }}
+                      exit={{ opacity: 0, y: still ? 0 : 8, x: "-50%" }}
+                      transition={{ duration: still ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
+                      className="absolute bottom-18 left-1/2 z-10 flex items-center gap-0.5 rounded-full bg-surface p-1 shadow-float"
+                    >
+                      {writing}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
                 {src && (
-                  <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: still ? 0 : 0.45, ease: [0.22, 1, 0.36, 1] }} className="flex min-h-0 flex-1 flex-col">
+                  <motion.div inert={comparing} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: still ? 0 : 0.45, ease: [0.22, 1, 0.36, 1] }} className="flex min-h-0 flex-1 flex-col">
                   <Viewer
                     file={r.template}
+                    plain={!advanced}
                     name={r.title}
                     tex={handShown ?? inline(styled(template, doc.setup), latex)}
                     src={src}
@@ -1219,7 +1480,7 @@ export function Editor({
                 </AnimatePresence>
                 {/* over the page, top left (PDF and Code sit top right): typesetting, or why the page is the last save */}
                 <AnimatePresence>
-                  {src && (busy || offline) && (
+                  {src && !comparing && (busy || offline) && (
                     <motion.div
                       key={busy ? "busy" : "offline"}
                       initial={{ opacity: 0, y: -4, scale: 0.98 }}

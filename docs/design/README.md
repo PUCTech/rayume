@@ -406,10 +406,18 @@ A company the site has a logo for shows it (`public/logos/`). Any other gets its
 - **Header:** a greeting with your first name, the search and New resume, in the same `PageHeader` as every page.
 - **Next up:** up to three cards, the jobs that have waited longest (a tailored resume not sent yet first, then saved jobs with no resume): the company, the step in words, the job, and one secondary button. Mark as sent records today and the latest resume tailored to that job, with Undo in the toast; Tailor writes one. On a phone they're rows with a 44 px round button. All jobs opens `/jobs`.
 - **Master Resume:** a row of its own above the others (every new resume starts from it), opening the editor, with Edit experience beside it. It's never filtered away by the tabs, and it has no menu.
-- **Resumes:** the heading, then All / Tailored / General, the sort and a Grid / List toggle (remembered on the device). These only show once there are two resumes; a phone keeps the tabs only.
+- **Resumes:** the heading, then All / Tailored / General (and Past, with resumes tailored in an earlier job search), the sort and a Grid / List toggle (remembered on the device). These only show once there are two resumes; a phone keeps the tabs only.
 - **Resume cards:** the top of the page, drawn from that resume's own content (`resumes/sheet.tsx`) in serif, sized in container units (`cqw`), coming out of a light tray; then the title and one line that says where it stands: Not sent yet, Sent and the day (`text-success-text`), or the day it was edited for one with no job. It's a sketch of the content, not the typeset template (that needs a preview render per card). While a card's content loads, the page shows bone lines. Cards ease in 40 ms apart and slide into place when one leaves.
 - **A resume's menu:** Open, Read the job, Download PDF, Duplicate (a copy, no AI call; a toast offers to open it), Version history (a panel from the right, newest first; Restore puts an old one back on top as a new version) and Delete, which asks first.
 - **A new account:** the master and one nudge, for what's missing next (add experience, then save a job).
+
+### Editor (`resumes/editor.tsx`)
+
+- **Simple by default.** One bar (back, the name and its save status, the job, Compare, Download, Rayume, •••), then the page and the chat. Undo and Redo join the bar once there's something to undo. While a bullet is being written, a small pill over the foot of the page has bold, italic, underline, symbols and Ask Rayume, and leaves with the caret.
+- **••• (`Menu`)** holds everything else: Edit as a form (the content panel), Version history, Keyboard shortcuts, the font, type size and margins, and on a phone Compare. Nothing is only in advanced mode but Code.
+- **Advanced mode** is the switch at the end of that menu, from `lg`, kept on the device (`localStorage` `rayume:advanced-editor`): the toolbar under the bar, the content form open and PDF / Code over the page. The Master Resume opens with its form in either mode, since it has no chat.
+- **Compare (`resumes/compare.tsx`):** the resume against the Master Resume as it is now, as GitHub shows a change. A card an entry: its title, `+2 −1` with five squares, then its lines with a number for each side, red for the master's and green for the resume's, the words that changed darker inside a rewritten line. Three or more unchanged lines fold into one row. Entries left out are at the end, folded. It keeps up with edits and with the chat beside it. `+`, `−` and words said to screen readers carry it, never colour alone. The matching (`resumes/diff.ts`) is the MCP's `compare_with_master` (`backend/src/backend/resume_diff.py`): change both.
+- **The job's pill** says how many of the posting's requirements the resume says; opened, it splits the rest into the ones you have but this resume doesn't say (`fit.met`) and the ones outside your experience.
 
 ### Jobs (`jobs/jobs.tsx`)
 

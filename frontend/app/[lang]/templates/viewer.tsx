@@ -94,6 +94,7 @@ export function Viewer({
   src,
   compile,
   rendered = true,
+  plain = false,
 }: {
   file: string;
   name: string;
@@ -103,10 +104,13 @@ export function Viewer({
   compile?: (tex: string) => Promise<string>;
   // false: there's no compiled PDF for this template (an imported one); show only the source
   rendered?: boolean;
+  // the page alone, without PDF / Code (the resume editor outside its advanced mode)
+  plain?: boolean;
 }) {
   const canRender = devRender || !!compile;
   const t = text[useLang()];
-  const [mode, setMode] = useState<"pdf" | "code">(rendered ? "pdf" : "code");
+  const [picked, setMode] = useState<"pdf" | "code">(rendered ? "pdf" : "code");
+  const mode = plain ? "pdf" : picked;
   const [code, setCode] = useState(tex);
   // a new tex from outside (the resume editor's latest changes) replaces the code, unless you've edited it
   const [shownTex, setShownTex] = useState(tex);
@@ -184,7 +188,7 @@ export function Viewer({
   return (
     <div className="relative flex min-h-[60vh] min-w-0 flex-1 sm:min-h-[75vh] flex-col bg-shallows lg:min-h-0">
       {/* anchored right with the extras on the left, so PDF/Code never move out from under the cursor */}
-      <div role="group" aria-label={t.view} className="glass absolute right-3 top-3 z-10 sm:right-4 sm:top-4 flex items-center rounded-full p-1">
+      <div role="group" hidden={plain} aria-label={t.view} className="glass absolute right-3 top-3 z-10 sm:right-4 sm:top-4 flex items-center rounded-full p-1 [&[hidden]]:hidden">
         <ThemeMenu themes={themes} value={theme} onChange={setTheme} hidden={mode !== "code"} />
         <Reveal show={mode === "code"}>
           <button

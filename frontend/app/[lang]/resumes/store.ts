@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { api, type Experience, type ExperienceData, type JobPosting, type Resume, type ResumeContent, type ResumeItem } from "@/lib/api";
 import type { User } from "@/lib/auth";
+import { says } from "@/lib/utils";
 import type { Posting } from "../app/data";
 import { master as masterCard, type Saved } from "./data";
 import type { Folded } from "./model";
@@ -222,6 +223,27 @@ export async function loadJob(id: string) {
 export async function rescoreJob(id: string) {
   const j = await api<JobPosting>(`/job-postings/${id}/fit`, { method: "POST" });
   jobs.set((jobs.read() ?? []).map((x) => (x.public_id === id ? { ...x, ...j } : x)));
+}
+
+// Which of a job's requirements (its keywords) you meet. The API checks each against your experience by meaning
+// (fit.met: "Bancos de dados" is met by PostgreSQL); a job it hasn't checked, or checked before your experience last
+// changed, is checked again here, once. Until then, or if that fails, a requirement is met when your experience
+// says it in those words. j is undefined while nothing needs to know.
+const checked = new Set<string>();
+export function useMet(j?: Posting) {
+  const mine = useExperiences();
+  const [busy, setBusy] = useState(false);
+  const changed = mine?.reduce((a, e) => Math.max(a, Date.parse(e.updated_at)), 0) ?? 0;
+  const id = j && j.keywords.length > 0 && changed > 0 && (!j.fit?.met || changed > Date.parse(j.fit.scored_at)) ? j.id : undefined;
+  useEffect(() => {
+    const once = `${id}:${changed}`;
+    if (!id || checked.has(once)) return;
+    checked.add(once);
+    queueMicrotask(() => setBusy(true));
+    rescoreJob(id).catch(() => {}).finally(() => setBusy(false));
+  }, [id, changed]);
+  const words = useMemo(() => (mine ?? []).map((e) => [e.data.title, e.data.organization, ...e.data.bullets, ...e.data.hard_skills, ...e.data.soft_skills].join("\n")).join("\n").replace(/<[^>]+>/g, ""), [mine]);
+  return { busy, met: new Set(j?.keywords.filter((k) => (j.fit?.met ? j.fit.met.includes(k) : says(words, k)))) };
 }
 
 // --- you

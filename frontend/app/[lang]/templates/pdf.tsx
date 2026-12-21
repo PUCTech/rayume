@@ -369,7 +369,7 @@ export function Pdf({ src, title, overlay }: { src: string; title: string; overl
         {vector && !pages.length && width > 0 && <div aria-hidden style={{ width: sheet * shown, height: sheet * shown * (11 / 8.5) }} className={`absolute inset-x-0 top-16 mx-auto animate-pulse bg-white ${shadow} motion-reduce:animate-none`} />}
       </div>
       {overlay && pages.map((p) => createPortal(overlay(p), p.el, `page-${p.n}`))}
-      <div role="group" aria-label={t.zoom} className="glass absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center rounded-full p-1 text-sm">
+      <div role="group" aria-label={t.zoom} className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center rounded-full bg-surface p-1 text-sm shadow-float">
         <button type="button" aria-label={t.out} disabled={shown <= min} onClick={() => zoomTo(steps.findLast((z) => z < shown - 0.01) ?? min)} className={zoomButton}>
           <svg aria-hidden viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
             <path d="M5 10h10" />

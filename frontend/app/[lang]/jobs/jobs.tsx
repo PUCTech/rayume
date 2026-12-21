@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { Popover } from "@base-ui/react/popover";
 import { Check, CheckCircle, Plus, Rows, Sparkle, SquaresFour, X, WarningCircle } from "@/components/icons";
@@ -11,7 +11,7 @@ import { usePath } from "@/lib/path";
 import type { Posting } from "../app/data";
 import { master, type Saved } from "../resumes/data";
 import { say } from "@/lib/api";
-import { applied, deleteJob, loadJob, prefetchResume, rescoreJob, saveJob, setPast, updateJob, useExperiences, useJobs, useJobsError, useMe, usePast, useResumes } from "../resumes/store";
+import { applied, deleteJob, loadJob, prefetchResume, saveJob, setPast, updateJob, useJobs, useJobsError, useMe, useMet, usePast, useResumes } from "../resumes/store";
 import { Logo, More, PageHeader, ViewToggle, day, item, localDay, primary, secondary, tabButton, tabTrack, useTailor } from "../resumes/shared";
 import { LanesSkeleton } from "../skeletons";
 import { FieldError } from "../(auth)/form";
@@ -22,7 +22,6 @@ import { templates } from "../templates/data";
 import { Activity } from "./charts";
 import { JobDialog, safeUrl, type JobFields } from "./dialog";
 import { copy } from "@/lib/i18n";
-import { says } from "@/lib/utils";
 import { useLang } from "../lang";
 
 const text = copy({
@@ -888,26 +887,10 @@ function JobDetails({ j }: { j: Posting }) {
   );
 }
 
-// What the job asks for, the ones you meet lit and first. The API checks each against your experience by meaning
-// (fit.met: "Bancos de dados" is met by PostgreSQL); a job it hasn't checked, or checked before your experience last
-// changed, is checked again when it's opened, once. Until then, or if that fails, a requirement is met when your
-// experience says it in those words.
-const checked = new Set<string>();
+// What the job asks for, the ones you meet lit and first (useMet)
 function Requirements({ j }: { j: Posting }) {
   const t = text[useLang()];
-  const mine = useExperiences();
-  const [busy, setBusy] = useState(false);
-  const changed = mine?.reduce((a, e) => Math.max(a, Date.parse(e.updated_at)), 0) ?? 0;
-  const due = changed > 0 && !!j.description && (!j.fit?.met || changed > Date.parse(j.fit.scored_at));
-  useEffect(() => {
-    const once = `${j.id}:${changed}`;
-    if (!due || checked.has(once)) return;
-    checked.add(once);
-    queueMicrotask(() => setBusy(true));
-    rescoreJob(j.id).catch(() => {}).finally(() => setBusy(false));
-  }, [due, changed, j.id]);
-  const words = useMemo(() => (mine ?? []).map((e) => [e.data.title, e.data.organization, ...e.data.bullets, ...e.data.hard_skills, ...e.data.soft_skills].join("\n")).join("\n").replace(/<[^>]+>/g, ""), [mine]);
-  const met = new Set(j.keywords.filter((k) => (j.fit?.met ? j.fit.met.includes(k) : says(words, k))));
+  const { met, busy } = useMet(j);
   return (
     <section className="mb-6">
       <h3 className="flex flex-wrap items-baseline justify-between gap-x-3 text-[14px] font-medium">

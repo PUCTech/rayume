@@ -30,7 +30,7 @@ test("save a job, tailor a resume to it, mark it applied", async ({ page }) => {
   // tailoring makes a resume for the job and opens it in the editor
   await lane.getByRole("button", { name: "Tailor a resume" }).click();
   await expect(page).toHaveURL(/\/resumes\/[\w-]{12}$/, { timeout: 30_000 });
-  await expect(page.getByRole("textbox", { name: "Job title" })).toHaveValue("Software engineering intern");
+  await expect(page.getByRole("button", { name: "Compare with your master resume" })).toBeVisible();
 
   await open(page, "/jobs");
   await expect(page.getByRole("region", { name: "Ready to send" }).getByRole("button", { name: "Frontend intern", exact: true })).toBeVisible();
