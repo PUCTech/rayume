@@ -153,7 +153,7 @@ def test_output_past_a_cap_or_pattern_is_repaired_not_refused(client, db, genera
     job, school, years = (e["data"] for e in res.json()["experiences"])
     assert job["bullets"] == ["x" * 300] * 8
     assert len(job["hard_skills"]) == 30
-    assert (school["start"], school["end"]) == (None, None)  # not "– Present", which a null end alone would print
+    assert (school["start"], school["end"]) == ("2022-01", "2026")  # "Jan 2022" read, not dropped
     assert (years["start"], years["end"]) == ("2022", "2026")
     db.refresh(mariana)
     assert mariana.phone == "+55 81 98888-1234"
@@ -213,3 +213,26 @@ def test_imported_entries_belong_only_to_the_importer(client, db, generate, mari
     owners = set(db.scalars(select(Experience.user_id).where(Experience.raw_text == JOB["source"])))
     assert owners == {mariana.id}
     assert not db.scalars(select(Log).where(Log.user_id == other.id)).all()
+
+
+def test_a_blank_or_present_end_keeps_the_start(client, db, generate, mariana):
+    # what the model wrote for "September 2026 – Present": a blank end, which used to clear the start too, so
+    # onboarding asked when they joined a job the CV dated
+    generate.return_value.text = output(entries=[dict(JOB, start="2025-01", end=""), dict(JOB, start="January 2025", end="Present")])
+
+    res = client.post(PATH, json={"text": CV}, headers=auth(mariana))
+
+    assert res.status_code == 201
+    assert [(e["data"]["start"], e["data"]["end"]) for e in res.json()["experiences"]] == [("2025-01", None)] * 2
+
+
+def test_dates_the_model_drops_are_read_from_the_entrys_own_lines(client, db, generate, mariana):
+    generate.return_value.text = output(entries=[dict(JOB, start=None, end=None), dict(SCHOOL, start=None, end=None),
+                                                 dict(SCHOOL, source="B.Sc. Computer Science, UFPE", start=None, end=None)])
+
+    res = client.post(PATH, json={"text": CV}, headers=auth(mariana))
+
+    job, school, undated = ((e["data"]["start"], e["data"]["end"]) for e in res.json()["experiences"])
+    assert job == ("2025-01", None)  # "Jan 2025 - Present"
+    assert school == ("2022", "2026")
+    assert undated == (None, None)  # lines with no dates get none: nothing is made up

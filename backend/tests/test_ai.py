@@ -59,3 +59,32 @@ def test_a_200_without_a_message_is_a_value_error(upstream):
     upstream[0].append(httpx.Response(200, json={"error": {"message": "provider died"}}))
     with pytest.raises(ValueError, match="provider died"):
         call()
+
+
+@pytest.mark.parametrize(("written", "kept"), [
+    ("2026-09", "2026-09"), ("2026", "2026"), ("2026-09-01", "2026-09"), ("9/2026", "2026-09"), ("2026/9", "2026-09"),
+    ("September 2026", "2026-09"), ("Sept. 2026", "2026-09"), ("set. 2026", "2026-09"), ("setembro de 2026", "2026-09"),
+    ("", None), (" Present ", None), ("Atual", None), ("null", None),
+])
+def test_year_month_reads_the_forms_cvs_and_models_write(written, kept):
+    assert ai.year_month(written) == kept
+
+
+@pytest.mark.parametrize("written", ["soon", "2026-13", "13/2026", "Smarch 2026"])
+def test_year_month_refuses_what_it_cant_read(written):
+    with pytest.raises(ValueError):
+        ai.year_month(written)
+
+
+@pytest.mark.parametrize(("lines", "found"), [
+    ("Business Program Management Intern September 2026 – Present", ("2026-09", None)),
+    ("B.Sc. Computer Science, UFPE, 2022 - 2026", ("2022", "2026")),
+    ("Estagiária, jan. de 2024 a fev. de 2026", ("2024-01", "2026-02")),
+    ("Intern, Mar 2025 to Atual", ("2025-03", None)),
+    ("Backup Teams • Python, FastAPI", None),  # none given
+    ("Built it for 2,000 students in 2024", None),  # a year alone isn't a range
+    ("Jan 2024 - Jun 2024, then Jul 2024 - Present", None),  # two: not sure which is the entry's
+    ("2026 - 2022", None),  # backwards
+])
+def test_dates_in_reads_the_one_range_an_entrys_lines_give(lines, found):
+    assert ai.dates_in(lines) == found

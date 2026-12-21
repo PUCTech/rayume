@@ -129,6 +129,9 @@ def import_cv(cv: str) -> tuple[list[tuple[ExperienceType, str, dict]], dict, in
         # the model likes to copy the CV header's city onto every entry: a place the entry's own lines don't name goes
         if data.location and not _placed(data.location, entry.source):
             data = data.model_copy(update={"location": None})
+        # the model sometimes drops dates its lines plainly give ("September 2026 – Present"): read them from the lines
+        if data.start is None and data.end is None and (found := ai.dates_in(entry.source)):
+            data = data.model_copy(update={"start": found[0], "end": found[1]})
         # the CV's lines become raw_text, so /refine can run on the entry later; "" when the model gave none
         entries.append((entry.type, entry.source.strip(), data.model_dump(mode="json")))
 

@@ -7,6 +7,9 @@ export type Ask = { entry: Experience; gap: Gap };
 
 // shortcut: a CV with many bare entries is capped at 8 questions; ask per entry in Experience if people want more
 const MAX = 8;
+// a figure in a bullet: a digit not stuck to a letter, so "S3", "GPT-4" and "OAuth2" aren't results but "3 clinics",
+// "40%" and "80,000 requests" are
+const FIGURE = /(?<!\w-?)\d/;
 
 export function asks(list: Experience[]): Ask[] {
   const out: Ask[] = [];
@@ -14,7 +17,7 @@ export function asks(list: Experience[]): Ask[] {
     const { type, data } = entry;
     if (!data.start) out.push({ entry, gap: "when" });
     if (!data.bullets.length && ["professional", "project", "volunteering"].includes(type)) out.push({ entry, gap: "what" });
-    if (data.bullets.length && !data.bullets.some((b) => /\d/.test(b)) && ["professional", "project"].includes(type)) out.push({ entry, gap: "number" });
+    if (data.bullets.length && !data.bullets.some((b) => FIGURE.test(b)) && ["professional", "project"].includes(type)) out.push({ entry, gap: "number" });
   }
   return out.slice(0, MAX);
 }

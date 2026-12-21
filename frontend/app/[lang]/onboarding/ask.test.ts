@@ -36,3 +36,16 @@ describe("withAnswers", () => {
     expect(withAnswers(entry("professional", {}, "x".repeat(50)), ["When: 2024"], 20)).toBe("xxxxxxxx\n\nWhen: 2024");
   });
 });
+
+describe("a figure in a bullet", () => {
+  it.each([
+    ["Built an archive on S3 and OAuth2", true],
+    ["Wrote prompts for GPT-4 and S30 sensors", true],
+    ["Served 3 clinics", false],
+    ["Cut load time by 40%", false],
+    ["Handled 80,000 daily requests", false],
+  ])("%s asks for a number: %s", (bullet, asked) => {
+    const entry = { public_id: "x", type: "project", raw_text: "", data: { title: "App", organization: "", start: "2024", end: "2024", bullets: [bullet] } } as unknown as Experience;
+    expect(asks([entry]).some((a) => a.gap === "number")).toBe(asked);
+  });
+});
