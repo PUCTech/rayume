@@ -22,7 +22,7 @@ export async function signUp(page: Page, user = newUser()) {
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("textbox", { name: "What should we call you?" }).fill(user.name);
   await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page).toHaveURL(/\/onboarding\/cv$/);
+  await expect(page).toHaveURL(/\/onboarding$/);
   return user;
 }
 
@@ -36,15 +36,13 @@ export async function logIn(page: Page, user: { email: string; password: string 
 // sign-up, then onboarding from a pasted CV to its first resume, which ends on /resumes
 export async function onboard(page: Page) {
   const user = await signUp(page);
-  await page.getByRole("textbox", { name: "Or paste it" }).fill(CV);
-  await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByRole("heading", { name: "Here's what we found" })).toBeVisible();
-  await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByRole("heading", { name: "Pick a look" })).toBeVisible();
-  await page.getByRole("button", { name: /^Write it in / }).click();
-  // Gemini writes it (faked); the sheet gets its tick, then drops into /resumes
-  await expect(page.getByRole("status").filter({ hasText: "Your resume is ready" })).toBeVisible({ timeout: 30_000 });
-  await expect(page).toHaveURL(/\/resumes$/, { timeout: 10_000 });
+  await page.getByRole("textbox", { name: /Or paste it/ }).fill(CV);
+  await page.getByRole("button", { name: "Set my resume" }).click();
+  await expect(page.getByRole("log")).toContainText("Here's your resume");
+  await page.getByRole("button", { name: "Save my resume" }).click();
+  // the AI writes it (faked); the page gets its tick, then drops into /resumes
+  await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible({ timeout: 30_000 });
+  await expect(page).toHaveURL(/\/resumes(\?new=\w+)?$/, { timeout: 10_000 });
   return user;
 }
 

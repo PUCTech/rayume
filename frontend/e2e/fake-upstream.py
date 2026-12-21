@@ -7,7 +7,8 @@ Point the API at it with RENDER_WORKER_URL=http://127.0.0.1:<port> and OPENROUTE
 - POST /chat/completions answers by the shape of the JSON schema the API asks for: CV import,
   refine, tailoring (one entry per id the schema allows) or job keywords. Anything else is a 400, so a new AI call
   fails loudly here instead of passing with nonsense. A prompt holding "[slow]" (put it in a job description) waits
-  3 s first, so a test can look at a step halfway; a CV holding "[gaps]" imports an entry with no dates or bullets.
+  3 s first, so a test can look at a step halfway; a CV holding "[gaps]" imports an entry with no dates or bullets, and one holding
+  "[nothing]" imports no entries at all.
 - POST /decisions answers the job fit's questions with a 75/100 fit.
 Resend needs no fake: with RESEND_API_KEY empty and FRONTEND_URL on localhost, the API logs the reset link.
 """
@@ -27,7 +28,7 @@ ENTRY = {
 }
 
 
-def answer(schema: dict, gaps: bool = False) -> object:
+def answer(schema: dict, gaps: bool = False, nothing: bool = False) -> object:
     props = schema.get("properties", {})
     if schema.get("type") == "array":
         return ["Python", "React", "PostgreSQL"]
@@ -38,6 +39,8 @@ def answer(schema: dict, gaps: bool = False) -> object:
                "entries": [{"experience_id": i, "bullets": ["Shipped a React dashboard used by 40 people"]} for i in ids]}
         # a change answers with something changed (a shorter summary): one that changes nothing saves no version
         return out | ({"reply": "Done.", "summary": "Ships tested web apps."} if "reply" in props else {})
+    if "type" in item and nothing:
+        return {"profile": {}, "entries": []}
     if "type" in item:
         return {"profile": {"profession": "Software engineer", "summary": "Student who builds web apps."},
                 "entries": [ENTRY | {"type": item["type"]["enum"][0], "source": "Software engineering intern, Acme"}
@@ -66,7 +69,8 @@ class Handler(BaseHTTPRequestHandler):
                 time.sleep(3)
             schema = body.get("response_format", {}).get("json_schema", {}).get("schema", {})
             try:
-                text = json.dumps(answer(schema, "[gaps]" in json.dumps(body.get("messages"))))
+                said = json.dumps(body.get("messages"))
+                text = json.dumps(answer(schema, "[gaps]" in said, "[nothing]" in said))
             except ValueError as e:
                 # 400, not 5xx: the API retries a 5xx, and a missing canned answer should fail at once
                 return self.send(400, json.dumps({"error": {"code": 400, "message": str(e)}}).encode(), "application/json")

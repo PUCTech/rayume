@@ -3,7 +3,12 @@ import type { Experience } from "@/lib/experiences";
 import { asks, withAnswers } from "./ask";
 
 const entry = (type: Experience["type"], data: Partial<Experience["data"]>, raw_text = ""): Experience =>
-  ({ public_id: type + (data.title ?? ""), type, raw_text, data: { title: "T", organization: null, start: null, end: null, location: null, bullets: [], hard_skills: [], soft_skills: [], ...data } }) as Experience;
+  ({
+    public_id: type + (data.title ?? ""),
+    type,
+    raw_text,
+    data: { title: "T", organization: null, start: null, end: null, location: null, bullets: [], hard_skills: [], soft_skills: [], ...data },
+  }) as Experience;
 
 describe("asks", () => {
   it("asks only for what each entry is missing", () => {

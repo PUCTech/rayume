@@ -38,11 +38,3 @@ export function clearOnboarding() {
     sessionStorage.removeItem(key);
   } catch {}
 }
-
-export const steps = [
-  { path: "/onboarding/cv", label: { en: "Your CV", "pt-BR": "Seu CV" } },
-  { path: "/onboarding/review", label: { en: "What we found", "pt-BR": "O que encontramos" } },
-  { path: "/onboarding/details", label: { en: "A few questions", "pt-BR": "Algumas perguntas" } },
-  { path: "/onboarding/template", label: { en: "Template", "pt-BR": "Modelo" } },
-  { path: "/onboarding/write", label: { en: "Your resume", "pt-BR": "Seu currículo" } },
-] as const;

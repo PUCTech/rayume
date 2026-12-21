@@ -10,61 +10,54 @@ test("a pasted CV becomes a resume, listed in /resumes, that downloads as a type
   expect((await download).suggestedFilename()).toMatch(/\.pdf$/);
 });
 
-test("the review shows what the CV import found, grouped as a resume groups it", async ({ page }) => {
+test("Rayume asks for what the CV left out, and the answers update the resume", async ({ page }) => {
   await signUp(page);
-  await page.getByRole("textbox", { name: "Or paste it" }).fill("Software engineering intern, Acme, 2025");
-  await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByRole("heading", { name: "Here's what we found" })).toBeVisible();
-  // the fake model answers with one entry of the schema's first type
-  await expect(page.getByRole("region").first().getByRole("listitem")).toHaveCount(1);
-  // back over the CV step and forward again: the same text isn't imported twice
-  await page.getByRole("link", { name: "Back", exact: true }).click();
-  await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByRole("region").first().getByRole("listitem")).toHaveCount(1);
-});
-
-test("Rayume asks for what the CV left out, and the answers update the entry", async ({ page }) => {
-  await signUp(page);
-  await page.getByRole("textbox", { name: "Or paste it" }).fill("Software engineering intern, Acme [gaps]");
-  await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByRole("heading", { name: "Here's what we found" })).toBeVisible();
-  await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByRole("heading", { name: "A few questions" })).toBeVisible();
+  await page.getByRole("textbox", { name: /Or paste it/ }).fill("Software engineering intern, Acme [gaps]");
+  await page.getByRole("button", { name: "Set my resume" }).click();
   const log = page.getByRole("log");
+  await expect(log).toContainText("Your CV left 3 things out");
   await expect(log).toContainText("When were you at Acme?");
+  await expect(page.getByRole("radio", { name: "Classic" })).toHaveAttribute("aria-checked", "true");
   const answer = page.getByRole("textbox", { name: "Your answer" });
   await answer.fill("2024, the whole year");
   await answer.press("Enter");
   await expect(log).toContainText("What did you do at Acme?");
   await page.getByRole("button", { name: "Skip" }).click();
-  await expect(log).toContainText("That's everything.");
   // refined from the CV's line and the answer (faked: the entry comes back dated)
   await expect(log).toContainText("Updated Acme, January 2024 – December 2024.");
-  await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByRole("heading", { name: "Pick a look" })).toBeVisible();
+  await expect(log).toContainText("Which city are you in?");
+  await answer.fill("Recife, Brazil");
+  await answer.press("Enter");
+  await expect(log).toContainText("Added to your contact line.");
+  await expect(log).toContainText("That's everything.");
+
+  // another look: the arrow keys move along the hand of templates, and the pick is kept for the resume
+  await page.getByRole("radio", { name: "Classic" }).press("ArrowRight");
+  await expect(page.getByRole("radio", { name: "Jake's Resume" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("radio", { name: "Jake's Resume" })).toBeFocused();
 });
 
-test("starting from scratch skips the AI and ends on /resumes", async ({ page }) => {
+test("a reload opens on the resume, without reading the CV again", async ({ page }) => {
   await signUp(page);
-  await page.getByRole("link", { name: "Start from scratch" }).click();
-  await expect(page.getByRole("heading", { name: "The top of your resume" })).toBeVisible();
-  await page.getByRole("textbox", { name: "City" }).fill("Recife, Brazil");
-  await page.getByRole("button", { name: "Go to your resumes" }).click();
-  await expect(page).toHaveURL(/\/resumes$/);
-  // marked onboarded (no resume to tell by): onboarding sends them straight back
-  await page.goto("/onboarding");
-  await expect(page).toHaveURL(/\/resumes$/);
+  await page.getByRole("textbox", { name: /Or paste it/ }).fill("Software engineering intern, Acme, 2025");
+  await page.getByRole("button", { name: "Set my resume" }).click();
+  await expect(page.getByRole("log")).toContainText("Here's your resume");
+  await page.reload();
+  await expect(page.getByRole("log")).toContainText("Here's your resume");
+  await expect(page.getByRole("button", { name: "Save my resume" })).toBeEnabled();
 });
 
-test("without a CV, a few lines in your own words go through the same import", async ({ page }) => {
+test("when the CV holds nothing for a resume, Rayume asks for a few lines and reads them the same way", async ({ page }) => {
   await signUp(page);
-  await page.getByRole("link", { name: "Start from scratch" }).click();
-  await page.getByRole("textbox", { name: /What you've done/ }).fill("Software engineering intern at Acme in 2025");
-  await page.getByRole("button", { name: "Read it" }).click();
-  await expect(page.getByRole("heading", { name: "Here's what we found" })).toBeVisible();
-  await expect(page.getByRole("region").first().getByRole("listitem")).toHaveCount(1);
-  await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page).toHaveURL(/\/onboarding\/template$/);
+  // the fake model finds no entries in an empty-looking CV
+  await page.getByRole("textbox", { name: /Or paste it/ }).fill("[nothing]");
+  await page.getByRole("button", { name: "Set my resume" }).click();
+  const log = page.getByRole("log");
+  await expect(log).toContainText("I couldn't find any jobs, projects or schools");
+  const answer = page.getByRole("textbox", { name: "Your answer" });
+  await answer.fill("Software engineering intern at Acme in 2025");
+  await answer.press("Enter");
+  await expect(log).toContainText("Found one entry. It's on the page.");
 });
 
 test("closing onboarding early leaves it open to come back to", async ({ page }) => {
@@ -72,5 +65,6 @@ test("closing onboarding early leaves it open to come back to", async ({ page })
   await page.getByRole("link", { name: "Finish later" }).click();
   await expect(page).toHaveURL(/\/resumes$/);
   await page.goto("/onboarding");
-  await expect(page).toHaveURL(/\/onboarding\/cv$/);
+  await expect(page).toHaveURL(/\/onboarding$/);
+  await expect(page.getByRole("heading", { name: "Hand Rayume your CV" })).toBeVisible();
 });
