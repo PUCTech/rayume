@@ -22,7 +22,7 @@ export function dismiss(id: number) {
 export function toast(text: string, opts: { tone?: "ok" | "error"; action?: Toast["action"]; ms?: number } = {}) {
   const t: Toast = { id: next++, text, tone: opts.tone ?? "ok", action: opts.action };
   emit([...toasts.slice(-2), t]);
-  setTimeout(() => dismiss(t.id), opts.ms ?? (t.action ? 7000 : 3500));
+  setTimeout(() => dismiss(t.id), opts.ms ?? (t.action || t.tone === "error" ? 7000 : 3500));
   return t.id;
 }
 
@@ -34,7 +34,7 @@ export function Toaster() {
     () => toasts,
   );
   return (
-    <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-5 z-[80] flex flex-col items-center gap-2 px-4">
+    <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-[calc(1.25rem+var(--tabbar,0px))] z-[80] flex flex-col items-center gap-2 px-4">
       {list.map((t) => (
         <div
           key={t.id}

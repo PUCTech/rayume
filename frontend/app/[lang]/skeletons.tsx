@@ -24,59 +24,56 @@ function Busy({ className, children }: { className?: string; children: ReactNode
 
 const Line = ({ className }: { className: string }) => <Skeleton className={`h-4 rounded-full ${className}`} />;
 
-// a resume sheet with its title and a line under it, as the resume and template cards are
-function Sheet() {
-  return (
-    <div>
-      <Skeleton className="aspect-[8.5/11] rounded-xl" />
-      <Line className="mt-3.5 w-3/4" />
-      <Line className="mt-2 h-3 w-1/2" />
-    </div>
-  );
-}
-
 // ---- the signed-in app -------------------------------------------------------------------------------------------
 
-// The signed-in frame (AppShell): the sidebar on the paper (brand, you, search and New, the sections, settings, the
-// extension, help) and the page on its white sheet, drawn without the data the real one reads from the API.
+// The signed-in frame (AppShell): the sidebar on the paper (brand, search and New, the sections; at its foot settings,
+// help and you) and the page on its white sheet, or the phone's bar and tabs, drawn without the data the real one reads.
 export function ShellSkeleton({ children }: { children: ReactNode }) {
   const brand = (
-    <span className="inline-flex items-center gap-2 px-2">
+    <span className="inline-flex items-center gap-2">
       <Mark className="h-6 w-auto" />
       <span className={`${serif} text-[22px] leading-none`}>Rayume</span>
     </span>
   );
   return (
-    <div className="min-h-dvh bg-paper font-sans text-ink antialiased lg:pl-64">
-      <aside aria-hidden className="fixed inset-y-0 left-0 flex w-64 flex-col px-3 py-4 max-lg:hidden">
-        <div className="mb-4 py-1">{brand}</div>
-        <div className="flex items-center gap-2.5 p-1.5">
+    <div className="min-h-dvh bg-paper font-sans text-ink antialiased max-lg:[--tabbar:calc(3.75rem+env(safe-area-inset-bottom))] lg:pl-64">
+      <aside aria-hidden className="fixed inset-y-0 left-0 flex w-64 flex-col px-3 pb-3 pt-5 max-lg:hidden">
+        <div className="mb-5 px-2">{brand}</div>
+        <div className="flex gap-2">
+          <Skeleton className="h-9 flex-1 rounded-full" />
+          <Skeleton className="size-9 rounded-full" />
+        </div>
+        <div className="mt-5 flex flex-col gap-1">
+          {["w-full", "w-4/5", "w-3/4"].map((w) => (
+            <Skeleton key={w} className={`h-9 rounded-lg ${w}`} />
+          ))}
+        </div>
+        <Skeleton className="mt-auto h-9 w-3/4 rounded-lg" />
+        <Skeleton className="mb-10 mt-1 h-9 w-1/2 rounded-lg" />
+        <div className="flex items-center gap-2.5 border-t border-ink/10 p-1.5 pt-3.5">
           <Skeleton className="size-8 rounded-full" />
           <div className="flex-1">
             <Line className="h-3 w-24" />
             <Line className="mt-1.5 h-2.5 w-32" />
           </div>
         </div>
-        <div className="mt-3 flex gap-2">
-          <Skeleton className="h-9 flex-1 rounded-full" />
-          <Skeleton className="size-9 rounded-full" />
-        </div>
-        <div className="mt-6 flex flex-col gap-1">
-          {["w-full", "w-4/5", "w-3/4"].map((w) => (
-            <Skeleton key={w} className={`h-9 rounded-lg ${w}`} />
-          ))}
-          <div className="my-3 h-px bg-ink/10" />
-          <Skeleton className="h-9 w-3/4 rounded-lg" />
-        </div>
-        <Skeleton className="mt-auto h-28 rounded-2xl" />
-        <Skeleton className="mt-2 h-9 w-1/2 rounded-lg" />
       </aside>
-      <div aria-hidden className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-ink/10 bg-paper/95 pl-3 pr-2 lg:hidden">
+      <div aria-hidden className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-ink/10 bg-paper/90 pl-5 pr-3.5 sm:pl-8 sm:pr-6.5 lg:hidden">
         {brand}
-        <Skeleton className="size-9 rounded-full" />
+        <Skeleton className="size-8 rounded-full" />
       </div>
-      <div className="lg:py-2 lg:pr-2">
-        <div className="min-h-[calc(100dvh-3.5rem)] bg-surface pb-px lg:min-h-[calc(100dvh-1rem)] lg:rounded-[20px] lg:shadow-card">{children}</div>
+      <div className="pb-(--tabbar) lg:py-2 lg:pr-2">
+        <div className="min-h-[calc(100dvh-3.5rem-var(--tabbar))] bg-surface pb-px lg:min-h-[calc(100dvh-1rem)] lg:rounded-[20px] lg:shadow-card">{children}</div>
+      </div>
+      <div aria-hidden className="fixed inset-x-0 bottom-0 z-40 h-(--tabbar) border-t border-ink/10 bg-surface lg:hidden">
+        <div className="mx-auto grid h-15 max-w-lg grid-cols-4 place-items-center">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="grid justify-items-center gap-1.5">
+              <Skeleton className="size-5" />
+              <Line className="h-2.5 w-12" />
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -88,30 +85,50 @@ function HeaderSkeleton({ search = true }: { search?: boolean }) {
     <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-4 px-5 pt-8 sm:px-8 lg:pt-12">
       <Skeleton className="mr-auto h-9 w-36 rounded-full" />
       {search && <Skeleton className="h-10 w-full rounded-full max-sm:order-last sm:w-64" />}
-      <Skeleton className="h-10 w-32 rounded-full" />
+      <Skeleton className="h-10 w-12 rounded-full sm:w-32" />
     </div>
   );
 }
 
-// the resume cards of /resumes: the master across two columns, then the versions; also the list alone, while the
-// page around it is already drawn
-export function CardsSkeleton({ count = 3 }: { count?: number }) {
+// /resumes under its header: the master's row, then the cards or the list; also alone, while the page around it is drawn
+export function CardsSkeleton({ count = 4, list }: { count?: number; list?: boolean }) {
   return (
-    <Busy className="mt-6 grid grid-cols-2 gap-x-4 gap-y-9 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4">
-      <div className="col-span-2 grid grid-cols-2 gap-x-4 rounded-2xl bg-mist/60 p-3 sm:gap-x-6 sm:p-4">
-        <Skeleton className="aspect-[8.5/11] rounded-xl" />
-        <div className="flex flex-col py-1">
-          <Skeleton className="h-5 w-16 rounded-full" />
-          <Skeleton className="mt-3 h-7 w-4/5 rounded-full" />
-          <Line className="mt-3 h-3 w-full max-sm:hidden" />
-          <Line className="mt-2 h-3 w-2/3 max-sm:hidden" />
-          <Line className="mt-auto h-3 w-3/4" />
-          <Skeleton className="mt-3 h-10 w-20 rounded-full" />
+    <Busy>
+      <div className="mt-3 flex items-center gap-4 rounded-2xl bg-surface p-3 pr-4 shadow-card">
+        <Skeleton className="aspect-[8.5/11] w-12 shrink-0 rounded-md" />
+        <div className="flex-1">
+          <Line className="w-32" />
+          <Line className="mt-2 h-3 w-48 max-w-full" />
         </div>
+        <Skeleton className="h-9 w-32 rounded-full max-sm:hidden" />
       </div>
-      {Array.from({ length: count }, (_, i) => (
-        <Sheet key={i} />
-      ))}
+      {list ? (
+        <div className="mt-4 divide-y divide-ink/10 rounded-2xl bg-surface shadow-card">
+          {Array.from({ length: count }, (_, i) => (
+            <div key={i} className="flex items-center gap-4 px-3 py-2.5">
+              <Skeleton className="aspect-[8.5/11] w-10 shrink-0 rounded-md" />
+              <div className="flex-1">
+                <Line className="w-40" />
+                <Line className="mt-2 h-3 w-28" />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4">
+          {Array.from({ length: count }, (_, i) => (
+            <div key={i} className="rounded-2xl bg-surface shadow-card">
+              <div className="rounded-t-2xl bg-ink/[0.045] px-3.5 pt-3.5 sm:px-5 sm:pt-5">
+                <Skeleton className="aspect-[8.5/6.6] rounded-b-none" />
+              </div>
+              <div className="border-t border-ink/10 px-4 py-4">
+                <Line className="w-3/4" />
+                <Line className="mt-2 h-3 w-1/2" />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </Busy>
   );
 }
@@ -119,19 +136,19 @@ export function CardsSkeleton({ count = 3 }: { count?: number }) {
 export function ResumesSkeleton() {
   return (
     <>
-      <div className="mx-auto flex max-w-6xl flex-wrap items-end gap-4 px-5 pt-8 sm:px-8 lg:pt-12">
-        <div className="mr-auto">
-          <Line className="h-3 w-36" />
-          <Skeleton className="mt-3 h-9 w-64 rounded-full" />
+      <HeaderSkeleton />
+      <div className="mx-auto max-w-6xl px-5 pb-20 pt-8 sm:px-8">
+        <div className="mb-10">
+          <Line className="w-20" />
+          <div className="mt-4 grid grid-cols-1 gap-2.5 lg:grid-cols-3 lg:gap-4">
+            {[0, 1, 2].map((i) => (
+              <Skeleton key={i} className="h-17 rounded-2xl lg:h-32" />
+            ))}
+          </div>
         </div>
-        <Skeleton className="h-10 w-36 rounded-full" />
-      </div>
-      <div className="mx-auto max-w-6xl px-5 pb-24 pt-10 sm:px-8">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Line className="mr-auto h-3.5 w-24" />
-          <Skeleton className="h-9 w-48 rounded-full max-sm:order-last max-sm:w-full" />
+        <div className="flex min-h-11 items-center">
+          <Line className="mr-auto w-24" />
           <Skeleton className="h-9 w-52 rounded-full" />
-          <Skeleton className="h-9 w-20 rounded-full max-sm:hidden" />
         </div>
         <CardsSkeleton />
       </div>
@@ -157,41 +174,39 @@ export function RowsSkeleton({ count = 4 }: { count?: number }) {
   );
 }
 
-// /jobs: the title row, the activity card, the view switch and the three lanes
+// /jobs under its header: the three lanes; also alone, while the page around them is drawn
+export function LanesSkeleton() {
+  return (
+    <Busy className="flex flex-col gap-4 lg:flex-row">
+      {[2, 2, 1].map((n, i) => (
+        <div key={i} className="flex-1 rounded-2xl bg-ink/[0.035] p-2">
+          <Line className="mx-2 my-2 h-3.5 w-24" />
+          {Array.from({ length: n }, (_, k) => (
+            <div key={k} className="mt-2 rounded-xl bg-surface p-4 shadow-card">
+              <div className="flex items-center gap-3">
+                <Skeleton className="size-9 rounded-lg" />
+                <div className="flex-1">
+                  <Line className="w-2/3" />
+                  <Line className="mt-2 h-3 w-1/3" />
+                </div>
+              </div>
+              <Line className="mt-4 h-5 w-3/4" />
+              <Skeleton className="mt-4 h-9 rounded-full" />
+            </div>
+          ))}
+        </div>
+      ))}
+    </Busy>
+  );
+}
+
 export function JobsSkeleton() {
   return (
     <>
       <HeaderSkeleton />
-      <Busy className="mx-auto max-w-6xl px-5 pb-24 pt-8 sm:px-8">
-        <div className="grid grid-cols-1 gap-6 rounded-2xl bg-surface p-5 shadow-card sm:p-6 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-end lg:gap-12">
-          <div>
-            <Line className="h-3.5 w-20" />
-            <Skeleton className="mt-4 h-11 w-52 rounded-full" />
-            <Line className="mt-4 h-3 w-32" />
-          </div>
-          <Skeleton className="h-20 rounded-xl lg:h-32" />
-        </div>
-        <Skeleton className="mt-10 h-10 w-40 rounded-full" />
-        <div className="mt-4 flex flex-col gap-4 lg:flex-row">
-          {[2, 1, 1].map((n, i) => (
-            <div key={i} className="flex-1 rounded-2xl bg-ink/[0.035] p-2">
-              <Line className="mx-2 my-2 h-3.5 w-24" />
-              {Array.from({ length: n }, (_, k) => (
-                <div key={k} className="mt-2 rounded-xl bg-surface p-4 shadow-card">
-                  <div className="flex items-center gap-3">
-                    <Skeleton className="size-9 rounded-lg" />
-                    <div className="flex-1">
-                      <Line className="w-2/3" />
-                      <Line className="mt-2 h-3 w-1/3" />
-                    </div>
-                  </div>
-                  <Line className="mt-4 h-3 w-1/2" />
-                </div>
-              ))}
-            </div>
-          ))}
-        </div>
-      </Busy>
+      <div className="mx-auto max-w-6xl px-5 pb-20 pt-8 sm:px-8">
+        <LanesSkeleton />
+      </div>
     </>
   );
 }

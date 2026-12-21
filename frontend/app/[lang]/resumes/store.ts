@@ -189,6 +189,9 @@ export async function updateJob(id: string, patch: JobPatch) {
   jobs.set((jobs.read() ?? []).map((x) => (x.public_id === id ? j : x)));
   return toPosting(j);
 }
+// what marking a job as applied says: the day, and the resume that went (none recorded without one); no day moves it
+// back to saved
+export const applied = (day: string | null, resume?: string): JobPatch => ({ applied_on: day, ...(day ? { sent_resume: resume ? { public_id: resume } : null } : {}) });
 export async function deleteJob(id: string) {
   await api(`/job-postings/${id}`, { method: "DELETE" });
   jobs.set((jobs.read() ?? []).filter((x) => x.public_id !== id));
