@@ -46,6 +46,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
+    "@paper-design/shaders": "0.0.84",
     "@playwright/test": "^1.66.0",
     "@tailwindcss/turbopack": "^4",
     "@tailwindcss/typography": "^0.5.20",
@@ -53,12 +54,9 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/three": "^0.188.0",
-    "chroma-js": "^3.3.0",
-    "d3-contour": "^4.0.3",
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
     "sharp": "^0.35.6",
-    "simplex-noise": "^4.0.3",
     "tailwindcss": "^4",
     "typescript": "^6",
     "vitest": "^5.1.2"

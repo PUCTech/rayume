@@ -151,11 +151,10 @@ Plain and direct, a little sassy about competitors and never about the user. No 
 - Rewrites keep the facts already on the page: no new numbers.
 
 ### Resources covers
-- Generative art drawn in code per slug: flow fields, contour maps, harmonographs and warped rings over soft gradients.
-- Six palettes, each with a dark version the page swaps in dark mode.
+- Guides only: one liquid-metal or smoke shape on its own flat dark ground, the same in light and dark. Posts and the blog are words only.
 - This is the one place colours outside the tokens are allowed, since it's art taken from the material, like brand logos.
-- Behind an article's header the art is washed toward the paper behind the title, so the text keeps AA contrast, and fades out below.
-- Never ridgelines ("album cover" waves) or a two-colour split.
+- A cover is shown large and edge to edge (the shelf on the index, a guide's header, the next guide), square-cornered, with white words on the side the scrim darkens. Never as a small thumbnail.
+- Nothing on these pages is pinned or drifts as you scroll, except a guide's contents.
 - How to add one: `docs/resources/README.md`.
 
 ### Extension

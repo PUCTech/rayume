@@ -30,9 +30,10 @@ A guide or a post is **data**: an `Article` object whose sections are JSX in pla
 | `guide.tsx` | Builds a guide's page and metadata from its slug, links its neighbours |
 | `posts/<slug>.tsx`, `posts/pt-BR/<slug>.tsx`, `posts/index.ts` | One file per post and its Portuguese version; `posts`, per language, newest first |
 | `blog/[slug]/page.tsx` | One dynamic route for every post (static params from `posts`) |
-| `page.tsx` | The index: the title and a line about what's here, then `guides[0]` as the lead (title, dek and Read the guide beside the page's one large cover), then two sections built the same way, a heading on the left from `lg` and ruled rows on the right: the other guides (small cover, title, dek, reading time) and the four newest posts (title, dek, date, no cover). Then the closing call |
-| `cover.tsx`, `cover.css`, `frontend/scripts/covers.mjs`, `public/covers/` | Covers: generated art per slug, drawn into images by the script; `Cover` for cards and lists, `CoverGround` behind an article's header (washed behind the title, fading into the page) |
-| `article.tsx` | The one page every guide and post renders through |
+| `page.tsx`, `shelf.tsx` | The index. `Shelf`: the first five guides side by side across the whole window, behind the nav; the one you point at or tab to opens with its title set large (on a phone they stack, the first one tall). Under it, partly on the first screen, `List` (`post-list.tsx`): the other guides and the posts by date, one line each, ten at most. Then the closing call |
+| `blog/page.tsx` | The blog: words only, every post by date with its line (`List`) |
+| `cover.tsx`, `frontend/scripts/covers.mjs`, `public/covers/metal/` | The guides' covers: one liquid-metal shape each, drawn into images by the script. `Cover` fills its parent and darkens the side its words are on. Posts have none |
+| `article.tsx` | The one page every guide and post renders through. A guide (`art`) opens on its cover across the window, has its contents beside the text and ends on the next guide's cover; a post is one column of words |
 
 ## Guide or post?
 
@@ -42,11 +43,11 @@ A guide or a post is **data**: an `Article` object whose sections are JSX in pla
 | Length | 6 to 10 min, 1,300 to 2,300 words, 6 to 11 sections | 3 to 5 min, 500 to 950 words, 4 or 5 sections (more for a numbered list) |
 | Tone | Calm and complete. Ends on something to do (often a `Checklist`) | Sharper, more opinion. Links back to the guide that goes deeper |
 | Lives at | `/resources/{slug}` | `/resources/blog/{slug}` |
-| Listed on | The index (the first as the lead story, the rest as ruled rows); the blog page's numbered guide list; the previous and next guide links | The blog page (all, with covers); the index's "From the blog" (the four newest); the older and newer post links |
+| Listed on | The index (the first five on the shelf, the rest in the list); the previous and next guide links | The blog page (all); the index's list; the older and newer post links |
 
-Guides are read in order. `guides` in `articles/index.ts` is that order: the index lists them in it (the first as the lead story, then 2 to 6 as ruled rows), and each guide's "Next guide" link follows it; the last one hands over to the blog. Put a new guide where it falls in the job hunt (write, send, land).
+Guides are read in order. `guides` in `articles/index.ts` is that order: the index lists them in it (the first five on the shelf), and each guide's "Next guide" link follows it; the last one hands over to the blog. Put a new guide where it falls in the job hunt (write, send, land).
 
-The index's lead shows only **`guides[0]`'s title, description and cover**. If you change the first guide, its description has to say alone why to start there.
+The shelf opens on **`guides[0]`**. If you change the first guide, its title and description have to say alone why to start there.
 
 ## Add a guide
 
@@ -150,13 +151,13 @@ The index's lead shows only **`guides[0]`'s title, description and cover**. If y
 
    No route folder: `blog/[slug]/page.tsx` prerenders every slug in `posts.en`. Add the Portuguese version too ([Both languages](#both-languages)).
 
-3. **The cover.** Run `node scripts/covers.mjs` in `frontend/` and commit what it writes to `public/covers/` (`<slug>.webp`, `<slug>-wide.webp` and a `-dark` version of each). It draws generative art in code, seeded by the slug: flow fields, contour maps, harmonographs and warped rings over soft gradients, in six palettes, each with a dark version the page shows in dark mode. A new slug gets a recipe and palette from its hash; to choose one by eye, add the slug to `pick` in the script. Rendered to images because a dense field is megabytes of SVG. On an article the wide one sits behind the header, washed toward the page colour behind the title so it keeps its contrast, and fading into the page below.
+3. **No cover.** Posts are words only. A new **guide** needs one: add its slug to `covers` in `frontend/scripts/covers.mjs` (a shape, a dark ground, a tint and a frame number; try a few), run `node scripts/covers.mjs` in `frontend/`, commit the two images it writes to `public/covers/metal/` (`<slug>.webp`, `<slug>-wide.webp`), and repeat the ground in `cover.tsx`. The shapes come from Paper Shaders (`@paper-design/shaders`, a dev dependency pinned to one version), so the site ships pictures and no WebGL. When you redraw a cover that is already live, give the file a new name: production keeps an image for a month by its address.
 
 ## The Article fields
 
 | Field | Rule |
 |---|---|
-| `slug` | Lowercase kebab-case, English, no dates, no stop-word padding: `first-offer`, `resume-verbs`. It's the URL, the key in `guides`/`posts`, the route folder name (guides) and the cover seed (posts). Never rename a published one: links break and a post's cover changes |
+| `slug` | Lowercase kebab-case, English, no dates, no stop-word padding: `first-offer`, `resume-verbs`. It's the URL, the key in `guides`/`posts`, and for guides the route folder and cover names. Never rename a published one: links break |
 | `title` | Sentence case, no final full stop, no exclamation mark. It's the `h1`, the index card, and the tab and link-preview title (`{title} · Rayume`, or `· Rayume blog` for posts). See [one-word lines](#voice-and-copy) for wrapping |
 | `description` | One or two sentences, **110 to 160 characters**. It's the lede under the title, the card text on the index and blog, and the meta description (search results cut around 155 to 160). Says what the reader gets, concretely. No "In this guide, we…" |
 | `updated` | `YYYY-MM-DD`, read as a calendar day in UTC (`day()` in `article.tsx`), shown as "November 20, 2026". Bump it for a real content change, not a typo. On a post it's also the date the lists show, so if you bump it, move the post in `posts/index.ts` to keep newest first |
@@ -338,8 +339,8 @@ From `frontend/`:
 - [ ] The contents (sidebar and the phone's "On this page") read as a list of the argument, in order.
 - [ ] Every `Checklist` `id` is unique site-wide; ticking, Start over and a reload all work.
 - [ ] Every in-site `Link` lands on a real page; every source URL opens and says what it's cited for; every `Cite n` points at the right source.
-- [ ] With reduced motion on (macOS: Accessibility, Display, Reduce motion), `Example`s, covers and checklists show their finished state.
-- [ ] The piece shows where it should: the guide in its place in the `/resources` list and in the next/previous chain; the post first on `/resources/blog` with its cover.
+- [ ] With reduced motion on (macOS: Accessibility, Display, Reduce motion), `Example`s and checklists show their finished state.
+- [ ] The piece shows where it should: the guide in its place in the `/resources` list and in the next/previous chain; the post first on `/resources/blog`.
 - [ ] `description` is 110 to 160 characters; `minutes` matches the word count; `updated` is today.
 - [ ] No claim about an unbuilt Rayume feature; nothing out of scope.
 - [ ] A guide added or removed: `docs/PROJECT.md` updated in the same PR.
