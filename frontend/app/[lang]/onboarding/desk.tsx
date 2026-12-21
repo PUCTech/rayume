@@ -734,14 +734,14 @@ function Extra() {
             type="button"
             aria-label={t.attach}
             title={t.attach}
-            className="grid size-8 place-items-center rounded-full text-ink/65 transition hover:bg-ink/5 hover:text-ink pointer-coarse:size-10"
+            className="grid size-9 place-items-center rounded-full text-ink/70 transition hover:bg-ink/5 hover:text-ink active:scale-95 pointer-coarse:size-11"
           />
         }
       >
         <Paperclip aria-hidden className="size-4.5" />
       </ComposerPrimitive.AddAttachment>
       {asking && (
-        <button type="button" onClick={skip} className="h-8 rounded-full px-3 text-[13px] font-medium text-ink/70 transition hover:bg-ink/5 hover:text-ink pointer-coarse:h-10">
+        <button type="button" onClick={skip} className="h-9 whitespace-nowrap rounded-full px-3.5 text-[13px] font-medium text-ink/75 shadow-card transition animate-in fade-in hover:bg-ink/[0.04] hover:text-ink active:scale-[0.98] motion-reduce:animate-none pointer-coarse:h-11">
           {t.skip}
         </button>
       )}
