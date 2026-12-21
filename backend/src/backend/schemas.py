@@ -77,6 +77,9 @@ class ExperienceImport(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     text: str = Field(min_length=1, max_length=20000)
+    # write the entries in this language, translating the CV (onboarding asks when the CV's differs from the app's);
+    # absent, they stay in the CV's own
+    language: ResumeLanguage | None = None
 
 
 class ExperienceOut(BaseModel):

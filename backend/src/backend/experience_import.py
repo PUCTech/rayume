@@ -112,9 +112,20 @@ def _placed(location: str, source: str) -> bool:
     return any(part.strip().casefold() in lines for part in location.split(",") if part.strip())
 
 
-def _read(cv: str) -> tuple[Imported, int | None]:
+def _instruction(language: str | None) -> str:
+    if not language:
+        return INSTRUCTION
+    # the tag passed ResumeLanguage's pattern (letters, digits and dashes), so it can't carry an instruction
+    return INSTRUCTION.replace("Write in the language of the text, and never translate it.", (
+        f"Write every entry, and the profile's profession and summary, in the language tagged {language}, translating "
+        "the CV faithfully: names, employers, schools, product names, numbers, dates and skills stay exactly as the "
+        "CV writes them, and a translation never makes a claim stronger than the text."
+    ))
+
+
+def _read(cv: str, language: str | None = None) -> tuple[Imported, int | None]:
     text, tokens = ai.generate_json(
-        system=INSTRUCTION, schema=response_schema(), max_tokens=16384, timeout_s=90, contents=f"<cv>{escape(cv)}</cv>",
+        system=_instruction(language), schema=response_schema(), max_tokens=16384, timeout_s=90, contents=f"<cv>{escape(cv)}</cv>",
     )
     if not text:
         raise ValueError("Missing import output")
@@ -129,18 +140,18 @@ def _read(cv: str) -> tuple[Imported, int | None]:
     return ai.fit(Imported, text), tokens
 
 
-def import_cv(cv: str) -> tuple[list[tuple[ExperienceType, str, dict]], dict, int | None, bool]:
+def import_cv(cv: str, language: str | None = None) -> tuple[list[tuple[ExperienceType, str, dict]], dict, int | None, bool]:
     """The entries as (type, source text, data), the profile fields found, the tokens used, and whether contacts the
     CV doesn't have were removed.
 
     Raises ValueError (pydantic's ValidationError included) when the output is missing or invalid.
     """
-    out, tokens = _read(cv)
+    out, tokens = _read(cv, language)
     # about 1 call in 8 comes back collapsed (no entries, or one for a CV of many jobs) with nothing wrong in the
     # reply, on every provider: fewer entries than half the CV's date ranges is read once more, and the fuller kept
     ranges = len(ai.RANGE.findall(cv))
     if not out.entries or len(out.entries) * 2 < ranges:
-        again, more = _read(cv)
+        again, more = _read(cv, language)
         tokens = (tokens or 0) + (more or 0) or None
         if len(again.entries) > len(out.entries):
             out = again

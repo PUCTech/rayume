@@ -11,7 +11,7 @@ import { Thread } from "@/components/assistant-ui/elements/thread.aui";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { buttonClass } from "@/components/site";
 import { ApiError, type ResumeContent } from "@/lib/api";
-import { caps, importCv, listExperiences, refineExperience, updateExperience, type Experience, type Kind } from "@/lib/experiences";
+import { caps, deleteExperience, importCv, listExperiences, refineExperience, updateExperience, type Experience, type Kind } from "@/lib/experiences";
 import { reducedMotion } from "@/lib/motion";
 import { Mark } from "../logo";
 import { LangSwitch } from "../lang-switch";
@@ -85,6 +85,12 @@ const text = copy({
     ready: "Saved. Opening your resumes.",
     emptySave: "There's nothing on the page to save yet. Tell me about a job, a project or your course first.",
     skip: "Skip",
+    language: (from: string, to: string) => `Your CV is in ${from}. Keep the resume in ${from}, or write it in ${to}?`,
+    keep: (from: string) => `Keep ${from}`,
+    translate: (to: string) => `Write in ${to}`,
+    kept: (from: string) => `It stays in ${from}.`,
+    rewriting: (to: string) => `Writing it in ${to}…`,
+    rewritten: (to: string) => `It's in ${to} now.`,
     letGo: "Let go: it goes to Rayume",
     blank: "Your resume appears here",
     templates: "Templates",
@@ -149,6 +155,12 @@ const text = copy({
     ready: "Salvo. Abrindo seus currículos.",
     emptySave: "Ainda não há nada na página para salvar. Me conte sobre um emprego, um projeto ou seu curso primeiro.",
     skip: "Pular",
+    language: (from: string, to: string) => `Seu CV está em ${from}. Mantenho o currículo em ${from}, ou escrevo em ${to}?`,
+    keep: (from: string) => `Manter em ${from}`,
+    translate: (to: string) => `Escrever em ${to}`,
+    kept: (from: string) => `Fica em ${from}.`,
+    rewriting: (to: string) => `Escrevendo em ${to}…`,
+    rewritten: (to: string) => `Pronto, está em ${to}.`,
     letGo: "Pode soltar: vai para o Rayume",
     blank: "Seu currículo aparece aqui",
     templates: "Modelos",
@@ -161,7 +173,8 @@ const text = copy({
   },
 });
 
-type Q = { kind: "profile"; field: Field } | { kind: "entry"; ask: Ask };
+// language: the CV's differs from the app's, so Rayume asks once which the resume is written in
+type Q = { kind: "profile"; field: Field } | { kind: "entry"; ask: Ask } | { kind: "language"; from: string };
 // a template set with the resume as it was at rev: the PDF and a picture of its first page
 type Made = { pdf: string; pic: string; rev: number };
 
@@ -169,6 +182,9 @@ const nameOf = (e: Experience) => e.data.organization || e.data.title;
 const tplName = (file: string) => templates.find((x) => x.file === file)?.name ?? file;
 const sleep = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
 const textOf = (m: ThreadMessage) => m.content.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("");
+// a language's name in the app's ("English", "inglês"), by its base: pt-BR and pt are both Portuguese
+const base = (tag: string) => tag.split("-")[0].toLowerCase();
+const nameIn = (tag: string, lang: Lang) => new Intl.DisplayNames([lang], { type: "language" }).of(base(tag)) ?? tag;
 const entryQs = (list: Experience[]) => asks(list).map((ask): Q => ({ kind: "entry", ask }));
 
 // What to ask, in order: what you do (it sits under your name, so the page changes at once), then what the CV left
@@ -180,13 +196,16 @@ function questions(p: ResumeContent["profile"], list: Experience[]): Q[] {
 function question(q: Q, lang: Lang) {
   const t = text[lang];
   if (q.kind === "profile") return t.profile[q.field];
+  if (q.kind === "language") return t.language(nameIn(q.from, lang), nameIn(lang, lang));
   return t.ask[q.ask.gap](q.ask.entry.type, nameOf(q.ask.entry));
 }
 
 // what the chat's own pieces (its welcome and the buttons beside the composer) need from the desk
-const DeskCtx = createContext<{ entries: number | null; asking: boolean; skip: () => void; write: () => void }>({
+const DeskCtx = createContext<{ entries: number | null; asking: boolean; choices: string[]; reply: (words: string) => void; skip: () => void; write: () => void }>({
   entries: null,
   asking: false,
+  choices: [],
+  reply: () => {},
   skip: () => {},
   write: () => {},
 });
@@ -220,7 +239,10 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
   const [saving, setSaving] = useState<"" | "writing" | "done">("");
   const [id, setId] = useState("");
   const [full, setFull] = useState(false);
-  const flow = useRef<{ queue: Q[]; at: number; said: string[] }>({ queue: [], at: 0, said: [] });
+  // the language question's two answers, as buttons beside the composer; none for any other question
+  const [choices, setChoices] = useState<string[]>([]);
+  // cv and imported: the first CV's text and the entries it made, so "write it in Portuguese" can read it again
+  const flow = useRef<{ queue: Q[]; at: number; said: string[]; cv: string; imported: string[]; filled: string[] }>({ queue: [], at: 0, said: [], cv: "", imported: [], filled: [] });
   const page = useRef<HTMLDivElement>(null);
   const slow = useSlow(saving === "writing");
 
@@ -233,6 +255,8 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
   const asked = (at: number) => {
     flow.current.at = at;
     setProgress({ at, total: flow.current.queue.length });
+    const q = flow.current.queue[at];
+    setChoices(q?.kind === "language" ? [t.keep(nameIn(q.from, lang)), t.translate(nameIn(lang, lang))] : []);
   };
   // a change landed: a note pins to the page for a moment (Rayume says it in the chat)
   const landed = (words: string) => setNote({ text: words, n: Date.now() });
@@ -267,12 +291,51 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
         setEntries(list.length);
         if (!out.experiences.length) return yield list.length ? [t.nothingNew, now ? question(now, lang) : ""].filter(Boolean).join("\n\n") : t.stillEmpty;
         const first = !entries;
-        f.queue = first ? questions(c.profile, list) : [...f.queue, ...entryQs(out.experiences)];
+        if (first) Object.assign(f, { cv: said.slice(0, MAX_CHARS), imported: out.experiences.map((e) => e.public_id), filled: out.profile });
+        // an English CV in a Portuguese app: which language the resume is in is asked first, once
+        const other = first && c.language && base(c.language) !== base(lang) ? [{ kind: "language", from: c.language } as Q] : [];
+        f.queue = first ? [...other, ...questions(c.profile, list)] : [...f.queue, ...entryQs(out.experiences)];
         asked(first ? 0 : f.at);
         landed(t.found(out.experiences.length));
         const next = f.queue[f.at];
-        const intro = first ? (next ? t.intro(f.queue.length, tplName(template)) : t.complete(tplName(template))) : "";
+        const left = f.queue.filter((q) => q.kind !== "language").length;
+        const intro = first ? (left ? t.intro(left, tplName(template)) : t.complete(tplName(template))) : "";
         return yield [t.found(out.experiences.length), intro, next ? question(next, lang) : t.done].filter(Boolean).join("\n\n");
+      }
+
+      if (now.kind === "language") {
+        const to = nameIn(lang, lang);
+        if (said.trim().toLowerCase() !== t.translate(to).toLowerCase() && !said.toLowerCase().includes(to.toLowerCase())) {
+          asked(f.at + 1);
+          const next = f.queue[f.at];
+          return yield [t.kept(nameIn(now.from, lang)), next ? question(next, lang) : t.done].join("\n\n");
+        }
+        // the same CV read again, written in the app's language: the new entries go in first, and the first read's
+        // only go once they're saved, so a failure loses nothing. The fields that read filled are cleared so the new
+        // read fills them in the new language.
+        yield t.rewriting(to);
+        setReading(f.cv);
+        const before = await reload();
+        const cleared = { ...(f.filled.includes("profession") ? { profession: null } : {}), ...(f.filled.includes("summary") ? { summary: null } : {}) };
+        await updateMe({ ...cleared, resume_language: lang });
+        let out: Awaited<ReturnType<typeof importCv>>;
+        try {
+          out = await importCv(f.cv, lang);
+        } catch (e) {
+          await updateMe({ profession: before.profile.profession ?? null, summary: before.profile.summary ?? null, resume_language: now.from });
+          throw e;
+        } finally {
+          setReading("");
+        }
+        if (out.experiences.length) await Promise.all(f.imported.map(deleteExperience));
+        const [c, list] = await Promise.all([reload(), listExperiences()]);
+        setEntries(list.length);
+        f.imported = out.experiences.map((e) => e.public_id);
+        f.queue = questions(c.profile, list);
+        asked(0);
+        landed(t.rewritten(to));
+        const next = f.queue[0];
+        return yield [t.rewritten(to), next ? question(next, lang) : t.done].join("\n\n");
       }
 
       let changed = "";
@@ -351,7 +414,7 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
         setEntries(list.length);
         if (!list.length) return;
         const q = questions(m.content.profile, list);
-        flow.current = { queue: q, at: 0, said: [] };
+        flow.current = { queue: q, at: 0, said: [], cv: "", imported: [], filled: [] };
         setProgress({ at: 0, total: q.length });
         const name = tplName(readOnboarding().template);
         say(q.length ? `${t.intro(q.length, name)}\n\n${question(q[0], lang)}` : t.complete(name));
@@ -529,6 +592,8 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
   const ctx = {
     entries,
     asking: !!entries && progress.at < progress.total && !working && !saving,
+    choices: working || saving ? [] : choices,
+    reply: (words: string) => runtime.thread.append({ role: "user", content: [{ type: "text", text: words }] }),
     skip: () => runtime.thread.append({ role: "user", content: [{ type: "text", text: t.skip }] }),
     write: () => document.querySelector<HTMLTextAreaElement>(".aui-composer-input")?.focus(),
   };
@@ -725,7 +790,7 @@ function Hello() {
 // beside the composer's send button: attach a file, and skip the question being asked
 function Extra() {
   const t = text[useLang()];
-  const { asking, skip } = use(DeskCtx);
+  const { asking, choices, reply, skip } = use(DeskCtx);
   return (
     <>
       <ComposerPrimitive.AddAttachment
@@ -740,7 +805,13 @@ function Extra() {
       >
         <Paperclip aria-hidden className="size-4.5" />
       </ComposerPrimitive.AddAttachment>
-      {asking && (
+      {asking &&
+        choices.map((c) => (
+          <button key={c} type="button" onClick={() => reply(c)} className="h-9 whitespace-nowrap rounded-full px-3.5 text-[13px] font-medium text-ink/75 shadow-card transition animate-in fade-in hover:bg-ink/[0.04] hover:text-ink active:scale-[0.98] motion-reduce:animate-none pointer-coarse:h-11">
+            {c}
+          </button>
+        ))}
+      {asking && !choices.length && (
         <button type="button" onClick={skip} className="h-9 whitespace-nowrap rounded-full px-3.5 text-[13px] font-medium text-ink/75 shadow-card transition animate-in fade-in hover:bg-ink/[0.04] hover:text-ink active:scale-[0.98] motion-reduce:animate-none pointer-coarse:h-11">
           {t.skip}
         </button>
