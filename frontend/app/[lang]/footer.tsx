@@ -108,7 +108,7 @@ function Brand({ t }: { t: (typeof text)["en"] }) {
     <>
       <Link
         href={"/"}
-        className="inline-flex items-center gap-2.5 rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent-text"
+        className="inline-flex items-center gap-2.5 rounded-full pointer-coarse:min-h-11 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent-text"
         aria-label={t.home}
       >
         <Mark className="h-7 w-auto" />

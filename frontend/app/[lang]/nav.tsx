@@ -102,7 +102,7 @@ export function Nav({ overlay = false }: { overlay?: boolean }) {
                 onFocus={() => setHover(href)}
                 onBlur={() => setHover(null)}
                 aria-current={href === current ? "page" : undefined}
-                className={`relative z-10 block whitespace-nowrap rounded-full px-4 py-2 text-[14px] transition-colors hover:text-ink focus-visible:text-ink ${
+                className={`relative z-10 block whitespace-nowrap rounded-full px-3 py-2 text-[14px] transition-colors lg:px-4 hover:text-ink focus-visible:text-ink ${
                   href === lozenge ? "text-ink" : "text-ink/70"
                 }`}
               >
@@ -127,7 +127,7 @@ export function Nav({ overlay = false }: { overlay?: boolean }) {
             </Link>
           ) : (
             <>
-              <Link href="/login" className="hidden whitespace-nowrap rounded-full px-4 py-2 text-[14px] text-ink/75 transition hover:bg-surface/50 hover:text-ink sm:inline-block">
+              <Link href="/login" className="hidden whitespace-nowrap rounded-full px-3 py-2 text-[14px] text-ink/75 lg:px-4 transition hover:bg-surface/50 hover:text-ink sm:inline-block">
                 {t.signIn}
               </Link>
               <Link

@@ -388,14 +388,14 @@ export async function mount(el: HTMLCanvasElement, o: Options) {
     if (L.phone) {
       // a drawer of files: the master in front, each version's head showing over the one before
       const w = Math.min(width * 0.74, room * 0.62);
-      const step = Math.min(66, room * 0.15);
+      const step = Math.min(w * 0.23, room * 0.15);
       return at({ x: L.width / 2, y: top + 58 + step * (4 - n) + (w * H) / W / 2, w: w * (1 - n * 0.02) }, { z: -n * 0.34, rx: -0.12 });
     }
     const seat = SEATS[n];
     const far = Math.abs(seat);
     const w = Math.min(width / 3.55, (room * 0.86) / 1.26);
     return at(
-      { x: left + width / 2 + seat * width * (0.205 - far * 0.006), y: top + 64 + (w * 1.26) / 2 + far * far * w * 0.045, w },
+      { x: left + width / 2 + seat * width * (0.205 - far * 0.006), y: top + 84 + (w * 1.26) / 2 + far * far * w * 0.045, w },
       { z: (n ? 0 : 0.5) - far * 0.32, ry: -seat * 0.2, rz: -seat * 0.045, rx: -0.06 },
     );
   };
