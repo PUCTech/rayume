@@ -68,3 +68,24 @@ test("closing onboarding early leaves it open to come back to", async ({ page })
   await expect(page).toHaveURL(/\/onboarding$/);
   await expect(page.getByRole("heading", { name: "Hand Rayume your CV" })).toBeVisible();
 });
+
+test("a CV comes in from the file picker or pasted as a copied file, and is read on the device", async ({ page }) => {
+  await signUp(page);
+  const box = page.getByRole("textbox", { name: /Or paste it/ });
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Choose a PDF" }).click();
+  await (await chooser).setFiles("public/resumes/classic.pdf");
+  await expect(page.getByText("classic.pdf")).toBeVisible();
+  await expect(box).toHaveValue(/^LUCAS MENDES/);
+
+  // ⌘C on a file in Finder, then ⌘V on the page
+  await box.fill("");
+  await page.evaluate(async () => {
+    const bytes = await (await fetch("/resumes/classic.pdf")).arrayBuffer();
+    const data = new DataTransfer();
+    data.items.add(new File([bytes], "copied-cv.pdf", { type: "application/pdf" }));
+    window.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data }));
+  });
+  await expect(page.getByText("copied-cv.pdf")).toBeVisible();
+  await expect(box).toHaveValue(/^LUCAS MENDES/);
+});

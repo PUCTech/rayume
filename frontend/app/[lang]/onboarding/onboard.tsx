@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties, type ChangeEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ChangeEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { flushSync } from "react-dom";
@@ -26,8 +26,9 @@ const text = copy({
     unreadable: "We couldn't read that PDF. Paste the text instead.",
     title: "Hand Rayume your CV",
     lead: "It comes back as a typeset resume in about ten seconds. Then Rayume asks about anything it left out.",
-    drop: "Drop your CV on the page",
-    choose: "or choose a PDF",
+    drop: "Drop your CV here",
+    choose: "Choose a PDF",
+    pasteFile: "or paste a copied file",
     letGo: "Let go",
     readingPdf: "Reading the PDF…",
     pages: (n: number) => `${n} ${n === 1 ? "page" : "pages"} read on this device`,
@@ -47,8 +48,9 @@ const text = copy({
     unreadable: "Não conseguimos ler esse PDF. Cole o texto.",
     title: "Entregue seu CV ao Rayume",
     lead: "Ele volta diagramado como currículo em uns dez segundos. Depois o Rayume pergunta o que ficou de fora.",
-    drop: "Solte seu CV na página",
-    choose: "ou escolha um PDF",
+    drop: "Solte seu CV aqui",
+    choose: "Escolher um PDF",
+    pasteFile: "ou cole um arquivo copiado",
     letGo: "Pode soltar",
     readingPdf: "Lendo o PDF…",
     pages: (n: number) => `${n} ${n === 1 ? "página lida" : "páginas lidas"} neste dispositivo`,
@@ -215,11 +217,20 @@ function Drop({ cv, setCv, error: failed, onRead, ready }: { cv: string; setCv: 
       setOver(false);
       take(e.dataTransfer?.files[0]);
     };
+    // a file copied in Finder or Explorer and pasted (⌘V / Ctrl+V) anywhere, the text box included, lands the same way
+    const paste = (e: ClipboardEvent) => {
+      const f = e.clipboardData?.files[0];
+      if (!f) return;
+      e.preventDefault();
+      take(f);
+    };
+    addEventListener("paste", paste);
     addEventListener("dragenter", enter);
     addEventListener("dragleave", leave);
     addEventListener("dragover", over);
     addEventListener("drop", drop);
     return () => {
+      removeEventListener("paste", paste);
       removeEventListener("dragenter", enter);
       removeEventListener("dragleave", leave);
       removeEventListener("dragover", over);
@@ -227,6 +238,7 @@ function Drop({ cv, setCv, error: failed, onRead, ready }: { cv: string; setCv: 
     };
   });
 
+  const picker = useRef<HTMLInputElement>(null);
   const lines = cv
     .split("\n")
     .map((l) => l.trim())
@@ -266,9 +278,11 @@ function Drop({ cv, setCv, error: failed, onRead, ready }: { cv: string; setCv: 
         </form>
       </div>
 
-      {/* the page, which is also the drop target; on a phone it sits above the form as a short card */}
-      <label
-        className={`group ${sheet} order-first block cursor-pointer transition duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-accent-text max-lg:h-40 lg:order-none lg:aspect-[8.5/11] ${over ? "scale-[1.03] rotate-0 shadow-[0_0_0_2px_var(--color-accent-deep),0_30px_60px_-24px_rgb(22_27_34/0.4)]" : "lg:rotate-[-2deg] lg:hover:rotate-[-1deg]"}`}
+      {/* the page, which is also the drop target (a click anywhere on it opens the file picker too); on a phone it sits
+          above the form as a short card */}
+      <div
+        onClick={(e) => e.target === e.currentTarget || !(e.target as HTMLElement).closest("button") ? picker.current?.click() : undefined}
+        className={`group ${sheet} order-first block cursor-pointer transition duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-accent-text max-lg:h-60 lg:order-none lg:aspect-[8.5/11] ${over ? "scale-[1.03] rotate-0 shadow-[0_0_0_2px_var(--color-accent-deep),0_30px_60px_-24px_rgb(22_27_34/0.4)]" : "lg:rotate-[-2deg] lg:hover:rotate-[-1deg]"}`}
         data-theme="light"
       >
         {/* what's on it: the CV's own lines once there's text, else faint rules like a page waiting to be written */}
@@ -301,11 +315,33 @@ function Drop({ cv, setCv, error: failed, onRead, ready }: { cv: string; setCv: 
               {reading ? <CircleNotch className="size-6 animate-spin motion-reduce:animate-none" /> : <FileArrowUp className="size-6" />}
             </span>
             <span className="text-[15px] font-medium text-ink">{reading ? t.readingPdf : over ? t.letGo : file ? file.name : t.drop}</span>
-            <span className="text-[13px] text-ink/70">{file ? t.pages(file.pages) : t.choose}</span>
+            {file && <span className="text-[13px] text-ink/70">{t.pages(file.pages)}</span>}
+            <button
+              type="button"
+              disabled={reading}
+              onClick={() => picker.current?.click()}
+              className={`${buttonClass({ variant: file ? "secondary" : "primary" })} mt-1`}
+            >
+              {t.choose}
+            </button>
+            <span className="text-[13px] text-ink/70 pointer-coarse:hidden">{t.pasteFile}</span>
           </span>
         </span>
-        <input type="file" accept="application/pdf,.pdf" className="sr-only" disabled={reading} onChange={(e: ChangeEvent<HTMLInputElement>) => take(e.target.files?.[0])} />
-      </label>
+        <input
+          ref={picker}
+          type="file"
+          tabIndex={-1}
+          aria-hidden
+          accept="application/pdf,.pdf"
+          className="sr-only"
+          disabled={reading}
+          onChange={(e: ChangeEvent<HTMLInputElement>) => {
+            take(e.target.files?.[0]);
+            // the same file chosen again still reads
+            e.target.value = "";
+          }}
+        />
+      </div>
     </>
   );
 }
