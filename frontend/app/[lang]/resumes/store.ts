@@ -242,7 +242,7 @@ export function useMet(j?: Posting) {
     queueMicrotask(() => setBusy(true));
     rescoreJob(id).catch(() => {}).finally(() => setBusy(false));
   }, [id, changed]);
-  const words = useMemo(() => (mine ?? []).map((e) => [e.data.title, e.data.organization, ...e.data.bullets, ...e.data.hard_skills, ...e.data.soft_skills].join("\n")).join("\n").replace(/<[^>]+>/g, ""), [mine]);
+  const words = useMemo(() => (mine ?? []).map((e) => [e.data.title, e.data.organization, ...e.data.bullets, ...e.data.hard_skills, ...e.data.soft_skills].join("\n")).join("\n").replace(/<\/?[biu]>/g, ""), [mine]);
   return { busy, met: new Set(j?.keywords.filter((k) => (j.fit?.met ? j.fit.met.includes(k) : says(words, k)))) };
 }
 
