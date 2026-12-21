@@ -16,7 +16,7 @@ type Row = { note: Mark[]; chips: Mark[]; bullet: Mark[]; ask?: string; answer?:
 
 const text = copy({
   en: {
-    title: "But first, the work you didn't think counted.",
+    title: "First, the work you didn’t think counted.",
     lead: "Type it the way you'd tell a friend. Rayume pulls out the facts, asks when a number is missing, and never fills one in for you.",
     typed: "What Lucas typed",
     found: "What Rayume found",
@@ -38,7 +38,7 @@ const text = copy({
     ] as Row[],
   },
   "pt-BR": {
-    title: "Mas antes, o que você achava que não contava.",
+    title: "Primeiro, o que você achava que não contava.",
     lead: "Escreva como contaria a um amigo. O Rayume separa os fatos, pergunta quando falta um número e nunca inventa um por você.",
     typed: "O que o Lucas escreveu",
     found: "O que o Rayume achou",

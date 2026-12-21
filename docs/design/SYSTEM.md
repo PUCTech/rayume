@@ -73,7 +73,7 @@ Buttons: primary `bg-accent-deep` for the one main action, secondary white with 
 - Curve: `[0.22, 1, 0.36, 1]`. Durations: hover and press 150–200ms, reveals 600–800ms, the hero entrance in by about 900ms.
 - **Hero entrance:** the picture or window settles (fades in, rises 40px or scales from 1.03), then the headline word by word, then the rest in reading order, with the last part starting by 300ms.
 - **Reveals:** fade plus 14px rise, once, 70–90ms apart, on **only a third to a half of the sections**. Headings arrive the same way on every page (fade-up). Pictures don't move on scroll.
-- **One big moment per page.** On the landing it's the hero's tailoring demo. Other pages get at most one considered moment, such as the editor's live retypeset or the jobs board's drag.
+- **One big moment per page.** On the landing it's the 3D opening (below). Other pages get at most one considered moment, such as the editor's live retypeset or the jobs board's drag.
 - **Motion that answers the user** is welcome and expected: press (`active:scale-[0.98]`), hover lift (`hover:-translate-y-px`), menus and dialogs opening from their trigger (scale 0.96 to 1 plus fade), list items entering and leaving, toasts, a skeleton turning into content (crossfade, not a jump), number counters when a value changes.
 - **Reduced motion** goes straight to the finished state. Use `useStill()` and *always render the same element* with `transition={{ duration: 0 }}`. Never swap a `motion.div` for a `div`, or the server's hidden first frame sticks.
 - Pause anything looping while it's off screen (`useInView`).
@@ -92,6 +92,19 @@ Plain and direct, a little sassy about competitors and never about the user. No 
 ## 8. Done means
 
 - Typecheck and lint have no errors in your files. 390 and 1440 px screenshots in English and pt-BR are reviewed by eye. No sideways scroll. Headings checked for single-word lines. Reduced motion shows the final state. Skeletons match the loaded layout. Focus is visible (2px `accent-text`). axe stays clean (`e2e/a11y.e2e.ts`).
+
+### The landing's opening (3D)
+
+`app/[lang]/(home)/hero/`: `opening.tsx` holds a stage pinned for 3.8 screens, `scene.ts` (three.js) draws on it and
+`paper.ts` lays the page out. One sheet goes through three acts as you scroll: it floats beside the headline and is
+rewritten for the picked job; it comes apart into the job's words, the facts and the page; it closes and deals out a
+version for every job.
+
+- **The words are HTML**, over a canvas that is `aria-hidden` and takes no pointer. The hero's HTML page is the poster until the scene is ready, then stays (transparent) for screen readers.
+- **Fallback:** reduced motion, no WebGL 2, WebGL drawn on the CPU (as in CI), a lost context, or a window too short for an act (`TALL`) get the HTML hero and the Versions section. Change both when you change either.
+- **Facts** come from `story.ts` and `hero/versions.ts`, as everywhere on the landing. The page is set in Latin Modern (`hero/fonts/`), the face LaTeX sets by default.
+- three.js is imported after the page is up, only by this stage; it stops off screen and draws at 2x at most. Don't add a second 3D moment to the page.
+- Headless browsers fall back too. To see the stage in Playwright, launch with `channel: "chromium"` and `--use-angle=metal` (macOS).
 
 ## 9. Pages beyond the landing (added 2026-12-19)
 

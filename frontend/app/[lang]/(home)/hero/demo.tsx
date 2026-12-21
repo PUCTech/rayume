@@ -9,9 +9,11 @@ import { useLang } from "../../lang";
 import { Mark } from "../../logo";
 import { job, person, story } from "../story";
 import { BrandLogo } from "../brand-logo";
+import type { InStage } from "./hero";
+import { latex } from "./latex-font";
 import { versions } from "./versions";
 
-const text = copy({
+export const pageWords = copy({
   en: {
     group: "Tailor Lucas's resume to a job",
     master: "Master",
@@ -55,20 +57,21 @@ export function Marked({ line, on, keys = job.keywords }: { line: string; on: bo
 // entrance land.
 const TOUR = [0, 1, 2, 3, 1];
 const HOLD = [1900, 3300, 3300, 3300, REST];
-const LATEX = "font-[Latin_Modern_Roman,CMU_Serif,Times_New_Roman,Times,serif]";
+const LATEX = latex.className;
 
 // The hero's product moment (docs/design/references/hero.md): Lucas's resume as a typeset page, and a switcher of
 // jobs floating on its top edge. Picking a job rewrites the same facts for it in place: bullets reword, reorder and
 // reflow, and the job's words are marked. It tours the jobs while in view, rests on Nubank and loops; a click takes
 // over. Reduced motion shows the Nubank version and switches without motion.
-export function Demo() {
+export function Demo({ stage }: { stage?: InStage }) {
   const lang = useLang();
-  const t = text[lang];
+  const t = pageWords[lang];
   const s = story[lang];
   const all = versions[lang];
   const root = useRef<HTMLDivElement>(null);
   const seen = useInView(root, { amount: 0.2 });
   const still = useStill();
+  const { away = false, onShow } = stage ?? {};
   const [stop, setStop] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
   const touring = picked === null && !still;
@@ -77,10 +80,11 @@ export function Demo() {
   const marked = at > 0;
 
   useEffect(() => {
-    if (!touring || !seen) return;
+    if (!touring || !seen || away) return;
     const id = window.setTimeout(() => setStop((n) => (n + 1) % TOUR.length), HOLD[stop]);
     return () => window.clearTimeout(id);
-  }, [touring, seen, stop]);
+  }, [touring, seen, away, stop]);
+  useEffect(() => onShow?.(at), [at, onShow]);
 
   // the job's own skills first, marked
   const skills = marked ? [...v.keys.filter((k) => job.keywords.includes(k)), ...job.keywords.filter((k) => !v.keys.includes(k))] : job.keywords;
@@ -89,7 +93,7 @@ export function Demo() {
     <div ref={root} className="relative">
       {/* the switcher floats on the page's top edge */}
       <div className="relative z-10 flex justify-center px-2">
-        <div role="group" aria-label={t.group} data-theme="light" className="glass flex items-center gap-0.5 rounded-full p-1 shadow-float">
+        <div role="group" aria-label={t.group} data-theme="light" className="glass flex [html[data-theme=dark]_&]:bg-white/80 items-center gap-0.5 rounded-full p-1 shadow-float">
           {all.map((ver, i) => {
             const on = i === at;
             return (
@@ -141,7 +145,7 @@ export function Demo() {
       </div>
 
       {/* the page itself: always paper-white, like the PDF */}
-      <div data-theme="light" className="-mt-[26px] rounded-[6px] bg-white px-6 pb-10 pt-12 text-ink shadow-float sm:px-9 sm:pt-14 lg:aspect-[1/1.25]">
+      <div ref={stage?.page} data-theme="light" className={`-mt-[26px] transition-opacity duration-300 ${stage?.ready ? "opacity-0" : ""} rounded-[6px] bg-white px-6 pb-10 pt-12 text-ink shadow-float sm:px-9 sm:pt-14 lg:aspect-[1/1.25]`}>
         <p className={`${LATEX} text-center text-[22px] leading-none tracking-[0.08em] sm:text-[26px]`}>LUCAS MENDES</p>
         <p className="mt-2 text-center text-[11px] text-ink/70 sm:text-[12px]">
           <span className="max-sm:hidden lg:max-xl:hidden">{t.city} · </span>{person.email} · {person.github}

@@ -145,7 +145,7 @@ export function Editor() {
                     transition={quick}
                     className="absolute -inset-x-[0.8%] -inset-y-[22%] rounded-[3px] bg-accent/10 ring-1 ring-accent/40"
                   />
-                  <span className="absolute inset-0 flex items-center whitespace-nowrap font-['Times_New_Roman',Times,serif] text-[1.86cqw] leading-none text-[#111]">
+                  <span className="absolute inset-0 flex items-center whitespace-nowrap font-['Times_New_Roman',Times,serif] text-[1.62cqw] leading-none text-[#111]">
                     <AnimatePresence initial={false} mode="popLayout">
                       <motion.span
                         key={shown(l)}

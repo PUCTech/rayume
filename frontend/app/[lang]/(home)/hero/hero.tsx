@@ -2,7 +2,7 @@
 
 import { copy } from "@/lib/i18n";
 import { ButtonLink, Container } from "@/components/site";
-import type { CSSProperties } from "react";
+import type { CSSProperties, RefObject } from "react";
 import { useLang } from "../../lang";
 import { Demo } from "./demo";
 
@@ -27,7 +27,11 @@ const text = copy({
 // The landing's first screen, one screen tall on desktop (docs/design/references/hero.md). The headline leads, set
 // large and word by word; the pitch and the two actions follow. Beside it (below on phones, whole) Lucas's resume
 // rises as a typeset page, with a switcher of jobs that rewrites it for each one.
-export function Hero() {
+// In the 3D stage (opening.tsx) the page is drawn by three.js instead: the HTML one is its poster until it's ready, and
+// what screen readers get after that.
+export type InStage = { ready: boolean; away: boolean; page: RefObject<HTMLDivElement | null>; onShow: (i: number) => void };
+
+export function Hero({ stage }: { stage?: InStage }) {
   const t = text[useLang()];
   const lines = t.title.map((l) => l.split(" "));
   // a CSS entrance, not motion's: the server's first frame is already the page, so nothing waits on hydration.
@@ -79,12 +83,12 @@ export function Hero() {
         {/* the whole page, under the words on phones (cut by the fold it hid the very thing it shows) and beside them on desktop */}
         <div className="relative mt-10 pb-4 lg:col-span-5 lg:mt-0 lg:flex lg:items-center lg:pb-10 lg:pt-28">
           <div style={at(0, true)} className={`${rise} lg:w-full`}>
-            <Demo />
+            <Demo stage={stage} />
           </div>
         </div>
       </Container>
       {/* the page fades into the paper at the fold */}
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-paper max-lg:hidden" />
+      {!stage && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-paper max-lg:hidden" />}
     </section>
   );
 }

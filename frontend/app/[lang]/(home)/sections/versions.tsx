@@ -13,12 +13,13 @@ import {
 } from "@/components/site";
 import { useLang } from "../../lang";
 import { Marked } from "../hero/demo";
+import { vtex } from "../hero/versions";
 import { job, otherJobs, person, story } from "../story";
 import { BrandLogo } from "../brand-logo";
 
-const text = copy({
+export const text = copy({
   en: {
-    title: "Then one Master\u00a0Resume becomes a version for every job.",
+    title: "One Master\u00a0Resume becomes a version for every job.",
     lead: "Each version keeps the same facts and changes the words, so the post's own terms come first. Your Master Resume never changes.",
     master: "Master Resume",
     versions: "Versions",
@@ -42,19 +43,11 @@ const text = copy({
           "Owned testing and code review for the backend team",
         ],
       },
-      VTEX: {
-        role: "Backend Developer",
-        keys: ["distributed", "messaging", "tests"],
-        bullets: [
-          "Developed distributed backend services in Go and PostgreSQL for a scheduling platform",
-          "Moved inter-service messaging to Kafka, reducing failed syncs by 40%",
-          "Wrote tests and reviewed code for the backend team",
-        ],
-      },
+      VTEX: { role: "Backend Developer", keys: vtex["en"].keys, bullets: vtex["en"].bullets.map((b) => b.text) },
     },
   },
   "pt-BR": {
-    title: "Então um currículo mestre vira uma versão para cada vaga.",
+    title: "Um currículo mestre vira uma versão para cada vaga.",
     lead: "Cada versão mantém os mesmos fatos e muda as palavras, para os termos da vaga virem primeiro. O seu currículo mestre não muda.",
     master: "Currículo mestre",
     versions: "Versões",
@@ -77,15 +70,7 @@ const text = copy({
           "Cuidou dos testes e da revisão de código do time de backend",
         ],
       },
-      VTEX: {
-        role: "Desenvolvedor Backend",
-        keys: ["distribuídos", "mensageria", "testes"],
-        bullets: [
-          "Desenvolveu serviços de backend distribuídos em Go e PostgreSQL para uma plataforma de agendamento",
-          "Levou a mensageria entre serviços para o Kafka, reduzindo as falhas de sincronização em 40%",
-          "Escreveu testes e revisou código do time de backend",
-        ],
-      },
+      VTEX: { role: "Desenvolvedor Backend", keys: vtex["pt-BR"].keys, bullets: vtex["pt-BR"].bullets.map((b) => b.text) },
     },
   },
 });

@@ -27,7 +27,7 @@ type Params = Record<string, number>;
 // WebGL drawn on the CPU (SwiftShader, llvmpipe: no graphics card, as on CI runners and some old laptops) can't keep
 // the water moving without starving the page, so it holds the reduced-motion still frame there
 let software: boolean | undefined;
-const softwareGL = () => {
+export const softwareGL = () => {
   if (software === undefined) {
     try {
       const gl = document.createElement("canvas").getContext("webgl");

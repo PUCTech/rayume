@@ -61,3 +61,11 @@ test("with reduced motion the hero is fully shown, not left at its first frame",
   await expect.poll(() => h1.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
   await expect.poll(() => page.getByRole("link", { name: "Build my resume" }).first().evaluate((el) => getComputedStyle(el.parentElement!).opacity)).toBe("1");
 });
+
+// CI has no graphics card, so this is also what every test above runs on; the 3D stage replaces it on a real one
+test("without the 3D stage, the versions follow the hero as a section", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open(page, "/?lang=en");
+  await expect(page.getByRole("heading", { name: "One Master Resume becomes a version for every job." })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Versions" }).getByRole("listitem")).toHaveCount(4);
+});

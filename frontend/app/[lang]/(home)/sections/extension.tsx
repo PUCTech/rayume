@@ -13,8 +13,8 @@ const DOWNLOAD = "https://github.com/PUCTech/rayume/releases/latest/download/ray
 
 const text = copy({
   en: {
-    title: "So it starts right on the job post.",
-    lead: "When Lucas finds the Nubank post on LinkedIn, he doesn't copy anything. The extension reads the post where it is.",
+    title: "Found a job? Start right on its page.",
+    lead: "When Lucas finds a post on LinkedIn, he doesn't copy anything. The extension reads the post where it is.",
     clip: "The Rayume extension on a LinkedIn job: it reads the post, tailors the resume and takes a change in the chat",
     points: [
       ["Reads the post", "On LinkedIn, or any careers page that describes its job, without copy and paste."],
@@ -30,8 +30,8 @@ const text = copy({
     tailor: "Tailor my resume",
   },
   "pt-BR": {
-    title: "Por isso, tudo começa na própria vaga.",
-    lead: "Quando o Lucas acha a vaga do Nubank no LinkedIn, ele não copia nada. A extensão lê a vaga onde ela está.",
+    title: "Achou uma vaga? Comece na página dela.",
+    lead: "Quando o Lucas acha uma vaga no LinkedIn, ele não copia nada. A extensão lê a vaga onde ela está.",
     clip: "A extensão do Rayume numa vaga do LinkedIn: lê a vaga, adapta o currículo e aceita um pedido de mudança no chat",
     points: [
       ["Lê a vaga", "No LinkedIn ou em qualquer página de carreiras que descreva a vaga, sem copiar e colar."],
