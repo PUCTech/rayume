@@ -82,6 +82,19 @@ export function useJobs(): Posting[] | undefined {
 }
 export const useJobsError = () => jobs.use().error;
 
+// A new job search leaves the last one behind: jobs saved up to preferences.past_jobs_until are past, and so are the
+// resumes tailored to them. Nothing on them changes, so null brings them all back.
+export function usePast() {
+  const until = me.use().data?.preferences?.past_jobs_until;
+  const all = useJobs();
+  return useMemo(() => {
+    const end = until ? Date.parse(until) : 0;
+    const ids = new Set(all?.filter((j) => Date.parse(j.saved) <= end).map((j) => j.id));
+    return { until: until ?? null, job: (j: Posting) => ids.has(j.id), resume: (r: Saved) => !!r.job && ids.has(r.job) };
+  }, [until, all]);
+}
+export const setPast = (until: string | null) => updateMe({ preferences: { past_jobs_until: until } });
+
 // The resumes as the pages show them, the Master Resume first: it isn't a row in resumes but your experience
 // rendered whole, edited when it was last changed.
 export function useResumes(): Saved[] | undefined {
@@ -203,6 +216,12 @@ export async function loadJob(id: string) {
   const j = await api<JobPosting>(`/job-postings/${id}`);
   jobs.set((jobs.read() ?? []).map((x) => (x.public_id === id ? j : x)));
   return toPosting(j);
+}
+
+// scored again against the experience as it is now, its requirements checked one by one (fit.met)
+export async function rescoreJob(id: string) {
+  const j = await api<JobPosting>(`/job-postings/${id}/fit`, { method: "POST" });
+  jobs.set((jobs.read() ?? []).map((x) => (x.public_id === id ? { ...x, ...j } : x)));
 }
 
 // --- you

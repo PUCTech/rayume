@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ComponentProps, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { usePath } from "@/lib/path";
@@ -14,12 +14,11 @@ import { Confirm } from "../confirm";
 import { Toaster } from "../toast";
 import { Mark } from "../logo";
 import type { Posting } from "../app/data";
-import { useExperiences, useJobs, useMe, useResumes } from "./store";
+import { useExperiences, useJobs, useMe, usePast, useResumes } from "./store";
 import { UserPhoto } from "../user-photo";
 import { logout } from "@/lib/auth";
 import { copy, intl, pageLang } from "@/lib/i18n";
 import { useLang } from "../lang";
-import { LangSwitch } from "../lang-switch";
 
 const text = copy({
   en: {
@@ -128,13 +127,13 @@ export function ViewToggle<T extends string>({ label, value, onChange, options, 
   );
 }
 
-export function More({ label, open, onClick }: { label: string; open: boolean; onClick: () => void }) {
+export function More({ label, open, ...props }: { label: string; open: boolean } & ComponentProps<"button">) {
   return (
     <button
       type="button"
+      {...props}
       aria-label={label}
       aria-expanded={open}
-      onClick={onClick}
       className="-mr-1 grid size-8 place-items-center rounded-full text-ink/70 transition duration-150 hover:bg-ink/[0.06] hover:text-ink active:scale-95 aria-expanded:bg-ink/[0.06] aria-expanded:text-ink pointer-coarse:size-11"
     >
       <DotsThree aria-hidden weight="bold" className="size-4" />
@@ -202,7 +201,7 @@ const navItem = (on: boolean) =>
 export const extensionUrl = "https://github.com/PUCTech/rayume/releases/latest/download/rayume-extension.zip";
 
 // You: your photo, name and email at the foot of the sidebar (compact: just the photo, in the phone's bar), opening
-// your settings and signing out; on a phone it also holds what Help and the language switch hold on a wide screen.
+// your settings and signing out; on a phone it also holds what Help holds on a wide screen, and the language.
 function Account({ compact }: { compact?: boolean }) {
   const me = useMe();
   const router = useRouter();
@@ -377,16 +376,17 @@ function Count({ n, on }: { n?: number; on: boolean }) {
   return <span className={`ml-auto text-[12px] tabular-nums ${on ? "text-ink/70" : "text-ink/65"}`}>{n}</span>;
 }
 
-// Search and New resume, the sections with their counts; at the foot, settings, help, the language and you
+// Search and New resume, the sections with their counts; at the foot, settings, help and you
 function Sidebar({ current, onShortcuts }: { current: string; onShortcuts: () => void }) {
   const resumes = useResumes();
   const jobs = useJobs();
   const experiences = useExperiences();
+  const past = usePast();
   const t = text[useLang()];
   const counts: Record<string, number | undefined> = {
-    "/resumes": resumes?.length,
-    // jobs still to apply to
-    "/jobs": jobs?.filter((j) => !j.applied).length,
+    "/resumes": resumes?.filter((r) => !past.resume(r)).length,
+    // jobs still to apply to, in this search
+    "/jobs": jobs?.filter((j) => !j.applied && !past.job(j)).length,
     "/settings/experience": experiences?.length,
   };
   // on: the item is lit (Settings stays lit on each of its pages)
@@ -431,7 +431,6 @@ function Sidebar({ current, onShortcuts }: { current: string; onShortcuts: () =>
           </li>
         </ul>
       </nav>
-      <LangSwitch className="px-0.5 pb-2 pt-1 text-[12px] text-ink/70" />
       <div className="border-t border-ink/10 pt-2">
         <Account />
       </div>

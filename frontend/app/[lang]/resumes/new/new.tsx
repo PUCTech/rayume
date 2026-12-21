@@ -8,7 +8,7 @@ import { CaretLeft, CaretRight, Check, CircleNotch, FileText } from "@/component
 import { buttonClass, useStill } from "@/components/site";
 import { ApiError, say, type Resume } from "@/lib/api";
 import type { Posting } from "../../app/data";
-import { createResume, saveJob, useJobs, useMe } from "../store";
+import { createResume, saveJob, useJobs, useMe, usePast } from "../store";
 import { Logo } from "../shared";
 import { SheetBones } from "../[id]/skeleton";
 import { copy } from "@/lib/i18n";
@@ -114,7 +114,8 @@ function Choose() {
   const router = useRouter();
   const t = text[useLang()];
   const still = useStill();
-  const jobs = useJobs()?.filter((j) => !j.applied);
+  const past = usePast();
+  const jobs = useJobs()?.filter((j) => !j.applied && !past.job(j));
   const [posting, setPosting] = useState({ company: "", title: "", description: "" });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");

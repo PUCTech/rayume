@@ -33,6 +33,7 @@ import {
   useExperiences,
   useJobs,
   useMe,
+  usePast,
   useResumes,
   useResumesError,
   type VersionSummary,
@@ -72,7 +73,7 @@ const text = copy({
     waits: (title: string, when: string) => `${title}, saved ${when}`,
     marked: (company: string) => `${company} marked as sent`,
     undo: "Undo",
-    tabs: { all: "All", tailored: "Tailored", general: "General" },
+    tabs: { all: "All", tailored: "Tailored", general: "General", past: "Past" },
     sorts: { edited: "Last edited", name: "Name" },
     ago: (days: number) =>
       days <= 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`,
@@ -147,7 +148,7 @@ const text = copy({
     waits: (title: string, when: string) => `${title}, salva ${when}`,
     marked: (company: string) => `${company}: marcado como enviado`,
     undo: "Desfazer",
-    tabs: { all: "Todos", tailored: "Adaptados", general: "Gerais" },
+    tabs: { all: "Todos", tailored: "Adaptados", general: "Gerais", past: "Anteriores" },
     sorts: { edited: "Editados por último", name: "Nome" },
     ago: (days: number) =>
       days <= 0 ? "hoje" : days === 1 ? "ontem" : `há ${days} dias`,
@@ -215,7 +216,7 @@ const text = copy({
 
 const templateName = (slug: string) =>
   templates.find((t) => t.file === slug)?.name ?? slug;
-type Tab = "all" | "tailored" | "general";
+type Tab = "all" | "tailored" | "general" | "past";
 type Sort = "edited" | "name";
 type Layout = "grid" | "list";
 // "today", "yesterday", "4 days ago"
@@ -245,12 +246,16 @@ const at = (lang: Lang) =>
 // downloads, copies, shows its history (every version, any one restorable) or deletes it.
 export function Home() {
   const all = useResumes();
-  const loading = !all;
   const list = all ?? [];
   const failed = useResumesError();
+  const past = usePast();
   const postings = useJobs() ?? [];
+  // this search's jobs: a past one asks for nothing
+  const current = postings.filter((p) => !past.job(p));
   const experiences = useExperiences();
   const me = useMe();
+  // me says which jobs are past: without it, past resumes would show and then leave
+  const loading = !all || (!me && !failed);
   const tailor = useTailor();
   const router = useRouter();
   const still = useStill();
@@ -301,7 +306,8 @@ export function Home() {
   const shown = made
     .filter(
       (r) =>
-        (tab === "all" || (tab === "tailored") === !!r.job) &&
+        (tab === "past") === past.resume(r) &&
+        (tab === "all" || tab === "past" || (tab === "tailored") === !!r.job) &&
         title(r).toLowerCase().includes(q),
     )
     .sort((a, b) =>
@@ -309,10 +315,10 @@ export function Home() {
         ? title(a).localeCompare(title(b), intl[lang])
         : b.updated.localeCompare(a.updated),
     );
-  const waiting = postings.filter((p) => !list.some((r) => r.job === p.id));
+  const waiting = current.filter((p) => !list.some((r) => r.job === p.id));
   // Next up: what each job needs next. A tailored resume not sent yet comes before one still to write, oldest first.
   const upNext: { p: Posting; step: "send" | "tailor" }[] = [
-    ...postings
+    ...current
       .filter((p) => !p.applied && list.some((r) => r.job === p.id))
       .map((p) => ({ p, step: "send" as const })),
     ...waiting
@@ -554,10 +560,10 @@ export function Home() {
               {t.resumes}
             </h2>
             {/* nothing to filter or sort until there are two */}
-            {made.length > 1 && (
+            {(made.length > 1 || made.some(past.resume)) && (
               <>
                 <div role="group" aria-label={t.show} className={tabTrack}>
-                  {Object.entries(t.tabs).map(([k, v]) => (
+                  {Object.entries(t.tabs).filter(([k]) => k !== "past" || made.some(past.resume)).map(([k, v]) => (
                     <button
                       key={k}
                       type="button"

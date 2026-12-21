@@ -35,8 +35,8 @@ export type JobPosting = {
   description?: string; // left out of the list
   keywords: string[];
   logo_url: string | null; // the API's copy of the company's logo
-  // how well the Master Resume fits it (a Decisions model), null when never scored
-  fit?: { score: number; stack: boolean; level: boolean; education: boolean; seniority: "intern" | "junior" | "mid" | "senior"; scored_at: string } | null;
+  // how well the Master Resume fits it (a Decisions model), null when never scored; met: the keywords it backs up
+  fit?: { score: number; stack: boolean; level: boolean; education: boolean; seniority: "intern" | "junior" | "mid" | "senior"; scored_at: string; met?: string[] | null } | null;
   applied_on: string | null;
   sent_resume: { public_id: string; version: number; title: string } | null;
   created_at: string;

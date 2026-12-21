@@ -182,7 +182,7 @@ export function LanesSkeleton() {
         <div key={i} className="flex-1 rounded-2xl bg-ink/[0.035] p-2">
           <Line className="mx-2 my-2 h-3.5 w-24" />
           {Array.from({ length: n }, (_, k) => (
-            <div key={k} className="mt-2 rounded-xl bg-surface p-4 shadow-card">
+            <div key={k} className="mt-2 rounded-xl bg-surface p-3 shadow-card">
               <div className="flex items-center gap-3">
                 <Skeleton className="size-9 rounded-lg" />
                 <div className="flex-1">
@@ -190,8 +190,10 @@ export function LanesSkeleton() {
                   <Line className="mt-2 h-3 w-1/3" />
                 </div>
               </div>
-              <Line className="mt-4 h-5 w-3/4" />
-              <Skeleton className="mt-4 h-9 rounded-full" />
+              <div className="mt-2.5 flex items-center justify-between">
+                <Line className="h-5 w-14" />
+                <Skeleton className="h-8 w-32 rounded-full" />
+              </div>
             </div>
           ))}
         </div>

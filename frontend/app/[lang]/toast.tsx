@@ -49,12 +49,12 @@ export function Toaster() {
                 t.action!.run();
                 dismiss(t.id);
               }}
-              className="shrink-0 rounded-full px-3 py-1 font-medium text-white transition hover:bg-white/15 pointer-coarse:py-2.5"
+              className="shrink-0 rounded-full px-3 py-1 font-medium text-on-ink transition hover:bg-on-ink/15 pointer-coarse:py-2.5"
             >
               {t.action.label}
             </button>
           )}
-          <button type="button" aria-label={dismissLabel} onClick={() => dismiss(t.id)} className="grid size-7 shrink-0 place-items-center rounded-full text-on-ink/70 transition hover:bg-white/15 hover:text-on-ink pointer-coarse:size-11">
+          <button type="button" aria-label={dismissLabel} onClick={() => dismiss(t.id)} className="grid size-7 shrink-0 place-items-center rounded-full text-on-ink/70 transition hover:bg-on-ink/15 hover:text-on-ink pointer-coarse:size-11">
             <X aria-hidden className="size-3.5" />
           </button>
         </div>

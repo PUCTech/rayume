@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { CircleHalfTilt, Eye, Moon, PersonArmsSpread, PersonSimpleWalk, Sun, TextUnderline } from "@/components/icons";
 import { copy } from "@/lib/i18n";
+import { looks, setLook } from "../../device";
 import { useLang } from "../../lang";
 import { SettingsHeader, SettingsRow, SwitchRow, group, settingsMain } from "../frame";
 
@@ -41,24 +42,11 @@ const text = copy({
   },
 });
 
-type Key = "theme" | "contrast" | "links" | "motion" | "colors";
-
-// What the page is in now: the root layout's script sets these on <html> from the saved choice, else the device's.
-const now = (key: Key, on: string) => typeof document !== "undefined" && document.documentElement.dataset[key] === on;
-
-// Keeps a choice on this device and has the root layout's script apply it at once.
-function save(key: Key, value: string) {
-  try {
-    localStorage.setItem(`rayume:${key}`, value);
-  } catch {}
-  window.dispatchEvent(new Event("rayume:theme"));
-}
-
 // /settings/appearance (only while dark mode is behind its flag): Dark mode, and Accessibility under its own page,
 // as Account and data's topics. Each setting follows the device until flipped; flipping keeps it on this device.
 export function Appearance() {
   const t = text[useLang()];
-  const [dark, setDark] = useState(() => now("theme", "dark"));
+  const [dark, setDark] = useState(() => looks("theme", "dark"));
   return (
     <div className="text-ink">
       <SettingsHeader title={t.title} lead={t.lead} />
@@ -69,7 +57,7 @@ export function Appearance() {
           Icon={Moon}
           title={t.dark}
           on={dark}
-          onChange={(on) => (setDark(on), save("theme", on ? "dark" : "light"))}
+          onChange={(on) => (setDark(on), setLook("theme", on ? "dark" : "light"))}
           thumb={dark ? <Moon aria-hidden weight="fill" className="size-3.5" /> : <Sun aria-hidden weight="fill" className="size-3.5" />}
         />
         </div>
@@ -85,19 +73,19 @@ export function Appearance() {
 // Color-blind friendly colors and Underline links (no device setting, so off until turned on)
 export function Accessibility() {
   const t = text[useLang()];
-  const [contrast, setContrast] = useState(() => now("contrast", "more"));
-  const [links, setLinks] = useState(() => now("links", "underline"));
-  const [motion, setMotion] = useState(() => now("motion", "reduce"));
-  const [colors, setColors] = useState(() => now("colors", "colorblind"));
+  const [contrast, setContrast] = useState(() => looks("contrast", "more"));
+  const [links, setLinks] = useState(() => looks("links", "underline"));
+  const [motion, setMotion] = useState(() => looks("motion", "reduce"));
+  const [colors, setColors] = useState(() => looks("colors", "colorblind"));
   return (
     <div className="text-ink">
       <SettingsHeader title={t.a11y} back="/settings/appearance" lead={t.a11yLead} />
       <main className={settingsMain}>
         <div className={group}>
-        <SwitchRow id="contrast" Icon={CircleHalfTilt} title={t.contrast} hint={t.contrastHint} on={contrast} onChange={(on) => (setContrast(on), save("contrast", on ? "on" : "off"))} />
-        <SwitchRow id="colors" Icon={Eye} title={t.colors} hint={t.colorsHint} on={colors} onChange={(on) => (setColors(on), save("colors", on ? "on" : "off"))} />
-        <SwitchRow id="links" Icon={TextUnderline} title={t.links} hint={t.linksHint} on={links} onChange={(on) => (setLinks(on), save("links", on ? "on" : "off"))} />
-        <SwitchRow id="motion" Icon={PersonSimpleWalk} title={t.motion} hint={t.motionHint} on={motion} onChange={(on) => (setMotion(on), save("motion", on ? "on" : "off"))} />
+        <SwitchRow id="contrast" Icon={CircleHalfTilt} title={t.contrast} hint={t.contrastHint} on={contrast} onChange={(on) => (setContrast(on), setLook("contrast", on ? "on" : "off"))} />
+        <SwitchRow id="colors" Icon={Eye} title={t.colors} hint={t.colorsHint} on={colors} onChange={(on) => (setColors(on), setLook("colors", on ? "on" : "off"))} />
+        <SwitchRow id="links" Icon={TextUnderline} title={t.links} hint={t.linksHint} on={links} onChange={(on) => (setLinks(on), setLook("links", on ? "on" : "off"))} />
+        <SwitchRow id="motion" Icon={PersonSimpleWalk} title={t.motion} hint={t.motionHint} on={motion} onChange={(on) => (setMotion(on), setLook("motion", on ? "on" : "off"))} />
         </div>
       </main>
     </div>
