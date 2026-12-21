@@ -122,7 +122,7 @@ def stop(srv):
 
 @pytest.fixture
 def fake_root(tmp_path, monkeypatch):
-    """A bundle root with a stub binary and the six template files, so unit tests need no Tectonic."""
+    """A bundle root with a stub binary and every template's file, so unit tests need no Tectonic."""
     root = tmp_path / "root"
     (root / "bin").mkdir(parents=True)
     (root / "bin/tectonic").write_bytes(b"stub")

@@ -1,0 +1,27 @@
+% SDE Template (Sharath B Pai, Overleaf, CC BY 4.0), rewritten for the shared content (body.tex).
+% Its look kept: Palatino, the name and the blue section titles in capitals with a rule running
+% from each title to the margin, blue bullets, an entry as company | role with the dates on the right.
+\documentclass[letterpaper,10pt]{article}
+\usepackage[letterpaper,margin=0.5in]{geometry}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\usepackage{fontspec}\setmainfont{texgyrepagella}[Scale=0.95,Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
+\definecolor{myblue}{RGB}{10,0,254}
+\pagestyle{empty}
+\urlstyle{same}
+\raggedbottom
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\setlist[itemize]{leftmargin=1.3em,label={\color{myblue}\textbullet},itemsep=0pt,parsep=0pt,topsep=1pt,before=\small}
+
+% The shared content's commands, in this template's style. Capitals, not the original's small caps: those would be in
+% the text's own font file, and the editor can't tell a small cap from the letter it stands for
+\newcommand{\resheader}[2]{{\centering{\LARGE\addfontfeature{LetterSpace=4}\MakeUppercase{#1}}\par\vspace{4pt}{\small #2}\par}}
+\newcommand{\ressection}[1]{\par\vspace{5pt}{\color{myblue}\MakeUppercase{#1}}\hspace{4pt}\leaders\hrule height 0.5pt\hfill\null\par\vspace{2pt}}
+% The organization comes first and in a font of its own: the editor finds an entry on the page by it.
+\newcommand{\role}[4]{\ifx\relax#1\relax\else\textbf{#1} | \fi\textit{#3}\hfill{\small #4}\par{\small #2}\par}
+
+\begin{document}
+\input{body}
+\end{document}

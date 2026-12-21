@@ -413,7 +413,8 @@ async def set_resume_style(resume_id: str, font: SetupFont | None = None, size: 
                            margin: SetupMargin | None = None) -> ResumeOut:
     """Set a resume's font, type size (pt) and margins, as a new version. Each one left null is the template's own,
     so send all three as they should end up (get_resume's content.setup has the current ones). Works on the six
-    templates Rayume writes (classic, modern, jake, awesome, altacv, moderncv). Then call get_resume_pdf to show it."""
+    templates Rayume writes (classic, modern, jake, awesome, altacv, moderncv, cv-harvard-like, clean-resume,
+    mbzuai-resume-template, minimal-cv-template, sde-template-sharath, dtu-sample-resume). Then call get_resume_pdf to show it."""
     setup = ResumeSetup(font=font, size=size, margin=margin).model_dump()
 
     def work(u: User, db: Session):

@@ -15,7 +15,7 @@ const text = copy({
     home: "Rayume home",
     or: "Or try",
     links: [
-      ["/templates", "Templates", "Six LaTeX looks, each with your own data"],
+      ["/templates", "Templates", "LaTeX looks, filled in with your own data"],
       ["/jobs", "Your jobs", "The postings you saved and applied to"],
       ["/docs", "Docs", "Connect an AI app, and what it can do"],
     ],
@@ -27,7 +27,7 @@ const text = copy({
     home: "Início do Rayume",
     or: "Ou tente",
     links: [
-      ["/templates", "Modelos", "Seis visuais em LaTeX, cada um com seus dados"],
+      ["/templates", "Modelos", "Visuais em LaTeX, preenchidos com os seus dados"],
       ["/jobs", "Suas vagas", "As vagas que você salvou e para as quais se candidatou"],
       ["/docs", "Documentação", "Conecte um app de IA, e o que ele pode fazer"],
     ],

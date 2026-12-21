@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { templates } from "../templates/data";
 import { readFileSync } from "node:fs";
 import { esc, fromTex, href, safe, styled, toTex, withDoc, type Doc } from "./tex";
 import { plain } from "./regions";
@@ -80,7 +81,7 @@ describe("styled", () => {
   });
 
   it("works on every template: each sets the shared body", () => {
-    for (const name of ["classic", "modern", "jake", "awesome", "altacv", "moderncv"]) expect(template(name)).toContain("\\input{body}");
+    for (const name of templates.map((t) => t.file)) expect(template(name)).toContain("\\input{body}");
   });
 });
 

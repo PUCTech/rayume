@@ -574,7 +574,8 @@ flowchart TB
 The landing page no longer has a gallery section; the templates live on their own page (`templates/browser.tsx`). Every thumbnail is a real compile of the same person (see [Assets](#assets)): the team's Classic and Modern plus Jake's Resume, Awesome CV, AltaCV and moderncv from Overleaf.
 
 - A one-row header with the search, then a filter bar that sticks under the nav: ATS-friendly, layout, colour, density, and sort. Four columns on wide screens, two on phones.
-- A card opens the template in a drawer over the grid (`/templates/[id]` on a direct visit), with the pdf.js viewer.
+- A card opens the template in a drawer over the grid (`/templates/[id]` on a direct visit), with the pdf.js viewer: the page opens whole, and its picture stands in while the PDF loads. The arrows (and ← →) go through the grid as it's filtered and sorted, replacing the URL, so closing is one step back. The name and the action come first on phones, beside the page from `lg`.
+- Signed in, a template Rayume fills offers a new resume in it, your Master Resume typeset in it (nothing is saved) and a switch for each resume you have. An imported one it can't fill offers its LaTeX and the closest one it can.
 - Filtering animates with the View Transitions API (`document.startViewTransition`, one `view-transition-name` per card) where the browser has it; elsewhere, and with reduced motion, it switches instantly.
 
 ### Comparison table
@@ -696,7 +697,7 @@ flowchart LR
   SVG --> I
 ```
 
-Rebuild everything with `frontend/resumes/build.sh` (needs `brew install tectonic` and `uv`). Every template sets the same `body.tex` through three commands it defines in its own style (`\resheader`, `\ressection`, `\role`), so an edit in the editor reaches all six; a new template must define them too. Third-party classes keep their licences: AltaCV ships unmodified; `rayume-awesome-cv.cls` is a renamed, modified copy of Awesome CV, as the LPPL requires.
+Rebuild everything with `frontend/resumes/build.sh` (needs `brew install tectonic` and `uv`). Every template sets the same `body.tex` through three commands it defines in its own style (`\resheader`, `\ressection`, `\role`), so an edit in the editor reaches all of them; a new template must define them too. Third-party classes keep their licences: AltaCV ships unmodified; `rayume-awesome-cv.cls` is a renamed, modified copy of Awesome CV, as the LPPL requires.
 
 ---
 

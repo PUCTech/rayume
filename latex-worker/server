@@ -30,7 +30,8 @@ from pathlib import Path
 
 ROOT = Path("/opt/tectonic")          # bin/tectonic, cache/ and templates/ baked into the image
 WORK = Path("/tmp/latex-worker-work")  # job and session directories, owned by the server user
-TEMPLATES = ("classic", "modern", "jake", "awesome", "altacv", "moderncv")
+TEMPLATES = ("classic", "modern", "jake", "awesome", "altacv", "moderncv", "cv-harvard-like", "clean-resume",
+             "mbzuai-resume-template", "minimal-cv-template", "sde-template-sharath", "dtu-sample-resume")
 MAX_CHARS = 100_000
 MAX_BODY_BYTES = 2_500_000            # JSON escaping can make 200,000 characters about 1.2 MB
 SESSION_RE = re.compile(r"[0-9a-fA-F]{16,64}")

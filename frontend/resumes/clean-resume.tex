@@ -1,0 +1,23 @@
+% Clean Resume (Vinayak Sharma, Overleaf, CC BY 4.0), rewritten for the shared content (body.tex).
+% Its look kept: small Helvetica, a very large bold name, uppercase section titles over a thin rule, an entry on
+% one line as organization | role with the dates on the right.
+\documentclass[letterpaper,10pt]{article}
+\usepackage[letterpaper,margin=0.55in]{geometry}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{fontspec}\setmainfont{texgyreheros}[Scale=0.9,Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
+\pagestyle{empty}
+\urlstyle{same}
+\raggedbottom
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\setlist[itemize]{leftmargin=1.6em,label=\textbullet,itemsep=0.5pt,parsep=0pt,topsep=1pt,before=\small}
+
+% The shared content's commands, in this template's style
+\newcommand{\resheader}[2]{{\centering{\Huge\bfseries #1}\par\vspace{5pt}{\small #2}\par}\vspace{2pt}}
+\newcommand{\ressection}[1]{\par\vspace{6pt}{\small\bfseries\MakeUppercase{#1}}\par\vspace{1.5pt}\hrule\vspace{4pt}}
+\newcommand{\role}[4]{\ifx\relax#1\relax\else\textbf{#1} | \fi\textit{#3}\hfill #4\par{\small #2}\par}
+
+\begin{document}
+\input{body}
+\end{document}

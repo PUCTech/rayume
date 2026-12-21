@@ -74,14 +74,14 @@ depends on those is not a complete, compilable project here.
    templates you have the right to reuse, and keep the scraper polite (it is: sequential, delays,
    real User-Agent).
 4. **Team templates are protected.** The loader skips any Overleaf slug that collides with one of
-   the six team slugs, and it never deletes rows. Re-running is idempotent (upsert on `slug`).
+   the slugs in `seed.py`, and it never deletes rows. Re-running is idempotent (upsert on `slug`).
 5. **Previews and PDFs.** Overleaf's preview images are S3 URLs signed for ~4 hours, so `previews.py`
    refetches each page and downloads the image to `frontend/public/previews/<id>.jpg` (600px,
    macOS `sips`). It also downloads each sample PDF to `data/pdfs/<slug>/<id>.pdf` (git-ignored, ~60 MB):
    `load_overleaf --write` uploads them to storage (R2 `templates/<slug>.pdf` in production) and sets
    `pdf_url` to `GET /templates/{slug}/pdf`. Don't link or proxy Overleaf's PDFs: proxying got our
    servers rate-limited (429), and PDFs don't belong in `frontend/public`.
-6. **A preview isn't a render.** An import shows its sample PDF and source, but only the six in
+6. **A preview isn't a render.** An import shows its sample PDF and source, but only the ones in
    `frontend/app/templates/data.ts` can be used with someone's resume (see caveat 1).
 
 ## Data

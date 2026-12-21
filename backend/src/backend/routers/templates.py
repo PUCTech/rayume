@@ -47,7 +47,7 @@ def get_template(slug: str, db: Annotated[Session, Depends(get_db)]):
     responses={200: {"content": {"application/pdf": {}}}, 404: {"description": "Template or its PDF not found"}},
 )
 def get_template_pdf(slug: str, db: Annotated[Session, Depends(get_db)]):
-    """An imported template's sample PDF, kept in storage (the six team templates' PDFs are the frontend's)."""
+    """An imported template's sample PDF, kept in storage (the PDFs of the templates Rayume fills are the frontend's)."""
     if db.scalar(select(Template.id).where(Template.slug == slug)) is None:
         raise HTTPException(404, "Template not found")
     try:

@@ -3,11 +3,11 @@
 Run from backend/: uv run python -m backend.load_overleaf [--manifest PATH] [--write] [--limit N]
 
 Reads the manifest JSONL written by the scraper (default scripts/overleaf/data/manifest.jsonl) and
-upserts each template by `slug`, the same way seed.py seeds the six team templates. Without
+upserts each template by `slug`, the same way seed.py seeds the team's templates. Without
 --write it only prints the plan (a dry run), so a bulk load into production is a deliberate step.
 
 Guards and caveats:
-  - The six team templates (seed.py's TEMPLATES) are never overwritten: an Overleaf slug that
+  - The team's templates (seed.py's TEMPLATES, with the Overleaf ones rewritten for the shared body) are never overwritten: an Overleaf slug that
     collides with one of them is skipped with a warning.
   - `author`, `license`, `abstract` and `source` are written and refreshed on re-runs; the shape
     fields (layout, color, density, ats, popular) are left to hand curation.

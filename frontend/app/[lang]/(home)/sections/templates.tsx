@@ -5,7 +5,7 @@ import Image from "next/image";
 import { Section, SectionHead, ButtonLink, Reveal } from "@/components/site";
 import { copy } from "@/lib/i18n";
 import { useLang } from "../../lang";
-import { templates } from "../../templates/data";
+import { templates as all } from "../../templates/data";
 import { Dither } from "../dither";
 
 const text = copy({
@@ -28,6 +28,9 @@ const text = copy({
     see: "Ver os modelos",
   },
 });
+
+// the landing shows the first six; the gallery has the rest
+const templates = all.slice(0, 6);
 
 // what each template dithers behind it
 const backs: Record<string, string> = {

@@ -1,4 +1,4 @@
-# Six templates; competitors offer ten to dozens
+# Twelve templates; competitors offer ten to dozens
 
 > Kind: `gap`. Found: 2026-12-14 by the competitor analysis ([`../proposals/competitors.md`](../proposals/competitors.md)) on `feat/product-review` (`93a4773`).
 > Blocks: nothing. Low priority: quality beats count, and every template must stay ATS-safe.
@@ -17,7 +17,7 @@ For tech students, the LaTeX looks they know from Reddit and Overleaf matter mor
 
 ## What we have today
 
-Six, all setting the shared `body.tex` through `\resheader`, `\ressection` and `\role` (`frontend/resumes/`): `altacv`, `awesome`, `classic`, `jake`, `modern`, `moderncv`. Seeded by `seed.py`; the worker caches their fonts at build (`latex-worker/warm/variants.py`).
+Twelve, all setting the shared `body.tex` through `\resheader`, `\ressection` and `\role` (`frontend/resumes/`): `altacv`, `awesome`, `classic`, `jake`, `modern`, `moderncv`, and six rewritten from their Overleaf imports: `cv-harvard-like`, `clean-resume`, `mbzuai-resume-template`, `minimal-cv-template`, `sde-template-sharath`, `dtu-sample-resume`. Seeded by `seed.py`; the worker caches their fonts at build (`latex-worker/warm/variants.py`).
 
 ## What the docs say
 
@@ -25,7 +25,7 @@ Six, all setting the shared `body.tex` through `\resheader`, `\ressection` and `
 
 ## Proposed change
 
-1. Add three or four well-known looks: Deedy (two columns, popular with SWE students), sb2nov / Sourabh Bajaj, a one-column "academic" one for research internships, and a dense "new grad" one that fits one page with many projects.
+1. Add the well-known looks still missing: Deedy (two columns, popular with SWE students), sb2nov / Sourabh Bajaj, a one-column "academic" one for research internships, and a dense "new grad" one that fits one page with many projects.
 2. Each new template: written against `body.tex`'s macros, tested with a long and a short resume, compiled in the sandbox, a sample PDF in `frontend/public/resumes/`, a row in `setup.json` for fonts, sizes and margins, seeded.
 3. Check licences: Deedy is Apache 2.0, Awesome-CV is LPPL; keep a licence line per template in `frontend/resumes/README` (or `docs/`).
 4. Keep two-column ones marked in the gallery ("two columns: some ATS read these worse"), since we sell ATS-friendly.

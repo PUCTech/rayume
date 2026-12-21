@@ -189,10 +189,12 @@ def build_body(content: ResumeContent) -> str:
     return "\n".join(lines) + "\n"
 
 
-# templates whose body macros are the ones build_body writes: all six define \resheader, \ressection and \role
+# templates whose body macros are the ones build_body writes: they all define \resheader, \ressection and \role
 # (frontend/resumes/*.tex). A template added without them has no builder, and its renders fail "can't be
 # rendered yet".
-BODY_TEMPLATES = {slug: build_body for slug in ("classic", "modern", "jake", "awesome", "altacv", "moderncv")}
+BODY_TEMPLATES = {slug: build_body for slug in (
+    "classic", "modern", "jake", "awesome", "altacv", "moderncv", "cv-harvard-like", "clean-resume",
+    "mbzuai-resume-template", "minimal-cv-template", "sde-template-sharath", "dtu-sample-resume")}
 
 
 # ---- the document: the template with the resume's font, size and margins (tex.ts `styled`) -------------------------

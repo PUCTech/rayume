@@ -20,8 +20,8 @@ from .security import create_access_token, hash_password
 
 RESUMES = Path(__file__).parents[3] / "frontend" / "resumes"
 
-# the gallery's six templates, with the metadata the API now serves (docs/backend/endpoints/templates.md).
-# Kept in sync with frontend/app/templates/data.ts, which still lists the same six for the signed-in app.
+# the templates Rayume fills with the user's content, with the metadata the API now serves (docs/backend/endpoints/templates.md).
+# Kept in sync with frontend/app/templates/data.ts, which lists the same ones for the signed-in app.
 TEMPLATES = [
     {
         "slug": "classic", "name": "Classic", "tags": ["one-column", "rayume"],
@@ -58,6 +58,44 @@ TEMPLATES = [
         "source": "Rayume", "author": "Rayume", "license": "MIT",
         "layout": "One column", "color": "Color", "density": "Compact", "language": "English", "ats": True, "popular": 6,
         "abstract": "Classic's content in Helvetica, with a larger left-aligned name and vermilion section titles and rules. Same margins, same one page.",
+    },
+    # Imported by load_overleaf.py first, then rewritten for the shared body: the same slug, so this takes the row
+    # over. Their licences (CC BY, LPPL) ask that changes are said, which each abstract does.
+    {
+        "slug": "cv-harvard-like", "name": "Harvard-like CV", "tags": ["one-column", "overleaf"],
+        "source": "Overleaf", "author": "Aline R. Antunes", "license": "LaTeX Project Public License 1.3c",
+        "layout": "One column", "color": "Black & white", "density": "Roomy", "language": "English", "ats": True, "popular": 7,
+        "abstract": "Latin Modern with centered section titles, the organization and title in bold, and places and dates on the right. Rewritten by Rayume from the Overleaf original.",
+    },
+    {
+        "slug": "clean-resume", "name": "Clean Resume", "tags": ["one-column", "overleaf"],
+        "source": "Overleaf", "author": "Vinayak Sharma", "license": "Creative Commons CC BY 4.0",
+        "layout": "One column", "color": "Black & white", "density": "Compact", "language": "English", "ats": True, "popular": 8,
+        "abstract": "Small Helvetica under a very large name, with uppercase section titles over a thin rule. A good fit when you have a lot to say on one page. Rewritten by Rayume from the Overleaf original.",
+    },
+    {
+        "slug": "mbzuai-resume-template", "name": "MBZUAI Resume", "tags": ["one-column", "overleaf"],
+        "source": "Overleaf", "author": "MBZUAI Library", "license": "Creative Commons CC BY 4.0",
+        "layout": "One column", "color": "Color", "density": "Compact", "language": "English", "ats": True, "popular": 9,
+        "abstract": "Source Sans, everything on the left, with the name and section titles in deep blue. Rewritten by Rayume from the Overleaf original, with a darker second blue.",
+    },
+    {
+        "slug": "minimal-cv-template", "name": "Minimal CV", "tags": ["one-column", "overleaf"],
+        "source": "Overleaf", "author": "Matheus Hostert", "license": "Creative Commons CC BY 4.0",
+        "layout": "One column", "color": "Color", "density": "Roomy", "language": "English", "ats": True, "popular": 10,
+        "abstract": "Times, with a quiet centered name in blue and light section titles over a full-width rule. Rewritten by Rayume from the Overleaf original.",
+    },
+    {
+        "slug": "sde-template-sharath", "name": "SDE Resume", "tags": ["one-column", "overleaf"],
+        "source": "Overleaf", "author": "Sharath B Pai", "license": "Creative Commons CC BY 4.0",
+        "layout": "One column", "color": "Color", "density": "Compact", "language": "English", "ats": True, "popular": 11,
+        "abstract": "Made for software engineers: Palatino, section titles in blue capitals with a rule running to the margin, and blue bullets. Rewritten by Rayume from the Overleaf original, without its grades table.",
+    },
+    {
+        "slug": "dtu-sample-resume", "name": "DTU Resume", "tags": ["one-column", "overleaf"],
+        "source": "Overleaf", "author": "Tridev", "license": "LaTeX Project Public License 1.3c",
+        "layout": "One column", "color": "Black & white", "density": "Compact", "language": "English", "ats": True, "popular": 12,
+        "abstract": "The campus placement look from Delhi Technological University: section titles on grey bars, dense and easy to scan. Rewritten by Rayume from the Overleaf original, without its grades table.",
     },
 ]
 

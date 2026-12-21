@@ -1,4 +1,4 @@
-"""Writes every template once per editor setting, for the image build to compile: font, type size, margins.
+"""Lists every template for the image build to compile, and writes each once per editor setting: font, type size, margins.
 
 The worker runs Tectonic with -C (cached files only), so a font file or a size file the editor can ask for
 must be fetched at build time, or the live preview fails on it. The choices are frontend/resumes/setup.json;
@@ -12,7 +12,8 @@ import re
 import sys
 from pathlib import Path
 
-TEMPLATES = ("classic", "modern", "jake", "awesome", "altacv", "moderncv")
+TEMPLATES = ("classic", "modern", "jake", "awesome", "altacv", "moderncv", "cv-harvard-like", "clean-resume",
+             "mbzuai-resume-template", "minimal-cv-template", "sde-template-sharath", "dtu-sample-resume")
 
 
 def font_tex(f):
@@ -45,6 +46,7 @@ def main(folder):
         variants = {f"font-{k}": preamble(source, font_tex(f)) for k, f in setup["fonts"].items()}
         variants |= {f"size-{s}": sized(source, s) for s in setup["sizes"]}
         variants |= {f"margin-{k}": preamble(source, margin_tex(m)) for k, m in setup["margins"].items()}
+        print(t)
         for name, tex in variants.items():
             (folder / f"{t}--{name}.tex").write_text(tex)
             print(f"{t}--{name}")

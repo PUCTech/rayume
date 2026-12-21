@@ -28,7 +28,7 @@ RUN mkdir -p /opt/tectonic/bin /opt/tectonic/cache /opt/tectonic/templates \
 
 ENV TECTONIC_CACHE_DIR=/opt/tectonic/cache
 
-# The six templates and their support files (the worker copies the support files into every job)
+# The templates Rayume fills and their support files (the worker copies the support files into every job)
 COPY frontend/resumes/*.tex frontend/resumes/*.cls /opt/tectonic/templates/
 
 # Fill the bundle and format caches now: the worker runs Tectonic with -C (cached files only), so a missing
@@ -41,7 +41,7 @@ RUN cp -r /opt/tectonic/templates/. /tmp/warm/ \
  && cp /tmp/warm-src/body.tex /tmp/warm-src/setup.json /tmp/warm/ \
  && mkdir -p /tmp/warm/out \
  && cd /tmp/warm \
- && for t in classic modern jake awesome altacv moderncv $(python3 /tmp/warm-src/variants.py /tmp/warm); do \
+ && for t in $(python3 /tmp/warm-src/variants.py /tmp/warm); do \
       /opt/tectonic/bin/tectonic -X compile "$t.tex" --outdir /tmp/warm/out || exit 1; \
     done \
  && rm -rf /tmp/warm \

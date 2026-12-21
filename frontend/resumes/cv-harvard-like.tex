@@ -1,0 +1,22 @@
+% CV - Harvard-like (Aline R. Antunes, Overleaf, LPPL 1.3c), rewritten for the shared content (body.tex).
+% Its look kept: Latin Modern, the name small and bold over a full-width rule, centred bold section titles with
+% no rule, an entry's organization and title both in bold with the place and dates on the right.
+\documentclass[letterpaper,10pt]{article}
+\usepackage[letterpaper,margin=0.5in]{geometry}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\pagestyle{empty}
+\urlstyle{same}
+\raggedbottom
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\setlist[itemize]{leftmargin=2em,label=\textbullet,itemsep=0pt,parsep=0pt,topsep=0pt}
+
+% The shared content's commands, in this template's style
+\newcommand{\resheader}[2]{{\centering{\large\bfseries #1}\par\vspace{3pt}\hrule\vspace{6pt}{\small #2}\par}\vspace{2pt}}
+\newcommand{\ressection}[1]{\par\vspace{7pt}{\centering\bfseries #1\par}\vspace{3pt}}
+\newcommand{\role}[4]{\textbf{#1}\hfill #2\par\textbf{#3}\hfill #4\par}
+
+\begin{document}
+\input{body}
+\end{document}
