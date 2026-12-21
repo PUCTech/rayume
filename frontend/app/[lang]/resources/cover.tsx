@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { cn } from "@/lib/utils";
 import "./cover.css";
 
 // A guide's or post's cover: generative art drawn in code (flow fields, contour maps, harmonographs and warped
@@ -18,11 +19,11 @@ function Pair({ slug, wide, sizes, className = "", priority = false }: { slug: s
   );
 }
 
-// the card and list cover: a 32:22 plate, or a tall one (`tall`) that fills a column of any height
-export function Cover({ slug, tall = false, priority = false, className = "" }: { slug: string; tall?: boolean; priority?: boolean; className?: string }) {
+// the lead and list cover: a 32:22 plate; sizes is how wide it's shown, so a small one fetches a small image
+export function Cover({ slug, priority = false, sizes = "(min-width: 1024px) 240px, 192px", className = "" }: { slug: string; priority?: boolean; sizes?: string; className?: string }) {
   return (
-    <div aria-hidden className={`relative block w-full overflow-hidden rounded-card bg-mist ${tall ? "" : "aspect-[32/22]"} ${className}`}>
-      <Pair slug={slug} wide={false} priority={priority} sizes="(min-width: 1024px) 720px, 100vw" />
+    <div aria-hidden className={cn("relative block aspect-[32/22] w-full overflow-hidden rounded-card bg-mist", className)}>
+      <Pair slug={slug} wide={false} priority={priority} sizes={sizes} />
     </div>
   );
 }
