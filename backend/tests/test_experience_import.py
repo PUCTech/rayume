@@ -134,6 +134,7 @@ def test_a_cv_with_nothing_to_import_saves_nothing(client, db, generate, mariana
     assert res.status_code == 201
     assert res.json() == {"experiences": [], "profile": []}
     assert count(db, mariana) == 0
+    assert generate.call_count == 2  # read once more before believing it
 
 
 def test_output_past_a_cap_or_pattern_is_repaired_not_refused(client, db, generate, mariana):
@@ -162,7 +163,7 @@ def test_output_past_a_cap_or_pattern_is_repaired_not_refused(client, db, genera
 @pytest.mark.parametrize("failure", [
     "not json",
     json.dumps({"entries": [dict(JOB, type="hobby")]}),
-    json.dumps({"entries": [dict(JOB, title="")]}),
+    json.dumps({"entries": [dict(JOB, title=None)], "profile": "none"}),
     None,  # empty answer
     httpx.ConnectTimeout("slow"),
 ])
@@ -227,12 +228,43 @@ def test_a_blank_or_present_end_keeps_the_start(client, db, generate, mariana):
 
 
 def test_dates_the_model_drops_are_read_from_the_entrys_own_lines(client, db, generate, mariana):
-    generate.return_value.text = output(entries=[dict(JOB, start=None, end=None), dict(SCHOOL, start=None, end=None),
-                                                 dict(SCHOOL, source="B.Sc. Computer Science, UFPE", start=None, end=None)])
+    generate.return_value.text = output(entries=[dict(JOB, start=None, end=None), dict(SCHOOL, start=None, end="2026"),
+                                                 dict(SCHOOL, source="B.Sc. Computer Science, UFPE", start=None, end=None),
+                                                 dict(SCHOOL, source="M.Sc., UFPE", start=None, end="2028")])
 
     res = client.post(PATH, json={"text": CV}, headers=auth(mariana))
 
-    job, school, undated = ((e["data"]["start"], e["data"]["end"]) for e in res.json()["experiences"])
+    job, school, undated, ending = ((e["data"]["start"], e["data"]["end"]) for e in res.json()["experiences"])
     assert job == ("2025-01", None)  # "Jan 2025 - Present"
-    assert school == ("2022", "2026")
+    assert school == ("2022", "2026")  # its lines' range, over the end alone the model gave
     assert undated == (None, None)  # lines with no dates get none: nothing is made up
+    assert ending == ("2028", "2028")  # an end alone is one date (a degree's graduation), not "– 2028"
+
+
+def test_a_collapsed_reply_is_read_once_more_and_the_fuller_kept(client, db, generate, mariana):
+    # what 1 import in 8 got back for a CV of several dated jobs: one entry, or none, with nothing else wrong
+    collapsed, full = MagicMock(text=output(entries=[JOB])), MagicMock(text=output())
+    generate.side_effect = [collapsed, full]
+    cv = CV + "Teaching assistant, UFPE, Mar 2023 - Dec 2024\nVolunteer, Code Club, 2021 - 2022\n"
+
+    res = client.post(PATH, json={"text": cv}, headers=auth(mariana))
+
+    assert res.status_code == 201
+    assert generate.call_count == 2
+    assert len(res.json()["experiences"]) == 2
+    [call] = logs(db, mariana, "ai.call")
+    assert call.data["tokens"] == 1800  # both reads count
+
+
+def test_a_full_reply_is_read_once(client, db, generate, mariana):
+    client.post(PATH, json={"text": CV}, headers=auth(mariana))
+    assert generate.call_count == 1
+
+
+def test_an_untitled_entry_is_dropped_not_the_whole_cv(client, db, generate, mariana):
+    generate.return_value.text = output(entries=[JOB, dict(SCHOOL, title=" ")])
+
+    res = client.post(PATH, json={"text": CV}, headers=auth(mariana))
+
+    assert res.status_code == 201
+    assert [e["data"]["title"] for e in res.json()["experiences"]] == ["Backend Intern"]

@@ -49,3 +49,7 @@ describe("a figure in a bullet", () => {
     expect(asks([entry]).some((a) => a.gap === "number")).toBe(asked);
   });
 });
+
+it("doesn't ask when a certification was earned", () => {
+  expect(asks([entry("certification", { title: "Security+", start: null, bullets: [] })])).toEqual([]);
+});

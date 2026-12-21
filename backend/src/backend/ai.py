@@ -108,23 +108,53 @@ def year_month(value: str) -> str | None:
     return f"{year}-{month:02d}"
 
 
-_MONTH = r"(?:(?P<{0}m>[a-zç]+)\.?\s+(?:de\s+)?)?(?P<{0}y>\d{{4}})"
-RANGE = re.compile(_MONTH.format("a") + r"\s*(?:–|—|-|to|até|a)\s*(?:" + _MONTH.format("b") + r"|(?P<now>" + "|".join(
-    sorted((c for c in CURRENT if c), key=len, reverse=True)) + r"))\b", re.IGNORECASE)
+# one date as CVs write it: "September 2026", "set. de 2026", "09/2026" or "2026"
+_DATE = r"(?:(?P<{0}m>[a-zç]+)\.?\s+(?:de\s+)?|(?P<{0}n>\d{{1,2}})/)?(?P<{0}y>(?:19|20)\d{{2}})\b"
+RANGE = re.compile(_DATE.format("a") + r"\s*(?:–|—|-|to|até|a)\s*(?:" + _DATE.format("b") + r"|(?P<now>" + "|".join(
+    sorted((c for c in CURRENT if c), key=len, reverse=True)) + r"|date)\b)", re.IGNORECASE)
+SINCE = re.compile(r"\b(?:since|desde|a partir de)\b", re.IGNORECASE)  # "since March 2024": still there
+ONE = re.compile(r"(?<![\d/])" + _DATE.format("a"), re.IGNORECASE)
+
+
+def _when(m: re.Match, side: str) -> str | None:
+    """YYYY-MM or YYYY from one side of a match; None for a word that isn't a month ("Intern 2024" is just 2024)."""
+    month = (m[side + "m"] or "").lower()
+    if month in MONTHS:
+        return f"{m[side + 'y']}-{MONTHS[month]:02d}"
+    if m[side + "n"] and 1 <= int(m[side + "n"]) <= 12:
+        return f"{m[side + 'y']}-{int(m[side + 'n']):02d}"
+    return m[side + "y"]
 
 
 def dates_in(source: str) -> tuple[str, str | None] | None:
-    """The one date range an entry's own CV lines give ("September 2026 – Present", "2022 - 2026", "jan. de 2024 a
-    fev. de 2026"), as (start, end); None when they give none, or more than one (which is the entry's isn't sure)."""
+    """The dates an entry's own CV lines give, as (start, end), end None while current: the one range they hold
+    ("September 2026 – Present", "02/2003 to 07/2005", "jan. de 2024 a fev. de 2026"), else the one date in their
+    first line ("B.Sc. Computer Science, 1985" is 1985 – 1985). None when they give none, or more than one (which is
+    the entry's isn't sure)."""
     found = list(RANGE.finditer(source))
-    if len(found) != 1:
+    if len(found) == 1:
+        m = found[0]
+        start, end = _when(m, "a"), None if m["now"] else _when(m, "b")
+        return (start, end) if end is None or end >= start else None
+    if found:
         return None
-    m = found[0]
-    def one(side: str) -> str:
-        month = (m[side + "m"] or "").lower()
-        return f"{m[side + 'y']}-{MONTHS[month]:02d}" if month in MONTHS else m[side + "y"]
-    start, end = one("a"), None if m["now"] else one("b")
-    return (start, end) if end is None or end >= start else None
+    # a bare year far into the lines is likelier a number ("2000 users") than the entry's date
+    first = source.strip().split("\n")[0][:160]
+    ones = {_when(m, "a") for m in ONE.finditer(first)}
+    if len(ones) != 1:
+        return None
+    one = ones.pop()
+    return (one, None) if SINCE.search(first) else (one, one)
+
+
+def fill_dates(data: M, text: str) -> M:
+    """ExperienceData with the start the model left out, from the entry's own text (dates_in), else from an end alone (a
+    degree's "Dec. 2013" read as when it ended is one date: start = end, not "– Dec 2013")."""
+    if data.start is not None:
+        return data
+    if found := dates_in(text):
+        return data.model_copy(update={"start": found[0], "end": found[1]})
+    return data.model_copy(update={"start": data.end}) if data.end else data
 
 
 def fit(model: type[M], text: str) -> M:

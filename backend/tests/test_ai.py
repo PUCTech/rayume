@@ -82,7 +82,16 @@ def test_year_month_refuses_what_it_cant_read(written):
     ("Estagiária, jan. de 2024 a fev. de 2026", ("2024-01", "2026-02")),
     ("Intern, Mar 2025 to Atual", ("2025-03", None)),
     ("Backup Teams • Python, FastAPI", None),  # none given
-    ("Built it for 2,000 students in 2024", None),  # a year alone isn't a range
+    ("Built it for 2,000 students in 2024", ("2024", "2024")),  # one date: it's the entry's
+    ("Manager of Information 02/2003 to 07/2005 Company Name", ("2003-02", "2005-07")),
+    ("RF Systems Engineer May 2014 to Current", ("2014-05", None)),
+    ("Help desk 01/2010 to date", ("2010-01", None)),
+    ("Bachelor of Science: Industrial Psychology 1985 University of Santo Tomas", ("1985", "1985")),
+    ("B.S. Computer Science, December 1993, Georgia Tech", ("1993-12", "1993-12")),
+    ("Microsoft Certified Technology Specialist 2008 (MCTS 2008)", ("2008", "2008")),
+    ("Backend dev at Acme since March 2024", ("2024-03", None)),
+    ("Estagiário desde 2025 na Acme", ("2025", None)),
+    ("Support lead\nServed 2000 users, then 3000 in 2019", None),  # a number past the first line isn't a date
     ("Jan 2024 - Jun 2024, then Jul 2024 - Present", None),  # two: not sure which is the entry's
     ("2026 - 2022", None),  # backwards
 ])

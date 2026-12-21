@@ -43,9 +43,7 @@ def refine_experience(kind: ExperienceType, raw_text: str) -> tuple[dict, int | 
     if not text:
         raise ValueError("Missing refine output")
     data = ai.fit(ExperienceData, text)
-    # the model sometimes drops dates the entry plainly gives ("September 2026 – Present"): read them from its text
-    if data.start is None and data.end is None and (found := ai.dates_in(raw_text)):
-        data = data.model_copy(update={"start": found[0], "end": found[1]})
+    data = ai.fill_dates(data, raw_text)  # the model sometimes drops dates the entry plainly gives
 
     clean, stripped = strip_new_contacts(data, raw_text)
     return clean.model_dump(mode="json"), tokens, stripped

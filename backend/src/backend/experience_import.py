@@ -4,6 +4,7 @@ The CV is the user's own text, so its facts may become entries (as /refine does 
 to the stricter rule: a phone or link is kept only when the CV itself has it (security doc, 2.2).
 """
 
+import json
 import re
 from html import escape
 
@@ -108,18 +109,38 @@ def _placed(location: str, source: str) -> bool:
     return any(part.strip().casefold() in lines for part in location.split(",") if part.strip())
 
 
+def _read(cv: str) -> tuple[Imported, int | None]:
+    text, tokens = ai.generate_json(
+        system=INSTRUCTION, schema=response_schema(), max_tokens=16384, timeout_s=90, contents=f"<cv>{escape(cv)}</cv>",
+    )
+    if not text:
+        raise ValueError("Missing import output")
+    try:
+        data = json.loads(text)
+        # one untitled entry among a dozen used to fail the whole CV with a 502: that entry is dropped instead
+        if isinstance(data, dict) and isinstance(data.get("entries"), list):
+            data["entries"] = [e for e in data["entries"] if not isinstance(e, dict) or str(e.get("title") or "").strip()]
+            text = json.dumps(data)
+    except ValueError:
+        pass  # fit says why
+    return ai.fit(Imported, text), tokens
+
+
 def import_cv(cv: str) -> tuple[list[tuple[ExperienceType, str, dict]], dict, int | None, bool]:
     """The entries as (type, source text, data), the profile fields found, the tokens used, and whether contacts the
     CV doesn't have were removed.
 
     Raises ValueError (pydantic's ValidationError included) when the output is missing or invalid.
     """
-    text, tokens = ai.generate_json(
-        system=INSTRUCTION, schema=response_schema(), max_tokens=16384, timeout_s=90, contents=f"<cv>{escape(cv)}</cv>",
-    )
-    if not text:
-        raise ValueError("Missing import output")
-    out = ai.fit(Imported, text)
+    out, tokens = _read(cv)
+    # about 1 call in 8 comes back collapsed (no entries, or one for a CV of many jobs) with nothing wrong in the
+    # reply, on every provider: fewer entries than half the CV's date ranges is read once more, and the fuller kept
+    ranges = len(ai.RANGE.findall(cv))
+    if not out.entries or len(out.entries) * 2 < ranges:
+        again, more = _read(cv)
+        tokens = (tokens or 0) + (more or 0) or None
+        if len(again.entries) > len(out.entries):
+            out = again
 
     stripped = False
     entries = []
@@ -129,9 +150,7 @@ def import_cv(cv: str) -> tuple[list[tuple[ExperienceType, str, dict]], dict, in
         # the model likes to copy the CV header's city onto every entry: a place the entry's own lines don't name goes
         if data.location and not _placed(data.location, entry.source):
             data = data.model_copy(update={"location": None})
-        # the model sometimes drops dates its lines plainly give ("September 2026 – Present"): read them from the lines
-        if data.start is None and data.end is None and (found := ai.dates_in(entry.source)):
-            data = data.model_copy(update={"start": found[0], "end": found[1]})
+        data = ai.fill_dates(data, entry.source)  # the model sometimes drops dates its lines plainly give
         # the CV's lines become raw_text, so /refine can run on the entry later; "" when the model gave none
         entries.append((entry.type, entry.source.strip(), data.model_dump(mode="json")))
 

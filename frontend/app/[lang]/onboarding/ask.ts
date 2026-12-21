@@ -15,7 +15,8 @@ export function asks(list: Experience[]): Ask[] {
   const out: Ask[] = [];
   for (const entry of list) {
     const { type, data } = entry;
-    if (!data.start) out.push({ entry, gap: "when" });
+    // a certification is fine undated (CVs list a dozen, and 8 "when did you get it" questions crowd out the rest)
+    if (!data.start && type !== "certification") out.push({ entry, gap: "when" });
     if (!data.bullets.length && ["professional", "project", "volunteering"].includes(type)) out.push({ entry, gap: "what" });
     if (data.bullets.length && !data.bullets.some((b) => FIGURE.test(b)) && ["professional", "project"].includes(type)) out.push({ entry, gap: "number" });
   }

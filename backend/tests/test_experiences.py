@@ -122,7 +122,8 @@ def test_create_requires_auth(client, generate):
 @pytest.mark.parametrize("output, repaired", [
     (dict(DATA, title="t" * 201), {"title": "t" * 200}),
     (dict(DATA, bullets=["b"] * 9), {"bullets": ["b"] * 8}),
-    (dict(DATA, start="2024-13"), {"start": None, "end": None}),
+    # an unreadable date clears both, then the entry's own text gives them ("since March 2024")
+    (dict(DATA, start="2024-13"), {"start": "2024-03", "end": None}),
 ])
 def test_create_repairs_output_past_a_cap_or_pattern(client, generate, alice, output, repaired):
     generate.return_value.text = json.dumps(output)
@@ -347,7 +348,7 @@ def test_second_ai_call_in_flight_is_429_not_a_wait(committed_user, client, db, 
     generate.assert_not_called()
     # the 429 rolled back cleanly: once the lock is free the same session reaches the model
     client.post(path, json=body, headers=auth(committed_user))
-    generate.assert_called_once()
+    generate.assert_called()  # an import with no entries is read twice
 
 
 # --- DELETE /experiences/{public_id} -------------------------------------------
