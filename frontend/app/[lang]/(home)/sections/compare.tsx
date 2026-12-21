@@ -41,7 +41,7 @@ const text = copy({
 function Mark3({ v, us, label }: { v: Tick; us: boolean; label: string }) {
   return (
     <span className="inline-flex">
-      <span aria-hidden className={`grid size-6 place-items-center rounded-full ${v === "yes" ? (us ? "bg-ink text-on-ink" : "bg-ink/[0.07] text-ink") : v === "part" ? "text-ink/60" : "text-ink/30"}`}>
+      <span aria-hidden className={`grid size-6 place-items-center rounded-full ${v === "yes" ? (us ? "bg-white text-accent-deep" : "bg-ink/[0.07] text-ink") : v === "part" ? "text-ink/60" : "text-ink/30"}`}>
         {v === "yes" ? (
           <svg viewBox="0 0 16 16" className="size-3" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="m3.5 8.5 3 3 6-7" /></svg>
         ) : v === "part" ? (
@@ -55,7 +55,7 @@ function Mark3({ v, us, label }: { v: Tick; us: boolean; label: string }) {
   );
 }
 
-// Why not other tools: a hairline table on paper, the Rayume row lifted onto white. Desktop shows the one-liners in
+// Why not other tools: a hairline table on paper, the Rayume row in the accent. Desktop shows the one-liners in
 // their own column; phones keep a compact matrix with short headers and the one-liner under each name.
 export async function Compare() {
   const t = text[await getLang()];
@@ -91,23 +91,23 @@ export async function Compare() {
           <tbody>
             {tools.map((row, i) => {
               const us = !row.brand;
-              // the Rayume row sits on white with rounded ends; the rest are hairline rows on paper
-              const cell = us ? "bg-surface py-4 sm:py-5" : `py-4 ${i > 1 ? "border-t border-ink/10" : ""}`;
+              // the Rayume row is the accent with rounded ends; the rest are hairline rows on paper
+              const cell = us ? "bg-accent-deep py-5 text-white sm:py-6" : `py-4 ${i > 1 ? "border-t border-ink/10" : ""}`;
               return (
                 <tr key={row.name}>
-                  <th scope="row" className={`${cell} pl-3 pr-2 text-left align-middle font-normal sm:pl-4 ${us ? "rounded-l-2xl" : ""}`}>
+                  <th scope="row" className={`${cell} pl-3 pr-2 text-left align-middle font-normal sm:pl-4 ${us ? "rounded-l-[24px]" : ""}`}>
                     <span className="flex items-center gap-2.5">
-                      {row.brand ? <BrandMark brand={row.brand} className="size-4 shrink-0 text-ink/70" /> : <Mark className="h-[18px] w-auto shrink-0 text-accent-text" />}
+                      {row.brand ? <BrandMark brand={row.brand} className="size-4 shrink-0 text-ink/70" /> : <Mark className="h-[18px] w-auto shrink-0" />}
                       <span className={`truncate ${us ? "font-medium" : ""}`}>{row.name}</span>
                     </span>
-                    <span className={`mt-1 block text-[13px] leading-snug lg:hidden ${us ? "text-ink" : "text-ink/70"}`}>{t.notes[i]}</span>
+                    <span className={`mt-1 block text-[13px] leading-snug lg:hidden ${us ? "text-white" : "text-ink/70"}`}>{t.notes[i]}</span>
                   </th>
                   {row.cells.map((c, j) => (
-                    <td key={j} className={`${cell} text-center align-middle ${us && j === 3 ? "max-lg:rounded-r-2xl" : ""}`}>
+                    <td key={j} className={`${cell} text-center align-middle ${us && j === 3 ? "max-lg:rounded-r-[24px]" : ""}`}>
                       <Mark3 v={c} us={us} label={t.tick[c]} />
                     </td>
                   ))}
-                  <td className={`${cell} pl-6 pr-4 align-middle text-[14px] max-lg:hidden ${us ? "rounded-r-2xl text-ink" : "text-ink/70"}`}>{t.notes[i]}</td>
+                  <td className={`${cell} pl-6 pr-4 align-middle text-[14px] max-lg:hidden ${us ? "rounded-r-[24px]" : "text-ink/70"}`}>{t.notes[i]}</td>
                 </tr>
               );
             })}

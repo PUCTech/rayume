@@ -7,6 +7,7 @@ import { Section, SectionHead, useStill, ease } from "@/components/site";
 import { copy } from "@/lib/i18n";
 import { useLang } from "../../lang";
 import { job, story } from "../story";
+import { Dither } from "../dither";
 
 const text = copy({
   en: {
@@ -27,31 +28,31 @@ const text = copy({
   },
 });
 
-// Five lines of Lucas's page (classic.png), where they sit (centre, % of the page) and where a cursor rests on
+// Five lines of Lucas's page (modern.png), where they sit (centre, % of the page) and where a cursor rests on
 // each, with the rewrites Rayume cycles through. The resume is in English (resumes keep their own language), so
 // these don't follow the page's language. No new facts: every rewrite keeps the numbers already on the page.
 const lines = [
-  { y: 17.77, x: 70, v: [
+  { y: 17.76, x: 70, v: [
     "Cut the main dashboard’s median load time from 3.8 s to 1.1 s with cursor pagination, Redis caching and lazy-loaded charts.",
     "Cut median dashboard load from 3.8 s to 1.1 s through cursor pagination, Redis caching and lazy charts.",
     "Cut the dashboard’s median load time from 3.8 s to 1.1 s with cursor pagination and Redis caching.",
   ] },
-  { y: 22.34, x: 30, v: [
+  { y: 22.32, x: 30, v: [
     "Review pull requests and mentor two interns on testing; raised backend test coverage from 41% to 78%.",
     `${story.en.tailored[2]}.`,
     "Raised backend test coverage from 41% to 78% while reviewing pull requests and mentoring two interns.",
   ] },
-  { y: 28.0, x: 60, v: [
+  { y: 27.95, x: 60, v: [
     "Built the course progress API in TypeScript and NestJS for 30,000 students, with role-based access for teachers and admins.",
     "Built a course progress API serving 30,000 students, with role-based access for teachers and admins.",
     "Designed the course progress REST API in NestJS for 30,000 students, with role-based access control.",
   ] },
-  { y: 31.1, x: 22, v: [
+  { y: 31.12, x: 22, v: [
     "Set up GitHub Actions pipelines with linting, tests and preview deployments for every pull request.",
     "Set up CI in GitHub Actions running lint, tests and a preview deployment on every pull request.",
     "Automated linting, tests and preview deployments for every pull request with GitHub Actions.",
   ] },
-  { y: 36.8, x: 48, v: [
+  { y: 36.76, x: 48, v: [
     "Developed a real-time delivery tracking map with Next.js and WebSockets covering 400 daily routes.",
     "Built a live delivery tracking map in Next.js and WebSockets covering 400 routes a day.",
     "Tracked 400 daily delivery routes on a real-time map built with Next.js and WebSockets.",
@@ -115,7 +116,7 @@ export function Editor() {
     <Section id="editor" labelledBy="editor-h">
       <SectionHead id="editor-h" title={t.title} lead={t.lead} titleWidth="max-w-[16ch]" />
 
-      <div ref={ref} className="mt-10 overflow-hidden rounded-[20px] bg-surface shadow-float lg:mt-12">
+      <div ref={ref} className="mt-10 overflow-hidden rounded-[32px] bg-surface shadow-float lg:mt-12">
         {/* the editor's bar: which version, and whether the PDF is current */}
         <div className="flex h-12 items-center justify-between gap-4 border-b border-ink/10 px-4 sm:px-5">
           <p className="flex min-w-0 items-center gap-2.5 text-[14px] font-medium">
@@ -132,20 +133,21 @@ export function Editor() {
         </div>
 
         {/* the canvas: the page runs past the bottom edge, like a long PDF in a viewer */}
-        <div className="relative overflow-hidden bg-mist/60 px-4 pt-5 sm:px-10 sm:pt-10 lg:h-[480px] lg:px-14 lg:pt-12">
+        <div className="relative isolate overflow-hidden bg-(--color-pool) px-4 pt-5 sm:px-10 sm:pt-10 lg:h-[480px] lg:px-14 lg:pt-12">
+          <Dither color="var(--color-accent)" className="-z-10 opacity-60" />
           <div className="relative w-full max-lg:aspect-[2000/1250] max-lg:overflow-hidden lg:w-[62%]">
-            <div className="@container relative aspect-[2000/2589] w-full bg-white shadow-card">
-              <Image src="/resumes/classic.png" alt={t.alt} fill sizes="(min-width: 1024px) 680px, 92vw" className="object-cover" />
+            <div className="@container relative aspect-[2000/2589] w-full rounded-t-[24px] bg-white shadow-float">
+              <Image src="/resumes/modern.png" alt={t.alt} fill sizes="(min-width: 1024px) 680px, 92vw" className="rounded-t-[24px] object-cover" />
 
               {lines.map((line, l) => (
-                <div key={l} aria-hidden className="absolute left-[7.35%] right-[4.6%] h-[1.5%] bg-white" style={{ top: `${line.y - 0.75}%` }}>
+                <div key={l} aria-hidden className="absolute left-[7.2%] right-[4.6%] h-[1.5%] bg-white" style={{ top: `${line.y - 0.75}%` }}>
                   <motion.span
                     initial={false}
                     animate={{ opacity: hot.includes(l) ? 1 : 0 }}
                     transition={quick}
                     className="absolute -inset-x-[0.8%] -inset-y-[22%] rounded-[3px] bg-accent/10 ring-1 ring-accent/40"
                   />
-                  <span className="absolute inset-0 flex items-center whitespace-nowrap font-['Times_New_Roman',Times,serif] text-[1.62cqw] leading-none text-[#111]">
+                  <span className="absolute inset-0 flex items-center whitespace-nowrap font-[Helvetica,Arial,sans-serif] text-[1.49cqw] leading-none text-[#111]">
                     <AnimatePresence initial={false} mode="popLayout">
                       <motion.span
                         key={shown(l)}
