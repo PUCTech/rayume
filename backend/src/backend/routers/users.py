@@ -15,6 +15,7 @@ from PIL import Image, ImageOps
 
 from ..dependencies import get_current_user
 from ..auth_session import end_sessions
+from ..events import agreed, forget, record
 from ..models import User, LogLevel, Log, Template
 from ..schemas import UserOut, UserUpdate, PublicUserOut
 from ..db import get_db
@@ -44,6 +45,7 @@ def update_me(body: UserUpdate, current_user: Annotated[User, Depends(get_curren
     # onboarded: true stamps the time once; sending it again keeps the first
     if changes.pop("onboarded", None) and current_user.onboarded_at is None:
         current_user.onboarded_at = datetime.now(timezone.utc)
+        record(db, current_user, "onboarding.finished")
     elif not changes:
         return current_user
 
@@ -51,6 +53,9 @@ def update_me(body: UserUpdate, current_user: Annotated[User, Depends(get_curren
         setattr(current_user, field, value)
 
     try:
+        if "preferences" in changes and not agreed(current_user):  # off also takes back what was recorded
+            db.flush()
+            forget(db, current_user)
         db.commit()
     except IntegrityError as exc:
         db.rollback()
@@ -167,6 +172,7 @@ def disable_user(current_user: Annotated[User, Depends(get_current_user)], db: A
     current_user.disabled_at = now
 
     end_sessions(db, current_user, "account")
+    record(db, current_user, "account.deleted")
 
     db.add(
         Log(

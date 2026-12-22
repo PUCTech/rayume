@@ -276,6 +276,7 @@ class ChatReplyOut(BaseModel):
     draft: ChatDraft | None
     job: ChatJob | None
     title: str | None  # the conversation's name for the list of chats; null while there's nothing to name
+    suggestion: str | None  # the draft's id, for POST /events when it's added; null without a draft
 
 
 class _Card(BaseModel):
@@ -309,6 +310,8 @@ class DraftCard(_Card):
     draft: CardLine
     words: str = Field(max_length=5000)
     done: CardAdded | None = None
+    suggestion: str | None = Field(None, max_length=20)  # ChatReplyOut's
+    edited: bool | None = None  # the user changed the line before adding it
 
 
 class JobCard(_Card):
@@ -407,12 +410,17 @@ class LoginRequest(BaseModel):
     password: str = Field(max_length=128, examples=["correct-horse-battery"])
 
 # Class for a non-existing user to register
+# the site a visitor came from: the host of the page's referrer, never its path
+CameFrom = Annotated[str, Field(pattern=r"^[a-z0-9.-]{1,100}$")]
+
+
 class RegisterRequest(BaseModel):
     name: str = Field(min_length=1, max_length=100, examples=["Ana Souza"])
     email: EmailStr = Field(examples=["ana@example.com"])
     username: str = Field(min_length=3, max_length=30, pattern=r"^[a-z0-9_-]+$", examples=["ana_souza"])
     password: str = Field(min_length=8, max_length=128, examples=["correct-horse-battery"])
     language: Literal["en", "pt-BR"] = "en"
+    came_from: CameFrom | None = None
 
     @field_validator("username", mode="before")
     @classmethod
@@ -485,6 +493,9 @@ class ResetPasswordRequest(BaseModel):
     password: str = Field(min_length=8, max_length=128, examples=["correct-horse-battery"])
 
 
+CareerStage = Literal["student", "graduating", "junior", "experienced"]
+
+
 class Preferences(BaseModel):
     """users.preferences: what the account picked in Settings. A missing key is its default."""
     # a templates.slug; PATCH /me checks it exists
@@ -497,6 +508,9 @@ class Preferences(BaseModel):
     # starting a new job search: jobs saved up to this moment (the created_at of the newest one then), and the resumes
     # tailored to them, are "past" on the site. Null: everything is current
     past_jobs_until: AwareDatetime | None = None
+    # record which features they use (events.py). Null: an account from before that was in the privacy policy, whose
+    # owner hasn't answered the notice yet, so nothing is recorded
+    usage_events: bool | None = None
 
     @field_validator("template", "tailor_action", "page_button", "side_panel", mode="before")
     @classmethod
@@ -522,6 +536,8 @@ class UserOut(BaseModel):
     address: str | None
     picture_url: str | None
     links: list[Link]
+    career_stage: CareerStage | None
+    target_role: str | None
     preferences: Preferences
 
     onboarded: bool
@@ -578,6 +594,8 @@ class UserUpdate(BaseModel):
     address: str | None = Field(default=None, max_length=200)
     language: Literal["en", "pt-BR"] | None = None
     links: list[Link] | None = Field(default=None, max_length=10)
+    career_stage: CareerStage | None = None
+    target_role: str | None = Field(default=None, max_length=100)
     # partial too: only the keys sent change
     preferences: Preferences | None = None
     # one way only: onboarding, once done, stays done
@@ -678,6 +696,9 @@ class SentResumeRef(BaseModel):
     version: int | None = Field(None, ge=1)  # null means the current version
 
 
+JobStage = Literal["saved", "applied", "interviewing", "offer", "rejected", "withdrawn"]
+
+
 class JobPostingOut(JobPostingCreate):
     model_config = ConfigDict(from_attributes=True)
 
@@ -686,6 +707,8 @@ class JobPostingOut(JobPostingCreate):
     logo_url: str | None = None
     fit: JobFit | None = None
     notes: str | None = None
+    stage: JobStage
+    stage_on: date | None  # the day it got there; null while saved
     applied_on: date | None
     sent_resume: SentResume | None
     created_at: datetime
@@ -702,6 +725,8 @@ class JobPostingListItem(BaseModel):
     keywords: JobKeywords
     logo_url: str | None
     fit: JobFit | None = None
+    stage: JobStage
+    stage_on: date | None
     applied_on: date | None
     sent_resume: SentResume | None
     created_at: datetime
@@ -715,6 +740,8 @@ class JobPostingUpdate(TypedDict, total=False):
     url: HttpUrl | None
     description: Annotated[str, Field(min_length=1, max_length=20000)]
     applied_on: date | None
+    stage: JobStage
+    stage_on: date
     sent_resume: SentResumeRef | None
     notes: Annotated[str, Field(max_length=5000)] | None
 
@@ -756,3 +783,31 @@ class FaqAsk(BaseModel):
 
 class FaqAnswer(BaseModel):
     answer: str = Field(min_length=1, max_length=800)
+
+
+class SuggestionReport(BaseModel):
+    """A line from POST /chat was added to the resume, or taken back out."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: Literal["suggestion.added", "suggestion.undone"]
+    suggestion: str = Field(min_length=1, max_length=20)
+    edited: bool | None = None  # suggestion.added only
+
+
+class DownloadReport(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: Literal["resume.downloaded"]
+    resume_id: str = Field(min_length=1, max_length=20)
+
+
+class EventOut(BaseModel):
+    """One thing Rayume recorded about how the user uses it, for the download of their data."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    name: str
+    source: str
+    props: dict
+    created_at: datetime

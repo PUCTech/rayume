@@ -32,6 +32,7 @@ from sqlalchemy.orm import Session
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from .compile_client import compile_pdf
+from . import events
 from .config import settings
 from .db import engine
 from .latex import document, inline, styled
@@ -126,6 +127,9 @@ def _call(tool: str, work: Callable[[User, Session], Any]) -> Any:
         user = db.scalar(select(User).where(User.id == user_id, User.disabled_at.is_(None)))
         if user is None:
             raise ToolError("invalid_token")
+        db.info["source"] = "mcp"
+        events.visit(db, user)
+        db.commit()
         status = "ok"
         try:
             return work(user, db)
@@ -538,6 +542,8 @@ async def get_resume_pdf(resume_id: str) -> Annotated[CallToolResult, ResumePdf]
 
     def work(u: User, db: Session):
         data, pdf = _stored_pdf(resume_id, u, db)
+        events.record(db, u, "resume.downloaded", renders.find_resume(db, u, resume_id, data.version))
+        db.commit()
         return CallToolResult(
             # for hosts that can't draw the view (or have an old tool list): enough for the model to tell the user
             content=[TextContent(type="text", text=(

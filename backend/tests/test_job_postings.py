@@ -37,7 +37,7 @@ def test_create(client, db, generate, url):
         data = res.json()
         assert data == dict(body, public_id=data["public_id"], created_at=data["created_at"],
                             updated_at=data["updated_at"], keywords=["Python"],
-                            applied_on=None, sent_resume=None, notes=None, logo_url=None, fit=data["fit"])
+                            applied_on=None, stage="saved", stage_on=None, sent_resume=None, notes=None, logo_url=None, fit=data["fit"])
         ids.add(data["public_id"])
         job = db.scalars(select(JobPosting).where(JobPosting.public_id == data["public_id"])).one()
         assert job.user_id == user.id and job.keywords == ["Python"]
@@ -132,7 +132,7 @@ def test_list_returns_own_jobs_newest_first(client, db):
     assert response.json() == [
         {"public_id": f"job-{day}", "title": "Engineer", "company": "Acme", "url": None,
          "keywords": ["Python"], "created_at": f"2026-01-0{day}T00:00:00Z",
-         "updated_at": f"2026-02-0{4-day}T00:00:00Z", "applied_on": None, "sent_resume": None, "logo_url": None, "fit": None}
+         "updated_at": f"2026-02-0{4-day}T00:00:00Z", "applied_on": None, "stage": "saved", "stage_on": None, "sent_resume": None, "logo_url": None, "fit": None}
         for day in (2, 1)
     ]
 
@@ -163,7 +163,7 @@ def test_get_job_returns_full_object(client, owned_job):
     data = response.json()
     assert data == {**BODY, "url": job.url, "keywords": ["Python"], "public_id": job.public_id,
                     "created_at": data["created_at"], "updated_at": data["updated_at"],
-                    "applied_on": None, "sent_resume": None, "notes": None, "logo_url": None, "fit": None}
+                    "applied_on": None, "stage": "saved", "stage_on": None, "sent_resume": None, "notes": None, "logo_url": None, "fit": None}
     assert datetime.fromisoformat(data["created_at"]) == job.created_at
     assert datetime.fromisoformat(data["updated_at"]) == job.updated_at
 
@@ -358,6 +358,9 @@ def test_apply_with_resume_then_back_to_saved(client, db, world, generate):
 @pytest.mark.parametrize("changes, status, detail", [
     ({"sent_resume": {"public_id": "zzresume00001"}}, 422, "not_applied"),
     ({"applied_on": None, "sent_resume": {"public_id": "zzresume00001"}}, 422, "not_applied"),
+    ({"stage": "interviewing"}, 422, "not_applied"),
+    ({"applied_on": None, "stage": "offer"}, 422, "not_applied"),
+    ({"applied_on": "TODAY", "stage": "offer", "stage_on": "2999-01-01"}, 422, "stage_on_out_of_range"),
     ({"applied_on": "2999-01-01"}, 422, "applied_on_out_of_range"),
     ({"applied_on": "2000-01-01"}, 422, "applied_on_out_of_range"),
     ({"applied_on": "TODAY", "sent_resume": {"public_id": "zzresume00001", "version": 9}}, 404, "resume_not_found"),
@@ -374,6 +377,32 @@ def test_application_errors_change_nothing_and_skip_ai(client, db, world, genera
     generate.assert_not_called()
     db.refresh(job)
     assert (job.applied_on, job.sent_resume_id, job.description) == (None, None, BODY["description"])
+    assert job.stage == "saved"
+
+
+def test_stages_after_applying(client, db, world, generate):
+    job = applied_job(db, world)
+    today = datetime.now(timezone.utc).date()
+    day = (today - timedelta(days=1)).isoformat()
+
+    def patch(**changes):
+        response = client.patch(f"{PATH}/{job.public_id}", headers=auth(world.alice), json=changes)
+        assert response.status_code == 200, response.json()
+        return tuple(response.json()[k] for k in ("stage", "stage_on", "applied_on"))
+
+    # a page from before stages sends only applied_on
+    assert patch(applied_on=day) == ("applied", day, day)
+    assert patch(stage="interviewing") == ("interviewing", today.isoformat(), day)
+    assert patch(stage_on=day) == ("interviewing", day, day)
+    # a later stage keeps when the application's day is corrected, and other edits leave it alone
+    assert patch(applied_on=today.isoformat()) == ("interviewing", day, today.isoformat())
+    assert patch(notes="Talk to Ana") == ("interviewing", day, today.isoformat())
+    assert patch(stage="rejected", stage_on=day) == ("rejected", day, today.isoformat())
+    assert patch(stage="applied") == ("applied", today.isoformat(), today.isoformat())
+    assert patch(applied_on=None) == ("saved", None, None)
+    assert patch(applied_on=day, stage="offer") == ("offer", today.isoformat(), day)
+    assert patch(stage="saved") == ("saved", None, None)
+    generate.assert_not_called()
 
 
 def test_deleting_sent_resume_keeps_application(client, db, world):

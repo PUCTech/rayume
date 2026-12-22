@@ -8,6 +8,7 @@ from .. import experience_import, experience_refine
 from ..ai_calls import ai_call
 from ..db import get_db
 from ..dependencies import CurrentUser, lock_user
+from ..events import record
 from ..models import Experience, ExperienceType, Log, LogLevel, User
 from ..schemas import (ExperienceCreate, ExperienceImport, ExperienceImportOut, ExperienceOrder, ExperienceOut,
                        ExperienceUpdate)
@@ -70,6 +71,7 @@ def import_experiences(body: ExperienceImport, user: CurrentUser, db: Session = 
     db.add_all(created)
     db.add(Log(user_id=user.id, level=LogLevel.info, event="experience.imported", entity_type="experience",
                data={"count": len(created), "profile": sorted(filled)}))
+    record(db, user, "experience.added", call=call, how="import", count=len(created))
     db.flush()
     snapshot = ExperienceImportOut(experiences=[ExperienceOut.model_validate(e) for e in created], profile=sorted(filled))
     db.commit()
@@ -106,6 +108,7 @@ def create_experience(body: ExperienceCreate, user: CurrentUser, db: Session = D
     db.flush()
     if call is not None:
         call.entity_id = experience.id
+    record(db, user, "experience.added", experience, call, how="ai" if call else "form")
     snapshot = ExperienceOut.model_validate(experience)
     db.commit()
     return snapshot

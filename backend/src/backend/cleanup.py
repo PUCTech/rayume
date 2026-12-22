@@ -9,11 +9,12 @@ from sqlalchemy import delete, func, update
 from sqlalchemy.orm import Session
 
 from .db import engine
-from .models import AiCall, Log, OAuthCode, PasswordResetToken, RateLimit, RefreshToken, UserSession
+from .models import AiCall, Event, Log, OAuthCode, PasswordResetToken, RateLimit, RefreshToken, UserSession
 
 log = logging.getLogger("backend.cleanup")
 
 RECORDS = timedelta(days=90)  # frontend/app/[lang]/legal/info.ts, logRetentionDays
+EVENTS = timedelta(days=761)  # 25 months: this semester beside the same one a year ago (eventMonths)
 SPENT = timedelta(days=1)  # longer than any limit looks back
 
 
@@ -24,6 +25,7 @@ def clean(db: Session) -> dict[str, int]:
 
     gone = {model.__tablename__: db.execute(delete(model).where(where)).rowcount for model, where in (
         (Log, older(Log.created_at, RECORDS)),
+        (Event, older(Event.created_at, EVENTS)),
         (RefreshToken, older(RefreshToken.expires_at)),
         (UserSession, older(UserSession.expires_at)),  # an ended one stays until its deadline
         (PasswordResetToken, older(PasswordResetToken.expires_at, SPENT)),

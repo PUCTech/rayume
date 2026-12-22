@@ -63,7 +63,10 @@ class Timestamps(Created):
 
 class User(Timestamps, Base):
     __tablename__ = "users"
-    __table_args__ = (Index("uq_users_username_lower", text("lower(username)"), unique=True),)
+    __table_args__ = (
+        Index("uq_users_username_lower", text("lower(username)"), unique=True),
+        CheckConstraint("career_stage IN ('student', 'graduating', 'junior', 'experienced')", name="ck_users_career_stage"),
+    )
 
     public_id: Mapped[str] = mapped_column(unique=True, default=new_public_id)
     username: Mapped[str]
@@ -85,6 +88,9 @@ class User(Timestamps, Base):
     disabled_at: Mapped[datetime | None]
     # when the user finished onboarding (PATCH /me {"onboarded": true}); null until then. A timestamp, like disabled_at
     onboarded_at: Mapped[datetime | None]
+    # where they are (schemas.CareerStage) and the role they're after, asked once in onboarding. Both optional
+    career_stage: Mapped[str | None]
+    target_role: Mapped[str | None]
     # when the user proved they own `email` (the link from POST /auth/register, a provider's verified email, or a reset link)
     email_verified_at: Mapped[datetime | None]
 
@@ -141,6 +147,9 @@ class JobPosting(Timestamps, Base):
     fit: Mapped[dict | None] = mapped_column(JSONB)
     # The day the user says they applied (they pick a day, never a time); null means saved, not applied.
     applied_on: Mapped[date | None]
+    # where it stands (schemas.JobStage), and the day it got there; saved has no day of its own
+    stage: Mapped[str] = mapped_column(server_default="saved")
+    stage_on: Mapped[date | None]
     # The exact resume version sent with the application.
     sent_resume_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("resumes.id", ondelete="SET NULL"), index=True)
     sent_resume: Mapped["Resume | None"] = relationship(foreign_keys=[sent_resume_id], lazy="joined")
@@ -149,6 +158,7 @@ class JobPosting(Timestamps, Base):
 
     __table_args__ = (
         CheckConstraint("sent_resume_id IS NULL OR applied_on IS NOT NULL", name="ck_job_postings_sent_needs_applied"),
+        CheckConstraint("stage IN ('saved', 'applied', 'interviewing', 'offer', 'rejected', 'withdrawn')", name="ck_job_postings_stage"),
     )
 
 
@@ -184,7 +194,10 @@ class Template(Timestamps, Base):
 class Resume(Timestamps, Base):
     __tablename__ = "resumes"
     # public_id is shared by every version of one resume
-    __table_args__ = (UniqueConstraint("public_id", "version"),)
+    __table_args__ = (
+        UniqueConstraint("public_id", "version"),
+        CheckConstraint("origin IN ('ai', 'user', 'mcp', 'restore', 'duplicate')", name="ck_resumes_origin"),
+    )
 
     public_id: Mapped[str] = mapped_column(default=new_public_id)
     version: Mapped[int] = mapped_column(default=1)
@@ -195,6 +208,9 @@ class Resume(Timestamps, Base):
     )
     title: Mapped[str]
     content: Mapped[dict] = mapped_column(JSONB)
+    # who wrote this version (mcp: by hand, through a connected app); null: from before 2026-12
+    origin: Mapped[str | None]
+    ai_call_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("ai_calls.id", ondelete="SET NULL"), index=True)
     template: Mapped[Template] = relationship()
     # foreign_keys: job_postings.sent_resume_id is a second path between the two tables
     job_posting: Mapped[JobPosting | None] = relationship(foreign_keys=[job_posting_id])
@@ -367,6 +383,27 @@ class AiCall(Id, Base):
     def used(self, usage: Usage, contacts_removed: bool | None = None) -> None:
         self.input_tokens, self.output_tokens, self.cost_usd, self.prompt_version = usage
         self.contacts_removed = contacts_removed
+
+
+class Event(Created, Base):
+    """Something a person did, for product analysis: which feature, never what they wrote (events.py lists them all)."""
+
+    __tablename__ = "events"
+    __table_args__ = (
+        CheckConstraint("source IN ('web', 'extension', 'mcp')", name="ck_events_source"),
+        Index("ix_events_user_created", "user_id", "created_at"),
+        Index("ix_events_name_created", "name", "created_at"),
+        Index("ix_events_created", "created_at"),
+    )
+
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    session_id: Mapped[uuid.UUID | None]  # no FK, like entity_id: it outlives the row
+    source: Mapped[str]
+    name: Mapped[str]
+    entity_type: Mapped[str | None]
+    entity_id: Mapped[uuid.UUID | None]
+    ai_call_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("ai_calls.id", ondelete="SET NULL"), index=True)
+    props: Mapped[dict] = mapped_column(JSONB)
 
 
 class Chat(Timestamps, Base):

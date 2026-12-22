@@ -6,7 +6,7 @@ from uuid import uuid4
 from sqlalchemy import inspect, select
 
 from backend import cleanup, dispatcher
-from backend.models import AiCall, Log, OAuthClient, OAuthCode, PasswordResetToken, RateLimit, RefreshToken, User, UserSession
+from backend.models import AiCall, Event, Log, OAuthClient, OAuthCode, PasswordResetToken, RateLimit, RefreshToken, User, UserSession
 from test_auth import EMAIL, client, db, register  # noqa: F401 (fixtures)
 
 
@@ -28,6 +28,7 @@ def test_only_what_is_past_its_time_goes(client, db):  # noqa: F811
             UserSession(user_id=user.id, secret_hash=mark, rotated_at=now, last_seen_at=now, client="web", expires_at=then, **ended),
             PasswordResetToken(user_id=user.id, token_hash=mark, expires_at=then - timedelta(days=1)),
             OAuthCode(code_hash=mark, client_id=app.id, user_id=user.id, redirect_uri="x", code_challenge="x", expires_at=then - timedelta(days=1)),
+            Event(user_id=user.id, name="visit", source="web", props={}, created_at=then - timedelta(days=761)),
             RateLimit(key=mark, count=1, window_start=then - timedelta(days=2)),
         ]
 
@@ -40,7 +41,7 @@ def test_only_what_is_past_its_time_goes(client, db):  # noqa: F811
     cleanup.clean(db)
     db.expunge_all()
     left = [db.get(model, key) for model, key in keys]
-    assert [row is not None for row in left] == [False] * 6 + [True] * 8
+    assert [row is not None for row in left] == [False] * 7 + [True] * 9
     calls = left[-2:]
     # the call's cost stays, whose it was goes
     assert (calls[0].user_id, calls[0].entity_id, calls[0].cost_usd) == (None, None, 1)

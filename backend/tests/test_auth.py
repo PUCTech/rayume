@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from backend.config import Settings, settings
 from backend.db import engine, get_db
 from backend.main import app
-from backend.models import Log, RateLimit, RefreshToken, User, UserSession
+from backend.models import Event, Log, RateLimit, RefreshToken, User, UserSession
 from backend.security import create_access_token, decode_access_token
 
 from types import SimpleNamespace
@@ -889,3 +889,23 @@ def test_oauth_sign_up_without_a_language_is_english_and_a_bad_one_is_refused(db
     assert db.scalar(select(User.language).where(User.linkedin_id == "zz-oauth-nolang")) == "en"
     monkey = client.get("/auth/linkedin", params={"language": "fr"}, follow_redirects=False)
     assert monkey.status_code == 422
+
+
+# Usage events (docs/backend/endpoints/events.md)
+
+def test_sign_up_starts_recording_and_says_where_from(client, db, linkedin_login):
+    rows = lambda u: db.scalars(select(Event).where(Event.user_id == u.id).order_by(Event.name)).all()  # noqa: E731
+    session = register(client, language="pt-BR", came_from="news.ycombinator.com")
+    user = db.scalar(select(User).where(User.email == EMAIL))
+    assert session.json()["user"]["preferences"]["usage_events"] is True
+    assert sorted([e.name for e in rows(user)]) == ["account.created", "visit"]
+    assert rows(user)[0].props == {"method": "email", "language": "pt-BR", "came_from": "news.ycombinator.com"}
+    refresh(client, session.cookies["refresh_token"])
+    assert len(rows(user)) == 2  # one visit a day
+    assert register(client, came_from="https://evil.example/path?q=1").status_code == 422
+
+    client.cookies.clear()
+    assert linkedin_login(linkedin_profile("events"), params={"language": "en", "came_from": "github.com"}).status_code == 302
+    made = db.scalar(select(User).where(User.linkedin_id == "zz-events"))
+    first = next(e for e in rows(made) if e.name == "account.created")
+    assert first.props == {"method": "linkedin", "language": "en", "came_from": "github.com"}

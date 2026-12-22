@@ -9,6 +9,7 @@ from ..ai_calls import ai_call, count
 from ..config import settings
 from ..db import get_db
 from ..dependencies import CurrentUser, lock_user
+from ..events import record
 from ..job_fit import met_keywords, score_fit
 from ..job_keywords import extract_keywords
 from ..logos import LOGO_NAME, copy_logo, drop_logo
@@ -100,6 +101,7 @@ def create_job_posting(body: JobPostingCreate, user: CurrentUser, db: Session = 
     call.entity_id = score.entity_id = job.id
     db.add(Log(user_id=user.id, level=LogLevel.info, event="job_posting.created",
                entity_type="job_posting", entity_id=job.id))
+    record(db, user, "job.saved", job, call)
     snapshot = JobPostingOut.model_validate(job)
     db.commit()
     return snapshot
@@ -128,7 +130,7 @@ def get_job_posting(public_id: str, user: CurrentUser, db: Session = Depends(get
 
 @router.patch("/{public_id}", summary="Update job posting", response_model=JobPostingOut, responses={
     401: {"description": "invalid_token"}, 404: {"description": "job_posting_not_found, resume_not_found"},
-    422: {"description": "applied_on_out_of_range, not_applied"},
+    422: {"description": "applied_on_out_of_range, stage_on_out_of_range, not_applied"},
     429: {"description": "rate_limited"}, 502: {"description": "keyword_extraction_failed"},
 })
 def update_job_posting(public_id: str, body: JobPostingUpdate, user: CurrentUser, db: Session = Depends(get_db)):
@@ -136,7 +138,8 @@ def update_job_posting(public_id: str, body: JobPostingUpdate, user: CurrentUser
 
     Changing `description` re-extracts the keywords and rescores the fit, so only then can it answer 429 or 502 (on 502 nothing changes).
     `applied_on` (a day) marks the job applied, `sent_resume` (`{"public_id"}`, optional `version`) records the resume sent with it,
-    and `"applied_on": null` moves it back to saved.
+    and `"applied_on": null` moves it back to saved. `stage` (`interviewing`, `offer`, `rejected`, `withdrawn`) says how it
+    went after that, and `stage_on` the day it got there (today when left out).
     """
     job = get_job_posting(public_id, user, db)
     application_changes(body, job, user, db)  # checked first, so a 404 or 422 spends no AI call
@@ -158,8 +161,10 @@ def update_job_posting(public_id: str, body: JobPostingUpdate, user: CurrentUser
     if ai:
         call.entity_id = score.entity_id = job.id
     for field, value in body.items():
-        if field not in ("applied_on", "sent_resume"):
+        if field not in ("applied_on", "sent_resume", "stage", "stage_on"):
             setattr(job, field, str(value) if field == "url" and value is not None else value)
+    if application.get("stage", job.stage) != job.stage:
+        record(db, user, "job.stage_changed", job, **{"from": job.stage, "to": application["stage"]})
     for field, value in (application | ai).items():
         setattr(job, field, value)
     db.flush()
@@ -185,19 +190,39 @@ def rescore_job_posting(public_id: str, user: CurrentUser, db: Session = Depends
     return snapshot
 
 
+def day_of(job: JobPosting, value: date, error: str) -> date:
+    """A day the user picked, since they saved the job and not in the future. A day of slack each way: their calendar day
+    can differ from UTC's."""
+    today = datetime.now(timezone.utc).date()
+    if not job.created_at.date() - timedelta(days=1) <= value <= today + timedelta(days=1):
+        raise HTTPException(422, error)
+    return value
+
+
 def application_changes(body: JobPostingUpdate, job: JobPosting, user: User, db: Session) -> dict:
-    """applied_on and sent_resume from a PATCH body, validated, as attributes to set on the job."""
+    """applied_on, stage, stage_on and sent_resume from a PATCH body, validated, as attributes to set on the job."""
     changes = {}
-    if "applied_on" in body:
-        applied_on = body["applied_on"]
-        if applied_on is None:
-            changes = {"applied_on": None, "sent_resume": None}  # back to saved
-        else:
-            # A day of slack each way: the user's calendar day can differ from UTC's.
-            today = datetime.now(timezone.utc).date()
-            if not job.created_at.date() - timedelta(days=1) <= applied_on <= today + timedelta(days=1):
-                raise HTTPException(422, "applied_on_out_of_range")
-            changes["applied_on"] = applied_on
+    stage = body.get("stage", job.stage)
+    if body.get("applied_on", job.applied_on) is None:
+        if body.get("stage", "saved") != "saved":
+            raise HTTPException(422, "not_applied")
+        stage = "saved"
+    elif body.get("applied_on") and stage == "saved":
+        stage = "applied"  # how a page from before stages says it
+    if stage == "saved":
+        if "applied_on" in body or "stage" in body:
+            changes = {"applied_on": None, "sent_resume": None, "stage": "saved", "stage_on": None}
+    elif body.keys() & {"applied_on", "stage", "stage_on"}:
+        applied_on = body.get("applied_on") or job.applied_on
+        if "applied_on" in body:
+            changes["applied_on"] = day_of(job, applied_on, "applied_on_out_of_range")
+        changes["stage"] = stage
+        if stage == "applied":
+            changes["stage_on"] = applied_on
+        elif "stage_on" in body:
+            changes["stage_on"] = day_of(job, body["stage_on"], "stage_on_out_of_range")
+        elif stage != job.stage:
+            changes["stage_on"] = datetime.now(timezone.utc).date()
     if "sent_resume" in body:
         ref = body["sent_resume"]
         if ref is None:

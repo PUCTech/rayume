@@ -14,6 +14,8 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from .config import settings
+from .dependencies import is_extension
+from .events import visit
 from .models import Log, LogLevel, RefreshToken, User, UserSession, new_public_id
 from .schemas import TokenResponse, UserOut
 from .security import create_access_token
@@ -39,7 +41,7 @@ def device(request: Request) -> dict:
     return {
         "user_agent": request.headers.get("user-agent", "")[:512] or None,
         "country": country if re.fullmatch(r"[A-Z]{2}", country) and country not in ("XX", "T1") else None,  # unknown, Tor
-        "client": "extension" if request.headers.get("origin", "").startswith("chrome-extension://") else "web",
+        "client": "extension" if is_extension(request) else "web",
     }
 
 
@@ -88,6 +90,9 @@ def start_session(db: Session, user: User, https_response: Response, request: Re
     session = UserSession(public_id=new_public_id(), user_id=user.id, created_at=now, last_seen_at=now, **device(request))
     renew(session, https_response, now)
     db.add(session)
+    db.flush()  # gives it its id
+    db.info.update(session_id=session.id, source=session.client)
+    visit(db, user)
     https_response.headers["Cache-Control"] = "no-store"  # the body carries an access token
     return answer(user, session)
 
@@ -164,6 +169,8 @@ def refresh_session(db: Session, cookie: str, response: Response, request: Reque
     session.last_seen_at, session.user_agent, session.country = now, caller["user_agent"], caller["country"]
     if caller["client"] == "extension":  # once the extension has used it, it stays marked
         session.client = "extension"
+    db.info.update(session_id=session.id, source=caller["client"])
+    visit(db, user)
     tokens = answer(user, session)
     db.commit()
     return tokens

@@ -15,6 +15,7 @@ from .. import resume_tailor
 from ..ai_calls import ai_call
 from ..db import get_db
 from ..dependencies import CurrentUser, lock_user
+from ..events import record
 from ..models import AiCall, ChatMessage, ChatRole, Experience, JobPosting, Log, LogLevel, Resume, Template, User
 from ..schemas import (ResumeChange, ResumeChangeOut, ResumeCreate, ResumeListItem, ResumeOut, ResumeRegenerate,
                        ResumeRename, ResumeVersionCreate, VersionSummary)
@@ -83,12 +84,18 @@ def still_current(db: Session, user: User, public_id: str, version: int) -> Resu
     return current
 
 
-def save_version(db: Session, user: User, resume: Resume, call: AiCall | None = None) -> ResumeOut:
-    """Insert a version, log it (never its content) and commit. Returns the response, built before the commit."""
+def save_version(db: Session, user: User, resume: Resume, call: AiCall | None = None, origin: str | None = None) -> ResumeOut:
+    """Insert a version, log it (never its content) and commit. Returns the response, built before the commit.
+    `origin` says who wrote it, when it's neither the AI (`call`) nor a hand."""
+    resume.origin = origin or ("ai" if call else "mcp" if db.info.get("source") == "mcp" else "user")
     db.add(resume)
     db.flush()
     if call is not None:
         call.entity_id = resume.id
+        resume.ai_call_id = call.id
+    if resume.version == 1:
+        record(db, user, "resume.created", resume, call, how="ai" if call else "duplicate",
+               tailored=resume.job_posting_id is not None, template=resume.template.slug)
     db.add(Log(user_id=user.id, level=LogLevel.info, event="resume.version_created", entity_type="resume",
                entity_id=resume.id, data={"version": resume.version}))
     db.flush()
@@ -187,7 +194,7 @@ def duplicate_resume(public_id: str, user: CurrentUser, db: DbSession):
     source = find_resume(db, user, public_id, None)
     copy = Resume(user_id=user.id, template_id=source.template_id, job_posting_id=source.job_posting_id,
                   title=f"Copy of {source.title}"[:200], content=source.content, version=1)
-    return save_version(db, user, copy)
+    return save_version(db, user, copy, origin="duplicate")
 
 
 @router.get("/{public_id}/versions", summary="List versions", response_model=list[VersionSummary],
@@ -243,7 +250,7 @@ def restore_version(public_id: str, n: VersionNumber, user: CurrentUser, db: DbS
     lock_user(user, db)
     current = find_resume(db, user, public_id, None)
     old = find_resume(db, user, public_id, n)
-    return save_version(db, user, next_version(current, content=old.content, template_id=old.template_id))
+    return save_version(db, user, next_version(current, content=old.content, template_id=old.template_id), origin="restore")
 
 
 @router.post("/{public_id}/regenerate", summary="Regenerate resume", status_code=201, response_model=ResumeOut,

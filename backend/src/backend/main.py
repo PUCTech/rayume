@@ -5,7 +5,7 @@ from fastapi.responses import RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
-from .routers import templates, auth, renders, resumes, files, users, job_postings, experiences, live, chat, tokens, oauth, faq
+from .routers import templates, auth, renders, resumes, files, users, job_postings, experiences, live, chat, tokens, oauth, faq, events
 from . import mcp_server
 
 
@@ -34,6 +34,7 @@ app = FastAPI(
         {"name": "Resumes", "description": "Resumes written and tailored by the AI, and their immutable versions."},
         {"name": "Templates", "description": "The public template gallery. No auth."},
         {"name": "Renders", "description": "Queued PDF and preview compiles, the signed URLs to download them, and the editor's live preview."},
+        {"name": "Events", "description": "Which features the user uses, never what they write. Off with one switch in Settings."},
         {"name": "OAuth", "description": "Connect Rayume from an AI app (the MCP server's sign-in): register, approve, swap a code for a token."},
         {"name": "Health", "description": "Liveness."},
     ],
@@ -67,6 +68,7 @@ app.include_router(oauth.router)
 app.include_router(resumes.router)
 app.include_router(chat.router)
 app.include_router(chat.chats)
+app.include_router(events.router)
 app.include_router(renders.router)
 app.include_router(live.router)
 

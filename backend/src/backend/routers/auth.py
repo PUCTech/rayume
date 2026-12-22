@@ -33,7 +33,8 @@ from ..db import get_db
 from ..mail import frontend_page, send_email_verification, send_password_reset
 from ..models import User, PasswordResetToken, Log, LogLevel
 from ..rate_limits import by_ip, count_try, give_back, seconds_to_wait
-from ..schemas import ChangePasswordRequest, ForgotPasswordRequest, ResetCodeOut, VerifyResetCodeRequest, ResetPasswordRequest, VerifyEmailRequest, LoginRequest, SessionOut, SessionsOut, TokenResponse, UserOut, RegisterRequest, RESERVED_USERNAMES
+from ..events import record
+from ..schemas import CameFrom, ChangePasswordRequest, ForgotPasswordRequest, ResetCodeOut, VerifyResetCodeRequest, ResetPasswordRequest, VerifyEmailRequest, LoginRequest, SessionOut, SessionsOut, TokenResponse, UserOut, RegisterRequest, RESERVED_USERNAMES
 from ..security import hash_password, verify_password
 from ..auth_session import current_session, describe_device, end_sessions, live_sessions, refresh_session, start_session
 
@@ -143,6 +144,7 @@ def register(body: RegisterRequest, https_response: Response, request: Request, 
         email=email,
         username=username,
         language=body.language,
+        preferences={"usage_events": True},  # the policy they sign up under says so
         password_hash=hash_password(body.password),
     )
 
@@ -152,6 +154,7 @@ def register(body: RegisterRequest, https_response: Response, request: Request, 
 
         token_response = start_session(db, user, https_response, request)
         db.add(Log(user_id=user.id, level=LogLevel.info, event="auth.login", ip=client_ip(request)))
+        record(db, user, "account.created", method="email", language=user.language, came_from=body.came_from)
         queue_verification_email(db, user, background)
         db.commit()
     except IntegrityError as exc:
@@ -464,7 +467,8 @@ def provider_config(provider: str) -> OAuthProvider:
     raise HTTPException(status_code=404, detail="unknown_provider")
 
 
-def start_oauth(provider: str, redirect_to: str, link_user: User | None = None, language: str | None = None) -> Response:
+def start_oauth(provider: str, redirect_to: str, link_user: User | None = None, language: str | None = None,
+                came_from: str | None = None) -> Response:
     config = provider_config(provider)
     try:
         frontend_path = normalize_frontend_path(redirect_to)
@@ -485,6 +489,7 @@ def start_oauth(provider: str, redirect_to: str, link_user: User | None = None, 
             "link_user": link_user.public_id if link_user else None,
             "redirect_to": frontend_path,
             "language": language,
+            "came_from": came_from,
             "code_verifier": code_verifier,
             "iss": settings.jwt_issuer,
             "aud": OAUTH_STATE_AUDIENCE,
@@ -520,12 +525,13 @@ def start_oauth(provider: str, redirect_to: str, link_user: User | None = None, 
 
 
 @router.get("/{provider}", summary="OAuth sign in", status_code=302, response_class=RedirectResponse, responses={400: {"description": "invalid_redirect_to"}, 404: {"description": "unknown_provider"}, 503: {"description": "<provider>_oauth_not_configured"}})
-def oauth_sign_in(provider: ProviderParam, redirect_to: RedirectParam = "/", language: LanguageParam = None) -> Response:
+def oauth_sign_in(provider: ProviderParam, redirect_to: RedirectParam = "/", language: LanguageParam = None,
+                  came_from: Annotated[CameFrom | None, Query(description="The site the visitor came from, for an account this sign-in creates.")] = None) -> Response:
     """Start GitHub or Google sign-in: redirects to the provider, which comes back to the callback.
 
     Open it in a browser; Swagger can't follow the provider's login page. 503 when the provider's client id and secret aren't set.
     """
-    return start_oauth(provider, redirect_to, language=language)
+    return start_oauth(provider, redirect_to, language=language, came_from=came_from)
 
 
 @router.post("/{provider}/link", summary="Link provider", responses={401: {"description": "invalid_token"}, 400: {"description": "invalid_redirect_to"}, 404: {"description": "unknown_provider"}, 503: {"description": "<provider>_oauth_not_configured"}})
@@ -788,8 +794,10 @@ def oauth_callback(
         if user is None or user.disabled_at is not None:
             raise ValueError("account_unavailable")
         # a new account speaks the language of the page it was made from (the sign-up form sends it too)
-        if created and claims.get("language") in ("en", "pt-BR"):
-            user.language = claims["language"]
+        if created:
+            if claims.get("language") in ("en", "pt-BR"):
+                user.language = claims["language"]
+            user.preferences = {"usage_events": True}  # like register's
 
         response = RedirectResponse(
             url=frontend_url + claims["redirect_to"],
@@ -799,6 +807,8 @@ def oauth_callback(
         start_session(db, user, response, request)
         # an ip only on sign-ups, like register's
         db.add(Log(user_id=user.id, level=LogLevel.info, event="auth.login", ip=ip if created else None))
+        if created:
+            record(db, user, "account.created", method=provider, language=user.language, came_from=claims.get("came_from"))
         db.commit()
 
     except (jwt.InvalidTokenError, httpx.HTTPError, IntegrityError, ValueError) as exc:

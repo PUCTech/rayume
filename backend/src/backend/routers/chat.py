@@ -12,7 +12,8 @@ from .. import home_chat
 from ..ai_calls import ai_call
 from ..db import get_db
 from ..dependencies import CurrentUser
-from ..models import Chat, ChatMessage, Experience, Resume
+from ..events import record
+from ..models import Chat, ChatMessage, Experience, Resume, new_public_id
 from ..schemas import ChatFound, ChatItem, ChatMessageCreate, ChatMessageOut, ChatOut, ChatReplyOut, ChatSave
 from .experiences import mine
 
@@ -55,7 +56,11 @@ def send_message(body: ChatMessageCreate, user: CurrentUser, db: Annotated[Sessi
         out, usage, removed = home_chat.answer(body.message, body.topic, user.language, experiences,
                                                [(turn.role, turn.text) for turn in body.history])
         call.used(usage, removed)
-    return out.model_dump()
+    suggestion = new_public_id() if out.draft else None
+    if suggestion:
+        record(db, user, "suggestion.shown", call=call, suggestion=suggestion)
+        db.commit()
+    return out.model_dump() | {"suggestion": suggestion}
 
 
 def fold(column):

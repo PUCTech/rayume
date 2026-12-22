@@ -32,7 +32,7 @@ def test_draft_from_what_was_said(client, db, fake_ai):
     says(fake_ai, draft=draft(experience_id=e.public_id), title="Kafka consumer at Nimbus")
     first = client.post("/chat", json={"message": "a kafka consumer at nimbus", "topic": "Kafka"}, headers=auth(user))
     assert first.status_code == 201
-    assert first.json() == {"reply": "About how many fewer?", "draft": draft(experience_id=e.public_id), "job": None, "title": "Kafka consumer at Nimbus"}
+    assert first.json() | {"suggestion": None} == {"suggestion": None, "reply": "About how many fewer?", "draft": draft(experience_id=e.public_id), "job": None, "title": "Kafka consumer at Nimbus"}
     # the number comes from the next answer, and what was said before it is in what the model reads
     said = [{"role": "user", "text": "a kafka consumer at nimbus"}, {"role": "assistant", "text": "About how many fewer?"}]
     says(fake_ai, "That's the line.", draft(bullet="Built a Kafka consumer, cutting failed syncs by 40%"))

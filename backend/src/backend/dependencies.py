@@ -5,7 +5,7 @@ from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy import exists, select
+from sqlalchemy import and_, false, select
 from sqlalchemy.orm import Session
 
 from .config import settings
@@ -34,7 +34,12 @@ def unauthorized() -> HTTPException:
     return HTTPException(status_code=401, detail="invalid_token", headers={"WWW-Authenticate": "Bearer"})
 
 
+def is_extension(request: Request) -> bool:
+    return request.headers.get("origin", "").startswith("chrome-extension://")
+
+
 def get_current_user(
+    request: Request,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
     db: Annotated[Session, Depends(get_db)],
 ) -> User:
@@ -46,13 +51,17 @@ def get_current_user(
     claims = decode_access_token(credentials.credentials)
     if claims is None or not isinstance(claims.get("sub"), str):
         raise unauthorized()
-    query = select(User).where(User.public_id == claims["sub"], User.disabled_at.is_(None))
-    if "sid" in claims:  # tokens from seed.py, and those issued before sessions existed, name none
-        query = query.where(exists().where(UserSession.public_id == claims["sid"], UserSession.user_id == User.id,
-                                           UserSession.ended_at.is_(None)))
-    user = db.scalar(query)
-    if user is None:
+    query = select(User, UserSession.id).where(User.public_id == claims["sub"], User.disabled_at.is_(None))
+    if "sid" in claims:
+        query = query.join(UserSession, and_(UserSession.public_id == claims["sid"], UserSession.user_id == User.id,
+                                             UserSession.ended_at.is_(None)))
+    else:  # tokens from seed.py, and those issued before sessions existed, name none
+        query = query.outerjoin(UserSession, false())
+    row = db.execute(query).first()
+    if row is None:
         raise unauthorized()
+    user, session_id = row
+    db.info.update(session_id=session_id, source="extension" if is_extension(request) else "web")  # for events.py
     return user
 
 
