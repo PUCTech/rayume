@@ -75,7 +75,7 @@ export const sections: Section[] = [
             ],
             [
               "Vagas",
-              "Cargo, empresa, link e descrição das vagas que você salva, as palavras-chave que extraímos delas e em que pé está cada candidatura. O cargo, a empresa e a descrição da vaga que você abre são enviados para medir o quanto o seu currículo combina com ela, quando você abre a extensão nessa vaga ou, com o botão da extensão nas páginas de vaga ligado, quando você abre uma vaga do LinkedIn; essa nota fica no seu navegador, e a vaga não é guardada nos nossos servidores, a não ser que você a salve",
+              "Cargo, empresa, link e descrição das vagas que você salva, o que elas pedem e se o seu currículo mostra isso, e em que pé está cada candidatura. O cargo, a empresa e a descrição da vaga que você abre são enviados para medir o quanto o seu currículo combina com ela, quando você abre a extensão nessa vaga ou, com o botão da extensão nas páginas de vaga ligado, quando você abre uma vaga do LinkedIn; essa nota fica no seu navegador, e a vaga não é guardada nos nossos servidores, a não ser que você a salve",
               "Você, ou a extensão de navegador quando você escolhe capturar uma página",
             ],
             [

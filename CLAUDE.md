@@ -47,7 +47,7 @@ This file loads at the start of every session, including after `/clear`. Before 
 
 ### Database (`docs/database/README.md`, accepted)
 
-- 18 tables: `users`, `experiences`, `job_postings`, `resumes`, `resume_renders`, `templates`, `sessions`, `rate_limits`, `refresh_tokens` (old cookies only), `password_reset_tokens`, `api_tokens`, `oauth_clients`, `oauth_codes`, `logs`, `chat_messages`, `chats`, `ai_calls`, `events`. Proposal history is in `docs/database/sketch/`; never edit another member's sketch.
+- 20 tables: `users`, `experiences`, `job_postings`, `resumes`, `resume_renders`, `templates`, `sessions`, `rate_limits`, `refresh_tokens` (old cookies only), `password_reset_tokens`, `api_tokens`, `oauth_clients`, `oauth_codes`, `logs`, `chat_messages`, `chats`, `ai_calls`, `events`, `user_skills`, `job_skills`. Proposal history is in `docs/database/sketch/`; never edit another member's sketch.
 - **Conventions:**
   - `uuid` PKs that never leave the backend; the API uses a 12-char `public_id` instead (templates use `slug`).
   - Every timestamp is `timestamptz`. `created_at` goes on all tables, `updated_at` on mutable ones.
@@ -59,6 +59,7 @@ This file loads at the start of every session, including after `/clear`. Before 
   - Passwords are hashed with argon2. "Forgot password" (also how a signed-in user changes or sets one) emails a 15-minute, single-use 6-digit code through Resend (`mail.py`), pasted on the same page; only its HMAC is stored, and 3 new passwords a day.
 - **users:** `username` is unique on `lower()` and matches `^[a-z0-9_-]+$` (3–30 chars, reserved names blocked). Soft delete with `disabled_at`. No age column. `links` is jsonb.
 - **experiences:** `raw_text` holds what the user typed, `data` the AI's structured output. Templates render from `data` only.
+- **user_skills / job_skills:** what jobs ask for, one row per skill per user whatever the wording, checked against the Master Resume once and again when an experience changes. Names come from postings: never share them between users.
 - **resumes:** each row is one version, with `unique (public_id, version)` and the highest version as current. `content` is a complete, immutable snapshot. Every change inserts a new row.
 - **resume_renders:** an async queue (`queued → running → ok | failed`) deduplicated by `content_hash`.
 - **Cleanup:** `cleanup.py`, run daily by the dispatcher. A new table that grows gets a rule there.
@@ -67,7 +68,7 @@ This file loads at the start of every session, including after `/clear`. Before 
 
 ### API (`docs/backend/endpoints/`, draft)
 
-- One file per resource: `auth`, `users`, `experiences`, `job-postings`, `resumes`, `renders`, `templates`, `chat`, `events`. `README.md` has the full route table.
+- One file per resource: `auth`, `users`, `experiences`, `job-postings`, `resumes`, `renders`, `templates`, `chat`, `skills`, `events`. `README.md` has the full route table.
 - **Conventions:**
   - JSON with snake_case fields and only public ids. Times are ISO 8601 UTC.
   - Bearer token on private routes. The refresh token travels in an HttpOnly cookie with `Path=/auth`.

@@ -13,7 +13,9 @@ from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from . import skills
 from .db import engine
+from .job_keywords import Asked, slug
 from .models import Experience, ExperienceType, JobPosting, Resume, Template, User
 from .schemas import ResumeContent
 from .security import create_access_token, hash_password
@@ -172,11 +174,16 @@ def seed_demo(db: Session) -> None:
         db.add(Experience(user_id=user.id, type=entry.type, raw_text="", position=0,
                           data=entry.model_dump(mode="json", exclude={"type"})))
     # recreates any job a Postman Delete removed; edited ones stay as they are
-    existing = set(db.scalars(select(JobPosting.public_id).where(JobPosting.user_id == user.id)))
+    existing = {job.public_id: job for job in db.scalars(select(JobPosting).where(JobPosting.user_id == user.id))}
     for public_id, title, company, url, description, keywords in DEMO_JOBS:
-        if public_id not in existing:
-            db.add(JobPosting(public_id=public_id, user_id=user.id, title=title, company=company, url=url,
-                              description=description, keywords=keywords))
+        job = existing.get(public_id)
+        if job is None:
+            job = JobPosting(public_id=public_id, user_id=user.id, title=title, company=company, url=url,
+                             description=description, keywords=keywords)
+            db.add(job)
+            db.flush()
+        if not job.skills:
+            skills.attach(db, user, job, [Asked(label=k, key=slug(k), kind="tool", en=k, pt=k) for k in keywords], None)
 
 
 def main():

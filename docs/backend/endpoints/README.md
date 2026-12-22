@@ -15,6 +15,7 @@ One file per resource:
 | [`renders.md`](renders.md) | PDF export and previews (async LaTeX), and the editor's live preview |
 | [`templates.md`](templates.md) | Template gallery |
 | [`chat.md`](chat.md) | A resume's chat (`GET /chat`), the home page's (`POST /chat`): a resume line from what the user says they did, and its past chats (`/chats`) |
+| [`skills.md`](skills.md) | What the user's jobs ask for, and what the resume doesn't show |
 | [`events.md`](events.md) | Which features people use: what only the browser sees, and the user's own copy |
 | [`faq.md`](faq.md) | The landing FAQ's "ask a question" box (`POST /faq/ask`), public |
 | [`mcp.md`](mcp.md) | API tokens (`/me/tokens`), Connect Rayume (OAuth) and the MCP server for AI apps (`/mcp`) |
@@ -110,6 +111,9 @@ flowchart LR
 | ✅ | POST | `/job-postings/{public_id}/fit` | bearer | Score the Master's fit again |
 | ✅ | POST | `/job-postings/fit` | bearer | Score a job's fit without saving it (the extension) |
 | ✅ | DELETE | `/job-postings/{public_id}` | bearer | Delete job |
+| ✅ | GET | `/skills` | bearer | What my jobs ask for, each skill once |
+| ✅ | POST | `/skills/check` | bearer | Check the resume for the stale ones (AI) |
+| ✅ | PATCH | `/skills/{public_id}` | bearer | "Not yet": stop asking about one |
 | ✅ | GET | `/resumes` | bearer | List resumes (current versions) |
 | ✅ | POST | `/resumes` | bearer | Generate a resume (AI) |
 | ✅ | GET | `/resumes/{public_id}` | bearer | Current version |
@@ -162,7 +166,7 @@ Every call to a model is one [`ai_calls`](../../database/README.md#ai_calls) row
 | `rate_limited` | 10 calls in the last minute (only with `RATE_LIMITS_ENABLED`) | 60 |
 | `daily_limit` | `AI_CALLS_PER_DAY` (200) for the user in 24 hours, or `AI_CALLS_PER_DAY_TOTAL` (5,000) for everyone. Always on: they cap what we spend | 3600 |
 
-Failed calls count. Three kinds don't take the user's turn or count toward their limits: the fit scored with a saved job, the extension's fit previews ([their own limits](job-postings.md#post-job-postingsfit)), and the FAQ ([per IP](faq.md)), which doesn't count toward everyone's day either.
+Failed calls count. Four kinds don't take the user's turn or count toward their limits: the fit scored with a saved job, the extension's fit previews ([their own limits](job-postings.md#post-job-postingsfit)), the home page's skill check ([its own](skills.md#post-skillscheck)), and the FAQ ([per IP](faq.md)), which doesn't count toward everyone's day either.
 
 ## Errors
 

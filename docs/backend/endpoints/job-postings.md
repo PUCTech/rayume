@@ -34,7 +34,7 @@ Table: `job_postings`. Jobs captured by the browser extension or pasted in the a
 
 `fit` is how well the user's Master Resume fits the job, or null (never scored, or the model failed). It's in the list too. `score` is 0 to 100; `stack` (has used most of the tools asked for), `level` (the experience level matches) and `education` (meets the requirement, or there is none) are yes or no; `seniority` is the level the job is for (`intern`, `junior`, `mid`, `senior`). One call to a Decisions model (`DECISION_MODEL`, OpenRouter's `/decisions`, `job_fit.py`) answers all of it: it reads the Master Resume (no contacts, no soft skills) and the posting, each in its own delimiter, and returns only numbers and fixed choices, never text, so the posting can move a score but can't write to the page. It's a fit, not an ATS pass or fail. `met` lists the `keywords` the Master Resume backs up, by meaning and across languages ("Bancos de dados" is met by PostgreSQL): one yes/no question per keyword in a second call to the same model, which reads the Master Resume and the keywords, not the posting. It's null when that call failed or never ran (jobs scored before it existed, and `POST /job-postings/fit`); the score stands without it. The site rescores a job when it's opened with no `met`, or when an experience changed after `scored_at`.
 
-`keywords` is AI output, not user-editable: at most 30 strings of at most 40 characters each ([security](../../security/README.md), prompt injection). Keywords that contain an email, phone number or URL are dropped; `description` is stored as sent.
+`keywords` is AI output, not user-editable: at most 30 strings of at most 40 characters each ([security](../../security/README.md), prompt injection). Keywords that contain an email, phone number or URL are dropped; `description` is stored as sent. Each is the posting's own words for one of the user's [skills](skills.md), so `keywords` and `fit.met` are read from there: a skill found in the resume for one job is met in all of them. `fit.met` is null while one was never checked. A job from before December 2026 has only the words, until `backfill_skills` reads it again.
 
 Every route needs a bearer token (`401` `invalid_token` otherwise). Bodies with unknown fields get `422`.
 
@@ -46,7 +46,7 @@ Every route needs a bearer token (`401` `invalid_token` otherwise). Bodies with 
 
 ### POST /job-postings
 
-Used by both the web app and the extension. Runs the AI keyword extraction (synchronous).
+Used by both the web app and the extension. Runs the AI keyword extraction (synchronous). The model gets the names of the skills the user's other jobs asked for and reuses them; only a skill not checked since the resume last changed is checked, so a job that asks for nothing new costs one Decisions call.
 
 | Body field | Type | Rules |
 |------------|------|-------|
@@ -92,7 +92,7 @@ Existing resumes keep the content they were tailored with; only new generations 
 
 ### POST /job-postings/{public_id}/fit
 
-Scores `fit` again from the current Master Resume (after the user changed it). No body.
+Scores `fit` again from the current Master Resume (after the user changed it), and checks the job's stale skills. No body.
 
 - `200` JobPosting with the new `fit`. Its `ai_calls` row is a `rescore`, which counts toward the AI quota.
 - `404` `job_posting_not_found`; `429` ([AI limits](README.md#ai-calls-and-their-limits)).

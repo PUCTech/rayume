@@ -47,6 +47,9 @@ erDiagram
   AI_CALLS |o--o{ EVENTS : suggested
   AI_CALLS |o--o{ RESUMES : wrote
   RESUMES |o--o{ CHAT_MESSAGES : "about"
+  USERS ||--o{ USER_SKILLS : "is asked for"
+  JOB_POSTINGS ||--o{ JOB_SKILLS : asks
+  USER_SKILLS ||--o{ JOB_SKILLS : is
 
   USERS {
     uuid id PK
@@ -103,6 +106,27 @@ erDiagram
     uuid sent_resume_id FK
     timestamptz created_at
     timestamptz updated_at
+  }
+
+  USER_SKILLS {
+    uuid id PK
+    text public_id UK
+    uuid user_id FK
+    text key "unique with user_id"
+    text kind "tool, practice, field, language, trait"
+    jsonb names
+    text status "shown, missing, unknown"
+    timestamptz checked_at
+    timestamptz hidden_at
+    timestamptz created_at
+    timestamptz updated_at
+  }
+
+  JOB_SKILLS {
+    uuid job_posting_id PK
+    uuid user_skill_id PK
+    text label
+    int position
   }
 
   RESUMES {
@@ -240,7 +264,7 @@ Enums:
 - `log_level`: `info | warning | error`
 - `chat_role`: `user | assistant`
 
-Result: 18 tables. That is above the "about 2 to 5" guideline from the proposal round; the extra tables come from in-scope features (job tailoring, async LaTeX compilation, the chat) and the logging requirement. `chat_messages` came after the schema was accepted (December 2026), for the extension's chat, `chats` for the home page's, `password_reset_tokens` for "Forgot password", `api_tokens`, `oauth_clients` and `oauth_codes` for the MCP server, and `sessions`, `rate_limits`, `ai_calls` and `events` for [schema v2](../proposals/schema-v2.md).
+Result: 20 tables. That is above the "about 2 to 5" guideline from the proposal round; the extra tables come from in-scope features (job tailoring, async LaTeX compilation, the chat) and the logging requirement. `chat_messages` came after the schema was accepted (December 2026), for the extension's chat, `chats` for the home page's, `password_reset_tokens` for "Forgot password", `api_tokens`, `oauth_clients` and `oauth_codes` for the MCP server, and `sessions`, `rate_limits`, `ai_calls`, `events`, `user_skills` and `job_skills` for [schema v2](../proposals/schema-v2.md).
 
 ## Public IDs
 
@@ -312,7 +336,7 @@ Every entry of the Master Resume: jobs, education, projects, certifications, vol
 ### job_postings
 A job captured by the browser extension or pasted in the app (feature 3, job tailoring). From Lorenzo's proposal, with `created_at` / `updated_at` added.
 - `title`, `company` and `url` are what the extension captures; `url` is nullable for pasted jobs.
-- `description` is the raw job text; `keywords` is the AI-extracted list (jsonb array of strings) used for tailoring.
+- `description` is the raw job text. What it asks for is in [`job_skills`](#user_skills); `keywords` (jsonb array of strings) and `fit.met` repeat it for code from before those tables. **Drop both a release after `backfill_skills` has run.**
 - One posting can be used by several resumes. Replaces Raul's `resumes.job_description` column.
 - `applied_on date null`: the day the user says they applied (the UI picks a day and never shows a time, so it's a `date`, not a timestamp). Null means saved, not applied.
 - `stage` (`saved` | `applied` | `interviewing` | `offer` | `rejected` | `withdrawn`, `CHECK`ed, default `saved`) and `stage_on date null`: where the job stands and since when. Any stage but `saved` has an `applied_on`; the API keeps the two in step (jobs already applied to became `applied` in migration `3caa28280839`). How it got there is in the `job.stage_changed` events.
@@ -320,6 +344,19 @@ A job captured by the browser extension or pasted in the app (feature 3, job tai
 - `logo_url text null`: the API's own copy of the company's logo (`{API}/logos/<name>`, stored as `logos/<22 random chars>.webp`), made once when the job is saved from LinkedIn. Null for pasted jobs or when the copy failed; the UI then shows the company's initial. Deleting the job deletes the file.
 - `fit jsonb null`: how well the user's Master Resume fits the job, from a Decisions model (`job_fit.py`, validated as `JobFit`): `{score 0-100, stack, level, education (booleans), seniority (intern, junior, mid, senior), scored_at, met}`, `met` being the `keywords` the Master Resume backs up (null: not checked). Set when the job is saved and when its `description` changes, and by `POST /job-postings/{id}/fit`; null when never scored or the model failed. Holds no text from the model.
 - `sent_resume_id uuid null references resumes(id) on delete set null`: the exact resume version sent with the application. Deleting the resume keeps the application. A check (`ck_job_postings_sent_needs_applied`) keeps it null while `applied_on` is null.
+
+### user_skills
+One thing this person's jobs ask for, once, whatever the wording or language: "Computer Science" and "Ciência da Computação" are one row. Code: `skills.py`, `job_keywords.py`.
+- Per user on purpose. The names come from postings, which are untrusted: one person's posting must not write on another's screen.
+- `key` is a stable English name (`computer-science`, `c++`), `unique (user_id, key)`. The model is given the user's keys to reuse, and the code also matches by either name. `names` is `{"en", "pt-BR"}`.
+- `kind`: the chat asks about `tool` and `practice` only, never "What have you done with Innovation?".
+- `status` and `checked_at`: whether the Master Resume shows it, and when that was asked. Older than the newest `experiences.updated_at`, it's stale and gets checked again.
+- `hidden_at`: "Not yet".
+- A skill stays when its last job goes, so "Not yet" and the check aren't lost.
+
+### job_skills
+What a job asks for: one row per skill, with the posting's own words (`label`) and their order. `(job_posting_id, user_skill_id)` is the primary key; both `on delete cascade`, and `user_skill_id` is indexed.
+- Jobs saved before these tables get theirs from `python -m backend.backfill_skills`, run by hand once after the deploy (one AI call a job; safe to run again). Until then the API falls back to `keywords`.
 
 ### resumes
 A generated resume. **Each row is one version**; old versions are kept.
@@ -418,7 +455,7 @@ The home page's conversations, one row each, replaced whole on every save ([`PUT
 ### ai_calls
 One row per call to a model: what each feature costs, how long it takes and how often it fails. The AI limits count it ([the limits](../backend/endpoints/README.md#ai-calls-and-their-limits)).
 - `user_id` FK, `on delete set null`: the cost stays when the account goes. Null for the landing FAQ.
-- `purpose`: `tailor`, `change`, `refine`, `import`, `keywords`, `rescore`, `chat`, `fit` (scored with a saved job), `fit_preview` (the extension), `faq`. `Purpose` in `ai_calls.py` is the list.
+- `purpose`: `tailor`, `change`, `refine`, `import`, `keywords`, `rescore`, `chat`, `fit` (scored with a saved job), `fit_preview` (the extension), `skills` (the home page's check, and the backfill), `faq`. `Purpose` in `ai_calls.py` is the list.
 - `status` is `running` until the answer, then `ok` or `failed` (a `CHECK`). `running` and older than 2 minutes means its process died.
 - `error` is the kind of failure (`ReadTimeout`, `HTTPStatusError 429`), never its text. On an `ok` `fit`, `met: ...` means the score came and the keywords didn't.
 - `cost_usd` is what OpenRouter says it charged. `prompt_version` is a hash of the instructions, so it changes whenever they do.
@@ -490,7 +527,7 @@ Questions about people go to the views in the `analytics` schema, not to the tab
 | `ai_quality` | By purpose, model and prompt: failures, seconds, and lines shown, added, edited first, undone |
 | `ai_cost` | By month, purpose, model and person: calls, tokens, dollars |
 | `outcomes` | Tailored or not: how many applications got an interview, an offer, a no |
-| `demand` | Skills saved jobs ask for, and how many people lack them. A skill fewer than 10 people were asked for stays out |
+| `demand` | Skills saved jobs ask for, by `key`, and how many people lack them. A skill fewer than 10 people were asked for stays out |
 
 `target_role` is in no view: it's free text.
 

@@ -21,7 +21,7 @@
 
 ## What we have today
 
-- `job_postings.keywords` (`JobKeywords`, extracted by the AI on save, `backend/src/backend/job_keywords.py`); each job card shows three requirements.
+- `job_postings.keywords` (and `job_skills`, extracted by the AI on save, `backend/src/backend/job_keywords.py`); each job card shows three requirements.
 - Tailoring uses the keywords to pick entries and terms, but the UI never shows which keywords the resume now covers.
 
 ## The decision to make
