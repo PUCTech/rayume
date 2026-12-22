@@ -99,7 +99,7 @@ This file loads at the start of every session, including after `/clear`. Before 
   - LaTeX compiles in `latex-worker/`, a sandbox that holds no secrets and has no egress. Each compile runs in a `bwrap` jail with `tectonic --untrusted -C` and prlimits.
   - The editor's live preview (~0.3 s per keystroke) is `POST /renders/live` in the API, which checks the user and their rate and passes the LaTeX to the worker. Its fonts and sizes come from `frontend/resumes/setup.json`, which the worker image caches at build (`latex-worker/warm/variants.py`).
   - The dispatcher (`python -m backend.dispatcher`, DB access) claims queued renders, calls the worker and stores the PDFs (R2 in production) behind signed `/files/{token}` URLs. In production both run on the VM (`backend/deploy/`); the worker is `https://latex.rayume.com`, and the dispatcher reaches it through its socket.
-  - Today `/api/render` is **dev-only** (404 outside `next dev`) and must never be deployed as is.
+  - Nothing compiles on a laptop: `next dev` uses `POST /renders/live` too, so the dev API needs `RENDER_WORKER_URL` and `COMPILE_TOKEN`.
 
 ### Design system (`docs/design/README.md`, accepted)
 

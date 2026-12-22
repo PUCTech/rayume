@@ -29,7 +29,7 @@ flowchart LR
   tunnel[Cloudflare Tunnel<br/>latex.rayume.com] -- socket file --> worker
 ```
 
-The API only queues renders and serves signed `/files/{token}` URLs. The dispatcher claims queued rows, compiles through the worker's socket and writes PDFs to R2. The worker is also reachable at `https://latex.rayume.com` through the tunnel. The live preview (`/api/render` forwarding to the worker) is not built.
+The API only queues renders and serves signed `/files/{token}` URLs. The dispatcher claims queued rows, compiles through the worker's socket and writes PDFs to R2. The worker is also reachable at `https://latex.rayume.com` through the tunnel. The live preview is `POST /renders/live` in the API, which passes the LaTeX to the worker.
 
 ## Code layout
 

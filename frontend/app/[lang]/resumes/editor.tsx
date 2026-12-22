@@ -522,8 +522,8 @@ const key = (t: Target | null) => (!t ? "" : t.kind === "run" ? `run:${t.key}` :
 // You write on the PDF itself (overlay.tsx): any text, bullets included; Enter splits a bullet into a new one,
 // Backspace in an empty bullet removes it. Each change goes into the document (tex.ts), laid over the LaTeX body
 // written from the content the page opened with (model.ts), and the PDF is typeset again with every change, in
-// well under a second: by /api/render on the dev server, by the compile sandbox (POST /renders/live) elsewhere.
-// When neither can (no sandbox configured, or it's down), the page is the API's render of the last saved
+// well under a second, by the compile sandbox (POST /renders/live).
+// When it can't (none configured, or it's down), the page is the API's render of the last saved
 // version, fetched again after each save, and edits not in it yet are drawn over it; font, size and margins,
 // which that render doesn't have, are then off.
 // Left of the page is the content as a form (content.tsx), right of it the chat; both are panels that resize
@@ -722,7 +722,7 @@ export function Editor({
       .catch(() => n === asked.current && setNoPdf(true))
       .finally(() => n === asked.current && setBusy(false));
   };
-  // the whole document as LaTeX, typeset into a PDF: locally on the dev server, by the sandbox elsewhere
+  // the whole document as LaTeX, typeset into a PDF by the sandbox
   const compile = (tex: string) => toPdf(r.template, tex);
   // typesets the LaTeX with the document's changes; the newest render wins if several overlap
   // One render at a time: what's asked for meanwhile waits, the newest replacing anything older, and goes as
