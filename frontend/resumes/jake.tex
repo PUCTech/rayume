@@ -13,7 +13,7 @@
 
 \documentclass[letterpaper,11pt]{article}
 
-\usepackage[letterpaper,margin=0.45in]{geometry}
+\usepackage[letterpaper,margin=0.5in]{geometry}
 \usepackage{latexsym}
 \usepackage{titlesec}
 \usepackage[usenames,dvipsnames]{color}
@@ -39,13 +39,15 @@
 % Ensure that generate pdf is machine readable/ATS parsable
 \ifPDFTeX\pdfgentounicode=1\fi
 
-\setlist[itemize]{leftmargin=0.3in,label=\textbullet,itemsep=0pt,parsep=0pt,topsep=1pt,before=\small}
+\setlist[itemize]{leftmargin=0.38in,label=\textbullet,itemsep=0pt,parsep=0pt,topsep=1pt,before=\small}
 
 %-------------------------
 % The shared content's commands, in Jake's style
 \newcommand{\resheader}[2]{\begin{center}{\Huge\bfseries #1}\\[2pt]{\small #2}\end{center}\vspace{-6pt}}
-\newcommand{\ressection}[1]{\section*{#1}}
-\newcommand{\role}[4]{\textbf{#1}\hfill #2\par{\small\textit{#3}\hfill\textit{#4}}\par}
+\newcommand{\ressection}[1]{\par\leftskip=0pt\section*{#1}\leftskip=0.15in}
+\newcommand{\role}[4]{\ifx\relax#1\relax\textbf{#3}\hfill #4\par\else\textbf{#1}\hfill #2\par{\small\textit{#3}\hfill\textit{#4}}\par\fi}
+% the marks between a project and its stack, and the contacts, are bars
+\AtBeginDocument{\let\bullet\mid}
 
 \begin{document}
 \input{body}

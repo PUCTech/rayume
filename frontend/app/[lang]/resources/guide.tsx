@@ -29,13 +29,14 @@ export async function Guide({ slug }: { slug: string }) {
   const next = list[i + 1];
   return (
     <ArticlePage
+      art
       article={list[i]}
       trail={[{ href: "/resources", label: w.resources }]}
       prev={prev && { href: `/resources/${prev.slug}`, title: prev.title, label: w.prevGuide }}
       // the last guide hands over to the blog, so the series never ends on a dead end
       next={
         next
-          ? { href: `/resources/${next.slug}`, title: next.title, label: w.nextGuide }
+          ? { href: `/resources/${next.slug}`, title: next.title, label: w.nextGuide, cover: next.slug }
           : posts[lang].length
             ? { href: "/resources/blog", title: w.readBlog, label: w.lastGuide }
             : undefined

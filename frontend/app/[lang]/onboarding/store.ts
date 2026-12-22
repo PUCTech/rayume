@@ -1,5 +1,5 @@
 import { authed } from "@/lib/auth";
-import { templates } from "../templates/data";
+import { templateOf } from "../templates/data";
 
 // What onboarding keeps in this tab: the template picked (signup can preset it), and the resume saved, so a reload
 // after saving doesn't write (and spend) a second one.
@@ -7,7 +7,7 @@ export type Onboarding = { template: string; resume: string };
 
 const key = "rayume:onboarding";
 const blank: Onboarding = { template: "classic", resume: "" };
-const known = (t: unknown): t is string => templates.some((x) => x.file === t);
+const known = (t: unknown): t is string => typeof t === "string" && !!templateOf(t);
 
 export function readOnboarding(): Onboarding {
   try {

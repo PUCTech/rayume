@@ -4,7 +4,7 @@ import { cp, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/pro
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import { templates } from "../../[lang]/templates/data";
+import { templateOf } from "../../[lang]/templates/data";
 
 const run = promisify(execFile);
 const resumes = path.join(process.cwd(), "resumes");
@@ -43,7 +43,7 @@ export async function POST(request: Request) {
 
   const { file, tex, body } = await request.json().catch(() => ({}));
   const badBody = body !== undefined && (typeof body !== "string" || body.length > 100_000);
-  if (!templates.some((t) => t.file === file) || typeof tex !== "string" || tex.length > 100_000 || badBody) {
+  if (typeof file !== "string" || !templateOf(file) || typeof tex !== "string" || tex.length > 100_000 || badBody) {
     return new Response("Bad request", { status: 400 });
   }
 

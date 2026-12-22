@@ -75,6 +75,13 @@ describe("fold", () => {
     expect(profile.phone).toBe(base.profile.phone);
   });
 
+  it("leaves out the titles of empty sections when asked, as a template's preview does", () => {
+    const only: ResumeContent = { ...base, entries: base.entries.filter((e) => e.type === "education").map((e) => ({ ...e, hard_skills: [] })) };
+    const titles = (b: string) => [...b.matchAll(/ressection\{(.+?)\}/g)].map((m) => m[1]);
+    expect(titles(buildBody(only, false))).toEqual(["Education"]);
+    expect(titles(buildBody(only))).toContain("Projects");
+  });
+
   it("takes a link on a header that's only the email", () => {
     const bare: ResumeContent = { profile: { ...base.profile, address: null, phone: null, summary: null, links: [] }, entries: [] };
     const b = buildBody(bare);

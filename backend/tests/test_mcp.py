@@ -223,7 +223,7 @@ def test_list_templates_is_slim_paged_and_ats_first(client, db):
     db.flush()
     page = data(call(client, token, "list_templates", tags=[tag], limit=2))
     assert page["total"] == 4 and [t["name"][-1] for t in page["templates"]] == ["2", "3"]  # ATS, then most used
-    assert set(page["templates"][0]) == {"slug", "name", "ats", "layout", "language", "popular"}
+    assert set(page["templates"][0]) == {"slug", "name", "ats", "layout", "language", "popular", "fills"}
     assert [t["name"][-1] for t in data(call(client, token, "list_templates", tags=[tag], offset=2))["templates"]] == ["1", "0"]
     assert data(call(client, token, "list_templates", tags=[tag], ats=True))["total"] == 1
     detail = data(call(client, token, "get_template", slug=page["templates"][0]["slug"]))
@@ -331,10 +331,8 @@ def test_edit_resume_saves_the_clients_text_and_keeps_the_style(client, db, worl
 
 
 def test_latex_round_trip(client, db, world, monkeypatch):
-    from backend import latex
     from backend.compile_client import CompileResult
-    monkeypatch.setitem(latex.BODY_TEMPLATES, world.tpl.slug, latex.build_body)
-    world.tpl.tex_source = "\\documentclass{article}\n\\begin{document}\n\\input{body}\n\\end{document}"
+    world.tpl.tex_source = "\\documentclass{article}\n\\newcommand{\\resheader}[2]{#1}\n\\begin{document}\n\\input{body}\n\\end{document}"
     db.flush()
     token = new_token(client, world.alice)["token"]
     got = data(call(client, token, "get_resume_latex", resume_id=world.resume.public_id))
@@ -356,14 +354,12 @@ def test_latex_round_trip(client, db, world, monkeypatch):
 
 def test_compare_with_master_typesets_the_master_like_the_resume(client, db, world, monkeypatch):
     import base64
-    from backend import latex
     from backend.compile_client import CompileResult
     from backend.routers import renders
     monkeypatch.setattr(renders, "queue_render", lambda *a, **k: _render("ok", url="https://api.example/files/t").model_copy(update={"template": world.tpl.slug}))
-    monkeypatch.setitem(latex.BODY_TEMPLATES, world.tpl.slug, latex.build_body)
     make_experience(db, world.alice, position=1, title="Zz Second job")
     make_experience(db, world.alice, position=0, title="Zz First job")
-    world.tpl.tex_source = "\\documentclass{article}\n\\begin{document}\n\\input{body}\n\\end{document}"
+    world.tpl.tex_source = "\\documentclass{article}\n\\newcommand{\\resheader}[2]{#1}\n\\begin{document}\n\\input{body}\n\\end{document}"
     world.resume.content = world.resume.content | {"setup": {"font": "palatino", "size": None, "margin": None}}
     db.flush()
     token = new_token(client, world.alice)["token"]

@@ -32,7 +32,7 @@ export type User = {
   google_connected: boolean;
   linkedin_connected: boolean;
 };
-export type Preferences = { template: string; tailor_action: "ask" | "tailor" | "save"; page_button: boolean; side_panel: boolean };
+export type Preferences = { template: string; tailor_action: "ask" | "tailor" | "save"; page_button: boolean; side_panel: boolean; past_jobs_until: string | null };
 type Session = { access_token: string; expires_in: number; user: User };
 
 // detail is the API's code ("invalid_credentials", "email_taken", ...); status 0 means the API wasn't reached;

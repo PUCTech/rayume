@@ -13,5 +13,5 @@ scripts:
   - type: afterResponse
     code: |-
       pm.test('status 200', () => pm.response.to.have.status(200));
-      pm.test('saves the preferences', () => pm.expect(pm.response.json().preferences).to.eql({ template: 'classic', tailor_action: 'tailor', page_button: true, side_panel: false }));
+      pm.test('saves the preferences', () => pm.expect(pm.response.json().preferences).to.include({ template: 'classic', tailor_action: 'tailor', page_button: true, side_panel: false }));
 order: 2050

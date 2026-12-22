@@ -7,6 +7,7 @@ import { copy } from "@/lib/i18n";
 import { Section, SectionHead, keepLast, useStill, ease } from "@/components/site";
 import { useLang } from "../../lang";
 import { story } from "../story";
+import { Face } from "../dither";
 
 type Tone = "tech" | "metric";
 type Mark = [text: string, tone: Tone];
@@ -16,7 +17,7 @@ type Row = { note: Mark[]; chips: Mark[]; bullet: Mark[]; ask?: string; answer?:
 
 const text = copy({
   en: {
-    title: "But first, the work you didn't think counted.",
+    title: "First, the work you didn’t think counted.",
     lead: "Type it the way you'd tell a friend. Rayume pulls out the facts, asks when a number is missing, and never fills one in for you.",
     typed: "What Lucas typed",
     found: "What Rayume found",
@@ -38,7 +39,7 @@ const text = copy({
     ] as Row[],
   },
   "pt-BR": {
-    title: "Mas antes, o que você achava que não contava.",
+    title: "Primeiro, o que você achava que não contava.",
     lead: "Escreva como contaria a um amigo. O Rayume separa os fatos, pergunta quando falta um número e nunca inventa um por você.",
     typed: "O que o Lucas escreveu",
     found: "O que o Rayume achou",
@@ -82,6 +83,13 @@ function split(src: string, marks: Mark[] = []) {
   return out;
 }
 
+// Rayume, asking
+const Asker = () => (
+  <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent-deep text-white">
+    <Face className="size-6" />
+  </span>
+);
+
 const WORD = 0.045; // seconds per typed word
 
 // "What counts as experience", the section after the hero. Each of Lucas's rough notes (story.notes) types in,
@@ -116,9 +124,16 @@ export function Experience() {
         )}
       </span>
     ));
-    return { nodes, end: start + n * WORD };
+    return { nodes, start, end: start + n * WORD };
   };
   type Typed = ReturnType<typeof typed>;
+
+  // a bubble arrives just before its first word, so none ever waits empty
+  const pop = (start: number) => ({
+    initial: { opacity: 0, y: 8, scale: 0.96 },
+    animate: on ? { opacity: 1, y: 0, scale: 1 } : { opacity: 0, y: 8, scale: 0.96 },
+    transition: at(Math.max(0, start - 0.15), 0.35),
+  });
 
   // the timeline, row by row: note, then (the question and his answer), then chips, then the bullet
   let clock = 0.15;
@@ -155,11 +170,11 @@ export function Experience() {
       <SectionHead id="experience-title" title={keepLast(t.title)} lead={keepLast(t.lead)} titleWidth="max-w-[19ch]" />
 
       <OneNote />
-      <div ref={sheet} role="group" aria-label={t.label} className="mt-10 overflow-hidden rounded-[20px] bg-surface shadow-card max-lg:hidden lg:mt-12">
+      <div ref={sheet} role="group" aria-label={t.label} className="mt-10 overflow-hidden rounded-[32px] bg-surface shadow-card max-lg:hidden lg:mt-12">
         <div key={cycle} className="contents">
         {/* column heads, desktop only; phones label the first row instead */}
         <div className="hidden grid-cols-[minmax(0,5fr)_minmax(0,3fr)_minmax(0,6fr)] border-b border-ink/10 lg:grid">
-          <p className={`bg-wash px-7 py-4 ${head}`}>{t.typed}</p>
+          <p className={`bg-(--color-pool) px-7 py-4 ${head}`}>{t.typed}</p>
           <p className={`px-6 py-4 ${head}`}>{t.found}</p>
           <p className={`border-l border-ink/10 px-7 py-4 ${head}`}>{employer}</p>
         </div>
@@ -170,21 +185,22 @@ export function Experience() {
             return (
               <li key={i} className="grid grid-cols-1 lg:grid-cols-[minmax(0,5fr)_minmax(0,3fr)_minmax(0,6fr)]">
                 {/* what he typed: lowercase, a little rough, and the one follow-up */}
-                <div className="flex flex-col gap-2 bg-wash px-4 py-4 sm:gap-2.5 sm:px-5 sm:py-5 lg:gap-2 lg:px-7 lg:py-5">
+                <div className="flex flex-col gap-2 bg-(--color-pool) px-4 py-4 sm:gap-2.5 sm:px-5 sm:py-5 lg:gap-2 lg:px-7 lg:py-5">
                   {i === 0 && <p className={`mb-0.5 lg:hidden ${head}`}>{t.typed}</p>}
-                  <p className={bubble}>{p.note.nodes}</p>
+                  <motion.p {...pop(p.note.start)} className={`origin-bottom-left ${bubble}`}>{p.note.nodes}</motion.p>
                   {row.ask && p.answer && (
                     <>
                       <motion.div
                         initial={{ opacity: 0, y: 6, scale: 0.97 }}
                         animate={on ? { opacity: 1, y: 0, scale: 1 } : { opacity: 0, y: 6, scale: 0.97 }}
                         transition={at(p.ask, 0.45)}
-                        className="ml-8 origin-bottom-right self-end"
+                        className="ml-8 flex origin-bottom-right items-end gap-2 self-end"
                       >
                         <span className="sr-only">{t.rayume}: </span>
                         <p className="rounded-2xl rounded-br-md bg-tint px-3.5 py-2 text-left text-[14px] leading-relaxed text-accent-text sm:px-4 sm:py-2.5 sm:text-[15px]">{row.ask}</p>
+                        <Asker />
                       </motion.div>
-                      <p className={bubble}>{p.answer.nodes}</p>
+                      <motion.p {...pop(p.answer.start)} className={`origin-bottom-left ${bubble}`}>{p.answer.nodes}</motion.p>
                     </>
                   )}
                 </div>
@@ -283,18 +299,19 @@ function OneNote() {
   const found = row.ask ? 2 : 0.7;
 
   return (
-    <div ref={ref} role="group" aria-label={t.label} className="mt-8 overflow-hidden rounded-[20px] bg-surface shadow-card lg:hidden">
+    <div ref={ref} role="group" aria-label={t.label} className="mt-8 overflow-hidden rounded-[32px] bg-surface shadow-card lg:hidden">
       <AnimatePresence mode="wait" initial={false}>
         <motion.div key={i} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: still ? 0 : 0.25 }}>
           {/* what he typed; room for the follow-up kept, so the card doesn't change height between notes */}
-          <div className="flex min-h-[196px] flex-col gap-2 bg-wash px-4 py-4">
+          <div className="flex min-h-[196px] flex-col gap-2 bg-(--color-pool) px-4 py-4">
             <p className={head}>{t.typed}</p>
             <motion.p {...show(0.1)} className={bubble}>{marked(s.notes[i], row.note, true)}</motion.p>
             {row.ask && (
               <>
-                <motion.div {...show(ask)} className="ml-8 self-end">
+                <motion.div {...show(ask)} className="ml-8 flex items-end gap-2 self-end">
                   <span className="sr-only">{t.rayume}: </span>
                   <p className="rounded-2xl rounded-br-md bg-tint px-3.5 py-2 text-left text-[14px] leading-relaxed text-accent-text">{row.ask}</p>
+                  <Asker />
                 </motion.div>
                 <motion.p {...show(ask + 0.7)} className={bubble}>{marked(row.answer!, row.answerMark, true)}</motion.p>
               </>

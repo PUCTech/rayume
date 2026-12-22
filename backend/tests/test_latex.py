@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from backend import latex
-from backend.latex import BODY_TEMPLATES, build_body, dates, href, tex_escape, tex_text
+from backend.latex import build_body, dates, href, tex_escape, tex_text
 from backend.seed import RESUMES, TEMPLATES
 from backend.schemas import ResumeContent
 
@@ -30,6 +30,9 @@ PAYLOADS = [
 SAFE = re.compile(
     r"\\textbackslash\{\}|\\\{|\\\}|\\\$|\\&|\\#|\\%|\\_|\\textasciitilde\{\}|\\textasciicircum\{\}"
 )
+
+
+SOURCES = [RESUMES / f"{t['slug']}.tex" for t in TEMPLATES] + sorted((RESUMES / "overleaf").glob("*.tex"))
 
 
 def assert_literal(text: str):
@@ -160,6 +163,7 @@ def test_body_has_no_active_command_from_any_field():
     body = build_body(payload_content())
     # the only commands in the body are the ones build_body writes itself; strip them and check the rest
     own = re.compile(
+        r"\\hfill\\allowbreak\\hspace\*\{\\fill\}\\mbox\{[^{}\\]*\}|"  # only build_body's own dates: nothing but plain text inside
         r"\\(resheader|ressection|role|textbf|textit|underline|href|item|begin|end|hfill|vspace|par|bullet)\b"
         r"|\$\\bullet\$|\\\\|\\\}|\\\{|\$\\rightarrow\$|\$\\approx\$|\$\\geq\$|\$\\leq\$"
         r"|\\texttimes\{\}|\\textpm\{\}|\\textdegree\{\}|\\ldots\{\}"
@@ -190,15 +194,13 @@ def test_skills_are_the_resumes_groups_else_one_line_of_hard_skills_never_soft()
     assert "\\textbf{Languages:} Python, Go\\\\\n\\textbf{Tools:} Docker\\\\" in build_body(grouped)
 
 
-def test_every_template_that_inputs_the_body_has_a_builder():
+def test_every_template_sets_the_shared_body():
     # each template defines \resheader, \ressection and \role in its own style and \input{body}s
-    for t in TEMPLATES:
-        slug = t["slug"]
-        source = (RESUMES / f"{slug}.tex").read_text()
+    for file in SOURCES:
+        slug, source = file.stem, file.read_text()
         assert "\\input{body}" in source, slug
         for macro in ("\\resheader", "\\ressection", "\\role"):
             assert macro in source or "\\input{common}" in source, (slug, macro)
-        assert BODY_TEMPLATES[slug] is build_body
 
 
 def test_no_template_uses_a_type1_text_font():
@@ -206,8 +208,8 @@ def test_no_template_uses_a_type1_text_font():
     # Use the OpenType twin through fontspec instead (texgyretermes for Times, texgyreheros for Helvetica...).
     type1 = re.compile(r"\\(?:usepackage|RequirePackage)(?:\[[^]]*\])?\{(?:mathptmx|times|helvet|mathpazo|palatino|"
                        r"charter|XCharter|newtxtext|courier|avant|bookman|newcent|tgtermes|tgheros|tgpagella)\}")
-    for t in TEMPLATES:
-        assert not type1.search((RESUMES / f"{t['slug']}.tex").read_text()), t["slug"]
+    for file in SOURCES:
+        assert not type1.search(file.read_text()), file.stem
 
 
 def test_empty_resume_has_only_the_header():
@@ -255,8 +257,8 @@ def test_styled_sets_font_and_margins_last_in_the_preamble():
 def test_document_is_the_hand_written_tex_when_there_is_one():
     from backend.latex import document, inline
     content = ResumeContent.model_validate({"profile": {"name": "Zz", "email": "zz@example.com"}, "entries": [], "tex": "\\documentclass{article}"})
-    assert document("classic", "unused", content) == ("\\documentclass{article}", None)
-    tex, body = document("classic", "\\documentclass{article}\\begin{document}\\input{body}\\end{document}", content.model_copy(update={"tex": None}))
+    assert document("unused", content) == ("\\documentclass{article}", None)
+    tex, body = document("\\documentclass{article}\\begin{document}\\input{body}\\end{document}", content.model_copy(update={"tex": None}))
     assert "\\resheader{Zz}" in inline(tex, body) and "\\input{body}" not in inline(tex, body)
 
 
@@ -281,3 +283,17 @@ def test_words_for_any_language(lang, heading, present):
 def test_a_spanish_resume_prints_spanish_headings_and_months():
     body = build_body(payload_content().model_copy(update={"language": "es", "skills": []}))
     assert "\\ressection{Experiencia}" in body and "Experience" not in body
+
+
+# Two page setups in one file is how the first imports lost their proportions: a second one won over the original's.
+@pytest.mark.parametrize("path", [p for p in SOURCES if p.parent.name == "overleaf"], ids=lambda p: p.stem)
+def test_an_import_sets_its_page_once(path):
+    source = path.read_text()
+    assert len(re.findall(r"\\usepackage\[[^\]]+\]\{geometry\}", source)) == 1
+    assert not re.search(r"\\geometry\{|\\(addtolength|setlength)\{?\\(oddsidemargin|evensidemargin|topmargin|textwidth|textheight)", source)
+
+
+def test_a_certification_ends_its_line_without_an_empty_one():
+    content = payload_content()
+    line = next(l for l in build_body(content).splitlines() if r"\hspace*{\fill}\mbox{May 2024}" in l)
+    assert not line.endswith("\\\\")

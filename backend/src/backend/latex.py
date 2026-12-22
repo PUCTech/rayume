@@ -146,11 +146,16 @@ def _project(entry, lang: str | None = None) -> str:
     return f"{head}\n{_bullets(entry.bullets)}"
 
 
+def _at_right(when: str) -> str:
+    """The dates at the line's right edge; when the line has no room left for them, whole on a line of their own."""
+    return f"\\hfill\\allowbreak\\hspace*{{\\fill}}\\mbox{{{tex_text(when)}}}" if when else ""
+
+
 def _education(entry, lang: str | None = None) -> str:
     head = f"\\textbf{{{tex_text(entry.title)}}}"
     if entry.organization:
         head += f" -- {tex_text(entry.organization)}"
-    return f"{head}\\hfill {tex_text(dates(entry.start, entry.end, lang))}\n{_bullets(entry.bullets)}"
+    return f"{head}{_at_right(dates(entry.start, entry.end, lang))}\n{_bullets(entry.bullets)}"
 
 
 def _certification(entry, lang: str | None = None) -> str:
@@ -158,7 +163,7 @@ def _certification(entry, lang: str | None = None) -> str:
     if entry.organization:
         head += f" -- {tex_text(entry.organization)}"
     when = _month(entry.start, lang) if entry.start else ""  # the month it was issued: a certification has no "Present"
-    return f"{head}\\hfill {tex_text(when)}\\\\"
+    return f"{head}{_at_right(when)}\n"
 
 
 # (entry type, section title, how one entry is written), in the order the sections appear
@@ -208,12 +213,6 @@ def build_body(content: ResumeContent) -> str:
     return "\n".join(lines) + "\n"
 
 
-# templates whose body macros are the ones build_body writes: all six define \resheader, \ressection and \role
-# (frontend/resumes/*.tex). A template added without them has no builder, and its renders fail "can't be
-# rendered yet".
-BODY_TEMPLATES = {slug: build_body for slug in ("classic", "modern", "jake", "awesome", "altacv", "moderncv")}
-
-
 # ---- the document: the template with the resume's font, size and margins (tex.ts `styled`) -------------------------
 
 # frontend/resumes/setup.json, which the worker's image also caches (latex-worker/warm/); test_latex checks they match
@@ -255,12 +254,12 @@ def styled(template: str, setup) -> str:
     return template
 
 
-def document(template_slug: str, template_tex: str, content: ResumeContent) -> tuple[str, str | None]:
+def document(template_tex: str, content: ResumeContent) -> tuple[str, str | None]:
     """What the worker compiles for a resume: (tex, body). Hand-written LaTeX goes as it is, with no body; otherwise
-    the styled template and its body. KeyError when the template has no body builder."""
+    the styled template and its body, for a template that sets one (Template.fills)."""
     if content.tex:
         return content.tex, None
-    return styled(template_tex, content.setup), BODY_TEMPLATES[template_slug](content)
+    return styled(template_tex, content.setup), build_body(content)
 
 
 def inline(tex: str, body: str | None) -> str:

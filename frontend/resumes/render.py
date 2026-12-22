@@ -3,7 +3,9 @@
 # Usage: uv run --with pymupdf python render.py
 import sys, pymupdf
 out = "../public/resumes"
-for name, width in [("classic", 2000), ("modern", 1000), ("jake", 1000), ("awesome", 1000), ("moderncv", 1000), ("altacv", 1000)]:
+for name, width in [("classic", 2000), ("modern", 1000), ("jake", 1000), ("awesome", 1000), ("moderncv", 1000), ("altacv", 1000),
+                    *((name, 1000) for name in ("cv-harvard-like", "clean-resume", "mbzuai-resume-template", "minimal-cv-template",
+                                                "sde-template-sharath", "dtu-sample-resume"))]:
     doc = pymupdf.open(f"{out}/{name}.pdf")
     assert doc.page_count == 1, f"{name} spills onto {doc.page_count} pages"
     page = doc[0]

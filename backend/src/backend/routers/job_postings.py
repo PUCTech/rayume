@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session, defer, joinedload
 from ..config import settings
 from ..db import get_db
 from ..dependencies import CurrentUser
-from ..job_fit import score_fit
+from ..job_fit import met_keywords, score_fit
 from ..job_keywords import extract_keywords
 from ..logos import LOGO_NAME, copy_logo, drop_logo
 from ..storage import get_storage
@@ -34,8 +34,13 @@ def rescore(job: JobPosting, user: User, db: Session, event: str = "ai.decision"
               data={"model": settings.decision_model, "kind": "fit"})
     started = monotonic()
     try:
-        job.fit = score_fit(user, experiences, job.title, job.company, job.description)
+        fit = score_fit(user, experiences, job.title, job.company, job.description)
         log.data["success"] = True
+        try:
+            fit["met"] = met_keywords(user, experiences, job.keywords)
+        except (httpx.HTTPError, ValueError, KeyError) as e:
+            log.data["met_error"] = type(e).__name__  # the score stands without it
+        job.fit = fit
     except (httpx.HTTPError, ValueError) as e:
         log.level = LogLevel.error
         log.data.update(success=False, error=type(e).__name__)

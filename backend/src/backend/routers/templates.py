@@ -11,6 +11,24 @@ from ..models import Template
 from ..schemas import TemplateDetail, TemplateOut
 from ..storage import get_storage, template_pdf_key
 
+# Templates out of the gallery: Indian universities' own placement formats, near copies of one another. Their rows and
+# pages stay, so a resume already in one keeps rendering and a link to one keeps opening.
+RETIRED = frozenset("""
+    assam-engineering-college-cv bihar-engineeringnce-chandi-resume-template dtu-sample-resume ggsipu-cv-template
+    guru-nanak-institute-of-technology-resume iiit-allahabad-resume-template iiit-guwahati-resume iiit-kota-resume
+    iiit-kurnool-resume iiit-pune-resume-template iiit-vadodara-resume iiitdmj-resume-template iiser-bhopal-cv
+    iit-bombay-resume-template-2021 iit-dhanbad-resume-oncampus iit-guwahati-resume
+    iit-madras-resume-template-2-page iit-patna-resume iit-ropar-cv-template
+    indian-institute-of-technology-bombay-resume intern-fair-cv-template isi-kolkata-resume-template
+    isi-resume-template jnu-resume mbm-university-cv-template mnit-jaipur-resume-template
+    narula-institute-of-technology-resume nit-agartala-resume nit-allahabad-resume nit-ap-resume
+    nit-jalandhar-resume nit-jamshedpur-resume nit-manipur-cv-template nit-patna-resume
+    nit-patna-resume-template-v2-dot-1 nit-raipur-mme-oncampus nit-raipur-resume-template
+    nit-srinagar-resume-template nit-warangal-resume nit-warangal-resume-template nitk-surathkal-resume
+    nsut-tnp-resume research-cv-iiser-bhopal sliet-punjab-resume-template srm-resume sru-sample-resume
+    suiit-burla-resume vssut-burla-resume
+""".split())
+
 router = APIRouter(prefix="/templates", tags=["Templates"])
 
 
@@ -22,7 +40,7 @@ def list_templates(
 ):
     """List gallery templates, filtered by name (`q`) and tags (`tag`, all must match)."""
     # the card has no LaTeX (tex_source is deferred in the model); loading it for ~300 rows cost the gallery a second
-    stmt = select(Template).order_by(Template.name)
+    stmt = select(Template).where(Template.slug.notin_(RETIRED)).order_by(Template.name)
     if q:
         # autoescape so a % or _ typed in the search box matches itself, not everything
         stmt = stmt.where(Template.name.icontains(q, autoescape=True))
@@ -47,7 +65,7 @@ def get_template(slug: str, db: Annotated[Session, Depends(get_db)]):
     responses={200: {"content": {"application/pdf": {}}}, 404: {"description": "Template or its PDF not found"}},
 )
 def get_template_pdf(slug: str, db: Annotated[Session, Depends(get_db)]):
-    """An imported template's sample PDF, kept in storage (the six team templates' PDFs are the frontend's)."""
+    """An imported template's sample PDF, kept in storage (the PDFs of the templates Rayume fills are the frontend's)."""
     if db.scalar(select(Template.id).where(Template.slug == slug)) is None:
         raise HTTPException(404, "Template not found")
     try:

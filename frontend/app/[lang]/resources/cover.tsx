@@ -1,39 +1,24 @@
 import Image from "next/image";
-import "./cover.css";
+import { cn } from "@/lib/utils";
 
-// A guide's or post's cover: generative art drawn in code (flow fields, contour maps, harmonographs and warped
-// rings over soft gradients, in one of six palettes), seeded by the slug. `scripts/covers.mjs` draws them into
-// public/covers, a light and a dark version of each, because a dense field is megabytes of SVG. The page's theme
-// picks the version. Decorative: the title says it all.
+// A guide's cover: one liquid-metal shape on its own dark ground, drawn by `scripts/covers.mjs` into public/covers/metal.
+// The ground is the same in light and dark, so words on it are always white. Decorative: the title says it all.
+const ground: Record<string, string> = {
+  "resume-guide": "#0B0E2A",
+  "github-profile": "#2A0B33",
+  "ats-checklist": "#0B6B50",
+  applications: "#3A0D12",
+  "interview-prep": "#2B1A05",
+  "first-offer": "#33081F",
+};
 
-const src = (slug: string, wide: boolean, dark: boolean) => `/covers/${slug}${wide ? "-wide" : ""}${dark ? "-dark" : ""}.webp`;
-
-// light by default, dark when the page is (html[data-theme=dark]); the hidden one isn't fetched while lazy
-function Pair({ slug, wide, sizes, className = "", priority = false }: { slug: string; wide: boolean; sizes: string; className?: string; priority?: boolean }) {
+// fills its parent. wide: the shape on the right, for words on the left; otherwise it's above the middle, for words
+// under it. scrim darkens the side the words are on.
+export function Cover({ slug, sizes, wide = false, priority = false, className = "" }: { slug: string; sizes: string; wide?: boolean; priority?: boolean; className?: string }) {
   return (
-    <>
-      <Image src={src(slug, wide, false)} alt="" fill quality={90} sizes={sizes} priority={priority} className={`object-cover [[data-theme=dark]_&]:hidden ${className}`} />
-      <Image src={src(slug, wide, true)} alt="" fill quality={90} sizes={sizes} className={`hidden object-cover [[data-theme=dark]_&]:block ${className}`} />
-    </>
-  );
-}
-
-// the card and list cover: a 32:22 plate, or a tall one (`tall`) that fills a column of any height
-export function Cover({ slug, tall = false, className = "" }: { slug: string; tall?: boolean; className?: string }) {
-  return (
-    <div aria-hidden className={`relative block w-full overflow-hidden rounded-card bg-mist ${tall ? "" : "aspect-[32/22]"} ${className}`}>
-      <Pair slug={slug} wide={false} sizes="(min-width: 1024px) 720px, 100vw" />
-    </div>
-  );
-}
-
-// the article header's ground: the wide cover across the top of the page, washed toward the page colour behind the
-// title (left on wide screens, all over on phones) so the words keep their contrast, and fading into the page below
-export function CoverGround({ slug }: { slug: string }) {
-  return (
-    <div aria-hidden className="cv-ground pointer-events-none absolute -top-48 left-1/2 -z-10 h-[calc(100%+12rem)] w-screen -translate-x-1/2 print:hidden">
-      <Pair slug={slug} wide sizes="100vw" priority className="cv-rise" />
-      <div className="absolute inset-0 bg-paper/60 lg:bg-[linear-gradient(to_right,color-mix(in_oklab,var(--color-paper)_80%,transparent)_0%,color-mix(in_oklab,var(--color-paper)_62%,transparent)_38%,transparent_62%)]" />
-    </div>
+    <span aria-hidden className={cn("absolute inset-0 overflow-hidden", className)} style={{ background: ground[slug] }}>
+      <Image src={`/covers/metal/${slug}${wide ? "-wide" : ""}.webp`} alt="" fill quality={90} sizes={sizes} priority={priority} className="object-cover" />
+      <span className={`absolute inset-0 ${wide ? "bg-linear-to-r from-black/60 via-black/50 via-50% to-transparent to-75%" : "bg-linear-to-t from-black/85 via-black/60 via-60% to-transparent to-90%"}`} />
+    </span>
   );
 }

@@ -8,10 +8,11 @@ import { CaretLeft, CaretRight, Check, CircleNotch, FileText } from "@/component
 import { buttonClass, useStill } from "@/components/site";
 import { ApiError, say, type Resume } from "@/lib/api";
 import type { Posting } from "../../app/data";
-import { createResume, saveJob, useJobs, useMe } from "../store";
+import { createResume, saveJob, useJobs, useMe, usePast } from "../store";
 import { Logo } from "../shared";
 import { SheetBones } from "../[id]/skeleton";
 import { copy } from "@/lib/i18n";
+import { templateName, templateOf } from "../../templates/data";
 import { useLang } from "../../lang";
 
 const text = copy({
@@ -23,6 +24,7 @@ const text = copy({
     noExperience: "Add your experience first: a resume is written from it.",
     back: "Back",
     newResume: "New resume",
+    newIn: (name: string) => `New resume in ${name}`,
     failed: "Couldn't write this one",
     nothingSaved: "Nothing was saved.",
     addExperience: "Add your experience",
@@ -53,6 +55,7 @@ const text = copy({
     noExperience: "Adicione sua experiência primeiro: o currículo é escrito a partir dela.",
     back: "Voltar",
     newResume: "Novo currículo",
+    newIn: (name: string) => `Novo currículo em ${name}`,
     failed: "Não deu para escrever este",
     nothingSaved: "Nada foi salvo.",
     addExperience: "Adicionar sua experiência",
@@ -102,24 +105,27 @@ function Bar({ back, children }: { back: string; children?: ReactNode }) {
 // it with POST /resumes, which takes a few seconds, while the steps tick by; then the editor opens on it. The
 // steps are paced, not reported: the last one waits for the API. A failure saves nothing and says why.
 // ?choose asks first what it's for: everything you've done, a saved job, or a posting pasted here (saved as a
-// job, then tailored to).
+// job, then tailored to). ?template=<slug> writes it in that one (Use this template) instead of your usual.
 // shortcut: the API returns the finished resume, so there's no review of each change before it's written
 // (todo/missing-endpoint-tailoring-proposals.md); the editor's undo and the version history stand in for it.
 export function New() {
   const params = useSearchParams();
-  return params.has("choose") ? <Choose /> : <Write jobId={params.get("job")} />;
+  const asked = params.get("template");
+  const template = asked && templateOf(asked) ? asked : undefined;
+  return params.has("choose") ? <Choose template={template} /> : <Write jobId={params.get("job")} template={template} />;
 }
 
-function Choose() {
+function Choose({ template }: { template?: string }) {
   const router = useRouter();
   const t = text[useLang()];
   const still = useStill();
-  const jobs = useJobs()?.filter((j) => !j.applied);
+  const past = usePast();
+  const jobs = useJobs()?.filter((j) => !j.applied && !past.job(j));
   const [posting, setPosting] = useState({ company: "", title: "", description: "" });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const ready = !!posting.company.trim() && !!posting.title.trim() && posting.description.trim().length > 20;
-  const go = (job?: Posting) => router.replace(job ? `/resumes/new?job=${encodeURIComponent(job.id)}` : "/resumes/new");
+  const go = (job?: Posting) => router.replace(`/resumes/new?${new URLSearchParams({ ...(job && { job: job.id }), ...(template && { template }) })}`);
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!ready || saving) return;
@@ -135,7 +141,7 @@ function Choose() {
   return (
     <div className="flex min-h-dvh flex-col bg-paper">
       <Bar back="/resumes">
-        <p className="truncate text-[14px] font-medium">{t.newResume}</p>
+        <p className="truncate text-[14px] font-medium">{template ? t.newIn(templateName(template)) : t.newResume}</p>
       </Bar>
       <main className="mx-auto w-full max-w-2xl px-5 pb-24 pt-12 sm:px-8 sm:pt-20">
         <motion.h1 {...rise(0)} className="font-heading max-w-[18ch] text-[30px] leading-tight tracking-[-0.01em] sm:text-[34px]">
@@ -236,7 +242,7 @@ function Choose() {
   );
 }
 
-function Write({ jobId }: { jobId: string | null }) {
+function Write({ jobId, template }: { jobId: string | null; template?: string }) {
   const router = useRouter();
   const jobs = useJobs();
   const me = useMe();
@@ -250,8 +256,8 @@ function Write({ jobId }: { jobId: string | null }) {
 
   useEffect(() => {
     if ((jobId && !job) || !me) return;
-    const key = `${jobId ?? ""}:${attempt}`;
-    if (!asked.has(key)) asked.set(key, createResume({ title: job ? `${job.company}, ${job.title}`.slice(0, 200) : t.untitled, template: me.preferences?.template ?? "classic", ...(job ? { job_posting_id: job.id } : {}) }));
+    const key = `${jobId ?? ""}:${template ?? ""}:${attempt}`;
+    if (!asked.has(key)) asked.set(key, createResume({ title: job ? `${job.company}, ${job.title}`.slice(0, 200) : t.untitled, template: template ?? me.preferences?.template ?? "classic", ...(job ? { job_posting_id: job.id } : {}) }));
     let gone = false;
     asked
       .get(key)!
@@ -260,7 +266,7 @@ function Write({ jobId }: { jobId: string | null }) {
     return () => {
       gone = true;
     };
-  }, [jobId, job, me, attempt, router, t]);
+  }, [jobId, job, me, template, attempt, router, t]);
 
   useEffect(() => {
     if (error || step >= list.length - 1) return;

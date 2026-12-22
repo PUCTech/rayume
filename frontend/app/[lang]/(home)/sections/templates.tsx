@@ -5,7 +5,8 @@ import Image from "next/image";
 import { Section, SectionHead, ButtonLink, Reveal } from "@/components/site";
 import { copy } from "@/lib/i18n";
 import { useLang } from "../../lang";
-import { templates } from "../../templates/data";
+import { templates as all } from "../../templates/data";
+import { Dither } from "../dither";
 
 const text = copy({
   en: {
@@ -28,12 +29,25 @@ const text = copy({
   },
 });
 
+// the landing shows the first six; the gallery has the rest
+const templates = all.slice(0, 6);
+
+// what each template dithers behind it
+const backs: Record<string, string> = {
+  classic: "var(--color-accent)",
+  jake: "var(--color-success)",
+  awesome: "var(--color-error)",
+  altacv: "var(--color-warning)",
+  moderncv: "var(--color-ink)",
+  modern: "var(--color-accent-deep)",
+};
+
 // The templates beat: Lucas's data typeset in each of the six (public/resumes/*.png). One large page, and a
 // filmstrip of the six that switches it on hover, focus or tap. All six pages stay mounted and crossfade, so a
 // switch never waits on a download.
 export function Templates() {
   const t = text[useLang()];
-  const [on, setOn] = useState(0);
+  const [on, setOn] = useState(2);
   const current = templates[on];
 
   return (
@@ -42,8 +56,12 @@ export function Templates() {
 
       <Reveal className="mt-10 grid grid-cols-1 gap-6 lg:mt-12 lg:grid-cols-12 lg:gap-8">
         {/* the large page, cut by the bottom of its well like a viewer */}
-        <div className="relative h-[340px] overflow-hidden rounded-[20px] bg-mist/70 px-6 pt-6 sm:h-[520px] sm:px-12 sm:pt-10 lg:col-span-8 lg:h-[600px] lg:px-16 lg:pt-12">
-          <div className="relative mx-auto aspect-[1000/1295] w-full max-w-[560px] bg-white shadow-float">
+        <div className="relative isolate h-[340px] overflow-hidden rounded-[32px] bg-(--color-pool) px-6 pt-6 sm:h-[520px] sm:px-12 sm:pt-10 lg:col-span-8 lg:h-[600px] lg:px-16 lg:pt-12">
+          <Dither color={backs[current.file]} amount={0.95} className="-z-10 opacity-70" />
+          {/* the rest of the pile, fanned out behind it */}
+          <div aria-hidden className="absolute inset-x-6 top-6 mx-auto aspect-[1000/1295] max-w-[560px] origin-bottom rotate-[3.5deg] rounded-[24px] bg-white/80 shadow-card sm:inset-x-12 sm:top-10 lg:top-12" />
+          <div aria-hidden className="absolute inset-x-6 top-6 mx-auto aspect-[1000/1295] max-w-[560px] origin-bottom -rotate-[3deg] rounded-[24px] bg-white/80 shadow-card sm:inset-x-12 sm:top-10 lg:top-12" />
+          <div className="relative mx-auto aspect-[1000/1295] w-full max-w-[560px] overflow-hidden rounded-[24px] bg-white shadow-float">
             {templates.map((tp, i) => (
               <Image
                 key={tp.file}
@@ -76,11 +94,11 @@ export function Templates() {
                   onClick={() => setOn(i)}
                   onMouseEnter={() => setOn(i)}
                   onFocus={() => setOn(i)}
-                  className="group block w-full rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
+                  className="group block w-full rounded-2xl text-left outline-none focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
                 >
                   <span
-                    className={`relative block aspect-[1000/900] overflow-hidden lg:aspect-[1000/820] rounded-lg bg-white transition duration-200 ease-out group-hover:-translate-y-px group-active:scale-[0.98] ${
-                      i === on ? "shadow-[0_0_0_1.5px_var(--color-ink),0_8px_20px_-10px_rgb(22_27_34/0.35)]" : "opacity-80 shadow-card group-hover:opacity-100"
+                    className={`relative block aspect-[1000/900] overflow-hidden lg:aspect-[1000/820] rounded-2xl bg-white transition duration-200 ease-out group-hover:-translate-y-px group-active:scale-[0.98] ${
+                      i === on ? "shadow-card ring-2 ring-accent-deep" : "opacity-80 shadow-card group-hover:opacity-100"
                     }`}
                   >
                     <Image src={`/resumes/${tp.file}.png`} alt="" fill sizes="200px" className="object-cover object-top" />

@@ -300,7 +300,7 @@ function NewEntry({ title, fields, submit, onAdd, onCancel }: { title: string; f
         e.preventDefault();
         if (ready) onAdd(values.map(tidy));
       }}
-      className="space-y-2 rounded-xl bg-surface p-3 ring-1 ring-accent-text/30"
+      className="space-y-2 rounded-xl bg-surface p-3 shadow-card"
     >
       <p className="text-[13px] font-medium">{title}</p>
       {fields.map((f, i) => (
@@ -321,7 +321,7 @@ function NewEntry({ title, fields, submit, onAdd, onCancel }: { title: string; f
 }
 const placeholders: Record<string, string> = { Degree: "B.S. in Computer Science", School: "University", Dates: "2022 -- 2026", Name: "AWS Certified Developer", Issuer: "Amazon Web Services", Year: "2025", Label: "Languages", Skills: "TypeScript, Python, SQL" };
 // the dashed row that opens a new entry's form
-export const addRow = "flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-ink/20 px-3 py-2.5 text-[13px] font-medium text-ink/70 transition hover:border-accent-text/50 hover:bg-surface hover:text-accent-text pointer-coarse:min-h-11";
+const addRow = "flex items-center gap-1.5 rounded-full px-3 py-2 text-[13px] font-medium text-accent-text transition hover:bg-accent/10 pointer-coarse:min-h-11";
 
 // A job that isn't on the resume yet, as a short form: it goes in, in its place by date, only once it has
 // what a \role line needs (title, company, place, dates) and a first bullet; after that it's edited like the rest.
@@ -337,7 +337,7 @@ function NewJob({ onAdd, onCancel }: { onAdd: (j: Job) => void; onCancel: () => 
         e.preventDefault();
         if (ready) onAdd({ ...j, id: `job-${Date.now()}`, title: tidy(j.title), organization: tidy(j.organization), location: tidy(j.location), bullets: [tidy(j.bullets[0])] });
       }}
-      className="space-y-2 rounded-xl bg-surface p-3 ring-1 ring-accent-text/30"
+      className="space-y-2 rounded-xl bg-surface p-3 shadow-card"
     >
       <p className="text-[13px] font-medium">{t.newExperience}</p>
       <Labeled label={t.jobTitle}>
@@ -665,7 +665,7 @@ export function Content({
       {sections.map((s) => (
         <Accordion.Item key={s.title} value={s.title} className="border-b border-ink/10">
           <Accordion.Header>
-            <Accordion.Trigger className="group flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-[13px] font-semibold tracking-wide text-ink/80 transition hover:text-ink">
+            <Accordion.Trigger className="group flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-[14px] font-medium text-ink transition hover:text-ink">
               {/* as the PDF prints it: a Portuguese resume's headings in Portuguese */}
               {s.title === "Contact" ? t.contactTitle : (wordsFor(doc.lang).headings[s.title] ?? s.title)}
               <span className="flex items-center gap-2 font-normal text-ink/65">
@@ -858,9 +858,9 @@ export function Content({
                     )}
                   </div>
                 );
-                if (s.groups.length === 1) return <div key={id} className="rounded-xl bg-mist/60">{fields}</div>;
+                if (s.groups.length === 1) return <div key={id}>{fields}</div>;
                 return (
-                  <Accordion.Item key={id} value={id} className="rounded-xl bg-mist/60">
+                  <Accordion.Item key={id} value={id} className="rounded-xl bg-surface shadow-card">
                     <Accordion.Header>
                       <Accordion.Trigger className="group/e flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left transition hover:bg-ink/5">
                         <span className="min-w-0 flex-1">
@@ -916,7 +916,7 @@ export function Content({
                   <button
                     type="button"
                     onClick={() => setNewJob(true)}
-                    className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-ink/20 px-3 py-2.5 text-[13px] font-medium text-ink/70 transition hover:border-accent-text/50 hover:bg-surface hover:text-accent-text"
+                    className={addRow}
                   >
                     <Plus aria-hidden className="size-4" />
                     {t.addExperience}

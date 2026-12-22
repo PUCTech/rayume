@@ -8,4 +8,5 @@
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{0pt}
 \setlist[itemize]{leftmargin=1.3em,itemsep=1pt,parsep=0pt,topsep=2pt}
-\newcommand{\role}[4]{\textbf{#1}\hfill #2\par\textbf{#3}\hfill #4\par}
+% an entry with no organization has its title on the first line
+\newcommand{\role}[4]{\ifx\relax#1\relax\else\textbf{#1}\hfill #2\par\fi\textbf{#3}\hfill #4\par}

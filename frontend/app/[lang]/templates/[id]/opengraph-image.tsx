@@ -14,7 +14,7 @@ export async function generateImageMetadata({ params }: { params: Promise<{ id: 
   return [{ id: "card", size, contentType, alt: `The ${t.name} resume template, filled in with a real resume, on Rayume` }];
 }
 
-// A template's own preview: its name, what it is, and (for the six with a render) its real page, upright
+// A template's own preview: its name, what it is, and (for the ones with a render) its real page, upright
 // like a sheet on a desk. An imported template has no render yet, so it shows only its name and credit.
 export default async function Image({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

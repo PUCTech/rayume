@@ -8,8 +8,9 @@ import { ArrowUp, Check, CircleNotch, Copy } from "@/components/icons";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { copy } from "@/lib/i18n";
 import { useLang } from "../../lang";
+import { Dither } from "../dither";
 import { Mark } from "../../logo";
-import { person, story } from "../story";
+import { job, person, story } from "../story";
 
 // "Ask your AI" (#ai-apps): Lucas asks Claude for the Nubank version and the chat shows the calls Claude really makes
 // on Rayume's MCP server (list_jobs, create_resume, get_resume_pdf; docs/backend/endpoints/mcp.md) and the typeset
@@ -20,7 +21,7 @@ const MCP = "https://api.rayume.com/mcp";
 
 const text = copy({
   en: {
-    title: "Then ask the AI you already pay for",
+    title: "Then ask the AI you already pay for.",
     lead: "Connect Rayume to Claude, ChatGPT or Cursor once. After that, one sentence gets you a tailored resume, typeset, right in the chat.",
     chat: "Nubank resume",
     ask: "Tailor my resume to the Nubank backend job I saved",
@@ -45,7 +46,7 @@ const text = copy({
     docs: "Read the docs",
   },
   "pt-BR": {
-    title: "Depois, peça à IA que você já assina",
+    title: "Depois, peça à IA que você já assina.",
     lead: "Conecte o Rayume ao Claude, ao ChatGPT ou ao Cursor uma vez. Depois disso, uma frase te dá um currículo adaptado e diagramado, ali mesmo no chat.",
     chat: "Currículo Nubank",
     ask: "Adapta meu currículo pra vaga de backend do Nubank que eu salvei",
@@ -128,7 +129,7 @@ function Chat({ t }: { t: T }) {
 
   return (
     <figure ref={ref} className="min-w-0 lg:col-span-7">
-      <div className="overflow-hidden rounded-[20px] bg-surface shadow-float">
+      <div className="overflow-hidden rounded-[32px] bg-surface shadow-float">
         {/* the app's title bar */}
         <div className="flex h-12 items-center gap-2.5 border-b border-ink/10 px-4">
           {/* eslint-disable-next-line @next/next/no-img-element -- tiny static SVG */}
@@ -139,7 +140,7 @@ function Chat({ t }: { t: T }) {
         </div>
 
         <div className="space-y-5 px-4 py-6 sm:px-7">
-          <motion.p {...show(1)} className="ml-auto w-fit max-w-[34ch] rounded-2xl rounded-br-md bg-mist px-4 py-2.5 text-[15px] leading-snug [text-wrap:balance]">
+          <motion.p {...show(1)} className="ml-auto w-fit max-w-[27ch] rounded-2xl rounded-br-md bg-mist px-4 py-2.5 text-[15px] leading-snug [text-wrap:balance]">
             {t.ask}
           </motion.p>
 
@@ -180,13 +181,7 @@ function Chat({ t }: { t: T }) {
             {t.answer}
           </motion.p>
 
-          <motion.div
-            initial={{ opacity: 0, y: 14, scale: 0.985 }}
-            animate={beat >= 7 ? { opacity: 1, y: 0, scale: 1 } : { opacity: 0, y: 14, scale: 0.985 }}
-            transition={still ? { duration: 0 } : { duration: 0.7, ease }}
-          >
-            <ResumeView t={t} />
-          </motion.div>
+          <ResumeView t={t} on={beat >= 7} still={still} />
         </div>
 
         {/* the composer, with Rayume switched on among the app's tools */}
@@ -207,16 +202,28 @@ function Chat({ t }: { t: T }) {
   );
 }
 
-// The MCP Apps view as it shows in the chat: the typeset page in a well, Download PDF and Open in Rayume under it
-function ResumeView({ t }: { t: T }) {
+// The MCP Apps view as it shows in the chat: the page slides up into its well when it is typeset, Download PDF and
+// Open in Rayume under it
+function ResumeView({ t, on, still }: { t: T; on: boolean; still: boolean }) {
   const s = story[useLang()];
   return (
-    <div className="overflow-hidden rounded-2xl bg-mist">
+    <div className="relative isolate overflow-hidden rounded-[24px] bg-(--color-pool)">
+      <Dither color={job.brand} className="-z-10 opacity-60" />
       <div className="h-[236px] overflow-hidden px-4 pt-4 [mask-image:linear-gradient(to_bottom,black_75%,transparent)] sm:h-[292px] sm:px-10 sm:pt-7">
         {/* a PDF page stays white in dark mode, as in the real view */}
-        <div aria-hidden className="mx-auto max-w-[460px] rounded-t-[4px] bg-white px-5 pb-8 pt-5 font-heading text-black/85 shadow-card sm:px-9 sm:pt-8">
-          <p className="text-center text-[19px] leading-none sm:text-[22px]">{person.name}</p>
-          <p className="mt-1.5 text-center text-[9px] text-black/65 sm:text-[10px]">
+        <motion.div
+          aria-hidden
+          initial={{ y: "105%" }}
+          animate={{ y: on ? "0%" : "105%" }}
+          transition={still ? { duration: 0 } : { duration: 0.8, ease }}
+          className="mx-auto max-w-[460px] overflow-hidden rounded-t-[24px] bg-white pb-8 text-black/85 shadow-float"
+        >
+          <div className="relative h-12 sm:h-14">
+            <Dither shape="fall" color={job.brand} amount={1.15} live={false} />
+          </div>
+          <div className="px-5 sm:px-8">
+          <p className="mt-2 font-heading text-[22px] leading-none sm:text-[26px]">{person.name}</p>
+          <p className="mt-1.5 text-[9px] text-black/65 sm:text-[10px]">
             {person.email} · {person.github} · {s.where}
           </p>
           <PageHeading>{t.sections.exp}</PageHeading>
@@ -230,7 +237,8 @@ function ResumeView({ t }: { t: T }) {
           <p className="mt-1.5 text-[10px] sm:text-[11px]">{s.degree}</p>
           <PageHeading>{t.sections.skills}</PageHeading>
           <p className="mt-1.5 text-[9px] sm:text-[10px]">Go, PostgreSQL, Kafka, gRPC, Docker, Python</p>
-        </div>
+          </div>
+        </motion.div>
       </div>
       <div aria-hidden className="flex items-center justify-end gap-1.5 border-t border-ink/10 bg-surface px-3 py-2.5">
         <span className="inline-flex h-9 items-center whitespace-nowrap rounded-full px-3.5 text-[13px] font-medium text-ink/80">{t.open}</span>
@@ -240,7 +248,7 @@ function ResumeView({ t }: { t: T }) {
   );
 }
 
-const PageHeading = ({ children }: { children: string }) => <p className="mt-4 border-b border-black/50 pb-0.5 text-[11px] sm:text-[12px]">{children}</p>;
+const PageHeading = ({ children }: { children: string }) => <p style={{ color: job.brand }} className="mt-3.5 font-heading text-[14px] leading-none sm:text-[15px]">{children}</p>;
 
 function Setup({ t }: { t: T }) {
   const { isCopied, copyToClipboard } = useCopyToClipboard({ copiedDuration: 2000 });

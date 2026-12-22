@@ -32,7 +32,7 @@ npx playwright show-report                      # after a failure: traces with D
 | `auth` | Sign-up, a reload on the refresh cookie, sign-out, sign-in; a wrong password is refused |
 | `password-reset` | The emailed link sets a new password; the old one stops working; a spent link fails |
 | `onboarding` | A CV (typed, picked, or pasted as a copied file) in Rayume's chat → the resume, where answers and files update an entry and the city, the templates switch by keyboard, a reload doesn't import twice, an empty CV asks for a few lines and an image is turned away → a saved resume, downloadable and listed in `/resumes` |
-| `editor` | An edit saves a new version and gets a live preview; Code mode shows it; it survives a reload. A chat message makes a new version through the AI (`/changes`) and keeps the exchange; a `502` says nothing changed |
+| `editor` | An edit saves a new version and gets a live preview; Code mode shows it; it survives a reload, in advanced mode. The simple editor reaches the form and the versions from its menu, and Compare shows an edit against the master. A chat message makes a new version through the AI (`/changes`) and keeps the exchange; a `502` says nothing changed |
 | `jobs` | Save a job (keywords), tailor a resume to it, mark it applied |
 | `privacy` | Someone else's resume URL is a 404 and shows none of their data |
 | `language` | A Portuguese browser gets pt-BR at the same address; a Brazilian IP with an English browser is offered pt-BR and the choice sticks (or stays English); `?lang=` picks and sticks; an account made in pt-BR is in Portuguese, wins over a stale cookie and switches from Settings → Languages → Display language; `/en/x` and `/pt-br/x` redirect to `/x?lang=`, hreflang is sent |

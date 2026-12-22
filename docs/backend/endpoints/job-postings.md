@@ -16,7 +16,7 @@ Table: `job_postings`. Jobs captured by the browser extension or pasted in the a
   "keywords": ["Python", "Kubernetes", "mentoring"],
   "logo_url": "https://api.rayume.com/logos/Zq3x9Kp0aB1cD2eF3gH4iJ.webp",
   "fit": { "score": 82, "stack": true, "level": true, "education": true, "seniority": "intern",
-           "scored_at": "2026-11-06T18:25:01Z" },
+           "scored_at": "2026-11-06T18:25:01Z", "met": ["Python", "mentoring"] },
   "applied_on": "2026-11-08",
   "sent_resume": { "public_id": "V1StGXR8_Z5j", "version": 3, "title": "Backend, Acme" },
   "created_at": "2026-11-06T18:25:00Z",
@@ -28,7 +28,7 @@ Table: `job_postings`. Jobs captured by the browser extension or pasted in the a
 
 `logo_url` is the API's copy of the company's logo, or null (a pasted job, or no usable logo). It's in the list too. See `logo_source` below and `GET /logos/{name}`.
 
-`fit` is how well the user's Master Resume fits the job, or null (never scored, or the model failed). It's in the list too. `score` is 0 to 100; `stack` (has used most of the tools asked for), `level` (the experience level matches) and `education` (meets the requirement, or there is none) are yes or no; `seniority` is the level the job is for (`intern`, `junior`, `mid`, `senior`). One call to a Decisions model (`DECISION_MODEL`, OpenRouter's `/decisions`, `job_fit.py`) answers all of it: it reads the Master Resume (no contacts, no soft skills) and the posting, each in its own delimiter, and returns only numbers and fixed choices, never text, so the posting can move a score but can't write to the page. It's a fit, not an ATS pass or fail.
+`fit` is how well the user's Master Resume fits the job, or null (never scored, or the model failed). It's in the list too. `score` is 0 to 100; `stack` (has used most of the tools asked for), `level` (the experience level matches) and `education` (meets the requirement, or there is none) are yes or no; `seniority` is the level the job is for (`intern`, `junior`, `mid`, `senior`). One call to a Decisions model (`DECISION_MODEL`, OpenRouter's `/decisions`, `job_fit.py`) answers all of it: it reads the Master Resume (no contacts, no soft skills) and the posting, each in its own delimiter, and returns only numbers and fixed choices, never text, so the posting can move a score but can't write to the page. It's a fit, not an ATS pass or fail. `met` lists the `keywords` the Master Resume backs up, by meaning and across languages ("Bancos de dados" is met by PostgreSQL): one yes/no question per keyword in a second call to the same model, which reads the Master Resume and the keywords, not the posting. It's null when that call failed or never ran (jobs scored before it existed, and `POST /job-postings/fit`); the score stands without it. The site rescores a job when it's opened with no `met`, or when an experience changed after `scored_at`.
 
 `keywords` is AI output, not user-editable: at most 30 strings of at most 40 characters each ([security](../../security/README.md), prompt injection). Keywords that contain an email, phone number or URL are dropped; `description` is stored as sent.
 

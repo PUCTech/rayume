@@ -18,7 +18,8 @@ import { LangSwitch } from "../lang-switch";
 import { createResume, loadMaster, updateMe } from "../resumes/store";
 import { dates } from "../resumes/tex";
 import { typeset } from "../resumes/typeset";
-import { templates } from "../templates/data";
+import { templateOf, templates, type Fillable } from "../templates/data";
+import { source } from "../templates/mine";
 import { label } from "../templates/labels";
 import { Pdf } from "../templates/pdf";
 import { asks, withAnswers, type Ask, type Gap } from "./ask";
@@ -179,7 +180,11 @@ type Q = { kind: "profile"; field: Field } | { kind: "entry"; ask: Ask } | { kin
 type Made = { pdf: string; pic: string; rev: number };
 
 const nameOf = (e: Experience) => e.data.organization || e.data.title;
-const tplName = (file: string) => templates.find((x) => x.file === file)?.name ?? file;
+const tplName = (file: string) => templateOf(file)?.name ?? file;
+// the templates under the page: six, as many as a phone has room for, and the one picked in the gallery when
+// it isn't among them
+const six = templates.slice(0, 6);
+const handOf = (file: string) => (six.some((x) => x.file === file) || !templateOf(file) ? six : [templateOf(file)!, ...six]);
 const sleep = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
 const textOf = (m: ThreadMessage) => m.content.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("");
 // a language's name in the app's ("English", "inglês"), by its base: pt-BR and pt are both Portuguese
@@ -228,6 +233,7 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
   // how many entries the Master Resume has; null until known. None: the chat is asking for a CV
   const [entries, setEntries] = useState<number | null>(null);
   const [template, setTemplate] = useState(() => readOnboarding().template);
+  const [hand] = useState(() => handOf(template));
   const [made, setMade] = useState<Record<string, Made>>({});
   const [failed, setFailed] = useState<Record<string, number>>({});
   const [progress, setProgress] = useState({ at: 0, total: 0 });
@@ -484,13 +490,13 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
     if (!content || !entries) return;
     let gone = false;
     (async () => {
-      const order = [template, ...templates.map((x) => x.file).filter((f) => f !== template)];
+      const order = [template, ...hand.map((x) => x.file).filter((f) => f !== template)];
       for (const file of order) {
         if (gone) return;
         if ((kept.current[file]?.rev ?? 0) >= rev) continue;
         for (let tries = 0; tries < 3 && !gone; tries++) {
           try {
-            const pdf = await typeset(content, file, tex[file]);
+            const pdf = await typeset(content, file, tex[file] ?? (await source(file)));
             const pic = await firstPage(pdf, 720);
             setMade((was) => {
               if ((was[file]?.rev ?? 0) > rev) return was;
@@ -510,7 +516,7 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
     return () => {
       gone = true;
     };
-  }, [content, rev, template, tex, entries]);
+  }, [content, rev, template, hand, tex, entries]);
 
   const pick = (file: string) => {
     setTemplate(file);
@@ -736,7 +742,7 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
                   {saving === "done" ? t.ready : busy ? t.updating : ""}
                 </p>
 
-                {!!entries && <Fan template={template} made={made} pick={pick} disabled={!!saving} />}
+                {!!entries && <Fan hand={hand} template={template} made={made} pick={pick} disabled={!!saving} />}
               </section>
             </div>
 
@@ -898,12 +904,12 @@ function Progress({ done }: { done: number }) {
 
 // The templates, fanned out like a hand of cards under the page, each the same resume set in it. The one on the
 // page is lifted out of the hand; a card rises as the pointer passes over it. Arrow keys move along the hand.
-function Fan({ template, made, pick, disabled }: { template: string; made: Record<string, Made>; pick: (file: string) => void; disabled: boolean }) {
+function Fan({ hand, template, made, pick, disabled }: { hand: Fillable[]; template: string; made: Record<string, Made>; pick: (file: string) => void; disabled: boolean }) {
   const lang = useLang();
   const t = text[lang];
-  const mid = (templates.length - 1) / 2;
-  const at = templates.findIndex((x) => x.file === template);
-  const tpl = templates[at] ?? templates[0];
+  const mid = (hand.length - 1) / 2;
+  const at = hand.findIndex((x) => x.file === template);
+  const tpl = hand[at] ?? hand[0];
 
   return (
     <div className="shrink-0 pt-1 pb-3 lg:pb-5">
@@ -921,13 +927,13 @@ function Fan({ template, made, pick, disabled }: { template: string; made: Recor
           )[e.key];
           if (!by) return;
           e.preventDefault();
-          const i = (at + by + templates.length) % templates.length;
-          pick(templates[i].file);
+          const i = (at + by + hand.length) % hand.length;
+          pick(hand[i].file);
           (e.currentTarget.children[i] as HTMLElement).focus();
         }}
         className="flex justify-center"
       >
-        {templates.map((x, i) => {
+        {hand.map((x, i) => {
           const on = x.file === template;
           const off = i - mid;
           return (

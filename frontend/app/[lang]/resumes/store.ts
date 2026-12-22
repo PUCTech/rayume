@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { api, type Experience, type ExperienceData, type JobPosting, type Resume, type ResumeContent, type ResumeItem } from "@/lib/api";
 import type { User } from "@/lib/auth";
+import { says } from "@/lib/utils";
 import type { Posting } from "../app/data";
 import { master as masterCard, type Saved } from "./data";
 import type { Folded } from "./model";
@@ -82,6 +83,19 @@ export function useJobs(): Posting[] | undefined {
 }
 export const useJobsError = () => jobs.use().error;
 
+// A new job search leaves the last one behind: jobs saved up to preferences.past_jobs_until are past, and so are the
+// resumes tailored to them. Nothing on them changes, so null brings them all back.
+export function usePast() {
+  const until = me.use().data?.preferences?.past_jobs_until;
+  const all = useJobs();
+  return useMemo(() => {
+    const end = until ? Date.parse(until) : 0;
+    const ids = new Set(all?.filter((j) => Date.parse(j.saved) <= end).map((j) => j.id));
+    return { until: until ?? null, job: (j: Posting) => ids.has(j.id), resume: (r: Saved) => !!r.job && ids.has(r.job) };
+  }, [until, all]);
+}
+export const setPast = (until: string | null) => updateMe({ preferences: { past_jobs_until: until } });
+
 // The resumes as the pages show them, the Master Resume first: it isn't a row in resumes but your experience
 // rendered whole, edited when it was last changed.
 export function useResumes(): Saved[] | undefined {
@@ -96,6 +110,7 @@ export function useResumes(): Saved[] | undefined {
     ];
   }, [list, exp]);
 }
+export const reloadResumes = resumes.reload;
 export const useResumesError = () => resumes.use().error;
 
 // --- resumes
@@ -189,6 +204,9 @@ export async function updateJob(id: string, patch: JobPatch) {
   jobs.set((jobs.read() ?? []).map((x) => (x.public_id === id ? j : x)));
   return toPosting(j);
 }
+// what marking a job as applied says: the day, and the resume that went (none recorded without one); no day moves it
+// back to saved
+export const applied = (day: string | null, resume?: string): JobPatch => ({ applied_on: day, ...(day ? { sent_resume: resume ? { public_id: resume } : null } : {}) });
 export async function deleteJob(id: string) {
   await api(`/job-postings/${id}`, { method: "DELETE" });
   jobs.set((jobs.read() ?? []).filter((x) => x.public_id !== id));
@@ -200,6 +218,33 @@ export async function loadJob(id: string) {
   const j = await api<JobPosting>(`/job-postings/${id}`);
   jobs.set((jobs.read() ?? []).map((x) => (x.public_id === id ? j : x)));
   return toPosting(j);
+}
+
+// scored again against the experience as it is now, its requirements checked one by one (fit.met)
+export async function rescoreJob(id: string) {
+  const j = await api<JobPosting>(`/job-postings/${id}/fit`, { method: "POST" });
+  jobs.set((jobs.read() ?? []).map((x) => (x.public_id === id ? { ...x, ...j } : x)));
+}
+
+// Which of a job's requirements (its keywords) you meet. The API checks each against your experience by meaning
+// (fit.met: "Bancos de dados" is met by PostgreSQL); a job it hasn't checked, or checked before your experience last
+// changed, is checked again here, once. Until then, or if that fails, a requirement is met when your experience
+// says it in those words. j is undefined while nothing needs to know.
+const checked = new Set<string>();
+export function useMet(j?: Posting) {
+  const mine = useExperiences();
+  const [busy, setBusy] = useState(false);
+  const changed = mine?.reduce((a, e) => Math.max(a, Date.parse(e.updated_at)), 0) ?? 0;
+  const id = j && j.keywords.length > 0 && changed > 0 && (!j.fit?.met || changed > Date.parse(j.fit.scored_at)) ? j.id : undefined;
+  useEffect(() => {
+    const once = `${id}:${changed}`;
+    if (!id || checked.has(once)) return;
+    checked.add(once);
+    queueMicrotask(() => setBusy(true));
+    rescoreJob(id).catch(() => {}).finally(() => setBusy(false));
+  }, [id, changed]);
+  const words = useMemo(() => (mine ?? []).map((e) => [e.data.title, e.data.organization, ...e.data.bullets, ...e.data.hard_skills, ...e.data.soft_skills].join("\n")).join("\n").replace(/<\/?[biu]>/g, ""), [mine]);
+  return { busy, met: new Set(j?.keywords.filter((k) => (j.fit?.met ? j.fit.met.includes(k) : says(words, k)))) };
 }
 
 // --- you

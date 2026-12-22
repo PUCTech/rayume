@@ -54,8 +54,8 @@ export default async function LegalIndex() {
   return (
     <section className="mx-auto max-w-7xl px-5 pb-20 pt-8 sm:px-8 lg:pt-12">
       <header className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:gap-8">
-        <h1 className="font-heading text-[clamp(2.6rem,5.4vw,4.5rem)] leading-[1.02] tracking-[-0.025em] lg:col-span-7">{t.title}</h1>
-        <p className="text-[14px] text-ink/70 lg:col-span-4 lg:col-start-9 lg:self-end lg:pb-3">{t.updated}</p>
+        <h1 className="font-heading text-[clamp(2.6rem,5.4vw,4.5rem)] leading-[1.02] tracking-[-0.025em] lg:col-span-5">{t.title}</h1>
+        <p className="text-[14px] text-ink/70 lg:col-span-7 lg:col-start-6 lg:self-end lg:pb-3">{t.updated}</p>
       </header>
 
       <ul className="mt-12 divide-y divide-ink/10 rounded-[20px] bg-surface shadow-card lg:mt-16">

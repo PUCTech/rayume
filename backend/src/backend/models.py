@@ -7,7 +7,7 @@ from datetime import date, datetime
 
 from sqlalchemy import CheckConstraint, Enum, ForeignKey, Index, String, Text, UniqueConstraint, func, text
 from sqlalchemy.dialects.postgresql import ARRAY, INET, JSONB
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
 
 from .db import Base
 
@@ -159,6 +159,11 @@ class Template(Timestamps, Base):
     name: Mapped[str]
     # ~10 KB a row and only compiling or the source view read it: deferred, so lists and resume.template skip it
     tex_source: Mapped[str] = mapped_column(deferred=True)
+    # Rayume can write a resume into it: it sets the shared body (latex.build_body) with its own header, section
+    # and role macros, or common.tex's. The body alone isn't enough: a few raw imports \input a body.tex of their own
+    fills: Mapped[bool] = column_property(
+        (func.strpos(tex_source, "\\input{body}") > 0)
+        & ((func.strpos(tex_source, "\\resheader") > 0) | (func.strpos(tex_source, "\\input{common}") > 0)))
     preview_url: Mapped[str | None]
     pdf_url: Mapped[str | None]  # the sample PDF the gallery opens; null: none yet
     tags: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")

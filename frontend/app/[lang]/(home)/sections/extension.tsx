@@ -4,6 +4,7 @@ import { copy } from "@/lib/i18n";
 import { ButtonLink, Section, SectionHead, Stagger, StaggerItem, keepLast } from "@/components/site";
 import { Briefcase, DownloadSimple, FileText, MagnifyingGlass } from "@/components/icons";
 import { useLang } from "../../lang";
+import { Dither } from "../dither";
 import { Mark } from "../../logo";
 import { LoopVideo } from "./motion";
 import { BrandLogo } from "../brand-logo";
@@ -13,8 +14,8 @@ const DOWNLOAD = "https://github.com/PUCTech/rayume/releases/latest/download/ray
 
 const text = copy({
   en: {
-    title: "So it starts right on the job post.",
-    lead: "When Lucas finds the Nubank post on LinkedIn, he doesn't copy anything. The extension reads the post where it is.",
+    title: "Found a job? Start right on its page.",
+    lead: "When Lucas finds a post on LinkedIn, he doesn't copy anything. The extension reads the post where it is.",
     clip: "The Rayume extension on a LinkedIn job: it reads the post, tailors the resume and takes a change in the chat",
     points: [
       ["Reads the post", "On LinkedIn, or any careers page that describes its job, without copy and paste."],
@@ -30,8 +31,8 @@ const text = copy({
     tailor: "Tailor my resume",
   },
   "pt-BR": {
-    title: "Por isso, tudo começa na própria vaga.",
-    lead: "Quando o Lucas acha a vaga do Nubank no LinkedIn, ele não copia nada. A extensão lê a vaga onde ela está.",
+    title: "Achou uma vaga? Comece na página dela.",
+    lead: "Quando o Lucas acha uma vaga no LinkedIn, ele não copia nada. A extensão lê a vaga onde ela está.",
     clip: "A extensão do Rayume numa vaga do LinkedIn: lê a vaga, adapta o currículo e aceita um pedido de mudança no chat",
     points: [
       ["Lê a vaga", "No LinkedIn ou em qualquer página de carreiras que descreva a vaga, sem copiar e colar."],
@@ -62,7 +63,9 @@ export function FromThePost() {
       <div className="mt-10 grid grid-cols-1 items-center gap-10 lg:mt-12 lg:grid-cols-12 lg:gap-12">
         {/* phones: the clip's browser would shrink to a smudge, so the popup itself, at a size you can read */}
         <Popup t={t} role={story[lang].role} where={story[lang].where} />
-        <figure className="overflow-hidden rounded-[20px] bg-surface shadow-float max-lg:hidden lg:col-span-8">
+        <div className="relative isolate overflow-hidden rounded-[32px] bg-(--color-pool) p-10 max-lg:hidden lg:col-span-8 xl:p-12">
+        <Dither color="var(--color-success)" className="-z-10 opacity-55" />
+        <figure className="overflow-hidden rounded-[24px] bg-surface shadow-float">
           <div aria-hidden className="flex h-11 items-center gap-3 border-b border-ink/10 px-4">
             <span className="flex gap-1.5">
               <span className="size-2.5 rounded-full bg-ink/15" />
@@ -76,6 +79,7 @@ export function FromThePost() {
           </div>
           <LoopVideo name="extension" label={t.clip} className="block aspect-[16/10] w-full bg-mist object-cover" />
         </figure>
+        </div>
 
         <div className="lg:col-span-4">
           <Stagger as="ul" className="divide-y divide-ink/10 border-y border-ink/10">

@@ -60,13 +60,9 @@ depends on those is not a complete, compilable project here.
 
 ## Caveats you must read before using this
 
-1. **They will not render in Rayume.** Rayume templates conform to a shared body contract — a thin
-   `.tex` shell that `\input{common}` and `\input{body}` and defines `\resheader`/`\ressection`
-   (see `frontend/resumes/`). A raw Overleaf source does not. Because these slugs are absent from
-   `latex.BODY_TEMPLATES`, the render dispatcher answers "This template can't be rendered yet"
-   rather than crashing. Turning one of these into a working template is manual work: adapt the
-   source to the body contract and register it in `latex.py` (`BODY_TEMPLATES`), `seed.py`,
-   `frontend/app/templates/data.ts`, and rebuild the worker image.
+1. **Most will not render in Rayume.** Rayume's templates `\input{body}` and define `\resheader`, `\ressection` and
+   `\role` (see `frontend/resumes/`); a raw Overleaf source does not, so the dispatcher answers "This template can't
+   be rendered yet". See [Filling an import](#filling-an-import) for the ones that do.
 2. **Licensing.** Overleaf templates carry their own licenses (MIT, LPPL, CC BY, and some
    unlicensed). Author and license are stored and shown on each template's page. Review each license
    before republishing anything.
@@ -74,15 +70,29 @@ depends on those is not a complete, compilable project here.
    templates you have the right to reuse, and keep the scraper polite (it is: sequential, delays,
    real User-Agent).
 4. **Team templates are protected.** The loader skips any Overleaf slug that collides with one of
-   the six team slugs, and it never deletes rows. Re-running is idempotent (upsert on `slug`).
+   the slugs in `seed.py`, and it never deletes rows. Re-running is idempotent (upsert on `slug`).
 5. **Previews and PDFs.** Overleaf's preview images are S3 URLs signed for ~4 hours, so `previews.py`
    refetches each page and downloads the image to `frontend/public/previews/<id>.jpg` (600px,
    macOS `sips`). It also downloads each sample PDF to `data/pdfs/<slug>/<id>.pdf` (git-ignored, ~60 MB):
    `load_overleaf --write` uploads them to storage (R2 `templates/<slug>.pdf` in production) and sets
    `pdf_url` to `GET /templates/{slug}/pdf`. Don't link or proxy Overleaf's PDFs: proxying got our
    servers rate-limited (429), and PDFs don't belong in `frontend/public`.
-6. **A preview isn't a render.** An import shows its sample PDF and source, but only the six in
-   `frontend/app/templates/data.ts` can be used with someone's resume (see caveat 1).
+6. **A preview isn't a render.** An import shows its sample PDF and source, but only the ones
+   rewritten for the shared body can be used with someone's resume (see caveat 1).
+
+## Filling an import
+
+`python3 -I scripts/overleaf/adapt.py` (from the repo root, with `data/`) writes `frontend/resumes/overleaf/<slug>.tex`
+for each import in its `TEMPLATES`, and `frontend/app/[lang]/templates/overleaf.json`, the names the site shows. Each entry
+says what the original looks like: paper and margins, type size, font, header, section title, entry layout and bullets.
+Nothing is taken from the original's preamble by itself: that's how the first 73 ended up with one margin and one header.
+
+1. Read the original's source and measure its sample PDF (paper, margins, type sizes), then add its entry.
+2. Compile with the worker's Tectonic (on the VM or in CI), with a long and a short resume, and look at each beside its
+   original. One the shared body can't follow (dates in a left column, a photo) stays a sample.
+3. Commit. The image build compiles them into the worker's cache, and the deploy's seed puts their LaTeX on their rows.
+
+Run it again whenever the manifest changes: repeated slugs are numbered (`-2`, `-3`) in its order, as the loader does.
 
 ## Data
 

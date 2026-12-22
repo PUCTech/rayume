@@ -13,7 +13,7 @@
 % The shared content's commands, in the banking style
 \newcommand{\resheader}[2]{{\centering{\fontsize{30}{32}\selectfont\bfseries #1}\par\vspace{6pt}{\small #2}\par}\vspace{4pt}}
 \newcommand{\ressection}[1]{\section{#1}}
-\newcommand{\role}[4]{\textbf{#1}\hfill\textbf{#2}\par\textit{#3}\hfill\textit{#4}\par}
+\newcommand{\role}[4]{\ifx\relax#1\relax\else\textbf{#1}\hfill\textbf{#2}\par\fi\textit{#3}\hfill\textit{#4}\par}
 
 \begin{document}
 \input{body}

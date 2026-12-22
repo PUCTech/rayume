@@ -3,6 +3,7 @@ import { Section, Reveal, Stagger, StaggerItem } from "@/components/site";
 import { getLang } from "../../server-lang";
 import { JsonLd, faqLd } from "../../json-ld";
 import { Ask } from "./faq-ask";
+import { Dither, Face } from "../dither";
 
 export const faq = copy({
   en: {
@@ -41,10 +42,19 @@ export async function Faq() {
   return (
     <Section id="faq" labelledBy="faq-h">
       <JsonLd data={faqLd(t.items)} />
-      <Reveal as="h2" id="faq-h" className="mx-auto max-w-[20ch] text-center font-heading text-[clamp(2rem,3.4vw,3rem)] leading-[1.05] tracking-[-0.02em]">
+      <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-8">
+      <div className="lg:sticky lg:top-28 lg:col-span-4 lg:self-start">
+      <Reveal as="h2" id="faq-h" className="max-w-[12ch] font-heading text-[clamp(2rem,3.4vw,3rem)] leading-[1.05] tracking-[-0.02em]">
         {t.title}
       </Reveal>
-      <div className="mx-auto mt-10 max-w-4xl lg:mt-12">
+        <div className="group/face relative isolate mt-8 h-44 w-36 -rotate-3 overflow-hidden rounded-[32px] bg-white text-ink shadow-float transition-transform duration-300 ease-out hover:rotate-2 motion-reduce:transform-none max-lg:hidden" data-theme="light" aria-hidden>
+          <div className="relative h-14">
+            <Dither shape="fall" color="var(--color-accent)" amount={1.15} />
+          </div>
+          <Face className="mx-auto mt-1 size-20" />
+        </div>
+      </div>
+      <div className="lg:col-span-8">
         <Stagger as="ul" className="border-t border-ink/15" gap={0.05}>
           {/* keyed by position, not text: a row remounted after the list has shown stays hidden at opacity 0 (a language switch
               or an edit used to leave blank gaps) */}
@@ -63,6 +73,7 @@ export async function Faq() {
           ))}
           <Ask />
         </Stagger>
+      </div>
       </div>
     </Section>
   );

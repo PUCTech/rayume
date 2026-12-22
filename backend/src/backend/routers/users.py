@@ -36,7 +36,7 @@ def update_me(body: UserUpdate, current_user: Annotated[User, Depends(get_curren
     """Partial edit of the signed-in account: send only the fields to change."""
     changes = body.model_dump(exclude_unset=True, mode="json")
     if body.preferences is not None:
-        picked = body.preferences.model_dump(exclude_unset=True)
+        picked = body.preferences.model_dump(exclude_unset=True, mode="json")
         if "template" in picked and db.scalar(select(Template.id).where(Template.slug == picked["template"])) is None:
             raise HTTPException(status_code=404, detail="template_not_found")
         changes["preferences"] = {**(current_user.preferences or {}), **picked}

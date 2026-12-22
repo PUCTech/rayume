@@ -2,13 +2,15 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
 import { flushSync } from "react-dom";
-import { usePathname } from "next/navigation";
+import { usePath } from "@/lib/path";
 import { Drawer } from "./drawer";
 import { OpenDetail } from "./open";
 import type { Template } from "./api";
 import { matchesQuery } from "./search";
 import { label } from "./labels";
 import { Card } from "./cards";
+import { templateOf } from "./data";
+import { useSignedIn } from "./mine";
 import { Filters, Sheet, groups, type Key, type Picked } from "./filters";
 import { copy } from "@/lib/i18n";
 import { useLang } from "../lang";
@@ -87,6 +89,7 @@ function transition(update: () => void) {
 // The page reads top down: every template under a search bar that sticks
 // under the nav, with the filters in a column beside the grid (a sheet on phones).
 export function Browser({ templates }: { templates: Template[] }) {
+  const signedIn = useSignedIn();
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState(none);
   const [ats, setAts] = useState(false);
@@ -94,7 +97,7 @@ export function Browser({ templates }: { templates: Template[] }) {
   const [sheet, setSheet] = useState(false);
   const bar = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  const pathname = usePathname();
+  const pathname = usePath();
   const lang = useLang();
   const t = text[lang];
   const open = templates.find((tpl) => pathname === `/templates/${tpl.slug}`);
@@ -120,8 +123,8 @@ export function Browser({ templates }: { templates: Template[] }) {
   // every filter but the one left out; the counts beside a value use it to say what ticking that value would show
   const passes = (tpl: Template, except?: Key | "ats") =>
     (except === "ats" || !ats || tpl.ats) && groups.every((key) => key === except || !picked[key].length || picked[key].includes(tpl[key] ?? ""));
-  // unranked templates (popular 0) sort after the ranked ones
-  const rank = (tpl: Template) => tpl.popular || Number.MAX_SAFE_INTEGER;
+  // unranked templates (popular 0) sort after the ranked ones, the ones Rayume can fill first
+  const rank = (tpl: Template) => tpl.popular || (templateOf(tpl.slug) ? 1e6 : 1e7);
   const shown = hits.filter((tpl) => passes(tpl)).sort((a, b) => (sort === "name" ? a.name.localeCompare(b.name) : rank(a) - rank(b)));
   const ticked = groups.flatMap((key) => picked[key].map((v) => [key, v] as const));
   const filtered = Boolean(q || ats || ticked.length);
@@ -143,6 +146,14 @@ export function Browser({ templates }: { templates: Template[] }) {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
     history.pushState(null, "", `/templates/${tpl.slug}`);
+  };
+
+  // in the drawer, another template takes the open one's place, so Back and closing still return to the grid
+  const swap = (slug: string) => history.replaceState(null, "", `/templates/${slug}`);
+  const at = shown.findIndex((tpl) => tpl.slug === open?.slug);
+  const beside = (by: number) => {
+    const to = at < 0 ? undefined : shown[at + by];
+    return to && (() => swap(to.slug));
   };
 
   const filters = <Filters values={values} picked={picked} ats={ats} count={count} atsCount={atsCount} onToggle={toggle} onAts={toggleAts} onClear={clear} filtered={filtered} />;
@@ -249,7 +260,7 @@ export function Browser({ templates }: { templates: Template[] }) {
             {shown.length ? (
               <ul className="grid grid-cols-2 gap-x-4 gap-y-9 sm:grid-cols-3 sm:gap-x-6 lg:gap-x-7 lg:gap-y-12">
                 {shown.map((tpl, i) => (
-                  <Card key={tpl.slug} tpl={tpl} i={i} onOpen={preview} />
+                  <Card key={tpl.slug} tpl={tpl} i={i} onOpen={preview} mine={signedIn && !!templateOf(tpl.slug)} />
                 ))}
               </ul>
             ) : (
@@ -282,8 +293,8 @@ export function Browser({ templates }: { templates: Template[] }) {
       )}
 
       {open && (
-        <Drawer key={open.slug}>
-          <OpenDetail t={open} />
+        <Drawer prev={beside(-1)} next={beside(1)}>
+          <OpenDetail key={open.slug} t={open} />
         </Drawer>
       )}
     </>

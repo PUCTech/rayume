@@ -35,8 +35,8 @@ export type JobPosting = {
   description?: string; // left out of the list
   keywords: string[];
   logo_url: string | null; // the API's copy of the company's logo
-  // how well the Master Resume fits it (a Decisions model), null when never scored
-  fit?: { score: number; stack: boolean; level: boolean; education: boolean; seniority: "intern" | "junior" | "mid" | "senior"; scored_at: string } | null;
+  // how well the Master Resume fits it (a Decisions model), null when never scored; met: the keywords it backs up
+  fit?: { score: number; stack: boolean; level: boolean; education: boolean; seniority: "intern" | "junior" | "mid" | "senior"; scored_at: string; met?: string[] | null } | null;
   applied_on: string | null;
   sent_resume: { public_id: string; version: number; title: string } | null;
   created_at: string;
@@ -92,11 +92,19 @@ function renderUrl(path: string): Promise<string> {
   return poll;
 }
 
-// The page as written, typeset now by the compile sandbox (POST /renders/live), as a blob URL: the editor's live
+// The page as written, typeset now by the compile sandbox (POST /renders/live): the editor's live
 // preview off the dev server. tex is the whole document; nothing is stored. A LaTeX error is an ApiError 422
 // whose body.lines are the compiler's "error: file.tex:LINE: message" lines; 429 asks to wait a second.
-export const livePdf = (template: string, tex: string) =>
-  api<Blob>("/renders/live", { method: "POST", body: { template, tex }, read: (res) => res.blob() }).then((blob) => URL.createObjectURL(blob));
+const livePdf = (template: string, tex: string) =>
+  api<Blob>("/renders/live", { method: "POST", body: { template, tex }, read: (res) => res.blob() });
+async function localPdf(file: string, tex: string) {
+  const res = await fetch("/api/render", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ file, tex }) });
+  if (!res.ok) throw new Error(await res.text());
+  return res.blob();
+}
+// LaTeX as a PDF, or its blob URL: by the local Tectonic on the dev server, which needs no API, and by the sandbox elsewhere
+export const typesetPdf = (template: string, tex: string) => (process.env.NODE_ENV === "development" ? localPdf : livePdf)(template, tex);
+export const toPdf = (template: string, tex: string) => typesetPdf(template, tex).then((blob) => URL.createObjectURL(blob));
 
 // what an API error means to the person, for a status line
 const sayings = copy({

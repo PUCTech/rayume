@@ -6,14 +6,14 @@ import { job, otherJobs, story } from "../story";
 
 export type Fact = "services" | "kafka" | "tests";
 export type Version = {
-  id: "master" | "nubank" | "ifood" | "stripe";
+  id: "master" | "nubank" | "ifood" | "stripe" | "vtex";
   company?: { logo: string; brand: string; name: string };
   // the words the job asks for, marked on the page
   keys: string[];
   bullets: { id: Fact; text: string }[];
 };
 
-const [ifood, stripe] = otherJobs;
+const [ifood, stripe, vtexJob] = otherJobs;
 const facts = (lines: string[], order: Fact[] = ["services", "kafka", "tests"]) => lines.map((text, i) => ({ id: order[i], text }));
 
 export const versions = copy<Version[]>({
@@ -77,4 +77,28 @@ export const versions = copy<Version[]>({
       ),
     },
   ],
+});
+
+// a fifth version, shown only where they all are at once (sections/versions.tsx and the 3D stage's last act)
+export const vtex = copy<Version>({
+  en: {
+    id: "vtex",
+    company: { ...vtexJob, name: vtexJob.company },
+    keys: ["distributed", "messaging", "tests"],
+    bullets: facts([
+        "Developed distributed backend services in Go and PostgreSQL for a scheduling platform",
+        "Moved inter-service messaging to Kafka, reducing failed syncs by 40%",
+        "Wrote tests and reviewed code for the backend team",
+      ]),
+  },
+  "pt-BR": {
+    id: "vtex",
+    company: { ...vtexJob, name: vtexJob.company },
+    keys: ["distribuídos", "mensageria", "testes"],
+    bullets: facts([
+        "Desenvolveu serviços de backend distribuídos em Go e PostgreSQL para uma plataforma de agendamento",
+        "Levou a mensageria entre serviços para o Kafka, reduzindo as falhas de sincronização em 40%",
+        "Escreveu testes e revisou código do time de backend",
+      ]),
+  },
 });

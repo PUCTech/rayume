@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session, undefer
 from .compile_client import compile_pdf
 from .config import settings
 from .db import engine
-from .latex import BODY_TEMPLATES, document
+from .latex import document
 from .dispatcher_channel import RENDERS_CHANNEL
 from .models import Log, LogLevel, RenderStatus, Resume, ResumeRender, Template
 from .schemas import ResumeContent
@@ -125,11 +125,11 @@ def process_one(db: Session) -> str:
     base = {"kind": row.kind.value, "template": template.slug}
     try:
         content = ResumeContent.model_validate(resume.content)
-        # hand-written LaTeX (content.tex) compiles on any template; otherwise the template needs a body builder
-        if not content.tex and template.slug not in BODY_TEMPLATES:
+        # hand-written LaTeX (content.tex) compiles on any template; otherwise the template must set the shared body
+        if not content.tex and not template.fills:
             return _finish_failed(db, row, resume, MSG_NO_TEMPLATE, [], "render.unsupported_template",
                                   **base)
-        result = _compile(template, *document(template.slug, template.tex_source, content))
+        result = _compile(template, *document(template.tex_source, content))
     except httpx.TimeoutException:
         return _finish_failed(db, row, resume, MSG_TIMEOUT,
                               [f"worker did not answer within {settings.render_timeout_seconds:g} s"],

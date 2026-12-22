@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { share } from "../../../share";
 import { posts } from "../../posts";
 import { ArticlePage } from "../../article";
+import { ArticleSkeleton } from "../../skeleton";
 import { getLang } from "../../../server-lang";
 import { words } from "../../words";
 
@@ -30,7 +31,7 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/resources/
 // reading params outside <Suspense> would block the navigation; the posts are prerendered, so the fallback barely shows
 export default function PostPage({ params }: PageProps<"/[lang]/resources/blog/[slug]">) {
   return (
-    <Suspense fallback={<div className="min-h-screen" />}>
+    <Suspense fallback={<ArticleSkeleton art={false} />}>
       <Post params={params} />
     </Suspense>
   );

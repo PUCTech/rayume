@@ -3,9 +3,10 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Switch } from "@base-ui/react/switch";
-import { usePathname } from "next/navigation";
+import { usePath } from "@/lib/path";
 import { ArrowLeft, CaretRight, MagnifyingGlass, type Icon } from "@/components/icons";
 import { copy } from "@/lib/i18n";
+import { plain } from "@/lib/utils";
 import { useLang } from "../lang";
 import { isSettings, settingsPages } from "../resumes/shared";
 import { useMe } from "../resumes/store";
@@ -37,21 +38,18 @@ const text = copy({
   },
 });
 
-// accents and case don't matter: "exibicao" finds Exibição
-const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-
 // Settings as X lays it out: a column of its pages with a search on top, and the page beside it under a bar with
 // its title in the middle. On a phone it's one thing at a time: /settings is the list, a page fills the screen
 // with a back arrow to it. /settings/experience is a section of its own, so it passes through bare.
 export function SettingsFrame({ children }: { children: ReactNode }) {
-  const current = usePathname();
+  const current = usePath();
   const lang = useLang();
   const t = text[lang];
   const me = useMe();
   const [q, setQ] = useState("");
   if (!isSettings(current)) return children;
   const list = current === "/settings";
-  const found = settingsPages.filter((p) => fold(`${t[p.name]} ${p.words}`).includes(fold(q.trim())));
+  const found = settingsPages.filter((p) => plain(`${t[p.name]} ${p.words}`).includes(plain(q.trim())));
   return (
     <div className="lg:grid lg:min-h-[calc(100dvh-1rem)] lg:grid-cols-[16.5rem_minmax(0,1fr)]">
       <nav aria-label={t.settings} className={`px-5 pt-8 sm:px-8 lg:sticky lg:top-2 lg:self-start lg:px-4 lg:pb-8 lg:pt-12 ${list ? "" : "max-lg:hidden"}`}>

@@ -61,7 +61,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, PDF, "application/pdf")
         if self.path == "/decisions":
             # the job fit (backend/src/backend/job_fit.py QUESTIONS): a "Good fit", so 75/100
-            out = {"answers": {"score": {"type": "score", "score": 3.0}, "stack": {"noul": 0.9}, "level": {"noul": 0.8},
+            # and a yes to every other keyword question (k0, k2, ...)
+            met = {k: {"noul": 0.9 if int(k[1:]) % 2 == 0 else 0.1} for k in body["questions"] if k[1:].isdigit()}
+            out = {"answers": met or {"score": {"type": "score", "score": 3.0}, "stack": {"noul": 0.9}, "level": {"noul": 0.8},
                                "education": {"noul": 0.7}, "seniority": {"choice": "intern"}}, "usage": {"total_tokens": 42}}
             return self.send(200, json.dumps(out).encode(), "application/json")
         if self.path == "/chat/completions":

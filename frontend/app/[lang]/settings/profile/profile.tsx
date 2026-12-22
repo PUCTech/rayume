@@ -7,7 +7,7 @@ import { copy } from "@/lib/i18n";
 import { useLang } from "../../lang";
 import { SettingsHeader } from "../frame";
 import { isWebUrl, sameLink, shown, siteOf, withScheme, type Site } from "./links";
-import { BehanceLogo, Camera, CheckCircle, DribbbleLogo, GitlabLogo, Globe, LinkSimple, MediumLogo, Plus, Trash, WarningCircle, XLogo, YoutubeLogo } from "@/components/icons";
+import { BehanceLogo, Camera, DribbbleLogo, GitlabLogo, Globe, LinkSimple, MediumLogo, Plus, Trash, WarningCircle, XLogo, YoutubeLogo } from "@/components/icons";
 import { UserPhoto } from "../../user-photo";
 import { toast } from "../../toast";
 import { FieldError, GitHub, LinkedIn, input } from "../../(auth)/form";
@@ -164,12 +164,12 @@ function Form({ me }: { me: Me }) {
   const t = text[lang];
   const [v, setV] = useState(me);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [saved, setSaved] = useState(false);
+  // what's saved, to offer Save only once something differs
+  const [base, setBase] = useState(me);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState("");
   const touched = (id: string) => {
     setErrors((e) => Object.fromEntries(Object.entries(e).filter(([k]) => k !== id)));
-    setSaved(false);
     setFailed("");
   };
   const set = (k: Exclude<keyof Me, "links">, value: string) => {
@@ -181,7 +181,6 @@ function Form({ me }: { me: Me }) {
     setV({ ...v, links });
     // link errors go by position, so a change re-checks them on save
     setErrors((e) => Object.fromEntries(Object.entries(e).filter(([k]) => !k.startsWith("link-"))));
-    setSaved(false);
   };
   // the typed link added to the list, or an error on the new-link field (null)
   const withDraft = (): Link[] | null => {
@@ -212,7 +211,8 @@ function Form({ me }: { me: Me }) {
     updateMe({ name: v.name.trim(), username: v.username, profession: orNull(v.profession), summary: orNull(v.summary), phone: orNull(v.phone), address: orNull(v.address), links })
       .then(() => {
         setV({ ...v, links });
-        setSaved(true);
+        setBase({ ...v, links });
+        toast(t.saved, { ms: 5000 });
       })
       .catch((e) => {
         if (e instanceof ApiError && e.detail === "username_taken") {
@@ -222,6 +222,7 @@ function Form({ me }: { me: Me }) {
       })
       .finally(() => setBusy(false));
   };
+  const dirty = !!draft.trim() || JSON.stringify(v) !== JSON.stringify(base);
   const field = (k: TextField, label: string, extra: { hint?: string; type?: string; autoComplete?: string; disabled?: boolean; wide?: boolean } = {}) => (
     <label className={`block text-sm font-medium ${extra.wide ? "sm:col-span-2" : ""}`}>
       {label}
@@ -291,15 +292,19 @@ function Form({ me }: { me: Me }) {
           if (next) setLinks(next);
         }}
       />
-      <div className="sticky bottom-0 -mx-1 flex flex-wrap items-center gap-4 border-t border-ink/10 bg-surface/90 px-1 py-4 backdrop-blur-md">
-        <button type="submit" disabled={busy} className={primary}>
-          {busy ? t.saving : t.save}
-        </button>
-        <p role="status" className={`flex items-start gap-1.5 text-sm ${failed ? "text-error-text" : "text-success-text"}`}>
-          {failed ? <WarningCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-error" /> : saved && <CheckCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-success" />}
-          {failed || (saved && t.saved)}
-        </p>
-      </div>
+      {(dirty || busy) && (
+        <div className="sticky bottom-(--tabbar,0px) -mx-1 flex flex-wrap items-center gap-4 border-t border-ink/10 bg-surface px-1 py-4 transition duration-300 ease-out starting:translate-y-2 starting:opacity-0 motion-reduce:transition-none">
+          <button type="submit" disabled={busy} className={primary}>
+            {busy ? t.saving : t.save}
+          </button>
+          {failed && (
+            <p role="alert" className="flex items-start gap-1.5 text-sm text-error-text">
+              <WarningCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-error" />
+              {failed}
+            </p>
+          )}
+        </div>
+      )}
     </form>
   );
 }

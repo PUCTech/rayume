@@ -37,18 +37,21 @@ const skillGroups = (c: ResumeContent): [string, string[]][] =>
   c.skills?.length ? c.skills.map((g) => [g.label, g.items]) : hardSkills(c).length ? [[wordsFor(c.language ?? "en").skills, hardSkills(c)]] : [];
 
 const bulletLines = (b: string[]) => (b.length ? ["\\begin{itemize}", ...b.map((x) => `\\item ${t(x)}`), "\\end{itemize}"] : [""]);
+// the dates at the line's right edge; when the line has no room left for them, whole on a line of their own
+const atRight = (when: string) => (when ? `\\hfill\\allowbreak\\hspace*{\\fill}\\mbox{${t(when)}}` : "");
 const role = (e: ResumeEntry, lang?: ResumeLang) => `\\role{${t(e.organization ?? "")}}{${t(e.location ?? "")}}{${t(e.title)}}{${t(datesOf(e, lang))}}`;
 const heads: Record<ExperienceType, (e: ResumeEntry, lang?: ResumeLang) => string> = {
   professional: role,
   volunteering: role,
   project: (e) => `\\textbf{${t(e.title)}}${e.hard_skills.length ? ` $\\bullet$ ${t(e.hard_skills.join(", "))}` : ""}`,
-  education: (e, lang) => `\\textbf{${t(e.title)}}${e.organization ? ` -- ${t(e.organization)}` : ""}\\hfill ${t(datesOf(e, lang))}`,
-  certification: (e, lang) => `\\textbf{${t(e.title)}}${e.organization ? ` -- ${t(e.organization)}` : ""}\\hfill ${t(month(e.start, lang))}\\\\`,
+  education: (e, lang) => `\\textbf{${t(e.title)}}${e.organization ? ` -- ${t(e.organization)}` : ""}${atRight(datesOf(e, lang))}`,
+  certification: (e, lang) => `\\textbf{${t(e.title)}}${e.organization ? ` -- ${t(e.organization)}` : ""}${atRight(month(e.start, lang))}`,
 };
 
 // The body.tex the classic and modern templates \input. Header links are plain underlined texts: their URLs go
 // in the document's links (startDoc), as the editor keeps a link's address, so the page can change them.
-export function buildBody(c: ResumeContent): string {
+// empty: keep the titles of sections with nothing in them, which the editor writes under.
+export function buildBody(c: ResumeContent, empty = true): string {
   const p = c.profile;
   const items = [...(p.address ? [t(p.address)] : []), `\\underline{${esc(p.email)}}`, ...(p.phone ? [`\\underline{${esc(p.phone)}}`] : []), ...p.links.map((l) => `\\underline{${t(l.label)}}`)];
   const lines = [`\\resheader{${t(p.name)}}{${items.join(" $\\bullet$\n")}}`];
@@ -56,12 +59,13 @@ export function buildBody(c: ResumeContent): string {
   const list = ordered(c);
   for (const [type, title] of sections) {
     const own = list.filter((x) => x.e.type === type);
-    if (type === "volunteering" && !own.length) continue;
+    if ((type === "volunteering" || !empty) && !own.length) continue;
     lines.push(`\\ressection{${title}}`);
-    for (const { e } of own) lines.push(heads[type](e, c.language ?? undefined), ...(type === "certification" ? [] : bulletLines(e.bullets)), "\\vspace{3pt}");
+    for (const { e } of own) lines.push(heads[type](e, c.language ?? undefined), ...bulletLines(type === "certification" ? [] : e.bullets), "\\vspace{3pt}");
   }
-  lines.push("\\ressection{Technical Skills}");
-  for (const [label, items] of skillGroups(c)) lines.push(`\\textbf{${t(label)}:} ${t(items.join(", "))}\\\\`);
+  const skills = skillGroups(c);
+  if (empty || skills.length) lines.push("\\ressection{Technical Skills}");
+  for (const [label, items] of skills) lines.push(`\\textbf{${t(label)}:} ${t(items.join(", "))}\\\\`);
   return lines.join("\n") + "\n";
 }
 
