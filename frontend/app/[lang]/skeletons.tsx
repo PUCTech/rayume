@@ -479,7 +479,7 @@ export function PricingSkeleton() {
       </div>
       <div className="mx-auto grid max-w-7xl grid-cols-1 gap-4 px-5 pb-20 sm:px-8 lg:grid-cols-3 lg:gap-5">
         {[0, 1, 2].map((i) => (
-          <Skeleton key={i} className="h-[32rem] rounded-[28px]" />
+          <Skeleton key={i} className="h-[43rem] rounded-[30px]" />
         ))}
       </div>
     </Busy>
