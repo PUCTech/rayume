@@ -1,5 +1,6 @@
 // The browser's side of docs/backend/endpoints/experiences.md: the Master Resume entries.
 import { authed } from "./auth";
+import type { Lang } from "./i18n";
 
 export const kinds = ["professional", "education", "project", "certification", "volunteering"] as const;
 export type Kind = (typeof kinds)[number];
@@ -46,3 +47,17 @@ export const reorderExperiences = (ids: string[]) => authed<Experience[]>("PUT",
 // language: write the entries in it, translating the CV (onboarding's "write it in Portuguese"); absent, the CV's own
 export const importCv = (text: string, language?: string) =>
   authed<{ experiences: Experience[]; profile: string[] }>("POST", "/experiences/import", language ? { text, language } : { text });
+
+// The Master Resume's words in one language (docs/backend/endpoints/master-texts.md): the user's own where they wrote in
+// it, else a translation they can correct. data is null until it's translated, and again once its original changes.
+export type EntryWords = Pick<ExperienceData, "title" | "location" | "bullets" | "hard_skills" | "soft_skills">;
+export type ProfileWords = { profession: string | null; summary: string | null };
+type Words<T> = { data: T | null; original: boolean; edited: boolean; stale: boolean };
+export type MasterTexts = { language: Lang; written_in: string; profile: Words<ProfileWords>; experiences: (Words<EntryWords> & { experience_id: string })[] };
+
+const texts = (lang: Lang) => `/master-texts/${lang}`;
+export const masterTexts = (lang: Lang) => authed<MasterTexts>("GET", texts(lang));
+// one AI call for what isn't translated yet; redo names one to translate again over the user's correction
+export const translateMaster = (lang: Lang, redo?: string) => authed<MasterTexts>("POST", texts(lang), redo ? { redo } : {});
+export const correctWords = (lang: Lang, id: string, words: EntryWords) => authed<MasterTexts>("PUT", `${texts(lang)}/experiences/${encodeURIComponent(id)}`, words);
+export const correctProfile = (lang: Lang, words: ProfileWords) => authed<MasterTexts>("PUT", `${texts(lang)}/profile`, words);

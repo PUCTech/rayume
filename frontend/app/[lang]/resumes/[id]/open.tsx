@@ -5,7 +5,7 @@ import Link from "next/link";
 import { buttonClass } from "@/components/site";
 import { useParams } from "next/navigation";
 import { ApiError, renderPdf, say, type Resume } from "@/lib/api";
-import { askChange, chatLog, listVersions, restoreVersion, getResume, loadMaster, regenerate, saveMaster, saveVersion, syncedOf, useResumes, type ChatLog, type Master } from "../store";
+import { askChange, chatLog, listVersions, restoreVersion, getResume, loadMaster, regenerate, saveMaster, saveVersion, syncedOf, translateResume, useResumes, type ChatLog, type Master } from "../store";
 import { Editor } from "../editor";
 import { EditorSkeleton } from "./skeleton";
 import { master as masterCard } from "../data";
@@ -109,6 +109,7 @@ function ResumeEditor({
       save={save}
       pdf={(version) => renderPdf(r.public_id, version)}
       regenerate={() => regenerate(r.public_id).then(onReplaced)}
+      translate={(to) => translateResume(r.public_id, to).then(onReplaced)}
       ask={(message) => askChange(r.public_id, message).then((resume) => onChanged(resume, message))}
       log={log}
       chatOpen={chatOpen}

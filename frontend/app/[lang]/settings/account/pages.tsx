@@ -5,7 +5,8 @@ import Link from "next/link";
 import { api, ApiError, say, type Experience, type JobPosting, type Resume, type ResumeItem } from "@/lib/api";
 import { changePassword, forgotPassword, logout, resetPassword, verifyResetCode, type User } from "@/lib/auth";
 import { CaretRight, DownloadSimple, EnvelopeSimple, Trash, WarningCircle } from "@/components/icons";
-import { copy } from "@/lib/i18n";
+import { masterTexts } from "@/lib/experiences";
+import { copy, langs } from "@/lib/i18n";
 import { useLang } from "../../lang";
 import { primary } from "../../resumes/shared";
 import { UserPhoto } from "../../user-photo";
@@ -272,10 +273,11 @@ export function DataPage({ username }: { username: string }) {
     setBusy(true);
     setFailed("");
     try {
-      const [me, experiences, jobs, items, usage] = await Promise.all([api("/me"), api<Experience[]>("/experiences"), api<JobPosting[]>("/job-postings"), api<ResumeItem[]>("/resumes"), api<object[]>("/events")]);
+      const [me, experiences, ...translated] = await Promise.all([api("/me"), api<Experience[]>("/experiences"), ...langs.map(masterTexts)]);
+      const [jobs, items, usage] = await Promise.all([ api<JobPosting[]>("/job-postings"), api<ResumeItem[]>("/resumes"), api<object[]>("/events")]);
       const resumes = await Promise.all(items.map((r) => api<Resume>(`/resumes/${r.public_id}`)));
       const full = await Promise.all(jobs.map((j) => api<JobPosting>(`/job-postings/${j.public_id}`)));
-      const blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), me, experiences, jobs: full, resumes, usage }, null, 2)], { type: "application/json" });
+      const blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), me, experiences, translations: translated, jobs: full, resumes, usage }, null, 2)], { type: "application/json" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = `rayume-${username}.json`;

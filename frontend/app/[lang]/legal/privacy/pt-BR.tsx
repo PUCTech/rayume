@@ -168,7 +168,7 @@ export const sections: Section[] = [
       <>
         <p>
           O Rayume usa modelos de linguagem, acessados pelo OpenRouter, para ler um currículo que você importa, reescrever sua experiência, adaptar seu currículo a uma vaga,
-          escrever linhas de currículo a partir do que você conta no chat da página inicial, fazer as mudanças que você pede no chat do editor, responder perguntas no FAQ do site e medir o quanto seu currículo combina com uma vaga salva. Quando você pede uma
+          escrever linhas de currículo a partir do que você conta no chat da página inicial, fazer as mudanças que você pede no chat do editor, traduzir seu currículo e sua experiência entre inglês e português, responder perguntas no FAQ do site e medir o quanto seu currículo combina com uma vaga salva. Quando você pede uma
           dessas coisas, mandamos o texto necessário para aquele pedido (por exemplo um item da sua experiência, ou seus itens mais a descrição de uma vaga) ao OpenRouter, que o
           repassa à empresa que roda o modelo, como a Anthropic. O resultado volta estruturado, e nós o validamos antes de guardar na sua conta.
         </p>

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { api, type ChatItem, type DeletedResume, type Experience, type ExperienceData, type JobPosting, type JobStage, type Resume, type ResumeContent, type ResumeItem, type Skill } from "@/lib/api";
 import type { User } from "@/lib/auth";
+import type { Lang } from "@/lib/i18n";
 import { says } from "@/lib/utils";
 import type { Posting } from "../app/data";
 import { master as masterCard, type Saved } from "./data";
@@ -223,6 +224,12 @@ export async function askChange(id: string, message: string) {
 }
 export async function regenerate(id: string) {
   const r = await api<Resume>(`/resumes/${id}/regenerate`, { method: "POST", body: {} });
+  resumes.reload();
+  return r;
+}
+// the resume in its other language, as a new version: the same entries and numbers, in other words
+export async function translateResume(id: string, language: Lang) {
+  const r = await api<Resume>(`/resumes/${id}/translate`, { method: "POST", body: { language } });
   resumes.reload();
   return r;
 }
