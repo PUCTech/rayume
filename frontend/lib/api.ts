@@ -46,6 +46,16 @@ export type JobPosting = {
   updated_at: string;
   notes?: string | null;
 };
+// GET /skills: one thing the current search's jobs ask for, once, whatever each posting calls it
+export type Skill = {
+  public_id: string;
+  names: { en: string; "pt-BR": string };
+  kind: "tool" | "practice" | "field" | "language" | "trait";
+  status: "shown" | "missing" | "unknown"; // whether the Master Resume shows it
+  stale: boolean; // the Master Resume changed since it was checked
+  hidden: boolean; // answered "Not yet"
+  jobs: number;
+};
 // POST /chat: Rayume's answer on the home page, with a resume line written from what was said, or the job a pasted
 // posting is for
 export type ChatDraft = { experience_id: string | null; type: ExperienceType; bullet: string; skills: string[] };

@@ -1,15 +1,23 @@
 import { expect, it } from "vitest";
+import type { Skill } from "../../../lib/api";
 import { gaps } from "./gaps";
 
-it("ranks what several jobs ask for and the experience doesn't show", () => {
-  const a = { keywords: ["Docker", "Python", "Kafka"], fit: { met: ["Python"] } };
-  const b = { keywords: ["docker", "SQL databases", "Kafka"], fit: { met: ["SQL databases"] } };
-  const c = { keywords: ["Docker", "Python", "Go"] }; // never checked
-  expect(gaps([a, b, c], "").map((g) => [g.skill, g.jobs.length])).toEqual([["Docker", 3], ["Kafka", 2]]);
-  // once the experience says it, it's gone, without a new score
-  expect(gaps([a, b, c], "Shipped with Docker").map((g) => g.skill)).toEqual(["Kafka"]);
-  // a degree one job's check found isn't missing from the others, and nobody asks about what was never checked
-  const old = { keywords: ["Ciência da Computação", "Go"], fit: { met: null } };
-  expect(gaps([old, old, { keywords: ["ciência da computação"], fit: { met: ["ciência da computação"] } }], "")).toEqual([]);
-  expect(gaps([], "")).toEqual([]);
+const skill = (en: string, over: Partial<Skill> = {}): Skill => ({ public_id: en, names: { en, "pt-BR": en }, kind: "tool", status: "missing", stale: false, hidden: false, jobs: 2, ...over });
+
+it("asks about what several jobs want and the resume doesn't show", () => {
+  const tests = skill("Testing", { kind: "practice", names: { en: "Testing", "pt-BR": "Testes de software" } });
+  const list = [
+    skill("Docker", { jobs: 3 }),
+    tests,
+    skill("Python", { status: "shown" }),
+    skill("Go", { status: "unknown" }),
+    skill("Kafka", { hidden: true }),
+    skill("Rust", { jobs: 1 }),
+    skill("Innovation", { kind: "trait" }),
+    skill("Computer Science", { kind: "field" }),
+  ];
+  expect(gaps(list, "", "en").map((g) => [g.skill, g.jobs])).toEqual([["Docker", 3], ["Testing", 2]]);
+  expect(gaps(list, "", "pt-BR").map((g) => g.skill)).toEqual(["Docker", "Testes de software"]);
+  // once the experience says it, in either language, it's gone without a new check
+  expect(gaps(list, "Shipped with Docker\nEscrevi testes de software", "en")).toEqual([]);
 });

@@ -39,6 +39,13 @@ test("signed out, sign in on the site, then save, tailor and download", async ({
   const pdf = await page.evaluate((key) => chrome.runtime.sendMessage({ type: "pdf", key }), key);
   const head = await page.evaluate(async (u) => new TextDecoder().decode((await (await fetch(u)).arrayBuffer()).slice(0, 5)), pdf);
   expect(head).toBe("%PDF-");
+
+  // a download is counted, with nothing about the job in it
+  await page.getByRole("button", { name: "Download PDF" }).click();
+  const mine = () => fetch(`${api}/events`, { headers: { Authorization: `Bearer ${user.token}` } }).then((r) => r.json());
+  await expect.poll(async () => (await mine()).filter((e: { name: string }) => e.name === "resume.downloaded")).toEqual([
+    { name: "resume.downloaded", source: "extension", props: {}, created_at: expect.any(String) },
+  ]);
 });
 
 test("a lost session signs out cleanly, and sign-out forgets local jobs", async ({ context, popup }) => {

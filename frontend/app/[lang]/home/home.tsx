@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ChangeEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Menu } from "@base-ui/react/menu";
 import {
@@ -20,7 +20,7 @@ import {
   type ThreadMessageLike,
 } from "@assistant-ui/react";
 import { ArrowClockwise, ArrowDown, ArrowUp, Briefcase, Check, CheckCircle, Copy, EnvelopeSimple, FileArrowUp, FileText, Microphone, NotePencil, PencilSimple, Plus, SidebarSimple, SpeakerHigh, Stop } from "@/components/icons";
-import { api, say, type ChatReply, type Experience } from "@/lib/api";
+import { api, say, type ChatReply, type Experience, type Skill } from "@/lib/api";
 import { ApiError, resendVerification, type User } from "@/lib/auth";
 import { importCv } from "@/lib/experiences";
 import type { Lang } from "@/lib/i18n";
@@ -30,7 +30,7 @@ import { useLang } from "../lang";
 import { pdfText } from "../onboarding/cv/cv";
 import type { Saved } from "../resumes/data";
 import { menuItem, menuPopup, secondary } from "../resumes/shared";
-import { getChat, reloadExperiences, useExperiences, useJobs, useJobsError, useMe, usePast, useResumes, useResumesError } from "../resumes/store";
+import { checkSkills, getChat, hideSkill, reloadExperiences, useExperiences, useJobs, useJobsError, useMe, usePast, useResumes, useResumesError, useSkills } from "../resumes/store";
 import { HomeSkeleton } from "../skeletons";
 import { toast } from "../toast";
 import { icon, IconButton } from "./button";
@@ -60,24 +60,6 @@ const opening = (messages: Message[]) => {
   return m && (m.text || (m.card?.kind === "file" ? m.card.name : "")).split(/\s+/).join(" ").trim().slice(0, 80);
 };
 
-// The skills answered "Not yet", per account.
-// shortcut: kept in this browser only, move to users.preferences if people use two devices
-const hiddenSubs = new Set<() => void>();
-function useHidden(user: string) {
-  const key = `rayume-not-yet:${user}`;
-  const raw = useSyncExternalStore(
-    (f) => (hiddenSubs.add(f), () => void hiddenSubs.delete(f)),
-    () => localStorage.getItem(key) ?? "[]",
-    () => "[]",
-  );
-  const hidden = useMemo(() => JSON.parse(raw) as string[], [raw]);
-  const set = (next: string[]) => {
-    localStorage.setItem(key, JSON.stringify(next));
-    hiddenSubs.forEach((f) => f());
-  };
-  return [hidden, set] as const;
-}
-
 // Where you land signed in: a chat. You say what you did and Rayume writes the line, or you paste a job posting and it
 // becomes a resume. The Master Resume it's writing sits beside it, typeset. The library is /resumes, the board is /jobs.
 export function Home() {
@@ -87,14 +69,16 @@ export function Home() {
   const experiences = useExperiences();
   const resumesError = useResumesError();
   const failed = useJobsError() ?? resumesError;
+  // a failure here only means nothing to ask about
+  const { data: skills, error: noSkills } = useSkills();
   if (failed)
     return (
       <p role="alert" className="mx-auto max-w-6xl px-5 pt-12 text-[14px] text-error-text sm:px-8">
         {say(failed)}
       </p>
     );
-  if (!me || !list || !jobs || !experiences) return <HomeSkeleton />;
-  return <Talk key={me.public_id} me={me} list={list} jobs={jobs} experiences={experiences} />;
+  if (!me || !list || !jobs || !experiences || (!skills && !noSkills)) return <HomeSkeleton />;
+  return <Talk key={me.public_id} me={me} list={list} jobs={jobs} experiences={experiences} skills={skills ?? []} />;
 }
 
 // a line another one follows before the next question is that one's earlier version
@@ -116,11 +100,10 @@ const toMessage = (m: Message): ThreadMessageLike => ({
   content: [...(m.text ? [{ type: "text" as const, text: m.text }] : []), ...(m.card ? [{ type: "data-card" as const, data: { id: m.id, card: m.card } }] : [])],
 });
 
-function Talk({ me, list, jobs, experiences }: { me: User; list: Saved[]; jobs: Posting[]; experiences: Experience[] }) {
+function Talk({ me, list, jobs, experiences, skills }: { me: User; list: Saved[]; jobs: Posting[]; experiences: Experience[]; skills: Skill[] }) {
   const lang = useLang();
   const t = text[lang];
   const past = usePast();
-  const [hidden, setHidden] = useHidden(me.public_id);
   // the skill picked to talk about, once one is (undefined: nothing asked yet)
   const [pick, setPick] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -166,16 +149,23 @@ function Talk({ me, list, jobs, experiences }: { me: User; list: Saved[]; jobs: 
     setChat(next);
   };
 
+  // once a visit: what the resume was checked for before it last changed
+  const stale = useRef(skills.some((s) => s.stale));
+  useEffect(() => {
+    if (stale.current) checkSkills();
+    stale.current = false;
+  }, []);
+
   const current = jobs.filter((p) => !past.job(p));
   const words = experiences.map((e) => [e.data.title, ...e.data.bullets, ...e.data.hard_skills, ...e.data.soft_skills].join("\n")).join("\n").replace(/<\/?[biu]>/g, "");
-  const missing = experiences.length ? gaps(current, words).filter((g) => !hidden.includes(g.skill.toLowerCase())) : [];
+  const missing = experiences.length ? gaps(skills, words, lang) : [];
   const gap = missing.find((g) => g.skill === pick) ?? missing[0];
 
   // Rayume asks when nothing is open: about the skill you picked, and once a line or a job is settled
   const last = messages.at(-1);
   const settled = last ? !!last.card && "done" in last.card && !!last.card.done : !!pick;
   const thread: Message[] = settled
-    ? [...messages, { id: `ask-${messages.length}-${gap?.skill ?? ""}`, role: "assistant", text: gap ? t.question(gap.skill, gap.jobs.length, current.length) : t.clear, card: { kind: "ask", skill: gap?.skill } }]
+    ? [...messages, { id: `ask-${messages.length}-${gap?.skill ?? ""}`, role: "assistant", text: gap ? t.question(gap.skill, gap.jobs, current.length) : t.clear, card: { kind: "ask", skill: gap?.skill } }]
     : messages;
   const empty = !thread.length;
 
@@ -269,8 +259,8 @@ function Talk({ me, list, jobs, experiences }: { me: User; list: Saved[]; jobs: 
     set: (id: string, card: Card) => setMessages((x) => x.map((m) => (m.id === id ? { ...m, card } : m))),
     notYet: () => {
       if (!gap) return;
-      setHidden([...hidden, gap.skill.toLowerCase()]);
-      toast(t.hidden(gap.skill), { action: { label: t.undo, run: () => setHidden(hidden) } });
+      const hide = (on: boolean) => hideSkill(gap.id, on).catch((e) => toast(say(e)));
+      hide(true).then(() => toast(t.hidden(gap.skill), { action: { label: t.undo, run: () => hide(false) } }));
     },
     // around the list and back to the first
     another: missing.length > 1 ? () => setPick(missing[(missing.indexOf(gap) + 1) % missing.length].skill) : undefined,

@@ -43,7 +43,7 @@ export const text = copy({
     empty: "Your lines land here as you add them.",
     skills: "Skills",
     lead: "Tell me something you've done and I'll write the line, or paste a job and I'll tailor a resume.",
-    question: (skill: string, n: number, all: number) => `What have you done with ${skill}? ${n === all ? `All ${all}` : `${n} of your ${all}`} saved jobs ask for it, and your resume doesn't show it yet.`,
+    question: (skill: string, n: number, all: number) => `What have you done with ${skill}? ${n < all ? `${n} of your ${all}` : all === 2 ? "Both your" : `All ${all}`} saved jobs ask for it, and your resume doesn't show it yet.`,
     clear: "What else have you done? Or paste the next job posting, and I'll get a resume ready for it.",
     ask: (skill: string) => `Add ${skill}`,
     askWhy: "Your saved jobs ask for these, and your resume doesn't show them",

@@ -29,8 +29,8 @@ ENTRY = {
 
 def answer(schema: dict) -> object:
     props = schema.get("properties", {})
-    if schema.get("type") == "array":
-        return ["Python", "React", "PostgreSQL"]
+    if set(props) == {"skills"}:  # what a job asks for
+        return {"skills": [{"label": s, "key": s.lower(), "kind": "tool", "en": s, "pt": s} for s in ("Python", "React", "PostgreSQL", "Docker")]}
     if "draft" in props:  # the home page's chat: always the same line, with no number the user didn't say
         return {"reply": "How many people used it?", "job": None, "title": "Dashboard in React", "draft": {
             "experience_id": None, "type": "professional", "bullet": "Built a dashboard in React", "skills": ["React"]}}
@@ -58,7 +58,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, PDF, "application/pdf")
         if self.path == "/decisions":
             # the job fit (backend/src/backend/job_fit.py QUESTIONS): a "Good fit", so 75/100
-            # and a yes to every other keyword question (k0, k2, ...)
+            # and a yes to every other skill (k0, k2, ...)
             met = {k: {"noul": 0.9 if int(k[1:]) % 2 == 0 else 0.1} for k in body["questions"] if k[1:].isdigit()}
             out = {"answers": met or {"score": {"type": "score", "score": 3.0}, "stack": {"noul": 0.9}, "level": {"noul": 0.8},
                                "education": {"noul": 0.7}, "seniority": {"choice": "intern"}}, "usage": {"total_tokens": 42}}

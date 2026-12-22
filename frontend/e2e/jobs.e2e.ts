@@ -22,7 +22,7 @@ test("save a job, tailor a resume to it, mark it applied", async ({ page }) => {
   // its dialog: what it asks for (the AI's keywords, faked), the ones the master meets lit
   await lane.getByRole("button", { name: "Frontend intern", exact: true }).click();
   const job = page.getByRole("dialog", { name: "Frontend intern" });
-  await expect(job.getByText("You meet 2 of 3")).toBeVisible();
+  await expect(job.getByText("You meet 2 of 4")).toBeVisible();
   await expect(job.getByRole("listitem").filter({ hasText: "Python" })).toContainText("(you have it)");
   await expect(job.getByRole("listitem").filter({ hasText: "React" })).not.toContainText("(you have it)");
   await page.keyboard.press("Escape");
@@ -96,4 +96,26 @@ test("⌘K finds a setting by what's in it, and switches the language", async ({
   await page.getByRole("combobox").fill("portuguese");
   await page.keyboard.press("Enter");
   await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
+});
+
+test("what two jobs ask for and the resume doesn't show becomes a question, and Not yet is kept on the account", async ({ page }) => {
+  await onboard(page);
+  await open(page, "/jobs");
+  for (const company of ["Globex", "Initech"]) {
+    await saveJob(page, "Frontend intern", company);
+    await expect(page.getByRole("button", { name: `More for ${company}, Frontend intern` })).toBeVisible();
+  }
+  await open(page, "/home");
+  // the fake says the resume doesn't show React or Docker; the CV says React in so many words, so only Docker is asked about
+  const asks = page.getByRole("list", { name: "Your saved jobs ask for these, and your resume doesn't show them" });
+  await expect(asks.getByRole("button")).toHaveText(["Add Docker"]);
+  await asks.getByRole("button", { name: "Add Docker" }).click();
+  await expect(page.getByText("What have you done with Docker? Both your saved jobs ask for it")).toBeVisible();
+  await page.getByRole("button", { name: "Not yet" }).click();
+  await expect(page.getByText("Docker won't come up again")).toBeVisible();
+  // another browser: nothing of it is kept here
+  await page.evaluate(() => (localStorage.clear(), sessionStorage.clear()));
+  await open(page, "/home");
+  await expect(page.getByRole("textbox")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add Docker" })).toHaveCount(0);
 });
