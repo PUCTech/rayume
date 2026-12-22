@@ -1,5 +1,6 @@
 import { plain } from "./regions";
 import setupChoices from "../../../resumes/setup.json";
+import wordsTable from "../../../resumes/words.json";
 
 // Every change written on the page, applied to the pristine LaTeX each time it's typeset:
 // bullets by id ("" deletes one), added bullets after the bullet they follow, any other run of text
@@ -37,6 +38,8 @@ export type Doc = {
   newLinks?: { id: string; text: string }[];
   links?: Record<string, string>;
   setup?: Setup;
+  // the resume's language (ResumeContent.language): its headings, months and "Present"
+  lang?: ResumeLang;
 };
 export const blank: Doc = { bullets: {}, runs: {}, added: [], projects: [] };
 // a bullet's text written into the document: an added bullet's own, any other's by its id ("" deletes it)
@@ -165,33 +168,60 @@ const sizedTo = (template: string, size: string) =>
   /\\documentclass\[[^\]]*?\b\d+pt\b/.test(template)
     ? template.replace(/(\\documentclass\[[^\]]*?)\b\d+pt\b/, `$1${size}pt`)
     : template.replace(/\\documentclass(\[?)/, (_, open: string) => `\\documentclass[${size}pt${open ? "," : "]"}`);
-export function styled(template: string, setup: Setup = {}) {
-  const extra = [fonts[setup.font ?? ""]?.tex, margins[setup.margin ?? ""] && marginTex(margins[setup.margin!])].filter(Boolean);
+// The body keeps its headings in English (the editor finds its sections by them); a Portuguese resume prints them
+// in Portuguese through \ressection, which looks each one up (latex.py's build_body writes them directly).
+const headingsTex = (lang: ResumeLang) =>
+  [
+    "\\let\\rsorigsection\\ressection",
+    "\\renewcommand{\\ressection}[1]{\\ifcsname rs@#1\\endcsname\\edef\\rstitle{\\csname rs@#1\\endcsname}\\else\\def\\rstitle{#1}\\fi\\expandafter\\rsorigsection\\expandafter{\\rstitle}}",
+    ...Object.entries(wordsFor(lang).headings).map(([en, to]) => `\\expandafter\\def\\csname rs@${en}\\endcsname{${to}}`),
+  ].join("\n");
+export function styled(template: string, setup: Setup = {}, lang: ResumeLang = "en") {
+  const extra = [fonts[setup.font ?? ""]?.tex, margins[setup.margin ?? ""] && marginTex(margins[setup.margin!]), wordsFor(lang) !== table.en && headingsTex(lang)].filter(Boolean);
   const sized = sizes.includes(setup.size ?? "") ? sizedTo(template, setup.size!) : template;
   return extra.length ? sized.replace("\\begin{document}", () => `${extra.join("\n")}\n\\begin{document}`) : sized;
 }
 
-// A job's dates as the body writes them ("February 2025 – Present"), and back: null when a text isn't dates
-// written that way.
-export const months = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(2000, i)).toLocaleString("en-US", { month: "long", timeZone: "UTC" }));
-const month = (ym: string) => `${months[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
-export const dates = (start: string, end: string | null) => `${month(start)} – ${end ? month(end) : "Present"}`;
+// The words a resume prints in its own language: headings, "Present" and month names, from resumes/words.json
+// (latex.py's words_for reads the same table). Any BCP 47 tag; one the table lacks prints English.
+export type ResumeLang = string;
+type Words = { months: string[]; present: string; skills: string; headings: Record<string, string> };
+const table = wordsTable as Record<string, Words>;
+// the exact tag, else one of the same base language ("pt" → pt-BR's), else English
+export const wordsFor = (lang: ResumeLang = "en"): Words =>
+  table[lang] ?? Object.entries(table).find(([k]) => k.split("-")[0] === lang.split("-")[0].toLowerCase())?.[1] ?? table.en;
+
+export const months = table.en.months;
+
+// A job's dates as the body writes them ("February 2025 – Present", "2022 – 2026" when only the years are
+// known), and back, in either language: null when a text isn't dates written that way.
+export const month = (ym: string, lang: ResumeLang = "en") => (ym.length === 4 ? ym : `${wordsFor(lang).months[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`);
+// one date when it starts and ends the same ("2024", not "2024 – 2024")
+export const dates = (start: string, end: string | null, lang: ResumeLang = "en") =>
+  end === start ? month(start, lang) : `${month(start, lang)} – ${end ? month(end, lang) : wordsFor(lang).present}`;
+// read back in any language the table has
+const presents = Object.values(table).map((w) => w.present);
+export const monthLists = Object.values(table).map((w) => w.months);
+const monthIndex = (name: string) => Math.max(...monthLists.map((m) => m.indexOf(name)));
 export function undates(s: string): { start: string; end: string | null } | null {
   const ym = (m: string) => {
+    if (/^\d{4}$/.test(m)) return m;
     const [name, year] = m.split(" ");
-    const i = months.indexOf(name);
+    const i = monthIndex(name);
     return i < 0 ? null : `${year}-${String(i + 1).padStart(2, "0")}`;
   };
-  const m = s.trim().match(/^(\w+ \d{4})\s*[–-]+\s*(\w+ \d{4}|Present)$/);
+  const one = s.trim().match(/^(?:\p{L}+ )?\d{4}$/u) && ym(s.trim());
+  if (one) return { start: one, end: one };
+  const m = s.trim().match(/^((?:\p{L}+ )?\d{4})\s*[–-]+\s*((?:\p{L}+ )?\d{4}|[\p{L}']+)$/u);
   const start = m && ym(m[1]);
   if (!m || !start) return null;
-  const end = m[2] === "Present" ? null : ym(m[2]);
-  return end === null && m[2] !== "Present" ? null : { start, end };
+  const end = presents.includes(m[2]) ? null : ym(m[2]);
+  return end === null && !presents.includes(m[2]) ? null : { start, end };
 }
 
 // a job's lines, like the body's own: its \role line, then its bullets
-const roleOf = (j: Job) => [
-  `\\role{${esc(j.organization)}}{${esc(j.location)}}{${esc(j.title)}}{${esc(dates(j.start, j.end))}}`,
+const roleOf = (j: Job, lang?: ResumeLang) => [
+  `\\role{${esc(j.organization)}}{${esc(j.location)}}{${esc(j.title)}}{${esc(dates(j.start, j.end, lang))}}`,
   ...(j.bullets.length ? ["\\begin{itemize}", ...j.bullets.map((b) => `\\item ${esc(b)}`), "\\end{itemize}"] : []),
   "\\vspace{3pt}",
 ];
@@ -225,7 +255,7 @@ function blocksOf(body: string, doc: Doc) {
     (own.at(-1)?.lines ?? pre).push(l);
   }
   const rank = (id: string) => (doc.order?.includes(id) ? doc.order.indexOf(id) : Infinity);
-  const blocks = [...(doc.jobs ?? []).map((j) => ({ id: j.id, lines: roleOf(j) })), ...own].filter((b) => !doc.hidden?.includes(b.id)).sort((x, y) => rank(x.id) - rank(y.id));
+  const blocks = [...(doc.jobs ?? []).map((j) => ({ id: j.id, lines: roleOf(j, doc.lang) })), ...own].filter((b) => !doc.hidden?.includes(b.id)).sort((x, y) => rank(x.id) - rank(y.id));
   return { pre, blocks, post: lines.slice(end) };
 }
 // The header's items with its links taken off and added, each on its own line as the body sets them, the
@@ -467,6 +497,8 @@ export function outline(body: string, doc: Doc, bullets: { id: string; text: str
     // an escaped character (\{, \$) or a spelled one (\textbackslash{}) is part of the text, not a break in it
     for (const m of line.matchAll(/\\(?:textbackslash|textasciitilde|textasciicircum)\{\}|\\[^a-zA-Z\\]|\$[^$]*\$|\\\\(?:\[[^\]]*\])?|\\[a-zA-Z]+|[{}]/g)) {
       if (/^\\(?:[^a-zA-Z\\]|text\w+\{\})$/.test(m[0])) continue;
+      // an empty argument (a job with no company or place) still uses up its label, so the next texts keep theirs
+      if (m[0] === "}" && line[last - 1] === "{" && !line.slice(last, m.index).trim()) queue.shift();
       chunk(m.index);
       last = m.index + m[0].length;
       if (m[0] in hints) queue = [...hints[m[0]]];

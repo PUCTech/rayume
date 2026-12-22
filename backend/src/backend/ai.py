@@ -5,6 +5,7 @@ Callers still validate the text with Pydantic and treat everything coming back a
 """
 
 import json
+import re
 import time
 from typing import TypeVar
 
@@ -64,12 +65,106 @@ def decide(*, state: str, questions: dict, timeout_s: float) -> dict:
     return answers
 
 
+def _nulls(data):
+    """A field the model wrote as the text "null" (a CV with no summary came back as summary: "null", which then
+    printed on the resume) is a missing one."""
+    if isinstance(data, dict):
+        return {k: None if isinstance(v, str) and v.strip().lower() == "null" else _nulls(v) for k, v in data.items()}
+    if isinstance(data, list):
+        return [_nulls(v) for v in data]
+    return data
+
+
+# month names as CVs write them, in English and Portuguese, full and short
+MONTHS = {name: i for i, names in enumerate([
+    ("jan", "january", "janeiro"), ("feb", "february", "fev", "fevereiro"), ("mar", "march", "março", "marco"),
+    ("apr", "april", "abr", "abril"), ("may", "mai", "maio"), ("jun", "june", "junho"), ("jul", "july", "julho"),
+    ("aug", "august", "ago", "agosto"), ("sep", "sept", "september", "set", "setembro"), ("oct", "october", "out", "outubro"),
+    ("nov", "november", "novembro"), ("dec", "december", "dez", "dezembro"),
+], 1) for name in names}
+# what a CV (or a model) writes for "still there"
+CURRENT = {"", "present", "current", "now", "today", "ongoing", "atual", "atualmente", "presente", "hoje", "o momento", "em andamento"}
+
+
+def year_month(value: str) -> str | None:
+    """A date as the API keeps it: YYYY-MM, or YYYY when only the year is given; None for a blank or "Present" (a
+    current role). The model writes "", "Present", 2026-09-01, 09/2026 or "September 2026" now and then. Raises
+    ValueError when it can't be read."""
+    s = value.strip().lower().rstrip(".")
+    if s in CURRENT or s in ("null", "none"):
+        return None
+    if re.fullmatch(r"\d{4}", s):
+        return s
+    if m := re.fullmatch(r"(\d{4})[-/.](\d{1,2})(?:[-/.]\d{1,2})?", s):
+        year, month = m[1], int(m[2])
+    elif m := re.fullmatch(r"(\d{1,2})[-/.](\d{4})", s):
+        year, month = m[2], int(m[1])
+    elif (m := re.fullmatch(r"([a-zç]+)\.?(?:\s+de)?\s+(\d{4})", s)) and m[1] in MONTHS:
+        year, month = m[2], MONTHS[m[1]]
+    else:
+        raise ValueError(f"unreadable date {value!r}")
+    if not 1 <= month <= 12:
+        raise ValueError(f"unreadable date {value!r}")
+    return f"{year}-{month:02d}"
+
+
+# one date as CVs write it: "September 2026", "set. de 2026", "09/2026" or "2026"
+_DATE = r"(?:(?P<{0}m>[a-zç]+)\.?\s+(?:de\s+)?|(?P<{0}n>\d{{1,2}})/)?(?P<{0}y>(?:19|20)\d{{2}})\b"
+RANGE = re.compile(_DATE.format("a") + r"\s*(?:–|—|-|to|até|a)\s*(?:" + _DATE.format("b") + r"|(?P<now>" + "|".join(
+    sorted((c for c in CURRENT if c), key=len, reverse=True)) + r"|date)\b)", re.IGNORECASE)
+SINCE = re.compile(r"\b(?:since|desde|a partir de)\b", re.IGNORECASE)  # "since March 2024": still there
+ONE = re.compile(r"(?<![\d/])" + _DATE.format("a"), re.IGNORECASE)
+
+
+def _when(m: re.Match, side: str) -> str | None:
+    """YYYY-MM or YYYY from one side of a match; None for a word that isn't a month ("Intern 2024" is just 2024)."""
+    month = (m[side + "m"] or "").lower()
+    if month in MONTHS:
+        return f"{m[side + 'y']}-{MONTHS[month]:02d}"
+    if m[side + "n"] and 1 <= int(m[side + "n"]) <= 12:
+        return f"{m[side + 'y']}-{int(m[side + 'n']):02d}"
+    return m[side + "y"]
+
+
+def dates_in(source: str) -> tuple[str, str | None] | None:
+    """The dates an entry's own CV lines give, as (start, end), end None while current: the one range they hold
+    ("September 2026 – Present", "02/2003 to 07/2005", "jan. de 2024 a fev. de 2026"), else the one date in their
+    first line ("B.Sc. Computer Science, 1985" is 1985 – 1985). None when they give none, or more than one (which is
+    the entry's isn't sure)."""
+    found = list(RANGE.finditer(source))
+    if len(found) == 1:
+        m = found[0]
+        start, end = _when(m, "a"), None if m["now"] else _when(m, "b")
+        return (start, end) if end is None or end >= start else None
+    if found:
+        return None
+    # a bare year far into the lines is likelier a number ("2000 users") than the entry's date
+    first = source.strip().split("\n")[0][:160]
+    ones = {_when(m, "a") for m in ONE.finditer(first)}
+    if len(ones) != 1:
+        return None
+    one = ones.pop()
+    return (one, None) if SINCE.search(first) else (one, one)
+
+
+def fill_dates(data: M, text: str) -> M:
+    """ExperienceData with the start the model left out, from the entry's own text (dates_in), else from an end alone (a
+    degree's "Dec. 2013" read as when it ended is one date: start = end, not "– Dec 2013")."""
+    if data.start is not None:
+        return data
+    if found := dates_in(text):
+        return data.model_copy(update={"start": found[0], "end": found[1]})
+    return data.model_copy(update={"start": data.end}) if data.end else data
+
+
 def fit(model: type[M], text: str) -> M:
     """The model's JSON as `model`, repaired where only a cap or a pattern rejects it. One long bullet or a year-only
     date used to fail the whole call with a 502, and the user's retry the same way. A string or list over its cap is
-    cut to it; a date that isn't YYYY-MM clears both dates of its entry (a null end alone would print "Present").
+    cut to it; a date in another form is read into one (year_month: "" or "Present" for a current role, 2026-09-01,
+    "September 2026"), and only one that can't be read clears both dates of its entry (a null end alone would print
+    "Present"). A blank end used to clear a real start that way.
     Any other error raises ValueError (ValidationError is one), as strict validation did."""
-    data = json.loads(text)
+    data = _nulls(json.loads(text))
     for _ in range(20):
         try:
             return model.model_validate(data)
@@ -84,7 +179,10 @@ def fit(model: type[M], text: str) -> M:
                     if err["type"] in ("string_too_long", "too_long"):
                         parent[key] = parent[key][:cap]
                     elif err["type"] == "string_pattern_mismatch" and key in ("start", "end"):
-                        parent["start"] = parent["end"] = None
+                        try:
+                            parent[key] = year_month(parent[key])
+                        except ValueError:
+                            parent["start"] = parent["end"] = None
                     else:
                         raise
                 except (KeyError, IndexError, TypeError):

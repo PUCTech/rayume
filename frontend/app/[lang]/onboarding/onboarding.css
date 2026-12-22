@@ -1,57 +1,86 @@
 /* Onboarding's motion (docs/design/README.md, Motion): each one answers what the user did or shows what Rayume is
-   doing with their CV. Every animation stops under prefers-reduced-motion, leaving its final, readable state. */
+   doing with their resume. Every animation stops under reduced motion, leaving its final, readable state. */
 
-/* the CV step: a band passes down the sheet while the AI reads it */
+/* while the CV is read, and while the page is set again: a band passes down the sheet */
 @keyframes ob-scan {
   from { transform: translateY(-40%); }
-  to { transform: translateY(100%); }
+  to { transform: translateY(300%); }
 }
-.ob-scan {
-  animation: ob-scan 2.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
-}
+.ob-scan { animation: ob-scan 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
 
-/* the last step: a line of the resume inks in from the left, as if typeset */
-@keyframes ob-ink {
-  from { clip-path: inset(0 100% 0 0); opacity: 0.4; }
-  to { clip-path: inset(0 0 0 0); opacity: 1; }
+/* the CV's lines under the band: each comes up a shade as it's read */
+@keyframes ob-dim {
+  from { opacity: 0.35; }
 }
-.ob-ink {
-  animation: ob-ink 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
-  animation-delay: var(--d, 0s);
-}
+.ob-dim { animation: ob-dim 0.8s ease-out both; animation-delay: var(--d, 0s); }
 
-/* a placeholder line still to be written breathes, so the sheet reads as in progress */
+/* a placeholder line still to be set breathes, so the sheet reads as in progress */
 @keyframes ob-breathe {
   50% { opacity: 0.45; }
 }
-.ob-breathe {
-  animation: ob-breathe 1.6s ease-in-out infinite;
-  animation-delay: var(--d, 0s);
-}
+.ob-breathe { animation: ob-breathe 1.6s ease-in-out infinite; animation-delay: var(--d, 0s); }
 
-/* the tick when a resume or a picked template is done: overshoots a little, then settles */
+/* the tick when the resume is saved: overshoots a little, then settles */
 @keyframes ob-pop {
   0% { transform: scale(0.4); opacity: 0; }
   60% { transform: scale(1.12); opacity: 1; }
   100% { transform: scale(1); }
 }
-.ob-pop {
-  animation: ob-pop 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+.ob-pop { animation: ob-pop 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* the page on the desk leans toward the pointer (desk.tsx sets --rx and --ry) */
+.ob-page {
+  transform: perspective(1800px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* the finished resume drops into the pile on /resumes */
-@keyframes ob-file {
-  0% { transform: translateY(0) scale(1); opacity: 1; }
-  30% { transform: translateY(-10px) scale(1.01); opacity: 1; }
-  100% { transform: translateY(70px) scale(0.86); opacity: 0; }
+/* another template picked: the page turns over to it, hinged on its left edge */
+@keyframes ob-turn {
+  from { transform: perspective(1800px) rotateY(-70deg); opacity: 0.2; }
+  60% { opacity: 1; }
 }
-.ob-file {
-  animation: ob-file 0.75s cubic-bezier(0.55, 0, 0.75, 0.2) both;
+.ob-turn { transform-origin: left center; animation: ob-turn 0.75s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* a new version of the page inks in, and a band sweeps across it to show where it changed */
+@keyframes ob-fresh {
+  from { opacity: 0; filter: blur(2px); }
 }
+.ob-fresh { animation: ob-fresh 0.6s ease-out both; }
+@keyframes ob-sweep {
+  from { left: -35%; opacity: 1; }
+  85% { opacity: 1; }
+  to { left: 100%; opacity: 0; }
+}
+.ob-sweep { animation: ob-sweep 1s cubic-bezier(0.45, 0, 0.55, 1) both; }
+
+/* what an answer changed, pinned beside the page for a few seconds */
+@keyframes ob-note {
+  0% { opacity: 0; transform: translateX(-10px) rotate(-2deg); }
+  8%, 88% { opacity: 1; transform: translateX(0) rotate(1deg); }
+  100% { opacity: 0; transform: translateX(0) rotate(1deg); }
+}
+.ob-note { animation: ob-note 4.2s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* Rayume typing */
+@keyframes ob-dot {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+  30% { transform: translateY(-3px); opacity: 1; }
+}
+.ob-dot { animation: ob-dot 1.1s ease-in-out infinite; animation-delay: var(--d, 0s); }
+
+/* the hand of templates: each card turned out from the middle (--r) and dropped along the arc (--y); the one on
+   the page is lifted out straight, and a card rises as the pointer passes */
+.ob-card {
+  transform-origin: 50% 120%;
+  transform: translateY(var(--ob-y)) rotate(var(--ob-r));
+}
+.ob-card:hover { transform: translateY(calc(var(--ob-y) - 10px)) rotate(var(--ob-r)); }
+.ob-card-on, .ob-card-on:hover { transform: translateY(-12px) rotate(0deg) scale(1.1); }
 
 @media (prefers-reduced-motion: reduce) {
   .ob-scan { animation: none; opacity: 0; }
-  .ob-breathe, .ob-ink, .ob-pop { animation: none; }
-  /* the resume still leaves, without the drop */
-  .ob-file { animation: none; opacity: 0; transition: opacity 0.2s; }
+  .ob-dim, .ob-breathe, .ob-pop, .ob-turn, .ob-fresh, .ob-dot { animation: none; }
+  .ob-sweep { animation: none; opacity: 0; }
+  .ob-note { animation: none; }
+  .ob-page { transform: none; transition: none; }
 }

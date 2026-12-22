@@ -249,7 +249,7 @@ export function useMet(j?: Posting) {
 
 // --- you
 
-export type MePatch = Partial<Pick<User, "name" | "username" | "profession" | "summary" | "phone" | "address" | "language" | "links">> & { preferences?: Partial<User["preferences"]> };
+export type MePatch = Partial<Pick<User, "name" | "username" | "profession" | "summary" | "phone" | "address" | "language" | "resume_language" | "links">> & { preferences?: Partial<User["preferences"]> };
 export async function updateMe(patch: MePatch) {
   const u = await api<User>("/me", { method: "PATCH", body: patch });
   me.set(u);
@@ -263,6 +263,9 @@ export const masterOf = (u: User, list: Experience[]): Master => ({
   content: {
     profile: { name: u.name, profession: u.profession, summary: u.summary, email: u.email, phone: u.phone, address: u.address, links: u.links },
     entries: list.map((e) => ({ type: e.type, ...e.data })),
+    // the master has no version to say what language it's in: its entries', which the first CV import set (an
+    // English CV in a pt-BR account prints English headings), else the app's, which the user writes in
+    language: u.resume_language ?? u.language,
   },
   ids: list.map((e) => e.public_id),
 });

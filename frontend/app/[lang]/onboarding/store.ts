@@ -1,20 +1,19 @@
 import { authed } from "@/lib/auth";
 import { templateOf } from "../templates/data";
 
-// What onboarding keeps between its steps, in this tab only. The CV's text goes to the API when it leaves the CV step.
-// imported: the CV text already imported, so going back over the CV step never imports it twice (it would duplicate
-// the entries). resume: the one the last step wrote, so a reload there doesn't write (and spend) a second one.
-export type Onboarding = { cv: string; template: string; imported: string; resume: string };
+// What onboarding keeps in this tab: the template picked (signup can preset it), and the resume saved, so a reload
+// after saving doesn't write (and spend) a second one.
+export type Onboarding = { template: string; resume: string };
 
 const key = "rayume:onboarding";
-const blank: Onboarding = { cv: "", template: "classic", imported: "", resume: "" };
+const blank: Onboarding = { template: "classic", resume: "" };
 const known = (t: unknown): t is string => typeof t === "string" && !!templateOf(t);
 
 export function readOnboarding(): Onboarding {
   try {
     const kept = JSON.parse(sessionStorage.getItem(key) ?? "{}") as Partial<Record<keyof Onboarding, unknown>>;
     const text = (v: unknown) => (typeof v === "string" ? v : "");
-    return { cv: text(kept.cv), template: known(kept.template) ? kept.template : blank.template, imported: text(kept.imported), resume: text(kept.resume) };
+    return { template: known(kept.template) ? kept.template : blank.template, resume: text(kept.resume) };
   } catch {
     return blank;
   }
@@ -38,10 +37,3 @@ export function clearOnboarding() {
     sessionStorage.removeItem(key);
   } catch {}
 }
-
-export const steps = [
-  { path: "/onboarding/cv", label: { en: "Your CV", "pt-BR": "Seu CV" } },
-  { path: "/onboarding/review", label: { en: "What we found", "pt-BR": "O que encontramos" } },
-  { path: "/onboarding/template", label: { en: "Template", "pt-BR": "Modelo" } },
-  { path: "/onboarding/write", label: { en: "Your resume", "pt-BR": "Seu currículo" } },
-] as const;

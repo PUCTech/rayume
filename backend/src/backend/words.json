@@ -1,0 +1,522 @@
+{
+ "en": {
+  "months": [
+   "January",
+   "February",
+   "March",
+   "April",
+   "May",
+   "June",
+   "July",
+   "August",
+   "September",
+   "October",
+   "November",
+   "December"
+  ],
+  "present": "Present",
+  "skills": "Skills",
+  "headings": {
+   "Experience": "Experience",
+   "Projects": "Projects",
+   "Education": "Education",
+   "Certifications": "Certifications",
+   "Volunteering": "Volunteering",
+   "Technical Skills": "Technical Skills"
+  }
+ },
+ "pt-BR": {
+  "months": [
+   "Janeiro",
+   "Fevereiro",
+   "Março",
+   "Abril",
+   "Maio",
+   "Junho",
+   "Julho",
+   "Agosto",
+   "Setembro",
+   "Outubro",
+   "Novembro",
+   "Dezembro"
+  ],
+  "present": "Atual",
+  "skills": "Habilidades",
+  "headings": {
+   "Experience": "Experiência",
+   "Projects": "Projetos",
+   "Education": "Formação",
+   "Certifications": "Certificações",
+   "Volunteering": "Voluntariado",
+   "Technical Skills": "Habilidades Técnicas"
+  }
+ },
+ "pt-PT": {
+  "months": [
+   "Janeiro",
+   "Fevereiro",
+   "Março",
+   "Abril",
+   "Maio",
+   "Junho",
+   "Julho",
+   "Agosto",
+   "Setembro",
+   "Outubro",
+   "Novembro",
+   "Dezembro"
+  ],
+  "present": "Presente",
+  "skills": "Competências",
+  "headings": {
+   "Experience": "Experiência",
+   "Projects": "Projetos",
+   "Education": "Formação",
+   "Certifications": "Certificações",
+   "Volunteering": "Voluntariado",
+   "Technical Skills": "Competências Técnicas"
+  }
+ },
+ "es": {
+  "months": [
+   "Enero",
+   "Febrero",
+   "Marzo",
+   "Abril",
+   "Mayo",
+   "Junio",
+   "Julio",
+   "Agosto",
+   "Septiembre",
+   "Octubre",
+   "Noviembre",
+   "Diciembre"
+  ],
+  "present": "Actualidad",
+  "skills": "Habilidades",
+  "headings": {
+   "Experience": "Experiencia",
+   "Projects": "Proyectos",
+   "Education": "Educación",
+   "Certifications": "Certificaciones",
+   "Volunteering": "Voluntariado",
+   "Technical Skills": "Habilidades Técnicas"
+  }
+ },
+ "fr": {
+  "months": [
+   "Janvier",
+   "Février",
+   "Mars",
+   "Avril",
+   "Mai",
+   "Juin",
+   "Juillet",
+   "Août",
+   "Septembre",
+   "Octobre",
+   "Novembre",
+   "Décembre"
+  ],
+  "present": "Aujourd'hui",
+  "skills": "Compétences",
+  "headings": {
+   "Experience": "Expérience",
+   "Projects": "Projets",
+   "Education": "Formation",
+   "Certifications": "Certifications",
+   "Volunteering": "Bénévolat",
+   "Technical Skills": "Compétences Techniques"
+  }
+ },
+ "de": {
+  "months": [
+   "Januar",
+   "Februar",
+   "März",
+   "April",
+   "Mai",
+   "Juni",
+   "Juli",
+   "August",
+   "September",
+   "Oktober",
+   "November",
+   "Dezember"
+  ],
+  "present": "Heute",
+  "skills": "Kenntnisse",
+  "headings": {
+   "Experience": "Berufserfahrung",
+   "Projects": "Projekte",
+   "Education": "Ausbildung",
+   "Certifications": "Zertifikate",
+   "Volunteering": "Ehrenamt",
+   "Technical Skills": "Technische Kenntnisse"
+  }
+ },
+ "it": {
+  "months": [
+   "Gennaio",
+   "Febbraio",
+   "Marzo",
+   "Aprile",
+   "Maggio",
+   "Giugno",
+   "Luglio",
+   "Agosto",
+   "Settembre",
+   "Ottobre",
+   "Novembre",
+   "Dicembre"
+  ],
+  "present": "Presente",
+  "skills": "Competenze",
+  "headings": {
+   "Experience": "Esperienza",
+   "Projects": "Progetti",
+   "Education": "Formazione",
+   "Certifications": "Certificazioni",
+   "Volunteering": "Volontariato",
+   "Technical Skills": "Competenze Tecniche"
+  }
+ },
+ "nl": {
+  "months": [
+   "Januari",
+   "Februari",
+   "Maart",
+   "April",
+   "Mei",
+   "Juni",
+   "Juli",
+   "Augustus",
+   "September",
+   "Oktober",
+   "November",
+   "December"
+  ],
+  "present": "Heden",
+  "skills": "Vaardigheden",
+  "headings": {
+   "Experience": "Werkervaring",
+   "Projects": "Projecten",
+   "Education": "Opleiding",
+   "Certifications": "Certificeringen",
+   "Volunteering": "Vrijwilligerswerk",
+   "Technical Skills": "Technische Vaardigheden"
+  }
+ },
+ "pl": {
+  "months": [
+   "Styczeń",
+   "Luty",
+   "Marzec",
+   "Kwiecień",
+   "Maj",
+   "Czerwiec",
+   "Lipiec",
+   "Sierpień",
+   "Wrzesień",
+   "Październik",
+   "Listopad",
+   "Grudzień"
+  ],
+  "present": "Obecnie",
+  "skills": "Umiejętności",
+  "headings": {
+   "Experience": "Doświadczenie",
+   "Projects": "Projekty",
+   "Education": "Wykształcenie",
+   "Certifications": "Certyfikaty",
+   "Volunteering": "Wolontariat",
+   "Technical Skills": "Umiejętności Techniczne"
+  }
+ },
+ "tr": {
+  "months": [
+   "Ocak",
+   "Şubat",
+   "Mart",
+   "Nisan",
+   "Mayıs",
+   "Haziran",
+   "Temmuz",
+   "Ağustos",
+   "Eylül",
+   "Ekim",
+   "Kasım",
+   "Aralık"
+  ],
+  "present": "Günümüz",
+  "skills": "Yetenekler",
+  "headings": {
+   "Experience": "Deneyim",
+   "Projects": "Projeler",
+   "Education": "Eğitim",
+   "Certifications": "Sertifikalar",
+   "Volunteering": "Gönüllülük",
+   "Technical Skills": "Teknik Yetenekler"
+  }
+ },
+ "ro": {
+  "months": [
+   "Ianuarie",
+   "Februarie",
+   "Martie",
+   "Aprilie",
+   "Mai",
+   "Iunie",
+   "Iulie",
+   "August",
+   "Septembrie",
+   "Octombrie",
+   "Noiembrie",
+   "Decembrie"
+  ],
+  "present": "Prezent",
+  "skills": "Competențe",
+  "headings": {
+   "Experience": "Experiență",
+   "Projects": "Proiecte",
+   "Education": "Educație",
+   "Certifications": "Certificări",
+   "Volunteering": "Voluntariat",
+   "Technical Skills": "Competențe Tehnice"
+  }
+ },
+ "sv": {
+  "months": [
+   "Januari",
+   "Februari",
+   "Mars",
+   "April",
+   "Maj",
+   "Juni",
+   "Juli",
+   "Augusti",
+   "September",
+   "Oktober",
+   "November",
+   "December"
+  ],
+  "present": "Nu",
+  "skills": "Färdigheter",
+  "headings": {
+   "Experience": "Erfarenhet",
+   "Projects": "Projekt",
+   "Education": "Utbildning",
+   "Certifications": "Certifieringar",
+   "Volunteering": "Volontärarbete",
+   "Technical Skills": "Tekniska Färdigheter"
+  }
+ },
+ "da": {
+  "months": [
+   "Januar",
+   "Februar",
+   "Marts",
+   "April",
+   "Maj",
+   "Juni",
+   "Juli",
+   "August",
+   "September",
+   "Oktober",
+   "November",
+   "December"
+  ],
+  "present": "Nu",
+  "skills": "Kompetencer",
+  "headings": {
+   "Experience": "Erfaring",
+   "Projects": "Projekter",
+   "Education": "Uddannelse",
+   "Certifications": "Certificeringer",
+   "Volunteering": "Frivilligt Arbejde",
+   "Technical Skills": "Tekniske Kompetencer"
+  }
+ },
+ "nb": {
+  "months": [
+   "Januar",
+   "Februar",
+   "Mars",
+   "April",
+   "Mai",
+   "Juni",
+   "Juli",
+   "August",
+   "September",
+   "Oktober",
+   "November",
+   "Desember"
+  ],
+  "present": "Nå",
+  "skills": "Ferdigheter",
+  "headings": {
+   "Experience": "Erfaring",
+   "Projects": "Prosjekter",
+   "Education": "Utdanning",
+   "Certifications": "Sertifiseringer",
+   "Volunteering": "Frivillig Arbeid",
+   "Technical Skills": "Tekniske Ferdigheter"
+  }
+ },
+ "fi": {
+  "months": [
+   "Tammikuu",
+   "Helmikuu",
+   "Maaliskuu",
+   "Huhtikuu",
+   "Toukokuu",
+   "Kesäkuu",
+   "Heinäkuu",
+   "Elokuu",
+   "Syyskuu",
+   "Lokakuu",
+   "Marraskuu",
+   "Joulukuu"
+  ],
+  "present": "Nykyhetki",
+  "skills": "Taidot",
+  "headings": {
+   "Experience": "Työkokemus",
+   "Projects": "Projektit",
+   "Education": "Koulutus",
+   "Certifications": "Sertifikaatit",
+   "Volunteering": "Vapaaehtoistyö",
+   "Technical Skills": "Tekniset Taidot"
+  }
+ },
+ "cs": {
+  "months": [
+   "Leden",
+   "Únor",
+   "Březen",
+   "Duben",
+   "Květen",
+   "Červen",
+   "Červenec",
+   "Srpen",
+   "Září",
+   "Říjen",
+   "Listopad",
+   "Prosinec"
+  ],
+  "present": "Současnost",
+  "skills": "Dovednosti",
+  "headings": {
+   "Experience": "Pracovní Zkušenosti",
+   "Projects": "Projekty",
+   "Education": "Vzdělání",
+   "Certifications": "Certifikace",
+   "Volunteering": "Dobrovolnictví",
+   "Technical Skills": "Technické Dovednosti"
+  }
+ },
+ "ca": {
+  "months": [
+   "Gener",
+   "Febrer",
+   "Març",
+   "Abril",
+   "Maig",
+   "Juny",
+   "Juliol",
+   "Agost",
+   "Setembre",
+   "Octubre",
+   "Novembre",
+   "Desembre"
+  ],
+  "present": "Actualitat",
+  "skills": "Habilitats",
+  "headings": {
+   "Experience": "Experiència",
+   "Projects": "Projectes",
+   "Education": "Formació",
+   "Certifications": "Certificacions",
+   "Volunteering": "Voluntariat",
+   "Technical Skills": "Habilitats Tècniques"
+  }
+ },
+ "id": {
+  "months": [
+   "Januari",
+   "Februari",
+   "Maret",
+   "April",
+   "Mei",
+   "Juni",
+   "Juli",
+   "Agustus",
+   "September",
+   "Oktober",
+   "November",
+   "Desember"
+  ],
+  "present": "Sekarang",
+  "skills": "Keahlian",
+  "headings": {
+   "Experience": "Pengalaman",
+   "Projects": "Proyek",
+   "Education": "Pendidikan",
+   "Certifications": "Sertifikasi",
+   "Volunteering": "Relawan",
+   "Technical Skills": "Keahlian Teknis"
+  }
+ },
+ "hu": {
+  "months": [
+   "Január",
+   "Február",
+   "Március",
+   "Április",
+   "Május",
+   "Június",
+   "Július",
+   "Augusztus",
+   "Szeptember",
+   "Október",
+   "November",
+   "December"
+  ],
+  "present": "Jelenleg",
+  "skills": "Készségek",
+  "headings": {
+   "Experience": "Szakmai Tapasztalat",
+   "Projects": "Projektek",
+   "Education": "Tanulmányok",
+   "Certifications": "Tanúsítványok",
+   "Volunteering": "Önkéntes Munka",
+   "Technical Skills": "Technikai Készségek"
+  }
+ },
+ "hr": {
+  "months": [
+   "Siječanj",
+   "Veljača",
+   "Ožujak",
+   "Travanj",
+   "Svibanj",
+   "Lipanj",
+   "Srpanj",
+   "Kolovoz",
+   "Rujan",
+   "Listopad",
+   "Studeni",
+   "Prosinac"
+  ],
+  "present": "Danas",
+  "skills": "Vještine",
+  "headings": {
+   "Experience": "Radno Iskustvo",
+   "Projects": "Projekti",
+   "Education": "Obrazovanje",
+   "Certifications": "Certifikati",
+   "Volunteering": "Volontiranje",
+   "Technical Skills": "Tehničke Vještine"
+  }
+ }
+}

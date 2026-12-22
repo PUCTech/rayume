@@ -160,7 +160,9 @@ const AttachmentUI: FC = () => {
               render={
                 <div
                   className={cn(
-                    "aui-attachment-tile bg-muted hover:after:bg-foreground/10 focus-visible:ring-ring/50 relative size-14 overflow-hidden rounded-[calc(var(--composer-radius,1rem)-var(--composer-padding,8px))] transition-transform outline-none after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:ring-1 after:ring-black/10 after:transition-colors after:ring-inset focus-visible:ring-1 motion-reduce:transition-none dark:after:ring-white/10",
+                    "aui-attachment-tile bg-muted hover:after:bg-foreground/10 focus-visible:ring-ring/50 relative overflow-hidden rounded-[calc(var(--composer-radius,1rem)-var(--composer-padding,8px))] transition-transform outline-none after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:ring-1 after:ring-black/10 after:transition-colors after:ring-inset focus-visible:ring-1 motion-reduce:transition-none dark:after:ring-white/10",
+                    // Rayume: a document is a card with its name (a CV, a README), an image a square thumbnail
+                    isImage ? "size-14" : "flex h-14 w-60 max-w-full items-center gap-2.5 bg-surface pe-8 ps-1.5 shadow-card",
                     src
                       ? "cursor-zoom-in active:scale-[0.96]"
                       : "cursor-default",
@@ -179,7 +181,19 @@ const AttachmentUI: FC = () => {
                 />
               }
             >
-              <AttachmentThumb src={src} />
+              {isImage ? (
+                <AttachmentThumb src={src} />
+              ) : (
+                <>
+                  <span className="grid size-11 shrink-0 place-items-center rounded-[calc(var(--composer-radius,1rem)-var(--composer-padding,8px)-4px)] bg-tint text-accent-text">
+                    <FileText className="size-5 stroke-[1.5]" />
+                  </span>
+                  <span className="min-w-0 text-start leading-tight">
+                    <span className="block truncate text-[13px] font-medium text-ink">{name}</span>
+                    <span className={cn("block truncate text-[12px]", isError ? "text-error-text" : "text-ink/60")}>{isError ? errorMessage : /\.pdf$/i.test(name) ? "PDF" : tr("Text file")}</span>
+                  </span>
+                </>
+              )}
               {isUploading && (
                 <div
                   aria-hidden="true"

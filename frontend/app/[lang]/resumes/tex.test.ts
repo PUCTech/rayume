@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { templates } from "../templates/data";
 import { readFileSync } from "node:fs";
-import { esc, fromTex, href, safe, styled, toTex, withDoc, type Doc } from "./tex";
+import { dates, esc, fromTex, href, safe, styled, toTex, undates, withDoc, wordsFor, type Doc } from "./tex";
 import { plain } from "./regions";
 
 // The escaper is the LaTeX-injection boundary (docs/security/README.md): typed text must never run a command.
@@ -94,5 +94,21 @@ describe("hyphens a font maps elsewhere", () => {
   it("find the LaTeX's own hyphen when the run is rewritten", () => {
     const doc: Doc = { bullets: {}, runs: { "0:pix\u2011kit": "pix-kit v2" }, added: [] };
     expect(withDoc("\\textbf{pix-kit} $\\bullet$ TypeScript\n", doc, [])).toContain("\\textbf{pix-kit v2}");
+  });
+});
+
+describe("a resume's words in its own language", () => {
+  it.each([
+    ["es", "Experiencia", "Actualidad"],
+    ["pt", "Experiência", "Atual"],
+    ["pt-PT", "Experiência", "Presente"],
+    ["ja", "Experience", "Present"],
+  ])("%s", (lang, heading, present) => {
+    expect(wordsFor(lang).headings.Experience).toBe(heading);
+    expect(dates("2024-09", null, lang)).toMatch(new RegExp(`${present}$`));
+  });
+  it("reads dates back in any language it prints", () => {
+    expect(undates(dates("2024-09", "2025-02", "de"))).toEqual({ start: "2024-09", end: "2025-02" });
+    expect(undates(dates("2024-09", null, "fr"))).toEqual({ start: "2024-09", end: null });
   });
 });

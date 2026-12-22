@@ -117,7 +117,7 @@ def import_experiences(body: ExperienceImport, user: CurrentUser, db: Session = 
                 created_at=datetime.now(timezone.utc), data={"model": settings.ai_model, "tokens": None})
     started = monotonic()
     try:
-        entries, profile, tokens, stripped = experience_import.import_cv(body.text)
+        entries, profile, tokens, stripped = experience_import.import_cv(body.text, body.language)
     except (httpx.HTTPError, ValueError) as e:
         audit.level = LogLevel.error
         # the kind of failure only (an AI 429 or 503, a timeout, output that fails validation), never its text

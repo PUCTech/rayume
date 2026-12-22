@@ -6,7 +6,7 @@ import { currentUser } from "@/lib/auth";
 import type { ResumeContent } from "@/lib/api";
 import { buildBody } from "../resumes/model";
 import { masterOf, useExperiences, useMe } from "../resumes/store";
-import { inline } from "../resumes/tex";
+import { inline, styled } from "../resumes/tex";
 import { openPdf } from "./pdf";
 
 // The gallery with your own Master Resume in it: each template Rayume fills, typeset with it for its card and the
@@ -52,12 +52,12 @@ const renders = new Map<string, Render>();
 export const myPicture = (slug: string) => renders.get(slug)?.picture;
 
 const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
-async function typeset(slug: string, body: string) {
+async function typeset(slug: string, body: string, language?: string | null) {
   const tex = await source(slug);
   if (!tex) throw new ApiError(502, "preview_failed");
   for (let tries = 0; ; tries++) {
     try {
-      return await typesetPdf(slug, inline(tex, body));
+      return await typesetPdf(slug, inline(styled(tex, {}, language ?? undefined), body));
     } catch (e) {
       // busy: the person's rate or the sandbox's slots, free again in about a second
       if (!(e instanceof ApiError && e.status === 429) || tries === 3) throw e;
@@ -71,7 +71,7 @@ function render(slug: string, content: ResumeContent) {
   let r = renders.get(slug);
   // typeset again only once the resume changed
   if (r?.body !== body) {
-    r = { body, pdf: typeset(slug, body) };
+    r = { body, pdf: typeset(slug, body, content.language) };
     renders.set(slug, r);
     r.pdf.catch(() => renders.get(slug) === r && renders.delete(slug));
   }

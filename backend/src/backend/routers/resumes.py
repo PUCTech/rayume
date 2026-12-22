@@ -15,11 +15,12 @@ from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session, defer, lazyload, selectinload
 
 from .. import resume_tailor
+from ..latex import _SECTIONS
 from ..config import settings
 from ..db import get_db
 from ..dependencies import CurrentUser
 from ..models import ChatMessage, ChatRole, Experience, JobPosting, Log, LogLevel, Resume, Template, User
-from ..schemas import (ResumeChange, ResumeChangeOut, ResumeCreate, ResumeListItem, ResumeOut, ResumeRegenerate,
+from ..schemas import (ResumeChange, ResumeChangeOut, ResumeContent, ResumeCreate, ResumeListItem, ResumeOut, ResumeRegenerate,
                        ResumeRename, ResumeVersionCreate, VersionSummary)
 from .experiences import check_ai_quota, lock_user, mine
 from .renders import find_resume
@@ -108,7 +109,18 @@ def save_version(db: Session, user: User, resume: Resume, audit: Log | None = No
 def rewritten(current: Resume, content: dict) -> dict:
     """Content the AI wrote, kept in the current version's font, size and margins. Hand-written LaTeX (tex) isn't
     carried over: it was written for the old content."""
-    return content | {"setup": current.content.get("setup"), "tex": None}
+    # an older version has no language: the AI's word for it, else the current one's
+    return content | {"setup": current.content.get("setup"), "tex": None,
+                      "language": content.get("language") or current.content.get("language")}
+
+
+def printed(content: dict) -> dict:
+    """Content as the PDF prints it: entries grouped by section (which always come in the same order) and in their
+    order within it, so moving the degree above a job, which prints the same, isn't a change."""
+    out = ResumeContent.model_validate(content).model_dump(mode="json", exclude={"language", "tex"})
+    order = [kind for kind, _, _ in _SECTIONS]
+    out["entries"].sort(key=lambda e: order.index(e["type"]))  # stable: an entry keeps its place in its section
+    return out
 
 
 def next_version(current: Resume, **changes) -> Resume:
@@ -270,14 +282,25 @@ def regenerate_resume(public_id: str, user: CurrentUser, db: DbSession, body: Re
              responses={**AUTH, **AI, 404: {"description": "resume_not_found"}})
 def change_resume(public_id: str, body: ResumeChange, user: CurrentUser, db: DbSession):
     """A change asked for in words ("make the summary shorter"): one AI call on the current version, under the same
-    rules as tailoring (facts copied from the database, no new links or contacts), saved as a new version. `reply` is
+    rules as tailoring (facts copied from the database, no new links or contacts), saved as a new version; when it
+    changes nothing, no version is saved and the current one comes back with `reply` saying why. `reply` is
     the model's one line for the chat. The message is never logged. On 429 or 502 nothing is saved."""
     lock_user(user, db, nowait=True)
     current = find_resume(db, user, public_id, None)
     experiences = pick_experiences(db, user, None)
     check_ai_quota(user, db)
     content, audit, reply = tailor(db, user, experiences, current.job_posting, (current.content, body.message))
-    version = next_version(current, content=rewritten(current, content))
+    content = rewritten(current, content)
+    if printed(content) == printed(current.content):
+        # nothing to change (a request it can't do, or one already done): the reply says so, and the exchange stays
+        # on the current version instead of a copy of it
+        audit.entity_id = current.id
+        db.add_all([audit, ChatMessage(user_id=user.id, resume_id=current.id, role=ChatRole.user, text=body.message),
+                    ChatMessage(user_id=user.id, resume_id=current.id, role=ChatRole.assistant, text=reply)])
+        out = to_out(current)
+        db.commit()
+        return ResumeChangeOut(**out.model_dump(), reply=reply)
+    version = next_version(current, content=content)
     db.add(version)
     db.flush()
     # the resume's chat (GET /chat): the request and the reply, on the version they made; committed with it

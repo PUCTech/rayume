@@ -7,7 +7,7 @@ import { Popover } from "@base-ui/react/popover";
 import { Check, CaretDown as ChevronDown, CaretLeft as ChevronLeft, CaretRight as ChevronRight, LinkSimple as Link2, Plus, Trash as Trash2, X } from "@/components/icons";
 import { copy, intl, type Lang } from "@/lib/i18n";
 import { useLang } from "../lang";
-import { dates, kinds, mark, outline, projectBullets, strip, tidy, undates, settle, withBullet, withJob, withLine, withLink, withoutEntry, withoutJob, withoutLink, withProject, type Doc, type Field, type Group, type Job } from "./tex";
+import { dates, wordsFor, kinds, mark, outline, projectBullets, strip, tidy, undates, settle, withBullet, withJob, withLine, withLink, withoutEntry, withoutJob, withoutLink, withProject, type Doc, type Field, type Group, type Job } from "./tex";
 
 // rounded-2xl: a one-line field is a pill, a bullet's box keeps soft corners (the sign-in form's fields)
 export const input =
@@ -28,6 +28,8 @@ const text = copy({
     present: "Present",
     notSet: "not set",
     pickMonth: "Pick a month",
+    contactTitle: "Contact",
+    yearOnly: (year: number) => `Only ${year}, no month`,
     prevYear: "Previous year",
     nextYear: "Next year",
     start: "Start date",
@@ -85,6 +87,8 @@ const text = copy({
     present: "Atual",
     notSet: "sem data",
     pickMonth: "Escolha um mês",
+    contactTitle: "Contato",
+    yearOnly: (year: number) => `Só ${year}, sem mês`,
     prevYear: "Ano anterior",
     nextYear: "Próximo ano",
     start: "Data de início",
@@ -165,8 +169,9 @@ const cell = "rounded-full text-[13px] text-ink/80 outline-none transition hover
 // the month picker's names, in the interface's language (the resume writes its own, in tex.ts)
 const monthNames = (lang: Lang, month: "short" | "long") =>
   Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(2000, i)).toLocaleString(intl[lang], { month, timeZone: "UTC" }).replace(".", ""));
-const short = (lang: Lang, ym: string) => `${monthNames(lang, "short")[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
-const long = (lang: Lang, ym: string) => `${monthNames(lang, "long")[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
+// a date with only its year (YYYY) reads as the year
+const short = (lang: Lang, ym: string) => (ym.length === 4 ? ym : `${monthNames(lang, "short")[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`);
+const long = (lang: Lang, ym: string) => (ym.length === 4 ? ym : `${monthNames(lang, "long")[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`);
 
 // A month as the API keeps it (YYYY-MM), or null for still there (present, the end only), picked as the
 // resume reads it: a pill saying "Feb 2025" that opens a year with its twelve months. Years step without
@@ -243,6 +248,17 @@ function Month({ label, value, min, present, onChange }: { label: string; value:
                 );
               })}
             </div>
+            {/* a CV that gives only years ("2022 – 2026"): the resume prints the year alone */}
+            <button
+              type="button"
+              disabled={!!min && String(year) < min.slice(0, 4)}
+              aria-pressed={value === String(year)}
+              onClick={() => pick(String(year))}
+              className={`${cell} mt-1 flex h-8 w-full items-center justify-between px-2.5 pointer-coarse:h-11 ${value === String(year) ? "text-accent-text" : ""}`}
+            >
+              {t.yearOnly(year)}
+              {value === String(year) && <Check aria-hidden className="size-3.5 text-accent-text" />}
+            </button>
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>
@@ -650,7 +666,8 @@ export function Content({
         <Accordion.Item key={s.title} value={s.title} className="border-b border-ink/10">
           <Accordion.Header>
             <Accordion.Trigger className="group flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-[14px] font-medium text-ink transition hover:text-ink">
-              {s.title}
+              {/* as the PDF prints it: a Portuguese resume's headings in Portuguese */}
+              {s.title === "Contact" ? t.contactTitle : (wordsFor(doc.lang).headings[s.title] ?? s.title)}
               <span className="flex items-center gap-2 font-normal text-ink/65">
                 {s.groups.length > 1 && <span className="text-xs tabular-nums">{s.groups.length}</span>}
                 <ChevronDown aria-hidden className="size-4 transition-transform duration-200 group-data-panel-open:rotate-180" />
@@ -708,7 +725,7 @@ export function Content({
                             return (
                               <div key={f.key} className={span}>
                                 <span className="mb-1 block text-xs font-medium text-ink/65">{t.dates}</span>
-                                <Dates start={d.start} end={d.end} onChange={(start, end) => onRun(f, dates(start, end))} />
+                                <Dates start={d.start} end={d.end} onChange={(start, end) => onRun(f, dates(start, end, doc.lang))} />
                               </div>
                             );
                           return (

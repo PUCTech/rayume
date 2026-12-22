@@ -6,7 +6,9 @@ Every string from the database or the model goes through here before it reaches 
 (docs/security/README.md, "LaTeX injection"). The browser's escaper is not a trust boundary.
 """
 
+import json
 import re
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from .schemas import ResumeContent
@@ -24,8 +26,17 @@ _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")  # everything but tab
 _TAG = re.compile(r"(</?[biu]>)")
 _OPEN = {"<b>": r"\textbf{", "<i>": r"\textit{", "<u>": r"\underline{"}
 _CLOSE = {"</b>": "}", "</i>": "}", "</u>": "}"}
-_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September",
-           "October", "November", "December"]
+# the words a resume prints in its own language: headings, "Present", month names (frontend/resumes/words.json, which
+# tex.ts reads; test_latex checks this copy matches). A language not in it prints English words.
+_TABLE = json.loads((Path(__file__).parent / "words.json").read_text(encoding="utf-8"))
+
+
+def words_for(lang: str | None) -> dict:
+    """The table's words for a language: the exact tag, else one of the same base language ("pt" or "pt-AO" →
+    pt-BR's), else English. Keys are the English headings, plus months, present and Skills."""
+    found = _TABLE.get(lang or "en") or next((v for k, v in _TABLE.items() if k.split("-")[0] == (lang or "").split("-")[0].lower()), _TABLE["en"])
+    return {"months": found["months"], "present": found["present"], "Skills": found["skills"], **found["headings"]}
+
 
 
 def _collapse(s: str) -> str:
@@ -81,16 +92,21 @@ def href(url: str) -> str | None:
     return _URL_ESCAPE.sub(lambda m: "\\" + m.group(), encoded)
 
 
-def _month(ym: str) -> str:
+def _month(ym: str, lang: str | None = None) -> str:
+    """'February 2025', or '2025' for a date that has only its year."""
+    if "-" not in ym:
+        return ym
     year, month = ym.split("-")
-    return f"{_MONTHS[int(month) - 1]} {year}"
+    return f"{words_for(lang)['months'][int(month) - 1]} {year}"
 
 
-def dates(start: str | None, end: str | None) -> str:
-    """'February 2025 -- Present'; the same form the frontend's dates() writes."""
+def dates(start: str | None, end: str | None, lang: str | None = None) -> str:
+    """'February 2025 -- Present' ('Fevereiro 2025 -- Atual'); the same form the frontend's dates() writes."""
     if start is None:
         return ""
-    return f"{_month(start)} -- {_month(end) if end else 'Present'}"
+    if end == start:
+        return _month(start, lang)  # "2024", not "2024 -- 2024"
+    return f"{_month(start, lang)} -- {_month(end, lang) if end else words_for(lang)['present']}"
 
 
 def _bullets(items: list[str]) -> str:
@@ -117,12 +133,12 @@ def _contact(content: ResumeContent) -> str:
     return " $\\bullet$\n".join(items)
 
 
-def _role(entry) -> str:
+def _role(entry, lang: str | None = None) -> str:
     return (f"\\role{{{tex_text(entry.organization or '')}}}{{{tex_text(entry.location or '')}}}"
-            f"{{{tex_text(entry.title)}}}{{{tex_text(dates(entry.start, entry.end))}}}\n{_bullets(entry.bullets)}")
+            f"{{{tex_text(entry.title)}}}{{{tex_text(dates(entry.start, entry.end, lang))}}}\n{_bullets(entry.bullets)}")
 
 
-def _project(entry) -> str:
+def _project(entry, lang: str | None = None) -> str:
     stack = ", ".join(entry.hard_skills)
     head = f"\\textbf{{{tex_text(entry.title)}}}"
     if stack:
@@ -135,18 +151,18 @@ def _at_right(when: str) -> str:
     return f"\\hfill\\allowbreak\\hspace*{{\\fill}}\\mbox{{{tex_text(when)}}}" if when else ""
 
 
-def _education(entry) -> str:
+def _education(entry, lang: str | None = None) -> str:
     head = f"\\textbf{{{tex_text(entry.title)}}}"
     if entry.organization:
         head += f" -- {tex_text(entry.organization)}"
-    return f"{head}{_at_right(dates(entry.start, entry.end))}\n{_bullets(entry.bullets)}"
+    return f"{head}{_at_right(dates(entry.start, entry.end, lang))}\n{_bullets(entry.bullets)}"
 
 
-def _certification(entry) -> str:
+def _certification(entry, lang: str | None = None) -> str:
     head = f"\\textbf{{{tex_text(entry.title)}}}"
     if entry.organization:
         head += f" -- {tex_text(entry.organization)}"
-    when = _month(entry.start) if entry.start else ""  # the month it was issued: a certification has no "Present"
+    when = _month(entry.start, lang) if entry.start else ""  # the month it was issued: a certification has no "Present"
     return f"{head}{_at_right(when)}\n"
 
 
@@ -179,6 +195,7 @@ def skill_groups(content: ResumeContent) -> list[tuple[str, list[str]]]:
 def build_body(content: ResumeContent) -> str:
     """The body.tex for a resume: what every template \\input{body}s."""
     profile = content.profile
+    words = words_for(content.language)
     lines = [f"\\resheader{{{tex_text(profile.name)}}}{{{_contact(content)}}}"]
     if profile.summary:
         lines.append(f"\\par {tex_text(profile.summary)}")
@@ -186,11 +203,13 @@ def build_body(content: ResumeContent) -> str:
         entries = [e for e in content.entries if e.type == kind]
         if not entries:
             continue
-        lines.append(f"\\ressection{{{title}}}")
-        lines.extend(f"{write(e)}\n\\vspace{{3pt}}" for e in entries)
+        lines.append(f"\\ressection{{{words[title]}}}")
+        lines.extend(f"{write(e, content.language)}\n\\vspace{{3pt}}" for e in entries)
     if groups := skill_groups(content):
-        lines.append("\\ressection{Technical Skills}")
-        lines.extend(f"\\textbf{{{tex_text(label)}:}} {tex_text(', '.join(items))}\\\\" for label, items in groups)
+        lines.append(f"\\ressection{{{words['Technical Skills']}}}")
+        # the one line of every entry's skills is labelled in the resume's language; the AI's own groups as written
+        lines.extend(f"\\textbf{{{tex_text(words['Skills'] if label == 'Skills' and not content.skills else label)}:}} "
+                     f"{tex_text(', '.join(items))}\\\\" for label, items in groups)
     return "\n".join(lines) + "\n"
 
 

@@ -5,6 +5,7 @@ import { pageLang } from "@/lib/i18n";
 const pt: Record<string, string> = {
   "Remove the quote": "Remover a citação",
   "Add Attachment": "Anexar",
+  "Text file": "Arquivo de texto",
   "Search threads": "Buscar conversas",
   Today: "Hoje",
   Yesterday: "Ontem",
