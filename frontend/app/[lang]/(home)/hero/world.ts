@@ -28,7 +28,7 @@ import {
   WebGLRenderTarget,
 } from "three";
 
-// The dithered world behind the hero and the close (docs/design/SYSTEM.md, Dither). It's a real 3D scene drawn very
+// The dithered world behind the hero and the close (docs/design/SYSTEM.md). It's a real 3D scene drawn very
 // small: each cell stores which colour ramp it belongs to and how lit it is, then a second pass picks one of the
 // ramp's three colours with a Bayer matrix, so only palette colours ever reach the screen. The canvas is then scaled
 // up with square pixels (hero/world.tsx).

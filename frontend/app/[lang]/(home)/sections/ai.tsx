@@ -8,7 +8,7 @@ import { ArrowUp, Check, CircleNotch, Copy } from "@/components/icons";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { copy } from "@/lib/i18n";
 import { useLang } from "../../lang";
-import { Dither } from "../dither";
+import { Place, Plush } from "../sewn";
 import { Mark } from "../../logo";
 import { job, person, story } from "../story";
 
@@ -206,19 +206,21 @@ function Chat({ t }: { t: T }) {
 function ResumeView({ t, on, still }: { t: T; on: boolean; still: boolean }) {
   const s = story[useLang()];
   return (
-    <div className="relative isolate overflow-hidden rounded-[24px] bg-(--color-pool)">
-      <Dither color={job.brand} className="-z-10 opacity-60" />
-      <div className="h-[236px] overflow-hidden px-4 pt-4 [mask-image:linear-gradient(to_bottom,black_75%,transparent)] sm:h-[292px] sm:px-10 sm:pt-7">
+    <div className="relative isolate overflow-hidden rounded-[24px] bg-tint">
+      <Place hills={job.brand} sky="#ffd0d9" />
+      <div className="relative h-[236px] overflow-hidden px-4 pt-4 [mask-image:linear-gradient(to_bottom,black_75%,transparent)] sm:h-[292px] sm:px-10 sm:pt-7">
+        {/* waits here until the page slides up in front */}
+        <Plush who="otto" className="absolute bottom-1 left-1/2 w-40 -translate-x-1/2 sm:w-48" />
         {/* a PDF page stays white in dark mode, as in the real view */}
         <motion.div
           aria-hidden
           initial={{ y: "105%" }}
           animate={{ y: on ? "0%" : "105%" }}
           transition={still ? { duration: 0 } : { duration: 0.8, ease }}
-          className="mx-auto max-w-[460px] overflow-hidden rounded-t-[24px] bg-white pb-8 text-black/85 shadow-float"
+          className="relative mx-auto max-w-[460px] overflow-hidden rounded-t-[24px] bg-white pb-8 text-black/85 shadow-float"
         >
-          <div className="relative h-12 sm:h-14">
-            <Dither shape="fall" color={job.brand} amount={1.15} live={false} />
+          <div style={{ backgroundColor: job.brand }} className="relative h-10 sm:h-12">
+            <span aria-hidden className="absolute inset-x-0 bottom-2 border-b-2 border-dashed border-white/50" />
           </div>
           <div className="px-5 sm:px-8">
           <p className="mt-2 font-heading text-[22px] leading-none sm:text-[26px]">{person.name}</p>
@@ -281,7 +283,7 @@ function Setup({ t }: { t: T }) {
 
       <ul className="mt-7 flex flex-wrap gap-2">
         {apps.map(([file, name]) => (
-          <li key={file} title={name} className="grid size-10 place-items-center rounded-xl bg-surface shadow-card">
+          <li key={file} title={name} className="grid size-10 place-items-center rounded-xl bg-white shadow-card">
             {/* eslint-disable-next-line @next/next/no-img-element -- tiny static SVG */}
             <img src={`/logos/apps/${file}.svg`} alt={name} className="size-5" />
           </li>

@@ -7,7 +7,7 @@ import { copy } from "@/lib/i18n";
 import { Section, SectionHead, keepLast, useStill, ease } from "@/components/site";
 import { useLang } from "../../lang";
 import { story } from "../story";
-import { Face } from "../dither";
+import { Face } from "../band";
 
 type Tone = "tech" | "metric";
 type Mark = [text: string, tone: Tone];
@@ -174,7 +174,7 @@ export function Experience() {
         <div key={cycle} className="contents">
         {/* column heads, desktop only; phones label the first row instead */}
         <div className="hidden grid-cols-[minmax(0,5fr)_minmax(0,3fr)_minmax(0,6fr)] border-b border-ink/10 lg:grid">
-          <p className={`bg-(--color-pool) px-7 py-4 ${head}`}>{t.typed}</p>
+          <p className={`bg-tint px-7 py-4 ${head}`}>{t.typed}</p>
           <p className={`px-6 py-4 ${head}`}>{t.found}</p>
           <p className={`border-l border-ink/10 px-7 py-4 ${head}`}>{employer}</p>
         </div>
@@ -185,7 +185,7 @@ export function Experience() {
             return (
               <li key={i} className="grid grid-cols-1 lg:grid-cols-[minmax(0,5fr)_minmax(0,3fr)_minmax(0,6fr)]">
                 {/* what he typed: lowercase, a little rough, and the one follow-up */}
-                <div className="flex flex-col gap-2 bg-(--color-pool) px-4 py-4 sm:gap-2.5 sm:px-5 sm:py-5 lg:gap-2 lg:px-7 lg:py-5">
+                <div className="flex flex-col gap-2 bg-tint px-4 py-4 sm:gap-2.5 sm:px-5 sm:py-5 lg:gap-2 lg:px-7 lg:py-5">
                   {i === 0 && <p className={`mb-0.5 lg:hidden ${head}`}>{t.typed}</p>}
                   <motion.p {...pop(p.note.start)} className={`origin-bottom-left ${bubble}`}>{p.note.nodes}</motion.p>
                   {row.ask && p.answer && (
@@ -303,7 +303,7 @@ function OneNote() {
       <AnimatePresence mode="wait" initial={false}>
         <motion.div key={i} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: still ? 0 : 0.25 }}>
           {/* what he typed; room for the follow-up kept, so the card doesn't change height between notes */}
-          <div className="flex min-h-[196px] flex-col gap-2 bg-(--color-pool) px-4 py-4">
+          <div className="flex min-h-[196px] flex-col gap-2 bg-tint px-4 py-4">
             <p className={head}>{t.typed}</p>
             <motion.p {...show(0.1)} className={bubble}>{marked(s.notes[i], row.note, true)}</motion.p>
             {row.ask && (

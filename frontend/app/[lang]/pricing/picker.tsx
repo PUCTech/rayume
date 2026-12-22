@@ -6,7 +6,6 @@ import { AnimatePresence, motion } from "motion/react";
 import { ButtonLink, Container, Reveal, ease, useStill } from "@/components/site";
 import { Check } from "@/components/icons";
 import { copy } from "@/lib/i18n";
-import { Dither } from "../(home)/dither";
 import { useLang } from "../lang";
 import { legal } from "../legal/info";
 import { MONTHS, monthly, plans, saved, total, type Plan } from "./plans";
@@ -130,9 +129,8 @@ export function Pricing() {
   const [months, setMonths] = useState(3);
   const [over, setOver] = useState(0);
   return (
-    // --ground: the blue under the plans, the landing's band by day and the night sky's own after dark
-    <div className="[--ground:color-mix(in_oklab,var(--color-pool)_72%,var(--color-paper))] [[data-theme=dark]_&]:[--ground:var(--color-water-top)]">
-      <section className="relative isolate overflow-hidden bg-[linear-gradient(to_bottom,var(--color-water-top)_8%,var(--ground)_90%)]">
+    <>
+      <section className="relative isolate overflow-hidden bg-[linear-gradient(to_bottom,var(--color-water-top)_8%,var(--color-paper)_90%)]">
         <Rays months={months} over={over} />
         <Container className="pt-28 text-center sm:pt-32 lg:pt-36">
           <h1 className="mx-auto max-w-[17ch] font-heading text-[clamp(2.3rem,10.4vw,2.7rem)] sm:text-[clamp(2.7rem,6vw,5.25rem)] leading-[1] tracking-[-0.03em] motion-safe:animate-rise">{t.title}</h1>
@@ -143,9 +141,7 @@ export function Pricing() {
         <Months t={t} months={months} pick={setMonths} over={over} hover={setOver} />
       </section>
 
-      {/* the plans stand on the hill's own blue, which thins into the paper after them */}
-      <div className="bg-(--ground)">
-        <Container className="pb-4 pt-2">
+        <Container className="pt-2">
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-5">
             {(Object.keys(plans) as Plan[]).map((plan) => (
               <Tier key={plan} plan={plan} months={months} t={t} />
@@ -153,11 +149,7 @@ export function Pricing() {
           </div>
           <Campus t={t.campus} />
         </Container>
-      </div>
-      <div aria-hidden className="relative h-20 lg:h-28">
-        <Dither shape="fall" color="var(--ground)" cell={2} live={false} />
-      </div>
-    </div>
+    </>
   );
 }
 
@@ -170,7 +162,7 @@ function Months({ t, months, pick, over, hover }: { t: T; months: number; pick: 
     <fieldset className="mx-auto max-w-4xl px-3 pb-12 sm:px-8 lg:pb-14">
       <legend className="sr-only">{t.legend}</legend>
       <div className="relative grid grid-cols-6" onPointerLeave={() => hover(0)}>
-        <div aria-hidden className="absolute inset-x-0 bottom-0 h-13 rounded-full bg-surface shadow-card [[data-theme=dark]_&]:bg-[color-mix(in_oklab,var(--color-ink)_7%,var(--color-water-top))]" />
+        <div aria-hidden className="absolute inset-x-0 bottom-0 h-13 rounded-full bg-surface shadow-card" />
         {MONTHS.map((n) => (
           <label key={n} onPointerEnter={(e) => e.pointerType === "mouse" && hover(n)} className="group relative block cursor-pointer pt-56 sm:pt-72">
             <input type="radio" name="months" aria-label={`${n} ${t.month(n)}`} value={n} checked={n === months} onChange={() => pick(n)} className="sr-only" />
@@ -198,7 +190,7 @@ function Tier({ plan, months, t }: { plan: Plan; months: number; t: T }) {
   const free = plan === "free";
   const off = saved(plan, months);
   return (
-    <section aria-labelledby={`plan-${plan}`} className={`flex flex-col rounded-[28px] p-6 sm:p-8 ${plan === "plus" ? "bg-tint shadow-float [[data-theme=dark]_&]:bg-[color-mix(in_oklab,var(--color-accent-deep)_34%,var(--color-water-top))]" : "bg-surface shadow-card [[data-theme=dark]_&]:bg-[color-mix(in_oklab,var(--color-ink)_7%,var(--color-water-top))]"}`}>
+    <section aria-labelledby={`plan-${plan}`} className={`flex flex-col rounded-[28px] p-6 sm:p-8 ${plan === "plus" ? "bg-tint shadow-float" : "bg-surface shadow-card"}`}>
       <h2 id={`plan-${plan}`} className="font-heading text-[26px] leading-tight tracking-[-0.01em]">
         {c.name}
       </h2>
@@ -252,8 +244,7 @@ function Tier({ plan, months, t }: { plan: Plan; months: number; t: T }) {
 function Campus({ t }: { t: T["campus"] }) {
   return (
     <Reveal as="section" className="mt-4 lg:mt-5">
-      {/* night in both themes, like the landing's close, so the rays glow on it */}
-      <div data-theme="dark" className="grid rounded-[28px] bg-[linear-gradient(to_bottom,color-mix(in_oklab,var(--color-accent-deep)_16%,var(--color-water-top)),color-mix(in_oklab,var(--color-accent-deep)_52%,var(--color-water-top)))] text-ink shadow-card grid-cols-1 gap-8 p-6 sm:p-8 lg:min-h-64 lg:grid-cols-3 lg:gap-5">
+      <div className="grid rounded-[28px] bg-mint grid-cols-1 gap-8 p-6 sm:p-8 lg:min-h-64 lg:grid-cols-3 lg:gap-5">
         <div>
           <h2 className="font-heading text-[26px] leading-tight tracking-[-0.01em]">{t.name}</h2>
           <p className="mt-1 max-w-[36ch] text-[15px] leading-relaxed text-ink/70">{t.who}</p>
