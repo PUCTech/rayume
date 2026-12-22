@@ -1,4 +1,4 @@
-"""GET /files/{token}: the PDF behind a signed render URL (docs/backend/endpoints/renders.md).
+"""GET /files/{token}: the PDF behind a signed render URL (docs/backend/api.md).
 
 No bearer token: the signature is the authorization, and it expires. Every failure is the same 404, so a
 caller can't tell a forged, expired or unfinished render from a missing one.

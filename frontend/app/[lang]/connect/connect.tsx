@@ -55,7 +55,7 @@ const text = copy({
 const card = "w-full max-w-[440px] rounded-[20px] bg-surface p-6 shadow-float sm:p-8";
 const rise = "animate-in fade-in slide-in-from-bottom-2 fill-mode-both duration-500 motion-reduce:animate-none";
 
-// The consent card (the taste behind it: docs/design/references/mcp.md). The API checked the app and its redirect
+// The consent card. The API checked the app and its redirect
 // before sending you here and checks them again on Allow; the redirect is shown so a lookalike app name can't hide
 // where you'd be sent, and the account so you know whose resumes it gets.
 export function Connect() {

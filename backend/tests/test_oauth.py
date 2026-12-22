@@ -1,4 +1,4 @@
-"""OAuth for the MCP server (docs/backend/endpoints/mcp.md, step 2): register, authorize, approve, token. Needs Postgres."""
+"""OAuth for the MCP server (docs/backend/mcp.md, step 2): register, authorize, approve, token. Needs Postgres."""
 
 import base64
 import secrets

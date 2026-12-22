@@ -1,4 +1,4 @@
-"""API tokens (/me/tokens) and the MCP server at /mcp (docs/backend/endpoints/mcp.md). Needs Postgres."""
+"""API tokens (/me/tokens) and the MCP server at /mcp (docs/backend/mcp.md). Needs Postgres."""
 
 from contextlib import nullcontext
 

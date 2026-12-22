@@ -15,7 +15,7 @@ import { SettingsHeader } from "../frame";
 type Token = { public_id: string; name: string; created_at: string; last_used_at: string | null; revoked_at: string | null };
 type Made = { public_id: string; name: string; token: string };
 
-// where AI apps connect (docs/backend/endpoints/mcp.md)
+// where AI apps connect (docs/backend/mcp.md)
 const server = `${process.env.NEXT_PUBLIC_API_URL}/mcp`;
 
 // each app's line on its card (blurb) and where in it the address or the snippet goes (where), by app id

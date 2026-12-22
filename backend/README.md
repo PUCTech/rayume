@@ -4,7 +4,7 @@ The API behind Rayume: **FastAPI** for HTTP, **SQLAlchemy** as the ORM (Python c
 
 Right now the backend has its data layer and three routes: `/health`, `GET /templates` and `GET /templates/{slug}`. The other routes are still to come. See [What's here so far](#whats-here-so-far).
 
-> More depth: [`docs/backend/`](../docs/backend/README.md) covers the stack, the [API contract](../docs/backend/endpoints/README.md) and the [architecture](../docs/backend/architecture/README.md). The tables are specified in [`docs/database/`](../docs/database/README.md).
+> More depth: [`docs/backend/`](../docs/backend/README.md) covers the stack, the [API contract](../docs/backend/api.md) and the [architecture](../docs/backend/README.md). The tables are specified in [`docs/database/`](../docs/database/README.md).
 
 > **Windows users:** run everything in **PowerShell** (Windows Terminal opens it by default). Almost every command below works the same there. Where Windows is different, there's a separate **Windows** block or note.
 
@@ -354,7 +354,7 @@ Alembic keeps the database's structure in versioned scripts, so everyone's datab
 Creates the FastAPI `app`. That's what `uv run fastapi dev` starts. It adds the **CORS** middleware: browsers block a page on `localhost:3000` from calling an API on `localhost:8000` unless the API explicitly allows it, so we allow the origins listed in `CORS_ORIGINS`. `allow_credentials=True` lets the browser send the refresh-token cookie later. Then it plugs in each router with `app.include_router(...)`. The only route it defines itself is `/health`, which shows the server is up. **Why:** it's the entry point, and it stays short on purpose. The routes themselves live in `routers/`.
 
 **`src/backend/routers/templates.py`** · *FastAPI `APIRouter`, SQLAlchemy*
-The template gallery routes: `GET /templates` (with the `q` search and `tag` filters) and `GET /templates/{slug}`. The contract is in [`templates.md`](../docs/backend/endpoints/templates.md). An `APIRouter` is a mini-app: `prefix="/templates"` is set once, so the routes inside only write `""` and `"/{slug}"`, and `tags=["templates"]` groups them under one heading in `/docs`. **Why one file per resource:** it mirrors `docs/backend/endpoints/` (one doc, one router file), keeps `main.py` from growing forever, and means people working on different resources edit different files, so fewer merge conflicts. **Adding a new resource:** copy this file's shape into `routers/<resource>.py`, then add one `app.include_router(...)` line in `main.py`.
+The template gallery routes: `GET /templates` (with the `q` search and `tag` filters) and `GET /templates/{slug}`. The contract is in [`templates.md`](../docs/backend/api.md). An `APIRouter` is a mini-app: `prefix="/templates"` is set once, so the routes inside only write `""` and `"/{slug}"`, and `tags=["templates"]` groups them under one heading in `/docs`. **Why one file per resource:** it mirrors `docs/backend/api.md` (one doc, one router file), keeps `main.py` from growing forever, and means people working on different resources edit different files, so fewer merge conflicts. **Adding a new resource:** copy this file's shape into `routers/<resource>.py`, then add one `app.include_router(...)` line in `main.py`.
 
 **`src/backend/db.py`** · *pydantic-settings, SQLAlchemy, psycopg*
 Four things, all about connecting to the database:

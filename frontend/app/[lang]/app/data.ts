@@ -1,7 +1,7 @@
 import type { JobStage } from "@/lib/api";
 
 // Demo data for the signed-in workspace: Lucas Mendes's Master Resume (the same fictional person as
-// resumes/body.tex), shaped like the API's Experience and Resume objects in docs/backend/endpoints.
+// resumes/body.tex), shaped like the API's Experience and Resume objects in docs/backend/api.md.
 // shortcut: static until the API serves /me, /experiences, /resumes and /job-postings; swap these for fetches then.
 // The job postings' companies are real names used as demo data; the postings themselves are invented.
 
@@ -172,7 +172,7 @@ export const skillGroups: [string, string][] = [
   ["Data & Cloud", "PostgreSQL, Redis, Prisma, Docker, AWS (ECS, S3, RDS), Vercel"],
 ];
 
-// Job postings, shaped like the API's JobPosting (docs/backend/endpoints/job-postings.md); logo is a demo asset
+// Job postings, shaped like the API's JobPosting (docs/backend/api.md); logo is a demo asset
 // in public/logos/, not part of the schema. saved is created_at. applied (a day, YYYY-MM-DD) and sent (the id
 // of the resume that went with it) are the user's own record of applying: the API's applied_on and
 // sent_resume (a public id and version there). The companies are real names used as demo data; the postings,

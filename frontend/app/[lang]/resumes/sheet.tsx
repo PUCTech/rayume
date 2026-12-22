@@ -8,7 +8,7 @@ import { wordsFor, type ResumeLang } from "./tex";
 
 // A resume card's page: the resume's own content (name, contact, its sections and bullets) laid out as a small
 // sheet, so every card looks like the person's resume and no two look alike. It's a sketch in the site's serif, not
-// the typeset template: that needs a render per card (docs/proposals/product-review.md, gap #1).
+// the typeset template: that needs a render per card.
 // shortcut: one GET /resumes/{id} per card, fetched when the card scrolls into view; a list endpoint that returns
 // content (or preview renders) would replace it once there are many resumes.
 

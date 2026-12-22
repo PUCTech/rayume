@@ -15,7 +15,7 @@
   font-display: block;
 }
 
-/* the light tokens of frontend/app/globals.css; keep them in step (docs/design/README.md, Colour) */
+/* the light tokens of frontend/app/globals.css; keep them in step (docs/design/SYSTEM.md, Colour) */
 @theme {
   --font-sans: "Geist", sans-serif;
   --font-serif: "Geist Serif", serif;

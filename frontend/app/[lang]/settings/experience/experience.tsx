@@ -161,7 +161,7 @@ type Text = (typeof text)["en"];
 // a new entry's form before anything is typed; skills stay text until it's sent
 const empty = { title: "", organization: "", location: "", start: null as string | null, end: null as string | null, bullets: [""], hard: "", soft: "" };
 
-// bullets keep <b>, <i> and <u> (docs/backend/endpoints/experiences.md); the form shows and writes plain text
+// bullets keep <b>, <i> and <u> (docs/backend/api.md); the form shows and writes plain text
 const plain = (s: string) => s.replace(/<\/?[biu]>/g, "");
 const skills = (s: string) => [...new Set(s.split(",").map(tidy).filter(Boolean))];
 
@@ -180,7 +180,7 @@ function say(e: unknown) {
 }
 
 // Your experience, outside any resume (/settings/experience): the Master Resume entries the API keeps
-// (docs/backend/endpoints/experiences.md), one section per type. A new entry's fields are filled in by hand and
+// (docs/backend/api.md), one section per type. A new entry's fields are filled in by hand and
 // saved as they are (POST with data, no AI); after that every field saves itself (PATCH), entries move up and
 // down within their section (PUT /experiences/order), and once you've described one in your own words Rayume can
 // rewrite it from that (/refine), the page's only AI call.
@@ -188,7 +188,7 @@ function say(e: unknown) {
 // shortcut: the master resume's editor still keeps its own copy in localStorage, so the two differ until
 // /resumes is wired to the API.
 // Its words also exist in the other language, for the resumes written in it: the switch by the title shows them, translated
-// the first time they're needed, and a correction there is never overwritten (docs/backend/endpoints/master-texts.md).
+// the first time they're needed, and a correction there is never overwritten (docs/backend/api.md).
 export function Experience() {
   const router = useRouter();
   const t = text[useLang()];

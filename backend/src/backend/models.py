@@ -266,7 +266,7 @@ class Template(Timestamps, Base):
     preview_url: Mapped[str | None]
     pdf_url: Mapped[str | None]  # the sample PDF the gallery opens; null: none yet
     tags: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
-    # gallery metadata (docs/backend/endpoints/templates.md): who made it, what it's like, how it ranks.
+    # gallery metadata (docs/backend/api.md): who made it, what it's like, how it ranks.
     # Moved here from the frontend's hardcoded data.ts so the API is the single source of truth.
     author: Mapped[str | None]
     license: Mapped[str | None]
@@ -411,7 +411,7 @@ class PasswordResetToken(Created, Base):
     used_at: Mapped[datetime | None]
 
 
-# A personal API token for the MCP server (docs/backend/endpoints/mcp.md): like refresh_tokens, only the SHA-256 of
+# A personal API token for the MCP server (docs/backend/mcp.md): like refresh_tokens, only the SHA-256 of
 # the token is stored; it's shown once when created. Revoked tokens stay, so the list can say when they stopped.
 class ApiToken(Created, Base):
     __tablename__ = "api_tokens"
@@ -424,7 +424,7 @@ class ApiToken(Created, Base):
     revoked_at: Mapped[datetime | None]
 
 
-# An app registered for "Connect Rayume" (OAuth dynamic client registration, docs/backend/endpoints/mcp.md).
+# An app registered for "Connect Rayume" (OAuth dynamic client registration, docs/backend/mcp.md).
 # Public clients only: no secret, PKCE on every code.
 class OAuthClient(Created, Base):
     __tablename__ = "oauth_clients"

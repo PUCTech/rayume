@@ -1,6 +1,6 @@
 name: Incident report
 
-# Claude writes the first report on an incident issue (docs/backend/architecture/smoke-tests.md#incident-reports):
+# Claude writes the first report on an incident issue (docs/backend/smoke-tests.md#incident-reports):
 # what failed, since when, what changed just before, and what to check first. It reads the failing Production health
 # run, recent merges and deploys, and Better Stack's monitors and incident timeline through its MCP server.
 # Started by worker-health.yml when it opens an incident, or by hand (Actions → Incident report → Run workflow).
@@ -87,8 +87,8 @@ jobs:
             was opened because two scheduled Production health runs in a row failed. Status-page posting is
             ${{ vars.INCIDENT_STATUS_PAGE == 'post' && 'ON' || 'OFF' }}.
 
-            Read first: docs/backend/architecture/smoke-tests.md (what each check covers), docs/services/README.md (every
-            service and what depends on it), docs/backend/architecture/render-worker.md (the LaTeX worker and dispatcher).
+            Read first: docs/backend/smoke-tests.md (what each check covers), docs/services/README.md (every
+            service and what depends on it), docs/backend/render-worker.md (the LaTeX worker and dispatcher).
 
             Gather the facts:
             1. `gh issue view ${{ inputs.issue }}` for the failing run's link, then `gh run view <id> --log-failed` for what failed.

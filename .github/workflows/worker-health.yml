@@ -1,6 +1,6 @@
 name: Production health
 
-# Checks production end to end (docs/backend/architecture/smoke-tests.md). Kept in worker-health.yml, its old name,
+# Checks production end to end (docs/backend/smoke-tests.md). Kept in worker-health.yml, its old name,
 # so GitHub keeps the schedule it already runs.
 # - Every 5 minutes (GitHub's shortest schedule; free on a public repo): the API signed in as the smoke account, with a
 #   live preview that compiles through the worker (backend/smoke.py); the site on Vercel, signed in
@@ -162,7 +162,7 @@ jobs:
             if [ "$before" != failure ]; then echo "first failure: an incident opens if the next run fails too"; exit 0; fi
             gh label create incident --color C2362B --description "Production health check failing" 2>/dev/null || true
             url=$(gh issue create --label incident --title "Production health check failing" \
-              --body "Two scheduled production checks in a row failed (this one: $RESULTS): $RUN. This issue closes itself when a run passes. What each check covers: docs/backend/architecture/smoke-tests.md.")
+              --body "Two scheduled production checks in a row failed (this one: $RESULTS): $RUN. This issue closes itself when a run passes. What each check covers: docs/backend/smoke-tests.md.")
             echo "opened=${url##*/}" >> "$GITHUB_OUTPUT"
           elif [ -n "$open" ]; then
             gh issue close "$open" --comment "Passing again: $RUN"
@@ -179,7 +179,7 @@ jobs:
           curl -fsS --max-time 10 --retry 3 "$HEARTBEAT_URL" > /dev/null
 
   # A new incident gets its write-up from Claude: a job here, because an issue opened with the workflow's own token
-  # starts no other workflow (incident-report.yml, docs/backend/architecture/smoke-tests.md#incident-reports).
+  # starts no other workflow (incident-report.yml, docs/backend/smoke-tests.md#incident-reports).
   report:
     name: Write the incident report
     needs: alert

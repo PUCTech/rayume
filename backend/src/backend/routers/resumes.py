@@ -1,4 +1,4 @@
-"""Resumes and their versions, docs/backend/endpoints/resumes.md. Renders of them are in renders.py.
+"""Resumes and their versions, docs/backend/api.md. Renders of them are in renders.py.
 
 Every row of `resumes` is one immutable version; all versions share a document (its title, job and whether it was
 deleted) and the highest is current.

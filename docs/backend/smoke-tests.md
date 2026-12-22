@@ -1,17 +1,17 @@
 # Production smoke tests
 
-> Status: **current**. What checks production, when, as whom, and who hears about a failure. Workflow: [`.github/workflows/worker-health.yml`](../../../.github/workflows/worker-health.yml) (named **Production health**; the file keeps its old name so GitHub keeps its schedule).
+> Status: **current**. What checks production, when, as whom, and who hears about a failure. Workflow: [`.github/workflows/worker-health.yml`](../../.github/workflows/worker-health.yml) (named **Production health**; the file keeps its old name so GitHub keeps its schedule).
 
-Unit, integration and end-to-end tests ([`frontend/e2e/`](../../../frontend/e2e/README.md)) say the code works. These say production works: the deployed API, Supabase, the OpenRouter key and its credits, the LaTeX worker behind the tunnel, the dispatcher on the VM, R2, Resend and the site on Vercel. On 2026-12-13 the worker had stopped compiling in production and nothing noticed until a check like this was added.
+Unit, integration and end-to-end tests ([`frontend/e2e/`](../../frontend/e2e/README.md)) say the code works. These say production works: the deployed API, Supabase, the OpenRouter key and its credits, the LaTeX worker behind the tunnel, the dispatcher on the VM, R2, Resend and the site on Vercel. On 2026-12-13 the worker had stopped compiling in production and nothing noticed until a check like this was added.
 
 ## What runs when
 
 | Check | Every 5 min | :07 and :37 | Daily (09:15 UTC) | After an API deploy | After a site deploy |
 |-------|:-:|:-:|:-:|:-:|:-:|
-| **Worker** ([`latex-worker/smoke.py`](../../../latex-worker/smoke.py)): every template and editor setting compiles through `latex.rayume.com`; tokens, `422` lines, `\input{/etc/passwd}`. A `429` (both compile slots busy, as when the site and the API deploy at once and two of these run side by side) is retried after 2, 4 and 8 s before it counts as a failure. Every 5 minutes only its `/health` | `/health` | ✓ | ✓ | ✓ | ✓ |
-| **API** ([`backend/smoke.py`](../../../backend/smoke.py)): `/health`, templates (the database), sign in as the smoke account, `/me`, a live preview (`POST /renders/live`, the worker over the tunnel, uncached), sign out | ✓ | ✓ | ✓ | ✓ | ✓ |
+| **Worker** ([`latex-worker/smoke.py`](../../latex-worker/smoke.py)): every template and editor setting compiles through `latex.rayume.com`; tokens, `422` lines, `\input{/etc/passwd}`. A `429` (both compile slots busy, as when the site and the API deploy at once and two of these run side by side) is retried after 2, 4 and 8 s before it counts as a failure. Every 5 minutes only its `/health` | `/health` | ✓ | ✓ | ✓ | ✓ |
+| **API** ([`backend/smoke.py`](../../backend/smoke.py)): `/health`, templates (the database), sign in as the smoke account, `/me`, a live preview (`POST /renders/live`, the worker over the tunnel, uncached), sign out | ✓ | ✓ | ✓ | ✓ | ✓ |
 | **API, full** (`--full`): a resume written by the AI (`POST /resumes`), its stored PDF (`renders/pdf`: the dispatcher, the worker over its socket, R2), the signed `/files/` URL returns a PDF, the resume deleted, a forgot-password request answers `202` | | | ✓ | ✓ | |
-| **Site** ([`frontend/e2e/production.smoke.ts`](../../../frontend/e2e/production.smoke.ts)): the landing renders; the smoke account signs in at `rayume.com/login` and sees `/resumes`; signs out | ✓ | ✓ | ✓ | ✓ | ✓ |
+| **Site** ([`frontend/e2e/production.smoke.ts`](../../frontend/e2e/production.smoke.ts)): the landing renders; the smoke account signs in at `rayume.com/login` and sees `/resumes`; signs out | ✓ | ✓ | ✓ | ✓ | ✓ |
 
 - **After an API deploy:** the `Production health after the deploy` job in `backend.yml`, after Render reports the commit live. A failure is that push's red check.
 - **After a site deploy:** the same job in `vercel-deployments.yml`, for Vercel's production deploys only, without the AI call.
@@ -49,7 +49,7 @@ GitHub's schedule runs at best every 5 minutes, often late, so the fast "is it u
 
 ## Incident reports
 
-When Production health opens an `incident` issue, its `report` job runs [`incident-report.yml`](../../../.github/workflows/incident-report.yml): Claude Code (through `anthropics/claude-code-action`) reads the failing run's log, when the checks last passed, the merges and deploys just before, and Better Stack's monitors and incident timeline through Better Stack's MCP server. It then posts one comment on the issue: what failed, a UTC timeline, the likely cause with its evidence (or "unknown"), what to check first, and a short text for users.
+When Production health opens an `incident` issue, its `report` job runs [`incident-report.yml`](../../.github/workflows/incident-report.yml): Claude Code (through `anthropics/claude-code-action`) reads the failing run's log, when the checks last passed, the merges and deploys just before, and Better Stack's monitors and incident timeline through Better Stack's MCP server. It then posts one comment on the issue: what failed, a UTC timeline, the likely cause with its evidence (or "unknown"), what to check first, and a short text for users.
 
 - **Why a job and not an issue trigger:** an issue opened with a workflow's own token starts no other workflow, so `worker-health.yml` calls the report directly.
 - **By hand:** Actions → Incident report → Run workflow, with the issue's number (it must be labelled `incident`).

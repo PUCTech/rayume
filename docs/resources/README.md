@@ -1,22 +1,9 @@
 # Resources: writing guides and blog posts
 
 > Status: **current**. How to add a guide or a post to `/resources`, with care. Code: [`frontend/app/[lang]/resources/`](../../frontend/app/[lang]/resources/).
-> Read with [`../design/README.md`](../design/README.md) (Voice and copy, Typography, Motion) and [`../PROJECT.md`](../PROJECT.md) (scope, current state).
+> Read with [`SYSTEM.md`](../design/SYSTEM.md) (Voice and copy, Typography, Motion) and [`../PROJECT.md`](../PROJECT.md).
 
 A guide or a post is **data**: an `Article` object whose sections are JSX in plain elements plus the parts in `parts.tsx`. The pages decide how it looks. The writing never sets a class.
-
-## Contents
-
-- [Guide or post?](#guide-or-post)
-- [Add a guide](#add-a-guide)
-- [Add a post](#add-a-post)
-- [The Article fields](#the-article-fields)
-- [Elements and parts](#elements-and-parts)
-- [Sources and citations](#sources-and-citations)
-- [Voice and copy](#voice-and-copy)
-- [Both languages](#both-languages)
-- [Scope guardrails](#scope-guardrails)
-- [Before you open a PR](#before-you-open-a-pr)
 
 ## Where things live
 
@@ -110,7 +97,6 @@ The shelf opens on **`guides[0]`**. If you change the first guide, its title and
    }
    ```
 
-4. **Update [`docs/PROJECT.md`](../PROJECT.md)**: the `/resources` line counts the guides and lists their slugs.
 5. Optional: the footer's Resources column (`app/[lang]/footer.tsx`) lists three hand-picked guides (resume guide, ATS checklist, interview prep) and the blog. Change it only on purpose.
 
 ## Add a post
@@ -191,86 +177,6 @@ Articles render through Tailwind Typography (`prose prose-rayume`, coloured from
 
 **The parts** (`import { … } from "../parts"`). Their looks belong to the design pass; their props stay.
 
-### `Example`: a line rewritten
-
-A weak version struck through, then the strong one, with an optional `note` on why. Plays once on the way in (finished state with reduced motion).
-
-```tsx
-<Example
-  before="Responsible for testing."
-  after="Raised test coverage on my estágio team’s billing service from 41% to 78% by writing 120 pytest cases for the invoice and refund flows."
-  note="“Responsible for” describes a job ad. Start with what you did."
-/>
-```
-
-Use it for resume lines, READMEs, messages: anything the reader will rewrite. `beforeLabel` and `afterLabel` (default Before, After) rename the sides when it's not a rewrite: `beforeLabel="Vague" afterLabel="Specific"`. Make the "after" believable for a student (a course project, an estágio, a club), with a number and its baseline. Don't use it for two options that are both fine.
-
-### `Note`: a tip or a warning
-
-```tsx
-<Note kind="warning">
-  <p>Deleting the file in a new commit doesn’t remove it from history. Revoke and rotate the key first.</p>
-</Note>
-```
-
-`kind` is `"tip"` (default, labelled "Tip") or `"warning"` ("Watch out"); `title` renames the label. Children are paragraphs. One per section at most, and only for something worth stopping for: a common mistake, a myth corrected, a shortcut. A paragraph that is just more prose stays a paragraph.
-
-### `Takeaways`: the short version
-
-```tsx
-<Takeaways
-  title="The quick version"
-  items={["Spell tech names the way their owners do.", "Every link works, from a logged-out browser."]}
-/>
-```
-
-`title` defaults to "In short". Three to five items, each a full sentence a skimmer could act on. Put it first or last in the piece, **not both**; the guides put it in the first section.
-
-### `Steps`: a sequence followed in order
-
-```tsx
-<Steps
-  items={[
-    { title: "What is it?", detail: "One sentence, plain words. Then a screenshot or a live demo." },
-    { title: "How do I run it?", detail: <>Commands to copy. Include a <code>.env.example</code>.</> },
-  ]}
-/>
-```
-
-Only for a real order (do this, then this). A list where order doesn't matter is a plain `ul`. `detail` is optional.
-
-### `DoDont`: what to do and what to skip
-
-```tsx
-<DoDont
-  do={["Archive the empty repos and untouched course templates."]}
-  dont={["Link a private repo. Everyone except you sees a 404."]}
-/>
-```
-
-Two short lists, side by side (stacked on phones). Three to five items each, parallel where you can. The Don't side says why in a few words.
-
-### `Checklist`: things to tick off
-
-```tsx
-<Checklist
-  id="salary-before-call"
-  items={[
-    { label: "Two sources for the range", detail: "One survey, one posting with a published band." },
-    { label: "Your number written down" },
-  ]}
-/>
-```
-
-Ticks are kept in the reader's browser under `rayume:checklist:{id}`, as the **indices** of the ticked items.
-- `id` is unique **across the whole site**, prefixed with the piece's topic: `ats-layout`, `github-before-link`, `offer-before-sign`. Check with `grep -rn 'id="' frontend/app/[lang]/resources/articles frontend/app/[lang]/resources/posts`.
-- Once published, add new items at the end or change the `id`: reordering or inserting shifts what returning readers see ticked.
-- `label` is short and checkable (a state, not advice); `detail` says how to check it. Five to ten items. Usually the guide's last section.
-
-### `Cite`: a numbered source mark
-
-`<Cite n={3} />`, right after the claim, after the punctuation, on its own line in the JSX. See below.
-
 ## Sources and citations
 
 - **Only real URLs you have opened** and read, that say what you claim. Never a URL from memory, a search snippet or a model's suggestion. If you can't open it, it isn't a source.
@@ -284,7 +190,7 @@ Ticks are kept in the reader's browser under `rayume:checklist:{id}`, as the **i
 
 ## Voice and copy
 
-From [`design/README.md`](../design/README.md#voice-and-copy), applied to long form:
+From [`SYSTEM.md`](../design/SYSTEM.md), applied to long form:
 
 - **English first, then pt-BR**, written for a Gen Z student or junior dev hunting a first tech job. Brazilian terms (estágio, CLT, PJ, monitoria) stay in Portuguese and are explained once in the English version.
 - **Plain and direct.** Second person, short sentences, the advice first. "Put education first while you're still in school." Not "It is generally recommended that…".
@@ -300,7 +206,7 @@ From [`design/README.md`](../design/README.md#voice-and-copy), applied to long f
   ```
 
   In JSX text, write `{" "}` between the words. Check the result at both 1440 and 375.
-- **Rayume only as it is.** Check the current state in [`PROJECT.md`](../PROJECT.md#current-state) before writing a sentence about Rayume. Today the signed-in app runs on the API (AI-written and tailored resumes, the editor, PDF export, the jobs notebook), with no review step before a tailored resume is written, and a chat in the editor that asks the AI for changes; the extension isn't connected yet. Describe what is shipped (the template gallery, the LaTeX templates and what we measured on them) as fact, and anything else as design or intent ("We designed tailoring so that…"), never as a feature the reader can use today. One mention of Rayume per piece, where it's relevant; every page already ends with the call to try it.
+- **Rayume only as it is.** Try the feature before writing a sentence about it. What is shipped is fact; anything else is never written as something the reader can use today. One mention of Rayume per piece, where it's relevant; every page already ends with the call to try it.
 
 ## Both languages
 
@@ -319,7 +225,7 @@ export const article: Article = { ...en, title: "…", description: "…", autho
 
 ## Scope guardrails
 
-Rayume is candidate-only (see [`PROJECT.md`](../PROJECT.md#out-of-scope-do-not-build)). A piece can *explain* how applicant tracking systems or job sites work; it never presents Rayume as doing what's out of scope:
+Rayume is candidate-only (see [`direction.md`](../direction.md#decisions)). A piece can *explain* how applicant tracking systems or job sites work; it never presents Rayume as doing what's out of scope:
 
 - no job board or job listings, no "jobs we found for you";
 - no ATS scoring or "your resume scores 87%", ours or anyone's offered as a product;
@@ -343,6 +249,5 @@ From `frontend/`:
 - [ ] The piece shows where it should: the guide in its place in the `/resources` list and in the next/previous chain; the post first on `/resources/blog`.
 - [ ] `description` is 110 to 160 characters; `minutes` matches the word count; `updated` is today.
 - [ ] No claim about an unbuilt Rayume feature; nothing out of scope.
-- [ ] A guide added or removed: `docs/PROJECT.md` updated in the same PR.
 
-Then follow the repo's workflow ([`CLAUDE.md`](../../CLAUDE.md), [`PROJECT.md`](../PROJECT.md#how-we-work)): a branch, never a push to `main`; a pull request with one approval; commits in English in the existing style, `feat(resources): add the salary research guide` or `docs(resources): …` for this file. If the code and this doc disagree, fix the doc in the same PR.
+Then open a pull request ([how we work](../PROJECT.md#how-we-work)): `feat(resources): add the salary research guide`.

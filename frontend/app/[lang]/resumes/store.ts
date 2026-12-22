@@ -181,7 +181,7 @@ export async function duplicateResume(id: string) {
   return r;
 }
 // A resume's history: every version, newest first, and putting an old one back on top (a new version, so nothing
-// is lost: docs/backend/endpoints/resumes.md)
+// is lost: docs/backend/api.md)
 export type VersionSummary = { version: number; template: string; created_at: string };
 export const listVersions = (id: string) => api<VersionSummary[]>(`/resumes/${id}/versions`);
 export async function restoreVersion(id: string, n: number) {

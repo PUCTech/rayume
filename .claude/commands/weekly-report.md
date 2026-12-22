@@ -10,7 +10,7 @@ Write the weekly report issue for `PUCTech/rayume`. It is for the whole team, in
 - **Range**: `$ARGUMENTS` if given, else Monday to Sunday of the current week (`date`). Check the last report with `gh issue list --state all --search "Resumo da semana in:title"` and start the day after its range, so no days fall through the gap.
 - **PRs merged into `main` in the range**: `gh pr list --state merged --base main --search "merged:<start>..<end>" --json number,title,author,body,url`.
 - **Direct commits to `main`** (not from a PR): `git fetch origin main` then `git log origin/main --first-parent --since=<start> --until="<end> 23:59" --oneline`.
-- **The why**: session reports in `docs/sessions/` dated in the range (Summary, Decisions, Problems found, Open). Those are the source for decisions and next steps; PR bodies and commits only say what changed.
+- **The why**: `docs/direction.md`, `docs/roadmap.md` and the PR bodies.
 - **Who**: `gh pr list` authors and `git shortlog -sn origin/main --since=<start>`. Credit everyone who merged something.
 - **Still open**: `gh pr list --state open` and `gh issue list --state open` (to mention work in flight, not to list every issue).
 

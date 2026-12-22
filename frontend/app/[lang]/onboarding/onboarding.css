@@ -1,4 +1,4 @@
-/* Onboarding's motion (docs/design/README.md, Motion): each one answers what the user did or shows what Rayume is
+/* Onboarding's motion (docs/design/SYSTEM.md, Motion): each one answers what the user did or shows what Rayume is
    doing with their resume. Every animation stops under reduced motion, leaving its final, readable state. */
 
 /* while the CV is read, and while the page is set again: a band passes down the sheet */

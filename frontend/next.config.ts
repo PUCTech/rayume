@@ -11,7 +11,7 @@ const nextConfig: NextConfig = {
     optimizePackageImports: ["@phosphor-icons/react"],
   },
   cacheComponents: true,
-  // nothing frames the site, so no other site may (clickjacking); a full CSP is in docs/todo/
+  // nothing frames the site, so no other site may (clickjacking); a full CSP is in issue #218
   async headers() {
     // public/ files are served with max-age=0 by default, so every visit asked again for each preview, PDF and
     // video. Their names aren't hashed, so a day fresh, then a week served stale while the browser rechecks.

@@ -1,4 +1,4 @@
-"""The app's chats, docs/backend/endpoints/chat.md: a resume's (GET /chat), and the home page's (POST /chat answers,
+"""The app's chats, docs/backend/api.md: a resume's (GET /chat), and the home page's (POST /chat answers,
 /chats keeps the conversations)."""
 
 from typing import Annotated

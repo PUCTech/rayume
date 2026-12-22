@@ -1,4 +1,4 @@
-// The browser's side of the bearer routes (docs/backend/endpoints/). Requests go through lib/auth.ts's authed
+// The browser's side of the bearer routes (docs/backend/api.md). Requests go through lib/auth.ts's authed
 // (bearer token, refreshed as needed); signed out, the page goes to sign-in and comes back.
 import { authed, ApiError, type Link } from "./auth";
 import { copy, pageLang, type Lang } from "./i18n";

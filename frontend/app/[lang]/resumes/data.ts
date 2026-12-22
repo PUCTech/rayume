@@ -1,7 +1,7 @@
-// A resume as the signed-in pages show it, from the API's Resume (docs/backend/endpoints/resumes.md): id is its
+// A resume as the signed-in pages show it, from the API's Resume (docs/backend/api.md): id is its
 // public_id, template its slug (also the basename of the template's sample in public/resumes/), job the posting
 // it was tailored to (job_posting_id; the page finds the posting in useJobs). version is the current one. The
-// Master Resume is your experiences rendered whole (docs/backend/endpoints/experiences.md), not a row in resumes;
+// Master Resume is your experiences rendered whole (docs/backend/api.md), not a row in resumes;
 // it sits in the list with id "master" so the pages can treat it like the others.
 export type Saved = {
   id: string;

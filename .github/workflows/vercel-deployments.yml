@@ -45,7 +45,7 @@ jobs:
           echo "environment=$env" >> "$GITHUB_OUTPUT"
 
   # a new production site: the production check, without the Gemini call (the API didn't change)
-  # (docs/backend/architecture/smoke-tests.md)
+  # (docs/backend/smoke-tests.md)
   smoke:
     name: Production health after the deploy
     needs: record

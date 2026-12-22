@@ -1,7 +1,7 @@
 import { cacheLife } from "next/cache";
 import { notFound } from "next/navigation";
 
-// The public gallery's data (docs/backend/endpoints/templates.md). GET /templates returns every template;
+// The public gallery's data (docs/backend/api.md). GET /templates returns every template;
 // slug is the id in /templates/{slug} and, for the ones Rayume fills, the basename in
 // public/resumes/. The shape and credit fields are nullable: a template imported but not yet curated
 // leaves them null, and the gallery treats a null as "not listed under that filter".

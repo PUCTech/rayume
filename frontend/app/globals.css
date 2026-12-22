@@ -30,7 +30,7 @@
   --color-popover-foreground: var(--color-ink);
   --color-card: var(--color-surface);
   --color-card-foreground: var(--color-ink);
-  /* the clean pass (docs/design/README.md, Shape and depth): one hover for the primary button, and elevation as a
+  /* the clean pass (docs/design/SYSTEM.md, Shape and depth): one hover for the primary button, and elevation as a
      hairline plus a whisper. Inline so they follow the theme blocks that redefine ink and accent */
   --color-accent-hover: color-mix(in oklab, var(--color-accent) 45%, var(--color-accent-deep));
   /* Subtle colour (docs/design/SYSTEM.md, Colour): tints mixed from the accent and success, never new hues.
@@ -268,7 +268,7 @@ html[data-edge="quiet"] body {
   }
 }
 
-/* Headings: Geist Serif, its one weight, tight (docs/design/README.md, Typography); the same face as the wordmark.
+/* Headings: Geist Serif, its one weight, tight (docs/design/SYSTEM.md, Typography); the same face as the wordmark.
    Emphasis comes from size, never bold or italic. */
 @utility font-heading {
   font-family: var(--font-geist-serif-regular), "Times New Roman", serif;
@@ -503,7 +503,7 @@ html[data-edge="quiet"] body {
   }
 
   /* Underline links (Settings → Appearance): every text link. Pills and cards are links too (every control is a
-     pill, docs/design/README.md), so anything rounded is left as it is. */
+     pill, docs/design/SYSTEM.md), so anything rounded is left as it is. */
   :where([data-links="underline"]) a:not([class*="rounded"]) {
     text-decoration-line: underline;
     text-underline-offset: 0.2em;

@@ -592,7 +592,7 @@ def test_oauth_link_requires_existing_account_and_creates_session(client, db, mo
     assert mismatch.headers["location"].endswith("&reason=email_mismatch")
 
 
-# Password reset (docs/backend/endpoints/auth.md#password-reset)
+# Password reset (docs/backend/api.md)
 
 @pytest.fixture
 def sent(monkeypatch):
@@ -836,7 +836,7 @@ def test_route_names_are_reserved(client, username):
     assert register(client, username=username).status_code == 422
 
 
-# Email verification (docs/backend/endpoints/auth.md#email-verification)
+# Email verification (docs/backend/api.md)
 
 @pytest.fixture
 def verify_mails(monkeypatch):
@@ -903,7 +903,7 @@ def test_a_reset_link_also_verifies_the_email(client, sent, verify_mails):
     assert res.json()["user"]["email_verified"] is True
 
 
-# Languages (docs/backend/endpoints/auth.md: register's language, the OAuth start's language)
+# Languages (docs/backend/api.md: register's language, the OAuth start's language)
 
 def test_a_portuguese_account_gets_its_emails_and_links_in_portuguese(client, sent, verify_mails):
     assert register(client, language="pt-BR").status_code == 201
@@ -935,7 +935,7 @@ def test_oauth_sign_up_without_a_language_is_english_and_a_bad_one_is_refused(db
     assert monkey.status_code == 422
 
 
-# Usage events (docs/backend/endpoints/events.md)
+# Usage events (docs/backend/api.md)
 
 def test_sign_up_starts_recording_and_says_where_from(client, db, linkedin_login):
     rows = lambda u: db.scalars(select(Event).where(Event.user_id == u.id).order_by(Event.name)).all()  # noqa: E731

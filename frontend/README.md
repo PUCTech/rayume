@@ -12,4 +12,4 @@ npm run lint
 npm run build    # also type-checks
 ```
 
-Unit tests sit next to the code they cover (`*.test.ts`); end-to-end tests are in [`e2e/`](e2e/README.md), one spec per flow, and a PR that changes a flow updates its spec. The design system is in [`docs/design/`](../docs/design/README.md).
+Unit tests sit next to the code they cover (`*.test.ts`); end-to-end tests are in [`e2e/`](e2e/README.md), one spec per flow, and a PR that changes a flow updates its spec. The design system is in [`docs/design/`](../docs/design/SYSTEM.md).

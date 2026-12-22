@@ -154,7 +154,7 @@ async function busy<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
-// what the user reads when a step fails; the API's codes are in docs/backend/endpoints/
+// what the user reads when a step fails; the API's codes are in docs/backend/api.md
 async function explain(error: unknown): Promise<string> {
   const t = await words();
   if (error instanceof SignedOut) return "signed_out";

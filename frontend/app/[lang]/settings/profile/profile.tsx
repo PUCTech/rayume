@@ -22,7 +22,7 @@ type TextField = Exclude<keyof Me, "links" | keyof Career>;
 const asForm = (u: User): Me => ({ name: u.name, username: u.username, email: u.email, profession: u.profession ?? "", summary: u.summary ?? "", phone: u.phone ?? "", address: u.address ?? "", links: u.links ?? [], career_stage: u.career_stage, target_role: u.target_role ?? "" });
 // the backend's RESERVED_USERNAMES (schemas.py)
 const reserved = new Set(["admin", "api", "login", "settings"]);
-// PATCH /me's limits (docs/backend/endpoints/users.md)
+// PATCH /me's limits (docs/backend/api.md)
 const limits = { name: 100, profession: 100, summary: 2000, phone: 30, address: 200, label: 40, links: 10 } as const;
 
 const heading = "text-[15px] font-medium";

@@ -46,7 +46,7 @@ Your facts stay yours: names, dates, employers and links always come from what y
 
 ## Where it stands
 
-This is a university project at PUCTech, built over about two months by **Raul Kolaric, Lorenzo Cunha and Thierry Nadjarian**. Sign-in, the API, the template gallery and PDF rendering run in production. The signed-in pages (the resume editor, the jobs notebook) still run on demo data while we connect them to the API. The original course proposal, in Portuguese, is in [`docs/legacy.md`](docs/legacy.md).
+Rayume began as a university project at PUCTech by **Raul Kolaric, Lorenzo Cunha and Thierry Nadjarian**, and Raul is now building it into a product. It runs at [rayume.com](https://rayume.com), free while in beta. What it's for is in [`docs/direction.md`](docs/direction.md), and what comes next in [`docs/roadmap.md`](docs/roadmap.md).
 
 On purpose, Rayume is not a job board, a recruiting tool or an auto-apply bot. It does one thing: help you show what you've done.
 
@@ -57,11 +57,11 @@ On purpose, Rayume is not a job board, a recruiting tool or an auto-apply bot. I
 | Folder | What it is |
 |--------|------------|
 | `frontend/` | The web app: Next.js 16, React 19, Tailwind 4 |
-| `backend/` | The API: Python, FastAPI, PostgreSQL, Gemini for the AI |
+| `backend/` | The API: Python, FastAPI, PostgreSQL, OpenRouter for the AI |
 | `latex-worker/` | The sandboxed LaTeX compiler (Tectonic in bubblewrap, seccomp and AppArmor) |
 | `extension/` | The browser extension: Vite, React, Manifest V3 |
 | `postman/` | Requests for every API route, plus the local setup guide |
-| `docs/` | Architecture, API, database, design system and security, written down |
+| `docs/` | What Rayume is for, what comes next, and the rules the code can't show |
 
 ### Quick start
 

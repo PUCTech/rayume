@@ -1,4 +1,4 @@
-"""Personal API tokens for the MCP server (docs/backend/endpoints/mcp.md).
+"""Personal API tokens for the MCP server (docs/backend/mcp.md).
 
 Only a signed-in session (the access JWT) manages them: an API token can't create, list or revoke tokens.
 """

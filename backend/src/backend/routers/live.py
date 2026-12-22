@@ -1,10 +1,10 @@
-"""Live preview: POST /renders/live, docs/backend/endpoints/renders.md#live-preview.
+"""Live preview: POST /renders/live, docs/backend/api.md.
 
 The editor's page as it's written: the LaTeX the browser built (the template with the resume's body written
 in, its font, size and margins, or whatever Code mode holds) goes to the compile sandbox, and the PDF comes
 straight back. Nothing is stored and nothing is queued. This LaTeX can't be escaped (Code mode is raw), so the
 sandbox, which holds no secrets and has no network, is its only defence; it never runs here
-(docs/backend/architecture/render-worker.md, docs/security/README.md).
+(docs/backend/render-worker.md, docs/security/README.md).
 
 The route is the browser's only door to the sandbox: it checks the bearer token, the template and the sizes,
 limits each user to LIVE_PREVIEW_PER_SECOND compiles a second (burst LIVE_PREVIEW_BURST), and keeps

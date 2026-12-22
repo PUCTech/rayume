@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""LaTeX worker: LaTeX in, PDF out. Spec: docs/backend/architecture/render-worker.md.
+"""LaTeX worker: LaTeX in, PDF out. Spec: docs/backend/render-worker.md.
 
 Standard library only. Each compile runs under timeout + prlimit inside a bwrap jail with
 a cleared environment, so Tectonic sees its own job directory and the baked bundle, nothing else.
