@@ -46,7 +46,9 @@ backend/
 │   ├── dependencies.py   route dependencies: get_current_user (bearer token), CurrentUser
 │   ├── config.py         Settings, read from the environment and backend/.env (configuration.md)
 │   ├── security.py       argon2 password hashes, access token encode/decode
-│   ├── auth_session.py   refresh token families: start a session, rotate, revoke, set the cookie
+│   ├── auth_session.py   signed-in devices: start a session, refresh it, end it, set the cookie
+│   ├── rate_limits.py    tries per key and window: sign-in, codes, the FAQ
+│   ├── cleanup.py        deletes what's past its time; the dispatcher runs it daily
 │   ├── signing.py        HMAC-signed render URLs: make and verify the token (GET /files/{token})
 │   ├── storage.py        where compiled PDFs live: the RenderStorage interface, with an R2 backend (when `R2_BUCKET` is set) and a local-disk one
 │   ├── latex.py          LaTeX text for the templates: tex_escape and the resume body builder

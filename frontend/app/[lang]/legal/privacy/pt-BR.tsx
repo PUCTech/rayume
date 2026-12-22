@@ -89,7 +89,7 @@ export const sections: Section[] = [
             ],
             [
               "Perguntas no FAQ do site",
-              "A pergunta que você digita na caixa no fim do FAQ, enviada ao nosso provedor de IA para ser respondida e não guardada, e o seu endereço IP, guardado com o registro do pedido para limitar quantas perguntas cada visitante faz",
+              "A pergunta que você digita na caixa no fim do FAQ, enviada ao nosso provedor de IA para ser respondida e não guardada, e o seu endereço IP, guardado por até dois dias para limitar quantas perguntas cada visitante faz",
               "Você, quando pergunta; não precisa de conta",
             ],
             ["Cookies", "Um token de sessão, uma verificação de login de curta duração e o seu idioma, todos descritos na Política de Cookies", "Definidos pelo Serviço"],
@@ -242,7 +242,7 @@ export const sections: Section[] = [
             ["PDFs e prévias compilados", "Enquanto existir a versão do currículo a que pertencem"],
             [
               "Sessões de login",
-              `Até ${legal.sessionDays} dias depois do login; sessões encerradas ficam até esse prazo para detectarmos tokens roubados, e depois são apagadas`,
+              `Até ${legal.sessionDays} dias depois do último uso, e no máximo ${legal.sessionMaxDays} dias depois do login; as que você encerra são apagadas até esse mesmo prazo`,
             ],
             ["Registros de segurança e de uso", `${legal.logRetentionDays} dias, depois são apagados automaticamente`],
             ["Mensagens que você manda", "O tempo necessário para responder e manter o registro do pedido"],

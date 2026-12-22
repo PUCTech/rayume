@@ -437,7 +437,7 @@ class ForgotPasswordRequest(BaseModel):
 
 
 class SessionOut(BaseModel):
-    """One signed-in device (a refresh token family still alive)."""
+    """One signed-in device (a live session)."""
     current: bool  # the device asking
     os: str | None
     browser: str | None

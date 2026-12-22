@@ -24,7 +24,7 @@ At most 800 characters, plain text. URLs, emails and phone numbers that aren't i
 **Errors**
 
 - `422`: question too short or long, or an unknown `lang`.
-- `429 rate_limited`: 10 questions from this IP in the last 6 hours (`Retry-After: 21600`), or 300 from everyone in the last hour (`Retry-After: 3600`). Failed asks count too.
+- `429 rate_limited`: 10 questions from this IP in 6 hours, or 300 from everyone in an hour ([how limits count](auth.md#post-authlogin)). Failed asks count too.
 - `502 answer_failed`: the AI call failed or its output didn't validate. Nothing is returned; the failure is logged.
 
 Keep `faq_knowledge.md` in step with the product: the model knows nothing else about Rayume.

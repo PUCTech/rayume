@@ -24,7 +24,7 @@ from ..config import settings
 from ..db import get_db
 from ..dependencies import CurrentUser, client_ip
 from ..models import ApiToken, Log, LogLevel, OAuthClient, OAuthCode, User
-from .auth import check_rate_limit
+from ..rate_limits import by_ip, count_try
 from .tokens import hash_token, issue_token
 
 router = APIRouter(tags=["OAuth"])
@@ -96,7 +96,7 @@ class Registration(BaseModel):
 def register(body: Registration, request: Request, db: DbSession):
     """An app registers itself for "Connect Rayume". Answers its client_id; there is no secret (PKCE instead)."""
     ip = client_ip(request)
-    check_rate_limit(db, "oauth.registered", ip, REGISTER_LIMIT)
+    count_try(db, by_ip("oauth-register", request), REGISTER_LIMIT)
     bad = [u for u in body.redirect_uris if not redirect_ok(u)]
     if bad:
         return JSONResponse({"error": "invalid_redirect_uri", "error_description": "https, a loopback http address, or an app's own scheme"}, status_code=400)
@@ -188,8 +188,7 @@ def token(request: Request, db: DbSession, grant_type: Annotated[str, Form()] = 
 
     A code used twice revokes the token its first use produced (RFC 9700).
     """
-    check_rate_limit(db, "oauth.token", client_ip(request), TOKEN_LIMIT)
-    db.add(Log(level=LogLevel.info, event="oauth.token", ip=client_ip(request)))
+    count_try(db, by_ip("oauth-token", request), TOKEN_LIMIT)
     db.commit()
     if grant_type != "authorization_code":
         return oauth_error("unsupported_grant_type")

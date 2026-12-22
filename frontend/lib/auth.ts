@@ -117,8 +117,8 @@ export const resendVerification = () => authed<void>("POST", "/auth/email/resend
 // signs every other session out and this one in
 export const resetPassword = (token: string, password: string) => post<Session>("/auth/password/reset", { token, password }).then(keep).then(settle);
 
-// One refresh at a time. A second refresh sent with the same cookie looks like a stolen token and signs the
-// user out on every device, so tabs share one promise and the Web Lock queues other tabs behind it; the
+// One refresh at a time. Every refresh changes the cookie, and one that is two changes old looks stolen and ends the
+// session, so tabs share one promise and the Web Lock queues other tabs behind it; the
 // queued tab then sends the cookie the first one rotated to. null: signed out (401).
 export function refresh(): Promise<User | null> {
   const once = () =>

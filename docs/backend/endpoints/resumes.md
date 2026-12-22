@@ -122,7 +122,7 @@ Rename only. Updates `title` on **every** version row; no new version.
 ### DELETE /resumes/{public_id}
 
 - `204`. Deletes every version and, by cascade, their renders. A job posting that recorded one of them as sent keeps the application, with `sent_resume` null.
-- Their PDFs stay in R2 until its 90-day rule deletes them; no cleanup job exists yet ([`todo/contradiction-cleanup-jobs.md`](../../todo/contradiction-cleanup-jobs.md)). Nothing can reach them meanwhile: the signed URLs name render ids that are gone.
+- Their PDFs stay in R2 until its 90-day rule deletes them. Nothing can reach them meanwhile: the signed URLs name render ids that are gone.
 - `404`.
 
 ## Versions

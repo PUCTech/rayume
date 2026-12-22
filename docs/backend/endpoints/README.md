@@ -67,7 +67,7 @@ flowchart LR
 | ✅ | POST | `/auth/register` | - | Email signup |
 | ✅ | POST | `/auth/login` | - | Email login |
 | ✅ | POST | `/auth/refresh` | cookie | Rotate refresh token, new access token |
-| ✅ | POST | `/auth/logout` | cookie | Revoke the session's token family |
+| ✅ | POST | `/auth/logout` | cookie | End this session |
 | ✅ | POST | `/auth/password/forgot` | - | Email a 6-digit reset code (404 `no_account` when there's no account) |
 | ✅ | POST | `/auth/password/verify` | - | Trade the code for a one-time reset token |
 | ✅ | POST | `/auth/password/reset` | - | New password with that token (forgot and set end here, 3 a day with changes); signs out everywhere, signs in |

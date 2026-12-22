@@ -31,10 +31,11 @@ from ..config import settings
 from ..dependencies import client_ip, get_current_user
 from ..db import get_db
 from ..mail import frontend_page, send_email_verification, send_password_reset
-from ..models import User, RefreshToken, PasswordResetToken, Log, LogLevel
+from ..models import User, PasswordResetToken, Log, LogLevel
+from ..rate_limits import by_ip, count_try, give_back, seconds_to_wait
 from ..schemas import ChangePasswordRequest, ForgotPasswordRequest, ResetCodeOut, VerifyResetCodeRequest, ResetPasswordRequest, VerifyEmailRequest, LoginRequest, SessionOut, SessionsOut, TokenResponse, UserOut, RegisterRequest, RESERVED_USERNAMES
-from ..security import create_access_token, hash_password, verify_password
-from ..auth_session import device, describe_device, start_session, revoke_token_family, find_and_lock_refresh_token, set_refresh_cookie
+from ..security import hash_password, verify_password
+from ..auth_session import current_session, describe_device, end_sessions, live_sessions, refresh_session, start_session
 
 ProviderParam = Annotated[str, Path(description="`github` or `google`.")]
 RedirectParam = Annotated[str, Query(description="Frontend path to land on after sign-in, e.g. `/resumes`.")]
@@ -52,12 +53,14 @@ EMAIL_VERIFY_TTL = timedelta(hours=24)
 # Reduces timing differences that could reveal whether an email is registered
 DUMMY_PASSWORD_HASH = hash_password(secrets.token_urlsafe(32))
 
-# Per client IP, counted from logs so every API instance shares them.
-# Keyed by the visitor IP from dependencies.client_ip (CLIENT_IP_HEADER behind the hosting proxy)
+# Counted in rate_limits. Per visitor IP: dependencies.client_ip (CLIENT_IP_HEADER behind the hosting proxy)
 LOGIN_FAILURES_LIMIT = 10, timedelta(minutes=15)
+# wrong passwords for one email from any IP. Above what one IP can make in the hour (40), so no one stranger can lock
+# somebody out
+ACCOUNT_FAILURES_LIMIT = 50, timedelta(hours=1)
 REGISTER_LIMIT = 5, timedelta(hours=1)
 FORGOT_PASSWORD_LIMIT = 5, timedelta(hours=1)
-# a refresh token can't be guessed; this only caps the lookups one IP can make with dead ones
+# a refresh cookie can't be guessed; past this, dead ones from one IP stop writing log rows
 REFRESH_FAILURES_LIMIT = 30, timedelta(minutes=15)
 # reset emails one account gets per hour, whoever asks: keeps a stranger from flooding someone's inbox
 RESET_EMAILS_PER_HOUR = 3
@@ -75,31 +78,16 @@ PASSWORD_CHANGES_LIMIT = 3, timedelta(days=1)
 PASSWORD_CHANGE_FAILURES_LIMIT = 5, timedelta(minutes=15)  # wrong current passwords, per user
 
 
-def over_limit(db: Session, event: str, ip: str | None, limit: tuple[int, timedelta]) -> bool:
-    max_events, window = limit
-    if ip is None or not settings.rate_limits_enabled:
-        return False
-    count = db.scalar(
-        select(func.count())
-        .select_from(Log)
-        .where(Log.event == event, Log.ip == ip, Log.created_at > func.now() - window)
-    )
-    return count >= max_events
-
-
-def check_rate_limit(db: Session, event: str, ip: str | None, limit: tuple[int, timedelta]):
-    if over_limit(db, event, ip, limit):
-        window = limit[1]
-        raise HTTPException(status_code=429, detail="rate_limited", headers={"Retry-After": str(int(window.total_seconds()))})
-
-
 @router.post("/login", summary="Login", response_model=TokenResponse, responses={401: {"description": "invalid_credentials"}, 429: {"description": "rate_limited"}})
 def login(body: LoginRequest, https_response: Response, request: Request, db: Session = Depends(get_db)):
     """Log in with email and password. Returns an access token and sets the refresh cookie."""
-    ip = client_ip(request)
-    check_rate_limit(db, "auth.login_failed", ip, LOGIN_FAILURES_LIMIT)
+    email = body.email.lower()
+    from_ip, to_account = by_ip("login", request), f"login:email:{sha256(email.encode()).hexdigest()}"
+    count_try(db, from_ip, LOGIN_FAILURES_LIMIT)
+    count_try(db, to_account, ACCOUNT_FAILURES_LIMIT)
+    db.commit()  # counted before the slow hash, so guesses sent together don't wait for each other or slip through
 
-    user = db.scalar(select(User).where(User.email == body.email.lower()))
+    user = db.scalar(select(User).where(User.email == email))
 
     password_hash = (
         user.password_hash
@@ -117,12 +105,14 @@ def login(body: LoginRequest, https_response: Response, request: Request, db: Se
                 user_id = user.id if user is not None else None,
                 level = LogLevel.warning,
                 event = "auth.login_failed",
-                ip = ip,
+                ip = client_ip(request),
             )
         )
         db.commit()
         raise HTTPException(status_code=401, detail="invalid_credentials")
 
+    give_back(db, from_ip)
+    give_back(db, to_account)
     tokens_response = start_session(db, user, https_response, request)
     db.add(Log(user_id=user.id, level=LogLevel.info, event="auth.login"))
     db.commit()
@@ -133,9 +123,8 @@ def login(body: LoginRequest, https_response: Response, request: Request, db: Se
 def register(body: RegisterRequest, https_response: Response, request: Request, background: BackgroundTasks,
              db: Session = Depends(get_db),) -> TokenResponse:
     """Create an account and log it in. Returns an access token and sets the refresh cookie."""
-    ip = client_ip(request)
-    # only sign-ups (here and in the OAuth callback) log auth.login with an ip, so this counts accounts, not logins
-    check_rate_limit(db, "auth.login", ip, REGISTER_LIMIT)
+    # saved with the account, so a sign-up that fails doesn't count
+    count_try(db, by_ip("register", request), REGISTER_LIMIT)
     email = body.email.lower()
     username = body.username.lower()
 
@@ -162,7 +151,7 @@ def register(body: RegisterRequest, https_response: Response, request: Request, 
         db.flush()
 
         token_response = start_session(db, user, https_response, request)
-        db.add(Log(user_id=user.id, level=LogLevel.info, event="auth.login", ip=ip))
+        db.add(Log(user_id=user.id, level=LogLevel.info, event="auth.login", ip=client_ip(request)))
         queue_verification_email(db, user, background)
         db.commit()
     except IntegrityError as exc:
@@ -190,110 +179,27 @@ def refresh(
     db: Session = Depends(get_db),
     received_token: Annotated[str | None, Cookie(alias="refresh_token")] = None,
 ):
-    """Swap the refresh cookie for a new access token. Rotates the cookie; reusing an old one revokes the session."""
-
-    ip = client_ip(request)
+    """Swap the refresh cookie for a new access token. Rotates the cookie; one that was already replaced twice ends the session."""
     try:
         if not received_token:
             raise HTTPException(status_code=401, detail="invalid_credentials")
-        check_rate_limit(db, "auth.refresh_failed", ip, REFRESH_FAILURES_LIMIT)
-
-        token_response, new_refresh_token, expires_at = rotate_refresh_token(
-            received_token, db, request
-        )
+        token_response = refresh_session(db, received_token, http_response, request)
     except HTTPException as exc:
-        if exc.status_code != 401:
-            raise
         if received_token:  # no cookie means a signed-out visitor, not a failed refresh
-            db.add(Log(level=LogLevel.warning, event="auth.refresh_failed", ip=ip))
+            count_try(db, by_ip("refresh", request), REFRESH_FAILURES_LIMIT)
+            db.add(Log(level=LogLevel.warning, event="auth.refresh_failed", ip=client_ip(request)))
             db.commit()
-
-        error_response = JSONResponse(
-            status_code=401,
-            content={"detail": exc.detail},
-        )
+        error_response = JSONResponse(status_code=401, content={"detail": exc.detail})
         error_response.delete_cookie("refresh_token", path="/auth")
         return error_response
-
-    if new_refresh_token is not None:  # None inside the grace window: the browser already holds the newer cookie
-        remaining_seconds = int((expires_at - datetime.now(timezone.utc)).total_seconds())
-        set_refresh_cookie(http_response, new_refresh_token, max(0, remaining_seconds))
     http_response.headers["Cache-Control"] = "no-store"
     return token_response
-
-def rotate_refresh_token(token: str, db: Session, request: Request):
-    received_hash = sha256(token.encode("utf-8")).hexdigest()
-    stored_token = find_and_lock_refresh_token(db, received_hash)
-
-    if stored_token is None:
-        raise HTTPException(status_code=401, detail="invalid_credentials")
-
-    now = datetime.now(timezone.utc)
-    expires_at = stored_token.expires_at
-
-    if expires_at.tzinfo is None:
-        expires_at = expires_at.replace(tzinfo=timezone.utc)
-
-    if expires_at <= now:
-        raise HTTPException(status_code=401, detail="invalid_credentials")
-
-    user = db.get(User, stored_token.user_id)
-    if user is None or user.disabled_at is not None:
-        raise HTTPException(status_code=401, detail="invalid_credentials")
-
-    token_response = TokenResponse(
-        access_token=create_access_token(user.public_id),
-        token_type="bearer",
-        expires_in=settings.access_token_ttl_seconds,
-        user=UserOut.model_validate(user),
-    )
-
-    if stored_token.revoked_at is not None:
-        # Two clients sharing the cookie (a site tab and the extension) can refresh at the same moment: the slower one
-        # sends the token the faster one just rotated. Inside the grace window, while the family still has a live
-        # token (so not after logout or a detected reuse), answer with an access token and leave the cookie alone.
-        revoked_at = stored_token.revoked_at.replace(tzinfo=stored_token.revoked_at.tzinfo or timezone.utc)
-        if now - revoked_at <= timedelta(seconds=settings.refresh_reuse_grace_seconds) and db.scalar(
-            select(RefreshToken.id).where(RefreshToken.family_id == stored_token.family_id,
-                                          RefreshToken.revoked_at.is_(None)).limit(1)
-        ):
-            db.commit()
-            return token_response, None, expires_at
-        revoke_token_family(db, stored_token.family_id, now)
-        db.add(
-            Log(
-                user_id=stored_token.user_id,
-                level=LogLevel.warning,
-                event="auth.refresh_reuse_detected",
-            )
-        )
-        db.commit()
-        raise HTTPException(status_code=401, detail="invalid_credentials")
-
-    new_refresh_token = secrets.token_urlsafe(32)
-    new_token_hash = sha256(new_refresh_token.encode("utf-8")).hexdigest()
-
-    stored_token.revoked_at = now
-
-    caller = device(request)
-    caller["extension"] = caller["extension"] or stored_token.extension  # once the extension has used it, it stays marked
-    db.add(
-        RefreshToken(
-            user_id=stored_token.user_id,
-            family_id=stored_token.family_id,
-            token_hash=new_token_hash,
-            expires_at=stored_token.expires_at,
-            **caller,
-        )
-    )
-
-    db.commit()
-    return token_response, new_refresh_token, expires_at
 
 
 def queue_verification_email(db: Session, user: User, background: BackgroundTasks) -> None:
     """Email a link that proves the user owns `user.email`. Stateless: a JWT naming the user and the email, so
-    it dies when the email changes. Logs auth.email_verification_sent, which the per-account limit counts."""
+    it dies when the email changes. 429 past 3 an hour for one account."""
+    count_try(db, f"verify-email:user:{user.id}", VERIFY_EMAILS_LIMIT)
     jti = secrets.token_urlsafe(12)
     token = jwt.encode(
         {"sub": user.public_id, "email": user.email, "jti": jti, "iss": settings.jwt_issuer,
@@ -334,11 +240,6 @@ def resend_verification(user: Annotated[User, Depends(get_current_user)], backgr
     """Send the verification email again. Nothing is sent when the email is already confirmed."""
     if user.email_verified_at is not None:
         return Response(status_code=202)
-    max_events, window = VERIFY_EMAILS_LIMIT
-    count = db.scalar(select(func.count()).select_from(Log).where(
-        Log.event == "auth.email_verification_sent", Log.user_id == user.id, Log.created_at > func.now() - window))
-    if settings.rate_limits_enabled and count >= max_events:
-        raise HTTPException(status_code=429, detail="rate_limited", headers={"Retry-After": str(int(window.total_seconds()))})
     queue_verification_email(db, user, background)
     db.commit()
     return Response(status_code=202)
@@ -350,7 +251,7 @@ def forgot_password(body: ForgotPasswordRequest, request: Request, background: B
     """Email a 6-digit code to choose a new password. 404 no_account when no active account has the email: sign-up's
     409 email_taken already tells that, under the same kind of per-IP limit, so hiding it here only hurt the page."""
     ip = client_ip(request)
-    check_rate_limit(db, "auth.password_reset_requested", ip, FORGOT_PASSWORD_LIMIT)
+    count_try(db, by_ip("forgot", request), FORGOT_PASSWORD_LIMIT)
 
     user = db.scalar(select(User).where(User.email == body.email.lower(), User.disabled_at.is_(None)))
     if user is None:
@@ -387,15 +288,13 @@ def verify_reset_code(body: VerifyResetCodeRequest, request: Request, db: Sessio
     """Trade the 6-digit code from the forgot-password email for a one-time token that POST /auth/password/reset
     takes. Wrong codes are capped per account and per IP; a wrong email answers like a wrong code."""
     ip = client_ip(request)
-    check_rate_limit(db, "auth.password_code_failed", ip, CODE_FAILURES_PER_IP)
-    user = db.scalar(select(User).where(User.email == body.email, User.disabled_at.is_(None)).with_for_update())
-    if user is not None and settings.rate_limits_enabled:
-        max_failures, window = CODE_FAILURES_PER_ACCOUNT
-        failures = db.scalar(select(func.count()).select_from(Log).where(
-            Log.user_id == user.id, Log.event == "auth.password_code_failed", Log.created_at > func.now() - window))
+    tries = [by_ip("code", request)]
+    count_try(db, tries[0], CODE_FAILURES_PER_IP)
+    user = db.scalar(select(User).where(User.email == body.email, User.disabled_at.is_(None)))
+    if user is not None:
+        tries.append(f"code:user:{user.id}")
         # locked even for the right code, or the cap would only slow a guesser down
-        if failures >= max_failures:
-            raise HTTPException(status_code=429, detail="rate_limited", headers={"Retry-After": str(int(window.total_seconds()))})
+        count_try(db, tries[1], CODE_FAILURES_PER_ACCOUNT)
     row = user and db.scalar(select(PasswordResetToken).where(
         PasswordResetToken.user_id == user.id, PasswordResetToken.token_hash == code_hash(user, body.code),
         PasswordResetToken.used_at.is_(None), PasswordResetToken.expires_at > func.now()).with_for_update())
@@ -403,6 +302,8 @@ def verify_reset_code(body: VerifyResetCodeRequest, request: Request, db: Sessio
         db.add(Log(user_id=user.id if user else None, level=LogLevel.warning, event="auth.password_code_failed", ip=ip))
         db.commit()
         raise HTTPException(status_code=400, detail="invalid_code")
+    for key in tries:
+        give_back(db, key)
     # the code becomes a token: the code itself stops working, the token lets the page save one password
     token = secrets.token_urlsafe(32)
     row.token_hash = sha256(token.encode("utf-8")).hexdigest()
@@ -431,7 +332,7 @@ def reset_password(body: ResetPasswordRequest, https_response: Response, request
     user = row and db.get(User, row.user_id, with_for_update=True)
     if not user or user.disabled_at is not None:
         raise HTTPException(status_code=400, detail="invalid_token")
-    check_password_changes(db, user)
+    count_password_change(db, user)
 
     now = datetime.now(timezone.utc)
     user.password_hash = hash_password(body.password)
@@ -439,7 +340,7 @@ def reset_password(body: ResetPasswordRequest, https_response: Response, request
     user.email_verified_at = user.email_verified_at or datetime.now(timezone.utc)
     # this link and any other still out, and every session: whoever knew the old password is out
     db.execute(update(PasswordResetToken).where(PasswordResetToken.user_id == user.id, PasswordResetToken.used_at.is_(None)).values(used_at=now))
-    db.execute(update(RefreshToken).where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None)).values(revoked_at=now))
+    end_sessions(db, user, "password")
 
     token_response = start_session(db, user, https_response, request)
     db.add(Log(user_id=user.id, level=LogLevel.info, event="auth.password_reset"))
@@ -447,15 +348,10 @@ def reset_password(body: ResetPasswordRequest, https_response: Response, request
     return token_response
 
 
-def check_password_changes(db: Session, user: User) -> None:
-    """429 once the account changed its password 3 times in a day, by email code or in Settings together."""
-    max_changes, window = PASSWORD_CHANGES_LIMIT
-    recent = db.scalars(select(Log.created_at).where(
-        Log.user_id == user.id, Log.event.in_(("auth.password_reset", "auth.password_changed")), Log.created_at > func.now() - window)
-        .order_by(Log.created_at.desc()).limit(max_changes)).all()
-    if settings.rate_limits_enabled and len(recent) >= max_changes:
-        wait = recent[-1] + window - datetime.now(timezone.utc)
-        raise HTTPException(status_code=429, detail="too_many_password_changes", headers={"Retry-After": str(max(1, int(wait.total_seconds())))})
+def count_password_change(db: Session, user: User) -> None:
+    """429 once the account changed its password 3 times in a day, by email code or in Settings together. Saved with
+    the new password, so a change that fails doesn't count."""
+    count_try(db, f"password-change:user:{user.id}", PASSWORD_CHANGES_LIMIT, "too_many_password_changes")
 
 
 @router.post("/password/change", summary="Change password", response_model=TokenResponse,
@@ -469,50 +365,34 @@ def change_password(body: ChangePasswordRequest, https_response: Response, reque
     user = db.get(User, user.id, with_for_update=True)
     if not user.password_hash:
         raise HTTPException(status_code=400, detail="no_password")
-    max_failures, window = PASSWORD_CHANGE_FAILURES_LIMIT
-    failures = db.scalar(select(func.count()).select_from(Log).where(
-        Log.user_id == user.id, Log.event == "auth.password_change_failed", Log.created_at > func.now() - window))
-    if settings.rate_limits_enabled and failures >= max_failures:
-        raise HTTPException(status_code=429, detail="rate_limited", headers={"Retry-After": str(int(window.total_seconds()))})
+    failures = f"password-check:user:{user.id}"
+    count_try(db, failures, PASSWORD_CHANGE_FAILURES_LIMIT)
     if not verify_password(body.current_password, user.password_hash):
         db.add(Log(user_id=user.id, level=LogLevel.warning, event="auth.password_change_failed"))
         db.commit()
         raise HTTPException(status_code=400, detail="wrong_password")
-    check_password_changes(db, user)
+    give_back(db, failures)
+    count_password_change(db, user)
     now = datetime.now(timezone.utc)
     user.password_hash = hash_password(body.new_password)
     # any reset code still out, and every session: whoever knew the old password is out
     db.execute(update(PasswordResetToken).where(PasswordResetToken.user_id == user.id, PasswordResetToken.used_at.is_(None)).values(used_at=now))
-    db.execute(update(RefreshToken).where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None)).values(revoked_at=now))
+    end_sessions(db, user, "password")
     token_response = start_session(db, user, https_response, request)
     db.add(Log(user_id=user.id, level=LogLevel.info, event="auth.password_changed"))
     db.commit()
     return token_response
 
 
-def current_family(db: Session, received_token: str | None):
-    """The refresh token family of this browser's cookie, or None."""
-    if not received_token:
-        return None
-    row = db.scalar(select(RefreshToken).where(RefreshToken.token_hash == sha256(received_token.encode("utf-8")).hexdigest()))
-    return row.family_id if row else None
-
-
-def live_tokens(db: Session, user: User) -> list[RefreshToken]:
-    """The one unrevoked, unexpired token of each family: one per signed-in device, newest use first."""
-    return list(db.scalars(select(RefreshToken).where(
-        RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None), RefreshToken.expires_at > func.now())
-        .order_by(RefreshToken.created_at.desc())).all())
-
-
 @router.get("/sessions", summary="Sessions", response_model=SessionsOut, responses={401: {"description": "invalid_token"}})
 def list_sessions(user: Annotated[User, Depends(get_current_user)], db: Session = Depends(get_db),
                   received_token: Annotated[str | None, Cookie(alias="refresh_token")] = None) -> SessionsOut:
     """Every device signed in to this account (this one first): its OS and browser, country and last use."""
-    here = current_family(db, received_token)
-    tokens = sorted(live_tokens(db, user), key=lambda t: t.family_id != here)  # stable: keeps newest first after this one
-    sessions = [SessionOut(current=t.family_id == here, country=t.country, extension=t.extension, last_used_at=t.created_at,
-                           **describe_device(t.user_agent)) for t in tokens]
+    here = current_session(db, received_token)
+    alive = sorted(live_sessions(db, user), key=lambda s: s is not here)  # stable: keeps newest first after this one
+    sessions = [SessionOut(current=s is here, country=s.country, extension=s.client == "extension",
+                           last_used_at=s.last_seen_at, **describe_device(s.user_agent)) for s in alive]
+    db.commit()  # devices from before `sessions` may have just become some
     return SessionsOut(others=sum(not s.current for s in sessions), sessions=sessions)
 
 
@@ -520,13 +400,9 @@ def list_sessions(user: Annotated[User, Depends(get_current_user)], db: Session 
                responses={401: {"description": "invalid_token"}})
 def sign_out_others(user: Annotated[User, Depends(get_current_user)], db: Session = Depends(get_db),
                     received_token: Annotated[str | None, Cookie(alias="refresh_token")] = None) -> Response:
-    """Sign out every other device; this one stays signed in. Their access tokens run out within minutes."""
-    keep = current_family(db, received_token)
-    now = datetime.now(timezone.utc)
-    others = {t.family_id for t in live_tokens(db, user)} - {keep}
-    for family in others:
-        revoke_token_family(db, family, now)
-    db.add(Log(user_id=user.id, level=LogLevel.info, event="auth.signed_out_others", data={"sessions": len(others)}))
+    """Sign out every other device; this one stays signed in. Their access tokens stop working at once."""
+    ended = end_sessions(db, user, "other_device", keep=current_session(db, received_token))
+    db.add(Log(user_id=user.id, level=LogLevel.info, event="auth.signed_out_others", data={"sessions": ended}))
     db.commit()
     return Response(status_code=204)
 
@@ -536,24 +412,11 @@ def logout(
     db: Session = Depends(get_db),
     received_token: Annotated[str | None, Cookie(alias="refresh_token")] = None,
 ) -> Response:
-    """Revoke the session behind the refresh cookie and clear it."""
-
-    if received_token:
-        received_token_hash = sha256(received_token.encode("utf-8")).hexdigest()
-        stored_token = find_and_lock_refresh_token(db, received_token_hash)
-
-        if stored_token is not None:
-            now = datetime.now(timezone.utc)
-            revoke_token_family(db, stored_token.family_id, now)
-
-            db.add(
-                Log(
-                    user_id=stored_token.user_id,
-                    level=LogLevel.info,
-                    event="auth.logout",
-                )
-            )
-            db.commit()
+    """End the session behind the refresh cookie and clear it."""
+    if session := current_session(db, received_token):
+        session.ended_at, session.end_reason = func.now(), "logout"
+        db.add(Log(user_id=session.user_id, level=LogLevel.info, event="auth.logout"))
+        db.commit()
 
     response = Response(status_code=204)
     response.delete_cookie("refresh_token", path="/auth")
@@ -848,8 +711,8 @@ def resolve_oauth_user(db: Session, client: httpx.Client, provider: str, link_us
             if linked_id == subject:
                 return existing, False
             raise AccountLinkRequired()
-        # shares register's 5 sign-ups per IP per hour
-        if over_limit(db, "auth.login", ip, REGISTER_LIMIT):
+        # shares register's 5 sign-ups per IP per hour; saved with the account
+        if attempt == 0 and seconds_to_wait(db, f"register:ip:{ip}", REGISTER_LIMIT):
             raise ValueError("rate_limited")
 
         suffix = str(attempt) if attempt else ""
@@ -898,8 +761,9 @@ def oauth_callback(
 
     try:
         # shares /auth/login's 10 failures per IP per 15 minutes; checked before any call to the provider
-        if over_limit(db, "auth.login_failed", ip, LOGIN_FAILURES_LIMIT):
+        if seconds_to_wait(db, by_ip("login", request), LOGIN_FAILURES_LIMIT):
             raise ValueError("rate_limited")
+        db.commit()  # counted, and the connection goes back while the provider answers
         if error:
             raise ValueError("oauth_cancelled")
         # gone after 10 minutes, or already spent: LinkedIn can call back twice with one state
@@ -931,8 +795,9 @@ def oauth_callback(
             url=frontend_url + claims["redirect_to"],
             status_code=302,
         )
+        give_back(db, by_ip("login", request))
         start_session(db, user, response, request)
-        # an ip only on sign-ups, like register's, so REGISTER_LIMIT counts accounts
+        # an ip only on sign-ups, like register's
         db.add(Log(user_id=user.id, level=LogLevel.info, event="auth.login", ip=ip if created else None))
         db.commit()
 

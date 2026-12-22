@@ -218,6 +218,46 @@ class ResumeRender(Timestamps, Base):
     error: Mapped[str | None]
 
 
+class UserSession(Created, Base):
+    """One signed-in device, updated in place. The cookie is `<public_id>.<secret>`; only the secret's SHA-256 is kept."""
+
+    __tablename__ = "sessions"
+    __table_args__ = (
+        CheckConstraint("end_reason IN ('logout', 'other_device', 'password', 'reuse', 'account')", name="ck_sessions_end_reason"),
+        CheckConstraint("(ended_at IS NULL) = (end_reason IS NULL)", name="ck_sessions_ended"),
+        CheckConstraint("client IN ('web', 'extension')", name="ck_sessions_client"),
+        Index("ix_sessions_expires", "expires_at"),
+    )
+
+    public_id: Mapped[str] = mapped_column(unique=True, default=new_public_id)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    secret_hash: Mapped[str]
+    # the secret before this one still works: whoever sends it never got the answer that replaced it
+    previous_hash: Mapped[str | None]
+    rotated_at: Mapped[datetime]
+    last_seen_at: Mapped[datetime]
+    expires_at: Mapped[datetime]
+    ended_at: Mapped[datetime | None]
+    end_reason: Mapped[str | None]
+    # The device list in settings (GET /auth/sessions): the browser's user agent, its country (never the IP), and
+    # `extension` once the browser extension has used this session (it shares the site's cookie)
+    client: Mapped[str]
+    user_agent: Mapped[str | None]
+    country: Mapped[str | None] = mapped_column(String(2))
+
+
+class RateLimit(Base):
+    """Tries counted per key (rate_limits.py). A row starts over when its window has passed."""
+
+    __tablename__ = "rate_limits"
+
+    key: Mapped[str] = mapped_column(primary_key=True)
+    window_start: Mapped[datetime]
+    count: Mapped[int]
+
+
+# What sign-ins used before `sessions`: one row per token issued. Nothing writes here anymore; a cookie from then
+# still finds its family, which becomes a session (auth_session.adopt). Drop it once the last ones expired.
 class RefreshToken(Created, Base):
     __tablename__ = "refresh_tokens"
 

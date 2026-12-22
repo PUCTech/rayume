@@ -72,7 +72,7 @@ const sections: Section[] = [
             ],
             [
               "Questions in the site's FAQ",
-              "The question you type in the box at the end of the FAQ, sent to our AI provider to answer it and not stored, and your IP address, kept with a record of the request to limit how many questions each visitor asks",
+              "The question you type in the box at the end of the FAQ, sent to our AI provider to answer it and not stored, and your IP address, kept for up to two days to limit how many questions each visitor asks",
               "You, when you ask; no account needed",
             ],
             ["Session cookies", "A sign-in session token, a short-lived sign-in check and your language, all described in the Cookie Policy", "Set by the Service"],
@@ -222,7 +222,7 @@ const sections: Section[] = [
             ["Compiled PDFs and previews", "While the resume version they belong to exists"],
             [
               "Sign-in sessions",
-              `Up to ${legal.sessionDays} days from sign-in; ended sessions are kept until that deadline so we can detect stolen tokens, then deleted`,
+              `Until ${legal.sessionDays} days after the last use, and at most ${legal.sessionMaxDays} days after sign-in; one you sign out of is deleted by that same deadline`,
             ],
             ["Security and usage records", `${legal.logRetentionDays} days, then deleted automatically`],
             ["Messages you send us", "As long as needed to answer you and keep a record of the request"],
@@ -244,7 +244,7 @@ const sections: Section[] = [
       <>
         <ul>
           <li>Passwords are hashed with a modern password hashing algorithm; we never store or see them in plain text.</li>
-          <li>Session tokens are stored only as hashes, rotate on every use, and a reused stolen token ends the whole session.</li>
+          <li>Session tokens are stored only as hashes, change on every use, and a stolen one that is used again ends the whole session.</li>
           <li>All traffic is encrypted in transit (HTTPS). Your PDFs live in private storage and are served through short-lived links.</li>
           <li>Every request only ever reads the data of the signed-in user, and access to production systems is limited to the team.</li>
         </ul>

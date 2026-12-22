@@ -38,7 +38,7 @@ export const sections: Section[] = [
             [
               <code key="r">refresh_token</code>,
               "Mantém você conectado. Guarda um token de sessão aleatório, não pode ser lido por scripts (HttpOnly), só trafega por HTTPS e só para as rotas de login, e muda a cada uso.",
-              `Até você sair, ou ${legal.sessionDays} dias depois do login, o que vier primeiro`,
+              `Até você sair, ou ${legal.sessionDays} dias depois da última vez que você usou o Rayume, e no máximo ${legal.sessionMaxDays} dias depois do login`,
               "Próprio, estritamente necessário",
             ],
             [

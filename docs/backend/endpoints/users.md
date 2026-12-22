@@ -90,7 +90,7 @@ No auth. A stored picture, `image/webp`, `Cache-Control: public, max-age=3153600
 
 Disables the account (soft delete). No body.
 
-- `204`. In one transaction: `disabled_at = now()` and every refresh token revoked. Clears the refresh cookie. Logs `user.disabled` (no `ip`).
+- `204`. In one transaction: `disabled_at = now()` and every session ended (their access tokens stop working). Clears the refresh cookie. Logs `user.disabled` (no `ip`).
 - Rows stay. Login and token validation now reject the user. Reactivation is a manual/admin operation, not an endpoint. A hard (LGPD) delete is a separate explicit operation, also not an endpoint.
 
 ## Public profile

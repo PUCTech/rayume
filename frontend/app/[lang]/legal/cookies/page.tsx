@@ -33,7 +33,7 @@ const sections: Section[] = [
             [
               <code key="r">refresh_token</code>,
               "Keeps you signed in. It holds a random session token, is unreadable by scripts (HttpOnly), is sent only over HTTPS and only to our sign-in endpoints, and changes every time it is used.",
-              `Until you sign out, or ${legal.sessionDays} days after you signed in, whichever comes first`,
+              `Until you sign out, or ${legal.sessionDays} days after you last used Rayume, and at most ${legal.sessionMaxDays} days after you signed in`,
               "First-party, strictly necessary",
             ],
             [

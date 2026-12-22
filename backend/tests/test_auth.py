@@ -3,17 +3,18 @@ from hashlib import sha256
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from backend.config import Settings, settings
 from backend.db import engine, get_db
 from backend.main import app
-from backend.models import Log, RefreshToken, User
-from backend.security import decode_access_token
+from backend.models import Log, RateLimit, RefreshToken, User, UserSession
+from backend.security import create_access_token, decode_access_token
 
 from types import SimpleNamespace
 from urllib.parse import parse_qs, urlsplit
+from uuid import uuid4
 
 import httpx
 
@@ -122,15 +123,31 @@ def test_refresh_rotates_the_token(client, db):
     r2 = res.cookies["refresh_token"]
     assert r2 != r1
     assert refresh(client, r2).status_code == 200
-    # the whole chain is one family with one deadline
-    tokens = db.scalars(select(RefreshToken).where(RefreshToken.created_at >= func.now())).all()
-    assert len({t.family_id for t in tokens}) == 1
-    assert len({t.expires_at for t in tokens}) == 1
+    assert len(sessions(db)) == 1  # one row per device, however often it refreshes
 
 
-def past_grace(db):
-    db.execute(update(RefreshToken).where(RefreshToken.revoked_at.is_not(None))
-               .values(revoked_at=datetime.now(timezone.utc) - timedelta(seconds=settings.refresh_reuse_grace_seconds + 1)))
+def sessions(db):
+    user = db.scalar(select(User.id).where(User.email == EMAIL))
+    return db.scalars(select(UserSession).where(UserSession.user_id == user).order_by(UserSession.created_at)
+                      .execution_options(populate_existing=True)).all()
+
+
+def later(db, **ago):
+    """As if the sessions' last refresh was this long ago."""
+    db.execute(update(UserSession).values(rotated_at=UserSession.rotated_at - timedelta(**ago)))
+
+
+def test_a_session_lasts_30_days_from_its_last_use_and_180_at_most(client, db):
+    cookie = register(client).cookies["refresh_token"]
+    [session] = sessions(db)
+    assert session.expires_at - session.created_at == timedelta(days=30)
+    for age, left in ((100, 30), (170, 10)):
+        db.execute(update(UserSession).values(created_at=func.now() - timedelta(days=age)))
+        res = refresh(client, cookie)
+        cookie = res.cookies["refresh_token"]
+        [session] = sessions(db)
+        assert abs(session.expires_at - datetime.now(timezone.utc) - timedelta(days=left)) < timedelta(minutes=1)
+        assert f"Max-Age={left * 86400}"[:-3] in res.headers["set-cookie"] or f"Max-Age={left * 86400 - 1}"[:-3] in res.headers["set-cookie"]
 
 
 def test_racing_refresh_inside_the_grace_window_keeps_the_session(client, db):
@@ -152,15 +169,89 @@ def test_grace_window_ends_at_logout(client, db):
     assert refresh(client, r1).status_code == 401
 
 
-def test_reusing_a_rotated_token_revokes_the_family(client, db):
+def test_a_lost_answer_keeps_the_session(client, db):
     r1 = register(client).cookies["refresh_token"]
-    r2 = refresh(client, r1).cookies["refresh_token"]
-    past_grace(db)
+    lost = refresh(client, r1).cookies["refresh_token"]  # never reaches the browser
+    later(db, minutes=1)
     res = refresh(client, r1)
+    assert res.status_code == 200
+    r2 = res.cookies["refresh_token"]
+    assert refresh(client, r2).status_code == 200
+    assert not events(db, "auth.refresh_reuse_detected")
+    # whoever does hold the lost one isn't the browser: the session ends for both
+    assert refresh(client, lost).status_code == 401
+    assert refresh(client, r2).status_code == 401
+
+
+def test_a_stolen_cookie_ends_the_session_for_both(client, db):
+    stolen = register(client).cookies["refresh_token"]
+    mine = refresh(client, refresh(client, stolen).cookies["refresh_token"])
+    res = refresh(client, stolen)
     assert res.status_code == 401
     assert cleared(res)
     assert len(events(db, "auth.refresh_reuse_detected")) == 1
-    assert refresh(client, r2).status_code == 401  # the legit holder is logged out too
+    assert refresh(client, mine.cookies["refresh_token"]).status_code == 401  # the legit holder is signed out too
+    assert client.get("/me", headers={"Authorization": f"Bearer {mine.json()['access_token']}"}).status_code == 401
+    assert [s.end_reason for s in sessions(db)] == ["reuse"]
+
+
+def test_an_access_token_stops_with_its_session(client, db):
+    res = register(client)
+    bearer = {"Authorization": f"Bearer {res.json()['access_token']}"}
+    assert client.get("/me", headers=bearer).status_code == 200
+    client.post("/auth/logout")
+    assert client.get("/me", headers=bearer).status_code == 401
+    # one issued before sessions existed names none, and works until it expires
+    before = create_access_token(res.json()["user"]["public_id"])
+    assert client.get("/me", headers={"Authorization": f"Bearer {before}"}).status_code == 200
+
+
+# Cookies from before `sessions` (refresh_tokens): no dot, and a family of rows
+
+@pytest.fixture
+def old_cookies(client, db):
+    """A device signed in before the deploy, and a refresh later: (the cookie it had, the cookie it has)."""
+    register(client)
+    client.cookies.clear()
+    user = db.scalar(select(User).where(User.email == EMAIL))
+    db.execute(delete(UserSession).where(UserSession.user_id == user.id))
+    now, family = datetime.now(timezone.utc), uuid4()
+    for token, created, revoked in (("old-1", now - timedelta(days=5), now), ("old-2", now, None)):
+        db.add(RefreshToken(user_id=user.id, family_id=family, token_hash=sha256(token.encode()).hexdigest(),
+                            created_at=created, revoked_at=revoked, expires_at=now + timedelta(days=25), extension=True))
+    db.flush()
+    return "old-1", "old-2"
+
+
+def test_an_old_cookie_becomes_a_session(client, db, old_cookies):
+    res = refresh(client, old_cookies[1])
+    assert res.status_code == 200
+    new = res.cookies["refresh_token"]
+    [session] = sessions(db)
+    assert new.startswith(session.public_id + ".")
+    assert session.client == "extension"
+    assert session.expires_at - session.created_at > timedelta(days=34)  # signed in 5 days ago, 30 more from now
+    assert refresh(client, old_cookies[1]).status_code == 200  # the other client, a moment late
+    assert refresh(client, new).status_code == 200
+
+
+def test_an_old_cookie_just_rotated_before_the_deploy_still_works(client, old_cookies):
+    res = refresh(client, old_cookies[0])
+    assert res.status_code == 200 and "set-cookie" not in res.headers
+    assert refresh(client, old_cookies[1]).status_code == 200
+
+
+def test_old_devices_are_listed_and_signed_out(client, db, old_cookies):
+    bearer = {"Authorization": f"Bearer {login(client).json()['access_token']}"}
+    assert client.get("/auth/sessions", headers=bearer).json()["others"] == 1
+    assert client.delete("/auth/sessions/others", headers=bearer).status_code == 204
+    assert client.get("/auth/sessions", headers=bearer).json()["others"] == 0
+    assert refresh(client, old_cookies[1]).status_code == 401
+
+
+def test_an_old_cookie_that_was_signed_out_stays_out(client, db, old_cookies):
+    db.execute(update(RefreshToken).values(revoked_at=datetime.now(timezone.utc)))
+    assert refresh(client, old_cookies[1]).status_code == 401
 
 
 def test_refresh_rejects_missing_unknown_and_expired(client, db):
@@ -169,7 +260,7 @@ def test_refresh_rejects_missing_unknown_and_expired(client, db):
     assert cleared(refresh(client, "not-a-real-token"))
 
     r1 = register(client).cookies["refresh_token"]
-    db.execute(update(RefreshToken).values(expires_at=datetime.now(timezone.utc) - timedelta(seconds=1)))
+    db.execute(update(UserSession).values(expires_at=func.now() - timedelta(seconds=1)))
     assert refresh(client, r1).status_code == 401
 
 
@@ -200,9 +291,13 @@ def test_logout_without_cookie_is_204(client):
 LIMITED_IP = "203.0.113.7"
 
 
-def past(db, event, n, ago=timedelta(0)):
-    db.add_all(Log(level="info", event=event, ip=LIMITED_IP, created_at=datetime.now(timezone.utc) - ago) for _ in range(n))
+def tried(db, key, n, ago=timedelta(0)):
+    db.add(RateLimit(key=f"{key}:ip:{LIMITED_IP}", count=n, window_start=datetime.now(timezone.utc) - ago))
     db.flush()
+
+
+def tries(db, key):
+    return db.scalar(select(RateLimit.count).where(RateLimit.key == f"{key}:ip:{LIMITED_IP}"))
 
 
 @pytest.fixture
@@ -213,24 +308,36 @@ def limited(db, monkeypatch):
 
 def test_login_is_limited_after_ten_failures(limited, db):
     assert register(limited).status_code == 201
-    past(db, "auth.login_failed", 9)
+    tried(db, "login", 9)
+    assert login(limited).status_code == 200  # a right password doesn't count
     assert login(limited, password="wrong-password").status_code == 401
     res = login(limited)  # the right password doesn't get past the limit
     assert res.status_code == 429
     assert res.json() == {"detail": "rate_limited"}
-    assert res.headers["retry-after"] == "900"
+    assert 0 < int(res.headers["retry-after"]) <= 900
+
+
+def test_wrong_passwords_are_limited_per_account_from_any_ip(client, db, monkeypatch):
+    monkeypatch.setattr(settings, "rate_limits_enabled", True)
+    monkeypatch.setattr(auth, "ACCOUNT_FAILURES_LIMIT", (2, timedelta(hours=1)))
+    register(client)
+    for n in range(2):
+        assert login(TestClient(app, client=(f"203.0.113.{10 + n}", 50000)), password="wrong-password").status_code == 401
+    elsewhere = TestClient(app, client=("203.0.113.20", 50000))
+    assert login(elsewhere).status_code == 429
+    assert login(elsewhere, email="zz-other@example.com").status_code == 401  # only that account
 
 
 def test_login_limit_forgets_old_failures(limited, db):
     assert register(limited).status_code == 201
-    past(db, "auth.login_failed", 10, ago=timedelta(minutes=16))
+    tried(db, "login", 10, ago=timedelta(minutes=16))
     assert login(limited).status_code == 200
 
 
 def test_limits_can_be_switched_off_for_local_use(limited, db, monkeypatch):
     monkeypatch.setattr(settings, "rate_limits_enabled", False)
-    past(db, "auth.login", 5)
-    past(db, "auth.login_failed", 10)
+    tried(db, "register", 5)
+    tried(db, "login", 10)
     assert register(limited).status_code == 201
     assert login(limited).status_code == 200
 
@@ -636,7 +743,7 @@ def test_oauth_sign_up_logs_its_ip_and_a_login_does_not(db, limited, linkedin_lo
 
 def test_oauth_sign_up_shares_the_register_limit(db, client, limited, linkedin_login):
     assert linkedin_login(linkedin_profile("oauth-old")).status_code == 302  # from another IP
-    past(db, "auth.login", 5)
+    tried(db, "register", 5)
     callback = linkedin_login(linkedin_profile("oauth-new"), via=limited)
     assert callback.headers["location"].endswith("/login?error=oauth_failed&provider=linkedin&reason=rate_limited")
     assert db.scalar(select(User.id).where(User.linkedin_id == "zz-oauth-new")) is None
@@ -645,19 +752,20 @@ def test_oauth_sign_up_shares_the_register_limit(db, client, limited, linkedin_l
 
 
 def test_oauth_callback_is_limited_after_ten_failures(db, limited, linkedin_login):
-    past(db, "auth.login_failed", 10)
+    tried(db, "login", 10)
     db.commit()  # the callback's rollback would otherwise undo these test rows
     callback = linkedin_login(linkedin_profile("oauth-blocked"), via=limited)
     assert callback.headers["location"].endswith("&reason=rate_limited")
     assert "refresh_token" not in callback.cookies
-    # by ip, not events(): past() stamps rows with this machine's clock, which can trail the database's
-    count = db.scalar(select(func.count()).select_from(Log).where(Log.event == "auth.login_failed", Log.ip == LIMITED_IP))
-    assert count == 10  # the blocked attempt adds no row
+    assert events(db, "auth.login_failed") == []  # the blocked attempt adds no row
 
 
 def test_failed_oauth_callback_counts_towards_the_limit(db, limited, linkedin_login):
     linkedin_login({"sub": "zz-no-email"}, via=limited)
     assert ips(db, "auth.login_failed") == [LIMITED_IP]
+    assert tries(db, "login") == 1
+    assert linkedin_login(linkedin_profile("oauth-fine"), via=limited).cookies.get("refresh_token")
+    assert tries(db, "login") == 1  # a sign-in that works doesn't count
 
 
 def test_refresh_is_limited_after_thirty_failures(db, limited):
@@ -666,7 +774,7 @@ def test_refresh_is_limited_after_thirty_failures(db, limited):
     assert events(db, "auth.refresh_failed") == []  # no cookie: a signed-out visitor
     assert refresh(limited, "not-a-real-token").status_code == 401
     assert ips(db, "auth.refresh_failed") == [LIMITED_IP]
-    past(db, "auth.refresh_failed", 29)
+    db.execute(update(RateLimit).where(RateLimit.key == f"refresh:ip:{LIMITED_IP}").values(count=30))
     res = refresh(limited, "not-a-real-token")
     assert res.status_code == 429
     assert res.headers["retry-after"] == "900"

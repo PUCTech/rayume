@@ -30,7 +30,8 @@ A required field with no value stops the app at startup with a validation error,
 | `JWT_ISSUER` | no | `rayume` | `iss` claim: who issued the token. Tokens with another issuer are rejected. Change per environment so tokens don't cross |
 | `JWT_AUDIENCE` | no | `rayume-api` | `aud` claim: which API the token is for. Tokens with another audience are rejected |
 | `ACCESS_TOKEN_TTL_SECONDS` | no | `900` | Access token lifetime in seconds (15 min). Used for the JWT `exp` and for `expires_in` in `TokenResponse` |
-| `REFRESH_TOKEN_TTL_DAYS` | no | `30` | Lifetime of a refresh token family in days. Used for `refresh_tokens.expires_at`; the cookie's `Max-Age` is this value converted to seconds |
+| `REFRESH_TOKEN_TTL_DAYS` | no | `30` | A session ends this many days after its last use. Used for `sessions.expires_at` and the cookie's `Max-Age` |
+| `SESSION_MAX_DAYS` | no | `180` | A session ends this many days after sign-in, however often it's used |
 | `GITHUB_CLIENT_ID` | no | `""` | GitHub OAuth app (`rayume-dev` locally). With it or the secret empty, `GET /auth/github` and `POST /auth/github/link` return `503 github_oauth_not_configured` ([`auth.md`](../endpoints/auth.md)) |
 | `GITHUB_CLIENT_SECRET` | no | `""` | That app's secret. Real secret: only in `backend/.env`, never in `.env.example` |
 | `GITHUB_REDIRECT_URI` | no | `http://localhost:8000/auth/github/callback` | Sent to GitHub as `redirect_uri`. Must match the app's registered callback exactly, so production sets its own API host here |

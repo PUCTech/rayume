@@ -51,7 +51,6 @@ Only when the code might be what's wrong: A) change the doc ... B) change the co
 | Item | Kind | Blocks |
 |------|------|--------|
 | [`contradiction-render-storage-dir-relative.md`](contradiction-render-storage-dir-relative.md) | `contradiction` | Nothing; bites anyone who runs the API or dispatcher from another folder |
-| [`contradiction-cleanup-jobs.md`](contradiction-cleanup-jobs.md) | `contradiction` | Nothing for the MVP; needed before real users accumulate data |
 | [`contradiction-code-nits.md`](contradiction-code-nits.md) | `contradiction` | Nothing |
 | [`contradiction-crash-reads-as-offline.md`](contradiction-crash-reads-as-offline.md) | `contradiction` | Nothing; meanwhile every API crash tells people to check their connection |
 | [`missing-schema-year-only-dates.md`](missing-schema-year-only-dates.md) | `missing-schema` | Nothing; imported CVs with years only get invented months meanwhile |
@@ -59,7 +58,6 @@ Only when the code might be what's wrong: A) change the doc ... B) change the co
 | Decide how an empty `experience_ids` list behaves on [resume creation](../backend/endpoints/resumes.md) | `missing-doc` | Building `POST /resumes` |
 | [`missing-load-test.md`](missing-load-test.md) | `missing-doc` | Nothing; do it before inviting 100 people |
 | [`missing-doc-design-new-pages.md`](missing-doc-design-new-pages.md) | `missing-doc` | Nothing; new pages copy from existing ones meanwhile |
-| [`security-login-limit-race.md`](security-login-limit-race.md) | `security` | Nothing |
 | [`security-live-preview-per-user.md`](security-live-preview-per-user.md) | `security` | Nothing; matters once many people edit at once |
 | [`security-contact-stripping-gaps.md`](security-contact-stripping-gaps.md) | `security` | Nothing |
 | [`security-write-count-caps.md`](security-write-count-caps.md) | `security` | Nothing |

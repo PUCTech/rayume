@@ -14,7 +14,8 @@ from io import BytesIO
 from PIL import Image, ImageOps
 
 from ..dependencies import get_current_user
-from ..models import User, LogLevel, Log, RefreshToken, Template
+from ..auth_session import end_sessions
+from ..models import User, LogLevel, Log, Template
 from ..schemas import UserOut, UserUpdate, PublicUserOut
 from ..db import get_db
 from ..config import settings
@@ -158,17 +159,14 @@ def get_picture(name: str) -> Response:
     return Response(data, media_type="image/webp", headers={"Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff"})
 
 
-# Soft delete, and sign out every device by revoking all refresh tokens
+# Soft delete, and sign out every device
 @router.delete("/me", summary="Delete me", status_code=204, response_class=Response, responses={401: {"description": "invalid_token"}})
 def disable_user(current_user: Annotated[User, Depends(get_current_user)], db: Annotated[Session, Depends(get_db)]) -> Response:
     """Disable the signed-in account and sign it out on every device. 204 has no body."""
     now = datetime.now(timezone.utc)
     current_user.disabled_at = now
 
-    db.execute(
-        update(RefreshToken).where(RefreshToken.user_id == current_user.id,
-        RefreshToken.revoked_at.is_(None),).values(revoked_at=now)
-    )
+    end_sessions(db, current_user, "account")
 
     db.add(
         Log(

@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, defer, joinedload
 
-from ..ai_calls import ai_call, count, refuse
+from ..ai_calls import ai_call, count
 from ..config import settings
 from ..db import get_db
 from ..dependencies import CurrentUser, lock_user
@@ -14,6 +14,7 @@ from ..job_keywords import extract_keywords
 from ..logos import LOGO_NAME, copy_logo, drop_logo
 from ..storage import get_storage
 from ..models import AiCall, Experience, JobPosting, Log, LogLevel, Resume, User
+from ..rate_limits import refuse
 from ..schemas import JobFitPreview, JobFitRequest, JobPostingCreate, JobPostingListItem, JobPostingOut, JobPostingUpdate
 from .experiences import mine
 

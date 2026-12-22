@@ -20,7 +20,7 @@ def verify_password(plain: str, hashed: str | None) -> bool:
         return False
 
 
-def create_access_token(public_id: str) -> str:
+def create_access_token(public_id: str, session_id: str | None = None) -> str:
     now = datetime.now(timezone.utc)
     payload = {
         "sub": public_id,
@@ -29,6 +29,8 @@ def create_access_token(public_id: str) -> str:
         "iat": now,
         "exp": now + timedelta(seconds=settings.access_token_ttl_seconds),
     }
+    if session_id:
+        payload["sid"] = session_id  # get_current_user refuses the token once this session ends
     return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
 
 

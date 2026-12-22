@@ -179,6 +179,8 @@ What the compose file guarantees: an init as PID 1 (`init: true`), which reaps t
 2. `docker login ghcr.io`, then `docker compose pull && docker compose up -d`.
 3. `docker compose logs -f` shows `dispatcher started`.
 
+**Cleanup:** once a day, and each time it starts, the dispatcher deletes old rows ([what and when](../../database/README.md#cleanup)); its log says how many. By hand: `python -m backend.cleanup`.
+
 **Updating:** nothing to do: `update.sh` pulls and restarts the dispatcher too (**Update** above).
 
 ### Dev stack

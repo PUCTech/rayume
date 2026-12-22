@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from .config import settings
 from .dependencies import lock_user
 from .models import AiCall, User
+from .rate_limits import refuse
 
 Purpose = Literal["tailor", "change", "refine", "import", "keywords", "rescore", "chat", "fit", "fit_preview", "faq"]
 # what a user asks for, one at a time; a score made with a save, the extension's previews and the FAQ aren't in it
@@ -25,10 +26,6 @@ ASKED = ("tailor", "change", "refine", "import", "keywords", "rescore", "chat")
 PER_MINUTE = 10
 # a call still running after this died with its process, and no longer keeps the user from asking again
 LEASE = timedelta(minutes=2)
-
-
-def refuse(detail: str, seconds: int) -> HTTPException:
-    return HTTPException(429, detail, headers={"Retry-After": str(seconds)})
 
 
 def count(db: Session, since: timedelta, *where) -> int:

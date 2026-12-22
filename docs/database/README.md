@@ -27,7 +27,8 @@ erDiagram
   USERS ||--o{ EXPERIENCES : has
   USERS ||--o{ JOB_POSTINGS : saves
   USERS ||--o{ RESUMES : owns
-  USERS ||--o{ REFRESH_TOKENS : has
+  USERS ||--o{ SESSIONS : "is signed in on"
+  USERS ||--o{ REFRESH_TOKENS : "had, before sessions"
   USERS ||--o{ PASSWORD_RESET_TOKENS : resets
   USERS ||--o{ API_TOKENS : "connects apps with"
   OAUTH_CLIENTS ||--o{ OAUTH_CODES : "asks for"
@@ -135,6 +136,29 @@ erDiagram
     timestamptz updated_at
   }
 
+  SESSIONS {
+    uuid id PK
+    text public_id UK
+    uuid user_id FK
+    text secret_hash
+    text previous_hash
+    timestamptz rotated_at
+    timestamptz last_seen_at
+    timestamptz expires_at
+    timestamptz ended_at
+    text end_reason
+    text client
+    text user_agent
+    varchar2 country
+    timestamptz created_at
+  }
+
+  RATE_LIMITS {
+    text key PK
+    timestamptz window_start
+    int count
+  }
+
   REFRESH_TOKENS {
     uuid id PK
     uuid user_id FK
@@ -202,7 +226,7 @@ Result: 15 tables. That is above the "about 2 to 5" guideline from the proposal 
 - It is `unique` on `users`, `experiences` and `job_postings`. On `resumes` it is shared by all versions of one resume, so the unique key there is `(public_id, version)` (see `resumes`).
 - `users` also have a `username` for readable profile URLs (`/u/raulkolaric`). `public_id` stays the stable id (JWT `sub`, API payloads), because a username can change.
 - `templates` don't need one: `slug` already is their stable public identifier.
-- `resume_renders`, `refresh_tokens`, `password_reset_tokens` and `logs` are never addressed directly by the API.
+- `resume_renders`, `sessions`, `rate_limits`, `refresh_tokens`, `password_reset_tokens` and `logs` are never addressed directly by the API.
 
 ## Auth: in-house JWT
 
@@ -218,13 +242,14 @@ The directors asked us to implement JWT auth ourselves (for learning), so there 
 - Use a maintained JWT library for the cryptography (e.g. PyJWT); we implement the flow, not the crypto.
 - The payload is readable by anyone, so it never contains passwords or secrets.
 
-### Refresh token
-- Long-lived random string. Only its SHA-256 **hash** is stored in `refresh_tokens.token_hash`; the raw value is only sent to the client.
-- **Families**: every login starts a new `family_id`. Each refresh revokes the current row and inserts its replacement with the same `family_id`, in one transaction. Only one refresh can consume a given token.
-- **Reuse detection**: if an already-rotated (revoked) token is presented, reject it and revoke every active token in that family. Other families (other devices) are unaffected.
-- **Fixed deadline**: 30 days from the original login. Replacements inherit the family's `expires_at`; rotation does not extend it.
-- A token is valid when `revoked_at IS NULL AND expires_at > now()`. Revoked rows are kept until the family expires so reuse can be detected; deleting expired rows is a cleanup job.
-- Logout sets `revoked_at` on the family. Revoking a refresh token stops renewal; an access JWT already issued stays valid until its `exp`.
+### Sessions (the refresh cookie)
+- One row in `sessions` per signed-in device, updated in place. The cookie is `<public_id>.<secret>`; only the secret's SHA-256 **hash** is stored.
+- **Rotation**: every refresh replaces the secret, with the row locked, and moves the old hash to `previous_hash`.
+- **The previous secret still works**, because it means the last answer never arrived. Within 10 s (`REFRESH_REUSE_GRACE_SECONDS`) it gets an access token and no cookie: another client sharing the cookie (site tab and extension) was a moment faster, and the browser has the new one. Later it gets a new cookie.
+- **Reuse detection**: any other secret means two people hold this session, so it ends for both (`end_reason` `reuse`). Other devices are unaffected.
+- **Deadline**: 30 days since the last use (`REFRESH_TOKEN_TTL_DAYS`), 180 since sign-in at most (`SESSION_MAX_DAYS`).
+- **Access tokens name their session** (`sid`), and every request checks it hasn't ended. So signing out, here or from another device, works at once, not when the token expires.
+- **Cookies from before `sessions`** (2026-12, no dot in them) are looked up in `refresh_tokens`; the first use turns their family into a session with the same id. Nobody was signed out by the change.
 
 ### Logins
 - **Email/password**: hashed with argon2 into `users.password_hash`. Never store plain passwords.
@@ -249,7 +274,7 @@ The Master Resume owner. One row per person.
 - No `age` column, on purpose (risk of age discrimination).
 - **`onboarded_at`** (`timestamptz`, null): when the user finished onboarding, set once by `PATCH /me {"onboarded": true}` and never cleared; the API returns it as the bool `onboarded`. A timestamp rather than a bool, like `disabled_at`, so we know when. Accounts from before the column were filled from their first resume (migration `d869d0c55d44`); closing onboarding early leaves it null, so `/onboarding` stays open to them.
 - **`email_verified_at`** (`timestamptz`, null): when the user proved they own `email` (the link [`POST /auth/register`](../backend/endpoints/auth.md#email-verification) sends, a provider's verified email, or a password reset). Null means unconfirmed, which blocks nothing. Accounts from before the column were set to their `created_at` (migration `b4d1e28b668b`).
-- **`disabled_at` (soft delete)**: null means active. Disabling a user sets it to `now()` and revokes all their refresh tokens in the same transaction. Their rows stay in place (nothing is cascaded or deleted), login and JWT validation reject them, and reactivating means setting it back to null. A timestamp instead of a boolean, so we also know *when* it happened.
+- **`disabled_at` (soft delete)**: null means active. Disabling a user sets it to `now()` and ends all their sessions in the same transaction. Their rows stay in place (nothing is cascaded or deleted), login and JWT validation reject them, and reactivating means setting it back to null. A timestamp instead of a boolean, so we also know *when* it happened.
   - `email`, `github_id`, `google_id` and `linkedin_id` stay unique while disabled, so a disabled user can't sign up again with the same email; they must be reactivated. A hard delete (e.g. a LGPD erasure request) is a separate, explicit operation.
 
 ### experiences
@@ -311,18 +336,27 @@ The LaTeX template gallery, written by the team (not uploaded by users).
 - Gallery metadata, served by `GET /templates` so the API is the single source of truth (moved here from the frontend's hardcoded `data.ts`): `author`, `license`, `abstract` and `source` (who made it and the credit), and `layout`, `color`, `density`, `language`, `ats`, `popular` (what it's like and how it ranks). All nullable except `ats` (default false) and `popular` (default 0); a template imported but not yet curated leaves them null.
 - Templates aren't versioned: fixing a template affects every resume that uses it. If that becomes a problem, add a `template_versions` table later.
 
+### sessions
+One row per signed-in device. See [Sessions](#sessions-the-refresh-cookie); code in `auth_session.py`, the only module that touches the cookie.
+- `end_reason`: `logout`, `other_device` (Settings → Sign out everywhere else), `password` (a new one), `reuse` (a stolen cookie), `account` (deleted). `CHECK`ed, and set exactly when `ended_at` is.
+- Device list ([`GET /auth/sessions`](../backend/endpoints/auth.md#sessions)): `user_agent` (capped at 512 chars), `country` (ISO alpha-2 from Cloudflare's `CF-IPCountry`; the IP is never stored here) and `client`, `web` or `extension` once the browser extension has used it. All three follow the last refresh.
+- `last_seen_at` moves on each refresh, about every 15 minutes while a tab is open.
+- An ended session stays until its deadline, then the [cleanup](#cleanup) deletes it.
+
+### rate_limits
+Tries counted per key, like `login:ip:203.0.113.7` or `code:user:<id>` (`rate_limits.py`). One row per key: the window starts at the first try and starts over once it has passed.
+- A try is counted in one `insert ... on conflict do update` **before** what it guards is checked, so guesses sent at the same moment are all counted. For limits on failures, a right one hands its try back.
+- Emails are hashed in the key; IPs aren't, and the [cleanup](#cleanup) deletes them after 2 days.
+
 ### refresh_tokens
-One row per issued refresh token; one `family_id` per login session (device). See the auth section.
-- `family_id` is `uuid not null` and indexed.
-- No `updated_at`: the only change is setting `revoked_at`.
-- Device list ([`GET /auth/sessions`](../backend/endpoints/auth.md#sessions)): every new row copies the caller's `user_agent` (capped at 512 chars, nullable), `country` (ISO alpha-2 from Cloudflare's `CF-IPCountry`, nullable; the IP is never stored here) and `extension` (`not null default false`: set when a refresh comes from `Origin: chrome-extension://…`, then carried by every later row of the family). The live row's `created_at` is when the device was last used.
+What sign-ins used before `sessions`: one row per token issued, one `family_id` per device. Nothing writes here since step 2 of schema v2; it only recognises cookies from then, and the [cleanup](#cleanup) empties it as they expire. **Drop it 30 days after that deploy.**
 
 ### password_reset_tokens
 One row per "Forgot password" email ([`POST /auth/password/forgot`](../backend/endpoints/auth.md#password-reset)).
 - Only the SHA-256 of the token is stored (`token_hash`, unique); the raw token is only in the email's link.
 - A row starts as an emailed code: `token_hash` is the code's HMAC and `expires_at` is 15 minutes after `created_at`. `POST /auth/password/verify` turns it into a token: `token_hash` becomes the token's SHA-256 and `expires_at` 10 minutes from then (rows from before codes hold a link token's SHA-256 and 30 minutes). A reset sets `used_at` on this row and on every other unused row of the user.
 - `user_id` FK, `on delete cascade`, indexed. No `updated_at`: the only change is setting `used_at`.
-- Expired and used rows can go in the same cleanup job as expired refresh tokens.
+- Expired and used rows go in the [cleanup](#cleanup), a day after they expire.
 
 ### api_tokens
 Personal tokens that let an AI app use the MCP server ([`mcp.md`](../backend/endpoints/mcp.md)), managed at `/me/tokens` and on Settings → Connected apps.
@@ -340,7 +374,7 @@ Apps registered for Connect Rayume ([`mcp.md`](../backend/endpoints/mcp.md#conne
 One row per Allow on the consent page.
 - Only the SHA-256 of the code is stored (`code_hash`, unique). `expires_at` is 60 s after `created_at`; `used_at` is set on the first swap, good or bad.
 - `redirect_uri` and `code_challenge` (PKCE S256) are checked on the swap. `token_id` is the API token the swap gave, so a second use can revoke it (`on delete set null`).
-- `client_id` FK to `oauth_clients` and `user_id` FK to `users`, both `on delete cascade`; every FK indexed. Used and expired rows can go in the same cleanup job as expired refresh tokens.
+- `client_id` FK to `oauth_clients` and `user_id` FK to `users`, both `on delete cascade`; every FK indexed. Used and expired rows go in the [cleanup](#cleanup), a day after they expire.
 
 ### chat_messages
 A resume's chat, one row per message, never updated (no `updated_at`). Read with [`GET /chat`](../backend/endpoints/chat.md).
@@ -371,26 +405,38 @@ An append-only record of what happened in the app: security events and user acti
 - `user_id` is who did it; null for anonymous events (e.g. a failed login for an unknown email). `on delete set null`, so logs survive a hard delete of the user.
 - `level` is `info | warning | error`.
 - `event` is a dotted name defined in one backend module, e.g.:
-  - written today, auth: `auth.login` (also written on signup), `auth.login_failed`, `auth.logout`, `auth.refresh_reuse_detected`, `auth.password_reset_requested` (with `ip`, for its rate limit), `auth.password_reset`, `auth.email_verification_sent` (counted per user for the resend limit), `auth.email_verified`, `user.disabled`;
+  - written today, auth: `auth.login` (also written on signup), `auth.login_failed`, `auth.logout`, `auth.refresh_reuse_detected`, `auth.password_reset_requested` (with `ip`), `auth.password_reset`, `auth.email_verification_sent`, `auth.email_verified`, `user.disabled`;
   - written today, rendering (by the dispatcher, `entity_type = resume_render`, `data` holds ids and status codes): `render.ok`, `render.failed`, `render.timeout`, `render.unavailable`, `render.error`, `render.store_failed`, `render.layout_error`, `render.too_long`, `render.unsupported_template`;
-  - written today, content: `resume.version_created`, `job_posting.created`, `experience.updated`, `experience.imported`, `experience.deleted`; `faq.asked` (with `ip`, for its rate limit);
+  - written today, content: `resume.version_created`, `job_posting.created`, `experience.updated`, `experience.imported`, `experience.deleted`;
   - planned, not written yet: `user.reactivated`.
-- The login rate limit reads this table: it counts recent `auth.login_failed` rows (and signup's `auth.login` rows) per `ip`, which is why `logs (event, created_at)` matters.
 - `entity_type` + `entity_id` point to the row the event is about (e.g. `resume` + its `id`). No FK, since it can point to any table and must outlive deleted rows.
 - `data` holds event-specific details as JSON.
 - `ip` is the client IP (`inet`), for security events: the visitor's, read from `CLIENT_IP_HEADER` behind the hosting proxy (see [configuration](../backend/architecture/configuration.md)), never the proxy's.
 - **Never log** passwords, tokens (raw or hashed), JWTs, or resume / job content. Log ids and metadata only; logs are read far more widely than user data.
-- Retention: delete rows older than a fixed period (e.g. 90 days) in a cleanup job. Debug output and stack traces still go to application logging, not here.
+- Kept 90 days ([cleanup](#cleanup)). No limit reads this table ([rate_limits](#rate_limits)). Debug output and stack traces still go to application logging, not here.
+
+## Cleanup
+
+`python -m backend.cleanup` ([`cleanup.py`](../../backend/src/backend/cleanup.py)); the dispatcher runs it when it starts and once a day. Every rule goes by age alone, so running it twice, or late, is harmless. The [privacy policy](../../frontend/app/[lang]/legal/info.ts) promises these numbers: change both together.
+
+| Rows | Go |
+|------|----|
+| `logs` | after 90 days |
+| `sessions`, `refresh_tokens` | at `expires_at`, ended ones too |
+| `password_reset_tokens`, `oauth_codes` | a day after they expire (the hourly email cap still counts them) |
+| `rate_limits` | 2 days after the window started |
+| `ai_calls` | stay, but lose `user_id` and `entity_id` after 90 days: what a call cost is kept, whose it was isn't |
 
 ## Indexes and constraints
 
 Beyond PKs and the `UK` columns in the diagram:
 - **Row level security is on for every table, with no policy.** Supabase serves `public` over its own API; this closes it. The backend connects as the owner, which it doesn't apply to. A migration that creates a table ends with `ALTER TABLE ... ENABLE ROW LEVEL SECURITY`.
 - `unique (lower(username))` on `users`, instead of a plain unique on `username`.
-- Index every FK: `experiences.user_id`, `job_postings.user_id`, `resumes.user_id`, `resumes.template_id`, `resumes.job_posting_id`, `job_postings.sent_resume_id`, `resume_renders.resume_id`, `resume_renders.template_id`, `refresh_tokens.user_id`, `refresh_tokens.family_id`, `password_reset_tokens.user_id`, `api_tokens.user_id`, `oauth_codes.client_id`, `oauth_codes.user_id`, `oauth_codes.token_id`.
+- Index every FK: `experiences.user_id`, `job_postings.user_id`, `resumes.user_id`, `resumes.template_id`, `resumes.job_posting_id`, `job_postings.sent_resume_id`, `resume_renders.resume_id`, `resume_renders.template_id`, `sessions.user_id`, `refresh_tokens.user_id`, `refresh_tokens.family_id`, `password_reset_tokens.user_id`, `api_tokens.user_id`, `oauth_codes.client_id`, `oauth_codes.user_id`, `oauth_codes.token_id`.
 - `unique (public_id, version)` on `resumes` (also serves "latest version" lookups).
 - `unique (resume_id, kind, template_id, content_hash)` on `resume_renders`.
 - `resume_renders (status, created_at)` for the worker's queue.
+- `sessions (expires_at)` for the cleanup.
 - `logs (user_id, created_at)`, `logs (event, created_at)` and `logs (created_at)` for per-user history, per-event queries and retention cleanup.
 - FKs to `users` use `on delete cascade` (except `logs` and `ai_calls`, which use `set null`); that only fires on a hard delete, since soft delete never removes the row.
 - `resume_renders.resume_id` and `resume_renders.template_id` use `on delete cascade`. `resumes.template_id` uses `on delete restrict`: a template in use can't be deleted.
@@ -404,5 +450,4 @@ The schema is built and changed by Alembic migrations in [`backend/migrations/ve
 - **Lorenzo's `entries` columns, `resumes.locale`, `templates.schema` / `locales`**: not taken in this round.
 - **Experience history**: the Master Resume keeps only its current state; history is captured by resume snapshots.
 - **Template versioning**: see `templates`.
-- **Sessions table**: access JWTs are stateless; `refresh_tokens` covers sessions.
 - Future (non-MVP) features such as scoring, job alerts or billing get no tables until they're in scope.

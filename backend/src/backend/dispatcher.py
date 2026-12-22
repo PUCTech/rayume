@@ -16,8 +16,10 @@ from datetime import datetime, timedelta, timezone
 import httpx
 import psycopg
 from sqlalchemy import func, select, update
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, undefer
 
+from . import cleanup
 from .compile_client import compile_pdf
 from .config import settings
 from .db import engine
@@ -39,6 +41,7 @@ MSG_STORE = "The PDF couldn't be saved. Try again."
 MSG_ERROR = "The render failed. Try again."
 
 HEARTBEAT_EVERY_SECONDS = 60
+CLEANUP_SECONDS = 24 * 3600
 
 
 def claim_next(db: Session) -> ResumeRender | None:
@@ -208,8 +211,19 @@ def wait_for_work(conn: psycopg.Connection | None, seconds: float) -> psycopg.Co
         return None
 
 
+def clean_daily(last: float, now: float) -> float:
+    """Old rows go once a day, from here because this is the one process that's always running. Returns when it last ran."""
+    if now - last < CLEANUP_SECONDS:
+        return last
+    try:
+        cleanup.main()
+    except SQLAlchemyError as exc:  # renders matter more: try again tomorrow
+        log.error("cleanup failed: %s", type(exc).__name__)
+    return now
+
+
 def run_forever() -> None:
-    last_ping = float("-inf")
+    last_ping = last_cleanup = float("-inf")
     listener = listen()
     while True:
         with Session(engine) as db:
@@ -217,6 +231,7 @@ def run_forever() -> None:
             if requeued:
                 log.warning("requeued %d stale renders", requeued)
         last_ping = ping_heartbeat(last_ping, time.monotonic())
+        last_cleanup = clean_daily(last_cleanup, time.monotonic())
         with Session(engine) as db:
             outcome = process_one(db)
         if outcome != "done":
