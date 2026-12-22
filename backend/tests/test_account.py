@@ -150,7 +150,7 @@ def test_duplicate_someone_elses_resume_is_not_found(client, db):
 def test_job_notes_save_and_clear(client):
     res = register(client)
     from unittest.mock import patch
-    with patch("backend.routers.job_postings.extract_keywords", return_value=(["Python"], Usage(), False)):
+    with patch("backend.routers.job_postings.extract_keywords", return_value=([], Usage(), False)):
         job = client.post("/job-postings", headers=bearer(res), json={"title": "Eng", "company": "Acme", "description": "Python"}).json()
     path = f"/job-postings/{job['public_id']}"
     assert job["notes"] is None

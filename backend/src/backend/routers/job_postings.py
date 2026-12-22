@@ -5,12 +5,13 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, defer, joinedload
 
+from .. import skills
 from ..ai_calls import ai_call, count
 from ..config import settings
 from ..db import get_db
 from ..dependencies import CurrentUser, lock_user
 from ..events import record
-from ..job_fit import met_keywords, score_fit
+from ..job_fit import score_fit, shows
 from ..job_keywords import extract_keywords
 from ..logos import LOGO_NAME, copy_logo, drop_logo
 from ..storage import get_storage
@@ -31,22 +32,25 @@ def master(db: Session, user: User) -> list[Experience]:
     return list(db.scalars(select(Experience).where(*mine(user)).order_by(Experience.position, Experience.id)))
 
 
-def scored(db: Session, user: User, title: str, company: str, description: str, keywords: list[str],
-           asked: bool = False) -> tuple[dict | None, AiCall]:
-    """The job's `fit` from the user's live Master Resume, and the call. `asked` is the rescore route's: it takes the
+def scored(db: Session, user: User, title: str, company: str, description: str, names: dict[str, str],
+           asked: bool = False) -> tuple[dict | None, AiCall, skills.Checked | None]:
+    """The job's `fit` from the user's live Master Resume, the call, and which of `names` the resume shows (None when
+    that part failed). `asked` is the rescore route's: it takes the
     user's AI turn and answers 502 when the model fails. Made with a save, it does neither, and a failure is None: a
     score is never worth failing a save for."""
-    experiences, fit = master(db, user), None
+    at = skills.now(db)
+    experiences, fit, checked = master(db, user), None, None
     with ai_call(db, user, "rescore" if asked else "fit", "fit_failed" if asked else None, settings.decision_model) as call:
         result, usage = score_fit(user, experiences, title, company, description)
         try:
-            result["met"], more = met_keywords(user, experiences, keywords)
+            shown, more = shows(user, experiences, names)
+            checked = skills.Checked(at, shown)
             usage = usage.plus(more)
         except (httpx.HTTPError, ValueError, KeyError) as e:
             call.error = f"met: {type(e).__name__}"  # the score stands without it
         call.used(usage)
         fit = result
-    return fit, call
+    return fit, call, checked
 
 
 # The extension scores each job the user opens; its own limits, apart from the AI quota. The day cap is a cost cap,
@@ -89,19 +93,23 @@ def preview_fit(body: JobFitRequest, user: CurrentUser, db: Session = Depends(ge
 def create_job_posting(body: JobPostingCreate, user: CurrentUser, db: Session = Depends(get_db)):
     """Save a job, extract its keywords and score its fit (synchronous). On 502 nothing is saved; a failed
     score only leaves `fit` null."""
+    known = skills.known(db, user)
     with ai_call(db, user, "keywords", "keyword_extraction_failed") as call:
-        keywords, usage, stripped = extract_keywords(body.description)
+        asked, usage, stripped = extract_keywords(body.description, known)
         call.used(usage, stripped)
         # still no connection held. A failed copy only costs the logo, never the save (logos.py)
         logo = copy_logo(body.logo_source and str(body.logo_source))
-    fit, score = scored(db, user, body.title, body.company, body.description, keywords)
-    job = JobPosting(user_id=user.id, keywords=keywords, logo_url=logo, fit=fit, **body.model_dump(mode="json"))
+    fit, score, checked = scored(db, user, body.title, body.company, body.description, skills.unchecked(db, user, asked))
+    lock_user(user, db)
+    job = JobPosting(user_id=user.id, keywords=[], logo_url=logo, fit=fit, **body.model_dump(mode="json"))
     db.add(job)
     db.flush()
+    skills.attach(db, user, job, asked, checked)
     call.entity_id = score.entity_id = job.id
     db.add(Log(user_id=user.id, level=LogLevel.info, event="job_posting.created",
                entity_type="job_posting", entity_id=job.id))
     record(db, user, "job.saved", job, call)
+    db.flush()
     snapshot = JobPostingOut.model_validate(job)
     db.commit()
     return snapshot
@@ -143,29 +151,30 @@ def update_job_posting(public_id: str, body: JobPostingUpdate, user: CurrentUser
     """
     job = get_job_posting(public_id, user, db)
     application_changes(body, job, user, db)  # checked first, so a 404 or 422 spends no AI call
-    ai = {}
+    asked = fit = None
     if "description" in body and body["description"] != job.description:
         title, company = body.get("title", job.title), body.get("company", job.company)
+        known = skills.known(db, user)
         with ai_call(db, user, "keywords", "keyword_extraction_failed") as call:
-            ai["keywords"], usage, stripped = extract_keywords(body["description"])
+            asked, usage, stripped = extract_keywords(body["description"], known)
             call.used(usage, stripped)
-        fit, score = scored(db, user, title, company, body["description"], ai["keywords"])
-        if fit is not None:  # on a failure the old one stays
-            ai["fit"] = fit
+        fit, score, checked = scored(db, user, title, company, body["description"], skills.unchecked(db, user, asked))
     lock_user(user, db)
     job = db.scalar(select(JobPosting).options(SENT).where(JobPosting.public_id == public_id, JobPosting.user_id == user.id)
                     .execution_options(populate_existing=True))
     if job is None:
         raise HTTPException(404, "job_posting_not_found")
     application = application_changes(body, job, user, db)
-    if ai:
+    if asked is not None:
         call.entity_id = score.entity_id = job.id
+        job.fit = fit or job.fit  # on a failure the old one stays
+        skills.attach(db, user, job, asked, checked)
     for field, value in body.items():
         if field not in ("applied_on", "sent_resume", "stage", "stage_on"):
             setattr(job, field, str(value) if field == "url" and value is not None else value)
     if application.get("stage", job.stage) != job.stage:
         record(db, user, "job.stage_changed", job, **{"from": job.stage, "to": application["stage"]})
-    for field, value in (application | ai).items():
+    for field, value in application.items():
         setattr(job, field, value)
     db.flush()
     snapshot = JobPostingOut.model_validate(job)
@@ -180,10 +189,17 @@ def update_job_posting(public_id: str, body: JobPostingUpdate, user: CurrentUser
 def rescore_job_posting(public_id: str, user: CurrentUser, db: Session = Depends(get_db)):
     """Score how well the Master Resume fits the job again (after the Master changed). Counts toward the AI quota."""
     job = get_job_posting(public_id, user, db)
-    fit, call = scored(db, user, job.title, job.company, job.description, job.keywords, asked=True)
+    changed = skills.changed_at(db, user)
+    # a job from before job_skills only has its keywords
+    names = ({s.skill.key: " / ".join(dict.fromkeys([s.label, *s.skill.names.values()])) for s in job.skills if skills.stale(s.skill, changed)}
+             if job.skills else {k: k for k in job.keywords})
+    fit, call, checked = scored(db, user, job.title, job.company, job.description, names, asked=True)
     lock_user(user, db)
     job = get_job_posting(public_id, user, db)  # deleted meanwhile: 404
-    job.fit, call.entity_id = fit, job.id
+    job.fit, call.entity_id = fit | {"met": checked and [k for k in job.keywords if checked.shown.get(k)]}, job.id
+    if job.skills:
+        skills.mark([s.skill for s in job.skills], checked)
+        job.fit = job.fit_now
     db.flush()
     snapshot = JobPostingOut.model_validate(job)
     db.commit()

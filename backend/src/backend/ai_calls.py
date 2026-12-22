@@ -20,8 +20,8 @@ from .dependencies import lock_user
 from .models import AiCall, User
 from .rate_limits import refuse
 
-Purpose = Literal["tailor", "change", "refine", "import", "keywords", "rescore", "chat", "fit", "fit_preview", "faq"]
-# what a user asks for, one at a time; a score made with a save, the extension's previews and the FAQ aren't in it
+Purpose = Literal["tailor", "change", "refine", "import", "keywords", "rescore", "chat", "fit", "fit_preview", "skills", "faq"]
+# what a user asks for, one at a time; a score made with a save, the extension's previews, the home page's skill check and the FAQ aren't in it
 ASKED = ("tailor", "change", "refine", "import", "keywords", "rescore", "chat")
 PER_MINUTE = 10
 # a call still running after this died with its process, and no longer keeps the user from asking again

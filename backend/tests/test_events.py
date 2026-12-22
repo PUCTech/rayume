@@ -6,7 +6,8 @@ import pytest
 from sqlalchemy import select, text
 
 from backend import events
-from backend.models import AiCall, Event, JobPosting
+from backend.models import AiCall, Event, JobPosting, JobSkill, UserSkill
+from conftest import asks
 from test_chat import draft, says
 from test_mcp import call, client, new_token  # noqa: F401 (fixtures)
 from test_renders import auth, db, make_resume, make_user, world  # noqa: F401 (fixtures)
@@ -35,7 +36,7 @@ def use_everything(client, user, fake_ai, resume):
     suggestion = client.post("/chat", json={"message": "a kafka consumer"}, headers=headers).json()["suggestion"]
     client.post("/events", json={"name": "suggestion.added", "suggestion": suggestion, "edited": True}, headers=headers)
     client.post("/events", json={"name": "suggestion.undone", "suggestion": suggestion}, headers=headers)
-    fake_ai.return_value.text = '["Python"]'
+    fake_ai.return_value.text = asks("Python")
     job = client.post("/job-postings", json={"title": "Secret title", "company": "Secret co", "description": "Python"},
                       headers=headers | EXTENSION).json()
     client.patch(f"/job-postings/{job['public_id']}", json={"applied_on": datetime.now(timezone.utc).date().isoformat()}, headers=headers)
@@ -111,6 +112,11 @@ def test_a_name_or_field_not_on_the_list_is_refused(db):  # noqa: F811
         events.record(db, user, "resume.created", template="a line someone wrote")
 
 
+def zig(user, status):
+    skill = UserSkill(user_id=user.id, key="zig", kind="tool", names={"en": "Zig", "pt-BR": "Zig"}, status=status, checked_at=datetime.now(timezone.utc))
+    return JobSkill(skill=skill, label="Zig", position=0)
+
+
 def test_the_views_count_only_who_agreed_and_name_nobody(client, db, world):  # noqa: F811
     db.execute(text("DELETE FROM events"))
     alice, bob = agree(db, world.alice), world.bob
@@ -120,7 +126,7 @@ def test_the_views_count_only_who_agreed_and_name_nobody(client, db, world):  # 
         for days in (20, 12):
             db.add(Event(user_id=user.id, name="visit", source="web", props={}, created_at=now - timedelta(days=days)))
         db.add(JobPosting(user_id=user.id, title="T", company="C", description="D", keywords=["Zig"], applied_on=now.date(),
-                          stage="offer", fit={"met": []}))
+                          stage="offer", skills=[zig(user, "missing")]))
     db.flush()
     read = lambda view: db.execute(text(f"SELECT * FROM analytics.{view}")).mappings().all()  # noqa: E731
     mine = {alice.id, bob.id}
@@ -131,10 +137,10 @@ def test_the_views_count_only_who_agreed_and_name_nobody(client, db, world):  # 
     assert "zig" not in [r["skill"] for r in read("demand")]  # one person: hidden
     for i in range(9):
         other = agree(db, make_user(db))
-        db.add(JobPosting(user_id=other.id, title="T", company="C", description="D", keywords=["zig"], fit={"met": ["zig"]}))
+        db.add(JobPosting(user_id=other.id, title="T", company="C", description="D", keywords=["zig"], skills=[zig(other, "shown")]))
     db.flush()
-    zig = next(r for r in read("demand") if r["skill"] == "zig")
-    assert (zig["people"], zig["people_missing_it"]) == (10, 1)
+    row = next(r for r in read("demand") if r["skill"] == "zig")
+    assert (row["people"], row["people_missing_it"]) == (10, 1)
     read("activation"), read("ai_quality"), read("ai_cost")
     columns = set(db.scalars(text("SELECT column_name FROM information_schema.columns WHERE table_schema = 'analytics'")))
     assert not columns & {"name", "email", "username", "phone", "address", "title", "company", "content", "raw_text", "data", "target_role"}

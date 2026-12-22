@@ -155,11 +155,57 @@ class JobPosting(Timestamps, Base):
     sent_resume: Mapped["Resume | None"] = relationship(foreign_keys=[sent_resume_id], lazy="joined")
     # The user's own notes (who they talked to, interview days); never sent to the AI.
     notes: Mapped[str | None]
+    # What it asks for, in the posting's order. Empty for a job from before 2026-12 (backfill_skills.py): `keywords` has it
+    skills: Mapped[list["JobSkill"]] = relationship(order_by="JobSkill.position", lazy="selectin",
+                                                    cascade="all, delete-orphan", passive_deletes=True)
+
+    @property
+    def fit_now(self) -> dict | None:
+        """`fit` as the API shows it: `met` from the skills as last checked, for any job; null while one was never checked."""
+        if not self.fit or not self.skills:
+            return self.fit
+        checked = all(s.skill.status != "unknown" for s in self.skills)
+        return self.fit | {"met": [s.label for s in self.skills if s.skill.status == "shown"] if checked else None}
 
     __table_args__ = (
         CheckConstraint("sent_resume_id IS NULL OR applied_on IS NOT NULL", name="ck_job_postings_sent_needs_applied"),
         CheckConstraint("stage IN ('saved', 'applied', 'interviewing', 'offer', 'rejected', 'withdrawn')", name="ck_job_postings_stage"),
     )
+
+
+class UserSkill(Timestamps, Base):
+    """One thing this person's jobs ask for, once, whatever the wording or language (skills.py). Per user, never shared:
+    the names come from postings, and one person's posting must not write on another's screen."""
+
+    __tablename__ = "user_skills"
+    __table_args__ = (
+        UniqueConstraint("user_id", "key", name="uq_user_skills_user_key"),
+        CheckConstraint("kind IN ('tool', 'practice', 'field', 'language', 'trait')", name="ck_user_skills_kind"),
+        CheckConstraint("status IN ('shown', 'missing', 'unknown')", name="ck_user_skills_status"),
+        CheckConstraint("(status = 'unknown') = (checked_at IS NULL)", name="ck_user_skills_checked"),
+    )
+
+    public_id: Mapped[str] = mapped_column(unique=True, default=new_public_id)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    key: Mapped[str]  # a stable English name: "computer-science"
+    kind: Mapped[str]
+    names: Mapped[dict] = mapped_column(JSONB)  # {"en": ..., "pt-BR": ...}
+    # whether the Master Resume shows it, and when that was asked; older than the last change to an experience, it's stale
+    status: Mapped[str] = mapped_column(default="unknown", server_default="unknown")
+    checked_at: Mapped[datetime | None]
+    hidden_at: Mapped[datetime | None]  # "Not yet": the home chat doesn't ask about it
+
+
+class JobSkill(Base):
+    """A skill a job asks for, in the posting's own words."""
+
+    __tablename__ = "job_skills"
+
+    job_posting_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("job_postings.id", ondelete="CASCADE"), primary_key=True)
+    user_skill_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user_skills.id", ondelete="CASCADE"), primary_key=True, index=True)
+    label: Mapped[str]
+    position: Mapped[int]
+    skill: Mapped[UserSkill] = relationship(lazy="joined", innerjoin=True)
 
 
 class Template(Timestamps, Base):

@@ -3,7 +3,7 @@
 from datetime import date, datetime
 from typing import Annotated, Literal, TypedDict
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, HttpUrl, EmailStr, field_validator, model_validator, with_config
+from pydantic import AliasChoices, AwareDatetime, BaseModel, ConfigDict, Field, HttpUrl, EmailStr, field_validator, model_validator, with_config
 
 from .models import ChatRole, ExperienceType, RenderKind, RenderStatus
 
@@ -699,13 +699,38 @@ class SentResumeRef(BaseModel):
 JobStage = Literal["saved", "applied", "interviewing", "offer", "rejected", "withdrawn"]
 
 
+class SkillNames(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    en: str
+    pt: str = Field(alias="pt-BR")
+
+
+class SkillOut(BaseModel):
+    """One thing the user's jobs ask for (user_skills)."""
+
+    public_id: str
+    names: SkillNames
+    kind: Literal["tool", "practice", "field", "language", "trait"]
+    status: Literal["shown", "missing", "unknown"]  # whether the Master Resume shows it; unknown: never checked
+    stale: bool  # never checked, or the Master Resume changed since
+    hidden: bool  # "Not yet": the chat doesn't ask about it
+    jobs: int  # how many jobs of the current search ask for it
+
+
+class SkillUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    hidden: bool
+
+
 class JobPostingOut(JobPostingCreate):
     model_config = ConfigDict(from_attributes=True)
 
     public_id: str
     keywords: JobKeywords
     logo_url: str | None = None
-    fit: JobFit | None = None
+    fit: JobFit | None = Field(None, validation_alias=AliasChoices("fit_now", "fit"))
     notes: str | None = None
     stage: JobStage
     stage_on: date | None  # the day it got there; null while saved
@@ -724,7 +749,7 @@ class JobPostingListItem(BaseModel):
     url: HttpUrl | None
     keywords: JobKeywords
     logo_url: str | None
-    fit: JobFit | None = None
+    fit: JobFit | None = Field(None, validation_alias=AliasChoices("fit_now", "fit"))
     stage: JobStage
     stage_on: date | None
     applied_on: date | None

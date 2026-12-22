@@ -10,7 +10,7 @@ from backend import ai, ai_calls, job_keywords
 from backend.config import settings
 from backend.models import AiCall, Experience, ExperienceType, JobPosting, Log
 from backend.routers import job_postings
-from conftest import calls
+from conftest import asks, calls
 from test_renders import auth, client, db, make_resume, make_user, world
 
 
@@ -21,7 +21,7 @@ BODY = {"title": "Engineer", "company": "Acme", "description": "Build with Pytho
 @pytest.fixture
 def generate(fake_ai):
     call = fake_ai
-    call.return_value.text = '["Python"]'
+    call.return_value.text = asks("Python")
     call.tokens = 17
     return call
 
@@ -31,7 +31,7 @@ def test_create(client, db, generate, url):
     user = make_user(db)
     body = dict(BODY, url=url)
     ids = set()
-    for _ in range(2):
+    for asked in (2, 1):  # the score and the skill, then only the score: the skill is known
         res = client.post(PATH, json=body, headers=auth(user))
         assert res.status_code == 201
         data = res.json()
@@ -46,7 +46,7 @@ def test_create(client, db, generate, url):
         keywords, fit = [c for c in calls(db, user) if c.entity_id == job.id]
         assert (keywords.purpose, keywords.model, keywords.input_tokens, keywords.status, keywords.contacts_removed) == (
             "keywords", settings.ai_model, 17, "ok", False)
-        assert (fit.purpose, fit.model, fit.input_tokens) == ("fit", settings.decision_model, 2)  # the score and the keywords
+        assert (fit.purpose, fit.model, fit.input_tokens) == ("fit", settings.decision_model, asked)
     assert len(ids) == 2
     assert generate.call_count == 2
 
@@ -66,8 +66,8 @@ def test_requires_auth(client, generate):
     generate.assert_not_called()
 
 
-@pytest.mark.parametrize("output,kept", [(json.dumps([f"k{i}" for i in range(31)]), [f"k{i}" for i in range(30)]),
-                                         (json.dumps(["x" * 41, "Python"]), ["Python"])])
+@pytest.mark.parametrize("output,kept", [(asks(*[f"k{i}" for i in range(31)]), [f"k{i}" for i in range(30)]),
+                                         (asks("x" * 41, "Python"), ["Python"])])
 def test_keywords_past_their_caps_are_cut_not_failed(client, db, generate, output, kept):
     generate.return_value.text = output
     response = client.post(PATH, json=BODY, headers=auth(make_user(db)))
@@ -95,7 +95,7 @@ def test_quota_counts_failures_and_is_per_user(client, db, generate, monkeypatch
     generate.return_value.text = "null"
     assert client.post(PATH, json=BODY, headers=headers).status_code == 502
     assert client.post(PATH, json=BODY, headers=headers).status_code == 429
-    generate.return_value.text = "[]"
+    generate.return_value.text = asks()
     assert client.post(PATH, json=BODY, headers=auth(make_user(db))).status_code == 201
     assert generate.call_count == 2
 
@@ -106,16 +106,16 @@ def test_quota_counts_failures_and_is_per_user(client, db, generate, monkeypatch
 ])
 def test_untrusted_posting(generate, injection):
     skills = ["Python", "Node.js", "Vue.js", "Next.js", "ASP.NET", "socket.io", "D3.js"]
-    generate.return_value.text = json.dumps(skills + [
+    generate.return_value.text = asks(*skills, *[
         "ops@example.com", "x@evil.net", "www.example.com", "example.com/jobs",
         "https://evil.net", "+55 (11) 91234-5678",
     ])
     description = f"Python ops@example.com https://evil.net +55 (11) 91234-5678 {injection}"
-    keywords, _, stripped = job_keywords.extract_keywords(description)
-    assert keywords == skills and stripped
+    asked, _, stripped = job_keywords.extract_keywords(description, [])
+    assert [a.label for a in asked] == skills and stripped
     args = generate.call_args.kwargs
     assert args["contents"].count("</job_posting>") == 1
-    assert args["schema"]["maxItems"] == 30
+    assert args["schema"]["properties"]["skills"]["maxItems"] == 30
     assert args["max_tokens"] > 0
 
 
@@ -195,7 +195,7 @@ def test_patch_skips_ai_for_unchanged_description(client, owned_job, generate, m
 def test_patch_reextracts_keywords(client, owned_job, generate, db):
     owner, job = owned_job
     changes = {"description": "Build with Rust", "company": "New company"}
-    generate.return_value.text = '["Rust"]'
+    generate.return_value.text = asks("Rust")
     path = f"{PATH}/{job.public_id}"
     response = client.patch(path, json=changes, headers=auth(owner))
     assert response.status_code == 200
@@ -292,7 +292,7 @@ def test_quota_uses_extraction_time_after_a_wait(client, db, owned_job, generate
     body = {**BODY, "description": "Call ops@example.com"}
     monkeypatch.setattr(settings, "rate_limits_enabled", True)
     monkeypatch.setattr(ai_calls, "PER_MINUTE", 1)
-    generate.return_value.text = '["Python", "ops@example.com"]' if success else "null"
+    generate.return_value.text = asks("Python", "ops@example.com") if success else "null"
 
     response = client.request(method, path, json=body, headers=headers)
     assert response.status_code == ({"POST": 201, "PATCH": 200}[method] if success else 502)

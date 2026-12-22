@@ -33,13 +33,13 @@ DECISION = {"score": {"type": "score", "score": 3.0}, "stack": {"noul": 0.9}, "l
 
 
 def decision(*, questions, **_):
-    """DECISION, plus a yes to each keyword question (k0, k1, ...) of met_keywords."""
+    """DECISION, plus a yes to each skill question (k0, k1, ...) of job_fit.shows."""
     return DECISION | {k: {"noul": 0.9} for k in questions if k not in DECISION}
 
 
 @pytest.fixture(autouse=True)
 def fake_decide(monkeypatch):
-    """No test reaches OpenRouter's Decisions API: ai.decide answers a 75 fit with every keyword met. Set `.side_effect` to fail
+    """No test reaches OpenRouter's Decisions API: ai.decide answers a 75 fit with every skill shown. Set `.side_effect` to fail
     it; `call_args.kwargs` has the state and questions sent."""
     from unittest.mock import MagicMock
 
@@ -47,6 +47,12 @@ def fake_decide(monkeypatch):
     call = MagicMock(side_effect=decision)
     monkeypatch.setattr(ai, "decide", lambda **kw: (call(**kw), ai.Usage(1, 0, None, "zz")))
     return call
+
+
+def asks(*labels, **over):
+    """What the keyword call answers for a posting asking for these: tools whose names are the label's, unless `over`."""
+    import json
+    return json.dumps({"skills": [{"label": x, "key": x.lower().replace(" ", "-"), "kind": "tool", "en": x, "pt": x} | over for x in labels]})
 
 
 def calls(db, user, *purposes):
