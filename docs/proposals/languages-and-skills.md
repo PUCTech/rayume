@@ -1,6 +1,6 @@
 # AI review, and a schema for two languages
 
-> Status: **proposed** (2026-12-22), nothing here is built except what "Fixed already" lists. Needs approval before any migration.
+> Status: **option B approved** (2026-12-22), not built yet except what "Fixed already" lists. Its place among the other schema work is in [`schema-v2.md`](schema-v2.md).
 
 ## What the review found
 

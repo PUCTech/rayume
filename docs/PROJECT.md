@@ -72,7 +72,8 @@ If a task drifts toward any of these, flag it instead of implementing it.
 | [`todo/README.md`](todo/README.md) | current | Where code and docs disagree, or a feature needs a column/route the docs lack |
 | [`sessions/README.md`](sessions/README.md) | current | What each working session achieved, decided and left open |
 | [`proposals/competitors.md`](proposals/competitors.md) | proposal | Ten competitors, what they have that we don't, each gap linked to its to-do |
-| [`proposals/languages-and-skills.md`](proposals/languages-and-skills.md) | proposal | What the AI does well and badly, and a schema for a Master Resume in two languages and skills matched by meaning, waiting for approval |
+| [`proposals/languages-and-skills.md`](proposals/languages-and-skills.md) | proposal | What the AI does well and badly, and a schema for a Master Resume in two languages and skills matched by meaning; approved, not built |
+| [`proposals/schema-v2.md`](proposals/schema-v2.md) | proposal | Every gap in the schema (sessions, AI calls, analytics, resumes), the tables that close them and the order, waiting for approval |
 | [`proposals/product-review.md`](proposals/product-review.md) | proposal | Gaps in the signed-in app, an MCP server, icon libraries and UI references, waiting for approval |
 
 Building a backend feature: read the schema, then its endpoint file. Building a page: read the design system first. Touching rendering or AI calls: read the threat model.
