@@ -46,5 +46,5 @@ Shared logins and the team inbox are `rayume.app@gmail.com` unless a row says ot
 ## Not a service, but easy to forget
 
 - **The domain `rayume.com`** is registered at Cloudflare (Registrar), in the same account as its DNS. Keep auto-renew on and the card on that account current: if it lapses, everything above goes with it.
-- **The browser extension** is released as GitHub Releases. It is also submitted to the Chrome Web Store under the publisher account, with `support@rayume.com` as its contact ([extension](../extension/README.md)).
+- **The browser extension** is released as GitHub Releases. It is also on the Chrome Web Store under the publisher account, with `support@rayume.com` as its contact ([extension](../extension/README.md)).
 - **Photos** on the sign-in pages come from Unsplash, credited on the page. There's no account and nothing to renew.

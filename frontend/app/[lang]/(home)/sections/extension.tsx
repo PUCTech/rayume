@@ -1,5 +1,6 @@
 "use client";
 
+import { extensionUrl } from "@/lib/extension";
 import { copy } from "@/lib/i18n";
 import { ButtonLink, Section, SectionHead, Stagger, StaggerItem, keepLast } from "@/components/site";
 import { Briefcase, DownloadSimple, FileText, MagnifyingGlass } from "@/components/icons";
@@ -9,8 +10,6 @@ import { Mark } from "../../logo";
 import { LoopVideo } from "./motion";
 import { BrandLogo } from "../brand-logo";
 import { job, story } from "../story";
-
-const DOWNLOAD = "https://github.com/PUCTech/rayume/releases/latest/download/rayume-extension.zip";
 
 const text = copy({
   en: {
@@ -97,7 +96,7 @@ export function FromThePost() {
             })}
           </Stagger>
           <div className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-3">
-            <ButtonLink href={DOWNLOAD} variant="secondary">
+            <ButtonLink href={extensionUrl} variant="secondary">
               <DownloadSimple aria-hidden />
               {t.get}
             </ButtonLink>

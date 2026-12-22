@@ -3,6 +3,7 @@
 import { useEffect, useState, type ComponentProps, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { extensionUrl } from "@/lib/extension";
 import { usePath } from "@/lib/path";
 import { GeistSerifRegular } from "geist/font/serif/regular";
 import { Dialog } from "@base-ui/react/dialog";
@@ -204,8 +205,6 @@ export const menuPopup =
 // the current page is a white chip on the paper (its icon filled); the rest ease to a light wash on hover
 const navItem = (on: boolean) =>
   `group flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[14px] transition duration-200 ease-out pointer-coarse:h-11 ${on ? "bg-ink/[0.07] font-medium text-ink" : "text-ink/70 hover:bg-ink/[0.05] hover:text-ink active:scale-[0.98]"}`;
-// the built zip itself: the release page also lists GitHub's "Source code" zips, which people grab by mistake
-export const extensionUrl = "https://github.com/PUCTech/rayume/releases/latest/download/rayume-extension.zip";
 
 // You: your photo, name and email at the foot of the sidebar (compact: just the photo, in the phone's bar), opening
 // your settings and signing out; on a phone it also holds what Help holds on a wide screen, and the language.

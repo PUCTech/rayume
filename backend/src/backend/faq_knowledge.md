@@ -67,7 +67,7 @@ the job, and tailors the resume in one click, with a chat for changes and a PDF 
 appears on each job in the list. A "Tailor with Rayume" button appears on job pages at LinkedIn, Greenhouse,
 Lever, Ashby, Workday, Indeed and Gupy; on other sites, opening the extension reads any page that publishes its job
 posting in a standard format. It reads only the job page the user opens, and only when they use it. It is
-available from rayume.com and is being reviewed for the Chrome Web Store.
+free on the Chrome Web Store; the buttons on rayume.com open its page there.
 
 AI apps: Rayume connects to Claude, ChatGPT or Cursor as a connector (MCP). After connecting once, the user can ask,
 for example, "Tailor my resume to the backend job I saved" and get a tailored, typeset resume in the chat. The guide
