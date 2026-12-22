@@ -341,8 +341,10 @@
     $("meta").textContent = compare ? t.metaCompare(card.version) : t.meta(card.version, card.template);
     $("open").hidden = !card.editor_url;
     $("download").hidden = !(pdfB64 || card.url);
-    $("styleToggle").hidden = compare;
-    if (compare) { form.hidden = true; $("styleToggle").setAttribute("aria-expanded", "false"); }
+    // an older version is shown as it was sent: a change would be made to the current one
+    const fixed = compare || card.current === false;
+    $("styleToggle").hidden = fixed;
+    if (fixed) { form.hidden = true; $("styleToggle").setAttribute("aria-expanded", "false"); }
     chips();
     const key = `${pdfB64}|${masterB64}`;
     if (pdfB64 && shown !== key) load(pdfB64, masterB64, key);
@@ -454,6 +456,7 @@
     selected = "";
   }
   function showAsk() {
+    if (card?.current === false) return hideAsk();
     const sel = getSelection();
     const text = sel?.toString().replace(/\s+/g, " ").trim().slice(0, 600);
     if (!text || !sel.rangeCount || !$("pages").contains(sel.anchorNode)) {

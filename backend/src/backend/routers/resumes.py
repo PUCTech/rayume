@@ -115,7 +115,7 @@ def save_version(db: Session, user: User, resume: Resume, call: AiCall | None = 
         call.entity_id = resume.id
         resume.ai_call_id = call.id
     if resume.version == 1:
-        record(db, user, "resume.created", resume, call, how="ai" if call else "duplicate",
+        record(db, user, "resume.created", resume, call, how="ai" if call else origin,
                tailored=resume.job_posting_id is not None, template=resume.template.slug)
     db.add(Log(user_id=user.id, level=LogLevel.info, event="resume.version_created", entity_type="resume",
                entity_id=resume.id, data={"version": resume.version}))

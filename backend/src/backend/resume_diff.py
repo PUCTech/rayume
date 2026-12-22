@@ -14,6 +14,9 @@ The editor's Compare matches the same way (frontend/app/[lang]/resumes/diff.ts):
 
 import re
 from difflib import SequenceMatcher
+from typing import Literal
+
+from pydantic import BaseModel, Field
 
 from .latex import _TAG, build_body, skill_groups
 from .schemas import ResumeContent
@@ -86,20 +89,23 @@ def _likeness(a: str, b: str) -> float:
     return SequenceMatcher(None, [_key(w) for w in a.split()], [_key(w) for w in b.split()], autojunk=False).ratio()
 
 
-def _bullets(master: list[str], resume: list[str]) -> tuple[list[str], list[str]]:
-    """Each resume bullet with its likeliest master bullet (at least half alike), best pairs first; the rest are
-    wholly added or wholly left out."""
-    out_m = [_all(b, DEL) for b in master]
-    out_r = [_all(b, ADD) for b in resume]
+def _pairs(master: list[str], resume: list[str]) -> dict[int, int]:
+    """Each resume bullet's likeliest master bullet, by position (at least half alike), best pairs first."""
     pairs = sorted(((_likeness(m, r), i, j) for i, m in enumerate(master) for j, r in enumerate(resume)), reverse=True)
-    used_m, used_r = set(), set()
+    out: dict[int, int] = {}
     for score, i, j in pairs:
         if score < 0.5:
             break
-        if i in used_m or j in used_r:
-            continue
-        used_m.add(i)
-        used_r.add(j)
+        if i not in out.values() and j not in out:
+            out[j] = i
+    return out
+
+
+def _bullets(master: list[str], resume: list[str]) -> tuple[list[str], list[str]]:
+    """Both sides marked: each resume bullet against its pair; the rest are wholly added or wholly left out."""
+    out_m = [_all(b, DEL) for b in master]
+    out_r = [_all(b, ADD) for b in resume]
+    for j, i in _pairs(master, resume).items():
         out_m[i], out_r[j] = _pair(master[i], resume[j])
     return out_m, out_r
 
@@ -119,13 +125,62 @@ def _clean(content: ResumeContent) -> ResumeContent:
     return c
 
 
+class Change(BaseModel):
+    """One difference between a resume and what it's compared with."""
+
+    where: str = Field(description="headline, summary, skills, or the entry's title and organization")
+    kind: Literal["rewritten", "added", "left_out"]
+    before: str | None = Field(description="What the other side says; null when added")
+    after: str | None = Field(description="What the resume says; null when left out")
+    entry: int | None = Field(None, description="The entry's number in get_resume; null when the resume leaves the whole entry out")
+    bullet: int | None = Field(None, description="The bullet's number in that entry; null for a bullet left out")
+    experience_id: str | None = Field(None, description="The Master Resume entry left out whole")
+
+
+def entry_key(e) -> tuple:
+    return (e.title, e.organization, e.start)
+
+
+def changes(master: ResumeContent, resume: ResumeContent, ids: dict[tuple, str] | None = None) -> list[Change]:
+    """What `resume` says differently from `master`, as data: the same matching as marked_bodies. Order isn't compared.
+    `ids` are the master entries' experience_ids, by entry_key."""
+    def one(where: str, before: str | None, after: str | None, **at) -> list[Change]:
+        words = lambda s: [_key(w) for w in (s or "").split()]  # noqa: E731
+        if words(before) == words(after):
+            return []
+        return [Change(where=where, kind="rewritten" if before and after else "added" if after else "left_out",
+                       before=before or None, after=after or None, **at)]
+
+    out = one("headline", master.profile.profession, resume.profile.profession) + one("summary", master.profile.summary, resume.profile.summary)
+    in_master, seen = {entry_key(e): e for e in master.entries}, set()
+    for n, e in enumerate(resume.entries):
+        where, twin = ", ".join(filter(None, [e.title, e.organization])), in_master.get(entry_key(e))
+        seen.add(entry_key(e))
+        mine = twin.bullets if twin else []
+        pairs = _pairs(mine, e.bullets)
+        if twin is None and not e.bullets:
+            out.append(Change(where=where, kind="added", before=None, after=where, entry=n))
+        for j, text in enumerate(e.bullets):
+            out += one(where, mine[pairs[j]] if j in pairs else None, text, entry=n, bullet=j)
+        for i, text in enumerate(mine):
+            if i not in pairs.values():
+                out += one(where, text, None, entry=n)
+    for e in master.entries:
+        if entry_key(e) not in seen:
+            where = ", ".join(filter(None, [e.title, e.organization]))
+            out.append(Change(where=where, kind="left_out", before="\n".join(e.bullets) or where, after=None,
+                              experience_id=(ids or {}).get(entry_key(e))))
+    has_m, has_r = ({s.lower(): s for _, items in skill_groups(c) for s in items} for c in (master, resume))
+    gone, new = [s for k, s in has_m.items() if k not in has_r], [s for k, s in has_r.items() if k not in has_m]
+    return out + one("skills", ", ".join(gone), None) + one("skills", None, ", ".join(new))
+
+
 def marked_bodies(master: ResumeContent, resume: ResumeContent) -> tuple[str, str]:
     """(the master's body.tex, the resume's), each with its marks as \\raydel / \\rayadd. Set on copies that skip
     validation: a marked bullet is longer than the 300 characters a saved one may be."""
     m, r = _clean(master), _clean(resume)
-    key = lambda e: (e.title, e.organization, e.start)  # noqa: E731
-    in_master = {key(e): e for e in m.entries}
-    in_resume = {key(e) for e in r.entries}
+    in_master = {entry_key(e): e for e in m.entries}
+    in_resume = {entry_key(e) for e in r.entries}
 
     if m.profile.summary and r.profile.summary:
         m.profile.summary, r.profile.summary = _pair(m.profile.summary, r.profile.summary)
@@ -135,14 +190,14 @@ def marked_bodies(master: ResumeContent, resume: ResumeContent) -> tuple[str, st
         r.profile.summary = _all(r.profile.summary, ADD)
 
     for e in r.entries:
-        twin = in_master.get(key(e))
+        twin = in_master.get(entry_key(e))
         if twin is None:
             e.title, e.organization = _all(e.title, ADD), e.organization and _all(e.organization, ADD)
             e.bullets = [_all(b, ADD) for b in e.bullets]
         else:
             twin.bullets, e.bullets = _bullets(twin.bullets, e.bullets)
     for e in m.entries:
-        if key(e) not in in_resume:
+        if entry_key(e) not in in_resume:
             e.title, e.organization = _all(e.title, DEL), e.organization and _all(e.organization, DEL)
             e.bullets = [_all(b, DEL) for b in e.bullets]
 
