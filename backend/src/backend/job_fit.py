@@ -47,6 +47,8 @@ def resume_text(user: User, experiences: list[Experience]) -> str:
         lines.append(f"{e.type.value.upper()}: {d['title']}, {d.get('organization') or ''} ({when})\n"
                      + "\n".join(f"- {b}" for b in d.get("bullets", []))
                      + (f"\nSkills: {', '.join(d['hard_skills'])}" if d.get("hard_skills") else ""))
+    if user.skills:
+        lines.append(f"OTHER SKILLS AND LANGUAGES: {', '.join(user.skills)}")
     return "\n\n".join(line for line in lines if line)
 
 

@@ -63,3 +63,12 @@ def test_preferences_reject_unknown_templates_and_values(client, db):
         assert client.patch("/me", json=body, headers=auth(user)).status_code == 422
     db.refresh(user)
     assert user.preferences is None
+
+
+def test_skills_are_replaced_and_capped(client, db):
+    user = make_user(db)
+    assert client.get("/me", headers=auth(user)).json()["skills"] == []
+    assert client.patch("/me", json={"skills": ["SQL", "English (Fluent)"]}, headers=auth(user)).json()["skills"] == ["SQL", "English (Fluent)"]
+    assert client.patch("/me", json={"skills": []}, headers=auth(user)).json()["skills"] == []
+    for bad in (None, ["x" * 41], ["SQL"] * 61, [""]):
+        assert client.patch("/me", json={"skills": bad}, headers=auth(user)).status_code == 422

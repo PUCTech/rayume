@@ -176,6 +176,10 @@ _SECTIONS = [
 ]
 
 
+def sections(content: ResumeContent) -> list:
+    return sorted(_SECTIONS, key=lambda s: s[0] != "education") if content.education_first else _SECTIONS
+
+
 def _unique(items: list[str]) -> list[str]:
     seen: dict[str, None] = {}
     for item in items:
@@ -199,7 +203,7 @@ def build_body(content: ResumeContent) -> str:
     lines = [f"\\resheader{{{tex_text(profile.name)}}}{{{_contact(content)}}}"]
     if profile.summary:
         lines.append(f"\\par {tex_text(profile.summary)}")
-    for kind, title, write in _SECTIONS:
+    for kind, title, write in sections(content):
         entries = [e for e in content.entries if e.type == kind]
         if not entries:
             continue

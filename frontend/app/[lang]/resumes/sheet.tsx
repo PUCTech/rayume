@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, type Resume, type ResumeContent, type ResumeEntry } from "@/lib/api";
 import { masterOf, useExperiences, useMe } from "./store";
 import { master, type Saved } from "./data";
+import { sectionsOf } from "./model";
 import { wordsFor, type ResumeLang } from "./tex";
 
 // A resume card's page: the resume's own content (name, contact, its sections and bullets) laid out as a small
@@ -43,13 +44,6 @@ function useContent(r: Saved, seen: boolean): ResumeContent | undefined {
   return content;
 }
 
-const order: [ResumeEntry["type"], string][] = [
-  ["professional", "Experience"],
-  ["project", "Projects"],
-  ["education", "Education"],
-  ["certification", "Certifications"],
-  ["volunteering", "Volunteering"],
-];
 const year = (ym: string | null) => (ym ? ym.slice(0, 4) : "");
 const span = (e: ResumeEntry, lang: ResumeLang) => [year(e.start), e.end === null ? (e.start ? wordsFor(lang).present : "") : year(e.end)].filter(Boolean).join(" – ");
 
@@ -62,7 +56,7 @@ function Page({ c }: { c: ResumeContent }) {
     <div className="font-serif text-[1.55cqw] leading-[1.35] text-ink">
       <p className="text-center text-[4.6cqw] font-semibold uppercase leading-none tracking-[0.04em]">{c.profile.name}</p>
       {contact && <p className="mt-[1.4cqw] truncate text-center text-[1.45cqw] text-ink/70">{contact}</p>}
-      {order.map(([type, title]) => {
+      {sectionsOf(c).map(([type, title]) => {
         const list = c.entries.filter((e) => e.type === type);
         if (!list.length) return null;
         return (

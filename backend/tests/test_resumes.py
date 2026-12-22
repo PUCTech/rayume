@@ -95,7 +95,7 @@ def test_create_copies_facts_from_the_db_and_text_from_the_ai(client, db, world,
     assert profile["links"] == alice.links
     # contacts the user never wrote are stripped from model text
     assert profile["summary"] == "Backend developer. Mail"
-    project, job = body["content"]["entries"]
+    job, project = body["content"]["entries"]  # the same dates keep the user's order, whatever the model's
     assert project == dict(DATA, title="Data Intern", type="project", bullets=["Built the payments API, see"])
     assert job["bullets"] == DATA["bullets"]  # no bullets back keeps the master's
     contents = generate.call_args.kwargs["contents"]
@@ -595,11 +595,13 @@ def test_headline_comes_from_the_job_title_and_the_users_data(client, db, world,
 
 
 def test_tailoring_drops_at_most_a_third_of_the_entries(client, db, world, generate):
-    third = make_experience(db, world["alice"], 2, title="Third")
+    for e in (world["first"], world["second"], third := make_experience(db, world["alice"], 2, title="Third")):
+        e.data = e.data | {"bullets": ["x" * 290] * 6}  # too long for one page: one that fits drops nothing
+    db.flush()
     generate.return_value.text = json.dumps({"entries": [{"experience_id": third.public_id, "bullets": []}]})
     res = create(client, world, job_posting_id=world["job"].public_id)
     titles = [e["title"] for e in res.json()["content"]["entries"]]
-    assert titles == ["Third", "Backend Developer"]  # 3 entries may lose 1: the first skipped comes back, at the end
+    assert titles == ["Backend Developer", "Third"]  # 3 entries may lose 1: the first skipped comes back, in its place
 
 
 def test_no_summary_on_the_master_resume_means_none_on_the_resume(client, db, world, generate):

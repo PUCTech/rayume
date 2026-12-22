@@ -179,3 +179,16 @@ def test_backfill_gives_old_jobs_their_skills_once(client, db, user, fake_ai, mo
     done, failed = backfill_skills.backfill(db)
     assert done >= 1 and failed == 0 and db.scalars(mine).all() == ["Docker", "Go"]
     assert backfill_skills.backfill(db) == (0, 0)
+
+
+def test_a_change_to_the_profiles_skills_makes_the_answers_stale(client, db, user, fake_ai, fake_decide):
+    fake_decide.side_effect = says()
+    save(client, user, fake_ai, "SQL")
+    row = db.scalar(select(UserSkill).where(UserSkill.user_id == user.id))
+    assert row.status == "missing"
+    client.patch("/me", json={"phone": "+55 11 98888-1234"}, headers=auth(user))
+    db.refresh(row)
+    assert row.status == "missing"
+    client.patch("/me", json={"skills": ["SQL"]}, headers=auth(user))
+    db.refresh(row)
+    assert (row.status, row.checked_at) == ("unknown", None)

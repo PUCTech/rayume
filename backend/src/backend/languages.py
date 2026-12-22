@@ -40,3 +40,8 @@ def master_language(user: User, experiences: Iterable[Experience]) -> str:
         return supported(user.resume_language) or user.resume_language
     said = " ".join(" ".join([e.data["title"], *e.data.get("bullets", [])]) for e in experiences)
     return language_of(said) or user.language
+
+
+# how a resume's verbs read, for every prompt that writes one
+VOICE = ("In Portuguese, verbs are in the first person without the pronoun ('Configurei', 'Desenvolvo'), never the third "
+         "('Configurou', 'Desenvolve'), in the summary too, even when the source has the third. ")

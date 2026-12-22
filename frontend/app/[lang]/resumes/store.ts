@@ -301,7 +301,7 @@ export function useMet(j?: Posting) {
 
 // --- you
 
-export type MePatch = Partial<Pick<User, "name" | "username" | "profession" | "summary" | "phone" | "address" | "language" | "resume_language" | "links" | "career_stage" | "target_role">> & { preferences?: Partial<User["preferences"]> };
+export type MePatch = Partial<Pick<User, "name" | "username" | "profession" | "summary" | "phone" | "address" | "language" | "resume_language" | "links" | "skills" | "career_stage" | "target_role">> & { preferences?: Partial<User["preferences"]> };
 export async function updateMe(patch: MePatch) {
   const u = await api<User>("/me", { method: "PATCH", body: patch });
   me.set(u);

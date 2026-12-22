@@ -19,6 +19,8 @@ export type User = {
   phone: string | null;
   address: string | null;
   links: Link[];
+  // what they know that no experience names, spoken languages included ("English (Fluent)")
+  skills: string[];
   career_stage: CareerStage | null;
   target_role: string | null;
   picture_url: string | null;

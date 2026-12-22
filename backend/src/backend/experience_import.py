@@ -13,7 +13,8 @@ from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 from . import ai
 from .experience_refine import remove_new_contacts, strip_new_contacts
 from .models import ExperienceType
-from .schemas import ExperienceData, Link, ResumeLanguage
+from .languages import VOICE
+from .schemas import ProfileSkills, ExperienceData, Link, ResumeLanguage
 
 INSTRUCTION = (
     "Turn the text of the user's CV into structured data for an ATS-friendly resume. "
@@ -22,7 +23,7 @@ INSTRUCTION = (
     "stronger than the text (keep 'basic', 'some', 'helped' as written). "
     "entries: one per job, school, project, certification or volunteering role, in the CV's order; never merge two "
     "into one entry. A skills, languages or interests section is never an entry. type: professional for any paid "
-    "or credited role (internships, teaching or research assistants, monitors included); volunteering only when the "
+    "or credited role (internships, teaching or research assistants, monitors included) and for a role in a student league, club or junior company, which is never education; volunteering only when the "
     "CV says volunteer or unpaid. organization: only the name the CV gives for that entry, else null. location: only "
     "a place the CV gives for that entry itself, else null; never the address from the CV's header. "
     "source: the CV's own lines for that entry, copied as they are. "
@@ -31,13 +32,16 @@ INSTRUCTION = (
     "end is null while it is current; one date alone (a project 'in 2024') sets end to the same as start, unless the "
     "text says it is ongoing. "
     "bullets: at most 8, each under 300 characters, starting with a verb in the past tense (present tense only for an "
-    "entry that is current), keeping the text's results and its numbers exactly. "
+    "entry that is current), keeping the text's results and its numbers exactly. " + VOICE +
     "hard_skills and soft_skills: at most 30 each, each under 40 characters. hard_skills: every tool, language and "
     "library the entry's own lines name, with any level the CV gives, like 'Docker (basic)'. A skill from a skills "
-    "section goes only on entries whose lines name it; one no entry names is left out. "
+    "section goes on an entry only when its lines name it. "
     "soft_skills: only ones that entry's own lines show; a soft skill listed in no entry is left out. "
     "profile: profession (a short title like Backend Developer), summary (only if the CV has one, under 600 "
     "characters), phone, address (city and country only) and links, each exactly as the CV writes it, or null. "
+    "profile.skills: everything the CV's skills and languages sections list, one item each, as the CV writes it: tools, "
+    "languages, libraries, methods, and every spoken language with its level, like 'English (fluent)'; 'AWS (EC2, S3)' is "
+    "AWS, EC2 and S3. Never a soft skill, a heading or a certification. "
     "Write in the language of the text, and never translate it. language: the BCP 47 tag of the language the CV's "
     "entries are written in, like en, pt-BR, es, fr or de."
 )
@@ -57,6 +61,7 @@ class ImportedProfile(BaseModel):
     phone: str | None = Field(None, max_length=30)
     address: str | None = Field(None, max_length=200)
     links: list[dict] = Field([], max_length=10)
+    skills: ProfileSkills = []
 
 
 class Imported(BaseModel):
@@ -78,7 +83,7 @@ def response_schema() -> dict:
     link = {"type": "object", "required": ["label", "url"], "properties": {"label": text, "url": text}}
     profile = {"type": "object", "properties": {
         "profession": nullable, "summary": nullable, "phone": nullable, "address": nullable,
-        "links": {"type": "array", "items": link},
+        "links": {"type": "array", "items": link}, "skills": texts,
     }}
     return {"type": "object", "required": ["entries", "language"], "properties": {
         "language": text, "profile": profile, "entries": {"type": "array", "items": entry},
@@ -104,6 +109,24 @@ def _links(found: list[dict], cv: str) -> list[dict]:
         except ValidationError:
             continue
     return kept
+
+
+def _listed(skill: str, cv: str) -> bool:
+    """Whether the CV has this skill. "Inglês (Fluente)" may be "Inglês: Fluente" there, so each word is looked for."""
+    return all(w in cv for w in re.findall(r"[^\s():,|–—-]+", skill.casefold()))
+
+
+def merge_skills(mine: list[str], new: list[str]) -> list[str]:
+    """`mine`, then the new ones it doesn't have, whatever their case; at most the profile's 60."""
+    out: dict[str, str] = {}
+    for s in [*mine, *new]:
+        out.setdefault(s.casefold(), s)
+    return list(out.values())[:60]
+
+
+def _whole(skills: list[str]) -> list[str]:
+    """Without a parenthesis the 40-character cap cut open: "C Standard Library (stdio, strin" is "C Standard Library"."""
+    return [w for s in skills if (w := re.sub(r"\s*\([^)]*$", "", s))]
 
 
 def _placed(location: str, source: str) -> bool:
@@ -148,9 +171,11 @@ def import_cv(cv: str, language: str | None = None) -> tuple[list[tuple[Experien
     """
     out, usage = _read(cv, language)
     # about 1 call in 8 comes back collapsed (no entries, or one for a CV of many jobs) with nothing wrong in the
-    # reply, on every provider: fewer entries than half the CV's date ranges is read once more, and the fuller kept
+    # reply, on every provider: fewer entries than half the CV's date ranges is read again, and the fullest kept
     ranges = len(ai.RANGE.findall(cv))
-    if not out.entries or len(out.entries) * 2 < ranges:
+    for _ in range(2):  # twice: a thin CV came back empty from both of two reads
+        if out.entries and len(out.entries) * 2 >= ranges:
+            break
         again, more = _read(cv, language)
         usage = usage.plus(more)
         if len(again.entries) > len(out.entries):
@@ -159,6 +184,7 @@ def import_cv(cv: str, language: str | None = None) -> tuple[list[tuple[Experien
     stripped = False
     entries = []
     for entry in out.entries:
+        entry.hard_skills = _whole(entry.hard_skills)
         data, dropped = strip_new_contacts(ExperienceData.model_validate(entry.model_dump()), cv)
         stripped = stripped or dropped
         # the model likes to copy the CV header's city onto every entry: a place the entry's own lines don't name goes
@@ -193,6 +219,11 @@ def import_cv(cv: str, language: str | None = None) -> tuple[list[tuple[Experien
     if links := _links(out.profile.links, cv):
         profile["links"] = links
     stripped = stripped or len(profile.get("links", [])) < len(out.profile.links)
+    # only what the CV says and no entry already has
+    on_entries = {s.casefold() for _, _, data in entries for s in data["hard_skills"]}
+    text = " ".join(cv.casefold().split())
+    if skills := merge_skills([], [s for s in _whole(out.profile.skills) if s.casefold() not in on_entries and _listed(s, text)]):
+        profile["skills"] = skills
 
     return entries, profile, usage, stripped
 

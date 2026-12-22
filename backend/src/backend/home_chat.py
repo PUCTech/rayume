@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from . import ai
 from .experience_refine import remove_new_contacts
 from .models import ChatRole, Experience
+from .languages import VOICE
 from .schemas import ChatDraft, ChatJob
 from .translate import numbers
 
@@ -22,7 +23,7 @@ INSTRUCTION = (
     "about the same thing, or asked you to just write it, stop asking: say the line is ready to add, in a few words. "
     "Only talk about their experience, their jobs and their resume.\n"
     "- draft: as soon as they state something concrete they did, one resume line under 300 characters, starting with a "
-    "verb, no first person, no period at the end, built from every answer so far on this topic. Use only facts the user stated in the "
+    "verb, no pronoun, no period at the end, built from every answer so far on this topic. " + VOICE + "Use only facts the user stated in the "
     "conversation. Never add a number, tool, employer or result they didn't state: ask instead. Write a number as they wrote it (six stays six, 3k stays 3k), with only its separators as the line's language has them (3.000 is 3,000 in English). "
     "Having used a tool, "
     "with nothing they did with it, is not enough for a draft: draft is null.\n"

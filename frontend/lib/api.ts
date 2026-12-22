@@ -24,7 +24,7 @@ export type ResumeSetup = { font: string | null; size: string | null; margin: st
 // tex: the whole document written by hand (an assistant over MCP), typeset instead of the template with the body
 // one line of Technical Skills, "Languages: TypeScript, Python"; a resume without any lists every entry's hard skills
 export type SkillGroup = { label: string; items: string[] };
-export type ResumeContent = { profile: ResumeProfile; entries: ResumeEntry[]; skills?: SkillGroup[]; setup?: ResumeSetup | null; tex?: string | null; language?: string | null }; // any BCP 47 tag: the resume text's, not the app's
+export type ResumeContent = { profile: ResumeProfile; entries: ResumeEntry[]; skills?: SkillGroup[]; education_first?: boolean; setup?: ResumeSetup | null; tex?: string | null; language?: string | null }; // any BCP 47 tag: the resume text's, not the app's
 export type ResumeItem = { public_id: string; version: number; title: string; template: string; job_posting_id: string | null; created_at: string; updated_at: string };
 export type DeletedResume = ResumeItem & { deleted_at: string };
 export type Resume = ResumeItem & { content: ResumeContent };

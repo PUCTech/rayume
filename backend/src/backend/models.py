@@ -69,6 +69,7 @@ class User(Timestamps, Base):
         CheckConstraint("language IN ('en', 'pt-BR')", name="ck_users_language"),
         CheckConstraint("email = lower(email)", name="ck_users_email_lower"),
         CheckConstraint("jsonb_typeof(links) IN ('array', 'null')", name="ck_users_links"),
+        CheckConstraint("jsonb_typeof(skills) = 'array'", name="ck_users_skills"),
         CheckConstraint("jsonb_typeof(preferences) IN ('object', 'null')", name="ck_users_preferences"),
         CheckConstraint("erase_after IS NULL OR disabled_at IS NOT NULL", name="ck_users_erase_needs_disabled"),
     )
@@ -90,6 +91,8 @@ class User(Timestamps, Base):
     # the Master Resume's language (BCP 47), set by the first CV import; null means the app's (language)
     resume_language: Mapped[str | None]
     links: Mapped[list | None] = mapped_column(JSONB)
+    # what they know that no entry names, spoken languages included: ["SQL", "Inglês (Fluente)"]. An entry's own are in its data
+    skills: Mapped[list] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
     # schemas.Preferences: settings that follow the account to every browser and the extension; null = all defaults
     preferences: Mapped[dict | None] = mapped_column(JSONB)
     disabled_at: Mapped[datetime | None]

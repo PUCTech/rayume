@@ -7,6 +7,7 @@ from sqlalchemy import select
 
 from backend.languages import language_of
 from backend.models import Experience, MasterText
+from backend import translate
 from backend.translate import faithful
 from conftest import calls
 from test_renders import auth, client, db, make_user
@@ -220,3 +221,12 @@ def test_an_entry_deleted_while_the_ai_works_gets_nothing(client, db, world, mod
         ai.generate_json = before
     assert [e["experience_id"] for e in r.json()["experiences"]] == [world["second"].public_id]
     assert db.scalar(select(MasterText).where(MasterText.experience_id == first.id)) is None
+
+
+@pytest.mark.parametrize(("skill", "language", "out"), [
+    ("Inglês (Fluente, C1)", "en", "English (Fluent, C1)"), ("Português: nativo", "en", "Portuguese (Native)"), ("Native Portuguese", "en", "Portuguese (Native)"), ("Libras", "en", "Brazilian Sign Language"),
+    ("English (Fluent)", "pt-BR", "Inglês (Fluente)"), ("Inglês (Fluente)", "pt-BR", "Inglês (Fluente)"),
+    ("Inglês (Fluente)", None, "Inglês (Fluente)"), ("C++", "en", "C++"), (".NET", "en", ".NET"), ("Python (básico)", "en", "Python (básico)"),
+])
+def test_a_spoken_language_reads_in_the_resumes_language(skill, language, out):
+    assert translate.skill_in(skill, language) == out

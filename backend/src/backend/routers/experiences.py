@@ -56,7 +56,7 @@ def reorder_experiences(body: ExperienceOrder, user: CurrentUser, db: Session = 
 })
 def import_experiences(body: ExperienceImport, user: CurrentUser, db: Session = Depends(get_db)):
     """One AI call turns the CV's text into entries, saved after the existing ones, and fills the profile fields
-    (`profession`, `summary`, `phone`, `address`, `links`) that are still empty. Synchronous; on 429 or 502 nothing is
+    (`profession`, `summary`, `phone`, `address`, `links`) that are still empty, and adds to `skills` what the CV lists and no entry names. Synchronous; on 429 or 502 nothing is
     saved. Phones and links are kept only when the CV has them."""
     with ai_call(db, user, "import", "import_failed") as call:
         entries, profile, usage, stripped = experience_import.import_cv(body.text, body.language)
@@ -65,15 +65,18 @@ def import_experiences(body: ExperienceImport, user: CurrentUser, db: Session = 
     position = db.scalar(select(func.coalesce(func.max(Experience.position) + 1, 0)).where(*mine(user)))
     created = [Experience(user_id=user.id, type=kind, raw_text=source, data=data, position=position + i)
                for i, (kind, source, data) in enumerate(entries)]
+    if skills := profile.pop("skills", None):  # a second CV adds to the list
+        user.skills = experience_import.merge_skills(user.skills, skills)
     filled = [name for name, value in profile.items() if not getattr(user, name)]
+    added = [*filled, "skills"] if skills else filled
     for name in filled:
         setattr(user, name, profile[name])
     db.add_all(created)
     db.add(Log(user_id=user.id, level=LogLevel.info, event="experience.imported", entity_type="experience",
-               data={"count": len(created), "profile": sorted(filled)}))
+               data={"count": len(created), "profile": sorted(added)}))
     record(db, user, "experience.added", call=call, how="import", count=len(created))
     db.flush()
-    snapshot = ExperienceImportOut(experiences=[ExperienceOut.model_validate(e) for e in created], profile=sorted(filled))
+    snapshot = ExperienceImportOut(experiences=[ExperienceOut.model_validate(e) for e in created], profile=sorted(added))
     db.commit()
     return snapshot
 
