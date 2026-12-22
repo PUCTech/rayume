@@ -30,8 +30,11 @@ export function Rays({ months, over }: { months: number; over: number }) {
     const measure = (): Stage => {
       const box = host.getBoundingClientRect();
       const spots = [...host.querySelectorAll("[data-month]")].map((e) => e.getBoundingClientRect());
-      const wide = box.width >= 640;
-      return { at: spots.map((r) => r.left + r.width / 2 - box.left), ground: spots[0].top - box.top - (wide ? 34 : 22), small: spots[0].width * (wide ? 0.42 : 0.46), big: wide ? 98 : 64 };
+      const lift = box.width >= 640 ? 26 : 16;
+      // the picked ray floats about 2.65 of its half wingspans high, inside the empty top of its label
+      const label = host.querySelector("label")!.getBoundingClientRect();
+      const big = Math.min(98, (spots[0].top - label.top - lift) / 2.65);
+      return { at: spots.map((r) => r.left + r.width / 2 - box.left), ground: spots[0].top - box.top - lift, small: Math.min(spots[0].width * 0.44, big * 0.66), big };
     };
     // the canvas's own text colour is the ground, so the browser resolves the token
     const colors = () => ({ dark, ground: `rgb(${bytes(canvas).slice(0, 3).join(",")})` });

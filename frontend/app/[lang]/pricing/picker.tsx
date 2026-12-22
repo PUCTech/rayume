@@ -132,9 +132,9 @@ export function Pricing() {
     <>
       <section className="relative isolate overflow-hidden bg-[linear-gradient(to_bottom,var(--color-water-top)_8%,var(--color-paper)_90%)]">
         <Rays months={months} over={over} />
-        <Container className="pt-28 text-center sm:pt-32 lg:pt-36">
-          <h1 className="mx-auto max-w-[17ch] font-heading text-[clamp(2.3rem,10.4vw,2.7rem)] sm:text-[clamp(2.7rem,6vw,5.25rem)] leading-[1] tracking-[-0.03em] motion-safe:animate-rise">{t.title}</h1>
-          <p className="mx-auto mt-5 max-w-[56ch] text-[17px] leading-[1.6] text-ink/80 motion-safe:animate-rise sm:text-[18px]" style={{ animationDelay: "0.12s" }}>
+        <Container className="pt-24 text-center lg:pt-26">
+          <h1 className="mx-auto max-w-[17ch] font-heading text-[clamp(2rem,9.4vw,2.6rem)] leading-[1] sm:text-[clamp(2.6rem,4.4vw,3.75rem)] lg:max-w-none tracking-[-0.03em] motion-safe:animate-rise">{t.title}</h1>
+          <p className="mx-auto mt-3 max-w-[56ch] text-[15px] leading-normal text-ink/80 motion-safe:animate-rise sm:text-[17px] lg:max-w-none" style={{ animationDelay: "0.12s" }}>
             {t.lead}
           </p>
         </Container>
@@ -153,18 +153,20 @@ export function Pricing() {
   );
 }
 
+// The prices are always on the first screen: the rays only take the height that's left (the labels' top padding), and
+// where the cards stack, a row of the three prices sits under the months.
 // The page's one big moment: a radio group under six plush rays (rays.ts). Each month you pay for wakes one up; the one
 // you picked comes forward and says who it is. The rays are the labels' tall empty tops, so a click on one picks it.
 function Months({ t, months, pick, over, hover }: { t: T; months: number; pick: (n: number) => void; over: number; hover: (n: number) => void }) {
   const still = useStill();
   const [name, line] = t.rays[months - 1];
   return (
-    <fieldset className="mx-auto max-w-4xl px-3 pb-12 sm:px-8 lg:pb-14">
+    <fieldset className="mx-auto max-w-4xl px-3 pb-6 sm:px-8">
       <legend className="sr-only">{t.legend}</legend>
       <div className="relative grid grid-cols-6" onPointerLeave={() => hover(0)}>
         <div aria-hidden className="absolute inset-x-0 bottom-0 h-13 rounded-full bg-surface shadow-card" />
         {MONTHS.map((n) => (
-          <label key={n} onPointerEnter={(e) => e.pointerType === "mouse" && hover(n)} className="group relative block cursor-pointer pt-56 sm:pt-72">
+          <label key={n} onPointerEnter={(e) => e.pointerType === "mouse" && hover(n)} className="group relative block cursor-pointer pt-[clamp(7.5rem,100svh-31rem,18rem)]">
             <input type="radio" name="months" aria-label={`${n} ${t.month(n)}`} value={n} checked={n === months} onChange={() => pick(n)} className="sr-only" />
             <span data-month aria-hidden className="relative grid h-13 place-items-center text-[15px] font-medium tabular-nums">
               {n === months && <motion.span layoutId="months-pill" transition={still ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 34 }} className="absolute inset-1 rounded-full bg-accent-deep outline-offset-2 outline-accent group-has-focus-visible:outline-2" />}
@@ -176,11 +178,23 @@ function Months({ t, months, pick, over, hover }: { t: T; months: number; pick: 
           </label>
         ))}
       </div>
-      <motion.p key={months} initial={still ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease }} className="mt-4 text-center text-[15px] text-ink/80">
-        <span className="font-heading text-[19px] text-ink">{name}</span>
-        <span className="max-sm:block sm:ml-2">{line}</span>
+      <motion.p key={months} initial={still ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease }} className="mt-3 text-center text-[15px] text-ink/80 max-sm:text-[14px]">
+        <span className="font-heading text-[19px] leading-none text-ink">{name}</span>
+        <span className="ml-2">{line}</span>
+        <span className="ml-2 text-ink/70 max-lg:hidden">{t.hint}</span>
       </motion.p>
-      <p className="mt-2 text-center text-[14px] text-ink/70">{t.hint}</p>
+      <ul className="mt-3 grid grid-cols-3 divide-x divide-ink/10 rounded-[20px] bg-surface py-2.5 text-center shadow-card lg:hidden">
+        {(Object.keys(plans) as Plan[]).map((plan) => (
+          <li key={plan}>
+            <a href={`#${plan}`} className="block rounded-xl outline-accent focus-visible:outline-2">
+              <span className="block text-[13px] text-ink/70">{t.cards[plan].name}</span>
+              <Rolling value={brl(monthly(plan, months))} small />
+              <span className="block text-[12px] text-ink/70">{plan === "free" ? "\u00a0" : t.perMonth}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-center text-[14px] text-ink/70 lg:hidden">{t.hint}</p>
     </fieldset>
   );
 }
@@ -190,13 +204,13 @@ function Tier({ plan, months, t }: { plan: Plan; months: number; t: T }) {
   const free = plan === "free";
   const off = saved(plan, months);
   return (
-    <section aria-labelledby={`plan-${plan}`} className={`flex flex-col rounded-[28px] p-6 sm:p-8 ${plan === "plus" ? "bg-tint shadow-float" : "bg-surface shadow-card"}`}>
+    <section id={plan} aria-labelledby={`plan-${plan}`} className={`flex scroll-mt-24 flex-col rounded-[28px] p-6 sm:p-8 lg:pt-6 ${plan === "plus" ? "bg-tint shadow-float" : "bg-surface shadow-card"}`}>
       <h2 id={`plan-${plan}`} className="font-heading text-[26px] leading-tight tracking-[-0.01em]">
         {c.name}
       </h2>
       <p className="mt-1 text-[15px] text-ink/70">{c.who}</p>
 
-      <p className="mt-6 flex h-16 items-baseline gap-2">
+      <p className="mt-6 flex h-16 items-baseline gap-2 lg:mt-3">
         <Rolling value={brl(monthly(plan, months))} />
         {!free && <span className="text-[14px] text-ink/70">{t.perMonth}</span>}
       </p>
@@ -272,12 +286,12 @@ function Campus({ t }: { t: T["campus"] }) {
   );
 }
 
-// A price whose changed figures roll, like a meter; read out whole
-function Rolling({ value }: { value: string }) {
+// A price whose changed figures roll, like a meter; read out whole (once: the small copy stays quiet)
+function Rolling({ value, small = false }: { value: string; small?: boolean }) {
   const still = useStill();
   return (
-    <span className="font-heading text-[clamp(2.6rem,4vw,3.5rem)] leading-none tracking-[-0.03em] tabular-nums">
-      <span className="sr-only" aria-live="polite">
+    <span className={`font-heading leading-none tracking-[-0.03em] tabular-nums ${small ? "text-[22px]" : "text-[clamp(2.6rem,4vw,3.5rem)]"}`}>
+      <span className="sr-only" aria-live={small ? undefined : "polite"}>
         {value}
       </span>
       <span aria-hidden className="inline-flex">

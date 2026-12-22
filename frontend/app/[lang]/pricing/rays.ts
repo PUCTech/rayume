@@ -66,8 +66,10 @@ export function mount(canvas: HTMLCanvasElement, stage: Stage, colors: Colors, s
       vec2 g = floor(p / 5.); float h = hash(g);
       if (h > .9965 && p.y > crest + 60. && abs(p.x / size.x - .5) > mix(.475, .27, wide) && length(fract(p / 5.) - .5) < .42) col = mix(col, vec3(1., .97, .88), .55 + .45 * sin(time * 1.6 + h * 9000.));
     }
+    // a short screen has no sky left beside the words: no clouds, and the sun stands clear of them
+    float roomy = step(400., size.y - crest);
     // the sun or the moon, with a glow
-    vec2 o = vec2(size.x * mix(.84, .86, wide), crest + mix(150., 262., wide)) + lean * 5.;
+    vec2 o = vec2(size.x * mix(.84, mix(.955, .86, roomy), wide), crest + mix(110., 190., wide)) + lean * 5.;
     float r = mix(20., 40., wide), d;
     float halo = smoothstep(r * 4., r * .8, length(p - o));
     col = mix(col, orb[1], floor(halo * halo * 9. + bayer(gl_FragCoord.xy)) / 9. * .3);
@@ -76,9 +78,9 @@ export function mount(canvas: HTMLCanvasElement, stage: Stage, colors: Colors, s
       if (dark > .5 && min(length(p - o - r * vec2(-.3, .25)) - r * .2, length(p - o - r * vec2(.32, -.2)) - r * .27) < 0.) s -= .2;
       col = dots(orb, s, 8.);
     }
-    if (wide > .5) {
-      cotton(col, p, vec2(size.x * .13 + sin(time * .09) * 22., crest + 205.) + lean * 9., 1.);
-      cotton(col, p, vec2(size.x * .9 + sin(time * .07 + 2.) * 22., crest + 165.) + lean * 13., .82);
+    if (wide * roomy > .5) {
+      cotton(col, p, vec2(size.x * .13 + sin(time * .09) * 22., crest + 165.) + lean * 9., 1.);
+      cotton(col, p, vec2(size.x * .9 + sin(time * .07 + 2.) * 22., crest + 115.) + lean * 13., .82);
     }
     vec2 u = vec2(size.x, 1.);
     hill(col, back, p, vec2(.1, crest - 50.) * u + lean * 4., vec2(.27 * size.x + 60., 175. * mix(.75, 1., far)));

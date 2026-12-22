@@ -23,3 +23,17 @@ test("the landing hero's main action fits the first screen too", async ({ page }
   expect(cta).not.toBeNull();
   expect(cta!.y + cta!.height).toBeLessThanOrEqual(page.viewportSize()!.height);
 });
+
+// all three prices show as soon as /pricing loads, on any screen
+for (const [width, height] of [[375, 600], [390, 664], [768, 1024], [1366, 650], [1440, 900]]) {
+  test(`every price is on the first screen at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page, "/pricing");
+    for (const price of ["R$ 0", "R$ 22,90", "R$ 45,90"]) {
+      // stacked cards have a second copy further down
+      const box = await page.getByText(price, { exact: true }).locator("visible=true").first().locator("..").boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.y + box!.height).toBeLessThanOrEqual(height);
+    }
+  });
+}
