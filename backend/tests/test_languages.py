@@ -5,7 +5,7 @@ import json
 import pytest
 from sqlalchemy import select
 
-from backend.languages import language_of
+from backend.languages import first_person, language_of
 from backend.models import Experience, MasterText
 from backend import translate
 from backend.translate import faithful
@@ -230,3 +230,14 @@ def test_an_entry_deleted_while_the_ai_works_gets_nothing(client, db, world, mod
 ])
 def test_a_spoken_language_reads_in_the_resumes_language(skill, language, out):
     assert translate.skill_in(skill, language) == out
+
+
+@pytest.mark.parametrize(("bullet", "out"), [
+    ("Configurou Docker e implementou testes; aplicou RAG", "Configurei Docker e implementei testes; apliquei RAG"),
+    ("Desenvolveu um sistema que reduziu custos e recebeu prêmio", "Desenvolvi um sistema que reduziu custos e recebeu prêmio"),
+    ("Construiu a API, fez o deploy e alcançou 50 alunos", "Construí a API, fiz o deploy e alcancei 50 alunos"),
+    ("Atuou com Python ou C no seu time", "Atuei com Python ou C no seu time"), ("Entregou", "Entreguei"),
+    ("Desenvolvi a API", "Desenvolvi a API"), ("Pesquisa e design", "Pesquisa e design"), ("", ""),
+])
+def test_a_portuguese_bullet_is_in_the_first_person(bullet, out):
+    assert first_person(bullet) == out

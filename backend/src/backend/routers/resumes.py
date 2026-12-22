@@ -13,7 +13,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session, defer, selectinload
 
-from .. import resume_tailor, translate
+from .. import one_page, resume_tailor, translate
 from ..ai_calls import ai_call
 from ..cleanup import DELETED
 from ..db import get_db
@@ -78,16 +78,20 @@ def language_for(user: User, experiences: list[Experience], job: JobPosting | No
 
 
 def tailor(db: Session, user: User, experiences: list[Experience], job: JobPosting | None, language: str,
-           change: tuple[dict, str] | None = None) -> tuple[dict, AiCall, str | None]:
+           change: tuple[dict, str] | None = None, template: Template | None = None, setup: dict | None = None) -> tuple[dict, AiCall, str | None]:
     """Run the AI on the Master Resume in `language` (translated first where it isn't). Returns the content, the call (save_version links it to the version) and, on a change, the model's
-    reply. 502 when it fails, saving nothing. Everything read before it is stale after it: lock, then read again."""
+    reply. 502 when it fails, saving nothing. With a `template` (and the `setup` it will print in), it is cut to one page
+    where one_page.wanted. Everything read before it is stale after it: lock, then read again."""
     # a copy: translating commits, and the job can be deleted meanwhile
     job = job and JobPosting(title=job.title, company=job.company, description=job.description, fit=job.fit)
+    page = (template.slug, template.tex_source) if template and template.fills and one_page.wanted(user.career_stage, job) else None
     master = translate.master_in(db, user, experiences, language)
     profile = {**master.profile, "skills": [translate.skill_in(s, master.language) for s in user.skills]}
     with ai_call(db, user, "change" if change else "tailor", "tailor_failed") as call:
         content, usage, stripped, reply = resume_tailor.tailor_resume(user, master.entries, job, change, profile)
         call.used(usage, stripped)
+        if page:
+            content = one_page.one_page(content | {"setup": setup}, job, *page) | {"setup": content.get("setup")}
     return content | ({"language": master.language} if master.language else {}), call, reply
 
 
@@ -187,7 +191,7 @@ def create_resume(body: ResumeCreate, user: CurrentUser, db: DbSession):
         if job is None:
             raise HTTPException(404, "job_posting_not_found")
     experiences = pick_experiences(db, user, body.experience_ids)  # every check before the AI spends no call
-    content, call, _ = tailor(db, user, experiences, job, body.language or language_for(user, experiences, job))
+    content, call, _ = tailor(db, user, experiences, job, body.language or language_for(user, experiences, job), template=template)
     lock_user(user, db)
     # the job may have been deleted meanwhile: like any resume whose job is gone, this one stays, unlinked
     job = body.job_posting_id and db.scalar(select(JobPosting).where(JobPosting.public_id == body.job_posting_id, JobPosting.user_id == user.id))
@@ -319,7 +323,8 @@ def regenerate_resume(public_id: str, user: CurrentUser, db: DbSession, body: Re
     version = current.version
     experiences = pick_experiences(db, user, body.experience_ids if body else None)
     job = current.document.job_posting
-    content, call, _ = tailor(db, user, experiences, job, translate.written_in(current.content) or language_for(user, experiences, job))
+    content, call, _ = tailor(db, user, experiences, job, translate.written_in(current.content) or language_for(user, experiences, job),
+                              template=current.template, setup=current.content.get("setup"))
     current = still_current(db, user, public_id, version)
     return save_version(db, user, next_version(current, content=rewritten(current, content)), call)
 

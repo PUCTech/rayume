@@ -6,6 +6,7 @@ to the stricter rule: a phone or link is kept only when the CV itself has it (se
 
 import json
 import re
+import unicodedata
 from html import escape
 
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
@@ -13,7 +14,7 @@ from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 from . import ai
 from .experience_refine import remove_new_contacts, strip_new_contacts
 from .models import ExperienceType
-from .languages import VOICE
+from .languages import VOICE, first_person
 from .schemas import ProfileSkills, ExperienceData, Link, ResumeLanguage
 
 INSTRUCTION = (
@@ -22,7 +23,7 @@ INSTRUCTION = (
     "Use only facts the text states; never invent employers, titles, dates, numbers or skills, and never make a claim "
     "stronger than the text (keep 'basic', 'some', 'helped' as written). "
     "entries: one per job, school, project, certification or volunteering role, in the CV's order; never merge two "
-    "into one entry. A skills, languages or interests section is never an entry. type: professional for any paid "
+    "into one entry. Events where one thing was shown (fairs, talks) are bullets of one entry. A skills, languages or interests section is never an entry. type: professional for any paid "
     "or credited role (internships, teaching or research assistants, monitors included) and for a role in a student league, club or junior company, when the CV gives it dates or lines of its own (listed under a school with neither, it is a bullet of that school, like 'Director, Chess Club'); volunteering only when the "
     "CV says volunteer or unpaid. organization: only the name the CV gives for that entry, else null. location: only "
     "a place the CV gives for that entry itself, else null; never the address from the CV's header. "
@@ -124,6 +125,17 @@ def merge_skills(mine: list[str], new: list[str]) -> list[str]:
     return list(out.values())[:60]
 
 
+MARKS = {"´": "\u0301", "`": "\u0300", "ˆ": "\u0302", "˜": "\u0303", "¨": "\u0308", "¸": "\u0327"}
+
+
+def _accents(cv: str) -> str:
+    """A PDF made with LaTeX often gives an accent and its letter apart: "Forma¸c˜ao Ind´ıgena" is "Formação Indígena"."""
+    def join(m: re.Match) -> str:
+        one = unicodedata.normalize("NFC", m[2].replace("ı", "i") + MARKS[m[1]])
+        return one if len(one) == 1 else m[0]
+    return re.sub(r"([´`ˆ˜¨¸])([A-Za-zı])", join, cv).replace("c¸", "ç").replace("C¸", "Ç")
+
+
 def _whole(skills: list[str]) -> list[str]:
     """Without a parenthesis the 40-character cap cut open: "C Standard Library (stdio, strin" is "C Standard Library"."""
     return [w for s in skills if (w := re.sub(r"\s*\([^)]*$", "", s))]
@@ -169,6 +181,7 @@ def import_cv(cv: str, language: str | None = None) -> tuple[list[tuple[Experien
 
     Raises ValueError (pydantic's ValidationError included) when the output is missing or invalid.
     """
+    cv = _accents(cv)
     out, usage = _read(cv, language)
     # about 1 call in 8 comes back collapsed (no entries, or one for a CV of many jobs) with nothing wrong in the
     # reply, on every provider: fewer entries than half the CV's date ranges is read again, and the fullest kept
@@ -185,6 +198,8 @@ def import_cv(cv: str, language: str | None = None) -> tuple[list[tuple[Experien
     entries = []
     for entry in out.entries:
         entry.hard_skills = _whole(entry.hard_skills)
+        if (out.language or "").lower().startswith("pt"):
+            entry.bullets = [first_person(b) for b in entry.bullets]
         data, dropped = strip_new_contacts(ExperienceData.model_validate(entry.model_dump()), cv)
         stripped = stripped or dropped
         # the model likes to copy the CV header's city onto every entry: a place the entry's own lines don't name goes

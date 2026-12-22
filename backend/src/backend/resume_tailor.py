@@ -7,6 +7,7 @@ The model only picks and orders entries (by public id) and rewrites their bullet
 
 import json
 import re
+from difflib import SequenceMatcher
 from html import escape
 from typing import Annotated, Literal
 
@@ -15,7 +16,7 @@ from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 from .config import settings
 from . import ai
 from .experience_refine import remove_new_contacts
-from .languages import VOICE
+from .languages import VOICE, WORDS, first_person, language_of
 from .models import Experience, JobPosting, User
 from .schemas import ResumeContent, ResumeLanguage
 
@@ -40,10 +41,12 @@ INSTRUCTION = (
     "entries: ids of master_resume entries, each at most once, only ids in master_resume; they print newest first, "
     "whatever order you give. "
     "Without a job_posting, include every entry and keep each entry's bullet order, only tightening the wording.\n"
-    "With a job_posting, tailor hard, so two jobs never get the same resume. First find what this job needs most "
+    "With a job_posting, tailor by what you choose, order and bring forward, never by swapping words. First find what this job needs most "
     "(its stack, its kind of work, its domain). Then: in each "
-    "entry, order the bullets by what this job values and rewrite each so the part this job cares about leads (a "
-    "bullet copied unchanged is a miss); use the job's word for a thing only when it names what the entry did (the "
+    "entry, order the bullets by what this job values. Rewrite a bullet only for a reason this employer would "
+    "notice: the part this job cares about is buried and should lead, two bullets are stronger as one, or the job has "
+    "its own word for what the entry did. A bullet that already serves this job is copied exactly: a synonym or a "
+    "shuffled phrase is worse than the user's own words. Use the job's word for a thing only when it names what the entry did (the "
     "entry's 'Supabase' may read 'PostgreSQL relational database' for a job asking for relational databases), "
     "never a tool or task the entry doesn't have; cut bullets that don't help this application. Keep every entry "
     "that shares a skill or a kind of work with this job; leave out projects, certifications and volunteering "
@@ -77,7 +80,7 @@ INSTRUCTION = (
 FITS = (
     " This master_resume fits one page whole, so cut nothing: include every entry, and in each keep every fact its bullets "
     "state, in as many bullets as it has. Every skill of the entries and of profile.skills goes in the skills groups. "
-    "Tailor with the wording, the order of the bullets and the summary."
+    "Tailor with the order of the bullets, the summary, and a rewrite where the job gives a reason."
 )
 
 CHANGE = (
@@ -123,6 +126,33 @@ def grounded(text: str, source: str) -> bool:
             if named and low not in lower and low.rstrip("s") not in lower:
                 return False
     return True
+
+
+SMALL = frozenset().union(*WORDS.values())
+
+
+def stems(text: str) -> set[str]:
+    """The words that carry a text's meaning, cut to five letters so "archive" and "archiving" are one."""
+    return {w[:5] for w in WORD.findall(text.lower()) if (len(w) > 3 or not w.isalpha()) and w not in SMALL}
+
+
+def closest(bullet: str, own: list[str]) -> tuple[str | None, float]:
+    """The entry's own bullet this one was written from, and how alike they are (0 to 1, word by word)."""
+    words = [w[:5] for w in WORD.findall(bullet.lower())]
+    scored = [(SequenceMatcher(None, words, [w[:5] for w in WORD.findall(b.lower())], autojunk=False).ratio(), b) for b in own]
+    ratio, best = max(scored, default=(0, None), key=lambda s: s[0])
+    return (best, ratio) if ratio >= 0.3 else (None, ratio)
+
+
+def worth_it(bullet: str, original: str, ratio: float, asked: set[str]) -> bool:
+    """Whether a rewrite earns its place: it reads differently, or brings in a word the job uses."""
+    return ratio < 0.75 or bool((stems(bullet) - stems(original)) & asked)
+
+
+def lost(original: str, bullets: list[str]) -> bool:
+    """Whether the bullets no longer say what this one did: a number is gone, or two in five of its words are."""
+    said, words = " ".join(bullets), stems(original)
+    return any(n not in said for n in NUMBER.findall(original)) or len(words & stems(said)) < 0.6 * len(words)
 
 
 Bullet = Annotated[str, Field(min_length=1, max_length=300)]
@@ -210,7 +240,10 @@ def tailor_resume(user: User, experiences: list[Experience], job: JobPosting | N
 
     Raises ValueError (pydantic's ValidationError included) on missing or invalid output, or an id not offered.
     """
-    master = [{"id": e.public_id, "type": e.type.value, **{k: v for k, v in e.data.items() if k != "soft_skills"}}
+    # the user's own bullets, in the first person: they print as they are where a rewrite isn't worth it
+    pt = language_of(" ".join(b for e in experiences for b in e.data.get("bullets", []))) == "pt-BR"
+    facts = {e.public_id: e.data | {"bullets": [first_person(b) if pt else b for b in e.data.get("bullets", [])]} for e in experiences}
+    master = [{"id": e.public_id, "type": e.type.value, **{k: v for k, v in facts[e.public_id].items() if k != "soft_skills"}}
               for e in experiences]
     profile = profile or {"profession": user.profession, "summary": user.summary, "skills": user.skills}
     contents = (f"<profile>{escape(json.dumps(profile, ensure_ascii=False))}</profile>"
@@ -259,21 +292,46 @@ def tailor_resume(user: User, experiences: list[Experience], job: JobPosting | N
         removed = removed or dropped
         return text
 
+    # a new resume says a thing the user's way unless the rewrite earns its place; a change the user asked for stands
+    texts: dict[str, list[tuple[str, str | None]]] = {}  # each entry's bullets, with the user's own where one is better
+    asked = stems(f"{job.title} {job.description}") if job is not None else set()
+    for entry in tailored.entries:
+        data = facts[entry.experience_id]
+        own = json.dumps(data, ensure_ascii=False)
+        texts[entry.experience_id] = kept = []
+        for b in filter(None, map(clean, entry.bullets)):
+            original, ratio = closest(b, data["bullets"])
+            # each bullet is checked against its own entry only, so a tool can't hop from a project to a job
+            if not grounded(b, own):
+                if original and change is None:
+                    kept.append((original, original))
+            elif original and change is None and not worth_it(b, original, ratio, asked):
+                kept.append((original, original))
+            else:
+                kept.append((b, original))
+    pairs = [p for kept in texts.values() for p in kept]
+    # so few changes aren't worth a second version of the user's words: the resume is theirs, chosen and ordered for the job
+    barely = change is None and sum(b != original for b, original in pairs) < len(pairs) / 5
+
     entries = []
     for entry in tailored.entries:
         experience = by_id[entry.experience_id]
-        # each bullet is checked against its own entry only, so a tool can't hop from a project to a job
-        own = json.dumps(experience.data, ensure_ascii=False)
-        bullets = [b for b in map(clean, entry.bullets) if b and grounded(b, own)]
+        mine = facts[entry.experience_id]["bullets"]
+        bullets = list(dict.fromkeys((original or b) if barely else b for b, original in texts[entry.experience_id]))
+        if fits and bullets:  # there's room for all of it, so a fact the model dropped comes back
+            bullets += [b for b in mine if lost(b, bullets)]
+            bullets = bullets if len(bullets) <= 8 else mine
         skills = {s.lower(): s for s in experience.data.get("hard_skills", [])}
         picked = list(dict.fromkeys(skills[s.lower()] for s in entry.hard_skills if s.lower() in skills))
         # no bullets back (or all stripped) keeps the master's, rather than an empty entry; the same for skills
-        entries.append({**experience.data, "type": experience.type.value, "bullets": bullets or experience.data["bullets"],
+        entries.append({**experience.data, "type": experience.type.value, "bullets": bullets or mine,
                         "hard_skills": picked or experience.data.get("hard_skills", [])})
     everything = json.dumps([master, profile], ensure_ascii=False)
     sentences = re.split(r"(?<=[.!?])\s+", clean(tailored.summary or ""))
     # no summary on the Master Resume means none on the resume: the user didn't want one
     summary = (" ".join(s for s in sentences if s and grounded(s, everything)) or profile["summary"]) if profile["summary"] else None
+    if barely:
+        summary = profile["summary"]
     # the headline may borrow the job title's words, but a seniority claim must come from the user's own data
     headline = clean(tailored.headline or "") if job is not None else ""
     claims = {w.lower() for w in WORD.findall(headline)} & INFLATION - set(WORD.findall(everything.lower()))

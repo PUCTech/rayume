@@ -3,7 +3,7 @@ from types import SimpleNamespace as Row
 import pytest
 
 from backend.latex import build_body
-from backend.resume_tailor import fits_one_page, for_internship, grounded, newest_first
+from backend.resume_tailor import closest, fits_one_page, for_internship, grounded, lost, newest_first, stems, worth_it
 from backend.schemas import ResumeContent
 
 
@@ -41,3 +41,22 @@ def test_a_short_master_fits_the_page_and_a_long_one_does_not():
 
 def test_the_first_person_is_the_same_claim():
     assert grounded("Liderei o projeto", "Liderou o projeto") and not grounded("Liderei o projeto", "Ajudei no projeto")
+
+
+ASKED = stems("Build REST APIs in Python with PostgreSQL relational databases")
+
+
+@pytest.mark.parametrize(("rewrite", "original", "kept"), [
+    ("Built an async pipeline archiving files via Graph into S3", "Built an asynchronous pipeline to archive files through Graph into S3", False),
+    ("Built a dashboard with React and PostgreSQL", "Built a dashboard with React and Supabase", True),  # the job's word
+    ("Cut report time from 2h to 10 min with a FastAPI service", "Built a FastAPI service for 3 clinics, cut report time from 2h to 10 min", True),
+])
+def test_a_rewrite_has_to_earn_its_place(rewrite, original, kept):
+    best, ratio = closest(rewrite, ["Something else entirely", original])
+    assert best == original and worth_it(rewrite, original, ratio, ASKED) is kept
+
+
+def test_a_fact_is_lost_when_its_number_or_its_words_are_gone():
+    login = "Implementei autenticação (login e cadastro)"
+    assert lost(login, ["Desenvolvi plataforma web com PHP"]) and not lost(login, ["Implementei login, cadastro e autenticação em PHP"])
+    assert lost("Levantei dados com 52 estudantes", ["Levantei dados com estudantes"])

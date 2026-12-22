@@ -45,3 +45,25 @@ def master_language(user: User, experiences: Iterable[Experience]) -> str:
 # how a resume's verbs read, for every prompt that writes one
 VOICE = ("In Portuguese, verbs are in the first person without the pronoun ('Configurei', 'Desenvolvo'), never the third "
          "('Configurou', 'Desenvolve'), in the summary too, even when the source has the third. ")
+
+IRREGULAR = {"fez": "fiz", "refez": "refiz", "foi": "fui", "teve": "tive", "obteve": "obtive", "manteve": "mantive", "esteve": "estive",
+             "propôs": "propus", "compôs": "compus", "deu": "dei"}
+_PAST = [("çou", "cei"), ("cou", "quei"), ("gou", "guei"), ("ou", "ei"), ("eu", "i"), ("aiu", "aí"), ("uiu", "uí"), ("iu", "i")]
+# where a bullet's own verbs stand: at its start, and after a semicolon, a full stop, a comma or "e"
+_VERB = re.compile(r"(^|[;.,]\s+(?:e\s+)?|\se\s)(\w+)")
+
+
+def first_person(bullet: str) -> str:
+    """A Portuguese bullet in the past tense, as its writer would say it: "Configurou" is "Configurei". Only when it opens
+    with such a verb, and not past a "que", where the verb may be something else's ("um sistema que reduziu").
+    shortcut: the present ("Desenvolve") stays, since its ending is a noun's too; add a verb list if it shows up."""
+    def mine(word: str) -> str:
+        low = word.lower()
+        new = IRREGULAR.get(low) or next((low[:-len(a)] + b for a, b in _PAST if low.endswith(a) and len(low) > len(a) + 1), low)
+        return new[0].upper() + new[1:] if word[0].isupper() else new
+
+    first = re.match(r"\w+", bullet)
+    if not first or mine(first[0]) == first[0] or first[0].lower() in ("seu", "museu", "meu"):
+        return bullet
+    own, que, rest = re.match(r"(.*?)(\bque\b|$)(.*)", bullet, re.DOTALL).groups()
+    return _VERB.sub(lambda m: m[1] + (m[2] if m[2].lower() in ("seu", "museu", "europeu") else mine(m[2])), own) + que + rest

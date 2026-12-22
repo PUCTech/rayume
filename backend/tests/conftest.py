@@ -9,6 +9,8 @@ os.environ.setdefault("FILE_URL_SECRET", "test-file-url-secret-" + "y" * 32)
 os.environ["R2_BUCKET"] = ""
 # Same for Resend: tests never send real email
 os.environ["RESEND_API_KEY"] = ""
+# Same for the LaTeX worker: it is production's
+os.environ["RENDER_WORKER_URL"] = ""
 
 import pytest
 from sqlalchemy import select
