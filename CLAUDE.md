@@ -13,6 +13,7 @@ This file loads at the start of every session, including after `/clear`. Before 
 | Task | Read first |
 |------|------------|
 | Anything | `docs/PROJECT.md` (scope, stack, current state) |
+| Deciding what to build, or why | `docs/direction.md` (decisions; wins over `PROJECT.md`) → `docs/roadmap.md` (the order of work) |
 | Backend feature | `docs/database/README.md` → `docs/backend/endpoints/<resource>.md` → `docs/backend/architecture/` → `docs/backend/rules.md` |
 | A page or UI | `docs/design/README.md` |
 | LaTeX rendering, AI calls, auth, uploads | `docs/security/README.md` (+ `docs/backend/architecture/render-worker.md` for rendering) |
