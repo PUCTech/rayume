@@ -34,7 +34,7 @@ test("a CV sent to the chat adds its entries to the resume", async ({ page }) =>
   await expect.poll(count).not.toBe(before);
 });
 
-test("a past chat is kept in the account, opens where it was left, and can be deleted", async ({ page }) => {
+test("a past chat is kept in the account under its own name, is found by what was said, and can be deleted", async ({ page }) => {
   await onboard(page);
   await open(page, "/home");
   const chat = page.getByRole("textbox");
@@ -46,12 +46,15 @@ test("a past chat is kept in the account, opens where it was left, and can be de
   // another tab has nothing of it: what opens comes from the API
   await page.evaluate(() => sessionStorage.clear());
   await open(page, "/home");
-  const past = page.getByRole("dialog", { name: "Past chats" });
-  await page.getByRole("button", { name: "Past chats" }).click();
-  await past.getByRole("button", { name: /^made a dashboard in react/ }).click();
+  const chats = page.getByRole("complementary", { name: "Chats" });
+  await page.getByRole("button", { name: "Chats", exact: true }).click();
+  const search = chats.getByRole("searchbox", { name: "Search chats" });
+  await search.fill("kubernetes");
+  await expect(chats.getByRole("status")).toContainText("No chat says");
+  await search.fill("made dashboard");
+  await chats.getByRole("button", { name: /^Dashboard in React/ }).click();
   await expect(page.getByRole("region", { name: "Your line" })).toContainText("Built a dashboard in React");
-  await page.getByRole("button", { name: "Past chats" }).click();
-  await past.getByRole("button", { name: "Delete made a dashboard in react" }).click();
+  await chats.getByRole("button", { name: "Delete Dashboard in React" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   // deleted while open, it closes too
   await expect(page.getByRole("region", { name: "Your line" })).toHaveCount(0);

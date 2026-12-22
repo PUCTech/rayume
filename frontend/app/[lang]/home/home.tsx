@@ -35,13 +35,13 @@ import { HomeSkeleton } from "../skeletons";
 import { toast } from "../toast";
 import { icon, IconButton } from "./button";
 import { Ask, Draft, FileCard, Job, quiet, TalkContext, useTalk, type Card } from "./cards";
-import { flush, keep, PastChats } from "./chats";
+import { Chats, flush, keep } from "./chats";
 import { gaps } from "./gaps";
 import { Panel } from "./panel";
 import { text } from "./text";
 
 type Message = { id: string; role: "user" | "assistant"; text: string; card?: Card };
-type Chat = { id: string; messages: Message[] };
+type Chat = { id: string; title?: string; messages: Message[] };
 
 const greeting = (lang: Lang) => {
   const h = new Date().getHours();
@@ -51,6 +51,14 @@ const newId = () => Math.random().toString(36).slice(2);
 const newChat = (): Chat => ({ id: crypto.randomUUID().replaceAll("-", "").slice(0, 12), messages: [] });
 const ids = (messages: Message[]) => new Set(messages.map((m) => m.id));
 const wide = () => window.matchMedia("(min-width: 80rem)").matches;
+// room for the chats, the conversation and the resume side by side
+const wider = () => window.matchMedia("(min-width: 108rem)").matches;
+const listKey = "rayume-chats";
+// what the API calls a chat nobody named: the first thing said in it
+const opening = (messages: Message[]) => {
+  const m = messages.find((m) => m.role === "user");
+  return m && (m.text || (m.card?.kind === "file" ? m.card.name : "")).split(/\s+/).join(" ").trim().slice(0, 80);
+};
 
 // The skills answered "Not yet", per account.
 // shortcut: kept in this browser only, move to users.preferences if people use two devices
@@ -119,7 +127,18 @@ function Talk({ me, list, jobs, experiences }: { me: User; list: Saved[]; jobs: 
   const [problem, setProblem] = useState<string>();
   const run = useRef(0);
   const [tab, setTab] = useState<"resume" | "jobs">("resume");
-  const [panel, setPanel] = useState(wide);
+  // the chats on the left: open or not as you left them on this device, on a screen with room for them
+  const [chats, setChats] = useState(() => (localStorage.getItem(listKey) ?? (wider() ? "open" : "")) === "open" && window.matchMedia("(min-width: 64rem)").matches);
+  const [panel, setPanelOpen] = useState(() => wide() && (!chats || wider()));
+  const setList = (on: boolean) => {
+    setChats(on);
+    localStorage.setItem(listKey, on ? "open" : "closed");
+    if (on && !wider()) setPanelOpen(false);
+  };
+  const setPanel = (on: boolean) => {
+    setPanelOpen(on);
+    if (on && !wider()) setChats(false);
+  };
   // the open chat stays in the tab, so opening a resume and coming back finds it; every chat is kept in the account
   // v3: the chat has an id
   const key = `rayume-home-3:${me.public_id}`;
@@ -135,8 +154,8 @@ function Talk({ me, list, jobs, experiences }: { me: User; list: Saved[]; jobs: 
     if (busy || !messages.length || messages === saved.current) return;
     const said = messages.length !== saved.current.length;
     saved.current = messages;
-    keep(chat.id, messages, said, (ok) => setUnsaved(!ok));
-  }, [busy, chat.id, messages]);
+    keep(chat.id, chat.title, messages, said, (ok) => setUnsaved(!ok));
+  }, [busy, chat.id, chat.title, messages]);
   const show = (next: Chat) => {
     flush();
     saved.current = next.messages;
@@ -161,7 +180,7 @@ function Talk({ me, list, jobs, experiences }: { me: User; list: Saved[]; jobs: 
   const empty = !thread.length;
 
   // what's said goes on top of `before`; a failure or a stop puts the conversation back as it was
-  const work = async (before: Message[], mine: Message, reply: (open: Message[]) => Promise<Message>, undo?: () => void) => {
+  const work = async (before: Message[], mine: Message, reply: (open: Message[]) => Promise<Message & { title?: string | null }>, undo?: () => void) => {
     const id = ++run.current;
     const open = [...before, mine];
     setMessages(() => open);
@@ -172,9 +191,10 @@ function Talk({ me, list, jobs, experiences }: { me: User; list: Saved[]; jobs: 
       undo?.();
     };
     try {
-      const answer = await reply(open);
+      const { title, ...answer } = await reply(open);
       if (id !== run.current) return;
-      setMessages((x) => [...x, answer]);
+      // named once, by the first answer that can
+      setChat((c) => ({ ...c, title: c.title ?? title ?? undefined, messages: [...c.messages, answer] }));
     } catch (e) {
       if (id !== run.current) return;
       back.current();
@@ -192,7 +212,7 @@ function Talk({ me, list, jobs, experiences }: { me: User; list: Saved[]; jobs: 
       before,
       { id: newId(), role: "user", text: said },
       async (open) => {
-        const { reply, draft, job } = await api<ChatReply>("/chat", { method: "POST", body: { message: said, topic: topic?.slice(0, 40) ?? null, history } });
+        const { reply, draft, job, title } = await api<ChatReply>("/chat", { method: "POST", body: { message: said, topic: topic?.slice(0, 40) ?? null, history } });
         // everything said since the question: what a new entry is written from
         const since = open.slice(open.findLastIndex((x) => x.card?.kind === "ask") + 1).filter((x) => x.role === "user");
         const card: Card | undefined = job
@@ -200,7 +220,7 @@ function Talk({ me, list, jobs, experiences }: { me: User; list: Saved[]; jobs: 
           : draft
             ? { kind: "draft", words: since.map((x) => x.text).join("\n").slice(-5000), draft: { ...draft, skills: topic && !draft.skills.some((s) => s.toLowerCase() === topic.toLowerCase()) ? [topic, ...draft.skills] : draft.skills } }
             : undefined;
-        return { id: newId(), role: "assistant", text: reply, card };
+        return { id: newId(), role: "assistant", text: reply, card, title };
       },
       () => runtime.thread.composer.setText(said),
     );
@@ -259,21 +279,49 @@ function Talk({ me, list, jobs, experiences }: { me: User; list: Saved[]; jobs: 
       if (wide()) setPanel(true);
     },
   };
-  const first = messages.find((m) => m.role === "user");
-  const title = first && (first.text || (first.card?.kind === "file" ? first.card.name : ""));
+  const title = chat.title ?? opening(messages);
 
   return (
     <TalkContext value={talk}>
       <AssistantRuntimeProvider runtime={runtime}>
         <div className="relative flex h-[calc(100dvh-3.5rem-var(--tabbar))] overflow-hidden lg:h-[calc(100dvh-1rem)] lg:rounded-[20px]">
+          {/* from lg it opens beside the chat, under it over the chat */}
+          <aside
+            aria-label={t.past}
+            inert={!chats}
+            className={`overflow-hidden border-ink/10 bg-surface duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none max-lg:absolute max-lg:inset-0 max-lg:z-20 max-lg:transition-[translate,visibility] lg:shrink-0 lg:transition-[width,visibility] ${chats ? "lg:w-68 lg:border-r" : "invisible max-lg:-translate-x-full lg:w-0"}`}
+          >
+            <div className="h-full lg:w-68">
+              <Chats
+                on={chats}
+                current={chat.id}
+                disabled={busy}
+                onOpen={async (id) => {
+                  if (id !== chat.id) {
+                    const c = await getChat<Message>(id);
+                    show({ id, title: c.title === opening(c.messages) ? undefined : c.title, messages: c.messages });
+                  }
+                  if (!window.matchMedia("(min-width: 64rem)").matches) setChats(false);
+                }}
+                onNew={() => {
+                  show(newChat());
+                  if (!window.matchMedia("(min-width: 64rem)").matches) setChats(false);
+                }}
+                onGone={() => show(newChat())}
+                onClose={() => setList(false)}
+              />
+            </div>
+          </aside>
           <ThreadPrimitive.Root className="flex min-w-0 flex-1 flex-col">
             <div className={`flex h-13 shrink-0 items-center gap-0.5 border-b px-3 transition-colors duration-300 ${empty ? "border-transparent" : "border-ink/10"}`}>
-              <PastChats current={chat.id} disabled={busy} onOpen={async (id) => {
-                  if (id !== chat.id) show({ id, messages: (await getChat<Message>(id)).messages });
-                }} onGone={() => show(newChat())} />
+              {!chats && (
+                <IconButton label={t.past} onClick={() => setList(true)}>
+                  <SidebarSimple aria-hidden className="size-[18px]" />
+                </IconButton>
+              )}
               {title && <h1 className="min-w-0 truncate pl-1.5 text-[14px]">{title}</h1>}
               <span className="flex-1" />
-              {!empty && (
+              {!empty && !chats && (
                 <IconButton
                   label={t.newChat}
                   disabled={busy}

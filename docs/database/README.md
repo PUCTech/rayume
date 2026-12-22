@@ -336,7 +336,7 @@ A resume's chat, one row per message, never updated (no `updated_at`). Read with
 The home page's conversations, one row each, replaced whole on every save ([`PUT /chats/{id}`](../backend/endpoints/chat.md#put-chatspublic_id)).
 - `user_id` FK, `on delete cascade`. `unique (user_id, public_id)` leads with it, so no separate index. `public_id` is unique per user, not globally, because the page picks it.
 - `messages` jsonb: what the page shows, with the lines and jobs in it and what became of them (validated by `HomeMessage`, 400,000 characters at most). A row per message would need an update for every edit, add and undo, and a delete for every retry.
-- `title`: the first thing the user said, 80 characters.
+- `title`: the short name the AI gave it (`POST /chat`), or the first thing the user said; 80 characters.
 
 ### logs
 An append-only record of what happened in the app: security events, user actions and AI calls. Rows are never updated, so there is no `updated_at`.

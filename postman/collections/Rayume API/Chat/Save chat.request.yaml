@@ -8,6 +8,7 @@ body:
   type: text
   content: |-
     {
+      "title": "Docker at Example Corp",
       "messages": [
         { "id": "m1", "role": "user", "text": "I put our API in docker at Example Corp" },
         { "id": "m2", "role": "assistant", "text": "How long did a deploy take before and after?" }

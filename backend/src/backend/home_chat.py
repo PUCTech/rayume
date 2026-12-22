@@ -32,6 +32,11 @@ INSTRUCTION = (
     "- draft.type: what kind of experience it is.\n"
     "- job: only when the last message is a pasted job posting: its title and company as written, and draft is null. "
     "company is an empty string when the posting doesn't name it.\n"
+    "- title: 2 to 5 words naming what the conversation is about, as a list of chats would show it, like 'Payments service at "
+    "Nimbus' or 'Platform engineer at Acme'. Sentence case, no quotes, no period. null while there is nothing to name yet (a greeting).\n"
+    "When they say the resume already shows the topic, or that it's wrong to ask, look at experiences: a skill counts as shown in "
+    "any language and under any name, and a degree or a course shows its own field ('Ciência da Computação' is Computer "
+    "Science). If it's shown, say so in one sentence and leave it: never ask for hands-on work to back up a degree.\n"
     "Write in the language of the user's last message; for a pasted job, write reply in the interface language."
 )
 
@@ -40,6 +45,7 @@ class HomeReply(BaseModel):
     reply: str = Field(min_length=1, max_length=600)
     draft: ChatDraft | None = None
     job: ChatJob | None = None
+    title: str | None = Field(None, max_length=60)
 
 
 def answer(message: str, topic: str | None, language: str, experiences: list[Experience],
@@ -62,6 +68,7 @@ def answer(message: str, topic: str | None, language: str, experiences: list[Exp
     out = ai.fit(HomeReply, text)
     words = "\n".join([message, *(text for role, text in history if role == ChatRole.user)])
     out.reply, removed = remove_new_contacts(out.reply, words)
+    out.title = remove_new_contacts(out.title or "", words)[0] or None
     if out.job:
         out.draft = None
     if out.draft:

@@ -51,13 +51,15 @@ The home page's chat. One AI call reads what the user typed, their experiences a
     "bullet": "Built a Java service that reconciles payments, saving 6 hours a week",
     "skills": ["Java"]
   },
-  "job": null
+  "job": null,
+  "title": "Java payments service"
 }
 ```
 
 - `reply`: one or two sentences, asking for one missing fact at a time.
 - `draft`: a resume line written only from what the user said, or null while they've said nothing concrete. `experience_id` is one of theirs, or null when the model can't tell (the user picks).
 - `job`: `{title, company}` when the message is a pasted posting, else null (`company` is empty when the posting doesn't name it). Never both.
+- `title`: 2 to 5 words naming the conversation (up to 60 characters), null while there's nothing to name (a greeting). The page keeps the first one it gets and sends it with `PUT /chats/{id}`.
 - **Nothing is invented.** A draft with a number the user never typed is dropped, and the reply asks for it instead; new links, emails and phones are stripped; an `experience_id` that isn't the user's becomes null. Tools and names rest on the instruction and on the user reading the line before adding it.
 - The user adds the line (`PATCH /experiences/{id}`, or `POST /experiences` for a new entry) and saves the job (`POST /job-postings`).
 - `429` `rate_limited` (10 AI calls a minute, one at a time per user), `502` `chat_failed`: nothing is saved. `422` a bad body, `401` `invalid_token`. Logs `ai.call` with metadata only.
@@ -65,12 +67,18 @@ The home page's chat. One AI call reads what the user typed, their experiences a
 ## Past chats
 
 ```json
-{ "public_id": "V1StGXR8_Z5j", "title": "made a java service that reconciles payments", "updated_at": "2026-12-22T03:01:00Z" }
+{ "public_id": "V1StGXR8_Z5j", "title": "Java payments service", "updated_at": "2026-12-22T03:01:00Z", "match": null }
 ```
 
 ### GET /chats
 
 `200` the user's newest 100 chats, the last one saved first, without their messages.
+
+| Param | In | Type | Rules |
+|-------|----|------|-------|
+| `q` | query | string | optional, up to 100 characters: only the chats that say every one of its words, in the title, a message, a line or a job, whatever the case and accents (`ciencia` finds `Ciência`). |
+
+`match` is about 120 characters around the first word the title doesn't have, or null (no search, or the title has them all). `422` when `q` is too long.
 
 ### GET /chats/{public_id}
 
@@ -82,6 +90,7 @@ Saves the whole conversation as the page has it: created the first time, replace
 
 ```json
 {
+  "title": "Java payments service",
   "messages": [
     { "id": "k3v9", "role": "user", "text": "made a java service that reconciles payments" },
     { "id": "p0x2", "role": "assistant", "text": "About how much time does it save?",
@@ -92,7 +101,7 @@ Saves the whole conversation as the page has it: created the first time, replace
 
 - The page picks `public_id` (12 characters of `A–Z a–z 0–9 _ -`), so a chat has its id before the first save. It's unique per user: the same id under two users is two chats, and neither can tell.
 - 1 to 100 messages, `text` up to 20,000 characters, 400,000 in all. `card` is one of `ask`, `draft`, `job`, `file` and `news`, each with its own fields (`HomeMessage` in [`schemas.py`](../../../backend/src/backend/schemas.py)); anything else is `422`.
-- `title` is the first thing the user said (or the file they sent), its first 80 characters.
+- `title`, optional, 1 to 80 characters: the name `POST /chat` gave it. Without one it's the first thing the user said (or the file they sent), its first 80 characters.
 - `200` with the chat, without its messages.
 
 ### DELETE /chats/{public_id}

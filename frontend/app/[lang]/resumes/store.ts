@@ -49,11 +49,12 @@ export const useMe = () => me.use().data;
 export const setMe = (u: User) => me.set(u);
 // the account if a page already loaded it (the verify link, opened in a signed-in browser)
 export const loadedMe = me.read;
-// the home page's past chats, the last one saved first; reloaded each time their menu opens
+// the home page's past chats, the last one saved first; reloaded when their sidebar opens and after each save
 export const useChats = chats.use;
 export const reloadChats = chats.reload;
 export const getChat = <M,>(id: string) => api<ChatItem & { messages: M[] }>(`/chats/${id}`);
-export const saveChat = (id: string, messages: object[]) => api<ChatItem>(`/chats/${id}`, { method: "PUT", body: { messages } });
+export const findChats = (q: string) => api<ChatItem[]>(`/chats?q=${encodeURIComponent(q)}`);
+export const saveChat = (id: string, title: string | undefined, messages: object[]) => api<ChatItem>(`/chats/${id}`, { method: "PUT", body: { title, messages } });
 export async function deleteChat(id: string) {
   await api(`/chats/${id}`, { method: "DELETE" });
   chats.set((chats.read() ?? []).filter((c) => c.public_id !== id));

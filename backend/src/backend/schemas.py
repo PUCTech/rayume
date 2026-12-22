@@ -275,6 +275,7 @@ class ChatReplyOut(BaseModel):
     reply: str
     draft: ChatDraft | None
     job: ChatJob | None
+    title: str | None  # the conversation's name for the list of chats; null while there's nothing to name
 
 
 class _Card(BaseModel):
@@ -343,6 +344,7 @@ class ChatSave(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     messages: list[HomeMessage] = Field(min_length=1, max_length=100)
+    title: str | None = Field(None, min_length=1, max_length=80)  # POST /chat's; without one, the first thing said
 
     @model_validator(mode="after")
     def not_too_big(self):
@@ -359,6 +361,10 @@ class ChatItem(BaseModel):
     public_id: str
     title: str
     updated_at: datetime
+
+
+class ChatFound(ChatItem):
+    match: str | None = None  # the words around what was searched, when the title alone doesn't have it
 
 
 class ChatOut(ChatItem):

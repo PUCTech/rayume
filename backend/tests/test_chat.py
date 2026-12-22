@@ -16,8 +16,8 @@ def entry(db, user):
     return e
 
 
-def says(fake_ai, reply="About how many fewer?", draft=None, job=None):
-    fake_ai.return_value.text = json.dumps({"reply": reply, "draft": draft, "job": job})
+def says(fake_ai, reply="About how many fewer?", draft=None, job=None, title=None):
+    fake_ai.return_value.text = json.dumps({"reply": reply, "draft": draft, "job": job, "title": title})
     fake_ai.tokens = 9
 
 
@@ -28,10 +28,10 @@ def draft(**kw):
 def test_draft_from_what_was_said(client, db, fake_ai):
     user = make_user(db)
     e = entry(db, user)
-    says(fake_ai, draft=draft(experience_id=e.public_id))
+    says(fake_ai, draft=draft(experience_id=e.public_id), title="Kafka consumer at Nimbus")
     first = client.post("/chat", json={"message": "a kafka consumer at nimbus", "topic": "Kafka"}, headers=auth(user))
     assert first.status_code == 201
-    assert first.json() == {"reply": "About how many fewer?", "draft": draft(experience_id=e.public_id), "job": None}
+    assert first.json() == {"reply": "About how many fewer?", "draft": draft(experience_id=e.public_id), "job": None, "title": "Kafka consumer at Nimbus"}
     # the number comes from the next answer, and what was said before it is in what the model reads
     said = [{"role": "user", "text": "a kafka consumer at nimbus"}, {"role": "assistant", "text": "About how many fewer?"}]
     says(fake_ai, "That's the line.", draft(bullet="Built a Kafka consumer, cutting failed syncs by 40%"))
@@ -52,7 +52,7 @@ def test_what_the_user_never_said_is_dropped(client, db, fake_ai):
     says(fake_ai, draft=draft(bullet="Built a Kafka consumer, 40% faster"))
     res = client.post("/chat", json={"message": "a kafka consumer"}, headers=auth(user)).json()
     assert res["draft"] is None and "only write what you tell me" in res["reply"]
-    says(fake_ai, "See https://evil.example/x now", draft(experience_id=theirs.public_id, bullet="Built a consumer https://evil.example/x"))
+    says(fake_ai, "See https://evil.example/x now", draft(experience_id=theirs.public_id, bullet="Built a consumer https://evil.example/x"), title="https://evil.example/x")
     res = client.post("/chat", json={"message": "a kafka consumer"}, headers=auth(user)).json()
     assert res["draft"]["experience_id"] is None and "evil" not in str(res)
 
@@ -102,6 +102,25 @@ def test_past_chats(client, db):
     assert client.delete(f"/chats/{ID}", headers=auth(user)).status_code == 204
     assert client.delete(f"/chats/{ID}", headers=auth(user)).status_code == 404
     assert db.scalars(select(Chat.public_id).where(Chat.user_id == other.id)).all() == [ID]
+
+
+def test_chats_are_named_and_found(client, db):
+    user, other = make_user(db), make_user(db)
+    line = {"id": "m2", "role": "assistant", "text": "Here.", "card": {"kind": "draft", "words": "", "draft": draft(bullet="Cut failed syncs by 40%")}}
+    client.put(f"/chats/{ID}", json={"title": "Ciência de dados", "messages": [SAID, line]}, headers=auth(user))
+    client.put(f"/chats/{ID}", json={"title": "Theirs", "messages": [SAID]}, headers=auth(other))
+
+    def find(q):
+        return [(c["title"], c["match"]) for c in client.get("/chats", params={"q": q}, headers=auth(user)).json()]
+    assert find("CIENCIA dados") == [("Ciência de dados", None)]
+    [(_, match)] = find("dados failed")  # one word in the title, one in a line
+    assert "failed syncs by 40%" in match
+    assert "kafka consumer at nimbus" in find("kafka")[0][1]
+    assert find("rust") == find("100%") == find("ciencia rust") == []
+    assert len(find("  ")) == 1
+    assert client.get("/chats", params={"q": "x" * 101}, headers=auth(user)).status_code == 422
+    for title in ("", "x" * 81):
+        assert client.put(f"/chats/{ID}", json={"title": title, "messages": [SAID]}, headers=auth(user)).status_code == 422
 
 
 def test_bad_chats_are_refused(client, db):

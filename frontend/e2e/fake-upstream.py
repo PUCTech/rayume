@@ -32,7 +32,7 @@ def answer(schema: dict) -> object:
     if schema.get("type") == "array":
         return ["Python", "React", "PostgreSQL"]
     if "draft" in props:  # the home page's chat: always the same line, with no number the user didn't say
-        return {"reply": "How many people used it?", "job": None, "draft": {
+        return {"reply": "How many people used it?", "job": None, "title": "Dashboard in React", "draft": {
             "experience_id": None, "type": "professional", "bullet": "Built a dashboard in React", "skills": ["React"]}}
     item = props.get("entries", {}).get("items", {}).get("properties", {})
     if "experience_id" in item:
