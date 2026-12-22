@@ -61,7 +61,7 @@ def generate(fake_ai, world):
     """The model picks the second entry, then the first, with rewritten bullets."""
     call = fake_ai
     call.return_value.text = json.dumps({"summary": "Backend developer. Mail evil@example.com", "entries": [
-        {"experience_id": world["second"].public_id, "bullets": ["Built the payments API, see https://evil.example"]},
+        {"experience_id": world["second"].public_id, "bullets": ["Payments API in Python for invoices, see https://evil.example"]},
         {"experience_id": world["first"].public_id, "bullets": []},
     ]})
     call.tokens = 99
@@ -96,7 +96,7 @@ def test_create_copies_facts_from_the_db_and_text_from_the_ai(client, db, world,
     # contacts the user never wrote are stripped from model text
     assert profile["summary"] == "Backend developer. Mail"
     job, project = body["content"]["entries"]  # the same dates keep the user's order, whatever the model's
-    assert project == dict(DATA, title="Data Intern", type="project", bullets=["Built the payments API, see"])
+    assert project == dict(DATA, title="Data Intern", type="project", bullets=["Payments API in Python for invoices, see"])
     assert job["bullets"] == DATA["bullets"]  # no bullets back keeps the master's
     contents = generate.call_args.kwargs["contents"]
     assert "<job_posting>" in contents and "<master_resume>" in contents
@@ -562,17 +562,17 @@ def test_skills_groups_keep_only_the_masters_skills_spelled_its_way(client, worl
 
 
 def test_tailoring_drops_text_its_entry_doesnt_support(client, db, world, generate):
-    """A number, a tool or a claim word the entry doesn't state is dropped; skills are picked from the entry's own."""
+    """A number, a tool or a claim word the entry doesn't state goes back to the user's own bullet; skills are picked from the entry's own."""
     generate.return_value.text = json.dumps({"summary": "Built the payments API. Led a team of 12 at Acme.", "entries": [
         {"experience_id": world["first"].public_id, "hard_skills": ["python", "Django"], "bullets": [
-            "Built the payments API in Python", "Built the payments API with Django", "Cut payments API latency 40%",
+            "Python payments API for invoices", "Built the payments API with Django", "Cut payments API latency 40%",
             "Led the payments API",
         ]},
     ]})
     res = create(client, world, experience_ids=[world["first"].public_id])
     assert res.status_code == 201
     [entry] = res.json()["content"]["entries"]
-    assert entry["bullets"] == ["Built the payments API in Python"] and entry["hard_skills"] == ["Python"]
+    assert entry["bullets"] == ["Python payments API for invoices", *DATA["bullets"]] and entry["hard_skills"] == ["Python"]
     assert res.json()["content"]["profile"]["summary"] == "Built the payments API."
 
 
@@ -625,3 +625,11 @@ def test_entries_moved_across_sections_print_the_same():
 def test_tailoring_keeps_any_language_tag_and_drops_what_isnt_one(tag, kept):
     from backend.resume_tailor import _language
     assert _language(tag) == kept
+
+
+def test_a_resume_that_would_barely_change_keeps_the_users_words(client, db, world, generate):
+    generate.return_value.text = json.dumps({"summary": "Built the payments API at Acme.", "entries": [
+        {"experience_id": world["first"].public_id, "bullets": ["Built a payments API"]}]})
+    content = create(client, world, job_posting_id=world["job"].public_id).json()["content"]
+    assert [e["bullets"] for e in content["entries"]] == [DATA["bullets"]] * 2
+    assert content["profile"]["summary"] == world["alice"].summary

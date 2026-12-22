@@ -19,6 +19,7 @@
 | Changes | Always explicit. After tailoring, show only what changed, like GitHub, easy to scan, with undo per change | Raul |
 | Length | One page for juniors, enforced by the product | Raul said one page; enforcing it is proposed |
 | Order | Newest first, always. For an internship, Education opens the resume | Raul |
+| Rewriting | A line is rewritten only when the job gives a reason. When little would change, the user's own words stay | Raul |
 | Voice | Portuguese resumes are in the first person: Configurei, never Configurou | Raul |
 | Experience | One master document that can't disagree with the experience behind it. Sections can have any name. Less typing: chat, CV import and connections feed it | Raul wants it; the shape is proposed |
 | Fit score | Stays, on purpose. It's a model's opinion of the match, so it's called "fit", never an ATS score | Raul; the name is proposed |

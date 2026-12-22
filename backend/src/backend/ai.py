@@ -182,11 +182,24 @@ def dates_in(source: str) -> tuple[str, str | None] | None:
 def fill_dates(data: M, text: str) -> M:
     """ExperienceData with the start the model left out, from the entry's own text (dates_in), else from an end alone (a
     degree's "Dec. 2013" read as when it ended is one date: start = end, not "– Dec 2013")."""
+    found = dates_in(text)
     if data.start is not None:
-        return data
-    if found := dates_in(text):
+        # "September 2026 – Present" came back as September to September
+        now = found is not None and found == (data.start, None) and data.end == data.start
+        return data.model_copy(update={"end": None}) if now else data
+    if found:
         return data.model_copy(update={"start": found[0], "end": found[1]})
     return data.model_copy(update={"start": data.end}) if data.end else data
+
+
+def _cut(value: str | list, cap: int) -> str | list:
+    """A list or a string to its cap; a sentence ends at its last whole clause, or word, rather than inside one."""
+    cut = value[:cap]
+    if isinstance(value, str) and cap >= 200:
+        clause = max(cut.rfind(end) for end in (". ", "; ", ", "))
+        end = clause if clause > cap / 2 else cut.rfind(" ")
+        cut = cut[:end] if end > 0 else cut
+    return cut
 
 
 def fit(model: type[M], text: str) -> M:
@@ -209,7 +222,7 @@ def fit(model: type[M], text: str) -> M:
                     for step in path:
                         parent = parent[step]
                     if err["type"] in ("string_too_long", "too_long"):
-                        parent[key] = parent[key][:cap]
+                        parent[key] = _cut(parent[key], cap)
                     elif err["type"] == "string_pattern_mismatch" and key in ("start", "end"):
                         try:
                             parent[key] = year_month(parent[key])

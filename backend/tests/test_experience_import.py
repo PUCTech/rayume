@@ -325,3 +325,20 @@ def test_skills_no_entry_names_go_on_the_profile(client, db, generate, mariana):
     client.post(PATH, json={"text": cv + "Docker"}, headers=auth(mariana))
     db.refresh(mariana)
     assert mariana.skills == ["SQL", "AWS", "Inglês (Fluente)", "Docker"]
+
+
+def test_a_current_role_read_as_ending_the_month_it_began_is_still_current(client, generate, mariana):
+    generate.return_value.text = output(entries=[dict(JOB, end="2025-01")])
+    [entry] = client.post(PATH, json={"text": CV}, headers=auth(mariana)).json()["experiences"]
+    assert (entry["data"]["start"], entry["data"]["end"]) == ("2025-01", None)
+
+
+def test_accents_a_pdf_set_apart_are_put_back():
+    from backend.experience_import import _accents
+    assert _accents("Forma¸c˜ao Ind´ıgena, Cooperac¸˜ao") == "Formação Indígena, Cooperação" and _accents("a ´ b `x1` ˜m") == "a ´ b `x1` ˜m"
+
+
+def test_a_long_bullet_is_cut_at_a_clause():
+    from backend.ai import _cut
+    long = "Built a store for 400 artisans, " * 9 + "and a Tiriyo-language translation"
+    assert _cut(long, 300).endswith("400 artisans") and len(_cut("word " * 100, 300)) <= 300 and _cut("x" * 50, 40) == "x" * 40
