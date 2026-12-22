@@ -32,7 +32,7 @@ Uma ferramenta que falha responde com um código de erro, e uma dica quando o ag
 
 | Erro | O que fazer |
 |---|---|
-| `resume_not_found`, `job_posting_not_found`, `experience_not_found` | Chame a ferramenta de lista correspondente para ter ids reais. O id de outra pessoa responde igual |
+| `resume_not_found`, `job_posting_not_found`, `experience_not_found`, `event_not_found` | Chame a ferramenta de lista correspondente para ter ids reais. O id de outra pessoa responde igual |
 | `template_not_found` | Chame Listar modelos para ter os slugs |
 | `not_saved: ...` | O rascunho diz algo que os dados da pessoa não dizem, ou alguns cortes o deixariam em uma página. Cada problema vem em uma linha; corrija esses e mande a chamada inteira de novo |
 | `version_conflict` | O currículo mudou desde que você leu. Leia de novo e depois salve |
@@ -41,7 +41,7 @@ Uma ferramenta que falha responde com um código de erro, e uma dica quando o ag
 | `latex_error: ...` | O LaTeX não compilou; as linhas de erro do compilador vêm em seguida |
 | `invalid_arguments: ...` | Um argumento não passou na validação; o campo e o motivo vêm em seguida |
 
-Cada ferramenta publica um schema de saída, então os resultados também chegam como conteúdo estruturado. As de leitura são marcadas como só leitura. As que substituem algo que nenhuma versão antiga guarda (o perfil, uma experiência, a ordem delas, a etapa de uma vaga, o título de um currículo) são marcadas como destrutivas, para o app poder perguntar antes. Listas que crescem aceitam `limit` e `offset` e respondem com `total`.
+Cada ferramenta publica um schema de saída, então os resultados também chegam como conteúdo estruturado. As de leitura são marcadas como só leitura. As que substituem algo que nenhuma versão antiga guarda (o perfil, uma experiência, a ordem delas, a etapa de uma vaga, um evento, o título de um currículo) são marcadas como destrutivas, para o app poder perguntar antes. Listas que crescem aceitam `limit` e `offset` e respondem com `total`.
 
 ## Escrever um currículo com o seu próprio modelo
 

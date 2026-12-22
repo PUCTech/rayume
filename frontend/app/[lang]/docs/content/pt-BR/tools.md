@@ -1,6 +1,6 @@
 # O que a sua IA pode fazer
 
-Estas são as ferramentas que o Rayume dá a um app conectado. O app escolhe pelo que você pede; você não precisa dizer o nome delas. Cada mudança num currículo vira uma versão nova, e nenhuma ferramenta apaga vagas, currículos ou experiências: isso você faz no rayume.com.
+Estas são as ferramentas que o Rayume dá a um app conectado. O app escolhe pelo que você pede; você não precisa dizer o nome delas. Cada mudança num currículo vira uma versão nova, e nenhuma ferramenta apaga vagas, currículos, experiências ou eventos: isso você faz no rayume.com.
 
 Quem escreve seus currículos é a IA do seu app, e o Rayume confere o que ela escreveu. As ferramentas marcadas **IA do Rayume** usam a IA do próprio Rayume, uma de cada vez por conta e dentro dos limites dela.
 
@@ -9,7 +9,8 @@ Quem escreve seus currículos é a IA do seu app, e o Rayume confere o que ela e
 - "Adapta meu currículo pra esta vaga", com o anúncio colado ou o nome de uma vaga que você salvou.
 - "O que mudou em relação ao meu currículo mestre? Volta o segundo item."
 - "Qual currículo eu mandei pro Nubank?"
-- "Tenho entrevista com eles na sexta, anota aí."
+- "Tenho entrevista com eles na sexta às 14h, coloca no meu calendário."
+- "O que eu tenho esta semana, e com quem vale retomar o contato?"
 
 Apps que listam prompts (Claude, Claude Code) também mostram três prontos, em inglês: adaptar o currículo a uma vaga, o que mandei para uma empresa e trazer meu currículo para o Rayume.
 
@@ -33,6 +34,16 @@ Apps que listam prompts (Claude, Claude Code) também mostram três prontos, em 
 | Ver vaga | Uma vaga com a descrição, as palavras-chave e as suas anotações |
 | Salvar vaga | Salva um anúncio. A **IA do Rayume** escolhe as palavras-chave e calcula o fit |
 | Atualizar vaga | Passa para candidatura enviada, em entrevista, proposta, não aprovada ou desisti, registra qual currículo você mandou e adiciona anotações |
+
+## Calendário
+
+| Ferramenta | O que faz |
+|---|---|
+| Ver calendário | Suas próximas entrevistas, retornos, prazos e outras datas, e as vagas que merecem um novo contato |
+| Adicionar evento | Coloca uma data de uma vaga salva no seu calendário do Rayume. Não convida ninguém |
+| Atualizar evento | Muda ou corrige um |
+
+Se você [assinou seu calendário](/calendar) no Google ou na Apple, o que o seu app adicionar também aparece lá.
 
 ## Currículos
 

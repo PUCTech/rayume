@@ -32,7 +32,7 @@ A tool that fails answers with an error code, and a hint where an agent can act 
 
 | Error | What to do |
 |---|---|
-| `resume_not_found`, `job_posting_not_found`, `experience_not_found` | Call the matching list tool for real ids. Someone else's id answers the same |
+| `resume_not_found`, `job_posting_not_found`, `experience_not_found`, `event_not_found` | Call the matching list tool for real ids. Someone else's id answers the same |
 | `template_not_found` | Call List templates for slugs |
 | `not_saved: ...` | The draft says something the user's data doesn't, or a few cuts would make it one page. Every problem follows, one per line; fix those and send the whole call again |
 | `version_conflict` | The resume changed since you read it. Read it again, then save |
@@ -41,7 +41,7 @@ A tool that fails answers with an error code, and a hint where an agent can act 
 | `latex_error: ...` | The LaTeX didn't compile; the compiler's error lines follow |
 | `invalid_arguments: ...` | An argument failed validation; the field and the reason follow |
 
-Every tool publishes an output schema, so results also come as structured content. Read tools are marked read-only. The ones that replace something no older version keeps (the profile, an experience, their order, a job's stage, a resume's title) are marked destructive, so an app can ask first. Lists that can grow take `limit` and `offset` and answer with `total`.
+Every tool publishes an output schema, so results also come as structured content. Read tools are marked read-only. The ones that replace something no older version keeps (the profile, an experience, their order, a job's stage, an event, a resume's title) are marked destructive, so an app can ask first. Lists that can grow take `limit` and `offset` and answer with `total`.
 
 ## Writing a resume with your own model
 

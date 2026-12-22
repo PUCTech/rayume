@@ -51,7 +51,7 @@ or any client with an `mcp.json`: `{"mcpServers": {"rayume": {"url": "https://ap
 - **Answers have shapes of their own**, not the REST ones: only what a model uses, ids named like the argument that takes them (`job_id`), long lists with `total`, `limit` and `offset`. They must match the published output schema, because clients refuse an answer that doesn't; `tests/test_mcp.py` checks every call.
 - **A failed call says what to do next** (`HINTS`). Its text can quote the user's draft, so the SDK's log of it is off.
 - **`destructiveHint`** is true where no older version keeps what is replaced; Claude's and ChatGPT's directories ask for all three hints on every tool.
-- **No tool deletes** a job, a resume or an experience; the consent page promises it.
+- **No tool deletes** a job, a resume, an experience or an event; the consent page promises it.
 
 ## Connect Rayume (OAuth)
 
