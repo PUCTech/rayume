@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { onboard, open, signUp } from "./helpers";
+import { api } from "./stack";
 
 test("someone else's resume is a 404, never their data", async ({ browser }) => {
   const owner = await browser.newPage();
@@ -10,7 +11,7 @@ test("someone else's resume is a 404, never their data", async ({ browser }) => 
   const theirs = owner.url();
 
   const stranger = await (await browser.newContext()).newPage();
-  const res = stranger.waitForResponse((r) => r.request().method() === "GET" && r.url() === `http://localhost:8100/resumes/${theirs.split("/").pop()}`);
+  const res = stranger.waitForResponse((r) => r.request().method() === "GET" && r.url() === `${api}/resumes/${theirs.split("/").pop()}`);
   await signUp(stranger);
   await open(stranger, theirs);
   expect((await res).status()).toBe(404);

@@ -6,18 +6,20 @@ import type { PlaywrightTestConfig } from "@playwright/test";
 type Server = Extract<PlaywrightTestConfig["webServer"], unknown[]>[number];
 
 const ci = !!process.env.CI;
-export const site = "http://localhost:3100";
-export const api = "http://localhost:8100";
-const fake = "http://127.0.0.1:8200";
+// E2E_SHIFT moves all three ports, so two checkouts can run at once (each with its own E2E_DATABASE_URL)
+const shift = Number(process.env.E2E_SHIFT ?? 0);
+export const site = `http://localhost:${3100 + shift}`;
+export const api = `http://localhost:${8100 + shift}`;
+const fake = `http://127.0.0.1:${8200 + shift}`;
 
 export const stack = (frontend: string): Server[] => [
-  { command: "python3 e2e/fake-upstream.py 8200", cwd: frontend, url: `${fake}/health`, reuseExistingServer: !ci },
+  { command: `python3 e2e/fake-upstream.py ${8200 + shift}`, cwd: frontend, url: `${fake}/health`, reuseExistingServer: !ci },
   {
       // the API, and the dispatcher that compiles stored renders; the reset link is read from the API's log (no
       // RESEND_API_KEY on localhost), so it goes to a file too
       command:
         "mkdir -p ../frontend/.e2e && uv run alembic upgrade head && uv run python -m backend.seed && " +
-        "(uv run python -m backend.dispatcher &) && uv run fastapi run src/backend/main.py --port 8100 2>&1 | tee ../frontend/.e2e/api.log",
+        `(uv run python -m backend.dispatcher &) && uv run fastapi run src/backend/main.py --port ${8100 + shift} 2>&1 | tee ../frontend/.e2e/api.log`,
       cwd: `${frontend}/../backend`,
       url: `${api}/health`,
       reuseExistingServer: !ci,
@@ -48,7 +50,7 @@ export const stack = (frontend: string): Server[] => [
       },
   },
   {
-      command: "npm run build && npm run start -- --port 3100",
+      command: `npm run build && npm run start -- --port ${3100 + shift}`,
       cwd: frontend,
       url: site,
       reuseExistingServer: !ci,
