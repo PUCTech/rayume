@@ -36,7 +36,7 @@ from . import events
 from .config import settings
 from .db import engine
 from .latex import document, inline, styled
-from .models import ApiToken, Experience, JobPosting, Log, LogLevel, RenderKind, Resume, Template, User
+from .models import LIVE, ApiToken, Experience, JobPosting, Log, LogLevel, RenderKind, Resume, Template, User
 from .routers import experiences, job_postings, renders, resumes, templates, users
 from .resume_diff import marked_bodies, with_marks
 from .storage import get_storage
@@ -336,7 +336,7 @@ async def create_resume(title: str, job_id: str | None = None, template: str = "
         # a retry while the first call is in flight gets 429 from create_resume; once it's done, it finds what it saved
         job = select(JobPosting.id).where(JobPosting.public_id == job_id, JobPosting.user_id == u.id).scalar_subquery()
         existing = db.scalar(select(Resume.public_id).where(
-            Resume.user_id == u.id, Resume.version == 1, Resume.title == body.title,
+            LIVE, Resume.user_id == u.id, Resume.version == 1, Resume.title == body.title,
             Resume.created_at > datetime.now(UTC) - CREATE_DEDUP,
             Resume.job_posting_id == job if job_id else Resume.job_posting_id.is_(None)).limit(1))
         out = resumes.get_resume(existing, u, db) if existing else resumes.create_resume(body, u, db)

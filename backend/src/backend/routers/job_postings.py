@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session, defer, joinedload
+from sqlalchemy.orm import Session, defer, joinedload, load_only
 
 from .. import skills
 from ..ai_calls import ai_call, count
@@ -15,7 +15,7 @@ from ..job_fit import score_fit, shows
 from ..job_keywords import extract_keywords
 from ..logos import LOGO_NAME, copy_logo, drop_logo
 from ..storage import get_storage
-from ..models import AiCall, Experience, JobPosting, Log, LogLevel, Resume, User
+from ..models import LIVE, AiCall, Experience, JobPosting, Log, LogLevel, Resume, User
 from ..rate_limits import refuse
 from ..schemas import JobFitPreview, JobFitRequest, JobPostingCreate, JobPostingListItem, JobPostingOut, JobPostingUpdate
 from .experiences import mine
@@ -25,7 +25,7 @@ router = APIRouter(prefix="/job-postings", tags=["Job postings"])
 logos = APIRouter(tags=["Job postings"])
 
 # the sent resume is shown by public id and version only; its content stays in the database
-SENT = joinedload(JobPosting.sent_resume).load_only(Resume.public_id, Resume.version)
+SENT = joinedload(JobPosting.sent_resume).options(load_only(Resume.public_id, Resume.version, Resume.document_id), joinedload(Resume.document))
 
 
 def master(db: Session, user: User) -> list[Experience]:
@@ -246,7 +246,7 @@ def application_changes(body: JobPostingUpdate, job: JobPosting, user: User, db:
         else:
             if changes.get("applied_on", job.applied_on) is None:
                 raise HTTPException(422, "not_applied")
-            query = select(Resume).where(Resume.public_id == ref.public_id, Resume.user_id == user.id)
+            query = select(Resume).where(Resume.public_id == ref.public_id, Resume.user_id == user.id, LIVE)
             query = query.where(Resume.version == ref.version) if ref.version else query.order_by(Resume.version.desc())
             resume = db.scalars(query.limit(1)).first()
             if resume is None:

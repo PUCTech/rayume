@@ -92,7 +92,7 @@ def login(body: LoginRequest, https_response: Response, request: Request, db: Se
 
     password_hash = (
         user.password_hash
-        if user is not None and user.disabled_at is None
+        if user is not None and user.can_sign_in
         else None
     )
     password_valid = verify_password(
@@ -251,13 +251,13 @@ def resend_verification(user: Annotated[User, Depends(get_current_user)], backgr
 @router.post("/password/forgot", summary="Forgot password", status_code=202, response_class=Response,
              responses={404: {"description": "no_account"}, 429: {"description": "rate_limited"}})
 def forgot_password(body: ForgotPasswordRequest, request: Request, background: BackgroundTasks, db: Session = Depends(get_db)) -> Response:
-    """Email a 6-digit code to choose a new password. 404 no_account when no active account has the email: sign-up's
+    """Email a 6-digit code to choose a new password. 404 no_account when no account that can sign in has the email: sign-up's
     409 email_taken already tells that, under the same kind of per-IP limit, so hiding it here only hurt the page."""
     ip = client_ip(request)
     count_try(db, by_ip("forgot", request), FORGOT_PASSWORD_LIMIT)
 
-    user = db.scalar(select(User).where(User.email == body.email.lower(), User.disabled_at.is_(None)))
-    if user is None:
+    user = db.scalar(select(User).where(User.email == body.email.lower()))
+    if user is None or not user.can_sign_in:
         db.add(Log(level=LogLevel.info, event="auth.password_reset_requested", ip=ip))
         db.commit()  # counted by the per-IP limit, so this can't be used to try emails freely
         raise HTTPException(status_code=404, detail="no_account")
@@ -293,7 +293,8 @@ def verify_reset_code(body: VerifyResetCodeRequest, request: Request, db: Sessio
     ip = client_ip(request)
     tries = [by_ip("code", request)]
     count_try(db, tries[0], CODE_FAILURES_PER_IP)
-    user = db.scalar(select(User).where(User.email == body.email, User.disabled_at.is_(None)))
+    user = db.scalar(select(User).where(User.email == body.email))
+    user = user if user and user.can_sign_in else None
     if user is not None:
         tries.append(f"code:user:{user.id}")
         # locked even for the right code, or the cap would only slow a guesser down
@@ -333,7 +334,7 @@ def reset_password(body: ResetPasswordRequest, https_response: Response, request
     )
     # locked, so two links used at once can't both slip under the daily cap
     user = row and db.get(User, row.user_id, with_for_update=True)
-    if not user or user.disabled_at is not None:
+    if not user or not user.can_sign_in:
         raise HTTPException(status_code=400, detail="invalid_token")
     count_password_change(db, user)
 
@@ -712,7 +713,7 @@ def resolve_oauth_user(db: Session, client: httpx.Client, provider: str, link_us
         existing = db.scalar(by_email)
         if existing is not None:
             linked_id = getattr(existing, column.key)
-            if existing.disabled_at is not None or linked_id not in (None, subject):
+            if not existing.can_sign_in or linked_id not in (None, subject):
                 raise ValueError("account_unavailable")
             if linked_id == subject:
                 return existing, False
@@ -791,7 +792,7 @@ def oauth_callback(
             .with_for_update(read=True)
             .execution_options(populate_existing=True)
         )
-        if user is None or user.disabled_at is not None:
+        if user is None or not user.can_sign_in:
             raise ValueError("account_unavailable")
         # a new account speaks the language of the page it was made from (the sign-up form sends it too)
         if created:
@@ -804,7 +805,8 @@ def oauth_callback(
             status_code=302,
         )
         give_back(db, by_ip("login", request))
-        start_session(db, user, response, request)
+        if start_session(db, user, response, request).restored:  # the page says so
+            response.headers["location"] += ("&" if "?" in claims["redirect_to"] else "?") + "restored=1"
         # an ip only on sign-ups, like register's
         db.add(Log(user_id=user.id, level=LogLevel.info, event="auth.login", ip=ip if created else None))
         if created:

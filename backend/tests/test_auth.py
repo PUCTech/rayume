@@ -116,6 +116,49 @@ def test_login_rejects_disabled_user(client, db):
     assert login(client).status_code == 401
 
 
+def close(client, res):
+    """DELETE /me, and the browser without its cookie."""
+    assert client.delete("/me", headers={"Authorization": f"Bearer {res.json()['access_token']}"}).status_code == 204
+    client.cookies.clear()
+
+
+def test_signing_in_undoes_a_deleted_account_for_30_days(client, db):
+    res = register(client)
+    assert res.json()["restored"] is False
+    close(client, res)
+    assert client.get("/me", headers={"Authorization": f"Bearer {res.json()['access_token']}"}).status_code == 401
+    assert register(client).status_code == 409  # the email is still taken
+    assert client.post("/auth/login", json={"email": EMAIL, "password": "not-the-password"}).status_code == 401
+    user = db.scalar(select(User).where(User.email == EMAIL))
+    assert user.disabled_at and timedelta(days=29) < user.erase_after - datetime.now(timezone.utc) <= timedelta(days=30)
+    back = login(client)
+    assert back.status_code == 200 and back.json()["restored"] is True
+    db.expire_all()
+    assert user.disabled_at is None and user.erase_after is None and len(events(db, "user.restored")) == 1
+    assert login(client).json()["restored"] is False
+    # its time is up, even before the cleanup has run
+    db.execute(update(User).where(User.email == EMAIL).values(
+        disabled_at=func.now() - timedelta(days=31), erase_after=func.now() - timedelta(days=1)))
+    assert login(client).status_code == 401
+
+
+def test_a_forgotten_password_also_brings_a_deleted_account_back(client, db, sent):
+    close(client, register(client))
+    assert forgot(client).status_code == 202
+    res = client.post("/auth/password/reset", json={"token": token_of(client, sent[-1]), "password": "new-password-1"})
+    assert res.status_code == 200 and res.json()["restored"] is True
+
+
+def test_a_provider_sign_in_brings_a_deleted_account_back_and_says_so(client, db, linkedin_login):
+    first = linkedin_login(linkedin_profile("back"))
+    assert "restored" not in first.headers["location"]
+    db.execute(update(User).where(User.email == "zz-back@example.com").values(
+        disabled_at=func.now(), erase_after=func.now() + timedelta(days=30)))
+    again = linkedin_login(linkedin_profile("back"))
+    assert again.headers["location"].endswith("?restored=1")
+    assert db.scalar(select(User.disabled_at).where(User.email == "zz-back@example.com")) is None
+
+
 def test_refresh_rotates_the_token(client, db):
     r1 = register(client).cookies["refresh_token"]
     res = refresh(client, r1)

@@ -213,6 +213,10 @@ class ResumeListItem(BaseModel):
     updated_at: datetime
 
 
+class DeletedResume(ResumeListItem):
+    deleted_at: datetime
+
+
 class ResumeOut(ResumeListItem):
     content: ResumeContent
 
@@ -582,6 +586,7 @@ class TokenResponse(BaseModel):
     token_type: Literal["bearer"]
     expires_in: int
     user: UserOut
+    restored: bool = False  # this sign-in undid DELETE /me
 
 
 class UserUpdate(BaseModel):
@@ -735,7 +740,7 @@ class JobPostingOut(JobPostingCreate):
     stage: JobStage
     stage_on: date | None  # the day it got there; null while saved
     applied_on: date | None
-    sent_resume: SentResume | None
+    sent_resume: SentResume | None = Field(None, validation_alias=AliasChoices("sent_now", "sent_resume"))
     created_at: datetime
     updated_at: datetime
 
@@ -753,7 +758,7 @@ class JobPostingListItem(BaseModel):
     stage: JobStage
     stage_on: date | None
     applied_on: date | None
-    sent_resume: SentResume | None
+    sent_resume: SentResume | None = Field(None, validation_alias=AliasChoices("sent_now", "sent_resume"))
     created_at: datetime
     updated_at: datetime
 

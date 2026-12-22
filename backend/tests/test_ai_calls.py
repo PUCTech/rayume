@@ -128,7 +128,7 @@ def test_a_resume_saved_or_deleted_during_a_change(client, db, user, monkeypatch
     res = client.post(f"{path}/changes", json={"message": "shorter"}, headers=auth(user))
     assert res.status_code == status and res.json() == {"detail": detail}
     versions = db.scalars(select(Resume.version).where(Resume.public_id == user.resume.public_id)).all()
-    assert sorted(versions) == ([] if delete_it else [1, 2])
+    assert sorted(versions) == ([1] if delete_it else [1, 2])
 
 
 def test_one_call_at_a_time_and_a_dead_one_lets_go_after_two_minutes(client, db, user, fake_ai):

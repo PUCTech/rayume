@@ -6,10 +6,11 @@ from unittest.mock import MagicMock
 
 import pytest
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 
 from backend import ai, ai_calls, resume_tailor
 from backend.config import settings
-from backend.models import ChatMessage, Experience, ExperienceType, JobPosting, Log, Resume, ResumeRender, Template
+from backend.models import Experience, ExperienceType, JobPosting, Log, Resume, ResumeRender, Template
 from conftest import calls
 from test_renders import auth, client, db, make_user, new_slug
 
@@ -248,7 +249,7 @@ def test_rename_errors(client, db, world):
         assert client.patch(f"/resumes/{mine.public_id}", json=body, headers=auth(world["alice"])).status_code == 422
 
 
-def test_delete_removes_every_version_and_its_renders(client, db, world):
+def test_a_deleted_resume_is_gone_everywhere_and_comes_back_whole(client, db, world):
     alice, job = world["alice"], world["job"]
     resume = make_resume(db, alice, world["classic"])
     latest = make_resume(db, alice, world["classic"], version=2, public_id=resume.public_id)
@@ -257,10 +258,43 @@ def test_delete_removes_every_version_and_its_renders(client, db, world):
     db.flush()
     assert client.delete(f"/resumes/{resume.public_id}", headers=auth(alice)).status_code == 204
     db.expire_all()
-    assert versions(db, resume.public_id) == 0
-    assert db.scalar(select(func.count()).select_from(ResumeRender).where(ResumeRender.content_hash == "zz")) == 0
-    assert job.sent_resume_id is None and job.applied_on is not None  # the application stays
-    assert client.delete(f"/resumes/{resume.public_id}", headers=auth(alice)).status_code == 404
+    me, path = {"headers": auth(alice)}, f"/resumes/{resume.public_id}"
+    posting = f"/job-postings/{job.public_id}"
+    for method, url, body in [
+        ("GET", path, None), ("GET", f"{path}/versions", None), ("GET", f"{path}/versions/1", None), ("DELETE", path, None),
+        ("PATCH", path, {"title": "X"}), ("POST", f"{path}/duplicate", None), ("POST", f"{path}/versions/1/restore", None),
+        ("POST", f"{path}/versions", {"base_version": 2, "template": world["modern"].slug}), ("GET", f"{path}/renders/pdf", None),
+        ("GET", f"/chat?resume_id={resume.public_id}", None), ("PATCH", posting, {"sent_resume": {"public_id": resume.public_id}}),
+    ]:
+        assert client.request(method, url, json=body, **me).status_code == 404, (method, url)
+    assert client.get("/resumes", **me).json() == []
+    sent = client.get(posting, **me).json()
+    assert sent["sent_resume"] is None and sent["applied_on"]  # the application stays
+
+    [gone] = client.get("/resumes/deleted", **me).json()
+    assert (gone["public_id"], gone["version"], "content" in gone) == (resume.public_id, 2, False) and gone["deleted_at"]
+    assert client.get("/resumes/deleted", headers=auth(world["bob"])).json() == []
+    assert client.post(f"{path}/undelete", headers=auth(world["bob"])).status_code == 404
+    back = client.post(f"{path}/undelete", **me)
+    assert back.status_code == 200 and back.json()["version"] == 2
+    assert client.post(f"{path}/undelete", **me).status_code == 404  # it isn't deleted any more
+    assert [r["public_id"] for r in client.get("/resumes", **me).json()] == [resume.public_id]
+    assert len(client.get(f"{path}/versions", **me).json()) == 2
+    assert client.get(posting, **me).json()["sent_resume"]["public_id"] == resume.public_id
+
+
+def test_every_version_shares_one_document_even_from_the_code_before_it(client, db, world):
+    alice = world["alice"]
+    first = make_resume(db, alice, world["classic"], job=world["job"])  # like that code, it names no document
+    second = make_resume(db, alice, world["classic"], version=2, public_id=first.public_id)
+    assert first.document_id == second.document_id
+    assert (first.document.public_id, first.document.title, first.document.job_posting_id) == (first.public_id, "Zz resume", world["job"].id)
+    client.patch(f"/resumes/{first.public_id}", json={"title": "New"}, headers=auth(alice))
+    db.expire_all()
+    assert (first.document.title, first.title, second.title) == ("New", "New", "New")
+    # nobody's version can join someone else's resume
+    with pytest.raises(IntegrityError):
+        make_resume(db, world["bob"], world["classic"], version=3, public_id=first.public_id)
 
 
 def test_delete_someone_elses_is_404(client, db, world):
@@ -464,9 +498,9 @@ def test_chat_keeps_each_change_and_its_reply(client, db, world, generate):
     assert client.get("/chat", params={"resume_id": resume.public_id}, headers=auth(world["bob"])).status_code == 404
     assert client.get("/chat", params={"resume_id": "nope"}, headers=auth(alice)).status_code == 404
     assert client.get("/chat").status_code == 401
-    # deleting the resume deletes its chat
+    # deleting the resume puts its chat away with it
     assert client.delete(f"/resumes/{resume.public_id}", headers=auth(alice)).status_code == 204
-    assert db.scalar(select(func.count()).select_from(ChatMessage)) == 0
+    assert client.get("/chat", params={"resume_id": resume.public_id}, headers=auth(alice)).status_code == 404
 
 
 def test_the_model_gets_a_schema_without_caps_and_only_the_offered_ids(client, world, generate):

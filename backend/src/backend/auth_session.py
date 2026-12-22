@@ -87,6 +87,12 @@ def renew(session: UserSession, response: Response, now: datetime) -> None:
 
 def start_session(db: Session, user: User, https_response: Response, request: Request) -> TokenResponse:
     now = datetime.now(timezone.utc)
+    restored = user.disabled_at is not None
+    if restored:
+        if not user.can_sign_in:  # every way in checks it first
+            raise HTTPException(status_code=401, detail="invalid_credentials")
+        user.disabled_at = user.erase_after = None
+        db.add(Log(user_id=user.id, level=LogLevel.info, event="user.restored"))
     session = UserSession(public_id=new_public_id(), user_id=user.id, created_at=now, last_seen_at=now, **device(request))
     renew(session, https_response, now)
     db.add(session)
@@ -94,7 +100,9 @@ def start_session(db: Session, user: User, https_response: Response, request: Re
     db.info.update(session_id=session.id, source=session.client)
     visit(db, user)
     https_response.headers["Cache-Control"] = "no-store"  # the body carries an access token
-    return answer(user, session)
+    tokens = answer(user, session)
+    tokens.restored = restored
+    return tokens
 
 
 def adopt(db: Session, *where) -> None:

@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from .. import events
 from ..db import get_db
 from ..dependencies import CurrentUser
-from ..models import AiCall, Event, Resume
+from ..models import LIVE, AiCall, Event, Resume
 from ..rate_limits import Limit, count_try
 from ..schemas import DownloadReport, EventOut, SuggestionReport
 
@@ -27,7 +27,7 @@ def report(body: Annotated[SuggestionReport | DownloadReport, Body(discriminator
         return
     count_try(db, f"events:user:{user.id}", REPORTS_LIMIT)
     if isinstance(body, DownloadReport):
-        resume = db.scalar(select(Resume).where(Resume.user_id == user.id, Resume.public_id == body.resume_id)
+        resume = db.scalar(select(Resume).where(Resume.user_id == user.id, Resume.public_id == body.resume_id, LIVE)
                            .order_by(Resume.version.desc()).limit(1))
         if resume is not None:
             events.record(db, user, body.name, resume)

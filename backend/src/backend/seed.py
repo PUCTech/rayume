@@ -196,7 +196,7 @@ def main():
             user = db.scalar(select(User).where(User.public_id == DEMO_USER_PUBLIC_ID))
             user.password_hash = hash_password(password)
             # a DELETE /me sent with the demo token (Postman) disables it; this brings it back
-            user.disabled_at = None
+            user.disabled_at = user.erase_after = None
             db.commit()
         print("demo@example.com can log in with that password")
         return

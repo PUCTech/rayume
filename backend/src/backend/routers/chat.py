@@ -13,7 +13,7 @@ from ..ai_calls import ai_call
 from ..db import get_db
 from ..dependencies import CurrentUser
 from ..events import record
-from ..models import Chat, ChatMessage, Experience, Resume, new_public_id
+from ..models import LIVE, Chat, ChatMessage, Experience, Resume, new_public_id
 from ..schemas import ChatFound, ChatItem, ChatMessageCreate, ChatMessageOut, ChatOut, ChatReplyOut, ChatSave
 from .experiences import mine
 
@@ -38,7 +38,7 @@ def list_messages(user: CurrentUser, db: Annotated[Session, Depends(get_db)],
     if resume_id is None:
         query = query.where(ChatMessage.resume_id.is_(None))
     else:
-        if db.scalar(select(Resume.id).where(Resume.user_id == user.id, Resume.public_id == resume_id).limit(1)) is None:
+        if db.scalar(select(Resume.id).where(Resume.user_id == user.id, Resume.public_id == resume_id, LIVE).limit(1)) is None:
             raise HTTPException(404, "resume_not_found")
         query = query.where(Resume.public_id == resume_id)
     return [row._asdict() for row in db.execute(query.order_by(ChatMessage.created_at, Resume.version, ChatMessage.role))]

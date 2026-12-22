@@ -18,7 +18,7 @@ from ..config import settings
 from ..db import get_db
 from ..dependencies import CurrentUser
 from ..dispatcher_channel import RENDERS_CHANNEL
-from ..models import JobPosting, RenderKind, RenderStatus, Resume, ResumeRender, Template
+from ..models import LIVE, JobPosting, RenderKind, RenderStatus, Resume, ResumeDocument, ResumeRender, Template
 from ..schemas import RenderOut
 from .. import signing
 
@@ -51,8 +51,9 @@ def wake_dispatcher(db: Session) -> None:
 def find_resume(db: Session, user, public_id: str, version: int | None) -> Resume:
     """The version asked for, or the current one (the highest). Someone else's resume is a 404."""
     # to_out reads the template's slug and the posting's id: one query, not three
-    stmt = (select(Resume).where(Resume.public_id == public_id, Resume.user_id == user.id)
-            .options(joinedload(Resume.template), joinedload(Resume.job_posting).lazyload(JobPosting.sent_resume)))
+    stmt = (select(Resume).where(Resume.public_id == public_id, Resume.user_id == user.id, LIVE)
+            .options(joinedload(Resume.template), joinedload(Resume.document).joinedload(ResumeDocument.job_posting)
+                     .lazyload(JobPosting.sent_resume)))
     stmt = stmt.where(Resume.version == version) if version is not None else stmt.order_by(Resume.version.desc())
     resume = db.scalar(stmt.limit(1))
     if resume is None:

@@ -1,23 +1,26 @@
 """Resumes and their versions, docs/backend/endpoints/resumes.md. Renders of them are in renders.py.
 
-Every row is one immutable version; all versions of a resume share its public_id and the highest is current.
+Every row of `resumes` is one immutable version; all versions share a document (its title, job and whether it was
+deleted) and the highest is current.
 Writes take the user lock, so two saves can't both claim the next version number.
 """
 
+from datetime import datetime, timezone
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Response
-from sqlalchemy import delete, select, update
+from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import distinct_on
-from sqlalchemy.orm import Session, defer, lazyload, selectinload
+from sqlalchemy.orm import Session, defer, selectinload
 
 from .. import resume_tailor
 from ..ai_calls import ai_call
 from ..db import get_db
 from ..dependencies import CurrentUser, lock_user
 from ..events import record
-from ..models import AiCall, ChatMessage, ChatRole, Experience, JobPosting, Log, LogLevel, Resume, Template, User
-from ..schemas import (ResumeChange, ResumeChangeOut, ResumeCreate, ResumeListItem, ResumeOut, ResumeRegenerate,
+from ..models import (LIVE, AiCall, ChatMessage, ChatRole, Experience, JobPosting, Log, LogLevel, Resume, ResumeDocument,
+                      Template, User)
+from ..schemas import (DeletedResume, ResumeChange, ResumeChangeOut, ResumeCreate, ResumeListItem, ResumeOut, ResumeRegenerate,
                        ResumeRename, ResumeVersionCreate, VersionSummary)
 from .experiences import mine
 from .renders import find_resume
@@ -35,9 +38,10 @@ AI = {400: {"description": "no_experiences"}, 429: {"description": "rate_limited
 def to_out(resume: Resume, model=ResumeOut):
     """The public shape: the template's slug and the posting's public id, never a uuid."""
     return model.model_validate({
-        "public_id": resume.public_id, "version": resume.version, "title": resume.title,
+        "public_id": resume.public_id, "version": resume.version, "title": resume.document.title,
         "template": resume.template.slug,
-        "job_posting_id": resume.job_posting.public_id if resume.job_posting else None,
+        "job_posting_id": resume.document.job_posting.public_id if resume.document.job_posting else None,
+        "deleted_at": resume.document.deleted_at,
         "created_at": resume.created_at, "updated_at": resume.updated_at,
         # the list item has no content, and its query doesn't load it
         **({"content": resume.content} if "content" in model.model_fields else {}),
@@ -112,7 +116,7 @@ def rewritten(current: Resume, content: dict) -> dict:
 
 def next_version(current: Resume, **changes) -> Resume:
     """current + 1, with its title, posting, template and content unless changed."""
-    fields = {"title": current.title, "job_posting_id": current.job_posting_id, "template_id": current.template_id,
+    fields = {"title": current.document.title, "job_posting_id": current.document.job_posting_id, "template_id": current.template_id,
               "content": current.content} | changes
     return Resume(public_id=current.public_id, version=current.version + 1, user_id=current.user_id, **fields)
 
@@ -121,15 +125,28 @@ def next_version(current: Resume, **changes) -> Resume:
 def list_resumes(user: CurrentUser, db: DbSession, job_posting_id: str | None = None):
     """The current version of each resume, without `content`, newest `updated_at` first. `?job_posting_id=` keeps the
     ones tailored to that posting (an unknown id gives an empty list)."""
-    query = (select(Resume).where(Resume.user_id == user.id)
-             .options(defer(Resume.content), selectinload(Resume.template),
-                      selectinload(Resume.job_posting).lazyload(JobPosting.sent_resume))
-             .ext(distinct_on(Resume.public_id)).order_by(Resume.public_id, Resume.version.desc()))
+    where = [LIVE]
     if job_posting_id is not None:
-        query = query.join(JobPosting, JobPosting.id == Resume.job_posting_id).where(
-            JobPosting.public_id == job_posting_id)
-    rows = sorted(db.scalars(query), key=lambda r: r.updated_at, reverse=True)
+        where.append(Resume.document.has(ResumeDocument.job_posting.has(JobPosting.public_id == job_posting_id)))
+    rows = sorted(current_versions(db, user, *where), key=lambda r: r.updated_at, reverse=True)
     return [to_out(r, ResumeListItem) for r in rows]
+
+
+def current_versions(db: Session, user: User, *where) -> list[Resume]:
+    return list(db.scalars(
+        select(Resume).where(Resume.user_id == user.id, *where)
+        .options(defer(Resume.content), selectinload(Resume.template),
+                 selectinload(Resume.document).selectinload(ResumeDocument.job_posting).lazyload(JobPosting.sent_resume))
+        .ext(distinct_on(Resume.public_id)).order_by(Resume.public_id, Resume.version.desc())))
+
+
+# before /{public_id}, or "deleted" would be read as an id
+@router.get("/deleted", summary="List deleted resumes", response_model=list[DeletedResume], responses=AUTH)
+def list_deleted(user: CurrentUser, db: DbSession):
+    """What `POST /resumes/{public_id}/undelete` can bring back, the last deleted first. Each goes for good 30 days after
+    `deleted_at`."""
+    rows = current_versions(db, user, ~LIVE)
+    return [to_out(r, DeletedResume) for r in sorted(rows, key=lambda r: r.document.deleted_at, reverse=True)]
 
 
 @router.post("", summary="Create resume", status_code=201, response_model=ResumeOut, responses={
@@ -166,8 +183,8 @@ def rename_resume(public_id: str, body: ResumeRename, user: CurrentUser, db: DbS
     """Rename only: sets `title` on every version, without making a new one."""
     lock_user(user, db)
     resume = find_resume(db, user, public_id, None)
-    db.execute(update(Resume).where(Resume.user_id == user.id, Resume.public_id == public_id)
-               .values(title=body.title))
+    resume.document.title = body.title
+    db.execute(update(Resume).where(Resume.document_id == resume.document_id).values(title=body.title))
     db.refresh(resume)
     snapshot = to_out(resume)
     db.commit()
@@ -177,13 +194,27 @@ def rename_resume(public_id: str, body: ResumeRename, user: CurrentUser, db: DbS
 @router.delete("/{public_id}", summary="Delete resume", status_code=204, response_class=Response,
                responses={**AUTH, **NOT_FOUND})
 def delete_resume(public_id: str, user: CurrentUser, db: DbSession):
-    """Deletes every version and, by cascade, their renders. 204 has no body. A job that recorded it as sent keeps
-    the application, without the resume."""
+    """Deletes the resume with every version. `POST /resumes/{public_id}/undelete` brings it back for 30 days; then it's
+    gone for good, its PDFs too. 204 has no body. A job that recorded it as sent keeps the application, and shows no
+    resume meanwhile."""
     lock_user(user, db)
-    find_resume(db, user, public_id, None)
-    # shortcut: the renders' PDFs stay in storage until R2's 90-day rule deletes them; a cleanup job would free them sooner
-    db.execute(delete(Resume).where(Resume.user_id == user.id, Resume.public_id == public_id))
+    find_resume(db, user, public_id, None).document.deleted_at = datetime.now(timezone.utc)
     db.commit()
+
+
+@router.post("/{public_id}/undelete", summary="Undelete resume", response_model=ResumeOut, responses={**AUTH, **NOT_FOUND})
+def undelete_resume(public_id: str, user: CurrentUser, db: DbSession):
+    """Bring back a deleted resume as it was: every version, its chat, and the application it was sent with. No body."""
+    lock_user(user, db)
+    document = db.scalar(select(ResumeDocument).where(
+        ResumeDocument.user_id == user.id, ResumeDocument.public_id == public_id, ResumeDocument.deleted_at.is_not(None)))
+    if document is None:
+        raise HTTPException(404, "resume_not_found")
+    document.deleted_at = None
+    db.flush()
+    snapshot = to_out(find_resume(db, user, public_id, None))
+    db.commit()
+    return snapshot
 
 
 @router.post("/{public_id}/duplicate", summary="Duplicate resume", status_code=201, response_model=ResumeOut,
@@ -192,8 +223,8 @@ def duplicate_resume(public_id: str, user: CurrentUser, db: DbSession):
     """A new resume, version 1, with the current version's content, template and job. No AI call: a copy to edit."""
     lock_user(user, db)
     source = find_resume(db, user, public_id, None)
-    copy = Resume(user_id=user.id, template_id=source.template_id, job_posting_id=source.job_posting_id,
-                  title=f"Copy of {source.title}"[:200], content=source.content, version=1)
+    copy = Resume(user_id=user.id, template_id=source.template_id, job_posting_id=source.document.job_posting_id,
+                  title=f"Copy of {source.document.title}"[:200], content=source.content, version=1)
     return save_version(db, user, copy, origin="duplicate")
 
 
@@ -203,7 +234,7 @@ def list_versions(public_id: str, user: CurrentUser, db: DbSession):
     """Every version, newest first, without `content`."""
     rows = db.execute(select(Resume.version, Template.slug.label("template"), Resume.created_at)
                       .join(Template, Template.id == Resume.template_id)
-                      .where(Resume.user_id == user.id, Resume.public_id == public_id)
+                      .where(Resume.user_id == user.id, Resume.public_id == public_id, LIVE)
                       .order_by(Resume.version.desc())).all()
     if not rows:
         raise HTTPException(404, "resume_not_found")
@@ -263,7 +294,7 @@ def regenerate_resume(public_id: str, user: CurrentUser, db: DbSession, body: Re
     current = find_resume(db, user, public_id, None)
     version = current.version
     experiences = pick_experiences(db, user, body.experience_ids if body else None)
-    content, call, _ = tailor(db, user, experiences, current.job_posting)
+    content, call, _ = tailor(db, user, experiences, current.document.job_posting)
     current = still_current(db, user, public_id, version)
     return save_version(db, user, next_version(current, content=rewritten(current, content)), call)
 
@@ -279,7 +310,7 @@ def change_resume(public_id: str, body: ResumeChange, user: CurrentUser, db: DbS
     current = find_resume(db, user, public_id, None)
     base = current.version
     experiences = pick_experiences(db, user, None)
-    content, call, reply = tailor(db, user, experiences, current.job_posting, (current.content, body.message))
+    content, call, reply = tailor(db, user, experiences, current.document.job_posting, (current.content, body.message))
     current = still_current(db, user, public_id, base)
     version = next_version(current, content=rewritten(current, content))
     db.add(version)
