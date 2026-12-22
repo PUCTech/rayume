@@ -19,7 +19,7 @@ def templates(folder):
 
 
 def adapted(folder):
-    """The Overleaf imports scripts/overleaf/adapt.py rewrote. Compiled at each size, as some fonts have
+    """The Overleaf imports scripts/overleaf/adapt.py rewrote. Compiled at its own size and each of the editor's, as some fonts have
     a file per size; the settings' fonts and margins use the files the templates above already cache."""
     return sorted((Path(folder) / "overleaf").glob("*.tex"))
 
@@ -59,9 +59,13 @@ def main(folder):
             (folder / f"{t}--{name}.tex").write_text(tex)
             print(f"{t}--{name}")
     for source in adapted(folder):
-        for s in setup["sizes"]:
-            (folder / f"{source.stem}--size-{s}.tex").write_text(sized(source.read_text(), s))
-            print(f"{source.stem}--size-{s}")
+        own = source.read_text()
+        variants = {f"size-{s}": sized(own, s) for s in setup["sizes"]}
+        if own not in variants.values():
+            variants["own"] = own  # one set at a size the editor doesn't offer, like 9pt
+        for name, tex in variants.items():
+            (folder / f"{source.stem}--{name}.tex").write_text(tex)
+            print(f"{source.stem}--{name}")
 
 
 if __name__ == "__main__":

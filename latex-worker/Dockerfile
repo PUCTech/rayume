@@ -37,7 +37,7 @@ COPY frontend/resumes/overleaf /opt/tectonic/templates/overleaf/
 # builder writes: italic and friends. It's copied after the templates, or the templates' body would replace it.
 # The hand-set templates are also compiled once per editor setting (font, type size, margins: frontend/resumes/setup.json,
 # written in by warm/variants.py as the editor's styled does), so the live preview finds every font and size.
-# The Overleaf imports compile at each size.
+# The Overleaf imports compile at their own size and each of the editor's.
 # WARM_JOBS compile at once: Tectonic downloads to a per-process name, then renames, so they can share the cache.
 ARG WARM_JOBS=4
 COPY latex-worker/warm/body.tex latex-worker/warm/variants.py frontend/resumes/setup.json /tmp/warm-src/
