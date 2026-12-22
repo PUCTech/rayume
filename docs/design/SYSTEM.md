@@ -112,7 +112,7 @@ Plain and direct, a little sassy about competitors and never about the user. No 
 
 `app/[lang]/(home)/hero/`: `world.ts` is a three.js scene drawn very small, then dithered to a fixed palette and scaled up with square pixels; `world-canvas.tsx` loads it as a section's background. Resumes with faces, one per company in the story, stand on hills under the headline. The closing panel shows the same world at night.
 
-`app/[lang]/pricing/rays.ts` is the soft version, for the plush rays on `/pricing`: cells of 1.5 px or less and ramps of many close steps, so the dots read as texture. Use it when the 3 px dither is too harsh. Each ray has a name, an accessory and a way of moving; keep them the same wherever they appear.
+`app/[lang]/pricing/rays.ts` is the soft version, for the plush rays on `/pricing`: cells of 1.5 px or less and ramps of many close steps, so the dots read as texture. Use it when the 3 px dither is too harsh. The dither only shades: everything in that world is a lit, sewn object (felt hills with a seam, cotton clouds, a stuffed sun or moon), never a flat shape with dots on it. At night the sky brightens towards the hills, as on the landing. Each ray has a name, an accessory and a way of moving; keep them the same wherever they appear.
 
 - **It never holds the page.** No pinned scroll, no scroll-driven animation: people should reach the next section by scrolling once.
 - **It answers people:** the resumes watch the pointer and hop when it touches them; a click folds one into a paper plane (a new one drops in); a click on the sky throws a plane; clouds move aside.
