@@ -10,7 +10,8 @@ body:
       "profession": "Computer science student",
       "career_stage": "graduating",
       "target_role": "Backend internship",
-      "resume_language": "es"
+      "resume_language": "es",
+      "skills": ["SQL", "English (Fluent)"]
     }
 scripts:
   - type: afterResponse
@@ -18,5 +19,6 @@ scripts:
       pm.test('status 200', () => pm.response.to.have.status(200));
       pm.test('saves the change', () => pm.expect(pm.response.json().profession).to.eql('Computer science student'));
       pm.test('saves where they are', () => pm.expect(pm.response.json()).to.include({ career_stage: 'graduating', target_role: 'Backend internship' }));
+      pm.test('saves the skills no entry names', () => pm.expect(pm.response.json().skills).to.eql(['SQL', 'English (Fluent)']));
       pm.test('keeps the resume language apart from the app language', () => pm.expect(pm.response.json().resume_language).to.eql('es'));
 order: 2000

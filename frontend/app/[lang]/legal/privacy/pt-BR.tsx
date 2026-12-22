@@ -65,7 +65,7 @@ export const sections: Section[] = [
             ],
             [
               "Perfil",
-              "Profissão, resumo, telefone, cidade, links (por exemplo LinkedIn ou portfólio), foto, seu momento de carreira e a vaga que você quer, todos opcionais",
+              "Profissão, resumo, habilidades e os idiomas que você fala, telefone, cidade, links (por exemplo LinkedIn ou portfólio), foto, seu momento de carreira e a vaga que você quer, todos opcionais",
               "Você",
             ],
             [

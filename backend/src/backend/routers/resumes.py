@@ -82,10 +82,11 @@ def tailor(db: Session, user: User, experiences: list[Experience], job: JobPosti
     """Run the AI on the Master Resume in `language` (translated first where it isn't). Returns the content, the call (save_version links it to the version) and, on a change, the model's
     reply. 502 when it fails, saving nothing. Everything read before it is stale after it: lock, then read again."""
     # a copy: translating commits, and the job can be deleted meanwhile
-    job = job and JobPosting(title=job.title, company=job.company, description=job.description)
+    job = job and JobPosting(title=job.title, company=job.company, description=job.description, fit=job.fit)
     master = translate.master_in(db, user, experiences, language)
+    profile = {**master.profile, "skills": [translate.skill_in(s, master.language) for s in user.skills]}
     with ai_call(db, user, "change" if change else "tailor", "tailor_failed") as call:
-        content, usage, stripped, reply = resume_tailor.tailor_resume(user, master.entries, job, change, master.profile)
+        content, usage, stripped, reply = resume_tailor.tailor_resume(user, master.entries, job, change, profile)
         call.used(usage, stripped)
     return content | ({"language": master.language} if master.language else {}), call, reply
 

@@ -278,8 +278,8 @@ export function ProfileSkeleton() {
     <Busy className="grid grid-cols-1 gap-10 xl:grid-cols-[15rem_minmax(0,1fr)] xl:gap-12">
       <Skeleton className="h-44 rounded-2xl xl:h-80" />
       <div className="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2">
-        {Array.from({ length: 7 }, (_, i) => (
-          <div key={i} className={i === 2 ? "sm:col-span-2" : ""}>
+        {Array.from({ length: 8 }, (_, i) => (
+          <div key={i} className={i > 1 && i < 5 ? "sm:col-span-2" : ""}>
             <Line className="h-3 w-24" />
             <Skeleton className="mt-2 h-12 rounded-2xl" />
           </div>

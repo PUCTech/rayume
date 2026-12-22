@@ -16,7 +16,7 @@ from PIL import Image, ImageOps
 from ..dependencies import get_current_user
 from ..auth_session import end_sessions
 from ..events import agreed, forget, record
-from ..models import User, LogLevel, Log, Template
+from ..models import User, UserSkill, LogLevel, Log, Template
 from ..schemas import UserOut, UserUpdate, PublicUserOut
 from ..db import get_db
 from ..config import settings
@@ -49,6 +49,9 @@ def update_me(body: UserUpdate, current_user: Annotated[User, Depends(get_curren
     elif not changes:
         return current_user
 
+    if changes.get("skills", current_user.skills) != current_user.skills:
+        # what their jobs ask for was checked against the old list: "missing" may not be true any more
+        db.execute(update(UserSkill).where(UserSkill.user_id == current_user.id).values(status="unknown", checked_at=None))
     for field, value in changes.items():
         setattr(current_user, field, value)
 

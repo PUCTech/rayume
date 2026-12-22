@@ -42,7 +42,7 @@ from .resume_diff import marked_bodies, with_marks
 from .storage import get_storage
 from .schemas import (
     ExperienceCreate, ExperienceData, ExperienceImport, ExperienceImportOut, ExperienceOrder, ExperienceOut,
-    ExperienceUpdate, JobPostingCreate, JobPostingListItem, JobPostingOut, JobPostingUpdate, Language, Link, RenderOut,
+    ExperienceUpdate, JobPostingCreate, JobPostingListItem, JobPostingOut, JobPostingUpdate, Language, Link, ProfileSkills, RenderOut,
     ResumeChange, ResumeChangeOut, ResumeContent, ResumeCreate, ResumeEntry, ResumeListItem, ResumeOut, ResumeProfile,
     ResumeRename, ResumeSetup, ResumeTranslate, ResumeVersionCreate, SetupFont, SetupMargin, SetupSize, TemplateOut, UserOut, UserUpdate,
     VersionSummary,
@@ -213,17 +213,19 @@ class TemplateInfo(TemplateOut):
 
 @mcp.tool(title="Get profile", annotations=READ)
 async def get_profile() -> UserOut:
-    """The user's profile: name, profession, summary, contact details and links."""
+    """The user's profile: name, profession, summary, contact details, links and the skills no experience names."""
     return await _run("get_profile", lambda u, db: _dump(UserOut, users.get_me(u)))
 
 
 @mcp.tool(title="Update profile", annotations=WRITE)
 async def update_profile(name: str | None = None, profession: str | None = None, summary: str | None = None,
-                         phone: str | None = None, address: str | None = None, links: list[Link] | None = None) -> UserOut:
+                         phone: str | None = None, address: str | None = None, links: list[Link] | None = None,
+                         skills: ProfileSkills | None = None) -> UserOut:
     """Change profile fields. Only the fields given change; an empty string clears `profession`, `summary`, `phone`
-    or `address`. `address` is the city, like "São Paulo, Brazil". `links` replaces every link (up to 10; [] clears)."""
+    or `address`. `address` is the city, like "São Paulo, Brazil". `links` replaces every link (up to 10; [] clears).
+    `skills` replaces the list of what the user knows that no experience names, spoken languages with their level included."""
     given: dict = {k: v or None for k, v in {"profession": profession, "summary": summary, "phone": phone, "address": address}.items() if v is not None}
-    given |= {k: v for k, v in {"name": name, "links": links}.items() if v is not None}
+    given |= {k: v for k, v in {"name": name, "links": links, "skills": skills}.items() if v is not None}
     return await _run("update_profile", lambda u, db: _dump(UserOut, users.update_me(UserUpdate(**given), u, db)))
 
 
@@ -451,7 +453,7 @@ async def edit_resume(resume_id: str, base_version: Annotated[int, Field(ge=1)],
     def work(u: User, db: Session):
         current = _content_of(resume_id, u, db)
         # the skills groups stay, like the setup: get_resume shows them, but this tool edits the text
-        content = ResumeContent(profile=profile, entries=entries, skills=current.get("skills") or [],
+        content = ResumeContent(profile=profile, entries=entries, skills=current.get("skills") or [], education_first=current.get("education_first", False),
                                 setup=current.get("setup"))
         return _save(resume_id, u, db, base_version, content=content)
 

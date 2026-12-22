@@ -18,6 +18,8 @@ const sections: [ExperienceType, string][] = [
   ["certification", "Certifications"],
   ["volunteering", "Volunteering"],
 ];
+// as latex.py's sections: a resume for an internship opens with Education
+export const sectionsOf = (c: ResumeContent) => (c.education_first ? [...sections].sort(([a], [b]) => +(b === "education") - +(a === "education")) : sections);
 const t = toTex;
 const month = (ym: string | null, lang?: ResumeLang) => (ym ? monthOf(ym, lang) : "");
 const datesOf = (e: { start: string | null; end: string | null }, lang?: ResumeLang) => (e.start ? dates(e.start, e.end, lang) : "");
@@ -28,7 +30,7 @@ const markup = (s: string) => s.replace(/&/g, "&amp;").replace(/<(?!\/?[biu]>)/g
 const unmark = (s: string) => s.replace(/&(amp|lt);/g, (_, e) => (e === "amp" ? "&" : "<"));
 
 // the entries in the order the body writes them, each with its index in content.entries
-const ordered = (c: ResumeContent) => sections.flatMap(([type]) => c.entries.flatMap((e, i) => (e.type === type ? [{ e, i }] : [])));
+const ordered = (c: ResumeContent) => sectionsOf(c).flatMap(([type]) => c.entries.flatMap((e, i) => (e.type === type ? [{ e, i }] : [])));
 const bulletId = (i: number, j: number) => `b${i}-${j}`;
 const hardSkills = (c: ResumeContent) => [...new Set(c.entries.flatMap((e) => e.hard_skills))];
 // the Technical Skills lines, as latex.py's skill_groups: the resume's own groups, else one line of every entry's
@@ -57,7 +59,7 @@ export function buildBody(c: ResumeContent, empty = true): string {
   const lines = [`\\resheader{${t(p.name)}}{${items.join(" $\\bullet$\n")}}`];
   if (p.summary) lines.push(`\\par ${t(p.summary)}`);
   const list = ordered(c);
-  for (const [type, title] of sections) {
+  for (const [type, title] of sectionsOf(c)) {
     const own = list.filter((x) => x.e.type === type);
     if ((type === "volunteering" || !empty) && !own.length) continue;
     lines.push(`\\ressection{${title}}`);
@@ -234,7 +236,7 @@ export function fold(base: ResumeContent, body: string, doc: Doc): Folded {
 
   // the setup is saved with the version; LaTeX written by hand (base.tex) isn't: the page is the template's again
   const setup = { font: doc.setup?.font || null, size: doc.setup?.size || null, margin: doc.setup?.margin || null };
-  return { content: { profile: profileOf(base, out[0]?.groups[0]?.fields ?? [], run, doc), entries, ...(skills?.length ? { skills } : {}), setup, ...(base.language ? { language: base.language } : {}) }, keys };
+  return { content: { profile: profileOf(base, out[0]?.groups[0]?.fields ?? [], run, doc), entries, ...(skills?.length ? { skills } : {}), ...(base.education_first ? { education_first: true } : {}), setup, ...(base.language ? { language: base.language } : {}) }, keys };
 }
 
 // The header: the name, then the city, then the underlined texts (the email, the phone and the links, each

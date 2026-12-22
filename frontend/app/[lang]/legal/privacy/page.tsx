@@ -47,7 +47,7 @@ const sections: Section[] = [
             ],
             [
               "Profile",
-              "Profession, summary, phone number, location, links (for example LinkedIn or a portfolio), profile picture, where you are in your career and the role you want, all optional",
+              "Profession, summary, skills and the languages you speak, phone number, location, links (for example LinkedIn or a portfolio), profile picture, where you are in your career and the role you want, all optional",
               "You",
             ],
             [

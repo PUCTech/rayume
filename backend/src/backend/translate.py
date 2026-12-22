@@ -81,6 +81,33 @@ def profile_of(user: User) -> Words:
     return {"profession": user.profession, "summary": user.summary}
 
 
+# spoken languages and their levels, as CVs write them. A fixed list, not the model: a level is a fact
+SPOKEN = {"português": "Portuguese", "inglês": "English", "espanhol": "Spanish", "francês": "French", "alemão": "German",
+          "italiano": "Italian", "japonês": "Japanese", "chinês": "Chinese", "mandarim": "Mandarin", "coreano": "Korean",
+          "russo": "Russian", "árabe": "Arabic", "hebraico": "Hebrew", "libras": "Brazilian Sign Language"}
+LEVELS = {"nativo": "Native", "nativa": "Native", "fluente": "Fluent", "avançado": "Advanced", "intermediário": "Intermediate",
+          "básico": "Basic"}
+
+
+def skill_in(skill: str, language: str | None) -> str:
+    """A profile skill in the resume's language: "Inglês (Fluente)" is "English (Fluent)". A tool, or a wording not on
+    the lists, stays as written."""
+    if language not in ("en", "pt-BR"):
+        return skill
+    names, levels = SPOKEN, LEVELS | {v.lower(): v for v in LEVELS.values()}
+    if language == "pt-BR":
+        names, levels = ({en.lower(): pt.capitalize() for pt, en in reversed(d.items())} for d in (SPOKEN, LEVELS))
+        levels |= {pt: pt.capitalize() for pt in LEVELS}
+    words = re.findall(r"\w+", skill.lower())
+    both = names | {v.lower(): v for v in names.values()}
+    spoken_, level = next((w for w in words if w in both), None), next((w for w in words if w in levels), None)
+    if spoken_ is None or not all(w in both or w in levels or re.fullmatch("[abc][12]", w) for w in words):
+        return skill
+    # "Native Portuguese", "Português: nativo" and "English (Fluent, C1)" all read the same way
+    details = [d for d in (level and levels[level], *(w.upper() for w in words if re.fullmatch("[abc][12]", w))) if d]
+    return both[spoken_] + (f" ({', '.join(details)})" if details else "")
+
+
 def flat(words: Words) -> list[str]:
     """Its texts in a fixed order, without the empty ones."""
     return [t for value in words.values() for t in (value if isinstance(value, list) else [value]) if t]

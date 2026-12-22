@@ -27,6 +27,8 @@ class Link(BaseModel):
 
 
 Skills = Annotated[list[Annotated[str, Field(min_length=1, max_length=40)]], Field(max_length=30)]
+# the profile's: a CV's whole skills section, not one entry's
+ProfileSkills = Annotated[list[Annotated[str, Field(min_length=1, max_length=40)]], Field(max_length=60)]
 
 
 class ExperienceData(BaseModel):
@@ -219,6 +221,7 @@ class ResumeContent(BaseModel):
     entries: list[ResumeEntry] = Field(max_length=50)
     # the Technical Skills section; empty (the Master, a version from before) lists every entry's hard skills
     skills: list[SkillGroup] = Field([], max_length=8)
+    education_first: bool = False  # Education above Experience: a resume for an internship
     setup: ResumeSetup | None = None
     tex: str | None = Field(None, min_length=1, max_length=MAX_TEX)
     # the language its text is written in, so headings, months and "Present" match; null (older versions) is English
@@ -617,6 +620,7 @@ class UserOut(BaseModel):
     address: str | None
     picture_url: str | None
     links: list[Link]
+    skills: list[str]  # what no entry names, spoken languages included
     career_stage: CareerStage | None
     target_role: str | None
     preferences: Preferences
@@ -677,6 +681,7 @@ class UserUpdate(BaseModel):
     language: Literal["en", "pt-BR"] | None = None
     resume_language: ResumeLanguage | None = None
     links: list[Link] | None = Field(default=None, max_length=10)
+    skills: ProfileSkills = []  # replaces the list; [] clears it
     career_stage: CareerStage | None = None
     target_role: str | None = Field(default=None, max_length=100)
     # partial too: only the keys sent change

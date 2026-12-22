@@ -134,7 +134,7 @@ def test_a_cv_with_nothing_to_import_saves_nothing(client, db, generate, mariana
     assert res.status_code == 201
     assert res.json() == {"experiences": [], "profile": []}
     assert count(db, mariana) == 0
-    assert generate.call_count == 2  # read once more before believing it
+    assert generate.call_count == 3  # read twice more before believing it
 
 
 def test_output_past_a_cap_or_pattern_is_repaired_not_refused(client, db, generate, mariana):
@@ -308,3 +308,20 @@ def test_without_a_language_the_cv_keeps_its_own(client, db, generate, mariana):
 def test_a_language_that_isnt_a_tag_is_422(client, generate, mariana, language):
     assert client.post(PATH, json={"text": CV, "language": language}, headers=auth(mariana)).status_code == 422
     generate.assert_not_called()
+
+
+def test_skills_no_entry_names_go_on_the_profile(client, db, generate, mariana):
+    cv = CV + "SQL, AWS\nLanguages: Inglês: Fluente\n"
+    generate.return_value.text = output(profile=dict(PROFILE, skills=["python", "SQL", "AWS", "Inglês (Fluente)", "Kubernetes", "SQL (AWS, Ling"]))
+
+    res = client.post(PATH, json={"text": cv}, headers=auth(mariana))
+
+    # Python is on the job already, and Kubernetes isn't in the CV
+    assert res.status_code == 201 and "skills" in res.json()["profile"]
+    db.refresh(mariana)
+    assert mariana.skills == ["SQL", "AWS", "Inglês (Fluente)"]
+    # a second CV adds to the list
+    generate.return_value.text = output(profile=dict(PROFILE, skills=["sql", "Docker"]))
+    client.post(PATH, json={"text": cv + "Docker"}, headers=auth(mariana))
+    db.refresh(mariana)
+    assert mariana.skills == ["SQL", "AWS", "Inglês (Fluente)", "Docker"]

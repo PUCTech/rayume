@@ -17,13 +17,16 @@ import { setMe, updateMe, useMe } from "../../resumes/store";
 import { CareerFields, type Career } from "../../career";
 
 // the form's fields, as text: null comes in as ""
-type Me = { name: string; username: string; email: string; profession: string; summary: string; phone: string; address: string; links: Link[] } & Career;
+type Me = { name: string; username: string; email: string; profession: string; summary: string; phone: string; address: string; skills: string; links: Link[] } & Career;
 type TextField = Exclude<keyof Me, "links" | keyof Career>;
-const asForm = (u: User): Me => ({ name: u.name, username: u.username, email: u.email, profession: u.profession ?? "", summary: u.summary ?? "", phone: u.phone ?? "", address: u.address ?? "", links: u.links ?? [], career_stage: u.career_stage, target_role: u.target_role ?? "" });
+const asForm = (u: User): Me => ({ name: u.name, username: u.username, email: u.email, profession: u.profession ?? "", summary: u.summary ?? "", phone: u.phone ?? "", address: u.address ?? "", skills: (u.skills ?? []).join(", "), links: u.links ?? [], career_stage: u.career_stage, target_role: u.target_role ?? "" });
 // the backend's RESERVED_USERNAMES (schemas.py)
 const reserved = new Set(["admin", "api", "login", "settings"]);
 // PATCH /me's limits (docs/backend/api.md)
-const limits = { name: 100, profession: 100, summary: 2000, phone: 30, address: 200, label: 40, links: 10 } as const;
+const limits = { name: 100, profession: 100, summary: 2000, phone: 30, address: 200, label: 40, links: 10, skill: 40, skills: 60 } as const;
+
+// "Python, English (Fluent, C1)" as a list: a comma inside parentheses belongs to its skill
+const split = (s: string) => [...new Set(s.split(/,(?![^(]*\))/).map((x) => x.trim()).filter(Boolean))];
 
 const heading = "text-[15px] font-medium";
 
@@ -41,6 +44,9 @@ const text = copy({
     professionHint: "Like Backend Developer or CS student",
     summary: "About you",
     summaryHint: "Two or three lines on what you do and what you want next. New resumes open with it.",
+    skills: "Other skills and languages",
+    skillsHint: "What you know that none of your experience shows, separated by commas. Resumes list the ones a job asks for.",
+    skillsLong: (n: number, each: number) => `Up to ${n} skills, ${each} characters each.`,
     links: "Links",
     linksHint: "They go on every new resume. Paste one and Rayume names it; click a name to change it.",
     linkName: (url: string) => `Name for ${url}`,
@@ -87,6 +93,9 @@ const text = copy({
     professionHint: "Como Backend Engineer ou estudante de Computação",
     summary: "Sobre você",
     summaryHint: "Duas ou três linhas sobre o que você faz e o que quer agora. Os currículos novos abrem com elas.",
+    skills: "Outras habilidades e idiomas",
+    skillsHint: "O que você sabe e nenhuma experiência sua mostra, separado por vírgulas. Os currículos listam o que a vaga pede.",
+    skillsLong: (n: number, each: number) => `Até ${n} habilidades, com ${each} caracteres cada.`,
     links: "Links",
     linksHint: "Eles entram em todo currículo novo. Cole um e o Rayume dá o nome; clique no nome para trocar.",
     linkName: (url: string) => `Nome de ${url}`,
@@ -130,6 +139,7 @@ const check = (v: Me, t: Text): Record<string, string> => {
   if (!/^[a-z0-9_-]{3,30}$/.test(v.username)) e.username = t.usernameRule;
   else if (reserved.has(v.username)) e.username = t.taken;
   for (const k of ["name", "profession", "summary", "phone", "address"] as const) if (v[k].length > limits[k]) e[k] = t.tooLong(limits[k]);
+  if (split(v.skills).length > limits.skills || split(v.skills).some((s) => s.length > limits.skill)) e.skills = t.skillsLong(limits.skills, limits.skill);
   v.links.forEach((l, i) => {
     if (!l.label.trim()) e[`link-${i}`] = t.nameLink;
     else if (l.label.trim().length > limits.label) e[`link-${i}`] = t.tooLong(limits.label);
@@ -209,7 +219,7 @@ function Form({ me }: { me: Me }) {
     const orNull = (s: string) => s.trim() || null;
     setBusy(true);
     const links = typed.map((l) => ({ ...l, label: l.label.trim() }));
-    updateMe({ name: v.name.trim(), username: v.username, profession: orNull(v.profession), summary: orNull(v.summary), phone: orNull(v.phone), address: orNull(v.address), links, career_stage: v.career_stage, target_role: orNull(v.target_role) })
+    updateMe({ name: v.name.trim(), username: v.username, profession: orNull(v.profession), summary: orNull(v.summary), phone: orNull(v.phone), address: orNull(v.address), skills: split(v.skills), links, career_stage: v.career_stage, target_role: orNull(v.target_role) })
       .then(() => {
         setV({ ...v, links });
         setBase({ ...v, links });
@@ -249,31 +259,35 @@ function Form({ me }: { me: Me }) {
       )}
     </label>
   );
+  const area = (k: "summary" | "skills", label: string, hint: string, height: string) => (
+    <label className="block text-sm font-medium sm:col-span-2">
+      {label}
+      <textarea
+        id={`me-${k}`}
+        rows={k === "summary" ? 3 : 1}
+        value={v[k]}
+        onChange={(e) => set(k, e.target.value)}
+        aria-invalid={!!errors[k]}
+        aria-describedby={errors[k] ? `me-${k}-error` : `me-${k}-hint`}
+        className={`${input} field-sizing-content ${height} resize-none font-normal leading-relaxed`}
+      />
+      {errors[k] ? (
+        <FieldError id={`me-${k}-error`}>{errors[k]!}</FieldError>
+      ) : (
+        <span id={`me-${k}-hint`} className="mt-1.5 block text-[12px] font-normal text-ink/70">
+          {hint}
+        </span>
+      )}
+    </label>
+  );
   return (
     <form noValidate onSubmit={submit} className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-9">
       <section className="grid grid-cols-[minmax(0,1fr)] gap-x-4 gap-y-5 sm:grid-cols-2">
         {field("name", t.name, { autoComplete: "name" })}
         {field("username", t.username, { autoComplete: "username", hint: t.usernameHint })}
         {field("profession", t.profession, { autoComplete: "organization-title", hint: t.professionHint, wide: true })}
-        <label className="block text-sm font-medium sm:col-span-2">
-          {t.summary}
-          <textarea
-            id="me-summary"
-            rows={3}
-            value={v.summary}
-            onChange={(e) => set("summary", e.target.value)}
-            aria-invalid={!!errors.summary}
-            aria-describedby={errors.summary ? "me-summary-error" : "me-summary-hint"}
-            className={`${input} field-sizing-content min-h-24 resize-none font-normal leading-relaxed`}
-          />
-          {errors.summary ? (
-            <FieldError id="me-summary-error">{errors.summary}</FieldError>
-          ) : (
-            <span id="me-summary-hint" className="mt-1.5 block text-[12px] font-normal text-ink/70">
-              {t.summaryHint}
-            </span>
-          )}
-        </label>
+        {area("summary", t.summary, t.summaryHint, "min-h-24")}
+        {area("skills", t.skills, t.skillsHint, "min-h-12")}
       </section>
       <section className="grid grid-cols-[minmax(0,1fr)] gap-x-4 gap-y-5 border-t border-ink/10 pt-8 sm:grid-cols-2">
         <h2 className={`${heading} sm:col-span-2`}>{t.contact}</h2>

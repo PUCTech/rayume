@@ -4,6 +4,7 @@ import re
 from html import escape
 
 from . import ai
+from .languages import VOICE
 from .models import ExperienceType
 from .schemas import ExperienceData
 
@@ -16,7 +17,7 @@ INSTRUCTION = (
     "says it is ongoing. "
     "bullets: at most 8, each under 300 characters, starting with a verb in the past tense (present tense only for an "
     "entry that is current), keeping the text's results and its numbers exactly. "
-    "hard_skills and soft_skills: at most 30 each, each under 40 characters. "
+    "hard_skills and soft_skills: at most 30 each, each under 40 characters. " + VOICE +
     "Write in the language of the text; when it mixes two (a CV's lines, then answers in another language), in the "
     "language of its first lines."
 )
