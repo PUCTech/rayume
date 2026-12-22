@@ -9,7 +9,7 @@ export const faq = copy({
   en: {
     title: "Questions, answered",
     items: [
-      ["Is Rayume free?", "Yes. Rayume is in beta and free, with no paid plan."],
+      ["Is Rayume free?", "Yes. Rayume is in beta and free. Paid plans will come later. The free one keeps every feature, with a monthly limit on tailoring."],
       ["Do I need to know LaTeX?", "No. You edit the text right on the page or ask for changes in plain words, and Rayume handles the LaTeX. If you like LaTeX, Code mode lets you edit it directly."],
       ["Will my resume get through an ATS?", "Rayume typesets one clean column of real, selectable text, so an applicant tracking system reads it the way a recruiter does. No tool can promise an interview, but a page the parser can read is where it starts."],
       ["I don't have work experience. What goes on it?", "Class projects, hackathons, research, volunteering, a teaching assistant job, a side project people use. Describe them the way you'd tell a friend, and Rayume pulls out the facts and asks when a number is missing."],
@@ -22,7 +22,7 @@ export const faq = copy({
   "pt-BR": {
     title: "Perguntas frequentes",
     items: [
-      ["O Rayume é gratuito?", "Sim. O Rayume está em beta e é gratuito, sem plano pago."],
+      ["O Rayume é gratuito?", "Sim. O Rayume está em beta e é gratuito. Os planos pagos vêm depois. O grátis mantém todas as funções, com um limite mensal de adaptações."],
       ["Preciso saber LaTeX?", "Não. Você edita o texto direto na página ou pede mudanças em palavras simples, e o Rayume cuida do LaTeX. Se você gosta de LaTeX, o modo Código deixa editar direto."],
       ["Meu currículo passa pelo ATS?", "O Rayume monta uma coluna limpa de texto de verdade, que dá para selecionar, então o sistema de triagem lê do jeito que o recrutador lê. Nenhuma ferramenta garante entrevista, mas uma página que o sistema consegue ler é o começo."],
       ["Não tenho experiência de trabalho. O\u00a0que coloco?", "Projetos da faculdade, hackathons, iniciação científica, voluntariado, monitoria, um projeto pessoal que as pessoas usam. Conte como contaria a um amigo, e o Rayume separa os fatos e pergunta quando falta um número."],

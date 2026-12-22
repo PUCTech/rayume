@@ -465,3 +465,18 @@ export function PageSkeleton() {
   );
 }
 
+
+// Pricing: a title, a lede and the sheet of plans under the month picker
+export function PricingSkeleton() {
+  return (
+    <Busy className="mx-auto max-w-7xl px-5 pb-20 pt-8 sm:px-8 lg:pt-12">
+      <TitleSkeleton />
+      <Skeleton className="mt-10 h-[22rem] rounded-b-none rounded-t-[32px] lg:mt-14" />
+      <div className="mt-px grid grid-cols-1 gap-px lg:grid-cols-[1fr_1.12fr_1.12fr]">
+        <Skeleton className="h-[32rem] rounded-none lg:rounded-bl-[32px]" />
+        <Skeleton className="h-[32rem] rounded-none" />
+        <Skeleton className="h-[32rem] rounded-none max-lg:rounded-b-[32px] lg:rounded-br-[32px]" />
+      </div>
+    </Busy>
+  );
+}

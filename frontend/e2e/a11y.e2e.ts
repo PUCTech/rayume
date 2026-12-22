@@ -11,7 +11,7 @@ const axe = (page: Page) =>
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
     .analyze();
 
-for (const path of ["/", "/templates", "/legal", "/login", "/signup", "/forgot-password"]) {
+for (const path of ["/", "/templates", "/pricing", "/legal", "/login", "/signup", "/forgot-password"]) {
   test(`${path} has no axe violations`, async ({ page }) => {
     await open(page, path);
     expect((await axe(page)).violations).toEqual([]);

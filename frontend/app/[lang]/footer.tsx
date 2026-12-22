@@ -20,6 +20,7 @@ const text = copy<{ columns: Column[]; home: string; tagline: string }>({
         [
           ["How it works", "/#how"],
           ["Templates", "/templates"],
+          ["Pricing", "/pricing"],
           ["Browser extension", "/#extension"],
           ["Job tailoring", "/#tailoring"],
           ["Use with your AI", "/#ai-apps"],
@@ -65,6 +66,7 @@ const text = copy<{ columns: Column[]; home: string; tagline: string }>({
         [
           ["Como funciona", "/#how"],
           ["Modelos", "/templates"],
+          ["Preços", "/pricing"],
           ["Extensão do navegador", "/#extension"],
           ["Currículo para cada vaga", "/#tailoring"],
           ["Usar com a sua IA", "/#ai-apps"],
