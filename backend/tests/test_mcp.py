@@ -120,6 +120,7 @@ def test_lists_the_tools(client, db):
         "update_experience", "refine_experience", "reorder_experiences", "import_cv", "regenerate_resume", "rename_resume",
         "duplicate_resume", "list_resume_versions", "get_resume_version", "restore_resume_version", "get_template",
         "set_template", "set_resume_style", "edit_resume", "get_resume_latex", "edit_resume_latex",
+        "translate_resume",
     }
     assert tools["list_resumes"]["annotations"]["readOnlyHint"] is True
     assert tools["save_job"]["annotations"]["destructiveHint"] is False

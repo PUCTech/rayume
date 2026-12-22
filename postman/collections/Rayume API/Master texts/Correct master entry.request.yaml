@@ -1,0 +1,24 @@
+$kind: http-request
+description: |-
+  The user's own words for one entry. Run Translate master first, it sets `translatedExperienceId`. 404 `experience_not_found`, 409 `original_language`.
+url: "{{baseUrl}}/master-texts/pt-BR/experiences/{{translatedExperienceId}}"
+method: PUT
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "title": "Estagiário de backend",
+      "location": "Remoto",
+      "bullets": ["Criei uma API em Python"],
+      "hard_skills": ["Python"],
+      "soft_skills": []
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 200', () => pm.response.to.have.status(200));
+      const texts = pm.response.json();
+      pm.test('texts shape', () => pm.expect(texts).to.have.all.keys('language', 'written_in', 'profile', 'experiences'));
+order: 4000

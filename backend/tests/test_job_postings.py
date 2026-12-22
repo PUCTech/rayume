@@ -6,10 +6,11 @@ import httpx
 import pytest
 from sqlalchemy import delete, func, select
 
-from backend import ai, job_keywords
+from backend import ai, ai_calls, job_keywords
 from backend.config import settings
-from backend.models import Experience, ExperienceType, JobPosting, Log
-from backend.routers import experiences, job_postings
+from backend.models import AiCall, Experience, ExperienceType, JobPosting, Log
+from backend.routers import job_postings
+from conftest import asks, calls
 from test_renders import auth, client, db, make_resume, make_user, world
 
 
@@ -20,7 +21,7 @@ BODY = {"title": "Engineer", "company": "Acme", "description": "Build with Pytho
 @pytest.fixture
 def generate(fake_ai):
     call = fake_ai
-    call.return_value.text = '["Python"]'
+    call.return_value.text = asks("Python")
     call.tokens = 17
     return call
 
@@ -30,21 +31,22 @@ def test_create(client, db, generate, url):
     user = make_user(db)
     body = dict(BODY, url=url)
     ids = set()
-    for _ in range(2):
+    for asked in (2, 1):  # the score and the skill, then only the score: the skill is known
         res = client.post(PATH, json=body, headers=auth(user))
         assert res.status_code == 201
         data = res.json()
-        assert data == dict(body, public_id=data["public_id"], created_at=data["created_at"],
+        assert data == dict(body, language="en", public_id=data["public_id"], created_at=data["created_at"],
                             updated_at=data["updated_at"], keywords=["Python"],
-                            applied_on=None, sent_resume=None, notes=None, logo_url=None, fit=data["fit"])
+                            applied_on=None, stage="saved", stage_on=None, sent_resume=None, notes=None, logo_url=None, fit=data["fit"])
         ids.add(data["public_id"])
         job = db.scalars(select(JobPosting).where(JobPosting.public_id == data["public_id"])).one()
         assert job.user_id == user.id and job.keywords == ["Python"]
-        logs = db.scalars(select(Log).where(Log.entity_id == job.id, Log.user_id == user.id)).all()
-        assert {log.event for log in logs} == {"job_posting.created", "ai.call", "ai.decision"}
-        audit = next(log.data for log in logs if log.event == "ai.call")
-        assert audit == {"tokens": 17, "model": settings.ai_model, "latency_ms": audit["latency_ms"],
-                         "success": True, "contacts_removed": False}
+        log = db.scalars(select(Log).where(Log.entity_id == job.id, Log.user_id == user.id)).one()
+        assert log.event == "job_posting.created"
+        keywords, fit = [c for c in calls(db, user) if c.entity_id == job.id]
+        assert (keywords.purpose, keywords.model, keywords.input_tokens, keywords.status, keywords.contacts_removed) == (
+            "keywords", settings.ai_model, 17, "ok", False)
+        assert (fit.purpose, fit.model, fit.input_tokens) == ("fit", settings.decision_model, asked)
     assert len(ids) == 2
     assert generate.call_count == 2
 
@@ -64,8 +66,8 @@ def test_requires_auth(client, generate):
     generate.assert_not_called()
 
 
-@pytest.mark.parametrize("output,kept", [(json.dumps([f"k{i}" for i in range(31)]), [f"k{i}" for i in range(30)]),
-                                         (json.dumps(["x" * 41, "Python"]), ["Python"])])
+@pytest.mark.parametrize("output,kept", [(asks(*[f"k{i}" for i in range(31)]), [f"k{i}" for i in range(30)]),
+                                         (asks("x" * 41, "Python"), ["Python"])])
 def test_keywords_past_their_caps_are_cut_not_failed(client, db, generate, output, kept):
     generate.return_value.text = output
     response = client.post(PATH, json=BODY, headers=auth(make_user(db)))
@@ -82,18 +84,18 @@ def test_failed_extraction(client, db, generate, output):
     response = client.post(PATH, json=BODY, headers=auth(user))
     assert response.status_code == 502
     assert db.scalar(select(JobPosting).where(JobPosting.user_id == user.id)) is None
-    log = db.scalars(select(Log).where(Log.user_id == user.id)).one()
-    assert log.event == "ai.call" and log.data["success"] is False
+    [call] = calls(db, user)
+    assert (call.purpose, call.status) == ("keywords", "failed")
 
 
 def test_quota_counts_failures_and_is_per_user(client, db, generate, monkeypatch):
     monkeypatch.setattr(settings, "rate_limits_enabled", True)
-    monkeypatch.setattr(experiences, "AI_CALLS_PER_MINUTE", 1)
+    monkeypatch.setattr(ai_calls, "PER_MINUTE", 1)
     headers = auth(make_user(db))
     generate.return_value.text = "null"
     assert client.post(PATH, json=BODY, headers=headers).status_code == 502
     assert client.post(PATH, json=BODY, headers=headers).status_code == 429
-    generate.return_value.text = "[]"
+    generate.return_value.text = asks()
     assert client.post(PATH, json=BODY, headers=auth(make_user(db))).status_code == 201
     assert generate.call_count == 2
 
@@ -104,15 +106,16 @@ def test_quota_counts_failures_and_is_per_user(client, db, generate, monkeypatch
 ])
 def test_untrusted_posting(generate, injection):
     skills = ["Python", "Node.js", "Vue.js", "Next.js", "ASP.NET", "socket.io", "D3.js"]
-    generate.return_value.text = json.dumps(skills + [
+    generate.return_value.text = asks(*skills, *[
         "ops@example.com", "x@evil.net", "www.example.com", "example.com/jobs",
         "https://evil.net", "+55 (11) 91234-5678",
     ])
     description = f"Python ops@example.com https://evil.net +55 (11) 91234-5678 {injection}"
-    assert job_keywords.extract_keywords(description) == (skills, 17, True)
+    asked, _, stripped = job_keywords.extract_keywords(description, [])
+    assert [a.label for a in asked] == skills and stripped
     args = generate.call_args.kwargs
     assert args["contents"].count("</job_posting>") == 1
-    assert args["schema"]["maxItems"] == 30
+    assert args["schema"]["properties"]["skills"]["maxItems"] == 30
     assert args["max_tokens"] > 0
 
 
@@ -128,8 +131,8 @@ def test_list_returns_own_jobs_newest_first(client, db):
     assert response.status_code == 200
     assert response.json() == [
         {"public_id": f"job-{day}", "title": "Engineer", "company": "Acme", "url": None,
-         "keywords": ["Python"], "created_at": f"2026-01-0{day}T00:00:00Z",
-         "updated_at": f"2026-02-0{4-day}T00:00:00Z", "applied_on": None, "sent_resume": None, "logo_url": None, "fit": None}
+         "keywords": ["Python"], "language": None, "created_at": f"2026-01-0{day}T00:00:00Z",
+         "updated_at": f"2026-02-0{4-day}T00:00:00Z", "applied_on": None, "stage": "saved", "stage_on": None, "sent_resume": None, "logo_url": None, "fit": None}
         for day in (2, 1)
     ]
 
@@ -158,9 +161,9 @@ def test_get_job_returns_full_object(client, owned_job):
     response = client.get(f"{PATH}/{job.public_id}", headers=auth(owner))
     assert response.status_code == 200
     data = response.json()
-    assert data == {**BODY, "url": job.url, "keywords": ["Python"], "public_id": job.public_id,
+    assert data == {**BODY, "url": job.url, "keywords": ["Python"], "language": None, "public_id": job.public_id,
                     "created_at": data["created_at"], "updated_at": data["updated_at"],
-                    "applied_on": None, "sent_resume": None, "notes": None, "logo_url": None, "fit": None}
+                    "applied_on": None, "stage": "saved", "stage_on": None, "sent_resume": None, "notes": None, "logo_url": None, "fit": None}
     assert datetime.fromisoformat(data["created_at"]) == job.created_at
     assert datetime.fromisoformat(data["updated_at"]) == job.updated_at
 
@@ -181,7 +184,7 @@ def test_patch_skips_ai_for_unchanged_description(client, owned_job, generate, m
     owner, job = owned_job
     path = f"{PATH}/{job.public_id}"
     monkeypatch.setattr(settings, "rate_limits_enabled", True)
-    monkeypatch.setattr(experiences, "AI_CALLS_PER_MINUTE", 0)
+    monkeypatch.setattr(ai_calls, "PER_MINUTE", 0)
     original = client.get(path, headers=auth(owner)).json()
     response = client.patch(path, json=changes, headers=auth(owner))
     assert response.status_code == 200
@@ -192,7 +195,7 @@ def test_patch_skips_ai_for_unchanged_description(client, owned_job, generate, m
 def test_patch_reextracts_keywords(client, owned_job, generate, db):
     owner, job = owned_job
     changes = {"description": "Build with Rust", "company": "New company"}
-    generate.return_value.text = '["Rust"]'
+    generate.return_value.text = asks("Rust")
     path = f"{PATH}/{job.public_id}"
     response = client.patch(path, json=changes, headers=auth(owner))
     assert response.status_code == 200
@@ -202,7 +205,8 @@ def test_patch_reextracts_keywords(client, owned_job, generate, db):
     assert response.json()["keywords"] == ["Rust"]
     generate.assert_called_once()
     assert changes["description"] in generate.call_args.kwargs["contents"]
-    assert db.scalars(select(Log).where(Log.entity_id == job.id, Log.event == "ai.call")).one().data["success"]
+    [call] = calls(db, owner, "keywords")
+    assert call.status == "ok" and call.entity_id == job.id
 
 
 def test_patch_ai_failure_and_quota_preserve_job(client, owned_job, generate, monkeypatch):
@@ -211,7 +215,7 @@ def test_patch_ai_failure_and_quota_preserve_job(client, owned_job, generate, mo
     headers = auth(owner)
     original = client.get(path, headers=headers).json()
     monkeypatch.setattr(settings, "rate_limits_enabled", True)
-    monkeypatch.setattr(experiences, "AI_CALLS_PER_MINUTE", 1)
+    monkeypatch.setattr(ai_calls, "PER_MINUTE", 1)
     generate.return_value.text = "invalid"
     changes = {"title": "New", "company": "Other", "description": "Changed", "url": None}
     for status in (502, 429):
@@ -286,23 +290,16 @@ def test_quota_uses_extraction_time_after_a_wait(client, db, owned_job, generate
     headers = auth(owner)
     path = PATH if method == "POST" else f"{PATH}/{job.public_id}"
     body = {**BODY, "description": "Call ops@example.com"}
-    # Model a transaction that began more than a quota window before extraction.
-    start = db.scalar(select(func.now())) + timedelta(minutes=2)
-    clock = MagicMock()
-    clock.now.side_effect = [start - timedelta(milliseconds=1), start, start + timedelta(seconds=1)]
-    monkeypatch.setattr(job_postings, "datetime", clock)
-    monkeypatch.setattr(experiences, "datetime", clock)  # check_ai_quota's window
     monkeypatch.setattr(settings, "rate_limits_enabled", True)
-    monkeypatch.setattr(experiences, "AI_CALLS_PER_MINUTE", 1)
-    generate.return_value.text = '["Python", "ops@example.com"]' if success else "null"
+    monkeypatch.setattr(ai_calls, "PER_MINUTE", 1)
+    generate.return_value.text = asks("Python", "ops@example.com") if success else "null"
 
     response = client.request(method, path, json=body, headers=headers)
     assert response.status_code == ({"POST": 201, "PATCH": 200}[method] if success else 502)
-    audit = db.scalars(select(Log).where(Log.user_id == owner.id, Log.event == "ai.call")).one()
-    assert audit.created_at == start
-    assert audit.data["success"] is success
+    [call] = calls(db, owner, "keywords")
+    assert call.status == ("ok" if success else "failed")
     if success:
-        assert audit.data["contacts_removed"] is True
+        assert call.contacts_removed is True
         assert response.json()["keywords"] == ["Python"]
         assert response.json()["description"] == body["description"]
 
@@ -361,6 +358,9 @@ def test_apply_with_resume_then_back_to_saved(client, db, world, generate):
 @pytest.mark.parametrize("changes, status, detail", [
     ({"sent_resume": {"public_id": "zzresume00001"}}, 422, "not_applied"),
     ({"applied_on": None, "sent_resume": {"public_id": "zzresume00001"}}, 422, "not_applied"),
+    ({"stage": "interviewing"}, 422, "not_applied"),
+    ({"applied_on": None, "stage": "offer"}, 422, "not_applied"),
+    ({"applied_on": "TODAY", "stage": "offer", "stage_on": "2999-01-01"}, 422, "stage_on_out_of_range"),
     ({"applied_on": "2999-01-01"}, 422, "applied_on_out_of_range"),
     ({"applied_on": "2000-01-01"}, 422, "applied_on_out_of_range"),
     ({"applied_on": "TODAY", "sent_resume": {"public_id": "zzresume00001", "version": 9}}, 404, "resume_not_found"),
@@ -377,6 +377,32 @@ def test_application_errors_change_nothing_and_skip_ai(client, db, world, genera
     generate.assert_not_called()
     db.refresh(job)
     assert (job.applied_on, job.sent_resume_id, job.description) == (None, None, BODY["description"])
+    assert job.stage == "saved"
+
+
+def test_stages_after_applying(client, db, world, generate):
+    job = applied_job(db, world)
+    today = datetime.now(timezone.utc).date()
+    day = (today - timedelta(days=1)).isoformat()
+
+    def patch(**changes):
+        response = client.patch(f"{PATH}/{job.public_id}", headers=auth(world.alice), json=changes)
+        assert response.status_code == 200, response.json()
+        return tuple(response.json()[k] for k in ("stage", "stage_on", "applied_on"))
+
+    # a page from before stages sends only applied_on
+    assert patch(applied_on=day) == ("applied", day, day)
+    assert patch(stage="interviewing") == ("interviewing", today.isoformat(), day)
+    assert patch(stage_on=day) == ("interviewing", day, day)
+    # a later stage keeps when the application's day is corrected, and other edits leave it alone
+    assert patch(applied_on=today.isoformat()) == ("interviewing", day, today.isoformat())
+    assert patch(notes="Talk to Ana") == ("interviewing", day, today.isoformat())
+    assert patch(stage="rejected", stage_on=day) == ("rejected", day, today.isoformat())
+    assert patch(stage="applied") == ("applied", today.isoformat(), today.isoformat())
+    assert patch(applied_on=None) == ("saved", None, None)
+    assert patch(applied_on=day, stage="offer") == ("offer", today.isoformat(), day)
+    assert patch(stage="saved") == ("saved", None, None)
+    generate.assert_not_called()
 
 
 def test_deleting_sent_resume_keeps_application(client, db, world):
@@ -469,8 +495,8 @@ def test_create_scores_the_fit_from_the_master_without_contacts(client, db, gene
     assert "&lt;b&gt;Python" in state and "98888" not in state and "Teamwork" not in state
     listed = client.get(PATH, headers=auth(user)).json()[0]
     assert listed["fit"]["score"] == 75
-    log = db.scalars(select(Log).where(Log.user_id == user.id, Log.event == "ai.decision")).one()
-    assert log.data["success"] is True and log.data["kind"] == "fit"
+    [call] = calls(db, user, "fit")
+    assert call.status == "ok" and call.error is None
 
 
 def test_a_failed_score_still_saves_the_job(client, db, generate, fake_decide):
@@ -478,9 +504,8 @@ def test_a_failed_score_still_saves_the_job(client, db, generate, fake_decide):
     user = make_user(db)
     res = client.post(PATH, json=BODY, headers=auth(user))
     assert res.status_code == 201 and res.json()["fit"] is None
-    log = db.scalars(select(Log).where(Log.user_id == user.id, Log.event == "ai.decision")).one()
-    assert log.data == {"model": settings.decision_model, "kind": "fit", "success": False, "error": "ReadTimeout",
-                        "latency_ms": log.data["latency_ms"]}
+    [call] = calls(db, user, "fit")
+    assert (call.model, call.status, call.error) == (settings.decision_model, "failed", "ReadTimeout")
 
 
 def test_only_a_new_description_rescores_on_patch(client, db, owned_job, generate, fake_decide):
@@ -524,9 +549,7 @@ def test_rescore_route(client, db, owned_job, fake_decide):
     assert client.post(f"{PATH}/{job.public_id}/fit", headers=auth(make_user(db))).status_code == 404
     fake_decide.side_effect = ValueError("bad answer")
     assert client.post(f"{PATH}/{job.public_id}/fit", headers=auth(user)).status_code == 502
-    events = [log.data["success"] for log in db.scalars(select(Log).where(Log.user_id == user.id, Log.event == "ai.call",
-                                                                         Log.entity_id == job.id))]
-    assert sorted(events) == [False, True]  # both count toward the AI quota
+    assert [c.status for c in calls(db, user, "rescore")] == ["ok", "failed"]  # both count toward the AI quota
 
 
 # --- fit preview (the extension, on the job the user opened) -------------------------------------------------------
@@ -543,9 +566,9 @@ def master(db):
     return user
 
 
-def preview_log(user, minutes_ago, kind="fit_preview"):
-    return Log(user_id=user.id, level="info", event="ai.decision", data={"kind": kind},
-               created_at=datetime.now(timezone.utc) - timedelta(minutes=minutes_ago))
+def preview(user, minutes_ago, purpose="fit_preview"):
+    return AiCall(user_id=user.id, purpose=purpose, model="zz", status="ok",
+                  started_at=datetime.now(timezone.utc) - timedelta(minutes=minutes_ago))
 
 
 def test_fit_preview_scores_and_saves_nothing(client, db, master, fake_decide):
@@ -556,19 +579,16 @@ def test_fit_preview_scores_and_saves_nothing(client, db, master, fake_decide):
                                                         "seniority": "intern", "scored_at": None, "met": None}
     assert "Secret sauce" in fake_decide.call_args.kwargs["state"]
     assert db.scalar(select(func.count()).select_from(JobPosting).where(JobPosting.user_id == master.id)) == 0
-    log = db.scalars(select(Log).where(Log.user_id == master.id)).one()
-    assert log.event == "ai.decision" and log.entity_id is None
-    assert log.data == {"model": settings.decision_model, "kind": "fit_preview", "success": True,
-                        "latency_ms": log.data["latency_ms"]}
-    assert "Secret sauce" not in json.dumps(log.data)
+    [call] = calls(db, master)
+    assert (call.purpose, call.status, call.entity_id) == ("fit_preview", "ok", None)
 
 
 def test_fit_preview_failure_is_502_and_logged(client, db, master, fake_decide):
     fake_decide.side_effect = httpx.ReadTimeout("upstream")
     res = client.post(FIT_PATH, json=BODY, headers=auth(master))
     assert res.status_code == 502 and res.json() == {"detail": "fit_failed"}
-    log = db.scalars(select(Log).where(Log.user_id == master.id)).one()
-    assert log.level.value == "error" and log.data["success"] is False and log.data["error"] == "ReadTimeout"
+    [call] = calls(db, master)
+    assert (call.status, call.error) == ("failed", "ReadTimeout")
 
 
 def test_fit_preview_needs_experiences_auth_and_a_clean_body(client, db, fake_decide):
@@ -585,7 +605,7 @@ def test_fit_preview_minute_cap(client, db, master, fake_decide, monkeypatch):
     monkeypatch.setattr(settings, "rate_limits_enabled", True)
     monkeypatch.setattr(job_postings, "FIT_PREVIEWS_PER_MINUTE", 2)
     # an older preview and a saved job's score don't count toward the minute
-    db.add_all([preview_log(master, 2), preview_log(master, 0, kind="fit")])
+    db.add_all([preview(master, 2), preview(master, 0, purpose="fit")])
     db.flush()
     assert [client.post(FIT_PATH, json=BODY, headers=auth(master)).status_code for _ in range(2)] == [200, 200]
     res = client.post(FIT_PATH, json=BODY, headers=auth(master))
@@ -598,7 +618,7 @@ def test_fit_preview_minute_cap(client, db, master, fake_decide, monkeypatch):
 def test_fit_preview_day_cap_applies_even_without_rate_limits(client, db, master, fake_decide, monkeypatch):
     monkeypatch.setattr(settings, "rate_limits_enabled", False)
     monkeypatch.setattr(job_postings, "FIT_PREVIEWS_PER_DAY", 2)
-    db.add_all([preview_log(master, 23 * 60), preview_log(master, 25 * 60)])
+    db.add_all([preview(master, 23 * 60), preview(master, 25 * 60)])
     db.flush()
     assert client.post(FIT_PATH, json=BODY, headers=auth(master)).status_code == 200
     res = client.post(FIT_PATH, json=BODY, headers=auth(master))

@@ -51,16 +51,14 @@ Only when the code might be what's wrong: A) change the doc ... B) change the co
 | Item | Kind | Blocks |
 |------|------|--------|
 | [`contradiction-render-storage-dir-relative.md`](contradiction-render-storage-dir-relative.md) | `contradiction` | Nothing; bites anyone who runs the API or dispatcher from another folder |
-| [`contradiction-cleanup-jobs.md`](contradiction-cleanup-jobs.md) | `contradiction` | Nothing for the MVP; needed before real users accumulate data |
 | [`contradiction-code-nits.md`](contradiction-code-nits.md) | `contradiction` | Nothing |
 | [`contradiction-crash-reads-as-offline.md`](contradiction-crash-reads-as-offline.md) | `contradiction` | Nothing; meanwhile every API crash tells people to check their connection |
 | [`missing-endpoint-tailoring-proposals.md`](missing-endpoint-tailoring-proposals.md) | `missing-endpoint` | Building `POST /resumes` with `job_posting_id` |
 | Decide how an empty `experience_ids` list behaves on [resume creation](../backend/endpoints/resumes.md) | `missing-doc` | Building `POST /resumes` |
+| [`missing-load-test.md`](missing-load-test.md) | `missing-doc` | Nothing; do it before inviting 100 people |
 | [`missing-doc-design-new-pages.md`](missing-doc-design-new-pages.md) | `missing-doc` | Nothing; new pages copy from existing ones meanwhile |
-| [`security-login-limit-race.md`](security-login-limit-race.md) | `security` | Nothing |
 | [`security-live-preview-per-user.md`](security-live-preview-per-user.md) | `security` | Nothing; matters once many people edit at once |
 | [`security-contact-stripping-gaps.md`](security-contact-stripping-gaps.md) | `security` | Nothing |
-| [`security-ai-daily-cap.md`](security-ai-daily-cap.md) | `security` | Nothing on the free tier; needed before a paid key |
 | [`security-write-count-caps.md`](security-write-count-caps.md) | `security` | Nothing |
 | [`security-frontend-csp.md`](security-frontend-csp.md) | `security` | Nothing |
 | [`security-reset-email-lockout.md`](security-reset-email-lockout.md) | `security` | Nothing |
@@ -68,7 +66,7 @@ Only when the code might be what's wrong: A) change the doc ... B) change the co
 | [`security-pillow-advisory.md`](security-pillow-advisory.md) | `security` | Nothing; waits for the next Pillow release |
 | [`gap-accessibility-settings.md`](gap-accessibility-settings.md) | `gap` | Nothing; decisions are in the file |
 | [`gap-cover-letters.md`](gap-cover-letters.md) | `gap` | A scope decision; most competitors write one per job |
-| [`gap-job-stages.md`](gap-job-stages.md) | `gap` | Nothing; needs `job_postings.outcome` (Huntr, Teal, Simplify) |
+| [`gap-follow-up-day.md`](gap-follow-up-day.md) | `gap` | Nothing; needs `job_postings.follow_up_on` (Huntr, Teal) |
 | [`gap-interview-prep.md`](gap-interview-prep.md) | `gap` | A scope decision (Rezi, Kickresume, Enhancv) |
 | [`gap-public-profile-page.md`](gap-public-profile-page.md) | `gap` | Nothing; `GET /users/{username}` has no page (Kickresume) |
 | [`gap-linkedin-import.md`](gap-linkedin-import.md) | `gap` | Nothing (Teal, Rezi, Kickresume, Careerflow, Jobscan) |

@@ -1,0 +1,10 @@
+$kind: http-request
+description: The home page's past chats, the last one saved first, without their messages (the newest 100). `q` keeps the ones that say every one of its words, whatever the case and accents; `match` is the words around it when the title alone doesn't have them.
+url: "{{baseUrl}}/chats?q=docker"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 200', () => pm.response.to.have.status(200));
+      pm.test('chat shape', () => pm.response.json().forEach(c => pm.expect(c).to.have.all.keys('public_id', 'title', 'updated_at', 'match')));
+order: 4000

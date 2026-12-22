@@ -1,7 +1,7 @@
 # A calendar in the signed-in app: interviews, tests and deadlines, filled mostly from the user's email
 
 > Kind: `scope`. Found: 2026-12-15 in a product discussion on `feat/pt-br` (`996d965`).
-> Blocks: a team decision. Beyond the MVP's notebook ([`PROJECT.md`](../PROJECT.md)), and it contradicts [`gap-job-stages.md`](gap-job-stages.md), which rules out reading the user's email.
+> Blocks: a team decision. Beyond the MVP's notebook ([`PROJECT.md`](../PROJECT.md)), and it contradicts the decision on job stages, which rules out reading the user's email.
 
 ## What we want
 
@@ -9,12 +9,12 @@ A calendar page in the signed-in app with every interview, online test, take-hom
 
 ## What we have today
 
-- `job_postings.applied_on` and `notes` only (`models.py:137`, `:142`); no dated events. [`gap-job-stages.md`](gap-job-stages.md) proposes `outcome`, `outcome_on` and `follow_up_on`.
+- `job_postings.applied_on`, `stage`, `stage_on` and `notes`; no dated events. [`gap-follow-up-day.md`](gap-follow-up-day.md) proposes `follow_up_on`.
 - Our MCP server (`backend/src/backend/mcp_server.py`) lets the user's own assistant read and write jobs (`list_jobs`, `save_job`, `mark_applied`).
 
 ## What the docs say
 
-[`gap-job-stages.md`](gap-job-stages.md) Options: "Not: reading the user's email to move stages automatically (Simplify). Needs Gmail access and is a privacy cost we don't want." Nothing about a calendar.
+The job stages' to-do (built 2026-12-22, in git history) said: "Not: reading the user's email to move stages automatically (Simplify). Needs Gmail access and is a privacy cost we don't want." Nothing about a calendar.
 
 ## Proposed change
 

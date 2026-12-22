@@ -27,7 +27,7 @@ A normal production account, used only by these checks:
 - **Email** `delivered+rayume-smoke@resend.dev`: Resend's test inbox, so the forgot-password email "delivers" without reaching a person, and Resend counts it as delivered.
 - **Secrets:** `SMOKE_EMAIL` and `SMOKE_PASSWORD` (repo secrets, read by the API and site jobs). Rotate the password by resetting it through the site, then updating the secret.
 - **Data:** one experience (made by the first full run, without AI) and nothing else for long: each full run deletes the resume it writes. Its stored PDFs expire from R2 with the bucket's 90-day rule.
-- **Sessions:** every run signs out, so refresh tokens don't pile up.
+- **Sessions:** every run signs out, so sessions don't pile up.
 - **Metrics:** there are none yet. When some are added, leave this account out (by its email).
 
 Never give it real data, and never use it to sign in by hand: a session it doesn't close is one the checks don't own.

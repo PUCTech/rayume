@@ -32,7 +32,7 @@ export default async function Login({ searchParams }: PageProps<"/[lang]/login">
     <>
       <h1 className={title}>{t.title}</h1>
       <p className={lead}>{t.lead}</p>
-      <Suspense fallback={<LoginForm redirectTo="/resumes" idle />}>
+      <Suspense fallback={<LoginForm redirectTo="/home" idle />}>
         <Form searchParams={searchParams} />
       </Suspense>
     </>

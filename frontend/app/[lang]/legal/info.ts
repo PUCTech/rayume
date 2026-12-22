@@ -7,10 +7,10 @@ export const legal = {
   // 30 days later, as the Terms' own Changes section promises
   termsUpdated: "December 14, 2026",
   termsEffective: "January 13, 2027",
-  // the Cookie Policy added what the site and the extension keep in browser storage
-  cookiesUpdated: "December 20, 2026",
-  // the Privacy Policy: OpenRouter instead of Gemini, providers named, connected AI apps, the FAQ box, LinkedIn sign-in
-  privacyUpdated: "December 20, 2026",
+  // the Cookie Policy: a session now lasts from its last use
+  cookiesUpdated: "December 22, 2026",
+  // the Privacy Policy: the home page's chats, kept until deleted; how long sessions last; feature usage
+  privacyUpdated: "December 22, 2026",
   // confirm: the governing law. No US entity yet, so a neutral state; the consumer's own state laws still apply.
   governingState: "Delaware",
   // confirm: who is legally responsible for the Service. Today it is the project team.
@@ -26,5 +26,11 @@ export const legal = {
   // confirm: the minimum age. 16 keeps students in, and is above COPPA's 13.
   minimumAge: 16,
   logRetentionDays: 90,
+  // feature usage (EVENTS in the backend's cleanup.py)
+  usageRetentionMonths: 25,
+  // a deleted resume or account can come back for this long, then it is erased (ERASE_AFTER in routers/users.py, DELETED in cleanup.py)
+  eraseDays: 30,
+  // since the last use, and since sign-in at most (REFRESH_TOKEN_TTL_DAYS and SESSION_MAX_DAYS in the backend)
   sessionDays: 30,
+  sessionMaxDays: 180,
 };

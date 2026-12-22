@@ -5,7 +5,7 @@ from fastapi.responses import RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
-from .routers import templates, auth, renders, resumes, files, users, job_postings, experiences, live, chat, tokens, oauth, faq
+from .routers import templates, auth, renders, resumes, files, users, job_postings, experiences, live, chat, tokens, oauth, faq, events, skills, master_texts
 from . import mcp_server
 
 
@@ -31,9 +31,11 @@ app = FastAPI(
         {"name": "Users", "description": "The signed-in account (`/me`) and public profiles."},
         {"name": "Experiences", "description": "The Master Resume entries, structured by the AI from what the user typed."},
         {"name": "Job postings", "description": "Saved and applied jobs, with keywords extracted by the AI and a fit score."},
+        {"name": "Skills", "description": "What the user's jobs ask for, each skill once, and whether the Master Resume shows it."},
         {"name": "Resumes", "description": "Resumes written and tailored by the AI, and their immutable versions."},
         {"name": "Templates", "description": "The public template gallery. No auth."},
         {"name": "Renders", "description": "Queued PDF and preview compiles, the signed URLs to download them, and the editor's live preview."},
+        {"name": "Events", "description": "Which features the user uses, never what they write. Off with one switch in Settings."},
         {"name": "OAuth", "description": "Connect Rayume from an AI app (the MCP server's sign-in): register, approve, swap a code for a token."},
         {"name": "Health", "description": "Liveness."},
     ],
@@ -56,8 +58,10 @@ app.add_middleware(
 app.include_router(users.router)
 app.include_router(tokens.router)
 app.include_router(experiences.router)
+app.include_router(master_texts.router)
 app.include_router(job_postings.router)
 app.include_router(job_postings.logos)
+app.include_router(skills.router)
 app.include_router(templates.router)
 app.include_router(faq.router)
 
@@ -66,6 +70,8 @@ app.include_router(oauth.router)
 
 app.include_router(resumes.router)
 app.include_router(chat.router)
+app.include_router(chat.chats)
+app.include_router(events.router)
 app.include_router(renders.router)
 app.include_router(live.router)
 

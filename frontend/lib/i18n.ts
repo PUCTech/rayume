@@ -56,5 +56,11 @@ export function readCookie(name: string) {
 // which the root layout sets from the route. English on the server.
 export const pageLang = (): Lang => (typeof document !== "undefined" && isLang(document.documentElement.lang) ? document.documentElement.lang : "en");
 
+// a language's name in its own words, for any tag a resume can be in: "English", "Português", "Español"
+export const tongue = (tag: string) => {
+  const name = new Intl.DisplayNames([tag], { type: "language" }).of(tag.split("-")[0]) ?? tag;
+  return name.charAt(0).toUpperCase() + name.slice(1);
+};
+
 // Intl's tag for each language (dates, numbers)
 export const intl = { en: "en-US", "pt-BR": "pt-BR" } as const satisfies Record<Lang, string>;

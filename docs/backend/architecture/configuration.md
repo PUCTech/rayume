@@ -30,7 +30,8 @@ A required field with no value stops the app at startup with a validation error,
 | `JWT_ISSUER` | no | `rayume` | `iss` claim: who issued the token. Tokens with another issuer are rejected. Change per environment so tokens don't cross |
 | `JWT_AUDIENCE` | no | `rayume-api` | `aud` claim: which API the token is for. Tokens with another audience are rejected |
 | `ACCESS_TOKEN_TTL_SECONDS` | no | `900` | Access token lifetime in seconds (15 min). Used for the JWT `exp` and for `expires_in` in `TokenResponse` |
-| `REFRESH_TOKEN_TTL_DAYS` | no | `30` | Lifetime of a refresh token family in days. Used for `refresh_tokens.expires_at`; the cookie's `Max-Age` is this value converted to seconds |
+| `REFRESH_TOKEN_TTL_DAYS` | no | `30` | A session ends this many days after its last use. Used for `sessions.expires_at` and the cookie's `Max-Age` |
+| `SESSION_MAX_DAYS` | no | `180` | A session ends this many days after sign-in, however often it's used |
 | `GITHUB_CLIENT_ID` | no | `""` | GitHub OAuth app (`rayume-dev` locally). With it or the secret empty, `GET /auth/github` and `POST /auth/github/link` return `503 github_oauth_not_configured` ([`auth.md`](../endpoints/auth.md)) |
 | `GITHUB_CLIENT_SECRET` | no | `""` | That app's secret. Real secret: only in `backend/.env`, never in `.env.example` |
 | `GITHUB_REDIRECT_URI` | no | `http://localhost:8000/auth/github/callback` | Sent to GitHub as `redirect_uri`. Must match the app's registered callback exactly, so production sets its own API host here |
@@ -46,6 +47,7 @@ A required field with no value stops the app at startup with a validation error,
 | `RENDER_WORKER_URL` | dispatcher; API for the live preview | `""` | Where the LaTeX worker answers: `http://127.0.0.1:8080`, `unix:/path/to/run/worker.sock` for the VM's worker, which has no network, or `https://latex.rayume.com` for the API on Render (through the Cloudflare Tunnel). The dispatcher refuses to start without it; without it the API's `POST /renders/live` answers `503 preview_unavailable` |
 | `COMPILE_TOKEN` | dispatcher; API for the live preview | `""` | Bearer token the worker checks. 32+ characters, the same value as the worker's. Never committed. Without it the live preview answers `503`. Surrounding whitespace is stripped (with `RENDER_WORKER_URL` and `RESEND_API_KEY`), since a pasted newline breaks the header |
 | `RENDER_TIMEOUT_SECONDS` | no | `40` | How long the dispatcher waits for one compile. Longer than the worker's own 25 s kill |
+| `AI_CALLS_PER_DAY`, `AI_CALLS_PER_DAY_TOTAL` | no | `200`, `5000` | AI calls in 24 hours, for one user and for everyone together (without the FAQ). They cap what we spend, so they hold even with `RATE_LIMITS_ENABLED=false`. Over either: `429 daily_limit` |
 | `LIVE_PREVIEW_PER_SECOND`, `LIVE_PREVIEW_BURST` | no | `10`, `20` | Live previews one user may ask for each second, and at once. Counted in the API process's memory (one process on Render); off with `RATE_LIMITS_ENABLED=false`. Over it: `429 rate_limited` |
 | `LIVE_PREVIEW_TIMEOUT_SECONDS` | no | `30` | How long the API waits for one live preview. Longer than the worker's own 25 s kill |
 | `RENDER_STALE_SECONDS` | no | `300` | A render stuck in `running` this long (its dispatcher died) goes back to `queued` |

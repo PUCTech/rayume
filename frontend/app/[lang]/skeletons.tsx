@@ -44,7 +44,7 @@ export function ShellSkeleton({ children }: { children: ReactNode }) {
           <Skeleton className="size-9 rounded-full" />
         </div>
         <div className="mt-5 flex flex-col gap-1">
-          {["w-full", "w-4/5", "w-3/4"].map((w) => (
+          {["w-full", "w-11/12", "w-4/5", "w-3/4"].map((w) => (
             <Skeleton key={w} className={`h-9 rounded-lg ${w}`} />
           ))}
         </div>
@@ -66,8 +66,8 @@ export function ShellSkeleton({ children }: { children: ReactNode }) {
         <div className="min-h-[calc(100dvh-3.5rem-var(--tabbar))] bg-surface pb-px lg:min-h-[calc(100dvh-1rem)] lg:rounded-[20px] lg:shadow-card">{children}</div>
       </div>
       <div aria-hidden className="fixed inset-x-0 bottom-0 z-40 h-(--tabbar) border-t border-ink/10 bg-surface lg:hidden">
-        <div className="mx-auto grid h-15 max-w-lg grid-cols-4 place-items-center">
-          {[0, 1, 2, 3].map((i) => (
+        <div className="mx-auto grid h-15 max-w-lg grid-cols-5 place-items-center">
+          {[0, 1, 2, 3, 4].map((i) => (
             <div key={i} className="grid justify-items-center gap-1.5">
               <Skeleton className="size-5" />
               <Line className="h-2.5 w-12" />
@@ -133,19 +133,36 @@ export function CardsSkeleton({ count = 4, list }: { count?: number; list?: bool
   );
 }
 
+// /home: the greeting and the box to type in, in the middle, beside the Master Resume's sheet
+export function HomeSkeleton() {
+  return (
+    <Busy className="flex h-[calc(100dvh-3.5rem-var(--tabbar,3.75rem))] lg:h-[calc(100dvh-1rem)]">
+      <div className="flex min-w-0 flex-1 flex-col items-center justify-center px-5 pb-36">
+        <Skeleton className="h-9 w-64 rounded-lg" />
+        <Line className="mt-4 w-80 max-w-full" />
+        <Skeleton className="mt-7 h-12.5 w-full max-w-[42rem] rounded-[26px]" />
+        <div className="mt-4 flex gap-2">
+          <Skeleton className="h-8 w-24 rounded-full" />
+          <Skeleton className="h-8 w-24 rounded-full" />
+        </div>
+      </div>
+      <div className="w-[clamp(26rem,38vw,46rem)] shrink-0 border-l border-ink/10 max-xl:hidden">
+        <div className="flex h-13 items-center border-b border-ink/10 px-3">
+          <Skeleton className="h-9 w-40 rounded-full" />
+        </div>
+        <div className="px-5 pt-16">
+          <Skeleton className="aspect-[8.5/11] rounded-sm" />
+        </div>
+      </div>
+    </Busy>
+  );
+}
+
 export function ResumesSkeleton() {
   return (
     <>
       <HeaderSkeleton />
       <div className="mx-auto max-w-6xl px-5 pb-20 pt-8 sm:px-8">
-        <div className="mb-10">
-          <Line className="w-20" />
-          <div className="mt-4 grid grid-cols-1 gap-2.5 lg:grid-cols-3 lg:gap-4">
-            {[0, 1, 2].map((i) => (
-              <Skeleton key={i} className="h-17 rounded-2xl lg:h-32" />
-            ))}
-          </div>
-        </div>
         <div className="flex min-h-11 items-center">
           <Line className="mr-auto w-24" />
           <Skeleton className="h-9 w-52 rounded-full" />
@@ -178,7 +195,7 @@ export function RowsSkeleton({ count = 4 }: { count?: number }) {
 export function LanesSkeleton() {
   return (
     <Busy className="flex flex-col gap-4 xl:flex-row">
-      {[2, 2, 1].map((n, i) => (
+      {[2, 2, 1, 1].map((n, i) => (
         <div key={i} className="flex-1 rounded-2xl bg-ink/[0.035] p-2">
           <Line className="mx-2 my-2 h-3.5 w-24" />
           {Array.from({ length: n }, (_, k) => (

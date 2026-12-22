@@ -159,7 +159,7 @@ async function explain(error: unknown): Promise<string> {
   const t = await words();
   if (error instanceof SignedOut) return "signed_out";
   if (!(error instanceof ApiError)) return t.errOffline;
-  if (error.status === 429) return t.err429;
+  if (error.status === 429) return error.detail === "daily_limit" ? t.errDaily : t.err429;
   if (error.detail === "no_experiences") return "no_experiences";
   if (error.status === 502) return t.err502;
   if (error.status === 404) return t.err404;
@@ -426,6 +426,11 @@ chrome.runtime.onMessage.addListener((command: Command, sender, reply) => {
         return void busy(() => change(command.key, command.message));
       case "regenerate":
         return void busy(() => change(command.key));
+      case "downloaded": {
+        const entry = await read(command.key);
+        if (entry?.resumeId) await api("/events", { method: "POST", body: JSON.stringify({ name: "resume.downloaded", resume_id: entry.resumeId }) }).catch(() => null);
+        return null;
+      }
       case "pdf": {
         const entry = await read(command.key);
         return entry?.resumeId && entry.version ? pdfUrl(entry.resumeId, entry.version).catch(() => null) : null;

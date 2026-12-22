@@ -3,11 +3,11 @@
 import { useEffect, useState } from "react";
 import { api, say } from "@/lib/api";
 import { link, type Provider, type User } from "@/lib/auth";
-import { CheckCircle, DeviceMobile, DownloadSimple, EnvelopeSimple, Key, Laptop, PuzzlePiece, SignIn as SignIn_, Trash } from "@/components/icons";
+import { ChartBar, CheckCircle, DeviceMobile, DownloadSimple, EnvelopeSimple, Key, Laptop, PuzzlePiece, SignIn as SignIn_, Trash } from "@/components/icons";
 import { GitHub, Google, LinkedIn } from "../../(auth)/form";
-import { useMe } from "../../resumes/store";
+import { updateMe, useMe } from "../../resumes/store";
 import { DataPage, DeletePage, PasswordPage } from "./pages";
-import { RowsSkeleton, SettingsRow, SettingsHeader, group, settingsMain } from "../frame";
+import { RowsSkeleton, SettingsRow, SettingsHeader, SwitchRow, group, settingsMain } from "../frame";
 import { toast } from "../../toast";
 import { copy, intl, type Lang } from "@/lib/i18n";
 import { useLang } from "../../lang";
@@ -19,7 +19,7 @@ const text = copy({
     lead: "How you sign in and where, a copy of your data, or closing your account.",
     methodsHint: "Your email and password, GitHub, Google or LinkedIn.",
     devicesHint: "Where you're signed in, and signing the others out.",
-    closeHint: "Close your account for good.",
+    closeHint: "Close your account and erase your data.",
     changeHint: "Change it any time, with your current one.",
     setHint: "Set one to also sign in with your email. We email you a code.",
     change: "Change your password",
@@ -47,13 +47,15 @@ const text = copy({
     download: "Download your data",
     downloadHint: "Your profile, experience, jobs and every resume, as one JSON file.",
     delete: "Delete account",
+    usage: "Share how you use Rayume",
+    usageHint: "Which features you use, never what you write. It shows us what to improve. Turning it off deletes what was recorded.",
   },
   "pt-BR": {
     title: "Conta e dados",
     lead: "Como e onde você entra, uma cópia dos seus dados, ou fechar sua conta.",
     methodsHint: "Seu email e senha, GitHub, Google ou LinkedIn.",
     devicesHint: "Onde você está conectado, e sair dos outros.",
-    closeHint: "Fechar sua conta de vez.",
+    closeHint: "Fechar sua conta e apagar seus dados.",
     changeHint: "Mude quando quiser, com a senha atual.",
     setHint: "Defina uma para entrar também com seu email. Mandamos um código.",
     change: "Mudar sua senha",
@@ -81,6 +83,8 @@ const text = copy({
     download: "Baixar seus dados",
     downloadHint: "Seu perfil, experiência, vagas e todos os currículos, em um arquivo JSON.",
     delete: "Excluir conta",
+    usage: "Compartilhar como você usa o Rayume",
+    usageHint: "Quais recursos você usa, nunca o que você escreve. Mostra para a gente o que melhorar. Desligar apaga o que foi registrado.",
   },
 });
 
@@ -94,6 +98,7 @@ export function AccountPage() {
       <SettingsHeader title={t.title} lead={t.lead} />
       <main className={settingsMain}>
         {me ? (
+          <>
           <ul className={group}>
             <SettingsRow href="/settings/account/password" Icon={Key} title={me.has_password ? t.change : t.setOne} hint={me.has_password ? t.changeHint : t.setHint} />
             <SettingsRow href="/settings/account/sign-in" Icon={SignIn_} title={t.methods} hint={t.methodsHint} />
@@ -101,6 +106,17 @@ export function AccountPage() {
             <SettingsRow href="/settings/account/data" Icon={DownloadSimple} title={t.download} hint={t.downloadHint} />
             <SettingsRow href="/settings/account/delete" Icon={Trash} title={t.delete} hint={t.closeHint} />
           </ul>
+          <div className="mt-6 rounded-2xl bg-surface shadow-card">
+            <SwitchRow
+              id="usage"
+              Icon={ChartBar}
+              title={t.usage}
+              hint={t.usageHint}
+              on={me.preferences.usage_events === true}
+              onChange={(usage_events) => void updateMe({ preferences: { usage_events } }).catch((e) => toast(say(e), { tone: "error" }))}
+            />
+          </div>
+          </>
         ) : (
           <RowsSkeleton />
         )}

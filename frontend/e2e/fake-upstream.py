@@ -5,7 +5,7 @@
 Point the API at it with RENDER_WORKER_URL=http://127.0.0.1:<port> and OPENROUTER_BASE_URL=http://127.0.0.1:<port>.
 - POST /compile answers with a real PDF (the classic template's sample), so the editor's viewer has pages to draw.
 - POST /chat/completions answers by the shape of the JSON schema the API asks for: CV import,
-  refine, tailoring (one entry per id the schema allows) or job keywords. Anything else is a 400, so a new AI call
+  refine, tailoring (one entry per id the schema allows), the home chat, job keywords or a translation. Anything else is a 400, so a new AI call
   fails loudly here instead of passing with nonsense. A prompt holding "[slow]" (put it in a job description) waits
   3 s first, so a test can look at a step halfway; a CV holding "[gaps]" imports an entry with no dates or bullets, and one holding
   "[nothing]" imports no entries at all.
@@ -13,6 +13,7 @@ Point the API at it with RENDER_WORKER_URL=http://127.0.0.1:<port> and OPENROUTE
 Resend needs no fake: with RESEND_API_KEY empty and FRONTEND_URL on localhost, the API logs the reset link.
 """
 
+import html
 import json
 import sys
 import time
@@ -28,10 +29,28 @@ ENTRY = {
 }
 
 
+# what the translation call answers, from English; a text that isn't here comes back as it was, which the API refuses
+PT = {
+    "Software engineering intern": "Estagiário de engenharia de software", "Remote": "Remoto", "Teamwork": "Trabalho em equipe",
+    "Built an internal dashboard in React used by 40 people": "Desenvolvi um painel interno em React usado por 40 pessoas",
+    "Shipped a React dashboard used by 40 people": "Entreguei um painel em React usado por 40 pessoas",
+    "Software engineer": "Engenheiro de software", "Student who builds web apps.": "Estudante que cria aplicações web.",
+    "Developer who ships tested web apps.": "Pessoa desenvolvedora que entrega aplicações web testadas.",
+}
+
+
+def translate(prompt: str) -> object:
+    items = json.loads(html.unescape(prompt.split("<items>")[1].split("</items>")[0]))
+    return {"items": [{"id": i["id"], "texts": [PT.get(t, t) for t in i["texts"]]} for i in items]}
+
+
 def answer(schema: dict, gaps: bool = False, nothing: bool = False) -> object:
     props = schema.get("properties", {})
-    if schema.get("type") == "array":
-        return ["Python", "React", "PostgreSQL"]
+    if set(props) == {"skills"}:  # what a job asks for
+        return {"skills": [{"label": s, "key": s.lower(), "kind": "tool", "en": s, "pt": s} for s in ("Python", "React", "PostgreSQL", "Docker")]}
+    if "draft" in props:  # the home page's chat: always the same line, with no number the user didn't say
+        return {"reply": "How many people used it?", "job": None, "title": "Dashboard in React", "draft": {
+            "experience_id": None, "type": "professional", "bullet": "Built a dashboard in React", "skills": ["React"]}}
     item = props.get("entries", {}).get("items", {}).get("properties", {})
     if "experience_id" in item:
         ids = item["experience_id"]["enum"]
@@ -61,7 +80,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, PDF, "application/pdf")
         if self.path == "/decisions":
             # the job fit (backend/src/backend/job_fit.py QUESTIONS): a "Good fit", so 75/100
-            # and a yes to every other keyword question (k0, k2, ...)
+            # and a yes to every other skill (k0, k2, ...)
             met = {k: {"noul": 0.9 if int(k[1:]) % 2 == 0 else 0.1} for k in body["questions"] if k[1:].isdigit()}
             out = {"answers": met or {"score": {"type": "score", "score": 3.0}, "stack": {"noul": 0.9}, "level": {"noul": 0.8},
                                "education": {"noul": 0.7}, "seniority": {"choice": "intern"}}, "usage": {"total_tokens": 42}}
@@ -72,7 +91,8 @@ class Handler(BaseHTTPRequestHandler):
             schema = body.get("response_format", {}).get("json_schema", {}).get("schema", {})
             try:
                 said = json.dumps(body.get("messages"))
-                text = json.dumps(answer(schema, "[gaps]" in said, "[nothing]" in said))
+                translating = set(schema.get("properties", {})) == {"items"}
+                text = json.dumps(translate(body["messages"][-1]["content"]) if translating else answer(schema, "[gaps]" in said, "[nothing]" in said))
             except ValueError as e:
                 # 400, not 5xx: the API retries a 5xx, and a missing canned answer should fail at once
                 return self.send(400, json.dumps({"error": {"code": 400, "message": str(e)}}).encode(), "application/json")

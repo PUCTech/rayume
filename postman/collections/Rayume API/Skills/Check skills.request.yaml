@@ -1,0 +1,12 @@
+$kind: http-request
+description: |-
+  Checks the tools and practices two or more jobs want against the Master Resume, only those not checked since it last changed (one AI call), then lists them all. With nothing to check, no AI.
+
+  429 `rate_limited` past 100 checks in 24 hours; 502 `skills_check_failed` when the model fails, and nothing changes.
+url: "{{baseUrl}}/skills/check"
+method: POST
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 200', () => pm.response.to.have.status(200));
+order: 2000

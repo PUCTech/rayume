@@ -123,8 +123,8 @@ def _instruction(language: str | None) -> str:
     ))
 
 
-def _read(cv: str, language: str | None = None) -> tuple[Imported, int | None]:
-    text, tokens = ai.generate_json(
+def _read(cv: str, language: str | None = None) -> tuple[Imported, ai.Usage]:
+    text, usage = ai.generate_json(
         system=_instruction(language), schema=response_schema(), max_tokens=16384, timeout_s=90, contents=f"<cv>{escape(cv)}</cv>",
     )
     if not text:
@@ -137,22 +137,22 @@ def _read(cv: str, language: str | None = None) -> tuple[Imported, int | None]:
             text = json.dumps(data)
     except ValueError:
         pass  # fit says why
-    return ai.fit(Imported, text), tokens
+    return ai.fit(Imported, text), usage
 
 
-def import_cv(cv: str, language: str | None = None) -> tuple[list[tuple[ExperienceType, str, dict]], dict, int | None, bool]:
-    """The entries as (type, source text, data), the profile fields found, the tokens used, and whether contacts the
+def import_cv(cv: str, language: str | None = None) -> tuple[list[tuple[ExperienceType, str, dict]], dict, ai.Usage, bool]:
+    """The entries as (type, source text, data), the profile fields found, what the call used, and whether contacts the
     CV doesn't have were removed.
 
     Raises ValueError (pydantic's ValidationError included) when the output is missing or invalid.
     """
-    out, tokens = _read(cv, language)
+    out, usage = _read(cv, language)
     # about 1 call in 8 comes back collapsed (no entries, or one for a CV of many jobs) with nothing wrong in the
     # reply, on every provider: fewer entries than half the CV's date ranges is read once more, and the fuller kept
     ranges = len(ai.RANGE.findall(cv))
     if not out.entries or len(out.entries) * 2 < ranges:
         again, more = _read(cv, language)
-        tokens = (tokens or 0) + (more or 0) or None
+        usage = usage.plus(more)
         if len(again.entries) > len(out.entries):
             out = again
 
@@ -194,5 +194,5 @@ def import_cv(cv: str, language: str | None = None) -> tuple[list[tuple[Experien
         profile["links"] = links
     stripped = stripped or len(profile.get("links", [])) < len(out.profile.links)
 
-    return entries, profile, tokens, stripped
+    return entries, profile, usage, stripped
 

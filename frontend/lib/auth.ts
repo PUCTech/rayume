@@ -19,6 +19,8 @@ export type User = {
   phone: string | null;
   address: string | null;
   links: Link[];
+  career_stage: CareerStage | null;
+  target_role: string | null;
   picture_url: string | null;
   // what the account picked in Settings; always complete (defaults filled in by the API)
   preferences: Preferences;
@@ -32,8 +34,10 @@ export type User = {
   google_connected: boolean;
   linkedin_connected: boolean;
 };
-export type Preferences = { template: string; tailor_action: "ask" | "tailor" | "save"; page_button: boolean; side_panel: boolean; past_jobs_until: string | null };
-type Session = { access_token: string; expires_in: number; user: User };
+export type Preferences = { template: string; tailor_action: "ask" | "tailor" | "save"; page_button: boolean; side_panel: boolean; past_jobs_until: string | null; usage_events: boolean | null };
+export type CareerStage = "student" | "graduating" | "junior" | "experienced";
+type Session = { access_token: string; expires_in: number; user: User; restored?: boolean };
+export const restoredKey = "rayume:restored";
 
 // detail is the API's code ("invalid_credentials", "email_taken", ...); status 0 means the API wasn't reached;
 // body is the whole error body, for the routes that say more than a code (POST /renders/live's lines)
@@ -75,6 +79,7 @@ async function send<T>(method: string, path: string, body?: object, headers?: Re
 // a minute early, so a token never expires between the check and the request
 function keep(s: Session) {
   token = { value: s.access_token, until: Date.now() + (s.expires_in - 60) * 1000, user: s.user };
+  if (s.restored) sessionStorage.setItem(restoredKey, "1");
   return s.user;
 }
 
@@ -104,8 +109,16 @@ export function showIn(lang: Lang) {
 
 export const login = (email: string, password: string) => post<Session>("/auth/login", { email, password }).then(keep).then(settle);
 
+// the site this visit came from, by its host alone; undefined for our own pages, a typed address or a site that hides it
+export function cameFrom() {
+  try {
+    const host = new URL(document.referrer).hostname;
+    return host === window.location.hostname || !/^[a-z0-9.-]{1,100}$/.test(host) ? undefined : host;
+  } catch {}
+}
+
 export const register = (body: { email: string; password: string; username: string; name: string; language: Lang }) =>
-  post<Session>("/auth/register", body).then(keep).then(settle);
+  post<Session>("/auth/register", { ...body, came_from: cameFrom() }).then(keep).then(settle);
 
 // 202 whether or not the email has an account; the link lands on /reset-password#token=...
 export const forgotPassword = (email: string) => post<void>("/auth/password/forgot", { email });
@@ -119,8 +132,8 @@ export const resendVerification = () => authed<void>("POST", "/auth/email/resend
 // signs every other session out and this one in
 export const resetPassword = (token: string, password: string) => post<Session>("/auth/password/reset", { token, password }).then(keep).then(settle);
 
-// One refresh at a time. A second refresh sent with the same cookie looks like a stolen token and signs the
-// user out on every device, so tabs share one promise and the Web Lock queues other tabs behind it; the
+// One refresh at a time. Every refresh changes the cookie, and one that is two changes old looks stolen and ends the
+// session, so tabs share one promise and the Web Lock queues other tabs behind it; the
 // queued tab then sends the cookie the first one rotated to. null: signed out (401).
 export function refresh(): Promise<User | null> {
   const once = () =>
@@ -182,12 +195,12 @@ export async function logout() {
 }
 
 // redirect_to comes back from the URL, so only a path on this site, never //host or /\host
-export const safePath = (p: string | string[] | undefined) => (typeof p === "string" && /^\/(?![/\\])/.test(p) ? p : "/resumes");
+export const safePath = (p: string | string[] | undefined) => (typeof p === "string" && /^\/(?![/\\])/.test(p) ? p : "/home");
 
 // a plain link: the API redirects to the provider and back, then sets the refresh cookie. language is the page's,
 // which an account this sign-in creates takes
-export const signInUrl = (provider: Provider, redirectTo: string, language: Lang = "en") =>
-  `${api}/auth/${provider}?${new URLSearchParams({ redirect_to: redirectTo, language })}`;
+export const signInUrl = (provider: Provider, redirectTo: string, language: Lang = "en", from?: string) =>
+  `${api}/auth/${provider}?${new URLSearchParams({ redirect_to: redirectTo, language, ...(from && { came_from: from }) })}`;
 
 // Settings → Change password, with the current one: a new session here, every other device signed out
 export async function changePassword(current_password: string, new_password: string) {

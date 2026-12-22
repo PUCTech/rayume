@@ -7,7 +7,9 @@ Callers still validate the text with Pydantic and treat everything coming back a
 import json
 import re
 import time
-from typing import TypeVar
+from decimal import Decimal
+from hashlib import sha256
+from typing import NamedTuple, TypeVar
 
 import httpx
 from pydantic import BaseModel, ValidationError
@@ -15,6 +17,29 @@ from pydantic import BaseModel, ValidationError
 from .config import settings
 
 M = TypeVar("M", bound=BaseModel)
+
+
+class Usage(NamedTuple):
+    """What a call used, for its ai_calls row. Any of it is None when the provider doesn't say."""
+
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+    cost_usd: Decimal | None = None
+    prompt_version: str | None = None  # a hash of the instructions: it changes when they do, with nothing to bump
+
+    def plus(self, other: "Usage") -> "Usage":
+        """Both calls together, under this one's prompt."""
+        def add(a, b):
+            return b if a is None else a if b is None else a + b
+        return Usage(*(add(a, b) for a, b in zip(self[:3], other[:3])), self.prompt_version)
+
+
+def usage_of(reply: dict, prompt: str) -> Usage:
+    u = reply.get("usage") or {}  # chat completions and decisions name the tokens differently
+    cost = u.get("cost")
+    return Usage(u.get("prompt_tokens", u.get("input_tokens")), u.get("completion_tokens", u.get("output_tokens")),
+                 None if cost is None else Decimal(str(cost)), sha256(prompt.encode()).hexdigest()[:8])
+
 
 # One shared client: calls reuse its connections instead of a new TLS handshake each. httpx.Client is thread-safe.
 _http = httpx.Client(base_url=settings.openrouter_base_url)
@@ -24,8 +49,8 @@ ATTEMPTS = 4
 
 
 def generate_json(*, system: str, contents: str | list, schema: dict, max_tokens: int, timeout_s: float,
-                  model: str | None = None) -> tuple[str | None, int | None]:
-    """The model's JSON text and the tokens used. `contents` is the user message: text, or OpenAI-style content parts
+                  model: str | None = None) -> tuple[str | None, Usage]:
+    """The model's JSON text and what the call used. `contents` is the user message: text, or OpenAI-style content parts
     (an image); `model` overrides AI_MODEL. HTTP errors (httpx.HTTPError) propagate for the route's 502; a reply without a message is a ValueError."""
     body = {
         "model": model or settings.ai_model,
@@ -49,20 +74,22 @@ def generate_json(*, system: str, contents: str | list, schema: dict, max_tokens
     except (KeyError, IndexError, TypeError):
         # OpenRouter can answer 200 with {"error": ...} when the provider fails mid-request
         raise ValueError(f"No message in the AI reply: {str(data.get('error'))[:200]}") from None
-    return text, (data.get("usage") or {}).get("total_tokens")
+    return text, usage_of(data, system)
 
 
-def decide(*, state: str, questions: dict, timeout_s: float) -> dict:
-    """A Decisions model's typed answers (OpenRouter's /decisions: score, noul, choice) about `state`, by question key.
+def decide(*, state: str, questions: dict, timeout_s: float) -> tuple[dict, Usage]:
+    """A Decisions model's typed answers (OpenRouter's /decisions: score, noul, choice) about `state`, by question key,
+    and what the call used.
     No retries: a decision is a nice-to-have its caller can do without. httpx.HTTPError or ValueError on failure."""
     body = {"model": settings.decision_model, "state": state, "questions": questions}
     res = _http.post("/decisions", json=body, headers={"Authorization": f"Bearer {settings.openrouter_api_key}"},
                      timeout=timeout_s)
     res.raise_for_status()
-    answers = res.json().get("answers")
+    data = res.json()
+    answers = data.get("answers")
     if not isinstance(answers, dict) or set(answers) != set(questions):
         raise ValueError("Missing answers in the decision")
-    return answers
+    return answers, usage_of(data, json.dumps(questions, sort_keys=True))
 
 
 def _nulls(data):

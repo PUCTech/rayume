@@ -57,6 +57,12 @@ test("a chat message changes the resume through the AI as a new version, and a f
   await composer.press("Enter");
   await versions;
   await expect(page.getByText("Rayume's AI didn't answer. Try again. Nothing on your resume changed.")).toBeVisible();
+
+  // the day's AI used up: says when it's back and what still works
+  await page.route("**/changes", (route) => route.fulfill({ status: 429, contentType: "application/json", body: '{"detail":"daily_limit"}' }));
+  await composer.fill("Shorter still");
+  await composer.press("Enter");
+  await expect(page.getByText(/You've used today's AI\. .* editing by hand still works\./)).toBeVisible();
 });
 
 test("the simple editor keeps the form and the versions in its menu, and Compare shows what changed from the master", async ({ page }) => {

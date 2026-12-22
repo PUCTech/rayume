@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { onboard, signUp } from "./helpers";
+import { onboard, open, signUp } from "./helpers";
 
 const chat = (page: Page) => page.getByRole("complementary", { name: "Rayume" });
 const say = async (page: Page, words: string) => {
@@ -32,12 +32,21 @@ test("Rayume asks for what the CV left out, and the answers update the resume", 
   await expect(chat(page)).toContainText("Which city are you in?");
   await say(page, "Recife, Brazil");
   await expect(chat(page)).toContainText("Added to your contact line.");
+  // then what they're going for, which stays off the resume
+  await page.getByRole("button", { name: "About to graduate" }).click();
+  await expect(chat(page)).toContainText("What role are you going for?");
+  await say(page, "Backend internship");
   await expect(chat(page)).toContainText("That's everything.");
 
   // another look: the arrow keys move along the hand of templates, and the pick is kept for the resume
   await page.getByRole("radio", { name: "Classic" }).press("ArrowRight");
   await expect(page.getByRole("radio", { name: "Jake's Resume" })).toHaveAttribute("aria-checked", "true");
   await expect(page.getByRole("radio", { name: "Jake's Resume" })).toBeFocused();
+
+  // what they're going for was kept, and is theirs to change
+  await open(page, "/settings/profile");
+  await expect(page.getByRole("button", { name: "About to graduate" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("textbox", { name: "The role you want" })).toHaveValue("Backend internship");
 });
 
 test("a file answers a question: its text goes in as the answer", async ({ page }) => {

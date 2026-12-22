@@ -5,7 +5,8 @@ import Link from "next/link";
 import { api, ApiError, say, type Experience, type JobPosting, type Resume, type ResumeItem } from "@/lib/api";
 import { changePassword, forgotPassword, logout, resetPassword, verifyResetCode, type User } from "@/lib/auth";
 import { CaretRight, DownloadSimple, EnvelopeSimple, Trash, WarningCircle } from "@/components/icons";
-import { copy } from "@/lib/i18n";
+import { masterTexts } from "@/lib/experiences";
+import { copy, langs } from "@/lib/i18n";
 import { useLang } from "../../lang";
 import { primary } from "../../resumes/shared";
 import { UserPhoto } from "../../user-photo";
@@ -42,7 +43,7 @@ const text = copy({
     useCurrent: "Use my current password",
     dataLead: "A copy of everything Rayume keeps for your account.",
     dataLabel: "Rayume data",
-    dataBody: "Your profile, experience, saved jobs and every resume with all its versions, as one JSON file. It downloads right away, no waiting for an email.",
+    dataBody: "Your profile, experience, saved jobs, every resume with all its versions and which features you used, as one JSON file. It downloads right away, no waiting for an email.",
     rayume: "Rayume",
     download: "Download",
     preparing: "Preparing…",
@@ -50,13 +51,13 @@ const text = copy({
     willDelete: "This will delete your account",
     willDeleteBody: "You're about to close your Rayume account. You'll be signed out everywhere, and the browser extension and connected apps stop working.",
     know: "What else you should know",
-    noComeback: "You can't sign in to it again, and your @username stays taken.",
-    erase: "Your resumes and data aren't erased right away. To have them erased too, write to",
+    comeback: "Sign in again within 30 days and everything is back as you left it.",
+    erase: "After that, your resumes and data are erased for good, and your email and @username are free again. To have it done sooner, write to",
     usernameOnly: "If you just want to change your @username, you don't need to delete your account: edit it in",
     profile: "Personal information",
     copyFirst: "If you want a copy of your data,",
     downloadIt: "download it",
-    copyFirstEnd: "first. You can't sign in to get it afterwards.",
+    copyFirstEnd: "first. Once erased, it can't be recovered.",
     typeToConfirm: (u: string) => `Type your username (${u}) to confirm`,
     delete: "Delete account",
     deleting: "Deleting…",
@@ -88,7 +89,7 @@ const text = copy({
     useCurrent: "Usar minha senha atual",
     dataLead: "Uma cópia de tudo o que o Rayume guarda da sua conta.",
     dataLabel: "Dados do Rayume",
-    dataBody: "Seu perfil, experiência, vagas salvas e todos os currículos com todas as versões, em um arquivo JSON. Baixa na hora, sem esperar um email.",
+    dataBody: "Seu perfil, experiência, vagas salvas, todos os currículos com todas as versões e quais recursos você usou, em um arquivo JSON. Baixa na hora, sem esperar um email.",
     rayume: "Rayume",
     download: "Baixar",
     preparing: "Preparando…",
@@ -96,13 +97,13 @@ const text = copy({
     willDelete: "Isso vai excluir sua conta",
     willDeleteBody: "Você está prestes a fechar sua conta do Rayume. Sua sessão será encerrada em todos os lugares, e a extensão do navegador e os apps conectados param de funcionar.",
     know: "O que mais você deve saber",
-    noComeback: "Você não vai conseguir entrar nela de novo, e seu @nome de usuário continua ocupado.",
-    erase: "Seus currículos e dados não são apagados na hora. Para apagar também, escreva para",
+    comeback: "Entre de novo em até 30 dias e tudo volta como você deixou.",
+    erase: "Depois disso, seus currículos e dados são apagados de vez, e seu email e @nome de usuário ficam livres. Para apagar antes, escreva para",
     usernameOnly: "Se você só quer mudar seu @nome de usuário, não precisa excluir a conta: edite em",
     profile: "Dados pessoais",
     copyFirst: "Se você quer uma cópia dos seus dados,",
     downloadIt: "baixe",
-    copyFirstEnd: "antes. Depois não dá para entrar e pegar.",
+    copyFirstEnd: "antes. Depois de apagados, não dá para recuperar.",
     typeToConfirm: (u: string) => `Digite seu nome de usuário (${u}) para confirmar`,
     delete: "Excluir conta",
     deleting: "Excluindo…",
@@ -272,10 +273,11 @@ export function DataPage({ username }: { username: string }) {
     setBusy(true);
     setFailed("");
     try {
-      const [me, experiences, jobs, items] = await Promise.all([api("/me"), api<Experience[]>("/experiences"), api<JobPosting[]>("/job-postings"), api<ResumeItem[]>("/resumes")]);
+      const [me, experiences, ...translated] = await Promise.all([api("/me"), api<Experience[]>("/experiences"), ...langs.map(masterTexts)]);
+      const [jobs, items, usage] = await Promise.all([ api<JobPosting[]>("/job-postings"), api<ResumeItem[]>("/resumes"), api<object[]>("/events")]);
       const resumes = await Promise.all(items.map((r) => api<Resume>(`/resumes/${r.public_id}`)));
       const full = await Promise.all(jobs.map((j) => api<JobPosting>(`/job-postings/${j.public_id}`)));
-      const blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), me, experiences, jobs: full, resumes }, null, 2)], { type: "application/json" });
+      const blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), me, experiences, translations: translated, jobs: full, resumes, usage }, null, 2)], { type: "application/json" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = `rayume-${username}.json`;
@@ -339,7 +341,7 @@ export function DeletePage({ me }: { me: User }) {
       <h2 className={heading}>{t.willDelete}</h2>
       <p className={body}>{t.willDeleteBody}</p>
       <h2 className={`${heading} pt-2`}>{t.know}</h2>
-      <p className={body}>{t.noComeback}</p>
+      <p className={body}>{t.comeback}</p>
       <p className={body}>
         {t.erase}{" "}
         <a href={`mailto:${legal.email}`} className={link}>

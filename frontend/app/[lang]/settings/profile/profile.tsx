@@ -14,11 +14,12 @@ import { FieldError, GitHub, LinkedIn, input } from "../../(auth)/form";
 import { primary, secondary } from "../../resumes/shared";
 import { ProfileSkeleton } from "../../skeletons";
 import { setMe, updateMe, useMe } from "../../resumes/store";
+import { CareerFields, type Career } from "../../career";
 
 // the form's fields, as text: null comes in as ""
-type Me = { name: string; username: string; email: string; profession: string; summary: string; phone: string; address: string; links: Link[] };
-type TextField = Exclude<keyof Me, "links">;
-const asForm = (u: User): Me => ({ name: u.name, username: u.username, email: u.email, profession: u.profession ?? "", summary: u.summary ?? "", phone: u.phone ?? "", address: u.address ?? "", links: u.links ?? [] });
+type Me = { name: string; username: string; email: string; profession: string; summary: string; phone: string; address: string; links: Link[] } & Career;
+type TextField = Exclude<keyof Me, "links" | keyof Career>;
+const asForm = (u: User): Me => ({ name: u.name, username: u.username, email: u.email, profession: u.profession ?? "", summary: u.summary ?? "", phone: u.phone ?? "", address: u.address ?? "", links: u.links ?? [], career_stage: u.career_stage, target_role: u.target_role ?? "" });
 // the backend's RESERVED_USERNAMES (schemas.py)
 const reserved = new Set(["admin", "api", "login", "settings"]);
 // PATCH /me's limits (docs/backend/endpoints/users.md)
@@ -172,7 +173,7 @@ function Form({ me }: { me: Me }) {
     setErrors((e) => Object.fromEntries(Object.entries(e).filter(([k]) => k !== id)));
     setFailed("");
   };
-  const set = (k: Exclude<keyof Me, "links">, value: string) => {
+  const set = (k: TextField, value: string) => {
     setV({ ...v, [k]: k === "username" ? value.toLowerCase() : value });
     touched(k);
   };
@@ -208,7 +209,7 @@ function Form({ me }: { me: Me }) {
     const orNull = (s: string) => s.trim() || null;
     setBusy(true);
     const links = typed.map((l) => ({ ...l, label: l.label.trim() }));
-    updateMe({ name: v.name.trim(), username: v.username, profession: orNull(v.profession), summary: orNull(v.summary), phone: orNull(v.phone), address: orNull(v.address), links })
+    updateMe({ name: v.name.trim(), username: v.username, profession: orNull(v.profession), summary: orNull(v.summary), phone: orNull(v.phone), address: orNull(v.address), links, career_stage: v.career_stage, target_role: orNull(v.target_role) })
       .then(() => {
         setV({ ...v, links });
         setBase({ ...v, links });
@@ -292,6 +293,9 @@ function Form({ me }: { me: Me }) {
           if (next) setLinks(next);
         }}
       />
+      <div className="border-t border-ink/10 pt-8">
+        <CareerFields v={v} onChange={(c) => setV({ ...v, ...c })} />
+      </div>
       {(dirty || busy) && (
         <div className="sticky bottom-(--tabbar,0px) -mx-1 flex flex-wrap items-center gap-4 border-t border-ink/10 bg-surface px-1 py-4 transition duration-300 ease-out starting:translate-y-2 starting:opacity-0 motion-reduce:transition-none">
           <button type="submit" disabled={busy} className={primary}>

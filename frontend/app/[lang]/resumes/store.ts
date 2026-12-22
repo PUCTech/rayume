@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { api, type Experience, type ExperienceData, type JobPosting, type Resume, type ResumeContent, type ResumeItem } from "@/lib/api";
+import { api, type ChatItem, type DeletedResume, type Experience, type ExperienceData, type JobPosting, type JobStage, type Resume, type ResumeContent, type ResumeItem, type Skill } from "@/lib/api";
 import type { User } from "@/lib/auth";
+import type { Lang } from "@/lib/i18n";
 import { says } from "@/lib/utils";
 import type { Posting } from "../app/data";
 import { master as masterCard, type Saved } from "./data";
@@ -40,16 +41,43 @@ function remote<T>(load: () => Promise<T>) {
 
 const me = remote(() => api<User>("/me"));
 const resumes = remote(() => api<ResumeItem[]>("/resumes"));
+const deleted = remote(() => api<DeletedResume[]>("/resumes/deleted"));
 const jobs = remote(() => api<JobPosting[]>("/job-postings"));
 const experiences = remote(() => api<Experience[]>("/experiences"));
+const skills = remote(() => api<Skill[]>("/skills"));
+const chats = remote(() => api<ChatItem[]>("/chats"));
 
 export const useMe = () => me.use().data;
 // the account as an answer just returned it (a picture upload)
 export const setMe = (u: User) => me.set(u);
 // the account if a page already loaded it (the verify link, opened in a signed-in browser)
 export const loadedMe = me.read;
+// the home page's past chats, the last one saved first; reloaded when their sidebar opens and after each save
+export const useChats = chats.use;
+export const reloadChats = chats.reload;
+export const getChat = <M,>(id: string) => api<ChatItem & { messages: M[] }>(`/chats/${id}`);
+export const findChats = (q: string) => api<ChatItem[]>(`/chats?q=${encodeURIComponent(q)}`);
+export const saveChat = (id: string, title: string | undefined, messages: object[]) => api<ChatItem>(`/chats/${id}`, { method: "PUT", body: { title, messages } });
+export async function deleteChat(id: string) {
+  await api(`/chats/${id}`, { method: "DELETE" });
+  chats.set((chats.read() ?? []).filter((c) => c.public_id !== id));
+}
+// what the jobs ask for, for the home page's questions. Fetched again when a job changes, if a page has it
+export const useSkills = skills.use;
+const reloadSkills = () => void (skills.read() && skills.reload());
+// the ones the resume changed under are checked again (one AI call, or none when nothing did); a failure keeps the last answer
+export const checkSkills = () => api<Skill[]>("/skills/check", { method: "POST" }).then(skills.set, () => {});
+export async function hideSkill(id: string, hidden: boolean) {
+  const s = await api<Skill>(`/skills/${id}`, { method: "PATCH", body: { hidden } });
+  skills.set((skills.read() ?? []).map((x) => (x.public_id === id ? s : x)));
+}
 export const useExperiences = () => experiences.use().data;
 export const reloadExperiences = experiences.reload;
+// one experience's data replaced as it is, without the AI (a skill added from /home, and its undo)
+export async function saveExperience(id: string, data: ExperienceData) {
+  const e = await api<Experience>(`/experiences/${id}`, { method: "PATCH", body: { data } });
+  experiences.set((experiences.read() ?? []).map((x) => (x.public_id === id ? e : x)));
+}
 
 // A saved job's logo is the API's copy (logo_url); without one, the site's own for a few companies (public/logos/),
 // matched by name; any other company gets its initial.
@@ -73,6 +101,8 @@ const toPosting = (j: JobPosting): Posting => ({
   fit: j.fit ?? undefined,
   saved: j.created_at,
   applied: j.applied_on ?? undefined,
+  stage: j.stage,
+  stageOn: j.stage_on ?? undefined,
   sent: j.sent_resume?.public_id,
   notes: j.notes ?? undefined,
 });
@@ -94,7 +124,7 @@ export function usePast() {
     return { until: until ?? null, job: (j: Posting) => ids.has(j.id), resume: (r: Saved) => !!r.job && ids.has(r.job) };
   }, [until, all]);
 }
-export const setPast = (until: string | null) => updateMe({ preferences: { past_jobs_until: until } });
+export const setPast = (until: string | null) => updateMe({ preferences: { past_jobs_until: until } }).then(reloadSkills);
 
 // The resumes as the pages show them, the Master Resume first: it isn't a row in resumes but your experience
 // rendered whole, edited when it was last changed.
@@ -132,6 +162,15 @@ export async function deleteResume(id: string) {
   const list = resumes.read();
   if (list) resumes.set(list.filter((x) => x.public_id !== id));
   // a job that recorded it as sent keeps the application, with no resume
+  jobs.reload();
+  deleted.reload();
+}
+export const useDeleted = () => deleted.use().data;
+// back as it was, for 30 days after deleting it
+export async function undeleteResume(id: string) {
+  const r = await api<Resume>(`/resumes/${id}/undelete`, { method: "POST" });
+  resumes.set([r, ...(resumes.read() ?? []).filter((x) => x.public_id !== id)]);
+  deleted.set((deleted.read() ?? []).filter((x) => x.public_id !== id));
   jobs.reload();
 }
 // A copy of a resume's current version, as a new resume (no AI call)
@@ -188,6 +227,19 @@ export async function regenerate(id: string) {
   resumes.reload();
   return r;
 }
+// the resume in its other language, as a new version: the same entries and numbers, in other words
+export async function translateResume(id: string, language: Lang) {
+  const r = await api<Resume>(`/resumes/${id}/translate`, { method: "POST", body: { language } });
+  resumes.reload();
+  return r;
+}
+
+// a new experience from the user's own words, structured by the AI
+export async function addExperience(type: Experience["type"], raw_text: string) {
+  const e = await api<Experience>("/experiences", { method: "POST", body: { type, raw_text } });
+  experiences.set([...(experiences.read() ?? []), e]);
+  return e;
+}
 
 // --- jobs
 
@@ -195,13 +247,15 @@ export type JobFields = { title: string; company: string; url?: string; descript
 export async function saveJob(v: JobFields) {
   const j = await api<JobPosting>("/job-postings", { method: "POST", body: { ...v, url: v.url ?? null } });
   jobs.set([j, ...(jobs.read() ?? [])]);
+  reloadSkills();
   return toPosting(j);
 }
-type JobPatch = Partial<JobFields> & { applied_on?: string | null; sent_resume?: { public_id: string } | null; notes?: string | null };
+type JobPatch = Partial<JobFields> & { applied_on?: string | null; stage?: JobStage; stage_on?: string; sent_resume?: { public_id: string } | null; notes?: string | null };
 export async function updateJob(id: string, patch: JobPatch) {
   const body = "url" in patch ? { ...patch, url: patch.url ?? null } : patch;
   const j = await api<JobPosting>(`/job-postings/${id}`, { method: "PATCH", body });
   jobs.set((jobs.read() ?? []).map((x) => (x.public_id === id ? j : x)));
+  if (patch.description) reloadSkills();
   return toPosting(j);
 }
 // what marking a job as applied says: the day, and the resume that went (none recorded without one); no day moves it
@@ -210,6 +264,7 @@ export const applied = (day: string | null, resume?: string): JobPatch => ({ app
 export async function deleteJob(id: string) {
   await api(`/job-postings/${id}`, { method: "DELETE" });
   jobs.set((jobs.read() ?? []).filter((x) => x.public_id !== id));
+  reloadSkills();
   // resumes tailored to it stay, tailored to nothing (on delete set null)
   resumes.reload();
 }
@@ -249,7 +304,7 @@ export function useMet(j?: Posting) {
 
 // --- you
 
-export type MePatch = Partial<Pick<User, "name" | "username" | "profession" | "summary" | "phone" | "address" | "language" | "resume_language" | "links">> & { preferences?: Partial<User["preferences"]> };
+export type MePatch = Partial<Pick<User, "name" | "username" | "profession" | "summary" | "phone" | "address" | "language" | "resume_language" | "links" | "career_stage" | "target_role">> & { preferences?: Partial<User["preferences"]> };
 export async function updateMe(patch: MePatch) {
   const u = await api<User>("/me", { method: "PATCH", body: patch });
   me.set(u);

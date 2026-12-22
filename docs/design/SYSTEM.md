@@ -33,7 +33,9 @@ Company and app logos keep their **real brand colours** (Nubank purple, iFood re
 No purple-blue gradient blobs, no glows, no `blur-[100px]` backgrounds, no page-wide grain. Two kinds of background art are allowed:
 
 - **Dither, on the landing** (below): ordered dots that thin out, in palette and brand colours.
-- **Light through water, in the app:** the signed-in home's greeting sits on a band of it (`Pool` in `app/[lang]/(home)/backdrop.tsx`, the Taste Skill `caustics` ground in `public/fx`), the sidebar's current item is the pool blue, and a resume page lies on `bg-shallows` in the editor and the template drawer.
+- **Light through water, on sign-in and sign-up** (`Pool` in `app/[lang]/(home)/backdrop.tsx`, the Taste Skill `caustics` ground in `public/fx`).
+
+The signed-in app has none: its chrome is neutral (the sidebar's current item is an ink wash), and a resume page lies on `bg-shallows` in the editor and the template drawer, on an ink wash beside the chat.
 
 ### Dither (the landing, added 2026-12-21)
 

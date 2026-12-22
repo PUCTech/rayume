@@ -512,6 +512,7 @@ function Result({ job, entry, jobKey, busy, error }: { job: Job; entry: Entry; j
     const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(await (await fetch(u)).blob()), download: t.resumeFile(job.company) });
     a.click();
     URL.revokeObjectURL(a.href);
+    send({ type: "downloaded", key: jobKey });
   };
 
   return (

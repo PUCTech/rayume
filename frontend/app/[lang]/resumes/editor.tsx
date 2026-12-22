@@ -17,6 +17,7 @@ import { Chat } from "../app/chat";
 import type { Quote } from "../app/resume";
 import type { ResumeContent } from "@/lib/api";
 import { ApiError, say, toPdf } from "@/lib/api";
+import { report } from "../usage";
 import { master as masterCard, type Saved } from "./data";
 import { renameResume, useJobs, useMet, useResumes, type ChatLog, type VersionSummary } from "./store";
 import { SheetBones } from "./[id]/skeleton";
@@ -24,7 +25,7 @@ import { buildBody, entriesOf as entriesIn, fold as foldDoc, startDoc, type Fold
 import { Overlay, type Target } from "./overlay";
 import { Content } from "./content";
 import { Compare } from "./compare";
-import { copy } from "@/lib/i18n";
+import { copy, isLang, langs, tongue, type Lang } from "@/lib/i18n";
 import { says } from "@/lib/utils";
 import { useLang } from "../lang";
 import { blank, fonts, inline, margins, projectBullets, sizes, strip, settle, styled, symbols, tidy, withBullet, withDoc, type Doc, type Setup } from "./tex";
@@ -64,6 +65,8 @@ const text = copy({
     font: "Font",
     typeSize: "Type size",
     marginsLabel: "Margins",
+    language: "Language",
+    translating: (to: string) => `Writing it in ${to}. The version you have stays in the history.`,
     bold: "Bold",
     italic: "Italic",
     underline: "Underline",
@@ -147,6 +150,8 @@ const text = copy({
     font: "Fonte",
     typeSize: "Tamanho da letra",
     marginsLabel: "Margens",
+    language: "Idioma",
+    translating: (to: string) => `Escrevendo em ${to.toLowerCase()}. A versão atual fica no histórico.`,
     bold: "Negrito",
     italic: "Itálico",
     underline: "Sublinhado",
@@ -411,7 +416,7 @@ function Shortcuts({ t }: { t: Text }) {
 
 // Everything the simple editor keeps out of the way, behind ••• at the end of the bar: the content form, the page's
 // look, the history, the keys, and the advanced mode, which puts them all on screen. On a phone, Compare too.
-function Menu({ t, form, compare, style, versions, flush, advanced }: { t: Text; form: { on: boolean; toggle: () => void }; compare?: { on: boolean; toggle: () => void }; style: ReactNode; versions?: History; flush: () => void; advanced: { on: boolean; set: (on: boolean) => void } }) {
+function Menu({ t, form, compare, language, style, versions, flush, advanced }: { t: Text; form: { on: boolean; toggle: () => void }; compare?: { on: boolean; toggle: () => void }; language?: { value: string; busy: boolean; pick: (to: Lang) => void }; style: ReactNode; versions?: History; flush: () => void; advanced: { on: boolean; set: (on: boolean) => void } }) {
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<"versions" | "keys" | null>(null);
   const row = "flex min-h-10 w-full items-center gap-3 rounded-xl px-2.5 text-left text-[14px] transition hover:bg-ink/[0.05] active:bg-ink/[0.07] pointer-coarse:min-h-11";
@@ -469,7 +474,21 @@ function Menu({ t, form, compare, style, versions, flush, advanced }: { t: Text;
                   <Keyboard aria-hidden className={icon} />
                   {t.shortcuts}
                 </button>
-                <div className="mt-1.5 border-t border-ink/10 pt-1.5">{style}</div>
+                <div className="mt-1.5 border-t border-ink/10 pt-1.5">
+                  {language && (
+                    <div className="flex h-9 items-center justify-between gap-2 pl-2.5 text-[14px] pointer-coarse:h-11">
+                      <span>{t.language}</span>
+                      <Pick
+                        label={t.language}
+                        value={language.value}
+                        items={[...new Set([language.value, ...langs])].map((value) => ({ value, label: tongue(value) }))}
+                        disabled={language.busy}
+                        onChange={(to) => isLang(to) && to !== language.value && pick(() => language.pick(to))()}
+                      />
+                    </div>
+                  )}
+                  {style}
+                </div>
                 <label className="mt-1.5 flex cursor-pointer items-center gap-3 border-t border-ink/10 px-2.5 pb-1.5 pt-3 max-lg:hidden">
                   <span className="min-w-0 flex-1">
                     <span className="block text-[14px]">{t.advanced}</span>
@@ -522,8 +541,8 @@ const key = (t: Target | null) => (!t ? "" : t.kind === "run" ? `run:${t.key}` :
 // You write on the PDF itself (overlay.tsx): any text, bullets included; Enter splits a bullet into a new one,
 // Backspace in an empty bullet removes it. Each change goes into the document (tex.ts), laid over the LaTeX body
 // written from the content the page opened with (model.ts), and the PDF is typeset again with every change, in
-// well under a second: by /api/render on the dev server, by the compile sandbox (POST /renders/live) elsewhere.
-// When neither can (no sandbox configured, or it's down), the page is the API's render of the last saved
+// well under a second, by the compile sandbox (POST /renders/live).
+// When it can't (none configured, or it's down), the page is the API's render of the last saved
 // version, fetched again after each save, and edits not in it yet are drawn over it; font, size and margins,
 // which that render doesn't have, are then off.
 // Left of the page is the content as a form (content.tsx), right of it the chat; both are panels that resize
@@ -559,6 +578,7 @@ export function Editor({
   save: persistTo,
   pdf,
   regenerate,
+  translate,
   ask,
   log,
   chatOpen,
@@ -575,6 +595,8 @@ export function Editor({
   pdf?: (version?: number) => Promise<string>;
   // rewrites the resume from the master with the AI; the page then opens on the new version
   regenerate?: () => Promise<void>;
+  // the resume in its other language, as a new version the page then opens on; unset on the master
+  translate?: (to: Lang) => Promise<void>;
   // a change asked for in words, written by the AI as a new version that the page then opens on; unset on the master
   // resolves with Rayume's reply when nothing changed (no new version to open, so the chat shows it)
   ask?: (message: string) => Promise<string | void>;
@@ -723,7 +745,7 @@ export function Editor({
       .catch(() => n === asked.current && setNoPdf(true))
       .finally(() => n === asked.current && setBusy(false));
   };
-  // the whole document as LaTeX, typeset into a PDF: locally on the dev server, by the sandbox elsewhere
+  // the whole document as LaTeX, typeset into a PDF by the sandbox
   const compile = (tex: string) => toPdf(r.template, tex);
   // typesets the LaTeX with the document's changes; the newest render wins if several overlap
   // One render at a time: what's asked for meanwhile waits, the newest replacing anything older, and goes as
@@ -1076,14 +1098,17 @@ export function Editor({
     return true;
   };
 
+  // the AI edits the current version on the server: typing not saved yet and the saves in flight land first
+  const landed = async () => {
+    flush.current();
+    while (saved.current.busy || saved.current.next) await new Promise((ok) => setTimeout(ok, 100));
+  };
   // What's sent goes to the API as one change in words, the quoted lines leading it; the new version replaces the
   // page (ask), so a success says nothing here, unless nothing changed and the reply is all there is. A failure is Rayume's line, and nothing changed.
   const reply = async (typed: string, sent: Quote[]) => {
     const message = [sent.length ? t.about(sent.map((q) => q.text)) : "", typed || (sent.length ? t.improve : "")].filter(Boolean).join("\n");
     if (message.length > 500) return t.tooLong;
-    flush.current();
-    // the AI edits the current version on the server: wait for the saves in flight to land first
-    while (saved.current.busy || saved.current.next) await new Promise((ok) => setTimeout(ok, 100));
+    await landed();
     // what's on screen isn't on the server, and the new version would drop it
     if (saved.current.error) return `${saved.current.error} ${t.unchanged}`;
     try {
@@ -1121,6 +1146,18 @@ export function Editor({
       setRewriting(false);
     });
   };
+  const [translating, setTranslating] = useState<Lang>();
+  const speak = async (to: Lang) => {
+    setTranslating(to);
+    try {
+      await landed();
+      if (saved.current.error) return setTranslating(undefined); // the bar already says what didn't save
+      await translate!(to);
+    } catch (e) {
+      setSaving(say(e));
+      setTranslating(undefined);
+    }
+  };
   // the PDF as typeset here when it is (dev), else the API's render of the saved version; the master has only the first
   const download = async () => {
     try {
@@ -1130,6 +1167,7 @@ export function Editor({
       a.href = url;
       a.download = `${r.title}.pdf`;
       a.click();
+      if (!isMaster) report({ name: "resume.downloaded", resume_id: r.id });
     } catch (e) {
       setSaving(say(e));
     }
@@ -1324,6 +1362,7 @@ export function Editor({
           t={t}
           form={{ on: leftOpen, toggle: () => fold(left) }}
           compare={isMaster ? undefined : { on: comparing, toggle: compare }}
+          language={translate && { value: base.language ?? "en", busy: !!translating, pick: speak }}
           style={<Looks {...look} rows />}
           versions={versions}
           flush={() => flush.current()}
@@ -1354,7 +1393,13 @@ export function Editor({
           {t.handTex}
         </div>
       )}
-      {stale && (
+      {translating && (
+        <div role="status" className="flex shrink-0 animate-in items-center gap-2 border-b border-ink/10 bg-mist px-4 py-2 text-sm text-ink/75 fade-in slide-in-from-top-1 duration-200 motion-reduce:animate-none">
+          <LoaderCircle aria-hidden className="size-3.5 shrink-0 animate-spin motion-reduce:animate-none" />
+          {t.translating(tongue(translating))}
+        </div>
+      )}
+      {stale && !translating && (
         <div role="status" className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-ink/10 bg-mist px-4 py-2 text-sm">
           <span className="text-ink/75">{t.stale}</span>
           <button type="button" disabled={rewriting} onClick={rewrite} className="font-medium text-accent-text disabled:opacity-50">

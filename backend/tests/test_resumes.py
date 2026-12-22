@@ -6,11 +6,12 @@ from unittest.mock import MagicMock
 
 import pytest
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 
-from backend import ai, resume_tailor
+from backend import ai, ai_calls, resume_tailor
 from backend.config import settings
-from backend.models import ChatMessage, Experience, ExperienceType, JobPosting, Log, Resume, ResumeRender, Template
-from backend.routers import experiences
+from backend.models import Experience, ExperienceType, JobPosting, Log, Resume, ResumeRender, Template
+from conftest import calls
 from test_renders import auth, client, db, make_user, new_slug
 
 DATA = {
@@ -98,10 +99,10 @@ def test_create_copies_facts_from_the_db_and_text_from_the_ai(client, db, world,
     assert job["bullets"] == DATA["bullets"]  # no bullets back keeps the master's
     contents = generate.call_args.kwargs["contents"]
     assert "<job_posting>" in contents and "<master_resume>" in contents
-    [audit] = logs(db, alice, "ai.call")
-    assert audit.data["success"] and audit.data["contacts_removed"] and audit.data["tokens"] == 99
+    [call] = calls(db, alice)
+    assert (call.purpose, call.status, call.contacts_removed, call.input_tokens) == ("tailor", "ok", True, 99)
     [created] = logs(db, alice, "resume.version_created")
-    assert created.data == {"version": 1} and audit.entity_id == created.entity_id
+    assert created.data == {"version": 1} and call.entity_id == created.entity_id
 
 
 def test_create_without_a_job_posting(client, world, generate):
@@ -168,13 +169,13 @@ def test_create_bad_ai_output_is_502_and_saves_nothing(client, db, world, genera
     res = create(client, world)
     assert res.status_code == 502 and res.json()["detail"] == "tailor_failed"
     assert db.scalar(select(func.count()).select_from(Resume).where(Resume.user_id == world["alice"].id)) == 0
-    [audit] = logs(db, world["alice"], "ai.call")
-    assert audit.data["success"] is False
+    [call] = calls(db, world["alice"])
+    assert call.status == "failed" and call.error and call.finished_at
 
 
 def test_create_rate_limited(client, world, generate, monkeypatch):
     monkeypatch.setattr(settings, "rate_limits_enabled", True)
-    monkeypatch.setattr(experiences, "AI_CALLS_PER_MINUTE", 0)
+    monkeypatch.setattr(ai_calls, "PER_MINUTE", 0)
     res = create(client, world)
     assert res.status_code == 429 and res.json()["detail"] == "rate_limited"
     generate.assert_not_called()
@@ -248,7 +249,7 @@ def test_rename_errors(client, db, world):
         assert client.patch(f"/resumes/{mine.public_id}", json=body, headers=auth(world["alice"])).status_code == 422
 
 
-def test_delete_removes_every_version_and_its_renders(client, db, world):
+def test_a_deleted_resume_is_gone_everywhere_and_comes_back_whole(client, db, world):
     alice, job = world["alice"], world["job"]
     resume = make_resume(db, alice, world["classic"])
     latest = make_resume(db, alice, world["classic"], version=2, public_id=resume.public_id)
@@ -257,10 +258,43 @@ def test_delete_removes_every_version_and_its_renders(client, db, world):
     db.flush()
     assert client.delete(f"/resumes/{resume.public_id}", headers=auth(alice)).status_code == 204
     db.expire_all()
-    assert versions(db, resume.public_id) == 0
-    assert db.scalar(select(func.count()).select_from(ResumeRender).where(ResumeRender.content_hash == "zz")) == 0
-    assert job.sent_resume_id is None and job.applied_on is not None  # the application stays
-    assert client.delete(f"/resumes/{resume.public_id}", headers=auth(alice)).status_code == 404
+    me, path = {"headers": auth(alice)}, f"/resumes/{resume.public_id}"
+    posting = f"/job-postings/{job.public_id}"
+    for method, url, body in [
+        ("GET", path, None), ("GET", f"{path}/versions", None), ("GET", f"{path}/versions/1", None), ("DELETE", path, None),
+        ("PATCH", path, {"title": "X"}), ("POST", f"{path}/duplicate", None), ("POST", f"{path}/versions/1/restore", None),
+        ("POST", f"{path}/versions", {"base_version": 2, "template": world["modern"].slug}), ("GET", f"{path}/renders/pdf", None),
+        ("GET", f"/chat?resume_id={resume.public_id}", None), ("PATCH", posting, {"sent_resume": {"public_id": resume.public_id}}),
+    ]:
+        assert client.request(method, url, json=body, **me).status_code == 404, (method, url)
+    assert client.get("/resumes", **me).json() == []
+    sent = client.get(posting, **me).json()
+    assert sent["sent_resume"] is None and sent["applied_on"]  # the application stays
+
+    [gone] = client.get("/resumes/deleted", **me).json()
+    assert (gone["public_id"], gone["version"], "content" in gone) == (resume.public_id, 2, False) and gone["deleted_at"]
+    assert client.get("/resumes/deleted", headers=auth(world["bob"])).json() == []
+    assert client.post(f"{path}/undelete", headers=auth(world["bob"])).status_code == 404
+    back = client.post(f"{path}/undelete", **me)
+    assert back.status_code == 200 and back.json()["version"] == 2
+    assert client.post(f"{path}/undelete", **me).status_code == 404  # it isn't deleted any more
+    assert [r["public_id"] for r in client.get("/resumes", **me).json()] == [resume.public_id]
+    assert len(client.get(f"{path}/versions", **me).json()) == 2
+    assert client.get(posting, **me).json()["sent_resume"]["public_id"] == resume.public_id
+
+
+def test_every_version_shares_one_document_even_from_the_code_before_it(client, db, world):
+    alice = world["alice"]
+    first = make_resume(db, alice, world["classic"], job=world["job"])  # like that code, it names no document
+    second = make_resume(db, alice, world["classic"], version=2, public_id=first.public_id)
+    assert first.document_id == second.document_id
+    assert (first.document.public_id, first.document.title, first.document.job_posting_id) == (first.public_id, "Zz resume", world["job"].id)
+    client.patch(f"/resumes/{first.public_id}", json={"title": "New"}, headers=auth(alice))
+    db.expire_all()
+    assert (first.document.title, first.title, second.title) == ("New", "New", "New")
+    # nobody's version can join someone else's resume
+    with pytest.raises(IntegrityError):
+        make_resume(db, world["bob"], world["classic"], version=3, public_id=first.public_id)
 
 
 def test_delete_someone_elses_is_404(client, db, world):
@@ -378,7 +412,7 @@ def test_regenerate_adds_an_ai_version_with_the_linked_job(client, db, world, ge
     assert body["version"] == 2 and body["title"] == "Kept" and body["template"] == world["modern"].slug
     assert len(body["content"]["entries"]) == 2
     assert "Python and FastAPI" in generate.call_args.kwargs["contents"]
-    assert len(logs(db, alice, "ai.call")) == 1
+    assert len(calls(db, alice)) == 1
 
 
 def test_regenerate_errors(client, db, world, generate):
@@ -420,8 +454,8 @@ def test_change_applies_a_request_as_a_new_version(client, db, world, generate):
     shown = sent["contents"].split("<current_resume>")[1]
     assert f'&quot;id&quot;: &quot;{world["first"].public_id}&quot;' in shown
     assert "reply" in sent["schema"]["required"]
-    [audit] = logs(db, alice, "ai.call")
-    assert audit.data["success"] is True and message not in json.dumps(audit.data)
+    [call] = calls(db, alice)
+    assert (call.purpose, call.status) == ("change", "ok")
 
 
 def test_change_errors(client, db, world, generate):
@@ -464,9 +498,9 @@ def test_chat_keeps_each_change_and_its_reply(client, db, world, generate):
     assert client.get("/chat", params={"resume_id": resume.public_id}, headers=auth(world["bob"])).status_code == 404
     assert client.get("/chat", params={"resume_id": "nope"}, headers=auth(alice)).status_code == 404
     assert client.get("/chat").status_code == 401
-    # deleting the resume deletes its chat
+    # deleting the resume puts its chat away with it
     assert client.delete(f"/resumes/{resume.public_id}", headers=auth(alice)).status_code == 204
-    assert db.scalar(select(func.count()).select_from(ChatMessage).where(ChatMessage.user_id == alice.id)) == 0
+    assert client.get("/chat", params={"resume_id": resume.public_id}, headers=auth(alice)).status_code == 404
 
 
 def test_a_change_that_changes_nothing_saves_no_version(client, db, world, generate):

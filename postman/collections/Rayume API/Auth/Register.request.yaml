@@ -11,7 +11,8 @@ body:
       "password": "{{password}}",
       "username": "{{username}}",
       "name": "{{name}}",
-      "language": "en"
+      "language": "en",
+      "came_from": "google.com"
     }
 scripts:
   - type: beforeRequest

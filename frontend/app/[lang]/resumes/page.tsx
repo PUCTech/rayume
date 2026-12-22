@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Home } from "./home";
+import { Resumes } from "./home";
 import { AppShell } from "./shared";
 import { Gate } from "../gate";
 import { ResumesSkeleton, ShellSkeleton } from "../skeletons";
@@ -10,7 +10,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: en ? "Your resumes · Rayume" : "Seus currículos · Rayume", description: en ? "Your main resume and every version tailored to a job." : "Seu currículo principal e cada versão adaptada a uma vaga.", robots: { index: false } };
 }
 
-export default function Resumes() {
+export default function ResumesPage() {
   return (
     <Gate
       fallback={
@@ -20,7 +20,7 @@ export default function Resumes() {
       }
     >
       <AppShell>
-        <Home />
+        <Resumes />
       </AppShell>
     </Gate>
   );

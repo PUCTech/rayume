@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import Depends, APIRouter, HTTPException, UploadFile, Response
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
@@ -14,7 +14,9 @@ from io import BytesIO
 from PIL import Image, ImageOps
 
 from ..dependencies import get_current_user
-from ..models import User, LogLevel, Log, RefreshToken, Template
+from ..auth_session import end_sessions
+from ..events import agreed, forget, record
+from ..models import User, LogLevel, Log, Template
 from ..schemas import UserOut, UserUpdate, PublicUserOut
 from ..db import get_db
 from ..config import settings
@@ -43,6 +45,7 @@ def update_me(body: UserUpdate, current_user: Annotated[User, Depends(get_curren
     # onboarded: true stamps the time once; sending it again keeps the first
     if changes.pop("onboarded", None) and current_user.onboarded_at is None:
         current_user.onboarded_at = datetime.now(timezone.utc)
+        record(db, current_user, "onboarding.finished")
     elif not changes:
         return current_user
 
@@ -50,6 +53,9 @@ def update_me(body: UserUpdate, current_user: Annotated[User, Depends(get_curren
         setattr(current_user, field, value)
 
     try:
+        if "preferences" in changes and not agreed(current_user):  # off also takes back what was recorded
+            db.flush()
+            forget(db, current_user)
         db.commit()
     except IntegrityError as exc:
         db.rollback()
@@ -84,6 +90,7 @@ def get_user(username: str, db: Annotated[Session, Depends(get_db)])-> User:
 
 
 PICTURE_SIDE = 512
+ERASE_AFTER = timedelta(days=30)  # frontend/app/[lang]/legal/info.ts, eraseDays
 PICTURE_NAME = re.compile(r"^[A-Za-z0-9_-]{22}\.webp$")
 
 
@@ -158,17 +165,15 @@ def get_picture(name: str) -> Response:
     return Response(data, media_type="image/webp", headers={"Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff"})
 
 
-# Soft delete, and sign out every device by revoking all refresh tokens
 @router.delete("/me", summary="Delete me", status_code=204, response_class=Response, responses={401: {"description": "invalid_token"}})
 def disable_user(current_user: Annotated[User, Depends(get_current_user)], db: Annotated[Session, Depends(get_db)]) -> Response:
-    """Disable the signed-in account and sign it out on every device. 204 has no body."""
+    """Close the signed-in account and sign it out on every device. Signing in within 30 days undoes it; after that
+    everything is erased (cleanup.py) and the email is free again. 204 has no body."""
     now = datetime.now(timezone.utc)
-    current_user.disabled_at = now
+    current_user.disabled_at, current_user.erase_after = now, now + ERASE_AFTER
 
-    db.execute(
-        update(RefreshToken).where(RefreshToken.user_id == current_user.id,
-        RefreshToken.revoked_at.is_(None),).values(revoked_at=now)
-    )
+    end_sessions(db, current_user, "account")
+    record(db, current_user, "account.deleted")
 
     db.add(
         Log(

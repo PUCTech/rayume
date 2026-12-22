@@ -31,7 +31,7 @@ Smallest useful version, no answer grading:
 
 1. `POST /job-postings/{id}/interview-prep` → one structured AI call returning `{questions: [{question, why_they_ask, story_experience_id, star: {situation, task, action, result}}] (6–10)}`. STAR stories only from the user's experiences (reject unknown `experience_id`s, as tailoring does). Not stored at first: return it, the page caches it in the tab. Store it later (`interview_preps` table) if people come back to it.
 2. UI: on an Applied job's dialog, "Prepare for the interview": the questions as an accordion, each with its STAR story and the experience it came from (link to edit it).
-3. Logs `ai.call`; rate limit shared with the other AI routes ([`security-ai-daily-cap.md`](security-ai-daily-cap.md)).
+3. Goes through `ai_call` (its own `purpose`), which shares the AI limits.
 4. Link the guide to it and it to the guide.
 
 ## Options

@@ -15,7 +15,7 @@ import { caps, deleteExperience, importCv, listExperiences, refineExperience, up
 import { reducedMotion } from "@/lib/motion";
 import { Mark } from "../logo";
 import { LangSwitch } from "../lang-switch";
-import { createResume, loadMaster, updateMe } from "../resumes/store";
+import { createResume, loadedMe, loadMaster, updateMe } from "../resumes/store";
 import { dates } from "../resumes/tex";
 import { typeset } from "../resumes/typeset";
 import { templateOf, templates, type Fillable } from "../templates/data";
@@ -23,6 +23,7 @@ import { source } from "../templates/mine";
 import { label } from "../templates/labels";
 import { Pdf } from "../templates/pdf";
 import { asks, withAnswers, type Ask, type Gap } from "./ask";
+import { stages } from "../career";
 import { CvFiles, MAX_CHARS } from "./cv";
 import { explain, useSlow } from "./shell";
 import { clearOnboarding, markOnboarded, readOnboarding, saveOnboarding } from "./store";
@@ -30,7 +31,7 @@ import { firstPage } from "./thumb";
 import { copy, type Lang } from "@/lib/i18n";
 import { useLang } from "../lang";
 
-type Field = "profession" | "address";
+type Field = "profession" | "address" | "target_role";
 
 const text = copy({
   en: {
@@ -59,10 +60,12 @@ const text = copy({
     profile: {
       profession: "What do you do, in a few words? It goes under your name.",
       address: "Which city are you in? Recruiters filter by it.",
+      target_role: "What role are you going for? This one stays off your resume.",
     } as Record<Field, string>,
     set: {
       profession: "Added under your name.",
       address: "Added to your contact line.",
+      target_role: "Got it. You can change it in Settings.",
     } as Record<Field, string>,
     ask: {
       when: (k: Kind, n: string) =>
@@ -86,6 +89,7 @@ const text = copy({
     ready: "Saved. Opening your resumes.",
     emptySave: "There's nothing on the page to save yet. Tell me about a job, a project or your course first.",
     skip: "Skip",
+    stage: "Where are you right now? It stays off your resume and tells us who Rayume works for.",
     language: (from: string, to: string) => `Your CV is in ${from}. Keep the resume in ${from}, or write it in ${to}?`,
     keep: (from: string) => `Keep ${from}`,
     translate: (to: string) => `Write in ${to}`,
@@ -128,10 +132,12 @@ const text = copy({
     profile: {
       profession: "O que você faz, em poucas palavras? Vai embaixo do seu nome.",
       address: "Em que cidade você está? Recrutadores filtram por ela.",
+      target_role: "Que vaga você procura? Isso não entra no currículo.",
     },
     set: {
       profession: "Coloquei embaixo do seu nome.",
       address: "Coloquei na sua linha de contato.",
+      target_role: "Anotado. Dá para mudar nas Configurações.",
     },
     ask: {
       when: (k: Kind, n: string) =>
@@ -156,6 +162,7 @@ const text = copy({
     ready: "Salvo. Abrindo seus currículos.",
     emptySave: "Ainda não há nada na página para salvar. Me conte sobre um emprego, um projeto ou seu curso primeiro.",
     skip: "Pular",
+    stage: "Qual é o seu momento? Não entra no currículo; mostra para a gente para quem o Rayume funciona.",
     language: (from: string, to: string) => `Seu CV está em ${from}. Mantenho o currículo em ${from}, ou escrevo em ${to}?`,
     keep: (from: string) => `Manter em ${from}`,
     translate: (to: string) => `Escrever em ${to}`,
@@ -175,7 +182,8 @@ const text = copy({
 });
 
 // language: the CV's differs from the app's, so Rayume asks once which the resume is written in
-type Q = { kind: "profile"; field: Field } | { kind: "entry"; ask: Ask } | { kind: "language"; from: string };
+// stage: where they are in their career, picked from four, which (like the role) stays off the resume
+type Q = { kind: "profile"; field: Field } | { kind: "stage" } | { kind: "entry"; ask: Ask } | { kind: "language"; from: string };
 // a template set with the resume as it was at rev: the PDF and a picture of its first page
 type Made = { pdf: string; pic: string; rev: number };
 
@@ -193,23 +201,28 @@ const nameIn = (tag: string, lang: Lang) => new Intl.DisplayNames([lang], { type
 const entryQs = (list: Experience[]) => asks(list).map((ask): Q => ({ kind: "entry", ask }));
 
 // What to ask, in order: what you do (it sits under your name, so the page changes at once), then what the CV left
-// out of each entry (ask.ts), then the city.
+// out of each entry (ask.ts), then the city, then what they're going for (users.career_stage, target_role).
 function questions(p: ResumeContent["profile"], list: Experience[]): Q[] {
-  const profile = (f: Field): Q[] => (p[f] ? [] : [{ kind: "profile", field: f }]);
-  return [...profile("profession"), ...entryQs(list), ...profile("address")];
+  const me = loadedMe();
+  const profile = (f: Field): Q[] => ((f === "target_role" ? me?.[f] : p[f]) ? [] : [{ kind: "profile", field: f }]);
+  return [...profile("profession"), ...entryQs(list), ...profile("address"), ...(me?.career_stage ? [] : [{ kind: "stage" } as Q]), ...profile("target_role")];
 }
+// what the CV left out: not the language, nor what they're going for, which no CV says
+const gaps = (qs: Q[]) => qs.filter((q) => q.kind === "entry" || (q.kind === "profile" && q.field !== "target_role")).length;
 function question(q: Q, lang: Lang) {
   const t = text[lang];
   if (q.kind === "profile") return t.profile[q.field];
+  if (q.kind === "stage") return t.stage;
   if (q.kind === "language") return t.language(nameIn(q.from, lang), nameIn(lang, lang));
   return t.ask[q.ask.gap](q.ask.entry.type, nameOf(q.ask.entry));
 }
 
 // what the chat's own pieces (its welcome and the buttons beside the composer) need from the desk
-const DeskCtx = createContext<{ entries: number | null; asking: boolean; choices: string[]; reply: (words: string) => void; skip: () => void; write: () => void }>({
+const DeskCtx = createContext<{ entries: number | null; asking: boolean; choices: string[]; language: boolean; reply: (words: string) => void; skip: () => void; write: () => void }>({
   entries: null,
   asking: false,
   choices: [],
+  language: false,
   reply: () => {},
   skip: () => {},
   write: () => {},
@@ -245,7 +258,7 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
   const [saving, setSaving] = useState<"" | "writing" | "done">("");
   const [id, setId] = useState("");
   const [full, setFull] = useState(false);
-  // the language question's two answers, as buttons beside the composer; none for any other question
+  // the answers to pick from, as buttons beside the composer: the language question's two, the stage's four
   const [choices, setChoices] = useState<string[]>([]);
   // cv and imported: the first CV's text and the entries it made, so "write it in Portuguese" can read it again
   const flow = useRef<{ queue: Q[]; at: number; said: string[]; cv: string; imported: string[]; filled: string[] }>({ queue: [], at: 0, said: [], cv: "", imported: [], filled: [] });
@@ -258,12 +271,12 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
     setRev((r) => r + 1);
     return m.content;
   }, []);
-  const asked = (at: number) => {
+  const asked = useCallback((at: number) => {
     flow.current.at = at;
     setProgress({ at, total: flow.current.queue.length });
     const q = flow.current.queue[at];
-    setChoices(q?.kind === "language" ? [t.keep(nameIn(q.from, lang)), t.translate(nameIn(lang, lang))] : []);
-  };
+    setChoices(q?.kind === "language" ? [t.keep(nameIn(q.from, lang)), t.translate(nameIn(lang, lang))] : q?.kind === "stage" ? stages(lang).map(([, name]) => name) : []);
+  }, [lang, t]);
   // a change landed: a note pins to the page for a moment (Rayume says it in the chat)
   const landed = (words: string) => setNote({ text: words, n: Date.now() });
   useEffect(() => {
@@ -304,7 +317,7 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
         asked(first ? 0 : f.at);
         landed(t.found(out.experiences.length));
         const next = f.queue[f.at];
-        const left = f.queue.filter((q) => q.kind !== "language").length;
+        const left = gaps(f.queue);
         const intro = first ? (left ? t.intro(left, tplName(template)) : t.complete(tplName(template))) : "";
         return yield [t.found(out.experiences.length), intro, next ? question(next, lang) : t.done].filter(Boolean).join("\n\n");
       }
@@ -347,9 +360,14 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
       let changed = "";
       if (now.kind === "profile" && said) {
         yield t.updating;
-        await updateMe({ [now.field]: said.slice(0, 120) });
-        await reload();
+        await updateMe({ [now.field]: said.slice(0, now.field === "target_role" ? 100 : 120) });
+        if (now.field !== "target_role") await reload();
         changed = t.set[now.field];
+      }
+      if (now.kind === "stage" && said) {
+        const picked = stages(lang).find(([, name]) => name.toLowerCase() === said.toLowerCase());
+        if (!picked) return yield question(now, lang);
+        await updateMe({ career_stage: picked[0] });
       }
       if (now.kind === "entry") {
         if (said) f.said.push(`${t.said[now.ask.gap]}: ${said}`);
@@ -366,7 +384,7 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
           changed = t.updated(nameOf(out), out.data.start ? dates(out.data.start, out.data.end, lang) : null);
         }
       }
-      if (changed) landed(changed);
+      if (changed && !(now.kind === "profile" && now.field === "target_role")) landed(changed);
       asked(f.at + 1);
       const next = f.queue[f.at];
       yield [changed, next ? question(next, lang) : t.done].filter(Boolean).join("\n\n");
@@ -421,9 +439,9 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
         if (!list.length) return;
         const q = questions(m.content.profile, list);
         flow.current = { queue: q, at: 0, said: [], cv: "", imported: [], filled: [] };
-        setProgress({ at: 0, total: q.length });
         const name = tplName(readOnboarding().template);
-        say(q.length ? `${t.intro(q.length, name)}\n\n${question(q[0], lang)}` : t.complete(name));
+        asked(0);
+        say([gaps(q) ? t.intro(gaps(q), name) : t.complete(name), q.length ? question(q[0], lang) : ""].filter(Boolean).join("\n\n"));
       },
       (e) => {
         if (gone) return;
@@ -434,7 +452,7 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
     return () => {
       gone = true;
     };
-  }, [lang, t, say]);
+  }, [lang, t, say, asked]);
 
   // A file dragged anywhere over the window goes to the chat: the page straightens up for it, and a drop anywhere
   // attaches it (the composer takes its own drops). One copied in Finder or Explorer and pasted outside the composer
@@ -599,6 +617,7 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
     entries,
     asking: !!entries && progress.at < progress.total && !working && !saving,
     choices: working || saving ? [] : choices,
+    language: choices.length === 2,
     reply: (words: string) => runtime.thread.append({ role: "user", content: [{ type: "text", text: words }] }),
     skip: () => runtime.thread.append({ role: "user", content: [{ type: "text", text: t.skip }] }),
     write: () => document.querySelector<HTMLTextAreaElement>(".aui-composer-input")?.focus(),
@@ -796,7 +815,7 @@ function Hello() {
 // beside the composer's send button: attach a file, and skip the question being asked
 function Extra() {
   const t = text[useLang()];
-  const { asking, choices, reply, skip } = use(DeskCtx);
+  const { asking, choices, language, reply, skip } = use(DeskCtx);
   return (
     <>
       <ComposerPrimitive.AddAttachment
@@ -817,7 +836,7 @@ function Extra() {
             {c}
           </button>
         ))}
-      {asking && !choices.length && (
+      {asking && !language && (
         <button type="button" onClick={skip} className="h-9 whitespace-nowrap rounded-full px-3.5 text-[13px] font-medium text-ink/75 shadow-card transition animate-in fade-in hover:bg-ink/[0.04] hover:text-ink active:scale-[0.98] motion-reduce:animate-none pointer-coarse:h-11">
           {t.skip}
         </button>

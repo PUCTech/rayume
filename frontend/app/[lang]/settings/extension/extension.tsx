@@ -56,7 +56,7 @@ const text = copy({
 });
 
 // what an account that never picked gets (backend Preferences)
-const defaults: Preferences = { template: "classic", tailor_action: "ask", page_button: true, side_panel: false, past_jobs_until: null };
+const defaults: Preferences = { template: "classic", tailor_action: "ask", page_button: true, side_panel: false, past_jobs_until: null, usage_events: null };
 const row = "flex min-h-16 cursor-pointer items-center gap-3 px-4 py-3 transition-colors duration-200 first:rounded-t-2xl last:rounded-b-2xl hover:bg-ink/[0.025] has-checked:bg-accent/[0.04] has-disabled:cursor-default";
 
 // /settings/extension: each pick saves to the account at once (PATCH /me preferences), like Display language

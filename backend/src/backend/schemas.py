@@ -3,7 +3,7 @@
 from datetime import date, datetime
 from typing import Annotated, Literal, TypedDict
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, HttpUrl, EmailStr, field_validator, model_validator, with_config
+from pydantic import AliasChoices, AwareDatetime, BaseModel, ConfigDict, Field, HttpUrl, EmailStr, field_validator, model_validator, with_config
 
 from .models import ChatRole, ExperienceType, RenderKind, RenderStatus
 
@@ -40,6 +40,66 @@ class ExperienceData(BaseModel):
     bullets: list[Annotated[str, Field(min_length=1, max_length=300)]] = Field([], max_length=8)
     hard_skills: Skills = []
     soft_skills: Skills = []
+
+
+Language = Literal["en", "pt-BR"]  # languages.LANGUAGES: the ones a resume can be translated into
+
+
+class EntryWords(BaseModel):
+    """PUT /master-texts/{language}/experiences/{public_id}: an entry's words in its other language. Its employer and
+    dates are the original's."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(min_length=1, max_length=200)
+    location: str | None = Field(None, max_length=100)
+    bullets: list[Annotated[str, Field(min_length=1, max_length=300)]] = Field([], max_length=8)
+    hard_skills: Skills = []
+    soft_skills: Skills = []
+
+
+class ProfileWords(BaseModel):
+    """PUT /master-texts/{language}/profile."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    profession: str | None = Field(None, max_length=100)
+    summary: str | None = Field(None, max_length=2000)
+
+
+class MasterTextState(BaseModel):
+    """`original`: the user wrote it in this language. `edited`: the user corrected the translation. `stale`: they did,
+    and its original changed since."""
+
+    original: bool
+    edited: bool = False
+    stale: bool = False
+
+
+class MasterProfileText(MasterTextState):
+    data: ProfileWords | None  # null: not translated yet
+
+
+class MasterEntryText(MasterTextState):
+    experience_id: str
+    data: EntryWords | None
+
+
+class MasterTextsOut(BaseModel):
+    """The Master Resume's words in one language."""
+
+    language: Language
+    written_in: str  # the Master's own language
+    profile: MasterProfileText
+    experiences: list[MasterEntryText]
+
+
+class MasterTranslate(BaseModel):
+    """POST /master-texts/{language}: `redo` translates again one the user corrected (an experience's id, or `profile`)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    redo: str | None = None
 
 
 RawText = Annotated[str, Field(min_length=1, max_length=5000)]
@@ -178,12 +238,19 @@ class ResumeCreate(BaseModel):
     template: str  # slug
     job_posting_id: str | None = None
     experience_ids: ExperienceIds | None = None  # null: the AI picks from all of them
+    language: Language | None = None  # null: the job's, else the Master Resume's
 
 
 class ResumeRegenerate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     experience_ids: ExperienceIds | None = None
+
+
+class ResumeTranslate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    language: Language
 
 
 class ResumeChange(BaseModel):
@@ -222,6 +289,10 @@ class ResumeListItem(BaseModel):
     updated_at: datetime
 
 
+class DeletedResume(ResumeListItem):
+    deleted_at: datetime
+
+
 class ResumeOut(ResumeListItem):
     content: ResumeContent
 
@@ -243,6 +314,144 @@ class ChatMessageOut(BaseModel):
     text: str
     version: int | None
     created_at: datetime
+
+
+class ChatTurn(BaseModel):
+    """Something already said, for the model to read."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    role: ChatRole
+    text: str = Field(max_length=2000)
+
+
+class ChatMessageCreate(BaseModel):
+    """POST /chat: what the user typed on the home page, what was said before it, and the skill Rayume had asked about."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    message: str = Field(min_length=1, max_length=20000)  # a whole job posting fits
+    topic: str | None = Field(None, max_length=40)
+    history: list[ChatTurn] = Field([], max_length=10)
+
+
+class ChatDraft(BaseModel):
+    """A resume line written from the user's words. The model's output, so capped like experiences.data."""
+
+    experience_id: str | None = Field(None, max_length=20)  # the entry it belongs to; null: the user picks
+    type: ExperienceType  # for a new entry
+    bullet: str = Field(min_length=1, max_length=300)
+    skills: list[Annotated[str, Field(min_length=1, max_length=40)]] = Field([], max_length=5)
+
+
+class ChatJob(BaseModel):
+    """The job a pasted posting is for."""
+
+    title: str = Field(min_length=1, max_length=200)
+    company: str = Field(max_length=200)
+
+
+class ChatReplyOut(BaseModel):
+    reply: str
+    draft: ChatDraft | None
+    job: ChatJob | None
+    title: str | None  # the conversation's name for the list of chats; null while there's nothing to name
+    suggestion: str | None  # the draft's id, for POST /events when it's added; null without a draft
+
+
+class _Card(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class CardLine(_Card):
+    """A draft as the user is editing it: empty for a moment, and with the skill asked about added."""
+
+    experience_id: str | None = Field(None, max_length=20)
+    type: ExperienceType
+    bullet: str = Field(max_length=300)
+    skills: list[Annotated[str, Field(max_length=200)]] = Field(max_length=6)
+
+
+class CardAdded(_Card):
+    """Where a line went, and what Undo takes back out."""
+
+    to: str = Field(max_length=200)
+    id: str | None = Field(None, max_length=20)
+    skills: list[Annotated[str, Field(max_length=200)]] | None = Field(None, max_length=6)
+
+
+class AskCard(_Card):
+    kind: Literal["ask"]
+    skill: str | None = Field(None, max_length=200)
+
+
+class DraftCard(_Card):
+    kind: Literal["draft"]
+    draft: CardLine
+    words: str = Field(max_length=5000)
+    done: CardAdded | None = None
+    suggestion: str | None = Field(None, max_length=20)  # ChatReplyOut's
+    edited: bool | None = None  # the user changed the line before adding it
+
+
+class JobCard(_Card):
+    kind: Literal["job"]
+    title: str = Field(max_length=200)
+    company: str = Field(max_length=200)
+    description: str = Field(max_length=20000)
+    done: str | None = Field(None, max_length=200)
+
+
+class FileCard(_Card):
+    kind: Literal["file"]
+    name: str = Field(max_length=300)
+
+
+class NewsCard(_Card):
+    kind: Literal["news"]
+    done: Literal[True]
+
+
+class HomeMessage(_Card):
+    """One message of chats.messages, as the home page draws it (frontend/app/[lang]/home/cards.tsx, Card)."""
+
+    id: str = Field(min_length=1, max_length=300)
+    role: ChatRole
+    text: str = Field(max_length=20000)
+    card: Annotated[AskCard | DraftCard | JobCard | FileCard | NewsCard, Field(discriminator="kind")] | None = None
+
+
+class ChatSave(BaseModel):
+    """PUT /chats/{id}: the whole conversation as it is now."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    messages: list[HomeMessage] = Field(min_length=1, max_length=100)
+    title: str | None = Field(None, min_length=1, max_length=80)  # POST /chat's; without one, the first thing said
+
+    @model_validator(mode="after")
+    def not_too_big(self):
+        if sum(len(m.model_dump_json()) for m in self.messages) > 400_000:
+            raise ValueError("chat too long")
+        return self
+
+
+class ChatItem(BaseModel):
+    """A row of GET /chats."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    public_id: str
+    title: str
+    updated_at: datetime
+
+
+class ChatFound(ChatItem):
+    match: str | None = None  # the words around what was searched, when the title alone doesn't have it
+
+
+class ChatOut(ChatItem):
+    messages: list[HomeMessage]
 
 
 class TemplateOut(BaseModel):
@@ -281,12 +490,17 @@ class LoginRequest(BaseModel):
     password: str = Field(max_length=128, examples=["correct-horse-battery"])
 
 # Class for a non-existing user to register
+# the site a visitor came from: the host of the page's referrer, never its path
+CameFrom = Annotated[str, Field(pattern=r"^[a-z0-9.-]{1,100}$")]
+
+
 class RegisterRequest(BaseModel):
     name: str = Field(min_length=1, max_length=100, examples=["Ana Souza"])
     email: EmailStr = Field(examples=["ana@example.com"])
     username: str = Field(min_length=3, max_length=30, pattern=r"^[a-z0-9_-]+$", examples=["ana_souza"])
     password: str = Field(min_length=8, max_length=128, examples=["correct-horse-battery"])
     language: Literal["en", "pt-BR"] = "en"
+    came_from: CameFrom | None = None
 
     @field_validator("username", mode="before")
     @classmethod
@@ -311,7 +525,7 @@ class ForgotPasswordRequest(BaseModel):
 
 
 class SessionOut(BaseModel):
-    """One signed-in device (a refresh token family still alive)."""
+    """One signed-in device (a live session)."""
     current: bool  # the device asking
     os: str | None
     browser: str | None
@@ -359,6 +573,9 @@ class ResetPasswordRequest(BaseModel):
     password: str = Field(min_length=8, max_length=128, examples=["correct-horse-battery"])
 
 
+CareerStage = Literal["student", "graduating", "junior", "experienced"]
+
+
 class Preferences(BaseModel):
     """users.preferences: what the account picked in Settings. A missing key is its default."""
     # a templates.slug; PATCH /me checks it exists
@@ -371,6 +588,9 @@ class Preferences(BaseModel):
     # starting a new job search: jobs saved up to this moment (the created_at of the newest one then), and the resumes
     # tailored to them, are "past" on the site. Null: everything is current
     past_jobs_until: AwareDatetime | None = None
+    # record which features they use (events.py). Null: an account from before that was in the privacy policy, whose
+    # owner hasn't answered the notice yet, so nothing is recorded
+    usage_events: bool | None = None
 
     @field_validator("template", "tailor_action", "page_button", "side_panel", mode="before")
     @classmethod
@@ -397,6 +617,8 @@ class UserOut(BaseModel):
     address: str | None
     picture_url: str | None
     links: list[Link]
+    career_stage: CareerStage | None
+    target_role: str | None
     preferences: Preferences
 
     onboarded: bool
@@ -441,6 +663,7 @@ class TokenResponse(BaseModel):
     token_type: Literal["bearer"]
     expires_in: int
     user: UserOut
+    restored: bool = False  # this sign-in undid DELETE /me
 
 
 class UserUpdate(BaseModel):
@@ -454,6 +677,8 @@ class UserUpdate(BaseModel):
     language: Literal["en", "pt-BR"] | None = None
     resume_language: ResumeLanguage | None = None
     links: list[Link] | None = Field(default=None, max_length=10)
+    career_stage: CareerStage | None = None
+    target_role: str | None = Field(default=None, max_length=100)
     # partial too: only the keys sent change
     preferences: Preferences | None = None
     # one way only: onboarding, once done, stays done
@@ -554,16 +779,47 @@ class SentResumeRef(BaseModel):
     version: int | None = Field(None, ge=1)  # null means the current version
 
 
+JobStage = Literal["saved", "applied", "interviewing", "offer", "rejected", "withdrawn"]
+
+
+class SkillNames(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    en: str
+    pt: str = Field(alias="pt-BR")
+
+
+class SkillOut(BaseModel):
+    """One thing the user's jobs ask for (user_skills)."""
+
+    public_id: str
+    names: SkillNames
+    kind: Literal["tool", "practice", "field", "language", "trait"]
+    status: Literal["shown", "missing", "unknown"]  # whether the Master Resume shows it; unknown: never checked
+    stale: bool  # never checked, or the Master Resume changed since
+    hidden: bool  # "Not yet": the chat doesn't ask about it
+    jobs: int  # how many jobs of the current search ask for it
+
+
+class SkillUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    hidden: bool
+
+
 class JobPostingOut(JobPostingCreate):
     model_config = ConfigDict(from_attributes=True)
 
     public_id: str
+    language: Language | None  # the posting's; null: neither, or it can't be told
     keywords: JobKeywords
     logo_url: str | None = None
-    fit: JobFit | None = None
+    fit: JobFit | None = Field(None, validation_alias=AliasChoices("fit_now", "fit"))
     notes: str | None = None
+    stage: JobStage
+    stage_on: date | None  # the day it got there; null while saved
     applied_on: date | None
-    sent_resume: SentResume | None
+    sent_resume: SentResume | None = Field(None, validation_alias=AliasChoices("sent_now", "sent_resume"))
     created_at: datetime
     updated_at: datetime
 
@@ -575,11 +831,14 @@ class JobPostingListItem(BaseModel):
     title: str
     company: str
     url: HttpUrl | None
+    language: Language | None  # the posting's; null: neither, or it can't be told
     keywords: JobKeywords
     logo_url: str | None
-    fit: JobFit | None = None
+    fit: JobFit | None = Field(None, validation_alias=AliasChoices("fit_now", "fit"))
+    stage: JobStage
+    stage_on: date | None
     applied_on: date | None
-    sent_resume: SentResume | None
+    sent_resume: SentResume | None = Field(None, validation_alias=AliasChoices("sent_now", "sent_resume"))
     created_at: datetime
     updated_at: datetime
 
@@ -591,6 +850,8 @@ class JobPostingUpdate(TypedDict, total=False):
     url: HttpUrl | None
     description: Annotated[str, Field(min_length=1, max_length=20000)]
     applied_on: date | None
+    stage: JobStage
+    stage_on: date
     sent_resume: SentResumeRef | None
     notes: Annotated[str, Field(max_length=5000)] | None
 
@@ -632,3 +893,31 @@ class FaqAsk(BaseModel):
 
 class FaqAnswer(BaseModel):
     answer: str = Field(min_length=1, max_length=800)
+
+
+class SuggestionReport(BaseModel):
+    """A line from POST /chat was added to the resume, or taken back out."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: Literal["suggestion.added", "suggestion.undone"]
+    suggestion: str = Field(min_length=1, max_length=20)
+    edited: bool | None = None  # suggestion.added only
+
+
+class DownloadReport(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: Literal["resume.downloaded"]
+    resume_id: str = Field(min_length=1, max_length=20)
+
+
+class EventOut(BaseModel):
+    """One thing Rayume recorded about how the user uses it, for the download of their data."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    name: str
+    source: str
+    props: dict
+    created_at: datetime

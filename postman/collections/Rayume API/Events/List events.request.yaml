@@ -1,0 +1,10 @@
+$kind: http-request
+description: Everything recorded about which features the user uses, oldest first. Part of Settings → Download your data.
+url: "{{baseUrl}}/events"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 200', () => pm.response.to.have.status(200));
+      pm.test('event shape', () => pm.response.json().forEach(e => pm.expect(e).to.have.all.keys('name', 'source', 'props', 'created_at')));
+order: 2000

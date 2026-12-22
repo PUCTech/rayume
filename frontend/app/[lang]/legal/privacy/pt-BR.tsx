@@ -21,7 +21,8 @@ export const summary = [
   "Modelos de IA, acessados pelo OpenRouter, processam seu texto para escrever e adaptar currículos, e não podem treinar com ele.",
   "Não vendemos seus dados, não mostramos anúncios e não usamos cookies de rastreamento.",
   "Seus dados são guardados em servidores fora do Brasil, principalmente nos EUA, por fornecedores obrigados por contrato a protegê-los.",
-  `Os registros de segurança são apagados depois de ${legal.logRetentionDays} dias. O resto fica até você pedir para apagar.`,
+  `Registramos quais recursos você usa, nunca o que você escreve, por ${legal.usageRetentionMonths} meses. Um botão em Configurações desliga e apaga.`,
+  `Os registros de segurança são apagados depois de ${legal.logRetentionDays} dias. Exclua sua conta e tudo nela é apagado depois de ${legal.eraseDays} dias.`,
   `Escreva para ${legal.email} para exercer qualquer direito da LGPD: acesso, correção, portabilidade, eliminação e outros.`,
 ];
 
@@ -64,17 +65,17 @@ export const sections: Section[] = [
             ],
             [
               "Perfil",
-              "Profissão, resumo, telefone, cidade, links (por exemplo LinkedIn ou portfólio) e foto, todos opcionais",
+              "Profissão, resumo, telefone, cidade, links (por exemplo LinkedIn ou portfólio), foto, seu momento de carreira e a vaga que você quer, todos opcionais",
               "Você",
             ],
             [
               "Conteúdo de carreira",
-              "O que você escreve sobre sua experiência, formação, projetos e habilidades; o texto de um currículo que você importa (o PDF é lido no seu navegador, e só o texto é enviado); a versão estruturada que nossa IA produz a partir disso; seus currículos e cada versão salva; sua conversa com a IA do editor; os PDFs e prévias que compilamos",
+              "O que você escreve sobre sua experiência, formação, projetos e habilidades; o texto de um currículo que você importa (o PDF é lido no seu navegador, e só o texto é enviado); a versão estruturada que nossa IA produz a partir disso; seus currículos e cada versão salva; suas conversas com a IA do Rayume, na página inicial e no editor (as da página inicial você pode apagar); os PDFs e prévias que compilamos",
               "Você, e o nosso tratamento do que você fornece",
             ],
             [
               "Vagas",
-              "Cargo, empresa, link e descrição das vagas que você salva, e as palavras-chave que extraímos delas. O cargo, a empresa e a descrição da vaga que você abre são enviados para medir o quanto o seu currículo combina com ela, quando você abre a extensão nessa vaga ou, com o botão da extensão nas páginas de vaga ligado, quando você abre uma vaga do LinkedIn; essa nota fica no seu navegador, e a vaga não é guardada nos nossos servidores, a não ser que você a salve",
+              "Cargo, empresa, link e descrição das vagas que você salva, o que elas pedem e se o seu currículo mostra isso, e em que pé está cada candidatura. O cargo, a empresa e a descrição da vaga que você abre são enviados para medir o quanto o seu currículo combina com ela, quando você abre a extensão nessa vaga ou, com o botão da extensão nas páginas de vaga ligado, quando você abre uma vaga do LinkedIn; essa nota fica no seu navegador, e a vaga não é guardada nos nossos servidores, a não ser que você a salve",
               "Você, ou a extensão de navegador quando você escolhe capturar uma página",
             ],
             [
@@ -83,13 +84,18 @@ export const sections: Section[] = [
               "Coletados automaticamente quando você usa o Serviço",
             ],
             [
+              "Uso dos recursos",
+              "Quais recursos do Serviço você usa e quando, como salvar uma vaga, adicionar uma linha que a nossa IA sugeriu ou baixar um currículo, se foi pelo site, pela extensão de navegador ou por um app conectado, e o site de onde você veio quando criou a conta. Nunca o que você escreve, nem o cargo ou a empresa de uma vaga",
+              "Coletado quando você usa o Serviço, a não ser que você desligue em Configurações, Conta e dados. Em contas criadas antes de esta política tratar disso, perguntamos primeiro",
+            ],
+            [
               "Apps conectados",
               "Os apps de IA que você conecta à sua conta (como Claude ou ChatGPT) ou os tokens de API que você cria: o nome, quando foram usados pela última vez e o próprio token, guardado só como hash",
               "Você, quando conecta um app em Configurações ou pelo próprio app",
             ],
             [
               "Perguntas no FAQ do site",
-              "A pergunta que você digita na caixa no fim do FAQ, enviada ao nosso provedor de IA para ser respondida e não guardada, e o seu endereço IP, guardado com o registro do pedido para limitar quantas perguntas cada visitante faz",
+              "A pergunta que você digita na caixa no fim do FAQ, enviada ao nosso provedor de IA para ser respondida e não guardada, e o seu endereço IP, guardado por até dois dias para limitar quantas perguntas cada visitante faz",
               "Você, quando pergunta; não precisa de conta",
             ],
             ["Cookies", "Um token de sessão, uma verificação de login de curta duração e o seu idioma, todos descritos na Política de Cookies", "Definidos pelo Serviço"],
@@ -139,6 +145,11 @@ export const sections: Section[] = [
             ],
             ["Corrigir bugs e controlar custo e qualidade da IA", "Registros de segurança e de uso (nunca o seu conteúdo)", "Legítimo interesse (art. 7º, IX)"],
             ["Ver quais páginas as pessoas usam e quão rápido elas carregam, para melhorar o site", "Visitas ao site", "Legítimo interesse (art. 7º, IX)"],
+            [
+              "Ver quais recursos ajudam, quantas sugestões da IA são aproveitadas e se as candidaturas têm resposta, para melhorar o Serviço",
+              "Uso dos recursos, em que pé está cada candidatura, as habilidades que suas vagas salvas pedem, seu momento de carreira, registros de segurança e de uso. Olhamos totais, não pessoas",
+              "Legítimo interesse (art. 7º, IX), com a opção de desligar em Configurações; consentimento (art. 7º, I) nas contas criadas antes de esta política tratar disso",
+            ],
             ["Responder quando você fala com a gente", "Sua mensagem e seus contatos", "Execução de contrato e legítimo interesse"],
             ["Cumprir a lei e responder a pedidos legais válidos", "O que o pedido exigir legalmente", "Cumprimento de obrigação legal (art. 7º, II)"],
           ]}
@@ -157,7 +168,7 @@ export const sections: Section[] = [
       <>
         <p>
           O Rayume usa modelos de linguagem, acessados pelo OpenRouter, para ler um currículo que você importa, reescrever sua experiência, adaptar seu currículo a uma vaga,
-          fazer as mudanças que você pede no chat do editor, responder perguntas no FAQ do site e medir o quanto seu currículo combina com uma vaga salva. Quando você pede uma
+          escrever linhas de currículo a partir do que você conta no chat da página inicial, fazer as mudanças que você pede no chat do editor, traduzir seu currículo e sua experiência entre inglês e português, responder perguntas no FAQ do site e medir o quanto seu currículo combina com uma vaga salva. Quando você pede uma
           dessas coisas, mandamos o texto necessário para aquele pedido (por exemplo um item da sua experiência, ou seus itens mais a descrição de uma vaga) ao OpenRouter, que o
           repassa à empresa que roda o modelo, como a Anthropic. O resultado volta estruturado, e nós o validamos antes de guardar na sua conta.
         </p>
@@ -238,20 +249,22 @@ export const sections: Section[] = [
         <Table
           head={["Dados", "Por quanto tempo"]}
           rows={[
-            ["Conta, perfil, conteúdo de carreira, currículos e vagas", "Enquanto sua conta estiver ativa, e até você pedir para apagar"],
+            ["Conta, perfil, conteúdo de carreira, currículos e vagas", `Enquanto sua conta estiver ativa. Um currículo que você apaga é eliminado depois de ${legal.eraseDays} dias, e tudo é eliminado quando você exclui a conta`],
             ["PDFs e prévias compilados", "Enquanto existir a versão do currículo a que pertencem"],
             [
               "Sessões de login",
-              `Até ${legal.sessionDays} dias depois do login; sessões encerradas ficam até esse prazo para detectarmos tokens roubados, e depois são apagadas`,
+              `Até ${legal.sessionDays} dias depois do último uso, e no máximo ${legal.sessionMaxDays} dias depois do login; as que você encerra são apagadas até esse mesmo prazo`,
             ],
             ["Registros de segurança e de uso", `${legal.logRetentionDays} dias, depois são apagados automaticamente`],
+            ["Uso dos recursos", `${legal.usageRetentionMonths} meses, depois é apagado automaticamente; desligar em Configurações apaga na hora`],
             ["Mensagens que você manda", "O tempo necessário para responder e manter o registro do pedido"],
           ]}
         />
         <p>
-          <strong>Desativar e eliminar.</strong> Quando você exclui a conta no app, ela é desativada na hora: você sai de todos os lugares e ninguém consegue vê-la, incluindo o
-          perfil público, mas os dados ficam para o caso de você mudar de ideia. Para eliminá-los de vez, escreva para {mail}. Vamos apagar dos nossos sistemas, exceto o que a
-          lei nos obriga a guardar, e eles também saem dos backups dos fornecedores conforme esses backups são renovados.
+          <strong>Excluir a conta.</strong> Quando você exclui a conta no app, ela é fechada na hora: você sai de todos os lugares e ninguém consegue vê-la, incluindo o perfil
+          público. Por {legal.eraseDays} dias você pode mudar de ideia entrando de novo. Depois disso, apagamos a conta dos nossos sistemas com tudo o que há nela, incluindo os
+          arquivos, exceto o que a lei nos obriga a guardar, e ela também sai dos backups dos fornecedores conforme eles são renovados. Os registros de segurança e de uso ficam
+          pelos prazos acima, sem ligação com você. Para apagar antes, ou se você excluiu a conta antes de 22 de dezembro de 2026, escreva para {mail}.
         </p>
       </>
     ),

@@ -7,11 +7,13 @@ import { usePath } from "@/lib/path";
 import { GeistSerifRegular } from "geist/font/serif/regular";
 import { Dialog } from "@base-ui/react/dialog";
 import { Menu } from "@base-ui/react/menu";
-import { ArrowSquareOut, Briefcase, CaretUpDown, CircleHalf, DotsThree, FileText, Gear, Keyboard, Lifebuoy, MagnifyingGlass, Plugs, Plus, PuzzlePiece, Question, SignOut, Stack, Translate, User, UserGear, X } from "@/components/icons";
+import { ArrowSquareOut, Briefcase, CaretUpDown, CircleHalf, DotsThree, FileText, Gear, House, Keyboard, Lifebuoy, MagnifyingGlass, Plugs, Plus, PuzzlePiece, Question, SignOut, Stack, Translate, User, UserGear, X } from "@/components/icons";
 import { darkMode } from "@/lib/flags";
 import { CommandMenu, openCommand } from "../command";
 import { Confirm } from "../confirm";
 import { Toaster } from "../toast";
+import { Restored } from "../restored";
+import { UsageNotice } from "../usage";
 import { Mark } from "../logo";
 import type { Posting } from "../app/data";
 import { useExperiences, useJobs, useMe, usePast, useResumes } from "./store";
@@ -22,6 +24,7 @@ import { useLang } from "../lang";
 
 const text = copy({
   en: {
+    start: "Home",
     resumes: "Resumes",
     jobs: "Jobs",
     experience: "Experience",
@@ -48,11 +51,13 @@ const text = copy({
     newResume: "New resume",
     app: "App",
     settings: "Settings",
+    settingsTab: "Settings",
     saveJobs: "Save jobs from any page",
     hideTip: "Hide this",
     home: "Rayume home",
   },
   "pt-BR": {
+    start: "Início",
     resumes: "Currículos",
     jobs: "Vagas",
     experience: "Experiência",
@@ -79,6 +84,7 @@ const text = copy({
     newResume: "Novo currículo",
     app: "App",
     settings: "Configurações",
+    settingsTab: "Ajustes",
     saveJobs: "Salve vagas de qualquer site",
     hideTip: "Esconder",
     home: "Início do Rayume",
@@ -175,6 +181,7 @@ export function useTailor() {
 
 // the app's sections, with what each count says (left out until it's known)
 const sections = [
+  { href: "/home", name: "start", Icon: House },
   { href: "/resumes", name: "resumes", Icon: FileText },
   { href: "/jobs", name: "jobs", Icon: Briefcase },
   { href: "/settings/experience", name: "experience", Icon: Stack },
@@ -185,18 +192,18 @@ const sections = [
 export const settingsPages = [
   { href: "/settings/profile", name: "profile", Icon: User, words: "name username photo picture links phone city summary nome usuário foto telefone cidade resumo" },
   { href: "/settings/apps", name: "apps", Icon: Plugs, words: "mcp claude chatgpt tokens api ai ia" },
-  { href: "/settings/account", name: "account", Icon: UserGear, words: "password email download export delete senha baixar excluir apagar dados" },
+  { href: "/settings/account", name: "account", Icon: UserGear, words: "password email download export delete usage analytics privacy senha baixar excluir apagar dados uso privacidade" },
   { href: "/settings/extension", name: "extension", Icon: PuzzlePiece, words: "extension chrome browser linkedin template tailor save button extensão navegador modelo adaptar salvar botão" },
   { href: "/settings/languages", name: "languages", Icon: Translate, words: "language display english portuguese idioma exibição inglês português", split: true },
   // only while dark mode is behind its flag (lib/flags.ts); settings/appearance 404s without it
   ...(darkMode ? ([{ href: "/settings/appearance", name: "appearance", Icon: CircleHalf, words: "theme dark light mode contrast underline links motion animation colorblind color blind colours accessibility tema escuro claro modo contraste sublinhar movimento animação daltonismo cores acessibilidade" }] as const) : []),
 ] as const;
-const menuItem = "flex cursor-default items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-ink/80 outline-none select-none data-highlighted:bg-ink/5 data-highlighted:text-ink pointer-coarse:py-3";
-const menuPopup =
+export const menuItem = "flex cursor-default items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-ink/80 outline-none select-none data-highlighted:bg-ink/5 data-highlighted:text-ink pointer-coarse:py-3";
+export const menuPopup =
   "w-60 origin-(--transform-origin) rounded-2xl bg-surface p-1.5 shadow-float outline-none transition-[scale,opacity] duration-150 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none";
 // the current page is a white chip on the paper (its icon filled); the rest ease to a light wash on hover
 const navItem = (on: boolean) =>
-  `group flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[14px] transition duration-200 ease-out pointer-coarse:h-11 ${on ? "bg-(--color-pool) font-medium text-ink [&_svg]:text-accent-text" : "text-ink/70 hover:bg-ink/[0.05] hover:text-ink active:scale-[0.98]"}`;
+  `group flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[14px] transition duration-200 ease-out pointer-coarse:h-11 ${on ? "bg-ink/[0.07] font-medium text-ink" : "text-ink/70 hover:bg-ink/[0.05] hover:text-ink active:scale-[0.98]"}`;
 // the built zip itself: the release page also lists GitHub's "Source code" zips, which people grab by mistake
 export const extensionUrl = "https://github.com/PUCTech/rayume/releases/latest/download/rayume-extension.zip";
 
@@ -423,6 +430,9 @@ function Sidebar({ current, onShortcuts }: { current: string; onShortcuts: () =>
         <ul className="flex flex-col gap-0.5">{sections.map((s) => link(s))}</ul>
         <ul className="mt-auto flex flex-col gap-0.5 pt-4">
           <li>
+            <UsageNotice className="mb-2" />
+          </li>
+          <li>
             <ExtensionTip />
           </li>
           {link({ href: "/settings", name: "settings", Icon: Gear }, isSettings(current))}
@@ -438,14 +448,14 @@ function Sidebar({ current, onShortcuts }: { current: string; onShortcuts: () =>
   );
 }
 
-// The phone's sections, under the thumb: the same four places as the sidebar, always in reach. A page that pins
+// The phone's sections, under the thumb: the same places as the sidebar, always in reach. A page that pins
 // something to the bottom (a save bar, the toasts) lifts it by --tabbar, which only this shell sets.
 function TabBar({ current }: { current: string }) {
   const t = text[useLang()];
-  const tabs = [...sections, { href: "/settings", name: "settings", Icon: Gear }] as const;
+  const tabs = [...sections, { href: "/settings", name: "settingsTab", Icon: Gear }] as const;
   return (
     <nav aria-label={t.app} className="fixed inset-x-0 bottom-0 z-40 border-t border-ink/10 bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden">
-      <ul className="mx-auto grid h-15 max-w-lg grid-cols-4">
+      <ul className="mx-auto grid h-15 max-w-lg grid-cols-5">
         {tabs.map(({ href, name, Icon }) => {
           const on = href === "/settings" ? isSettings(current) : href === current;
           return (
@@ -497,7 +507,15 @@ export function AppShell({ children }: { children: ReactNode }) {
       {shell ? (
         // the page on its panel; on a phone the panel is the screen, down to the tabs
         <div className="pb-(--tabbar) lg:py-2 lg:pr-2">
-          <div className="min-h-[calc(100dvh-3.5rem-var(--tabbar))] bg-surface pb-px lg:min-h-[calc(100dvh-1rem)] lg:rounded-[20px] lg:shadow-card">{children}</div>
+          <div className="min-h-[calc(100dvh-3.5rem-var(--tabbar))] bg-surface pb-px lg:min-h-[calc(100dvh-1rem)] lg:rounded-[20px] lg:shadow-card">
+            {/* a phone has no sidebar to ask in; the home page is one full-height screen, so not there */}
+            {current !== "/home" && (
+              <div className="px-5 pt-5 empty:hidden sm:px-8 lg:hidden">
+                <UsageNotice />
+              </div>
+            )}
+            {children}
+          </div>
         </div>
       ) : (
         children
@@ -505,6 +523,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {shell && <TabBar current={current} />}
       <CommandMenu />
       <Toaster />
+      <Restored />
       <Confirm />
       <Shortcuts open={keys} onOpenChange={setKeys} />
     </div>

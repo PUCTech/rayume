@@ -47,17 +47,17 @@ const sections: Section[] = [
             ],
             [
               "Profile",
-              "Profession, summary, phone number, location, links (for example LinkedIn or a portfolio) and profile picture, all optional",
+              "Profession, summary, phone number, location, links (for example LinkedIn or a portfolio), profile picture, where you are in your career and the role you want, all optional",
               "You",
             ],
             [
               "Career content",
-              "What you write about your experience, education, projects and skills; the text of a CV you import (the PDF is read in your browser, and only its text is sent); the structured version our AI produces from it; your resumes and every saved version of them; your chat with the editor's AI; the PDFs and previews we compile",
+              "What you write about your experience, education, projects and skills; the text of a CV you import (the PDF is read in your browser, and only its text is sent); the structured version our AI produces from it; your resumes and every saved version of them; your chats with Rayume's AI, on the home page and in the editor (you can delete the home page's ones); the PDFs and previews we compile",
               "You, and our processing of what you provide",
             ],
             [
               "Job postings",
-              "Title, company, link and description of jobs you save, and the keywords we extract from them. The title, company and description of the job you open are sent to score how well your resume fits it, when you open the extension on that job or, with the extension's job page button on, when you open a LinkedIn job; that score is kept in your browser, and the job is not stored on our servers unless you save it",
+              "Title, company, link and description of jobs you save, what they ask for and whether your resume shows it, and where each application stands. The title, company and description of the job you open are sent to score how well your resume fits it, when you open the extension on that job or, with the extension's job page button on, when you open a LinkedIn job; that score is kept in your browser, and the job is not stored on our servers unless you save it",
               "You, or the browser extension when you choose to capture a page",
             ],
             [
@@ -66,13 +66,18 @@ const sections: Section[] = [
               "Collected automatically when you use the Service",
             ],
             [
+              "Feature usage",
+              "Which of the Service's features you use and when, such as saving a job, adding a line our AI suggested or downloading a resume, whether you used the site, the browser extension or a connected app, and the site you came to us from when you signed up. Never what you write, or a job's title or company",
+              "Collected as you use the Service, unless you turn it off in Settings, Account and data. Accounts made before this policy covered it are asked first",
+            ],
+            [
               "Connected apps",
               "The AI apps you connect to your account (such as Claude or ChatGPT) or the API tokens you create: their name, when they were last used, and the token itself, stored only as a hash",
               "You, when you connect an app in Settings or from the app itself",
             ],
             [
               "Questions in the site's FAQ",
-              "The question you type in the box at the end of the FAQ, sent to our AI provider to answer it and not stored, and your IP address, kept with a record of the request to limit how many questions each visitor asks",
+              "The question you type in the box at the end of the FAQ, sent to our AI provider to answer it and not stored, and your IP address, kept for up to two days to limit how many questions each visitor asks",
               "You, when you ask; no account needed",
             ],
             ["Session cookies", "A sign-in session token, a short-lived sign-in check and your language, all described in the Cookie Policy", "Set by the Service"],
@@ -120,6 +125,10 @@ const sections: Section[] = [
             ],
             ["Fix bugs and keep AI costs and quality under control", "Security and usage records (never your content)"],
             ["See which pages people use and how fast they load, to improve the site", "Site visits"],
+            [
+              "See which features help people, how often AI suggestions are kept and whether applications get answers, to improve the Service",
+              "Feature usage, where each application stands, the skills your saved jobs ask for, your career stage, security and usage records. We look at totals, not at individual people",
+            ],
             ["Answer you when you contact us", "Your message and contact details"],
             ["Comply with the law and respond to valid legal requests", "Whatever the request lawfully requires"],
           ]}
@@ -138,7 +147,7 @@ const sections: Section[] = [
       <>
         <p>
           Rayume uses large language models, reached through OpenRouter, to read a CV you import, rewrite your experience, tailor your resume
-          to a job posting, make the changes you ask for in the editor&apos;s chat, answer questions in the site&apos;s FAQ, and score how
+          to a job posting, write resume lines from what you tell it in the home page&apos;s chat, make the changes you ask for in the editor&apos;s chat, translate your resume and experience between English and Portuguese, answer questions in the site&apos;s FAQ, and score how
           well your resume fits a saved job. When you ask for one of these, we send the text needed for that request (for example one
           experience entry, or your entries plus a job description) to OpenRouter, which passes it to the company that runs the model, such
           as Anthropic. The result comes back structured, and we validate it before storing it in your account.
@@ -218,21 +227,23 @@ const sections: Section[] = [
         <Table
           head={["Data", "How long"]}
           rows={[
-            ["Account, profile, career content, resumes and job postings", "While your account is active, and until you ask us to erase it"],
+            ["Account, profile, career content, resumes and job postings", `While your account is active. A resume you delete is erased after ${legal.eraseDays} days, and so is everything when you delete your account`],
             ["Compiled PDFs and previews", "While the resume version they belong to exists"],
             [
               "Sign-in sessions",
-              `Up to ${legal.sessionDays} days from sign-in; ended sessions are kept until that deadline so we can detect stolen tokens, then deleted`,
+              `Until ${legal.sessionDays} days after the last use, and at most ${legal.sessionMaxDays} days after sign-in; one you sign out of is deleted by that same deadline`,
             ],
             ["Security and usage records", `${legal.logRetentionDays} days, then deleted automatically`],
+            ["Feature usage", `${legal.usageRetentionMonths} months, then deleted automatically; turning it off in Settings deletes it right away`],
             ["Messages you send us", "As long as needed to answer you and keep a record of the request"],
           ]}
         />
         <p>
-          <strong>Disabling vs. erasing.</strong> When you delete your account in the app, it is disabled immediately: you are signed out
-          everywhere and nobody can see it, including your public profile, but the data stays so you can change your mind. To erase it
-          permanently, write to {mail}. We will delete it from our systems, except data we must keep by law, and it will also leave our
-          providers&apos; backups as they cycle.
+          <strong>Deleting your account.</strong> When you delete your account in the app, it is closed immediately: you are signed out
+          everywhere and nobody can see it, including your public profile. For {legal.eraseDays} days you can change your mind by signing
+          in again. After that we erase it from our systems with everything in it, files included, except data we must keep by law, and it
+          also leaves our providers&apos; backups as they cycle. Security and usage records stay for the times above, no longer linked to
+          you. To have it erased sooner, or if you deleted your account before December 22, 2026, write to {mail}.
         </p>
       </>
     ),
@@ -244,7 +255,7 @@ const sections: Section[] = [
       <>
         <ul>
           <li>Passwords are hashed with a modern password hashing algorithm; we never store or see them in plain text.</li>
-          <li>Session tokens are stored only as hashes, rotate on every use, and a reused stolen token ends the whole session.</li>
+          <li>Session tokens are stored only as hashes, change on every use, and a stolen one that is used again ends the whole session.</li>
           <li>All traffic is encrypted in transit (HTTPS). Your PDFs live in private storage and are served through short-lived links.</li>
           <li>Every request only ever reads the data of the signed-in user, and access to production systems is limited to the team.</li>
         </ul>
@@ -278,7 +289,7 @@ const sections: Section[] = [
           <li>
             <strong>Categories collected in the last 12 months:</strong> identifiers (name, email, username, IP address, account IDs);
             professional or employment-related information (your career content and resumes); internet or other electronic network
-            activity (security and usage records); and account login credentials, which are sensitive personal information we use only to
+            activity (security and usage records, and feature usage); and account login credentials, which are sensitive personal information we use only to
             sign you in.
           </li>
           <li>
@@ -355,7 +366,8 @@ export default async function Privacy() {
         "AI models, reached through OpenRouter, process your text to write and tailor resumes, and are not allowed to train on it.",
         "We don't sell your data, show ads, or use tracking cookies.",
         "Your public profile shows only your name, profession, summary, picture and links, if you fill them in.",
-        "Security logs are deleted after 90 days. Everything else stays until you ask us to erase it.",
+        `We record which features you use, never what you write, for ${legal.usageRetentionMonths} months. One switch in Settings stops it and deletes it.`,
+        `Security logs are deleted after ${legal.logRetentionDays} days. Delete your account and everything in it is erased after ${legal.eraseDays} days.`,
         `Write to ${legal.email} to access, correct, export or erase your data.`,
       ]}
       sections={sections}

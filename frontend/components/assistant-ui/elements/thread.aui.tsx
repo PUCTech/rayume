@@ -519,9 +519,9 @@ const ComposerAction: FC = () => {
   );
 
   return (
-    <div className="aui-composer-action-wrapper relative flex items-center justify-between">
+    <div className="aui-composer-action-wrapper relative flex items-end justify-between gap-1.5">
       {/* Rayume takes no files (quotes come in as attachments from the page), so no attach button */}
-      <div className="aui-composer-action-start flex min-w-0 items-center gap-1.5">{ComposerExtra && <ComposerExtra />}</div>
+      <div className="aui-composer-action-start flex min-w-0 flex-wrap items-center gap-1.5">{ComposerExtra && <ComposerExtra />}</div>
       <div className="flex items-center gap-1.5">
         <AuiIf condition={(s) => s.thread.capabilities.dictation}>
           <AuiIf condition={(s) => s.composer.dictation == null}>

@@ -1,0 +1,19 @@
+$kind: http-request
+description: |-
+  `hidden` true is "Not yet": the home page's chat stops asking about this skill, on every device. Run List skills first, it sets `skillPublicId`. 404 `skill_not_found` for someone else's, or one no current job asks for.
+url: "{{baseUrl}}/skills/{{skillPublicId}}"
+method: PATCH
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "hidden": true
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 200', () => pm.response.to.have.status(200));
+      pm.test('stays hidden', () => pm.expect(pm.response.json().hidden).to.eql(true));
+order: 3000

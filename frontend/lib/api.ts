@@ -26,7 +26,9 @@ export type ResumeSetup = { font: string | null; size: string | null; margin: st
 export type SkillGroup = { label: string; items: string[] };
 export type ResumeContent = { profile: ResumeProfile; entries: ResumeEntry[]; skills?: SkillGroup[]; setup?: ResumeSetup | null; tex?: string | null; language?: string | null }; // any BCP 47 tag: the resume text's, not the app's
 export type ResumeItem = { public_id: string; version: number; title: string; template: string; job_posting_id: string | null; created_at: string; updated_at: string };
+export type DeletedResume = ResumeItem & { deleted_at: string };
 export type Resume = ResumeItem & { content: ResumeContent };
+export type JobStage = "saved" | "applied" | "interviewing" | "offer" | "rejected" | "withdrawn";
 export type JobPosting = {
   public_id: string;
   title: string;
@@ -37,12 +39,30 @@ export type JobPosting = {
   logo_url: string | null; // the API's copy of the company's logo
   // how well the Master Resume fits it (a Decisions model), null when never scored; met: the keywords it backs up
   fit?: { score: number; stack: boolean; level: boolean; education: boolean; seniority: "intern" | "junior" | "mid" | "senior"; scored_at: string; met?: string[] | null } | null;
+  stage: JobStage;
+  stage_on: string | null; // the day it got there; null while saved
   applied_on: string | null;
   sent_resume: { public_id: string; version: number; title: string } | null;
   created_at: string;
   updated_at: string;
   notes?: string | null;
 };
+// GET /skills: one thing the current search's jobs ask for, once, whatever each posting calls it
+export type Skill = {
+  public_id: string;
+  names: { en: string; "pt-BR": string };
+  kind: "tool" | "practice" | "field" | "language" | "trait";
+  status: "shown" | "missing" | "unknown"; // whether the Master Resume shows it
+  stale: boolean; // the Master Resume changed since it was checked
+  hidden: boolean; // answered "Not yet"
+  jobs: number;
+};
+// POST /chat: Rayume's answer on the home page, with a resume line written from what was said, or the job a pasted
+// posting is for
+export type ChatDraft = { experience_id: string | null; type: ExperienceType; bullet: string; skills: string[] };
+// a past conversation on the home page (GET /chats), without its messages
+export type ChatItem = { public_id: string; title: string; updated_at: string; match?: string | null };
+export type ChatReply = { reply: string; draft: ChatDraft | null; job: { title: string; company: string } | null; title: string | null; suggestion: string | null };
 export type Render = { kind: "pdf" | "preview"; version: number; template: string; status: "queued" | "running" | "ok" | "failed"; url: string | null; error: string | null };
 
 // replace: Back from sign-in skips the page that sent you there
@@ -92,18 +112,11 @@ function renderUrl(path: string): Promise<string> {
   return poll;
 }
 
-// The page as written, typeset now by the compile sandbox (POST /renders/live): the editor's live
-// preview off the dev server. tex is the whole document; nothing is stored. A LaTeX error is an ApiError 422
-// whose body.lines are the compiler's "error: file.tex:LINE: message" lines; 429 asks to wait a second.
-const livePdf = (template: string, tex: string) =>
+// LaTeX as a PDF, or its blob URL, typeset now by the compile sandbox on the VM (POST /renders/live), in development
+// too: nothing compiles on your machine. tex is the whole document; nothing is stored. A LaTeX error is an ApiError
+// 422 whose body.lines are the compiler's "error: file.tex:LINE: message" lines; 429 asks to wait a second.
+export const typesetPdf = (template: string, tex: string) =>
   api<Blob>("/renders/live", { method: "POST", body: { template, tex }, read: (res) => res.blob() });
-async function localPdf(file: string, tex: string) {
-  const res = await fetch("/api/render", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ file, tex }) });
-  if (!res.ok) throw new Error(await res.text());
-  return res.blob();
-}
-// LaTeX as a PDF, or its blob URL: by the local Tectonic on the dev server, which needs no API, and by the sandbox elsewhere
-export const typesetPdf = (template: string, tex: string) => (process.env.NODE_ENV === "development" ? localPdf : livePdf)(template, tex);
 export const toPdf = (template: string, tex: string) => typesetPdf(template, tex).then((blob) => URL.createObjectURL(blob));
 
 // what an API error means to the person, for a status line
@@ -111,6 +124,7 @@ const sayings = copy({
   en: {
     offline: "Can't reach Rayume. Check your connection.",
     busy: "Too many requests. Wait a minute and try again.",
+    daily: "You've used today's AI. It opens up again over the next 24 hours; editing by hand still works.",
     ai: "Rayume's AI didn't answer. Try again.",
     conflict: "This changed in another tab. Reload to see it.",
     invalid: "Something here is too long or missing.",
@@ -120,6 +134,7 @@ const sayings = copy({
   "pt-BR": {
     offline: "Não conseguimos falar com o Rayume. Confira sua conexão.",
     busy: "Muitos pedidos. Espere um minuto e tente de novo.",
+    daily: "Você usou a IA de hoje. Ela volta aos poucos nas próximas 24 horas; editar à mão continua funcionando.",
     ai: "A IA do Rayume não respondeu. Tente de novo.",
     conflict: "Isso mudou em outra aba. Recarregue para ver.",
     invalid: "Algo aqui está longo demais ou faltando.",
@@ -135,7 +150,7 @@ export const say = (e: unknown, lang: Lang = pageLang()) => {
     ? e.status === 0
       ? t.offline
       : e.status === 429
-        ? t.busy
+        ? e.detail === "daily_limit" ? t.daily : t.busy
         : e.status === 502
           ? t.ai
           : e.status === 409

@@ -96,9 +96,10 @@ Each tool calls the route function that does the same thing, so ownership (someo
 | `mark_applied` | `applied_on` (required: the user's own day, since the server runs in UTC and has no time zone; `null` moves the job back to saved), `job_id`, then `resume_id` and `resume_version` (optional) | `PATCH /job-postings/{id}` | write |
 | `list_resumes` | - | `GET /resumes` (with each one's `version`, `created_at` of that version and `updated_at`) | read-only |
 | `get_resume` | `resume_id` | `GET /resumes/{id}` | read-only |
-| `create_resume` | `title`, `job_id` (optional), `template` (default `classic`) | `POST /resumes` (AI) | write |
+| `create_resume` | `title`, `job_id` (optional), `template` (default `classic`), `language` (optional) | `POST /resumes` (AI) | write |
 | `change_resume` | `resume_id`, `request` | `POST /resumes/{id}/changes` (AI) | write |
 | `regenerate_resume` | `resume_id` | `POST /resumes/{id}/regenerate` (AI) | write |
+| `translate_resume` | `language`, `resume_id` | `POST /resumes/{id}/translate` (AI) | write |
 | `rename_resume` | `title`, `resume_id` | `PATCH /resumes/{id}` | write |
 | `duplicate_resume` | `resume_id` | `POST /resumes/{id}/duplicate` | write |
 | `list_resume_versions` | `resume_id` | `GET /resumes/{id}/versions` | read-only |
@@ -119,7 +120,7 @@ No tool deletes anything: deleting stays on the site. Write tools are marked `de
 Behaviour the routes don't have:
 
 - **`list_templates`** answers `{"total", "templates"}` with a slim card per template (`slug`, `name`, `ats`, `layout`, `language`, `popular`, `fills`), the ones Rayume can write in (`fills`) first, then ATS-friendly, then most used, then by name. The gallery's full card (abstract, URLs, author, timestamps) for all 328 templates was about 290,000 characters, more than Claude reads from one tool; 25 slim cards are under 4,000. `get_template` has the full card for one.
-- **`create_resume` doesn't duplicate on retry.** A client that times out during the minute-long AI call often retries. The tool takes the user's row lock first (a retry while the first call still runs gets `rate_limited`, "wait a minute, then try again"), then returns an existing resume with the same title and job whose version 1 was made in the last 10 minutes instead of writing another. Its description also tells agents not to retry and to call `list_resumes` first.
+- **`create_resume` doesn't duplicate on retry.** A client that times out during the minute-long AI call often retries. The tool first returns an existing resume with the same title and job whose version 1 was made in the last 10 minutes instead of writing another; a retry while the first call still runs gets `rate_limited`, "wait a minute, then try again". Its description also tells agents not to retry and to call `list_resumes` first.
 - **`get_resume_pdf` gives its database connection back while it waits** (it commits before each one-second sleep), so a few clients waiting for PDFs can't drain the pool. The AI tools hold theirs through the Gemini call, like the site's own routes, but only one per user: a second AI call while one runs gets `rate_limited` at once instead of waiting.
 - `list_jobs` and `list_resumes` aren't paged, like the API. Fine at today's sizes; page them the way `list_templates` does if a reply grows past what a client reads.
 
@@ -141,7 +142,7 @@ Tested by hand in a fake host (a sandboxed iframe answering the protocol) at 390
 
 ### Logs
 
-Every tool call writes one `mcp.call` log: `{"tool", "client" (the token's public_id), "status" ("ok", or the route's status code, or "422")}`. Never arguments, results or the token. The routes it calls write their own logs (`ai.call` and so on) as usual.
+Every tool call writes one `mcp.call` log: `{"tool", "client" (the token's public_id), "status" ("ok", or the route's status code, or "422")}`. Never arguments, results or the token. The routes it calls write their own logs, `ai_calls` rows and [events](events.md) (`source` `mcp`) as usual; `get_resume_pdf` counts as `resume.downloaded`.
 
 ## Tests
 

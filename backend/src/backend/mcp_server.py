@@ -32,18 +32,20 @@ from sqlalchemy.orm import Session
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from .compile_client import compile_pdf
+from . import events
 from .config import settings
 from .db import engine
 from .latex import document, inline, styled
-from .models import ApiToken, Experience, JobPosting, Log, LogLevel, RenderKind, Resume, Template, User
+from .models import LIVE, ApiToken, Experience, JobPosting, Log, LogLevel, RenderKind, Resume, Template, User
 from .routers import experiences, job_postings, renders, resumes, templates, users
 from .resume_diff import marked_bodies, with_marks
 from .storage import get_storage
 from .schemas import (
     ExperienceCreate, ExperienceData, ExperienceImport, ExperienceImportOut, ExperienceOrder, ExperienceOut,
-    ExperienceUpdate, JobPostingCreate, JobPostingListItem, JobPostingOut, JobPostingUpdate, Link, RenderOut,
+    ExperienceUpdate, JobPostingCreate, JobPostingListItem, JobPostingOut, JobPostingUpdate, Language, Link, RenderOut,
     ResumeChange, ResumeChangeOut, ResumeContent, ResumeCreate, ResumeEntry, ResumeListItem, ResumeOut, ResumeProfile,
-    ResumeRename, ResumeSetup, ResumeVersionCreate, SetupFont, SetupMargin, SetupSize, TemplateOut, UserOut, UserUpdate, VersionSummary,
+    ResumeRename, ResumeSetup, ResumeTranslate, ResumeVersionCreate, SetupFont, SetupMargin, SetupSize, TemplateOut, UserOut, UserUpdate,
+    VersionSummary,
 )
 
 mcp = MCPServer(
@@ -126,6 +128,9 @@ def _call(tool: str, work: Callable[[User, Session], Any]) -> Any:
         user = db.scalar(select(User).where(User.id == user_id, User.disabled_at.is_(None)))
         if user is None:
             raise ToolError("invalid_token")
+        db.info["source"] = "mcp"
+        events.visit(db, user)
+        db.commit()
         status = "ok"
         try:
             return work(user, db)
@@ -155,6 +160,8 @@ HINTS = {
     "applied_on_out_of_range": "send the user's own date, not before the job was saved",
     "not_applied": "send applied_on with the resume",
     "rate_limited": "wait a minute, then try again",
+    "daily_limit": "the day's AI calls are used up, so don't retry today; edit_resume and update_experience need no AI",
+    "experience_changed": "it was edited while the AI worked and the edit stayed; read it again before retrying",
     "render_still_running": "call get_resume_pdf again in a minute",
 }
 
@@ -320,18 +327,19 @@ CREATE_DEDUP = timedelta(minutes=10)
 
 
 @mcp.tool(title="Write tailored resume", annotations=WRITE)
-async def create_resume(title: str, job_id: str | None = None, template: str = "classic") -> ResumeOut:
+async def create_resume(title: str, job_id: str | None = None, template: str = "classic",
+                        language: Language | None = None) -> ResumeOut:
     """Write a new resume from the Master Resume with Rayume's AI, tailored to a saved job when `job_id` is given.
     Takes up to a minute: don't retry on a timeout, call list_resumes first. The same title and job within 10 minutes
-    returns the resume already written instead of a new one. `template` is a slug from list_templates."""
-    body = ResumeCreate(title=title, template=template, job_posting_id=job_id)
+    returns the resume already written instead of a new one. `template` is a slug from list_templates.
+    `language` is "en" or "pt-BR"; without it, the job's language, else the Master Resume's."""
+    body = ResumeCreate(title=title, template=template, job_posting_id=job_id, language=language)
 
     def work(u: User, db: Session):
-        # a retry while the first call is in flight gets 429; once it's done, the retry sees what it saved
-        experiences.lock_user(u, db, nowait=True)
+        # a retry while the first call is in flight gets 429 from create_resume; once it's done, it finds what it saved
         job = select(JobPosting.id).where(JobPosting.public_id == job_id, JobPosting.user_id == u.id).scalar_subquery()
         existing = db.scalar(select(Resume.public_id).where(
-            Resume.user_id == u.id, Resume.version == 1, Resume.title == body.title,
+            LIVE, Resume.user_id == u.id, Resume.version == 1, Resume.title == body.title,
             Resume.created_at > datetime.now(UTC) - CREATE_DEDUP,
             Resume.job_posting_id == job if job_id else Resume.job_posting_id.is_(None)).limit(1))
         out = resumes.get_resume(existing, u, db) if existing else resumes.create_resume(body, u, db)
@@ -353,6 +361,14 @@ async def regenerate_resume(resume_id: str) -> ResumeOut:
     """Write a resume again with Rayume's AI from the current Master Resume and its job, as a new version. For after
     the Master Resume changed. Takes up to a minute."""
     return await _run("regenerate_resume", lambda u, db: _dump(ResumeOut, resumes.regenerate_resume(resume_id, u, db)))
+
+
+@mcp.tool(title="Translate resume", annotations=WRITE)
+async def translate_resume(language: Language, resume_id: str) -> ResumeOut:
+    """Write a resume in its other language ("en" or "pt-BR") as a new version: the same entries, numbers and tools.
+    The old one stays in its history. Takes up to a minute."""
+    body = ResumeTranslate(language=language)
+    return await _run("translate_resume", lambda u, db: _dump(ResumeOut, resumes.translate_resume(resume_id, body, u, db)))
 
 
 @mcp.tool(title="Rename resume", annotations=WRITE)
@@ -537,6 +553,8 @@ async def get_resume_pdf(resume_id: str) -> Annotated[CallToolResult, ResumePdf]
 
     def work(u: User, db: Session):
         data, pdf = _stored_pdf(resume_id, u, db)
+        events.record(db, u, "resume.downloaded", renders.find_resume(db, u, resume_id, data.version))
+        db.commit()
         return CallToolResult(
             # for hosts that can't draw the view (or have an old tool list): enough for the model to tell the user
             content=[TextContent(type="text", text=(

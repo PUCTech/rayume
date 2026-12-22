@@ -22,7 +22,7 @@ test("save a job, tailor a resume to it, mark it applied", async ({ page }) => {
   // its dialog: what it asks for (the AI's keywords, faked), the ones the master meets lit
   await lane.getByRole("button", { name: "Frontend intern", exact: true }).click();
   const job = page.getByRole("dialog", { name: "Frontend intern" });
-  await expect(job.getByText("You meet 2 of 3")).toBeVisible();
+  await expect(job.getByText("You meet 2 of 4")).toBeVisible();
   await expect(job.getByRole("listitem").filter({ hasText: "Python" })).toContainText("(you have it)");
   await expect(job.getByRole("listitem").filter({ hasText: "React" })).not.toContainText("(you have it)");
   await page.keyboard.press("Escape");
@@ -36,6 +36,34 @@ test("save a job, tailor a resume to it, mark it applied", async ({ page }) => {
   await expect(page.getByRole("region", { name: "Ready to send" }).getByRole("button", { name: "Frontend intern", exact: true })).toBeVisible();
   await page.getByRole("region", { name: "Ready to send" }).getByRole("button", { name: "Mark as applied" }).click();
   await expect(page.getByRole("region", { name: "Applied" }).getByRole("button", { name: "Frontend intern", exact: true })).toBeVisible();
+});
+
+test("an applied job moves on to an interview, and closes under the board", async ({ page }) => {
+  await onboard(page);
+  await open(page, "/jobs");
+  await saveJob(page, "Frontend intern", "Globex");
+  const at = (lane: string) => page.getByRole("region", { name: lane }).getByRole("button", { name: "Frontend intern", exact: true });
+  const menu = () => page.getByRole("button", { name: "More for Globex, Frontend intern" }).click();
+  await menu();
+  await page.getByRole("button", { name: "Mark as applied" }).click();
+  await expect(at("Applied")).toBeVisible();
+  const move = async (to: string) => {
+    await menu();
+    await page.getByRole("group", { name: "Move to" }).getByRole("button", { name: to }).click();
+  };
+  await move("Interviewing");
+  await expect(at("Interviewing")).toBeVisible();
+  await page.getByRole("status").filter({ hasText: "Moved to Interviewing" }).getByRole("button", { name: "Undo" }).last().click();
+  await expect(at("Applied")).toBeVisible();
+  await move("Interviewing");
+  await at("Interviewing").click();
+  await page.getByRole("dialog", { name: "Frontend intern" }).getByRole("combobox", { name: "Where it stands" }).selectOption("rejected");
+  await page.keyboard.press("Escape");
+  await expect(at("Interviewing")).toHaveCount(0);
+  // saved, not only drawn
+  await open(page, "/jobs");
+  await page.getByRole("button", { name: /^Closed/ }).click();
+  await expect(page.getByRole("button", { name: "Frontend intern", exact: true })).toBeVisible();
 });
 
 test("a new job search moves the old jobs to Past jobs, and they come back", async ({ page }) => {
@@ -68,4 +96,50 @@ test("⌘K finds a setting by what's in it, and switches the language", async ({
   await page.getByRole("combobox").fill("portuguese");
   await page.keyboard.press("Enter");
   await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
+});
+
+test("what two jobs ask for and the resume doesn't show becomes a question, and Not yet is kept on the account", async ({ page }) => {
+  await onboard(page);
+  await open(page, "/jobs");
+  for (const company of ["Globex", "Initech"]) {
+    await saveJob(page, "Frontend intern", company);
+    await expect(page.getByRole("button", { name: `More for ${company}, Frontend intern` })).toBeVisible();
+  }
+  await open(page, "/home");
+  // the fake says the resume doesn't show React or Docker; the CV says React in so many words, so only Docker is asked about
+  const asks = page.getByRole("list", { name: "Your saved jobs ask for these, and your resume doesn't show them" });
+  await expect(asks.getByRole("button")).toHaveText(["Add Docker"]);
+  await asks.getByRole("button", { name: "Add Docker" }).click();
+  await expect(page.getByText("What have you done with Docker? Both your saved jobs ask for it")).toBeVisible();
+  await page.getByRole("button", { name: "Not yet" }).click();
+  await expect(page.getByText("Docker won't come up again")).toBeVisible();
+  // another browser: nothing of it is kept here
+  await page.evaluate(() => (localStorage.clear(), sessionStorage.clear()));
+  await open(page, "/home");
+  await expect(page.getByRole("textbox")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add Docker" })).toHaveCount(0);
+});
+
+test("a deleted resume comes back from Undo, and later from Recently deleted", async ({ page }) => {
+  await onboard(page);
+  await open(page, "/resumes");
+  const card = page.getByRole("link", { name: /^Open (?!Master)/ });
+  const title = (await card.getAttribute("aria-label"))!.replace("Open ", "");
+  const remove = async () => {
+    await page.getByRole("button", { name: `More for ${title}` }).click();
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(card).toHaveCount(0);
+  };
+  await remove();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(card).toBeVisible();
+  await expect(page.getByRole("button", { name: /Recently deleted/ })).toHaveCount(0);
+  await remove();
+  await open(page, "/resumes");
+  await page.getByRole("button", { name: /Recently deleted/ }).click();
+  await page.getByRole("button", { name: `Restore ${title}` }).click();
+  await expect(card).toBeVisible();
+  // whole: it opens
+  await card.click();
+  await expect(page).toHaveURL(/\/resumes\/[\w-]{12}$/);
 });

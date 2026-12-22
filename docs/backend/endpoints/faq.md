@@ -1,6 +1,6 @@
 # FAQ
 
-The landing page's FAQ ends with a box where a visitor asks their own question. No table of its own: each ask is an `ai.call` row in `logs` (`entity_type = "faq"`, with the IP), which is also what the limits count. Code: [`routers/faq.py`](../../../backend/src/backend/routers/faq.py).
+The landing page's FAQ ends with a box where a visitor asks their own question. No table of its own: each ask is a `faq.asked` log with the IP, which is what the limits count, and an `ai_calls` row with no user and no IP. Code: [`routers/faq.py`](../../../backend/src/backend/routers/faq.py).
 
 ## POST /faq/ask
 
@@ -24,7 +24,7 @@ At most 800 characters, plain text. URLs, emails and phone numbers that aren't i
 **Errors**
 
 - `422`: question too short or long, or an unknown `lang`.
-- `429 rate_limited`: 10 questions from this IP in the last 6 hours (`Retry-After: 21600`), or 300 from everyone in the last hour (`Retry-After: 3600`). Failed asks count too.
+- `429 rate_limited`: 10 questions from this IP in 6 hours, or 300 from everyone in an hour ([how limits count](auth.md#post-authlogin)). Failed asks count too.
 - `502 answer_failed`: the AI call failed or its output didn't validate. Nothing is returned; the failure is logged.
 
 Keep `faq_knowledge.md` in step with the product: the model knows nothing else about Rayume.

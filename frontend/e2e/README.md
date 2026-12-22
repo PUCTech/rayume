@@ -33,10 +33,11 @@ npx playwright show-report                      # after a failure: traces with D
 | `password-reset` | The emailed link sets a new password; the old one stops working; a spent link fails |
 | `onboarding` | A CV (typed, picked, or pasted as a copied file) in Rayume's chat → the resume, where answers and files update an entry and the city, the templates switch by keyboard, a reload doesn't import twice, an empty CV asks for a few lines and an image is turned away → a saved resume, downloadable and listed in `/resumes` |
 | `editor` | An edit saves a new version and gets a live preview; Code mode shows it; it survives a reload, in advanced mode. The simple editor reaches the form and the versions from its menu, and Compare shows an edit against the master. A chat message makes a new version through the AI (`/changes`) and keeps the exchange; a `502` says nothing changed |
-| `jobs` | Save a job (keywords), tailor a resume to it, mark it applied |
+| `jobs` | Save a job (keywords), tailor a resume to it, mark it applied; a deleted resume comes back from Undo and from Recently deleted |
+| `home` | What you tell Rayume becomes a line on the resume, with Undo; a CV sent to the chat adds its entries; a past chat is named, found by what was said in it, opens where it was left, and can be deleted |
 | `privacy` | Someone else's resume URL is a 404 and shows none of their data |
 | `language` | A Portuguese browser gets pt-BR at the same address; a Brazilian IP with an English browser is offered pt-BR and the choice sticks (or stays English); `?lang=` picks and sticks; an account made in pt-BR is in Portuguese, wins over a stale cookie and switches from Settings → Languages → Display language; `/en/x` and `/pt-br/x` redirect to `/x?lang=`, hreflang is sent |
-| `settings` | Change password in Settings needs the current one (a wrong one is an error on its field) and signing in takes the new one; Delete account waits for the username; each Account and data row opens its own page |
+| `settings` | Change password in Settings needs the current one (a wrong one is an error on its field) and signing in takes the new one; Delete account waits for the username, and signing in brings the account back; each Account and data row opens its own page |
 | `phone` | No sideways scroll on the public pages; the landing hero fits the first screen |
 | `a11y` | axe (WCAG 2.1 A and AA) on the public and signed-in pages, minus two rules [still failing](../../docs/todo/contradiction-muted-text-contrast.md) |
 

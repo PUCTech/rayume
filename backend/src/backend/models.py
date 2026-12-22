@@ -3,12 +3,14 @@
 import enum
 import secrets
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, timezone
+from decimal import Decimal
 
-from sqlalchemy import CheckConstraint, Enum, ForeignKey, Index, String, Text, UniqueConstraint, func, text
+from sqlalchemy import CheckConstraint, Enum, FetchedValue, ForeignKey, Index, Numeric, String, Text, UniqueConstraint, func, text
 from sqlalchemy.dialects.postgresql import ARRAY, INET, JSONB
 from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
 
+from .ai import Usage
 from .db import Base
 
 
@@ -61,7 +63,15 @@ class Timestamps(Created):
 
 class User(Timestamps, Base):
     __tablename__ = "users"
-    __table_args__ = (Index("uq_users_username_lower", text("lower(username)"), unique=True),)
+    __table_args__ = (
+        Index("uq_users_username_lower", text("lower(username)"), unique=True),
+        CheckConstraint("career_stage IN ('student', 'graduating', 'junior', 'experienced')", name="ck_users_career_stage"),
+        CheckConstraint("language IN ('en', 'pt-BR')", name="ck_users_language"),
+        CheckConstraint("email = lower(email)", name="ck_users_email_lower"),
+        CheckConstraint("jsonb_typeof(links) IN ('array', 'null')", name="ck_users_links"),
+        CheckConstraint("jsonb_typeof(preferences) IN ('object', 'null')", name="ck_users_preferences"),
+        CheckConstraint("erase_after IS NULL OR disabled_at IS NOT NULL", name="ck_users_erase_needs_disabled"),
+    )
 
     public_id: Mapped[str] = mapped_column(unique=True, default=new_public_id)
     username: Mapped[str]
@@ -83,10 +93,20 @@ class User(Timestamps, Base):
     # schemas.Preferences: settings that follow the account to every browser and the extension; null = all defaults
     preferences: Mapped[dict | None] = mapped_column(JSONB)
     disabled_at: Mapped[datetime | None]
+    # set by DELETE /me: until then signing in undoes it, after it cleanup.py erases everything. Null on a disabled
+    # account: closed by us, or before 2026-12, when people were told their data stays
+    erase_after: Mapped[datetime | None]
     # when the user finished onboarding (PATCH /me {"onboarded": true}); null until then. A timestamp, like disabled_at
     onboarded_at: Mapped[datetime | None]
+    # where they are (schemas.CareerStage) and the role they're after, asked once in onboarding. Both optional
+    career_stage: Mapped[str | None]
+    target_role: Mapped[str | None]
     # when the user proved they own `email` (the link from POST /auth/register, a provider's verified email, or a reset link)
     email_verified_at: Mapped[datetime | None]
+
+    @property
+    def can_sign_in(self) -> bool:
+        return self.disabled_at is None or (self.erase_after is not None and self.erase_after > datetime.now(timezone.utc))
 
     @property
     def onboarded(self) -> bool:
@@ -115,6 +135,7 @@ class User(Timestamps, Base):
 
 class Experience(Timestamps, Base):
     __tablename__ = "experiences"
+    __table_args__ = (CheckConstraint("jsonb_typeof(data) = 'object'", name="ck_experiences_data"),)
 
     public_id: Mapped[str] = mapped_column(unique=True, default=new_public_id)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
@@ -126,6 +147,25 @@ class Experience(Timestamps, Base):
     deleted_at: Mapped[datetime | None]
 
 
+class MasterText(Timestamps, Base):
+    """The words of one entry, or of the profile (experience_id null), in the language they weren't written in
+    (translate.py). Only words: dates, employers and links are read from the original, so the two can't disagree."""
+
+    __tablename__ = "master_texts"
+    __table_args__ = (
+        UniqueConstraint("user_id", "experience_id", "language", name="uq_master_texts_entry_language", postgresql_nulls_not_distinct=True),
+        CheckConstraint("language IN ('en', 'pt-BR')", name="ck_master_texts_language"),
+        CheckConstraint("jsonb_typeof(data) = 'object'", name="ck_master_texts_data"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    experience_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("experiences.id", ondelete="CASCADE"), index=True)
+    language: Mapped[str]
+    data: Mapped[dict] = mapped_column(JSONB)
+    source_hash: Mapped[str]  # of the original's words it was made from; another one now means the original changed
+    edited_at: Mapped[datetime | None]  # the user corrected it: never overwritten unless they ask
+
+
 class JobPosting(Timestamps, Base):
     __tablename__ = "job_postings"
 
@@ -135,21 +175,80 @@ class JobPosting(Timestamps, Base):
     company: Mapped[str]
     url: Mapped[str | None]
     description: Mapped[str]
+    language: Mapped[str | None]  # the description's: en or pt-BR (languages.py), null when it's neither or can't be told
     keywords: Mapped[list] = mapped_column(JSONB)
     logo_url: Mapped[str | None]  # our copy of the company's logo (logos.py), or null
     # How well the Master Resume fits it (job_fit.py, schemas.JobFit), or null: never scored, or the model failed.
     fit: Mapped[dict | None] = mapped_column(JSONB)
     # The day the user says they applied (they pick a day, never a time); null means saved, not applied.
     applied_on: Mapped[date | None]
+    # where it stands (schemas.JobStage), and the day it got there; saved has no day of its own
+    stage: Mapped[str] = mapped_column(server_default="saved")
+    stage_on: Mapped[date | None]
     # The exact resume version sent with the application.
     sent_resume_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("resumes.id", ondelete="SET NULL"), index=True)
     sent_resume: Mapped["Resume | None"] = relationship(foreign_keys=[sent_resume_id], lazy="joined")
     # The user's own notes (who they talked to, interview days); never sent to the AI.
     notes: Mapped[str | None]
+    # What it asks for, in the posting's order. Empty for a job from before 2026-12 (backfill_skills.py): `keywords` has it
+    skills: Mapped[list["JobSkill"]] = relationship(order_by="JobSkill.position", lazy="selectin",
+                                                    cascade="all, delete-orphan", passive_deletes=True)
+
+    @property
+    def sent_now(self) -> "Resume | None":
+        """`sent_resume`, unless it was deleted. It shows again if the resume comes back."""
+        return self.sent_resume if self.sent_resume and self.sent_resume.document.deleted_at is None else None
+
+    @property
+    def fit_now(self) -> dict | None:
+        """`fit` as the API shows it: `met` from the skills as last checked, for any job; null while one was never checked."""
+        if not self.fit or not self.skills:
+            return self.fit
+        checked = all(s.skill.status != "unknown" for s in self.skills)
+        return self.fit | {"met": [s.label for s in self.skills if s.skill.status == "shown"] if checked else None}
 
     __table_args__ = (
         CheckConstraint("sent_resume_id IS NULL OR applied_on IS NOT NULL", name="ck_job_postings_sent_needs_applied"),
+        CheckConstraint("stage IN ('saved', 'applied', 'interviewing', 'offer', 'rejected', 'withdrawn')", name="ck_job_postings_stage"),
+        CheckConstraint("language IN ('en', 'pt-BR')", name="ck_job_postings_language"),
+        CheckConstraint("jsonb_typeof(keywords) = 'array'", name="ck_job_postings_keywords"),
+        CheckConstraint("jsonb_typeof(fit) IN ('object', 'null')", name="ck_job_postings_fit"),
     )
+
+
+class UserSkill(Timestamps, Base):
+    """One thing this person's jobs ask for, once, whatever the wording or language (skills.py). Per user, never shared:
+    the names come from postings, and one person's posting must not write on another's screen."""
+
+    __tablename__ = "user_skills"
+    __table_args__ = (
+        UniqueConstraint("user_id", "key", name="uq_user_skills_user_key"),
+        CheckConstraint("kind IN ('tool', 'practice', 'field', 'language', 'trait')", name="ck_user_skills_kind"),
+        CheckConstraint("status IN ('shown', 'missing', 'unknown')", name="ck_user_skills_status"),
+        CheckConstraint("(status = 'unknown') = (checked_at IS NULL)", name="ck_user_skills_checked"),
+    )
+
+    public_id: Mapped[str] = mapped_column(unique=True, default=new_public_id)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    key: Mapped[str]  # a stable English name: "computer-science"
+    kind: Mapped[str]
+    names: Mapped[dict] = mapped_column(JSONB)  # {"en": ..., "pt-BR": ...}
+    # whether the Master Resume shows it, and when that was asked; older than the last change to an experience, it's stale
+    status: Mapped[str] = mapped_column(default="unknown", server_default="unknown")
+    checked_at: Mapped[datetime | None]
+    hidden_at: Mapped[datetime | None]  # "Not yet": the home chat doesn't ask about it
+
+
+class JobSkill(Base):
+    """A skill a job asks for, in the posting's own words."""
+
+    __tablename__ = "job_skills"
+
+    job_posting_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("job_postings.id", ondelete="CASCADE"), primary_key=True)
+    user_skill_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user_skills.id", ondelete="CASCADE"), primary_key=True, index=True)
+    label: Mapped[str]
+    position: Mapped[int]
+    skill: Mapped[UserSkill] = relationship(lazy="joined", innerjoin=True)
 
 
 class Template(Timestamps, Base):
@@ -181,10 +280,28 @@ class Template(Timestamps, Base):
     popular: Mapped[int] = mapped_column(server_default="0")
 
 
+class ResumeDocument(Timestamps, Base):
+    """The resume itself: what's the same in every version. `resumes` holds the versions."""
+
+    __tablename__ = "resume_documents"
+
+    public_id: Mapped[str] = mapped_column(unique=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    job_posting_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("job_postings.id", ondelete="SET NULL"), index=True)
+    title: Mapped[str]
+    deleted_at: Mapped[datetime | None]  # it can come back for 30 days, then cleanup.py deletes it with its versions
+    job_posting: Mapped[JobPosting | None] = relationship()
+
+
 class Resume(Timestamps, Base):
     __tablename__ = "resumes"
     # public_id is shared by every version of one resume
-    __table_args__ = (UniqueConstraint("public_id", "version"),)
+    __table_args__ = (
+        UniqueConstraint("public_id", "version"),
+        CheckConstraint("origin IN ('ai', 'user', 'mcp', 'restore', 'duplicate')", name="ck_resumes_origin"),
+        CheckConstraint("version > 0", name="ck_resumes_version"),
+        CheckConstraint("jsonb_typeof(content) = 'object'", name="ck_resumes_content"),
+    )
 
     public_id: Mapped[str] = mapped_column(default=new_public_id)
     version: Mapped[int] = mapped_column(default=1)
@@ -195,9 +312,20 @@ class Resume(Timestamps, Base):
     )
     title: Mapped[str]
     content: Mapped[dict] = mapped_column(JSONB)
+    # who wrote this version (mcp: by hand, through a connected app); null: from before 2026-12
+    origin: Mapped[str | None]
+    ai_call_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("ai_calls.id", ondelete="SET NULL"), index=True)
     template: Mapped[Template] = relationship()
-    # foreign_keys: job_postings.sent_resume_id is a second path between the two tables
-    job_posting: Mapped[JobPosting | None] = relationship(foreign_keys=[job_posting_id])
+    # A first version's document is made by the trigger resumes_document (migration), from its public_id, title and job.
+    # shortcut: public_id, user_id, title and job_posting_id are the document's, still written here for the code before
+    # it: read them from the document, make it in save_version and drop the trigger and the columns a release later
+    document_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("resume_documents.id", ondelete="CASCADE"), index=True,
+                                                   server_default=FetchedValue())
+    document: Mapped[ResumeDocument] = relationship()
+
+
+# every query for a user's resumes takes it: a deleted one is a 404
+LIVE = Resume.document.has(ResumeDocument.deleted_at.is_(None))
 
 
 class ResumeRender(Timestamps, Base):
@@ -218,6 +346,46 @@ class ResumeRender(Timestamps, Base):
     error: Mapped[str | None]
 
 
+class UserSession(Created, Base):
+    """One signed-in device, updated in place. The cookie is `<public_id>.<secret>`; only the secret's SHA-256 is kept."""
+
+    __tablename__ = "sessions"
+    __table_args__ = (
+        CheckConstraint("end_reason IN ('logout', 'other_device', 'password', 'reuse', 'account')", name="ck_sessions_end_reason"),
+        CheckConstraint("(ended_at IS NULL) = (end_reason IS NULL)", name="ck_sessions_ended"),
+        CheckConstraint("client IN ('web', 'extension')", name="ck_sessions_client"),
+        Index("ix_sessions_expires", "expires_at"),
+    )
+
+    public_id: Mapped[str] = mapped_column(unique=True, default=new_public_id)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    secret_hash: Mapped[str]
+    # the secret before this one still works: whoever sends it never got the answer that replaced it
+    previous_hash: Mapped[str | None]
+    rotated_at: Mapped[datetime]
+    last_seen_at: Mapped[datetime]
+    expires_at: Mapped[datetime]
+    ended_at: Mapped[datetime | None]
+    end_reason: Mapped[str | None]
+    # The device list in settings (GET /auth/sessions): the browser's user agent, its country (never the IP), and
+    # `extension` once the browser extension has used this session (it shares the site's cookie)
+    client: Mapped[str]
+    user_agent: Mapped[str | None]
+    country: Mapped[str | None] = mapped_column(String(2))
+
+
+class RateLimit(Base):
+    """Tries counted per key (rate_limits.py). A row starts over when its window has passed."""
+
+    __tablename__ = "rate_limits"
+
+    key: Mapped[str] = mapped_column(primary_key=True)
+    window_start: Mapped[datetime]
+    count: Mapped[int]
+
+
+# What sign-ins used before `sessions`: one row per token issued. Nothing writes here anymore; a cookie from then
+# still finds its family, which becomes a session (auth_session.adopt). Drop it once the last ones expired.
 class RefreshToken(Created, Base):
     __tablename__ = "refresh_tokens"
 
@@ -298,9 +466,76 @@ class Log(Created, Base):
     ip: Mapped[str | None] = mapped_column(INET)
 
 
+class AiCall(Id, Base):
+    """One call to a model: what for, how long, how much and how it ended. Never what was sent or answered."""
+
+    __tablename__ = "ai_calls"
+    __table_args__ = (
+        CheckConstraint("status IN ('running', 'ok', 'failed')", name="ck_ai_calls_status"),
+        Index("ix_ai_calls_user_started", "user_id", "started_at"),
+        Index("ix_ai_calls_started", "started_at"),
+    )
+
+    # null: a visitor (the FAQ), or an account erased since. The cost stays
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    purpose: Mapped[str]  # ai_calls.Purpose
+    model: Mapped[str]
+    prompt_version: Mapped[str | None]  # ai.Usage
+    input_tokens: Mapped[int | None]
+    output_tokens: Mapped[int | None]
+    cost_usd: Mapped[Decimal | None] = mapped_column(Numeric(12, 8))
+    contacts_removed: Mapped[bool | None]  # the model wrote a link, email or phone the user didn't
+    status: Mapped[str]
+    error: Mapped[str | None]
+    started_at: Mapped[datetime]
+    finished_at: Mapped[datetime | None]
+    # what it wrote: a resume version, an experience or a job, by purpose. No FK: it outlives the row
+    entity_id: Mapped[uuid.UUID | None]
+
+    def used(self, usage: Usage, contacts_removed: bool | None = None) -> None:
+        self.input_tokens, self.output_tokens, self.cost_usd, self.prompt_version = usage
+        self.contacts_removed = contacts_removed
+
+
+class Event(Created, Base):
+    """Something a person did, for product analysis: which feature, never what they wrote (events.py lists them all)."""
+
+    __tablename__ = "events"
+    __table_args__ = (
+        CheckConstraint("source IN ('web', 'extension', 'mcp')", name="ck_events_source"),
+        Index("ix_events_user_created", "user_id", "created_at"),
+        Index("ix_events_name_created", "name", "created_at"),
+        Index("ix_events_created", "created_at"),
+    )
+
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    session_id: Mapped[uuid.UUID | None]  # no FK, like entity_id: it outlives the row
+    source: Mapped[str]
+    name: Mapped[str]
+    entity_type: Mapped[str | None]
+    entity_id: Mapped[uuid.UUID | None]
+    ai_call_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("ai_calls.id", ondelete="SET NULL"), index=True)
+    props: Mapped[dict] = mapped_column(JSONB)
+
+
+class Chat(Timestamps, Base):
+    """One conversation on the home page, whole: the page's messages with the lines and jobs in them (schemas.HomeMessage),
+    replaced on every save, since a line is edited, added and undone after it was said."""
+
+    __tablename__ = "chats"
+    # the page picks the id, so it's unique per user: nobody's save can tell whether another user has it
+    __table_args__ = (UniqueConstraint("user_id", "public_id", name="uq_chats_user_public"),
+                      CheckConstraint("jsonb_typeof(messages) = 'array'", name="ck_chats_messages"))
+
+    public_id: Mapped[str]
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    title: Mapped[str]
+    messages: Mapped[list] = mapped_column(JSONB)
+
+
 class ChatMessage(Created, Base):
-    """Every chat in the app, one row per message: a resume's (resume_id, the version it was about) or the general one
-    (resume_id null). Written by the AI routes that answer in words; never updated."""
+    """A resume's chat, one row per message, on the version it was about (resume_id). Written by the AI routes that
+    answer in words; never updated."""
 
     __tablename__ = "chat_messages"
     __table_args__ = (Index("ix_chat_messages_user_created", "user_id", "created_at"),)

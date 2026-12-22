@@ -37,8 +37,9 @@ This file loads at the start of every session, including after `/clear`. Before 
 - **Stack:** `backend/` uses Python ≥3.14, FastAPI, SQLAlchemy 2, Alembic, psycopg 3, uv and pytest. `frontend/` uses Next.js 16 App Router, React 19, TS, Tailwind 4 and Geist, with Vitest unit tests (`npm test`) and Playwright end-to-end tests (`npm run e2e`, `frontend/e2e/`), both run in CI. `frontend/resumes/` holds the LaTeX sample sources (Tectonic). Dev ports: Next on `:3000`, API on `:8000`.
 - **Workflow:** `main` is protected (PR + 1 approval, merge commits only, no force push).
 - **Current state:**
-  - Frontend built, in English and pt-BR: landing, `/templates`, auth forms (wired to the API, with forgot and reset password), `/legal`, `/docs` (Markdown docs, starting with connecting an AI app and the MCP tools; `/llms.txt` and `/llms-full.txt` serve them to AI tools), `/resumes` home, the `/resumes/[id]` editor (writes on the real PDF, chat panel, Code mode).
+  - Frontend built, in English and pt-BR: landing, `/templates`, auth forms (wired to the API, with forgot and reset password), `/legal`, `/docs` (Markdown docs, starting with connecting an AI app and the MCP tools; `/llms.txt` and `/llms-full.txt` serve them to AI tools), `/home` (where sign-in lands: a chat that turns what you did into resume lines, `POST /chat`, with past chats, `/chats`), the `/resumes` library, the `/resumes/[id]` editor (writes on the real PDF, chat panel, Code mode).
   - Signed-in pages run on the API (`lib/api.ts`, `app/[lang]/resumes/store.ts`); the editor folds its edits back into `ResumeContent` (`app/[lang]/resumes/model.ts`). The editor's chat asks the AI for changes (`POST /resumes/{id}/changes`); the master has none.
+  - Two languages: a resume switches between English and Portuguese from the editor's ••• menu, and Settings → Experience shows and corrects the Master Resume's translation.
   - Backend built: `/health`, templates, JWT auth (email, GitHub, Google, LinkedIn), forgot and reset password and email verification (emails through Resend; unconfirmed blocks nothing), `/me`, `/users/{username}`, `/experiences` (AI refine), `/resumes` (AI tailoring, versions), renders, all models, `seed.py`. Alembic migrations (baseline `initial schema`).
   - Deployed: frontend on Vercel (`rayume.com`, with Web Analytics and Speed Insights), API on Render (`api.rayume.com`), Postgres on Supabase, email through Resend (`mail.rayume.com`), LaTeX worker and dispatcher on the VM (worker at `latex.rayume.com` via Cloudflare Tunnel), render PDFs in private R2 (`rayume-renders`, 90-day expiry).
   - Live preview in production: `POST /renders/live` passes the editor's LaTeX to the worker (needs `RENDER_WORKER_URL` and `COMPILE_TOKEN` on Render). The 38 templates Rayume fills (11 set by hand, 27 rewritten Overleaf imports in `frontend/resumes/overleaf/`) set the shared body, so font, size and margins work on each.
@@ -47,29 +48,34 @@ This file loads at the start of every session, including after `/clear`. Before 
 
 ### Database (`docs/database/README.md`, accepted)
 
-- 13 tables: `users`, `experiences`, `job_postings`, `resumes`, `resume_renders`, `templates`, `refresh_tokens`, `password_reset_tokens`, `api_tokens`, `oauth_clients`, `oauth_codes`, `logs`, `chat_messages`. Proposal history is in `docs/database/sketch/`; never edit another member's sketch.
+- 22 tables: `users`, `experiences`, `job_postings`, `resume_documents`, `resumes`, `resume_renders`, `templates`, `sessions`, `rate_limits`, `refresh_tokens` (old cookies only), `password_reset_tokens`, `api_tokens`, `oauth_clients`, `oauth_codes`, `logs`, `chat_messages`, `chats`, `ai_calls`, `events`, `user_skills`, `job_skills`, `master_texts`. Proposal history is in `docs/database/sketch/`; never edit another member's sketch.
 - **Conventions:**
   - `uuid` PKs that never leave the backend; the API uses a 12-char `public_id` instead (templates use `slug`).
   - Every timestamp is `timestamptz`. `created_at` goes on all tables, `updated_at` on mutable ones.
   - Index every FK.
 - **Auth:**
   - Access JWT: ~15 min, not stored. Use a fixed algorithm and validate `exp`/`iss`/`aud`, plus `sub` = `public_id` of a user that isn't disabled.
-  - Refresh token: only its SHA-256 hash is stored. Families with rotation and reuse detection (reuse revokes the whole family), 30-day fixed deadline.
+  - Refresh cookie: `<session id>.<secret>`, one `sessions` row per device, only hashes stored. The secret rotates; the previous one still works (a lost answer), an older one ends the session. 30 days since last use, 180 at most. Access tokens carry `sid` and die with their session.
+  - Limits on tries (sign-in, codes, FAQ) go through `rate_limits.py`, counted before the check.
   - Passwords are hashed with argon2. "Forgot password" (also how a signed-in user changes or sets one) emails a 15-minute, single-use 6-digit code through Resend (`mail.py`), pasted on the same page; only its HMAC is stored, and 3 new passwords a day.
-- **users:** `username` is unique on `lower()` and matches `^[a-z0-9_-]+$` (3–30 chars, reserved names blocked). Soft delete with `disabled_at`. No age column. `links` is jsonb.
+- **users:** `username` is unique on `lower()` and matches `^[a-z0-9_-]+$` (3–30 chars, reserved names blocked). `DELETE /me` sets `disabled_at` and `erase_after`: signing in within 30 days undoes it, then `cleanup.py` erases everything. No age column. `links` is jsonb.
 - **experiences:** `raw_text` holds what the user typed, `data` the AI's structured output. Templates render from `data` only.
-- **resumes:** each row is one version, with `unique (public_id, version)` and the highest version as current. `content` is a complete, immutable snapshot. Every change inserts a new row.
+- **master_texts:** the Master Resume's words in the language (en or pt-BR) the user didn't write them in: translated once by the AI when needed (`translate.py`), kept, correctable in Settings → Experience. A resume is in one language, the job's by default, and never mixes two.
+- **user_skills / job_skills:** what jobs ask for, one row per skill per user whatever the wording, checked against the Master Resume once and again when an experience changes. Names come from postings: never share them between users.
+- **resume_documents / resumes:** one row per resume (title, job, `deleted_at`: back for 30 days, filter with `LIVE`), and one per version, with `unique (public_id, version)` and the highest version as current. `content` is a complete, immutable snapshot. Every change inserts a new row.
 - **resume_renders:** an async queue (`queued → running → ok | failed`) deduplicated by `content_hash`.
+- **Cleanup:** `cleanup.py`, run daily by the dispatcher. A new table that grows gets a rule there.
+- **events:** which features people use, never what they write: names and fields only from `events.py`, only for accounts with `preferences.usage_events` true, 25 months. Questions go to the `analytics` views ("Reading it"). A new event or field changes the privacy policy (en and pt-BR) first.
 - **logs:** append-only, kept 90 days. Never log secrets, tokens or resume/job content.
 
 ### API (`docs/backend/endpoints/`, draft)
 
-- One file per resource: `auth`, `users`, `experiences`, `job-postings`, `resumes`, `renders`, `templates`, `chat`. `README.md` has the full route table.
+- One file per resource: `auth`, `users`, `experiences`, `master-texts`, `job-postings`, `resumes`, `renders`, `templates`, `chat`, `skills`, `events`. `README.md` has the full route table.
 - **Conventions:**
   - JSON with snake_case fields and only public ids. Times are ISO 8601 UTC.
   - Bearer token on private routes. The refresh token travels in an HttpOnly cookie with `Path=/auth`.
   - **Someone else's resource returns 404**, never 403. PATCH is partial. No pagination.
-  - AI calls are synchronous and log `ai.call`. When the AI fails, return `502` and save nothing.
+  - AI calls are synchronous and go through `ai_call` (`ai_calls.py`): one row each, limits (one at a time, 10 a minute, 200 a day), and no connection or lock held while the model works, so lock and read again after it. When the AI fails, return `502` and save nothing.
 - **Errors:** `{"detail": ...}`, using 400, 401, 404, 409, 413, 422, 429 and 502.
 - **Known schema gap:** add `resume_renders.template_id` before building the gallery previews.
 
@@ -99,7 +105,7 @@ This file loads at the start of every session, including after `/clear`. Before 
   - LaTeX compiles in `latex-worker/`, a sandbox that holds no secrets and has no egress. Each compile runs in a `bwrap` jail with `tectonic --untrusted -C` and prlimits.
   - The editor's live preview (~0.3 s per keystroke) is `POST /renders/live` in the API, which checks the user and their rate and passes the LaTeX to the worker. Its fonts and sizes come from `frontend/resumes/setup.json`, which the worker image caches at build (`latex-worker/warm/variants.py`).
   - The dispatcher (`python -m backend.dispatcher`, DB access) claims queued renders, calls the worker and stores the PDFs (R2 in production) behind signed `/files/{token}` URLs. In production both run on the VM (`backend/deploy/`); the worker is `https://latex.rayume.com`, and the dispatcher reaches it through its socket.
-  - Today `/api/render` is **dev-only** (404 outside `next dev`) and must never be deployed as is.
+  - Nothing compiles on a laptop: `next dev` uses `POST /renders/live` too, so the dev API needs `RENDER_WORKER_URL` and `COMPILE_TOKEN`.
 
 ### Design system (`docs/design/README.md`, accepted)
 

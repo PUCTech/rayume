@@ -1,0 +1,20 @@
+$kind: http-request
+description: |-
+  Translates what has no words in this language yet (one AI call, none when nothing is missing). `{"redo": "<experience_id>"}` or `"profile"` translates one again over the user's correction. 404 `experience_not_found`, 429 `rate_limited`, 502 `translate_failed` (nothing saved).
+url: "{{baseUrl}}/master-texts/pt-BR"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 200', () => pm.response.to.have.status(200));
+      const texts = pm.response.json();
+      pm.test('texts shape', () => pm.expect(texts).to.have.all.keys('language', 'written_in', 'profile', 'experiences'));
+      const entry = texts.experiences.find(e => !e.original);
+      if (entry) pm.environment.set('translatedExperienceId', entry.experience_id);
+order: 2000

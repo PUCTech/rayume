@@ -3,14 +3,14 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { Popover } from "@base-ui/react/popover";
-import { Check, CheckCircle, Plus, Rows, Sparkle, SquaresFour, X, WarningCircle } from "@/components/icons";
+import { CaretRight, Check, CheckCircle, Plus, Rows, Sparkle, SquaresFour, X, WarningCircle } from "@/components/icons";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { usePath } from "@/lib/path";
 import type { Posting } from "../app/data";
 import { master, type Saved } from "../resumes/data";
-import { say } from "@/lib/api";
+import { say, type JobStage } from "@/lib/api";
 import { applied, deleteJob, loadJob, prefetchResume, saveJob, setPast, updateJob, useJobs, useJobsError, useMe, useMet, usePast, useResumes } from "../resumes/store";
 import { Logo, More, PageHeader, ViewToggle, day, item, localDay, primary, secondary, tabButton, tabTrack, useTailor } from "../resumes/shared";
 import { LanesSkeleton } from "../skeletons";
@@ -26,9 +26,9 @@ import { useLang } from "../lang";
 
 const text = copy({
   en: {
-    lanes: { todo: "To tailor", ready: "Ready to send", applied: "Applied" },
+    lanes: { todo: "To tailor", ready: "Ready to send", applied: "Applied", interviewing: "Interviewing", offer: "Offer", rejected: "Rejected", withdrawn: "Withdrawn" },
     layouts: { board: "Board", list: "List" },
-    empty: { todo: "Saved jobs without a resume wait here.", ready: "Jobs with a tailored resume wait here to be sent.", applied: "Mark a job as applied and it moves here." },
+    empty: { todo: "Saved jobs without a resume wait here.", ready: "Jobs with a tailored resume wait here to be sent.", applied: "Mark a job as applied and it moves here.", interviewing: "Got an interview? Move the job here.", offer: "Offers go here." },
     removeTitle: (what: string) => `Remove "${what}"?`,
     removeBody: "The resumes tailored to it stay.",
     saveJob: "Save a job",
@@ -43,6 +43,12 @@ const text = copy({
     openPosting: "Open posting",
     changeDetails: "Change details",
     moveBack: "Move back to saved",
+    moveTo: "Move to",
+    stage: "Where it stands",
+    since: "Since ",
+    movedTo: (lane: string) => `Moved to ${lane}`,
+    movedBack: "Moved back to saved",
+    closed: "Closed",
     edit: "Edit",
     remove: "Remove",
     title: "Jobs",
@@ -96,9 +102,9 @@ const text = copy({
     broughtBack: "Your past jobs are back",
   },
   "pt-BR": {
-    lanes: { todo: "Para adaptar", ready: "Pronto para enviar", applied: "Candidatura enviada" },
+    lanes: { todo: "Para adaptar", ready: "Pronto para enviar", applied: "Candidatura enviada", interviewing: "Em entrevista", offer: "Proposta", rejected: "Não aprovada", withdrawn: "Desisti" },
     layouts: { board: "Quadro", list: "Lista" },
-    empty: { todo: "As vagas salvas sem currículo esperam aqui.", ready: "As vagas com um currículo adaptado esperam aqui para serem enviadas.", applied: "Registre a candidatura de uma vaga e ela vem para cá." },
+    empty: { todo: "As vagas salvas sem currículo esperam aqui.", ready: "As vagas com um currículo adaptado esperam aqui para serem enviadas.", applied: "Registre a candidatura de uma vaga e ela vem para cá.", interviewing: "Conseguiu uma entrevista? Mova a vaga para cá.", offer: "As propostas ficam aqui." },
     removeTitle: (what: string) => `Remover "${what}"?`,
     removeBody: "Os currículos adaptados a ela continuam.",
     saveJob: "Salvar uma vaga",
@@ -113,6 +119,12 @@ const text = copy({
     openPosting: "Abrir a vaga",
     changeDetails: "Mudar detalhes",
     moveBack: "Voltar para salvas",
+    moveTo: "Mover para",
+    stage: "Em que pé está",
+    since: "Desde ",
+    movedTo: (lane: string) => `Vaga movida para ${lane}`,
+    movedBack: "A vaga voltou para as salvas",
+    closed: "Encerradas",
     edit: "Editar",
     remove: "Remover",
     title: "Vagas",
@@ -173,17 +185,28 @@ const fromToday = (n = 0) => {
   d.setDate(d.getDate() + n);
   return d.toLocaleDateString("en-CA");
 };
-// the hunt's three stages, left to right: a job moves along as you tailor a resume to it and then send it
-const lanes = ["todo", "ready", "applied"] as const;
+// the hunt's stages, in order: a job moves along as you tailor a resume to it, send it and hear back
+const lanes = ["todo", "ready", "applied", "interviewing", "offer", "rejected", "withdrawn"] as const;
 type Lane = (typeof lanes)[number];
-// each stage's pill: words always, the colour only backs them up (ink to start, accent while ready, success once sent)
+type Open = Exclude<Lane, "rejected" | "withdrawn">;
+// the board's columns from xl: interviews and offers are few, so they share one
+const columns: Open[][] = [["todo"], ["ready"], ["applied"], ["interviewing", "offer"]];
+// where a job can be once applied to (the API's stages)
+const sentStages = ["applied", "interviewing", "offer", "rejected", "withdrawn"] as const satisfies JobStage[];
+const isClosed = (j: Posting) => j.stage === "rejected" || j.stage === "withdrawn";
+// each stage's pill: words always, the colour only backs them up (ink to start and once closed, accent while ready,
+// success once sent, its dot deeper the further it gets)
 const stage: Record<Lane, string> = {
   todo: "bg-ink/[0.06] text-ink/80",
   ready: "bg-accent/10 text-accent-text",
   applied: "bg-success/[0.12] text-success-text",
+  interviewing: "bg-success/[0.12] text-success-text",
+  offer: "bg-success/[0.12] text-success-text",
+  rejected: "bg-ink/[0.06] text-ink/80",
+  withdrawn: "bg-ink/[0.06] text-ink/80",
 };
 // the lane's dot, beside its name (the name says it; the dot only backs it up)
-const dot: Record<Lane, string> = { todo: "bg-ink/35", ready: "bg-accent-deep", applied: "bg-success" };
+const dot: Record<Lane, string> = { todo: "bg-ink/35", ready: "bg-accent-deep", applied: "bg-success/40", interviewing: "bg-success/70", offer: "bg-success", rejected: "bg-ink/35", withdrawn: "bg-ink/35" };
 type Layout = "board" | "list";
 // a lane's cards before "Show more" (its class below says nth-[n+5]: Tailwind needs it written out)
 const FEW = 4;
@@ -192,9 +215,8 @@ const byEdited = (a: Saved, b: Saved) => Number(a.id === master.id) - Number(b.i
 
 // The candidate's own list of jobs: the ones they saved, the ones they applied to, the resume attached to each
 // and when. It never lists a job they didn't put here, opens a link, scores a resume or applies for them.
-// The last three months on top (charts.tsx), then the jobs in three lanes by where they are in the hunt: to
-// tailor (saved, no resume), ready to send (a tailored resume), applied. Each card carries its lane's next
-// step. Lanes sit side by side from xl, as tall as the window and scrolling on their own; narrower, they stack in
+// The jobs in lanes by where they are in the hunt: to tailor (saved, no resume), ready to send (a tailored resume),
+// applied, interviewing, offer; the closed ones fold away under them. The first two lanes' cards carry the next step. Lanes sit side by side from xl, as tall as the window and scrolling on their own; narrower, they stack in
 // the same order, each with its first few cards. A new search moves the jobs to a list of past ones. A job's title opens it in a
 // dialog to read (?job=<id>, so it can be linked and Back closes it); its hit area covers the card, under the
 // card's own controls.
@@ -274,11 +296,11 @@ export function Jobs() {
   };
 
   const q = query.trim().toLowerCase();
-  const laneOf = (j: Posting): Lane => (j.applied ? "applied" : tailored(list, j).length ? "ready" : "todo");
+  const laneOf = (j: Posting): Lane => (j.stage && j.stage !== "saved" ? j.stage : tailored(list, j).length ? "ready" : "todo");
   const shown = jobs
     .filter((j) => j.title.toLowerCase().includes(q) || j.company.toLowerCase().includes(q))
-    // newest first: applied by the day sent, the others by the day saved
-    .sort((a, b) => (b.applied ?? "").localeCompare(a.applied ?? "") || b.saved.localeCompare(a.saved));
+    // newest first: by the day it got to its stage, a saved one by the day saved
+    .sort((a, b) => (b.stageOn ?? "").localeCompare(a.stageOn ?? "") || b.saved.localeCompare(a.saved));
 
   const open = (job: Posting | undefined, from: Element | null) => {
     // focus goes back to what opened it: Save a job, or the job's title
@@ -309,18 +331,30 @@ export function Jobs() {
   const send = (j: Posting) => apply(j, fromToday(), tailored(list, j)[0]?.id ?? "");
   const unapply = (j: Posting) => {
     setMenu(null);
-    updateJob(j.id, applied(null)).catch(oops);
+    updateJob(j.id, applied(null))
+      .then(() => toast(t.movedBack, { action: { label: t.undo, run: () => updateJob(j.id, { ...applied(j.applied!, j.sent), ...at(j) }).catch(oops) } }))
+      .catch(oops);
   };
-  // Dragging a card to another lane does that lane's step: Applied marks it applied, Ready to send starts
-  // tailoring a resume (the editor opens), and out of Applied moves it back to saved. A tailored job can't go
+  // the stage a job is at now, to put it back there
+  const at = (j: Posting) => ({ stage: j.stage, ...(j.stageOn ? { stage_on: j.stageOn } : {}) });
+  // On to another stage, today. A job that skipped Applied is marked applied on the way
+  const move = (j: Posting, to: JobStage) => {
+    setMenu(null);
+    updateJob(j.id, { ...(j.applied ? {} : applied(fromToday(), tailored(list, j)[0]?.id)), stage: to, stage_on: fromToday() })
+      .then(() => toast(t.movedTo(t.lanes[to as Lane]), { action: { label: t.undo, run: () => updateJob(j.id, j.applied ? at(j) : applied(null)).catch(oops) } }))
+      .catch(oops);
+  };
+  // Dragging a card to another lane does that lane's step: Applied and the ones after it set the stage, Ready to send
+  // starts tailoring a resume (the editor opens), and back from those moves it to saved. A tailored job can't go
   // back to To tailor (its resume stays). The buttons and menus do the same, for keyboards and touch.
   const [drag, setDrag] = useState<{ j: Posting; from: Lane } | null>(null);
   const [over, setOver] = useState<Lane | null>(null);
-  const accepts = (to: Lane) => !!drag && drag.from !== to && !(drag.from === "ready" && to === "todo") && !(drag.from === "applied" && to === "ready" && !tailored(list, drag.j).length);
+  const accepts = (to: Lane) => !!drag && drag.from !== to && !(drag.from === "ready" && to === "todo") && !(drag.j.applied && to === "ready" && !tailored(list, drag.j).length);
   const drop = (to: Lane) => {
     if (!drag || !accepts(to)) return;
-    if (to === "applied") send(drag.j);
-    else if (drag.from === "applied") unapply(drag.j);
+    if (to === "applied" && !drag.j.applied) send(drag.j);
+    else if (to !== "todo" && to !== "ready") move(drag.j, to);
+    else if (drag.j.applied) unapply(drag.j);
     else tailor(drag.j);
   };
 
@@ -380,6 +414,18 @@ export function Jobs() {
                       <button type="button" onClick={() => setMenu(`details:${j.id}`)} className={item}>
                         {t.changeDetails}
                       </button>
+                      <div role="group" aria-label={t.moveTo} className="my-1 border-y border-ink/10 py-1">
+                        <p aria-hidden className="px-3 pb-1 pt-1.5 text-[12px] text-ink/70">
+                          {t.moveTo}
+                        </p>
+                        {sentStages
+                          .filter((s) => s !== lane)
+                          .map((s) => (
+                            <button key={s} type="button" onClick={() => move(j, s)} className={item}>
+                              {t.lanes[s]}
+                            </button>
+                          ))}
+                      </div>
                       <button type="button" onClick={() => unapply(j)} className={item}>
                         {t.moveBack}
                       </button>
@@ -410,8 +456,8 @@ export function Jobs() {
   };
   const when = (j: Posting) => (
     <>
-      {j.applied ? t.appliedOn : t.savedOn}
-      <time dateTime={j.applied ?? j.saved}>{day(j.applied ?? j.saved)}</time>
+      {!j.stageOn ? t.savedOn : j.stage === "applied" ? t.appliedOn : j.stage === "interviewing" ? t.since : ""}
+      <time dateTime={j.stageOn ?? j.saved}>{day(j.stageOn ?? j.saved)}</time>
     </>
   );
 
@@ -453,14 +499,57 @@ export function Jobs() {
         </div>
         <div className="relative z-10 -mt-1">{jobMenu(j, lane)}</div>
       </div>
-      {(j.fit || lane !== "applied") && (
+      {(j.fit || !j.applied) && (
         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[12px]">
           {j.fit ? <Fit score={j.fit.score} /> : <span />}
-          {lane !== "applied" && <Step lane={lane} onTailor={() => tailor(j)} onSend={() => send(j)} />}
+          {!j.applied && <Step ready={lane === "ready"} onTailor={() => tailor(j)} onSend={() => send(j)} />}
         </div>
       )}
     </li>
   );
+
+  // a job's row, in the list and among the closed ones
+  const row = (j: Posting, i: number) => {
+    const lane = laneOf(j);
+    return (
+      <li
+        key={j.id}
+        style={{ transitionDelay: `${Math.min(i, 10) * 30}ms` }}
+        className={`relative flex items-center gap-3 px-4 py-3 transition duration-300 ease-out first:rounded-t-2xl last:rounded-b-2xl hover:bg-ink/[0.02] motion-reduce:transition-none starting:translate-y-1 starting:opacity-0`}
+      >
+        <Logo p={j} className="size-9" />
+        <div className="min-w-0 flex-1">
+          <button
+            id={`job-${j.id}`}
+            type="button"
+            onClick={() => view(j)}
+            className="block max-w-full truncate text-left text-[15px] font-medium after:absolute after:inset-0 after:content-['']"
+          >
+            {j.title}
+          </button>
+          <p className="truncate text-[13px] text-ink/70">
+            {j.company}
+            <span className="sm:hidden"> · {t.lanes[lane]}</span>
+          </p>
+        </div>
+        <span className="w-20 shrink-0 text-[12px] max-lg:hidden">{j.fit && <Fit score={j.fit.score} />}</span>
+        <p className="w-32 shrink-0 truncate text-[13px] text-ink/70 max-md:hidden">{when(j)}</p>
+        <span className="w-36 shrink-0 max-sm:hidden">
+          <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[12px] font-medium ${stage[lane]}`}>
+            <span aria-hidden className={`size-1.5 rounded-full ${dot[lane]}`} />
+            {t.lanes[lane]}
+          </span>
+        </span>
+        <span className="flex w-44 shrink-0 justify-end max-xl:w-auto max-sm:hidden">
+          {!j.applied && <Step ready={lane === "ready"} onTailor={() => tailor(j)} onSend={() => send(j)} />}
+        </span>
+        <div className="relative z-10 shrink-0">{jobMenu(j, lane)}</div>
+      </li>
+    );
+  };
+  // the folded jobs under the board; a search opens them
+  const [showClosed, setShowClosed] = useState(false);
+  const closed = shown.filter(isClosed);
 
   return (
     <>
@@ -520,95 +609,73 @@ export function Jobs() {
           <ul className="divide-y divide-ink/10 rounded-2xl bg-surface shadow-card">
             {[...shown]
               .sort((a, b) => lanes.indexOf(laneOf(a)) - lanes.indexOf(laneOf(b)) || b.saved.localeCompare(a.saved))
-              .map((j, i) => {
-                const lane = laneOf(j);
-                return (
-                  <li
-                    key={j.id}
-                    style={{ transitionDelay: `${Math.min(i, 10) * 30}ms` }}
-                    className={`relative flex items-center gap-3 px-4 py-3 transition duration-300 ease-out first:rounded-t-2xl last:rounded-b-2xl hover:bg-ink/[0.02] motion-reduce:transition-none starting:translate-y-1 starting:opacity-0`}
-                  >
-                    <Logo p={j} className="size-9" />
-                    <div className="min-w-0 flex-1">
-                      <button
-                        id={`job-${j.id}`}
-                        type="button"
-                        onClick={() => view(j)}
-                        className="block max-w-full truncate text-left text-[15px] font-medium after:absolute after:inset-0 after:content-['']"
-                      >
-                        {j.title}
-                      </button>
-                      <p className="truncate text-[13px] text-ink/70">
-                        {j.company}
-                        <span className="sm:hidden"> · {t.lanes[lane]}</span>
-                      </p>
-                    </div>
-                    <span className="w-20 shrink-0 text-[12px] max-lg:hidden">{j.fit && <Fit score={j.fit.score} />}</span>
-                    <p className="w-32 shrink-0 truncate text-[13px] text-ink/70 max-md:hidden">{when(j)}</p>
-                    <span className="w-36 shrink-0 max-sm:hidden">
-                      <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[12px] font-medium ${stage[lane]}`}>
-                        <span aria-hidden className={`size-1.5 rounded-full ${dot[lane]}`} />
-                        {t.lanes[lane]}
-                      </span>
-                    </span>
-                    <span className="flex w-44 shrink-0 justify-end max-xl:w-auto max-sm:hidden">
-                      {lane !== "applied" && <Step lane={lane} onTailor={() => tailor(j)} onSend={() => send(j)} />}
-                    </span>
-                    <div className="relative z-10 shrink-0">{jobMenu(j, lane)}</div>
-                  </li>
-                );
-              })}
+              .map(row)}
           </ul>
         ) : (
-          // empty lanes shrink to their note from xl, so the full ones take the width and their cards wrap
-          <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
-            {lanes.map((lane) => {
-              const here = shown.filter((j) => laneOf(j) === lane);
-              return (
-                <section
-                  key={lane}
-                  aria-labelledby={`lane-${lane}`}
-                  onDragOver={(e) => {
-                    if (!accepts(lane)) return;
-                    e.preventDefault();
-                    e.dataTransfer.dropEffect = "move";
-                    setOver(lane);
-                  }}
-                  onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setOver((o) => (o === lane ? null : o))}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    drop(lane);
-                    setOver(null);
-                  }}
-                  // while a card is held, the lanes it can go to light up, the one under it most
-                  className={`flex min-w-0 flex-col rounded-2xl p-2 transition duration-200 ease-out ${here.length ? "xl:max-h-[max(26rem,calc(100dvh-12rem))] xl:flex-1" : "xl:w-56 xl:shrink-0"} ${over === lane ? "bg-accent/[0.08] ring-2 ring-accent/40" : drag && accepts(lane) ? "bg-accent/[0.04] ring-2 ring-dashed ring-accent/20" : "bg-ink/[0.035]"}`}
-                >
-                  {/* the lane's name with its dot and count; the dot backs up the name, never replaces it */}
-                  <h2 id={`lane-${lane}`} className="flex items-center gap-2 px-2 pb-2.5 pt-1.5 text-[14px] font-medium">
-                    <span aria-hidden className={`size-2 rounded-full ${dot[lane]}`} />
-                    {t.lanes[lane]}
-                    <span className="text-[13px] font-normal tabular-nums text-ink/70">{here.length}</span>
-                  </h2>
-                  {here.length ? (
-                    <>
-                      {/* from xl the lane is as tall as the window and its cards scroll in it, under its name (the
-                          padding keeps their shadows whole); below, it shows its first few and unfolds */}
-                      <ul className={`-m-1 grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-2 p-1 xl:min-h-0 xl:overflow-y-auto xl:[scrollbar-width:thin] ${unfolded.includes(lane) ? "" : "max-xl:*:nth-[n+5]:hidden"}`}>
-                        {here.map((j) => card(j, lane))}
-                      </ul>
-                      {here.length > FEW && !unfolded.includes(lane) && (
-                        <button type="button" onClick={() => setUnfolded((u) => [...u, lane])} className="mt-2 h-9 rounded-xl text-[13px] font-medium text-ink/75 transition hover:bg-ink/[0.05] hover:text-ink pointer-coarse:h-11 xl:hidden">
-                          {t.showMore(here.length - FEW)}
-                        </button>
-                      )}
-                    </>
-                  ) : (
-                    <p className="rounded-xl border border-dashed border-ink/15 px-4 py-5 text-[13px] leading-snug text-ink/70">{q ? t.noMatchHere : t.empty[lane]}</p>
-                  )}
-                </section>
-              );
-            })}
-          </div>
+          <>
+            {/* empty columns shrink to their note from xl, so the full ones take the width and their cards wrap */}
+            <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
+              {columns.map((column) => (
+                <div key={column[0]} className={`flex min-w-0 flex-col gap-4 xl:max-h-[max(26rem,calc(100dvh-12rem))] ${shown.some((j) => (column as Lane[]).includes(laneOf(j))) ? "xl:flex-1" : "xl:w-44 xl:shrink-0"}`}>
+                  {column.map((lane) => {
+                    const here = shown.filter((j) => laneOf(j) === lane);
+                    return (
+                      <section
+                        key={lane}
+                        aria-labelledby={`lane-${lane}`}
+                        onDragOver={(e) => {
+                          if (!accepts(lane)) return;
+                          e.preventDefault();
+                          e.dataTransfer.dropEffect = "move";
+                          setOver(lane);
+                        }}
+                        onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setOver((o) => (o === lane ? null : o))}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          drop(lane);
+                          setOver(null);
+                        }}
+                        // while a card is held, the lanes it can go to light up, the one under it most
+                        className={`flex min-w-0 flex-col rounded-2xl p-2 transition duration-200 ease-out ${here.length ? "xl:min-h-32" : "xl:shrink-0"} ${over === lane ? "bg-accent/[0.08] ring-2 ring-accent/40" : drag && accepts(lane) ? "bg-accent/[0.04] ring-2 ring-dashed ring-accent/20" : "bg-ink/[0.035]"}`}
+                      >
+                        {/* the lane's name with its dot and count; the dot backs up the name, never replaces it */}
+                        <h2 id={`lane-${lane}`} className="flex items-center gap-2 px-2 pb-2.5 pt-1.5 text-[14px] font-medium">
+                          <span aria-hidden className={`size-2 rounded-full ${dot[lane]}`} />
+                          {t.lanes[lane]}
+                          <span className="text-[13px] font-normal tabular-nums text-ink/70">{here.length}</span>
+                        </h2>
+                        {here.length ? (
+                          <>
+                            {/* from xl the lane is as tall as the window and its cards scroll in it, under its name (the
+                                padding keeps their shadows whole); below, it shows its first few and unfolds */}
+                            <ul className={`-m-1 grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-2 p-1 xl:min-h-0 xl:overflow-y-auto xl:[scrollbar-width:thin] ${unfolded.includes(lane) ? "" : "max-xl:*:nth-[n+5]:hidden"}`}>
+                              {here.map((j) => card(j, lane))}
+                            </ul>
+                            {here.length > FEW && !unfolded.includes(lane) && (
+                              <button type="button" onClick={() => setUnfolded((u) => [...u, lane])} className="mt-2 h-9 rounded-xl text-[13px] font-medium text-ink/75 transition hover:bg-ink/[0.05] hover:text-ink pointer-coarse:h-11 xl:hidden">
+                                {t.showMore(here.length - FEW)}
+                              </button>
+                            )}
+                          </>
+                        ) : (
+                          <p className="rounded-xl border border-dashed border-ink/15 px-4 py-5 text-[13px] leading-snug text-ink/70">{q ? t.noMatchHere : t.empty[lane]}</p>
+                        )}
+                      </section>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+            {closed.length > 0 && (
+              <section className="mt-4">
+                <button type="button" aria-expanded={showClosed || !!q} onClick={() => setShowClosed((c) => !c)} className="flex h-9 items-center gap-2 rounded-full px-3 text-[14px] font-medium text-ink/75 transition hover:bg-ink/[0.05] hover:text-ink pointer-coarse:h-11">
+                  <CaretRight aria-hidden className={`size-3.5 transition-transform duration-200 motion-reduce:transition-none ${showClosed || q ? "rotate-90" : ""}`} />
+                  {t.closed} <span className="font-normal tabular-nums text-ink/70">{closed.length}</span>
+                </button>
+                {(showClosed || q) && <ul className="mt-2 divide-y divide-ink/10 rounded-2xl bg-surface shadow-card">{closed.map(row)}</ul>}
+              </section>
+            )}
+          </>
         )}
         {/* the last three months, under the work to do: worth a look, never in its way */}
         {jobs.length > 0 && !inPast && !q && <Activity jobs={jobs} list={list} />}
@@ -625,6 +692,7 @@ export function Jobs() {
           onTailor={() => tailor(last)}
           onApply={(d, r) => apply(last, d, r)}
           onUnapply={() => unapply(last)}
+          onMove={(s) => move(last, s)}
           onEdit={() => {
             unview();
             open(last, document.getElementById(`job-${last.id}`));
@@ -651,12 +719,12 @@ function Fit({ score }: { score: number }) {
 }
 
 // the lane's one next step, over the card's link
-function Step({ lane, onTailor, onSend }: { lane: "todo" | "ready"; onTailor: () => void; onSend: () => void }) {
+function Step({ ready, onTailor, onSend }: { ready: boolean; onTailor: () => void; onSend: () => void }) {
   const t = text[useLang()];
   return (
-    <button type="button" onClick={lane === "todo" ? onTailor : onSend} className={`${secondary} relative z-10 px-3! text-[13px]! pointer-fine:h-8!`}>
-      {lane === "todo" ? <Sparkle aria-hidden weight="fill" className="size-4 text-accent-text" /> : <CheckCircle aria-hidden className="size-4" />}
-      {lane === "todo" ? t.tailor : t.markApplied}
+    <button type="button" onClick={ready ? onSend : onTailor} className={`${secondary} relative z-10 px-3! text-[13px]! pointer-fine:h-8!`}>
+      {ready ? <CheckCircle aria-hidden className="size-4" /> : <Sparkle aria-hidden weight="fill" className="size-4 text-accent-text" />}
+      {ready ? t.markApplied : t.tailor}
     </button>
   );
 }
@@ -724,7 +792,7 @@ function Apply({ j, list, preset, onDone, inline }: { j: Posting; list: Saved[];
 // resume as a page (the one sent, or the latest tailored), which opens the editor, or a blank sheet. Each side
 // scrolls on its own; below lg it's one column, the page first. The same actions as the row; marking as
 // applied opens the popover's fields here, and the dialog stays on the job.
-function JobView({ open, j, list, sendable, onClose, onTailor, onApply, onUnapply, onEdit }: { open: boolean; j: Posting; list: Saved[]; sendable: Saved[]; onClose: () => void; onTailor: () => void; onApply: (day: string, resume: string) => void; onUnapply: () => void; onEdit: () => void }) {
+function JobView({ open, j, list, sendable, onClose, onTailor, onApply, onUnapply, onMove, onEdit }: { open: boolean; j: Posting; list: Saved[]; sendable: Saved[]; onClose: () => void; onTailor: () => void; onApply: (day: string, resume: string) => void; onUnapply: () => void; onMove: (to: JobStage) => void; onEdit: () => void }) {
   const [applying, setApplying] = useState(false);
   const t = text[useLang()];
   const url = safeUrl(j.url);
@@ -820,6 +888,13 @@ function JobView({ open, j, list, sendable, onClose, onTailor, onApply, onUnappl
             <div className="flex flex-wrap items-center gap-2">
               {j.applied ? (
                 <>
+                  <select aria-label={t.stage} value={j.stage} onChange={(e) => onMove(e.target.value as JobStage)} className={`${secondary} pr-2! text-base! sm:text-[14px]!`}>
+                    {sentStages.map((s) => (
+                      <option key={s} value={s}>
+                        {t.lanes[s]}
+                      </option>
+                    ))}
+                  </select>
                   <button type="button" aria-expanded={applying} onClick={() => setApplying((a) => !a)} className={button}>
                     {t.changeDetails}
                   </button>
@@ -961,8 +1036,8 @@ function Notes({ j }: { j: Posting }) {
   );
 }
 
-// The last thing done in this search: a job saved, tailored or applied to
-const lastDay = (jobs: Posting[], list: Saved[]) => jobs.flatMap((j) => [localDay(j.saved), j.applied ?? "", ...tailored(list, j).map((r) => localDay(r.updated))]).sort().at(-1) ?? "";
+// The last thing done in this search: a job saved, tailored, applied to or moved on
+const lastDay = (jobs: Posting[], list: Saved[]) => jobs.flatMap((j) => [localDay(j.saved), j.applied ?? "", j.stageOn ?? "", ...tailored(list, j).map((r) => localDay(r.updated))]).sort().at(-1) ?? "";
 // nothing in two months, and "Keep going" not said since then
 const QUIET_DAYS = 60;
 const quiet = (jobs: Posting[], list: Saved[]) => {
@@ -1009,8 +1084,8 @@ function FreshStart({ jobs, list, onStart }: { jobs: Posting[]; list: Saved[]; o
   );
 }
 
-// No jobs yet: what the notebook does, beside a small board drawn with one job in each lane, the same three a
-// real board has. The picture is the product, not decoration.
+// No jobs yet: what the notebook does, beside a small board drawn with one job in each of the
+// first three lanes. The picture is the product, not decoration.
 function EmptyJobs({ children }: { children: React.ReactNode }) {
   const lang = useLang();
   const t = text[lang];

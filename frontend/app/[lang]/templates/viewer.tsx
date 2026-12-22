@@ -12,7 +12,6 @@ import { useLang } from "../lang";
 
 const text = copy({
   en: {
-    failed: (status: number) => `Render failed (${status}).`,
     busy: "Too many renders at once. Try again in a second.",
     bad: "The LaTeX didn't compile.",
     offline: "Couldn't reach the renderer.",
@@ -35,7 +34,6 @@ const text = copy({
     render: "Render",
   },
   "pt-BR": {
-    failed: (status: number) => `A renderização falhou (${status}).`,
     busy: "Muitas renderizações ao mesmo tempo. Tente de novo em um segundo.",
     bad: "O LaTeX não compilou.",
     offline: "Não conseguimos falar com o renderizador.",
@@ -62,10 +60,6 @@ const text = copy({
 // CodeMirror is the heaviest part of the viewer and only the Code tab shows it: loaded when that tab opens
 const Code = dynamic(() => import("./code").then((m) => m.Code), { ssr: false, loading: () => <div className="h-full bg-surface" /> });
 
-// rendering edits needs a TeX engine: the dev server's, or the one a page passes in (compile: the resume editor's
-// live preview, through the API); the public gallery has none in production
-const devRender = process.env.NODE_ENV === "development";
-
 // popular light code themes, from each theme's published palette, set as CSS variables on the editor;
 // the first is the default. shortcut: light only for now, add dark ones once the site has dark mode
 const themes = {
@@ -85,7 +79,8 @@ const heading = /\\[A-Za-z]*section\*?\{([^}]*)\}/;
 
 // overlay is drawn over the PDF view's pages (see Pdf), not over the preview under the code; src, when it
 // changes, replaces the PDF shown (a render made outside the viewer); compile, when given, typesets Code's LaTeX
-// into a PDF's blob URL instead of the dev server's /api/render (a LaTeX error is an ApiError 422 with its lines)
+// into a PDF's blob URL (a LaTeX error is an ApiError 422 with its lines): the resume editor's live preview, through
+// the API. The public gallery has none, so its code can't be rendered
 export function Viewer({
   file,
   name,
@@ -113,7 +108,7 @@ export function Viewer({
   // set by the gallery: true while your own resume is typeset, which then wipes in over the page shown
   developing?: boolean;
 }) {
-  const canRender = devRender || !!compile;
+  const canRender = !!compile;
   const t = text[useLang()];
   const [picked, setMode] = useState<"pdf" | "code">(rendered ? "pdf" : "code");
   const mode = plain ? "pdf" : picked;
@@ -154,20 +149,11 @@ export function Viewer({
   }, [code, auto]);
 
   async function render() {
+    if (!compile) return;
     setBusy(true);
     setError("");
     try {
-      if (compile) {
-        setPdf(await compile(code));
-      } else {
-        const res = await fetch("/api/render", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ file, tex: code }),
-        });
-        if (!res.ok) return setError((await res.text()) || t.failed(res.status));
-        setPdf(URL.createObjectURL(await res.blob()));
-      }
+      setPdf(await compile(code));
       // with the preview open the new PDF shows under the code, so stay there
       if (!preview) setMode("pdf");
     } catch (e) {

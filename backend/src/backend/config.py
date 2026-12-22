@@ -21,8 +21,9 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["http://localhost:3000"]
     jwt_secret: str = Field(min_length=32)
     access_token_ttl_seconds: int = 900 # 15 minutes
-    refresh_token_ttl_days: int = 30
-    refresh_reuse_grace_seconds: int = 10  # a rotated refresh token still works this long (two clients racing)
+    refresh_token_ttl_days: int = 30  # a session ends this long after its last use
+    session_max_days: int = 180  # and this long after sign-in, however often it's used
+    refresh_reuse_grace_seconds: int = 10  # two clients racing: within this, the slower one keeps the cookie it has
     # signing algorithm; the decoder only accepts this one, never the token's own `alg`
     jwt_algorithm: Literal["HS256", "HS384", "HS512"] = "HS256"
     # `iss` claim: who issued the token
@@ -46,7 +47,7 @@ class Settings(BaseSettings):
     resend_api_key: str = ""
     # must be on a domain verified in Resend; onboarding@resend.dev only delivers to the Resend account's owner
     email_from: str = "Rayume <onboarding@resend.dev>"
-    # per-IP limits on login failures and registrations; set false only on a local machine (Postman reruns)
+    # limits on sign-in tries, sign-ups, codes and the FAQ (rate_limits.py); set false only on a local machine (Postman reruns)
     rate_limits_enabled: bool = True
     # header the hosting proxy writes the visitor's IP into (Render: CF-Connecting-IP), for those limits and
     # logs.ip. Empty means the direct connection, for local runs. Set it only where every request passes through
@@ -59,6 +60,9 @@ class Settings(BaseSettings):
     # live preview answers 503; the rest of the API doesn't need either.
     render_worker_url: str = ""
     compile_token: str = ""
+    # AI calls in 24 hours, for one user and for everyone together: they cap what we spend (ai_calls.py)
+    ai_calls_per_day: int = Field(default=200, ge=1)
+    ai_calls_per_day_total: int = Field(default=5000, ge=1)
     # live preview: compiles a user may ask for, per second and in a burst (per API process), and how long one waits
     live_preview_per_second: float = Field(default=10, gt=0)
     live_preview_burst: int = Field(default=20, ge=1)

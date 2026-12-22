@@ -1,18 +1,18 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Accordion } from "@base-ui/react/accordion";
 import { WarningCircle as AlertCircle, ArrowDown, ArrowUp, Check, CaretDown as ChevronDown, CircleNotch as LoaderCircle, Plus, Sparkle as Sparkles, Trash as Trash2, X } from "@/components/icons";
 import { ApiError, currentUser } from "@/lib/auth";
-import { caps, createExperience, deleteExperience, kinds, listExperiences, refineExperience, reorderExperiences, updateExperience, type Experience as Entry, type ExperienceData, type Kind } from "@/lib/experiences";
+import { caps, correctProfile, correctWords, createExperience, deleteExperience, kinds, listExperiences, masterTexts, refineExperience, reorderExperiences, translateMaster, updateExperience, type EntryWords, type Experience as Entry, type ExperienceData, type Kind, type MasterTexts, type ProfileWords } from "@/lib/experiences";
 import { Dates, input, Labeled, quiet, Text } from "../../resumes/content";
 import { master } from "../../resumes/data";
 import { PageHeader, secondary } from "../../resumes/shared";
 import { ExperienceSkeleton } from "../../skeletons";
 import { tidy } from "../../resumes/tex";
-import { copy, pageLang } from "@/lib/i18n";
+import { copy, isLang, langs, pageLang, tongue, type Lang } from "@/lib/i18n";
 import { useLang } from "../../lang";
 
 const signIn = `/login?${new URLSearchParams({ redirect_to: "/settings/experience" })}`;
@@ -33,6 +33,8 @@ const text = copy({
     offline: "Couldn't reach Rayume. Check your connection and try again.",
     signedOut: "You've been signed out. Sign in again to keep editing.",
     busy: "That's a lot of rewrites for one minute. Try again in a moment.",
+    daily: "You've used today's AI. It opens up again over the next 24 hours; editing by hand still works.",
+    changed: "This entry changed while the AI was writing, so your version stayed. Try again.",
     ai: "Rayume couldn't write that up just now. Nothing was saved; try again in a moment.",
     tooLong: (title: number, bullet: number, skill: number) => `Something is too long: titles take ${title} characters, bullets ${bullet} and skills ${skill}.`,
     failed: "Couldn't save that change. Try again.",
@@ -77,6 +79,15 @@ const text = copy({
     optional: (label: string) => `${label} (optional)`,
     cancel: "Cancel",
     adding: "Adding",
+    inLanguage: "Language",
+    translating: (to: string) => `Writing your experience in ${to}`,
+    translatedHint: "Rayume translated these. What you correct stays",
+    profile: "Profile",
+    profession: "Profession",
+    summary: "Summary",
+    stale: "The original changed after you corrected this.",
+    untranslated: "Rayume couldn't translate this one without changing a fact.",
+    translateAgain: "Translate again",
   },
   "pt-BR": {
     sections: {
@@ -89,6 +100,8 @@ const text = copy({
     offline: "Não conseguimos falar com o Rayume. Confira sua conexão e tente de novo.",
     signedOut: "Sua sessão acabou. Entre de novo para continuar editando.",
     busy: "Muitas reescritas em um minuto. Tente de novo daqui a pouco.",
+    daily: "Você usou a IA de hoje. Ela volta aos poucos nas próximas 24 horas; editar à mão continua funcionando.",
+    changed: "Este item mudou enquanto a IA escrevia, então a sua versão ficou. Tente de novo.",
     ai: "O Rayume não conseguiu escrever isso agora. Nada foi salvo; tente de novo daqui a pouco.",
     tooLong: (title: number, bullet: number, skill: number) => `Algo está longo demais: títulos aceitam ${title} caracteres, tópicos ${bullet} e habilidades ${skill}.`,
     failed: "Não deu para salvar essa mudança. Tente de novo.",
@@ -133,6 +146,15 @@ const text = copy({
     optional: (label: string) => `${label} (opcional)`,
     cancel: "Cancelar",
     adding: "Adicionando",
+    inLanguage: "Idioma",
+    translating: (to: string) => `Escrevendo sua experiência em ${to.toLowerCase()}`,
+    translatedHint: "O Rayume traduziu isto. O que você corrigir fica",
+    profile: "Perfil",
+    profession: "Profissão",
+    summary: "Resumo",
+    stale: "O original mudou depois da sua correção.",
+    untranslated: "O Rayume não conseguiu traduzir este sem mudar um fato.",
+    translateAgain: "Traduzir de novo",
   },
 });
 type Text = (typeof text)["en"];
@@ -149,7 +171,8 @@ function say(e: unknown) {
   const status = e instanceof ApiError ? e.status : -1;
   if (status === 0) return t.offline;
   if (status === 401) return t.signedOut;
-  if (status === 429) return t.busy;
+  if (status === 429) return e instanceof ApiError && e.detail === "daily_limit" ? t.daily : t.busy;
+  if (status === 409) return t.changed;
   // 502 is any failed AI call (unreachable, timed out, or an answer past the caps), never the text's fault
   if (status === 502) return t.ai;
   if (status === 422) return t.tooLong(caps.title, caps.bullet, caps.skill);
@@ -164,17 +187,29 @@ function say(e: unknown) {
 // Signed out, it sends you to sign in and back.
 // shortcut: the master resume's editor still keeps its own copy in localStorage, so the two differ until
 // /resumes is wired to the API.
+// Its words also exist in the other language, for the resumes written in it: the switch by the title shows them, translated
+// the first time they're needed, and a correction there is never overwritten (docs/backend/endpoints/master-texts.md).
 export function Experience() {
   const router = useRouter();
   const t = text[useLang()];
   const [entries, setEntries] = useState<Entry[] | null>(null);
+  // the language it was written in, and the one on screen (null: the same)
+  const [home, setHome] = useState<string>();
+  const [other, setOther] = useState<Lang | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const saves = useSaves();
+  const { settled } = saves;
   useEffect(() => {
     let live = true;
     currentUser()
-      .then((user) => (user ? listExperiences() : Promise.reject(new ApiError(401))))
-      .then((list) => live && setEntries(list))
+      .then((user) => (user ? settled() : Promise.reject(new ApiError(401)))) // the other view's last edits are in the list
+      .then(() => Promise.all([listExperiences(), masterTexts("en")]))
+      .then(([list, texts]) => {
+        if (!live) return;
+        setEntries(list);
+        setHome(texts.written_in);
+      })
       .catch((e) => {
         if (!live) return;
         if (e instanceof ApiError && e.status === 401) router.replace(signIn);
@@ -183,71 +218,87 @@ export function Experience() {
     return () => {
       live = false;
     };
-  }, [router, attempt]);
+  }, [router, attempt, other, settled]);
+  const show = (tag: string) => {
+    setEntries(null);
+    setFailed(false);
+    setOther(tag !== home && isLang(tag) ? tag : null);
+  };
   return (
     <div className="text-ink">
       <PageHeader title={t.title}>
+        {home && (entries === null || entries.length > 0) && <Languages home={home} value={other ?? home} onChange={show} />}
         <Link href={`/resumes/${master.id}`} className={secondary}>
           {t.openMaster}
         </Link>
       </PageHeader>
       <main className="mx-auto max-w-6xl px-5 pb-20 pt-4 sm:px-8">
-        {entries ? (
-          <Editor initial={entries} />
-        ) : failed ? (
-          <div role="alert" className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-error/15 px-4 py-3 text-sm text-error-text">
-            <AlertCircle aria-hidden className="size-4 shrink-0 text-error" />
-            <span className="flex-1">{t.noLoad}</span>
-            <button
-              type="button"
-              onClick={() => {
-                setFailed(false);
-                setAttempt((n) => n + 1);
-              }}
-              className="rounded-full px-3 py-1.5 font-medium transition hover:bg-error/15 pointer-coarse:min-h-11"
-            >
-              {t.retry}
-            </button>
-          </div>
-        ) : (
+        {failed ? (
+          <Failed text={t.noLoad} retry={() => (setFailed(false), setAttempt((n) => n + 1))} />
+        ) : !entries ? (
           <ExperienceSkeleton />
+        ) : other ? (
+          <Translated key={other} entries={entries} lang={other} saves={saves} />
+        ) : (
+          <Editor initial={entries} saves={saves} />
         )}
       </main>
     </div>
   );
 }
 
+function Languages({ home, value, onChange }: { home: string; value: string; onChange: (tag: string) => void }) {
+  const t = text[useLang()];
+  return (
+    <div role="radiogroup" aria-label={t.inLanguage} className="flex rounded-full bg-ink/[0.05] p-0.5">
+      {[...new Set([home, ...langs])].map((tag) => (
+        <label
+          key={tag}
+          lang={tag}
+          className="flex h-9 cursor-pointer items-center rounded-full px-3.5 text-[13px] font-medium text-ink/70 transition hover:text-ink has-checked:bg-surface has-checked:text-ink has-checked:shadow-card has-focus-visible:outline-2 has-focus-visible:outline-accent-text motion-reduce:transition-none pointer-coarse:h-11"
+        >
+          <input type="radio" name="master-language" value={tag} checked={value === tag} onChange={() => onChange(tag)} className="sr-only" />
+          {tongue(tag)}
+        </label>
+      ))}
+    </div>
+  );
+}
+
+function Failed({ text: said, retry }: { text: string; retry: () => void }) {
+  const t = text[useLang()];
+  return (
+    <div role="alert" className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-error/15 px-4 py-3 text-sm text-error-text">
+      <AlertCircle aria-hidden className="size-4 shrink-0 text-error" />
+      <span className="flex-1">{said}</span>
+      <button type="button" onClick={retry} className="rounded-full px-3 py-1.5 font-medium transition hover:bg-error/15 pointer-coarse:min-h-11">
+        {t.retry}
+      </button>
+    </div>
+  );
+}
+
 type Status = "idle" | "saving" | "saved" | { error: string };
 
-function Editor({ initial }: { initial: Entry[] }) {
+// One request at a time, in the order they were made: a PATCH sends the entry's whole data, so a later edit
+// has to land after an earlier one, and a reorder has to see an entry just added.
+function useSaves() {
   const router = useRouter();
-  const t = text[useLang()];
-  const [entries, setEntries] = useState(initial);
-  // the list as the last change left it, for changes made before React renders again (two quick saves)
-  const current = useRef(initial);
-  const set = (next: Entry[]) => {
-    current.current = next;
-    setEntries(next);
-  };
   const [status, setStatus] = useState<Status>("idle");
-  // One request at a time, in the order they were made: a PATCH sends the entry's whole data, so a later edit
-  // has to land after an earlier one, and a reorder has to see an entry just added.
   const queue = useRef(Promise.resolve());
   const pending = useRef(0);
-  // A change already shown on the page; on failure the page says why and reloads what the API has, so it never
-  // shows something that wasn't saved. failed instead handles it (a new entry's form says it itself).
-  const run = <T,>(work: () => Promise<T>, failed?: (e: unknown) => void) => {
+  // A change already shown on the page; on failure the page says why and failed brings back what the API has, so it
+  // never shows something that wasn't saved.
+  const run = <T,>(work: () => Promise<T>, failed: (e: unknown, tell: () => void) => unknown) => {
     pending.current += 1;
     setStatus("saving");
     const result = queue.current.then(work);
     queue.current = result
       .then(
         () => {},
-        (e) => {
+        async (e) => {
           if (e instanceof ApiError && e.status === 401) return router.replace(signIn);
-          if (failed) return failed(e);
-          setStatus({ error: say(e) });
-          return listExperiences().then(set, () => {});
+          await failed(e, () => setStatus({ error: say(e) }));
         },
       )
       .finally(() => {
@@ -256,6 +307,172 @@ function Editor({ initial }: { initial: Entry[] }) {
       });
     return result;
   };
+  const settled = useCallback(() => queue.current, []);
+  return { status, run, settled, last: () => pending.current === 1 };
+}
+type Saves = ReturnType<typeof useSaves>;
+
+// stays in sight down a long list, so a change that didn't save is never missed
+function SaveStatus({ status, hint }: { status: Status; hint: string }) {
+  const t = text[useLang()];
+  return (
+    <div className="sticky top-14 z-20 -mx-1 flex min-h-9 items-center bg-surface px-1 py-2 text-[13px] text-ink/70 lg:top-0">
+      <span role="status" className="flex items-center gap-1.5">
+        {status === "saving" && (
+          <>
+            <LoaderCircle aria-hidden className="size-3.5 animate-spin motion-reduce:animate-none" />
+            {t.saving}
+          </>
+        )}
+        {status === "saved" && (
+          <>
+            <Check aria-hidden className="size-3.5 text-accent-text" />
+            {t.saved}
+          </>
+        )}
+        {status === "idle" && hint}
+        {typeof status === "object" && (
+          <span className="flex items-center gap-1.5 text-error-text">
+            <AlertCircle aria-hidden className="size-3.5 text-error" />
+            {status.error}
+          </span>
+        )}
+      </span>
+    </div>
+  );
+}
+
+// translating is one AI call: a page drawn twice (React's strict mode, a quick switch back) waits for the same one
+const asked = new Map<Lang, Promise<MasterTexts>>();
+const inLang = (lang: Lang) => {
+  if (!asked.has(lang)) {
+    const got = masterTexts(lang).then((m) => ([m.profile, ...m.experiences].some((x) => !x.data) ? translateMaster(lang) : m));
+    asked.set(lang, got);
+    const done = () => void asked.delete(lang);
+    got.then(done, done);
+  }
+  return asked.get(lang)!;
+};
+
+// The same entries in the other language: only their words can be changed here. Dates, employers and the order are the
+// original's.
+function Translated({ entries, lang, saves }: { entries: Entry[]; lang: Lang; saves: Saves }) {
+  const t = text[useLang()];
+  const [texts, setTexts] = useState<MasterTexts | null>(null);
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const [redoing, setRedoing] = useState<string | null>(null);
+  const current = useRef<MasterTexts>(null);
+  const set = (next: MasterTexts) => {
+    current.current = next;
+    setTexts(next);
+  };
+  useEffect(() => {
+    let live = true;
+    inLang(lang).then((m) => live && set(m), (e) => live && setError(say(e)));
+    return () => {
+      live = false;
+    };
+  }, [lang, attempt]);
+  const { run } = saves;
+  if (error) return <Failed text={error} retry={() => (setError(""), setAttempt((n) => n + 1))} />;
+  if (!texts)
+    return (
+      <>
+        <p role="status" className="flex min-h-9 items-center gap-1.5 text-[13px] text-ink/70">
+          <LoaderCircle aria-hidden className="size-3.5 animate-spin motion-reduce:animate-none" />
+          {t.translating(tongue(lang))}
+        </p>
+        <ExperienceSkeleton />
+      </>
+    );
+  const back = (e: unknown, tell: () => void) => (tell(), masterTexts(lang).then(set, () => {}));
+  // what the API answers is the whole view: shown once nothing newer is on its way
+  const send = (work: () => Promise<MasterTexts>) => run(() => work().then((m) => void (saves.last() && set(m))), back);
+  const edit = (e: Entry, change: (d: ExperienceData) => ExperienceData) => {
+    const was = current.current!.experiences.find((x) => x.experience_id === e.public_id)!;
+    const { title, location, bullets, hard_skills, soft_skills } = change({ ...e.data, ...was.data });
+    const data: EntryWords = { title, location, bullets, hard_skills, soft_skills };
+    if (JSON.stringify(data) === JSON.stringify(was.data)) return;
+    set({ ...current.current!, experiences: current.current!.experiences.map((x) => (x === was ? { ...x, data } : x)) });
+    // an entry the user wrote in this language is its own original
+    send(() => (was.original ? updateExperience(e.public_id, { data: { ...e.data, ...data } }).then(() => masterTexts(lang)) : correctWords(lang, e.public_id, data)));
+  };
+  const editProfile = (patch: Partial<ProfileWords>) => {
+    const was = current.current!.profile;
+    const data = { profession: null, summary: null, ...was.data, ...patch };
+    if (JSON.stringify(data) === JSON.stringify(was.data)) return;
+    set({ ...current.current!, profile: { ...was, data } });
+    send(() => correctProfile(lang, data));
+  };
+  const again = (id: string) => {
+    setRedoing(id);
+    send(() => translateMaster(lang, id)).catch(() => {}).finally(() => setRedoing(null));
+  };
+  const note = (id: string, x: { data: unknown; stale: boolean }) =>
+    (x.stale || !x.data) && (
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-warning/12 px-3 py-2 text-[13px] text-warning-text">
+        <span className="flex-1">{x.data ? t.stale : t.untranslated}</span>
+        <button type="button" disabled={redoing !== null} onClick={() => again(id)} className="flex items-center gap-1.5 font-medium underline-offset-2 hover:underline disabled:opacity-60 pointer-coarse:min-h-11">
+          {redoing === id && <LoaderCircle aria-hidden className="size-3.5 animate-spin motion-reduce:animate-none" />}
+          {t.translateAgain}
+        </button>
+      </div>
+    );
+  const p = texts.profile;
+  return (
+    <div className="animate-in fade-in duration-300 motion-reduce:animate-none">
+      <SaveStatus status={saves.status} hint={t.translatedHint} />
+      {/* the profile in the language it was written in is Settings → Profile's */}
+      {!p.original && (
+        <section aria-labelledby="exp-profile" className="grid grid-cols-1 gap-x-10 gap-y-3 border-t border-ink/10 py-6 lg:grid-cols-[13rem_minmax(0,1fr)] lg:py-8">
+          <h2 id="exp-profile" className="text-[17px] font-medium">
+            {t.profile}
+          </h2>
+          <div className="min-w-0 space-y-3 rounded-2xl bg-surface p-4 shadow-card">
+            {note("profile", p)}
+            {p.data && (
+              <fieldset disabled={redoing === "profile"} className="space-y-3 disabled:opacity-60">
+                <Labeled label={t.profession}>
+                  <Text value={p.data.profession ?? ""} label={t.profession} maxLength={100} empty onSave={(v) => editProfile({ profession: tidy(v) || null })} />
+                </Labeled>
+                <Labeled label={t.summary}>
+                  <Text value={p.data.summary ?? ""} label={t.summary} multiline maxLength={2000} empty onSave={(v) => editProfile({ summary: tidy(v) || null })} />
+                </Labeled>
+              </fieldset>
+            )}
+          </div>
+        </section>
+      )}
+      {kinds.map((kind) => {
+        const mine = entries.filter((e) => e.type === kind);
+        return (
+          mine.length > 0 && (
+            <Kindred key={kind} kind={kind} count={mine.length}>
+              {mine.map((e) => {
+                const x = texts.experiences.find((x) => x.experience_id === e.public_id);
+                return x && <Card key={e.public_id} entry={{ ...e, data: { ...e.data, ...x.data } }} busy={redoing === e.public_id} edit={(change) => edit(e, change)} note={note(e.public_id, x) || undefined} fixed={!x.data} />;
+              })}
+            </Kindred>
+          )
+        );
+      })}
+    </div>
+  );
+}
+
+function Editor({ initial, saves }: { initial: Entry[]; saves: Saves }) {
+  const t = text[useLang()];
+  const [entries, setEntries] = useState(initial);
+  // the list as the last change left it, for changes made before React renders again (two quick saves)
+  const current = useRef(initial);
+  const set = (next: Entry[]) => {
+    current.current = next;
+    setEntries(next);
+  };
+  // failed instead says it itself (a new entry's form); without it the list goes back to what the API has
+  const run = <T,>(work: () => Promise<T>, failed?: (e: unknown) => void) =>
+    saves.run(work, (e, tell) => (failed ? failed(e) : (tell(), listExperiences().then(set, () => {}))));
 
   // an entry's data with a change, saved whole (PATCH replaces data); nothing is sent when nothing changed
   const edit = (id: string, change: (d: ExperienceData) => ExperienceData) => {
@@ -307,30 +524,7 @@ function Editor({ initial }: { initial: Entry[] }) {
 
   return (
     <div>
-      {/* stays in sight down a long list, so a change that didn't save is never missed */}
-      <div className="sticky top-14 z-20 -mx-1 flex min-h-9 items-center bg-surface px-1 py-2 text-[13px] text-ink/70 lg:top-0">
-        <span role="status" className="flex items-center gap-1.5">
-          {status === "saving" && (
-            <>
-              <LoaderCircle aria-hidden className="size-3.5 animate-spin motion-reduce:animate-none" />
-              {t.saving}
-            </>
-          )}
-          {status === "saved" && (
-            <>
-              <Check aria-hidden className="size-3.5 text-accent-text" />
-              {t.saved}
-            </>
-          )}
-          {status === "idle" && (entries.length ? t.hint : t.empty)}
-          {typeof status === "object" && (
-            <span className="flex items-center gap-1.5 text-error-text">
-              <AlertCircle aria-hidden className="size-3.5 text-error" />
-              {status.error}
-            </span>
-          )}
-        </span>
-      </div>
+      <SaveStatus status={saves.status} hint={entries.length ? t.hint : t.empty} />
       {kinds.map((kind) => {
         const mine = entries.filter((e) => e.type === kind);
         return (
@@ -339,14 +533,16 @@ function Editor({ initial }: { initial: Entry[] }) {
               <Card
                 key={e.public_id}
                 entry={e}
-                first={i === 0}
-                last={i === mine.length - 1}
                 busy={rewriting === e.public_id}
                 edit={(change) => edit(e.public_id, change)}
-                editRaw={(said) => editRaw(e.public_id, said)}
-                move={(up) => move(e.public_id, up)}
-                remove={() => remove(e.public_id)}
-                rewrite={() => rewrite(e.public_id)}
+                own={{
+                  first: i === 0,
+                  last: i === mine.length - 1,
+                  editRaw: (said) => editRaw(e.public_id, said),
+                  move: (up) => move(e.public_id, up),
+                  remove: () => remove(e.public_id),
+                  rewrite: () => rewrite(e.public_id),
+                }}
               />
             ))}
           </Kindred>
@@ -358,7 +554,7 @@ function Editor({ initial }: { initial: Entry[] }) {
 
 // One kind of entry: its name and its Add button on the left (above, on a phone), its entries in one card beside
 // them, one open at a time. A new one's form opens over the list.
-function Kindred({ kind, add, count, children }: { kind: Kind; add: (kind: Kind, data: ExperienceData) => Promise<Entry>; count: number; children: ReactNode }) {
+function Kindred({ kind, add, count, children }: { kind: Kind; add?: (kind: Kind, data: ExperienceData) => Promise<Entry>; count: number; children: ReactNode }) {
   const s = text[useLang()].sections[kind];
   const [adding, setAdding] = useState(false);
   const id = `exp-${kind}`;
@@ -368,14 +564,16 @@ function Kindred({ kind, add, count, children }: { kind: Kind; add: (kind: Kind,
         <h2 id={id} className="text-[17px] font-medium">
           {s.title}
         </h2>
-        <button type="button" disabled={adding} onClick={() => setAdding(true)} className={`${secondary} h-9 px-3.5 text-[13px] disabled:opacity-40`}>
-          <Plus aria-hidden className="size-3.5" />
-          {s.add}
-        </button>
+        {add && (
+          <button type="button" disabled={adding} onClick={() => setAdding(true)} className={`${secondary} h-9 px-3.5 text-[13px] disabled:opacity-40`}>
+            <Plus aria-hidden className="size-3.5" />
+            {s.add}
+          </button>
+        )}
       </div>
       {(count > 0 || adding) && (
         <div className="min-w-0 space-y-3">
-          {adding && <New kind={kind} add={add} onClose={() => setAdding(false)} />}
+          {adding && add && <New kind={kind} add={add} onClose={() => setAdding(false)} />}
           {count > 0 && <Accordion.Root className="divide-y divide-ink/10 rounded-2xl bg-surface shadow-card">{children}</Accordion.Root>}
         </div>
       )}
@@ -383,27 +581,22 @@ function Kindred({ kind, add, count, children }: { kind: Kind; add: (kind: Kind,
   );
 }
 
-// One entry, folded to its title and its organization and dates; open, every field saves itself
+// One entry, folded to its title and its organization and dates; open, every field saves itself. With own, it's the
+// original, whole; without it, its words in the other language (note says what's wrong with them, fixed: there are none)
 function Card({
   entry,
-  first,
-  last,
   busy,
   edit,
-  editRaw,
-  move,
-  remove,
-  rewrite,
+  own,
+  note,
+  fixed,
 }: {
   entry: Entry;
-  first: boolean;
-  last: boolean;
   busy: boolean;
   edit: (change: (d: ExperienceData) => ExperienceData) => void;
-  editRaw: (text: string) => void;
-  move: (up: boolean) => void;
-  remove: () => void;
-  rewrite: () => void;
+  own?: { first: boolean; last: boolean; editRaw: (text: string) => void; move: (up: boolean) => void; remove: () => void; rewrite: () => void };
+  note?: ReactNode;
+  fixed?: boolean;
 }) {
   const t = text[useLang()];
   const s = t.sections[entry.type];
@@ -432,22 +625,24 @@ function Card({
       </Accordion.Header>
       <Accordion.Panel className="h-(--accordion-panel-height) overflow-hidden transition-[height] duration-200 ease-out data-ending-style:h-0 data-starting-style:h-0 motion-reduce:transition-none">
         {/* while Rayume rewrites it, nothing here can change: its answer replaces the whole entry */}
+        {note && <div className="px-4 pb-3 empty:hidden">{note}</div>}
+        {!fixed && (
         <fieldset disabled={busy} aria-busy={busy} className="space-y-3 px-4 pb-4 pt-1 disabled:opacity-60">
           <Labeled label={s.name}>
             <Text value={d.title} label={s.name} maxLength={caps.title} onSave={(v) => edit((x) => ({ ...x, title: tidy(v) }))} className="font-medium" />
           </Labeled>
           <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
-            <Labeled label={s.org}>
+            {own && <Labeled label={s.org}>
               <Text value={d.organization ?? ""} label={s.org} maxLength={caps.organization} empty onSave={(v) => edit((x) => ({ ...x, organization: tidy(v) || null }))} />
-            </Labeled>
+            </Labeled>}
             <Labeled label={t.locationOptional}>
               <Text value={d.location ?? ""} label={t.location} placeholder={t.locationPlaceholder} maxLength={caps.location} empty onSave={(v) => edit((x) => ({ ...x, location: tidy(v) || null }))} />
             </Labeled>
           </div>
-          <div>
+          {own && <div>
             <span className="mb-1 block text-[12px] font-medium text-ink/70">{t.dates}</span>
             <Dates start={d.start} end={d.end} onChange={(start, end) => edit((x) => ({ ...x, start, end }))} />
-          </div>
+          </div>}
           {(d.bullets.length > 0 || adding) && <span className="block pt-1 text-[12px] font-medium text-ink/70">{t.bullets}</span>}
           {d.bullets.map((b, n) => (
             <div key={n} className="relative">
@@ -494,9 +689,9 @@ function Card({
             <Text value={d.soft_skills.join(", ")} label={t.soft} placeholder="Mentoring, Code review" empty onSave={(v) => edit((x) => ({ ...x, soft_skills: skills(v) }))} />
           </Labeled>
           {/* an entry filled in by hand has none until you write one; Rewrite with Rayume turns it into the fields above */}
-          <Labeled label={t.ownWordsLabel}>
-            <Text value={entry.raw_text} label={t.ownWords} placeholder={s.prompt} multiline maxLength={caps.raw} onSave={editRaw} className="text-ink/75" />
-          </Labeled>
+          {own && <Labeled label={t.ownWordsLabel}>
+            <Text value={entry.raw_text} label={t.ownWords} placeholder={s.prompt} multiline maxLength={caps.raw} onSave={own.editRaw} className="text-ink/75" />
+          </Labeled>}
           <div className="flex flex-wrap items-center justify-between gap-1 pt-1">
             <div className="flex items-center gap-0.5">
               {!adding && d.bullets.length < caps.bullets && (
@@ -505,33 +700,36 @@ function Card({
                   {t.addBullet}
                 </button>
               )}
-              <button type="button" aria-label={t.moveUp(d.title)} title={t.up} disabled={first} onClick={() => move(true)} className={`${quiet} disabled:opacity-30 pointer-coarse:min-h-11`}>
+              {own && <>
+              <button type="button" aria-label={t.moveUp(d.title)} title={t.up} disabled={own.first} onClick={() => own.move(true)} className={`${quiet} disabled:opacity-30 pointer-coarse:min-h-11`}>
                 <ArrowUp aria-hidden className="size-3.5" />
               </button>
-              <button type="button" aria-label={t.moveDown(d.title)} title={t.down} disabled={last} onClick={() => move(false)} className={`${quiet} disabled:opacity-30 pointer-coarse:min-h-11`}>
+              <button type="button" aria-label={t.moveDown(d.title)} title={t.down} disabled={own.last} onClick={() => own.move(false)} className={`${quiet} disabled:opacity-30 pointer-coarse:min-h-11`}>
                 <ArrowDown aria-hidden className="size-3.5" />
               </button>
+              </>}
             </div>
-            <div className="flex items-center gap-0.5">
+            {own && <div className="flex items-center gap-0.5">
               {/* the only AI call on this page, and only once there's something in your own words to rewrite */}
               {entry.raw_text.trim() && (
-                <button type="button" onClick={second("rewrite", rewrite)} onBlur={() => setAsking(null)} className={`${quiet} pointer-coarse:min-h-11 ${asking === "rewrite" ? "bg-accent/10 text-accent-text" : ""}`}>
+                <button type="button" onClick={second("rewrite", own.rewrite)} onBlur={() => setAsking(null)} className={`${quiet} pointer-coarse:min-h-11 ${asking === "rewrite" ? "bg-accent/10 text-accent-text" : ""}`}>
                   {busy ? <LoaderCircle aria-hidden className="size-3.5 animate-spin motion-reduce:animate-none" /> : <Sparkles aria-hidden className="size-3.5" />}
                   {busy ? t.rewriting : asking === "rewrite" ? t.rewriteAgain : t.rewrite}
                 </button>
               )}
               <button
                 type="button"
-                onClick={second("remove", remove)}
+                onClick={second("remove", own.remove)}
                 onBlur={() => setAsking(null)}
                 className={`${quiet} hover:bg-error/15 hover:text-error-text pointer-coarse:min-h-11 ${asking === "remove" ? "bg-error/15 text-error-text" : ""}`}
               >
                 <Trash2 aria-hidden className="size-3.5" />
                 {asking === "remove" ? t.removeAgain : s.remove}
               </button>
-            </div>
+            </div>}
           </div>
         </fieldset>
+        )}
       </Accordion.Panel>
     </Accordion.Item>
   );

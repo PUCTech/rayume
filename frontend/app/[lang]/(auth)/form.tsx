@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ChangeEvent, type ComponentProps, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ApiError, currentUser, link, login, logout, register, resetPassword, signInUrl, verifyEmail, type Provider, type User } from "@/lib/auth";
+import { ApiError, cameFrom, currentUser, link, login, logout, register, resetPassword, signInUrl, verifyEmail, type Provider, type User } from "@/lib/auth";
 import { saveOnboarding } from "../onboarding/store";
 import { loadedMe, setMe } from "../resumes/store";
 import { badField, failure } from "./messages";
@@ -256,7 +256,7 @@ export const submit = buttonClass({ size: "lg", className: "w-full" });
 
 
 // plain links: the API redirects to the provider and back, then sets the refresh cookie (docs/backend/endpoints/auth.md#oauth-github-google-linkedin)
-function Providers({ redirectTo = "/resumes" }: { redirectTo?: string }) {
+function Providers({ redirectTo = "/home" }: { redirectTo?: string }) {
   const lang = useLang();
   const t = text[lang];
   return (
@@ -268,7 +268,7 @@ function Providers({ redirectTo = "/resumes" }: { redirectTo?: string }) {
           ["google", <Google key="i" />, t.google, "Google"],
           ["linkedin", <LinkedIn key="i" />, t.linkedin, "LinkedIn"],
         ] as const).map(([p, icon, label, short]) => (
-          <a key={p} href={signInUrl(p, redirectTo, lang)} aria-label={label} className={`${provider} max-sm:gap-1.5 max-sm:px-2 max-sm:text-[14px]`}>
+          <a key={p} href={signInUrl(p, redirectTo, lang)} onClick={(e) => (e.currentTarget.href = signInUrl(p, redirectTo, lang, cameFrom()))} aria-label={label} className={`${provider} max-sm:gap-1.5 max-sm:px-2 max-sm:text-[14px]`}>
             {icon}
             <span className="max-sm:hidden">{label}</span>
             <span className="sm:hidden">{short}</span>
@@ -472,7 +472,7 @@ export function SignupForm() {
   // (undefined until the browser says which). Someone with an account goes back to the template, to use it there
   const picked = useSyncExternalStore(() => () => {}, () => new URLSearchParams(location.search).get("template"), () => undefined);
   const chosen = !!templateOf(picked);
-  const home = chosen ? `/templates/${picked}` : "/resumes";
+  const home = chosen ? `/templates/${picked}` : "/home";
   useEffect(() => {
     if (chosen) saveOnboarding({ template: picked! });
   }, [chosen, picked]);
@@ -704,7 +704,7 @@ export function ResetForm() {
     setError("");
     try {
       await resetPassword(token!, v.password);
-      router.replace("/resumes");
+      router.replace("/home");
     } catch (e) {
       setBusy(false);
       setError(

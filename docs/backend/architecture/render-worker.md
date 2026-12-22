@@ -1,8 +1,8 @@
 # Render worker
 
-> Status: **built in [`latex-worker/`](../../../latex-worker/): server, tests, image, CI, compose and `fly.toml`; and the dispatcher in the backend. Deployed on `openbot-vm` (2026-12-06): the worker, exposed at `https://latex.rayume.com` through a Cloudflare Tunnel, and the dispatcher, with deploy files in [`backend/deploy/`](../../../backend/deploy/), storing PDFs in Cloudflare R2; and the live preview, `POST /renders/live` in the API, which passes the editor's LaTeX to the worker**. `POST /api/render` ([`route.ts`](../../../frontend/app/api/render/route.ts)) stays a dev-only stand-in: it compiles on the developer's machine and answers `404` outside `next dev`. This is how compiling works in production. Threats it answers: [`../../security/README.md`](../../security/README.md#1-latex-injection). Stored renders' contract: [`../endpoints/renders.md`](../endpoints/renders.md).
+> Status: **built in [`latex-worker/`](../../../latex-worker/): server, tests, image, CI, compose and `fly.toml`; and the dispatcher in the backend. Deployed on `openbot-vm` (2026-12-06): the worker, exposed at `https://latex.rayume.com` through a Cloudflare Tunnel, and the dispatcher, with deploy files in [`backend/deploy/`](../../../backend/deploy/), storing PDFs in Cloudflare R2; and the live preview, `POST /renders/live` in the API, which passes the editor's LaTeX to the worker**. Development compiles on the VM too: nothing runs Tectonic on a laptop. Threats it answers: [`../../security/README.md`](../../security/README.md#1-latex-injection). Stored renders' contract: [`../endpoints/renders.md`](../endpoints/renders.md).
 
-## Why it isn't just `/api/render` deployed
+## Why it isn't a route in the web app
 
 | Problem | Why it blocks production |
 |---------|--------------------------|
@@ -32,7 +32,7 @@ flowchart LR
   A -- "GET /files/token" --> O
 ```
 
-- **Live preview** (the editor, Code mode): synchronous. In production the browser posts the document to the API's `POST /renders/live` ([`renders.md`](../endpoints/renders.md#live-preview)), which checks the bearer token and the user's rate and passes it to the sandbox; under `next dev` it still posts to `/api/render`, which runs the local Tectonic. The target is the ~200 ms we measured locally, plus the hops to the API and through the tunnel. It goes through the API rather than a Next.js route on Vercel so the user's token is checked where it's issued, and `COMPILE_TOKEN` stays with the API instead of being copied to Vercel with `JWT_SECRET`.
+- **Live preview** (the editor, Code mode): synchronous. The browser posts the document to the API's `POST /renders/live` ([`renders.md`](../endpoints/renders.md#live-preview)), which checks the bearer token and the user's rate and passes it to the sandbox, under `next dev` as in production. The target is the ~200 ms we measured locally, plus the hops to the API and through the tunnel. It goes through the API rather than a Next.js route on Vercel so the user's token is checked where it's issued, and `COMPILE_TOKEN` stays with the API instead of being copied to Vercel with `JWT_SECRET`.
 - **Stored renders** (downloads, the PDF a resume version keeps): asynchronous, exactly as [`renders.md`](../endpoints/renders.md) describes. The difference is in who compiles. The process that claims queued rows holds the database and storage credentials, so it must not run TeX. It becomes a **dispatcher** that calls the same sandbox and uploads what comes back.
 
 The sandbox never sees a database URL, a storage key or a user id it could act on. Whatever a malicious document manages to read inside it, there is nothing there worth reading.
@@ -179,6 +179,8 @@ What the compose file guarantees: an init as PID 1 (`init: true`), which reaps t
 2. `docker login ghcr.io`, then `docker compose pull && docker compose up -d`.
 3. `docker compose logs -f` shows `dispatcher started`.
 
+**Cleanup:** once a day, and each time it starts, the dispatcher deletes old rows ([what and when](../../database/README.md#cleanup)); its log says how many. By hand: `python -m backend.cleanup`.
+
 **Updating:** nothing to do: `update.sh` pulls and restarts the dispatcher too (**Update** above).
 
 ### Dev stack
@@ -199,7 +201,8 @@ Laptops reach the database through the tunnel as `db-dev.rayume.com` (ingress `t
 2. `brew install cloudflared`, then keep this running (again after each reboot); the first time it opens the browser for a one-time code:
    `cloudflared access tcp --hostname db-dev.rayume.com --url localhost:5433`
 3. In `backend/.env`: `DATABASE_URL=postgresql+psycopg://rayume:<password>@localhost:5433/rayume` and the four `R2_*` values with `R2_BUCKET=rayume-renders-dev`. Don't run a dispatcher: the VM's drains this database.
-4. Restart the API. Renders compile with `main`'s backend code, not your branch's.
+4. For the live preview (the editor, the gallery with your resume in it, `/home`), set `RENDER_WORKER_URL=https://latex.rayume.com` and its `COMPILE_TOKEN` too: the dev worker only has a socket, so a laptop's previews compile on production's worker, which keeps nothing.
+5. Restart the API. Renders compile with `main`'s backend code and templates, not your branch's: a template added on a branch answers `404` until it merges and the VM pulls the image (about 10 minutes).
 
 The Fly option stays in the repo: [`latex-worker/fly.toml`](../../../latex-worker/fly.toml) builds the same image for Fly's `gru` region, with one `shared-cpu-2x` machine of 1 GB and `min_machines_running = 1`. There Fly's VM is the isolation and the seccomp profile does not apply, so the jail is the only guard.
 
@@ -222,7 +225,7 @@ The Fly option stays in the repo: [`latex-worker/fly.toml`](../../../latex-worke
 
 1. **Done:** `latex-worker/`, in three stacked PRs: **1a** the server and tests; **1b** the image and its CI workflow; **1c** the deploy files for this VM (`compose.yaml`, plus `fly.toml`).
 2. Security tests: every payload in the [attack table](../../security/README.md#1-latex-injection), sent as raw `tex`, must fail to read files (`\input{/etc/passwd}`, `\input{/proc/self/environ}`, a neighbouring job's `main.tex`) and stop within the limits. Run them in CI against the image.
-3. **Built:** the live preview in production, as `POST /renders/live` in the API (not `/api/render` on Vercel, see [Shape](#shape)): it calls `RENDER_WORKER_URL` with `COMPILE_TOKEN`, and `next dev` keeps compiling locally. Needs both set on the Render service, and the worker image rebuilt with the editor's fonts (see [Image](#image)).
+3. **Built:** the live preview in production, as `POST /renders/live` in the API (not a route on Vercel, see [Shape](#shape)): it calls `RENDER_WORKER_URL` with `COMPILE_TOKEN`. Needs both set on the Render service, and the worker image rebuilt with the editor's fonts (see [Image](#image)).
 4. **Done (PR 3, `feat/render-dispatcher`):** the dispatcher for stored renders. It claims queued rows, calls `POST /compile` with the shared token, stores the PDF and sets the row `ok` or `failed`. See [The dispatcher](#the-dispatcher) below.
 5. **Done (2026-12-06):** the worker on `openbot-vm`, exposed at `https://latex.rayume.com` through the Cloudflare Tunnel; the PDFs in a private R2 bucket (`rayume-renders`, 90-day lifecycle rule); the dispatcher's deploy files, running on the same VM through the worker's socket. See [Deploy](#deploy).
 6. **Built:** the VM pulls the private GHCR image every 10 minutes from cron instead of building it (see **Update** under [Deploy](#deploy)).

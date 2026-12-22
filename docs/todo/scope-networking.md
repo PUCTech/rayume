@@ -22,5 +22,5 @@ Finding people needs LinkedIn data we can't get legitimately (no partner API; sc
 
 ## What's left in scope
 
-- Contacts as free text in the job's notes (`job_postings.notes`, already there). See [`gap-job-stages.md`](gap-job-stages.md) for follow-up reminders.
+- Contacts as free text in the job's notes (`job_postings.notes`, already there). See [`gap-follow-up-day.md`](gap-follow-up-day.md) for follow-up reminders.
 - A possible small AI helper later: "Write a referral request" from the job and the master, copied by the user into LinkedIn themselves. Same pattern as cover letters ([`gap-cover-letters.md`](gap-cover-letters.md)); decide with that one.

@@ -5,10 +5,10 @@ import httpx
 import pytest
 from sqlalchemy import select
 
-from backend import ai, experience_import
+from backend import ai, ai_calls, experience_import
 from backend.config import settings
 from backend.models import Experience, Log
-from backend.routers import experiences
+from conftest import calls
 from test_experiences import count, logs, make_experience
 from test_renders import auth, client, db, make_user  # noqa: F401 (fixtures)
 
@@ -77,8 +77,8 @@ def test_import_saves_entries_after_mine_and_fills_the_empty_profile(client, db,
     assert mariana.address == "Recife, Brazil"
     assert mariana.links == [{"label": "GitHub", "url": "https://github.com/marianacosta"}]
     assert count(db, mariana) == 3
-    [call] = logs(db, mariana, "ai.call")
-    assert call.data["success"] is True and call.data["tokens"] == 900 and call.data["contacts_removed"] is False
+    [call] = calls(db, mariana)
+    assert (call.purpose, call.status, call.input_tokens, call.contacts_removed) == ("import", "ok", 900, False)
     [imported] = logs(db, mariana, "experience.imported")
     assert imported.data == {"count": 2, "profile": ["address", "links", "phone"]}
     # the CV goes to the model inside its delimiter, escaped
@@ -103,7 +103,7 @@ def test_contacts_the_cv_does_not_have_are_dropped(client, db, generate, mariana
     assert mariana.phone is None
     assert mariana.summary == "Hire me at now"
     assert mariana.links == [{"label": "GitHub", "url": "https://github.com/marianacosta"}]
-    assert logs(db, mariana, "ai.call")[0].data["contacts_removed"] is True
+    assert calls(db, mariana)[0].contacts_removed is True
 
 
 def test_an_entry_keeps_only_a_location_its_own_lines_name(client, generate, mariana):
@@ -180,14 +180,14 @@ def test_ai_failure_saves_nothing_and_counts(client, db, generate, mariana, fail
     assert count(db, mariana) == 0
     db.refresh(mariana)
     assert mariana.phone is None
-    [call] = logs(db, mariana, "ai.call")
-    assert call.data["success"] is False
+    [call] = calls(db, mariana)
+    assert call.status == "failed"
     assert logs(db, mariana, "experience.imported") == []
 
 
 def test_import_shares_the_ai_quota(client, db, generate, monkeypatch, mariana):
     monkeypatch.setattr(settings, "rate_limits_enabled", True)
-    monkeypatch.setattr(experiences, "AI_CALLS_PER_MINUTE", 1)
+    monkeypatch.setattr(ai_calls, "PER_MINUTE", 1)
     assert client.post(PATH, json={"text": CV}, headers=auth(mariana)).status_code == 201
     res = client.post(PATH, json={"text": CV}, headers=auth(mariana))
     assert res.status_code == 429
@@ -252,8 +252,8 @@ def test_a_collapsed_reply_is_read_once_more_and_the_fuller_kept(client, db, gen
     assert res.status_code == 201
     assert generate.call_count == 2
     assert len(res.json()["experiences"]) == 2
-    [call] = logs(db, mariana, "ai.call")
-    assert call.data["tokens"] == 1800  # both reads count
+    [call] = calls(db, mariana)
+    assert call.input_tokens == 1800  # both reads count
 
 
 def test_a_full_reply_is_read_once(client, db, generate, mariana):

@@ -1,0 +1,22 @@
+$kind: http-request
+description: |-
+  The user's own words for the profile in this language; the AI never overwrites them. 409 `original_language` when the profile is already written in it.
+url: "{{baseUrl}}/master-texts/pt-BR/profile"
+method: PUT
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "profession": "Pessoa desenvolvedora de software",
+      "summary": "Estudante que cria aplicações web."
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 200', () => pm.response.to.have.status(200));
+      const texts = pm.response.json();
+      pm.test('texts shape', () => pm.expect(texts).to.have.all.keys('language', 'written_in', 'profile', 'experiences'));
+      pm.test('marked as edited', () => pm.expect(texts.profile.edited).to.eql(true));
+order: 3000
