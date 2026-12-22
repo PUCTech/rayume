@@ -21,9 +21,40 @@ Shared logins and the team inbox are `rayume.app@gmail.com` unless a row says ot
 |---------|-------------------|-------------------|--------------------|
 | **OpenRouter** (plain `httpx`, OpenAI-compatible API) | Every AI call: CV import, refine, tailoring, job keywords ([`ai.py`](../../backend/src/backend/ai.py)). The model is `AI_MODEL` (default `anthropic/claude-haiku-5.5`); any slug with structured outputs works. Every completion asks for `data_collection: "deny"` (only providers that neither keep nor train on the request), which the Privacy Policy promises; keep the account-wide setting of the same name on too, since it also covers the Decisions call. The job fit score uses the Decisions API (`/decisions`) with `DECISION_MODEL` (default `liquid/d1.3-ultra`, about $0.00004 a job). The landing FAQ's public question box uses `FAQ_MODEL` (default `anthropic/claude-haiku-5.5`) | Prepaid credits on an OpenRouter account; the key is made there | `OPENROUTER_API_KEY`, `AI_MODEL`, `DECISION_MODEL`, `FAQ_MODEL` on Render (the last three optional) |
 | **Resend** | Password-reset and email-verification emails from `no-reply@mail.rayume.com` ([`mail.py`](../../backend/src/backend/mail.py)); click and open tracking off | Domain `mail.rayume.com` verified there. To give your Claude Code access (sent emails, delivery status, domains): `claude mcp add --scope user --transport http resend https://mcp.resend.com/mcp`, then `/mcp` → resend → Authenticate (your own Resend login, OAuth) | `RESEND_API_KEY` (sending only), `EMAIL_FROM` on Render |
+| **Stripe** (plain `httpx`) | One-off payments for Plus and Pro on Stripe's own page ([`billing.py`](../../backend/src/backend/billing.py)). **Not set up:** without its two settings nothing is on sale and nothing is limited ([how to switch it on](#selling-plus-and-pro)) | No account yet | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, on Render: both or neither |
 | **GitHub OAuth** | "Continue with GitHub" | An OAuth app (`rayume-dev` for local) | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_REDIRECT_URI` |
 | **Google OAuth** | "Continue with Google" | A web client in Google Cloud console → APIs & Services → Credentials; branding verification still open | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` |
 | **LinkedIn** | "Continue with LinkedIn" (OpenID Connect) | An app on linkedin.com/developers with Sign In with LinkedIn | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET`, `LINKEDIN_REDIRECT_URI` |
+
+### Selling Plus and Pro
+
+**No company is needed to open the account.** Stripe in Brazil accepts an individual: the CNPJ is optional, and it asks for a CPF active at the Receita Federal, 18 years or more, an address in Brazil, an ID with a selfie, a monthly income range, and a bank account in reais under the same CPF ([what an account needs](https://support.stripe.com/questions/brazil-specific-information-to-open-a-stripe-account), [the 2026 checks](https://support.stripe.com/questions/2026-updates-to-brazil-verification-requirements)). No Stripe page we found says whether an individual gets both cards and Pix: the Dashboard's Payment methods page does.
+
+Before selling:
+
+1. The seller's name, CPF or CNPJ, and address must be on the site, and the terms read by a lawyer ([Decreto 7.962/2013](https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2013/decreto/d7962.htm), art. 2). An individual would publish their own.
+2. Ask an accountant how the income is taxed, and whether each sale needs a nota fiscal.
+
+Try it in a [sandbox](https://docs.stripe.com/sandboxes), with a local API. A sandbox has its own keys, and no money moves.
+
+1. Create the account at [dashboard.stripe.com](https://dashboard.stripe.com), with a passkey or an authenticator app, not SMS. Open a sandbox.
+2. In [Payment methods](https://dashboard.stripe.com/settings/payment_methods), turn on cards and Pix. The code never names them.
+3. In [API keys](https://dashboard.stripe.com/apikeys), create a **restricted key** whose only permission is Checkout Sessions: Write. That's `STRIPE_SECRET_KEY`.
+4. `stripe listen --forward-to localhost:8000/stripe/webhook` ([CLI](https://docs.stripe.com/cli)) prints a `whsec_...`. That's `STRIPE_WEBHOOK_SECRET`. Put both in `backend/.env` and restart the API.
+5. Buy each plan with a [test card](https://docs.stripe.com/testing), any future date and any CVC: `4000 0007 6000 0002` (Brazil) pays, `4000 0000 0000 3220` asks for 3D Secure, `4000 0000 0000 0002` is declined, `4000 0000 0000 0259` pays and is contested at once. Then refund one in the Dashboard. Settings, Plan should follow each time.
+
+Then for real:
+
+1. Leave the sandbox. Repeat steps 2 and 3 there: nothing carries over.
+2. In [Webhooks](https://dashboard.stripe.com/webhooks), add the endpoint `https://api.rayume.com/stripe/webhook`, on API version `2026-09-30.endive` (`STRIPE_VERSION` in `billing.py`; change both together), with these events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `charge.refunded`, `charge.dispute.funds_withdrawn`, `charge.dispute.funds_reinstated`. Its signing secret is `STRIPE_WEBHOOK_SECRET`.
+3. In the business settings, set the public name, the support email and the statement descriptor, and turn on receipts by email.
+4. Put both settings on Render together and deploy: the API won't start with only one. The site follows within an hour; redeploy it on Vercel to have it at once.
+5. Buy one month yourself, see the plan start, and refund it.
+6. The terms get their Paid plans section by themselves. Move `termsUpdated` and `termsEffective` in [`info.ts`](../../frontend/app/[lang]/legal/info.ts), and tell people 30 days before, as the terms promise. Reword "Free while in beta" in `app/banner.tsx` and on the sign-up form.
+
+**To stop selling,** remove both settings: every limit goes too, payments stay, and the API refuses new ones at once, before the site's buttons go. Refund anyone with months left first.
+
+**A refund** is made in the Dashboard, in full, and the plan ends by itself. If Stripe emails that a refund failed, send the money another way. Pix can be refunded for 90 days, and a contested Pix can't be fought ([Pix](https://docs.stripe.com/payments/pix)).
 
 ## Email
 

@@ -3,6 +3,7 @@
 import { createContext, use, useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ApiError, authed, currentUser, type User } from "@/lib/auth";
+import { say } from "@/lib/api";
 import { copy, pageLang } from "@/lib/i18n";
 
 const text = copy({
@@ -29,7 +30,7 @@ export function explain(e: unknown): string {
   const t = text[pageLang()];
   if (e instanceof ApiError) {
     if (e.status === 0) return t.offline;
-    if (e.status === 429) return e.detail === "daily_limit" ? t.daily : t.busy;
+    if (e.status === 429) return e.detail === "daily_limit" ? t.daily : e.detail === "plan_limit" ? say(e) : t.busy;
     if (e.status === 400 && e.detail === "no_experiences") return "empty";
     if (e.status === 401) return t.session;
     return t.stumbled;

@@ -527,6 +527,30 @@ class AiCall(Id, Base):
         self.contacts_removed = contacts_removed
 
 
+class Payment(Created, Base):
+    """One payment for 1 to 6 months of a plan, through Stripe (billing.py). Never a card, a tax number or a name."""
+
+    __tablename__ = "payments"
+    __table_args__ = (
+        CheckConstraint("plan IN ('plus', 'pro')", name="ck_payments_plan"),
+        CheckConstraint("months BETWEEN 1 AND 6", name="ck_payments_months"),
+        CheckConstraint("amount > 0", name="ck_payments_amount"),
+        CheckConstraint("status IN ('pending', 'processing', 'paid', 'failed', 'expired', 'refunded', 'disputed')", name="ck_payments_status"),
+        CheckConstraint("status <> 'paid' OR paid_at IS NOT NULL", name="ck_payments_paid_at"),
+    )
+
+    public_id: Mapped[str] = mapped_column(unique=True, default=new_public_id)
+    # null: the account was erased since. The payment stays, for the books
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    plan: Mapped[str]
+    months: Mapped[int]
+    amount: Mapped[int]  # centavos of a real, as billing.price said when it started
+    status: Mapped[str] = mapped_column(default="pending")
+    paid_at: Mapped[datetime | None]
+    stripe_payment_intent: Mapped[str | None] = mapped_column(unique=True)
+    stripe_dispute: Mapped[str | None]  # the last one that took or returned the money
+
+
 class Event(Created, Base):
     """Something a person did, for product analysis: which feature, never what they wrote (events.py lists them all)."""
 

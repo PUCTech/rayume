@@ -1,17 +1,19 @@
+import { plansOnSale } from "@/lib/on-sale";
 import { guides } from "../[lang]/resources/articles";
 import { posts } from "../[lang]/resources/posts";
 import { doc, href, slugs } from "../[lang]/docs/pages";
 
 // /llms.txt (llmstxt.org): what Rayume is and how an AI tool works with it, in plain Markdown, for AI tools that
 // read the site. Outside app/[lang] (proxy.ts skips addresses with a dot), English only; it reads nothing per
-// request, so the build prerenders it.
+// request, so the build prerenders it (and again within minutes of the plans going on sale).
 
 const site = `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL ?? "rayume.com"}`;
 const server = `${process.env.NEXT_PUBLIC_API_URL}/mcp`;
 
 const link = (title: string, path: string, about: string) => `- [${title}](${site}${path}): ${about}`;
 
-export function GET() {
+export async function GET() {
+  const pricing = (await plansOnSale()) ? "every feature free, with 10 AI-tailored resumes a month; Plus and Pro tailor more, paid once by the month, with no subscription" : "free today; what the paid plans will cost, by the month, with no subscription";
   const body = `# Rayume
 
 > Rayume writes ATS-friendly LaTeX resumes for tech students and early-career developers. AI writes and tailors the content to each job; the user never touches LaTeX. Available in English and Brazilian Portuguese.
@@ -34,7 +36,7 @@ ${slugs.map((s) => doc(s, "en")).map((d) => link(d.title, href(d.slug), d.descri
 ## Product
 
 ${link("Templates", "/templates", "the resume template gallery, with ATS-friendly ones marked, each with a real PDF")}
-${link("Pricing", "/pricing", "free today; what the paid plans will cost, by the month, with no subscription")}
+${link("Pricing", "/pricing", pricing)}
 ${link("Home", "/", "what Rayume does and how it compares")}
 
 ## Guides

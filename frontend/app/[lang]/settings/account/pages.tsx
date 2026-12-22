@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { api, ApiError, say, type Calendar, type Experience, type JobPosting, type Resume, type ResumeItem } from "@/lib/api";
+import { api, ApiError, say, type Calendar, type Experience, type JobPosting, type MyPlan, type Resume, type ResumeItem } from "@/lib/api";
 import { changePassword, forgotPassword, logout, resetPassword, verifyResetCode, type User } from "@/lib/auth";
 import { CaretRight, DownloadSimple, EnvelopeSimple, Trash, WarningCircle } from "@/components/icons";
 import { masterTexts } from "@/lib/experiences";
@@ -10,7 +10,7 @@ import { copy, langs } from "@/lib/i18n";
 import { useLang } from "../../lang";
 import { primary } from "../../resumes/shared";
 import { UserPhoto } from "../../user-photo";
-import { setMe } from "../../resumes/store";
+import { setMe, usePlan } from "../../resumes/store";
 import { toast } from "../../toast";
 import { input } from "../../(auth)/form";
 import { legal } from "../../legal/info";
@@ -57,6 +57,7 @@ const text = copy({
     profile: "Personal information",
     copyFirst: "If you want a copy of your data,",
     downloadIt: "download it",
+    planEnds: (plan: string) => `What's left of ${plan} ends with your account. Within 7 days of paying you can ask for all of it back in Settings, Plan.`,
     copyFirstEnd: "first. Once erased, it can't be recovered.",
     typeToConfirm: (u: string) => `Type your username (${u}) to confirm`,
     delete: "Delete account",
@@ -103,6 +104,7 @@ const text = copy({
     profile: "Dados pessoais",
     copyFirst: "Se você quer uma cópia dos seus dados,",
     downloadIt: "baixe",
+    planEnds: (plan: string) => `O que resta do ${plan} acaba junto com a conta. Até 7 dias depois de pagar, você pode pedir tudo de volta em Configurações, Plano.`,
     copyFirstEnd: "antes. Depois de apagados, não dá para recuperar.",
     typeToConfirm: (u: string) => `Digite seu nome de usuário (${u}) para confirmar`,
     delete: "Excluir conta",
@@ -274,11 +276,11 @@ export function DataPage({ username }: { username: string }) {
     setFailed("");
     try {
       const [me, experiences, ...translated] = await Promise.all([api("/me"), api<Experience[]>("/experiences"), ...langs.map(masterTexts)]);
-      const [jobs, items, usage, calendar] = await Promise.all([api<JobPosting[]>("/job-postings"), api<ResumeItem[]>("/resumes"), api<object[]>("/events"), api<Calendar>("/calendar")]);
+      const [jobs, items, usage, calendar, plan] = await Promise.all([api<JobPosting[]>("/job-postings"), api<ResumeItem[]>("/resumes"), api<object[]>("/events"), api<Calendar>("/calendar"), api<MyPlan>("/me/plan")]);
       const resumes = await Promise.all(items.map((r) => api<Resume>(`/resumes/${r.public_id}`)));
       const full = await Promise.all(jobs.map((j) => api<JobPosting>(`/job-postings/${j.public_id}`)));
       const sent = await Promise.all(jobs.flatMap((j) => (j.sent_resume ? [api<Resume>(`/resumes/${j.sent_resume.public_id}/versions/${j.sent_resume.version}`)] : [])));
-      const blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), me, experiences, translations: translated, jobs: full, calendar_events: calendar.events, resumes, sent_resumes: sent, usage }, null, 2)], { type: "application/json" });
+      const blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), me, experiences, translations: translated, jobs: full, calendar_events: calendar.events, resumes, sent_resumes: sent, usage, payments: plan.payments }, null, 2)], { type: "application/json" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = `rayume-${username}.json`;
@@ -328,6 +330,7 @@ export function DeletePage({ me }: { me: User }) {
       setBusy(false);
     }
   };
+  const plan = usePlan().data?.periods[0];
   const heading = "text-sm font-medium text-ink/70";
   const body = "text-[15px] leading-relaxed text-ink/75";
   return (
@@ -350,6 +353,7 @@ export function DeletePage({ me }: { me: User }) {
         </a>
         .
       </p>
+      {plan && <p className={body}>{t.planEnds(plan.plan === "pro" ? "Pro" : "Plus")}</p>}
       <p className={body}>
         {t.usernameOnly}{" "}
         <Link href="/settings/profile" className={link}>

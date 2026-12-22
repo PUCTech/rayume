@@ -10,8 +10,8 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from .db import engine
-from .models import (SENT, AiCall, ChatMessage, Event, JobPosting, Log, OAuthCode, PasswordResetToken, RateLimit, RefreshToken, Resume,
-                     ResumeDocument, ResumeRender, User, UserSession)
+from .models import (SENT, AiCall, ChatMessage, Event, JobPosting, Log, OAuthCode, PasswordResetToken, Payment, RateLimit, RefreshToken,
+                     Resume, ResumeDocument, ResumeRender, User, UserSession)
 from .storage import get_storage, render_key
 
 log = logging.getLogger("backend.cleanup")
@@ -20,6 +20,7 @@ RECORDS = timedelta(days=90)  # frontend/app/[lang]/legal/info.ts, logRetentionD
 EVENTS = timedelta(days=761)  # 25 months: this semester beside the same one a year ago (eventMonths)
 DELETED = timedelta(days=30)  # how long a deleted resume can come back
 OURS = re.compile(r"/((?:pictures|logos)/[A-Za-z0-9_-]{22}\.webp)$")
+BOOKS = timedelta(days=5 * 365 + 2)  # five years of payments, what tax authorities can ask about
 SPENT = timedelta(days=1)  # longer than any limit looks back
 
 
@@ -36,6 +37,8 @@ def clean(db: Session) -> dict[str, int]:
         (PasswordResetToken, older(PasswordResetToken.expires_at, SPENT)),
         (OAuthCode, older(OAuthCode.expires_at, SPENT)),
         (RateLimit, older(RateLimit.window_start, 2 * SPENT)),
+        (Payment, older(Payment.created_at, BOOKS)
+         | (Payment.status.in_(("pending", "failed", "expired")) & older(Payment.created_at, DELETED))),
     )}
     # what a call cost stays; whose it was goes
     gone["ai_calls"] = db.execute(update(AiCall).where(AiCall.user_id.is_not(None), older(AiCall.started_at, RECORDS))

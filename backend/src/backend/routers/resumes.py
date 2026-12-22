@@ -14,7 +14,7 @@ from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session, defer, selectinload
 
 from .. import one_page, resume_tailor, translate
-from ..ai_calls import ai_call
+from ..ai_calls import ai_call, check_plan
 from ..cleanup import DELETED
 from ..db import get_db
 from ..dependencies import CurrentUser, lock_user
@@ -34,7 +34,7 @@ VersionNumber = Annotated[int, Path(ge=1)]
 
 AUTH = {401: {"description": "invalid_token"}}
 NOT_FOUND = {404: {"description": "resume_not_found"}}
-AI = {400: {"description": "no_experiences"}, 429: {"description": "rate_limited"},
+AI = {400: {"description": "no_experiences"}, 429: {"description": "rate_limited, daily_limit or plan_limit (the month's resumes)"},
       502: {"description": "tailor_failed"}}
 
 
@@ -82,6 +82,8 @@ def tailor(db: Session, user: User, experiences: list[Experience], job: JobPosti
     """Run the AI on the Master Resume in `language` (translated first where it isn't). Returns the content, the call (save_version links it to the version) and, on a change, the model's
     reply. 502 when it fails, saving nothing. With a `template` (and the `setup` it will print in), it is cut to one page
     where one_page.wanted. Everything read before it is stale after it: lock, then read again."""
+    if not change:
+        check_plan(db, user)  # ai_call checks it again; this one is before a translation that would be for nothing
     # a copy: translating commits, and the job can be deleted meanwhile
     job = job and JobPosting(title=job.title, company=job.company, description=job.description, fit=job.fit)
     page = (template.slug, template.tex_source) if template and template.fills and one_page.wanted(user.career_stage, job) else None

@@ -1,0 +1,25 @@
+$kind: http-request
+description: |-
+  What Stripe says happened to a payment. The only thing that gives or takes a plan. Signed: `Stripe-Signature` is an HMAC of the exact body with the endpoint's secret, good for 5 minutes, so this request, which can't sign, shows the refusal.
+
+  204 for any event it accepts, even one it doesn't use; 400 `invalid_signature`; 409 `payment_not_found` for a dispute that overtook its payment (Stripe tries again); 503 `plans_not_on_sale` without the keys.
+url: "{{baseUrl}}/stripe/webhook"
+method: POST
+auth:
+  type: noauth
+headers:
+  Content-Type: application/json
+  Stripe-Signature: t=1,v1=not-a-signature
+body:
+  type: text
+  content: |-
+    {
+      "type": "checkout.session.completed",
+      "data": { "object": {} }
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('an unsigned event is refused', () => pm.expect(pm.response.code).to.be.oneOf([400, 503]));
+      pm.test('says why', () => pm.expect(pm.response.json().detail).to.be.oneOf(['invalid_signature', 'plans_not_on_sale']));
+order: 5000

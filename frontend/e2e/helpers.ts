@@ -2,7 +2,14 @@ import { expect, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 
 // the forms are client components: a click before hydration is lost, so wait until the page's first calls are done
-export const open = (page: Page, path: string) => page.goto(path, { waitUntil: "networkidle" });
+export async function open(page: Page, path: string) {
+  // `next start` lets the browser serve a prefetch stale and refresh it behind (Vercel doesn't), and Playwright counts
+  // that refresh as a call that never ends. A routed request skips the browser's cache
+  if (!uncached.has(page)) await page.route(/[?&]_rsc=/, (r) => r.continue().catch(() => {}));
+  uncached.add(page);
+  return page.goto(path, { waitUntil: "networkidle" });
+}
+const uncached = new WeakSet<Page>();
 
 export const CV = "Software engineering intern, Acme, 2024. Built an internal dashboard in React.";
 

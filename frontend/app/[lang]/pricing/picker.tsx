@@ -1,14 +1,17 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ButtonLink, Container, Reveal, ease, useStill } from "@/components/site";
-import { Briefcase, ChartBar, Check, EnvelopeSimple, FileText, Microphone, PencilSimple, Plugs, Sparkle, Stack } from "@/components/icons";
+import { Button, ButtonLink, Container, Reveal, ease, useStill } from "@/components/site";
+import { Briefcase, ChartBar, Check, CircleNotch, EnvelopeSimple, FileText, Microphone, PencilSimple, Plugs, Sparkle, Stack } from "@/components/icons";
+import { api, say } from "@/lib/api";
+import { ApiError, currentUser } from "@/lib/auth";
 import { copy } from "@/lib/i18n";
 import { useLang } from "../lang";
 import { legal } from "../legal/info";
-import { MONTHS, monthly, plans, saved, total, type Plan } from "./plans";
+import { MONTHS, brl, monthly, plans, saved, total, type Plan } from "./plans";
 import { Rays } from "./rays-canvas";
 
 type Card = { name: string; who: string; base?: string; has: string[]; planned: string[] };
@@ -16,6 +19,7 @@ const text = copy({
   en: {
     title: "Pay for the months you're\u00a0looking.",
     lead: "Then stop, because you got the job. Rayume is free today and the paid plans aren't on sale yet. This is what we plan to charge.",
+    leadOnSale: "Then stop, because you got the job. You pay once, and nothing renews by itself.",
     legend: "How many months will you be looking?",
     hint: "Each month you add makes all of them cheaper.",
     rays: [
@@ -37,6 +41,11 @@ const text = copy({
     planned: "Planned",
     start: "Start free",
     soon: "Not on sale yet",
+    get: (name: string) => `Get ${name}`,
+    opening: "Opening Stripe",
+    fine: "One payment in reais, on Stripe's page. Cancel within 7 days and get all of it back.",
+    terms: "Terms",
+    failed: "Couldn't open the payment page, and nothing was charged. Try again.",
     cards: {
       free: {
         name: "Free",
@@ -70,6 +79,7 @@ const text = copy({
   "pt-BR": {
     title: "Pague só pelos meses de\u00a0procura.",
     lead: "Depois pare, porque a vaga é sua. O Rayume é grátis hoje e os planos pagos ainda não estão à venda. Isto é o que planejamos cobrar.",
+    leadOnSale: "Depois pare, porque a vaga é sua. Você paga uma vez, e nada renova sozinho.",
     legend: "Por quantos meses você vai procurar?",
     hint: "Cada mês a mais deixa todos eles mais baratos.",
     rays: [
@@ -91,6 +101,11 @@ const text = copy({
     planned: "Planejado",
     start: "Começar grátis",
     soon: "Ainda não está à venda",
+    get: (name: string) => `Comprar o ${name}`,
+    opening: "Abrindo a Stripe",
+    fine: "Um pagamento só, em reais, na página da Stripe. Cancele em até 7 dias e receba tudo de volta.",
+    terms: "Termos",
+    failed: "Não deu para abrir a página de pagamento, e nada foi cobrado. Tente de novo.",
     cards: {
       free: {
         name: "Grátis",
@@ -123,15 +138,18 @@ const text = copy({
   },
 });
 
-// reais in both languages: the plans are priced in Brazil
-const brl = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: cents % 100 ? 2 : 0 }).format(cents / 100);
-
 type T = (typeof text)["en"];
 
-export function Pricing() {
+export function Pricing({ onSale }: { onSale: boolean }) {
   const t = text[useLang()];
   const [months, setMonths] = useState(3);
   const [over, setOver] = useState(0);
+  // back from signing in on the way to a payment
+  useEffect(() => {
+    const asked = Number(new URLSearchParams(location.search).get("months"));
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the page is prerendered, so the address is only known here
+    if (MONTHS.some((n) => n === asked)) setMonths(asked);
+  }, []);
   return (
     <>
       <section className="relative isolate overflow-hidden bg-[linear-gradient(to_bottom,var(--color-water-top)_8%,var(--color-paper)_90%)]">
@@ -139,7 +157,7 @@ export function Pricing() {
         <Container className="pt-24 text-center lg:pt-26">
           <h1 className="mx-auto max-w-[17ch] font-heading text-[clamp(2rem,9.4vw,2.6rem)] leading-[1] sm:text-[clamp(2.6rem,4.4vw,3.75rem)] lg:max-w-none tracking-[-0.03em] motion-safe:animate-rise">{t.title}</h1>
           <p className="mx-auto mt-3 max-w-[56ch] text-[15px] leading-normal text-ink/80 motion-safe:animate-rise sm:text-[17px] lg:max-w-none" style={{ animationDelay: "0.12s" }}>
-            {t.lead}
+            {onSale ? t.leadOnSale : t.lead}
           </p>
         </Container>
         <Months t={t} months={months} pick={setMonths} over={over} hover={setOver} />
@@ -148,9 +166,17 @@ export function Pricing() {
         <Container className="pt-2">
           <div className="grid grid-cols-1 gap-12 max-lg:pt-6 lg:grid-cols-3 lg:gap-5">
             {(Object.keys(plans) as Plan[]).map((plan) => (
-              <Tier key={plan} plan={plan} months={months} t={t} />
+              <Tier key={plan} plan={plan} months={months} t={t} onSale={onSale} />
             ))}
           </div>
+          {onSale && (
+            <p className="mt-5 text-center text-[14px] text-ink/70">
+              {t.fine}{" "}
+              <Link href="/legal/terms#plans" className="text-accent-text underline underline-offset-2">
+                {t.terms}
+              </Link>
+            </p>
+          )}
           <Campus t={t.campus} />
         </Container>
     </>
@@ -212,7 +238,7 @@ const looks = {
 
 // Two layers: the price and the button on a raised panel, and what you get on the tray under it. The one number that
 // differs between plans stands alone, drawn as pages (each is ten resumes).
-function Tier({ plan, months, t }: { plan: Plan; months: number; t: T }) {
+function Tier({ plan, months, t, onSale }: { plan: Plan; months: number; t: T; onSale: boolean }) {
   const c = t.cards[plan];
   const free = plan === "free";
   const ours = plan === "plus";
@@ -253,6 +279,8 @@ function Tier({ plan, months, t }: { plan: Plan; months: number; t: T }) {
             <ButtonLink href="/signup" size="lg" className="w-full">
               {t.start}
             </ButtonLink>
+          ) : onSale ? (
+            <Buy plan={plan} months={months} t={t} />
           ) : (
             <p className="grid h-12 w-full place-items-center rounded-full bg-ink/[0.05] text-[14px] text-ink/70">{t.soon}</p>
           )}
@@ -291,6 +319,45 @@ function Tier({ plan, months, t }: { plan: Plan; months: number; t: T }) {
         </ul>
       </div>
     </section>
+  );
+}
+
+// To Stripe's page, by way of signing in for a visitor. The API sets the price: only the plan and the months are sent.
+function Buy({ plan, months, t }: { plan: Plan; months: number; t: T }) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState("");
+  // back from Stripe with the browser's own button, the page can come as it was left
+  useEffect(() => {
+    const shown = () => setBusy(false);
+    window.addEventListener("pageshow", shown);
+    return () => window.removeEventListener("pageshow", shown);
+  }, []);
+  const buy = async () => {
+    setBusy(true);
+    setFailed("");
+    try {
+      if (!(await currentUser())) {
+        window.location.assign(`/login?${new URLSearchParams({ redirect_to: `/pricing?months=${months}` })}`);
+        return;
+      }
+      window.location.assign((await api<{ url: string }>("/checkouts", { method: "POST", body: { plan, months } })).url);
+    } catch (e) {
+      setFailed(e instanceof ApiError && e.status !== 502 && e.status !== 503 ? say(e) : t.failed);
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <Button size="lg" variant={plan === "plus" ? "primary" : "ink"} disabled={busy} onClick={buy} className="w-full">
+        {busy && <CircleNotch aria-hidden className="animate-spin motion-reduce:animate-none" />}
+        {busy ? t.opening : t.get(t.cards[plan].name)}
+      </Button>
+      {failed && (
+        <p role="alert" className="mt-3 text-[14px] leading-snug text-error-text">
+          {failed}
+        </p>
+      )}
+    </>
   );
 }
 

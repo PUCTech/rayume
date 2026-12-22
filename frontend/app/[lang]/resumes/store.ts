@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { api, type Calendar, type CalendarEvent, type ChatItem, type DeletedResume, type Experience, type ExperienceData, type JobPosting, type JobStage, type Resume, type ResumeContent, type ResumeItem, type Skill } from "@/lib/api";
+import { api, type Calendar, type CalendarEvent, type ChatItem, type DeletedResume, type Experience, type ExperienceData, type JobPosting, type JobStage, type MyPlan, type Resume, type ResumeContent, type ResumeItem, type Skill } from "@/lib/api";
 import type { User } from "@/lib/auth";
 import type { Lang } from "@/lib/i18n";
 import { says } from "@/lib/utils";
@@ -30,12 +30,17 @@ function remote<T>(load: () => Promise<T>) {
     if (!snap.data && !loading) reload();
     return () => void subs.delete(f);
   };
+  const listen = (f: () => void) => {
+    subs.add(f);
+    return () => void subs.delete(f);
+  };
   const none: Snap<T> = {};
   return {
     read: () => snap.data,
     set: (data: T) => emit({ data }),
     reload,
-    use: () => useSyncExternalStore(subscribe, () => snap, () => none),
+    // on: false reads what's there without asking for it
+    use: (on = true) => useSyncExternalStore(on ? subscribe : listen, () => snap, () => none),
   };
 }
 
@@ -45,9 +50,13 @@ const deleted = remote(() => api<DeletedResume[]>("/resumes/deleted"));
 const jobs = remote(() => api<JobPosting[]>("/job-postings"));
 const experiences = remote(() => api<Experience[]>("/experiences"));
 const skills = remote(() => api<Skill[]>("/skills"));
+const plan = remote(() => api<MyPlan>("/me/plan"));
 const chats = remote(() => api<ChatItem[]>("/chats"));
 const calendar = remote(() => api<Calendar>("/calendar"));
 
+// the user's plan and what's left of the month, fetched again after each resume the AI writes, if a page has it
+export const usePlan = plan.use;
+const reloadPlan = () => void (plan.read() && plan.reload());
 export const useMe = () => me.use().data;
 // the account as an answer just returned it (a picture upload)
 export const setMe = (u: User) => me.set(u);
@@ -151,6 +160,7 @@ export const useResumesError = () => resumes.use().error;
 export async function createResume(body: { title: string; template: string; job_posting_id?: string }) {
   const r = await api<Resume>("/resumes", { method: "POST", body });
   resumes.reload();
+  reloadPlan();
   return r;
 }
 export async function renameResume(id: string, title: string) {
@@ -224,6 +234,7 @@ export async function askChange(id: string, message: string) {
 export async function regenerate(id: string) {
   const r = await api<Resume>(`/resumes/${id}/regenerate`, { method: "POST", body: {} });
   resumes.reload();
+  reloadPlan();
   return r;
 }
 // the resume in its other language, as a new version: the same entries and numbers, in other words

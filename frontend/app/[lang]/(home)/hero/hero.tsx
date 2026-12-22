@@ -15,6 +15,7 @@ const text = copy({
     build: "Build my resume",
     templates: "See the templates",
     beta: "Free while in beta. Sign in with GitHub or Google.",
+    free: "Free to start. Sign in with GitHub or Google.",
   },
   "pt-BR": {
     title: [["Seu currículo,"], ["reescrito para", "cada vaga."]],
@@ -22,6 +23,7 @@ const text = copy({
     build: "Criar meu currículo",
     templates: "Ver os modelos",
     beta: "Grátis durante o beta. Entre com GitHub ou Google.",
+    free: "Comece grátis. Entre com GitHub ou Google.",
   },
 });
 
@@ -36,7 +38,7 @@ const phone = { cast: [stand("nubank", -0.62, 0.2), stand("rayume", 0.02, 1), st
 
 // The landing's first screen (docs/design/SYSTEM.md, The hero's world): the headline in the sky of a small dithered
 // world where resumes live. The words are plain HTML on top; the world is decoration you can play with.
-export function Hero() {
+export function Hero({ onSale }: { onSale: boolean }) {
   const t = text[useLang()];
   // a CSS entrance, not motion's: the server's first frame is already the page, so nothing waits on hydration.
   // Reduced motion skips it (motion-safe).
@@ -77,7 +79,7 @@ export function Hero() {
           </ButtonLink>
         </div>
         <p style={at(0.6)} className={`${rise} mt-4 text-[13px] text-ink/80`}>
-          {t.beta}
+          {onSale ? t.free : t.beta}
         </p>
       </Container>
     </section>

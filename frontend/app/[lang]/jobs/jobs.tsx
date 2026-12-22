@@ -12,6 +12,7 @@ import type { Posting } from "../app/data";
 import { master, type Saved } from "../resumes/data";
 import { say, type JobStage } from "@/lib/api";
 import { applied, deleteJob, loadJob, prefetchResume, saveJob, setPast, updateJob, useJobs, useJobsError, useMe, useMet, usePast, useResumes } from "../resumes/store";
+import { PlanLeft } from "../plan-left";
 import { Logo, More, PageHeader, ViewToggle, day, item, localDay, primary, secondary, tabButton, tabTrack, useTailor } from "../resumes/shared";
 import { LanesSkeleton } from "../skeletons";
 import { FieldError } from "../(auth)/form";
@@ -572,6 +573,7 @@ export function Jobs() {
       </PageHeader>
 
       <div className="mx-auto max-w-6xl px-5 pb-20 pt-8 sm:px-8">
+        <PlanLeft className="mb-5" />
         {old.length > 0 && (
           <div className="mb-5 flex min-h-11 flex-wrap items-center gap-x-4 gap-y-2">
             <div role="group" aria-label={t.whichJobs} className={tabTrack}>

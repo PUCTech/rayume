@@ -16,15 +16,16 @@ export const intro = (
   </p>
 );
 
-export const summary = [
+export const summary = (onSale: boolean) => [
   `Você precisa ter ${legal.minimumAge} anos ou mais, e é responsável pela sua conta.`,
   "Seu conteúdo e os currículos feitos com ele são seus. Só usamos para operar o Serviço para você.",
   "A IA escreve rascunhos; você confere. Só afirme o que é verdade, e não prometemos entrevistas nem propostas.",
-  "O Rayume é um beta gratuito, e seus direitos de consumidor vêm sempre primeiro.",
+  ...(onSale ? ["Um plano pago é um pagamento só, que nunca renova, e você pode cancelar em até 7 dias e receber tudo de volta."] : []),
+  `O Rayume é um beta${onSale ? "" : " gratuito"}, e seus direitos de consumidor vêm sempre primeiro.`,
   "Vale a lei brasileira, e qualquer disputa vai para o foro do seu domicílio. Não há arbitragem obrigatória.",
 ];
 
-export const sections: Section[] = [
+export const sections = (onSale: boolean): Section[] => [
   {
     id: "agreement",
     title: "Acordo",
@@ -46,7 +47,7 @@ export const sections: Section[] = [
           ferramenta para candidatos: não é um site de vagas, um recrutador nem uma agência de empregos, e não se candidata a vagas por você.
         </p>
         <p>
-          O Serviço está em <strong>beta</strong> e hoje é gratuito. Funcionalidades podem mudar, entrar ou sair, e o Serviço pode ficar fora do ar às vezes. Vamos avisar com
+          O Serviço está em <strong>beta</strong>{onSale ? ", com um plano grátis e planos pagos" : " e hoje é gratuito"}. Funcionalidades podem mudar, entrar ou sair, e o Serviço pode ficar fora do ar às vezes. Vamos avisar com
           antecedência antes de cobrar por qualquer coisa que você já usa.
         </p>
       </>
@@ -64,6 +65,48 @@ export const sections: Section[] = [
       </ul>
     ),
   },
+    // planos pagos: só quando estiverem à venda, já que antes disso ninguém pode comprar um
+    ...(onSale
+      ? [
+          {
+            id: "plans",
+            title: "Planos pagos",
+            body: (
+              <>
+                <p>
+                  O plano grátis tem todas as funções. Um plano pago aumenta um limite mensal: quantos currículos a IA do Rayume escreve ou adapta para você. A{" "}
+                  <Link href="/pricing">página de preços</Link> mostra o limite de cada plano e o preço total, em reais, antes do pagamento.
+                </p>
+                <ul>
+                  <li>
+                    <strong>Um pagamento, sem renovação.</strong> Você paga uma vez pelos meses que escolher. Um mês pago dura 31 dias. Quando eles acabam, sua conta volta para o
+                    plano grátis com tudo o que há nela.
+                  </li>
+                  <li>
+                    <strong>Quando começa.</strong> Quando a Stripe, que recebe o pagamento, o confirma. Mais meses de um plano entram depois dos que você já tem. Se você comprar
+                    o Pro durante o Plus, o Pro começa na hora e o resto do seu Plus espera ele acabar.
+                  </li>
+                  <li>
+                    <strong>O limite.</strong> Conta por mês do calendário, no horário de Brasília. Um currículo conta quando a IA o termina, inclusive quando você pede para ela
+                    escrever de novo. O que você não usa não acumula.
+                  </li>
+                  <li>
+                    <strong>Direito de arrependimento.</strong> Até 7 dias depois do pagamento, escreva para <a href={`mailto:${legal.contact}`}>{legal.contact}</a> e devolvemos o valor inteiro, não importa
+                    quanto você usou, pelo mesmo meio de pagamento (art. 49 do CDC). O plano termina com a devolução. Depois disso, devolvemos quando a lei exigir ou quando o
+                    Serviço não funcionar como prometido.
+                  </li>
+                  <li>
+                    <strong>Pagamento contestado.</strong> Se você contestar um pagamento no seu banco, aquele plano fica pausado até o banco decidir.
+                  </li>
+                  <li>
+                    <strong>Mudanças.</strong> Uma mudança de preço ou de limite nunca atinge os meses que você já pagou.
+                  </li>
+                </ul>
+              </>
+            ),
+          },
+        ]
+      : []),
   {
     id: "content",
     title: "Seu conteúdo",
@@ -169,7 +212,7 @@ export const sections: Section[] = [
     body: (
       <>
         <p>
-          Trabalhamos para manter o Serviço confiável e seus dados seguros. Como ele é um beta gratuito, funcionalidades podem falhar ou ficar indisponíveis, e você deve guardar
+          Trabalhamos para manter o Serviço confiável e seus dados seguros. Como ele é um beta{onSale ? "" : " gratuito"}, funcionalidades podem falhar ou ficar indisponíveis, e você deve guardar
           uma cópia dos currículos que importam para você (o app baixa tudo em Conta e dados).
         </p>
         <p>

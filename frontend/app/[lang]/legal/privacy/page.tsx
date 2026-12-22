@@ -81,6 +81,11 @@ const sections: Section[] = [
               "You, when you connect an app in Settings or from the app itself",
             ],
             [
+              "Payments",
+              "If you buy a paid plan: which plan and for how many months, the amount, the date, whether it was paid, refunded or contested, and Stripe's reference for it. You type your card or Pix details on Stripe's own page, and they never reach us. We give Stripe your email address and what you are buying",
+              "You, when you buy a plan, and Stripe",
+            ],
+            [
               "Questions in the site's FAQ",
               "The question you type in the box at the end of the FAQ, sent to our AI provider to answer it and not stored, and your IP address, kept for up to two days to limit how many questions each visitor asks",
               "You, when you ask; no account needed",
@@ -96,7 +101,7 @@ const sections: Section[] = [
         <h3>What we don&apos;t collect</h3>
         <ul>
           <li>We don&apos;t use advertising, analytics or tracking cookies, and we don&apos;t build advertising profiles.</li>
-          <li>We don&apos;t ask for payment details. Rayume is free during its beta.</li>
+          <li>We never see or store card numbers or bank details, and we don&apos;t ask for a tax number. Stripe takes the payments for paid plans.</li>
           <li>
             We don&apos;t ask for sensitive personal information, such as health, religion, racial or ethnic origin, sexual orientation,
             immigration status or biometric data. Resumes rarely need it, so please don&apos;t include it. If you choose to, it is processed only to produce the
@@ -123,6 +128,7 @@ const sections: Section[] = [
             ],
             ["Keep your calendar of interviews and dates, and send it to the calendar app you choose", "Calendar, job postings"],
             ["Do what you ask through an AI app you connect", "Profile, career content, job postings, connected apps"],
+            ["Take the payment for a plan you buy, give you that plan, refund you, and keep the records tax law asks for", "Payments, your email address"],
             ["Answer questions asked in the site's FAQ, and limit how many each visitor asks", "Questions in the site's FAQ"],
             ["Show your public profile, if you fill it in", "Username, name, profession, summary, picture, links"],
             [
@@ -186,6 +192,10 @@ const sections: Section[] = [
             Resend (sign-in emails), and OpenRouter with the model providers it routes to (AI). They are bound by contract to protect it.
           </li>
           <li>
+            <strong>With Stripe</strong>, when you buy a paid plan: your email address and what you are buying. Stripe also collects your payment details itself, to take the
+            payment, prevent fraud and meet its own legal duties, under the <a href="https://stripe.com/privacy">Stripe Privacy Policy</a>.
+          </li>
+          <li>
             <strong>With GitHub, Google or LinkedIn</strong>, only to the extent needed to sign you in, when you choose to use them.
           </li>
           <li>
@@ -245,6 +255,7 @@ const sections: Section[] = [
             ],
             ["Security and usage records", `${legal.logRetentionDays} days, then deleted automatically`],
             ["Feature usage", `${legal.usageRetentionMonths} months, then deleted automatically; turning it off in Settings deletes it right away`],
+            ["Payments", `${legal.paymentYears} years, for tax records, even if you delete your account: they are then no longer linked to it. Stripe keeps its own records for as long as the law asks of it`],
             ["Messages you send us", "As long as needed to answer you and keep a record of the request"],
           ]}
         />

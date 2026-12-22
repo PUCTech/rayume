@@ -1,5 +1,6 @@
 import { copy } from "@/lib/i18n";
 import { Section, Reveal, Stagger, StaggerItem } from "@/components/site";
+import { plansOnSale } from "@/lib/on-sale";
 import { getLang } from "../../server-lang";
 import { JsonLd, faqLd } from "../../json-ld";
 import { Ask } from "./faq-ask";
@@ -8,6 +9,8 @@ import { Face } from "../band";
 export const faq = copy({
   en: {
     title: "Questions, answered",
+    // the first answer, once the plans can be bought
+    onSale: "Yes. The free plan keeps every feature, with 10 resumes tailored by Rayume's AI a month. Plus and Pro tailor more, paid once for the months you need.",
     items: [
       ["Is Rayume free?", "Yes. Rayume is in beta and free. Paid plans will come later. The free one keeps every feature, with a monthly limit on tailoring."],
       ["Do I need to know LaTeX?", "No. You edit the text right on the page or ask for changes in plain words, and Rayume handles the LaTeX. If you like LaTeX, Code mode lets you edit it directly."],
@@ -21,6 +24,7 @@ export const faq = copy({
   },
   "pt-BR": {
     title: "Perguntas frequentes",
+    onSale: "Sim. O plano grátis tem todas as funções, com 10 currículos adaptados por mês pela IA do Rayume. O Plus e o Pro adaptam mais, pagos uma vez pelos meses que você precisar.",
     items: [
       ["O Rayume é gratuito?", "Sim. O Rayume está em beta e é gratuito. Os planos pagos vêm depois. O grátis mantém todas as funções, com um limite mensal de adaptações."],
       ["Preciso saber LaTeX?", "Não. Você edita o texto direto na página ou pede mudanças em palavras simples, e o Rayume cuida do LaTeX. Se você gosta de LaTeX, o modo Código deixa editar direto."],
@@ -39,9 +43,10 @@ export const faq = copy({
 export async function Faq() {
   const lang = await getLang();
   const t = faq[lang];
+  const items = (await plansOnSale()) ? t.items.map(([q, a], i) => [q, i ? a : t.onSale] as [string, string]) : t.items;
   return (
     <Section id="faq" labelledBy="faq-h">
-      <JsonLd data={faqLd(t.items)} />
+      <JsonLd data={faqLd(items)} />
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-8">
       <div className="lg:sticky lg:top-28 lg:col-span-4 lg:self-start">
       <Reveal as="h2" id="faq-h" className="max-w-[12ch] font-heading text-[clamp(2rem,3.4vw,3rem)] leading-[1.05] tracking-[-0.02em]">
@@ -58,7 +63,7 @@ export async function Faq() {
         <Stagger as="ul" className="border-t border-ink/15" gap={0.05}>
           {/* keyed by position, not text: a row remounted after the list has shown stays hidden at opacity 0 (a language switch
               or an edit used to leave blank gaps) */}
-          {t.items.map(([q, a], i) => (
+          {items.map(([q, a], i) => (
             <StaggerItem as="li" key={i} className="border-b border-ink/15">
               <details className="group">
                 <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-6 rounded-sm py-4 text-[17px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-accent-text [&::-webkit-details-marker]:hidden">

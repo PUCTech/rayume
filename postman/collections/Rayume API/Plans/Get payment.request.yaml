@@ -1,0 +1,13 @@
+$kind: http-request
+description: |-
+  One of the user's payments. The page Stripe sends the browser back to asks this until `status` is no longer `pending`.
+
+  404 `payment_not_found` for an unknown id or another user's. Set `paymentPublicId` to the `id` in that page's address.
+url: "{{baseUrl}}/payments/{{paymentPublicId}}"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 200, or 404 without a payment', () => pm.expect(pm.response.code).to.be.oneOf([200, 404]));
+      if (pm.response.code === 200) pm.test('has a status', () => pm.expect(pm.response.json().status).to.be.a('string'));
+order: 4000

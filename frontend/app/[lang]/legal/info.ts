@@ -2,14 +2,14 @@
 // Both addresses forward to the team inbox through Cloudflare Email Routing (docs/PROJECT.md, Deployed):
 // a new one here needs its own routing rule. Settle anything marked "confirm" before launch.
 export const legal = {
-  updated: "December 20, 2026",
+  updated: "December 22, 2026",
   // the Terms changed on their own (arbitration added); accounts made before termsUpdated move over on termsEffective,
   // 30 days later, as the Terms' own Changes section promises
   termsUpdated: "December 14, 2026",
   termsEffective: "January 13, 2027",
   // the Cookie Policy: a session now lasts from its last use
   cookiesUpdated: "December 22, 2026",
-  // the Privacy Policy: the home page's chats, kept until deleted; how long sessions last; feature usage
+  // the Privacy Policy: the home page's chats, kept until deleted; how long sessions last; feature usage; payments
   privacyUpdated: "December 22, 2026",
   // confirm: the governing law. No US entity yet, so a neutral state; the consumer's own state laws still apply.
   governingState: "Delaware",
@@ -28,6 +28,8 @@ export const legal = {
   logRetentionDays: 90,
   // feature usage (EVENTS in the backend's cleanup.py)
   usageRetentionMonths: 25,
+  // a payment, kept for tax records even after the account is erased (BOOKS in cleanup.py)
+  paymentYears: 5,
   // a deleted resume or account can come back for this long, then it is erased (ERASE_AFTER in routers/users.py, DELETED in cleanup.py)
   eraseDays: 30,
   // since the last use, and since sign-in at most (REFRESH_TOKEN_TTL_DAYS and SESSION_MAX_DAYS in the backend)

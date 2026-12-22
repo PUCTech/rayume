@@ -5,7 +5,7 @@ from fastapi.responses import RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
-from .routers import templates, auth, renders, resumes, files, users, job_postings, experiences, live, chat, tokens, oauth, faq, events, skills, master_texts, calendar
+from .routers import templates, auth, renders, resumes, files, users, job_postings, experiences, live, chat, tokens, oauth, faq, events, skills, master_texts, calendar, plans
 from . import mcp_server
 
 
@@ -38,6 +38,7 @@ app = FastAPI(
         {"name": "Renders", "description": "Queued PDF and preview compiles, the signed URLs to download them, and the editor's live preview."},
         {"name": "Events", "description": "Which features the user uses, never what they write. Off with one switch in Settings."},
         {"name": "OAuth", "description": "Connect Rayume from an AI app (the MCP server's sign-in): register, approve, swap a code for a token."},
+        {"name": "Plans", "description": "Plus and Pro: whether they're on sale, the user's plan and what's left, a checkout, and Stripe's webhook."},
         {"name": "Health", "description": "Liveness."},
     ],
 )
@@ -66,6 +67,7 @@ app.include_router(calendar.router)
 app.include_router(skills.router)
 app.include_router(templates.router)
 app.include_router(faq.router)
+app.include_router(plans.router)
 
 app.include_router(auth.router)
 app.include_router(oauth.router)

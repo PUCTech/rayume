@@ -1,0 +1,4 @@
+$kind: collection
+order: 12000
+# private routes inherit Bearer {{accessToken}} from the collection. Without STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET
+# in backend/.env nothing is on sale: Start checkout and Stripe webhook answer 503. Never put a live key there.

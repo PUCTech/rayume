@@ -1,7 +1,7 @@
 // The browser's side of the bearer routes (docs/backend/api.md). Requests go through lib/auth.ts's authed
 // (bearer token, refreshed as needed); signed out, the page goes to sign-in and comes back.
 import { authed, ApiError, type Link } from "./auth";
-import { copy, pageLang, type Lang } from "./i18n";
+import { copy, intl, pageLang, type Lang } from "./i18n";
 
 export { ApiError };
 
@@ -135,12 +135,22 @@ export const typesetPdf = (template: string, tex: string) =>
   api<Blob>("/renders/live", { method: "POST", body: { template, tex }, read: (res) => res.blob() });
 export const toPdf = (template: string, tex: string) => typesetPdf(template, tex).then((blob) => URL.createObjectURL(blob));
 
+// The user's plan (GET /me/plan). limit and left are null while the plans aren't on sale: nothing is limited then.
+export type PaidPlan = "plus" | "pro";
+export type Payment = { public_id: string; plan: PaidPlan; months: number; amount: number; status: "pending" | "processing" | "paid" | "failed" | "expired" | "refunded" | "disputed"; created_at: string; paid_at: string | null };
+export type MyPlan = { on_sale: boolean; plan: "free" | PaidPlan; periods: { plan: PaidPlan; until: string }[]; limit: number | null; used: number; left: number | null; resets_at: string; payments: Payment[] };
+
+// "January 1": a day of a plan, where its months are counted
+export const planDay = (at: string | number, lang: Lang, year = false) =>
+  new Intl.DateTimeFormat(intl[lang], { month: "long", day: "numeric", ...(year && { year: "numeric" }), timeZone: "America/Sao_Paulo" }).format(new Date(at)).replaceAll(" ", "\u00a0");
+
 // what an API error means to the person, for a status line
 const sayings = copy({
   en: {
     offline: "Can't reach Rayume. Check your connection.",
     busy: "Too many requests. Wait a minute and try again.",
     daily: "You've used today's AI. It opens up again over the next 24 hours; editing by hand still works.",
+    month: (day: string) => `You've used this month's tailored resumes. More on ${day}. Editing, duplicating and your own AI still work.`,
     ai: "Rayume's AI didn't answer. Try again.",
     conflict: "This changed in another tab. Reload to see it.",
     invalid: "Something here is too long or missing.",
@@ -151,6 +161,7 @@ const sayings = copy({
     offline: "Não conseguimos falar com o Rayume. Confira sua conexão.",
     busy: "Muitos pedidos. Espere um minuto e tente de novo.",
     daily: "Você usou a IA de hoje. Ela volta aos poucos nas próximas 24 horas; editar à mão continua funcionando.",
+    month: (day: string) => `Você usou os currículos adaptados deste mês. Mais em ${day}. Editar, duplicar e usar a sua própria IA continuam funcionando.`,
     ai: "A IA do Rayume não respondeu. Tente de novo.",
     conflict: "Isso mudou em outra aba. Recarregue para ver.",
     invalid: "Algo aqui está longo demais ou faltando.",
@@ -166,7 +177,7 @@ export const say = (e: unknown, lang: Lang = pageLang()) => {
     ? e.status === 0
       ? t.offline
       : e.status === 429
-        ? e.detail === "daily_limit" ? t.daily : t.busy
+        ? e.detail === "daily_limit" ? t.daily : e.detail === "plan_limit" ? t.month(planDay(Date.now() + (e.retryAfter ?? 0) * 1000, lang)) : t.busy
         : e.status === 502
           ? t.ai
           : e.status === 409

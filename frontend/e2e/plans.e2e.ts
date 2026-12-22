@@ -1,0 +1,111 @@
+import { expect, test, type Page } from "@playwright/test";
+import { createHmac } from "node:crypto";
+import AxeBuilder from "@axe-core/playwright";
+import { onboard, open } from "./helpers";
+import { api, plans, webhookSecret } from "./stack";
+
+// Plus and Pro on sale, on a fake Stripe (fake-upstream.py). The API is on sale or not from the moment it starts, so
+// these need their own run: E2E_PLANS=1 npm run e2e -- plans
+test("without Stripe's keys nothing is on sale or limited", async ({ page }) => {
+  test.skip(plans, "needs a run without E2E_PLANS");
+  test.setTimeout(120_000);
+  await onboard(page);
+  await tailor(page, 10); // one more than Free would have
+  await open(page, "/pricing");
+  await expect(page.getByText("Not on sale yet").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Get / })).toHaveCount(0);
+  await open(page, "/settings/profile");
+  await expect(page.getByRole("link", { name: "Connected apps" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Plan", exact: true })).toHaveCount(0);
+});
+
+// what Stripe would send: signed with the endpoint's secret
+async function webhook(page: Page, type: string, object: object) {
+  const body = JSON.stringify({ id: "evt_e2e", type, data: { object } });
+  const t = Math.floor(Date.now() / 1000);
+  const v1 = createHmac("sha256", webhookSecret).update(`${t}.${body}`).digest("hex");
+  const res = await page.request.post(`${api}/stripe/webhook`, { data: body, headers: { "Content-Type": "application/json", "Stripe-Signature": `t=${t},v1=${v1}` } });
+  expect(res.status()).toBe(204);
+}
+
+const paid = (page: Page, payment: string, amount: number) =>
+  webhook(page, "checkout.session.completed", { payment_status: "paid", amount_total: amount, currency: "brl", payment_intent: `pi_${payment}`, metadata: { payment } });
+
+async function tailor(page: Page, times: number) {
+  const { access_token } = await (await page.request.post(`${api}/auth/refresh`)).json();
+  for (let i = 0; i < times; i++) {
+    const res = await page.request.post(`${api}/resumes`, { headers: { Authorization: `Bearer ${access_token}` }, data: { title: `Resume ${i}`, template: "classic" } });
+    expect(res.status()).toBe(201);
+  }
+}
+
+test.describe("on sale", () => {
+  test.skip(!plans, "needs E2E_PLANS=1");
+
+  test("Free runs out, Plus is bought, and the count goes on from there", async ({ page }) => {
+    test.setTimeout(120_000);
+    await onboard(page); // one resume
+
+    await tailor(page, 7);
+    await open(page, "/resumes/new?choose");
+    await expect(page.getByText(/^2 tailored resumes left this month\. More on /)).toBeVisible();
+
+    await tailor(page, 2);
+    await open(page, "/settings/plan");
+    await expect(page.getByText("10 of 10")).toBeVisible();
+    await page.getByRole("link", { name: "See the plans" }).click();
+
+    // leaving Stripe's page charges nothing
+    await page.getByRole("button", { name: "Get Plus" }).click();
+    await page.getByRole("link", { name: "Leave" }).click();
+    await expect(page.getByRole("heading", { name: "Nothing was charged" })).toBeVisible();
+    await page.getByRole("link", { name: "Back to the plans" }).click();
+
+    // coming back from it gives nothing either, until Stripe says it was paid
+    await page.getByRole("button", { name: "Get Plus" }).click();
+    await page.getByRole("link", { name: "Pay" }).click();
+    await expect(page.getByRole("heading", { name: "Confirming your payment" })).toBeVisible();
+    await paid(page, new URL(page.url()).searchParams.get("id")!, 6870);
+    await expect(page.getByRole("heading", { name: "Paid. Good luck out there." })).toBeVisible();
+
+    await open(page, "/settings/plan");
+    await expect(page.getByRole("heading", { name: "Plus" })).toBeVisible();
+    await expect(page.getByText("10 of 100")).toBeVisible();
+    await expect(page.getByRole("listitem").filter({ hasText: "Plus, 3 months" })).toContainText("Paid");
+    await tailor(page, 1);
+    await page.reload();
+    await expect(page.getByText("11 of 100")).toBeVisible();
+  });
+
+  test("at the limit, the page says so and when it starts again", async ({ page }) => {
+    test.setTimeout(120_000);
+    await onboard(page);
+    await tailor(page, 8);
+    await open(page, "/resumes/new?choose");
+    await expect(page.getByText(/^1 tailored resume left/)).toBeVisible();
+    await tailor(page, 1); // from another tab
+    await page.getByRole("button", { name: /Everything I've done/ }).click();
+    await expect(page.getByText(/You've used this month's tailored resumes\. More on /).first()).toBeVisible();
+  });
+
+  test("signing in on the way keeps the months picked", async ({ page }) => {
+    await open(page, "/pricing");
+    await page.getByRole("radio", { name: "6 months" }).check({ force: true });
+    await page.getByRole("button", { name: "Get Pro" }).click();
+    await expect(page).toHaveURL(/\/login\?redirect_to=/);
+    expect(new URL(page.url()).searchParams.get("redirect_to")).toBe("/pricing?months=6");
+  });
+
+  test("the pages that sell have no axe violations", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const check = async (path: string, except = "none") => {
+      await open(page, path);
+      expect((await new AxeBuilder({ page }).exclude(except).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations, path).toEqual([]);
+    };
+    await check("/pricing");
+    await check("/legal/terms");
+    await onboard(page);
+    await check("/settings/plan");
+    await check("/pricing/payment?id=none", "header"); // the signed-in header's avatar fails on every public page
+  });
+});

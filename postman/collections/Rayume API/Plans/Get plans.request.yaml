@@ -1,0 +1,12 @@
+$kind: http-request
+description: Whether Plus and Pro can be bought now, which is whether the API has its Stripe keys. No auth.
+url: "{{baseUrl}}/plans"
+method: GET
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 200', () => pm.response.to.have.status(200));
+      pm.test('says if on sale', () => pm.expect(pm.response.json().on_sale).to.be.a('boolean'));
+order: 1000

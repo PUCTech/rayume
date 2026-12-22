@@ -157,6 +157,11 @@ jobs:
       - name: Run the end-to-end tests
         run: npx playwright test --shard=${{ matrix.shard }}/2
 
+      # the API is on sale or not from the moment it starts, so these need a run of their own
+      - name: Run the tests with the plans on sale
+        if: matrix.shard == 1
+        run: E2E_PLANS=1 npx playwright test plans
+
       # the HTML report holds a trace (DOM, network, console) of every failed test
       - name: Upload the report
         if: failure()

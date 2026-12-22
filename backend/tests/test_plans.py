@@ -1,0 +1,396 @@
+"""Plus and Pro: prices, checkout, Stripe's webhook and the monthly limit, with made-up keys and signed payloads."""
+
+import hashlib
+import hmac
+import json
+import re
+import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from urllib.parse import parse_qs
+from uuid import uuid4
+
+import httpx
+import pytest
+from fastapi import HTTPException
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session
+
+from backend import ai_calls, billing, cleanup
+from backend.config import Settings, settings
+from backend.db import engine
+from backend.models import AiCall, Log, Payment, Resume, User
+from test_renders import auth, client, db, make_user  # noqa: F401 (fixtures)
+from test_resumes import create, generate, make_resume, world  # noqa: F401 (fixtures)
+
+SECRET = "whsec_made_up"
+PLANS_TS = Path(__file__).parents[2] / "frontend/app/[lang]/pricing/plans.ts"
+
+
+@pytest.fixture(autouse=True)
+def no_minute_limit(monkeypatch):
+    # a test writes a month of calls in one second
+    monkeypatch.setattr(settings, "rate_limits_enabled", False)
+
+
+@pytest.fixture
+def on_sale(monkeypatch):
+    monkeypatch.setattr(settings, "stripe_secret_key", "rk_test_made_up")
+    monkeypatch.setattr(settings, "stripe_webhook_secret", SECRET)
+
+
+@pytest.fixture
+def stripe(on_sale, monkeypatch):
+    """Stripe's API: keeps what it was sent, and answers with a page."""
+    sent = []
+
+    def post(url, *, data, headers, timeout):
+        sent.append({"url": url, "headers": headers, **{k: str(v) for k, v in data.items()}})
+        return httpx.Response(200, json={"id": "cs_test_1", "url": "https://checkout.stripe.com/c/pay/cs_test_1"}, request=httpx.Request("POST", url))
+    monkeypatch.setattr(billing.httpx, "post", post)
+    return sent
+
+
+def sign(body: bytes, secret=SECRET, at=None):
+    at = int(at or time.time())
+    return f"t={at},v1={hmac.new(secret.encode(), f'{at}.'.encode() + body, hashlib.sha256).hexdigest()}"
+
+
+def hook(client, kind, data, **signing):
+    body = json.dumps({"id": f"evt_{uuid4().hex}", "type": kind, "data": {"object": data}}).encode()
+    return client.post("/stripe/webhook", content=body, headers={"Stripe-Signature": sign(body, **signing)})
+
+
+def session(payment, **over):
+    return {"id": "cs_test_1", "metadata": {"payment": payment.public_id}, "amount_total": payment.amount, "currency": "brl",
+            "payment_status": "paid", "payment_intent": f"pi_{payment.public_id}", **over}
+
+
+def buy(client, db, user, plan="plus", months=1):
+    """Checkout, as the site does it. The payment waits for the webhook."""
+    res = client.post("/checkouts", json={"plan": plan, "months": months}, headers=auth(user))
+    assert res.status_code == 201, res.text
+    return db.scalar(select(Payment).where(Payment.user_id == user.id, Payment.status == "pending"))
+
+
+def pay(client, db, user, plan="plus", months=1):
+    payment = buy(client, db, user, plan, months)
+    assert hook(client, "checkout.session.completed", session(payment)).status_code == 204
+    db.refresh(payment)
+    return payment
+
+
+def plan(client, user):
+    res = client.get("/me/plan", headers=auth(user))
+    assert res.status_code == 200, res.text
+    return res.json()
+
+
+def wrote(db, user, n, **over):
+    now = datetime.now(timezone.utc)
+    db.add_all([AiCall(**{"user_id": user.id, "purpose": "tailor", "model": "zz", "status": "ok", "entity_id": uuid4(), "started_at": now, **over})
+                for _ in range(n)])
+    db.commit()
+
+
+# --- the numbers -------------------------------------------------------------------
+
+def test_the_site_shows_the_prices_the_server_charges():
+    source = PLANS_TS.read_text()
+    shown = {name: billing.Plan(*map(int, numbers)) for name, *numbers in
+             re.findall(r"(\w+): \{ resumes: (\d+), base: (\d+), less: (\d+) \}", source)}
+    assert shown == billing.PLANS
+    assert json.loads(re.search(r"MONTHS = (\[.*?\])", source)[1]) == list(range(1, billing.MONTHS + 1))
+
+
+@pytest.mark.parametrize("plan, months, cents", [("plus", 1, 2490), ("plus", 3, 3 * 2290), ("plus", 6, 6 * 1990), ("pro", 1, 4990), ("pro", 6, 6 * 3990)])
+def test_each_month_more_is_cheaper(plan, months, cents):
+    assert billing.price(plan, months) == cents
+
+
+def test_the_month_is_sao_paulos():
+    start, end = billing.month(datetime(2027, 1, 1, 2, 59, tzinfo=timezone.utc))  # still New Year's Eve there
+    assert (start.isoformat(), end.isoformat()) == ("2026-12-01T00:00:00-03:00", "2027-01-01T00:00:00-03:00")
+
+
+# --- without the keys --------------------------------------------------------------
+
+def test_without_keys_nothing_is_sold_or_limited(client, db, world, generate):
+    alice = world["alice"]
+    wrote(db, alice, 50)
+    assert client.get("/plans").json() == {"on_sale": False}
+    body = plan(client, alice)
+    assert (body["on_sale"], body["plan"], body["limit"], body["left"], body["payments"]) == (False, "free", None, None, [])
+    assert create(client, world).status_code == 201
+    for res in (client.post("/checkouts", json={"plan": "plus", "months": 1}, headers=auth(alice)), hook(client, "checkout.session.completed", {})):
+        assert (res.status_code, res.json()) == (503, {"detail": "plans_not_on_sale"})
+
+
+def test_one_key_alone_stops_the_api_at_start():
+    with pytest.raises(ValueError, match="go together"):
+        Settings(stripe_secret_key="rk_test_x", stripe_webhook_secret="")
+
+
+# --- checkout ----------------------------------------------------------------------
+
+def test_checkout_sends_our_price_and_gives_nothing_yet(client, db, stripe):
+    user = make_user(db)
+    user.language = "pt-BR"
+    payment = buy(client, db, user, "pro", 3)
+    [sent] = stripe
+    assert sent["line_items[0][price_data][unit_amount]"] == str(3 * 4590) == str(payment.amount)
+    assert sent["line_items[0][price_data][product_data][name]"] == "Rayume Pro, 3 meses" and sent["locale"] == "pt-BR"
+    assert sent["metadata[payment]"] == sent["payment_intent_data[metadata][payment]"] == payment.public_id
+    assert not any(k.startswith("payment_method_types") for k in sent)
+    assert payment.public_id in parse_qs(sent["success_url"].partition("?")[2])["id"]
+    assert plan(client, user)["plan"] == "free" and plan(client, user)["payments"] == []
+    assert client.get(f"/payments/{payment.public_id}", headers=auth(user)).json()["status"] == "pending"
+    assert client.get(f"/payments/{payment.public_id}", headers=auth(make_user(db))).status_code == 404
+
+
+@pytest.mark.parametrize("body", [{"plan": "free", "months": 1}, {"plan": "plus", "months": 0}, {"plan": "plus", "months": 7}, {"plan": "plus", "months": 1, "amount": 1}])
+def test_the_browser_only_picks_a_plan_and_months(client, db, stripe, body):
+    assert client.post("/checkouts", json=body, headers=auth(make_user(db))).status_code == 422
+    assert stripe == []
+
+
+def test_no_connection_is_held_while_stripe_answers(client, db, on_sale, monkeypatch):
+    user = make_user(db)
+
+    def post(*a, **kw):
+        assert not db.in_transaction()
+        raise httpx.ConnectError("secret")
+    monkeypatch.setattr(billing.httpx, "post", post)
+    res = client.post("/checkouts", json={"plan": "plus", "months": 1}, headers=auth(user))
+    assert (res.status_code, res.json()) == (502, {"detail": "stripe_failed"})
+
+
+# --- the webhook -------------------------------------------------------------------
+
+def test_a_bad_signature_changes_nothing(client, db, stripe):
+    user = make_user(db)
+    payment = buy(client, db, user)
+    for signing in ({"secret": "whsec_other"}, {"at": time.time() - 301}, {"at": time.time() + 301}):
+        res = hook(client, "checkout.session.completed", session(payment), **signing)
+        assert (res.status_code, res.json()) == (400, {"detail": "invalid_signature"})
+    for header in ("", "t=,v1=", "t=x,v1=y", "v1=abc", "t=²,v1=é".encode()):
+        assert client.post("/stripe/webhook", content=b"{}", headers={"Stripe-Signature": header}).status_code == 400
+    assert plan(client, user)["plan"] == "free"
+
+
+def test_one_good_signature_of_several_is_enough(on_sale):
+    # Stripe signs with the old secret too while one is being replaced
+    at, _, v1 = sign(b"{}").partition(",")
+    assert billing.signed(b"{}", f"{at},v1=old,{v1},v0=zz")
+    assert not billing.signed(b"{} ", f"{at},{v1}")
+
+
+def test_the_same_webhook_twice_gives_one_month(client, db, stripe):
+    user = make_user(db)
+    payment = pay(client, db, user)
+    first = plan(client, user)["periods"]
+    assert hook(client, "checkout.session.completed", session(payment)).status_code == 204
+    assert hook(client, "checkout.session.async_payment_succeeded", session(payment)).status_code == 204
+    assert [p["plan"] for p in first] == ["plus"]
+    db.refresh(payment)
+    ends = datetime.fromisoformat(plan(client, user)["periods"][0]["until"])
+    assert abs(ends - payment.paid_at - billing.MONTH) < timedelta(seconds=1)
+
+
+@pytest.mark.parametrize("over", [{"amount_total": 1}, {"currency": "usd"}])
+def test_a_wrong_amount_gives_nothing_and_is_logged(client, db, stripe, over):
+    user = make_user(db)
+    payment = buy(client, db, user)
+    assert hook(client, "checkout.session.completed", session(payment, **over)).status_code == 204
+    assert plan(client, user)["plan"] == "free"
+    assert db.scalar(select(Log).where(Log.event == "payment.mismatch")).entity_id == payment.id
+
+
+def test_a_slow_payment_gives_the_plan_when_it_lands(client, db, stripe):
+    user = make_user(db)
+    payment = buy(client, db, user)
+    hook(client, "checkout.session.completed", session(payment, payment_status="unpaid"))
+    assert plan(client, user)["plan"] == "free" and plan(client, user)["payments"][0]["status"] == "processing"
+    hook(client, "checkout.session.async_payment_succeeded", session(payment))
+    assert plan(client, user)["plan"] == "plus"
+    # a late copy of the first event takes nothing back
+    hook(client, "checkout.session.completed", session(payment, payment_status="unpaid"))
+    hook(client, "checkout.session.expired", session(payment, payment_status="unpaid"))
+    hook(client, "checkout.session.async_payment_failed", session(payment, payment_status="unpaid"))
+    assert plan(client, user)["plan"] == "plus"
+
+
+@pytest.mark.parametrize("kind, status", [("checkout.session.expired", "expired"), ("checkout.session.async_payment_failed", "failed")])
+def test_a_payment_that_never_happened(client, db, stripe, kind, status):
+    user = make_user(db)
+    payment = buy(client, db, user)
+    hook(client, kind, session(payment, payment_status="unpaid"))
+    assert client.get(f"/payments/{payment.public_id}", headers=auth(user)).json()["status"] == status
+    assert plan(client, user)["payments"] == []
+
+
+def test_refunds(client, db, stripe):
+    user = make_user(db)
+    payment = pay(client, db, user)
+    charge = {"id": "ch_1", "metadata": {"payment": payment.public_id}, "payment_intent": payment.stripe_payment_intent}
+    hook(client, "charge.refunded", {**charge, "refunded": False, "amount_refunded": 100})
+    assert plan(client, user)["plan"] == "plus"
+    hook(client, "charge.refunded", {**charge, "refunded": True})
+    assert plan(client, user)["plan"] == "free" and plan(client, user)["payments"][0]["status"] == "refunded"
+
+
+def test_a_refund_that_arrives_before_the_payment_wins(client, db, stripe):
+    user = make_user(db)
+    payment = buy(client, db, user)
+    hook(client, "charge.refunded", {"id": "ch_1", "metadata": {"payment": payment.public_id}, "payment_intent": "pi_1", "refunded": True})
+    hook(client, "checkout.session.completed", session(payment))
+    assert plan(client, user)["plan"] == "free"
+
+
+def test_a_dispute_stops_the_plan_until_it_is_won(client, db, stripe):
+    user = make_user(db)
+    payment = buy(client, db, user)
+    dispute = {"id": "du_1", "payment_intent": f"pi_{payment.public_id}", "metadata": {}}
+    # before the payment is known, Stripe is asked to try again
+    assert hook(client, "charge.dispute.funds_withdrawn", dispute).status_code == 409
+    hook(client, "checkout.session.completed", session(payment))
+    assert hook(client, "charge.dispute.funds_withdrawn", dispute).status_code == 204
+    assert plan(client, user)["plan"] == "free" and plan(client, user)["payments"][0]["status"] == "disputed"
+    hook(client, "charge.dispute.funds_reinstated", dispute)
+    assert plan(client, user)["plan"] == "plus"
+    hook(client, "charge.dispute.funds_withdrawn", dispute)  # a late copy
+    assert plan(client, user)["plan"] == "plus"
+
+
+def test_other_events_are_a_204(client, on_sale):
+    assert hook(client, "customer.created", {"id": "cus_1"}).status_code == 204
+    assert hook(client, "charge.refunded", {"id": "ch_1", "payment_intent": "pi_not_ours", "refunded": True}).status_code == 204
+
+
+# --- time --------------------------------------------------------------------------
+
+def paid(plan, months, days_ago, now=datetime(2027, 3, 1, tzinfo=timezone.utc)):
+    return Payment(plan=plan, months=months, paid_at=now - timedelta(days=days_ago), status="paid")
+
+
+@pytest.mark.parametrize("payments, plus, pro", [
+    ([], 0, 0),
+    ([("plus", 1, 10)], 21, 0),
+    ([("plus", 1, 31)], 0, 0),
+    ([("plus", 1, 10), ("plus", 2, 5)], 21 + 62, 0),  # more time adds to what's left
+    ([("plus", 1, 100), ("plus", 1, 10)], 21, 0),  # a gap isn't paid for
+    ([("plus", 1, 10), ("pro", 1, 4)], 25, 27),  # Pro from the day it's bought, and Plus waits
+    ([("plus", 1, 50), ("pro", 1, 40)], 12, 0),  # Pro ended 9 days ago, and Plus went on
+    ([("pro", 1, 10), ("plus", 1, 5)], 31, 21),  # Plus bought during Pro waits too
+])
+def test_time_left(payments, plus, pro):
+    left = billing.time_left([paid(*p) for p in payments], datetime(2027, 3, 1, tzinfo=timezone.utc))
+    assert left == {"pro": timedelta(days=pro), "plus": timedelta(days=plus)}
+
+
+# --- the limit ---------------------------------------------------------------------
+
+def test_free_to_plus_to_the_limit_and_back_with_nothing_lost(client, db, world, generate, stripe):
+    alice = world["alice"]
+    wrote(db, alice, 9)
+    assert create(client, world).status_code == 201
+    assert (plan(client, alice)["used"], plan(client, alice)["left"]) == (10, 0)
+    generate.reset_mock()
+    res = create(client, world)
+    assert (res.status_code, res.json()) == (429, {"detail": "plan_limit"})
+    resets = datetime.fromisoformat(plan(client, alice)["resets_at"])
+    assert abs(datetime.now(timezone.utc) + timedelta(seconds=int(res.headers["Retry-After"])) - resets) < timedelta(seconds=5)
+    generate.assert_not_called()
+
+    payment = pay(client, db, alice)
+    assert (plan(client, alice)["limit"], plan(client, alice)["left"]) == (100, 90)
+    assert create(client, world).status_code == 201
+    wrote(db, alice, 89)
+    assert create(client, world).json() == {"detail": "plan_limit"}
+
+    payment.paid_at -= timedelta(days=32)
+    db.commit()
+    body = plan(client, alice)
+    assert (body["plan"], body["periods"], body["limit"], body["left"]) == ("free", [], 10, 0)
+    assert body["payments"][0]["status"] == "paid"
+    assert len(client.get("/resumes", headers=auth(alice)).json()) == 2
+
+
+def test_what_counts(client, db, world, generate, on_sale):
+    alice = world["alice"]
+    used = lambda: plan(client, alice)["used"]  # noqa: E731
+    generate.side_effect = httpx.ReadTimeout("x")
+    assert create(client, world).status_code == 502
+    assert used() == 0
+    generate.side_effect = None
+    resume = create(client, world).json()
+    path = f"/resumes/{resume['public_id']}"
+    assert used() == 1
+    assert client.post(f"{path}/regenerate", headers=auth(alice)).status_code == 201
+    assert used() == 2
+    # another person's, last month's, a chat change's, and one whose result was never saved
+    before = billing.month(datetime.now(timezone.utc))[0] - timedelta(seconds=1)
+    wrote(db, world["bob"], 1)
+    wrote(db, alice, 1, started_at=before)
+    wrote(db, alice, 1, purpose="change")
+    start = datetime.now(timezone.utc) - timedelta(minutes=3)
+    wrote(db, alice, 1, entity_id=None, started_at=start)
+    client.post(f"{path}/duplicate", headers=auth(alice))
+    assert client.delete(path, headers=auth(alice)).status_code == 204
+    assert used() == 2
+
+
+def test_two_requests_cannot_both_take_the_last_one(on_sale):
+    """Real transactions, so two connections really race for the user's row."""
+    with Session(engine) as db:
+        user = make_user(db)
+        db.commit()
+        id = user.id
+        wrote(db, user, 9)
+    results = []
+
+    def one(_):
+        with Session(engine) as db:
+            try:
+                with ai_calls.ai_call(db, db.get(User, id), "tailor", None) as call:
+                    call.entity_id = uuid4()
+                results.append("ok")
+            except HTTPException as e:
+                results.append(e.detail)
+    try:
+        with ThreadPoolExecutor(2) as pool:
+            list(pool.map(one, range(2)))
+        assert sorted(results) in (["ok", "plan_limit"], ["ok", "rate_limited"])
+        one(0)
+        assert results[-1] == "plan_limit"
+    finally:
+        with Session(engine) as db:
+            db.execute(delete(AiCall).where(AiCall.user_id == id))
+            db.execute(delete(User).where(User.id == id))
+            db.commit()
+
+
+# --- keeping -----------------------------------------------------------------------
+
+def test_cleanup_keeps_what_was_paid_and_an_erased_account_leaves_no_name(client, db, stripe):
+    user = make_user(db)
+    kept, unpaid = pay(client, db, user), buy(client, db, user)
+    unpaid.created_at = datetime.now(timezone.utc) - timedelta(days=31)
+    old = Payment(user_id=user.id, plan="pro", months=1, amount=4990, status="paid", paid_at=datetime.now(timezone.utc),
+                  created_at=datetime.now(timezone.utc) - timedelta(days=5 * 365 + 3))
+    db.add(old)
+    user.disabled_at, user.erase_after = datetime.now(timezone.utc), datetime.now(timezone.utc) - timedelta(days=1)
+    db.commit()
+    ids = kept.id, unpaid.id, old.id
+    cleanup.clean(db)
+    db.expunge_all()
+    kept, *gone = [db.get(Payment, id) for id in ids]
+    assert kept.user_id is None and kept.amount == 2490 and gone == [None, None]
+
+
+def test_the_faq_knows_when_plans_are_sold():
+    """The sentence faq.py swaps is still in the file: a reworded one would leave it saying nothing is paid."""
+    from backend.routers import faq
+
+    assert f"Rayume is in beta and currently free. {faq.FREE}" in faq.KNOWLEDGE  # keys are empty in tests
