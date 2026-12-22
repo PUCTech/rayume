@@ -63,10 +63,11 @@ def check(name, ok, detail=""):
 
 def compiles(base, token, name, template, tex, body):
     # 429 is the worker's "both slots are busy, try again": a deploy of the site and the API at once runs two of these
-    # suites side by side. Only a compile that keeps failing, or answers anything else, is a failure.
-    for wait in (2, 4, 8, 0):
+    # suites side by side. 502 is the tunnel while the VM restarts the worker on a new image. Only a compile that keeps
+    # failing, or answers anything else, is a failure.
+    for wait in (2, 4, 8, 16, 0):
         status, ctype, out, took = call(base, "POST", "/compile", {"template": template, "tex": tex, "body": body}, token)
-        if status not in (0, 429) or not wait:
+        if status not in (0, 429, 502) or not wait:
             break
         time.sleep(wait)
     ok = status == 200 and ctype.startswith("application/pdf") and out.startswith(b"%PDF")
