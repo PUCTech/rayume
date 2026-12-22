@@ -72,7 +72,7 @@ export const safeUrl = (url?: string) => {
   }
 };
 
-// Saving a job, or editing one: the API's own fields and limits (docs/backend/endpoints/job-postings.md).
+// Saving a job, or editing one: the API's own fields and limits (docs/backend/api.md).
 // Checked on submit, each message under its field and focus on the first one wrong; nothing typed is cleared.
 // The link is stored and shown, never fetched; the description is plain text. Saving waits for the API, which
 // reads the requirements out of the description with AI; a failure is said under the buttons, nothing cleared.

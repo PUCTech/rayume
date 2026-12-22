@@ -30,7 +30,7 @@ class Settings(BaseSettings):
     jwt_issuer: str = "rayume"
     # `aud` claim: which API the token is for
     jwt_audience: str = "rayume-api"
-    # OAuth apps (docs/backend/endpoints/auth.md); a provider with an empty id or secret answers 503
+    # OAuth apps (docs/backend/api.md); a provider with an empty id or secret answers 503
     github_client_id: str = ""
     github_client_secret: str = ""
     github_redirect_uri: str = "http://localhost:8000/auth/github/callback"
@@ -42,7 +42,7 @@ class Settings(BaseSettings):
     linkedin_redirect_uri: str = "http://localhost:8000/auth/linkedin/callback"
     # where the OAuth callback sends the browser back to (redirect_to is a path under it)
     frontend_url: str = "http://localhost:3000"
-    # Resend (docs/backend/endpoints/auth.md#password-reset): a sending-only key. Empty means reset links are
+    # Resend (docs/backend/api.md): a sending-only key. Empty means reset links are
     # printed to the console instead of emailed, for local runs and tests.
     resend_api_key: str = ""
     # must be on a domain verified in Resend; onboarding@resend.dev only delivers to the Resend account's owner
@@ -55,7 +55,7 @@ class Settings(BaseSettings):
     client_ip_header: str = ""
     # renders a user may have waiting in the queue (status queued) at once; more returns 429
     render_queue_limit_per_user: int = 10
-    # LaTeX worker (docs/backend/architecture/render-worker.md), called with the shared token by the dispatcher
+    # LaTeX worker (docs/backend/render-worker.md), called with the shared token by the dispatcher
     # and by the API's live preview (POST /renders/live). Empty means the dispatcher refuses to start and the
     # live preview answers 503; the rest of the API doesn't need either.
     render_worker_url: str = ""
@@ -82,7 +82,7 @@ class Settings(BaseSettings):
     render_logs_token: str = ""
     # where compiled PDFs are kept when R2_BUCKET is empty (the local-disk storage backend)
     render_storage_dir: Path = Path(__file__).parents[2] / "storage"
-    # Cloudflare R2 (docs/backend/architecture/configuration.md): set R2_BUCKET and PDFs go there instead.
+    # Cloudflare R2 (docs/backend/README.md): set R2_BUCKET and PDFs go there instead.
     # The key must be an R2 API token limited to that one bucket (Object Read & Write)
     r2_bucket: str = ""
     r2_account_id: str = ""

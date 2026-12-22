@@ -1,4 +1,4 @@
-"""Production smoke checks for the API, as a signed-in user would use it (docs/backend/architecture/smoke-tests.md).
+"""Production smoke checks for the API, as a signed-in user would use it (docs/backend/smoke-tests.md).
 
     SMOKE_EMAIL=... SMOKE_PASSWORD=... python3 backend/smoke.py https://api.rayume.com [--full]
 

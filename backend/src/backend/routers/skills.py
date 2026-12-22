@@ -1,4 +1,4 @@
-"""What the user's jobs ask for, docs/backend/endpoints/skills.md: the home page's chat asks about the missing ones."""
+"""What the user's jobs ask for, docs/backend/api.md: the home page's chat asks about the missing ones."""
 
 from datetime import datetime, timedelta
 from typing import Annotated

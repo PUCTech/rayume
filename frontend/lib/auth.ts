@@ -1,4 +1,4 @@
-// The browser's side of docs/backend/endpoints/auth.md. The access token lives in this module only (never
+// The browser's side of docs/backend/api.md. The access token lives in this module only (never
 // in storage); the refresh token is an HttpOnly cookie on /auth that the browser sends by itself.
 import { LOCALE_COOKIE, isLang, readCookie, setLocaleCookie, type Lang } from "./i18n";
 

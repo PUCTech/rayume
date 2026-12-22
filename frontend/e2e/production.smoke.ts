@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-// The live site, signed in as the smoke account (docs/backend/architecture/smoke-tests.md). Read-only.
+// The live site, signed in as the smoke account (docs/backend/smoke-tests.md). Read-only.
 const email = process.env.SMOKE_EMAIL!;
 const password = process.env.SMOKE_PASSWORD!;
 

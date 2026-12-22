@@ -255,7 +255,7 @@ const provider = buttonClass({ variant: "secondary", size: "lg", className: "w-f
 export const submit = buttonClass({ size: "lg", className: "w-full" });
 
 
-// plain links: the API redirects to the provider and back, then sets the refresh cookie (docs/backend/endpoints/auth.md#oauth-github-google-linkedin)
+// plain links: the API redirects to the provider and back, then sets the refresh cookie (docs/backend/api.md)
 function Providers({ redirectTo = "/home" }: { redirectTo?: string }) {
   const lang = useLang();
   const t = text[lang];
@@ -284,7 +284,7 @@ function Providers({ redirectTo = "/home" }: { redirectTo?: string }) {
   );
 }
 
-// Fields from docs/backend/endpoints/auth.md: login and signup post to /auth/login and /auth/register.
+// Fields from docs/backend/api.md: login and signup post to /auth/login and /auth/register.
 // The email typed on either page, carried over when someone switches between login and signup. It lives in
 // this module, so it survives the client-side move between the two pages and not a reload; it never goes in
 // the URL. Only the browser writes it (in onChange), so the copy on the server stays empty. Both fields
@@ -314,7 +314,7 @@ function useSignedInAway(to: string, skip = false) {
 const names: Record<Provider, string> = { github: "GitHub", google: "Google", linkedin: "LinkedIn" };
 
 // What a failed OAuth sign-in tells the person, from the reason the API adds to ?error=oauth_failed
-// (docs/backend/endpoints/auth.md#get-authprovidercallback). No reason: bad state, a provider error or a
+// (docs/backend/api.md). No reason: bad state, a provider error or a
 // disabled account, which all get the generic line.
 function oauthMessage(t: Text, reason?: string, p?: Provider) {
   const name = p && names[p];

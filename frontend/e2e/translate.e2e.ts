@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { onboard, open } from "./helpers";
 
-// One Master Resume, its words in English and Portuguese (docs/backend/endpoints/master-texts.md). The fake AI knows
+// One Master Resume, its words in English and Portuguese (docs/backend/api.md). The fake AI knows
 // the fake CV's texts in both.
 
 const shot = (name: string) => (process.env.OUT ? { path: `${process.env.OUT}/${name}.png` } : undefined);

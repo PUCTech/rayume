@@ -2,7 +2,7 @@ import Image from "next/image";
 import type { Posting } from "../app/data";
 
 // The monogram tiles, picked by the company's name so a company keeps its colour everywhere: tints of the
-// accent family and of ink, each with a letter that passes AA on it (docs/design/README.md#logo-tiles).
+// accent family and of ink, each with a letter that passes AA on it (docs/design/SYSTEM.md).
 const tiles = [
   "bg-[color-mix(in_oklab,var(--color-accent)_16%,var(--color-surface))] text-accent-text",
   "bg-[color-mix(in_oklab,var(--color-accent)_30%,var(--color-surface))] text-accent-text",

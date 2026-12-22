@@ -22,7 +22,7 @@ from .security import create_access_token, hash_password
 
 RESUMES = Path(__file__).parents[3] / "frontend" / "resumes"
 
-# the templates Rayume fills that were set by hand (the rest are imports, resumes/overleaf/), with the metadata the API now serves (docs/backend/endpoints/templates.md).
+# the templates Rayume fills that were set by hand (the rest are imports, resumes/overleaf/), with the metadata the API now serves (docs/backend/api.md).
 # Kept in sync with frontend/app/templates/data.ts, which lists the same ones for the signed-in app.
 TEMPLATES = [
     {

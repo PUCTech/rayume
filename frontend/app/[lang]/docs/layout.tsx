@@ -5,8 +5,7 @@ import { getLang } from "../server-lang";
 import { doc, groups, href, mcp, overview } from "./pages";
 import { Sidebar } from "./sidebar";
 
-// rayume.com/docs: the site's nav and footer around a sidebar of pages and the page (docs/design/SYSTEM.md;
-// the taste behind it: docs/design/references/mcp.md)
+// rayume.com/docs: the site's nav and footer around a sidebar of pages and the page (docs/design/SYSTEM.md)
 export default async function DocsLayout({ children }: LayoutProps<"/[lang]/docs">) {
   const lang = await getLang();
   const nav = groups.map((g) => ({ title: g.title[lang], items: g.slugs.map((s) => ({ href: href(s), title: s ? doc(s, lang).title : overview[lang] })) }));

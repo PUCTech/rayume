@@ -1,4 +1,4 @@
-"""Template gallery, docs/backend/endpoints/templates.md. No auth: the gallery is browsable before login."""
+"""Template gallery, docs/backend/api.md. No auth: the gallery is browsable before login."""
 
 from typing import Annotated
 

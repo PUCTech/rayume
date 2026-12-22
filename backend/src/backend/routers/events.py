@@ -1,4 +1,4 @@
-"""Usage events, docs/backend/endpoints/events.md. The API records what it sees itself; the browser reports the rest here."""
+"""Usage events, docs/backend/api.md. The API records what it sees itself; the browser reports the rest here."""
 
 from datetime import timedelta
 from typing import Annotated

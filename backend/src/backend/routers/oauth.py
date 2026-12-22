@@ -1,5 +1,5 @@
 """OAuth for the MCP server: "Connect Rayume" from Claude, ChatGPT and other apps that connect by URL
-(docs/backend/endpoints/mcp.md, step 2). In-house, like the rest of our auth.
+(docs/backend/mcp.md, step 2). In-house, like the rest of our auth.
 
 Public clients only (no secrets), registered by the app itself (RFC 7591); authorization code with PKCE S256; the
 token is a normal API token (`rym_...`), listed and revocable on Settings -> Connected apps. We never fetch a URL a

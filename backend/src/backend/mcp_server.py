@@ -1,4 +1,4 @@
-"""Rayume's MCP server at /mcp (docs/backend/endpoints/mcp.md): any MCP client (Claude, ChatGPT, Cursor...) works
+"""Rayume's MCP server at /mcp (docs/backend/mcp.md): any MCP client (Claude, ChatGPT, Cursor...) works
 with the user's resumes, jobs and profile through a personal API token (routers/tokens.py).
 
 Every tool calls the route function that does the same thing, so ownership (404 on someone else's data), the AI

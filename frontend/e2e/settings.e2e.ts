@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { logIn, logSize, open, resetCode, signUp } from "./helpers";
 
-// Settings → Account and data (docs/design/README.md, Settings): a row per topic, each its own page
+// Settings → Account and data (docs/design/SYSTEM.md, Settings): a row per topic, each its own page
 
 test("the password changes in settings with the current one, and signing in takes the new one", async ({ page }) => {
   const user = await signUp(page);

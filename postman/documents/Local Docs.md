@@ -118,7 +118,7 @@ cd latex-worker && uvx --with pytest pytest -q tests
 uv run python -m backend.dispatcher   # needs RENDER_WORKER_URL and COMPILE_TOKEN in backend/.env
 ```
 
-The worker is a Linux container (`latex-worker/`, see `docs/backend/architecture/render-worker.md`), so on a Mac renders stay `queued` unless a worker is running somewhere you can reach.
+The worker is a Linux container (`latex-worker/`, see `docs/backend/render-worker.md`), so on a Mac renders stay `queued` unless a worker is running somewhere you can reach.
 
 ## Reset the database
 

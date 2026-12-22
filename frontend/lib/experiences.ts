@@ -1,4 +1,4 @@
-// The browser's side of docs/backend/endpoints/experiences.md: the Master Resume entries.
+// The browser's side of docs/backend/api.md: the Master Resume entries.
 import { authed } from "./auth";
 import type { Lang } from "./i18n";
 
@@ -48,7 +48,7 @@ export const reorderExperiences = (ids: string[]) => authed<Experience[]>("PUT",
 export const importCv = (text: string, language?: string) =>
   authed<{ experiences: Experience[]; profile: string[] }>("POST", "/experiences/import", language ? { text, language } : { text });
 
-// The Master Resume's words in one language (docs/backend/endpoints/master-texts.md): the user's own where they wrote in
+// The Master Resume's words in one language (docs/backend/api.md): the user's own where they wrote in
 // it, else a translation they can correct. data is null until it's translated, and again once its original changes.
 export type EntryWords = Pick<ExperienceData, "title" | "location" | "bullets" | "hard_skills" | "soft_skills">;
 export type ProfileWords = { profession: string | null; summary: string | null };

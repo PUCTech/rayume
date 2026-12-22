@@ -1,4 +1,4 @@
-"""The calls into the LaTeX worker: POST /compile (docs/backend/architecture/render-worker.md), from the
+"""The calls into the LaTeX worker: POST /compile (docs/backend/render-worker.md), from the
 dispatcher (stored renders) and from POST /renders/live (the editor's live preview).
 
 Errors come back as a status code and, for 422, the worker's error lines. Timeouts and connection errors

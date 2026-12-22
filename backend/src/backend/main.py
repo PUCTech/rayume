@@ -77,7 +77,7 @@ app.include_router(live.router)
 
 app.include_router(files.router)
 
-# the MCP server for AI apps (docs/backend/endpoints/mcp.md), authenticated with an API token, not the session
+# the MCP server for AI apps (docs/backend/mcp.md), authenticated with an API token, not the session
 app.mount("/mcp", mcp_server.asgi)
 app.add_middleware(mcp_server.ExactPath)
 

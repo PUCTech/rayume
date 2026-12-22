@@ -1,4 +1,4 @@
-"""Compare with master (docs/backend/endpoints/mcp.md): the resume and the Master Resume, each typeset with what
+"""Compare with master (docs/backend/mcp.md): the resume and the Master Resume, each typeset with what
 differs marked in the PDF itself, word by word, as GitHub's prose diff and latexdiff do.
 
 The two are diffed as data, not as PDFs: entries match by title, organization and start (the facts the tailor copies
@@ -25,7 +25,7 @@ GAP = {ADD: chr(0xE004), DEL: chr(0xE005)}
 _SENTINELS = re.compile(f"[{chr(0xE000)}-{chr(0xE005)}]")
 _MACROS = {ADD[0]: "\\rayadd{", ADD[1]: "}", DEL[0]: "\\raydel{", DEL[1]: "}", GAP[ADD]: "\\rayaddsp ", GAP[DEL]: "\\raydelsp "}
 
-# the success and error tokens (docs/design/README.md): their -text shade on a light tint of the colour.
+# the success and error tokens (docs/design/SYSTEM.md): their -text shade on a light tint of the colour.
 # Each word's box reaches into the spaces beside it (never past what a space can shrink to), and the space between
 # two marked words is tinted glue that stretches with the line; the box is smashed and kerned back, so the marked
 # page keeps the plain page's lines and line breaks.

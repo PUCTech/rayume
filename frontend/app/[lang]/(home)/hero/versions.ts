@@ -1,4 +1,4 @@
-// The hero's job switcher: Lucas's Master Resume and three versions of it, one per job (docs/design/references/hero.md).
+// The hero's job switcher: Lucas's Master Resume and three versions of it, one per job.
 // Every version only rewords and reorders the facts in story.ts (the services, the Kafka move, the tests); never add
 // a fact, a number or an outcome here that story.ts doesn't have. Nubank's version is story.ts's own.
 import { copy } from "@/lib/i18n";

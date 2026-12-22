@@ -1,18 +1,10 @@
 # Roadmap
 
-> Status: **current** (2026-12-22). The order of work, and why it's this order. The decisions behind it: [`direction.md`](direction.md). Delete a step when it ships; git keeps the history.
+> Status: **current** (2026-12-22). The order of work, and why it's this order. The decisions behind it: [`direction.md`](direction.md). Delete a step when it ships and keep the other numbers; git keeps the history.
 
 Rules: one step at a time, each its own PR. A step is done when its "Done when" is true, not when the code is written. A new idea goes under [Later](#later) unless it replaces a step.
 
 ## Phase 1: make the core good
-
-### 1. Cut the docs
-First, so nothing below is built on a contradiction.
-- Keep: a one-page product doc, this file, `direction.md`, database, security, design (`SYSTEM.md`), deploy and services, backend rules, and the API rules the code can't show.
-- Remove: session reports, finished proposals and plans, the superseded design doc, and descriptions of what the UI does. Open to-dos become GitHub issues (security ones without exploit details: the repo is public).
-- Change the rule that causes the bloat: a PR updates a doc only when a rule, a contract or a decision changes. Slim `CLAUDE.md` and the `/docs-check` and `/session-end` commands to match. Fix the README.
-
-**Done when:** docs are around 15,000 words (from about 132,000), no two of them disagree, and no link is broken.
 
 ### 2. Keep the exact resume that was sent
 Small, and it's half of the promise. The database stores the version sent, but the site drops the number (`frontend/app/[lang]/resumes/store.ts`) and shows the newest one.

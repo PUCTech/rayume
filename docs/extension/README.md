@@ -1,43 +1,8 @@
 # Browser extension
 
-> Status: **draft**. Built in [`extension/`](../../extension/) and working end to end against the API: it reads the job from the open tab (LinkedIn, or any page with a JSON-LD `JobPosting`), saves it, tailors a resume with Gemini, shows the real PDF and changes it through the chat. Submitted to the Chrome Web Store (version 0.6.0, review pending), with `support@rayume.com` as the contact. Product context: feature 3, job tailoring, in [`../PROJECT.md`](../PROJECT.md). Open work: [`../todo/`](../todo/README.md) (the `extension` items).
+> Status: **current**. Code: [`extension/`](../../extension/). Submitted to the Chrome Web Store (0.6.0, review pending), with `support@rayume.com` as the contact.
 
 The extension is the fast way into tailoring: on a job page (LinkedIn, Greenhouse, Lever, Ashby, Workday, Indeed, Gupy and most career pages), one click opens Rayume on that job, already filled in. No form to fill, no copy and paste. The web app's `/jobs` page keeps a manual path for jobs saved anywhere else.
-
-## The flow
-
-```mermaid
-flowchart LR
-  L["Job page"] --> O["Open the popup"]
-  O --> J["Job card<br/>logo, title, company, description, link"]
-  J -->|Save for later| S["Saved<br/>Open my jobs · Tailor it now"]
-  J -->|Tailor my resume| W["Working<br/>the resume writes itself"]
-  S -->|Tailor it now| W
-  W --> R["Result<br/>preview, Download PDF, chat"]
-  R -->|Ask for a change| R
-```
-
-| Screen | What it shows |
-|--------|---------------|
-| Job | What was picked up from the listing, in a white card: logo, title, company and place, the description (faded after a few lines, Show the full description expands it), Open the listing. Buttons, per the account's **On a job, show** setting: **Save for later** (secondary) and **Tailor my resume** (primary), or Tailor only (it saves too), or Save only (primary). With no experience yet, Tailor is hidden and Save always shows. |
-| Working | The job in one row, the resume blurred under a band of light moving down it, and the worker's real step shimmering below (`tw-shimmer`): Saving the job, Writing your resume, Compiling the PDF. Under it: you can close this, Rayume keeps going. |
-| Saved | A success tick, "Saved to your jobs", **Open my jobs** and **Tailor it now** (not with Save only). |
-| Result | Page 1 of the real PDF (pdf.js), **Download PDF** and **Open in editor** (`/resumes/{id}` on the site). **Tailor again from my Master Resume** writes it again from the Master Resume as it is now (`POST /resumes/{id}/regenerate`, a new version, Classic like the first), for after you've added experience. The thumbnail opens the PDF in a new tab, since a popup can't grow past about 800×600 and a tab gets the browser's PDF viewer. Then the chat: each message goes to `POST /resumes/{id}/changes`, "Updating your resume" and "Compiling the PDF" shimmer, the model's one-line reply lands in the chat and the thumbnail redraws from blurred to sharp. Under Rayume's message, the changes it made, like a GitHub diff: per entry (and the summary), each old bullet in red with − right before the one that replaced it in green with +. A tailoring is compared with the Master Resume (`GET /me`, `GET /experiences`), a change or Tailor again with the version before (`GET /resumes/{id}/versions/{n}`); entries are matched by title, organization and start, the way the API matches them (`diffResume` in `src/state.ts`, with its tests). Each request and reply is saved in the app's chat (`chat_messages`, read back with `GET /chat?resume_id=`), so the site's editor opens with the same conversation. |
-| No job | "Open a job posting", naming the sites it reads, with a link to LinkedIn Jobs. |
-| Footer | "Something broken? Report it" under every screen opens a GitHub issue on the extension's form ([`.github/ISSUE_TEMPLATE/extension-bug.yml`](../../.github/ISSUE_TEMPLATE/extension-bug.yml)) with its Environment filled in: version, popup or side panel, the page's site (its host, never the address), language and browser. Nothing about the person: issues are public, and the form asks people to leave personal details out. |
-| Banner | The wordmark, My jobs, a gear to **Extension settings** (signed in only), and the account: the user's picture (or initials) opening name, email and Sign out, or a Sign in pill when signed out, on every screen. |
-| Signed out | The job in one row, "Sign in to tailor this job": Sign in and Create an account open the site in a tab. |
-
-Errors show under the screen they happened on, in the site's error callout (a `WarningCircle` on `bg-error/15`, as `Notice` in `frontend/app/[lang]/(auth)/form.tsx`) and, where the site has the same case, in its words (`say` in `frontend/lib/api.ts`): offline, `429` (wait a minute), `502` (Rayume's AI didn't answer), `no_experiences` with a link to add experience, `404` (deleted on the site), `413`/`422` (the job couldn't be read) and a PDF that didn't compile; anything else is "Something went wrong. Try again." The popup also checks `GET /experiences` each time it opens: with none, it hides Tailor and shows that note up front. A step that was cut off (the browser closed mid-call, so its phase is older than 3 minutes) falls back a screen and offers a retry. Retrying a tailoring whose resume was already written only compiles its PDF again: no second AI call, no duplicate resume. When a tailoring or change finishes with the popup closed, the toolbar icon shows ✓ (or ! when it failed) until the popup opens.
-
-## Settings and language
-
-- **Settings live on the site, on the account**, not in the extension: Settings → Extension (`/settings/extension`) edits `users.preferences` through `PATCH /me` ([`users.md`](../backend/endpoints/users.md#patch-me)), so every browser and the site share them. The popup's gear only opens that page in a tab. The popup reads them from `GET /me` on each open, so a change shows on the next open.
-- **`template`** is what a tailoring starts in (the popup sends it with the `tailor` command; the site's `/resumes/new` uses it too). Tailor again and chat changes keep the resume's own template.
-- **`tailor_action`** (`ask`, `tailor`, `save`) picks the Job screen's buttons (see [The flow](#the-flow)).
-- **`page_button`** (on by default) shows the pill on job sites ([The pill on job pages](#the-pill-on-job-pages)); **`side_panel`** (off by default) makes the toolbar icon open Rayume in the browser's side panel instead of the popup ([The side panel](#the-side-panel)). The worker keeps the last values it read as `prefs` in `chrome.storage.local` (defaults after Sign out) and reads `GET /me` again on each popup open and, at most once a minute, from the pill's checks, so a change on the site reaches the extension on the next open or job page.
-- **Language:** the popup and the worker speak the account's `language` from `GET /me` (cached as `lang` in `chrome.storage.session`), else the browser's, from one dictionary in `src/i18n.ts` with every string in `en` and `pt-BR`. The worker writes its steps, replies and errors into the job's entry in that language, so an entry written before a language switch keeps its old words. Resumes keep their own language.
-- **Before the API has `preferences`** (an older deploy), both read `me.preferences?.…` and fall back to the defaults.
 
 ## The pill on job pages
 
@@ -52,31 +17,13 @@ Those sites are host permissions, so installing asks to "read and change your da
 On a LinkedIn job, the pill also says how well the user's Master Resume fits it: "82/100 · Tailor with Rayume" ("82/100 · Adaptar com o Rayume"), and that job's card in LinkedIn's list gets a small "82/100" badge.
 
 - **Only the job the user opened.** Once the pill shows, `page.ts` asks the worker `fit`; the worker runs `capture()` in that tab again and scores that one job. Nothing else is read or fetched: no other job in the list, no LinkedIn API (`/voyager/...`), no page opened in the background. Scraping and a job feed are out of scope ([`../PROJECT.md`](../PROJECT.md)), so the list's badges only fill in as the user opens jobs. LinkedIn only (the score is keyed by its job id); other job sites show the plain pill.
-- **Where the score comes from**, in order: the cache, then the job's stored `fit` if the user already saved it (`GET /job-postings`, matched by LinkedIn id), then [`POST /job-postings/fit`](../backend/endpoints/job-postings.md#post-job-postingsfit), which scores without saving anything (the job's text goes to the model, not to the database). A save still scores and stores `fit` as before.
+- **Where the score comes from**, in order: the cache, then the job's stored `fit` if the user already saved it (`GET /job-postings`, matched by LinkedIn id), then [`POST /job-postings/fit`](../backend/api.md), which scores without saving anything (the job's text goes to the model, not to the database). A save still scores and stores `fit` as before.
 - **The cache:** `fits:<account public_id>` in `chrome.storage.local`, `{score, at}` per LinkedIn job id, 7 days, the newest 500. Sign out deletes it with the jobs. A score doesn't follow a Master Resume change until it expires.
 - **Failures** (signed out, no experience, `429`, `502`, offline) show the plain pill and no badge, with no retry: the next open of that job asks again. Calls for one job are shared, so two tabs on it make one.
 - **The pane's lag:** LinkedIn changes the address before the pane. A read that still holds the description last scored in that tab under another id waits 1.5 s and reads again (4 tries), so a score never lands on the wrong job.
 - **Limits** (the API's): 30 previews a minute, 300 a day per account, apart from the 10-a-minute AI quota. About $0.0001 a score.
 - **The badge** sits in its own closed shadow root (`rayume-fit`) at the end of the card: accent-text on white with a hairline, the number carrying the meaning, and an accessible name ("Fit with your resume: 82/100"). LinkedIn re-renders the list, so the 1 s check puts back a missing badge and never adds a second. **Selectors**, all in `cardsOf()` in `page.ts`: `[data-occludable-job-id="<id>"]`, else `[data-job-id="<id>"]`, else the `li` around a `currentJobId=<id>` link. Checked against a saved fixture ([`e2e/linkedin-search.html`](../../extension/e2e/linkedin-search.html)), not against live signed-in LinkedIn: when LinkedIn changes its list, a card that matches none simply gets no badge.
 - **Switched with the pill:** Settings → Extension's `page_button` off means no pill, no badges and no scoring calls.
-
-## The side panel
-
-`panel.html` renders the popup's screens (`src/popup.tsx` checks its path) at the panel's size: full height, the result's chat taking what's left, the wordmark's text hidden under 400 px. It stays open while you browse, so it reads the tab again when you switch tabs or a page changes (`tabs.onActivated`, `tabs.onUpdated`), showing the job card's skeleton at once on a new page or tab. Both the popup and the panel read again every 0.2 to 1.5 s, about 6 s in all, on a LinkedIn job page (its pane lands after the address changes, and a read that still holds the last job's text counts as not there yet); any other page that shows no job is answered after half a second. On the job sites above the host permission lets it read any tab; elsewhere only the tab the toolbar icon was clicked on (`activeTab`), and other pages show No job. **Only on the job sites.** When the window's active tab moves to a site outside the pill's (the content script's `matches`), by switching tabs or navigating, the worker closes the panel (`sidePanel.close`, Chrome 141+); open it again from a job site. Not `sidePanel.setOptions` per tab: a tab's own options without a path left the icon opening nothing on LinkedIn. On those other tabs, with `side_panel` on, the toolbar icon opens the popup instead (`action.setPopup` per tab), so any other career page still works. Without the `tabs` permission a tab's address is only known on those sites, so an unknown one counts as another site. With `side_panel` on, the worker clears the action's popup and sets `openPanelOnActionClick`; it sets them again when it starts, because Chrome doesn't keep the popup setting across restarts.
-
-**Async mode.** Tailor a job, open another, tailor that one too: each job keeps its own entry, so nothing waits on the panel. A **This session** button over the job (with a count, and a pulsing dot while anything is being written) opens the list of this account's jobs saved or tailored since the browser started (`since`, noted by the worker in `chrome.storage.session`), newest first, each with its state in words: Writing, Ready, Saved or Didn't finish. Opening one shows its screen even while the page shows another job; a different job on the page takes over again. The API allows one AI call per user at a time and answers a second with `429` at once, so the worker queues them (a Web Lock, `rayume:ai`): a job waiting its turn says "Waiting for your other resume", and its 3-minute cut-off clock starts when its own call does. Company logos are square here, as the sites show them.
-
-## Design
-
-It follows [`../design/README.md`](../design/README.md): paper, ink and one ultramarine, Geist Serif headings, every action a pill, `accent-deep` primary buttons, navy shadows. Specific to the popup:
-
-- **The landing's water** ([`frontend/app/[lang]/(home)/backdrop.tsx`](../../frontend/app/[lang]/(home)/backdrop.tsx), `docs/design/SYSTEM.md`): a band with a still of the baby-blue caustics pool on top, the wordmark, My jobs and the account as light `glass` pills with ink text over it, then the screen on a paper sheet with a 24 px top radius that slides over the band's bottom edge. The still is `src/pool.jpg`, rendered from the site's own `caustics` effect at 1200 x 400 (17 KB). Cards, menus and buttons use the site's `shadow-card` / `shadow-float` and button styles.
-- **Glass only over the pool**, where there's colour behind it. The sheet itself is flat paper. `glass` is copied into `src/styles.css` without the cursor glow and refraction filter.
-- **Size:** 600 px wide (Chrome allows up to 800), so the result's changes read without cramped lines, and never past Chrome's 600 px popup height. The result screen is a fixed column where only the chat scrolls; a new message scrolls the chat, never the popup, to its first line.
-- **The real thing:** the result shows page 1 of the tailored PDF. While it's being written, the working screen blurs the landing page's sample `classic.png`, never grey bars.
-- **Motion** answers the user: the scan and shimmer say Rayume is working, the blur-to-sharp says the page changed. With `prefers-reduced-motion` the scan is hidden and the shimmer holds still.
-- **Light only** for now; the site's dark mode is behind a developer flag.
-- The tokens are a copy of the light ones in `frontend/app/globals.css` (in `extension/src/styles.css`): change both together. The manta mark and the sample resume are imported from `frontend/`, not copied.
 
 ## How it's built
 
@@ -126,27 +73,27 @@ The extension has no login form: it uses the session the user has on the site.
 
 - **The cookie.** The site's sign-in sets the `refresh_token` cookie on the API's domain (`HttpOnly`, `SameSite=Lax`, `Path=/auth`). The worker calls `POST /auth/refresh` with `credentials: "include"`, and Chrome sends that cookie because the extension holds a host permission for the API (checked in a real build against a local API). The same permission exempts the worker's calls from CORS, so `CORS_ORIGINS` doesn't list the extension.
 - **The access token** lives in `chrome.storage.session`: in memory, shared across the worker's restarts, gone when the browser closes. A token with under 30 seconds left is refreshed first; a `401` drops it and retries once.
-- **The race with the site.** Refreshes inside the extension queue behind a Web Lock. The site's tabs hold their own lock, which the extension can't take (locks are per origin), so a site tab and the extension can still send the same cookie at the same moment. The API's grace window covers that: the cookie before the current one still gets an access token ([`auth.md`](../backend/endpoints/auth.md#post-authrefresh)).
+- **The race with the site.** Refreshes inside the extension queue behind a Web Lock. The site's tabs hold their own lock, which the extension can't take (locks are per origin), so a site tab and the extension can still send the same cookie at the same moment. The API's grace window covers that: the cookie before the current one still gets an access token ([`auth.md`](../backend/api.md)).
 - **Who's signed in.** Each popup open reads `GET /me` (and `GET /experiences`, for Tailor). The banner shows the user's picture (`picture_url`, from GitHub or Google) or their initials, next to My jobs; clicking it opens their name, email and Sign out. Sign out calls `POST /auth/logout`, drops the access token and forgets every job stored on this browser. That signs the site's tabs out too: there's only one session.
 - **One account per entry.** Each job's entry carries the `public_id` of the account that made it. The popup and the worker ignore another account's entries, so switching accounts on the site never shows or reuses someone else's jobs, resumes or chat.
 - **Signed out** (the refresh answers `401`): the Signed out screen opens the site's login in a tab. After signing in there, the next popup open just works.
 
 ## The worker and its state
 
-The popup closes on every click outside it, and an AI call takes 10 to 30 seconds, so the popup does no work itself. It sends commands (`save`, `tailor`, `change`, `pdf`, `downloaded`, which only [reports the download](../backend/endpoints/events.md)) to the service worker, which calls the API and writes the job's progress to `chrome.storage.local` under `job:<linkedin id>` (other sites: `job:<url>`): the job, its `phase` (`idle`, `saving`, `saved`, `tailoring`, `ready`, `changing`), the current step, the last error, the posting and resume ids, the version and the chat. The popup reads that entry and listens for changes, so it can close and reopen at any point and pick up where things are.
+The popup closes on every click outside it, and an AI call takes 10 to 30 seconds, so the popup does no work itself. It sends commands (`save`, `tailor`, `change`, `pdf`, `downloaded`, which only [reports the download](../backend/api.md)) to the service worker, which calls the API and writes the job's progress to `chrome.storage.local` under `job:<linkedin id>` (other sites: `job:<url>`): the job, its `phase` (`idle`, `saving`, `saved`, `tailoring`, `ready`, `changing`), the current step, the last error, the posting and resume ids, the version and the chat. The popup reads that entry and listens for changes, so it can close and reopen at any point and pick up where things are.
 
 - **Tailor:** `POST /job-postings` (skipped when the job was already saved, here or anywhere: the worker first looks for the same job in `GET /job-postings`, by LinkedIn id or else by `url`; a posting deleted on the site since is saved again) → `POST /resumes` with the account's `preferences.template` and the posting → `POST` then `GET /resumes/{id}/renders/pdf?version=n` every 1.5 s until `ok`.
-- **Change:** `POST /resumes/{id}/changes` with the message (or `regenerate` for Tailor again) ([`resumes.md`](../backend/endpoints/resumes.md#post-resumespublic_idchanges)), then the same render poll. The reply joins the chat.
+- **Change:** `POST /resumes/{id}/changes` with the message (or `regenerate` for Tailor again) ([`resumes.md`](../backend/api.md)), then the same render poll. The reply joins the chat.
 - **The PDF** comes from a signed `/files/{token}` URL that lasts 5 minutes, so the popup asks the worker for a fresh one for the thumbnail, each Preview and each Download. Download fetches it into a blob URL with a file name.
 - **Staying alive.** Chrome stops an idle worker after 30 seconds, so during a call it calls an extension API every 20 seconds. If the browser closes mid-call, the phase stays behind; the popup treats a phase older than 3 minutes as cut off.
 
 ## Contracts it must follow
 
-- **Saving a job:** `POST /job-postings`, the route the web app uses ([`job-postings.md`](../backend/endpoints/job-postings.md)), with `title`, `company` (or "Unknown company" when the page gave none), `url`, `description` and `logo_source` (the logo's LinkedIn URL, or null).
-- **Tailoring and changes:** `POST /resumes` with `job_posting_id` and `POST /resumes/{id}/changes` ([`resumes.md`](../backend/endpoints/resumes.md)), then the PDF from `POST` / `GET /resumes/{id}/renders/pdf` and its signed `/files/{token}` URL ([`renders.md`](../backend/endpoints/renders.md)).
+- **Saving a job:** `POST /job-postings`, the route the web app uses ([`job-postings.md`](../backend/api.md)), with `title`, `company` (or "Unknown company" when the page gave none), `url`, `description` and `logo_source` (the logo's LinkedIn URL, or null).
+- **Tailoring and changes:** `POST /resumes` with `job_posting_id` and `POST /resumes/{id}/changes` ([`resumes.md`](../backend/api.md)), then the PDF from `POST` / `GET /resumes/{id}/renders/pdf` and its signed `/files/{token}` URL ([`renders.md`](../backend/api.md)).
 - **Auth:** see [Signing in](#signing-in).
 - **Capture only what the user sees:** the job container's `innerText`, hidden elements skipped, zero-width characters stripped (LinkedIn), or the JSON-LD's text (other sites), and everything captured shown before saving ([`../security/README.md`](../security/README.md#2-prompt-injection), defence 5). The job card is that review.
-- **The logo.** The popup shows LinkedIn's logo image. Saving sends its URL as `logo_source`, and the API keeps its own copy, fetched only from `media.licdn.com` ([job-postings](../backend/endpoints/job-postings.md#post-job-postings)), so /jobs shows it without loading anything from LinkedIn.
+- **The logo.** The popup shows LinkedIn's logo image. Saving sends its URL as `logo_source`, and the API keeps its own copy, fetched only from `media.licdn.com` ([job-postings](../backend/api.md)), so /jobs shows it without loading anything from LinkedIn.
 
 ## CI and release
 
@@ -167,7 +114,3 @@ The popup closes on every click outside it, and an AI call takes 10 to 30 second
 1. Run the API (`backend/README.md`) and the site (`npm run dev` in `frontend/`), and sign in on `localhost:3000`.
 2. Build against them with `npm run build:local` (reads `.env.development`: the API on `:8000`, the site on `:3000`), then **Load unpacked** `extension/dist`. A plain `npm run build` is the release build: it points at `api.rayume.com` and `rayume.com`, so a dev build made with it sends you to production. Cookies ignore the port, so the site's sign-in on `localhost` is the extension's too.
 3. Tailoring needs the render pipeline for the PDF (`docker compose --profile app --profile render`, x86-64 only). On Apple silicon the LaTeX sandbox can't start; the rest works, and the PDF stays queued.
-
-## Not built
-
-1. **A fixed extension id** (`key` in the manifest), if anything ever needs to recognise it: unpacked installs from the GitHub Release get a different id from the Chrome Web Store's.

@@ -27,7 +27,7 @@ const text = copy({
 
 type Report = { name: "suggestion.added"; suggestion: string; edited: boolean } | { name: "suggestion.undone"; suggestion: string } | { name: "resume.downloaded"; resume_id: string };
 
-// What only the browser sees (docs/backend/endpoints/events.md). It never gets in the way: a failure is dropped
+// What only the browser sees (docs/backend/api.md). It never gets in the way: a failure is dropped
 export function report(event: Report) {
   if (loadedMe()?.preferences.usage_events) api("/events", { method: "POST", body: event }).catch(() => {});
 }

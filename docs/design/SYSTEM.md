@@ -1,6 +1,6 @@
-# Rayume design system: Editorial (pass 4)
+# Rayume design system
 
-> Status: **building** on `design/clean-system` (2026-12-18). Every page follows this file. Where `README.md` disagrees, this file wins, and README is rewritten from it when the pass lands. Sources: `references/README.md` (the Made Good Designs *editorial* screens, the [board](https://madegooddesigns.com/inspiration/board/3gnjjeyfrymdiv)) and the Taste Skill rules (github.com/Leonxlnx/taste-skill).
+> Status: **current**. Every page follows this file. Tokens live in `frontend/app/globals.css`; what a page does lives in its code.
 
 **In one line:** a calm, editorial product. Warm paper, ink, Geist Serif titles, Geist Sans text, 1px hairlines, white cards and one ultramarine used only where something happens. Quality comes from spacing, type, real product detail and a few motions done fully. It does not come from decoration.
 
@@ -162,3 +162,59 @@ Plain and direct, a little sassy about competitors and never about the user. No 
 ### Extension
 - The popup and side panel use the landing's pool banner (`extension/src/pool.jpg`) and the site's buttons, cards and shadows, with tokens copied from `globals.css` (`docs/extension/README.md`).
 
+## 10. Status colours
+
+Errors, warnings and successes get two shades each, the same split the accent has: a base for fills, icons, rings, borders and tints, and a deeper `-text` shade for words. Tints are opacity on the base (`bg-error/15`), never separate tokens. Info adds no colour: it is the ultramarine.
+
+| Token | Hex | Use it for |
+|---|---|---|
+| `error` | `#C2362B` | Destructive buttons (white text on it), error icons, field rings and borders, tints (`bg-error/15`) |
+| `error-text` | `#9A1F1A` | Error messages and labels on paper, mist, white, or on an error tint |
+| `warning` | `#B26A00` | Warning icons, borders, tints (`bg-warning/15`). **Never under white text** |
+| `warning-text` | `#7A4700` | Warning text on paper, mist, white, or on a warning tint |
+| `success` | `#1E7B52` | Success icons, ticks, borders, tints (`bg-success/15`), solid fills with white text |
+| `success-text` | `#135C3C` | Success text on paper, mist, white, or on a success tint |
+| info | `accent` / `accent-text` | Neutral notices and tips: `bg-accent/10` with `accent-text` |
+
+- A status colour only ever means its status. Never decoration, never a brand moment, never a chart series.
+- Colour is never the only signal: every status comes with an icon or words (and `sr-only` text where an icon stands alone).
+- One pattern for a message: a tint of the base (`/15` on paper or mist, `/12` on white) with the `-text` shade for the words and the base for the icon. No border needed. **Never go past `/20` under text**: `error-text` on `error/25` over mist is 4.49:1.
+- An inline field error is `error-text` text under the field and a 2px `error` ring on the field in place of the focus ring's colour.
+- Solid fills with white text: `error` (a destructive confirm) and `success` only. A warning is never a solid fill.
+- Info is ultramarine, so a page should rarely show info next to a primary button; prefer plain `ink/65` text for low-stakes hints.
+
+## 11. Portuguese (pt-BR)
+
+- **Same shape as the English.** Portuguese runs about 20% longer, and the compositions have no slack: the phone hero must still fit the first screen (its title is two lines, *Sua caça a vagas, todo dia.*), the About letter must still fit its Letter page, and buttons and pills keep their width. Measure the pt-BR page at the same sizes as the English, and cut words before you change a layout.
+- **No gendered words about the person.** Write around them: "Candidatura enviada" rather than "Candidatado", "Sair dos outros não tira você daqui" rather than "mantém você conectado". The team's roles on About are worded the same way ("Estágio em…", "Diretoria Comercial").
+- **No article before a company's name** (we can't know whether it's "a Stripe" or "o Nubank"): "Adapte um currículo: Nubank", "Para Nubank · Backend Engineer".
+- **Job titles stay as people write them on a tech resume in Brazil**, which is usually in English ("Backend Engineer").
+- **The resume isn't the interface.** Its section names, months and what the AI writes keep the resume's language; the editor's chat and panels speak the interface's. The form names a resume's sections as the PDF does.
+- **The language suggestion** is a full-width ink bar above the nav, led by the Brazilian flag (the pattern Apple and Shopify use): the first thing on the page, pushing it down rather than covering it. It's written in the language it offers: *Ver o Rayume em português?* with Mudar para português (`accent-deep`), Continuar em inglês and a close button. It opens by growing in and isn't a redirect. Either answer is remembered, so it asks once.
+- **The switch** (US flag + English | Brazilian flag + Português, each in its own language) sits in the footer and on the sign-in pages, not in the app's sidebar (Settings and ⌘K have it). Flags are SVG icons in the iOS emoji style (`components/flags.tsx`), never emoji, which look different or show as letters on Windows and some Androids.
+
+## 12. Accessibility
+
+- Contrast: every pairing in Colour is AA; don't introduce new ones without checking. Muted text is `ink/65` at the faintest (`/75` over a tinted glow); lower opacities are for icons, separators and placeholders only. axe gates it in `frontend/e2e/a11y.e2e.ts`.
+- A control's name starts from what it shows: no `aria-label` that drops visible text (WCAG 2.5.3). A link over a picture with words in it (the resume cards) lies on top of it, empty, with its own label.
+- Status never relies on colour alone: an error, warning or success always has an icon or words, and an icon on its own has `sr-only` text.
+- Charts don't either: series in one hue must also differ in lightness by a clear step in every theme, or carry a pattern. The jobs chart stripes Tailored, which has Saved's lightness in dark mode (`jobs/charts.tsx`). Audited 2026-12-16: every status colour in `app/` and `components/` comes with an icon or words; onboarding's failed step got a cross.
+- Focus: a global `:focus-visible` ring, 2 px `accent-text`, offset 3 px (`globals.css`, `@layer base`).
+- Motion: everything animated checks reduced motion: `motion-safe:` / `motion-reduce:` in classes, `reducedMotion()` (`lib/motion.ts`) in JS, never `matchMedia` directly, so Settings' Reduce motion reaches it.
+- Semantics: landmarks (`header`, `nav`, `section` with `aria-labelledby`, `footer`), table headers with `scope`, decorative SVGs `aria-hidden`.
+- Overscroll: `html` and `body` are `paper`, so macOS rubber-banding never flashes black.
+- A resume sheet is paper in every mode: `ResumeSheet` (and the Master pill on it) carry `data-theme="light"`, so dark mode and Increase contrast never turn its ink white on white.
+
+## 13. Loading skeletons (`app/[lang]/skeletons.tsx`)
+
+Every page has a skeleton with its real frame and spacing, so nothing jumps when the content lands: text and pictures become `mist` bones (`Skeleton`, `components/ui/skeleton.tsx`), pills for lines and buttons, `rounded-xl` letter sheets for resumes. The pulse stops under `prefers-reduced-motion`. Each skeleton is one `role="status"` that says "Loading"; the bones are hidden from screen readers.
+
+- **Signed-in pages** show theirs while the session is checked (`app/[lang]/gate.tsx`): signed out, they go to `/login` with a soft `replace` and never draw. Inside the page, a list still loading (resumes, jobs, experience, the profile form) shows its own bones, not "Loading…" text.
+- **`loading.tsx`** in each route group shows the same skeletons on a navigation whose page isn't ready. The static pages arrive complete from their prefetch, so this is mostly for the dynamic ones (`/templates/[id]`, the editor).
+- **Links:** every link to another page on the site is `next/link`; a plain `<a>` is only for other sites, `#section` jumps, files and the API's sign-in.
+
+## 14. Gotchas we hit
+
+- A pinned (`sticky`) table column needs an opaque background, and that background paints over neighbouring rows' shadows: the highlighted row's glow lost a rectangle. Pin nothing that sits next to a shadow; on phones, rebuild the table instead.
+- Fixed `max-width` transitions finish early when the guess is bigger than the content. Animate `grid-template-columns: 0fr → 1fr` (or rows) to reach the real size.
+- In `next dev`, edits to `globals.css` sometimes never reach the browser. If a new token or keyframe is missing, restart the dev server and delete `.next/dev`.

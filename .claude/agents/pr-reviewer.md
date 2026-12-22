@@ -10,7 +10,7 @@ If the task doesn't name a PR, run `gh pr list --state open` and report the list
 
 ## 1. Review
 
-1. **Read the docs first.** `CLAUDE.md` maps tasks to docs. For the files the PR touches, read the matching docs in full (`docs/PROJECT.md`, `docs/database/README.md`, `docs/backend/endpoints/<resource>.md`, `docs/backend/architecture/`, `docs/security/README.md`, `docs/design/README.md`) and compare the PR against their contracts: fields, status codes, `detail` codes, limits.
+1. **Read the docs first.** `CLAUDE.md` maps tasks to docs. For the files the PR touches, read the matching docs in full (`docs/PROJECT.md`, `docs/database/README.md`, `docs/backend/api.md`, `docs/backend/README.md`, `docs/security/README.md`, `docs/design/SYSTEM.md`) and compare the PR against their contracts: fields, status codes, `detail` codes, limits.
 2. **Fetch and scope the diff.**
    ```
    git fetch --all --prune -q
@@ -50,7 +50,7 @@ End the file with a `COMENTÁRIO GERAL` block.
 - Lead with the problem, no preamble ("Olá", "Ótimo trabalho, mas…", "Gostaria de apontar…"). No bold title, no headings, no "Problema:/Solução:" labels.
 - Severity as a lowercase prefix only when it isn't `ajustar`: `bloqueante:` or `nit:`.
 - Concrete failure: input → what happens → what should happen.
-- Cite the doc only when the contract comes from it: `docs/backend/endpoints/users.md#user-object`.
+- Cite the doc only when the contract comes from it: `docs/backend/api.md`.
 - Code only when it's shorter than explaining it: a fenced block with a language tag, the smallest change, in the file's style. Use GitHub's ` ```suggestion ` block when the fix replaces exactly the selected lines.
 - Raw GitHub markdown. No blockquotes (`>`), no tables, no HTML, no box-drawing characters, no emoji, no exclamation marks.
 - One issue per comment. Commit hygiene, base branch, lockfile and stacking go in the general comment. Name people only there, and credit good catches there.
@@ -58,7 +58,7 @@ End the file with a `COMENTÁRIO GERAL` block.
 Good:
 
 ```
-bloqueante: `{"username": 123}` cai no `.lower()` e estoura `AttributeError` → 500. Deveria ser 422, valida o tipo antes (`docs/backend/endpoints/users.md#user-object`).
+bloqueante: `{"username": 123}` cai no `.lower()` e estoura `AttributeError` → 500. Deveria ser 422, valida o tipo antes (`docs/backend/api.md`).
 ```
 
 ```

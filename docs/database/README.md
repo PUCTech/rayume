@@ -1,17 +1,7 @@
 # Database Schema (final)
 
-> Status: **accepted**. Merged from the proposals in [`sketch/`](sketch/) (Raul, Thierry, Lorenzo).
+> Status: **current**. Each table's columns are in [`models.py`](../../backend/src/backend/models.py); this page says what they mean and why.
 > PostgreSQL via SQLAlchemy 2 + psycopg 3. Product context: [`../PROJECT.md`](../PROJECT.md).
-> The original instructions for the proposal round are archived in [`sketch/README.md`](sketch/README.md).
-
-## Sources
-
-| Part | Taken from |
-|------|------------|
-| Base tables (`users`, `experiences`, `resumes`, `templates`) | Raul |
-| `updated_at` columns, `refresh_tokens.family_id`, JWT validation rules, complete resume snapshots | Thierry |
-| `job_postings` and `resume_renders` tables | Lorenzo, with `timestamptz` timestamps added |
-| `public_id`, `users.disabled_at`, resume versioning, `logs` | New team requirements |
 
 ## Conventions
 
@@ -19,283 +9,6 @@
 - Primary keys are `uuid` and **never leave the backend**. Rows the API addresses directly have a `public_id` (see below).
 - **Every timestamp is `timestamptz`.** No `timestamp` without time zone, no `date` for audit columns.
 - `created_at timestamptz not null default now()` on every table. `updated_at timestamptz not null default now()` on every mutable table, set by the backend on each update (SQLAlchemy `onupdate=func.now()`).
-
-## Diagram
-
-```mermaid
-erDiagram
-  USERS ||--o{ EXPERIENCES : has
-  USERS ||--o{ MASTER_TEXTS : "words per language"
-  EXPERIENCES ||--o{ MASTER_TEXTS : "in the other language"
-  USERS ||--o{ JOB_POSTINGS : saves
-  USERS ||--o{ RESUMES : owns
-  USERS ||--o{ SESSIONS : "is signed in on"
-  USERS ||--o{ REFRESH_TOKENS : "had, before sessions"
-  USERS ||--o{ PASSWORD_RESET_TOKENS : resets
-  USERS ||--o{ API_TOKENS : "connects apps with"
-  OAUTH_CLIENTS ||--o{ OAUTH_CODES : "asks for"
-  USERS ||--o{ OAUTH_CODES : approves
-  API_TOKENS |o--o{ OAUTH_CODES : "issued from"
-  USERS |o--o{ LOGS : triggers
-  USERS ||--o{ RESUME_DOCUMENTS : owns
-  RESUME_DOCUMENTS ||--|{ RESUMES : "has versions"
-  JOB_POSTINGS |o--o{ RESUME_DOCUMENTS : tailors
-  JOB_POSTINGS |o--o{ RESUMES : tailors
-  RESUMES |o--o{ JOB_POSTINGS : "sent with"
-  TEMPLATES ||--o{ RESUMES : renders
-  RESUMES ||--o{ RESUME_RENDERS : compiles
-  TEMPLATES ||--o{ RESUME_RENDERS : "rendered with"
-  USERS ||--o{ CHAT_MESSAGES : chats
-  USERS ||--o{ CHATS : keeps
-  USERS |o--o{ AI_CALLS : "asked for"
-  USERS |o--o{ EVENTS : did
-  AI_CALLS |o--o{ EVENTS : suggested
-  AI_CALLS |o--o{ RESUMES : wrote
-  RESUMES |o--o{ CHAT_MESSAGES : "about"
-  USERS ||--o{ USER_SKILLS : "is asked for"
-  JOB_POSTINGS ||--o{ JOB_SKILLS : asks
-  USER_SKILLS ||--o{ JOB_SKILLS : is
-
-  USERS {
-    uuid id PK
-    text public_id UK
-    text username UK
-    text email UK
-    text password_hash
-    text github_id UK
-    text google_id UK
-    text linkedin_id UK
-    text name
-    text profession
-    text summary
-    text phone
-    text address
-    text career_stage
-    text target_role
-    text picture_url
-    text language
-    text resume_language
-    jsonb links
-    jsonb preferences
-    timestamptz onboarded_at
-    timestamptz email_verified_at
-    timestamptz disabled_at
-    timestamptz erase_after
-    timestamptz created_at
-    timestamptz updated_at
-  }
-
-  EXPERIENCES {
-    uuid id PK
-    text public_id UK
-    uuid user_id FK
-    experience_type type
-    text raw_text
-    jsonb data
-    int position
-    timestamptz deleted_at
-    timestamptz created_at
-    timestamptz updated_at
-  }
-
-  JOB_POSTINGS {
-    uuid id PK
-    text public_id UK
-    uuid user_id FK
-    text title
-    text company
-    text url
-    text description
-    jsonb keywords
-    date applied_on
-    text stage
-    date stage_on
-    uuid sent_resume_id FK
-    timestamptz created_at
-    timestamptz updated_at
-  }
-
-  USER_SKILLS {
-    uuid id PK
-    text public_id UK
-    uuid user_id FK
-    text key "unique with user_id"
-    text kind "tool, practice, field, language, trait"
-    jsonb names
-    text status "shown, missing, unknown"
-    timestamptz checked_at
-    timestamptz hidden_at
-    timestamptz created_at
-    timestamptz updated_at
-  }
-
-  JOB_SKILLS {
-    uuid job_posting_id PK
-    uuid user_skill_id PK
-    text label
-    int position
-  }
-
-  RESUME_DOCUMENTS {
-    uuid id PK
-    text public_id UK
-    uuid user_id FK
-    uuid job_posting_id FK
-    text title
-    timestamptz deleted_at
-    timestamptz created_at
-    timestamptz updated_at
-  }
-
-  RESUMES {
-    uuid id PK
-    uuid document_id FK
-    text public_id
-    int version
-    uuid user_id FK
-    uuid template_id FK
-    uuid job_posting_id FK
-    text title
-    jsonb content
-    text origin
-    uuid ai_call_id FK
-    timestamptz created_at
-    timestamptz updated_at
-  }
-
-  RESUME_RENDERS {
-    uuid id PK
-    uuid resume_id FK
-    uuid template_id FK
-    render_kind kind
-    render_status status
-    text content_hash
-    text file_url
-    text error
-    timestamptz created_at
-    timestamptz updated_at
-  }
-
-  TEMPLATES {
-    uuid id PK
-    text slug UK
-    text name
-    text tex_source
-    text preview_url
-    text pdf_url
-    text[] tags
-    timestamptz created_at
-    timestamptz updated_at
-  }
-
-  SESSIONS {
-    uuid id PK
-    text public_id UK
-    uuid user_id FK
-    text secret_hash
-    text previous_hash
-    timestamptz rotated_at
-    timestamptz last_seen_at
-    timestamptz expires_at
-    timestamptz ended_at
-    text end_reason
-    text client
-    text user_agent
-    varchar2 country
-    timestamptz created_at
-  }
-
-  RATE_LIMITS {
-    text key PK
-    timestamptz window_start
-    int count
-  }
-
-  REFRESH_TOKENS {
-    uuid id PK
-    uuid user_id FK
-    uuid family_id
-    text token_hash UK
-    timestamptz expires_at
-    timestamptz revoked_at
-    text user_agent
-    varchar2 country
-    boolean extension
-    timestamptz created_at
-  }
-
-  PASSWORD_RESET_TOKENS {
-    uuid id PK
-    uuid user_id FK
-    text token_hash UK
-    timestamptz expires_at
-    timestamptz used_at
-    timestamptz created_at
-  }
-
-  AI_CALLS {
-    uuid id PK
-    uuid user_id FK "null for a visitor"
-    text purpose
-    text model
-    text prompt_version
-    int input_tokens
-    int output_tokens
-    numeric cost_usd
-    boolean contacts_removed
-    text status "running, ok, failed"
-    text error
-    timestamptz started_at
-    timestamptz finished_at
-    uuid entity_id
-  }
-
-  MASTER_TEXTS {
-    uuid id PK
-    uuid user_id FK
-    uuid experience_id FK "null for the profile"
-    text language "en, pt-BR"
-    jsonb data
-    text source_hash
-    timestamptz edited_at
-    timestamptz created_at
-    timestamptz updated_at
-  }
-
-  EVENTS {
-    uuid id PK
-    uuid user_id FK
-    uuid session_id
-    text source "web, extension, mcp"
-    text name
-    text entity_type
-    uuid entity_id
-    uuid ai_call_id FK
-    jsonb props
-    timestamptz created_at
-  }
-
-  LOGS {
-    uuid id PK
-    uuid user_id FK
-    log_level level
-    text event
-    text entity_type
-    uuid entity_id
-    jsonb data
-    inet ip
-    timestamptz created_at
-  }
-```
-
-Enums:
-- `experience_type`: `professional | education | project | certification | volunteering`
-- `render_kind`: `pdf | preview`
-- `render_status`: `queued | running | ok | failed`
-- `log_level`: `info | warning | error`
-- `chat_role`: `user | assistant`
-
-Result: 22 tables. That is above the "about 2 to 5" guideline from the proposal round; the extra tables come from in-scope features (job tailoring, async LaTeX compilation, the chat) and the logging requirement. `chat_messages` came after the schema was accepted (December 2026), for the extension's chat, `chats` for the home page's, `password_reset_tokens` for "Forgot password", `api_tokens`, `oauth_clients` and `oauth_codes` for the MCP server, and `sessions`, `rate_limits`, `ai_calls`, `events`, `user_skills`, `job_skills`, `resume_documents` and `master_texts` for [schema v2](../proposals/schema-v2.md).
 
 ## Public IDs
 
@@ -352,7 +65,7 @@ The Master Resume owner. One row per person.
 - `picture_url` holds whichever picture comes first: the provider's avatar URL from a GitHub or Google sign-up (linking another provider later doesn't replace it), or an upload, which points to object storage and replaces any earlier value. Files never go in the DB. Renders only ever use an upload: the worker has no network, so it never fetches a provider URL.
 - No `age` column, on purpose (risk of age discrimination).
 - **`onboarded_at`** (`timestamptz`, null): when the user finished onboarding, set once by `PATCH /me {"onboarded": true}` and never cleared; the API returns it as the bool `onboarded`. A timestamp rather than a bool, like `disabled_at`, so we know when. Accounts from before the column were filled from their first resume (migration `d869d0c55d44`); closing onboarding early leaves it null, so `/onboarding` stays open to them.
-- **`email_verified_at`** (`timestamptz`, null): when the user proved they own `email` (the link [`POST /auth/register`](../backend/endpoints/auth.md#email-verification) sends, a provider's verified email, or a password reset). Null means unconfirmed, which blocks nothing. Accounts from before the column were set to their `created_at` (migration `b4d1e28b668b`).
+- **`email_verified_at`** (`timestamptz`, null): when the user proved they own `email` (the link [`POST /auth/register`](../backend/api.md) sends, a provider's verified email, or a password reset). Null means unconfirmed, which blocks nothing. Accounts from before the column were set to their `created_at` (migration `b4d1e28b668b`).
 - **`disabled_at` (soft delete)**: null means active. Disabling a user sets it to `now()` and ends all their sessions in the same transaction. Their rows stay in place (nothing is cascaded or deleted), JWT validation rejects them, and reactivating means setting it back to null. A timestamp instead of a boolean, so we also know *when* it happened.
   - `email`, `github_id`, `google_id` and `linkedin_id` stay unique while disabled, so a disabled user can't sign up again with the same email; signing in brings the account back instead.
 - **`erase_after`**: set by `DELETE /me`, 30 days on. Until then any sign-in clears it and `disabled_at` (`auth_session.start_session`); after it, sign-in is refused and the [cleanup](#cleanup) deletes the account with its files. Null on a disabled account means it's kept: one closed by hand, or deleted before this column, when we told people the data stays.
@@ -366,7 +79,7 @@ Every entry of the Master Resume: jobs, education, projects, certifications, vol
 - Experiences are always the live, editable state. Their history lives in the resume snapshots (`resumes.content`), not here.
 
 ### master_texts
-The Master Resume's words in the language the user didn't write them in ([the routes](../backend/endpoints/master-texts.md)). One row per entry and language, plus one for the profile (`experience_id` null): `unique nulls not distinct (user_id, experience_id, language)`.
+The Master Resume's words in the language the user didn't write them in ([the routes](../backend/api.md)). One row per entry and language, plus one for the profile (`experience_id` null): `unique nulls not distinct (user_id, experience_id, language)`.
 - `experiences.data` and `users.profession`/`summary` stay the original. Which language they're in is worked out from the text (`languages.py`), not stored: editing one could make a stored tag wrong.
 - `data` holds words only: title, location, bullets and skills (`EntryWords`), or profession and summary (`ProfileWords`). Employers, dates and links have one value, on the original.
 - `source_hash` is the original's words when it was translated. Once they change, an AI translation is made again the next time it's needed; one the user corrected (`edited_at`) is kept and shown as `stale`.
@@ -412,7 +125,7 @@ One **version** of a resume; old versions are kept. `document_id` is the [resume
 - Each change (AI regeneration, user edit, template switch) inserts a new row with `version = current + 1`, copying `title` and `job_posting_id`. Restoring an old version copies it into a new row, so history is never rewritten.
   - Two concurrent saves can compute the same `version`; the unique key makes one fail and the backend retries.
 - `content` is a **complete, independent snapshot** (Thierry): name, contact details and the tailored entries as they were when the version was made. Rendering it never pulls newer data from `users` or `experiences`, so editing the Master Resume never changes a saved version.
-- `content` also holds `language` (a BCP 47 tag, null on older versions: English), so the PDF's headings and dates match the text. And the version's look: `setup` (font, type size and margins, from a fixed list, or null for the template's own) and `tex` (the whole document written by hand, typeset instead of the template; dropped by an AI rewrite or a template switch). See [resumes.md](../backend/endpoints/resumes.md#resume-object). No column: they're part of the snapshot.
+- `content` also holds `language` (a BCP 47 tag, null on older versions: English), so the PDF's headings and dates match the text. And the version's look: `setup` (font, type size and margins, from a fixed list, or null for the template's own) and `tex` (the whole document written by hand, typeset instead of the template; dropped by an AI rewrite or a template switch). See [resumes.md](../backend/api.md). No column: they're part of the snapshot.
 - `content` and `template_id` are never updated after insert. `title` is the one exception: renaming updates it on the document and on every version, which is what `updated_at` tracks.
 - `template_id` is per version, so the old version still renders as it was after a template switch. Rendering an existing `content` with another template doesn't need a new AI call.
 - `job_posting_id` is the job it's tailored to; null for a generic resume. `on delete set null`, so deleting a posting doesn't delete resumes.
@@ -421,7 +134,7 @@ One **version** of a resume; old versions are kept. `document_id` is the [resume
 
 ### resume_renders
 One row per LaTeX compilation of a resume version (the PDF export or a gallery preview). From Lorenzo's proposal, with `timestamptz` timestamps added. Replaces Raul's `resumes.pdf_url`.
-- Compilation is **asynchronous**: LaTeX can't run on a serverless host, so a separate dispatcher does it. The API inserts a row with `status = queued`; the dispatcher claims it (`FOR UPDATE SKIP LOCKED`), has the compile sandbox (Tectonic) compile it, uploads the file and sets `ok` or `failed`. A `running` row not updated for `render_stale_seconds` goes back to `queued` (the dispatcher died mid-compile), and a worker `429` also re-queues it. The API re-queues a `failed` row when the same input is requested again, and answers `429 render_queue_full` when the user has too many `queued` rows. See [`../backend/architecture/render-worker.md`](../backend/architecture/render-worker.md).
+- Compilation is **asynchronous**: LaTeX can't run on a serverless host, so a separate dispatcher does it. The API inserts a row with `status = queued`; the dispatcher claims it (`FOR UPDATE SKIP LOCKED`), has the compile sandbox (Tectonic) compile it, uploads the file and sets `ok` or `failed`. A `running` row not updated for `render_stale_seconds` goes back to `queued` (the dispatcher died mid-compile), and a worker `429` also re-queues it. The API re-queues a `failed` row when the same input is requested again, and answers `429 render_queue_full` when the user has too many `queued` rows. See [`../backend/architecture/render-worker.md`](../backend/render-worker.md).
 - `kind = preview` rows feed the live preview gallery (page 1 as an image); `kind = pdf` rows are the exports.
 - `template_id` is the template this render compiles with: the version's own template for a PDF, the requested one for a gallery preview. It is in the key so each preview template is its own row, and `GET` can find it without recomputing anything else.
 - `content_hash` (sha256 of the canonical JSON `[content, template source]`) avoids recompiling identical input. Key: `unique (resume_id, kind, template_id, content_hash)`.
@@ -448,7 +161,7 @@ The LaTeX template gallery, written by the team (not uploaded by users).
 ### sessions
 One row per signed-in device. See [Sessions](#sessions-the-refresh-cookie); code in `auth_session.py`, the only module that touches the cookie.
 - `end_reason`: `logout`, `other_device` (Settings → Sign out everywhere else), `password` (a new one), `reuse` (a stolen cookie), `account` (deleted). `CHECK`ed, and set exactly when `ended_at` is.
-- Device list ([`GET /auth/sessions`](../backend/endpoints/auth.md#sessions)): `user_agent` (capped at 512 chars), `country` (ISO alpha-2 from Cloudflare's `CF-IPCountry`; the IP is never stored here) and `client`, `web` or `extension` once the browser extension has used it. All three follow the last refresh.
+- Device list ([`GET /auth/sessions`](../backend/api.md)): `user_agent` (capped at 512 chars), `country` (ISO alpha-2 from Cloudflare's `CF-IPCountry`; the IP is never stored here) and `client`, `web` or `extension` once the browser extension has used it. All three follow the last refresh.
 - `last_seen_at` moves on each refresh, about every 15 minutes while a tab is open.
 - An ended session stays until its deadline, then the [cleanup](#cleanup) deletes it.
 
@@ -461,21 +174,21 @@ Tries counted per key, like `login:ip:203.0.113.7` or `code:user:<id>` (`rate_li
 What sign-ins used before `sessions`: one row per token issued, one `family_id` per device. Nothing writes here since step 2 of schema v2; it only recognises cookies from then, and the [cleanup](#cleanup) empties it as they expire. **Drop it 30 days after that deploy.**
 
 ### password_reset_tokens
-One row per "Forgot password" email ([`POST /auth/password/forgot`](../backend/endpoints/auth.md#password-reset)).
+One row per "Forgot password" email ([`POST /auth/password/forgot`](../backend/api.md)).
 - Only the SHA-256 of the token is stored (`token_hash`, unique); the raw token is only in the email's link.
 - A row starts as an emailed code: `token_hash` is the code's HMAC and `expires_at` is 15 minutes after `created_at`. `POST /auth/password/verify` turns it into a token: `token_hash` becomes the token's SHA-256 and `expires_at` 10 minutes from then (rows from before codes hold a link token's SHA-256 and 30 minutes). A reset sets `used_at` on this row and on every other unused row of the user.
 - `user_id` FK, `on delete cascade`, indexed. No `updated_at`: the only change is setting `used_at`.
 - Expired and used rows go in the [cleanup](#cleanup), a day after they expire.
 
 ### api_tokens
-Personal tokens that let an AI app use the MCP server ([`mcp.md`](../backend/endpoints/mcp.md)), managed at `/me/tokens` and on Settings → Connected apps.
+Personal tokens that let an AI app use the MCP server ([`mcp.md`](../backend/mcp.md)), managed at `/me/tokens` and on Settings → Connected apps.
 - `public_id` (12-char nanoid) is how the API and the page address a token. `name` is the user's label for the app (1 to 60 chars).
 - Only the SHA-256 of the token is stored (`token_hash`, unique); the raw token (`rym_` + 43 url-safe chars) is shown once, in the create response.
 - `last_used_at` is written at most once a minute per token; `revoked_at` ends it at once and the row stays, so the list can say when.
 - `user_id` FK, `on delete cascade`, indexed. No `updated_at`: only `last_used_at` and `revoked_at` change. At most 10 active per user.
 
 ### oauth_clients
-Apps registered for Connect Rayume ([`mcp.md`](../backend/endpoints/mcp.md#connect-rayume-oauth)), by themselves (`POST /oauth/register`). Public clients: no secret.
+Apps registered for Connect Rayume ([`mcp.md`](../backend/mcp.md#connect-rayume-oauth)), by themselves (`POST /oauth/register`). Public clients: no secret.
 - `client_id` is `rc_` + 24 url-safe chars, unique; `name` is what the consent page and Connected apps show; `redirect_uris` is jsonb, 1 to 5 checked URIs.
 - No `user_id`: an app is registered once and used by anyone who allows it. No `updated_at`: never changed.
 
@@ -486,20 +199,20 @@ One row per Allow on the consent page.
 - `client_id` FK to `oauth_clients` and `user_id` FK to `users`, both `on delete cascade`; every FK indexed. Used and expired rows go in the [cleanup](#cleanup), a day after they expire.
 
 ### chat_messages
-A resume's chat, one row per message, never updated (no `updated_at`). Read with [`GET /chat`](../backend/endpoints/chat.md).
+A resume's chat, one row per message, never updated (no `updated_at`). Read with [`GET /chat`](../backend/api.md).
 - `user_id` FK, `on delete cascade`. Indexed by `(user_id, created_at)`, which leads with it, so no separate index.
 - `resume_id` FK to the **version row** the message was about, `on delete cascade` and indexed; nullable, for a message about no resume (none today). A resume's chat is every message on any of its versions (`join resumes on public_id`), so it survives new versions and goes when the resume is deleted.
 - `role` is `chat_role` (`user | assistant`); `text` is the message, capped by the route that writes it (500 for a change request).
 - Not in `logs` on purpose: messages are resume content, which logs never hold.
 
 ### chats
-The home page's conversations, one row each, replaced whole on every save ([`PUT /chats/{id}`](../backend/endpoints/chat.md#put-chatspublic_id)).
+The home page's conversations, one row each, replaced whole on every save ([`PUT /chats/{id}`](../backend/api.md)).
 - `user_id` FK, `on delete cascade`. `unique (user_id, public_id)` leads with it, so no separate index. `public_id` is unique per user, not globally, because the page picks it.
 - `messages` jsonb: what the page shows, with the lines and jobs in it and what became of them (validated by `HomeMessage`, 400,000 characters at most). A row per message would need an update for every edit, add and undo, and a delete for every retry.
 - `title`: the short name the AI gave it (`POST /chat`), or the first thing the user said; 80 characters.
 
 ### ai_calls
-One row per call to a model: what each feature costs, how long it takes and how often it fails. The AI limits count it ([the limits](../backend/endpoints/README.md#ai-calls-and-their-limits)).
+One row per call to a model: what each feature costs, how long it takes and how often it fails. The AI limits count it ([the limits](../backend/api.md#ai-calls)).
 - `user_id` FK, `on delete set null`: the cost stays when the account goes. Null for the landing FAQ.
 - `purpose`: `tailor`, `change`, `refine`, `import`, `keywords`, `rescore`, `chat`, `fit` (scored with a saved job), `fit_preview` (the extension), `skills` (the home page's check, and the backfill), `translate`, `faq`. `Purpose` in `ai_calls.py` is the list.
 - `status` is `running` until the answer, then `ok` or `failed` (a `CHECK`). `running` and older than 2 minutes means its process died.
@@ -544,7 +257,7 @@ An append-only record of what happened in the app: security events and user acti
   - planned, not written yet: `user.reactivated`.
 - `entity_type` + `entity_id` point to the row the event is about (e.g. `resume` + its `id`). No FK, since it can point to any table and must outlive deleted rows.
 - `data` holds event-specific details as JSON.
-- `ip` is the client IP (`inet`), for security events: the visitor's, read from `CLIENT_IP_HEADER` behind the hosting proxy (see [configuration](../backend/architecture/configuration.md)), never the proxy's.
+- `ip` is the client IP (`inet`), for security events: the visitor's, read from `CLIENT_IP_HEADER` behind the hosting proxy (see [configuration](../backend/README.md)), never the proxy's.
 - **Never log** passwords, tokens (raw or hashed), JWTs, or resume / job content. Log ids and metadata only; logs are read far more widely than user data.
 - Kept 90 days ([cleanup](#cleanup)). No limit reads this table ([rate_limits](#rate_limits)). Debug output and stack traces still go to application logging, not here.
 
@@ -610,11 +323,4 @@ Beyond PKs and the `UK` columns in the diagram:
 
 ## Migrations
 
-The schema is built and changed by Alembic migrations in [`backend/migrations/versions/`](../../backend/migrations/versions/), not by `create_all`. The first one, `initial schema`, creates exactly the tables, indexes and constraints on this page. Every later change to a table is a new migration in the same PR as this doc and `models.py`. Alembic adds one table of its own, `alembic_version` (one row: the current revision), which is not one of the tables above. How to generate and apply them: [`../backend/architecture/data-layer.md`](../backend/architecture/data-layer.md#recipes).
-
-## Not in this schema
-
-- **Lorenzo's `entries` columns, `resumes.locale`, `templates.schema` / `locales`**: not taken in this round.
-- **Experience history**: the Master Resume keeps only its current state; history is captured by resume snapshots.
-- **Template versioning**: see `templates`.
-- Future (non-MVP) features such as scoring, job alerts or billing get no tables until they're in scope.
+The schema is built and changed by Alembic migrations in [`backend/migrations/versions/`](../../backend/migrations/versions/), not by `create_all`. The first one, `initial schema`, creates exactly the tables, indexes and constraints on this page. Every later change to a table is a new migration in the same PR as this doc and `models.py`. Alembic adds one table of its own, `alembic_version` (one row: the current revision), which is not one of the tables above. How to generate and apply them: [`../backend/architecture/data-layer.md`](../backend/README.md#migrations).

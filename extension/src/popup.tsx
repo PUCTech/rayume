@@ -680,7 +680,7 @@ function SessionList({ entries, current, onBack, onPick }: { entries: [string, E
   );
 }
 
-// a job's state in words and a mark, never colour alone (docs/design/README.md)
+// a job's state in words and a mark, never colour alone (docs/design/SYSTEM.md)
 function Status({ entry }: { entry: Entry }) {
   const t = useT();
   if (isWorking(entry)) return <span className="shimmer shrink-0 text-[13px] font-medium text-ink/45">{t.statusWorking}</span>;

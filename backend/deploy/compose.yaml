@@ -1,4 +1,4 @@
-# Render dispatcher on the VM, beside the LaTeX worker (docs/backend/architecture/render-worker.md, "Deploy").
+# Render dispatcher on the VM, beside the LaTeX worker (docs/backend/render-worker.md, "Deploy").
 # It claims queued renders from Postgres, compiles them through the worker's socket and stores the PDFs in R2.
 # Run from backend/deploy/ in the VM's clone:
 #   cp .env.example .env                           # compose settings: where the worker's socket is

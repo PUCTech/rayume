@@ -1,4 +1,4 @@
-"""Pydantic shapes for the jsonb columns and the HTTP bodies, from docs/backend/endpoints/."""
+"""Pydantic shapes for the jsonb columns and the HTTP bodies, from docs/backend/api.md."""
 
 from datetime import date, datetime
 from typing import Annotated, Literal, TypedDict
@@ -642,7 +642,7 @@ class UserOut(BaseModel):
         return {} if v is None else v
 
 class RenderOut(BaseModel):
-    """A render in POST and GET /resumes/{public_id}/renders/{kind} (docs/backend/endpoints/renders.md).
+    """A render in POST and GET /resumes/{public_id}/renders/{kind} (docs/backend/api.md).
 
     Never the storage path (file_url) or the compile log. error is the first line only, capped.
     """

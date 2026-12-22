@@ -13,9 +13,8 @@ import { Mark } from "../../logo";
 import { job, person, story } from "../story";
 
 // "Ask your AI" (#ai-apps): Lucas asks Claude for the Nubank version and the chat shows the calls Claude really makes
-// on Rayume's MCP server (list_jobs, create_resume, get_resume_pdf; docs/backend/endpoints/mcp.md) and the typeset
+// on Rayume's MCP server (list_jobs, create_resume, get_resume_pdf; docs/backend/mcp.md) and the typeset
 // page landing inline, as the MCP Apps view does. Beside it, the one address and the three steps to connect.
-// Research and the taste taken from it: docs/design/references/mcp.md.
 
 const MCP = "https://api.rayume.com/mcp";
 

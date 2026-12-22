@@ -9,7 +9,7 @@ export const generateMetadata = privateTitle({ en: "Connect an app", "pt-BR": "C
 
 const card = <Skeleton />;
 
-// "Connect Rayume" from an AI app (docs/backend/endpoints/mcp.md): the API's /oauth/authorize sends the browser here
+// "Connect Rayume" from an AI app (docs/backend/mcp.md): the API's /oauth/authorize sends the browser here
 // with the app's request in the query. Signed out, the gate goes to sign in and comes back with the same query.
 // A calm card on paper: a consent screen should look like the product it gives access to, not like an ad.
 export default function ConnectPage() {

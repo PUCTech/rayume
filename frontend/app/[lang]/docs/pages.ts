@@ -15,7 +15,7 @@ export const slugs = groups.flatMap((g) => g.slugs);
 export const overview: Record<Lang, string> = { en: "Overview", "pt-BR": "Visão geral" };
 
 const dir = path.join(process.cwd(), "app/[lang]/docs/content");
-// where AI apps connect (docs/backend/endpoints/mcp.md), written {{mcp}} in the Markdown
+// where AI apps connect (docs/backend/mcp.md), written {{mcp}} in the Markdown
 export const mcp = `${process.env.NEXT_PUBLIC_API_URL}/mcp`;
 
 export type Heading = { id: string; title: string };

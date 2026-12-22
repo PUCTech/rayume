@@ -1,5 +1,5 @@
 // The app's icons (Phosphor: regular in the UI, fill for the current or toggled thing, duotone for empty states).
-// Pages import from here, never from the library, so a later swap is this one file (docs/design/README.md#icons).
+// Pages import from here, never from the library, so a later swap is this one file (docs/design/SYSTEM.md).
 export {
   ArrowClockwise,
   ArrowCounterClockwise,
