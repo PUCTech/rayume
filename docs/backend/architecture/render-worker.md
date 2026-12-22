@@ -43,7 +43,7 @@ A container per compile (what [security](../../security/README.md#defence-2-comp
 
 | Layer | What it is | Stops |
 |-------|------------|-------|
-| Machine | A Fly Machine is a Firecracker microVM with its own kernel | Escaping onto other tenants or our other services |
+| Container | No network, a read-only root, no capabilities, seccomp and AppArmor (see [Deploy](#deploy)). On Fly, the unused alternative, the machine's own Firecracker VM instead | Escaping onto the VM or our other services |
 | No secrets | The service's environment holds only `COMPILE_TOKEN`; no DB, no storage, no API keys | Leaking anything through `\input{/proc/self/environ}` or a file read |
 | No egress | Outbound network blocked; the bundle is baked into the image and Tectonic runs with `-C` (only cached) | Sending stolen data out, downloading payloads |
 | Per-compile jail | Each compile runs under `bwrap` (bubblewrap) in fresh namespaces: only its own job directory (read-write, `noexec`) and the bundle (read-only) are visible, with `/` and `/dev` read-only; no network namespace; a new PID namespace; a seccomp filter that refuses the namespace and mount calls bwrap itself needed | One user's compile reading another user's resume from a neighbouring job directory; a compiler exploit using the jail's setup calls against the kernel |
@@ -76,12 +76,11 @@ The local route got from ~260 ms to ~177 ms per new input, and ~3 ms for repeats
 | Technique | In the sandbox |
 |-----------|----------------|
 | Kept `.aux`, so Tectonic only reruns TeX when references change | A warm job directory per editing session: the route sends a `session` (an opaque id it derives from the resume and user, never shown to the sandbox as either). Directories expire after 10 idle minutes; each is only ever bound into that session's jails |
-| Cache of recent inputs | In-memory LRU keyed by `sha256(template, tex, bundle digest)`. The key holds no user data, so two users sending the same text share a hit, which is harmless: same input, same PDF |
+| Cache of recent inputs | In-memory LRU keyed by `sha256(template, tex, body, bundle digest)`. The key holds no user data, so two users sending the same text share a hit, which is harmless: same input, same PDF |
 | One compile per session at a time | A queue per session; a newer request for a session replaces one still waiting (the editor already sends at most one in flight) |
 | Bundle and formats ready | The image build compiles every template once, which fills the bundle and format caches. No first-request download, no 1 s format build |
-| Close to users | Region `gru` (São Paulo). Pin the Vercel function to `gru1` too, so the hop between them is a few ms |
 
-Latency budget for one keystroke, new input: browser → Vercel ~30 ms, Vercel → sandbox ~5 ms, compile ~180 ms (+ ~5 ms jail), back ~35 ms, draw ~60 ms. **About 0.3 s**, the same as the dev server today. Repeats skip the compile.
+One keystroke, new input, is **about 0.3 s**: the hop to the API, the tunnel, ~180 ms of compile (+ ~5 ms jail), back, and drawing. Repeats skip the compile.
 
 ## API
 
@@ -109,7 +108,7 @@ Content-Type: application/json
 | `413` / `429` | Input too large / the machine's compile slots are full |
 | `401` | Missing or wrong token |
 
-The token is shared by the API (for the live preview) and the dispatcher only: environment variables on the Render service and in `dispatcher.env`. `POST /renders/live` is the browser's only door, which keeps auth and rate limits in one place: per user, 10 compiles a second, burst 20 (`LIVE_PREVIEW_PER_SECOND`, `LIVE_PREVIEW_BURST`), counted in the API process.
+The token is shared by the API (for the live preview), the dispatcher and the production check: environment variables on the Render service and in `dispatcher.env`, and the repo secret `LATEX_WORKER_TOKEN`. `POST /renders/live` is the browser's only door, which keeps auth and rate limits in one place: per user, 10 compiles a second, burst 20 (`LIVE_PREVIEW_PER_SECOND`, `LIVE_PREVIEW_BURST`), counted in the API process.
 
 ## Image
 
@@ -119,7 +118,7 @@ The token is shared by the API (for the live preview) and the dispatcher only: e
 - Tectonic 0.17.0 in `/opt/tectonic/bin`, its checksum checked against the GitHub release digest.
 - The bundle and format caches are filled at build time, with every template Rayume fills and [`warm/body.tex`](../../../latex-worker/warm/body.tex), a sample body using the features the builder writes. The server runs Tectonic with `-C`, so a font missing from the cache fails the compile. The warm-up sample is what fetches them: it found the italic font missing when the first version warmed only the templates.
 - The allow-list is what the image holds: `frontend/resumes/*.tex` and `frontend/resumes/overleaf/*.tex`, so a template added there is accepted once the image is rebuilt.
-- Each template set by hand is also compiled once per editor setting: every font, type size and margin in [`frontend/resumes/setup.json`](../../../frontend/resumes/setup.json), written into it by [`warm/variants.py`](../../../latex-worker/warm/variants.py) as the editor's `styled` ([`tex.ts`](../../../frontend/app/[lang]/resumes/tex.ts)) does. So the live preview finds each font's OpenType files and each size's class files offline. The imports in `overleaf/` compile at their own size and each of the editor's only, since some of their fonts have a file per size; the other settings use files already cached. A setting added to `setup.json` is cached by the next image build; the image must be rebuilt (and the VM updated) before the editor offers it in production.
+- Each template set by hand is also compiled once per editor setting: every font, type size and margin in [`frontend/resumes/setup.json`](../../../frontend/resumes/setup.json), written into it by [`warm/variants.py`](../../../latex-worker/warm/variants.py) as the editor's `styled` ([`tex.ts`](../../../frontend/app/[lang]/resumes/tex.ts)) does. So the live preview finds each font's OpenType files and each size's class files offline. The imports in `overleaf/` compile at each of the editor's sizes, plus their own when the editor doesn't offer it (9 pt, say), since some of their fonts have a file per size; the other settings use files already cached. That is 215 compiles (12 hand-set templates × 11, then 27 imports at 3 sizes and 2 of them at their own too), `WARM_JOBS` (4) at a time, sharing one cache. One of the 12 hand-set files, `dtu-sample-resume`, is out of the gallery (`RETIRED`) but still in the image. A setting added to `setup.json` is cached by the next image build; the image must be rebuilt (and the VM updated) before the editor offers it in production.
 - Templates use OpenType fonts only (`fontspec`, or XeTeX's default Latin Modern). Tectonic is XeTeX, and a Type 1 font package (`mathptmx`, `helvet`...) has no ć, š or ł: the letter drops with only a `Missing character` line in the log, which is never returned (issue #175). `test_no_template_uses_a_type1_text_font` guards it. Classic and modern use TeX Gyre Termes and Heros, the same files as the Times and Helvetica settings, so the cache already has them.
 - Stages: `base`; `test` (pytest and the tests, for CI); `runtime`, the last stage and so the default target, which is what gets published.
 
@@ -135,7 +134,7 @@ The user namespace these grant is the price of the jail: a kernel exposure a non
 
 ### Container and CI
 
-The container runs as on the VM: uid 10001, read-only root, a `noexec` tmpfs for `/tmp`, `cap_drop: ALL`, `no-new-privileges`, the seccomp profile, 2 GB of memory, 1.5 CPUs, 128 pids and no network (`--network none`, served on a socket file). CI checks that its only interface is `lo`. CI ([`latex-worker.yml`](../../../.github/workflows/latex-worker.yml)) builds the test stage, with its layers kept in the Actions cache so an unchanged bundle is not rebuilt, and starts the server in it. It then runs the unit, security and probe tests inside that running container (the payload tests over HTTP, the jail probes in-process), builds the runtime image and checks that it serves `/health`. Pushes to main also publish `ghcr.io/puctech/rayume-latex-worker`, tagged with the commit SHA and `latest`. Only the publish job has `packages: write`; every action is pinned by commit SHA.
+The container runs as on the VM: uid 10001, read-only root, a `noexec` tmpfs for `/tmp`, `cap_drop: ALL`, `no-new-privileges`, the seccomp profile, 2 GB of memory, 1.5 CPUs, 128 pids and no network (`--network none`, served on a socket file). CI checks that its only interface is `lo`. CI ([`latex-worker.yml`](../../../.github/workflows/latex-worker.yml), on changes to `latex-worker/` or `frontend/resumes/`) builds the test stage, with its layers kept in the Actions cache so an unchanged bundle is not rebuilt, and starts the server in it. It then runs the unit, security and probe tests inside that running container (the payload tests over HTTP, the jail probes in-process), builds the runtime image, scans it with Trivy (a critical CVE that has a fix fails the job) and checks that it serves `/health`. Pushes to main also publish `ghcr.io/puctech/rayume-latex-worker`, tagged with the commit SHA and `latest`. Only the publish job has `packages: write`; every action is pinned by commit SHA.
 
 Not pinned yet: the Debian packages, by version. The base image is pinned by digest.
 
@@ -180,7 +179,7 @@ What the compose file guarantees: an init as PID 1 (`init: true`), which reaps t
 2. `docker login ghcr.io`, then `docker compose pull && docker compose up -d`.
 3. `docker compose logs -f` shows `dispatcher started`.
 
-**Updating:** the worker updates itself (**Update** above). For the dispatcher, `docker compose pull && docker compose up -d` in `backend/deploy` (a `git pull` is needed only when the compose file changes).
+**Updating:** nothing to do: `update.sh` pulls and restarts the dispatcher too (**Update** above).
 
 ### Dev stack
 
@@ -228,13 +227,13 @@ The Fly option stays in the repo: [`latex-worker/fly.toml`](../../../latex-worke
 4. **Done (PR 3, `feat/render-dispatcher`):** the dispatcher for stored renders. It claims queued rows, calls `POST /compile` with the shared token, stores the PDF and sets the row `ok` or `failed`. See [The dispatcher](#the-dispatcher) below.
 5. **Done (2026-12-06):** the worker on `openbot-vm`, exposed at `https://latex.rayume.com` through the Cloudflare Tunnel; the PDFs in a private R2 bucket (`rayume-renders`, 90-day lifecycle rule); the dispatcher's deploy files, running on the same VM through the worker's socket. See [Deploy](#deploy).
 6. **Built:** the VM pulls the private GHCR image every 10 minutes from cron instead of building it (see **Update** under [Deploy](#deploy)).
-7. **Built:** [`worker-health.yml`](../../../.github/workflows/worker-health.yml) checks production every 30 minutes (and on PRs that change it): `https://latex.rayume.com/health`, then [`latex-worker/smoke.py`](../../../latex-worker/smoke.py), which needs the worker's token as the repo secret `LATEX_WORKER_TOKEN`. It checks that a missing or wrong token gets `401`, that every template compiles uncached, that every `setup.json` setting compiles on every template (so a stale image fails it), that a LaTeX error is a `422` with only error lines, and that `\input{/etc/passwd}` fails. Compiles go one at a time, leaving the other slot to the live preview. The same workflow now checks the API signed in, the dispatcher and the site too, and alerts through an `incident` issue: see [`smoke-tests.md`](smoke-tests.md). The API check wakes the free instance (about half of each hour awake, inside the free 750 hours a month). The infinite loop, the output flood and the jail probes stay in CI, since they hold a slot for 25 s or need the container. It lives in GitHub, not the API, because the API is on Render's free plan and sleeps after 15 idle minutes.
+7. **Built:** [`worker-health.yml`](../../../.github/workflows/worker-health.yml) checks production's `https://latex.rayume.com/health` every 5 minutes; at :07 and :37, daily, after deploys and on PRs that change the checks or `warm/variants.py`, it also runs [`latex-worker/smoke.py`](../../../latex-worker/smoke.py), which needs the worker's token as the repo secret `LATEX_WORKER_TOKEN`. It checks that a missing or wrong token gets `401`, that every template compiles (the hand-set ones uncached), that every `setup.json` setting compiles on every hand-set template (so a stale image fails it; so does a PR that adds templates, until it is merged and the VM has pulled the image), that a LaTeX error is a `422` with only error lines, and that `\input{/etc/passwd}` fails. Compiles go one at a time, leaving the other slot to the live preview. The same workflow now checks the API signed in, the dispatcher and the site too, and alerts through an `incident` issue: see [`smoke-tests.md`](smoke-tests.md). The API check wakes the free instance (about half of each hour awake, inside the free 750 hours a month). The infinite loop, the output flood and the jail probes stay in CI, since they hold a slot for 25 s or need the container. It lives in GitHub, not the API, because the API is on Render's free plan and sleeps after 15 idle minutes.
 
 ## Open questions
 
 - **Where the dispatcher lives: resolved.** Its own process, `uv run python -m backend.dispatcher`, not a loop in the API. The API only queues and reports; a compile that takes seconds must not hold a request worker, and the dispatcher needs the database and storage credentials, which the API doesn't need to run TeX. Several dispatchers can run side by side: claims use `FOR UPDATE SKIP LOCKED`.
 - **In-browser compiling** ([BusyTeX](https://texlyre.github.io/texlyre-busytex), WebAssembly) could take over the live preview later, with no server and nothing to attack. It's slower per compile and an alpha library; prototype it before choosing. The sandbox would still produce the stored PDF, the source of truth.
-- **User namespaces on the target:** `bwrap` run by a non-root user needs unprivileged user namespaces. Firecracker machines usually allow them; check on the real machine before relying on it, or fall back to `nsjail` run with the capabilities it needs.
+- **User namespaces on Fly:** `bwrap` run by a non-root user needs unprivileged user namespaces. The VM allows them through the AppArmor profile; Firecracker machines usually do, but check before moving there.
 - **Vercel Sandbox** (per-use microVMs) instead of Fly: no machine to run, but a VM start per compile or session. Measure it against the latency budget.
 
 ## The dispatcher
@@ -242,7 +241,7 @@ The Fly option stays in the repo: [`latex-worker/fly.toml`](../../../latex-worke
 [`backend/src/backend/dispatcher.py`](../../../backend/src/backend/dispatcher.py), with [`compile_client.py`](../../../backend/src/backend/compile_client.py) for the call and [`latex.py`](../../../backend/src/backend/latex.py) for the text.
 
 1. **Claim.** `SELECT ... WHERE status = 'queued' ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED`, then `running`, committed at once. Several dispatchers never take the same row.
-2. **Build.** `latex.build_body` turns the version's `content` into `body.tex`; the template's own `tex_source` is the main document. Every string goes through `tex_escape` first. Every template defines the macros the builder writes (`\resheader`, `\ressection`, `\role`) in its own style and `\input{body}`s, so all six have one; a template added without them fails with "can't be rendered yet", before anything is sent.
+2. **Build.** `latex.build_body` turns the version's `content` into `body.tex`; the template's own `tex_source` is the main document. Every string goes through `tex_escape` first. The version's font, size and margins are written into it (`latex.styled`). Every template Rayume fills defines the macros the builder writes (`\resheader`, `\ressection`, `\role`) in its own style and `\input{body}`s; any other template fails with "can't be rendered yet" before anything is sent. A version with hand-written LaTeX (`content.tex`) is sent as it is, with no body.
 3. **Compile.** `POST {RENDER_WORKER_URL}/compile` (an `http://` URL, or `unix:/path/to/worker.sock`) with `{template, tex, body}` and `Authorization: Bearer COMPILE_TOKEN`, under `RENDER_TIMEOUT_SECONDS` (default 40). It sends no `session`. The worker's own kill is at 25 s, so the dispatcher's timeout is longer. The dispatcher refuses to start without `RENDER_WORKER_URL` and a 32+ character `COMPILE_TOKEN`.
 4. **Outcome.**
 
