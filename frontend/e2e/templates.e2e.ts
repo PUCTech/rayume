@@ -51,11 +51,11 @@ test("signed in, a template previews your resume, switches one you have and star
   await open(page, "/templates/clean-resume");
   await expect(page.getByRole("button", { name: /My resume.*Uses it/ })).toBeDisabled();
 
-  await open(page, "/templates/dtu-sample-resume");
+  await open(page, "/templates/sde-template-sharath");
   await page.getByRole("link", { name: "Use this template" }).click();
-  await expect(page).toHaveURL(/\/resumes\/new\?choose=&template=dtu-sample-resume$/);
+  await expect(page).toHaveURL(/\/resumes\/new\?choose=&template=sde-template-sharath$/);
   const made = page.waitForRequest((r) => r.url().endsWith("/resumes") && r.method() === "POST");
   await page.getByRole("button", { name: /^Everything/ }).click();
-  expect((await made).postDataJSON().template).toBe("dtu-sample-resume");
+  expect((await made).postDataJSON().template).toBe("sde-template-sharath");
   await expect(page).toHaveURL(/\/resumes\/[\w-]{12}$/, { timeout: 20_000 });
 });

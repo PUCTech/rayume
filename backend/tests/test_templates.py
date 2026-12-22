@@ -2,12 +2,15 @@ import secrets
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.db import engine, get_db
 from backend.main import app
 from backend.config import settings
 from backend.models import Template
+from backend.routers.templates import RETIRED
+from backend.seed import RESUMES
 from backend.storage import LocalStorage, check_key, template_pdf_key
 
 
@@ -40,6 +43,19 @@ def test_list_is_ordered_by_name_without_tex_source(client):
     res = client.get("/templates", params={"q": "zz"})
     assert slugs(res) == ["zz-alpha", "zz-beta", "zz-gamma"]
     assert "tex_source" not in res.json()[0]
+
+
+def test_a_retired_template_leaves_the_gallery_but_still_opens(client):
+    db = app.dependency_overrides[get_db]()
+    if db.scalar(select(Template.id).where(Template.slug == "dtu-sample-resume")) is None:
+        db.add(Template(slug="dtu-sample-resume", name="DTU Resume", tags=[], tex_source="x"))
+        db.flush()
+    assert not RETIRED & set(slugs(client.get("/templates")))
+    assert client.get("/templates/dtu-sample-resume").status_code == 200
+
+
+def test_no_import_rayume_fills_is_retired():
+    assert not RETIRED & {p.stem for p in (RESUMES / "overleaf").glob("*.tex")}
 
 
 def test_q_is_case_insensitive(client):

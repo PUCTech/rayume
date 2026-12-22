@@ -17,9 +17,9 @@ For tech students, the LaTeX looks they know from Reddit and Overleaf matter mor
 
 ## What we have today
 
-85, all setting the shared `body.tex` through `\resheader`, `\ressection` and `\role`: twelve set by hand (`frontend/resumes/`) and 73 Overleaf imports rewritten by `scripts/overleaf/adapt.py` (`frontend/resumes/overleaf/`). About 35 of those are Indian institutes' formats, close to each other without their logos.
+38 in the gallery, all setting the shared `body.tex` through `\resheader`, `\ressection` and `\role`: eleven set by hand (`frontend/resumes/`) and 27 Overleaf imports rewritten by `scripts/overleaf/adapt.py` (`frontend/resumes/overleaf/`). Each keeps its original's page, margins, type size, header, entry layout and section titles. The Indian universities' placement formats (48, near copies of one another) are out of the gallery: `RETIRED` in `routers/templates.py`.
 
-The other 243 imports show their sample only: 112 use a class of their own (awesome-cv, altacv, moderncv, deedy, resume.cls), 65 have no source of a licence we can change (CC BY 4.0, LPPL), 18 miss files of their project, and 48 didn't compile or lost their look.
+The other 242 imports show their sample only: about 110 use a class of their own (awesome-cv, altacv, moderncv, deedy, resume.cls), about 65 have no source of a licence we can change (CC BY 4.0, LPPL), 18 miss files of their project, and the rest didn't compile or lost their look. Five of those filled once and were taken back, since the shared body can't give them their layout: `charless-cv-template` (photo), `academic-cv-template-2` and `latex-resume-template` (dates in a left column), `northeastern-university-cos-faculty-cv-template` (stacked faculty CV) and `andrewresumeworkshop` (contacts at the page's foot).
 
 ## What the docs say
 

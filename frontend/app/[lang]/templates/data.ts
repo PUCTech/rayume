@@ -16,11 +16,13 @@ export const templates: Fillable[] = [
   { file: "mbzuai-resume-template", name: "MBZUAI Resume", layout: "One column", color: "Color" },
   { file: "minimal-cv-template", name: "Minimal CV", layout: "One column", color: "Color" },
   { file: "sde-template-sharath", name: "SDE Resume", layout: "One column", color: "Color" },
-  { file: "dtu-sample-resume", name: "DTU Resume", layout: "One column", color: "Black & white" },
 ];
+
+// out of the gallery (the API's RETIRED), but still filled: resumes already use it
+const retired: Fillable = { file: "dtu-sample-resume", name: "DTU Resume", layout: "One column", color: "Black & white" };
 
 // every template Rayume can write a resume in: those, and the Overleaf imports scripts/overleaf/adapt.py rewrote (it
 // writes overleaf.json). The backend decides the same from the template's LaTeX (models.Template.fills)
-const all = new Map([...templates, ...(overleaf as Fillable[])].map((t) => [t.file, t]));
+const all = new Map([...templates, retired, ...(overleaf as Fillable[])].map((t) => [t.file, t]));
 export const templateOf = (slug: string | null | undefined) => all.get(slug ?? "");
 export const templateName = (slug: string) => templateOf(slug)?.name ?? slug;
