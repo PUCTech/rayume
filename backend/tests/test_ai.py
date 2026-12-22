@@ -36,10 +36,18 @@ def test_sends_a_strict_schema_to_providers_that_enforce_it(upstream):
     text, usage = call()
     assert text == '{"a": 1}' and usage[:3] == (12, 3, Decimal("0.00000126")) and len(usage.prompt_version) == 8
     body = sent[0]
-    assert body["model"] == settings.ai_model and body["max_tokens"] == 99
+    assert body["model"] == settings.ai_model and body["max_tokens"] == 99 + ai.THINKING_TOKENS
+    assert body["reasoning"] == {"effort": "low"}
     assert body["messages"] == [{"role": "system", "content": "sys"}, {"role": "user", "content": "<x>hi</x>"}]
     assert body["response_format"]["json_schema"] == {"name": "output", "strict": True, "schema": {"type": "object"}}
     assert body["provider"] == {"require_parameters": True, "data_collection": "deny"}
+
+
+def test_no_thinking_keeps_the_callers_cap(upstream):
+    replies, sent = upstream
+    replies.append(ok("{}"))
+    ai.generate_json(system="s", contents="x", schema={}, max_tokens=99, timeout_s=5, effort="none")
+    assert sent[0]["reasoning"] == {"effort": "none"} and sent[0]["max_tokens"] == 99
 
 
 def test_retries_a_transient_5xx(upstream):
