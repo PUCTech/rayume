@@ -1,4 +1,4 @@
-"""Writes every template once per editor setting, for the image build to compile: font, type size, margins.
+"""Lists every template for the image build to compile, and writes the hand-set ones once per editor setting: font, type size, margins.
 
 The worker runs Tectonic with -C (cached files only), so a font file or a size file the editor can ask for
 must be fetched at build time, or the live preview fails on it. The choices are frontend/resumes/setup.json;
@@ -12,7 +12,16 @@ import re
 import sys
 from pathlib import Path
 
-TEMPLATES = ("classic", "modern", "jake", "awesome", "altacv", "moderncv")
+
+def templates(folder):
+    """The templates set by hand: every .tex beside setup.json but the shared parts."""
+    return sorted(p.stem for p in Path(folder).glob("*.tex") if p.stem not in ("common", "body") and "--" not in p.stem)
+
+
+def adapted(folder):
+    """The Overleaf imports scripts/overleaf/adapt.py rewrote. Compiled at its own size and each of the editor's, as some fonts have
+    a file per size; the settings' fonts and margins use the files the templates above already cache."""
+    return sorted((Path(folder) / "overleaf").glob("*.tex"))
 
 
 def font_tex(f):
@@ -40,14 +49,23 @@ def preamble(template, extra):
 def main(folder):
     folder = Path(folder)
     setup = json.loads((folder / "setup.json").read_text())
-    for t in TEMPLATES:
+    for t in templates(folder):
         source = (folder / f"{t}.tex").read_text()
         variants = {f"font-{k}": preamble(source, font_tex(f)) for k, f in setup["fonts"].items()}
         variants |= {f"size-{s}": sized(source, s) for s in setup["sizes"]}
         variants |= {f"margin-{k}": preamble(source, margin_tex(m)) for k, m in setup["margins"].items()}
+        print(t)
         for name, tex in variants.items():
             (folder / f"{t}--{name}.tex").write_text(tex)
             print(f"{t}--{name}")
+    for source in adapted(folder):
+        own = source.read_text()
+        variants = {f"size-{s}": sized(own, s) for s in setup["sizes"]}
+        if own not in variants.values():
+            variants["own"] = own  # one set at a size the editor doesn't offer, like 9pt
+        for name, tex in variants.items():
+            (folder / f"{source.stem}--{name}.tex").write_text(tex)
+            print(f"{source.stem}--{name}")
 
 
 if __name__ == "__main__":

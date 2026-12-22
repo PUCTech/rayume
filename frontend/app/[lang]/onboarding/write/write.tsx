@@ -9,7 +9,7 @@ import { kinds, listExperiences } from "@/lib/experiences";
 import { FieldError } from "../../(auth)/form";
 import { createResume } from "../../resumes/store";
 import { dates } from "../../resumes/tex";
-import { templates } from "../../templates/data";
+import { templateOf, templates } from "../../templates/data";
 import { Tick } from "../cv/cv";
 import { explain, heading, lede, next as button, useSlow } from "../shell";
 import { clearOnboarding, markOnboarded, readOnboarding, saveOnboarding } from "../store";
@@ -76,7 +76,7 @@ type Sheet = { profile: Pick<ResumeProfile, "name" | "email" | "phone" | "addres
 export function Write() {
   const router = useRouter();
   const [{ template, resume: written }] = useState(readOnboarding);
-  const tpl = templates.find((x) => x.file === template) ?? templates[0];
+  const tpl = templateOf(template) ?? templates[0];
   const w = text[useLang()];
   const steps = w.steps(tpl.name);
   const [attempt, setAttempt] = useState(0);

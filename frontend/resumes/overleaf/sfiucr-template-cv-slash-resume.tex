@@ -1,0 +1,53 @@
+% SFIUCR template CV/resume (ComplexityExplorer, Overleaf, Creative Commons CC BY 4.0), set on the shared content (body.tex) by
+% scripts/overleaf/adapt.py: the original's page, type and layout, rewritten as the body's three commands.
+\documentclass[letterpaper,11pt]{article}
+\usepackage[letterpaper,left=1in,right=1in,top=1.2in,bottom=1in]{geometry}
+\usepackage{baskervillef}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\pagestyle{empty}
+\raggedbottom
+\raggedright
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+
+\ExplSyntaxOn
+\seq_new:N \l_ry_all_seq
+\seq_new:N \l_ry_direct_seq
+\seq_new:N \l_ry_links_seq
+\tl_new:N \contactaddress
+\cs_new_protected:Npn \ry_sort:n #1
+  {
+    \regex_match:nnTF { @ } {#1} { \seq_put_right:Nn \l_ry_direct_seq { \contactitem{mail}{#1} } }
+      { \regex_match:nnTF { \c{underline} } {#1}
+          { \regex_match:nnTF { \A \c{underline} . [\+\(\d] [\d\s\(\)\-\.]{5} } {#1}
+              { \seq_put_right:Nn \l_ry_direct_seq { \contactitem{phone}{#1} } }
+              { \regex_match:nnTF { (?i)linkedin } {#1} { \seq_put_right:Nn \l_ry_links_seq { \contactitem{linkedin}{#1} } }
+                  { \regex_match:nnTF { (?i)github } {#1} { \seq_put_right:Nn \l_ry_links_seq { \contactitem{github}{#1} } }
+                      { \seq_put_right:Nn \l_ry_links_seq { \contactitem{link}{#1} } } } } }
+          { \tl_set:Nn \contactaddress {#1} } }
+  }
+\NewDocumentCommand \readcontact { m }
+  { \seq_set_split:Nnn \l_ry_all_seq { $\bullet$ } {#1} \seq_map_function:NN \l_ry_all_seq \ry_sort:n }
+\NewDocumentCommand \contactdirect { m } { \seq_use:Nn \l_ry_direct_seq {#1} }
+\NewDocumentCommand \contactlinks { m } { \seq_use:Nn \l_ry_links_seq {#1} }
+\NewDocumentCommand \contactlist { m }
+  { \seq_concat:NNN \l_ry_all_seq \l_ry_direct_seq \l_ry_links_seq \seq_use:Nn \l_ry_all_seq {#1} }
+\NewDocumentCommand \contactall { m }
+  { \tl_if_empty:NF \contactaddress { \seq_put_left:NV \l_ry_direct_seq \contactaddress } \contactlist {#1} }
+\NewDocumentCommand \ifaddress { +m } { \tl_if_empty:NF \contactaddress {#1} }
+\NewDocumentCommand \iflinks { +m } { \seq_if_empty:NF \l_ry_links_seq {#1} }
+\ExplSyntaxOff
+\newcommand{\contactitem}[2]{#2}
+\renewcommand{\contactitem}[2]{{\renewcommand{\underline}[1]{##1}#2}}
+\newcommand{\resheader}[2]{\readcontact{#2}{\centering\LARGE #1\par}\vspace{8pt}{\large\begin{minipage}[t]{0.5\textwidth}\raggedright \ifaddress{\contactaddress\\}\contactdirect{\\}\end{minipage}\begin{minipage}[t]{0.5\textwidth}\raggedleft \contactlinks{\\}\end{minipage}\par}\vspace{6pt}}
+\newcommand{\ressection}[1]{\par\leftskip=0pt\vspace{9pt}{\itshape #1\par}\nobreak\vspace{2.5pt}\hrule\nobreak\vspace{4pt}\vspace{2.5pt}\leftskip=0.15in}
+\newcommand{\role}[4]{\if\relax\detokenize{#1}\relax
+  {\bfseries #3}\hfill{ #4}\par\if\relax\detokenize{#2}\relax\else{\small\itshape #2}\par\fi
+  \else{\bfseries #1}\hfill{ #4}\par{\small\itshape #3}\hfill{\small\itshape #2}\par\fi}
+\setlist[itemize]{leftmargin=0.45in,label={\raisebox{0.15ex}{\scriptsize\textbullet}},itemsep=1pt,parsep=0pt,topsep=2pt,partopsep=0pt,before=\small,itemsep=0pt}
+
+\begin{document}
+\input{body}
+\end{document}

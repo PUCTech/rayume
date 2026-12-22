@@ -1,0 +1,27 @@
+% DTU sample resume (Tridev, Overleaf, LPPL 1.3c), rewritten for the shared content (body.tex).
+% Its look kept: Palatino, a small bold uppercase name, section titles in bold on a grey bar the width of the
+% page, an entry as company, role with its dates in italics on the right. Its grades table is left out.
+\documentclass[letterpaper,10pt]{article}
+\usepackage[letterpaper,margin=0.45in]{geometry}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\usepackage{fontspec}\setmainfont{texgyrepagella}[Scale=0.93,Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
+\definecolor{mygrey}{gray}{0.85}
+\pagestyle{empty}
+\urlstyle{same}
+\raggedbottom
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\setlength{\fboxsep}{2.5pt}
+\setlist[itemize]{leftmargin=1.5em,label=\textbullet,itemsep=0pt,parsep=0pt,topsep=1pt,before=\small}
+
+% The shared content's commands, in this template's style
+\newcommand{\resheader}[2]{{\centering{\Large\bfseries\MakeUppercase{#1}}\par\vspace{4pt}{\small #2}\par}}
+\newcommand{\ressection}[1]{\par\vspace{5pt}\colorbox{mygrey}{\makebox[\dimexpr\linewidth-2\fboxsep\relax][l]{\small\bfseries\MakeUppercase{#1}\vphantom{Ap}}}\par\vspace{3pt}}
+% The organization comes first and in a font of its own: the editor finds an entry on the page by it.
+\newcommand{\role}[4]{\ifx\relax#1\relax\else\textbf{#1}, \fi\textit{#3}\hfill\textit{#4}\par{\small #2}\par}
+
+\begin{document}
+\input{body}
+\end{document}

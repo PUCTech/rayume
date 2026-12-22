@@ -204,7 +204,6 @@ export const extensionUrl = "https://github.com/PUCTech/rayume/releases/latest/d
 // your settings and signing out; on a phone it also holds what Help holds on a wide screen, and the language.
 function Account({ compact }: { compact?: boolean }) {
   const me = useMe();
-  const router = useRouter();
   const lang = useLang();
   const t = text[lang];
   const photo = me ? <UserPhoto name={me.name} src={me.picture_url} className="size-8" /> : <span className="size-8 animate-pulse rounded-full bg-mist motion-reduce:animate-none" />;
@@ -250,7 +249,8 @@ function Account({ compact }: { compact?: boolean }) {
               </>
             )}
             <div className="my-1 h-px bg-ink/10" />
-            <Menu.Item onClick={() => logout().then(() => router.push("/login"))} className={menuItem}>
+            {/* a full load: nothing of this account stays in the tab for the next one */}
+            <Menu.Item onClick={() => logout().then(() => window.location.assign("/login"))} className={menuItem}>
               <SignOut aria-hidden className="size-4 text-ink/65" />
               {t.signOut}
             </Menu.Item>

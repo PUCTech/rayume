@@ -2,7 +2,7 @@
 # dispatcher, with their own data, socket, token and bucket (render-worker.md, "Dev stack").
 # The worker and the dispatcher extend production's compose files, so the sandbox's limits never drift apart.
 # Run from ~/rayume-dev on the VM, which holds .env, dev.env, latex-worker.env and run/ (all git-ignored):
-#   docker compose -f <clone>/backend/deploy/dev/compose.yaml --project-directory ~/rayume-dev up -d
+#   RAYUME_SRC=<clone> docker compose -f <clone>/backend/deploy/dev/compose.yaml --project-directory ~/rayume-dev up -d
 #   ... run --rm migrate                          # after a migration lands on main
 
 name: rayume-dev
@@ -26,7 +26,7 @@ services:
 
   latex-worker:
     extends:
-      file: ../../../latex-worker/deploy/compose.yaml
+      file: ${RAYUME_SRC:?the clone's path}/latex-worker/deploy/compose.yaml
       service: latex-worker
     container_name: rayume-dev-latex-worker
     env_file: !override latex-worker.env  # its own token, not production's
@@ -35,7 +35,7 @@ services:
 
   dispatcher:
     extends:
-      file: ../compose.yaml
+      file: ${RAYUME_SRC}/backend/deploy/compose.yaml
       service: dispatcher
     container_name: rayume-dev-dispatcher
     env_file: !override dev.env

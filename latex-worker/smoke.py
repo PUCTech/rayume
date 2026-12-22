@@ -8,7 +8,7 @@ What it checks (render-worker.md, "API"):
 - every template compiles to a PDF with the builder's sample body (warm/body.tex), each with a fresh comment so
   the worker's cache can't answer and Tectonic really runs;
 - every editor setting in frontend/resumes/setup.json (font, size, margins) compiles on every template, so an
-  image older than setup.json fails here. These repeat byte for byte, so after the first run following a restart
+  image older than setup.json fails here; the Overleaf imports Rayume fills (overleaf/) compile once each. These repeat byte for byte, so after the first run following a restart
   the worker's cache answers them;
 - a LaTeX error comes back as 422 with only `error:` lines;
 - `\\input{/etc/passwd}` fails (422) and nothing of the file comes back.
@@ -31,7 +31,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 RESUMES = HERE.parent / "frontend" / "resumes"
 sys.path.insert(0, str(HERE / "warm"))
-from variants import TEMPLATES, font_tex, margin_tex, preamble, sized  # noqa: E402
+from variants import adapted, font_tex, margin_tex, preamble, sized, templates  # noqa: E402
 
 # a TeX error names the file and line; a bare "error: compile failed" means the jail itself failed
 ERROR_LINE = re.compile(r"^error: [\w./-]+\.tex:\d+: .*$")
@@ -87,7 +87,7 @@ def main(base, token):
 
     sample = (HERE / "warm" / "body.tex").read_text()
     setup = json.loads((RESUMES / "setup.json").read_text())
-    for t in TEMPLATES:
+    for t in templates(RESUMES):
         source = (RESUMES / f"{t}.tex").read_text()
         compiles(base, token, f"{t} compiles", t, f"% smoke {secrets.token_hex(8)}\n{source}", sample)
         settings = {f"font {k}": preamble(source, font_tex(f)) for k, f in setup["fonts"].items()}
@@ -95,6 +95,8 @@ def main(base, token):
         settings |= {f"margins {k}": preamble(source, margin_tex(m)) for k, m in setup["margins"].items()}
         for name, tex in settings.items():
             compiles(base, token, f"{t}, {name}", t, tex, sample)
+    for f in adapted(RESUMES):
+        compiles(base, token, f"{f.stem} compiles", f.stem, f.read_text(), sample)
 
     status, _, out, _ = call(base, "POST", "/compile", {"template": "classic", "tex": doc % "\\nosuchcommand"}, token)
     lines = out.decode(errors="replace").splitlines()

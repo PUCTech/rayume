@@ -4,7 +4,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Dialog } from "@base-ui/react/dialog";
-import { templates } from "../templates/data";
+import { templateName } from "../templates/data";
 import { renderPdf, say } from "@/lib/api";
 import { AnimatePresence, motion } from "motion/react";
 import {
@@ -214,8 +214,6 @@ const text = copy({
   },
 });
 
-const templateName = (slug: string) =>
-  templates.find((t) => t.file === slug)?.name ?? slug;
 type Tab = "all" | "tailored" | "general" | "past";
 type Sort = "edited" | "name";
 type Layout = "grid" | "list";

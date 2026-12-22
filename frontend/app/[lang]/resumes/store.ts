@@ -110,6 +110,7 @@ export function useResumes(): Saved[] | undefined {
     ];
   }, [list, exp]);
 }
+export const reloadResumes = resumes.reload;
 export const useResumesError = () => resumes.use().error;
 
 // --- resumes

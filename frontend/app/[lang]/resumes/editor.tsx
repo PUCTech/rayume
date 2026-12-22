@@ -16,7 +16,7 @@ import type { Page } from "../templates/pdf";
 import { Chat } from "../app/chat";
 import type { Quote } from "../app/resume";
 import type { ResumeContent } from "@/lib/api";
-import { ApiError, livePdf, say } from "@/lib/api";
+import { ApiError, say, toPdf } from "@/lib/api";
 import { master as masterCard, type Saved } from "./data";
 import { renameResume, useJobs, useMet, useResumes, type ChatLog, type VersionSummary } from "./store";
 import { SheetBones } from "./[id]/skeleton";
@@ -199,15 +199,6 @@ const text = copy({
   },
 });
 type Text = (typeof text)["en"];
-// On the dev server the page is typeset by the local Tectonic (/api/render), which needs no API; anywhere else by
-// the compile sandbox, through the API's live preview (POST /renders/live). Both answer a PDF as you type.
-const local = process.env.NODE_ENV === "development";
-async function localPdf(file: string, tex: string) {
-  const res = await fetch("/api/render", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ file, tex }) });
-  if (!res.ok) throw new Error(await res.text());
-  return URL.createObjectURL(await res.blob());
-}
-
 // toolbar buttons take the press without taking the caret out of the text
 const tool = "grid size-8 shrink-0 place-items-center rounded-full text-ink/70 transition hover:bg-ink/[0.05] hover:text-ink active:scale-95 disabled:pointer-events-none disabled:opacity-30 aria-pressed:bg-accent/10 aria-pressed:text-accent-text pointer-coarse:size-10";
 // the hairline between the toolbar's groups
@@ -732,7 +723,7 @@ export function Editor({
       .finally(() => n === asked.current && setBusy(false));
   };
   // the whole document as LaTeX, typeset into a PDF: locally on the dev server, by the sandbox elsewhere
-  const compile = (tex: string) => (local ? localPdf(r.template, tex) : livePdf(r.template, tex));
+  const compile = (tex: string) => toPdf(r.template, tex);
   // typesets the LaTeX with the document's changes; the newest render wins if several overlap
   // One render at a time: what's asked for meanwhile waits, the newest replacing anything older, and goes as
   // soon as the page in flight lands. The typesetter never works on a page that's already out of date.

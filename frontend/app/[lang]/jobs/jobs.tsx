@@ -18,7 +18,7 @@ import { FieldError } from "../(auth)/form";
 import { ask } from "../confirm";
 import { toast } from "../toast";
 import { ResumeSheet } from "../resumes/sheet";
-import { templates } from "../templates/data";
+import { templateName } from "../templates/data";
 import { Activity } from "./charts";
 import { JobDialog, safeUrl, type JobFields } from "./dialog";
 import { copy } from "@/lib/i18n";
@@ -187,7 +187,6 @@ const dot: Record<Lane, string> = { todo: "bg-ink/35", ready: "bg-accent-deep", 
 type Layout = "board" | "list";
 // a lane's cards before "Show more" (its class below says nth-[n+5]: Tailwind needs it written out)
 const FEW = 4;
-const templateName = (slug: string) => templates.find((t) => t.file === slug)?.name ?? slug;
 // most recently edited first, the master last: a tailored resume is the likelier one to have been sent
 const byEdited = (a: Saved, b: Saved) => Number(a.id === master.id) - Number(b.id === master.id) || b.updated.localeCompare(a.updated);
 

@@ -7,7 +7,7 @@ import { ApiError, currentUser, link, login, logout, register, resetPassword, si
 import { saveOnboarding } from "../onboarding/store";
 import { loadedMe, setMe } from "../resumes/store";
 import { badField, failure } from "./messages";
-import { templates } from "../templates/data";
+import { templateOf } from "../templates/data";
 import { copy, } from "@/lib/i18n";
 import { useLang } from "../lang";
 import { CheckCircle, CircleNotch, WarningCircle } from "@/components/icons";
@@ -469,16 +469,19 @@ export function SignupForm() {
   const [error, setError] = useState("");
   const [confirm, setConfirm] = useState(false);
   // "Use this template" on /templates: onboarding opens with it picked, after email or GitHub/Google alike
+  // (undefined until the browser says which). Someone with an account goes back to the template, to use it there
+  const picked = useSyncExternalStore(() => () => {}, () => new URLSearchParams(location.search).get("template"), () => undefined);
+  const chosen = !!templateOf(picked);
+  const home = chosen ? `/templates/${picked}` : "/resumes";
   useEffect(() => {
-    const picked = new URLSearchParams(location.search).get("template");
-    if (templates.some((t) => t.file === picked)) saveOnboarding({ template: picked! });
-  }, []);
+    if (chosen) saveOnboarding({ template: picked! });
+  }, [chosen, picked]);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const reveal = () => {
     timer.current ??= setTimeout(() => setConfirm(true), 2000);
   };
   const address = useSharedEmail();
-  useSignedInAway("/resumes");
+  useSignedInAway(home, picked === undefined);
   const bind = (k: keyof Values) => ({
     name: k,
     value: v[k],
@@ -500,7 +503,7 @@ export function SignupForm() {
       router.push("/onboarding");
     } catch (e) {
       const detail = e instanceof ApiError && e.status === 409 && e.detail;
-      if (detail === "email_taken" && (await login(address, v.password).then(() => true, () => false))) return router.push("/resumes");
+      if (detail === "email_taken" && (await login(address, v.password).then(() => true, () => false))) return router.push(home);
       setBusy(false);
       if (detail === "email_taken" || detail === "username_taken") {
         go(0);
@@ -643,7 +646,7 @@ export function SignupForm() {
       </form>
       <p className="mt-8 text-[14px] text-ink/70">
         {t.haveOne}{" "}
-        <Link href={"/login"} className="font-medium text-accent-text underline-offset-4 hover:underline">
+        <Link href={chosen ? `/login?${new URLSearchParams({ redirect_to: home })}` : "/login"} className="font-medium text-accent-text underline-offset-4 hover:underline">
           {t.signIn}
         </Link>
       </p>

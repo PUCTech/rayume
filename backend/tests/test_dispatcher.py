@@ -17,7 +17,6 @@ from sqlalchemy.orm import Session
 
 from backend import dispatcher
 from backend.compile_client import CompileResult
-from backend.latex import build_body
 from backend.config import settings
 from backend.db import engine
 from backend.models import Log, LogLevel, RenderStatus, Resume, ResumeRender, Template, User
@@ -54,10 +53,9 @@ def world(db, store, monkeypatch):
     suffix = secrets.token_hex(4)
     user = User(name="Zz", email=f"zz-{suffix}@example.com", username=f"zz_{suffix}")
     slug = f"zz-{suffix}"  # the seeded "classic" row is in the shared database; use our own slug
-    tpl = Template(slug=slug, name="Zz", tags=[], tex_source=r"\documentclass{article} % zz")
+    tpl = Template(slug=slug, name="Zz", tags=[], tex_source=r"\documentclass{article}\newcommand{\resheader}[2]{#1}\input{body} % zz")
     db.add_all([user, tpl])
     db.flush()
-    monkeypatch.setitem(dispatcher.BODY_TEMPLATES, slug, build_body)
     resume = Resume(public_id=f"zz{suffix}"[:12].ljust(12, "0"), version=1, user_id=user.id,
                     template_id=tpl.id, title="Zz", content=RESUME_CONTENT)
     db.add(resume)
@@ -226,8 +224,8 @@ def test_a_failed_store_fails_the_row(db, world, monkeypatch):
     assert render.error.splitlines()[0] == dispatcher.MSG_STORE
 
 
-def test_a_template_without_a_body_builder_fails_before_calling_the_worker(db, world, monkeypatch):
-    world.tpl.slug = f"zz-unmapped-{secrets.token_hex(4)}"  # no body builder for this one
+def test_a_template_without_the_shared_body_fails_before_calling_the_worker(db, world, monkeypatch):
+    world.tpl.tex_source = r"\documentclass{article} % a raw import"
     db.flush()
     calls = worker(monkeypatch, CompileResult(200, pdf=PDF))
     dispatcher.process_one(db)

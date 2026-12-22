@@ -235,9 +235,11 @@
 <script type="module">
   const PDFJS = "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build";
   const $ = (id) => document.getElementById(id);
-  // the six templates Rayume writes (latex.BODY_TEMPLATES), the only ones the font, size and margins work on, and
+  // the templates offered here; a resume on another one shows it as its own chip. The font, size and margins work on
+  // every template Rayume writes (fills), and
   // those choices (frontend/resumes/setup.json, schemas.SetupFont/SetupSize/SetupMargin)
-  const TEMPLATES = [["classic", "Classic"], ["modern", "Modern"], ["jake", "Jake"], ["awesome", "Awesome"], ["altacv", "AltaCV"], ["moderncv", "ModernCV"]];
+  const TEMPLATES = [["classic", "Classic"], ["modern", "Modern"], ["jake", "Jake"], ["awesome", "Awesome"], ["altacv", "AltaCV"], ["moderncv", "ModernCV"],
+    ["cv-harvard-like", "Harvard-like"], ["clean-resume", "Clean"], ["mbzuai-resume-template", "MBZUAI"], ["minimal-cv-template", "Minimal"], ["sde-template-sharath", "SDE"]];
   const FONTS = [["times", "Times"], ["palatino", "Palatino"], ["charter", "Charter"], ["modern", "Latin Modern"], ["helvetica", "Helvetica"]];
   const SIZES = [["10", "10 pt"], ["11", "11 pt"], ["12", "12 pt"]];
   const copy = {
@@ -245,7 +247,7 @@
       meta: (v, t) => `Version ${v} · ${t}`, open: "Open in Rayume", download: "Download PDF", noPdf: "The PDF couldn't be shown here. Download it instead.", failed: "This resume couldn't be typeset. Try again in a minute.", page: (n) => `Page ${n}`,
       style: "Style", template: "Template", font: "Font", size: "Size", margin: "Margins", own: "Template's", narrow: "Narrow", wide: "Wide",
       apply: "Apply", applying: "Typesetting", applied: (v) => `Saved as version ${v}.`, notApplied: (why) => `Not saved: ${why}`,
-      onlySix: "Font, size and margins work on the six templates above.",
+      onlyThese: "Font, size and margins don't work on this template.",
       rewrite: "Rewrite", shorten: "Shorten", other: "Ask for something else", send: "Send", askLabel: "Ask about the selected text",
       ask: (c, text, what) => `${what}, in my resume “${c.title}” (resume_id ${c.resume_id}):\n\n“${text}”\n\nWrite the change yourself, save it with edit_resume, then show it with get_resume_pdf.`,
       doRewrite: "Rewrite this part", doShorten: "Make this part shorter",
@@ -258,7 +260,7 @@
       meta: (v, t) => `Versão ${v} · ${t}`, open: "Abrir no Rayume", download: "Baixar PDF", noPdf: "Não deu para mostrar o PDF aqui. Baixe-o.", failed: "Não deu para diagramar este currículo. Tente de novo em um minuto.", page: (n) => `Página ${n}`,
       style: "Estilo", template: "Modelo", font: "Fonte", size: "Tamanho", margin: "Margens", own: "Do modelo", narrow: "Estreitas", wide: "Largas",
       apply: "Aplicar", applying: "Diagramando", applied: (v) => `Salvo como versão ${v}.`, notApplied: (why) => `Não salvo: ${why}`,
-      onlySix: "Fonte, tamanho e margens funcionam nos seis modelos acima.",
+      onlyThese: "Fonte, tamanho e margens não funcionam neste modelo.",
       rewrite: "Reescrever", shorten: "Encurtar", other: "Pedir outra coisa", send: "Enviar", askLabel: "Pedir algo sobre o texto selecionado",
       ask: (c, text, what) => `${what}, no meu currículo “${c.title}” (resume_id ${c.resume_id}):\n\n“${text}”\n\nEscreva a mudança você mesmo, salve com edit_resume e mostre com get_resume_pdf.`,
       doRewrite: "Reescreva este trecho", doShorten: "Encurte este trecho",
@@ -386,7 +388,7 @@
     const own = ["", t.own];
     const groups = { template: TEMPLATES, font: [own, ...FONTS], size: [own, ...SIZES], margin: [own, ["narrow", t.narrow], ["wide", t.wide]] };
     for (const [name, options] of Object.entries(groups)) {
-      // a template outside the six shows as its own chip, so the current one is always checked
+      // a template outside them shows as its own chip, so the current one is always checked
       const list = name === "template" && !TEMPLATES.some(([v]) => v === now.template) ? [[now.template, now.template], ...options] : options;
       form.querySelector(`[data-name="${name}"]`).replaceChildren(...list.map(([value, label]) => {
         const chip = document.createElement("label");
@@ -402,10 +404,10 @@
   function changed() {
     const want = picked();
     const now = { template: card.template, ...setupOf(card) };
-    const six = TEMPLATES.some(([v]) => v === want.template);
-    for (const f of form.querySelectorAll(".look")) f.disabled = !six;
+    const ours = TEMPLATES.some(([v]) => v === want.template) || (card.fills !== false && want.template === card.template);
+    for (const f of form.querySelectorAll(".look")) f.disabled = !ours;
     $("apply").disabled = ["template", "font", "size", "margin"].every((k) => (want[k] ?? null) === (now[k] ?? null));
-    status(six ? "" : t.onlySix);
+    status(ours ? "" : t.onlyThese);
   }
   function status(text, error = false) {
     $("status").textContent = text;

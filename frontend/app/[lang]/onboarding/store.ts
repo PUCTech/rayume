@@ -1,5 +1,5 @@
 import { authed } from "@/lib/auth";
-import { templates } from "../templates/data";
+import { templateOf } from "../templates/data";
 
 // What onboarding keeps between its steps, in this tab only. The CV's text goes to the API when it leaves the CV step.
 // imported: the CV text already imported, so going back over the CV step never imports it twice (it would duplicate
@@ -8,7 +8,7 @@ export type Onboarding = { cv: string; template: string; imported: string; resum
 
 const key = "rayume:onboarding";
 const blank: Onboarding = { cv: "", template: "classic", imported: "", resume: "" };
-const known = (t: unknown): t is string => templates.some((x) => x.file === t);
+const known = (t: unknown): t is string => typeof t === "string" && !!templateOf(t);
 
 export function readOnboarding(): Onboarding {
   try {

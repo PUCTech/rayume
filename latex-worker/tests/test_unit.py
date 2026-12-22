@@ -15,7 +15,7 @@ import time
 
 import pytest
 
-from conftest import REPO_TEMPLATES, TOKEN, Target, compile_req, request, server, start, stop
+from conftest import TOKEN, Target, compile_req, request, server, start, stop
 
 VALID = {"template": "classic", "tex": "\\documentclass{article}\\begin{document}hi\\end{document}"}
 
@@ -96,22 +96,15 @@ def test_wrong_fields_are_400(fake_server, extra):
     assert status == 400
 
 
-@pytest.mark.parametrize("template", ["", "main", "../classic", "Classic", "classic.tex", None])
+@pytest.mark.parametrize("template", ["", "main", "body", "common", "overleaf/rover-resume", ["classic"], "../classic", "Classic", "classic.tex", None])
 def test_template_outside_allow_list_is_400(fake_server, template):
     status, _, _ = compile_req(fake_server["port"], {**VALID, "template": template})
     assert status == 400
 
 
-def test_every_allowed_template_is_accepted(fake_server):
-    for t in server.TEMPLATES:
+def test_every_template_in_the_image_is_accepted(fake_server):
+    for t in ("classic", "rover-resume"):
         assert compile_req(fake_server["port"], {**VALID, "template": t})[0] == 200
-
-
-def test_allow_list_matches_repo_templates():
-    if not REPO_TEMPLATES.is_dir():
-        pytest.skip("frontend/resumes not present")
-    names = {p.stem for p in REPO_TEMPLATES.glob("*.tex")} - {"common", "body"}
-    assert set(server.TEMPLATES) == names
 
 
 @pytest.mark.parametrize("sid", ["a" * 15, "g" * 16, "a" * 65, "", "../../etc"])
@@ -172,7 +165,7 @@ def test_body_and_template_are_part_of_the_key(fake_server):
     port, calls = fake_server["port"], fake_server["calls"]
     compile_req(port, VALID)
     compile_req(port, {**VALID, "body": "other"})
-    compile_req(port, {**VALID, "template": "jake"})
+    compile_req(port, {**VALID, "template": "modern"})
     assert len(calls) == 3
 
 
