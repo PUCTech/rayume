@@ -66,6 +66,7 @@ Only when the code might be what's wrong: A) change the doc ... B) change the co
 | [`security-frontend-csp.md`](security-frontend-csp.md) | `security` | Nothing |
 | [`security-reset-email-lockout.md`](security-reset-email-lockout.md) | `security` | Nothing |
 | [`security-vm-root-access.md`](security-vm-root-access.md) | `security` | Nothing; but a leaked SSH key or a bad merge is root on the VM |
+| [`security-pillow-advisory.md`](security-pillow-advisory.md) | `security` | Nothing; waits for the next Pillow release |
 | [`gap-accessibility-settings.md`](gap-accessibility-settings.md) | `gap` | Nothing; decisions are in the file |
 | [`gap-cover-letters.md`](gap-cover-letters.md) | `gap` | A scope decision; most competitors write one per job |
 | [`gap-job-stages.md`](gap-job-stages.md) | `gap` | Nothing; needs `job_postings.outcome` (Huntr, Teal, Simplify) |
