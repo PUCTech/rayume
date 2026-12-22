@@ -1,7 +1,7 @@
-import { ButtonLink, Container, Reveal, Section, SectionHead, keepLast } from "@/components/site";
+import { ButtonLink, Reveal, Section, SectionHead, keepLast } from "@/components/site";
 import { copy } from "@/lib/i18n";
-import { shareIn } from "../../share";
-import { getLang } from "../../server-lang";
+import { shareIn } from "../share";
+import { getLang } from "../server-lang";
 import { Pricing } from "./picker";
 
 export const generateMetadata = shareIn({
@@ -11,8 +11,6 @@ export const generateMetadata = shareIn({
 
 const text = copy({
   en: {
-    title: "Pay for the months you're looking.",
-    lead: "Then stop, because you got the job. Rayume is free today and the paid plans aren't on sale yet. This is what we plan to charge.",
     ai: {
       title: "Already pay for an AI? Bring it.",
       lead: "Connect Claude, ChatGPT, Cursor or another app on any plan, Free included. A resume your own AI writes doesn't count toward your month.",
@@ -26,8 +24,6 @@ const text = copy({
     ],
   },
   "pt-BR": {
-    title: "Pague só pelos meses de procura.",
-    lead: "Depois pare, porque a vaga é sua. O Rayume é grátis hoje e os planos pagos ainda não estão à venda. Isto é o que planejamos cobrar.",
     ai: {
       title: "Já assina uma IA? Traga a sua.",
       lead: "Conecte o Claude, o ChatGPT, o Cursor ou outro app em qualquer plano, até no Grátis. Um currículo que a sua própria IA escreve não conta no seu mês.",
@@ -48,21 +44,13 @@ export default async function Page() {
   const t = text[await getLang()];
   return (
     <>
-      <Container className="pb-8 pt-8 lg:pt-12">
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:gap-8">
-          <h1 className="max-w-[15ch] font-heading text-[clamp(2.6rem,5.4vw,4.5rem)] leading-[1.02] tracking-[-0.025em] lg:col-span-7">{t.title}</h1>
-          <p className="max-w-[46ch] text-[17px] leading-[1.6] text-ink/70 sm:text-[18px] lg:col-span-5 lg:self-end">{t.lead}</p>
-        </div>
-        <div className="mt-10 lg:mt-14">
-          <Pricing />
-        </div>
-      </Container>
+      <Pricing />
 
       <Section labelledBy="own-ai">
         <SectionHead id="own-ai" title={keepLast(t.ai.title)} titleWidth="max-w-[16ch]" lead={t.ai.lead} />
         <Reveal className="mt-10 flex flex-wrap items-center gap-3">
           {apps.map(([file, name]) => (
-            <span key={file} title={name} className="grid size-14 place-items-center rounded-2xl bg-surface shadow-card">
+            <span key={file} title={name} data-theme="light" className="grid size-14 place-items-center rounded-2xl bg-white shadow-card">
               {/* eslint-disable-next-line @next/next/no-img-element -- tiny static SVG */}
               <img src={`/logos/apps/${file}.svg`} alt={name} className="size-7" />
             </span>
