@@ -183,9 +183,56 @@ function wear(ray: Ray, on: Group) {
   }
 }
 
-const HILLS = /* glsl */ `
-  uniform vec2 size; uniform float cell, crest, time; uniform vec3 sky[3]; uniform vec3 cloud; uniform vec3 far[3]; uniform vec3 near[3];
-  float hill(float x) { float c = x / size.x - .5; return crest - c * c * min(size.x * .11, 150.); }`;
+// The world is sewn as well: hills are felt cushions with a seam, clouds are cotton, and the sun and moon are stuffed.
+// Each is a ball or a cushion worked out per pixel, lit from the same side as the rays.
+type Three = [string, string, string];
+const day: Record<"sky" | "back" | "mid" | "cloud" | "orb", Three> = {
+  sky: ["#b5d4fa", "#cfe2fb", "#f1f1f3"],
+  back: ["#7f9dfb", "#a9c4fc", "#dbe8fd"],
+  mid: ["#4a55f0", "#839cfb", "#c3d6fd"],
+  cloud: ["#a9c8f5", "#f3f8ff", "#ffffff"],
+  orb: ["#ffc04d", "#ffdf96", "#fff6dc"],
+};
+// the landing's night (hero/world.ts): the sky brightens towards the hills
+const night: typeof day = {
+  sky: ["#12183a", "#1f2a63", "#3a3fb4"],
+  back: ["#17185c", "#2f2bb0", "#5a5fe6"],
+  mid: ["#120f52", "#2a23c8", "#7f8dfb"],
+  cloud: ["#262f72", "#434db0", "#7d88e6"],
+  orb: ["#d9b871", "#ffecc0", "#ffffff"],
+};
+const SCENE = /* glsl */ `
+  uniform vec2 size, lean; uniform float cell, crest, time, dark; uniform vec3 light;
+  uniform vec3 sky[3]; uniform vec3 back[3]; uniform vec3 mid[3]; uniform vec3 cloud[3]; uniform vec3 orb[3]; uniform vec3 near[3];
+  float pile(vec2 p) { return (hash(floor(p / 3.)) - .5) * .09; }
+  // light on a ball at c with radii r; below 0 outside it
+  float ball(vec2 p, vec2 c, vec2 r, out float d) {
+    vec2 q = (p - c) / r; d = dot(q, q);
+    return d > 1. ? -1. : .5 + .46 * dot(vec3(q, sqrt(1. - d)), light) + pile(p);
+  }
+  // a felt cushion: a ball with running stitches along its edge
+  void hill(inout vec3 col, vec3 felt[3], vec2 p, vec2 c, vec2 r) {
+    float d, s = ball(p, c, r, d);
+    if (s < 0.) return;
+    vec2 q = (p - c) / r;
+    // a soft shade where a hill meets the ones in front
+    s -= .3 * smoothstep(120., -10., p.y - crest);
+    float inset = (1. - sqrt(d)) * r.y;
+    if (abs(inset - 11.) < 1.3 && fract(atan(q.y * r.y, q.x * r.x) * r.x / 15.) > .42) s += .34;
+    col = dots(felt, s, 9.);
+  }
+  void cotton(inout vec3 col, vec2 p, vec2 c, float k) {
+    float top = -1., lit = 0., d;
+    for (int i = 0; i < 6; i++) {
+      float j = float(i);
+      vec2 r = vec2(30. + 16. * sin(j * 2.3 + 1.), 27. + 15. * sin(j * 2.3 + 1.)) * k;
+      vec2 at = c + vec2((j - 2.5) * 27., 15. * sin(j * 1.25)) * k;
+      float s = ball(p, at, r, d);
+      float z = s < 0. ? -1. : sqrt(1. - d) * r.y;
+      if (z > top) { top = z; lit = s; }
+    }
+    if (top >= 0.) col = dots(cloud, lit + .1, 9.);
+  }`;
 
 export type Stage = {
   // the middle of each month, and the top of the near hill, in CSS pixels from the canvas's top left
@@ -195,7 +242,7 @@ export type Stage = {
   small: number;
   big: number;
 };
-type Colors = { top: string; paper: string; accent: string };
+type Colors = { dark: boolean; ground: string };
 export type Rays = { set(o: { months: number; over: number }): void; resize(s: Stage, c: Colors): void; point(x: number, y: number, on: boolean): void; run(on: boolean): void; destroy(): void };
 
 export function mount(canvas: HTMLCanvasElement, stage: Stage, colors: Colors, still: boolean, onLost: () => void): Rays {
@@ -206,37 +253,60 @@ export function mount(canvas: HTMLCanvasElement, stage: Stage, colors: Colors, s
   const camera = new OrthographicCamera(0, 1, 1, 0, 0.1, 2000);
   camera.position.z = 1000;
 
-  const land = { size: { value: new Vector2() }, cell: { value: 2 }, crest: { value: 0 }, time: { value: 0 }, sky: { value: [] as Color[] }, cloud: { value: new Color() }, far: { value: [] as Color[] }, near: { value: [] as Color[] } };
+  const world = colors.dark ? night : day;
+  const cloth = (c: string[]) => ({ value: c.map(rgb) });
+  const land = {
+    size: { value: new Vector2() }, lean: { value: new Vector2() }, cell: { value: 2 }, crest: { value: 0 }, time: { value: 0 }, dark: { value: colors.dark ? 1 : 0 }, light: { value: LIGHT },
+    sky: cloth(world.sky), back: cloth(world.back), mid: cloth(world.mid), cloud: cloth(world.cloud), orb: cloth(world.orb),
+    near: { value: (colors.dark ? ["#6a70ee", "#2f2f9c"] : ["#e4edff", "#d3e2fb"]).map(rgb).concat(rgb(colors.ground)) },
+  };
   const sheet = (order: number, body: string) => {
     const m = new Mesh(
       new PlaneGeometry(2, 2),
-      new ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: land, vertexShader: "void main() { gl_Position = vec4(position.xy, 0., 1.); }", fragmentShader: `${HILLS}${SHADE} void main() { vec2 p = gl_FragCoord.xy * cell; ${body} }` }),
+      new ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: land, vertexShader: "void main() { gl_Position = vec4(position.xy, 0., 1.); }", fragmentShader: `${SHADE}${SCENE} void main() { vec2 p = gl_FragCoord.xy * cell; ${body} }` }),
     );
     m.frustumCulled = false;
     m.renderOrder = order;
     scene.add(m);
   };
   sheet(-1, /* glsl */ `
-    float y = p.y / size.y, x = p.x / size.y;
-    vec3 col = dots(sky, smoothstep(.96, .3, y), 14.);
-    // two soft clouds, drifting
-    for (int i = 0; i < 2; i++) {
-      float k = float(i);
-      vec2 c = vec2(size.x * (k < .5 ? .13 : .87) + sin(time * .09 + k * 2.) * 26., crest + (k < .5 ? 200. : 150.));
-      float d = 9.;
-      for (int j = 0; j < 4; j++) { float q = float(j); d = min(d, length((p - c - vec2((q - 1.5) * 46., sin(q * 2.1 + k) * 14.)) / vec2(56., 34. + 10. * sin(q * 1.7)))); }
-      float puff = smoothstep(1.05, .3, d) * .75 * step(700., size.x);
-      if (puff > bayer(gl_FragCoord.xy)) col = cloud;
+    float wide = step(700., size.x), far = min(1., size.x / 1440.);
+    vec3 col = dots(sky, smoothstep(size.y * .94, crest + 40., p.y), 16.);
+    if (dark > .5) {
+      // stars, kept away from the words
+      vec2 g = floor(p / 5.); float h = hash(g);
+      if (h > .9965 && p.y > crest + 60. && abs(p.x / size.x - .5) > mix(.475, .27, wide) && length(fract(p / 5.) - .5) < .42) col = mix(col, vec3(1., .97, .88), .55 + .45 * sin(time * 1.6 + h * 9000.));
     }
-    float a = crest + 62. + 34. * sin(p.x / 210. + .6) + 18. * sin(p.x / 97.);
-    float b = crest + 26. + 30. * sin(p.x / 260. + 3.4);
-    if (p.y < a) col = dots(far, .74 + (a - p.y) / 260., 10.);
-    if (p.y < b) col = dots(far, .3 + (b - p.y) / 170., 10.);
+    // the sun or the moon, with a glow
+    vec2 o = vec2(size.x * mix(.84, .86, wide), crest + mix(150., 262., wide)) + lean * 5.;
+    float r = mix(20., 40., wide), d;
+    float halo = smoothstep(r * 4., r * .8, length(p - o));
+    col = mix(col, orb[1], floor(halo * halo * 9. + bayer(gl_FragCoord.xy)) / 9. * .3);
+    float s = ball(p, o, vec2(r), d);
+    if (s >= 0.) {
+      if (dark > .5 && min(length(p - o - r * vec2(-.3, .25)) - r * .2, length(p - o - r * vec2(.32, -.2)) - r * .27) < 0.) s -= .2;
+      col = dots(orb, s, 8.);
+    }
+    if (wide > .5) {
+      cotton(col, p, vec2(size.x * .13 + sin(time * .09) * 22., crest + 205.) + lean * 9., 1.);
+      cotton(col, p, vec2(size.x * .9 + sin(time * .07 + 2.) * 22., crest + 165.) + lean * 13., .82);
+    }
+    vec2 u = vec2(size.x, 1.);
+    hill(col, back, p, vec2(.1, crest - 50.) * u + lean * 4., vec2(.27 * size.x + 60., 175. * mix(.75, 1., far)));
+    hill(col, back, p, vec2(.62, crest - 90.) * u + lean * 4., vec2(.24 * size.x + 60., 150.));
+    hill(col, back, p, vec2(.95, crest - 40.) * u + lean * 4., vec2(.2 * size.x + 60., 170. * mix(.75, 1., far)));
+    hill(col, mid, p, vec2(.33, crest - 80.) * u + lean * 8., vec2(.27 * size.x + 40., 138.));
+    hill(col, mid, p, vec2(-.02, crest - 70.) * u + lean * 8., vec2(.2 * size.x + 40., 128.));
+    hill(col, mid, p, vec2(.8, crest - 80.) * u + lean * 8., vec2(.3 * size.x + 40., 150.));
     gl_FragColor = vec4(col, 1.);`);
-  // in front of the ones asleep; it ends in the page's own paper
+  // the hill in front of the ones asleep; it ends in the ground the plans stand on
   sheet(9, /* glsl */ `
-    float h = hill(p.x); if (p.y > h) discard;
-    gl_FragColor = vec4(dots(near, (h - p.y) / (h * .8), 12.), 1.);`);
+    float c = p.x / size.x - .5, h = crest - c * c * min(size.x * .11, 150.) - p.y;
+    if (h < 0.) discard;
+    float s = h / (crest * .8) + pile(p) * .6 * smoothstep(crest * .7, 0., h);
+    if (abs(h - 11.) < 1.3 && fract(p.x / 15.) > .42) s = -1.;
+    vec3 seam = dark > .5 ? cloud[2] : back[1];
+    gl_FragColor = vec4(h > crest * .8 ? near[2] : s < -.5 ? seam : dots(near, s, 14.), 1.);`);
 
   const pillow = plush();
   const horn = new CapsuleGeometry(0.075, 0.16, 4, 10);
@@ -270,6 +340,9 @@ export function mount(canvas: HTMLCanvasElement, stage: Stage, colors: Colors, s
   function tick(dt: number, jump = false) {
     clock += dt;
     land.time.value = clock;
+    // the hills and clouds lean a little against the pointer, the near ones more
+    const side = present && !still ? new Vector2(0.5 - hand.x / land.size.value.x, 0.5 - hand.y / land.size.value.y) : new Vector2();
+    land.lean.value.lerp(side, Math.min(1, dt * 3));
     const ease = (from: number, to: number, speed: number) => (jump ? to : from + (to - from) * Math.min(1, dt * speed));
     for (const c of cast) {
       const n = c.i + 1;
@@ -320,11 +393,7 @@ export function mount(canvas: HTMLCanvasElement, stage: Stage, colors: Colors, s
     land.crest.value = rows * cell - s.ground;
     Object.assign(camera, { right: cols * cell, top: rows * cell });
     camera.updateProjectionMatrix();
-    land.sky.value = [rgb(c.top), mix(c.top, c.paper, 0.4), mix(c.top, c.paper, 0.85)];
-    // white by day, barely there at night
-    land.cloud.value = mix(c.top, "#ffffff", rgb(c.top).b > 0.6 ? 0.8 : 0.07);
-    land.far.value = [mix(c.top, c.accent, 0.42), mix(c.top, c.accent, 0.2), mix(c.top, c.paper, 0.35)];
-    land.near.value = [mix(c.paper, c.accent, 0.2), mix(c.paper, c.accent, 0.08), rgb(c.paper)];
+    land.near.value[2] = rgb(c.ground);
   };
 
   let [frame, last] = [0, 0];

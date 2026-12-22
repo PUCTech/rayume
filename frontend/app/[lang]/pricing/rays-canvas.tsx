@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { reducedMotion } from "@/lib/motion";
 import { softwareGL, useDark } from "../(home)/backdrop";
+import { bytes } from "../(home)/dither";
 import type { Rays as Live, Stage } from "./rays";
 
 // The plush rays (rays.ts) behind the whole hero. It measures the month labels inside its parent, so each ray sits over
@@ -32,11 +33,8 @@ export function Rays({ months, over }: { months: number; over: number }) {
       const wide = box.width >= 640;
       return { at: spots.map((r) => r.left + r.width / 2 - box.left), ground: spots[0].top - box.top - (wide ? 34 : 22), small: spots[0].width * (wide ? 0.42 : 0.46), big: wide ? 98 : 64 };
     };
-    const colors = () => {
-      const css = getComputedStyle(document.documentElement);
-      const [top, paper, accent] = ["--color-water-top", "--color-paper", "--color-accent"].map((v) => css.getPropertyValue(v).trim());
-      return { top, paper, accent };
-    };
+    // the canvas's own text colour is the ground, so the browser resolves the token
+    const colors = () => ({ dark, ground: `rgb(${bytes(canvas).slice(0, 3).join(",")})` });
     const move = (e: PointerEvent) => {
       const r = canvas.getBoundingClientRect();
       if (e.pointerType === "mouse") live.current?.point(e.clientX - r.left, e.clientY - r.top, true);
@@ -70,5 +68,5 @@ export function Rays({ months, over }: { months: number; over: number }) {
     };
   }, [dark]);
 
-  return <canvas key={String(dark)} ref={ref} aria-hidden style={{ imageRendering: "pixelated" }} className={`pointer-events-none absolute left-0 top-0 -z-10 size-full max-w-none transition-opacity duration-700 motion-reduce:transition-none ${ready ? "" : "opacity-0"}`} />;
+  return <canvas key={String(dark)} ref={ref} aria-hidden style={{ color: "var(--ground)", imageRendering: "pixelated" }} className={`pointer-events-none absolute left-0 top-0 -z-10 size-full max-w-none transition-opacity duration-700 motion-reduce:transition-none ${ready ? "" : "opacity-0"}`} />;
 }

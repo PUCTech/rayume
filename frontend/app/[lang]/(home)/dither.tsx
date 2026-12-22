@@ -30,7 +30,7 @@ const shapes = {
 
 type Rgb = [number, number, number, number];
 // any CSS colour, tokens and color-mix included, as bytes
-function bytes(canvas: HTMLCanvasElement): Rgb {
+export function bytes(canvas: HTMLCanvasElement): Rgb {
   const c = document.createElement("canvas").getContext("2d")!;
   c.fillStyle = getComputedStyle(canvas).color;
   c.fillRect(0, 0, 1, 1);
