@@ -61,9 +61,11 @@ class Model:
             items = json.loads(html.unescape(contents.split("<items>")[1].split("</items>")[0]))
             self.asked.append(items)
             return MagicMock(text=json.dumps({"items": [{"id": i["id"], "texts": [self.words.get(t, t) for t in i["texts"]]} for i in items]}))
+        if "<master_resume>" not in contents:  # what the job needs, and the wording of each entry: this model changes nothing
+            return MagicMock(text="{}")
         master = json.loads(html.unescape(contents.split("<master_resume>")[1].split("</master_resume>")[0]))
         self.tailored.append(master)
-        return MagicMock(text=json.dumps({"entries": [{"experience_id": e["id"], "bullets": e["bullets"]} for e in master],
+        return MagicMock(text=json.dumps({"entries": [{"experience_id": e["id"], "bullets": [int(i) for i in e["bullets"]] if isinstance(e["bullets"], dict) else e["bullets"]} for e in master],
                                           "skills": [{"label": "Tools", "items": ["Python"]}], "language": "en", "reply": "Done."}))
 
 

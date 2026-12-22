@@ -1,10 +1,12 @@
 """/resumes and their versions: success and every documented error, against Postgres (rolled back per test)."""
 
 import json
+from types import SimpleNamespace
 import secrets
 from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock
 
+import httpx
 import pytest
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -68,6 +70,22 @@ def generate(fake_ai, world):
     return call
 
 
+def staged(generate, entries, rewrites=(), needs=("Python APIs",), honest=True, better=True, **plan):
+    """A model that answers each step of a resume for a job: what the job needs, the plan, an entry's rewrites, the check."""
+    def answer(**kw):
+        wanted = kw["schema"]["properties"]
+        if "needs" in wanted:
+            out = {"needs": list(needs)}
+        elif "entries" in wanted:
+            out = {"entries": entries, "language": "en", "skills": [], **plan}
+        elif "verdicts" in wanted:
+            out = {"verdicts": [{"i": i, "why": "", "honest": honest, "better": better} for i in range(10)]}
+        else:
+            out = {"bullets": [{"from": source, "text": text} for source, text in rewrites]}
+        return SimpleNamespace(text=json.dumps(out))
+    generate.side_effect = answer
+
+
 def logs(db, user, event):
     return db.scalars(select(Log).where(Log.user_id == user.id, Log.event == event)).all()
 
@@ -84,6 +102,8 @@ def create(client, world, **body):
 # --- POST /resumes -----------------------------------------------------------------
 
 def test_create_copies_facts_from_the_db_and_text_from_the_ai(client, db, world, generate):
+    staged(generate, [{"experience_id": world["second"].public_id, "bullets": [0]}, {"experience_id": world["first"].public_id, "bullets": []}],
+           summary="Backend developer. Mail evil@example.com", rewrites=[([0], "Python API that takes payments, built for the job")])
     res = create(client, world, job_posting_id=world["job"].public_id)
     assert res.status_code == 201
     body = res.json()
@@ -96,12 +116,14 @@ def test_create_copies_facts_from_the_db_and_text_from_the_ai(client, db, world,
     # contacts the user never wrote are stripped from model text
     assert profile["summary"] == "Backend developer. Mail"
     job, project = body["content"]["entries"]  # the same dates keep the user's order, whatever the model's
-    assert project == dict(DATA, title="Data Intern", type="project", bullets=["Payments API in Python for invoices, see"])
-    assert job["bullets"] == DATA["bullets"]  # no bullets back keeps the master's
-    contents = generate.call_args.kwargs["contents"]
-    assert "<job_posting>" in contents and "<master_resume>" in contents
+    assert project == dict(DATA, title="Data Intern", type="project", bullets=["Python API that takes payments, built for the job"])
+    assert job["bullets"] == project["bullets"]
+    sent = [c.kwargs["contents"] for c in generate.call_args_list]
+    assert any("<job_posting>" in c and "<master_resume>" in c for c in sent)
+    # the posting never reaches the model that words an entry, so a tool it names can't leak in
+    assert [c for c in sent if "<entry>" in c] and not any("Python and FastAPI" in c for c in sent if "<entry>" in c)
     [call] = calls(db, alice)
-    assert (call.purpose, call.status, call.contacts_removed, call.input_tokens) == ("tailor", "ok", True, 99)
+    assert (call.purpose, call.status, call.contacts_removed, call.input_tokens) == ("tailor", "ok", True, 99 * len(sent))
     [created] = logs(db, alice, "resume.version_created")
     assert created.data == {"version": 1} and call.entity_id == created.entity_id
 
@@ -420,13 +442,14 @@ def test_restore_copies_an_old_version_on_top(client, db, world):
 
 def test_regenerate_adds_an_ai_version_with_the_linked_job(client, db, world, generate):
     alice = world["alice"]
+    staged(generate, [{"experience_id": world["first"].public_id, "bullets": [0]}])
     resume = make_resume(db, alice, world["modern"], job=world["job"], title="Kept")
     res = client.post(f"/resumes/{resume.public_id}/regenerate", headers=auth(alice))
     assert res.status_code == 201
     body = res.json()
     assert body["version"] == 2 and body["title"] == "Kept" and body["template"] == world["modern"].slug
     assert len(body["content"]["entries"]) == 2
-    assert "Python and FastAPI" in generate.call_args.kwargs["contents"]
+    assert any("Python and FastAPI" in c.kwargs["contents"] for c in generate.call_args_list)
     assert len(calls(db, alice)) == 1
 
 
@@ -607,6 +630,7 @@ def test_tailoring_drops_at_most_a_third_of_the_entries(client, db, world, gener
 def test_no_summary_on_the_master_resume_means_none_on_the_resume(client, db, world, generate):
     world["alice"].summary = None
     db.flush()
+    staged(generate, [{"experience_id": world["first"].public_id, "bullets": []}], summary="Built the payments API.")
     res = create(client, world, job_posting_id=world["job"].public_id)
     assert res.status_code == 201 and res.json()["content"]["profile"]["summary"] is None
 
@@ -630,6 +654,48 @@ def test_tailoring_keeps_any_language_tag_and_drops_what_isnt_one(tag, kept):
 def test_a_resume_that_would_barely_change_keeps_the_users_words(client, db, world, generate):
     generate.return_value.text = json.dumps({"summary": "Built the payments API at Acme.", "entries": [
         {"experience_id": world["first"].public_id, "bullets": ["Built a payments API"]}]})
+    content = create(client, world).json()["content"]
+    assert [e["bullets"] for e in content["entries"]] == [DATA["bullets"]] * 2
+    assert content["profile"]["summary"] == world["alice"].summary
+
+
+GOOD = "Python API that takes payments, built for the job"
+
+
+@pytest.mark.parametrize(("change", "kept"), [
+    ({}, True),
+    ({"honest": False}, False),
+    ({"better": False}, False),
+    ({"needs": ()}, False),  # the model couldn't say what the job wants: nothing is reworded
+    ({"rewrites": [([0], GOOD + " in Django")]}, False),  # a tool the entry doesn't have
+    ({"rewrites": [([0], "Python work for the job")]}, False),  # what the bullet said is gone
+    ({"rewrites": [([0], GOOD), ([0], "Payments API built in Python too")]}, False),  # one bullet split in two
+    ({"rewrites": [([4], GOOD)]}, False),  # a bullet that isn't there
+])
+def test_a_rewrite_needs_the_code_and_the_checker_to_agree(client, world, generate, change, kept):
+    staged(generate, [{"experience_id": world["first"].public_id, "bullets": [0]}], **{"rewrites": [([0], GOOD)]} | change)
+    res = create(client, world, job_posting_id=world["job"].public_id, experience_ids=[world["first"].public_id])
+    assert res.status_code == 201
+    assert res.json()["content"]["entries"][0]["bullets"] == ([GOOD] if kept else DATA["bullets"])
+
+
+def test_a_rewriter_that_fails_leaves_the_users_words(client, world, generate):
+    staged(generate, [{"experience_id": world["first"].public_id, "bullets": [0]}], summary="Payments developer.")
+    answer = generate.side_effect
+
+    def flaky(**kw):
+        if "entries" not in kw["schema"]["properties"] and "needs" not in kw["schema"]["properties"]:
+            raise httpx.ReadTimeout("slow")
+        return answer(**kw)
+    generate.side_effect = flaky
     content = create(client, world, job_posting_id=world["job"].public_id).json()["content"]
     assert [e["bullets"] for e in content["entries"]] == [DATA["bullets"]] * 2
     assert content["profile"]["summary"] == world["alice"].summary
+
+
+def test_the_plans_order_and_a_merged_rewrite():
+    from backend.resume_tailor import _in_order
+    mine = ["a", "b", "c", "d"]
+    assert _in_order(mine, [2, 0, 9], [], all_of_it=False) == ["c", "a"]
+    assert _in_order(mine, [2, 0], [([0, 1], "ab")], all_of_it=True) == ["c", "ab", "d"]
+    assert _in_order(mine, [], [], all_of_it=False) == mine
