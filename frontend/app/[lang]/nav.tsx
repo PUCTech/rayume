@@ -12,8 +12,8 @@ import { copy } from "@/lib/i18n";
 import { useLang } from "./lang";
 
 const text = copy({
-  en: { how: "How it works", templates: "Templates", resources: "Resources", resumes: "Resumes", home: "Rayume home", main: "Main", yours: (name: string) => `Your home, ${name}`, signIn: "Sign in", start: "Start free", menu: "Menu" },
-  "pt-BR": { how: "Como funciona", templates: "Modelos", resources: "Conteúdos", resumes: "Currículos", home: "Início do Rayume", main: "Principal", yours: (name: string) => `Seu início, ${name}`, signIn: "Entrar", start: "Começar", menu: "Menu" },
+  en: { how: "How it works", templates: "Templates", pricing: "Pricing", resources: "Resources", resumes: "Resumes", home: "Rayume home", main: "Main", yours: (name: string) => `Your home, ${name}`, signIn: "Sign in", start: "Start free", menu: "Menu" },
+  "pt-BR": { how: "Como funciona", templates: "Modelos", pricing: "Preços", resources: "Conteúdos", resumes: "Currículos", home: "Início do Rayume", main: "Principal", yours: (name: string) => `Seu início, ${name}`, signIn: "Entrar", start: "Começar", menu: "Menu" },
 });
 
 const spring = { type: "spring", stiffness: 420, damping: 34 } as const;
@@ -37,6 +37,7 @@ export function Nav({ overlay = false, firm = false }: { overlay?: boolean; firm
     [t.how, "/#how"],
     [t.templates, "/templates"],
     [t.resources, "/resources"],
+    [t.pricing, "/pricing"],
     [t.resumes, "/resumes"],
   ];
   // the link of the page you're on (a hash link is a place on the landing, never "current")
@@ -103,7 +104,7 @@ export function Nav({ overlay = false, firm = false }: { overlay?: boolean; firm
                 onFocus={() => setHover(href)}
                 onBlur={() => setHover(null)}
                 aria-current={href === current ? "page" : undefined}
-                className={`relative z-10 block whitespace-nowrap rounded-full px-3 py-2 text-[14px] transition-colors lg:px-4 hover:text-ink focus-visible:text-ink ${
+                className={`relative z-10 block whitespace-nowrap rounded-full px-2 py-2 text-[14px] transition-colors lg:px-4 hover:text-ink focus-visible:text-ink ${
                   href === lozenge ? "text-ink" : "text-ink/70"
                 }`}
               >
@@ -128,7 +129,7 @@ export function Nav({ overlay = false, firm = false }: { overlay?: boolean; firm
             </Link>
           ) : (
             <>
-              <Link href="/login" className="hidden whitespace-nowrap rounded-full px-3 py-2 text-[14px] text-ink/75 lg:px-4 transition hover:bg-surface/50 hover:text-ink sm:inline-block">
+              <Link href="/login" className="hidden whitespace-nowrap rounded-full px-3 py-2 text-[14px] text-ink/75 md:px-2 lg:px-4 transition hover:bg-surface/50 hover:text-ink sm:inline-block">
                 {t.signIn}
               </Link>
               <Link

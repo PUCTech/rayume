@@ -465,3 +465,23 @@ export function PageSkeleton() {
   );
 }
 
+
+// Pricing: the sky with a title and the month picker, then three plans
+export function PricingSkeleton() {
+  return (
+    <Busy>
+      <div className="flex flex-col items-center bg-[linear-gradient(to_bottom,var(--color-water-top)_8%,var(--color-paper)_90%)] px-5 pb-24 pt-32 lg:pt-36">
+        <Skeleton className="h-14 w-full max-w-xl rounded-full lg:h-20" />
+        <Skeleton className="mt-3 h-14 w-2/3 max-w-sm rounded-full lg:h-20" />
+        <Line className="mt-7 w-full max-w-lg" />
+        <Line className="mt-3 w-2/3 max-w-sm" />
+        <Skeleton className="mt-56 h-13 w-full max-w-2xl rounded-full" />
+      </div>
+      <div className="mx-auto grid max-w-7xl grid-cols-1 gap-4 px-5 pb-20 sm:px-8 lg:grid-cols-3 lg:gap-5">
+        {[0, 1, 2].map((i) => (
+          <Skeleton key={i} className="h-[32rem] rounded-[28px]" />
+        ))}
+      </div>
+    </Busy>
+  );
+}

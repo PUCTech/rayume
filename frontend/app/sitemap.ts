@@ -26,6 +26,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...posts.en.flatMap((p) => page(`/resources/blog/${p.slug}`, p.updated)),
     ...docs.flatMap((s) => page(s ? `/docs/${s}` : "/docs")),
     ...["", "/privacy", "/terms", "/cookies"].flatMap((s) => page(`/legal${s}`)),
+    ...page("/pricing"),
     ...page("/about"),
     ...page("/contact"),
   ];

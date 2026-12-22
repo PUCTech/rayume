@@ -125,7 +125,7 @@ Plain and direct, a little sassy about competitors and never about the user. No 
 ### The page's edges (Safari)
 - Safari 26 on iPhone ignores `theme-color`. It paints the status bar by the island and the toolbar at the bottom in the page's own background, read live from `<html>` and `<body>`. The same colour shows in the overscroll gap (the rubber-band bounce past the top or bottom).
 - A page whose top isn't paper names its edge with `<Edge name="…" />` (`app/[lang]/edge.tsx`). This sets `<html data-edge>`, and `globals.css` colours the root for it, per breakpoint where the page changes:
-  - `water`: the landing. `--color-water-top` is the flat colour at the top of the hero's sky, and the footer ends on the same colour (`--footer-end`).
+  - `water`: the landing and `/pricing`. `--color-water-top` is the flat colour at the top of the hero's sky, and the footer ends on the same colour (`--footer-end`).
   - `signup`: the water on phones, paper on desktop.
   - `quiet`: sign in, reset and verify, at `--color-water-quiet`.
 - One colour serves both ends, so it matches the top. Paper pages keep paper, even though the footer ends on the pool.

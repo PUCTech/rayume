@@ -34,6 +34,7 @@ ${slugs.map((s) => doc(s, "en")).map((d) => link(d.title, href(d.slug), d.descri
 ## Product
 
 ${link("Templates", "/templates", "the resume template gallery, with ATS-friendly ones marked, each with a real PDF")}
+${link("Pricing", "/pricing", "free today; what the paid plans will cost, by the month, with no subscription")}
 ${link("Home", "/", "what Rayume does and how it compares")}
 
 ## Guides
