@@ -3,7 +3,7 @@
 import json
 import re
 from contextlib import nullcontext
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta, timezone
 from functools import cache
 from types import SimpleNamespace
 
@@ -134,7 +134,7 @@ def test_lists_the_tools(client, db):
     tools = {t["name"]: t for t in rpc(client, token, "tools/list").json()["result"]["tools"]}
     assert set(tools) == {
         "get_profile", "update_profile", "list_experiences", "add_experience", "update_experience", "reorder_experiences", "import_cv",
-        "list_jobs", "get_job", "save_job", "update_job",
+        "list_jobs", "get_job", "save_job", "update_job", "list_calendar", "add_event", "update_event",
         "list_resumes", "get_resume", "get_resume_changes", "list_resume_versions", "get_resume_pdf", "compare_with_master",
         "get_tailoring_brief", "save_tailored_resume", "edit_resume", "translate_resume", "rename_resume", "duplicate_resume",
         "restore_resume_version", "list_templates", "get_template", "set_template", "set_resume_style", "get_resume_latex", "edit_resume_latex",
@@ -145,7 +145,7 @@ def test_lists_the_tools(client, db):
         assert all(tool in tools for tool in re.findall(r"\b(?:get|list|save|update|edit|add|set|import)_[a-z_]+\b", t["description"])
                    if tool not in {"add_entries"}), name
     assert {n for n, t in tools.items() if t["annotations"]["destructiveHint"]} == {
-        "update_profile", "update_experience", "reorder_experiences", "update_job", "rename_resume"}  # no older version keeps what they replace
+        "update_profile", "update_experience", "reorder_experiences", "update_job", "update_event", "rename_resume"}  # no older version keeps what they replace
     assert tools["get_resume_pdf"]["annotations"]["readOnlyHint"] is False  # it may queue a render
     assert len(rpc(client, token, "prompts/list").json()["result"]["prompts"]) == 3
 
@@ -291,6 +291,39 @@ def test_update_job_moves_it_along_and_keeps_the_notes(client, db, world):
     assert found["sent_resume"] == {"resume_id": world.resume.public_id, "version": 1, "title": "Zz resume"}
     out = data(call(client, token, "update_job", job_id=job.public_id, stage="saved"))
     assert out["applied_on"] is None and out["sent_resume"] is None and out["notes"]
+
+
+def test_calendar_from_the_app(client, db, world):
+    job, token = make_job(db, world.alice), new_token(client, world.alice)["token"]
+    soon = datetime.now(UTC).replace(microsecond=0) + timedelta(days=3)
+    at = soon.astimezone(timezone(timedelta(hours=-3))).isoformat()
+    made = data(call(client, token, "add_event", job_id=job.public_id, kind="interview", starts_at=at, minutes=45, note="With Ana"))
+    assert datetime.fromisoformat(made["starts_at"]) == soon and made["company"] == job.company
+    assert data(call(client, token, "add_event", job_id=job.public_id, kind="interview", starts_at=at))["event_id"] == made["event_id"]  # a retry
+    data(call(client, token, "add_event", job_id=job.public_id, kind="deadline", day="2026-01-05"))
+    assert [e["event_id"] for e in data(call(client, token, "list_calendar"))["events"]] == [made["event_id"]]
+    first = data(call(client, token, "list_calendar", from_day="2026-01-01", limit=1))
+    assert first["events"][0]["kind"] == "deadline" and first["more"] == 1
+
+    day = (soon + timedelta(days=1)).date().isoformat()
+    moved = data(call(client, token, "update_event", event_id=made["event_id"], day=day))
+    assert (moved["day"], moved["starts_at"], moved["minutes"], moved["note"]) == (day, None, None, "With Ana")
+    for args in ({}, {"day": day, "starts_at": at}):
+        refused = call(client, token, "add_event", job_id=job.public_id, kind="other", **args)
+        assert refused["isError"] and "not both" in refused["content"][0]["text"]
+    assert call(client, token, "add_event", job_id=job.public_id, kind="other", starts_at="2027-01-15T14:00:00")["isError"]  # no offset
+
+    other = new_token(client, world.bob)["token"]
+    assert "event_not_found" in call(client, other, "update_event", event_id=made["event_id"], note="x")["content"][0]["text"]
+    assert "job_posting_not_found" in call(client, other, "add_event", job_id=job.public_id, kind="other", day=day)["content"][0]["text"]
+    assert data(call(client, other, "list_calendar")) == {"events": [], "more": 0, "follow_ups": []}
+
+
+def test_the_calendar_says_who_to_follow_up_with(client, db):
+    user = make_user(db)
+    job = make_job(db, user, stage="applied", applied_on=datetime.now(UTC).date() - timedelta(days=10))
+    [found] = data(call(client, new_token(client, user)["token"], "list_calendar"))["follow_ups"]
+    assert found["job_id"] == job.public_id
 
 
 def test_a_job_is_found_among_many_by_any_spelling(client, db):

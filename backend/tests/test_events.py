@@ -118,7 +118,8 @@ def zig(user, status):
 
 
 def test_the_views_count_only_who_agreed_and_name_nobody(client, db, world):  # noqa: F811
-    db.execute(text("DELETE FROM events"))
+    db.execute(text("DELETE FROM events"))  # rolled back, like the next: the dev database has its own
+    db.execute(text("UPDATE job_postings SET stage = 'applied' WHERE stage = 'offer'"))
     alice, bob = agree(db, world.alice), world.bob
     now = datetime.now(timezone.utc)
     for user in (alice, bob):

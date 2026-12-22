@@ -1,6 +1,6 @@
 # What your AI can do
 
-These are the tools Rayume gives a connected app. The app picks them from what you ask; you don't name them. Every change to a resume is saved as a new version, and no tool deletes jobs, resumes or experiences: you do that on rayume.com.
+These are the tools Rayume gives a connected app. The app picks them from what you ask; you don't name them. Every change to a resume is saved as a new version, and no tool deletes jobs, resumes, experiences or events: you do that on rayume.com.
 
 Your app's own AI writes your resumes, and Rayume checks what it wrote. Tools marked **Rayume AI** run Rayume's own AI, one at a time per account and within its rate limits.
 
@@ -9,7 +9,8 @@ Your app's own AI writes your resumes, and Rayume checks what it wrote. Tools ma
 - "Tailor my resume to this job", with the posting pasted in or the name of a job you saved.
 - "What changed from my Master Resume? Put the second bullet back."
 - "What did I send to Nubank?"
-- "I have an interview with them on Friday, note that."
+- "I have an interview with them on Friday at 2, put it on my calendar."
+- "What do I have this week, and who should I follow up with?"
 
 Apps that list prompts (Claude, Claude Code) also show three ready ones: tailor my resume to a job, what did I send to a company, and bring my CV into Rayume.
 
@@ -33,6 +34,16 @@ Apps that list prompts (Claude, Claude Code) also show three ready ones: tailor 
 | Get job | One job with its description, keywords and your notes |
 | Save job | Saves a posting. **Rayume AI** picks its keywords and scores the fit |
 | Update job | Moves it to applied, interviewing, offer, rejected or withdrawn, records which resume you sent, and adds notes |
+
+## Calendar
+
+| Tool | What it does |
+|---|---|
+| List calendar | Your coming interviews, follow-ups, deadlines and other dates, and the jobs worth a follow-up |
+| Add event | Puts a date of a saved job on your Rayume calendar. It invites nobody |
+| Update event | Moves or corrects one |
+
+If you [subscribed to your calendar](/calendar) in Google or Apple, what your app adds shows up there too.
 
 ## Resumes
 

@@ -15,7 +15,7 @@ import { useLang } from "../lang";
 const text = copy({
   en: {
     // what an app can do with the token (the MCP tools, in words)
-    can: ["See your profile, experience, saved jobs and resumes", "Add to and correct your profile and experience", "Save jobs and update your applications", "Write new resumes and change them", "Download your resumes as PDFs"],
+    can: ["See your profile, experience, saved jobs and resumes", "Add to and correct your profile and experience", "Save jobs, update your applications and add to your calendar", "Write new resumes and change them", "Download your resumes as PDFs"],
     invalid: "This link to connect an app isn't valid. Start again from the app.",
     invalidTitle: "This link doesn't work",
     help: "How to connect an app",
@@ -33,7 +33,7 @@ const text = copy({
     cancel: "Cancel",
   },
   "pt-BR": {
-    can: ["Ver seu perfil, experiência, vagas salvas e currículos", "Completar e corrigir seu perfil e sua experiência", "Salvar vagas e atualizar suas candidaturas", "Escrever currículos novos e mudá-los", "Baixar seus currículos em PDF"],
+    can: ["Ver seu perfil, experiência, vagas salvas e currículos", "Completar e corrigir seu perfil e sua experiência", "Salvar vagas, atualizar suas candidaturas e usar seu calendário", "Escrever currículos novos e mudá-los", "Baixar seus currículos em PDF"],
     invalid: "Este link para conectar um app não é válido. Comece de novo pelo app.",
     invalidTitle: "Este link não funciona",
     help: "Como conectar um app",
