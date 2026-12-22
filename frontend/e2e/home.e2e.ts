@@ -14,7 +14,10 @@ test("what you tell Rayume on /home becomes a line on your resume", async ({ pag
   await page.getByRole("menuitemradio").first().click();
   // beside the chat, the resume is typeset again with it (the worker is faked here, so by what it's sent)
   const typeset = (has: boolean) => page.waitForRequest((r) => r.url().endsWith("/renders/live") && !!r.postData()?.includes("Built a dashboard in React") === has);
+  const added = page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/events"));
   await Promise.all([typeset(true), line.getByRole("button", { name: "Add to resume" }).click()]);
+  // that the suggestion was kept, never its words
+  expect((await added).postDataJSON()).toEqual({ name: "suggestion.added", suggestion: expect.any(String), edited: false });
   await expect(line.getByRole("status")).toContainText("Added to");
   // saved, not only drawn: a reload reads it from the API, and Undo takes it back out
   await Promise.all([typeset(true), open(page, "/home")]);

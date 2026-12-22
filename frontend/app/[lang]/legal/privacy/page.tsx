@@ -47,7 +47,7 @@ const sections: Section[] = [
             ],
             [
               "Profile",
-              "Profession, summary, phone number, location, links (for example LinkedIn or a portfolio) and profile picture, all optional",
+              "Profession, summary, phone number, location, links (for example LinkedIn or a portfolio), profile picture, where you are in your career and the role you want, all optional",
               "You",
             ],
             [
@@ -57,13 +57,18 @@ const sections: Section[] = [
             ],
             [
               "Job postings",
-              "Title, company, link and description of jobs you save, and the keywords we extract from them. The title, company and description of the job you open are sent to score how well your resume fits it, when you open the extension on that job or, with the extension's job page button on, when you open a LinkedIn job; that score is kept in your browser, and the job is not stored on our servers unless you save it",
+              "Title, company, link and description of jobs you save, the keywords we extract from them, and where each application stands. The title, company and description of the job you open are sent to score how well your resume fits it, when you open the extension on that job or, with the extension's job page button on, when you open a LinkedIn job; that score is kept in your browser, and the job is not stored on our servers unless you save it",
               "You, or the browser extension when you choose to capture a page",
             ],
             [
               "Security and usage records",
               "Sign-in and account events, the IP address they came from, the browser, operating system and country of each signed-in device (shown to you under Account and data), a record of each AI request (model, size, time, success) and errors",
               "Collected automatically when you use the Service",
+            ],
+            [
+              "Feature usage",
+              "Which of the Service's features you use and when, such as saving a job, adding a line our AI suggested or downloading a resume, whether you used the site, the browser extension or a connected app, and the site you came to us from when you signed up. Never what you write, or a job's title or company",
+              "Collected as you use the Service, unless you turn it off in Settings, Account and data. Accounts made before this policy covered it are asked first",
             ],
             [
               "Connected apps",
@@ -120,6 +125,10 @@ const sections: Section[] = [
             ],
             ["Fix bugs and keep AI costs and quality under control", "Security and usage records (never your content)"],
             ["See which pages people use and how fast they load, to improve the site", "Site visits"],
+            [
+              "See which features help people, how often AI suggestions are kept and whether applications get answers, to improve the Service",
+              "Feature usage, where each application stands, the skills your saved jobs ask for, your career stage, security and usage records. We look at totals, not at individual people",
+            ],
             ["Answer you when you contact us", "Your message and contact details"],
             ["Comply with the law and respond to valid legal requests", "Whatever the request lawfully requires"],
           ]}
@@ -225,6 +234,7 @@ const sections: Section[] = [
               `Until ${legal.sessionDays} days after the last use, and at most ${legal.sessionMaxDays} days after sign-in; one you sign out of is deleted by that same deadline`,
             ],
             ["Security and usage records", `${legal.logRetentionDays} days, then deleted automatically`],
+            ["Feature usage", `${legal.usageRetentionMonths} months, then deleted automatically; turning it off in Settings deletes it right away`],
             ["Messages you send us", "As long as needed to answer you and keep a record of the request"],
           ]}
         />
@@ -278,7 +288,7 @@ const sections: Section[] = [
           <li>
             <strong>Categories collected in the last 12 months:</strong> identifiers (name, email, username, IP address, account IDs);
             professional or employment-related information (your career content and resumes); internet or other electronic network
-            activity (security and usage records); and account login credentials, which are sensitive personal information we use only to
+            activity (security and usage records, and feature usage); and account login credentials, which are sensitive personal information we use only to
             sign you in.
           </li>
           <li>
@@ -355,7 +365,8 @@ export default async function Privacy() {
         "AI models, reached through OpenRouter, process your text to write and tailor resumes, and are not allowed to train on it.",
         "We don't sell your data, show ads, or use tracking cookies.",
         "Your public profile shows only your name, profession, summary, picture and links, if you fill them in.",
-        "Security logs are deleted after 90 days. Everything else stays until you ask us to erase it.",
+        `We record which features you use, never what you write, for ${legal.usageRetentionMonths} months. One switch in Settings stops it and deletes it.`,
+        `Security logs are deleted after ${legal.logRetentionDays} days. Your account and content stay until you ask us to erase them.`,
         `Write to ${legal.email} to access, correct, export or erase your data.`,
       ]}
       sections={sections}

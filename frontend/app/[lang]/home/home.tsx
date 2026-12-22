@@ -212,13 +212,13 @@ function Talk({ me, list, jobs, experiences }: { me: User; list: Saved[]; jobs: 
       before,
       { id: newId(), role: "user", text: said },
       async (open) => {
-        const { reply, draft, job, title } = await api<ChatReply>("/chat", { method: "POST", body: { message: said, topic: topic?.slice(0, 40) ?? null, history } });
+        const { reply, draft, job, title, suggestion } = await api<ChatReply>("/chat", { method: "POST", body: { message: said, topic: topic?.slice(0, 40) ?? null, history } });
         // everything said since the question: what a new entry is written from
         const since = open.slice(open.findLastIndex((x) => x.card?.kind === "ask") + 1).filter((x) => x.role === "user");
         const card: Card | undefined = job
           ? { kind: "job", ...job, description: said }
           : draft
-            ? { kind: "draft", words: since.map((x) => x.text).join("\n").slice(-5000), draft: { ...draft, skills: topic && !draft.skills.some((s) => s.toLowerCase() === topic.toLowerCase()) ? [topic, ...draft.skills] : draft.skills } }
+            ? { kind: "draft", suggestion: suggestion ?? undefined, words: since.map((x) => x.text).join("\n").slice(-5000), draft: { ...draft, skills: topic && !draft.skills.some((s) => s.toLowerCase() === topic.toLowerCase()) ? [topic, ...draft.skills] : draft.skills } }
             : undefined;
         return { id: newId(), role: "assistant", text: reply, card, title };
       },

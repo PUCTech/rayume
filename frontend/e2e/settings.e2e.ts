@@ -85,3 +85,24 @@ test("deleting waits for the username, and the other topics open their own pages
     await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
   }
 });
+
+test("usage: an account from before it is asked once, and the switch turns it off", async ({ page }) => {
+  await signUp(page);
+  // as an account made before usage was in the Privacy Policy
+  const token = page.waitForRequest((r) => r.url() === "http://localhost:8100/me" && !!r.headers().authorization);
+  await open(page, "/settings/account");
+  const headers = { Authorization: (await token).headers().authorization };
+  await page.request.patch("http://localhost:8100/me", { headers, data: { preferences: { usage_events: null } } });
+  await open(page, "/settings/account");
+  const ask = page.getByRole("region", { name: "Can Rayume learn from how you use it?" }).filter({ visible: true });
+  const usage = page.getByRole("switch", { name: /Share how you use Rayume/ });
+  await expect(usage).not.toBeChecked();
+  await ask.getByRole("button", { name: "Allow" }).click();
+  await expect(ask).toHaveCount(0);
+  await expect(usage).toBeChecked();
+  await usage.click();
+  await expect(usage).not.toBeChecked();
+  await open(page, "/settings/account");
+  await expect(ask).toHaveCount(0);
+  await expect(usage).not.toBeChecked();
+});

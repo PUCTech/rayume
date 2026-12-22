@@ -27,6 +27,7 @@ export type SkillGroup = { label: string; items: string[] };
 export type ResumeContent = { profile: ResumeProfile; entries: ResumeEntry[]; skills?: SkillGroup[]; setup?: ResumeSetup | null; tex?: string | null };
 export type ResumeItem = { public_id: string; version: number; title: string; template: string; job_posting_id: string | null; created_at: string; updated_at: string };
 export type Resume = ResumeItem & { content: ResumeContent };
+export type JobStage = "saved" | "applied" | "interviewing" | "offer" | "rejected" | "withdrawn";
 export type JobPosting = {
   public_id: string;
   title: string;
@@ -37,6 +38,8 @@ export type JobPosting = {
   logo_url: string | null; // the API's copy of the company's logo
   // how well the Master Resume fits it (a Decisions model), null when never scored; met: the keywords it backs up
   fit?: { score: number; stack: boolean; level: boolean; education: boolean; seniority: "intern" | "junior" | "mid" | "senior"; scored_at: string; met?: string[] | null } | null;
+  stage: JobStage;
+  stage_on: string | null; // the day it got there; null while saved
   applied_on: string | null;
   sent_resume: { public_id: string; version: number; title: string } | null;
   created_at: string;
@@ -48,7 +51,7 @@ export type JobPosting = {
 export type ChatDraft = { experience_id: string | null; type: ExperienceType; bullet: string; skills: string[] };
 // a past conversation on the home page (GET /chats), without its messages
 export type ChatItem = { public_id: string; title: string; updated_at: string; match?: string | null };
-export type ChatReply = { reply: string; draft: ChatDraft | null; job: { title: string; company: string } | null; title: string | null };
+export type ChatReply = { reply: string; draft: ChatDraft | null; job: { title: string; company: string } | null; title: string | null; suggestion: string | null };
 export type Render = { kind: "pdf" | "preview"; version: number; template: string; status: "queued" | "running" | "ok" | "failed"; url: string | null; error: string | null };
 
 // replace: Back from sign-in skips the page that sent you there

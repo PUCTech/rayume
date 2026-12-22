@@ -12,6 +12,7 @@ import { Actions, heading, lede, next as button } from "../shell";
 import { clearOnboarding, readOnboarding } from "../store";
 import { copy } from "@/lib/i18n";
 import { useLang } from "../../lang";
+import { CareerFields, type Career } from "../../career";
 
 const text = copy({
   en: {
@@ -79,6 +80,7 @@ export function Review() {
   const t = text[useLang()];
   // null until loaded: saving before then would send empty fields and clear what the CV filled in
   const [v, setV] = useState<Values | null>(null);
+  const [career, setCareer] = useState<Career>({ career_stage: null, target_role: "" });
   const [found, setFound] = useState<Experience[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -87,7 +89,10 @@ export function Review() {
   // GET /me, not the cached session: the CV step's import just changed the profile
   useEffect(() => {
     authed<User>("GET", "/me").then(
-      (u) => setV({ profession: u.profession ?? "", phone: u.phone ?? "", address: u.address ?? "" }),
+      (u) => {
+        setV({ profession: u.profession ?? "", phone: u.phone ?? "", address: u.address ?? "" });
+        setCareer({ career_stage: u.career_stage, target_role: u.target_role ?? "" });
+      },
       // failing, the form stays locked rather than save blanks over the profile
       () => setError(t.noLoad),
     );
@@ -103,7 +108,7 @@ export function Review() {
     try {
       // empty means none: the API takes null for each of these
       // with no entries this is the end of onboarding, so it's marked done in the same call
-      await authed("PATCH", "/me", { ...Object.fromEntries(Object.entries(v).map(([k, s]) => [k, s.trim() || null])), ...(empty && { onboarded: true }) });
+      await authed("PATCH", "/me", { ...Object.fromEntries(Object.entries(v).map(([k, s]) => [k, s.trim() || null])), career_stage: career.career_stage, target_role: career.target_role.trim() || null, ...(empty && { onboarded: true }) });
       if (empty) {
         clearOnboarding();
         router.push("/resumes");
@@ -152,6 +157,9 @@ export function Review() {
           ))}
         </div>
       </fieldset>
+      <div className="mt-8 border-t border-ink/10 pt-7">
+        <CareerFields v={career} onChange={setCareer} disabled={!v} />
+      </div>
       {error && <FieldError id="review-error">{error}</FieldError>}
 
       <Actions back="/onboarding/cv">

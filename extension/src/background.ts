@@ -426,6 +426,11 @@ chrome.runtime.onMessage.addListener((command: Command, sender, reply) => {
         return void busy(() => change(command.key, command.message));
       case "regenerate":
         return void busy(() => change(command.key));
+      case "downloaded": {
+        const entry = await read(command.key);
+        if (entry?.resumeId) await api("/events", { method: "POST", body: JSON.stringify({ name: "resume.downloaded", resume_id: entry.resumeId }) }).catch(() => null);
+        return null;
+      }
       case "pdf": {
         const entry = await read(command.key);
         return entry?.resumeId && entry.version ? pdfUrl(entry.resumeId, entry.version).catch(() => null) : null;

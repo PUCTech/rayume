@@ -38,6 +38,34 @@ test("save a job, tailor a resume to it, mark it applied", async ({ page }) => {
   await expect(page.getByRole("region", { name: "Applied" }).getByRole("button", { name: "Frontend intern", exact: true })).toBeVisible();
 });
 
+test("an applied job moves on to an interview, and closes under the board", async ({ page }) => {
+  await onboard(page);
+  await open(page, "/jobs");
+  await saveJob(page, "Frontend intern", "Globex");
+  const at = (lane: string) => page.getByRole("region", { name: lane }).getByRole("button", { name: "Frontend intern", exact: true });
+  const menu = () => page.getByRole("button", { name: "More for Globex, Frontend intern" }).click();
+  await menu();
+  await page.getByRole("button", { name: "Mark as applied" }).click();
+  await expect(at("Applied")).toBeVisible();
+  const move = async (to: string) => {
+    await menu();
+    await page.getByRole("group", { name: "Move to" }).getByRole("button", { name: to }).click();
+  };
+  await move("Interviewing");
+  await expect(at("Interviewing")).toBeVisible();
+  await page.getByRole("status").filter({ hasText: "Moved to Interviewing" }).getByRole("button", { name: "Undo" }).last().click();
+  await expect(at("Applied")).toBeVisible();
+  await move("Interviewing");
+  await at("Interviewing").click();
+  await page.getByRole("dialog", { name: "Frontend intern" }).getByRole("combobox", { name: "Where it stands" }).selectOption("rejected");
+  await page.keyboard.press("Escape");
+  await expect(at("Interviewing")).toHaveCount(0);
+  // saved, not only drawn
+  await open(page, "/jobs");
+  await page.getByRole("button", { name: /^Closed/ }).click();
+  await expect(page.getByRole("button", { name: "Frontend intern", exact: true })).toBeVisible();
+});
+
 test("a new job search moves the old jobs to Past jobs, and they come back", async ({ page }) => {
   await onboard(page);
   await open(page, "/jobs");

@@ -21,7 +21,8 @@ export const summary = [
   "Modelos de IA, acessados pelo OpenRouter, processam seu texto para escrever e adaptar currículos, e não podem treinar com ele.",
   "Não vendemos seus dados, não mostramos anúncios e não usamos cookies de rastreamento.",
   "Seus dados são guardados em servidores fora do Brasil, principalmente nos EUA, por fornecedores obrigados por contrato a protegê-los.",
-  `Os registros de segurança são apagados depois de ${legal.logRetentionDays} dias. O resto fica até você pedir para apagar.`,
+  `Registramos quais recursos você usa, nunca o que você escreve, por ${legal.usageRetentionMonths} meses. Um botão em Configurações desliga e apaga.`,
+  `Os registros de segurança são apagados depois de ${legal.logRetentionDays} dias. Sua conta e seu conteúdo ficam até você pedir para apagar.`,
   `Escreva para ${legal.email} para exercer qualquer direito da LGPD: acesso, correção, portabilidade, eliminação e outros.`,
 ];
 
@@ -64,7 +65,7 @@ export const sections: Section[] = [
             ],
             [
               "Perfil",
-              "Profissão, resumo, telefone, cidade, links (por exemplo LinkedIn ou portfólio) e foto, todos opcionais",
+              "Profissão, resumo, telefone, cidade, links (por exemplo LinkedIn ou portfólio), foto, seu momento de carreira e a vaga que você quer, todos opcionais",
               "Você",
             ],
             [
@@ -74,13 +75,18 @@ export const sections: Section[] = [
             ],
             [
               "Vagas",
-              "Cargo, empresa, link e descrição das vagas que você salva, e as palavras-chave que extraímos delas. O cargo, a empresa e a descrição da vaga que você abre são enviados para medir o quanto o seu currículo combina com ela, quando você abre a extensão nessa vaga ou, com o botão da extensão nas páginas de vaga ligado, quando você abre uma vaga do LinkedIn; essa nota fica no seu navegador, e a vaga não é guardada nos nossos servidores, a não ser que você a salve",
+              "Cargo, empresa, link e descrição das vagas que você salva, as palavras-chave que extraímos delas e em que pé está cada candidatura. O cargo, a empresa e a descrição da vaga que você abre são enviados para medir o quanto o seu currículo combina com ela, quando você abre a extensão nessa vaga ou, com o botão da extensão nas páginas de vaga ligado, quando você abre uma vaga do LinkedIn; essa nota fica no seu navegador, e a vaga não é guardada nos nossos servidores, a não ser que você a salve",
               "Você, ou a extensão de navegador quando você escolhe capturar uma página",
             ],
             [
               "Registros de segurança e de uso",
               "Eventos de login e de conta, o endereço IP de origem, o navegador, o sistema operacional e o país de cada dispositivo conectado (que você vê em Conta e dados), um registro de cada pedido à IA (modelo, tamanho, horário, sucesso) e erros",
               "Coletados automaticamente quando você usa o Serviço",
+            ],
+            [
+              "Uso dos recursos",
+              "Quais recursos do Serviço você usa e quando, como salvar uma vaga, adicionar uma linha que a nossa IA sugeriu ou baixar um currículo, se foi pelo site, pela extensão de navegador ou por um app conectado, e o site de onde você veio quando criou a conta. Nunca o que você escreve, nem o cargo ou a empresa de uma vaga",
+              "Coletado quando você usa o Serviço, a não ser que você desligue em Configurações, Conta e dados. Em contas criadas antes de esta política tratar disso, perguntamos primeiro",
             ],
             [
               "Apps conectados",
@@ -139,6 +145,11 @@ export const sections: Section[] = [
             ],
             ["Corrigir bugs e controlar custo e qualidade da IA", "Registros de segurança e de uso (nunca o seu conteúdo)", "Legítimo interesse (art. 7º, IX)"],
             ["Ver quais páginas as pessoas usam e quão rápido elas carregam, para melhorar o site", "Visitas ao site", "Legítimo interesse (art. 7º, IX)"],
+            [
+              "Ver quais recursos ajudam, quantas sugestões da IA são aproveitadas e se as candidaturas têm resposta, para melhorar o Serviço",
+              "Uso dos recursos, em que pé está cada candidatura, as habilidades que suas vagas salvas pedem, seu momento de carreira, registros de segurança e de uso. Olhamos totais, não pessoas",
+              "Legítimo interesse (art. 7º, IX), com a opção de desligar em Configurações; consentimento (art. 7º, I) nas contas criadas antes de esta política tratar disso",
+            ],
             ["Responder quando você fala com a gente", "Sua mensagem e seus contatos", "Execução de contrato e legítimo interesse"],
             ["Cumprir a lei e responder a pedidos legais válidos", "O que o pedido exigir legalmente", "Cumprimento de obrigação legal (art. 7º, II)"],
           ]}
@@ -245,6 +256,7 @@ export const sections: Section[] = [
               `Até ${legal.sessionDays} dias depois do último uso, e no máximo ${legal.sessionMaxDays} dias depois do login; as que você encerra são apagadas até esse mesmo prazo`,
             ],
             ["Registros de segurança e de uso", `${legal.logRetentionDays} dias, depois são apagados automaticamente`],
+            ["Uso dos recursos", `${legal.usageRetentionMonths} meses, depois é apagado automaticamente; desligar em Configurações apaga na hora`],
             ["Mensagens que você manda", "O tempo necessário para responder e manter o registro do pedido"],
           ]}
         />

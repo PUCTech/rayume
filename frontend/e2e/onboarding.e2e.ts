@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { onboard, signUp } from "./helpers";
+import { onboard, open, signUp } from "./helpers";
 
 test("a pasted CV becomes a resume, listed in /resumes, that downloads as a typeset PDF", async ({ page }) => {
   await onboard(page);
@@ -28,11 +28,17 @@ test("starting from scratch skips the AI and ends on /resumes", async ({ page })
   await page.getByRole("link", { name: "Start from scratch" }).click();
   await expect(page.getByRole("heading", { name: "The top of your resume" })).toBeVisible();
   await page.getByRole("textbox", { name: "City" }).fill("Recife, Brazil");
+  await page.getByRole("button", { name: "About to graduate" }).click();
+  await page.getByRole("textbox", { name: "The role you want" }).fill("Backend internship");
   await page.getByRole("button", { name: "Go to your resumes" }).click();
   await expect(page).toHaveURL(/\/resumes$/);
   // marked onboarded (no resume to tell by): onboarding sends them straight back
   await page.goto("/onboarding");
   await expect(page).toHaveURL(/\/home$/);
+  // what they're going for was kept, and is theirs to change
+  await open(page, "/settings/profile");
+  await expect(page.getByRole("button", { name: "About to graduate" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("textbox", { name: "The role you want" })).toHaveValue("Backend internship");
 });
 
 test("closing onboarding early leaves it open to come back to", async ({ page }) => {

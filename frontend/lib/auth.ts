@@ -17,6 +17,8 @@ export type User = {
   phone: string | null;
   address: string | null;
   links: Link[];
+  career_stage: CareerStage | null;
+  target_role: string | null;
   picture_url: string | null;
   // what the account picked in Settings; always complete (defaults filled in by the API)
   preferences: Preferences;
@@ -30,7 +32,8 @@ export type User = {
   google_connected: boolean;
   linkedin_connected: boolean;
 };
-export type Preferences = { template: string; tailor_action: "ask" | "tailor" | "save"; page_button: boolean; side_panel: boolean; past_jobs_until: string | null };
+export type Preferences = { template: string; tailor_action: "ask" | "tailor" | "save"; page_button: boolean; side_panel: boolean; past_jobs_until: string | null; usage_events: boolean | null };
+export type CareerStage = "student" | "graduating" | "junior" | "experienced";
 type Session = { access_token: string; expires_in: number; user: User };
 
 // detail is the API's code ("invalid_credentials", "email_taken", ...); status 0 means the API wasn't reached;
@@ -102,8 +105,16 @@ export function showIn(lang: Lang) {
 
 export const login = (email: string, password: string) => post<Session>("/auth/login", { email, password }).then(keep).then(settle);
 
+// the site this visit came from, by its host alone; undefined for our own pages, a typed address or a site that hides it
+export function cameFrom() {
+  try {
+    const host = new URL(document.referrer).hostname;
+    return host === window.location.hostname || !/^[a-z0-9.-]{1,100}$/.test(host) ? undefined : host;
+  } catch {}
+}
+
 export const register = (body: { email: string; password: string; username: string; name: string; language: Lang }) =>
-  post<Session>("/auth/register", body).then(keep).then(settle);
+  post<Session>("/auth/register", { ...body, came_from: cameFrom() }).then(keep).then(settle);
 
 // 202 whether or not the email has an account; the link lands on /reset-password#token=...
 export const forgotPassword = (email: string) => post<void>("/auth/password/forgot", { email });
@@ -184,8 +195,8 @@ export const safePath = (p: string | string[] | undefined) => (typeof p === "str
 
 // a plain link: the API redirects to the provider and back, then sets the refresh cookie. language is the page's,
 // which an account this sign-in creates takes
-export const signInUrl = (provider: Provider, redirectTo: string, language: Lang = "en") =>
-  `${api}/auth/${provider}?${new URLSearchParams({ redirect_to: redirectTo, language })}`;
+export const signInUrl = (provider: Provider, redirectTo: string, language: Lang = "en", from?: string) =>
+  `${api}/auth/${provider}?${new URLSearchParams({ redirect_to: redirectTo, language, ...(from && { came_from: from }) })}`;
 
 // Settings → Change password, with the current one: a new session here, every other device signed out
 export async function changePassword(current_password: string, new_password: string) {

@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ChangeEvent, type ComponentProps, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ApiError, currentUser, link, login, logout, register, resetPassword, signInUrl, verifyEmail, type Provider, type User } from "@/lib/auth";
+import { ApiError, cameFrom, currentUser, link, login, logout, register, resetPassword, signInUrl, verifyEmail, type Provider, type User } from "@/lib/auth";
 import { saveOnboarding } from "../onboarding/store";
 import { loadedMe, setMe } from "../resumes/store";
 import { badField, failure } from "./messages";
@@ -268,7 +268,7 @@ function Providers({ redirectTo = "/home" }: { redirectTo?: string }) {
           ["google", <Google key="i" />, t.google, "Google"],
           ["linkedin", <LinkedIn key="i" />, t.linkedin, "LinkedIn"],
         ] as const).map(([p, icon, label, short]) => (
-          <a key={p} href={signInUrl(p, redirectTo, lang)} aria-label={label} className={`${provider} max-sm:gap-1.5 max-sm:px-2 max-sm:text-[14px]`}>
+          <a key={p} href={signInUrl(p, redirectTo, lang)} onClick={(e) => (e.currentTarget.href = signInUrl(p, redirectTo, lang, cameFrom()))} aria-label={label} className={`${provider} max-sm:gap-1.5 max-sm:px-2 max-sm:text-[14px]`}>
             {icon}
             <span className="max-sm:hidden">{label}</span>
             <span className="sm:hidden">{short}</span>

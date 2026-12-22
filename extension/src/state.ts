@@ -57,6 +57,8 @@ export type Command =
   | { type: "change"; key: string; message: string }
   | { type: "regenerate"; key: string }
   | { type: "pdf"; key: string }
+  // the PDF was saved to disk (POST /events)
+  | { type: "downloaded"; key: string }
   | { type: "logout" }
   // the popup's job: its fit score (null: none), from the same cache as the badges
   | { type: "score"; job: Job }

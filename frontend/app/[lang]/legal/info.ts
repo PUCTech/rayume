@@ -9,7 +9,7 @@ export const legal = {
   termsEffective: "January 13, 2027",
   // the Cookie Policy: a session now lasts from its last use
   cookiesUpdated: "December 22, 2026",
-  // the Privacy Policy: the home page's chats, kept until deleted; how long sessions last
+  // the Privacy Policy: the home page's chats, kept until deleted; how long sessions last; feature usage
   privacyUpdated: "December 22, 2026",
   // confirm: the governing law. No US entity yet, so a neutral state; the consumer's own state laws still apply.
   governingState: "Delaware",
@@ -26,6 +26,8 @@ export const legal = {
   // confirm: the minimum age. 16 keeps students in, and is above COPPA's 13.
   minimumAge: 16,
   logRetentionDays: 90,
+  // feature usage (EVENTS in the backend's cleanup.py)
+  usageRetentionMonths: 25,
   // since the last use, and since sign-in at most (REFRESH_TOKEN_TTL_DAYS and SESSION_MAX_DAYS in the backend)
   sessionDays: 30,
   sessionMaxDays: 180,

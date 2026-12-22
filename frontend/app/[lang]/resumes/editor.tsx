@@ -17,6 +17,7 @@ import { Chat } from "../app/chat";
 import type { Quote } from "../app/resume";
 import type { ResumeContent } from "@/lib/api";
 import { ApiError, say, toPdf } from "@/lib/api";
+import { report } from "../usage";
 import { master as masterCard, type Saved } from "./data";
 import { renameResume, useJobs, useMet, useResumes, type ChatLog, type VersionSummary } from "./store";
 import { SheetBones } from "./[id]/skeleton";
@@ -1130,6 +1131,7 @@ export function Editor({
       a.href = url;
       a.download = `${r.title}.pdf`;
       a.click();
+      if (!isMaster) report({ name: "resume.downloaded", resume_id: r.id });
     } catch (e) {
       setSaving(say(e));
     }

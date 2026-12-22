@@ -9,6 +9,7 @@ import { useLang } from "../lang";
 import { menuItem, menuPopup, primary, secondary } from "../resumes/shared";
 import { addExperience, saveExperience, saveJob } from "../resumes/store";
 import { toast } from "../toast";
+import { report } from "../usage";
 import { text } from "./text";
 
 // where a line went, and what Undo takes back out (a new entry has none: Experience deletes it)
@@ -18,7 +19,8 @@ type Added = { to: string; id?: string; skills?: string[] };
 // news that needs no answer
 export type Card =
   | { kind: "ask"; skill?: string }
-  | { kind: "draft"; draft: ChatDraft; words: string; done?: Added }
+  // suggestion: its id, to say it was added (usage.tsx), and whether you changed the line first
+  | { kind: "draft"; draft: ChatDraft; words: string; done?: Added; suggestion?: string; edited?: boolean }
   | { kind: "job"; title: string; company: string; description: string; done?: string }
   | { kind: "file"; name: string }
   | { kind: "news"; done: true };
@@ -81,7 +83,8 @@ export function Draft({ id, card }: { id: string; card: Extract<Card, { kind: "d
   const [busy, setBusy] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const [to, setTo] = useState<string | undefined>(draft.experience_id ?? (experiences.length ? undefined : "new"));
-  const change = (d: Partial<ChatDraft>) => set(id, { ...card, draft: { ...draft, ...d } });
+  const change = (d: Partial<ChatDraft>) => set(id, { ...card, edited: true, draft: { ...draft, ...d } });
+  const added = () => card.suggestion && report({ name: "suggestion.added", suggestion: card.suggestion, edited: !!card.edited });
   const target = experiences.find((e) => e.public_id === to);
 
   if (!done && old.has(id)) return null; // rewritten into the newer line below
@@ -97,6 +100,7 @@ export function Draft({ id, card }: { id: string; card: Extract<Card, { kind: "d
         await saveExperience(target.public_id, { ...before, bullets: [...before.bullets, draft.bullet.trim()], hard_skills: [...before.hard_skills, ...skills] });
         show();
         set(id, { ...card, done: { to: nameOf(target), id: target.public_id, skills } });
+        added();
       } else {
         // the AI finds its title and dates; the line stays the one approved here
         const e = await addExperience(draft.type, card.words);
@@ -105,6 +109,7 @@ export function Draft({ id, card }: { id: string; card: Extract<Card, { kind: "d
         await saveExperience(e.public_id, { ...e.data, bullets: [draft.bullet.trim()], hard_skills: skills });
         show();
         set(id, { ...card, done: { to: nameOf(e) } });
+        added();
       }
     } catch (e) {
       toast(say(e), { tone: "error" });
@@ -120,6 +125,7 @@ export function Draft({ id, card }: { id: string; card: Extract<Card, { kind: "d
     try {
       await saveExperience(from.public_id, { ...from.data, bullets: from.data.bullets.filter((_, i) => i !== at), hard_skills: from.data.hard_skills.filter((s) => !done?.skills?.includes(s)) });
       set(id, { ...card, done: undefined });
+      if (card.suggestion) report({ name: "suggestion.undone", suggestion: card.suggestion });
     } catch (e) {
       toast(say(e), { tone: "error" });
     }

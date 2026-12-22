@@ -12,6 +12,7 @@ import { darkMode } from "@/lib/flags";
 import { CommandMenu, openCommand } from "../command";
 import { Confirm } from "../confirm";
 import { Toaster } from "../toast";
+import { UsageNotice } from "../usage";
 import { Mark } from "../logo";
 import type { Posting } from "../app/data";
 import { useExperiences, useJobs, useMe, usePast, useResumes } from "./store";
@@ -190,7 +191,7 @@ const sections = [
 export const settingsPages = [
   { href: "/settings/profile", name: "profile", Icon: User, words: "name username photo picture links phone city summary nome usuário foto telefone cidade resumo" },
   { href: "/settings/apps", name: "apps", Icon: Plugs, words: "mcp claude chatgpt tokens api ai ia" },
-  { href: "/settings/account", name: "account", Icon: UserGear, words: "password email download export delete senha baixar excluir apagar dados" },
+  { href: "/settings/account", name: "account", Icon: UserGear, words: "password email download export delete usage analytics privacy senha baixar excluir apagar dados uso privacidade" },
   { href: "/settings/extension", name: "extension", Icon: PuzzlePiece, words: "extension chrome browser linkedin template tailor save button extensão navegador modelo adaptar salvar botão" },
   { href: "/settings/languages", name: "languages", Icon: Translate, words: "language display english portuguese idioma exibição inglês português", split: true },
   // only while dark mode is behind its flag (lib/flags.ts); settings/appearance 404s without it
@@ -428,6 +429,9 @@ function Sidebar({ current, onShortcuts }: { current: string; onShortcuts: () =>
         <ul className="flex flex-col gap-0.5">{sections.map((s) => link(s))}</ul>
         <ul className="mt-auto flex flex-col gap-0.5 pt-4">
           <li>
+            <UsageNotice className="mb-2" />
+          </li>
+          <li>
             <ExtensionTip />
           </li>
           {link({ href: "/settings", name: "settings", Icon: Gear }, isSettings(current))}
@@ -502,7 +506,15 @@ export function AppShell({ children }: { children: ReactNode }) {
       {shell ? (
         // the page on its panel; on a phone the panel is the screen, down to the tabs
         <div className="pb-(--tabbar) lg:py-2 lg:pr-2">
-          <div className="min-h-[calc(100dvh-3.5rem-var(--tabbar))] bg-surface pb-px lg:min-h-[calc(100dvh-1rem)] lg:rounded-[20px] lg:shadow-card">{children}</div>
+          <div className="min-h-[calc(100dvh-3.5rem-var(--tabbar))] bg-surface pb-px lg:min-h-[calc(100dvh-1rem)] lg:rounded-[20px] lg:shadow-card">
+            {/* a phone has no sidebar to ask in; the home page is one full-height screen, so not there */}
+            {current !== "/home" && (
+              <div className="px-5 pt-5 empty:hidden sm:px-8 lg:hidden">
+                <UsageNotice />
+              </div>
+            )}
+            {children}
+          </div>
         </div>
       ) : (
         children

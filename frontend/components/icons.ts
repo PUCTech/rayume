@@ -15,6 +15,7 @@ export {
   CaretLeft,
   CaretRight,
   CaretUpDown,
+  ChartBar,
   ChatsCircle,
   Check,
   CheckCircle,

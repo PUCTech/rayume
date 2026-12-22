@@ -42,7 +42,7 @@ const text = copy({
     useCurrent: "Use my current password",
     dataLead: "A copy of everything Rayume keeps for your account.",
     dataLabel: "Rayume data",
-    dataBody: "Your profile, experience, saved jobs and every resume with all its versions, as one JSON file. It downloads right away, no waiting for an email.",
+    dataBody: "Your profile, experience, saved jobs, every resume with all its versions and which features you used, as one JSON file. It downloads right away, no waiting for an email.",
     rayume: "Rayume",
     download: "Download",
     preparing: "Preparing…",
@@ -88,7 +88,7 @@ const text = copy({
     useCurrent: "Usar minha senha atual",
     dataLead: "Uma cópia de tudo o que o Rayume guarda da sua conta.",
     dataLabel: "Dados do Rayume",
-    dataBody: "Seu perfil, experiência, vagas salvas e todos os currículos com todas as versões, em um arquivo JSON. Baixa na hora, sem esperar um email.",
+    dataBody: "Seu perfil, experiência, vagas salvas, todos os currículos com todas as versões e quais recursos você usou, em um arquivo JSON. Baixa na hora, sem esperar um email.",
     rayume: "Rayume",
     download: "Baixar",
     preparing: "Preparando…",
@@ -272,10 +272,10 @@ export function DataPage({ username }: { username: string }) {
     setBusy(true);
     setFailed("");
     try {
-      const [me, experiences, jobs, items] = await Promise.all([api("/me"), api<Experience[]>("/experiences"), api<JobPosting[]>("/job-postings"), api<ResumeItem[]>("/resumes")]);
+      const [me, experiences, jobs, items, usage] = await Promise.all([api("/me"), api<Experience[]>("/experiences"), api<JobPosting[]>("/job-postings"), api<ResumeItem[]>("/resumes"), api<object[]>("/events")]);
       const resumes = await Promise.all(items.map((r) => api<Resume>(`/resumes/${r.public_id}`)));
       const full = await Promise.all(jobs.map((j) => api<JobPosting>(`/job-postings/${j.public_id}`)));
-      const blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), me, experiences, jobs: full, resumes }, null, 2)], { type: "application/json" });
+      const blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), me, experiences, jobs: full, resumes, usage }, null, 2)], { type: "application/json" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = `rayume-${username}.json`;

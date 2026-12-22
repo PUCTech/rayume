@@ -195,7 +195,7 @@ export function RowsSkeleton({ count = 4 }: { count?: number }) {
 export function LanesSkeleton() {
   return (
     <Busy className="flex flex-col gap-4 xl:flex-row">
-      {[2, 2, 1].map((n, i) => (
+      {[2, 2, 1, 1].map((n, i) => (
         <div key={i} className="flex-1 rounded-2xl bg-ink/[0.035] p-2">
           <Line className="mx-2 my-2 h-3.5 w-24" />
           {Array.from({ length: n }, (_, k) => (

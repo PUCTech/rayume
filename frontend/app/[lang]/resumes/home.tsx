@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Dialog } from "@base-ui/react/dialog";
 import { templateName } from "../templates/data";
 import { renderPdf, say } from "@/lib/api";
+import { report } from "../usage";
 import { AnimatePresence, motion } from "motion/react";
 import {
   CaretDown,
@@ -299,6 +300,7 @@ export function Resumes() {
       a.href = await renderPdf(r.id);
       a.download = `${r.title}.pdf`;
       a.click();
+      report({ name: "resume.downloaded", resume_id: r.id });
       toast(t.downloaded);
     } catch (e) {
       toast(say(e), { tone: "error" });

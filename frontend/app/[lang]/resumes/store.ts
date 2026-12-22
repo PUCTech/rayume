@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { api, type ChatItem, type Experience, type ExperienceData, type JobPosting, type Resume, type ResumeContent, type ResumeItem } from "@/lib/api";
+import { api, type ChatItem, type Experience, type ExperienceData, type JobPosting, type JobStage, type Resume, type ResumeContent, type ResumeItem } from "@/lib/api";
 import type { User } from "@/lib/auth";
 import { says } from "@/lib/utils";
 import type { Posting } from "../app/data";
@@ -89,6 +89,8 @@ const toPosting = (j: JobPosting): Posting => ({
   fit: j.fit ?? undefined,
   saved: j.created_at,
   applied: j.applied_on ?? undefined,
+  stage: j.stage,
+  stageOn: j.stage_on ?? undefined,
   sent: j.sent_resume?.public_id,
   notes: j.notes ?? undefined,
 });
@@ -220,7 +222,7 @@ export async function saveJob(v: JobFields) {
   jobs.set([j, ...(jobs.read() ?? [])]);
   return toPosting(j);
 }
-type JobPatch = Partial<JobFields> & { applied_on?: string | null; sent_resume?: { public_id: string } | null; notes?: string | null };
+type JobPatch = Partial<JobFields> & { applied_on?: string | null; stage?: JobStage; stage_on?: string; sent_resume?: { public_id: string } | null; notes?: string | null };
 export async function updateJob(id: string, patch: JobPatch) {
   const body = "url" in patch ? { ...patch, url: patch.url ?? null } : patch;
   const j = await api<JobPosting>(`/job-postings/${id}`, { method: "PATCH", body });
@@ -272,7 +274,7 @@ export function useMet(j?: Posting) {
 
 // --- you
 
-export type MePatch = Partial<Pick<User, "name" | "username" | "profession" | "summary" | "phone" | "address" | "language" | "links">> & { preferences?: Partial<User["preferences"]> };
+export type MePatch = Partial<Pick<User, "name" | "username" | "profession" | "summary" | "phone" | "address" | "language" | "links" | "career_stage" | "target_role">> & { preferences?: Partial<User["preferences"]> };
 export async function updateMe(patch: MePatch) {
   const u = await api<User>("/me", { method: "PATCH", body: patch });
   me.set(u);
