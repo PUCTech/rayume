@@ -1,15 +1,15 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ButtonLink, Container, Reveal, ease, useStill } from "@/components/site";
 import { Check } from "@/components/icons";
 import { copy } from "@/lib/i18n";
 import { useLang } from "../lang";
-import { job, otherJobs } from "../(home)/story";
 import { legal } from "../legal/info";
-import { Page } from "./character";
 import { MONTHS, monthly, plans, saved, total, type Plan } from "./plans";
+import { Rays } from "./rays-canvas";
 
 type Card = { name: string; who: string; has: string[]; planned: string[] };
 const text = copy({
@@ -18,6 +18,14 @@ const text = copy({
     lead: "Then stop, because you got the job. Rayume is free today and the paid plans aren't on sale yet. This is what we plan to charge.",
     legend: "How many months will you be looking?",
     hint: "Each month you add makes all of them cheaper.",
+    rays: [
+      ["Pipa", "The eager one. Applies before breakfast."],
+      ["Nina", "The curious one. Reads every post twice."],
+      ["Téo", "The calm one. A no doesn't spoil the day."],
+      ["Zeca", "The stubborn one. Heard no, applied again."],
+      ["Luna", "The dreamer. Knows where the desk will go."],
+      ["Otto", "The wise one. Keeps every resume ever sent."],
+    ],
     month: (n: number): string => (n === 1 ? "month" : "months"),
     perMonth: "a month",
     zero: "Free, for as long as you need",
@@ -62,6 +70,14 @@ const text = copy({
     lead: "Depois pare, porque a vaga é sua. O Rayume é grátis hoje e os planos pagos ainda não estão à venda. Isto é o que planejamos cobrar.",
     legend: "Por quantos meses você vai procurar?",
     hint: "Cada mês a mais deixa todos eles mais baratos.",
+    rays: [
+      ["Pipa", "A apressada. Se candidata antes do café."],
+      ["Nina", "A curiosa. Lê cada vaga duas vezes."],
+      ["Téo", "O tranquilo. Um não não estraga o dia."],
+      ["Zeca", "O teimoso. Ouviu um não e tentou de novo."],
+      ["Luna", "A sonhadora. Já sabe onde vai ficar a mesa."],
+      ["Otto", "O sábio. Guarda cada currículo que enviou."],
+    ],
     month: (n: number): string => (n === 1 ? "mês" : "meses"),
     perMonth: "por mês",
     zero: "Grátis, pelo tempo que precisar",
@@ -106,32 +122,23 @@ const text = copy({
 // reais in both languages: the plans are priced in Brazil
 const brl = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: cents % 100 ? 2 : 0 }).format(cents / 100);
 
-// one resume per month, in the colours of the jobs the landing follows; how high each stands and how
-// deep it sleeps (percent of its height, following the hill's curve), and how it leans
-const cast = [
-  { color: job.brand, up: 0, down: 44, lean: -4 },
-  { color: otherJobs[0].brand, up: 10, down: 39, lean: 3 },
-  { color: otherJobs[1].brand, up: 5, down: 34, lean: -2 },
-  { color: otherJobs[2].brand, up: 12, down: 34, lean: 3 },
-  { color: "var(--color-accent)", up: 4, down: 39, lean: -3 },
-  { color: "var(--color-success)", up: 7, down: 44, lean: 4 },
-];
-
 type T = (typeof text)["en"];
 
 export function Pricing() {
   const t = text[useLang()];
   const [months, setMonths] = useState(3);
+  const [over, setOver] = useState(0);
   return (
     <>
       <section className="relative isolate overflow-hidden bg-[linear-gradient(to_bottom,var(--color-water-top)_8%,color-mix(in_oklab,var(--color-water-top)_35%,var(--color-paper))_62%)]">
+        <Rays months={months} over={over} />
         <Container className="pt-28 text-center sm:pt-32 lg:pt-36">
           <h1 className="mx-auto max-w-[17ch] font-heading text-[clamp(2.3rem,10.4vw,2.7rem)] sm:text-[clamp(2.7rem,6vw,5.25rem)] leading-[1] tracking-[-0.03em] motion-safe:animate-rise">{t.title}</h1>
           <p className="mx-auto mt-5 max-w-[56ch] text-[17px] leading-[1.6] text-ink/80 motion-safe:animate-rise sm:text-[18px]" style={{ animationDelay: "0.12s" }}>
             {t.lead}
           </p>
         </Container>
-        <Months t={t} months={months} pick={setMonths} />
+        <Months t={t} months={months} pick={setMonths} over={over} hover={setOver} />
       </section>
 
       <Container>
@@ -146,66 +153,34 @@ export function Pricing() {
   );
 }
 
-// The page's one big moment: a radio group drawn as a hillside. Each month you pay for is a resume awake on the hill;
-// the others sleep behind it. Smooth on purpose: the landing's dither reads as noise at this size.
-function Months({ t, months, pick }: { t: T; months: number; pick: (n: number) => void }) {
+// The page's one big moment: a radio group under six plush rays (rays.ts). Each month you pay for wakes one up; the one
+// you picked comes forward and says who it is. The rays are the labels' tall empty tops, so a click on one picks it.
+function Months({ t, months, pick, over, hover }: { t: T; months: number; pick: (n: number) => void; over: number; hover: (n: number) => void }) {
   const still = useStill();
-  const [over, setOver] = useState(0);
+  const [name, line] = t.rays[months - 1];
   return (
-    <fieldset className="relative mt-4 pb-12 lg:pb-14">
+    <fieldset className="mx-auto max-w-4xl px-3 pb-12 sm:px-8 lg:pb-14">
       <legend className="sr-only">{t.legend}</legend>
-      <svg aria-hidden viewBox="0 0 1440 300" preserveAspectRatio="none" className="absolute inset-x-0 bottom-0 h-[17rem] w-full sm:h-[20rem]">
-        <path d="M0 96C230 20 430 10 690 88S1180 150 1440 40V300H0Z" fill="color-mix(in oklab, var(--color-accent) 16%, var(--color-water-top))" opacity="0.55" />
-        <path d="M0 150C300 190 520 60 860 84S1290 170 1440 120V300H0Z" fill="color-mix(in oklab, var(--color-accent) 26%, var(--color-water-top))" opacity="0.6" />
-      </svg>
-      <div className="relative mx-auto max-w-3xl px-3 sm:px-8">
-        <div className="grid grid-cols-6 [clip-path:inset(-100px_-100px_0_-100px)]" onPointerLeave={() => setOver(0)}>
-          {MONTHS.map((n, i) => {
-            const { color, up, down, lean } = cast[i];
-            const on = n <= months;
-            return (
-              <label key={n} onPointerEnter={(e) => e.pointerType === "mouse" && setOver(n)} className="group relative block h-44 cursor-pointer sm:h-[19rem]">
-                <input type="radio" name="months" aria-label={`${n} ${t.month(n)}`} value={n} checked={n === months} onChange={() => pick(n)} className="sr-only" />
-                <motion.span
-                  aria-hidden
-                  initial={false}
-                  animate={{ y: `${on ? -up : over >= n ? down - 12 : down}%`, rotate: on ? lean : 0 }}
-                  transition={still ? { duration: 0 } : { type: "spring", stiffness: 260, damping: 16, delay: on ? i * 0.03 : 0 }}
-                  className="absolute inset-x-[4%] bottom-[4.75rem] mx-auto block max-w-[104px] sm:bottom-[6.25rem]"
-                >
-                  <Page color={color} awake={on} />
-                </motion.span>
-              </label>
-            );
-          })}
-        </div>
-      </div>
-      {/* the near hill, in the page's own paper, so the sky ends where the plans begin */}
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[10.5rem] sm:h-[12.5rem]">
-        <svg viewBox="0 0 1440 200" preserveAspectRatio="none" className="h-full w-full max-sm:-ml-[75%] max-sm:w-[250%] max-sm:max-w-none">
-          <defs>
-            <linearGradient id="near-hill" x1="0" y1="0" x2="0" y2="1">
-              <stop stopColor="color-mix(in oklab, var(--color-accent) 11%, var(--color-paper))" />
-              <stop offset="0.8" stopColor="var(--color-paper)" />
-            </linearGradient>
-          </defs>
-          <path d="M0 52C340 14 520 8 720 8S1100 14 1440 52V200H0Z" fill="url(#near-hill)" />
-        </svg>
-      </div>
-      <div className="pointer-events-none relative mx-auto -mt-14 max-w-3xl px-3 sm:-mt-[4.5rem] sm:px-8">
-        <div aria-hidden className="grid grid-cols-6 rounded-full bg-surface py-1 shadow-card">
-          {MONTHS.map((n) => (
-            <span key={n} className="relative grid h-11 place-items-center text-[15px] font-medium tabular-nums">
-              {n === months && <motion.span layoutId="months-pill" transition={still ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 34 }} className="absolute inset-x-1 inset-y-0 rounded-full bg-accent-deep" />}
+      <div className="relative grid grid-cols-6" onPointerLeave={() => hover(0)}>
+        <div aria-hidden className="absolute inset-x-0 bottom-0 h-13 rounded-full bg-surface shadow-card" />
+        {MONTHS.map((n) => (
+          <label key={n} onPointerEnter={(e) => e.pointerType === "mouse" && hover(n)} className="group relative block cursor-pointer pt-56 sm:pt-72">
+            <input type="radio" name="months" aria-label={`${n} ${t.month(n)}`} value={n} checked={n === months} onChange={() => pick(n)} className="sr-only" />
+            <span data-month aria-hidden className="relative grid h-13 place-items-center text-[15px] font-medium tabular-nums">
+              {n === months && <motion.span layoutId="months-pill" transition={still ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 34 }} className="absolute inset-1 rounded-full bg-accent-deep outline-offset-2 outline-accent group-has-focus-visible:outline-2" />}
               <span className={`relative whitespace-nowrap transition-colors ${n === months ? "text-white" : n === over ? "text-ink" : "text-ink/70"}`}>
                 {n}
                 <span className={n === months ? "max-sm:hidden" : "hidden"}> {t.month(n)}</span>
               </span>
             </span>
-          ))}
-        </div>
-        <p className="mt-3 text-center text-[14px] text-ink/70">{t.hint}</p>
+          </label>
+        ))}
       </div>
+      <motion.p key={months} initial={still ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease }} className="mt-4 text-center text-[15px] text-ink/80">
+        <span className="font-heading text-[19px] text-ink">{name}</span>
+        <span className="max-sm:block sm:ml-2">{line}</span>
+      </motion.p>
+      <p className="mt-2 text-center text-[14px] text-ink/70">{t.hint}</p>
     </fieldset>
   );
 }
@@ -268,18 +243,12 @@ function Tier({ plan, months, t }: { plan: Plan; months: number; t: T }) {
 // only our inbox.
 function Campus({ t }: { t: T["campus"] }) {
   return (
-    <Reveal as="section" className="relative mt-4 overflow-hidden rounded-[28px] bg-surface shadow-card lg:mt-5">
+    <Reveal as="section" className="relative mt-4 overflow-hidden rounded-[28px] bg-(--color-pool) lg:mt-5">
       <div className="grid grid-cols-1 gap-8 p-6 sm:p-8 lg:min-h-64 lg:grid-cols-3 lg:gap-5">
         <div>
           <h2 className="font-heading text-[26px] leading-tight tracking-[-0.01em]">{t.name}</h2>
           <p className="mt-1 max-w-[36ch] text-[15px] leading-relaxed text-ink/70">{t.who}</p>
-          <div aria-hidden className="mt-6 flex gap-1.5 lg:absolute lg:-bottom-5 lg:left-8 lg:mt-0">
-            {cast.slice(0, 5).map(({ color, up }, i) => (
-              <span key={i} className="w-12 lg:w-14" style={{ translate: `0 ${up / 2}px` }}>
-                <Page color={color} awake />
-              </span>
-            ))}
-          </div>
+          <Image src="/pricing/school.png" alt="" width={1718} height={360} sizes="400px" className="mt-6 h-auto w-full max-w-sm lg:-ml-3" />
         </div>
         <ul className="space-y-3 text-[15px] leading-snug max-lg:order-3 lg:px-8">
           {t.has.map((line) => (
