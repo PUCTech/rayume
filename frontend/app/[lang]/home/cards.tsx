@@ -28,6 +28,8 @@ type Talk = {
   // the question still waiting for an answer, and the lines later ones were rewritten from
   open?: string;
   old: Set<string>;
+  // the messages already there when the chat was opened: their words don't arrive again
+  shown: Set<string>;
   set: (id: string, card: Card) => void;
   notYet: () => void;
   another?: () => void;

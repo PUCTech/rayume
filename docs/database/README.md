@@ -40,6 +40,7 @@ erDiagram
   RESUMES ||--o{ RESUME_RENDERS : compiles
   TEMPLATES ||--o{ RESUME_RENDERS : "rendered with"
   USERS ||--o{ CHAT_MESSAGES : chats
+  USERS ||--o{ CHATS : keeps
   RESUMES |o--o{ CHAT_MESSAGES : "about"
 
   USERS {
@@ -175,7 +176,7 @@ Enums:
 - `log_level`: `info | warning | error`
 - `chat_role`: `user | assistant`
 
-Result: 13 tables. That is above the "about 2 to 5" guideline from the proposal round; the extra tables come from in-scope features (job tailoring, async LaTeX compilation, the chat) and the logging requirement. `chat_messages` came after the schema was accepted (December 2026), for the extension's chat, `password_reset_tokens` for "Forgot password", and `api_tokens`, `oauth_clients` and `oauth_codes` for the MCP server.
+Result: 14 tables. That is above the "about 2 to 5" guideline from the proposal round; the extra tables come from in-scope features (job tailoring, async LaTeX compilation, the chat) and the logging requirement. `chat_messages` came after the schema was accepted (December 2026), for the extension's chat, `chats` for the home page's, `password_reset_tokens` for "Forgot password", and `api_tokens`, `oauth_clients` and `oauth_codes` for the MCP server.
 
 ## Public IDs
 
@@ -325,11 +326,17 @@ One row per Allow on the consent page.
 - `client_id` FK to `oauth_clients` and `user_id` FK to `users`, both `on delete cascade`; every FK indexed. Used and expired rows can go in the same cleanup job as expired refresh tokens.
 
 ### chat_messages
-Every chat in the app, one row per message, never updated (no `updated_at`). Read with [`GET /chat`](../backend/endpoints/chat.md).
+A resume's chat, one row per message, never updated (no `updated_at`). Read with [`GET /chat`](../backend/endpoints/chat.md).
 - `user_id` FK, `on delete cascade`. Indexed by `(user_id, created_at)`, which leads with it, so no separate index.
-- `resume_id` FK to the **version row** the message was about, `on delete cascade` and indexed; null for the general chat. A resume's chat is every message on any of its versions (`join resumes on public_id`), so it survives new versions and goes when the resume is deleted.
-- `role` is `chat_role` (`user | assistant`); `text` is the message, capped by the route that writes it (500 for a change request, 20,000 on the home page, where a job posting is pasted).
+- `resume_id` FK to the **version row** the message was about, `on delete cascade` and indexed; nullable, for a message about no resume (none today). A resume's chat is every message on any of its versions (`join resumes on public_id`), so it survives new versions and goes when the resume is deleted.
+- `role` is `chat_role` (`user | assistant`); `text` is the message, capped by the route that writes it (500 for a change request).
 - Not in `logs` on purpose: messages are resume content, which logs never hold.
+
+### chats
+The home page's conversations, one row each, replaced whole on every save ([`PUT /chats/{id}`](../backend/endpoints/chat.md#put-chatspublic_id)).
+- `user_id` FK, `on delete cascade`. `unique (user_id, public_id)` leads with it, so no separate index. `public_id` is unique per user, not globally, because the page picks it.
+- `messages` jsonb: what the page shows, with the lines and jobs in it and what became of them (validated by `HomeMessage`, 400,000 characters at most). A row per message would need an update for every edit, add and undo, and a delete for every retry.
+- `title`: the first thing the user said, 80 characters.
 
 ### logs
 An append-only record of what happened in the app: security events, user actions and AI calls. Rows are never updated, so there is no `updated_at`.

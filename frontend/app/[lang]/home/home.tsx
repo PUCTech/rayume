@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, useSyncExternalStore, type ChangeEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ChangeEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Menu } from "@base-ui/react/menu";
 import {
@@ -30,22 +30,26 @@ import { useLang } from "../lang";
 import { pdfText } from "../onboarding/cv/cv";
 import type { Saved } from "../resumes/data";
 import { menuItem, menuPopup, secondary } from "../resumes/shared";
-import { reloadExperiences, useExperiences, useJobs, useJobsError, useMe, usePast, useResumes, useResumesError } from "../resumes/store";
+import { getChat, reloadExperiences, useExperiences, useJobs, useJobsError, useMe, usePast, useResumes, useResumesError } from "../resumes/store";
 import { HomeSkeleton } from "../skeletons";
 import { toast } from "../toast";
 import { icon, IconButton } from "./button";
-import { Ask, Draft, FileCard, Job, quiet, TalkContext, type Card } from "./cards";
+import { Ask, Draft, FileCard, Job, quiet, TalkContext, useTalk, type Card } from "./cards";
+import { flush, keep, PastChats } from "./chats";
 import { gaps } from "./gaps";
 import { Panel } from "./panel";
 import { text } from "./text";
 
 type Message = { id: string; role: "user" | "assistant"; text: string; card?: Card };
+type Chat = { id: string; messages: Message[] };
 
 const greeting = (lang: Lang) => {
   const h = new Date().getHours();
   return text[lang].greetings[h < 5 ? 0 : h < 12 ? 1 : h < 18 ? 2 : 3];
 };
 const newId = () => Math.random().toString(36).slice(2);
+const newChat = (): Chat => ({ id: crypto.randomUUID().replaceAll("-", "").slice(0, 12), messages: [] });
+const ids = (messages: Message[]) => new Set(messages.map((m) => m.id));
 const wide = () => window.matchMedia("(min-width: 80rem)").matches;
 
 // The skills answered "Not yet", per account.
@@ -116,16 +120,32 @@ function Talk({ me, list, jobs, experiences }: { me: User; list: Saved[]; jobs: 
   const run = useRef(0);
   const [tab, setTab] = useState<"resume" | "jobs">("resume");
   const [panel, setPanel] = useState(wide);
-  // the conversation lasts as long as the tab, so opening a resume and coming back finds it
-  // v2: the first chat's messages held other cards
-  const key = `rayume-home-2:${me.public_id}`;
-  const [messages, setAll] = useState<Message[]>(() => JSON.parse(sessionStorage.getItem(key) ?? "[]"));
-  const setMessages = (f: (m: Message[]) => Message[]) =>
-    setAll((m) => {
-      const next = f(m);
-      sessionStorage.setItem(key, JSON.stringify(next.slice(-40)));
-      return next;
-    });
+  // the open chat stays in the tab, so opening a resume and coming back finds it; every chat is kept in the account
+  // v3: the chat has an id
+  const key = `rayume-home-3:${me.public_id}`;
+  const [chat, setChat] = useState<Chat>(() => JSON.parse(sessionStorage.getItem(key) ?? "null") ?? newChat());
+  const { messages } = chat;
+  const setMessages = (f: (m: Message[]) => Message[]) => setChat((c) => ({ ...c, messages: f(c.messages) }));
+  useEffect(() => sessionStorage.setItem(key, JSON.stringify(chat)), [key, chat]);
+  const [shown, setShown] = useState(() => ids(messages));
+  const [unsaved, setUnsaved] = useState(false);
+  // what the account already has: opening a chat isn't a change to it
+  const saved = useRef(messages);
+  useEffect(() => {
+    if (busy || !messages.length || messages === saved.current) return;
+    const said = messages.length !== saved.current.length;
+    saved.current = messages;
+    keep(chat.id, messages, said, (ok) => setUnsaved(!ok));
+  }, [busy, chat.id, messages]);
+  const show = (next: Chat) => {
+    flush();
+    saved.current = next.messages;
+    setPick(undefined);
+    setProblem(undefined);
+    setUnsaved(false);
+    setShown(ids(next.messages));
+    setChat(next);
+  };
 
   const current = jobs.filter((p) => !past.job(p));
   const words = experiences.map((e) => [e.data.title, ...e.data.bullets, ...e.data.hard_skills, ...e.data.soft_skills].join("\n")).join("\n").replace(/<\/?[biu]>/g, "");
@@ -167,11 +187,12 @@ function Talk({ me, list, jobs, experiences }: { me: User; list: Saved[]; jobs: 
     if (!said || busy) return;
     const asked = before.findLast((x) => x.card?.kind === "ask")?.card;
     const topic = asked?.kind === "ask" ? asked.skill : undefined;
+    const history = before.filter((x) => x.text).slice(-10).map((x) => ({ role: x.role, text: x.text.slice(0, 2000) }));
     await work(
       before,
       { id: newId(), role: "user", text: said },
       async (open) => {
-        const { reply, draft, job } = await api<ChatReply>("/chat", { method: "POST", body: { message: said, topic: topic?.slice(0, 40) ?? null } });
+        const { reply, draft, job } = await api<ChatReply>("/chat", { method: "POST", body: { message: said, topic: topic?.slice(0, 40) ?? null, history } });
         // everything said since the question: what a new entry is written from
         const since = open.slice(open.findLastIndex((x) => x.card?.kind === "ask") + 1).filter((x) => x.role === "user");
         const card: Card | undefined = job
@@ -187,7 +208,7 @@ function Talk({ me, list, jobs, experiences }: { me: User; list: Saved[]; jobs: 
   // a CV's entries, read from the PDF in the browser (onboarding's reader) and added to the ones there
   const readCv = async (file: File) => {
     if (busy || (experiences.length && !(await ask(t.again)))) return;
-    await work(thread, { id: newId(), role: "user", text: "", card: { kind: "file", name: file.name } }, async () => {
+    await work(thread, { id: newId(), role: "user", text: "", card: { kind: "file", name: file.name.slice(0, 300) } }, async () => {
       const { experiences: added } = await importCv((await pdfText(file)).text);
       reloadExperiences();
       if (wide()) setPanel(true);
@@ -224,6 +245,7 @@ function Talk({ me, list, jobs, experiences }: { me: User; list: Saved[]; jobs: 
     experiences,
     open: thread.at(-1)?.card?.kind === "ask" ? thread.at(-1)?.id : undefined,
     old: rewritten(thread),
+    shown,
     set: (id: string, card: Card) => setMessages((x) => x.map((m) => (m.id === id ? { ...m, card } : m))),
     notYet: () => {
       if (!gap) return;
@@ -246,16 +268,16 @@ function Talk({ me, list, jobs, experiences }: { me: User; list: Saved[]; jobs: 
         <div className="relative flex h-[calc(100dvh-3.5rem-var(--tabbar))] overflow-hidden lg:h-[calc(100dvh-1rem)] lg:rounded-[20px]">
           <ThreadPrimitive.Root className="flex min-w-0 flex-1 flex-col">
             <div className={`flex h-13 shrink-0 items-center gap-0.5 border-b px-3 transition-colors duration-300 ${empty ? "border-transparent" : "border-ink/10"}`}>
-              {title && <h1 className="min-w-0 truncate pl-2 text-[14px]">{title}</h1>}
+              <PastChats current={chat.id} disabled={busy} onOpen={async (id) => {
+                  if (id !== chat.id) show({ id, messages: (await getChat<Message>(id)).messages });
+                }} onGone={() => show(newChat())} />
+              {title && <h1 className="min-w-0 truncate pl-1.5 text-[14px]">{title}</h1>}
               <span className="flex-1" />
               {!empty && (
                 <IconButton
                   label={t.newChat}
                   disabled={busy}
-                  onClick={() => {
-                    setPick(undefined);
-                    setMessages(() => []);
-                  }}
+                  onClick={() => show(newChat())}
                 >
                   <NotePencil aria-hidden className="size-[18px]" />
                 </IconButton>
@@ -305,8 +327,8 @@ function Talk({ me, list, jobs, experiences }: { me: User; list: Saved[]; jobs: 
                 </ul>
               )}
             </div>
-            <p role={problem && "alert"} className={`mx-auto max-w-[46ch] shrink-0 px-4 pb-3 pt-2 text-center text-[12.5px] sm:max-w-none ${problem ? "text-error-text" : "text-ink/65"}`}>
-              {problem ?? t.note}
+            <p role={problem || unsaved ? "alert" : undefined} className={`mx-auto max-w-[46ch] shrink-0 px-4 pb-3 pt-2 text-center text-[12.5px] sm:max-w-none ${problem || unsaved ? "text-error-text" : "text-ink/65"}`}>
+              {problem ?? (unsaved ? t.unsaved : t.note)}
             </p>
           </ThreadPrimitive.Root>
 
@@ -395,15 +417,21 @@ function Composer({ placeholder, onCv }: { placeholder: string; onCv: (f: File) 
 const round = "grid size-9 shrink-0 place-items-center rounded-full bg-ink text-paper transition duration-150 hover:opacity-85 active:scale-95 disabled:bg-ink/10 disabled:text-ink/45 pointer-coarse:size-11";
 
 // Rayume's words arrive one by one
-const Words: TextMessagePartComponent = ({ text: said }) => (
-  <p className="font-heading text-[17px] leading-[1.6]">
-    {said.split(/(?<= )/).map((w, i) => (
-      <span key={i} className="animate-in fade-in fill-mode-both duration-200 motion-reduce:animate-none" style={{ animationDelay: `${i * 22}ms` }}>
-        {w}
-      </span>
-    ))}
-  </p>
-);
+const Words: TextMessagePartComponent = ({ text: said }) => {
+  const { shown } = useTalk();
+  const id = useAuiState((s) => s.message.id);
+  return (
+    <p className="font-heading text-[17px] leading-[1.6]">
+      {shown.has(id)
+        ? said
+        : said.split(/(?<= )/).map((w, i) => (
+            <span key={i} className="animate-in fade-in fill-mode-both duration-200 motion-reduce:animate-none" style={{ animationDelay: `${i * 22}ms` }}>
+              {w}
+            </span>
+          ))}
+    </p>
+  );
+};
 const Said: TextMessagePartComponent = ({ text: said }) => <p className="max-h-60 overflow-y-auto whitespace-pre-wrap text-[15px] leading-relaxed [overflow-wrap:anywhere]">{said}</p>;
 function CardPart({ data: { id, card } }: DataMessagePartProps<{ id: string; card: Card }>) {
   if (card.kind === "news") return null;

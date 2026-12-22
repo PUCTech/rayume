@@ -236,13 +236,23 @@ class ChatMessageOut(BaseModel):
     created_at: datetime
 
 
+class ChatTurn(BaseModel):
+    """Something already said, for the model to read."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    role: ChatRole
+    text: str = Field(max_length=2000)
+
+
 class ChatMessageCreate(BaseModel):
-    """POST /chat: what the user typed on the home page, and the skill Rayume had asked about."""
+    """POST /chat: what the user typed on the home page, what was said before it, and the skill Rayume had asked about."""
 
     model_config = ConfigDict(extra="forbid")
 
     message: str = Field(min_length=1, max_length=20000)  # a whole job posting fits
     topic: str | None = Field(None, max_length=40)
+    history: list[ChatTurn] = Field([], max_length=10)
 
 
 class ChatDraft(BaseModel):
@@ -265,6 +275,94 @@ class ChatReplyOut(BaseModel):
     reply: str
     draft: ChatDraft | None
     job: ChatJob | None
+
+
+class _Card(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class CardLine(_Card):
+    """A draft as the user is editing it: empty for a moment, and with the skill asked about added."""
+
+    experience_id: str | None = Field(None, max_length=20)
+    type: ExperienceType
+    bullet: str = Field(max_length=300)
+    skills: list[Annotated[str, Field(max_length=200)]] = Field(max_length=6)
+
+
+class CardAdded(_Card):
+    """Where a line went, and what Undo takes back out."""
+
+    to: str = Field(max_length=200)
+    id: str | None = Field(None, max_length=20)
+    skills: list[Annotated[str, Field(max_length=200)]] | None = Field(None, max_length=6)
+
+
+class AskCard(_Card):
+    kind: Literal["ask"]
+    skill: str | None = Field(None, max_length=200)
+
+
+class DraftCard(_Card):
+    kind: Literal["draft"]
+    draft: CardLine
+    words: str = Field(max_length=5000)
+    done: CardAdded | None = None
+
+
+class JobCard(_Card):
+    kind: Literal["job"]
+    title: str = Field(max_length=200)
+    company: str = Field(max_length=200)
+    description: str = Field(max_length=20000)
+    done: str | None = Field(None, max_length=200)
+
+
+class FileCard(_Card):
+    kind: Literal["file"]
+    name: str = Field(max_length=300)
+
+
+class NewsCard(_Card):
+    kind: Literal["news"]
+    done: Literal[True]
+
+
+class HomeMessage(_Card):
+    """One message of chats.messages, as the home page draws it (frontend/app/[lang]/home/cards.tsx, Card)."""
+
+    id: str = Field(min_length=1, max_length=300)
+    role: ChatRole
+    text: str = Field(max_length=20000)
+    card: Annotated[AskCard | DraftCard | JobCard | FileCard | NewsCard, Field(discriminator="kind")] | None = None
+
+
+class ChatSave(BaseModel):
+    """PUT /chats/{id}: the whole conversation as it is now."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    messages: list[HomeMessage] = Field(min_length=1, max_length=100)
+
+    @model_validator(mode="after")
+    def not_too_big(self):
+        if sum(len(m.model_dump_json()) for m in self.messages) > 400_000:
+            raise ValueError("chat too long")
+        return self
+
+
+class ChatItem(BaseModel):
+    """A row of GET /chats."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    public_id: str
+    title: str
+    updated_at: datetime
+
+
+class ChatOut(ChatItem):
+    messages: list[HomeMessage]
 
 
 class TemplateOut(BaseModel):

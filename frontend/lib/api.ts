@@ -46,6 +46,8 @@ export type JobPosting = {
 // POST /chat: Rayume's answer on the home page, with a resume line written from what was said, or the job a pasted
 // posting is for
 export type ChatDraft = { experience_id: string | null; type: ExperienceType; bullet: string; skills: string[] };
+// a past conversation on the home page (GET /chats), without its messages
+export type ChatItem = { public_id: string; title: string; updated_at: string };
 export type ChatReply = { reply: string; draft: ChatDraft | null; job: { title: string; company: string } | null };
 export type Render = { kind: "pdf" | "preview"; version: number; template: string; status: "queued" | "running" | "ok" | "failed"; url: string | null; error: string | null };
 

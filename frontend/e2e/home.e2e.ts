@@ -33,3 +33,26 @@ test("a CV sent to the chat adds its entries to the resume", async ({ page }) =>
   await expect(page.getByText(/^Done\. I added \d+ entr/)).toBeVisible({ timeout: 15_000 });
   await expect.poll(count).not.toBe(before);
 });
+
+test("a past chat is kept in the account, opens where it was left, and can be deleted", async ({ page }) => {
+  await onboard(page);
+  await open(page, "/home");
+  const chat = page.getByRole("textbox");
+  await chat.fill("made a dashboard in react");
+  await Promise.all([page.waitForResponse((r) => r.request().method() === "PUT" && r.url().includes("/chats/") && r.ok()), chat.press("Enter")]);
+  await expect(page.getByRole("region", { name: "Your line" })).toBeVisible();
+  await page.getByRole("button", { name: "New chat" }).click();
+  await expect(page.getByRole("region", { name: "Your line" })).toHaveCount(0);
+  // another tab has nothing of it: what opens comes from the API
+  await page.evaluate(() => sessionStorage.clear());
+  await open(page, "/home");
+  const past = page.getByRole("dialog", { name: "Past chats" });
+  await page.getByRole("button", { name: "Past chats" }).click();
+  await past.getByRole("button", { name: /^made a dashboard in react/ }).click();
+  await expect(page.getByRole("region", { name: "Your line" })).toContainText("Built a dashboard in React");
+  await page.getByRole("button", { name: "Past chats" }).click();
+  await past.getByRole("button", { name: "Delete made a dashboard in react" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+  // deleted while open, it closes too
+  await expect(page.getByRole("region", { name: "Your line" })).toHaveCount(0);
+});

@@ -66,6 +66,7 @@ app.include_router(oauth.router)
 
 app.include_router(resumes.router)
 app.include_router(chat.router)
+app.include_router(chat.chats)
 app.include_router(renders.router)
 app.include_router(live.router)
 

@@ -69,7 +69,7 @@ export const sections: Section[] = [
             ],
             [
               "Conteúdo de carreira",
-              "O que você escreve sobre sua experiência, formação, projetos e habilidades; o texto de um currículo que você importa (o PDF é lido no seu navegador, e só o texto é enviado); a versão estruturada que nossa IA produz a partir disso; seus currículos e cada versão salva; sua conversa com a IA do editor; os PDFs e prévias que compilamos",
+              "O que você escreve sobre sua experiência, formação, projetos e habilidades; o texto de um currículo que você importa (o PDF é lido no seu navegador, e só o texto é enviado); a versão estruturada que nossa IA produz a partir disso; seus currículos e cada versão salva; suas conversas com a IA do Rayume, na página inicial e no editor (as da página inicial você pode apagar); os PDFs e prévias que compilamos",
               "Você, e o nosso tratamento do que você fornece",
             ],
             [
@@ -157,7 +157,7 @@ export const sections: Section[] = [
       <>
         <p>
           O Rayume usa modelos de linguagem, acessados pelo OpenRouter, para ler um currículo que você importa, reescrever sua experiência, adaptar seu currículo a uma vaga,
-          fazer as mudanças que você pede no chat do editor, responder perguntas no FAQ do site e medir o quanto seu currículo combina com uma vaga salva. Quando você pede uma
+          escrever linhas de currículo a partir do que você conta no chat da página inicial, fazer as mudanças que você pede no chat do editor, responder perguntas no FAQ do site e medir o quanto seu currículo combina com uma vaga salva. Quando você pede uma
           dessas coisas, mandamos o texto necessário para aquele pedido (por exemplo um item da sua experiência, ou seus itens mais a descrição de uma vaga) ao OpenRouter, que o
           repassa à empresa que roda o modelo, como a Anthropic. O resultado volta estruturado, e nós o validamos antes de guardar na sua conta.
         </p>

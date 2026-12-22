@@ -16,7 +16,7 @@ import { icon, IconButton } from "./button";
 import { Paper } from "./paper";
 import { text } from "./text";
 
-const ago = (iso: string, lang: Lang) => text[lang].ago(Math.round((Date.parse(localDay(new Date().toISOString())) - Date.parse(localDay(iso))) / 86_400_000));
+export const ago = (iso: string, lang: Lang) => text[lang].ago(Math.round((Date.parse(localDay(new Date().toISOString())) - Date.parse(localDay(iso))) / 86_400_000));
 
 // Beside the chat: the Master Resume typeset for real in your template, set again as lines go in, and the jobs that
 // wait for a resume

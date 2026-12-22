@@ -1,0 +1,21 @@
+$kind: http-request
+description: Keeps a home page conversation as the page has it now, created the first time and replaced after. The page picks the id (12 url-safe characters, unique per user). 200 with the chat, without its messages; 422 on an unknown card or a chat over 100 messages or 400,000 characters.
+url: "{{baseUrl}}/chats/{{chatPublicId}}"
+method: PUT
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "messages": [
+        { "id": "m1", "role": "user", "text": "I put our API in docker at Example Corp" },
+        { "id": "m2", "role": "assistant", "text": "How long did a deploy take before and after?" }
+      ]
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 200', () => pm.response.to.have.status(200));
+      pm.test('chat shape', () => pm.expect(pm.response.json()).to.have.all.keys('public_id', 'title', 'updated_at'));
+order: 3000

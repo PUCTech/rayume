@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { api, type Experience, type ExperienceData, type JobPosting, type Resume, type ResumeContent, type ResumeItem } from "@/lib/api";
+import { api, type ChatItem, type Experience, type ExperienceData, type JobPosting, type Resume, type ResumeContent, type ResumeItem } from "@/lib/api";
 import type { User } from "@/lib/auth";
 import { says } from "@/lib/utils";
 import type { Posting } from "../app/data";
@@ -42,12 +42,22 @@ const me = remote(() => api<User>("/me"));
 const resumes = remote(() => api<ResumeItem[]>("/resumes"));
 const jobs = remote(() => api<JobPosting[]>("/job-postings"));
 const experiences = remote(() => api<Experience[]>("/experiences"));
+const chats = remote(() => api<ChatItem[]>("/chats"));
 
 export const useMe = () => me.use().data;
 // the account as an answer just returned it (a picture upload)
 export const setMe = (u: User) => me.set(u);
 // the account if a page already loaded it (the verify link, opened in a signed-in browser)
 export const loadedMe = me.read;
+// the home page's past chats, the last one saved first; reloaded each time their menu opens
+export const useChats = chats.use;
+export const reloadChats = chats.reload;
+export const getChat = <M,>(id: string) => api<ChatItem & { messages: M[] }>(`/chats/${id}`);
+export const saveChat = (id: string, messages: object[]) => api<ChatItem>(`/chats/${id}`, { method: "PUT", body: { messages } });
+export async function deleteChat(id: string) {
+  await api(`/chats/${id}`, { method: "DELETE" });
+  chats.set((chats.read() ?? []).filter((c) => c.public_id !== id));
+}
 export const useExperiences = () => experiences.use().data;
 export const reloadExperiences = experiences.reload;
 // one experience's data replaced as it is, without the AI (a skill added from /home, and its undo)

@@ -1,0 +1,9 @@
+$kind: http-request
+description: Deletes the chat Save chat made. 204 has no body. The lines added from it stay on the resume. 404 `chat_not_found` when it isn't there.
+url: "{{baseUrl}}/chats/{{chatPublicId}}"
+method: DELETE
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 204', () => pm.response.to.have.status(204));
+order: 6000

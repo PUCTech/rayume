@@ -1,5 +1,5 @@
 $kind: http-request
-description: One chat's messages, oldest first, as `{role, text, version, created_at}`. `resume_id` gives that resume's chat (the changes asked for in words and Rayume's replies); without it, the general chat. Someone else's or an unknown resume is 404.
+description: One chat's messages, oldest first, as `{role, text, version, created_at}`. `resume_id` gives that resume's chat (the changes asked for in words and Rayume's replies); without it, messages about no resume (none today). Someone else's or an unknown resume is 404.
 url: "{{baseUrl}}/chat"
 method: GET
 queryParams:

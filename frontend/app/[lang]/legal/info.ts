@@ -9,8 +9,8 @@ export const legal = {
   termsEffective: "January 13, 2027",
   // the Cookie Policy added what the site and the extension keep in browser storage
   cookiesUpdated: "December 20, 2026",
-  // the Privacy Policy: OpenRouter instead of Gemini, providers named, connected AI apps, the FAQ box, LinkedIn sign-in
-  privacyUpdated: "December 20, 2026",
+  // the Privacy Policy: the home page's chats, kept until deleted
+  privacyUpdated: "December 22, 2026",
   // confirm: the governing law. No US entity yet, so a neutral state; the consumer's own state laws still apply.
   governingState: "Delaware",
   // confirm: who is legally responsible for the Service. Today it is the project team.

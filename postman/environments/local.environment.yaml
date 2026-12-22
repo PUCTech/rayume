@@ -36,6 +36,8 @@ values:
     value: ''
   - key: oauthProvider
     value: github
+  - key: chatPublicId
+    value: demochat0001
   - key: jobPostingPublicId
     value: demojob00001
   - key: experiencePublicId

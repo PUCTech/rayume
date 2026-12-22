@@ -296,9 +296,23 @@ class Log(Created, Base):
     ip: Mapped[str | None] = mapped_column(INET)
 
 
+class Chat(Timestamps, Base):
+    """One conversation on the home page, whole: the page's messages with the lines and jobs in them (schemas.HomeMessage),
+    replaced on every save, since a line is edited, added and undone after it was said."""
+
+    __tablename__ = "chats"
+    # the page picks the id, so it's unique per user: nobody's save can tell whether another user has it
+    __table_args__ = (UniqueConstraint("user_id", "public_id", name="uq_chats_user_public"),)
+
+    public_id: Mapped[str]
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    title: Mapped[str]
+    messages: Mapped[list] = mapped_column(JSONB)
+
+
 class ChatMessage(Created, Base):
-    """Every chat in the app, one row per message: a resume's (resume_id, the version it was about) or the general one
-    (resume_id null). Written by the AI routes that answer in words; never updated."""
+    """A resume's chat, one row per message, on the version it was about (resume_id). Written by the AI routes that
+    answer in words; never updated."""
 
     __tablename__ = "chat_messages"
     __table_args__ = (Index("ix_chat_messages_user_created", "user_id", "created_at"),)

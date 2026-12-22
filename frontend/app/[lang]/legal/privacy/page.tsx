@@ -52,7 +52,7 @@ const sections: Section[] = [
             ],
             [
               "Career content",
-              "What you write about your experience, education, projects and skills; the text of a CV you import (the PDF is read in your browser, and only its text is sent); the structured version our AI produces from it; your resumes and every saved version of them; your chat with the editor's AI; the PDFs and previews we compile",
+              "What you write about your experience, education, projects and skills; the text of a CV you import (the PDF is read in your browser, and only its text is sent); the structured version our AI produces from it; your resumes and every saved version of them; your chats with Rayume's AI, on the home page and in the editor (you can delete the home page's ones); the PDFs and previews we compile",
               "You, and our processing of what you provide",
             ],
             [
@@ -138,7 +138,7 @@ const sections: Section[] = [
       <>
         <p>
           Rayume uses large language models, reached through OpenRouter, to read a CV you import, rewrite your experience, tailor your resume
-          to a job posting, make the changes you ask for in the editor&apos;s chat, answer questions in the site&apos;s FAQ, and score how
+          to a job posting, write resume lines from what you tell it in the home page&apos;s chat, make the changes you ask for in the editor&apos;s chat, answer questions in the site&apos;s FAQ, and score how
           well your resume fits a saved job. When you ask for one of these, we send the text needed for that request (for example one
           experience entry, or your entries plus a job description) to OpenRouter, which passes it to the company that runs the model, such
           as Anthropic. The result comes back structured, and we validate it before storing it in your account.
