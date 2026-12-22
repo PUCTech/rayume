@@ -23,7 +23,7 @@ INSTRUCTION = (
     "stronger than the text (keep 'basic', 'some', 'helped' as written). "
     "entries: one per job, school, project, certification or volunteering role, in the CV's order; never merge two "
     "into one entry. A skills, languages or interests section is never an entry. type: professional for any paid "
-    "or credited role (internships, teaching or research assistants, monitors included) and for a role in a student league, club or junior company, which is never education; volunteering only when the "
+    "or credited role (internships, teaching or research assistants, monitors included) and for a role in a student league, club or junior company, when the CV gives it dates or lines of its own (listed under a school with neither, it is a bullet of that school, like 'Director, Chess Club'); volunteering only when the "
     "CV says volunteer or unpaid. organization: only the name the CV gives for that entry, else null. location: only "
     "a place the CV gives for that entry itself, else null; never the address from the CV's header. "
     "source: the CV's own lines for that entry, copied as they are. "
