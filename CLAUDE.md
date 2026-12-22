@@ -47,7 +47,7 @@ This file loads at the start of every session, including after `/clear`. Before 
 
 ### Database (`docs/database/README.md`, accepted)
 
-- 17 tables: `users`, `experiences`, `job_postings`, `resumes`, `resume_renders`, `templates`, `sessions`, `rate_limits`, `refresh_tokens` (old cookies only), `password_reset_tokens`, `api_tokens`, `oauth_clients`, `oauth_codes`, `logs`, `chat_messages`, `chats`, `ai_calls`. Proposal history is in `docs/database/sketch/`; never edit another member's sketch.
+- 18 tables: `users`, `experiences`, `job_postings`, `resumes`, `resume_renders`, `templates`, `sessions`, `rate_limits`, `refresh_tokens` (old cookies only), `password_reset_tokens`, `api_tokens`, `oauth_clients`, `oauth_codes`, `logs`, `chat_messages`, `chats`, `ai_calls`, `events`. Proposal history is in `docs/database/sketch/`; never edit another member's sketch.
 - **Conventions:**
   - `uuid` PKs that never leave the backend; the API uses a 12-char `public_id` instead (templates use `slug`).
   - Every timestamp is `timestamptz`. `created_at` goes on all tables, `updated_at` on mutable ones.
@@ -62,11 +62,12 @@ This file loads at the start of every session, including after `/clear`. Before 
 - **resumes:** each row is one version, with `unique (public_id, version)` and the highest version as current. `content` is a complete, immutable snapshot. Every change inserts a new row.
 - **resume_renders:** an async queue (`queued → running → ok | failed`) deduplicated by `content_hash`.
 - **Cleanup:** `cleanup.py`, run daily by the dispatcher. A new table that grows gets a rule there.
+- **events:** which features people use, never what they write: names and fields only from `events.py`, only for accounts with `preferences.usage_events` true, 25 months. Questions go to the `analytics` views ("Reading it"). A new event or field changes the privacy policy (en and pt-BR) first.
 - **logs:** append-only, kept 90 days. Never log secrets, tokens or resume/job content.
 
 ### API (`docs/backend/endpoints/`, draft)
 
-- One file per resource: `auth`, `users`, `experiences`, `job-postings`, `resumes`, `renders`, `templates`, `chat`. `README.md` has the full route table.
+- One file per resource: `auth`, `users`, `experiences`, `job-postings`, `resumes`, `renders`, `templates`, `chat`, `events`. `README.md` has the full route table.
 - **Conventions:**
   - JSON with snake_case fields and only public ids. Times are ISO 8601 UTC.
   - Bearer token on private routes. The refresh token travels in an HttpOnly cookie with `Path=/auth`.

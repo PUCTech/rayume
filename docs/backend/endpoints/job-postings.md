@@ -18,6 +18,8 @@ Table: `job_postings`. Jobs captured by the browser extension or pasted in the a
   "fit": { "score": 82, "stack": true, "level": true, "education": true, "seniority": "intern",
            "scored_at": "2026-11-06T18:25:01Z", "met": ["Python", "mentoring"] },
   "applied_on": "2026-11-08",
+  "stage": "interviewing",
+  "stage_on": "2026-11-20",
   "sent_resume": { "public_id": "V1StGXR8_Z5j", "version": 3, "title": "Backend, Acme" },
   "created_at": "2026-11-06T18:25:00Z",
   "updated_at": "2026-11-06T18:25:00Z"
@@ -25,6 +27,8 @@ Table: `job_postings`. Jobs captured by the browser extension or pasted in the a
 ```
 
 `applied_on` is the day the user says they applied (`YYYY-MM-DD`), or null while the job is only saved. `sent_resume` is the resume version that went with the application, or null (none picked, or the resume was deleted since: the UI says "Resume deleted").
+
+`stage` is where the job stands: `saved`, `applied`, `interviewing`, `offer`, `rejected` or `withdrawn`. `stage_on` is the day it got there, null while it is saved. Both are in the list too.
 
 `logo_url` is the API's copy of the company's logo, or null (a pasted job, or no usable logo). It's in the list too. See `logo_source` below and `GET /logos/{name}`.
 
@@ -73,13 +77,15 @@ Saving the same `url` twice creates two rows (no unique constraint in the schema
 | `url` | string \| null | optional HTTP(S) URL of up to 2,083 characters, or null to clear it |
 | `description` | string | optional, 1 to 20000, not null; when it differs from the stored one, `keywords` are re-extracted |
 | `notes` | string \| null | optional, up to 5000 characters: the user's own notes (who they talked to, interview days); never sent to the AI. Returned on `GET /job-postings/{id}` and every write, not in the list |
-| `applied_on` | string \| null | optional `YYYY-MM-DD`, from the day before the job was saved to tomorrow (a day of slack each way for time zones); null moves the job back to saved and clears `sent_resume` too |
+| `applied_on` | string \| null | optional `YYYY-MM-DD`, from the day before the job was saved to tomorrow (a day of slack each way for time zones); null moves the job back to saved and clears `sent_resume`, `stage` and `stage_on` too. A day on a saved job makes it `applied` |
+| `stage` | string | optional, one of the six. Any but `saved` needs `applied_on`, stored or in the same body; `saved` does what a null `applied_on` does |
+| `stage_on` | string \| null | optional `YYYY-MM-DD`, same range as `applied_on`. Left out when the stage changes, it is today (UTC). For `applied` it is always `applied_on` |
 | `sent_resume` | object \| null | optional `{"public_id", "version"}`, one of the user's resumes; `version` is optional and defaults to the current one; null clears it. Needs `applied_on`, stored or in the same body |
 
 - `200` JobPosting. An empty body returns the job unchanged. Sending the same `description` makes no AI call.
 - `404` `job_posting_not_found`; `404` `{"detail": "resume_not_found"}`: unknown resume or version, **or someone else's**.
-- `422` (including an explicit `null` for `title`, `company` or `description`); `422` `{"detail": "applied_on_out_of_range"}`; `422` `{"detail": "not_applied"}`: `sent_resume` on a job that isn't applied. These are checked before the AI call, so they never spend one, and nothing is changed.
-- `applied_on` and `sent_resume` never trigger keyword extraction. A new `description` rescores `fit` too (a failure keeps the old one).
+- `422` (including an explicit `null` for `title`, `company` or `description`); `422` `{"detail": "applied_on_out_of_range"}`; `422` `{"detail": "not_applied"}`: `sent_resume`, or a stage past `saved`, on a job that isn't applied; `422` `{"detail": "stage_on_out_of_range"}`. These are checked before the AI call, so they never spend one, and nothing is changed.
+- `applied_on`, `stage` and `sent_resume` never trigger keyword extraction. A new `description` rescores `fit` too (a failure keeps the old one).
 - `429` ([AI limits](README.md#ai-calls-and-their-limits)) and `502` `keyword_extraction_failed` only when `description` changes. On `502` nothing is changed, not even the other fields in the body.
 
 Existing resumes keep the content they were tailored with; only new generations see the edit.

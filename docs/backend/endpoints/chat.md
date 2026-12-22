@@ -59,6 +59,7 @@ The home page's chat. One AI call reads what the user typed, their experiences a
 - `reply`: one or two sentences, asking for one missing fact at a time.
 - `draft`: a resume line written only from what the user said, or null while they've said nothing concrete. `experience_id` is one of theirs, or null when the model can't tell (the user picks).
 - `job`: `{title, company}` when the message is a pasted posting, else null (`company` is empty when the posting doesn't name it). Never both.
+- `suggestion`: the line's id, null without a `draft`. The page sends it back when the line is added or undone ([events](events.md)); it stands for the line in our numbers, so its words never have to.
 - `title`: 2 to 5 words naming the conversation (up to 60 characters), null while there's nothing to name (a greeting). The page keeps the first one it gets and sends it with `PUT /chats/{id}`.
 - **Nothing is invented.** A draft with a number the user never typed is dropped, and the reply asks for it instead; new links, emails and phones are stripped; an `experience_id` that isn't the user's becomes null. Tools and names rest on the instruction and on the user reading the line before adding it.
 - The user adds the line (`PATCH /experiences/{id}`, or `POST /experiences` for a new entry) and saves the job (`POST /job-postings`).

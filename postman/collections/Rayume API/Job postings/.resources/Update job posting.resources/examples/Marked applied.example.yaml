@@ -36,6 +36,8 @@ response:
           "code review"
         ],
         "applied_on": "2026-12-05",
+        "stage": "applied",
+        "stage_on": "2026-12-05",
         "sent_resume": {
           "public_id": "demoresume001",
           "version": 1,

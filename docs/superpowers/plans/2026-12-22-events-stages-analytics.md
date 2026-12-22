@@ -33,9 +33,9 @@
 
 ## Tasks
 
-- [ ] **1. Tables:** `events`; `resumes.origin`, `ai_call_id`; `job_postings.stage`, `stage_on`; `users.career_stage`, `target_role`. Existing applied jobs become `applied`.
-- [ ] **2. Events:** `events.py`, every write point, `POST` and `GET /events`, the switch, cleanup. Tests: focus 1, 2, 4.
-- [ ] **3. Stages:** `PATCH /job-postings`, the board, the job's dialog. Tests: focus 3, Playwright.
-- [ ] **4. Views** and their test: focus 5.
-- [ ] **5. Policy** in both languages, the notice, the Settings switch, the two onboarding questions, the data download.
-- [ ] **6. Docs**, Postman, to-dos, full suites.
+- [x] **1. Tables:** `events`; `resumes.origin`, `ai_call_id`; `job_postings.stage`, `stage_on`; `users.career_stage`, `target_role`. Existing applied jobs become `applied`.
+- [x] **2. Events:** `events.py`, every write point, `POST` and `GET /events`, the switch, cleanup. Tests: focus 1, 2, 4.
+- [x] **3. Stages:** `PATCH /job-postings`, the board, the job's dialog. Tests: focus 3, Playwright.
+- [x] **4. Views** and their test: focus 5.
+- [x] **5. Policy** in both languages, the notice, the Settings switch, the two onboarding questions, the data download.
+- [x] **6. Docs**, Postman, to-dos, full suites.

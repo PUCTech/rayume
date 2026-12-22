@@ -7,11 +7,14 @@ body:
   type: text
   content: |-
     {
-      "profession": "Computer science student"
+      "profession": "Computer science student",
+      "career_stage": "graduating",
+      "target_role": "Backend internship"
     }
 scripts:
   - type: afterResponse
     code: |-
       pm.test('status 200', () => pm.response.to.have.status(200));
       pm.test('saves the change', () => pm.expect(pm.response.json().profession).to.eql('Computer science student'));
+      pm.test('saves where they are', () => pm.expect(pm.response.json()).to.include({ career_stage: 'graduating', target_role: 'Backend internship' }));
 order: 2000

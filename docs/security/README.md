@@ -193,6 +193,7 @@ Most of these are already specified in [`database/README.md`](../database/README
 | AI cost abuse | Rate limits on AI routes; one AI call in flight per user, a second gets `429`; daily caps per user and overall; input caps (5,000 and 20,000 characters), output token cap | backend/endpoints |
 | Compile abuse (the live preview as free LaTeX hosting, or a way to tie up the sandbox) | Bearer token required; 10 compiles a second per user, burst 20 (`429`); 100,000 characters; the sandbox's own slots (`429 preview_busy`), connection cap and per-compile limits | backend/endpoints/renders |
 | Data leaking through logs | Never log tokens or resume or job content; 90-day retention | database, logs |
+| Usage data saying more than which feature | `events.py` allows only listed names and fields, none of which fits a sentence; only for accounts that agreed; analysis reads views without names, emails or text, with a login that sees nothing else | database, events |
 | Long-lived file links | HMAC-signed `/files/{token}` URLs (own secret, 5 min default) that carry the render id, not the storage key; every failure is the same `404`; `Cache-Control: private, no-store` (`signing.py`, `routers/files.py`) | backend/endpoints/renders |
 | Cross-origin calls | CORS origins come from settings (`cors_origins`), never `*`, with credentials allowed (`main.py`, `config.py`) | backend/README |
 

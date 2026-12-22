@@ -1,6 +1,6 @@
 $kind: http-request
-description: Starts GitHub, Google or LinkedIn sign-in (oauthProvider in the environment: github, google or linkedin). Needs that provider's client id and secret in backend/.env; without them the API answers 503. Finish the flow in a browser, Postman can't follow the provider's login page. language (en or pt-BR) is stored on an account this sign-in creates.
-url: "{{baseUrl}}/auth/{{oauthProvider}}?redirect_to=/resumes&language=pt-BR"
+description: Starts GitHub, Google or LinkedIn sign-in (oauthProvider in the environment: github, google or linkedin). Needs that provider's client id and secret in backend/.env; without them the API answers 503. Finish the flow in a browser, Postman can't follow the provider's login page. language (en or pt-BR) is stored on an account this sign-in creates; came_from (the host that led here) goes in its account.created event.
+url: "{{baseUrl}}/auth/{{oauthProvider}}?redirect_to=/resumes&language=pt-BR&came_from=google.com"
 method: GET
 scripts:
   - type: afterResponse

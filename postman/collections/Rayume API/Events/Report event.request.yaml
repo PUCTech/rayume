@@ -1,0 +1,21 @@
+$kind: http-request
+description: |-
+  What only the browser sees: `suggestion.added` (with `edited`) or `suggestion.undone`, with the `suggestion` id Send chat message gave, or `resume.downloaded` with a `resume_id`. Never what the user wrote: any other field is 422.
+
+  204 always, even when nothing is recorded: usage recording is off, or the suggestion or resume isn't the user's. 429 `rate_limited` past 60 a minute.
+url: "{{baseUrl}}/events"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "name": "resume.downloaded",
+      "resume_id": "{{resumePublicId}}"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 204', () => pm.response.to.have.status(204));
+order: 1000

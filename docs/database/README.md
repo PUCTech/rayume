@@ -43,6 +43,9 @@ erDiagram
   USERS ||--o{ CHAT_MESSAGES : chats
   USERS ||--o{ CHATS : keeps
   USERS |o--o{ AI_CALLS : "asked for"
+  USERS |o--o{ EVENTS : did
+  AI_CALLS |o--o{ EVENTS : suggested
+  AI_CALLS |o--o{ RESUMES : wrote
   RESUMES |o--o{ CHAT_MESSAGES : "about"
 
   USERS {
@@ -59,6 +62,8 @@ erDiagram
     text summary
     text phone
     text address
+    text career_stage
+    text target_role
     text picture_url
     text language
     jsonb links
@@ -93,6 +98,8 @@ erDiagram
     text description
     jsonb keywords
     date applied_on
+    text stage
+    date stage_on
     uuid sent_resume_id FK
     timestamptz created_at
     timestamptz updated_at
@@ -107,6 +114,8 @@ erDiagram
     uuid job_posting_id FK
     text title
     jsonb content
+    text origin
+    uuid ai_call_id FK
     timestamptz created_at
     timestamptz updated_at
   }
@@ -197,6 +206,20 @@ erDiagram
     timestamptz finished_at
     uuid entity_id
   }
+
+  EVENTS {
+    uuid id PK
+    uuid user_id FK
+    uuid session_id
+    text source "web, extension, mcp"
+    text name
+    text entity_type
+    uuid entity_id
+    uuid ai_call_id FK
+    jsonb props
+    timestamptz created_at
+  }
+
   LOGS {
     uuid id PK
     uuid user_id FK
@@ -217,7 +240,7 @@ Enums:
 - `log_level`: `info | warning | error`
 - `chat_role`: `user | assistant`
 
-Result: 15 tables. That is above the "about 2 to 5" guideline from the proposal round; the extra tables come from in-scope features (job tailoring, async LaTeX compilation, the chat) and the logging requirement. `chat_messages` came after the schema was accepted (December 2026), for the extension's chat, `chats` for the home page's, `password_reset_tokens` for "Forgot password", and `api_tokens`, `oauth_clients` and `oauth_codes` for the MCP server.
+Result: 18 tables. That is above the "about 2 to 5" guideline from the proposal round; the extra tables come from in-scope features (job tailoring, async LaTeX compilation, the chat) and the logging requirement. `chat_messages` came after the schema was accepted (December 2026), for the extension's chat, `chats` for the home page's, `password_reset_tokens` for "Forgot password", `api_tokens`, `oauth_clients` and `oauth_codes` for the MCP server, and `sessions`, `rate_limits`, `ai_calls` and `events` for [schema v2](../proposals/schema-v2.md).
 
 ## Public IDs
 
@@ -226,7 +249,7 @@ Result: 15 tables. That is above the "about 2 to 5" guideline from the proposal 
 - It is `unique` on `users`, `experiences` and `job_postings`. On `resumes` it is shared by all versions of one resume, so the unique key there is `(public_id, version)` (see `resumes`).
 - `users` also have a `username` for readable profile URLs (`/u/raulkolaric`). `public_id` stays the stable id (JWT `sub`, API payloads), because a username can change.
 - `templates` don't need one: `slug` already is their stable public identifier.
-- `resume_renders`, `sessions`, `rate_limits`, `refresh_tokens`, `password_reset_tokens` and `logs` are never addressed directly by the API.
+- `resume_renders`, `sessions`, `rate_limits`, `refresh_tokens`, `password_reset_tokens`, `ai_calls`, `events` and `logs` are never addressed directly by the API.
 
 ## Auth: in-house JWT
 
@@ -269,7 +292,8 @@ The Master Resume owner. One row per person.
 - `phone` is **text** (keeps the leading `+` and zeros). `summary` is the "about me" text, not an experience.
 - `language` is the UI preference: `en` | `pt-BR`.
 - `links` is a JSON array: `[{ "label": "GitHub", "url": "https://..." }]`.
-- **`preferences`** (`jsonb`, null): what the user picked in Settings, validated by `Preferences` in `schemas.py`: `template` (a `templates.slug`, default `classic`) `tailor_action` (`ask` | `tailor` | `save`, default `ask`: the extension's main button), `page_button` (default true: the extension's pill on job sites), `side_panel` (default false: open the extension in the side panel) and `past_jobs_until` (default null). The last one is how someone starts a new job search: jobs saved up to it, and the resumes tailored to them, move to "past" on the site. It's the newest job's own `created_at`, not a clock reading, so it can't catch a job saved a second later; nothing is deleted or changed on the jobs, and null brings them all back. Null or a missing key means the default, so adding a setting needs no migration, only a field in `Preferences`. It lives on the account, not in the browser, so the site and the extension read the same values (migration `25c391557657`).
+- **`preferences`** (`jsonb`, null): what the user picked in Settings, validated by `Preferences` in `schemas.py`: `template` (a `templates.slug`, default `classic`) `tailor_action` (`ask` | `tailor` | `save`, default `ask`: the extension's main button), `page_button` (default true: the extension's pill on job sites), `side_panel` (default false: open the extension in the side panel) and `past_jobs_until` (default null). The last one is how someone starts a new job search: jobs saved up to it, and the resumes tailored to them, move to "past" on the site. It's the newest job's own `created_at`, not a clock reading, so it can't catch a job saved a second later; nothing is deleted or changed on the jobs, and null brings them all back. `usage_events` (default null) says whether [events](#events) are recorded: `true` for new accounts, `false` once turned off, null for an account from before the privacy policy covered it, which isn't recorded until it answers. Null or a missing key means the default, so adding a setting needs no migration, only a field in `Preferences`. It lives on the account, not in the browser, so the site and the extension read the same values (migration `25c391557657`).
+- **`career_stage`** (`student` | `graduating` | `junior` | `experienced`, `CHECK`ed) and **`target_role`** (up to 100 characters), both null until answered: who Rayume works for. Never on a resume, never sent to the AI.
 - `picture_url` holds whichever picture comes first: the provider's avatar URL from a GitHub or Google sign-up (linking another provider later doesn't replace it), or an upload, which points to object storage and replaces any earlier value. Files never go in the DB. Renders only ever use an upload: the worker has no network, so it never fetches a provider URL.
 - No `age` column, on purpose (risk of age discrimination).
 - **`onboarded_at`** (`timestamptz`, null): when the user finished onboarding, set once by `PATCH /me {"onboarded": true}` and never cleared; the API returns it as the bool `onboarded`. A timestamp rather than a bool, like `disabled_at`, so we know when. Accounts from before the column were filled from their first resume (migration `d869d0c55d44`); closing onboarding early leaves it null, so `/onboarding` stays open to them.
@@ -291,6 +315,7 @@ A job captured by the browser extension or pasted in the app (feature 3, job tai
 - `description` is the raw job text; `keywords` is the AI-extracted list (jsonb array of strings) used for tailoring.
 - One posting can be used by several resumes. Replaces Raul's `resumes.job_description` column.
 - `applied_on date null`: the day the user says they applied (the UI picks a day and never shows a time, so it's a `date`, not a timestamp). Null means saved, not applied.
+- `stage` (`saved` | `applied` | `interviewing` | `offer` | `rejected` | `withdrawn`, `CHECK`ed, default `saved`) and `stage_on date null`: where the job stands and since when. Any stage but `saved` has an `applied_on`; the API keeps the two in step (jobs already applied to became `applied` in migration `3caa28280839`). How it got there is in the `job.stage_changed` events.
 - `notes text null`: the user's own notes on the job (up to 5000 characters, checked by the API), never sent to the AI.
 - `logo_url text null`: the API's own copy of the company's logo (`{API}/logos/<name>`, stored as `logos/<22 random chars>.webp`), made once when the job is saved from LinkedIn. Null for pasted jobs or when the copy failed; the UI then shows the company's initial. Deleting the job deletes the file.
 - `fit jsonb null`: how well the user's Master Resume fits the job, from a Decisions model (`job_fit.py`, validated as `JobFit`): `{score 0-100, stack, level, education (booleans), seniority (intern, junior, mid, senior), scored_at, met}`, `met` being the `keywords` the Master Resume backs up (null: not checked). Set when the job is saved and when its `description` changes, and by `POST /job-postings/{id}/fit`; null when never scored or the model failed. Holds no text from the model.
@@ -308,6 +333,7 @@ A generated resume. **Each row is one version**; old versions are kept.
 - `content` and `template_id` are never updated after insert. `title` is the one exception: renaming updates it on every row of that `public_id`, which is what `updated_at` tracks.
 - `template_id` is per version, so the old version still renders as it was after a template switch. Rendering an existing `content` with another template doesn't need a new AI call.
 - `job_posting_id` is the job it's tailored to; null for a generic resume. `on delete set null`, so deleting a posting doesn't delete resumes.
+- `origin` is what made the version: `ai`, `user` (an edit), `mcp` (an AI app's edit), `restore` or `duplicate`; null for versions from before the column. `ai_call_id` is the call that wrote it, `on delete set null`.
 - No `pdf_url`: compiled files live in `resume_renders`.
 
 ### resume_renders
@@ -400,6 +426,30 @@ One row per call to a model: what each feature costs, how long it takes and how 
 - **Never content:** not the prompt, the posting, the resume or the answer.
 - No `created_at`: `started_at` is that. Indexed by `(user_id, started_at)` and `(started_at)`.
 
+### events
+What people do in Rayume, for product analysis. One row per action, never updated. The list of names and the fields each may carry is `EVENTS` in [`events.py`](../../backend/src/backend/events.py); anything else raises, and no field takes a sentence, so nobody's words can end up here.
+
+| Name | `props` |
+|------|---------|
+| `account.created` | `method` (`email`, `github`, `google`, `linkedin`), `language`, `came_from` (a host) |
+| `account.deleted`, `onboarding.finished` | |
+| `visit` | at most once a day from each `source` |
+| `experience.added` | `how` (`form`, `ai`, `import`), `count` |
+| `suggestion.shown`, `suggestion.undone` | `suggestion` |
+| `suggestion.added` | `suggestion`, `edited` |
+| `job.saved` | |
+| `job.stage_changed` | `from`, `to` |
+| `resume.created` | `how` (`ai`, `duplicate`), `tailored`, `template` |
+| `resume.downloaded` | |
+
+- Only for accounts whose `preferences.usage_events` is `true`. Turning it off deletes the user's rows.
+- Written in the action's own transaction: an action that fails leaves no event.
+- `source` is the client: `web`, `extension` or `mcp`. `session_id` is the session, without an FK: it outlives it.
+- `entity_type` + `entity_id` say what it was done to (a job, a resume version). No FK, as in `logs`.
+- `ai_call_id` ties a suggestion to the call that wrote it, so the lines people keep can be counted per prompt. `on delete set null`, indexed.
+- `user_id` FK, `on delete set null`.
+- Read through the [views](#reading-it), not raw.
+
 ### logs
 An append-only record of what happened in the app: security events and user actions. AI calls have [their own table](#ai_calls) (before December 2026 they were `ai.call` and `ai.decision` rows here). Rows are never updated, so there is no `updated_at`.
 - `user_id` is who did it; null for anonymous events (e.g. a failed login for an unknown email). `on delete set null`, so logs survive a hard delete of the user.
@@ -425,25 +475,55 @@ An append-only record of what happened in the app: security events and user acti
 | `sessions`, `refresh_tokens` | at `expires_at`, ended ones too |
 | `password_reset_tokens`, `oauth_codes` | a day after they expire (the hourly email cap still counts them) |
 | `rate_limits` | 2 days after the window started |
+| `events` | after 25 months (two years to compare, and a month to do it in), or when the user turns usage off |
 | `ai_calls` | stay, but lose `user_id` and `entity_id` after 90 days: what a call cost is kept, whose it was isn't |
+
+## Reading it
+
+Questions about people go to the views in the `analytics` schema, not to the tables. They hold no names, emails or text, and only people whose `usage_events` is `true`. Supabase's own API serves `public` only, so they aren't reachable from it.
+
+| View | Answers |
+|------|---------|
+| `people` | One row per person: when and how they came, their stage, when they first added an experience, made a resume and got a PDF |
+| `activation` | By week joined: how many got that far, and the median minutes it took |
+| `retention` | By week joined: how many came back in week 1, 2, 4 and 8 |
+| `ai_quality` | By purpose, model and prompt: failures, seconds, and lines shown, added, edited first, undone |
+| `ai_cost` | By month, purpose, model and person: calls, tokens, dollars |
+| `outcomes` | Tailored or not: how many applications got an interview, an offer, a no |
+| `demand` | Skills saved jobs ask for, and how many people lack them. A skill fewer than 10 people were asked for stays out |
+
+`target_role` is in no view: it's free text.
+
+Read them with a login that can do nothing else. Make it once, by hand, in Supabase's SQL editor; the password goes in the team's password manager, never in a migration:
+
+```sql
+CREATE ROLE analyst LOGIN PASSWORD '<a new one>';
+GRANT USAGE ON SCHEMA analytics TO analyst;
+GRANT SELECT ON ALL TABLES IN SCHEMA analytics TO analyst;
+ALTER ROLE analyst SET default_transaction_read_only = on;
+ALTER ROLE analyst SET statement_timeout = '30s';
+```
+
+A view added later needs the second `GRANT` again.
 
 ## Indexes and constraints
 
 Beyond PKs and the `UK` columns in the diagram:
 - **Row level security is on for every table, with no policy.** Supabase serves `public` over its own API; this closes it. The backend connects as the owner, which it doesn't apply to. A migration that creates a table ends with `ALTER TABLE ... ENABLE ROW LEVEL SECURITY`.
 - `unique (lower(username))` on `users`, instead of a plain unique on `username`.
-- Index every FK: `experiences.user_id`, `job_postings.user_id`, `resumes.user_id`, `resumes.template_id`, `resumes.job_posting_id`, `job_postings.sent_resume_id`, `resume_renders.resume_id`, `resume_renders.template_id`, `sessions.user_id`, `refresh_tokens.user_id`, `refresh_tokens.family_id`, `password_reset_tokens.user_id`, `api_tokens.user_id`, `oauth_codes.client_id`, `oauth_codes.user_id`, `oauth_codes.token_id`.
+- Index every FK: `experiences.user_id`, `job_postings.user_id`, `resumes.user_id`, `resumes.template_id`, `resumes.job_posting_id`, `job_postings.sent_resume_id`, `resume_renders.resume_id`, `resume_renders.template_id`, `sessions.user_id`, `refresh_tokens.user_id`, `refresh_tokens.family_id`, `password_reset_tokens.user_id`, `api_tokens.user_id`, `oauth_codes.client_id`, `oauth_codes.user_id`, `oauth_codes.token_id`, `resumes.ai_call_id`, `events.ai_call_id`.
+- `events (user_id, created_at)`, `events (name, created_at)` and `events (created_at)`: a person's history, one event over time, the cleanup.
 - `unique (public_id, version)` on `resumes` (also serves "latest version" lookups).
 - `unique (resume_id, kind, template_id, content_hash)` on `resume_renders`.
 - `resume_renders (status, created_at)` for the worker's queue.
 - `sessions (expires_at)` for the cleanup.
 - `logs (user_id, created_at)`, `logs (event, created_at)` and `logs (created_at)` for per-user history, per-event queries and retention cleanup.
-- FKs to `users` use `on delete cascade` (except `logs` and `ai_calls`, which use `set null`); that only fires on a hard delete, since soft delete never removes the row.
+- FKs to `users` use `on delete cascade` (except `logs`, `ai_calls` and `events`, which use `set null`); that only fires on a hard delete, since soft delete never removes the row.
 - `resume_renders.resume_id` and `resume_renders.template_id` use `on delete cascade`. `resumes.template_id` uses `on delete restrict`: a template in use can't be deleted.
 
 ## Migrations
 
-The schema is built and changed by Alembic migrations in [`backend/migrations/versions/`](../../backend/migrations/versions/), not by `create_all`. The first one, `initial schema`, creates exactly the tables, indexes and constraints on this page. Every later change to a table is a new migration in the same PR as this doc and `models.py`. Alembic adds one table of its own, `alembic_version` (one row: the current revision), which is not part of the 8 above. How to generate and apply them: [`../backend/architecture/data-layer.md`](../backend/architecture/data-layer.md#recipes).
+The schema is built and changed by Alembic migrations in [`backend/migrations/versions/`](../../backend/migrations/versions/), not by `create_all`. The first one, `initial schema`, creates exactly the tables, indexes and constraints on this page. Every later change to a table is a new migration in the same PR as this doc and `models.py`. Alembic adds one table of its own, `alembic_version` (one row: the current revision), which is not one of the tables above. How to generate and apply them: [`../backend/architecture/data-layer.md`](../backend/architecture/data-layer.md#recipes).
 
 ## Not in this schema
 

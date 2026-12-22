@@ -66,6 +66,7 @@ Email signup. Creates the user and logs them in.
 | `username` | string | required, 3 to 30 chars, `^[a-z0-9_-]+$`, not reserved; lowercased |
 | `name` | string | required, 1 to 100 chars |
 | `language` | string | optional, `en` (default) or `pt-BR` |
+| `came_from` | string | optional: the host of the site that led here (`google.com`), never a whole address. Goes in the [`account.created`](../../database/README.md#events) event |
 
 Responses:
 - `201` `TokenResponse` + refresh cookie, with `user.email_verified` false. Emails a confirmation link after the response (see [Email verification](#email-verification)). Logs `auth.login` with the client `ip`. Only sign-ups log it with an `ip` (here and in the OAuth callback).
@@ -243,6 +244,7 @@ sequenceDiagram
 | `provider` | path | string | `github`, `google` or `linkedin`, else `404` `{"detail": "unknown_provider"}` |
 | `redirect_to` | query | string | optional frontend path to land on, must start with `/` (no open redirects); default `/` |
 | `language` | query | string | optional, `en` or `pt-BR`: the language of the page the sign-in started on. Kept in the signed state and stored on an account the callback **creates**; an existing account keeps its own. `422` for any other value |
+| `came_from` | query | string | optional, as on register; also kept in the signed state |
 
 - `302` to the provider's authorize URL with a random `state` and a PKCE `code_challenge` (S256). The `state`, `redirect_to` and PKCE verifier are kept in a signed `oauth_state` cookie: `HttpOnly; Secure; SameSite=Lax; Path=/auth/{provider}/callback; Max-Age=600`.
 - `400` `{"detail": "invalid_redirect_to"}` if `redirect_to` doesn't start with `/` or starts with `//`, contains a backslash or non-printable characters. Checked before the 503.

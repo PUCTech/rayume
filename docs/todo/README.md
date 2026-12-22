@@ -66,7 +66,7 @@ Only when the code might be what's wrong: A) change the doc ... B) change the co
 | [`security-vm-root-access.md`](security-vm-root-access.md) | `security` | Nothing; but a leaked SSH key or a bad merge is root on the VM |
 | [`gap-accessibility-settings.md`](gap-accessibility-settings.md) | `gap` | Nothing; decisions are in the file |
 | [`gap-cover-letters.md`](gap-cover-letters.md) | `gap` | A scope decision; most competitors write one per job |
-| [`gap-job-stages.md`](gap-job-stages.md) | `gap` | Nothing; needs `job_postings.outcome` (Huntr, Teal, Simplify) |
+| [`gap-follow-up-day.md`](gap-follow-up-day.md) | `gap` | Nothing; needs `job_postings.follow_up_on` (Huntr, Teal) |
 | [`gap-interview-prep.md`](gap-interview-prep.md) | `gap` | A scope decision (Rezi, Kickresume, Enhancv) |
 | [`gap-public-profile-page.md`](gap-public-profile-page.md) | `gap` | Nothing; `GET /users/{username}` has no page (Kickresume) |
 | [`gap-linkedin-import.md`](gap-linkedin-import.md) | `gap` | Nothing (Teal, Rezi, Kickresume, Careerflow, Jobscan) |

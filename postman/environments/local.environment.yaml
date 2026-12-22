@@ -38,6 +38,8 @@ values:
     value: github
   - key: chatPublicId
     value: demochat0001
+  - key: suggestionId
+    value: ''
   - key: jobPostingPublicId
     value: demojob00001
   - key: experiencePublicId

@@ -141,7 +141,7 @@ Tested by hand in a fake host (a sandboxed iframe answering the protocol) at 390
 
 ### Logs
 
-Every tool call writes one `mcp.call` log: `{"tool", "client" (the token's public_id), "status" ("ok", or the route's status code, or "422")}`. Never arguments, results or the token. The routes it calls write their own logs and `ai_calls` rows as usual.
+Every tool call writes one `mcp.call` log: `{"tool", "client" (the token's public_id), "status" ("ok", or the route's status code, or "422")}`. Never arguments, results or the token. The routes it calls write their own logs, `ai_calls` rows and [events](events.md) (`source` `mcp`) as usual; `get_resume_pdf` counts as `resume.downloaded`.
 
 ## Tests
 

@@ -15,6 +15,7 @@ One file per resource:
 | [`renders.md`](renders.md) | PDF export and previews (async LaTeX), and the editor's live preview |
 | [`templates.md`](templates.md) | Template gallery |
 | [`chat.md`](chat.md) | A resume's chat (`GET /chat`), the home page's (`POST /chat`): a resume line from what the user says they did, and its past chats (`/chats`) |
+| [`events.md`](events.md) | Which features people use: what only the browser sees, and the user's own copy |
 | [`faq.md`](faq.md) | The landing FAQ's "ask a question" box (`POST /faq/ask`), public |
 | [`mcp.md`](mcp.md) | API tokens (`/me/tokens`), Connect Rayume (OAuth) and the MCP server for AI apps (`/mcp`) |
 
@@ -105,7 +106,7 @@ flowchart LR
 | ✅ | GET | `/job-postings` | bearer | List saved jobs |
 | ✅ | POST | `/job-postings` | bearer | Save job (AI extracts keywords, scores the fit) |
 | ✅ | GET | `/job-postings/{public_id}` | bearer | One job |
-| ✅ | PATCH | `/job-postings/{public_id}` | bearer | Edit job, mark it applied |
+| ✅ | PATCH | `/job-postings/{public_id}` | bearer | Edit job, mark it applied, move it to a stage |
 | ✅ | POST | `/job-postings/{public_id}/fit` | bearer | Score the Master's fit again |
 | ✅ | POST | `/job-postings/fit` | bearer | Score a job's fit without saving it (the extension) |
 | ✅ | DELETE | `/job-postings/{public_id}` | bearer | Delete job |
@@ -128,11 +129,13 @@ flowchart LR
 | ✅ | GET | `/templates` | - | Gallery list and search |
 | ✅ | GET | `/templates/{slug}` | - | One template |
 | ✅ | GET | `/templates/{slug}/pdf` | - | An imported template's sample PDF |
+| ✅ | POST | `/events` | bearer | Report a line added or undone, or a PDF downloaded |
+| ✅ | GET | `/events` | bearer | Everything recorded about how I use Rayume |
 | ✅ | POST | `/faq/ask` | - | Answer a visitor's question about Rayume (AI, per-IP limit) |
 
 ✅ built, blank not built yet.
 
-Not exposed: `logs`, `refresh_tokens` and `resume_renders` rows are never addressed by id (see the schema's "Public IDs").
+Not exposed: `logs`, `ai_calls`, `refresh_tokens` and `resume_renders` rows are never addressed by id (see the schema's "Public IDs").
 
 ## Conventions
 
