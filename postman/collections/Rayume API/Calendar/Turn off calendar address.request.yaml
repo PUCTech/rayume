@@ -1,0 +1,10 @@
+$kind: http-request
+description: |-
+  The address stops working at once. 204 even when it was already off.
+url: "{{baseUrl}}/calendar/feed"
+method: DELETE
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 204', () => pm.response.to.have.status(204));
+order: 9000

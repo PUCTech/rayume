@@ -195,6 +195,7 @@ Most of these are already specified in [`database/README.md`](../database/README
 | Data leaking through logs | Never log tokens or resume or job content; 90-day retention | database, logs |
 | Usage data saying more than which feature | `events.py` allows only listed names and fields, none of which fits a sentence; only for accounts that agreed; analysis reads views without names, emails or text, with a login that sees nothing else | database, events |
 | Long-lived file links | HMAC-signed `/files/{token}` URLs (own secret, 5 min default) that carry the render id, not the storage key; every failure is the same `404`; `Cache-Control: private, no-store` (`signing.py`, `routers/files.py`) | `routers/renders.py` |
+| Leaked calendar address | The secret in `/calendar/feed/{secret}.ics` is random, stored only as its SHA-256 and shown once; a wrong, replaced or turned-off one is the same `404`; `private, no-store`; hidden from our access log (`HideFeedSecret`), though a proxy in front of the API may still log the path; the feed holds company, role, type, time and place, never notes | `routers/calendar.py`, `ics.py` |
 | Cross-origin calls | CORS origins come from settings (`cors_origins`), never `*`, with credentials allowed (`main.py`, `config.py`) | backend/README |
 
 ## 4. Password reset

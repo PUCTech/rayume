@@ -69,13 +69,13 @@ The load test, a server that doesn't fall asleep, the remaining security to-dos,
 
 12. **LinkedIn onboarding** from its "Save to PDF" file: tested on real ones, with steps that show how.
 13. **A better MCP server.** People who pay for Claude or ChatGPT can have that model write the resume, at no model cost to us. Same truth rules, same diff.
-14. **Interviews and progress from email,** through the user's own assistant and the MCP server, then a calendar.
+14. **Interviews and progress from email,** through the user's own assistant and the MCP server, into the calendar.
 15. **What worked:** which resumes got interviews. Needs real applications first.
 16. **The application queue:** many jobs prepared at once, each approved by the user.
 
 ## Later
 
-ORCID and Google Scholar, a CLI, openings from companies' public job boards, cover letters, filling in application forms, follow-up reminders, interview practice from the resume that was sent, charging for Plus and Pro (`/pricing`; the tailoring limit per plan comes with it).
+ORCID and Google Scholar, a CLI, openings from companies' public job boards, cover letters, filling in application forms, follow-up reminders by email, interview practice from the resume that was sent, charging for Plus and Pro (`/pricing`; the tailoring limit per plan comes with it).
 
 ## Not doing
 

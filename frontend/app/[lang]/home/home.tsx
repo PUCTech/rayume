@@ -26,6 +26,7 @@ import { importCv } from "@/lib/experiences";
 import type { Lang } from "@/lib/i18n";
 import type { Posting } from "../app/data";
 import { ask } from "../confirm";
+import { NextUp } from "../calendar/parts";
 import { useLang } from "../lang";
 import { pdfText } from "../onboarding/cv";
 import type { Saved } from "../resumes/data";
@@ -327,6 +328,7 @@ function Talk({ me, list, jobs, experiences, skills }: { me: User; list: Saved[]
               )}
             </div>
             {!me.email_verified && <Unverified email={me.email} />}
+            {empty && <NextUp />}
 
             {/* empty, the box waits in the middle; it goes down to the foot with the first words */}
             <ThreadPrimitive.Viewport aria-label={t.chat} className="flex min-h-0 grow basis-0 flex-col overflow-y-auto px-4 sm:px-6">

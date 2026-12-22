@@ -20,7 +20,7 @@ for (const path of ["/", "/templates", "/pricing", "/legal", "/login", "/signup"
 
 test("the signed-in pages have no axe violations", async ({ page }) => {
   await onboard(page);
-  for (const path of ["/home", "/resumes", "/jobs", "/settings/experience", "/settings/profile"]) {
+  for (const path of ["/home", "/resumes", "/jobs", "/calendar", "/settings/experience", "/settings/profile"]) {
     await open(page, path);
     expect((await axe(page)).violations, path).toEqual([]);
   }

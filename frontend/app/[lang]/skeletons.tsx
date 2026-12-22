@@ -44,7 +44,7 @@ export function ShellSkeleton({ children }: { children: ReactNode }) {
           <Skeleton className="size-9 rounded-full" />
         </div>
         <div className="mt-5 flex flex-col gap-1">
-          {["w-full", "w-11/12", "w-4/5", "w-3/4"].map((w) => (
+          {["w-full", "w-11/12", "w-4/5", "w-3/4", "w-5/6"].map((w) => (
             <Skeleton key={w} className={`h-9 rounded-lg ${w}`} />
           ))}
         </div>
@@ -227,6 +227,48 @@ export function JobsSkeleton() {
         <LanesSkeleton />
       </div>
     </>
+  );
+}
+
+// the month's bar over its grid, or on a phone over its days
+export function CalendarSkeleton() {
+  return (
+    <>
+      <HeaderSkeleton search={false} />
+      <div className="mx-auto max-w-6xl px-5 pb-20 pt-6 sm:px-8">
+        <CalendarBones />
+      </div>
+    </>
+  );
+}
+export function CalendarBones() {
+  return (
+    <Busy>
+      <div className="flex h-11 items-center gap-2">
+        <Line className="mr-auto h-6 w-40" />
+        <Skeleton className="h-10 w-36 rounded-full" />
+      </div>
+      <div className="mt-4 grid grid-cols-7 overflow-hidden rounded-2xl shadow-card max-lg:hidden">
+        {Array.from({ length: 35 }, (_, i) => (
+          <div key={i} className={`h-28 border-ink/10 p-2 ${i % 7 ? "border-l" : ""} ${i > 6 ? "border-t" : ""}`}>
+            <Skeleton className="size-6 rounded-full" />
+            {i % 9 === 4 && <Skeleton className="mt-2 h-10 rounded-lg" />}
+          </div>
+        ))}
+      </div>
+      <div className="mt-4 grid gap-5 lg:hidden">
+        {[2, 1, 1].map((n, i) => (
+          <div key={i} className="grid grid-cols-[3rem_minmax(0,1fr)] gap-3">
+            <Skeleton className="size-11 rounded-xl" />
+            <div className="grid gap-2">
+              {Array.from({ length: n }, (_, k) => (
+                <Skeleton key={k} className="h-16 rounded-2xl" />
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </Busy>
   );
 }
 

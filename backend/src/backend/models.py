@@ -106,6 +106,8 @@ class User(Timestamps, Base):
     target_role: Mapped[str | None]
     # when the user proved they own `email` (the link from POST /auth/register, a provider's verified email, or a reset link)
     email_verified_at: Mapped[datetime | None]
+    # SHA-256 of the secret in their private calendar address (routers/calendar.py); null while it's off
+    calendar_feed_hash: Mapped[str | None] = mapped_column(unique=True)
 
     @property
     def can_sign_in(self) -> bool:
@@ -193,6 +195,8 @@ class JobPosting(Timestamps, Base):
     sent_resume: Mapped["Resume | None"] = relationship(foreign_keys=[sent_resume_id], lazy="joined")
     # The user's own notes (who they talked to, interview days); never sent to the AI.
     notes: Mapped[str | None]
+    # "No thanks" to the calendar's follow-up suggestion: it isn't made again
+    follow_up_dismissed_at: Mapped[datetime | None]
     # What it asks for, in the posting's order. Empty for a job from before 2026-12 (backfill_skills.py): `keywords` has it
     skills: Mapped[list["JobSkill"]] = relationship(order_by="JobSkill.position", lazy="selectin",
                                                     cascade="all, delete-orphan", passive_deletes=True)
@@ -212,6 +216,29 @@ class JobPosting(Timestamps, Base):
         CheckConstraint("jsonb_typeof(keywords) = 'array'", name="ck_job_postings_keywords"),
         CheckConstraint("jsonb_typeof(fit) IN ('object', 'null')", name="ck_job_postings_fit"),
     )
+
+
+class CalendarEvent(Timestamps, Base):
+    """Something with a day in a job's process. Not `events`, which is what people use in the app."""
+
+    __tablename__ = "calendar_events"
+    __table_args__ = (
+        CheckConstraint("kind IN ('interview', 'follow_up', 'deadline', 'other')", name="ck_calendar_events_kind"),
+        CheckConstraint("(day IS NULL) <> (starts_at IS NULL)", name="ck_calendar_events_when"),
+        CheckConstraint("minutes IS NULL OR (starts_at IS NOT NULL AND minutes > 0)", name="ck_calendar_events_minutes"),
+    )
+
+    public_id: Mapped[str] = mapped_column(unique=True, default=new_public_id)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    job_posting_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("job_postings.id", ondelete="CASCADE"), index=True)
+    job: Mapped[JobPosting] = relationship()
+    kind: Mapped[str]
+    # one or the other: a day is the same everywhere, a time is a moment and each device shows it in its own zone
+    day: Mapped[date | None]
+    starts_at: Mapped[datetime | None]
+    minutes: Mapped[int | None]
+    place: Mapped[str | None]  # an address or a link
+    note: Mapped[str | None]
 
 
 class UserSkill(Timestamps, Base):

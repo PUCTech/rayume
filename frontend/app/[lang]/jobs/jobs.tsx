@@ -21,6 +21,8 @@ import { downloadPdf } from "../resumes/download";
 import { ResumeSheet } from "../resumes/sheet";
 import { templateName } from "../templates/data";
 import { Activity } from "./charts";
+import { byEdited, fromToday, latest, tailored, type Sent } from "./sent";
+import { JobEvents } from "../calendar/parts";
 import { JobDialog, safeUrl, type JobFields } from "./dialog";
 import { copy } from "@/lib/i18n";
 import { useLang } from "../lang";
@@ -188,12 +190,6 @@ const text = copy({
   },
 });
 
-// a day as YYYY-MM-DD in the person's own time zone, n days from today
-const fromToday = (n = 0) => {
-  const d = new Date();
-  d.setDate(d.getDate() + n);
-  return d.toLocaleDateString("en-CA");
-};
 // the hunt's stages, in order: a job moves along as you tailor a resume to it, send it and hear back
 const lanes = ["todo", "ready", "applied", "interviewing", "offer", "rejected", "withdrawn"] as const;
 type Lane = (typeof lanes)[number];
@@ -219,8 +215,6 @@ const dot: Record<Lane, string> = { todo: "bg-ink/35", ready: "bg-accent-deep", 
 type Layout = "board" | "list";
 // a lane's cards before "Show more" (its class below says nth-[n+5]: Tailwind needs it written out)
 const FEW = 4;
-// most recently edited first, the master last: a tailored resume is the likelier one to have been sent
-const byEdited = (a: Saved, b: Saved) => Number(a.id === master.id) - Number(b.id === master.id) || b.updated.localeCompare(a.updated);
 
 // The candidate's own list of jobs: the ones they saved, the ones they applied to, the resume attached to each
 // and when. It never lists a job they didn't put here, opens a link, scores a resume or applies for them.
@@ -715,13 +709,6 @@ export function Jobs() {
   );
 }
 
-// what to record as sent: a version, or without one the resume as it is now
-type Sent = { id: string; version?: number };
-const latest = (r?: Saved): Sent | undefined => r && { id: r.id };
-
-// resumes tailored to a job, the one most likely sent first
-const tailored = (list: Saved[], j: Posting) => list.filter((r) => r.job === j.id).sort(byEdited);
-
 // the resume that goes with a job, to open in the editor: the one sent, unless it was deleted, or the latest tailored to it
 const resumeOf = (list: Saved[], j: Posting) => (j.applied ? list.find((r) => r.id === j.sent?.id) : tailored(list, j)[0]);
 
@@ -811,10 +798,7 @@ function JobView({ open, j, list, sendable, onClose, onTailor, onApply, onUnappl
   const [applying, setApplying] = useState(false);
   const t = text[useLang()];
   const url = safeUrl(j.url);
-  const r = resumeOf(list, j);
   const button = secondary;
-  // the sheet: as wide as the column, up to the page's own 816px; on a phone short enough to see what's below
-  const sheet = "relative mx-auto block aspect-[8.5/11] w-[min(100%,calc(60dvh*8.5/11))] lg:w-full lg:max-w-[816px]";
   return (
     <Dialog.Root open={open} onOpenChange={(o) => !o && (setApplying(false), onClose())}>
       <Dialog.Portal>
@@ -848,62 +832,12 @@ function JobView({ open, j, list, sendable, onClose, onTailor, onApply, onUnappl
 
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain lg:grid lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1fr)] lg:overflow-hidden">
             <div className="order-2 px-5 py-6 lg:order-1 lg:overflow-y-auto lg:overscroll-contain lg:px-8">
+              <JobEvents j={j} />
               <JobDetails j={j} />
             </div>
 
             <div className="order-1 bg-paper px-5 py-6 lg:order-2 lg:overflow-y-auto lg:overscroll-contain lg:px-8">
-              {j.applied && j.sent ? (
-                <>
-                  <p className="mx-auto mb-3 max-w-[816px] text-[13px] text-ink/65">
-                    {t.resumeSent}
-                    <span className="block truncate text-[15px] font-medium text-ink" title={j.sent.title}>
-                      {j.sent.title}
-                    </span>
-                    {t.version(j.sent.version)}
-                  </p>
-                  <div className="mx-auto mb-4 flex max-w-[816px] flex-wrap items-center gap-2">
-                    <button type="button" onClick={() => downloadPdf(j.sent!, j.sent!.version)} className={secondary}>
-                      {t.downloadPdf}
-                    </button>
-                    {r && (
-                      <Link href={`/resumes/${r.id}`} onPointerEnter={() => prefetchResume(r.id)} onFocus={() => prefetchResume(r.id)} className="rounded-full px-3 py-1 text-sm font-medium text-accent-text transition hover:underline pointer-coarse:py-3">
-                        {t.openLatest}
-                      </Link>
-                    )}
-                  </div>
-                  <div className={`${sheet} overflow-hidden rounded-md bg-white shadow-card`}>
-                    <ResumeSheet key={`${j.sent.id}:${j.sent.version}`} r={{ ...j.sent, template: "", updated: "" }} />
-                  </div>
-                </>
-              ) : r ? (
-                <>
-                  <p className="mx-auto mb-3 max-w-[816px] text-[13px] text-ink/65">
-                    {t.tailoredResume}
-                    <span className="block truncate text-[15px] font-medium text-ink" title={r.title}>
-                      {r.title}
-                    </span>
-                    {templateName(r.template)}
-                  </p>
-                  <Link
-                    href={`/resumes/${r.id}`}
-                    onPointerEnter={() => prefetchResume(r.id)}
-                    onFocus={() => prefetchResume(r.id)}
-                    aria-label={t.openIn(r.title)}
-                    className={`${sheet} overflow-hidden rounded-md bg-white shadow-card transition duration-300 ease-out hover:-translate-y-1 hover:shadow-float motion-reduce:hover:translate-y-0`}
-                  >
-                    <ResumeSheet r={r} />
-                  </Link>
-                </>
-              ) : (
-                <div className={`${sheet} grid place-content-center justify-items-center gap-2 rounded-md border border-dashed border-ink/20 bg-surface/60 p-6 text-center`}>
-                  <p className="text-sm text-ink/65">{j.applied ? t.notRecorded : t.noResume}</p>
-                  {!j.applied && (
-                    <button type="button" onClick={onTailor} className="rounded-full px-2 py-1 text-sm font-medium text-accent-text transition hover:underline pointer-coarse:py-3">
-                      {t.tailor}
-                    </button>
-                  )}
-                </div>
-              )}
+              <JobResume j={j} list={list} onTailor={onTailor} />
             </div>
           </div>
 
@@ -963,13 +897,81 @@ function JobView({ open, j, list, sendable, onClose, onTailor, onApply, onUnappl
   );
 }
 
+// The resume of a job as a page: the version that was sent, with its PDF, or the latest one tailored to it, which opens
+// the editor, or a blank sheet.
+export function JobResume({ j, list, onTailor }: { j: Posting; list: Saved[]; onTailor: () => void }) {
+  const t = text[useLang()];
+  const r = resumeOf(list, j);
+  // as wide as the column, up to the page's own 816px; on a phone short enough to see what's below
+  const sheet = "relative mx-auto block aspect-[8.5/11] w-[min(100%,calc(60dvh*8.5/11))] lg:w-full lg:max-w-[816px]";
+  return (
+    <>
+      {j.applied && j.sent ? (
+        <>
+          <p className="mx-auto mb-3 max-w-[816px] text-[13px] text-ink/65">
+            {t.resumeSent}
+            <span className="block truncate text-[15px] font-medium text-ink" title={j.sent.title}>
+              {j.sent.title}
+            </span>
+            {t.version(j.sent.version)}
+          </p>
+          <div className="mx-auto mb-4 flex max-w-[816px] flex-wrap items-center gap-2">
+            <button type="button" onClick={() => downloadPdf(j.sent!, j.sent!.version)} className={secondary}>
+              {t.downloadPdf}
+            </button>
+            {r && (
+              <Link href={`/resumes/${r.id}`} onPointerEnter={() => prefetchResume(r.id)} onFocus={() => prefetchResume(r.id)} className="rounded-full px-3 py-1 text-sm font-medium text-accent-text transition hover:underline pointer-coarse:py-3">
+                {t.openLatest}
+              </Link>
+            )}
+          </div>
+          <div className={`${sheet} overflow-hidden rounded-md bg-white shadow-card`}>
+            <ResumeSheet key={`${j.sent.id}:${j.sent.version}`} r={{ ...j.sent, template: "", updated: "" }} />
+          </div>
+        </>
+      ) : r ? (
+        <>
+          <p className="mx-auto mb-3 max-w-[816px] text-[13px] text-ink/65">
+            {t.tailoredResume}
+            <span className="block truncate text-[15px] font-medium text-ink" title={r.title}>
+              {r.title}
+            </span>
+            {templateName(r.template)}
+          </p>
+          <Link
+            href={`/resumes/${r.id}`}
+            onPointerEnter={() => prefetchResume(r.id)}
+            onFocus={() => prefetchResume(r.id)}
+            aria-label={t.openIn(r.title)}
+            className={`${sheet} overflow-hidden rounded-md bg-white shadow-card transition duration-300 ease-out hover:-translate-y-1 hover:shadow-float motion-reduce:hover:translate-y-0`}
+          >
+            <ResumeSheet r={r} />
+          </Link>
+        </>
+      ) : (
+        <div className={`${sheet} grid place-content-center justify-items-center gap-2 rounded-md border border-dashed border-ink/20 bg-surface/60 p-6 text-center`}>
+          <p className="text-sm text-ink/65">{j.applied ? t.notRecorded : t.noResume}</p>
+          {!j.applied && (
+            <button type="button" onClick={onTailor} className="rounded-full px-2 py-1 text-sm font-medium text-accent-text transition hover:underline pointer-coarse:py-3">
+              {t.tailor}
+            </button>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
 // What a job asks: the requirements Rayume took from it (none for a job saved by hand: they come from the API's
 // AI) and the description as plain text.
-function JobDetails({ j }: { j: Posting }) {
+export function JobDetails({ j, notesFirst }: { j: Posting; notesFirst?: boolean }) {
   const t = text[useLang()];
+  // the notes come with the full job: once its description is here, they are too
+  const notes = j.description ? <Notes key={j.id} j={j} /> : null;
   const heading = "text-[14px] font-medium";
   return (
     <>
+      {notesFirst && notes}
       {j.fit && (
         <section className="mb-6">
           <h3 className={heading}>
@@ -987,8 +989,7 @@ function JobDetails({ j }: { j: Posting }) {
         </section>
       )}
       {j.keywords.length > 0 && <Requirements j={j} />}
-      {/* the notes come with the full job: once its description is here, they are too */}
-      {j.description ? <Notes key={j.id} j={j} /> : null}
+      {!notesFirst && notes}
       <section>
         <h3 className={heading}>{t.description}</h3>
         <p className="mt-2 whitespace-pre-wrap break-words text-[15px] leading-relaxed">{j.description || <span className="text-ink/65">{t.loading}</span>}</p>

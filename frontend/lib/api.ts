@@ -47,6 +47,11 @@ export type JobPosting = {
   updated_at: string;
   notes?: string | null;
 };
+export type EventKind = "interview" | "follow_up" | "deadline" | "other";
+// something with a day in a job's process: day for all day, or starts_at, a moment each device shows in its own time zone
+export type CalendarEvent = { public_id: string; job_posting_id: string; kind: EventKind; day: string | null; starts_at: string | null; minutes: number | null; place: string | null; note: string | null; created_at: string; updated_at: string };
+// GET /calendar: follow_ups are the jobs worth one, by public id; feed is whether the private address is on
+export type Calendar = { events: CalendarEvent[]; follow_ups: string[]; feed: boolean };
 // GET /skills: one thing the current search's jobs ask for, once, whatever each posting calls it
 export type Skill = {
   public_id: string;

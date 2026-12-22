@@ -61,6 +61,11 @@ const sections: Section[] = [
               "You, or the browser extension when you choose to capture a page",
             ],
             [
+              "Calendar",
+              "The interviews, follow-ups and dates you add to a saved job: type, day and time, place or link, and your note. If you turn on your private calendar address, we store it only as a hash",
+              "You",
+            ],
+            [
               "Security and usage records",
               "Sign-in and account events, the IP address they came from, the browser, operating system and country of each signed-in device (shown to you under Account and data), a record of each AI request (model, size, time, success) and errors",
               "Collected automatically when you use the Service",
@@ -116,6 +121,7 @@ const sections: Section[] = [
               "Write, structure and tailor your resume content with AI, compile it in LaTeX and keep its version history",
               "Profile, career content, job postings",
             ],
+            ["Keep your calendar of interviews and dates, and send it to the calendar app you choose", "Calendar, job postings"],
             ["Do what you ask through an AI app you connect", "Profile, career content, job postings, connected apps"],
             ["Answer questions asked in the site's FAQ, and limit how many each visitor asks", "Questions in the site's FAQ"],
             ["Show your public profile, if you fill it in", "Username, name, profession, summary, picture, links"],
@@ -187,6 +193,10 @@ const sections: Section[] = [
             under those apps&apos; own privacy policies. You can disconnect an app at any time in Settings, Connected apps.
           </li>
           <li>
+            <strong>With the calendar app you choose</strong>, such as Google Calendar, only if you turn on your private calendar address and give it to that app:
+            each event&apos;s company, role, type, time and place, never your notes. Anyone who has the address can read them. You can replace it or turn it off at any time in Calendar.
+          </li>
+          <li>
             <strong>Publicly</strong>, in your public profile, which anyone who knows your username can look up, and which shows your
             username, name, profession, summary, picture and links. Your email, phone number, location and resumes are never shown there. Leave those fields
             empty if you don&apos;t want them public.
@@ -227,7 +237,7 @@ const sections: Section[] = [
         <Table
           head={["Data", "How long"]}
           rows={[
-            ["Account, profile, career content, resumes and job postings", `While your account is active. A resume you delete is erased after ${legal.eraseDays} days, except the version you recorded as sent to a job, which is kept with that job until you delete the job. Everything is erased ${legal.eraseDays} days after you delete your account`],
+            ["Account, profile, career content, resumes, job postings and calendar", `While your account is active. A resume you delete is erased after ${legal.eraseDays} days, except the version you recorded as sent to a job, which is kept with that job until you delete the job. Everything is erased ${legal.eraseDays} days after you delete your account`],
             ["Compiled PDFs and previews", "While the resume version they belong to exists"],
             [
               "Sign-in sessions",

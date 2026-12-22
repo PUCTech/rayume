@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Dialog } from "@base-ui/react/dialog";
-import { Briefcase, FileText, House, MagnifyingGlass, Moon, Plus, Stack, Sun, Translate, type Icon } from "@/components/icons";
+import { Briefcase, CalendarBlank, FileText, House, MagnifyingGlass, Moon, Plus, Stack, Sun, Translate, type Icon } from "@/components/icons";
 import { useJobs, useResumes } from "./resumes/store";
 import { Logo } from "./resumes/company";
 import { settingsPages } from "./resumes/shared";
@@ -15,8 +15,8 @@ import { plain } from "@/lib/utils";
 import { useLang } from "./lang";
 
 const text = copy({
-  en: { actions: "Actions", go: "Go to", start: "Home", resumes: "Resumes", jobs: "Jobs", newResume: "New resume", fromMaster: "From your master resume", saveJob: "Save a job", experience: "Experience", profile: "Personal information", apps: "Connected apps", account: "Account and data", extension: "Extension", languages: "Languages", appearance: "Appearance", dark: "Turn on dark mode", light: "Turn off dark mode", language: "Switch to Portuguese", settings: "Settings", title: "Search Rayume", search: "Search resumes, jobs and settings", none: "Nothing matches that.", move: "to move", open: "to open" },
-  "pt-BR": { actions: "Ações", go: "Ir para", start: "Início", resumes: "Currículos", jobs: "Vagas", newResume: "Novo currículo", fromMaster: "A partir do seu currículo mestre", saveJob: "Salvar uma vaga", experience: "Experiência", profile: "Dados pessoais", apps: "Apps conectados", account: "Conta e dados", extension: "Extensão", languages: "Idiomas", appearance: "Aparência", dark: "Ligar o modo escuro", light: "Desligar o modo escuro", language: "Mudar para inglês", settings: "Configurações", title: "Buscar no Rayume", search: "Busque currículos, vagas e configurações", none: "Nada encontrado.", move: "para mover", open: "para abrir" },
+  en: { actions: "Actions", go: "Go to", start: "Home", resumes: "Resumes", jobs: "Jobs", calendar: "Calendar", newResume: "New resume", fromMaster: "From your master resume", saveJob: "Save a job", experience: "Experience", profile: "Personal information", apps: "Connected apps", account: "Account and data", extension: "Extension", languages: "Languages", appearance: "Appearance", dark: "Turn on dark mode", light: "Turn off dark mode", language: "Switch to Portuguese", settings: "Settings", title: "Search Rayume", search: "Search resumes, jobs and settings", none: "Nothing matches that.", move: "to move", open: "to open" },
+  "pt-BR": { actions: "Ações", go: "Ir para", start: "Início", resumes: "Currículos", jobs: "Vagas", calendar: "Calendário", newResume: "Novo currículo", fromMaster: "A partir do seu currículo mestre", saveJob: "Salvar uma vaga", experience: "Experiência", profile: "Dados pessoais", apps: "Apps conectados", account: "Conta e dados", extension: "Extensão", languages: "Idiomas", appearance: "Aparência", dark: "Ligar o modo escuro", light: "Desligar o modo escuro", language: "Mudar para inglês", settings: "Configurações", title: "Buscar no Rayume", search: "Busque currículos, vagas e configurações", none: "Nada encontrado.", move: "para mover", open: "para abrir" },
 });
 
 // The command menu (⌘K / Ctrl+K, or the sidebar's search): go to any page or setting, start the main actions, flip
@@ -67,6 +67,7 @@ export function CommandMenu() {
       { id: "p-home", group: t.go, label: t.start, icon: icon(House), go: "/home" },
       { id: "p-resumes", group: t.go, label: t.resumes, icon: icon(FileText), go: "/resumes" },
       { id: "p-jobs", group: t.go, label: t.jobs, icon: icon(Briefcase), go: "/jobs" },
+      { id: "p-calendar", group: t.go, label: t.calendar, words: "interview deadline follow-up entrevista prazo agenda", icon: icon(CalendarBlank), go: "/calendar" },
       { id: "p-exp", group: t.go, label: t.experience, icon: icon(Stack), go: "/settings/experience" },
       ...settingsPages.map((p) => ({ id: `p-${p.name}`, group: t.settings, label: t[p.name], words: `settings configuracoes ${p.words}`, icon: icon(p.Icon), go: p.href })),
       ...resumes.map((r) => ({ id: `r-${r.id}`, group: t.resumes, label: r.title, icon: icon(FileText), go: `/resumes/${r.id}` })),

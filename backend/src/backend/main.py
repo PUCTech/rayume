@@ -5,7 +5,7 @@ from fastapi.responses import RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
-from .routers import templates, auth, renders, resumes, files, users, job_postings, experiences, live, chat, tokens, oauth, faq, events, skills, master_texts
+from .routers import templates, auth, renders, resumes, files, users, job_postings, experiences, live, chat, tokens, oauth, faq, events, skills, master_texts, calendar
 from . import mcp_server
 
 
@@ -31,6 +31,7 @@ app = FastAPI(
         {"name": "Users", "description": "The signed-in account (`/me`) and public profiles."},
         {"name": "Experiences", "description": "The Master Resume entries, structured by the AI from what the user typed."},
         {"name": "Job postings", "description": "Saved and applied jobs, with keywords extracted by the AI and a fit score."},
+        {"name": "Calendar", "description": "Interviews, follow-ups and deadlines of saved jobs, and the private address other calendars subscribe to."},
         {"name": "Skills", "description": "What the user's jobs ask for, each skill once, and whether the Master Resume shows it."},
         {"name": "Resumes", "description": "Resumes written and tailored by the AI, and their immutable versions."},
         {"name": "Templates", "description": "The public template gallery. No auth."},
@@ -61,6 +62,7 @@ app.include_router(experiences.router)
 app.include_router(master_texts.router)
 app.include_router(job_postings.router)
 app.include_router(job_postings.logos)
+app.include_router(calendar.router)
 app.include_router(skills.router)
 app.include_router(templates.router)
 app.include_router(faq.router)

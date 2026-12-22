@@ -1,0 +1,21 @@
+$kind: http-request
+description: |-
+  Partial edit. To make a timed event all day, send `day` with `starts_at` and `minutes` null.
+url: "{{baseUrl}}/calendar/events/{{calendarEventId}}"
+method: PATCH
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "day": "2027-01-16",
+      "starts_at": null,
+      "minutes": null
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 200', () => pm.response.to.have.status(200));
+      pm.test('all day', () => pm.expect(pm.response.json().starts_at).to.be.null);
+order: 3000

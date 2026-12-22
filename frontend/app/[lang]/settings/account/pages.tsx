@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { api, ApiError, say, type Experience, type JobPosting, type Resume, type ResumeItem } from "@/lib/api";
+import { api, ApiError, say, type Calendar, type Experience, type JobPosting, type Resume, type ResumeItem } from "@/lib/api";
 import { changePassword, forgotPassword, logout, resetPassword, verifyResetCode, type User } from "@/lib/auth";
 import { CaretRight, DownloadSimple, EnvelopeSimple, Trash, WarningCircle } from "@/components/icons";
 import { masterTexts } from "@/lib/experiences";
@@ -43,7 +43,7 @@ const text = copy({
     useCurrent: "Use my current password",
     dataLead: "A copy of everything Rayume keeps for your account.",
     dataLabel: "Rayume data",
-    dataBody: "Your profile, experience, saved jobs, every resume with all its versions and which features you used, as one JSON file. It downloads right away, no waiting for an email.",
+    dataBody: "Your profile, experience, saved jobs, calendar, every resume with all its versions and which features you used, as one JSON file. It downloads right away, no waiting for an email.",
     rayume: "Rayume",
     download: "Download",
     preparing: "Preparing…",
@@ -89,7 +89,7 @@ const text = copy({
     useCurrent: "Usar minha senha atual",
     dataLead: "Uma cópia de tudo o que o Rayume guarda da sua conta.",
     dataLabel: "Dados do Rayume",
-    dataBody: "Seu perfil, experiência, vagas salvas, todos os currículos com todas as versões e quais recursos você usou, em um arquivo JSON. Baixa na hora, sem esperar um email.",
+    dataBody: "Seu perfil, experiência, vagas salvas, calendário, todos os currículos com todas as versões e quais recursos você usou, em um arquivo JSON. Baixa na hora, sem esperar um email.",
     rayume: "Rayume",
     download: "Baixar",
     preparing: "Preparando…",
@@ -274,11 +274,11 @@ export function DataPage({ username }: { username: string }) {
     setFailed("");
     try {
       const [me, experiences, ...translated] = await Promise.all([api("/me"), api<Experience[]>("/experiences"), ...langs.map(masterTexts)]);
-      const [jobs, items, usage] = await Promise.all([ api<JobPosting[]>("/job-postings"), api<ResumeItem[]>("/resumes"), api<object[]>("/events")]);
+      const [jobs, items, usage, calendar] = await Promise.all([api<JobPosting[]>("/job-postings"), api<ResumeItem[]>("/resumes"), api<object[]>("/events"), api<Calendar>("/calendar")]);
       const resumes = await Promise.all(items.map((r) => api<Resume>(`/resumes/${r.public_id}`)));
       const full = await Promise.all(jobs.map((j) => api<JobPosting>(`/job-postings/${j.public_id}`)));
       const sent = await Promise.all(jobs.flatMap((j) => (j.sent_resume ? [api<Resume>(`/resumes/${j.sent_resume.public_id}/versions/${j.sent_resume.version}`)] : [])));
-      const blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), me, experiences, translations: translated, jobs: full, resumes, sent_resumes: sent, usage }, null, 2)], { type: "application/json" });
+      const blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), me, experiences, translations: translated, jobs: full, calendar_events: calendar.events, resumes, sent_resumes: sent, usage }, null, 2)], { type: "application/json" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = `rayume-${username}.json`;

@@ -79,6 +79,11 @@ export const sections: Section[] = [
               "Você, ou a extensão de navegador quando você escolhe capturar uma página",
             ],
             [
+              "Calendário",
+              "As entrevistas, os acompanhamentos e as datas que você adiciona a uma vaga salva: tipo, dia e horário, local ou link e a sua nota. Se você ativar o seu endereço privado de calendário, guardamos só o hash dele",
+              "Você",
+            ],
+            [
               "Registros de segurança e de uso",
               "Eventos de login e de conta, o endereço IP de origem, o navegador, o sistema operacional e o país de cada dispositivo conectado (que você vê em Conta e dados), um registro de cada pedido à IA (modelo, tamanho, horário, sucesso) e erros",
               "Coletados automaticamente quando você usa o Serviço",
@@ -135,6 +140,7 @@ export const sections: Section[] = [
               "Perfil, conteúdo de carreira, vagas",
               "Execução de contrato (art. 7º, V)",
             ],
+            ["Manter seu calendário de entrevistas e datas, e enviá-lo ao app de calendário que você escolher", "Calendário, vagas", "Execução de contrato (art. 7º, V)"],
             ["Fazer o que você pede por um app de IA que você conecta", "Perfil, conteúdo de carreira, vagas, apps conectados", "Execução de contrato (art. 7º, V)"],
             ["Responder perguntas feitas no FAQ do site, e limitar quantas cada visitante faz", "Perguntas no FAQ do site", "Legítimo interesse (art. 7º, IX)"],
             ["Mostrar seu perfil público, se você preenchê-lo", "Nome de usuário, nome, profissão, resumo, foto, links", "Execução de contrato (art. 7º, V)"],
@@ -206,6 +212,10 @@ export const sections: Section[] = [
             privacidade desses apps. Você pode desconectar um app quando quiser em Configurações, Apps conectados.
           </li>
           <li>
+            <strong>Com o app de calendário que você escolher</strong>, como o Google Agenda, só se você ativar o seu endereço privado de calendário e der o endereço a esse app:
+            a empresa, o cargo, o tipo, o horário e o local de cada evento, nunca as suas notas. Quem tiver o endereço consegue ler esses dados. Você pode trocar ou desativar o endereço quando quiser em Calendário.
+          </li>
+          <li>
             <strong>Publicamente</strong>, no seu perfil público, que qualquer pessoa que saiba seu nome de usuário pode consultar, e que mostra seu nome de usuário, nome, profissão, resumo, foto e links. Seu email, telefone, cidade e currículos
             nunca aparecem lá. Deixe esses campos vazios se você não quiser que fiquem públicos.
           </li>
@@ -249,7 +259,7 @@ export const sections: Section[] = [
         <Table
           head={["Dados", "Por quanto tempo"]}
           rows={[
-            ["Conta, perfil, conteúdo de carreira, currículos e vagas", `Enquanto sua conta estiver ativa. Um currículo que você apaga é eliminado depois de ${legal.eraseDays} dias, exceto a versão que você registrou como enviada para uma vaga, que fica guardada com essa vaga até você excluir a vaga. Tudo é eliminado ${legal.eraseDays} dias depois que você exclui a conta`],
+            ["Conta, perfil, conteúdo de carreira, currículos, vagas e calendário", `Enquanto sua conta estiver ativa. Um currículo que você apaga é eliminado depois de ${legal.eraseDays} dias, exceto a versão que você registrou como enviada para uma vaga, que fica guardada com essa vaga até você excluir a vaga. Tudo é eliminado ${legal.eraseDays} dias depois que você exclui a conta`],
             ["PDFs e prévias compilados", "Enquanto existir a versão do currículo a que pertencem"],
             [
               "Sessões de login",

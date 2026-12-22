@@ -1,9 +1,9 @@
 """Pydantic shapes for the jsonb columns and the HTTP bodies, from docs/backend/api.md."""
 
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from typing import Annotated, Literal, TypedDict
 
-from pydantic import AliasChoices, AwareDatetime, BaseModel, ConfigDict, Field, HttpUrl, EmailStr, field_validator, model_validator, with_config
+from pydantic import AliasChoices, AliasPath, AwareDatetime, BaseModel, ConfigDict, Field, HttpUrl, EmailStr, field_validator, model_validator, with_config
 
 from .models import ChatRole, ExperienceType, RenderKind, RenderStatus
 
@@ -15,7 +15,7 @@ ResumeLanguage = Annotated[str, Field(pattern=r"^[a-z]{2,3}(-[A-Za-z0-9]{2,8}){0
 YearMonth = Annotated[str, Field(pattern=r"^\d{4}(-(0[1-9]|1[0-2]))?$")]
 # the frontend's top-level routes, plus names that read as official
 RESERVED_USERNAMES = frozenset({
-    "admin", "api", "app", "auth", "docs", "forgot-password", "jobs", "legal", "login", "logout", "me", "onboarding",
+    "admin", "api", "app", "auth", "calendar", "docs", "forgot-password", "jobs", "legal", "login", "logout", "me", "onboarding",
     "rayume", "reset-password", "resources", "resumes", "root", "settings", "signup", "support", "system",
     "templates", "users",
 })
@@ -859,6 +859,66 @@ class JobPostingUpdate(TypedDict, total=False):
     stage_on: date
     sent_resume: SentResumeRef | None
     notes: Annotated[str, Field(max_length=5000)] | None
+
+
+EventKind = Literal["interview", "follow_up", "deadline", "other"]
+# years a calendar can show; it also keeps a time zone's offset from overflowing the date
+EventDay = Annotated[date, Field(ge=date(2000, 1, 1), le=date(2100, 1, 1))]
+EventTime = Annotated[AwareDatetime, Field(ge=datetime(2000, 1, 1, tzinfo=timezone.utc), le=datetime(2100, 1, 1, tzinfo=timezone.utc))]
+EventMinutes = Annotated[int, Field(ge=5, le=1440)]
+EventPlace = Annotated[str, Field(max_length=500)]
+EventNote = Annotated[str, Field(max_length=2000)]
+
+
+class CalendarEventCreate(BaseModel):
+    """POST /calendar/events: `day` for all day, or `starts_at` (with its offset) and maybe `minutes`."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    job_posting_id: str
+    kind: EventKind
+    day: EventDay | None = None
+    starts_at: EventTime | None = None
+    minutes: EventMinutes | None = None
+    place: EventPlace | None = None
+    note: EventNote | None = None
+
+
+@with_config(ConfigDict(extra="forbid"))
+class CalendarEventUpdate(TypedDict, total=False):
+    kind: EventKind
+    day: EventDay | None
+    starts_at: EventTime | None
+    minutes: EventMinutes | None
+    place: EventPlace | None
+    note: EventNote | None
+
+
+class CalendarEventOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    public_id: str
+    job_posting_id: str = Field(validation_alias=AliasPath("job", "public_id"))
+    kind: EventKind
+    day: date | None
+    starts_at: datetime | None
+    minutes: int | None
+    place: str | None
+    note: str | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class CalendarOut(BaseModel):
+    events: list[CalendarEventOut]
+    follow_ups: list[str]  # the jobs worth a follow-up, by public id
+    feed: bool  # whether the private address is on; the address itself is never shown again
+
+
+class CalendarFeedOut(BaseModel):
+    """PUT /calendar/feed: the only time the address is shown."""
+
+    url: str
 
 
 class ExperienceImportOut(BaseModel):

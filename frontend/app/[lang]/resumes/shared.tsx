@@ -8,7 +8,7 @@ import { usePath } from "@/lib/path";
 import { GeistSerifRegular } from "geist/font/serif/regular";
 import { Dialog } from "@base-ui/react/dialog";
 import { Menu } from "@base-ui/react/menu";
-import { ArrowSquareOut, Briefcase, CaretUpDown, CircleHalf, DotsThree, FileText, Gear, House, Keyboard, Lifebuoy, MagnifyingGlass, Plugs, Plus, PuzzlePiece, Question, SignOut, Stack, Translate, User, UserGear, X } from "@/components/icons";
+import { ArrowSquareOut, Briefcase, CalendarBlank, CaretUpDown, CircleHalf, DotsThree, FileText, Gear, House, Keyboard, Lifebuoy, MagnifyingGlass, Plugs, Plus, PuzzlePiece, Question, SignOut, Stack, Translate, User, UserGear, X } from "@/components/icons";
 import { darkMode } from "@/lib/flags";
 import { CommandMenu, openCommand } from "../command";
 import { Confirm } from "../confirm";
@@ -28,6 +28,7 @@ const text = copy({
     start: "Home",
     resumes: "Resumes",
     jobs: "Jobs",
+    calendar: "Calendar",
     experience: "Experience",
     profile: "Personal information",
     apps: "Connected apps",
@@ -52,7 +53,6 @@ const text = copy({
     newResume: "New resume",
     app: "App",
     settings: "Settings",
-    settingsTab: "Settings",
     saveJobs: "Save jobs from any page",
     hideTip: "Hide this",
     home: "Rayume home",
@@ -61,6 +61,7 @@ const text = copy({
     start: "Início",
     resumes: "Currículos",
     jobs: "Vagas",
+    calendar: "Calendário",
     experience: "Experiência",
     profile: "Dados pessoais",
     apps: "Apps conectados",
@@ -85,7 +86,6 @@ const text = copy({
     newResume: "Novo currículo",
     app: "App",
     settings: "Configurações",
-    settingsTab: "Ajustes",
     saveJobs: "Salve vagas de qualquer site",
     hideTip: "Esconder",
     home: "Início do Rayume",
@@ -185,6 +185,7 @@ const sections = [
   { href: "/home", name: "start", Icon: House },
   { href: "/resumes", name: "resumes", Icon: FileText },
   { href: "/jobs", name: "jobs", Icon: Briefcase },
+  { href: "/calendar", name: "calendar", Icon: CalendarBlank },
   { href: "/settings/experience", name: "experience", Icon: Stack },
 ] as const;
 // Settings' pages: one Settings item in the sidebar, then these in the rail beside the page (settings/frame.tsx).
@@ -246,6 +247,10 @@ function Account({ compact }: { compact?: boolean }) {
             </Menu.Item>
             {compact && (
               <>
+                <Menu.Item render={<Link href="/settings" />} className={menuItem}>
+                  <Gear aria-hidden className="size-4 text-ink/65" />
+                  {t.settings}
+                </Menu.Item>
                 <Menu.Item render={<Link href="/settings/languages" />} className={menuItem}>
                   <Translate aria-hidden className="size-4 text-ink/65" />
                   {t.languages}
@@ -447,19 +452,18 @@ function Sidebar({ current, onShortcuts }: { current: string; onShortcuts: () =>
   );
 }
 
-// The phone's sections, under the thumb: the same places as the sidebar, always in reach. A page that pins
+// The phone's sections, under the thumb; Settings is in the account's menu, at the top. A page that pins
 // something to the bottom (a save bar, the toasts) lifts it by --tabbar, which only this shell sets.
 function TabBar({ current }: { current: string }) {
   const t = text[useLang()];
-  const tabs = [...sections, { href: "/settings", name: "settingsTab", Icon: Gear }] as const;
   return (
     <nav aria-label={t.app} className="fixed inset-x-0 bottom-0 z-40 border-t border-ink/10 bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden">
       <ul className="mx-auto grid h-15 max-w-lg grid-cols-5">
-        {tabs.map(({ href, name, Icon }) => {
-          const on = href === "/settings" ? isSettings(current) : href === current;
+        {sections.map(({ href, name, Icon }) => {
+          const on = href === current;
           return (
             <li key={href}>
-              <Link href={href} aria-current={href === current ? "page" : on ? "true" : undefined} className={`flex h-full flex-col items-center justify-center gap-1 text-[12px] leading-none transition duration-200 active:scale-95 ${on ? "font-medium text-accent-text" : "text-ink/70"}`}>
+              <Link href={href} aria-current={on ? "page" : undefined} className={`flex h-full flex-col items-center justify-center gap-1 text-[12px] leading-none transition duration-200 active:scale-95 ${on ? "font-medium text-accent-text" : "text-ink/70"}`}>
                 <Icon aria-hidden weight={on ? "fill" : "regular"} className="size-[22px]" />
                 <span className="max-w-full truncate px-1">{t[name]}</span>
               </Link>
