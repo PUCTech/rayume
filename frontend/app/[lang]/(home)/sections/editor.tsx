@@ -7,7 +7,8 @@ import { Section, SectionHead, useStill, ease } from "@/components/site";
 import { copy } from "@/lib/i18n";
 import { useLang } from "../../lang";
 import { job, story } from "../story";
-import { Dither } from "../dither";
+import { BrandLogo } from "../brand-logo";
+import { Place, Plush } from "../sewn";
 
 const text = copy({
   en: {
@@ -120,7 +121,7 @@ export function Editor() {
         {/* the editor's bar: which version, and whether the PDF is current */}
         <div className="flex h-12 items-center justify-between gap-4 border-b border-ink/10 px-4 sm:px-5">
           <p className="flex min-w-0 items-center gap-2.5 text-[14px] font-medium">
-            <Image src={job.logo} alt="" width={20} height={20} className="size-5 shrink-0 rounded-[5px]" />
+            <BrandLogo src={job.logo} color={job.brand} size={16} tile />
             <span className="truncate">
               {job.company}
               <span className="max-sm:hidden">, {t.role}</span>
@@ -133,8 +134,9 @@ export function Editor() {
         </div>
 
         {/* the canvas: the page runs past the bottom edge, like a long PDF in a viewer */}
-        <div className="relative isolate overflow-hidden bg-(--color-pool) px-4 pt-5 sm:px-10 sm:pt-10 lg:h-[480px] lg:px-14 lg:pt-12">
-          <Dither color="var(--color-accent)" className="-z-10 opacity-60" />
+        <div className="relative isolate overflow-hidden bg-tint px-4 pt-5 sm:px-10 sm:pt-10 lg:h-[480px] lg:px-14 lg:pt-12">
+          <Place hills="#e0785c" sky="#ffc48f" sun={[0.72, 0.4]} />
+          <Plush who="zeca" className="absolute -bottom-3 right-6 w-52 max-lg:hidden xl:right-14" />
           <div className="relative w-full max-lg:aspect-[2000/1250] max-lg:overflow-hidden lg:w-[62%]">
             <div className="@container relative aspect-[2000/2589] w-full rounded-t-[24px] bg-white shadow-float">
               <Image src="/resumes/modern.png" alt={t.alt} fill sizes="(min-width: 1024px) 680px, 92vw" className="rounded-t-[24px] object-cover" />

@@ -7,7 +7,8 @@ import { Section, ease, keepLast, useStill } from "@/components/site";
 import { useLang } from "../../lang";
 import { Mark } from "../../logo";
 import { BrandLogo } from "../brand-logo";
-import { Dither, Face } from "../dither";
+import { Place, Plush } from "../sewn";
+import { Face } from "../band";
 import { REST } from "../loop";
 import { job, person, story } from "../story";
 import { versions, vtex } from "../hero/versions";
@@ -110,12 +111,13 @@ export function Tailor() {
           </div>
         </div>
 
-        <div className="relative isolate overflow-hidden rounded-[32px] bg-(--color-pool) px-4 py-8 sm:px-12 sm:py-12 lg:col-span-7">
-          <Dither color={color} amount={0.9} className="-z-10 opacity-60" />
+        <div className="relative isolate overflow-hidden rounded-[32px] bg-tint px-4 pb-24 pt-8 sm:px-12 sm:py-12 lg:col-span-7">
+          <Place hills={color} sky="#ffe3c2" />
           {/* always light, like the PDF */}
           <article data-theme="light" className="relative mx-auto max-w-[520px] overflow-hidden rounded-[28px] bg-white pb-7 text-ink shadow-float sm:pb-9 lg:-rotate-1 lg:transition-transform lg:duration-500 lg:hover:rotate-0 motion-reduce:transform-none">
-            <div className="relative h-24 overflow-hidden sm:h-28">
-              <Dither shape="fall" color={color} amount={1.15} />
+            {/* a felt label, hemmed */}
+            <div style={{ backgroundColor: color }} className="relative h-20 transition-colors duration-500 sm:h-24">
+              <span aria-hidden className="absolute inset-x-0 bottom-2 border-b-2 border-dashed border-white/50" />
             </div>
             <div className="relative px-6 sm:px-9">
               <span aria-hidden style={{ backgroundColor: color }} className="absolute -top-9 grid size-[72px] place-items-center rounded-[24px] ring-[5px] ring-white transition-colors duration-500">
@@ -169,6 +171,7 @@ export function Tailor() {
               <p className="mt-2 text-[14px]">{s.degree}</p>
             </div>
           </article>
+          <Plush who="pipa" className="absolute -bottom-3 right-0 w-28 sm:bottom-1 sm:right-3 sm:w-40" />
         </div>
       </div>
     </Section>

@@ -21,7 +21,7 @@ import {
 import { copy } from "@/lib/i18n";
 import { useLang } from "../../lang";
 import { job, person, story } from "../story";
-import { Dither } from "../dither";
+import { Place } from "../sewn";
 
 type Stage = "tex" | "page" | "wire";
 const stages: Stage[] = ["tex", "page", "wire"];
@@ -169,8 +169,8 @@ export function Proof() {
 
       <Reveal className="mt-10 grid grid-cols-1 overflow-hidden rounded-[32px] bg-surface shadow-float lg:mt-12 lg:grid-cols-12">
         {/* the sheet, in its three states */}
-        <div className="relative isolate bg-(--color-pool) p-4 sm:p-8 lg:col-span-7 lg:p-10">
-          <Dither color="var(--color-accent)" className="-z-10 opacity-60" />
+        <div className="relative isolate overflow-hidden bg-tint p-4 sm:p-8 lg:col-span-7 lg:p-10">
+          <Place hills="#9a83e0" sky="#ffd3e4" sun={[0.95, 0.6]} />
           <div className="mb-3 flex items-center justify-between gap-4">
             <p className="truncate text-[13px] text-ink/70">{t.file[stage]}</p>
             <div

@@ -3,7 +3,7 @@ import { Section, Reveal, Stagger, StaggerItem } from "@/components/site";
 import { getLang } from "../../server-lang";
 import { JsonLd, faqLd } from "../../json-ld";
 import { Ask } from "./faq-ask";
-import { Dither, Face } from "../dither";
+import { Face } from "../band";
 
 export const faq = copy({
   en: {
@@ -48,8 +48,8 @@ export async function Faq() {
         {t.title}
       </Reveal>
         <div className="group/face relative isolate mt-8 h-44 w-36 -rotate-3 overflow-hidden rounded-[32px] bg-white text-ink shadow-float transition-transform duration-300 ease-out hover:rotate-2 motion-reduce:transform-none max-lg:hidden" data-theme="light" aria-hidden>
-          <div className="relative h-14">
-            <Dither shape="fall" color="var(--color-accent)" amount={1.15} />
+          <div className="relative h-12 bg-accent">
+            <span aria-hidden className="absolute inset-x-0 bottom-2 border-b-2 border-dashed border-white/50" />
           </div>
           <Face className="mx-auto mt-1 size-20" />
         </div>

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { reducedMotion } from "@/lib/motion";
 import { softwareGL, useDark } from "../(home)/backdrop";
-import { bytes } from "../(home)/dither";
+import { bytes } from "../(home)/sewn";
 import type { Rays as Live, Stage } from "./rays";
 
 // The plush rays (rays.ts) behind the whole hero. It measures the month labels inside its parent, so each ray sits over
@@ -68,5 +68,5 @@ export function Rays({ months, over }: { months: number; over: number }) {
     };
   }, [dark]);
 
-  return <canvas key={String(dark)} ref={ref} aria-hidden style={{ color: "var(--ground)", imageRendering: "pixelated" }} className={`pointer-events-none absolute left-0 top-0 -z-10 size-full max-w-none transition-opacity duration-700 motion-reduce:transition-none ${ready ? "" : "opacity-0"}`} />;
+  return <canvas key={String(dark)} ref={ref} aria-hidden style={{ color: "var(--color-paper)", imageRendering: "pixelated" }} className={`pointer-events-none absolute left-0 top-0 -z-10 size-full max-w-none transition-opacity duration-700 motion-reduce:transition-none ${ready ? "" : "opacity-0"}`} />;
 }

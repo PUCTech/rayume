@@ -32,20 +32,21 @@ Company and app logos keep their **real brand colours** (Nubank purple, iFood re
 
 No purple-blue gradient blobs, no glows, no `blur-[100px]` backgrounds, no page-wide grain. Two kinds of background art are allowed:
 
-- **Dither, on the landing** (below): ordered dots that thin out, in palette and brand colours.
+- **The sewn world, on the landing and `/pricing`** (below): felt hills, cotton clouds and the plush rays.
 - **Light through water, on sign-in and sign-up** (`Pool` in `app/[lang]/(home)/backdrop.tsx`, the Taste Skill `caustics` ground in `public/fx`).
 
 The signed-in app has none: its chrome is neutral (the sidebar's current item is an ink wash), and a resume page lies on `bg-shallows` in the editor and the template drawer, on an ink wash beside the chat.
 
-### Dither (the landing, added 2026-12-21)
+### The sewn world (the landing and `/pricing`)
 
-`app/[lang]/(home)/dither.tsx`. An 8×8 Bayer matrix drawn as square 3 or 4 px cells, never blurred or antialiased.
+`app/[lang]/plush.ts` holds the rays and the hills, clouds and sun. `app/[lang]/(home)/sewn.tsx` puts them in a box: `<Place hills sky>` is the scenery and `<Plush who>` one ray.
 
-- `<Dither shape color>` fills its positioned parent and paints only the "on" cells, so the ground shows through and dark mode works. Shapes: `hills` (behind a page in a well), `fall` (a resume's header), `rise`. It swells under the pointer, and a new colour dissolves in.
-- `<Band>` is a pool-blue section band with dithered ends. Every other landing section is one.
-- **It means something:** the colour is the job's brand or the template's own. Wells that hold a product picture get one; text never sits on the dense part (labels go on the clear top).
+- Every box has its own two colours, so the page never turns one blue. Hills take the job's brand or the template's colour when there is one. At night all boxes share one sky.
+- The dither is only fine shading on lit, sewn objects. Never put a dot pattern on a flat panel.
+- One ray to a box, never over text. On phones, leave it room or leave it out.
+- All boxes share one WebGL context (`sewn-stage.ts`). Never open one per box.
 - Not in the signed-in app, forms, docs or legal pages.
-- **Resumes on the landing** have round corners (`rounded-[24px]`), a dithered header in the job's colour and the pixel face (`<Face />`). A page image from `public/resumes/` stays exactly as typeset; only its corners are rounded.
+- Resumes on the landing have round corners (`rounded-[24px]`), a hemmed header in the job's colour and the pixel face (`<Face />`). A page image from `public/resumes/` stays exactly as typeset; only its corners are rounded.
 
 ## 2. Type
 
@@ -112,7 +113,7 @@ Plain and direct, a little sassy about competitors and never about the user. No 
 
 `app/[lang]/(home)/hero/`: `world.ts` is a three.js scene drawn very small, then dithered to a fixed palette and scaled up with square pixels; `world-canvas.tsx` loads it as a section's background. Resumes with faces, one per company in the story, stand on hills under the headline. The closing panel shows the same world at night.
 
-`app/[lang]/pricing/rays.ts` is the soft version, for the plush rays on `/pricing`: cells of 1.5 px or less and ramps of many close steps, so the dots read as texture. Use it when the 3 px dither is too harsh. The dither only shades: everything in that world is a lit, sewn object (felt hills with a seam, cotton clouds, a stuffed sun or moon), never a flat shape with dots on it. At night the sky brightens towards the hills, as on the landing. Each ray has a name, an accessory and a way of moving; keep them the same wherever they appear.
+`app/[lang]/pricing/rays.ts` is the sewn world with all six rays: cells of 1.5 px or less and ramps of many close steps, so the dots read as texture. Each ray has a name, an accessory and a way of moving; keep them the same wherever they appear.
 
 - **It never holds the page.** No pinned scroll, no scroll-driven animation: people should reach the next section by scrolling once.
 - **It answers people:** the resumes watch the pointer and hop when it touches them; a click folds one into a paper plane (a new one drops in); a click on the sky throws a plane; clouds move aside.

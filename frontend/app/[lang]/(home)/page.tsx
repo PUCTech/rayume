@@ -1,7 +1,7 @@
 import { Refraction } from "../lens";
 import { Nav } from "../nav";
 import { Footer } from "../footer";
-import { Band } from "./dither";
+import { Band } from "./band";
 import { Hero } from "./hero/hero";
 import { Tailor } from "./sections/tailor";
 import { Experience } from "./sections/experience";
@@ -22,7 +22,7 @@ import { getLang } from "../server-lang";
 // world of resumes to play with), one master and many versions, what counts as experience, saving the job from its
 // page, asking your own AI, editing it like a document, why it gets read (LaTeX + ATS), templates, why not other
 // tools, the FAQ (with a box that answers anything else), and the close, the same world at night with the job applied.
-// Every other section is a band of pool blue dithered into the paper (dither.tsx). docs/design/SYSTEM.md is the spec.
+// Every other section is a faint band of pool blue (band.tsx); the boxes are sewn places with a ray in them (sewn.tsx). docs/design/SYSTEM.md is the spec.
 export default async function Landing() {
   const lang = await getLang();
   return (
