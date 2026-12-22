@@ -46,7 +46,8 @@ def master_language(user: User, experiences: Iterable[Experience]) -> str:
 VOICE = ("In Portuguese, verbs are in the first person without the pronoun ('Configurei', 'Desenvolvo'), never the third "
          "('Configurou', 'Desenvolve'), in the summary too, even when the source has the third. ")
 
-IRREGULAR = {"fez": "fiz", "refez": "refiz", "foi": "fui", "teve": "tive", "obteve": "obtive", "manteve": "mantive", "esteve": "estive",
+# not "foi": "Foi utilizada por 50 alunos" is the project's
+IRREGULAR = {"fez": "fiz", "refez": "refiz", "teve": "tive", "obteve": "obtive", "manteve": "mantive", "esteve": "estive",
              "propôs": "propus", "compôs": "compus", "deu": "dei"}
 _PAST = [("çou", "cei"), ("cou", "quei"), ("gou", "guei"), ("ou", "ei"), ("eu", "i"), ("aiu", "aí"), ("uiu", "uí"), ("iu", "i")]
 # where a bullet's own verbs stand: at its start, and after a semicolon, a full stop, a comma or "e"

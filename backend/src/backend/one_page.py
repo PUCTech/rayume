@@ -46,12 +46,13 @@ def cut_order(content: dict, job: str) -> list[tuple[int, int | None]]:
 
     order: list[tuple[int, int | None]] = []
     while True:
-        if found := bullets(2):
+        projects = [i for i in left if entries[i]["type"] == "project"]
+        # past three projects the weakest goes before the best one loses a line
+        if len(projects) <= 3 and (found := bullets(2)):
             _, i, j = min(found)
             left[-i].remove(-j)
             order.append((-i, -j))
             continue
-        projects = [i for i in left if entries[i]["type"] == "project"]
         extra = (projects if len(projects) > 2 else []) + [i for i in left if entries[i]["type"] == "volunteering"]
         if extra:
             i = min(extra, key=lambda i: (related(entries[i]["title"], *entries[i]["bullets"], *entries[i]["hard_skills"]), -i))
