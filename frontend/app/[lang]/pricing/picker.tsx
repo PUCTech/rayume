@@ -4,14 +4,14 @@ import Image from "next/image";
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ButtonLink, Container, Reveal, ease, useStill } from "@/components/site";
-import { Check } from "@/components/icons";
+import { Briefcase, ChartBar, Check, EnvelopeSimple, FileText, Microphone, PencilSimple, Plugs, Sparkle, Stack } from "@/components/icons";
 import { copy } from "@/lib/i18n";
 import { useLang } from "../lang";
 import { legal } from "../legal/info";
 import { MONTHS, monthly, plans, saved, total, type Plan } from "./plans";
 import { Rays } from "./rays-canvas";
 
-type Card = { name: string; who: string; has: string[]; planned: string[] };
+type Card = { name: string; who: string; base?: string; has: string[]; planned: string[] };
 const text = copy({
   en: {
     title: "Pay for the months you're\u00a0looking.",
@@ -31,7 +31,9 @@ const text = copy({
     zero: "Free, for as long as you need",
     once: (sum: string) => `${sum}, paid once`,
     save: (sum: string) => `You save ${sum}`,
-    resumes: (n: number) => `${n} resumes tailored by Rayume every month`,
+    resumes: "resumes tailored by Rayume every month",
+    pick: "Our pick",
+    was: "Price for one month:",
     planned: "Planned",
     start: "Start free",
     soon: "Not on sale yet",
@@ -45,13 +47,13 @@ const text = copy({
       plus: {
         name: "Plus",
         who: "For a search you're serious about.",
-        has: ["Everything in Free"],
+        has: [], base: "Everything in Free",
         planned: ["A reminder when it's time to follow up", "Which of your resumes got interviews"],
       },
       pro: {
         name: "Pro",
         who: "For applying every single day.",
-        has: ["Everything in Plus"],
+        has: [], base: "Everything in Plus",
         planned: ["Several jobs prepared at once, each for you to approve", "Interview practice from the resume you sent", "Cover letters from the same facts"],
       },
     } as Record<Plan, Card>,
@@ -83,7 +85,9 @@ const text = copy({
     zero: "Grátis, pelo tempo que precisar",
     once: (sum: string) => `${sum}, pago uma vez`,
     save: (sum: string) => `Você economiza ${sum}`,
-    resumes: (n: number) => `${n} currículos adaptados pelo Rayume por mês`,
+    resumes: "currículos adaptados pelo Rayume por mês",
+    pick: "Nossa sugestão",
+    was: "Preço de um mês só:",
     planned: "Planejado",
     start: "Começar grátis",
     soon: "Ainda não está à venda",
@@ -97,13 +101,13 @@ const text = copy({
       plus: {
         name: "Plus",
         who: "Para uma busca pra valer.",
-        has: ["Tudo do Grátis"],
+        has: [], base: "Tudo do Grátis",
         planned: ["Um lembrete na hora de cobrar resposta", "Quais dos seus currículos renderam entrevista"],
       },
       pro: {
         name: "Pro",
         who: "Para quem se candidata todo dia.",
-        has: ["Tudo do Plus"],
+        has: [], base: "Tudo do Plus",
         planned: ["Várias vagas preparadas de uma vez, cada uma para você aprovar", "Treino de entrevista a partir do currículo enviado", "Cartas de apresentação com os mesmos fatos"],
       },
     } as Record<Plan, Card>,
@@ -142,7 +146,7 @@ export function Pricing() {
       </section>
 
         <Container className="pt-2">
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-5">
+          <div className="grid grid-cols-1 gap-12 max-lg:pt-6 lg:grid-cols-3 lg:gap-5">
             {(Object.keys(plans) as Plan[]).map((plan) => (
               <Tier key={plan} plan={plan} months={months} t={t} />
             ))}
@@ -199,57 +203,117 @@ function Months({ t, months, pick, over, hover }: { t: T; months: number; pick: 
   );
 }
 
+// one ray for each plan, its fur (plush.ts, which would pull three.js in here), and an icon for each line of its list, in the order of the copy
+const looks = {
+  free: { ray: "pipa", fur: "#ffc04d", icons: [FileText, Briefcase, PencilSimple, Plugs] },
+  plus: { ray: "nina", fur: "#ae96ff", icons: [Briefcase, ChartBar] },
+  pro: { ray: "zeca", fur: "#ff7f69", icons: [Stack, Microphone, EnvelopeSimple] },
+} as const;
+
+// Two layers: the price and the button on a raised panel, and what you get on the tray under it. The one number that
+// differs between plans stands alone, drawn as pages (each is ten resumes).
 function Tier({ plan, months, t }: { plan: Plan; months: number; t: T }) {
   const c = t.cards[plan];
   const free = plan === "free";
+  const ours = plan === "plus";
   const off = saved(plan, months);
+  const { ray, fur, icons } = looks[plan];
+  const lines = free ? c.has : c.planned;
   return (
-    <section id={plan} aria-labelledby={`plan-${plan}`} className={`flex scroll-mt-24 flex-col rounded-[28px] p-6 sm:p-8 lg:pt-6 ${plan === "plus" ? "bg-tint shadow-float" : "bg-surface shadow-card"}`}>
-      <h2 id={`plan-${plan}`} className="font-heading text-[26px] leading-tight tracking-[-0.01em]">
-        {c.name}
-      </h2>
-      <p className="mt-1 text-[15px] text-ink/70">{c.who}</p>
+    <section id={plan} aria-labelledby={`plan-${plan}`} className={`relative flex scroll-mt-28 flex-col rounded-[30px] ${ours ? "bg-tint ring-2 ring-accent-deep" : "bg-ink/[0.045]"}`}>
+      {/* leans on the card's top edge */}
+      <Image src={`/pricing/${ray}.png`} alt="" width={320} height={320} sizes="96px" className="pointer-events-none absolute -top-7 right-5 z-10 size-24" />
+      <div className="relative rounded-[28px] bg-surface p-6 shadow-card sm:px-7">
+        <h2 id={`plan-${plan}`} className="flex items-center gap-2.5 font-heading text-[26px] leading-tight tracking-[-0.01em]">
+          {c.name}
+          {ours && <span className="rounded-full bg-accent-deep px-2.5 py-1 font-sans text-[12px] font-medium leading-none tracking-normal text-white">{t.pick}</span>}
+        </h2>
+        <p className="mt-1 text-[15px] text-ink/70">{c.who}</p>
 
-      <p className="mt-6 flex h-16 items-baseline gap-2 lg:mt-3">
-        <Rolling value={brl(monthly(plan, months))} />
-        {!free && <span className="text-[14px] text-ink/70">{t.perMonth}</span>}
-      </p>
-      <p className="mt-3 text-[14px] text-ink/70">{free ? t.zero : `${months} ${t.month(months)}: ${t.once(brl(total(plan, months)))}`}</p>
-      {/* the line stays when there's nothing to save, so the buttons keep still and level */}
-      <p className="mt-1 min-h-5 text-[14px] text-success-text max-lg:empty:hidden">{off > 0 && t.save(brl(off))}</p>
+        <div className="mt-3 flex h-16 items-center gap-2.5">
+          <Rolling value={brl(monthly(plan, months))} />
+          {!free && (
+            <p className="text-[14px] leading-tight text-ink/70">
+              {off > 0 && (
+                <span className="block">
+                  <span className="sr-only">{t.was} </span>
+                  <s>{brl(plans[plan].base)}</s>
+                </span>
+              )}
+              {t.perMonth}
+            </p>
+          )}
+        </div>
+        <p className="mt-2 text-[14px] text-ink/70">{free ? t.zero : `${months} ${t.month(months)}: ${t.once(brl(total(plan, months)))}`}</p>
+        {/* the line stays when there's nothing to save, so the buttons keep still and level */}
+        <p className="mt-1 min-h-5 text-[14px] font-medium text-success-text max-lg:empty:hidden">{off > 0 && t.save(brl(off))}</p>
 
-      <div className="mt-6">
-        {free ? (
-          <ButtonLink href="/signup" size="lg" className="w-full">
-            {t.start}
-          </ButtonLink>
-        ) : (
-          <p className="grid h-12 w-full place-items-center rounded-full border border-dashed border-ink/25 text-[14px] text-ink/70">{t.soon}</p>
-        )}
+        <div className="mt-5">
+          {free ? (
+            <ButtonLink href="/signup" size="lg" className="w-full">
+              {t.start}
+            </ButtonLink>
+          ) : (
+            <p className="grid h-12 w-full place-items-center rounded-full bg-ink/[0.05] text-[14px] text-ink/70">{t.soon}</p>
+          )}
+        </div>
       </div>
 
-      <ul className="mt-8 space-y-3 text-[15px] leading-snug">
-        {[t.resumes(plans[plan].resumes), ...c.has].map((line, i) => (
-          <li key={i} className={`flex gap-3 ${i ? "" : "font-medium"}`}>
-            <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-accent-text" />
-            {line}
-          </li>
-        ))}
-      </ul>
-      {c.planned.length > 0 && (
-        <>
-          <h3 className="mt-7 text-[14px] font-medium">{t.planned}</h3>
-          <ul className="mt-3 space-y-3 text-[15px] leading-snug text-ink/70">
-            {c.planned.map((line) => (
+      <div className="flex-1 px-6 pb-7 pt-6 sm:px-7">
+        <p className="flex items-center gap-3">
+          <span className="font-heading text-[40px] leading-none tracking-[-0.02em] tabular-nums">{plans[plan].resumes}</span>
+          <span className="max-w-[20ch] text-[14px] leading-snug text-ink/80">{t.resumes}</span>
+        </p>
+        <Pages filled={plans[plan].resumes / 10} fur={fur} />
+
+        {c.base && (
+          <p className="mt-6 flex items-center gap-3 text-[15px] font-medium">
+            <Check aria-hidden className="size-4.5 shrink-0 text-accent-text" />
+            {c.base}
+          </p>
+        )}
+        {!free && (
+          <h3 className="mt-5 flex items-center gap-1.5 border-t border-ink/10 pt-5 text-[14px] text-ink/70">
+            <Sparkle aria-hidden className="size-3.5" />
+            {t.planned}
+          </h3>
+        )}
+        <ul className={`${free ? "mt-6" : "mt-3 text-ink/80"} space-y-3 text-[15px] leading-snug`}>
+          {lines.map((line, i) => {
+            const Icon = icons[i];
+            return (
               <li key={line} className="flex gap-3">
-                <span aria-hidden className="mx-1 mt-1.5 size-2 shrink-0 rounded-full border border-ink/50" />
+                <Icon aria-hidden className={`mt-px size-4.5 shrink-0 ${free ? "text-accent-text" : "text-ink/55"}`} />
                 {line}
               </li>
-            ))}
-          </ul>
-        </>
-      )}
+            );
+          })}
+        </ul>
+      </div>
     </section>
+  );
+}
+
+// thirty small pages, filled in one after the other as they come into view
+function Pages({ filled, fur }: { filled: number; fur: string }) {
+  const still = useStill();
+  return (
+    <div aria-hidden className="mt-4 grid grid-cols-15 gap-1">
+      {Array.from({ length: 30 }, (_, i) => (
+        <span key={i} className="relative aspect-[4/5] overflow-hidden rounded-[3px] bg-ink/10">
+          {i < filled && (
+            <motion.span
+              className="absolute inset-0 rounded-[3px]"
+              style={{ backgroundColor: fur }}
+              initial={still ? false : { opacity: 0, scale: 0.4 }}
+              whileInView={{ opacity: 1, scale: 1 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.3, ease, delay: i * 0.02 }}
+            />
+          )}
+        </span>
+      ))}
+    </div>
   );
 }
 
