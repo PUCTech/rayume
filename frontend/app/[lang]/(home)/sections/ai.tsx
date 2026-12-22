@@ -12,8 +12,8 @@ import { Place, Plush } from "../sewn";
 import { Mark } from "../../logo";
 import { job, person, story } from "../story";
 
-// "Ask your AI" (#ai-apps): Lucas asks Claude for the Nubank version and the chat shows the calls Claude really makes
-// on Rayume's MCP server (list_jobs, create_resume, get_resume_pdf; docs/backend/mcp.md) and the typeset
+// "Ask your AI" (#ai-apps): Lucas asks Claude for the Nubank version and the chat shows three of the calls Claude
+// makes on Rayume's MCP server (list_jobs, save_tailored_resume, get_resume_pdf; docs/backend/mcp.md) and the typeset
 // page landing inline, as the MCP Apps view does. Beside it, the one address and the three steps to connect.
 
 const MCP = "https://api.rayume.com/mcp";
@@ -25,8 +25,8 @@ const text = copy({
     chat: "Nubank resume",
     ask: "Tailor my resume to the Nubank backend job I saved",
     tools: [
-      { title: "List saved jobs", name: "list_jobs", result: "Backend Engineer, Nubank" },
-      { title: "Write tailored resume", name: "create_resume", result: "Lucas Mendes, Nubank" },
+      { title: "Find saved jobs", name: "list_jobs", result: "Backend Engineer, Nubank" },
+      { title: "Save tailored resume", name: "save_tailored_resume", result: "Lucas Mendes, Nubank" },
       { title: "Show resume", name: "get_resume_pdf", result: "1 page" },
     ],
     answer: "Done. The Nubank version leads with Go, PostgreSQL, Kafka and gRPC, the stack the posting asks for, and it's saved in Rayume as a new resume.",
@@ -50,8 +50,8 @@ const text = copy({
     chat: "Currículo Nubank",
     ask: "Adapta meu currículo pra vaga de backend do Nubank que eu salvei",
     tools: [
-      { title: "List saved jobs", name: "list_jobs", result: "Engenheiro de Backend, Nubank" },
-      { title: "Write tailored resume", name: "create_resume", result: "Lucas Mendes, Nubank" },
+      { title: "Find saved jobs", name: "list_jobs", result: "Engenheiro de Backend, Nubank" },
+      { title: "Save tailored resume", name: "save_tailored_resume", result: "Lucas Mendes, Nubank" },
       { title: "Show resume", name: "get_resume_pdf", result: "1 página" },
     ],
     answer: "Pronto. A versão do Nubank abre com Go, PostgreSQL, Kafka e gRPC, a stack que a vaga pede, e já está salva no Rayume como um currículo novo.",

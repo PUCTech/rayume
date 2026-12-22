@@ -60,3 +60,14 @@ def test_a_fact_is_lost_when_its_number_or_its_words_are_gone():
     login = "Implementei autenticação (login e cadastro)"
     assert lost(login, ["Desenvolvi plataforma web com PHP"]) and not lost(login, ["Implementei login, cadastro e autenticação em PHP"])
     assert lost("Levantei dados com 52 estudantes", ["Levantei dados com estudantes"])
+
+
+@pytest.mark.parametrize("text,new", [
+    ("Wrote 40 tests in Python", []),
+    ("Wrote 4 tests", ["4"]),  # part of the source's 40 isn't in it
+    ("GraphQL and Python tests", ["GraphQL"]),  # a sentence's first word, when it's clearly a name
+    ("Wrote 40 tests at Google", ["Google"]),
+])
+def test_unsupported_names_what_the_source_does_not_say(text, new):
+    from backend.resume_tailor import unsupported
+    assert unsupported(text, "Wrote 40 tests in Python") == new

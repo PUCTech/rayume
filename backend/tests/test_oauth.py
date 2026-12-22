@@ -130,7 +130,7 @@ def test_other_mistakes_go_back_to_the_app(client, params, error):
     res = client.get("/oauth/authorize", params=query, follow_redirects=False)
     assert res.status_code == 302
     back = parse_qs(urlparse(res.headers["location"]).query)
-    assert res.headers["location"].startswith(REDIRECT) and back == {"error": [error], "state": ["s1"]}
+    assert res.headers["location"].startswith(REDIRECT) and back == {"error": [error], "state": ["s1"], "iss": [settings.api_public_url.rstrip("/")]}
 
 
 @pytest.mark.parametrize("uri,ok", [
@@ -164,3 +164,16 @@ def test_the_token_counts_toward_the_cap(client, db, monkeypatch):
     code = approve(client, user, client_id, challenge)
     assert swap(client, client_id, code, verifier).json() == {"error": "access_denied"}
     assert db.scalar(select(ApiToken).where(ApiToken.user_id == user.id, ApiToken.name == "Claude")) is None
+
+
+@pytest.mark.parametrize("asked,ok", [
+    ("http://localhost:51789/callback", True),  # Claude Code listens on a new port each time
+    ("http://localhost:51789/other", False),
+    ("http://127.0.0.1:51789/callback", False),
+    ("http://localhost.evil.example:3000/callback", False),
+    ("http://evil@localhost:3000/callback", False),
+    ("https://localhost:3000/callback", False),
+])
+def test_a_redirect_to_this_machine_may_change_its_port(client, db, asked, ok):
+    user, client_id = make_user(db), register(client, redirect="http://localhost:3118/callback")
+    assert client.get(f"/oauth/clients/{client_id}", params={"redirect_uri": asked}, headers=auth(user)).status_code == (200 if ok else 404)

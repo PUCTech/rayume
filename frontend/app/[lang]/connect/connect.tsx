@@ -15,7 +15,7 @@ import { useLang } from "../lang";
 const text = copy({
   en: {
     // what an app can do with the token (the MCP tools, in words)
-    can: ["See your profile, experience, saved jobs and resumes", "Save jobs and mark them applied", "Write new resumes and change them with Rayume's AI", "Download your resumes as PDFs"],
+    can: ["See your profile, experience, saved jobs and resumes", "Add to and correct your profile and experience", "Save jobs and update your applications", "Write new resumes and change them", "Download your resumes as PDFs"],
     invalid: "This link to connect an app isn't valid. Start again from the app.",
     invalidTitle: "This link doesn't work",
     help: "How to connect an app",
@@ -33,7 +33,7 @@ const text = copy({
     cancel: "Cancel",
   },
   "pt-BR": {
-    can: ["Ver seu perfil, experiência, vagas salvas e currículos", "Salvar vagas e registrar candidaturas", "Escrever currículos novos e mudá-los com a IA do Rayume", "Baixar seus currículos em PDF"],
+    can: ["Ver seu perfil, experiência, vagas salvas e currículos", "Completar e corrigir seu perfil e sua experiência", "Salvar vagas e atualizar suas candidaturas", "Escrever currículos novos e mudá-los", "Baixar seus currículos em PDF"],
     invalid: "Este link para conectar um app não é válido. Comece de novo pelo app.",
     invalidTitle: "Este link não funciona",
     help: "Como conectar um app",
@@ -85,7 +85,7 @@ export function Connect() {
     );
   };
   // only once the API knows this redirect belongs to the app
-  const cancel = () => window.location.assign(`${redirect}${redirect.includes("?") ? "&" : "?"}${new URLSearchParams({ error: "access_denied", ...(state ? { state } : {}) })}`);
+  const cancel = () => window.location.assign(`${redirect}${redirect.includes("?") ? "&" : "?"}${new URLSearchParams({ error: "access_denied", iss: (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/$/, ""), ...(state ? { state } : {}) })}`);
   // sign in as someone else and come back to this same request
   const switchAccount = () => logout().finally(() => window.location.assign(`/login?${new URLSearchParams({ redirect_to: location.pathname + location.search })}`));
 

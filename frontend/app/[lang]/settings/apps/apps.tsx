@@ -216,13 +216,13 @@ export function Apps() {
             ) : tokens.length === 0 ? (
               <p className="text-sm text-ink/70">{t.none}</p>
             ) : (
-              <ul className="grid gap-2">
+              <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">
                 {tokens.map((k) => (
                   <li key={k.public_id} className={`flex items-center gap-3 rounded-2xl bg-surface p-3 shadow-card transition-opacity ${k.revoked_at ? "opacity-60" : ""}`}>
                     <Logo src={logoFor(k.name)} size="size-9" />
                     <div className="min-w-0 flex-1">
                       <p className={`truncate text-sm font-medium ${k.revoked_at ? "line-through" : ""}`}>{k.name}</p>
-                      <p className="truncate text-[12px] text-ink/70">
+                      <p className="text-[12px] text-ink/70">
                         {k.revoked_at ? t.revoked(day(k.revoked_at)) : k.last_used_at ? t.used(day(k.last_used_at)) : t.added(day(k.created_at))}
                       </p>
                     </div>

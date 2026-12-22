@@ -67,10 +67,14 @@ def authorization_server():
         "grant_types_supported": ["authorization_code"],
         "code_challenge_methods_supported": ["S256"],
         "token_endpoint_auth_methods_supported": ["none"],
+        "authorization_response_iss_parameter_supported": True,
     }
 
 
 # ---- registration ----------------------------------------------------------------------------------------------------
+
+LOOPBACK = ("localhost", "127.0.0.1", "::1")
+
 
 def redirect_ok(uri: str) -> bool:
     """https anywhere, http only to this machine, or an app's own scheme; never a fragment or a browser-run scheme."""
@@ -80,7 +84,7 @@ def redirect_ok(uri: str) -> bool:
     if u.scheme == "https":
         return bool(u.netloc)
     if u.scheme == "http":
-        return u.hostname in ("localhost", "127.0.0.1", "::1")
+        return u.hostname in LOOPBACK
     return bool(re.fullmatch(r"[a-z][a-z0-9+.-]*", u.scheme)) and u.scheme not in BLOCKED_SCHEMES
 
 
@@ -112,9 +116,18 @@ def register(body: Registration, request: Request, db: DbSession):
 
 # ---- authorization ---------------------------------------------------------------------------------------------------
 
+def loopback(uri: str) -> str | None:
+    """A redirect to this machine, without its port: a desktop app listens on a new one each time (RFC 8252, 7.3)."""
+    u = urlparse(uri)
+    return u._replace(netloc=u.hostname).geturl() if u.scheme == "http" and u.hostname in LOOPBACK and "@" not in u.netloc else None
+
+
 def find_client(db: Session, client_id: str, redirect_uri: str) -> OAuthClient | None:
     client = db.scalar(select(OAuthClient).where(OAuthClient.client_id == client_id))
-    return client if client is not None and redirect_uri in client.redirect_uris else None
+    if client is None or not redirect_ok(redirect_uri):
+        return None
+    local = loopback(redirect_uri)
+    return client if redirect_uri in client.redirect_uris or (local and local in map(loopback, client.redirect_uris)) else None
 
 
 @router.get("/oauth/authorize", summary="Start Connect Rayume", include_in_schema=False)
@@ -130,7 +143,7 @@ def authorize(db: DbSession, client_id: str = "", redirect_uri: str = "", respon
         raise HTTPException(status_code=400, detail="invalid_client_or_redirect_uri")
 
     def back(error: str):
-        return RedirectResponse(redirect_uri + ("&" if "?" in redirect_uri else "?") + urlencode({"error": error, **({"state": state} if state else {})}), status_code=302)
+        return RedirectResponse(redirect_uri + ("&" if "?" in redirect_uri else "?") + urlencode({"error": error, "iss": api(), **({"state": state} if state else {})}), status_code=302)
 
     if response_type != "code":
         return back("unsupported_response_type")

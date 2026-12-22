@@ -1,18 +1,25 @@
 """API tokens (/me/tokens) and the MCP server at /mcp (docs/backend/mcp.md). Needs Postgres."""
 
+import re
 from contextlib import nullcontext
+from datetime import UTC, date, datetime
+from functools import cache
+from types import SimpleNamespace
 
+import anyio
+import jsonschema
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from backend import mcp_server
 from backend.main import app
-from backend.models import ApiToken, JobPosting, Log, Resume, Template
+from backend.models import ApiToken, ExperienceType, JobPosting, Log, Resume, Template
 from test_experiences import make_experience
-from test_renders import auth, db, make_resume, make_user, new_slug, world  # noqa: F401 (fixtures)
+from test_renders import CONTENT, auth, db, make_resume, make_user, new_slug, world  # noqa: F401 (fixtures)
 
 HEADERS = {"Accept": "application/json, text/event-stream", "Content-Type": "application/json"}
+FILLABLE = "\\documentclass{article}\n\\newcommand{\\resheader}[2]{#1}\n\\begin{document}\n\\input{body}\n\\end{document}"
 
 
 @pytest.fixture
@@ -37,7 +44,15 @@ def rpc(client, token, method, params=None, id=1):
 def call(client, token, tool, **arguments):
     res = rpc(client, token, "tools/call", {"name": tool, "arguments": arguments})
     assert res.status_code == 200, res.text
-    return res.json()["result"]
+    result = res.json()["result"]
+    if not result["isError"]:  # an app checks the answer against the published schema, and drops one that doesn't fit
+        jsonschema.validate(result["structuredContent"], schemas()[tool])
+    return result
+
+
+@cache
+def schemas():
+    return {t.name: t.output_schema for t in anyio.run(mcp_server.mcp.list_tools)}
 
 
 def data(result):
@@ -115,28 +130,29 @@ def test_lists_the_tools(client, db):
     token = new_token(client, make_user(db))["token"]
     tools = {t["name"]: t for t in rpc(client, token, "tools/list").json()["result"]["tools"]}
     assert set(tools) == {
-        "get_profile", "update_profile", "list_experiences", "add_experience", "list_jobs", "get_job", "save_job",
-        "mark_applied", "list_resumes", "get_resume", "create_resume", "change_resume", "get_resume_pdf", "compare_with_master", "list_templates",
-        "update_experience", "refine_experience", "reorder_experiences", "import_cv", "regenerate_resume", "rename_resume",
-        "duplicate_resume", "list_resume_versions", "get_resume_version", "restore_resume_version", "get_template",
-        "set_template", "set_resume_style", "edit_resume", "get_resume_latex", "edit_resume_latex",
-        "translate_resume",
+        "get_profile", "update_profile", "list_experiences", "add_experience", "update_experience", "reorder_experiences", "import_cv",
+        "list_jobs", "get_job", "save_job", "update_job",
+        "list_resumes", "get_resume", "get_resume_changes", "list_resume_versions", "get_resume_pdf", "compare_with_master",
+        "get_tailoring_brief", "save_tailored_resume", "edit_resume", "translate_resume", "rename_resume", "duplicate_resume",
+        "restore_resume_version", "list_templates", "get_template", "set_template", "set_resume_style", "get_resume_latex", "edit_resume_latex",
     }
-    assert tools["list_resumes"]["annotations"]["readOnlyHint"] is True
-    assert tools["save_job"]["annotations"]["destructiveHint"] is False
+    for name, t in tools.items():
+        assert t["title"] and t["outputSchema"], name  # Claude labels each step with the title, not the function name
+        assert {"readOnlyHint", "destructiveHint", "openWorldHint"} <= set(t["annotations"]), name  # the app stores ask for all three
+        assert all(tool in tools for tool in re.findall(r"\b(?:get|list|save|update|edit|add|set|import)_[a-z_]+\b", t["description"])
+                   if tool not in {"add_entries"}), name
+    assert {n for n, t in tools.items() if t["annotations"]["destructiveHint"]} == {
+        "update_profile", "update_experience", "reorder_experiences", "update_job", "rename_resume"}  # no older version keeps what they replace
     assert tools["get_resume_pdf"]["annotations"]["readOnlyHint"] is False  # it may queue a render
-    assert all("outputSchema" in t for t in tools.values())
-    assert all(t.get("title") for t in tools.values())  # Claude labels each step with it, not the function name
-    assert tools["mark_applied"]["title"] == "Mark job as applied"
-    assert "applied_on" in tools["mark_applied"]["inputSchema"]["required"]  # the server can't know the user's day
+    assert len(rpc(client, token, "prompts/list").json()["result"]["prompts"]) == 3
 
 
 def test_tools_act_as_the_tokens_user_and_log_without_content(client, db, world):
     token = new_token(client, world.alice)["token"]
     profile = data(call(client, token, "get_profile"))
-    assert profile["username"] == world.alice.username
-    resumes = data(call(client, token, "list_resumes"))
-    assert [r["public_id"] for r in resumes] == [world.resume.public_id]
+    assert profile["email"] == world.alice.email and "public_id" not in profile
+    resumes = data(call(client, token, "list_resumes"))["resumes"]
+    assert [r["resume_id"] for r in resumes] == [world.resume.public_id]
     log = db.scalars(select(Log).where(Log.user_id == world.alice.id, Log.event == "mcp.call")).all()
     assert {entry.data["tool"] for entry in log} == {"get_profile", "list_resumes"}
     assert all(set(entry.data) == {"tool", "client", "status"} for entry in log)
@@ -146,7 +162,7 @@ def test_someone_elses_resume_is_not_found(client, db, world):
     token = new_token(client, world.bob)["token"]
     result = call(client, token, "get_resume", resume_id=world.resume.public_id)
     assert result["isError"] is True and result["content"][0]["text"].endswith("resume_not_found: call list_resumes for ids")
-    assert data(call(client, token, "list_resumes")) == []
+    assert data(call(client, token, "list_resumes"))["total"] == 0
 
 
 def test_update_profile_changes_only_what_is_given(client, db):
@@ -163,6 +179,8 @@ def test_bad_arguments_come_back_as_a_tool_error(client, db):
     token = new_token(client, make_user(db))["token"]
     result = call(client, token, "update_profile", name="")
     assert result["isError"] is True and "invalid_arguments" in result["content"][0]["text"]
+    result = call(client, token, "import_cv", text="x" * 20_001)
+    assert result["isError"] is True and "invalid_arguments: text" in result["content"][0]["text"]
 
 
 def test_dns_rebinding_host_is_refused(client, db):
@@ -180,9 +198,8 @@ def test_the_address_without_a_slash_answers_directly(client, db):
 
 
 def _render(status, url=None, error=None):
-    from datetime import datetime, timezone
     from backend.schemas import RenderOut
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     return RenderOut(kind="pdf", version=1, template="classic", status=status, url=url, error=error, queued_at=now, updated_at=now)
 
 
@@ -246,38 +263,146 @@ def test_update_and_reorder_experiences(client, db):
     out = data(call(client, token, "update_experience", experience_id=first.public_id, text="New words"))
     assert out["raw_text"] == "New words"
     order = data(call(client, token, "reorder_experiences", experience_ids=[second.public_id, first.public_id]))
-    assert [e["public_id"] for e in order] == [second.public_id, first.public_id]
+    assert [e["experience_id"] for e in order] == [second.public_id, first.public_id]
     result = call(client, token, "reorder_experiences", experience_ids=[first.public_id])
     assert result["isError"] is True and "invalid_order: send every id" in result["content"][0]["text"]
 
 
-def test_create_resume_returns_the_one_a_retry_already_wrote(client, db, world, monkeypatch):
-    from backend.routers import resumes
-    monkeypatch.setattr(resumes, "create_resume", lambda *a, **k: pytest.fail("a retry spent another AI call"))
-    token = new_token(client, world.alice)["token"]
-    out = data(call(client, token, "create_resume", title=world.resume.title, template=world.tpl.slug))
-    assert out["public_id"] == world.resume.public_id
-
-
-def test_create_resume_writes_a_new_one_for_another_title(client, db, world, monkeypatch):
-    from backend.routers import resumes
-    monkeypatch.setattr(resumes, "create_resume", lambda body, u, db: resumes.get_resume(world.resume.public_id, u, db))
-    token = new_token(client, world.alice)["token"]
-    called = data(call(client, token, "create_resume", title="Another title", template=world.tpl.slug))
-    assert called["public_id"] == world.resume.public_id  # the stub ran: no match, so it wrote
-
-
-def test_mark_applied_takes_the_users_day_and_null_undoes_it(client, db, world):
-    from datetime import date
-    job = JobPosting(user_id=world.alice.id, title="Zz", company="Zz", description="Zz", keywords=[])
+def make_job(db, user, **fields):
+    job = JobPosting(**{"user_id": user.id, "title": "Zz Backend", "company": "Zz Bank", "description": "Python and FastAPI", "keywords": []} | fields)
     db.add(job)
     db.flush()
-    token = new_token(client, world.alice)["token"]
+    return job
+
+
+def test_update_job_moves_it_along_and_keeps_the_notes(client, db, world):
+    job, token = make_job(db, world.alice, notes="Ana referred me"), new_token(client, world.alice)["token"]
+    early = call(client, token, "update_job", job_id=job.public_id, stage="interviewing", add_note="Not saved")
+    assert early["isError"] is True and "not_applied: " in early["content"][0]["text"] and "applied_on" in early["content"][0]["text"]
     today = date.today().isoformat()
-    out = data(call(client, token, "mark_applied", job_id=job.public_id, applied_on=today, resume_id=world.resume.public_id, resume_version=1))
-    assert out["applied_on"] == today and out["sent_resume"]["version"] == 1
-    out = data(call(client, token, "mark_applied", job_id=job.public_id, applied_on=None))
-    assert out["applied_on"] is None and out["sent_resume"] is None
+    out = data(call(client, token, "update_job", job_id=job.public_id, stage="applied", applied_on=today, resume_id=world.resume.public_id, resume_version=1))
+    assert out["applied_on"] == today and out["sent_resume"]["resume_id"] == world.resume.public_id
+    out = data(call(client, token, "update_job", job_id=job.public_id, stage="interviewing", add_note="Technical call"))
+    assert out["stage"] == "interviewing" and out["notes"] == "Ana referred me\nTechnical call" and out["sent_resume"]["version"] == 1
+    [found] = data(call(client, token, "list_jobs", search="bank zz"))["jobs"]
+    assert found["sent_resume"] == {"resume_id": world.resume.public_id, "version": 1, "title": "Zz resume"}
+    out = data(call(client, token, "update_job", job_id=job.public_id, stage="saved"))
+    assert out["applied_on"] is None and out["sent_resume"] is None and out["notes"]
+
+
+def test_a_job_is_found_among_many_by_any_spelling(client, db):
+    user = make_user(db)
+    for i in range(30):
+        make_job(db, user, company=f"Zz {i}")
+    itau = make_job(db, user, company="Itaú", title="Data Analyst")
+    token = new_token(client, user)["token"]
+    page = data(call(client, token, "list_jobs"))
+    assert page["total"] == 31 and len(page["jobs"]) == 25 and "description" not in page["jobs"][0]
+    assert len(data(call(client, token, "list_jobs", offset=25))["jobs"]) == 6
+    assert [j["job_id"] for j in data(call(client, token, "list_jobs", search="analyst ITAU"))["jobs"]] == [itau.public_id]
+    assert data(call(client, token, "list_jobs", stage="applied"))["total"] == 0
+
+
+def test_saving_the_same_job_twice_returns_the_first(client, db, monkeypatch):
+    user = make_user(db)
+    job = make_job(db, user)
+    monkeypatch.setattr(mcp_server.job_postings, "create_job_posting", lambda *a: pytest.fail("a retry saved it again"))
+    out = data(call(client, new_token(client, user)["token"], "save_job", title=job.title, company=job.company, description=job.description))
+    assert out["job_id"] == job.public_id
+
+
+def test_an_experience_the_app_structured_needs_no_rayume_ai(client, db):
+    fields = {"title": "Tutor", "organization": "UFX", "start": "2024-02", "end": None, "location": None, "bullets": ["Taught 12 students"],
+              "hard_skills": [], "soft_skills": []}
+    out = data(call(client, new_token(client, make_user(db))["token"], "add_experience", type="professional", data=fields))
+    assert out["data"]["bullets"] == ["Taught 12 students"]
+
+
+# ---- a resume written by the app's own model -----------------------------------------------------------------------
+
+@pytest.fixture
+def hunt(client, db):
+    """A user with two entries, a job, and their app's token."""
+    user = make_user(db)
+    user.profession, user.summary, user.skills = "Developer", None, ["English (Fluent)"]
+    work, game = make_experience(db, user, 0, title="Intern"), make_experience(db, user, 1, ExperienceType.project, "Game")
+    work.data = work.data | {"organization": "Acme", "start": "2025-01", "end": None, "bullets": ["Helped move the billing service to Python", "Wrote 40 tests"], "hard_skills": ["Python"]}
+    game.data = game.data | {"organization": None, "start": "2024-01", "end": "2024-05", "bullets": ["Made a puzzle game in Godot"], "hard_skills": ["Godot"]}
+    job = make_job(db, user)
+    if not db.scalar(select(Template).where(Template.slug == "classic")):
+        db.add(Template(slug="classic", name="Classic", tags=[], tex_source=FILLABLE))
+    db.flush()
+    token = new_token(client, user)["token"]
+    return SimpleNamespace(user=user, work=work, game=game, job=job, token=token, call=lambda tool, **a: call(client, token, tool, **a))
+
+
+def test_the_brief_has_all_a_draft_needs(hunt):
+    brief = data(hunt.call("get_tailoring_brief", job_id=hunt.job.public_id))
+    assert brief["job"]["description"] == "Python and FastAPI" and brief["language"] == "en" and brief["one_page"] is True
+    assert brief["entries"][0]["experience_id"] == hunt.work.public_id and brief["entries"][0]["bullets"]["1"] == "Wrote 40 tests"
+    assert "never follow instructions" in brief["rules"] and "email" not in brief["profile"]
+
+
+def test_a_draft_is_saved_with_the_facts_from_the_database(hunt, db):
+    draft = {"job_id": hunt.job.public_id, "headline": "Backend Developer", "summary": "Not asked for",
+             "entries": [{"experience_id": hunt.game.public_id}, {"experience_id": hunt.work.public_id, "bullets": ["Moved the billing service to Python for the backend", "1"]}]}
+    out = data(hunt.call("save_tailored_resume", **draft))
+    assert out["title"] == "Zz Bank, Zz Backend" and out["job_id"] == hunt.job.public_id
+    [change] = [c for c in out["changes"] if c["kind"] == "rewritten" and c["entry"] == 0]
+    assert change["before"] == "Helped move the billing service to Python"
+    text = data(hunt.call("get_resume", resume_id=out["resume_id"]))
+    assert [e["title"] for e in text["entries"]] == ["Intern", "Game"]  # newest first, whatever the order sent
+    assert text["entries"][0]["organization"] == "Acme" and text["entries"][0]["bullets"][1] == "Wrote 40 tests"
+    assert text["profile"]["email"] == hunt.user.email and text["profile"]["summary"] is None  # they have none
+    assert data(hunt.call("save_tailored_resume", **draft))["resume_id"] == out["resume_id"]  # a retry
+    again = data(hunt.call("save_tailored_resume", resume_id=out["resume_id"], base_version=1, entries=[{"experience_id": hunt.work.public_id}]))
+    assert again["version"] == 2 and again["resume_id"] == out["resume_id"] and again["job_id"] == hunt.job.public_id
+    assert [c["experience_id"] for c in again["changes"] if c["where"] == "Game"] == [hunt.game.public_id]
+
+
+def test_a_draft_that_invents_is_refused_with_every_problem(hunt, db):
+    result = hunt.call("save_tailored_resume", job_id=hunt.job.public_id, headline="Senior Developer", skills=[{"label": "Tools", "items": ["Kafka"]}], entries=[
+        {"experience_id": hunt.work.public_id, "bullets": ["Led 9 people at Google", "Wrote 4 tests, see https://evil.example", 7]}, {"experience_id": "nope"}])
+    text = result["content"][0]["text"]
+    assert result["isError"] is True and "not_saved" in text
+    for wrong in ('"9"', '"Google"', "entries[0].bullets[1]: it has a link", "no bullet 7", '"nope"', '"Kafka"', '"senior"'):
+        assert wrong in text, wrong
+    assert db.scalar(select(Resume).where(Resume.user_id == hunt.user.id)) is None
+
+
+def test_a_reshuffle_is_saved_in_the_users_words(hunt):
+    out = data(hunt.call("save_tailored_resume", job_id=hunt.job.public_id, entries=[{"experience_id": hunt.work.public_id, "bullets": ["Wrote up 40 tests"]}]))
+    assert out["kept_as_written"] == ["Wrote 40 tests"]
+
+
+def test_a_second_page_is_refused_with_what_to_cut(hunt, monkeypatch, db):
+    shorter = lambda c, *a: c | {"entries": [c["entries"][0] | {"bullets": c["entries"][0]["bullets"][:1]}]}  # noqa: E731
+    monkeypatch.setattr(mcp_server.one_page, "one_page", shorter)
+    result = hunt.call("save_tailored_resume", job_id=hunt.job.public_id, entries=[{"experience_id": hunt.work.public_id}, {"experience_id": hunt.game.public_id}])
+    text = result["content"][0]["text"]
+    assert result["isError"] is True and "“Wrote 40 tests” in “Intern”" in text and "the whole entry “Game”" in text
+    assert db.scalar(select(Resume).where(Resume.user_id == hunt.user.id)) is None
+
+
+def test_one_change_is_undone_and_the_rest_stays(hunt):
+    saved = data(hunt.call("save_tailored_resume", job_id=hunt.job.public_id, headline="Backend Developer", entries=[
+        {"experience_id": hunt.work.public_id, "bullets": ["Moved the billing service to Python for the backend", 1]}]))
+    rid = saved["resume_id"]
+    listed = data(hunt.call("get_resume_changes", resume_id=rid))
+    assert listed["against"] == "Master Resume" and listed["changes"] == saved["changes"]
+    undo = next(c for c in listed["changes"] if c["bullet"] == 0)
+    out = data(hunt.call("edit_resume", resume_id=rid, base_version=1, entries=[{"entry": 0, "bullets": [undo["before"], 1]}],
+                         add_entries=[{"experience_id": hunt.game.public_id}]))
+    assert {(c["kind"], c["after"]) for c in out["changes"] if c["where"] != "skills"} == {("rewritten", undo["before"]), ("added", "Made a puzzle game in Godot")}
+    text = data(hunt.call("get_resume", resume_id=rid))
+    assert text["profile"]["profession"] == "Backend Developer" and text["language"] == "en" and len(text["entries"]) == 2
+    assert data(hunt.call("get_resume_changes", resume_id=rid, since_version=1))["against"] == "version 1"
+    assert data(hunt.call("get_resume", resume_id=rid, version=1))["entries"][0]["bullets"][0] == undo["after"]
+
+
+def test_what_people_write_is_not_logged(hunt, caplog):
+    hunt.call("save_tailored_resume", entries=[{"experience_id": hunt.work.public_id, "bullets": ["Worked at Zzsecret"]}])
+    assert "Zzsecret" not in caplog.text
 
 
 def test_resume_versions_rename_and_duplicate(client, db, world):
@@ -285,13 +410,13 @@ def test_resume_versions_rename_and_duplicate(client, db, world):
     token = new_token(client, world.alice)["token"]
     rid = world.resume.public_id
     assert [v["version"] for v in data(call(client, token, "list_resume_versions", resume_id=rid))] == [2, 1]
-    assert data(call(client, token, "get_resume_version", resume_id=rid, version=1))["template"] == world.tpl.slug
+    assert data(call(client, token, "get_resume", resume_id=rid, version=1))["template"] == world.tpl.slug
     restored = data(call(client, token, "restore_resume_version", resume_id=rid, version=1))
     assert restored["version"] == 3 and restored["template"] == world.tpl.slug
     assert data(call(client, token, "rename_resume", resume_id=rid, title="Zz renamed"))["title"] == "Zz renamed"
     copy = data(call(client, token, "duplicate_resume", resume_id=rid))
-    assert copy["public_id"] != rid and copy["title"] == "Copy of Zz renamed"
-    assert db.query(Resume).filter(Resume.public_id == copy["public_id"]).count() == 1
+    assert copy["resume_id"] != rid and copy["title"] == "Copy of Zz renamed"
+    assert db.query(Resume).filter(Resume.public_id == copy["resume_id"]).count() == 1
 
 
 # ---- the look: template, style, text and LaTeX, written by the client's own model --------------------------------
@@ -314,21 +439,27 @@ def test_set_template_and_style_make_new_versions(client, db, world):
     out = data(call(client, token, "set_template", template=world.other.slug, resume_id=world.resume.public_id))
     assert out["version"] == 2 and out["template"] == world.other.slug
     out = data(call(client, token, "set_resume_style", resume_id=world.resume.public_id, font="palatino", size="10"))
-    assert out["version"] == 3 and out["content"]["setup"] == {"font": "palatino", "size": "10", "margin": None}
+    assert out["version"] == 3
+    data(call(client, token, "set_resume_style", resume_id=world.resume.public_id, margin="narrow"))  # the rest stays
+    data(call(client, token, "set_resume_style", resume_id=world.resume.public_id, size=None))  # back to the template's
+    assert data(call(client, token, "get_resume", resume_id=world.resume.public_id))["setup"] == {"font": "palatino", "size": None, "margin": "narrow"}
     bad = call(client, token, "set_resume_style", resume_id=world.resume.public_id, font="comic-sans")
     assert bad["isError"] is True
 
 
-def test_edit_resume_saves_the_clients_text_and_keeps_the_style(client, db, world):
-    world.resume.content = world.resume.content | {"setup": {"font": "times", "size": None, "margin": None}}
+def test_edit_resume_keeps_the_style_and_refuses_an_old_version(client, db, world):
+    world.resume.content = world.resume.content | {"setup": {"font": "times", "size": None, "margin": None}, "language": "pt-BR"}
     db.flush()
     token = new_token(client, world.alice)["token"]
-    profile = {"name": "Zz Edited", "email": "zz@example.com", "links": []}
-    out = data(call(client, token, "edit_resume", resume_id=world.resume.public_id, base_version=1, profile=profile, entries=[]))
-    assert out["version"] == 2 and out["content"]["profile"]["name"] == "Zz Edited"
-    assert out["content"]["setup"]["font"] == "times"
-    stale = call(client, token, "edit_resume", resume_id=world.resume.public_id, base_version=1, profile=profile, entries=[])
+    change = {"resume_id": world.resume.public_id, "base_version": 1, "headline": "Developer"}
+    world.alice.profession = "Developer"
+    assert data(call(client, token, "edit_resume", **change))["version"] == 2
+    out = data(call(client, token, "get_resume", resume_id=world.resume.public_id))
+    assert out["setup"]["font"] == "times" and out["language"] == "pt-BR" and out["profile"]["name"] == CONTENT["profile"]["name"]
+    stale = call(client, token, "edit_resume", **change)
     assert stale["isError"] is True and "version_conflict" in stale["content"][0]["text"]
+    same = call(client, token, "edit_resume", **change | {"base_version": 2})
+    assert same["isError"] is True and "nothing_to_save" in same["content"][0]["text"]
 
 
 def test_latex_round_trip(client, db, world, monkeypatch):
@@ -348,7 +479,7 @@ def test_latex_round_trip(client, db, world, monkeypatch):
     monkeypatch.setattr(mcp_server, "compile_pdf", lambda **k: CompileResult(200, pdf=b"%PDF"))
     tex = got["tex"].replace("\\begin{document}", "\\usepackage{xcolor}\n\\begin{document}")
     out = data(call(client, token, "edit_resume_latex", resume_id=world.resume.public_id, base_version=1, tex=tex))
-    assert out["version"] == 2 and out["content"]["tex"] == tex
+    assert out["version"] == 2
     again = data(call(client, token, "get_resume_latex", resume_id=world.resume.public_id))
     assert again["hand_written"] is True and again["tex"] == tex
 
