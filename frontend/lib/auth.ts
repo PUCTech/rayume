@@ -180,7 +180,7 @@ export async function logout() {
 }
 
 // redirect_to comes back from the URL, so only a path on this site, never //host or /\host
-export const safePath = (p: string | string[] | undefined) => (typeof p === "string" && /^\/(?![/\\])/.test(p) ? p : "/resumes");
+export const safePath = (p: string | string[] | undefined) => (typeof p === "string" && /^\/(?![/\\])/.test(p) ? p : "/home");
 
 // a plain link: the API redirects to the provider and back, then sets the refresh cookie. language is the page's,
 // which an account this sign-in creates takes

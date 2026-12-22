@@ -256,7 +256,7 @@ export const submit = buttonClass({ size: "lg", className: "w-full" });
 
 
 // plain links: the API redirects to the provider and back, then sets the refresh cookie (docs/backend/endpoints/auth.md#oauth-github-google-linkedin)
-function Providers({ redirectTo = "/resumes" }: { redirectTo?: string }) {
+function Providers({ redirectTo = "/home" }: { redirectTo?: string }) {
   const lang = useLang();
   const t = text[lang];
   return (
@@ -472,7 +472,7 @@ export function SignupForm() {
   // (undefined until the browser says which). Someone with an account goes back to the template, to use it there
   const picked = useSyncExternalStore(() => () => {}, () => new URLSearchParams(location.search).get("template"), () => undefined);
   const chosen = !!templateOf(picked);
-  const home = chosen ? `/templates/${picked}` : "/resumes";
+  const home = chosen ? `/templates/${picked}` : "/home";
   useEffect(() => {
     if (chosen) saveOnboarding({ template: picked! });
   }, [chosen, picked]);
@@ -704,7 +704,7 @@ export function ResetForm() {
     setError("");
     try {
       await resetPassword(token!, v.password);
-      router.replace("/resumes");
+      router.replace("/home");
     } catch (e) {
       setBusy(false);
       setError(

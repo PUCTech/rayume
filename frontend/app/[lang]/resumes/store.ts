@@ -50,6 +50,11 @@ export const setMe = (u: User) => me.set(u);
 export const loadedMe = me.read;
 export const useExperiences = () => experiences.use().data;
 export const reloadExperiences = experiences.reload;
+// one experience's data replaced as it is, without the AI (a skill added from /home, and its undo)
+export async function saveExperience(id: string, data: ExperienceData) {
+  const e = await api<Experience>(`/experiences/${id}`, { method: "PATCH", body: { data } });
+  experiences.set((experiences.read() ?? []).map((x) => (x.public_id === id ? e : x)));
+}
 
 // A saved job's logo is the API's copy (logo_url); without one, the site's own for a few companies (public/logos/),
 // matched by name; any other company gets its initial.
@@ -187,6 +192,13 @@ export async function regenerate(id: string) {
   const r = await api<Resume>(`/resumes/${id}/regenerate`, { method: "POST", body: {} });
   resumes.reload();
   return r;
+}
+
+// a new experience from the user's own words, structured by the AI
+export async function addExperience(type: Experience["type"], raw_text: string) {
+  const e = await api<Experience>("/experiences", { method: "POST", body: { type, raw_text } });
+  experiences.set([...(experiences.read() ?? []), e]);
+  return e;
 }
 
 // --- jobs

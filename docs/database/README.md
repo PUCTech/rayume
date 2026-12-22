@@ -328,7 +328,7 @@ One row per Allow on the consent page.
 Every chat in the app, one row per message, never updated (no `updated_at`). Read with [`GET /chat`](../backend/endpoints/chat.md).
 - `user_id` FK, `on delete cascade`. Indexed by `(user_id, created_at)`, which leads with it, so no separate index.
 - `resume_id` FK to the **version row** the message was about, `on delete cascade` and indexed; null for the general chat. A resume's chat is every message on any of its versions (`join resumes on public_id`), so it survives new versions and goes when the resume is deleted.
-- `role` is `chat_role` (`user | assistant`); `text` is the message, capped by the route that writes it (500 for a change request).
+- `role` is `chat_role` (`user | assistant`); `text` is the message, capped by the route that writes it (500 for a change request, 20,000 on the home page, where a job posting is pasted).
 - Not in `logs` on purpose: messages are resume content, which logs never hold.
 
 ### logs

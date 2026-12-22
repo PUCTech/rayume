@@ -1,0 +1,564 @@
+"use client";
+
+import { useMemo, useRef, useState, useSyncExternalStore, type ChangeEvent, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { Menu } from "@base-ui/react/menu";
+import {
+  ActionBarPrimitive,
+  AssistantRuntimeProvider,
+  AuiIf,
+  ComposerPrimitive,
+  MessagePrimitive,
+  ThreadPrimitive,
+  WebSpeechDictationAdapter,
+  WebSpeechSynthesisAdapter,
+  useAuiState,
+  useExternalStoreRuntime,
+  type AppendMessage,
+  type DataMessagePartProps,
+  type TextMessagePartComponent,
+  type ThreadMessageLike,
+} from "@assistant-ui/react";
+import { ArrowClockwise, ArrowDown, ArrowUp, Briefcase, Check, CheckCircle, Copy, EnvelopeSimple, FileArrowUp, FileText, Microphone, NotePencil, PencilSimple, Plus, SidebarSimple, SpeakerHigh, Stop } from "@/components/icons";
+import { api, say, type ChatReply, type Experience } from "@/lib/api";
+import { ApiError, resendVerification, type User } from "@/lib/auth";
+import { importCv } from "@/lib/experiences";
+import type { Lang } from "@/lib/i18n";
+import type { Posting } from "../app/data";
+import { ask } from "../confirm";
+import { useLang } from "../lang";
+import { pdfText } from "../onboarding/cv/cv";
+import type { Saved } from "../resumes/data";
+import { menuItem, menuPopup, secondary } from "../resumes/shared";
+import { reloadExperiences, useExperiences, useJobs, useJobsError, useMe, usePast, useResumes, useResumesError } from "../resumes/store";
+import { HomeSkeleton } from "../skeletons";
+import { toast } from "../toast";
+import { icon, IconButton } from "./button";
+import { Ask, Draft, FileCard, Job, quiet, TalkContext, type Card } from "./cards";
+import { gaps } from "./gaps";
+import { Panel } from "./panel";
+import { text } from "./text";
+
+type Message = { id: string; role: "user" | "assistant"; text: string; card?: Card };
+
+const greeting = (lang: Lang) => {
+  const h = new Date().getHours();
+  return text[lang].greetings[h < 5 ? 0 : h < 12 ? 1 : h < 18 ? 2 : 3];
+};
+const newId = () => Math.random().toString(36).slice(2);
+const wide = () => window.matchMedia("(min-width: 80rem)").matches;
+
+// The skills answered "Not yet", per account.
+// shortcut: kept in this browser only, move to users.preferences if people use two devices
+const hiddenSubs = new Set<() => void>();
+function useHidden(user: string) {
+  const key = `rayume-not-yet:${user}`;
+  const raw = useSyncExternalStore(
+    (f) => (hiddenSubs.add(f), () => void hiddenSubs.delete(f)),
+    () => localStorage.getItem(key) ?? "[]",
+    () => "[]",
+  );
+  const hidden = useMemo(() => JSON.parse(raw) as string[], [raw]);
+  const set = (next: string[]) => {
+    localStorage.setItem(key, JSON.stringify(next));
+    hiddenSubs.forEach((f) => f());
+  };
+  return [hidden, set] as const;
+}
+
+// Where you land signed in: a chat. You say what you did and Rayume writes the line, or you paste a job posting and it
+// becomes a resume. The Master Resume it's writing sits beside it, typeset. The library is /resumes, the board is /jobs.
+export function Home() {
+  const me = useMe();
+  const list = useResumes();
+  const jobs = useJobs();
+  const experiences = useExperiences();
+  const resumesError = useResumesError();
+  const failed = useJobsError() ?? resumesError;
+  if (failed)
+    return (
+      <p role="alert" className="mx-auto max-w-6xl px-5 pt-12 text-[14px] text-error-text sm:px-8">
+        {say(failed)}
+      </p>
+    );
+  if (!me || !list || !jobs || !experiences) return <HomeSkeleton />;
+  return <Talk key={me.public_id} me={me} list={list} jobs={jobs} experiences={experiences} />;
+}
+
+// a line another one follows before the next question is that one's earlier version
+function rewritten(thread: Message[]) {
+  const old = new Set<string>();
+  let before: string | undefined;
+  for (const { id, card } of thread) {
+    if (card?.kind === "ask") before = undefined;
+    if (card?.kind !== "draft") continue;
+    if (before) old.add(before);
+    before = id;
+  }
+  return old;
+}
+
+const toMessage = (m: Message): ThreadMessageLike => ({
+  id: m.id,
+  role: m.role,
+  content: [...(m.text ? [{ type: "text" as const, text: m.text }] : []), ...(m.card ? [{ type: "data-card" as const, data: { id: m.id, card: m.card } }] : [])],
+});
+
+function Talk({ me, list, jobs, experiences }: { me: User; list: Saved[]; jobs: Posting[]; experiences: Experience[] }) {
+  const lang = useLang();
+  const t = text[lang];
+  const past = usePast();
+  const [hidden, setHidden] = useHidden(me.public_id);
+  // the skill picked to talk about, once one is (undefined: nothing asked yet)
+  const [pick, setPick] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string>();
+  const run = useRef(0);
+  const [tab, setTab] = useState<"resume" | "jobs">("resume");
+  const [panel, setPanel] = useState(wide);
+  // the conversation lasts as long as the tab, so opening a resume and coming back finds it
+  // v2: the first chat's messages held other cards
+  const key = `rayume-home-2:${me.public_id}`;
+  const [messages, setAll] = useState<Message[]>(() => JSON.parse(sessionStorage.getItem(key) ?? "[]"));
+  const setMessages = (f: (m: Message[]) => Message[]) =>
+    setAll((m) => {
+      const next = f(m);
+      sessionStorage.setItem(key, JSON.stringify(next.slice(-40)));
+      return next;
+    });
+
+  const current = jobs.filter((p) => !past.job(p));
+  const words = experiences.map((e) => [e.data.title, ...e.data.bullets, ...e.data.hard_skills, ...e.data.soft_skills].join("\n")).join("\n").replace(/<\/?[biu]>/g, "");
+  const missing = experiences.length ? gaps(current, words).filter((g) => !hidden.includes(g.skill.toLowerCase())) : [];
+  const gap = missing.find((g) => g.skill === pick) ?? missing[0];
+
+  // Rayume asks when nothing is open: about the skill you picked, and once a line or a job is settled
+  const last = messages.at(-1);
+  const settled = last ? !!last.card && "done" in last.card && !!last.card.done : !!pick;
+  const thread: Message[] = settled
+    ? [...messages, { id: `ask-${messages.length}-${gap?.skill ?? ""}`, role: "assistant", text: gap ? t.question(gap.skill, gap.jobs.length, current.length) : t.clear, card: { kind: "ask", skill: gap?.skill } }]
+    : messages;
+  const empty = !thread.length;
+
+  // what's said goes on top of `before`; a failure or a stop puts the conversation back as it was
+  const work = async (before: Message[], mine: Message, reply: (open: Message[]) => Promise<Message>, undo?: () => void) => {
+    const id = ++run.current;
+    const open = [...before, mine];
+    setMessages(() => open);
+    setBusy(true);
+    setProblem(undefined);
+    back.current = () => {
+      setMessages(() => (settled && before === thread ? messages : before));
+      undo?.();
+    };
+    try {
+      const answer = await reply(open);
+      if (id !== run.current) return;
+      setMessages((x) => [...x, answer]);
+    } catch (e) {
+      if (id !== run.current) return;
+      back.current();
+      setProblem(e instanceof ApiError ? say(e) : (e as Error).message);
+    }
+    setBusy(false);
+  };
+  const back = useRef(() => {});
+  const send = async (before: Message[], said: string) => {
+    if (!said || busy) return;
+    const asked = before.findLast((x) => x.card?.kind === "ask")?.card;
+    const topic = asked?.kind === "ask" ? asked.skill : undefined;
+    await work(
+      before,
+      { id: newId(), role: "user", text: said },
+      async (open) => {
+        const { reply, draft, job } = await api<ChatReply>("/chat", { method: "POST", body: { message: said, topic: topic?.slice(0, 40) ?? null } });
+        // everything said since the question: what a new entry is written from
+        const since = open.slice(open.findLastIndex((x) => x.card?.kind === "ask") + 1).filter((x) => x.role === "user");
+        const card: Card | undefined = job
+          ? { kind: "job", ...job, description: said }
+          : draft
+            ? { kind: "draft", words: since.map((x) => x.text).join("\n").slice(-5000), draft: { ...draft, skills: topic && !draft.skills.some((s) => s.toLowerCase() === topic.toLowerCase()) ? [topic, ...draft.skills] : draft.skills } }
+            : undefined;
+        return { id: newId(), role: "assistant", text: reply, card };
+      },
+      () => runtime.thread.composer.setText(said),
+    );
+  };
+  // a CV's entries, read from the PDF in the browser (onboarding's reader) and added to the ones there
+  const readCv = async (file: File) => {
+    if (busy || (experiences.length && !(await ask(t.again)))) return;
+    await work(thread, { id: newId(), role: "user", text: "", card: { kind: "file", name: file.name } }, async () => {
+      const { experiences: added } = await importCv((await pdfText(file)).text);
+      reloadExperiences();
+      if (wide()) setPanel(true);
+      return { id: newId(), role: "assistant", text: t.imported(added.length), card: { kind: "news", done: true } };
+    });
+  };
+
+  const [adapters] = useState(() => ({
+    speech: new WebSpeechSynthesisAdapter(),
+    dictation: WebSpeechDictationAdapter.isSupported() ? new WebSpeechDictationAdapter({ language: lang }) : undefined,
+  }));
+  const upTo = (id: string | null) => thread.slice(0, thread.findIndex((m) => m.id === id) + 1);
+  const said = (m: AppendMessage) => m.content.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("\n").trim();
+  const runtime = useExternalStoreRuntime({
+    messages: thread,
+    convertMessage: toMessage,
+    isRunning: busy,
+    adapters,
+    onNew: (m) => send(thread, said(m)),
+    onEdit: (m) => send(upTo(m.parentId), said(m)),
+    onReload: async (parent) => {
+      const asked = upTo(parent);
+      const mine = asked.pop();
+      if (mine?.text) await send(asked, mine.text);
+    },
+    onCancel: async () => {
+      run.current++;
+      back.current();
+      setBusy(false);
+    },
+  });
+
+  const talk = {
+    experiences,
+    open: thread.at(-1)?.card?.kind === "ask" ? thread.at(-1)?.id : undefined,
+    old: rewritten(thread),
+    set: (id: string, card: Card) => setMessages((x) => x.map((m) => (m.id === id ? { ...m, card } : m))),
+    notYet: () => {
+      if (!gap) return;
+      setHidden([...hidden, gap.skill.toLowerCase()]);
+      toast(t.hidden(gap.skill), { action: { label: t.undo, run: () => setHidden(hidden) } });
+    },
+    // around the list and back to the first
+    another: missing.length > 1 ? () => setPick(missing[(missing.indexOf(gap) + 1) % missing.length].skill) : undefined,
+    show: () => {
+      setTab("resume");
+      if (wide()) setPanel(true);
+    },
+  };
+  const first = messages.find((m) => m.role === "user");
+  const title = first && (first.text || (first.card?.kind === "file" ? first.card.name : ""));
+
+  return (
+    <TalkContext value={talk}>
+      <AssistantRuntimeProvider runtime={runtime}>
+        <div className="relative flex h-[calc(100dvh-3.5rem-var(--tabbar))] overflow-hidden lg:h-[calc(100dvh-1rem)] lg:rounded-[20px]">
+          <ThreadPrimitive.Root className="flex min-w-0 flex-1 flex-col">
+            <div className={`flex h-13 shrink-0 items-center gap-0.5 border-b px-3 transition-colors duration-300 ${empty ? "border-transparent" : "border-ink/10"}`}>
+              {title && <h1 className="min-w-0 truncate pl-2 text-[14px]">{title}</h1>}
+              <span className="flex-1" />
+              {!empty && (
+                <IconButton
+                  label={t.newChat}
+                  disabled={busy}
+                  onClick={() => {
+                    setPick(undefined);
+                    setMessages(() => []);
+                  }}
+                >
+                  <NotePencil aria-hidden className="size-[18px]" />
+                </IconButton>
+              )}
+              {!panel && (
+                <IconButton label={t.openPanel} onClick={() => setPanel(true)}>
+                  <SidebarSimple aria-hidden mirrored className="size-[18px]" />
+                </IconButton>
+              )}
+            </div>
+            {!me.email_verified && <Unverified email={me.email} />}
+
+            {/* empty, the box waits in the middle; it goes down to the foot with the first words */}
+            <ThreadPrimitive.Viewport aria-label={t.chat} className="flex min-h-0 grow basis-0 flex-col overflow-y-auto px-4 sm:px-6">
+              {empty ? (
+                <div className="mx-auto mt-auto w-full max-w-2xl pb-7 text-center">
+                  <h1 className="font-heading text-[30px] leading-tight tracking-[-0.015em] sm:text-[36px]">
+                    {greeting(lang)}, {me.name.split(" ")[0]}
+                  </h1>
+                  <p className="mx-auto mt-2 max-w-[48ch] text-[15px] leading-relaxed text-ink/70">{t.lead}</p>
+                </div>
+              ) : (
+                <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 pb-10 pt-8">
+                  <ThreadPrimitive.Messages>{() => <Bubble />}</ThreadPrimitive.Messages>
+                </div>
+              )}
+            </ThreadPrimitive.Viewport>
+            <div className="relative mx-auto w-full max-w-[44.5rem] shrink-0 px-3 sm:px-5">
+              {!empty && (
+                <ThreadPrimitive.ScrollToBottom aria-label={t.bottom} title={t.bottom} className="absolute -top-12 left-1/2 grid size-9 -translate-x-1/2 place-items-center rounded-full bg-surface text-ink/70 shadow-float transition hover:text-ink disabled:invisible pointer-coarse:size-11">
+                  <ArrowDown aria-hidden className="size-4" />
+                </ThreadPrimitive.ScrollToBottom>
+              )}
+              <Composer placeholder={empty ? t.say : t.reply} onCv={readCv} />
+            </div>
+            <div className={`basis-0 overflow-hidden px-4 transition-[flex-grow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${empty ? "grow-[1.15]" : "grow-0"}`}>
+              {empty && missing.length > 0 && (
+                <ul aria-label={t.askWhy} title={t.askWhy} className="flex flex-wrap justify-center gap-2 pt-4">
+                  {missing.slice(0, 4).map((g) => (
+                    <li key={g.skill}>
+                      <button type="button" onClick={() => setPick(g.skill)} className={quiet}>
+                        <Plus aria-hidden className="size-3" />
+                        {t.ask(g.skill)}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <p role={problem && "alert"} className={`mx-auto max-w-[46ch] shrink-0 px-4 pb-3 pt-2 text-center text-[12.5px] sm:max-w-none ${problem ? "text-error-text" : "text-ink/65"}`}>
+              {problem ?? t.note}
+            </p>
+          </ThreadPrimitive.Root>
+
+          {/* from xl it opens beside the chat, under it over the chat */}
+          <aside
+            aria-label={t.master}
+            inert={!panel}
+            className={`overflow-hidden border-ink/10 bg-surface duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] [--panel:clamp(26rem,38vw,46rem)] motion-reduce:transition-none max-xl:absolute max-xl:inset-0 max-xl:z-20 max-xl:transition-[translate,visibility] xl:shrink-0 xl:transition-[width] ${panel ? "xl:w-(--panel) xl:border-l" : "max-xl:invisible max-xl:translate-x-full xl:w-0"}`}
+          >
+            <div className="h-full xl:w-(--panel)">
+              <Panel me={me} experiences={experiences} jobs={current} list={list} tab={tab} onTab={setTab} onClose={() => setPanel(false)} />
+            </div>
+          </aside>
+        </div>
+      </AssistantRuntimeProvider>
+    </TalkContext>
+  );
+}
+
+function Composer({ placeholder, onCv }: { placeholder: string; onCv: (f: File) => void }) {
+  const t = text[useLang()];
+  const router = useRouter();
+  const file = useRef<HTMLInputElement>(null);
+  return (
+    <ComposerPrimitive.Root className="flex items-end gap-0.5 rounded-[26px] border border-ink/15 bg-ink/[0.03] p-1.5 transition-colors duration-200 focus-within:border-ink/45">
+      <Menu.Root>
+        <Menu.Trigger aria-label={t.more} title={t.more} className={icon}>
+          <Plus aria-hidden className="size-[18px]" />
+        </Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Positioner side="top" align="start" sideOffset={10} className="z-60 outline-none">
+            <Menu.Popup className={menuPopup}>
+              <Menu.Item onClick={() => file.current?.click()} className={menuItem}>
+                <FileArrowUp aria-hidden className="size-4" />
+                {t.importCv}
+              </Menu.Item>
+              <Menu.Item onClick={() => router.push("/jobs?save=1")} className={menuItem}>
+                <Briefcase aria-hidden className="size-4" />
+                {t.saveJob}
+              </Menu.Item>
+              <Menu.Item onClick={() => router.push("/resumes/new?choose")} className={menuItem}>
+                <FileText aria-hidden className="size-4" />
+                {t.newResume}
+              </Menu.Item>
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
+      <input
+        ref={file}
+        type="file"
+        accept="application/pdf,.pdf"
+        aria-label={t.importCv}
+        tabIndex={-1}
+        className="hidden"
+        onChange={(e: ChangeEvent<HTMLInputElement>) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (f) onCv(f);
+        }}
+      />
+      <ComposerPrimitive.Input rows={1} maxLength={20000} aria-label={placeholder} placeholder={placeholder} className="max-h-48 min-h-9 w-full min-w-0 resize-none bg-transparent px-1.5 py-1.5 text-base leading-6 outline-none placeholder:text-ink/60 pointer-coarse:min-h-11 pointer-coarse:py-2.5" />
+      <AuiIf condition={(s) => s.thread.capabilities.dictation && s.composer.dictation == null}>
+        <ComposerPrimitive.Dictate aria-label={t.dictate} title={t.dictate} className={icon}>
+          <Microphone aria-hidden className="size-[18px]" />
+        </ComposerPrimitive.Dictate>
+      </AuiIf>
+      <AuiIf condition={(s) => s.composer.dictation != null}>
+        <ComposerPrimitive.StopDictation aria-label={t.stopDictating} title={t.stopDictating} className={`${icon} text-error-text`}>
+          <Microphone aria-hidden weight="fill" className="size-[18px] animate-pulse motion-reduce:animate-none" />
+        </ComposerPrimitive.StopDictation>
+      </AuiIf>
+      <AuiIf condition={(s) => !s.thread.isRunning}>
+        <ComposerPrimitive.Send aria-label={t.send} title={t.send} className={round}>
+          <ArrowUp aria-hidden weight="bold" className="size-4" />
+        </ComposerPrimitive.Send>
+      </AuiIf>
+      <AuiIf condition={(s) => s.thread.isRunning}>
+        <ComposerPrimitive.Cancel aria-label={t.stop} title={t.stop} className={round}>
+          <Stop aria-hidden weight="fill" className="size-3.5" />
+        </ComposerPrimitive.Cancel>
+      </AuiIf>
+    </ComposerPrimitive.Root>
+  );
+}
+const round = "grid size-9 shrink-0 place-items-center rounded-full bg-ink text-paper transition duration-150 hover:opacity-85 active:scale-95 disabled:bg-ink/10 disabled:text-ink/45 pointer-coarse:size-11";
+
+// Rayume's words arrive one by one
+const Words: TextMessagePartComponent = ({ text: said }) => (
+  <p className="font-heading text-[17px] leading-[1.6]">
+    {said.split(/(?<= )/).map((w, i) => (
+      <span key={i} className="animate-in fade-in fill-mode-both duration-200 motion-reduce:animate-none" style={{ animationDelay: `${i * 22}ms` }}>
+        {w}
+      </span>
+    ))}
+  </p>
+);
+const Said: TextMessagePartComponent = ({ text: said }) => <p className="max-h-60 overflow-y-auto whitespace-pre-wrap text-[15px] leading-relaxed [overflow-wrap:anywhere]">{said}</p>;
+function CardPart({ data: { id, card } }: DataMessagePartProps<{ id: string; card: Card }>) {
+  if (card.kind === "news") return null;
+  if (card.kind === "file") return <FileCard name={card.name} />;
+  return (
+    <div className="animate-in fade-in fill-mode-both duration-500 [animation-delay:150ms] motion-reduce:animate-none">
+      {card.kind === "ask" ? <Ask id={id} skill={card.skill} /> : card.kind === "draft" ? <Draft id={id} card={card} /> : <Job id={id} card={card} />}
+    </div>
+  );
+}
+const card = { by_name: { card: CardPart } };
+const parts = { Text: Words, data: card };
+const saidParts = { Text: Said, data: card };
+
+const small = `${icon} size-8 pointer-coarse:size-10`;
+const Bar = ({ className = "", children }: { className?: string; children: ReactNode }) => (
+  <div className={`h-8 pointer-coarse:h-10 ${className}`}>
+    <ActionBarPrimitive.Root hideWhenRunning autohide="not-last" className="flex animate-in fade-in duration-200 motion-reduce:animate-none">
+      {children}
+    </ActionBarPrimitive.Root>
+  </div>
+);
+function CopyButton() {
+  const t = text[useLang()];
+  const copied = useAuiState((s) => s.message.isCopied);
+  return (
+    <ActionBarPrimitive.Copy aria-label={copied ? t.copied : t.copy} title={copied ? t.copied : t.copy} className={small}>
+      {copied ? <Check aria-hidden className="size-4" /> : <Copy aria-hidden className="size-4" />}
+    </ActionBarPrimitive.Copy>
+  );
+}
+
+function Bubble() {
+  const t = text[useLang()];
+  const role = useAuiState((s) => s.message.role);
+  const none = useAuiState((s) => s.message.content.length === 0);
+  const editing = useAuiState((s) => s.message.composer.isEditing);
+  const typed = useAuiState((s) => s.message.content.some((p) => p.type === "text"));
+  // an answer to words, not settled yet, can be asked for again
+  const again = useAuiState((s) => {
+    const p = s.message.content.find((p) => p.type === "data") as { data: { card: Card } } | undefined;
+    const c = p?.data.card;
+    return s.message.isLast && (!c || ((c.kind === "draft" || c.kind === "job") && !c.done));
+  });
+  if (role === "user" && editing)
+    return (
+      <ComposerPrimitive.Root className="ml-auto w-full max-w-[85%] rounded-2xl border border-ink/15 bg-ink/[0.03] p-3 focus-within:border-ink/45">
+        <ComposerPrimitive.Input autoFocus aria-label={t.edit} className="max-h-60 w-full resize-none bg-transparent text-base leading-relaxed outline-none sm:text-[15px]" />
+        <div className="mt-2 flex justify-end gap-2">
+          <ComposerPrimitive.Cancel className={quiet}>{t.cancel}</ComposerPrimitive.Cancel>
+          <ComposerPrimitive.Send className={`${quiet} border-transparent bg-ink text-paper hover:bg-ink/85 hover:text-paper`}>{t.send}</ComposerPrimitive.Send>
+        </div>
+      </ComposerPrimitive.Root>
+    );
+  if (role === "user")
+    return (
+      <MessagePrimitive.Root className="ml-auto flex max-w-[85%] flex-col items-end">
+        <div className="max-w-full animate-in fade-in slide-in-from-bottom-2 rounded-2xl bg-ink/[0.06] px-4 py-2.5 duration-300 motion-reduce:animate-none">
+          <MessagePrimitive.Parts components={saidParts} />
+        </div>
+        {typed && (
+          <Bar className="-mb-6">
+            <CopyButton />
+            <ActionBarPrimitive.Edit aria-label={t.edit} title={t.edit} className={small}>
+              <PencilSimple aria-hidden className="size-4" />
+            </ActionBarPrimitive.Edit>
+          </Bar>
+        )}
+      </MessagePrimitive.Root>
+    );
+  return (
+    <MessagePrimitive.Root className="min-w-0">
+      {none ? (
+        <p role="status" className="flex h-7 items-center gap-1.5">
+          <span className="sr-only">{t.thinking}</span>
+          {[0, 1, 2].map((i) => (
+            <span key={i} aria-hidden className="size-1.5 animate-pulse rounded-full bg-ink/45 motion-reduce:animate-none" style={{ animationDelay: `${i * 160}ms` }} />
+          ))}
+        </p>
+      ) : (
+        <>
+          <MessagePrimitive.Parts components={parts} />
+          <Bar className="-mb-3 -ml-2 mt-1.5">
+            <CopyButton />
+            <AuiIf condition={(s) => s.message.speech == null}>
+              <ActionBarPrimitive.Speak aria-label={t.listen} title={t.listen} className={small}>
+                <SpeakerHigh aria-hidden className="size-4" />
+              </ActionBarPrimitive.Speak>
+            </AuiIf>
+            <AuiIf condition={(s) => s.message.speech != null}>
+              <ActionBarPrimitive.StopSpeaking aria-label={t.stopListening} title={t.stopListening} className={small}>
+                <Stop aria-hidden weight="fill" className="size-4" />
+              </ActionBarPrimitive.StopSpeaking>
+            </AuiIf>
+            {again && (
+              <ActionBarPrimitive.Reload aria-label={t.retry} title={t.retry} className={small}>
+                <ArrowClockwise aria-hidden className="size-4" />
+              </ActionBarPrimitive.Reload>
+            )}
+          </Bar>
+        </>
+      )}
+    </MessagePrimitive.Root>
+  );
+}
+
+// An email sign-up until its link is used (POST /auth/email/verify). Nothing is blocked; it only asks.
+function Unverified({ email }: { email: string }) {
+  const t = text[useLang()];
+  const [state, setState] = useState<"" | "busy" | "sent">("");
+  const resend = () => {
+    setState("busy");
+    resendVerification().then(
+      () => setState("sent"),
+      (e) => {
+        setState("");
+        toast(
+          e instanceof ApiError && e.status === 429 ? t.threeEmails : say(e),
+          { tone: "error" },
+        );
+      },
+    );
+  };
+  return (
+    <div className="mx-auto mt-2 w-full max-w-[44.5rem] px-3 sm:px-5">
+      <div
+        role="status"
+        className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl bg-surface px-4 py-3 shadow-card transition duration-300 ease-out starting:-translate-y-1 starting:opacity-0"
+      >
+        <EnvelopeSimple
+          aria-hidden
+          className="size-5 shrink-0 text-accent-text"
+        />
+        <p className="mr-auto min-w-[min(100%,15rem)] flex-1 text-[14px] text-ink/80 max-sm:basis-[calc(100%-2.5rem)]">
+          <span className="font-medium text-ink">{t.confirm}</span>{" "}
+          {t.sentLink[0]}
+          <span className="[overflow-wrap:anywhere]">{email}</span>
+          {t.sentLink[1]}
+        </p>
+        {state === "sent" ? (
+          <span className="inline-flex items-center gap-1.5 text-[14px] text-success-text">
+            <CheckCircle aria-hidden className="size-4 text-success" />
+            {t.sentCheck}
+          </span>
+        ) : (
+          <button
+            type="button"
+            disabled={state === "busy"}
+            onClick={resend}
+            className={`${secondary} h-9 max-sm:ml-9`}
+          >
+            {state === "busy" ? t.sending : t.sendAgain}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,257 @@
+"use client";
+
+import { createContext, useContext, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Menu } from "@base-ui/react/menu";
+import { CaretDown, Check, CheckCircle, CircleNotch, FileText, X } from "@/components/icons";
+import { say, type ChatDraft, type Experience } from "@/lib/api";
+import { useLang } from "../lang";
+import { menuItem, menuPopup, primary, secondary } from "../resumes/shared";
+import { addExperience, saveExperience, saveJob } from "../resumes/store";
+import { toast } from "../toast";
+import { text } from "./text";
+
+// where a line went, and what Undo takes back out (a new entry has none: Experience deletes it)
+type Added = { to: string; id?: string; skills?: string[] };
+
+// What a message can hold besides words: a question's skill, a line to add, a job to tailor to, a file sent, or
+// news that needs no answer
+export type Card =
+  | { kind: "ask"; skill?: string }
+  | { kind: "draft"; draft: ChatDraft; words: string; done?: Added }
+  | { kind: "job"; title: string; company: string; description: string; done?: string }
+  | { kind: "file"; name: string }
+  | { kind: "news"; done: true };
+
+type Talk = {
+  experiences: Experience[];
+  // the question still waiting for an answer, and the lines later ones were rewritten from
+  open?: string;
+  old: Set<string>;
+  set: (id: string, card: Card) => void;
+  notYet: () => void;
+  another?: () => void;
+  // a line went in: the resume beside the chat shows it
+  show: () => void;
+};
+export const TalkContext = createContext<Talk | null>(null);
+export const useTalk = () => useContext(TalkContext)!;
+
+const box = "mt-3 rounded-2xl border border-ink/10 p-4";
+export const quiet =
+  "inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border border-ink/15 px-3 text-[13px] text-ink/80 transition duration-200 hover:bg-ink/[0.05] hover:text-ink active:scale-[0.98] pointer-coarse:h-11 pointer-coarse:px-4";
+export const nameOf = (e: Experience) => e.data.organization ?? e.data.title;
+
+// the ways out of a question about a skill
+export function Ask({ id, skill }: { id: string; skill?: string }) {
+  const t = text[useLang()];
+  const { open, notYet, another } = useTalk();
+  if (!skill || id !== open) return null;
+  return (
+    <div className="mt-3 flex flex-wrap gap-2">
+      <button type="button" onClick={notYet} className={quiet}>
+        {t.notYet}
+      </button>
+      {another && (
+        <button type="button" onClick={another} className={quiet}>
+          {t.another}
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function FileCard({ name }: { name: string }) {
+  return (
+    <span className="flex min-w-0 items-center gap-2 text-[15px]">
+      <FileText aria-hidden className="size-4 shrink-0 text-ink/65" />
+      <span className="truncate">{name}</span>
+    </span>
+  );
+}
+
+// The line Rayume wrote from what you said: change it, say where it goes, add it
+export function Draft({ id, card }: { id: string; card: Extract<Card, { kind: "draft" }> }) {
+  const t = text[useLang()];
+  const { experiences, old, set, show } = useTalk();
+  const { draft, done } = card;
+  const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [choosing, setChoosing] = useState(false);
+  const [to, setTo] = useState<string | undefined>(draft.experience_id ?? (experiences.length ? undefined : "new"));
+  const change = (d: Partial<ChatDraft>) => set(id, { ...card, draft: { ...draft, ...d } });
+  const target = experiences.find((e) => e.public_id === to);
+
+  if (!done && old.has(id)) return null; // rewritten into the newer line below
+
+  const add = async () => {
+    if (!to) return setChoosing(true);
+    if (target && target.data.bullets.length >= 8) return void toast(t.full, { tone: "error" });
+    setBusy(true);
+    try {
+      if (target) {
+        const before = target.data;
+        const skills = draft.skills.filter((s) => !before.hard_skills.some((h) => h.toLowerCase() === s.toLowerCase())).slice(0, 30 - before.hard_skills.length);
+        await saveExperience(target.public_id, { ...before, bullets: [...before.bullets, draft.bullet.trim()], hard_skills: [...before.hard_skills, ...skills] });
+        show();
+        set(id, { ...card, done: { to: nameOf(target), id: target.public_id, skills } });
+      } else {
+        // the AI finds its title and dates; the line stays the one approved here
+        const e = await addExperience(draft.type, card.words);
+        setTo(e.public_id);
+        const skills = [...new Set([...draft.skills, ...e.data.hard_skills])].slice(0, 30);
+        await saveExperience(e.public_id, { ...e.data, bullets: [draft.bullet.trim()], hard_skills: skills });
+        show();
+        set(id, { ...card, done: { to: nameOf(e) } });
+      }
+    } catch (e) {
+      toast(say(e), { tone: "error" });
+    }
+    setBusy(false);
+  };
+  // takes out this line and the skills it brought, whatever else changed since
+  const from = experiences.find((e) => e.public_id === done?.id);
+  const at = from?.data.bullets.lastIndexOf(draft.bullet.trim()) ?? -1;
+  const undo = async () => {
+    if (!from) return;
+    setBusy(true);
+    try {
+      await saveExperience(from.public_id, { ...from.data, bullets: from.data.bullets.filter((_, i) => i !== at), hard_skills: from.data.hard_skills.filter((s) => !done?.skills?.includes(s)) });
+      set(id, { ...card, done: undefined });
+    } catch (e) {
+      toast(say(e), { tone: "error" });
+    }
+    setBusy(false);
+  };
+
+  return (
+    <section aria-label={t.line} className={box}>
+      {editing ? (
+        <textarea
+          autoFocus
+          aria-label={t.line}
+          value={draft.bullet}
+          maxLength={300}
+          onChange={(e) => change({ bullet: e.target.value })}
+          className="-mx-2 -mt-2 block w-[calc(100%+1rem)] resize-none rounded-lg bg-ink/[0.04] p-2 text-base leading-relaxed outline-none [field-sizing:content] focus-visible:ring-2 focus-visible:ring-accent-text sm:text-[15px]"
+        />
+      ) : (
+        <p className="text-[15px] leading-relaxed">{draft.bullet}</p>
+      )}
+      {draft.skills.length > 0 && (
+        <ul className="mt-3 flex flex-wrap gap-1.5">
+          {draft.skills.map((s) => (
+            <li key={s} className="inline-flex h-6 items-center rounded-md bg-ink/[0.06] px-2 text-[12.5px] text-ink/80 pointer-coarse:h-8">
+              {s}
+              {!done && (
+                <button type="button" aria-label={t.remove(s)} onClick={() => change({ skills: draft.skills.filter((x) => x !== s) })} className="-mr-1 ml-0.5 grid size-5 place-items-center rounded text-ink/65 transition hover:bg-ink/10 hover:text-ink pointer-coarse:size-8">
+                  <X aria-hidden className="size-2.5" />
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="mt-4 flex min-h-8 flex-wrap items-center gap-2 border-t border-ink/10 pt-3">
+        {done ? (
+          <>
+            <p role="status" className="flex items-center gap-1.5 text-[13.5px] text-ink/80">
+              <CheckCircle aria-hidden weight="fill" className="size-4 text-success" />
+              {t.added(done.to)}
+            </p>
+            {at >= 0 && (
+              <button type="button" disabled={busy} onClick={undo} className={`${quiet} ml-auto disabled:opacity-50`}>
+                {t.undo}
+              </button>
+            )}
+          </>
+        ) : (
+          <>
+            <Menu.Root open={choosing} onOpenChange={setChoosing}>
+              <Menu.Trigger className={`${quiet} min-w-0 max-w-full border-transparent bg-ink/[0.05]`}>
+                <span className="truncate">{!to ? t.where : to === "new" ? t.fresh : `${t.in} ${target ? nameOf(target) : ""}`}</span>
+                <CaretDown aria-hidden className="size-3 shrink-0" />
+              </Menu.Trigger>
+              <Menu.Portal>
+                <Menu.Positioner side="top" align="start" sideOffset={6} className="z-60 outline-none">
+                  <Menu.Popup className={menuPopup}>
+                    <Menu.RadioGroup value={to} onValueChange={setTo}>
+                      {[...experiences.map((e) => [e.public_id, nameOf(e)] as const), ["new", t.fresh] as const].map(([k, name]) => (
+                        <Menu.RadioItem key={k} value={k} closeOnClick className={menuItem}>
+                          <span className="min-w-0 flex-1 truncate">{name}</span>
+                          <Menu.RadioItemIndicator>
+                            <Check aria-hidden className="size-4" />
+                          </Menu.RadioItemIndicator>
+                        </Menu.RadioItem>
+                      ))}
+                    </Menu.RadioGroup>
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>
+            <button type="button" onClick={() => setEditing(!editing)} className={`${quiet} ml-auto`}>
+              {editing ? t.done : t.edit}
+            </button>
+            <button type="button" disabled={busy || !draft.bullet.trim()} onClick={add} className={`${quiet} border-transparent bg-accent-deep font-medium text-white hover:bg-accent-text hover:text-white disabled:opacity-50`}>
+              {busy && <CircleNotch aria-hidden className="size-3.5 animate-spin motion-reduce:animate-none" />}
+              {busy ? t.adding : t.add}
+            </button>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
+// A pasted posting, read: check whose it is, then tailor or keep it for later
+export function Job({ id, card }: { id: string; card: Extract<Card, { kind: "job" }> }) {
+  const t = text[useLang()];
+  const router = useRouter();
+  const { experiences, set } = useTalk();
+  const [busy, setBusy] = useState(false);
+  const ready = !!card.title.trim() && !!card.company.trim() && !busy;
+  const save = (tailor: boolean) => {
+    setBusy(true);
+    saveJob({ title: card.title.trim(), company: card.company.trim(), description: card.description }).then(
+      (job) => {
+        set(id, { ...card, done: job.company });
+        if (tailor) router.push(`/resumes/new?job=${encodeURIComponent(job.id)}`);
+      },
+      (e) => {
+        toast(say(e), { tone: "error" });
+        setBusy(false);
+      },
+    );
+  };
+  const field = "mt-1 h-11 w-full min-w-0 rounded-lg bg-ink/[0.04] px-3 text-base font-medium outline-none transition focus:bg-surface focus:ring-2 focus:ring-accent-text";
+  return (
+    <section aria-label={card.title} className={box}>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {(["company", "title"] as const).map((k) => (
+          <label key={k} className="block min-w-0 text-[13px] text-ink/70">
+            {t[k]}
+            <input value={card[k]} readOnly={!!card.done} maxLength={200} onChange={(e) => set(id, { ...card, [k]: e.target.value })} className={`${field} text-ink`} />
+          </label>
+        ))}
+      </div>
+      {card.done ? (
+        <p role="status" className="mt-4 flex items-center gap-1.5 text-[14px] text-success-text">
+          <CheckCircle aria-hidden weight="fill" className="size-4 text-success" />
+          {t.saved(card.done)}
+        </p>
+      ) : (
+        <div className="mt-4 flex flex-wrap gap-2">
+          {experiences.length > 0 && (
+            <button type="button" disabled={!ready} onClick={() => save(true)} className={`${primary} pointer-coarse:h-11 disabled:opacity-50`}>
+              {busy && <CircleNotch aria-hidden className="size-4 animate-spin motion-reduce:animate-none" />}
+              {busy ? t.saving : t.tailor}
+            </button>
+          )}
+          <button type="button" disabled={!ready} onClick={() => save(false)} className={`${experiences.length ? secondary : primary} pointer-coarse:h-11 disabled:opacity-50`}>
+            {t.save}
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}

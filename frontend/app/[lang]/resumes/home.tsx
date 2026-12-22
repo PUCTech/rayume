@@ -13,23 +13,18 @@ import {
   ClockCounterClockwise,
   Plus,
   Rows,
-  Sparkle,
   SquaresFour,
   WarningCircle,
   X,
-  EnvelopeSimple,
-  CheckCircle,
 } from "@/components/icons";
 import { ease, useStill } from "@/components/site";
 import type { Posting } from "../app/data";
 import {
-  applied,
   deleteResume,
   duplicateResume,
   listVersions,
   prefetchResume,
   restoreVersion,
-  updateJob,
   useExperiences,
   useJobs,
   useMe,
@@ -45,7 +40,6 @@ import {
   PageHeader,
   day,
   item,
-  localDay,
   menuPanel,
   primary,
   secondary,
@@ -58,7 +52,6 @@ import {
 import { ResumeSheet } from "./sheet";
 import { CardsSkeleton, RowsSkeleton } from "../skeletons";
 import { dismiss, toast } from "../toast";
-import { ApiError, resendVerification } from "@/lib/auth";
 import { copy, intl, type Lang } from "@/lib/i18n";
 import { useLang } from "../lang";
 import { ask } from "../confirm";
@@ -70,19 +63,8 @@ const text = copy({
     masterLead: "Every new resume starts here",
     sent: (when: string) => `Sent ${when}`,
     notSent: "Not sent yet",
-    waits: (title: string, when: string) => `${title}, saved ${when}`,
-    marked: (company: string) => `${company} marked as sent`,
-    undo: "Undo",
     tabs: { all: "All", tailored: "Tailored", general: "General", past: "Past" },
     sorts: { edited: "Last edited", name: "Name" },
-    ago: (days: number) =>
-      days <= 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`,
-    greetings: [
-      "Working late",
-      "Good morning",
-      "Good afternoon",
-      "Good evening",
-    ],
     deleted: (title: string) => `Deleted "${title}"`,
     made: (title: string) => `Made "${title}"`,
     open: "Open",
@@ -97,12 +79,6 @@ const text = copy({
     delete: "Delete",
     edited: (when: string) => `Edited ${when}`,
     newResume: "New resume",
-    next: "Next up",
-    allJobs: "All jobs",
-    send: (company: string) => `Send your ${company} resume`,
-    tailorFor: (company: string) => `Tailor a resume for ${company}`,
-    tailor: "Tailor",
-    markAsSent: "Mark as sent",
     resumes: "Resumes",
     search: "Search resumes",
     show: "Show",
@@ -127,12 +103,6 @@ const text = copy({
     current: "Current",
     restoring: "Restoring…",
     restore: "Restore",
-    threeEmails: "That's three emails this hour. Try again in a while.",
-    confirm: "Confirm your email.",
-    sentLink: ["We sent a link to ", "."],
-    sentCheck: "Sent. Check your inbox.",
-    sending: "Sending…",
-    sendAgain: "Send it again",
     noMatchHint: "Try another word, or clear the search to see them all.",
     noneYetHint: "Start one from your master resume and tailor it to a job.",
     clear: "Clear search",
@@ -145,14 +115,8 @@ const text = copy({
     masterLead: "Todo currículo novo começa aqui",
     sent: (when: string) => `Enviado em ${when}`,
     notSent: "Ainda não enviado",
-    waits: (title: string, when: string) => `${title}, salva ${when}`,
-    marked: (company: string) => `${company}: marcado como enviado`,
-    undo: "Desfazer",
     tabs: { all: "Todos", tailored: "Adaptados", general: "Gerais", past: "Anteriores" },
     sorts: { edited: "Editados por último", name: "Nome" },
-    ago: (days: number) =>
-      days <= 0 ? "hoje" : days === 1 ? "ontem" : `há ${days} dias`,
-    greetings: ["Trabalhando até tarde", "Bom dia", "Boa tarde", "Boa noite"],
     deleted: (title: string) => `"${title}" apagado`,
     made: (title: string) => `"${title}" criado`,
     open: "Abrir",
@@ -167,12 +131,6 @@ const text = copy({
     delete: "Apagar",
     edited: (when: string) => `Editado em ${when}`,
     newResume: "Novo currículo",
-    next: "Próximos passos",
-    allJobs: "Todas as vagas",
-    send: (company: string) => `Envie seu currículo: ${company}`,
-    tailorFor: (company: string) => `Adapte um currículo: ${company}`,
-    tailor: "Adaptar",
-    markAsSent: "Marcar como enviado",
     resumes: "Currículos",
     search: "Buscar currículos",
     show: "Mostrar",
@@ -198,13 +156,6 @@ const text = copy({
     current: "Atual",
     restoring: "Restaurando…",
     restore: "Restaurar",
-    threeEmails:
-      "Já foram três emails nesta hora. Tente de novo daqui a pouco.",
-    confirm: "Confirme seu email.",
-    sentLink: ["Enviamos um link para ", "."],
-    sentCheck: "Enviado. Olhe sua caixa de entrada.",
-    sending: "Enviando…",
-    sendAgain: "Enviar de novo",
     noMatchHint: "Tente outra palavra ou limpe a busca para ver todos.",
     noneYetHint:
       "Comece um a partir do seu currículo mestre e adapte a uma vaga.",
@@ -217,19 +168,6 @@ const text = copy({
 type Tab = "all" | "tailored" | "general" | "past";
 type Sort = "edited" | "name";
 type Layout = "grid" | "list";
-// "today", "yesterday", "4 days ago"
-const ago = (iso: string, lang: Lang) =>
-  text[lang].ago(
-    Math.round(
-      (Date.parse(localDay(new Date().toISOString())) -
-        Date.parse(localDay(iso))) /
-        86_400_000,
-    ),
-  );
-const greeting = (lang: Lang) => {
-  const h = new Date().getHours();
-  return text[lang].greetings[h < 5 ? 0 : h < 12 ? 1 : h < 18 ? 2 : 3];
-};
 const at = (lang: Lang) =>
   new Intl.DateTimeFormat(intl[lang], {
     month: "short",
@@ -238,11 +176,10 @@ const at = (lang: Lang) =>
     minute: "2-digit",
   });
 
-// The signed-in home. A greeting with the search and New resume, then Next up (what each saved job needs next), the
-// Master Resume on a row of its own (your profile and experience: every new resume starts from it), then the resumes
-// made from it: a grid of small pages drawn from each one's own content (sheet.tsx), or a list. A resume's menu opens,
+// Every resume you have (what to do next is on /home). The Master Resume on a row of its own (your profile and
+// experience: every new resume starts from it), then the resumes made from it: a grid of small pages drawn from each one's own content (sheet.tsx), or a list. A resume's menu opens,
 // downloads, copies, shows its history (every version, any one restorable) or deletes it.
-export function Home() {
+export function Resumes() {
   const all = useResumes();
   const list = all ?? [];
   const failed = useResumesError();
@@ -314,19 +251,6 @@ export function Home() {
         : b.updated.localeCompare(a.updated),
     );
   const waiting = current.filter((p) => !list.some((r) => r.job === p.id));
-  // Next up: what each job needs next. A tailored resume not sent yet comes before one still to write, oldest first.
-  const upNext: { p: Posting; step: "send" | "tailor" }[] = [
-    ...current
-      .filter((p) => !p.applied && list.some((r) => r.job === p.id))
-      .map((p) => ({ p, step: "send" as const })),
-    ...waiting
-      .filter((p) => !p.applied)
-      .map((p) => ({ p, step: "tailor" as const })),
-  ].sort(
-    (a, b) =>
-      Number(a.step === "tailor") - Number(b.step === "tailor") ||
-      a.p.saved.localeCompare(b.p.saved),
-  );
   // the next step, while the master is all there is: experience first (tailoring needs it), then a job
   const next =
     loading || q || list.length > 1
@@ -337,23 +261,6 @@ export function Home() {
           ? "job"
           : null;
 
-  // sent today, with the latest resume tailored to it; a slip is one Undo away
-  const markSent = (p: Posting) => {
-    const fail = (e: unknown) => void toast(say(e), { tone: "error" });
-    const r = made
-      .filter((x) => x.job === p.id)
-      .sort((a, b) => b.updated.localeCompare(a.updated))[0];
-    updateJob(p.id, applied(localDay(new Date().toISOString()), r?.id)).then(
-      () =>
-        toast(t.marked(p.company), {
-          action: {
-            label: t.undo,
-            run: () => updateJob(p.id, applied(null)).catch(fail),
-          },
-        }),
-      fail,
-    );
-  };
   const remove = async (r: Saved) => {
     setMenu(null);
     if (
@@ -471,12 +378,11 @@ export function Home() {
       ? { duration: 0 }
       : { duration: 0.45, delay: Math.min(i, 8) * 0.04, ease },
   });
-  const heading = "text-[15px] font-medium";
 
   return (
     <>
       <PageHeader
-        title={`${greeting(lang)}${me ? `, ${me.name.split(" ")[0]}` : ""}`}
+        title={t.resumes}
         label={t.search}
         query={query}
         onQuery={setQuery}
@@ -487,80 +393,16 @@ export function Home() {
         </Link>
       </PageHeader>
 
-      {me && !me.email_verified && <Unverified email={me.email} />}
-
       <div className="mx-auto max-w-6xl px-5 pb-20 pt-8 sm:px-8">
-        {upNext.length > 0 && !q && (
-          <section aria-labelledby="next-h" className="mb-10">
-            <div className="flex items-baseline justify-between gap-4">
-              <h2 id="next-h" className={heading}>
-                {t.next}
-              </h2>
-              <Link
-                href="/jobs"
-                className="shrink-0 rounded-full text-[14px] text-ink/70 transition hover:text-ink pointer-coarse:-my-3 pointer-coarse:py-3"
-              >
-                {t.allJobs}
-              </Link>
-            </div>
-            {/* the three that have waited longest; the rest are on /jobs */}
-            <ul className="mt-3 grid grid-cols-1 gap-2.5 lg:grid-cols-3 lg:gap-4">
-              {upNext.slice(0, 3).map(({ p, step }, i) => (
-                <motion.li
-                  key={p.id}
-                  {...motionItem(i)}
-                  className="flex items-center gap-3 rounded-2xl bg-surface p-3.5 shadow-card lg:flex-col lg:items-stretch lg:gap-4 lg:p-4"
-                >
-                  <div className="flex min-w-0 flex-1 items-start gap-3">
-                    <Logo p={p} className="size-9" />
-                    <div className="min-w-0 flex-1">
-                      <p className="line-clamp-2 text-[15px] font-medium leading-snug">
-                        {step === "send"
-                          ? t.send(p.company)
-                          : t.tailorFor(p.company)}
-                      </p>
-                      <Link
-                        href={`/jobs?job=${p.id}`}
-                        className="mt-0.5 block truncate text-[13px] text-ink/70 transition hover:text-ink hover:underline"
-                      >
-                        {t.waits(p.title, ago(p.saved, lang))}
-                      </Link>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => (step === "send" ? markSent(p) : tailor(p))}
-                    aria-label={`${step === "send" ? t.markAsSent : t.tailor}: ${p.company}, ${p.title}`}
-                    className={`${secondary} h-9 max-sm:w-11 max-sm:px-0 lg:self-start`}
-                  >
-                    {step === "send" ? (
-                      <CheckCircle aria-hidden className="size-4" />
-                    ) : (
-                      <Sparkle
-                        aria-hidden
-                        weight="fill"
-                        className="size-4 text-accent-text"
-                      />
-                    )}
-                    <span className="max-sm:hidden">
-                      {step === "send" ? t.markAsSent : t.tailor}
-                    </span>
-                  </button>
-                </motion.li>
-              ))}
-            </ul>
-          </section>
-        )}
-
         <section aria-labelledby="resumes-h">
-          <div className="flex min-h-11 flex-wrap items-center gap-2.5">
-            <h2 id="resumes-h" className={`mr-auto ${heading}`}>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 id="resumes-h" className="sr-only">
               {t.resumes}
             </h2>
             {/* nothing to filter or sort until there are two */}
             {(made.length > 1 || made.some(past.resume)) && (
               <>
-                <div role="group" aria-label={t.show} className={tabTrack}>
+                <div role="group" aria-label={t.show} className={`${tabTrack} mr-auto`}>
                   {Object.entries(t.tabs).filter(([k]) => k !== "past" || made.some(past.resume)).map(([k, v]) => (
                     <button
                       key={k}
@@ -936,58 +778,5 @@ function History({ r, onClose }: { r: Saved | null; onClose: () => void }) {
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>
-  );
-}
-
-// An email sign-up until its link is used (POST /auth/email/verify). Nothing is blocked; it only asks.
-function Unverified({ email }: { email: string }) {
-  const t = text[useLang()];
-  const [state, setState] = useState<"" | "busy" | "sent">("");
-  const resend = () => {
-    setState("busy");
-    resendVerification().then(
-      () => setState("sent"),
-      (e) => {
-        setState("");
-        toast(
-          e instanceof ApiError && e.status === 429 ? t.threeEmails : say(e),
-          { tone: "error" },
-        );
-      },
-    );
-  };
-  return (
-    <div className="mx-auto max-w-6xl px-5 pt-6 sm:px-8">
-      <div
-        role="status"
-        className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl bg-surface px-4 py-3 shadow-card transition duration-300 ease-out starting:-translate-y-1 starting:opacity-0"
-      >
-        <EnvelopeSimple
-          aria-hidden
-          className="size-5 shrink-0 text-accent-text"
-        />
-        <p className="mr-auto min-w-[min(100%,15rem)] flex-1 text-[14px] text-ink/80 max-sm:basis-[calc(100%-2.5rem)]">
-          <span className="font-medium text-ink">{t.confirm}</span>{" "}
-          {t.sentLink[0]}
-          <span className="[overflow-wrap:anywhere]">{email}</span>
-          {t.sentLink[1]}
-        </p>
-        {state === "sent" ? (
-          <span className="inline-flex items-center gap-1.5 text-[14px] text-success-text">
-            <CheckCircle aria-hidden className="size-4 text-success" />
-            {t.sentCheck}
-          </span>
-        ) : (
-          <button
-            type="button"
-            disabled={state === "busy"}
-            onClick={resend}
-            className={`${secondary} h-9 max-sm:ml-9`}
-          >
-            {state === "busy" ? t.sending : t.sendAgain}
-          </button>
-        )}
-      </div>
-    </div>
   );
 }

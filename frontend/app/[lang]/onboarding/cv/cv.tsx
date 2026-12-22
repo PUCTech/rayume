@@ -66,7 +66,7 @@ const MAX_CHARS = 20000;
 
 // The PDF is read here, in the browser, and only its text is kept: nothing is uploaded. Checked by its
 // bytes, not its name, and capped in size and pages so a hostile file can't hang the tab for long.
-async function pdfText(file: File) {
+export async function pdfText(file: File) {
   const t = text[pageLang()];
   if (file.size > MAX_BYTES) throw new Error(t.tooBig);
   const data = new Uint8Array(await file.arrayBuffer());

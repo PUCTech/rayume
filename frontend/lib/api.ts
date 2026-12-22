@@ -43,6 +43,10 @@ export type JobPosting = {
   updated_at: string;
   notes?: string | null;
 };
+// POST /chat: Rayume's answer on the home page, with a resume line written from what was said, or the job a pasted
+// posting is for
+export type ChatDraft = { experience_id: string | null; type: ExperienceType; bullet: string; skills: string[] };
+export type ChatReply = { reply: string; draft: ChatDraft | null; job: { title: string; company: string } | null };
 export type Render = { kind: "pdf" | "preview"; version: number; template: string; status: "queued" | "running" | "ok" | "failed"; url: string | null; error: string | null };
 
 // replace: Back from sign-in skips the page that sent you there

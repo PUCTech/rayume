@@ -19,7 +19,7 @@ describe("sitemap", () => {
       "x-default": "https://rayume.com/templates/jake",
     });
     expect(pages.map((p) => p.url)).toContain("https://rayume.com/docs?lang=pt-br");
-    expect(pages.some((p) => /\/(resumes|jobs|settings|onboarding|connect|login|signup)\b/.test(p.url))).toBe(false);
+    expect(pages.some((p) => /\/(home|resumes|jobs|settings|onboarding|connect|login|signup)\b/.test(p.url))).toBe(false);
   });
 });
 
@@ -27,7 +27,7 @@ describe("robots", () => {
   it("keeps the signed-in areas out and points at the sitemap", () => {
     const { rules, sitemap } = robots();
     const disallow = [rules].flat()[0].disallow;
-    for (const p of ["/resumes", "/jobs", "/settings", "/onboarding", "/connect", "/api/"]) expect(disallow).toContain(p);
+    for (const p of ["/home", "/resumes", "/jobs", "/settings", "/onboarding", "/connect", "/api/"]) expect(disallow).toContain(p);
     expect(sitemap).toBe("https://rayume.com/sitemap.xml");
   });
 });

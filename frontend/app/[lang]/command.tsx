@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Dialog } from "@base-ui/react/dialog";
-import { Briefcase, FileText, MagnifyingGlass, Moon, Plus, Stack, Sun, Translate, type Icon } from "@/components/icons";
+import { Briefcase, FileText, House, MagnifyingGlass, Moon, Plus, Stack, Sun, Translate, type Icon } from "@/components/icons";
 import { useJobs, useResumes } from "./resumes/store";
 import { Logo } from "./resumes/company";
 import { settingsPages } from "./resumes/shared";
@@ -15,8 +15,8 @@ import { plain } from "@/lib/utils";
 import { useLang } from "./lang";
 
 const text = copy({
-  en: { actions: "Actions", go: "Go to", resumes: "Resumes", jobs: "Jobs", newResume: "New resume", fromMaster: "From your master resume", saveJob: "Save a job", experience: "Experience", profile: "Personal information", apps: "Connected apps", account: "Account and data", extension: "Extension", languages: "Languages", appearance: "Appearance", dark: "Turn on dark mode", light: "Turn off dark mode", language: "Switch to Portuguese", settings: "Settings", title: "Search Rayume", search: "Search resumes, jobs and settings", none: "Nothing matches that.", move: "to move", open: "to open" },
-  "pt-BR": { actions: "Ações", go: "Ir para", resumes: "Currículos", jobs: "Vagas", newResume: "Novo currículo", fromMaster: "A partir do seu currículo mestre", saveJob: "Salvar uma vaga", experience: "Experiência", profile: "Dados pessoais", apps: "Apps conectados", account: "Conta e dados", extension: "Extensão", languages: "Idiomas", appearance: "Aparência", dark: "Ligar o modo escuro", light: "Desligar o modo escuro", language: "Mudar para inglês", settings: "Configurações", title: "Buscar no Rayume", search: "Busque currículos, vagas e configurações", none: "Nada encontrado.", move: "para mover", open: "para abrir" },
+  en: { actions: "Actions", go: "Go to", start: "Home", resumes: "Resumes", jobs: "Jobs", newResume: "New resume", fromMaster: "From your master resume", saveJob: "Save a job", experience: "Experience", profile: "Personal information", apps: "Connected apps", account: "Account and data", extension: "Extension", languages: "Languages", appearance: "Appearance", dark: "Turn on dark mode", light: "Turn off dark mode", language: "Switch to Portuguese", settings: "Settings", title: "Search Rayume", search: "Search resumes, jobs and settings", none: "Nothing matches that.", move: "to move", open: "to open" },
+  "pt-BR": { actions: "Ações", go: "Ir para", start: "Início", resumes: "Currículos", jobs: "Vagas", newResume: "Novo currículo", fromMaster: "A partir do seu currículo mestre", saveJob: "Salvar uma vaga", experience: "Experiência", profile: "Dados pessoais", apps: "Apps conectados", account: "Conta e dados", extension: "Extensão", languages: "Idiomas", appearance: "Aparência", dark: "Ligar o modo escuro", light: "Desligar o modo escuro", language: "Mudar para inglês", settings: "Configurações", title: "Buscar no Rayume", search: "Busque currículos, vagas e configurações", none: "Nada encontrado.", move: "para mover", open: "para abrir" },
 });
 
 // The command menu (⌘K / Ctrl+K, or the sidebar's search): go to any page or setting, start the main actions, flip
@@ -64,6 +64,7 @@ export function CommandMenu() {
       { id: "save-job", group: t.actions, label: t.saveJob, icon: icon(Plus), go: "/jobs?save=1" },
       ...(darkMode ? [{ id: "theme", group: t.actions, label: dark ? t.light : t.dark, words: "theme dark light mode night tema escuro claro modo noturno", icon: icon(dark ? Sun : Moon), go: () => setLook("theme", dark ? "light" : "dark") }] : []),
       { id: "language", group: t.actions, label: t.language, words: "language english portuguese idioma lingua ingles portugues", icon: icon(Translate), go: () => void switchLanguage(lang === "en" ? "pt-BR" : "en") },
+      { id: "p-home", group: t.go, label: t.start, icon: icon(House), go: "/home" },
       { id: "p-resumes", group: t.go, label: t.resumes, icon: icon(FileText), go: "/resumes" },
       { id: "p-jobs", group: t.go, label: t.jobs, icon: icon(Briefcase), go: "/jobs" },
       { id: "p-exp", group: t.go, label: t.experience, icon: icon(Stack), go: "/settings/experience" },

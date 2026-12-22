@@ -32,7 +32,7 @@ test("starting from scratch skips the AI and ends on /resumes", async ({ page })
   await expect(page).toHaveURL(/\/resumes$/);
   // marked onboarded (no resume to tell by): onboarding sends them straight back
   await page.goto("/onboarding");
-  await expect(page).toHaveURL(/\/resumes$/);
+  await expect(page).toHaveURL(/\/home$/);
 });
 
 test("closing onboarding early leaves it open to come back to", async ({ page }) => {

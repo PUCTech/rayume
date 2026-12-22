@@ -12,8 +12,8 @@ import { copy } from "@/lib/i18n";
 import { useLang } from "./lang";
 
 const text = copy({
-  en: { how: "How it works", templates: "Templates", resources: "Resources", resumes: "Resumes", home: "Rayume home", main: "Main", yours: (name: string) => `Your resumes, ${name}`, signIn: "Sign in", start: "Start free", menu: "Menu" },
-  "pt-BR": { how: "Como funciona", templates: "Modelos", resources: "Conteúdos", resumes: "Currículos", home: "Início do Rayume", main: "Principal", yours: (name: string) => `Seus currículos, ${name}`, signIn: "Entrar", start: "Começar", menu: "Menu" },
+  en: { how: "How it works", templates: "Templates", resources: "Resources", resumes: "Resumes", home: "Rayume home", main: "Main", yours: (name: string) => `Your home, ${name}`, signIn: "Sign in", start: "Start free", menu: "Menu" },
+  "pt-BR": { how: "Como funciona", templates: "Modelos", resources: "Conteúdos", resumes: "Currículos", home: "Início do Rayume", main: "Principal", yours: (name: string) => `Seu início, ${name}`, signIn: "Entrar", start: "Começar", menu: "Menu" },
 });
 
 const spring = { type: "spring", stiffness: 420, damping: 34 } as const;
@@ -123,7 +123,7 @@ export function Nav({ overlay = false, firm = false }: { overlay?: boolean; firm
 
         <div className="ml-auto flex items-center gap-1 md:ml-0">
           {user ? (
-            <Link href="/resumes" aria-label={t.yours(user.name)} className="rounded-full transition hover:opacity-85">
+            <Link href="/home" aria-label={t.yours(user.name)} className="rounded-full transition hover:opacity-85">
               <UserPhoto name={user.name} src={user.picture_url} className="size-10" />
             </Link>
           ) : (

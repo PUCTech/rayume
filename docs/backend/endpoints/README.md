@@ -14,7 +14,7 @@ One file per resource:
 | [`resumes.md`](resumes.md) | Generated resumes, versions, restore, regenerate, changes in words |
 | [`renders.md`](renders.md) | PDF export and previews (async LaTeX), and the editor's live preview |
 | [`templates.md`](templates.md) | Template gallery |
-| [`chat.md`](chat.md) | Every chat's messages (`GET /chat`), written by the routes that answer in words |
+| [`chat.md`](chat.md) | Every chat's messages (`GET /chat`), and the home page's chat (`POST /chat`): a resume line from what the user says they did |
 | [`faq.md`](faq.md) | The landing FAQ's "ask a question" box (`POST /faq/ask`), public |
 | [`mcp.md`](mcp.md) | API tokens (`/me/tokens`), Connect Rayume (OAuth) and the MCP server for AI apps (`/mcp`) |
 

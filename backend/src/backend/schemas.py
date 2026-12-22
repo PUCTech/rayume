@@ -236,6 +236,37 @@ class ChatMessageOut(BaseModel):
     created_at: datetime
 
 
+class ChatMessageCreate(BaseModel):
+    """POST /chat: what the user typed on the home page, and the skill Rayume had asked about."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    message: str = Field(min_length=1, max_length=20000)  # a whole job posting fits
+    topic: str | None = Field(None, max_length=40)
+
+
+class ChatDraft(BaseModel):
+    """A resume line written from the user's words. The model's output, so capped like experiences.data."""
+
+    experience_id: str | None = Field(None, max_length=20)  # the entry it belongs to; null: the user picks
+    type: ExperienceType  # for a new entry
+    bullet: str = Field(min_length=1, max_length=300)
+    skills: list[Annotated[str, Field(min_length=1, max_length=40)]] = Field([], max_length=5)
+
+
+class ChatJob(BaseModel):
+    """The job a pasted posting is for."""
+
+    title: str = Field(min_length=1, max_length=200)
+    company: str = Field(max_length=200)
+
+
+class ChatReplyOut(BaseModel):
+    reply: str
+    draft: ChatDraft | None
+    job: ChatJob | None
+
+
 class TemplateOut(BaseModel):
     """A gallery card in GET /templates. The author, license, abstract and shape fields moved here from
     the frontend's hardcoded data.ts (a null value means the template isn't curated yet)."""
