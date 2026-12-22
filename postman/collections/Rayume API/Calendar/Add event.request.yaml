@@ -1,0 +1,24 @@
+$kind: http-request
+description: |-
+  An event on a saved job. `kind` is `interview`, `follow_up`, `deadline` or `other`. Send `day` for all day, or `starts_at` (with its time zone) for a moment, never both; `minutes` needs `starts_at`. The job's stage doesn't change. Someone else's job is 404 `job_posting_not_found`.
+url: "{{baseUrl}}/calendar/events"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "job_posting_id": "demojob00001",
+      "kind": "interview",
+      "starts_at": "2027-01-15T14:00:00-03:00",
+      "minutes": 45,
+      "place": "https://meet.example.com/abc",
+      "note": "With the tech lead"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 201', () => pm.response.to.have.status(201));
+      if (pm.response.code === 201) pm.environment.set('calendarEventId', pm.response.json().public_id);
+order: 2000

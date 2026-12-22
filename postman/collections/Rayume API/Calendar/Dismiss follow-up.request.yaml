@@ -1,0 +1,10 @@
+$kind: http-request
+description: |-
+  Stops suggesting a follow-up for this job, for good. Reseed to bring the suggestion back.
+url: "{{baseUrl}}/calendar/follow-ups/demojob00001"
+method: DELETE
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 204', () => pm.response.to.have.status(204));
+order: 6000

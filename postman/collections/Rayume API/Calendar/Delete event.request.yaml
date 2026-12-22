@@ -1,0 +1,10 @@
+$kind: http-request
+description: |-
+  Deletes the event; its job stays. 404 `event_not_found` when it isn't the user's.
+url: "{{baseUrl}}/calendar/events/{{calendarEventId}}"
+method: DELETE
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 204', () => pm.response.to.have.status(204));
+order: 5000

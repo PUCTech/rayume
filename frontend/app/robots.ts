@@ -7,7 +7,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: "*",
       allow: ["/", "/resumes/*."],
-      disallow: ["/home", "/resumes", "/jobs", "/settings", "/onboarding", "/app$", "/app/", "/connect", "/forgot-password", "/reset-password", "/verify-email", "/api/"],
+      disallow: ["/home", "/resumes", "/jobs", "/calendar", "/settings", "/onboarding", "/app$", "/app/", "/connect", "/forgot-password", "/reset-password", "/verify-email", "/api/"],
     },
     sitemap: "https://rayume.com/sitemap.xml",
   };

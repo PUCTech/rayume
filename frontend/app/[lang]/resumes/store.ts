@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { api, type ChatItem, type DeletedResume, type Experience, type ExperienceData, type JobPosting, type JobStage, type Resume, type ResumeContent, type ResumeItem, type Skill } from "@/lib/api";
+import { api, type Calendar, type CalendarEvent, type ChatItem, type DeletedResume, type Experience, type ExperienceData, type JobPosting, type JobStage, type Resume, type ResumeContent, type ResumeItem, type Skill } from "@/lib/api";
 import type { User } from "@/lib/auth";
 import type { Lang } from "@/lib/i18n";
 import { says } from "@/lib/utils";
@@ -46,6 +46,7 @@ const jobs = remote(() => api<JobPosting[]>("/job-postings"));
 const experiences = remote(() => api<Experience[]>("/experiences"));
 const skills = remote(() => api<Skill[]>("/skills"));
 const chats = remote(() => api<ChatItem[]>("/chats"));
+const calendar = remote(() => api<Calendar>("/calendar"));
 
 export const useMe = () => me.use().data;
 // the account as an answer just returned it (a picture upload)
@@ -253,6 +254,8 @@ export async function updateJob(id: string, patch: JobPatch) {
   const j = await api<JobPosting>(`/job-postings/${id}`, { method: "PATCH", body });
   jobs.set((jobs.read() ?? []).map((x) => (x.public_id === id ? j : x)));
   if (patch.description) reloadSkills();
+  // a job that moved on isn't worth a follow-up any more
+  if ("applied_on" in patch || patch.stage) reloadCalendar();
   return toPosting(j);
 }
 // what marking a job as applied says: the day, and the resume that went (none recorded without one), its current
@@ -262,6 +265,7 @@ export async function deleteJob(id: string) {
   await api(`/job-postings/${id}`, { method: "DELETE" });
   jobs.set((jobs.read() ?? []).filter((x) => x.public_id !== id));
   reloadSkills();
+  reloadCalendar();
   // resumes tailored to it stay, tailored to nothing (on delete set null)
   resumes.reload();
 }
@@ -297,6 +301,41 @@ export function useMet(j?: Posting) {
   }, [id, changed]);
   const words = useMemo(() => (mine ?? []).map((e) => [e.data.title, e.data.organization, ...e.data.bullets, ...e.data.hard_skills, ...e.data.soft_skills].join("\n")).join("\n").replace(/<\/?[biu]>/g, ""), [mine]);
   return { busy, met: new Set(j?.keywords.filter((k) => (j.fit?.met ? j.fit.met.includes(k) : says(words, k)))) };
+}
+
+// --- the calendar: read again after each change, since the follow-ups the API suggests change with it
+
+export const useCalendar = calendar.use;
+const reloadCalendar = () => void (calendar.read() && calendar.reload());
+export type EventFields = Pick<CalendarEvent, "kind" | "day" | "starts_at" | "minutes" | "place" | "note">;
+export async function addEvent(job: string, v: EventFields) {
+  const e = await api<CalendarEvent>("/calendar/events", { method: "POST", body: { job_posting_id: job, ...v } });
+  await calendar.reload();
+  return e;
+}
+export async function updateEvent(id: string, v: EventFields) {
+  const e = await api<CalendarEvent>(`/calendar/events/${id}`, { method: "PATCH", body: v });
+  await calendar.reload();
+  return e;
+}
+export async function deleteEvent(id: string) {
+  await api(`/calendar/events/${id}`, { method: "DELETE" });
+  await calendar.reload();
+}
+export const eventFile = (id: string) => api<Blob>(`/calendar/events/${id}/ics`, { read: (res) => res.blob() });
+export async function dismissFollowUp(job: string) {
+  await api(`/calendar/follow-ups/${job}`, { method: "DELETE" });
+  await calendar.reload();
+}
+// a new private address, shown this once; the one before it stops working
+export async function turnOnFeed() {
+  const { url } = await api<{ url: string }>("/calendar/feed", { method: "PUT" });
+  await calendar.reload();
+  return url;
+}
+export async function turnOffFeed() {
+  await api("/calendar/feed", { method: "DELETE" });
+  await calendar.reload();
 }
 
 // --- you

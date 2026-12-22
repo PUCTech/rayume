@@ -44,6 +44,10 @@ values:
     value: ''
   - key: jobPostingPublicId
     value: demojob00001
+  - key: calendarEventId
+    value: ''
+  - key: calendarFeedUrl
+    value: ''
   - key: experiencePublicId
     value: ''
   - key: experienceOrder
