@@ -56,7 +56,7 @@ def ask(body: FaqAsk, request: Request, db: Session = Depends(get_db)):
     with ai_call(db, None, "faq", "answer_failed", settings.faq_model) as call:
         text, usage = ai.generate_json(
             system=f"{SYSTEM}\n\nAnswer in the language the question is written in; if unclear, in {LANGS[body.lang]}.", schema=SCHEMA, max_tokens=600, timeout_s=20,
-            contents=f"<question>{body.question}</question>", model=settings.faq_model)
+            contents=f"<question>{body.question}</question>", model=settings.faq_model, effort="none")
         if text is None:
             raise ValueError("Missing answer")
         answer, removed = remove_new_contacts(ai.fit(FaqAnswer, text).answer, KNOWLEDGE)

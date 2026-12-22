@@ -46,12 +46,16 @@ _http = httpx.Client(base_url=settings.openrouter_base_url)
 # A provider's transient 5xx is retried a few times. Never 429: a spent quota or credit stays spent.
 RETRY_STATUSES = {500, 502, 503, 504}
 ATTEMPTS = 4
+# A model's thinking counts against max_tokens: at its default effort Haiku 5.5 spent 7,168 of a long CV's 8,192 on it
+# and the resume came back cut off. Room of its own, on top of what the caller allows for the answer.
+THINKING_TOKENS = 8192
 
 
 def generate_json(*, system: str, contents: str | list, schema: dict, max_tokens: int, timeout_s: float,
-                  model: str | None = None) -> tuple[str | None, Usage]:
+                  model: str | None = None, effort: str = "low") -> tuple[str | None, Usage]:
     """The model's JSON text and what the call used. `contents` is the user message: text, or OpenAI-style content parts
-    (an image); `model` overrides AI_MODEL. HTTP errors (httpx.HTTPError) propagate for the route's 502; a reply without a message is a ValueError."""
+    (an image); `model` overrides AI_MODEL. `max_tokens` caps the answer; `effort` is how hard the model thinks first ("none" to
+    not think at all). HTTP errors (httpx.HTTPError) propagate for the route's 502; a reply without a message is a ValueError."""
     body = {
         "model": model or settings.ai_model,
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": contents}],
@@ -59,7 +63,8 @@ def generate_json(*, system: str, contents: str | list, schema: dict, max_tokens
         # only providers that honour response_format, so the schema is enforced, not a hint, and that neither keep
         # nor train on what we send (the Privacy Policy's promise)
         "provider": {"require_parameters": True, "data_collection": "deny"},
-        "max_tokens": max_tokens,
+        "reasoning": {"effort": effort},
+        "max_tokens": max_tokens if effort == "none" else max_tokens + THINKING_TOKENS,
     }
     headers = {"Authorization": f"Bearer {settings.openrouter_api_key}"}
     for attempt in range(ATTEMPTS):

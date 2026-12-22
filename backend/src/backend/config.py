@@ -10,6 +10,7 @@ class Settings(BaseSettings):
 
     database_url: str
     # every AI call goes through OpenRouter (ai.py); the model is any OpenRouter slug with structured outputs
+    # and a reasoning effort of "low" and "none"
     openrouter_api_key: str = ""
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     ai_model: str = "anthropic/claude-haiku-5.5"
