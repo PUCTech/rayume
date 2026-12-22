@@ -1,0 +1,41 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "geist",
+        "createdAt": "2026-12-07T06:27:36.226Z",
+        "reason": "project design system: docs/design/README.md (accepted) mandates Geist Sans + Geist Serif for all Rayume UI"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "backend/src/backend/emails/password_reset.html"
+        ],
+        "createdAt": "2026-12-12T23:28:36.069Z",
+        "reason": "project design system: docs/design/README.md (accepted) defines paper #F4F0EA as the brand background; the email uses that token"
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "backend/src/backend/mcp_view.html"
+        ],
+        "createdAt": "2026-12-16T21:18:56.819Z",
+        "reason": "docs/design/README.md: shadows are tinted navy or ultramarine; the button's shadow is light mode only, off in dark mode"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "backend/src/backend/mcp_view.html"
+        ],
+        "createdAt": "2026-12-16T21:26:17.869Z",
+        "reason": "docs/design/README.md: paper #F4F0EA is Rayume's accepted brand token; the view reuses the site's palette"
+      }
+    ]
+  }
+}
