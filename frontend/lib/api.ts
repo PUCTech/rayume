@@ -110,6 +110,7 @@ const sayings = copy({
   en: {
     offline: "Can't reach Rayume. Check your connection.",
     busy: "Too many requests. Wait a minute and try again.",
+    daily: "You've used today's AI. It opens up again over the next 24 hours; editing by hand still works.",
     ai: "Rayume's AI didn't answer. Try again.",
     conflict: "This changed in another tab. Reload to see it.",
     invalid: "Something here is too long or missing.",
@@ -119,6 +120,7 @@ const sayings = copy({
   "pt-BR": {
     offline: "Não conseguimos falar com o Rayume. Confira sua conexão.",
     busy: "Muitos pedidos. Espere um minuto e tente de novo.",
+    daily: "Você usou a IA de hoje. Ela volta aos poucos nas próximas 24 horas; editar à mão continua funcionando.",
     ai: "A IA do Rayume não respondeu. Tente de novo.",
     conflict: "Isso mudou em outra aba. Recarregue para ver.",
     invalid: "Algo aqui está longo demais ou faltando.",
@@ -134,7 +136,7 @@ export const say = (e: unknown, lang: Lang = pageLang()) => {
     ? e.status === 0
       ? t.offline
       : e.status === 429
-        ? t.busy
+        ? e.detail === "daily_limit" ? t.daily : t.busy
         : e.status === 502
           ? t.ai
           : e.status === 409

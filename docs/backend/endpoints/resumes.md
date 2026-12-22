@@ -50,7 +50,7 @@ Table: `resumes`. Each row is one **version**; all versions of a resume share it
 
 `VersionSummary` (history list, no `content`): `{ "version", "template", "created_at" }`.
 
-Every write takes the user's row lock (as `/experiences` does), so two saves can't race for the same version number.
+Every write takes the user's row lock (as `/experiences` does), so two saves can't race for the same version number. The lock is never held while the AI works: Regenerate and Changes answer `409` `version_conflict` when a newer version was saved meanwhile.
 
 ## How versions grow
 
@@ -97,12 +97,12 @@ The AI call (`resume_tailor.py`) follows the [security doc, 2](../../security/RE
 - Grounding (`grounded` in `resume_tailor.py`): a bullet is dropped when it has a number, a capitalised or symbol-bearing name (`Django`, `AWS`, `Next.js`) or a claim word (`led`, `expert`, `scalable`, …) that its own master entry doesn't; a summary sentence, when the whole Master Resume and profile don't. So a tool from the posting, the change request or another entry can't land on a bullet.
 - No summary on the Master Resume (`users.summary` empty) means no summary on the resume: the model's is discarded.
 - With a posting, at most a third of the entries may be left out: past that, the skipped ones come back after the chosen ones, in Master Resume order, with their master bullets (the model cuts far more than asked). A change request may cut freely.
-- URLs, emails and phone numbers in model text that aren't in the user's own data are removed; `ai.call` flags it as `contacts_removed`.
+- URLs, emails and phone numbers in model text that aren't in the user's own data are removed; the `ai_calls` row flags it as `contacts_removed`.
 
-- `201` Resume. Logs `ai.call` and `resume.version_created` (`{"version": n}`, never content).
+- `201` Resume. Logs `resume.version_created` (`{"version": n}`, never content); the `ai_calls` row (`tailor`) points to the version.
 - `404` `template_not_found`, `job_posting_not_found`, or `experience_not_found` (an id that isn't one of the user's live entries). All checked before the AI, so they spend no call.
 - `400` `no_experiences`: the user has no live entries.
-- `422` validation. `429` `rate_limited`: 10 AI calls a minute per user, shared with `/experiences` and `/job-postings`. Also `429` `rate_limited` at once, before any check, while another AI call of the same user is still running (one AI call in flight per user).
+- `422` validation. `429`: [AI limits](README.md#ai-calls-and-their-limits).
 - `502` `tailor_failed`: the AI failed, returned invalid JSON, an id it wasn't offered or the same id twice (bullets past their caps are cut instead, `ai.fit`). Nothing is saved; the failed call still counts toward the limit.
 
 ### GET /resumes/{public_id}
@@ -173,8 +173,8 @@ Runs the AI again from the **current** Master Resume and the linked job posting 
 |------------|------|-------|
 | `experience_ids` | string[] | optional, same as on create |
 
-- `201` Resume (new version). Logs `ai.call` and `resume.version_created`.
-- `404` `resume_not_found` or `experience_not_found`. `400` `no_experiences`. `422`, `429` `rate_limited` (as on create, in flight included), `502` `tailor_failed` (nothing saved). The same AI call and rules as create.
+- `201` Resume (new version). Logs `resume.version_created`; the `ai_calls` row is a `tailor`.
+- `404` `resume_not_found` or `experience_not_found`. `400` `no_experiences`. `422`, `409` `version_conflict` (saved meanwhile), `429` (as on create), `502` `tailor_failed` (nothing saved). The same AI call and rules as create.
 
 ### POST /resumes/{public_id}/changes
 
@@ -186,7 +186,7 @@ A change asked for in words, like "make the summary shorter" or "lead with the P
 
 The same call and rules as create (`resume_tailor.py`, [security doc, 2](../../security/README.md#2-prompt-injection)), plus two delimited inputs: `<current_resume>` (the current summary and entries, each entry with its experience's `public_id` when its title, organization and start match one) and `<change_request>` (the message). The model keeps what the request doesn't touch and may add an entry only from the Master Resume. The facts are copied from the database again, so an edit the user made by hand to an entry's title, organization or dates goes back to the Master Resume's. The message is the user's wish, never a source of facts.
 
-- `201` Resume plus `reply`: the model's one line for the chat ("Shortened your summary to two lines."), with new links, emails and phone numbers removed like the rest. The message and the reply join the resume's chat ([`chat.md`](chat.md), `GET /chat?resume_id=`) in the same commit. Logs `ai.call` and `resume.version_created`, never the message.
-- `404` `resume_not_found`. `400` `no_experiences`. `422` validation. `429` `rate_limited` (as on create, in flight included). `502` `tailor_failed` (nothing saved).
+- `201` Resume plus `reply`: the model's one line for the chat ("Shortened your summary to two lines."), with new links, emails and phone numbers removed like the rest. The message and the reply join the resume's chat ([`chat.md`](chat.md), `GET /chat?resume_id=`) in the same commit. Logs `resume.version_created`, never the message; the `ai_calls` row is a `change`.
+- `404` `resume_not_found`. `400` `no_experiences`. `422` validation. `409` `version_conflict` (saved meanwhile), `429` (as on create). `502` `tailor_failed` (nothing saved).
 
 Every route answers `401` `invalid_token` without a valid access token.

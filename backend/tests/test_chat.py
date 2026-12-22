@@ -4,6 +4,7 @@ import httpx
 from sqlalchemy import select
 
 from backend.models import Chat, Experience, ExperienceType, Log
+from conftest import calls
 from test_renders import auth, client, db, make_user, world
 
 DATA = {"title": "Backend Intern", "organization": "Nimbus", "bullets": [], "hard_skills": [], "soft_skills": []}
@@ -43,7 +44,7 @@ def test_draft_from_what_was_said(client, db, fake_ai):
     db.refresh(e)
     assert e.data == DATA
     logs = db.scalars(select(Log).where(Log.user_id == user.id)).all()
-    assert [log.event for log in logs] == ["ai.call", "ai.call"] and "kafka" not in str([log.data for log in logs]).lower()
+    assert logs == [] and [c.purpose for c in calls(db, user)] == ["chat", "chat"]
 
 
 def test_what_the_user_never_said_is_dropped(client, db, fake_ai):

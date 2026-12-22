@@ -52,3 +52,12 @@ def get_current_user(
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+def lock_user(user: User, db: Session) -> None:
+    """Serialize this user's writes across API instances: the AI turn, new positions, reorders and versions. Held for
+    a few queries at most, never while a model works (ai_calls.py), so everyone waits for it.
+
+    FOR NO KEY UPDATE (key_share): FOR UPDATE would also stop every insert that points at the user, such as a
+    session's refresh or a chat being saved."""
+    db.scalar(select(User.id).where(User.id == user.id).with_for_update(key_share=True))

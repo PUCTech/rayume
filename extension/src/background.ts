@@ -159,7 +159,7 @@ async function explain(error: unknown): Promise<string> {
   const t = await words();
   if (error instanceof SignedOut) return "signed_out";
   if (!(error instanceof ApiError)) return t.errOffline;
-  if (error.status === 429) return t.err429;
+  if (error.status === 429) return error.detail === "daily_limit" ? t.errDaily : t.err429;
   if (error.detail === "no_experiences") return "no_experiences";
   if (error.status === 502) return t.err502;
   if (error.status === 404) return t.err404;

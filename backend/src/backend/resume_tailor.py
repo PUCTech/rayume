@@ -150,8 +150,8 @@ def response_schema(ids: list[str], change: bool = False, job: bool = False) -> 
 
 
 def tailor_resume(user: User, experiences: list[Experience], job: JobPosting | None,
-                  change: tuple[dict, str] | None = None) -> tuple[dict, int | None, bool, str | None]:
-    """The ResumeContent (as JSON), the tokens used, whether contacts the user didn't write were removed, and on a
+                  change: tuple[dict, str] | None = None) -> tuple[dict, ai.Usage, bool, str | None]:
+    """The ResumeContent (as JSON), what the call used, whether contacts the user didn't write were removed, and on a
     change (`(current content, message)`) the model's one-line reply for the chat.
 
     Raises ValueError (pydantic's ValidationError included) on missing or invalid output, or an id not offered.
@@ -174,7 +174,7 @@ def tailor_resume(user: User, experiences: list[Experience], job: JobPosting | N
              "bullets": e.get("bullets", [])} for e in current["entries"]], "skills": current.get("skills", [])}
         contents += (f"<current_resume>{escape(json.dumps(shown, ensure_ascii=False))}</current_resume>"
                      f"<change_request>{escape(message)}</change_request>")
-    text, tokens = ai.generate_json(
+    text, usage = ai.generate_json(
         system=INSTRUCTION + (CHANGE if change else ""), contents=contents, max_tokens=8192, timeout_s=60,
         schema=response_schema([e.public_id for e in experiences], change is not None, job is not None),
     )
@@ -241,4 +241,4 @@ def tailor_resume(user: User, experiences: list[Experience], job: JobPosting | N
         "skills": skills[:8],
     })
     reply = (clean(tailored.reply or "") or "Done.") if change else None
-    return content.model_dump(mode="json"), tokens, removed, reply
+    return content.model_dump(mode="json"), usage, removed, reply

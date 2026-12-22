@@ -4,11 +4,13 @@ import enum
 import secrets
 import uuid
 from datetime import date, datetime
+from decimal import Decimal
 
-from sqlalchemy import CheckConstraint, Enum, ForeignKey, Index, String, Text, UniqueConstraint, func, text
+from sqlalchemy import CheckConstraint, Enum, ForeignKey, Index, Numeric, String, Text, UniqueConstraint, func, text
 from sqlalchemy.dialects.postgresql import ARRAY, INET, JSONB
 from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
 
+from .ai import Usage
 from .db import Base
 
 
@@ -294,6 +296,37 @@ class Log(Created, Base):
     entity_id: Mapped[uuid.UUID | None]  # no FK: may point at any table and outlive the row
     data: Mapped[dict | None] = mapped_column(JSONB)
     ip: Mapped[str | None] = mapped_column(INET)
+
+
+class AiCall(Id, Base):
+    """One call to a model: what for, how long, how much and how it ended. Never what was sent or answered."""
+
+    __tablename__ = "ai_calls"
+    __table_args__ = (
+        CheckConstraint("status IN ('running', 'ok', 'failed')", name="ck_ai_calls_status"),
+        Index("ix_ai_calls_user_started", "user_id", "started_at"),
+        Index("ix_ai_calls_started", "started_at"),
+    )
+
+    # null: a visitor (the FAQ), or an account erased since. The cost stays
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    purpose: Mapped[str]  # ai_calls.Purpose
+    model: Mapped[str]
+    prompt_version: Mapped[str | None]  # ai.Usage
+    input_tokens: Mapped[int | None]
+    output_tokens: Mapped[int | None]
+    cost_usd: Mapped[Decimal | None] = mapped_column(Numeric(12, 8))
+    contacts_removed: Mapped[bool | None]  # the model wrote a link, email or phone the user didn't
+    status: Mapped[str]
+    error: Mapped[str | None]
+    started_at: Mapped[datetime]
+    finished_at: Mapped[datetime | None]
+    # what it wrote: a resume version, an experience or a job, by purpose. No FK: it outlives the row
+    entity_id: Mapped[uuid.UUID | None]
+
+    def used(self, usage: Usage, contacts_removed: bool | None = None) -> None:
+        self.input_tokens, self.output_tokens, self.cost_usd, self.prompt_version = usage
+        self.contacts_removed = contacts_removed
 
 
 class Chat(Timestamps, Base):

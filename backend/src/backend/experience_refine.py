@@ -27,12 +27,12 @@ CONTACT = re.compile(
 )
 
 
-def refine_experience(kind: ExperienceType, raw_text: str) -> tuple[dict, int | None, bool]:
-    """The structured data, the tokens used, and whether contacts the user didn't type were removed.
+def refine_experience(kind: ExperienceType, raw_text: str) -> tuple[dict, ai.Usage, bool]:
+    """The structured data, what the call used, and whether contacts the user didn't type were removed.
 
     Raises ValueError (pydantic's ValidationError included) when the output is missing or invalid.
     """
-    text, tokens = ai.generate_json(
+    text, usage = ai.generate_json(
         system=INSTRUCTION, schema=ExperienceData.model_json_schema(), max_tokens=4096, timeout_s=30,
         contents=f'<experience type="{kind.value}">{escape(raw_text)}</experience>',
     )
@@ -41,7 +41,7 @@ def refine_experience(kind: ExperienceType, raw_text: str) -> tuple[dict, int | 
     data = ai.fit(ExperienceData, text)
 
     clean, stripped = strip_new_contacts(data, raw_text)
-    return clean.model_dump(mode="json"), tokens, stripped
+    return clean.model_dump(mode="json"), usage, stripped
 
 
 def remove_new_contacts(text: str, source: str) -> tuple[str, bool]:

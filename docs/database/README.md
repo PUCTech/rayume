@@ -41,6 +41,7 @@ erDiagram
   TEMPLATES ||--o{ RESUME_RENDERS : "rendered with"
   USERS ||--o{ CHAT_MESSAGES : chats
   USERS ||--o{ CHATS : keeps
+  USERS |o--o{ AI_CALLS : "asked for"
   RESUMES |o--o{ CHAT_MESSAGES : "about"
 
   USERS {
@@ -156,6 +157,22 @@ erDiagram
     timestamptz created_at
   }
 
+  AI_CALLS {
+    uuid id PK
+    uuid user_id FK "null for a visitor"
+    text purpose
+    text model
+    text prompt_version
+    int input_tokens
+    int output_tokens
+    numeric cost_usd
+    boolean contacts_removed
+    text status "running, ok, failed"
+    text error
+    timestamptz started_at
+    timestamptz finished_at
+    uuid entity_id
+  }
   LOGS {
     uuid id PK
     uuid user_id FK
@@ -176,7 +193,7 @@ Enums:
 - `log_level`: `info | warning | error`
 - `chat_role`: `user | assistant`
 
-Result: 14 tables. That is above the "about 2 to 5" guideline from the proposal round; the extra tables come from in-scope features (job tailoring, async LaTeX compilation, the chat) and the logging requirement. `chat_messages` came after the schema was accepted (December 2026), for the extension's chat, `chats` for the home page's, `password_reset_tokens` for "Forgot password", and `api_tokens`, `oauth_clients` and `oauth_codes` for the MCP server.
+Result: 15 tables. That is above the "about 2 to 5" guideline from the proposal round; the extra tables come from in-scope features (job tailoring, async LaTeX compilation, the chat) and the logging requirement. `chat_messages` came after the schema was accepted (December 2026), for the extension's chat, `chats` for the home page's, `password_reset_tokens` for "Forgot password", and `api_tokens`, `oauth_clients` and `oauth_codes` for the MCP server.
 
 ## Public IDs
 
@@ -338,14 +355,26 @@ The home page's conversations, one row each, replaced whole on every save ([`PUT
 - `messages` jsonb: what the page shows, with the lines and jobs in it and what became of them (validated by `HomeMessage`, 400,000 characters at most). A row per message would need an update for every edit, add and undo, and a delete for every retry.
 - `title`: the short name the AI gave it (`POST /chat`), or the first thing the user said; 80 characters.
 
+### ai_calls
+One row per call to a model: what each feature costs, how long it takes and how often it fails. The AI limits count it ([the limits](../backend/endpoints/README.md#ai-calls-and-their-limits)).
+- `user_id` FK, `on delete set null`: the cost stays when the account goes. Null for the landing FAQ.
+- `purpose`: `tailor`, `change`, `refine`, `import`, `keywords`, `rescore`, `chat`, `fit` (scored with a saved job), `fit_preview` (the extension), `faq`. `Purpose` in `ai_calls.py` is the list.
+- `status` is `running` until the answer, then `ok` or `failed` (a `CHECK`). `running` and older than 2 minutes means its process died.
+- `error` is the kind of failure (`ReadTimeout`, `HTTPStatusError 429`), never its text. On an `ok` `fit`, `met: ...` means the score came and the keywords didn't.
+- `cost_usd` is what OpenRouter says it charged. `prompt_version` is a hash of the instructions, so it changes whenever they do.
+- `entity_id` is what it wrote (a resume version, an experience, a job, by `purpose`). No FK: it outlives the row.
+- **Never content:** not the prompt, the posting, the resume or the answer.
+- No `created_at`: `started_at` is that. Indexed by `(user_id, started_at)` and `(started_at)`.
+
 ### logs
-An append-only record of what happened in the app: security events, user actions and AI calls. Rows are never updated, so there is no `updated_at`.
+An append-only record of what happened in the app: security events and user actions. AI calls have [their own table](#ai_calls) (before December 2026 they were `ai.call` and `ai.decision` rows here). Rows are never updated, so there is no `updated_at`.
 - `user_id` is who did it; null for anonymous events (e.g. a failed login for an unknown email). `on delete set null`, so logs survive a hard delete of the user.
 - `level` is `info | warning | error`.
 - `event` is a dotted name defined in one backend module, e.g.:
   - written today, auth: `auth.login` (also written on signup), `auth.login_failed`, `auth.logout`, `auth.refresh_reuse_detected`, `auth.password_reset_requested` (with `ip`, for its rate limit), `auth.password_reset`, `auth.email_verification_sent` (counted per user for the resend limit), `auth.email_verified`, `user.disabled`;
   - written today, rendering (by the dispatcher, `entity_type = resume_render`, `data` holds ids and status codes): `render.ok`, `render.failed`, `render.timeout`, `render.unavailable`, `render.error`, `render.store_failed`, `render.layout_error`, `render.too_long`, `render.unsupported_template`;
-  - planned, not written yet: `user.reactivated`, `resume.version_created`, `job_posting.created`, `experience.updated`, `ai.call` (model, tokens, latency, success).
+  - written today, content: `resume.version_created`, `job_posting.created`, `experience.updated`, `experience.imported`, `experience.deleted`; `faq.asked` (with `ip`, for its rate limit);
+  - planned, not written yet: `user.reactivated`.
 - The login rate limit reads this table: it counts recent `auth.login_failed` rows (and signup's `auth.login` rows) per `ip`, which is why `logs (event, created_at)` matters.
 - `entity_type` + `entity_id` point to the row the event is about (e.g. `resume` + its `id`). No FK, since it can point to any table and must outlive deleted rows.
 - `data` holds event-specific details as JSON.
@@ -356,13 +385,14 @@ An append-only record of what happened in the app: security events, user actions
 ## Indexes and constraints
 
 Beyond PKs and the `UK` columns in the diagram:
+- **Row level security is on for every table, with no policy.** Supabase serves `public` over its own API; this closes it. The backend connects as the owner, which it doesn't apply to. A migration that creates a table ends with `ALTER TABLE ... ENABLE ROW LEVEL SECURITY`.
 - `unique (lower(username))` on `users`, instead of a plain unique on `username`.
 - Index every FK: `experiences.user_id`, `job_postings.user_id`, `resumes.user_id`, `resumes.template_id`, `resumes.job_posting_id`, `job_postings.sent_resume_id`, `resume_renders.resume_id`, `resume_renders.template_id`, `refresh_tokens.user_id`, `refresh_tokens.family_id`, `password_reset_tokens.user_id`, `api_tokens.user_id`, `oauth_codes.client_id`, `oauth_codes.user_id`, `oauth_codes.token_id`.
 - `unique (public_id, version)` on `resumes` (also serves "latest version" lookups).
 - `unique (resume_id, kind, template_id, content_hash)` on `resume_renders`.
 - `resume_renders (status, created_at)` for the worker's queue.
 - `logs (user_id, created_at)`, `logs (event, created_at)` and `logs (created_at)` for per-user history, per-event queries and retention cleanup.
-- FKs to `users` use `on delete cascade` (except `logs`, which uses `set null`); that only fires on a hard delete, since soft delete never removes the row.
+- FKs to `users` use `on delete cascade` (except `logs` and `ai_calls`, which use `set null`); that only fires on a hard delete, since soft delete never removes the row.
 - `resume_renders.resume_id` and `resume_renders.template_id` use `on delete cascade`. `resumes.template_id` uses `on delete restrict`: a template in use can't be deleted.
 
 ## Migrations

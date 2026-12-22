@@ -99,13 +99,13 @@ def _links(found: list[dict], cv: str) -> list[dict]:
     return kept
 
 
-def import_cv(cv: str) -> tuple[list[tuple[ExperienceType, str, dict]], dict, int | None, bool]:
-    """The entries as (type, source text, data), the profile fields found, the tokens used, and whether contacts the
+def import_cv(cv: str) -> tuple[list[tuple[ExperienceType, str, dict]], dict, ai.Usage, bool]:
+    """The entries as (type, source text, data), the profile fields found, what the call used, and whether contacts the
     CV doesn't have were removed.
 
     Raises ValueError (pydantic's ValidationError included) when the output is missing or invalid.
     """
-    text, tokens = ai.generate_json(
+    text, usage = ai.generate_json(
         system=INSTRUCTION, schema=response_schema(), max_tokens=16384, timeout_s=90, contents=f"<cv>{escape(cv)}</cv>",
     )
     if not text:
@@ -139,5 +139,5 @@ def import_cv(cv: str) -> tuple[list[tuple[ExperienceType, str, dict]], dict, in
         profile["links"] = links
     stripped = stripped or len(profile.get("links", [])) < len(out.profile.links)
 
-    return entries, profile, tokens, stripped
+    return entries, profile, usage, stripped
 

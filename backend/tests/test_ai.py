@@ -1,4 +1,5 @@
 import json
+from decimal import Decimal
 
 import httpx
 import pytest
@@ -22,7 +23,7 @@ def upstream(monkeypatch):
 
 
 def ok(text: str) -> httpx.Response:
-    return httpx.Response(200, json={"choices": [{"message": {"content": text}}], "usage": {"total_tokens": 12}})
+    return httpx.Response(200, json={"choices": [{"message": {"content": text}}], "usage": {"prompt_tokens": 12, "completion_tokens": 3, "cost": 1.26e-06}})
 
 
 def call():
@@ -32,7 +33,8 @@ def call():
 def test_sends_a_strict_schema_to_providers_that_enforce_it(upstream):
     replies, sent = upstream
     replies.append(ok('{"a": 1}'))
-    assert call() == ('{"a": 1}', 12)
+    text, usage = call()
+    assert text == '{"a": 1}' and usage[:3] == (12, 3, Decimal("0.00000126")) and len(usage.prompt_version) == 8
     body = sent[0]
     assert body["model"] == settings.ai_model and body["max_tokens"] == 99
     assert body["messages"] == [{"role": "system", "content": "sys"}, {"role": "user", "content": "<x>hi</x>"}]
@@ -43,7 +45,7 @@ def test_sends_a_strict_schema_to_providers_that_enforce_it(upstream):
 def test_retries_a_transient_5xx(upstream):
     replies, sent = upstream
     replies += [httpx.Response(503), httpx.Response(502), ok("[]")]
-    assert call() == ("[]", 12) and len(sent) == 3
+    assert call()[0] == "[]" and len(sent) == 3
 
 
 @pytest.mark.parametrize("status", [429, 400, 503])

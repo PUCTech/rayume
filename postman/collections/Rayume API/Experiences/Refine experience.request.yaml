@@ -1,6 +1,6 @@
 $kind: http-request
 description: |-
-  Re-run the AI on the entry's current `raw_text` and replace `data`. No body. 429 `rate_limited` as in Create (quota, or another AI call in flight); 502 `refine_failed` leaves `data` unchanged.
+  Re-run the AI on the entry's current `raw_text` and replace `data`. No body. 429 `rate_limited` or `daily_limit` as in Create; 409 `experience_changed` when the entry was edited while the AI worked; 502 `refine_failed` leaves `data` unchanged.
 url: "{{baseUrl}}/experiences/{{experiencePublicId}}/refine"
 method: POST
 scripts:

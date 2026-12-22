@@ -1,6 +1,6 @@
 # FAQ
 
-The landing page's FAQ ends with a box where a visitor asks their own question. No table of its own: each ask is an `ai.call` row in `logs` (`entity_type = "faq"`, with the IP), which is also what the limits count. Code: [`routers/faq.py`](../../../backend/src/backend/routers/faq.py).
+The landing page's FAQ ends with a box where a visitor asks their own question. No table of its own: each ask is a `faq.asked` log with the IP, which is what the limits count, and an `ai_calls` row with no user and no IP. Code: [`routers/faq.py`](../../../backend/src/backend/routers/faq.py).
 
 ## POST /faq/ask
 

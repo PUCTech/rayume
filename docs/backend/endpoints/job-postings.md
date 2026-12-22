@@ -34,7 +34,7 @@ Table: `job_postings`. Jobs captured by the browser extension or pasted in the a
 
 Every route needs a bearer token (`401` `invalid_token` otherwise). Bodies with unknown fields get `422`.
 
-**AI quota.** Create, and an Update that changes `description`, call the AI. Each call, successful or not, writes an `ai.call` log row, and both routes share 10 calls per user per minute: past that, `429` `{"detail": "rate_limited"}` with `Retry-After: 60`, before the model is called. Only with `RATE_LIMITS_ENABLED=true`. Separately, and always: one AI call in flight per user. Create, and an Update whose body has `description`, answer `429` `rate_limited` (`Retry-After: 60`) at once while another AI call of the same user (on any route) is still running, instead of waiting for it.
+**AI quota.** Create, and an Update that changes `description`, call the AI and share the user's [AI limits](README.md#ai-calls-and-their-limits): one call at a time, 10 a minute, 200 a day.
 
 ### GET /job-postings
 
@@ -52,10 +52,10 @@ Used by both the web app and the extension. Runs the AI keyword extraction (sync
 | `description` | string | required, 1 to 20000 |
 | `logo_source` | string \| null | optional: where the company's logo is (the extension sends LinkedIn's). Never stored or returned |
 
-- `201` JobPosting, with `fit` scored. Logs `job_posting.created`, `ai.call` and `ai.decision` (the score's call, metadata only; it doesn't count toward the quota). A failed score leaves `fit` null and still saves the job.
+- `201` JobPosting, with `fit` scored. Logs `job_posting.created`; `ai_calls` gets `keywords` and `fit` (the score's, which doesn't count toward the quota). A failed score leaves `fit` null and still saves the job.
 - **Logo copy.** With a `logo_source` on `https://media.licdn.com` (port 443, no other host), the API fetches it once: no redirects, 5 s timeout, at most 512 KB, a JPEG, PNG or WebP of at most 2048 × 2048. It re-encodes the pixels to a WebP of at most 128 × 128 and sets `logo_url`. Any other host, or any failure, leaves `logo_url` null and still saves the job. LinkedIn's links are signed and expire, and loading them would tell LinkedIn each time /jobs opens, hence the copy ([security](../../security/README.md), SSRF).
-- `422`, `429` `rate_limited`.
-- `502` `{"detail": "keyword_extraction_failed"}`: the model failed (after up to 3 retries on a 5xx), timed out (30 s per attempt) or returned output that doesn't fit the schema. Nothing is saved except the failed `ai.call` log row.
+- `422`, `429` ([AI limits](README.md#ai-calls-and-their-limits)).
+- `502` `{"detail": "keyword_extraction_failed"}`: the model failed (after up to 3 retries on a 5xx), timed out (30 s per attempt) or returned output that doesn't fit the schema. Nothing is saved except the failed call's row.
 
 Saving the same `url` twice creates two rows (no unique constraint in the schema).
 
@@ -80,7 +80,7 @@ Saving the same `url` twice creates two rows (no unique constraint in the schema
 - `404` `job_posting_not_found`; `404` `{"detail": "resume_not_found"}`: unknown resume or version, **or someone else's**.
 - `422` (including an explicit `null` for `title`, `company` or `description`); `422` `{"detail": "applied_on_out_of_range"}`; `422` `{"detail": "not_applied"}`: `sent_resume` on a job that isn't applied. These are checked before the AI call, so they never spend one, and nothing is changed.
 - `applied_on` and `sent_resume` never trigger keyword extraction. A new `description` rescores `fit` too (a failure keeps the old one).
-- `429` `rate_limited` and `502` `keyword_extraction_failed` only when `description` changes. On `502` nothing is changed, not even the other fields in the body.
+- `429` ([AI limits](README.md#ai-calls-and-their-limits)) and `502` `keyword_extraction_failed` only when `description` changes. On `502` nothing is changed, not even the other fields in the body.
 
 Existing resumes keep the content they were tailored with; only new generations see the edit.
 
@@ -88,8 +88,8 @@ Existing resumes keep the content they were tailored with; only new generations 
 
 Scores `fit` again from the current Master Resume (after the user changed it). No body.
 
-- `200` JobPosting with the new `fit`. Logs `ai.call` (`kind: fit`), which counts toward the AI quota.
-- `404` `job_posting_not_found`; `429` `rate_limited` (quota, or another AI call in flight).
+- `200` JobPosting with the new `fit`. Its `ai_calls` row is a `rescore`, which counts toward the AI quota.
+- `404` `job_posting_not_found`; `429` ([AI limits](README.md#ai-calls-and-their-limits)).
 - `502` `{"detail": "fit_failed"}`: the model failed; the old `fit` stays.
 
 ### POST /job-postings/fit
@@ -102,9 +102,9 @@ Scores a job that isn't saved: the extension calls it for the job the user opene
 
 `title` and `company` 1–200 characters, `description` 1–20,000 (the caps of `POST /job-postings`). Any other field is `422`.
 
-- `200` `{"fit": {...}}`, the `fit` object above. Logs one `ai.decision` row: `kind: fit_preview`, the model, `success`, `latency_ms` and on a failure the error's type, never the job's text.
+- `200` `{"fit": {...}}`, the `fit` object above. One `ai_calls` row, `fit_preview`, never the job's text.
 - `400` `{"detail": "no_experiences"}`: the Master Resume is empty.
-- `429` `{"detail": "rate_limited"}` with `Retry-After`: its own limits, counted from those log rows and apart from the AI quota. **30 a minute** (only with `RATE_LIMITS_ENABLED`, like the quota) and **300 a day**, which always applies: it's a cost cap (about $0.0001 a score, so $0.03 a user a day at worst). No per-user lock, so a preview never waits on or 429s because of a tailoring in flight; two at the same instant can pass a cap by one.
+- `429` `{"detail": "rate_limited"}` with `Retry-After`: its own limits, counted from those rows and apart from the AI quota. **30 a minute** (only with `RATE_LIMITS_ENABLED`, like the quota) and **300 a day**, which always applies: it's a cost cap (about $0.0001 a score, so $0.03 a user a day at worst). No per-user lock, so a preview never waits on or 429s because of a tailoring in flight; two at the same instant can pass a cap by one. `daily_limit` when everyone's day is used up.
 - `502` `{"detail": "fit_failed"}`: the model failed, timed out (15 s) or answered off-schema. Logged, nothing else.
 
 ### DELETE /job-postings/{public_id}

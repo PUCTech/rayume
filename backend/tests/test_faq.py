@@ -9,7 +9,7 @@ from sqlalchemy import select
 
 from backend.config import settings
 from backend.main import app
-from backend.models import Log, LogLevel
+from backend.models import AiCall, Log, LogLevel
 from backend.routers import faq
 from test_renders import db  # noqa: F401  (Postgres: the logs table, inet ips)
 
@@ -36,8 +36,8 @@ def answer(fake_ai):
 
 def past(db, ip, n, ago=timedelta(minutes=1)):
     for _ in range(n):
-        db.add(Log(level=LogLevel.info, event="ai.call", entity_type="faq", ip=ip,
-                   created_at=datetime.now(timezone.utc) - ago, data={}))
+        db.add(Log(level=LogLevel.info, event="faq.asked", ip=ip,
+                   created_at=datetime.now(timezone.utc) - ago))
     db.flush()
 
 
@@ -49,9 +49,10 @@ def test_answers_in_the_asked_language_and_logs_no_question(visitor, db, ip, ans
     assert kw["model"] == settings.faq_model
     assert "Brazilian Portuguese" in kw["system"] and "<facts>" in kw["system"]
     assert kw["contents"] == "<question>É grátis?</question>"
-    log = db.scalars(select(Log).where(Log.entity_type == "faq", Log.ip == ip)).one()
-    assert log.event == "ai.call" and log.data["success"] is True and log.data["tokens"] == 42
-    assert "grátis" not in json.dumps(log.data)
+    log = db.scalars(select(Log).where(Log.ip == ip)).one()
+    assert log.event == "faq.asked" and log.data is None
+    call = db.scalars(select(AiCall).where(AiCall.purpose == "faq").order_by(AiCall.started_at.desc())).first()
+    assert (call.user_id, call.model, call.status, call.input_tokens) == (None, settings.faq_model, "ok", 42)
 
 
 def test_strips_contacts_the_facts_dont_have(visitor, answer):
@@ -84,8 +85,9 @@ def test_ai_failure_is_502_and_counts(visitor, db, ip, answer, fail):
     else:
         answer.return_value.text = "not json"
     assert visitor.post(PATH, json={"question": "Is it free?"}).json() == {"detail": "answer_failed"}
-    log = db.scalars(select(Log).where(Log.entity_type == "faq", Log.ip == ip)).one()
-    assert log.level == LogLevel.error and log.data["success"] is False
+    assert db.scalars(select(Log).where(Log.ip == ip)).one().event == "faq.asked"
+    call = db.scalars(select(AiCall).where(AiCall.purpose == "faq").order_by(AiCall.started_at.desc())).first()
+    assert call.status == "failed"
 
 
 @pytest.mark.parametrize("body", [{"question": "hi"}, {"question": "x" * 301}, {"question": "Is it free?", "lang": "fr"}])

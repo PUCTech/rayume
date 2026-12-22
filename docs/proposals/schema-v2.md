@@ -1,6 +1,6 @@
 # Schema v2: every gap, and where each one goes
 
-> Status: **proposed** (2026-12-22). Languages and skills are already agreed ([`languages-and-skills.md`](languages-and-skills.md)); the rest needs approval before any migration.
+> Status: **approved** (2026-12-22): option B, in the order below. Step 1's plan: [`2026-12-22-ai-calls.md`](../superpowers/plans/2026-12-22-ai-calls.md).
 > Checked against the code on `feat/home`, a scratch database, and production's table sizes and Supabase advisors (no user data was read).
 
 Production today: 11 users, 32 resume versions, 12 jobs, 1,281 logs, **814 refresh tokens**. Moving things is as cheap as it will ever be.

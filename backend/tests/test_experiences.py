@@ -3,14 +3,12 @@ from unittest.mock import MagicMock
 
 import httpx
 import pytest
-from sqlalchemy import delete, func, select
-from sqlalchemy.orm import Session
+from sqlalchemy import func, select
 
-from backend import ai, experience_refine
+from backend import ai, ai_calls, experience_refine
 from backend.config import settings
-from backend.db import engine
-from backend.models import Experience, ExperienceType, Log, User
-from backend.routers import experiences
+from backend.models import Experience, ExperienceType, Log
+from conftest import calls
 from test_renders import auth, client, db, make_user
 
 
@@ -66,9 +64,9 @@ def test_create_structures_raw_text_and_appends(client, db, generate, alice):
     assert len(body["public_id"]) == 12
     # the user's text goes inside delimiters, escaped
     assert generate.call_args.kwargs["contents"].startswith('<experience type="professional">')
-    [audit] = logs(db, alice, "ai.call")
-    assert audit.data["success"] is True and audit.data["tokens"] == 42
-    assert audit.entity_id == db.scalar(select(Experience.id).where(Experience.public_id == body["public_id"]))
+    [call] = calls(db, alice)
+    assert (call.purpose, call.status, call.input_tokens, call.prompt_version) == ("refine", "ok", 42, "zz")
+    assert call.entity_id == db.scalar(select(Experience.id).where(Experience.public_id == body["public_id"]))
 
 
 def test_create_first_entry_gets_position_zero(client, generate, alice):
@@ -96,7 +94,7 @@ def test_create_rejects_invalid_body(client, db, generate, alice, body):
 def test_create_from_data_skips_the_ai(client, db, generate, monkeypatch, alice):
     # no quota either: a user past it can still fill in the fields
     monkeypatch.setattr(settings, "rate_limits_enabled", True)
-    monkeypatch.setattr(experiences, "AI_CALLS_PER_MINUTE", 0)
+    monkeypatch.setattr(ai_calls, "PER_MINUTE", 0)
     make_experience(db, alice, position=2)
     data = dict(DATA, bullets=["<b>Led</b> the migration"])
     res = client.post(PATH, json={"type": "professional", "data": data}, headers=auth(alice))
@@ -104,7 +102,7 @@ def test_create_from_data_skips_the_ai(client, db, generate, monkeypatch, alice)
     body = res.json()
     assert body["data"] == data and body["raw_text"] == "" and body["position"] == 3
     generate.assert_not_called()
-    assert logs(db, alice, "ai.call") == []
+    assert calls(db, alice) == []
 
 
 def test_create_with_data_and_raw_text_keeps_both_without_the_ai(client, generate, alice):
@@ -140,13 +138,13 @@ def test_create_ai_failure_saves_nothing(client, db, generate, alice, output):
     res = client.post(PATH, json={"type": "professional", "raw_text": RAW}, headers=auth(alice))
     assert res.status_code == 502 and res.json() == {"detail": "refine_failed"}
     assert count(db, alice) == 0
-    [audit] = logs(db, alice, "ai.call")
-    assert audit.data["success"] is False and audit.entity_id is None
+    [call] = calls(db, alice)
+    assert call.status == "failed" and call.entity_id is None
 
 
 def test_quota_counts_failures_and_is_per_user(client, db, generate, monkeypatch, alice):
     monkeypatch.setattr(settings, "rate_limits_enabled", True)
-    monkeypatch.setattr(experiences, "AI_CALLS_PER_MINUTE", 1)
+    monkeypatch.setattr(ai_calls, "PER_MINUTE", 1)
     body = {"type": "professional", "raw_text": RAW}
     generate.return_value.text = "null"
     assert client.post(PATH, json=body, headers=auth(alice)).status_code == 502
@@ -169,7 +167,7 @@ def test_strips_contacts_the_user_did_not_type(client, db, generate, alice):
     data = res.json()["data"]
     assert data["bullets"] == ["Cut latency by 50%, see", "Contact me@acme.dev", "Call", "Or , ,"]
     assert data["hard_skills"] == ["Python"]
-    assert logs(db, alice, "ai.call")[0].data["contacts_removed"] is True
+    assert calls(db, alice)[0].contacts_removed is True
 
 
 def test_keeps_ordinary_text_the_model_reworded(client, db, generate, alice):
@@ -184,7 +182,7 @@ def test_keeps_ordinary_text_the_model_reworded(client, db, generate, alice):
     data = res.json()["data"]
     assert {k: data[k] for k in ("title", "bullets", "hard_skills")} == \
         {k: reworded[k] for k in ("title", "bullets", "hard_skills")}
-    assert logs(db, alice, "ai.call")[0].data["contacts_removed"] is False
+    assert calls(db, alice)[0].contacts_removed is False
 
 
 def test_a_title_made_only_of_a_new_link_is_invalid_output(client, db, generate, alice):
@@ -280,7 +278,7 @@ def test_refine_replaces_data_from_current_raw_text(client, db, generate, alice)
     res = client.post(f"{PATH}/{experience.public_id}/refine", headers=auth(alice))
     assert res.status_code == 200 and res.json()["data"] == DATA
     assert "raw</experience>" in generate.call_args.kwargs["contents"]
-    assert logs(db, alice, "ai.call")[0].entity_id == experience.id
+    assert calls(db, alice)[0].entity_id == experience.id
     assert logs(db, alice, "experience.updated")[0].data == {"fields": ["data"]}
 
 
@@ -301,7 +299,7 @@ def test_refine_with_no_raw_text_is_422_and_spends_no_call(client, db, generate,
     res = client.post(f"{PATH}/{experience.public_id}/refine", headers=auth(alice))
     assert res.status_code == 422 and res.json() == {"detail": "nothing_to_refine"}
     generate.assert_not_called()
-    assert logs(db, alice, "ai.call") == []
+    assert calls(db, alice) == []
 
 
 def test_refine_someone_elses_is_404_and_spends_no_call(client, db, generate, alice):
@@ -312,41 +310,10 @@ def test_refine_someone_elses_is_404_and_spends_no_call(client, db, generate, al
 
 def test_refine_is_rate_limited(client, db, generate, monkeypatch, alice):
     monkeypatch.setattr(settings, "rate_limits_enabled", True)
-    monkeypatch.setattr(experiences, "AI_CALLS_PER_MINUTE", 1)
+    monkeypatch.setattr(ai_calls, "PER_MINUTE", 1)
     experience = make_experience(db, alice)
     assert client.post(f"{PATH}/{experience.public_id}/refine", headers=auth(alice)).status_code == 200
     assert client.post(f"{PATH}/{experience.public_id}/refine", headers=auth(alice)).status_code == 429
-    generate.assert_called_once()
-
-
-@pytest.fixture
-def committed_user():
-    """A user other connections can see (the db fixture's rows never commit), deleted afterwards."""
-    with Session(engine, expire_on_commit=False) as s:
-        user = make_user(s)
-        s.commit()
-    yield user
-    with Session(engine) as s:
-        s.execute(delete(User).where(User.id == user.id))
-        s.commit()
-
-
-@pytest.mark.parametrize("path, body", [
-    (PATH, {"type": "professional", "raw_text": RAW}),
-    (f"{PATH}/import", {"text": RAW}),
-    ("/job-postings", {"title": "Engineer", "company": "Acme", "description": "Build with Python"}),
-])
-# committed_user comes first so it's torn down last: its delete would wait on the test transaction's rows
-def test_second_ai_call_in_flight_is_429_not_a_wait(committed_user, client, db, generate, path, body):
-    # another request holds the user's row lock, as an AI call in flight does
-    with engine.connect() as other, other.begin():
-        other.execute(select(User.id).where(User.id == committed_user.id).with_for_update())
-        res = client.post(path, json=body, headers=auth(committed_user))
-        assert res.status_code == 429 and res.json() == {"detail": "rate_limited"}
-        assert res.headers["Retry-After"] == "60"
-    generate.assert_not_called()
-    # the 429 rolled back cleanly: once the lock is free the same session reaches the model
-    client.post(path, json=body, headers=auth(committed_user))
     generate.assert_called_once()
 
 

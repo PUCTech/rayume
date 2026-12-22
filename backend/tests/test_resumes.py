@@ -7,10 +7,10 @@ from unittest.mock import MagicMock
 import pytest
 from sqlalchemy import func, select
 
-from backend import ai, resume_tailor
+from backend import ai, ai_calls, resume_tailor
 from backend.config import settings
 from backend.models import ChatMessage, Experience, ExperienceType, JobPosting, Log, Resume, ResumeRender, Template
-from backend.routers import experiences
+from conftest import calls
 from test_renders import auth, client, db, make_user, new_slug
 
 DATA = {
@@ -98,10 +98,10 @@ def test_create_copies_facts_from_the_db_and_text_from_the_ai(client, db, world,
     assert job["bullets"] == DATA["bullets"]  # no bullets back keeps the master's
     contents = generate.call_args.kwargs["contents"]
     assert "<job_posting>" in contents and "<master_resume>" in contents
-    [audit] = logs(db, alice, "ai.call")
-    assert audit.data["success"] and audit.data["contacts_removed"] and audit.data["tokens"] == 99
+    [call] = calls(db, alice)
+    assert (call.purpose, call.status, call.contacts_removed, call.input_tokens) == ("tailor", "ok", True, 99)
     [created] = logs(db, alice, "resume.version_created")
-    assert created.data == {"version": 1} and audit.entity_id == created.entity_id
+    assert created.data == {"version": 1} and call.entity_id == created.entity_id
 
 
 def test_create_without_a_job_posting(client, world, generate):
@@ -168,13 +168,13 @@ def test_create_bad_ai_output_is_502_and_saves_nothing(client, db, world, genera
     res = create(client, world)
     assert res.status_code == 502 and res.json()["detail"] == "tailor_failed"
     assert db.scalar(select(func.count()).select_from(Resume).where(Resume.user_id == world["alice"].id)) == 0
-    [audit] = logs(db, world["alice"], "ai.call")
-    assert audit.data["success"] is False
+    [call] = calls(db, world["alice"])
+    assert call.status == "failed" and call.error and call.finished_at
 
 
 def test_create_rate_limited(client, world, generate, monkeypatch):
     monkeypatch.setattr(settings, "rate_limits_enabled", True)
-    monkeypatch.setattr(experiences, "AI_CALLS_PER_MINUTE", 0)
+    monkeypatch.setattr(ai_calls, "PER_MINUTE", 0)
     res = create(client, world)
     assert res.status_code == 429 and res.json()["detail"] == "rate_limited"
     generate.assert_not_called()
@@ -378,7 +378,7 @@ def test_regenerate_adds_an_ai_version_with_the_linked_job(client, db, world, ge
     assert body["version"] == 2 and body["title"] == "Kept" and body["template"] == world["modern"].slug
     assert len(body["content"]["entries"]) == 2
     assert "Python and FastAPI" in generate.call_args.kwargs["contents"]
-    assert len(logs(db, alice, "ai.call")) == 1
+    assert len(calls(db, alice)) == 1
 
 
 def test_regenerate_errors(client, db, world, generate):
@@ -420,8 +420,8 @@ def test_change_applies_a_request_as_a_new_version(client, db, world, generate):
     shown = sent["contents"].split("<current_resume>")[1]
     assert f'&quot;id&quot;: &quot;{world["first"].public_id}&quot;' in shown
     assert "reply" in sent["schema"]["required"]
-    [audit] = logs(db, alice, "ai.call")
-    assert audit.data["success"] is True and message not in json.dumps(audit.data)
+    [call] = calls(db, alice)
+    assert (call.purpose, call.status) == ("change", "ok")
 
 
 def test_change_errors(client, db, world, generate):

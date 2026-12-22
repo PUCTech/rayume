@@ -143,7 +143,23 @@ Not exposed: `logs`, `refresh_tokens` and `resume_renders` rows are never addres
 - **Ownership**: every query filters by the user from the token. Someone else's resource returns **404**, not 403, so ids can't be probed.
 - **PATCH** is partial: omitted fields are left unchanged; sending `null` clears a nullable field.
 - **Lists** are not paginated. A user's experiences, jobs and resumes are small. shortcut: no pagination, add `?limit`/`?cursor` when a list gets past a few hundred rows.
-- **AI calls** (refine, keyword extraction, generate, regenerate, changes) are synchronous: the request waits for the model and returns the result. Each one writes an `ai.call` log row.
+- **AI calls** (refine, keyword extraction, generate, regenerate, changes) are synchronous: the request waits for the model and returns the result.
+
+## AI calls and their limits
+
+Every call to a model is one [`ai_calls`](../../database/README.md#ai_calls) row, written by `ai_call` in [`ai_calls.py`](../../../backend/src/backend/ai_calls.py): what it was for, tokens, cost, how it ended. Never content.
+
+**No database while the model works.** The route reads what it needs, `ai_call` checks the limits, saves the row as `running` and commits, which gives the pooled connection back. After the answer the route takes the user's lock, **reads again** and writes. What changed in between wins: an experience edited during its refine is `409 experience_changed`, a resume with a newer version is `409 version_conflict`, a deleted row is its usual `404`.
+
+`429`, before the model is called:
+
+| `detail` | When | `Retry-After` |
+|---|---|---|
+| `rate_limited` | Another AI call of this user is still running, on any route. One left behind by a crash stops counting after 2 minutes | 60 |
+| `rate_limited` | 10 calls in the last minute (only with `RATE_LIMITS_ENABLED`) | 60 |
+| `daily_limit` | `AI_CALLS_PER_DAY` (200) for the user in 24 hours, or `AI_CALLS_PER_DAY_TOTAL` (5,000) for everyone. Always on: they cap what we spend | 3600 |
+
+Failed calls count. Three kinds don't take the user's turn or count toward their limits: the fit scored with a saved job, the extension's fit previews ([their own limits](job-postings.md#post-job-postingsfit)), and the FAQ ([per IP](faq.md)), which doesn't count toward everyone's day either.
 
 ## Errors
 
@@ -157,6 +173,6 @@ FastAPI's default shape: `{"detail": "<message>"}`, or a list of field errors fo
 | 409 | Unique conflict (email, username) or concurrent version save after retries |
 | 413 | Upload too large, or a live preview the compile sandbox calls too large |
 | 422 | Body or query fails validation; a live preview that doesn't compile (`latex_error`, with the compiler's lines) |
-| 429 | Rate limit hit (auth, AI and live preview routes), too many queued renders (`render_queue_full`), or the compile sandbox's slots full (`preview_busy`) |
+| 429 | Rate limit hit (auth, AI and live preview routes), the day's AI calls used up (`daily_limit`), too many queued renders (`render_queue_full`), or the compile sandbox's slots full (`preview_busy`) |
 | 502 | The LLM provider failed or returned output that doesn't fit the schema (past a length cap is cut, not refused: `ai.fit`), or the compile sandbox didn't answer a live preview (`preview_failed`) |
 | 503 | OAuth sign-in or account linking is missing the selected provider’s client ID or secret, or the live preview has no compile sandbox configured (`preview_unavailable`) |

@@ -53,3 +53,12 @@ describe("renderPdf", () => {
     expect(calls.length).toBe(made + 1);
   });
 });
+
+it("tells a used-up day from a minute's wait", async () => {
+  const { say } = await import("./api");
+  const { ApiError } = await import("./auth");
+  expect(say(new ApiError(429, "daily_limit"), "en")).toMatch(/today's AI/);
+  expect(say(new ApiError(429, "daily_limit"), "pt-BR")).toMatch(/IA de hoje/);
+  expect(say(new ApiError(429, "rate_limited"), "en")).toMatch(/Wait a minute/);
+  expect(say(new ApiError(429, "rate_limited"), "pt-BR")).toMatch(/Espere um minuto/);
+});

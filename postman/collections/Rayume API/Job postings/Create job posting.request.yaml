@@ -2,7 +2,7 @@ $kind: http-request
 description: |-
   Save a job and extract its keywords with the AI (synchronous). 201 with the full posting. The body is a real posting pasted from LinkedIn, so `url` is null. `logo_source` is a LinkedIn logo URL, as the extension sends it: the API copies it into its own storage and returns `logo_url` (null when the image can't be fetched, which doesn't stop the save).
 
-  429 `rate_limited` after 10 AI calls in a minute (shared with Update; only with RATE_LIMITS_ENABLED=true). Also 429 `rate_limited` at once while another AI call of the same user is still running (one in flight per user). 502 `keyword_extraction_failed` when Gemini fails: nothing is saved.
+  429 `rate_limited` after 10 AI calls in a minute (shared with Update; only with RATE_LIMITS_ENABLED=true). Also 429 `rate_limited` at once while another AI call of the same user is still running (one in flight per user), and 429 `daily_limit` past 200 AI calls in 24 hours. 502 `keyword_extraction_failed` when Gemini fails: nothing is saved.
 url: "{{baseUrl}}/job-postings"
 method: POST
 headers:

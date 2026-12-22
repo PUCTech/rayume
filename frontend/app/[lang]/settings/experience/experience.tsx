@@ -33,6 +33,8 @@ const text = copy({
     offline: "Couldn't reach Rayume. Check your connection and try again.",
     signedOut: "You've been signed out. Sign in again to keep editing.",
     busy: "That's a lot of rewrites for one minute. Try again in a moment.",
+    daily: "You've used today's AI. It opens up again over the next 24 hours; editing by hand still works.",
+    changed: "This entry changed while the AI was writing, so your version stayed. Try again.",
     ai: "Rayume couldn't write that up just now. Nothing was saved; try again in a moment.",
     tooLong: (title: number, bullet: number, skill: number) => `Something is too long: titles take ${title} characters, bullets ${bullet} and skills ${skill}.`,
     failed: "Couldn't save that change. Try again.",
@@ -89,6 +91,8 @@ const text = copy({
     offline: "Não conseguimos falar com o Rayume. Confira sua conexão e tente de novo.",
     signedOut: "Sua sessão acabou. Entre de novo para continuar editando.",
     busy: "Muitas reescritas em um minuto. Tente de novo daqui a pouco.",
+    daily: "Você usou a IA de hoje. Ela volta aos poucos nas próximas 24 horas; editar à mão continua funcionando.",
+    changed: "Este item mudou enquanto a IA escrevia, então a sua versão ficou. Tente de novo.",
     ai: "O Rayume não conseguiu escrever isso agora. Nada foi salvo; tente de novo daqui a pouco.",
     tooLong: (title: number, bullet: number, skill: number) => `Algo está longo demais: títulos aceitam ${title} caracteres, tópicos ${bullet} e habilidades ${skill}.`,
     failed: "Não deu para salvar essa mudança. Tente de novo.",
@@ -149,7 +153,8 @@ function say(e: unknown) {
   const status = e instanceof ApiError ? e.status : -1;
   if (status === 0) return t.offline;
   if (status === 401) return t.signedOut;
-  if (status === 429) return t.busy;
+  if (status === 429) return e instanceof ApiError && e.detail === "daily_limit" ? t.daily : t.busy;
+  if (status === 409) return t.changed;
   // 502 is any failed AI call (unreachable, timed out, or an answer past the caps), never the text's fault
   if (status === 502) return t.ai;
   if (status === 422) return t.tooLong(caps.title, caps.bullet, caps.skill);

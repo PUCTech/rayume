@@ -155,6 +155,8 @@ HINTS = {
     "applied_on_out_of_range": "send the user's own date, not before the job was saved",
     "not_applied": "send applied_on with the resume",
     "rate_limited": "wait a minute, then try again",
+    "daily_limit": "the day's AI calls are used up, so don't retry today; edit_resume and update_experience need no AI",
+    "experience_changed": "it was edited while the AI worked and the edit stayed; read it again before retrying",
     "render_still_running": "call get_resume_pdf again in a minute",
 }
 
@@ -327,8 +329,7 @@ async def create_resume(title: str, job_id: str | None = None, template: str = "
     body = ResumeCreate(title=title, template=template, job_posting_id=job_id)
 
     def work(u: User, db: Session):
-        # a retry while the first call is in flight gets 429; once it's done, the retry sees what it saved
-        experiences.lock_user(u, db, nowait=True)
+        # a retry while the first call is in flight gets 429 from create_resume; once it's done, it finds what it saved
         job = select(JobPosting.id).where(JobPosting.public_id == job_id, JobPosting.user_id == u.id).scalar_subquery()
         existing = db.scalar(select(Resume.public_id).where(
             Resume.user_id == u.id, Resume.version == 1, Resume.title == body.title,

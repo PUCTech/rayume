@@ -3,14 +3,13 @@ faq_knowledge.md only. Public, so it's capped per IP and overall (security doc, 
 
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from time import monotonic
 
-import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .. import ai
+from ..ai_calls import ai_call
 from ..config import settings
 from ..db import get_db
 from ..dependencies import client_ip
@@ -49,7 +48,7 @@ Answer in plain text, no markdown and no exclamation marks, in at most 3 short s
 
 def asks(db: Session, window: timedelta, ip: str | None = None) -> int:
     query = select(func.count()).select_from(Log).where(
-        Log.event == "ai.call", Log.entity_type == "faq", Log.created_at > func.now() - window)
+        Log.event == "faq.asked", Log.created_at > func.now() - window)
     return db.scalar(query.where(Log.ip == ip) if ip else query)
 
 
@@ -66,26 +65,15 @@ def ask(body: FaqAsk, request: Request, db: Session = Depends(get_db)):
             raise HTTPException(429, "rate_limited", headers={"Retry-After": str(int(PER_IP[1].total_seconds()))})
         if asks(db, OVERALL[1]) >= OVERALL[0]:
             raise HTTPException(429, "rate_limited", headers={"Retry-After": "3600"})
-    # never the question's text in the log (security doc: no user content in logs)
-    audit = Log(level=LogLevel.info, event="ai.call", entity_type="faq", ip=ip, created_at=datetime.now(timezone.utc),
-                data={"model": settings.faq_model, "tokens": None})
-    started = monotonic()
-    try:
-        text, tokens = ai.generate_json(
+    # counted by the limits above, failed ones too; never the question's text (security doc: no user content in logs)
+    db.add(Log(level=LogLevel.info, event="faq.asked", ip=ip, created_at=datetime.now(timezone.utc)))
+    with ai_call(db, None, "faq", "answer_failed", settings.faq_model) as call:
+        text, usage = ai.generate_json(
             system=f"{SYSTEM}\n\nAnswer in the language the question is written in; if unclear, in {LANGS[body.lang]}.", schema=SCHEMA, max_tokens=600, timeout_s=20,
             contents=f"<question>{body.question}</question>", model=settings.faq_model)
         if text is None:
             raise ValueError("Missing answer")
         answer, removed = remove_new_contacts(ai.fit(FaqAnswer, text).answer, KNOWLEDGE)
         result = FaqAnswer(answer=answer)
-    except (httpx.HTTPError, ValueError) as e:
-        audit.level = LogLevel.error
-        audit.data.update(success=False, error=type(e).__name__, latency_ms=round((monotonic() - started) * 1000))
-        db.add(audit)
-        db.commit()
-        raise HTTPException(502, "answer_failed") from None
-    audit.data.update(success=True, tokens=tokens, contacts_removed=removed,
-                      latency_ms=round((monotonic() - started) * 1000))
-    db.add(audit)
-    db.commit()
+        call.used(usage, removed)
     return result

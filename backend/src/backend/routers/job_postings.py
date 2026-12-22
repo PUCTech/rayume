@@ -1,21 +1,21 @@
 from datetime import datetime, timedelta, timezone
-from time import monotonic
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, defer, joinedload
 
+from ..ai_calls import ai_call, count, refuse
 from ..config import settings
 from ..db import get_db
-from ..dependencies import CurrentUser
+from ..dependencies import CurrentUser, lock_user
 from ..job_fit import met_keywords, score_fit
 from ..job_keywords import extract_keywords
 from ..logos import LOGO_NAME, copy_logo, drop_logo
 from ..storage import get_storage
-from ..models import Experience, JobPosting, Log, LogLevel, Resume, User
+from ..models import AiCall, Experience, JobPosting, Log, LogLevel, Resume, User
 from ..schemas import JobFitPreview, JobFitRequest, JobPostingCreate, JobPostingListItem, JobPostingOut, JobPostingUpdate
-from .experiences import check_ai_quota, lock_user, mine
+from .experiences import mine
 
 router = APIRouter(prefix="/job-postings", tags=["Job postings"])
 # the stored logos sit outside /job-postings: public, with random names
@@ -25,46 +25,42 @@ logos = APIRouter(tags=["Job postings"])
 SENT = joinedload(JobPosting.sent_resume).load_only(Resume.public_id, Resume.version)
 
 
-def rescore(job: JobPosting, user: User, db: Session, event: str = "ai.decision") -> bool:
-    """Set job.fit from the user's live Master Resume, logging the call (metadata only). On a failure the old fit
-    stays and it returns False: a score is never worth failing a save for. `ai.call` counts toward the AI quota
-    (the rescore route); `ai.decision`, made with a save that already counted, doesn't."""
-    experiences = db.scalars(select(Experience).where(*mine(user)).order_by(Experience.position, Experience.id)).all()
-    log = Log(user_id=user.id, level=LogLevel.info, event=event, entity_type="job_posting", entity_id=job.id,
-              data={"model": settings.decision_model, "kind": "fit"})
-    started = monotonic()
-    try:
-        fit = score_fit(user, experiences, job.title, job.company, job.description)
-        log.data["success"] = True
+def master(db: Session, user: User) -> list[Experience]:
+    return list(db.scalars(select(Experience).where(*mine(user)).order_by(Experience.position, Experience.id)))
+
+
+def scored(db: Session, user: User, title: str, company: str, description: str, keywords: list[str],
+           asked: bool = False) -> tuple[dict | None, AiCall]:
+    """The job's `fit` from the user's live Master Resume, and the call. `asked` is the rescore route's: it takes the
+    user's AI turn and answers 502 when the model fails. Made with a save, it does neither, and a failure is None: a
+    score is never worth failing a save for."""
+    experiences, fit = master(db, user), None
+    with ai_call(db, user, "rescore" if asked else "fit", "fit_failed" if asked else None, settings.decision_model) as call:
+        result, usage = score_fit(user, experiences, title, company, description)
         try:
-            fit["met"] = met_keywords(user, experiences, job.keywords)
+            result["met"], more = met_keywords(user, experiences, keywords)
+            usage = usage.plus(more)
         except (httpx.HTTPError, ValueError, KeyError) as e:
-            log.data["met_error"] = type(e).__name__  # the score stands without it
-        job.fit = fit
-    except (httpx.HTTPError, ValueError) as e:
-        log.level = LogLevel.error
-        log.data.update(success=False, error=type(e).__name__)
-    log.data["latency_ms"] = round((monotonic() - started) * 1000)
-    db.add(log)
-    return log.data["success"]
+            call.error = f"met: {type(e).__name__}"  # the score stands without it
+        call.used(usage)
+        fit = result
+    return fit, call
 
 
 # The extension scores each job the user opens; its own limits, apart from the AI quota. The day cap is a cost cap,
-# so it applies even with RATE_LIMITS_ENABLED off (the minute one follows that switch, as check_ai_quota does).
+# so it applies even with RATE_LIMITS_ENABLED off (the minute one follows that switch, as in ai_calls.py).
 FIT_PREVIEWS_PER_MINUTE = 30
 FIT_PREVIEWS_PER_DAY = 300
 
 
 def check_fit_quota(user: User, db: Session) -> None:
-    """429 past 30 fit previews a minute or 300 a day, counted from their ai.decision logs. No user lock: a preview
-    must not wait on, or 429 because of, a tailoring in flight, so two parallel ones can pass the cap by one."""
-    now = datetime.now(timezone.utc)
-    previews = select(func.count()).select_from(Log).where(
-        Log.user_id == user.id, Log.event == "ai.decision", Log.data["kind"].astext == "fit_preview")
-    if db.scalar(previews.where(Log.created_at > now - timedelta(days=1))) >= FIT_PREVIEWS_PER_DAY:
-        raise HTTPException(429, "rate_limited", headers={"Retry-After": "3600"})
-    if settings.rate_limits_enabled and db.scalar(previews.where(Log.created_at > now - timedelta(minutes=1))) >= FIT_PREVIEWS_PER_MINUTE:
-        raise HTTPException(429, "rate_limited", headers={"Retry-After": "60"})
+    """429 past 30 fit previews a minute or 300 a day. No user lock: a preview must not wait on, or 429 because of, a
+    tailoring in flight, so two parallel ones can pass the cap by one."""
+    previews = AiCall.user_id == user.id, AiCall.purpose == "fit_preview"
+    if count(db, timedelta(days=1), *previews) >= FIT_PREVIEWS_PER_DAY:
+        raise refuse("rate_limited", 3600)
+    if settings.rate_limits_enabled and count(db, timedelta(minutes=1), *previews) >= FIT_PREVIEWS_PER_MINUTE:
+        raise refuse("rate_limited", 60)
 
 
 @router.post("/fit", summary="Preview job fit", response_model=JobFitPreview, responses={
@@ -73,25 +69,14 @@ def check_fit_quota(user: User, db: Session) -> None:
 })
 def preview_fit(body: JobFitRequest, user: CurrentUser, db: Session = Depends(get_db)):
     """Score how well the Master Resume fits a job without saving it (the extension, on the job the user opened).
-    Saves nothing but a log of the call, never the job's text."""
+    Saves nothing but a record of the call, never the job's text."""
     check_fit_quota(user, db)
-    experiences = db.scalars(select(Experience).where(*mine(user)).order_by(Experience.position, Experience.id)).all()
+    experiences = master(db, user)
     if not experiences:
         raise HTTPException(400, "no_experiences")
-    log = Log(user_id=user.id, level=LogLevel.info, event="ai.decision",
-              data={"model": settings.decision_model, "kind": "fit_preview", "success": True})
-    started = monotonic()
-    try:
-        fit = score_fit(user, experiences, body.title, body.company, body.description)
-    except (httpx.HTTPError, ValueError) as e:
-        fit = None
-        log.level = LogLevel.error
-        log.data.update(success=False, error=type(e).__name__)
-    log.data["latency_ms"] = round((monotonic() - started) * 1000)
-    db.add(log)
-    db.commit()
-    if fit is None:
-        raise HTTPException(502, "fit_failed")
+    with ai_call(db, user, "fit_preview", "fit_failed", settings.decision_model) as call:
+        fit, usage = score_fit(user, experiences, body.title, body.company, body.description)
+        call.used(usage)
     return {"fit": fit}
 
 
@@ -102,29 +87,16 @@ def preview_fit(body: JobFitRequest, user: CurrentUser, db: Session = Depends(ge
 def create_job_posting(body: JobPostingCreate, user: CurrentUser, db: Session = Depends(get_db)):
     """Save a job, extract its keywords and score its fit (synchronous). On 502 nothing is saved; a failed
     score only leaves `fit` null."""
-    lock_user(user, db, nowait=True)
-    check_ai_quota(user, db)
-
-    call_started_at = datetime.now(timezone.utc)
-    started = monotonic()
-    metadata = {"model": settings.ai_model, "tokens": None, "success": False}
-    try:
-        keywords, tokens, stripped = extract_keywords(body.description)
-    except (httpx.HTTPError, ValueError):
-        metadata["latency_ms"] = round((monotonic() - started) * 1000)
-        db.add(Log(user_id=user.id, level=LogLevel.error, event="ai.call", created_at=call_started_at, data=metadata))
-        db.commit()
-        raise HTTPException(502, "keyword_extraction_failed") from None
-
-    metadata.update(tokens=tokens, contacts_removed=stripped, success=True,
-                    latency_ms=round((monotonic() - started) * 1000))
-    # a failed copy only costs the logo, never the save (logos.py)
-    job = JobPosting(user_id=user.id, keywords=keywords, logo_url=copy_logo(body.logo_source and str(body.logo_source)), **body.model_dump(mode="json"))
+    with ai_call(db, user, "keywords", "keyword_extraction_failed") as call:
+        keywords, usage, stripped = extract_keywords(body.description)
+        call.used(usage, stripped)
+        # still no connection held. A failed copy only costs the logo, never the save (logos.py)
+        logo = copy_logo(body.logo_source and str(body.logo_source))
+    fit, score = scored(db, user, body.title, body.company, body.description, keywords)
+    job = JobPosting(user_id=user.id, keywords=keywords, logo_url=logo, fit=fit, **body.model_dump(mode="json"))
     db.add(job)
     db.flush()
-    rescore(job, user, db)
-    db.add(Log(user_id=user.id, level=LogLevel.info, event="ai.call", entity_type="job_posting",
-               entity_id=job.id, created_at=call_started_at, data=metadata))
+    call.entity_id = score.entity_id = job.id
     db.add(Log(user_id=user.id, level=LogLevel.info, event="job_posting.created",
                entity_type="job_posting", entity_id=job.id))
     snapshot = JobPostingOut.model_validate(job)
@@ -165,38 +137,30 @@ def update_job_posting(public_id: str, body: JobPostingUpdate, user: CurrentUser
     `applied_on` (a day) marks the job applied, `sent_resume` (`{"public_id"}`, optional `version`) records the resume sent with it,
     and `"applied_on": null` moves it back to saved.
     """
-    # Read the current description after concurrent edits finish. A new description means an AI call: no waiting.
-    lock_user(user, db, nowait="description" in body)
     job = get_job_posting(public_id, user, db)
-    application = application_changes(body, job, user, db)  # checked first, so a 404 or 422 spends no AI call
-    new_description = "description" in body and body["description"] != job.description
-    if new_description:
-        check_ai_quota(user, db)
-        started = monotonic()
-        audit = Log(user_id=user.id, entity_type="job_posting", entity_id=job.id, event="ai.call",
-                    created_at=datetime.now(timezone.utc), level=LogLevel.info,
-                    data={"model": settings.ai_model, "tokens": None})
-        try:
-            keywords, tokens, stripped = extract_keywords(body["description"])
-        except (httpx.HTTPError, ValueError) as e:
-            audit.level = LogLevel.error
-            # the kind of failure only (an AI 429 or 503, a timeout, output that fails validation), never its text
-            audit.data.update(success=False, error=type(e).__name__, status=getattr(e, "code", None), latency_ms=round((monotonic() - started) * 1000))
-            db.add(audit)
-            db.commit()
-            raise HTTPException(502, "keyword_extraction_failed") from None
-        audit.data.update(success=True, tokens=tokens, contacts_removed=stripped,
-                          latency_ms=round((monotonic() - started) * 1000))
-        db.add(audit)
-        job.keywords = keywords
-
+    application_changes(body, job, user, db)  # checked first, so a 404 or 422 spends no AI call
+    ai = {}
+    if "description" in body and body["description"] != job.description:
+        title, company = body.get("title", job.title), body.get("company", job.company)
+        with ai_call(db, user, "keywords", "keyword_extraction_failed") as call:
+            ai["keywords"], usage, stripped = extract_keywords(body["description"])
+            call.used(usage, stripped)
+        fit, score = scored(db, user, title, company, body["description"], ai["keywords"])
+        if fit is not None:  # on a failure the old one stays
+            ai["fit"] = fit
+    lock_user(user, db)
+    job = db.scalar(select(JobPosting).options(SENT).where(JobPosting.public_id == public_id, JobPosting.user_id == user.id)
+                    .execution_options(populate_existing=True))
+    if job is None:
+        raise HTTPException(404, "job_posting_not_found")
+    application = application_changes(body, job, user, db)
+    if ai:
+        call.entity_id = score.entity_id = job.id
     for field, value in body.items():
         if field not in ("applied_on", "sent_resume"):
             setattr(job, field, str(value) if field == "url" and value is not None else value)
-    for field, value in application.items():
+    for field, value in (application | ai).items():
         setattr(job, field, value)
-    if new_description:
-        rescore(job, user, db)
     db.flush()
     snapshot = JobPostingOut.model_validate(job)
     db.commit()
@@ -209,12 +173,11 @@ def update_job_posting(public_id: str, body: JobPostingUpdate, user: CurrentUser
 })
 def rescore_job_posting(public_id: str, user: CurrentUser, db: Session = Depends(get_db)):
     """Score how well the Master Resume fits the job again (after the Master changed). Counts toward the AI quota."""
-    lock_user(user, db, nowait=True)
     job = get_job_posting(public_id, user, db)
-    check_ai_quota(user, db)
-    if not rescore(job, user, db, event="ai.call"):
-        db.commit()  # the failed call counts toward the quota
-        raise HTTPException(502, "fit_failed")
+    fit, call = scored(db, user, job.title, job.company, job.description, job.keywords, asked=True)
+    lock_user(user, db)
+    job = get_job_posting(public_id, user, db)  # deleted meanwhile: 404
+    job.fit, call.entity_id = fit, job.id
     db.flush()
     snapshot = JobPostingOut.model_validate(job)
     db.commit()
@@ -256,7 +219,7 @@ def application_changes(body: JobPostingUpdate, job: JobPosting, user: User, db:
 def delete_job_posting(public_id: str, user: CurrentUser, db: Session = Depends(get_db)):
     """Delete a job. 204 has no body. Resumes tailored to it stay, unlinked."""
     # Serialize with PATCH and other deletes before checking ownership and existence.
-    db.scalar(select(User.id).where(User.id == user.id).with_for_update())
+    lock_user(user, db)
     job = get_job_posting(public_id, user, db)
     db.delete(job)
     db.commit()

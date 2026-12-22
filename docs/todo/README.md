@@ -57,11 +57,11 @@ Only when the code might be what's wrong: A) change the doc ... B) change the co
 | [`missing-schema-year-only-dates.md`](missing-schema-year-only-dates.md) | `missing-schema` | Nothing; imported CVs with years only get invented months meanwhile |
 | [`missing-endpoint-tailoring-proposals.md`](missing-endpoint-tailoring-proposals.md) | `missing-endpoint` | Building `POST /resumes` with `job_posting_id` |
 | Decide how an empty `experience_ids` list behaves on [resume creation](../backend/endpoints/resumes.md) | `missing-doc` | Building `POST /resumes` |
+| [`missing-load-test.md`](missing-load-test.md) | `missing-doc` | Nothing; do it before inviting 100 people |
 | [`missing-doc-design-new-pages.md`](missing-doc-design-new-pages.md) | `missing-doc` | Nothing; new pages copy from existing ones meanwhile |
 | [`security-login-limit-race.md`](security-login-limit-race.md) | `security` | Nothing |
 | [`security-live-preview-per-user.md`](security-live-preview-per-user.md) | `security` | Nothing; matters once many people edit at once |
 | [`security-contact-stripping-gaps.md`](security-contact-stripping-gaps.md) | `security` | Nothing |
-| [`security-ai-daily-cap.md`](security-ai-daily-cap.md) | `security` | Nothing on the free tier; needed before a paid key |
 | [`security-write-count-caps.md`](security-write-count-caps.md) | `security` | Nothing |
 | [`security-frontend-csp.md`](security-frontend-csp.md) | `security` | Nothing |
 | [`security-reset-email-lockout.md`](security-reset-email-lockout.md) | `security` | Nothing |

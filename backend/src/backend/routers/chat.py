@@ -1,23 +1,20 @@
 """The app's chats, docs/backend/endpoints/chat.md: a resume's (GET /chat), and the home page's (POST /chat answers,
 /chats keeps the conversations)."""
 
-from datetime import datetime, timezone
-from time import monotonic
 from typing import Annotated
 
-import httpx
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
 from sqlalchemy import and_, case, column, delete, func, or_, select
 from sqlalchemy.dialects.postgresql import JSONB, insert
 from sqlalchemy.orm import Session
 
 from .. import home_chat
-from ..config import settings
+from ..ai_calls import ai_call
 from ..db import get_db
 from ..dependencies import CurrentUser
-from ..models import Chat, ChatMessage, Experience, Log, LogLevel, Resume
+from ..models import Chat, ChatMessage, Experience, Resume
 from ..schemas import ChatFound, ChatItem, ChatMessageCreate, ChatMessageOut, ChatOut, ChatReplyOut, ChatSave
-from .experiences import check_ai_quota, lock_user, mine
+from .experiences import mine
 
 router = APIRouter(prefix="/chat", tags=["Chat"])
 chats = APIRouter(prefix="/chats", tags=["Chat"], responses={401: {"description": "invalid_token"}})
@@ -53,24 +50,11 @@ def send_message(body: ChatMessageCreate, user: CurrentUser, db: Annotated[Sessi
     """The home page's chat: one AI call answers, with a resume line written from what the user said (`draft`) or the
     job a pasted posting is for (`job`). Nothing is saved: the page keeps the conversation (PUT /chats/{id}), and the
     user adds the line and the job (PATCH /experiences, POST /job-postings)."""
-    lock_user(user, db, nowait=True)
-    check_ai_quota(user, db)
     experiences = db.scalars(select(Experience).where(*mine(user)).order_by(Experience.position, Experience.id)).all()
-    audit = Log(user_id=user.id, level=LogLevel.info, event="ai.call", entity_type="chat",
-                created_at=datetime.now(timezone.utc), data={"model": settings.ai_model, "tokens": None})
-    started = monotonic()
-    try:
-        out, tokens, removed = home_chat.answer(body.message, body.topic, user.language, experiences,
-                                                [(turn.role, turn.text) for turn in body.history])
-    except (httpx.HTTPError, ValueError) as e:
-        audit.level = LogLevel.error
-        audit.data.update(success=False, error=type(e).__name__, status=getattr(e, "code", None), latency_ms=round((monotonic() - started) * 1000))
-        db.add(audit)
-        db.commit()
-        raise HTTPException(502, "chat_failed") from None
-    audit.data.update(success=True, tokens=tokens, contacts_removed=removed, latency_ms=round((monotonic() - started) * 1000))
-    db.add(audit)
-    db.commit()
+    with ai_call(db, user, "chat", "chat_failed") as call:
+        out, usage, removed = home_chat.answer(body.message, body.topic, user.language, experiences,
+                                               [(turn.role, turn.text) for turn in body.history])
+        call.used(usage, removed)
     return out.model_dump()
 
 

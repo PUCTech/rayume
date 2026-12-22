@@ -59,6 +59,9 @@ class Settings(BaseSettings):
     # live preview answers 503; the rest of the API doesn't need either.
     render_worker_url: str = ""
     compile_token: str = ""
+    # AI calls in 24 hours, for one user and for everyone together: they cap what we spend (ai_calls.py)
+    ai_calls_per_day: int = Field(default=200, ge=1)
+    ai_calls_per_day_total: int = Field(default=5000, ge=1)
     # live preview: compiles a user may ask for, per second and in a burst (per API process), and how long one waits
     live_preview_per_second: float = Field(default=10, gt=0)
     live_preview_burst: int = Field(default=20, ge=1)

@@ -3,6 +3,7 @@
 from sqlalchemy import select
 
 from backend.models import Resume
+from backend.ai import Usage
 from test_auth import EMAIL, PASSWORD, client, db, login, refresh, register  # noqa: F401 (fixtures)
 from test_renders import make_resume, new_slug  # noqa: F401
 
@@ -149,7 +150,7 @@ def test_duplicate_someone_elses_resume_is_not_found(client, db):
 def test_job_notes_save_and_clear(client):
     res = register(client)
     from unittest.mock import patch
-    with patch("backend.routers.job_postings.extract_keywords", return_value=(["Python"], 1, False)):
+    with patch("backend.routers.job_postings.extract_keywords", return_value=(["Python"], Usage(), False)):
         job = client.post("/job-postings", headers=bearer(res), json={"title": "Eng", "company": "Acme", "description": "Python"}).json()
     path = f"/job-postings/{job['public_id']}"
     assert job["notes"] is None

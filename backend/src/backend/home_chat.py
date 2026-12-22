@@ -49,14 +49,14 @@ class HomeReply(BaseModel):
 
 
 def answer(message: str, topic: str | None, language: str, experiences: list[Experience],
-           history: list[tuple[ChatRole, str]]) -> tuple[HomeReply, int | None, bool]:
-    """The reply, the tokens used, and whether something the user never said was removed.
+           history: list[tuple[ChatRole, str]]) -> tuple[HomeReply, ai.Usage, bool]:
+    """The reply, what the call used, and whether something the user never said was removed.
 
     Raises ValueError (pydantic's ValidationError included) when the output is missing or invalid."""
     listed = [{"id": e.public_id, "type": e.type.value, **{k: e.data.get(k) for k in ("title", "organization", "bullets", "hard_skills")}}
               for e in experiences]
     said = "".join(f'<message from="{role.value}">{escape(text)}</message>' for role, text in history)
-    text, tokens = ai.generate_json(
+    text, usage = ai.generate_json(
         system=INSTRUCTION, schema=HomeReply.model_json_schema(), max_tokens=1500, timeout_s=30,
         contents=(f"<interface_language>{language}</interface_language>"
                   f"<experiences>{escape(json.dumps(listed, ensure_ascii=False))}</experiences>"
@@ -81,4 +81,4 @@ def answer(message: str, topic: str | None, language: str, experiences: list[Exp
             out.draft, removed = None, True
             out.reply = ("Me conte com números o que mudou, se souber. Eu só escrevo o que você disser." if language == "pt-BR"
                          else "Tell me what changed, with a number if you know it. I only write what you tell me.")
-    return HomeReply.model_validate(out.model_dump()), tokens, removed
+    return HomeReply.model_validate(out.model_dump()), usage, removed

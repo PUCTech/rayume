@@ -47,7 +47,7 @@ This file loads at the start of every session, including after `/clear`. Before 
 
 ### Database (`docs/database/README.md`, accepted)
 
-- 14 tables: `users`, `experiences`, `job_postings`, `resumes`, `resume_renders`, `templates`, `refresh_tokens`, `password_reset_tokens`, `api_tokens`, `oauth_clients`, `oauth_codes`, `logs`, `chat_messages`, `chats`. Proposal history is in `docs/database/sketch/`; never edit another member's sketch.
+- 15 tables: `users`, `experiences`, `job_postings`, `resumes`, `resume_renders`, `templates`, `refresh_tokens`, `password_reset_tokens`, `api_tokens`, `oauth_clients`, `oauth_codes`, `logs`, `chat_messages`, `chats`, `ai_calls`. Proposal history is in `docs/database/sketch/`; never edit another member's sketch.
 - **Conventions:**
   - `uuid` PKs that never leave the backend; the API uses a 12-char `public_id` instead (templates use `slug`).
   - Every timestamp is `timestamptz`. `created_at` goes on all tables, `updated_at` on mutable ones.
@@ -69,7 +69,7 @@ This file loads at the start of every session, including after `/clear`. Before 
   - JSON with snake_case fields and only public ids. Times are ISO 8601 UTC.
   - Bearer token on private routes. The refresh token travels in an HttpOnly cookie with `Path=/auth`.
   - **Someone else's resource returns 404**, never 403. PATCH is partial. No pagination.
-  - AI calls are synchronous and log `ai.call`. When the AI fails, return `502` and save nothing.
+  - AI calls are synchronous and go through `ai_call` (`ai_calls.py`): one row each, limits (one at a time, 10 a minute, 200 a day), and no connection or lock held while the model works, so lock and read again after it. When the AI fails, return `502` and save nothing.
 - **Errors:** `{"detail": ...}`, using 400, 401, 404, 409, 413, 422, 429 and 502.
 - **Known schema gap:** add `resume_renders.template_id` before building the gallery previews.
 

@@ -62,7 +62,7 @@ The home page's chat. One AI call reads what the user typed, their experiences a
 - `title`: 2 to 5 words naming the conversation (up to 60 characters), null while there's nothing to name (a greeting). The page keeps the first one it gets and sends it with `PUT /chats/{id}`.
 - **Nothing is invented.** A draft with a number the user never typed is dropped, and the reply asks for it instead; new links, emails and phones are stripped; an `experience_id` that isn't the user's becomes null. Tools and names rest on the instruction and on the user reading the line before adding it.
 - The user adds the line (`PATCH /experiences/{id}`, or `POST /experiences` for a new entry) and saves the job (`POST /job-postings`).
-- `429` `rate_limited` (10 AI calls a minute, one at a time per user), `502` `chat_failed`: nothing is saved. `422` a bad body, `401` `invalid_token`. Logs `ai.call` with metadata only.
+- `429` ([AI limits](README.md#ai-calls-and-their-limits)), `502` `chat_failed`: nothing is saved. `422` a bad body, `401` `invalid_token`. One `ai_calls` row (`chat`), never the conversation.
 
 ## Past chats
 

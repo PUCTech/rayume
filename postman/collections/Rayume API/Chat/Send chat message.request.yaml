@@ -2,7 +2,7 @@ $kind: http-request
 description: |-
   The home page's chat: one AI call (synchronous). `message` is what the user typed (max 20,000 characters), `topic` the skill Rayume had asked about (optional), `history` up to 10 messages said before it (optional). 201 with `reply`, and `draft` (a resume line written only from what the user said) or `job` (the title and company of a pasted posting), each null when there is none, and `title`, a short name for the conversation (null while there is nothing to name). Nothing is saved: the page keeps the conversation with Save chat.
 
-  429 `rate_limited` after 10 AI calls in a minute (only with RATE_LIMITS_ENABLED=true) or while another AI call of the same user is running. 502 `chat_failed` when the model fails: nothing is saved.
+  429 `rate_limited` after 10 AI calls in a minute (only with RATE_LIMITS_ENABLED=true) or while another AI call of the same user is running; 429 `daily_limit` past 200 in 24 hours. 502 `chat_failed` when the model fails: nothing is saved.
 url: "{{baseUrl}}/chat"
 method: POST
 headers:
