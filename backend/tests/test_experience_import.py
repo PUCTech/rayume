@@ -342,3 +342,11 @@ def test_a_long_bullet_is_cut_at_a_clause():
     from backend.ai import _cut
     long = "Built a store for 400 artisans, " * 9 + "and a Tiriyo-language translation"
     assert _cut(long, 300).endswith("400 artisans") and len(_cut("word " * 100, 300)) <= 300 and _cut("x" * 50, 40) == "x" * 40
+
+
+def test_a_read_that_left_out_the_certifications_is_done_again(client, generate, mariana):
+    aws = dict(SCHOOL, type="certification", source="AWS Cloud Practitioner", title="AWS Cloud Practitioner", organization=None)
+    first, second = generate.return_value, type(generate.return_value)(text=output(entries=[JOB, SCHOOL, aws]))
+    generate.side_effect = [first, second]
+    res = client.post(PATH, json={"text": CV + "Certifications: AWS Cloud Practitioner"}, headers=auth(mariana))
+    assert [e["type"] for e in res.json()["experiences"]] == ["professional", "education", "certification"]

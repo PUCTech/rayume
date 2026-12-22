@@ -23,7 +23,7 @@ INSTRUCTION = (
     "Use only facts the text states; never invent employers, titles, dates, numbers or skills, and never make a claim "
     "stronger than the text (keep 'basic', 'some', 'helped' as written). "
     "entries: one per job, school, project, certification or volunteering role, in the CV's order; never merge two "
-    "into one entry. Events where one thing was shown (fairs, talks) are bullets of one entry. A skills, languages or interests section is never an entry. type: professional for any paid "
+    "into one entry. Events where one thing was shown (fairs, talks) are bullets of one entry. A skills, languages or interests section is never an entry, but each certification is one wherever the CV lists it, even in such a section. type: professional for any paid "
     "or credited role (internships, teaching or research assistants, monitors included) and for a role in a student league, club or junior company, when the CV gives it dates or lines of its own (listed under a school with neither, it is a bullet of that school, like 'Director, Chess Club'); volunteering only when the "
     "CV says volunteer or unpaid. organization: only the name the CV gives for that entry, else null. location: only "
     "a place the CV gives for that entry itself, else null; never the address from the CV's header. "
@@ -125,6 +125,8 @@ def merge_skills(mine: list[str], new: list[str]) -> list[str]:
     return list(out.values())[:60]
 
 
+# a line that lists certifications: about 1 read in 12 left them all out
+CERTIFIED = re.compile(r"^\W*(?:certifications?|certificaç(?:ões|ão)|certificados?|certificaciones)\b", re.IGNORECASE | re.MULTILINE)
 MARKS = {"´": "\u0301", "`": "\u0300", "ˆ": "\u0302", "˜": "\u0303", "¨": "\u0308", "¸": "\u0327"}
 
 
@@ -187,7 +189,8 @@ def import_cv(cv: str, language: str | None = None) -> tuple[list[tuple[Experien
     # reply, on every provider: fewer entries than half the CV's date ranges is read again, and the fullest kept
     ranges = len(ai.RANGE.findall(cv))
     for _ in range(2):  # twice: a thin CV came back empty from both of two reads
-        if out.entries and len(out.entries) * 2 >= ranges:
+        uncertified = CERTIFIED.search(cv) and not any(e.type == ExperienceType.certification for e in out.entries)
+        if out.entries and len(out.entries) * 2 >= ranges and not uncertified:
             break
         again, more = _read(cv, language)
         usage = usage.plus(more)
