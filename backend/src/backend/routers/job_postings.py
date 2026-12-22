@@ -11,6 +11,7 @@ from ..config import settings
 from ..db import get_db
 from ..dependencies import CurrentUser, lock_user
 from ..events import record
+from ..interview_prep import lines_of, prepare
 from ..job_fit import score_fit, shows
 from ..job_keywords import extract_keywords
 from ..languages import language_of, supported
@@ -120,7 +121,7 @@ def create_job_posting(body: JobPostingCreate, user: CurrentUser, db: Session = 
 def list_job_postings(user: CurrentUser, db: Session = Depends(get_db)):
     """The signed-in user's jobs, newest first, without `description`."""
     query = (select(JobPosting)
-             .options(defer(JobPosting.description), SENT)
+             .options(defer(JobPosting.description), defer(JobPosting.prep), SENT)
              .where(JobPosting.user_id == user.id)
              .order_by(JobPosting.created_at.desc(), JobPosting.id.desc()))
     return db.scalars(query).all()
@@ -202,6 +203,29 @@ def rescore_job_posting(public_id: str, user: CurrentUser, db: Session = Depends
     if job.skills:
         skills.mark([s.skill for s in job.skills], checked)
         job.fit = job.fit_now
+    db.flush()
+    snapshot = JobPostingOut.model_validate(job)
+    db.commit()
+    return snapshot
+
+
+@router.post("/{public_id}/prep", summary="Prepare for interview", response_model=JobPostingOut, responses={
+    400: {"description": "no_experiences"}, 401: {"description": "invalid_token"}, 404: {"description": "job_posting_not_found"},
+    429: {"description": "rate_limited"}, 502: {"description": "prep_failed"},
+})
+def prepare_interview(public_id: str, user: CurrentUser, db: Session = Depends(get_db)):
+    """Write the job's interview sheet, `prep`, from the resume that was sent and the Master Resume; asking again replaces it.
+    Counts toward the AI quota. On 502 the old one stays."""
+    job = get_job_posting(public_id, user, db)
+    lines = lines_of(job, master(db, user))
+    if not lines:
+        raise HTTPException(400, "no_experiences")
+    with ai_call(db, user, "prep", "prep_failed") as call:
+        prep, usage = prepare(user, job, lines)
+        call.used(usage)
+    lock_user(user, db)
+    job = get_job_posting(public_id, user, db)  # deleted meanwhile: 404
+    job.prep, call.entity_id = prep, job.id
     db.flush()
     snapshot = JobPostingOut.model_validate(job)
     db.commit()

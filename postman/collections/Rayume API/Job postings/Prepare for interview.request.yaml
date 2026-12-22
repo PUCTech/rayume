@@ -1,0 +1,11 @@
+$kind: http-request
+description: |-
+  Write the job's interview sheet with the AI, from the resume that was sent and the Master Resume. No body. 200 with the job and its `prep`: `questions` (each with the user's own `lines`, word for word, and a `tip`), `gaps` (requirements the Master Resume doesn't show), `ask`, `resume` (the version sent) and `made_at`. Asking again replaces it. Counts toward the AI quota: 429 `rate_limited` or `daily_limit`. 400 `no_experiences` with nothing to answer from. 502 `prep_failed` when the model fails (the old sheet stays). 404 `job_posting_not_found` for someone else's job.
+url: "{{baseUrl}}/job-postings/{{jobPostingPublicId}}/prep"
+method: POST
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 200', () => pm.response.to.have.status(200));
+      pm.test('has questions', () => pm.expect(pm.response.json().prep.questions).to.not.be.empty);
+order: 3700

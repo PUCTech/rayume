@@ -75,7 +75,7 @@ The load test, a server that doesn't fall asleep, the remaining security to-dos,
 
 ## Later
 
-ORCID and Google Scholar, a CLI, openings from companies' public job boards, cover letters, filling in application forms, follow-up reminders by email, interview practice from the resume that was sent, charging for Plus and Pro (`/pricing`; the tailoring limit per plan comes with it).
+ORCID and Google Scholar, a CLI, openings from companies' public job boards, cover letters, filling in application forms, follow-up reminders by email, spoken interview practice, charging for Plus and Pro (`/pricing`; the tailoring limit per plan comes with it).
 
 ## Not doing
 

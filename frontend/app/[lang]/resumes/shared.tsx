@@ -483,7 +483,9 @@ export const isSettings = (path: string) => /^\/settings(?:\/|$)/.test(path) && 
 // and Notion use); on a phone, a slim bar with search and you, and the sections as tabs at the bottom. It also mounts
 // what every signed-in page shares: the command menu (⌘K), the toasts, the "are you sure" and the shortcuts dialog.
 export function AppShell({ children }: { children: ReactNode }) {
-  const current = usePath();
+  const path = usePath();
+  // a job's interview sheet is part of Jobs
+  const current = path.startsWith("/prep/") ? "/jobs" : path;
   const [keys, setKeys] = useState(false);
   const lang = useLang();
   const t = text[lang];

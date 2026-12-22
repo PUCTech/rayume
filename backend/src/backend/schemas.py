@@ -15,7 +15,7 @@ ResumeLanguage = Annotated[str, Field(pattern=r"^[a-z]{2,3}(-[A-Za-z0-9]{2,8}){0
 YearMonth = Annotated[str, Field(pattern=r"^\d{4}(-(0[1-9]|1[0-2]))?$")]
 # the frontend's top-level routes, plus names that read as official
 RESERVED_USERNAMES = frozenset({
-    "admin", "api", "app", "auth", "calendar", "docs", "forgot-password", "jobs", "legal", "login", "logout", "me", "onboarding",
+    "admin", "api", "app", "auth", "calendar", "docs", "forgot-password", "jobs", "legal", "login", "logout", "me", "onboarding", "prep",
     "rayume", "reset-password", "resources", "resumes", "root", "settings", "signup", "support", "system",
     "templates", "users",
 })
@@ -761,6 +761,42 @@ class JobFit(BaseModel):
     met: list[str] | None = None  # the keywords the Master Resume backs up; null: not checked
 
 
+class PrepLine(BaseModel):
+    """One of the user's own lines, word for word."""
+
+    title: str
+    organization: str | None
+    text: str
+    sent: bool  # whether it was on the resume that was sent
+
+
+class PrepQuestion(BaseModel):
+    question: str
+    lines: list[PrepLine]  # empty: nothing they wrote answers it
+    tip: str | None
+
+
+class PrepGap(BaseModel):
+    requirement: str  # in the posting's words
+    line: PrepLine | None  # the closest thing they've done
+
+
+class PrepResume(BaseModel):
+    public_id: str
+    version: int
+
+
+class InterviewPrep(BaseModel):
+    """job_postings.prep: a sheet for the interview (interview_prep.py)."""
+
+    language: Language  # the posting's, so the interview's
+    questions: list[PrepQuestion]
+    gaps: list[PrepGap]
+    ask: list[str]
+    resume: PrepResume | None  # the version sent when it was made
+    made_at: datetime
+
+
 class JobFitRequest(BaseModel):
     """POST /job-postings/fit: the job to score, with JobPostingCreate's caps."""
 
@@ -821,6 +857,7 @@ class JobPostingOut(JobPostingCreate):
     logo_url: str | None = None
     fit: JobFit | None = Field(None, validation_alias=AliasChoices("fit_now", "fit"))
     notes: str | None = None
+    prep: InterviewPrep | None = None
     stage: JobStage
     stage_on: date | None  # the day it got there; null while saved
     applied_on: date | None

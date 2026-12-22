@@ -102,3 +102,19 @@ test("on a phone, in Portuguese, from the job", async ({ page }) => {
   await expect(page.getByRole("button", { name: /Entrevista: Globex/ })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
+
+test("an interview sheet quotes your own lines and is still there after a reload", async ({ page }) => {
+  await apply(page);
+  await page.getByRole("button", { name: "Frontend intern", exact: true }).first().click();
+  await page.getByRole("dialog", { name: "Frontend intern" }).getByRole("link", { name: "Prepare for the interview" }).click();
+  await expect(page.getByRole("heading", { name: "Interview at Globex" })).toBeVisible();
+  await page.getByRole("button", { name: "Prepare me" }).click();
+  const asked = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "What did you build with React?" }) });
+  await expect(asked.getByText(/React dashboard/)).toBeVisible();
+  await expect(page.getByText(/^Nothing on your resume answers this yet/)).toBeVisible();
+  await page.reload();
+  await expect(asked).toBeVisible();
+  await expect(page.getByRole("button", { name: "Write it again" })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});

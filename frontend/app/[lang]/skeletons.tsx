@@ -231,6 +231,32 @@ export function JobsSkeleton() {
 }
 
 // the month's bar over its grid, or on a phone over its days
+// /prep/<job>: the questions, with the resume beside them
+export function PrepSkeleton() {
+  return (
+    <>
+      <HeaderSkeleton search={false} />
+      <div className="mx-auto grid max-w-6xl gap-12 px-5 pb-20 pt-14 sm:px-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+        <PrepBones />
+        <Skeleton className="aspect-[8.5/11] w-full rounded-[24px]" />
+      </div>
+    </>
+  );
+}
+export function PrepBones() {
+  return (
+    <Busy>
+      {[0, 1, 2, 3].map((i) => (
+        <div key={i} className="border-t border-ink/10 py-6 first:border-0 first:pt-0">
+          <Line className="w-4/5" />
+          <Skeleton className="mt-4 h-20 rounded-xl" />
+          <Line className="mt-4 w-3/5" />
+        </div>
+      ))}
+    </Busy>
+  );
+}
+
 export function CalendarSkeleton() {
   return (
     <>
