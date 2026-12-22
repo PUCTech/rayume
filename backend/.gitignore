@@ -5,3 +5,5 @@ storage/
 deploy/dispatcher.env
 .coverage
 coverage.xml
+# real CVs to judge tailoring on (docs/roadmap.md, step 3): never in git
+eval/real/

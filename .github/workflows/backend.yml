@@ -5,10 +5,11 @@ on:
   push:
     branches: [main]
 
-# a new push to the same branch cancels the run it replaces
+# a new push to a PR cancels the run it replaces. On main a run finishes: the next merge's run only deploys its own
+# files, so cancelling this one would lose its deploy
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # Test is a required check, so the workflow can't use a paths filter (the check would never report).
