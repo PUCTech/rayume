@@ -152,7 +152,7 @@ export const sections: Section[] = [
     body: (
       <>
         <p>
-          Você pode excluir sua conta a qualquer momento no app, e pedir para eliminarmos seus dados de vez, como descrito na{" "}
+          Você pode excluir sua conta a qualquer momento no app. Eliminamos seus dados {legal.eraseDays} dias depois, como descrito na{" "}
           <Link href="/legal/privacy#retention">Política de Privacidade</Link>.
         </p>
         <p>

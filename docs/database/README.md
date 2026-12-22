@@ -35,6 +35,9 @@ erDiagram
   USERS ||--o{ OAUTH_CODES : approves
   API_TOKENS |o--o{ OAUTH_CODES : "issued from"
   USERS |o--o{ LOGS : triggers
+  USERS ||--o{ RESUME_DOCUMENTS : owns
+  RESUME_DOCUMENTS ||--|{ RESUMES : "has versions"
+  JOB_POSTINGS |o--o{ RESUME_DOCUMENTS : tailors
   JOB_POSTINGS |o--o{ RESUMES : tailors
   RESUMES |o--o{ JOB_POSTINGS : "sent with"
   TEMPLATES ||--o{ RESUMES : renders
@@ -74,6 +77,7 @@ erDiagram
     timestamptz onboarded_at
     timestamptz email_verified_at
     timestamptz disabled_at
+    timestamptz erase_after
     timestamptz created_at
     timestamptz updated_at
   }
@@ -129,8 +133,20 @@ erDiagram
     int position
   }
 
+  RESUME_DOCUMENTS {
+    uuid id PK
+    text public_id UK
+    uuid user_id FK
+    uuid job_posting_id FK
+    text title
+    timestamptz deleted_at
+    timestamptz created_at
+    timestamptz updated_at
+  }
+
   RESUMES {
     uuid id PK
+    uuid document_id FK
     text public_id
     int version
     uuid user_id FK
@@ -264,7 +280,7 @@ Enums:
 - `log_level`: `info | warning | error`
 - `chat_role`: `user | assistant`
 
-Result: 20 tables. That is above the "about 2 to 5" guideline from the proposal round; the extra tables come from in-scope features (job tailoring, async LaTeX compilation, the chat) and the logging requirement. `chat_messages` came after the schema was accepted (December 2026), for the extension's chat, `chats` for the home page's, `password_reset_tokens` for "Forgot password", `api_tokens`, `oauth_clients` and `oauth_codes` for the MCP server, and `sessions`, `rate_limits`, `ai_calls`, `events`, `user_skills` and `job_skills` for [schema v2](../proposals/schema-v2.md).
+Result: 21 tables. That is above the "about 2 to 5" guideline from the proposal round; the extra tables come from in-scope features (job tailoring, async LaTeX compilation, the chat) and the logging requirement. `chat_messages` came after the schema was accepted (December 2026), for the extension's chat, `chats` for the home page's, `password_reset_tokens` for "Forgot password", `api_tokens`, `oauth_clients` and `oauth_codes` for the MCP server, and `sessions`, `rate_limits`, `ai_calls`, `events`, `user_skills`, `job_skills` and `resume_documents` for [schema v2](../proposals/schema-v2.md).
 
 ## Public IDs
 
@@ -311,7 +327,7 @@ The Master Resume owner. One row per person.
   - Unique **case-insensitively**: `unique index on lower(username)`, and the backend stores it lowercased.
   - Validated in the backend: 3 to 30 characters, `^[a-z0-9_-]+$`, not in a reserved list (`RESERVED_USERNAMES` in `schemas.py`: the frontend's top-level routes, `docs` among them, plus names like `admin` and `rayume`) so it can't collide with app routes or pass as official.
   - Email signups choose it; OAuth signups get a suggestion (GitHub login, or the email's local part) with a number added on collision, which the user can change later.
-  - Changing it breaks old profile links; we don't keep redirects for the MVP. A disabled user keeps their username, like their email.
+  - Changing it breaks old profile links; we don't keep redirects for the MVP. A disabled user keeps their username, like their email, until the account is erased.
 - `github_id` / `google_id` / `linkedin_id`: the provider's user id (LinkedIn's OpenID `sub`), unique and nullable. Columns instead of an `accounts` table, since there are three fixed providers.
 - `phone` is **text** (keeps the leading `+` and zeros). `summary` is the "about me" text, not an experience.
 - `language` is the UI preference: `en` | `pt-BR`.
@@ -322,8 +338,9 @@ The Master Resume owner. One row per person.
 - No `age` column, on purpose (risk of age discrimination).
 - **`onboarded_at`** (`timestamptz`, null): when the user finished onboarding, set once by `PATCH /me {"onboarded": true}` and never cleared; the API returns it as the bool `onboarded`. A timestamp rather than a bool, like `disabled_at`, so we know when. Accounts from before the column were filled from their first resume (migration `d869d0c55d44`); closing onboarding early leaves it null, so `/onboarding` stays open to them.
 - **`email_verified_at`** (`timestamptz`, null): when the user proved they own `email` (the link [`POST /auth/register`](../backend/endpoints/auth.md#email-verification) sends, a provider's verified email, or a password reset). Null means unconfirmed, which blocks nothing. Accounts from before the column were set to their `created_at` (migration `b4d1e28b668b`).
-- **`disabled_at` (soft delete)**: null means active. Disabling a user sets it to `now()` and ends all their sessions in the same transaction. Their rows stay in place (nothing is cascaded or deleted), login and JWT validation reject them, and reactivating means setting it back to null. A timestamp instead of a boolean, so we also know *when* it happened.
-  - `email`, `github_id`, `google_id` and `linkedin_id` stay unique while disabled, so a disabled user can't sign up again with the same email; they must be reactivated. A hard delete (e.g. a LGPD erasure request) is a separate, explicit operation.
+- **`disabled_at` (soft delete)**: null means active. Disabling a user sets it to `now()` and ends all their sessions in the same transaction. Their rows stay in place (nothing is cascaded or deleted), JWT validation rejects them, and reactivating means setting it back to null. A timestamp instead of a boolean, so we also know *when* it happened.
+  - `email`, `github_id`, `google_id` and `linkedin_id` stay unique while disabled, so a disabled user can't sign up again with the same email; signing in brings the account back instead.
+- **`erase_after`**: set by `DELETE /me`, 30 days on. Until then any sign-in clears it and `disabled_at` (`auth_session.start_session`); after it, sign-in is refused and the [cleanup](#cleanup) deletes the account with its files. Null on a disabled account means it's kept: one closed by hand, or deleted before this column, when we told people the data stays.
 
 ### experiences
 Every entry of the Master Resume: jobs, education, projects, certifications, volunteering.
@@ -358,8 +375,15 @@ One thing this person's jobs ask for, once, whatever the wording or language: "C
 What a job asks for: one row per skill, with the posting's own words (`label`) and their order. `(job_posting_id, user_skill_id)` is the primary key; both `on delete cascade`, and `user_skill_id` is indexed.
 - Jobs saved before these tables get theirs from `python -m backend.backfill_skills`, run by hand once after the deploy (one AI call a job; safe to run again). Until then the API falls back to `keywords`.
 
+### resume_documents
+A resume itself, whatever its version: one row per `public_id`, with its owner, title, the job it's tailored to and `deleted_at`.
+- **`deleted_at` (soft delete)**: null means live. `DELETE /resumes/{public_id}` sets it, `POST /resumes/{public_id}/undelete` clears it, and after 30 days the [cleanup](#cleanup) deletes the row, its versions, their renders and PDFs, and its chat. Every route filters deleted ones out through one condition, `models.LIVE`.
+- `public_id` is unique here, so two people's versions can't share one (`unique (public_id, version)` on `resumes` allowed it).
+- **Versions still carry `public_id`, `user_id`, `title` and `job_posting_id`**, written the same, because the code from before this table reads them while a deploy is under way. A later release drops them.
+- **A trigger, `resumes_document`,** gives a version that names no document its own (by `public_id` and `user_id`, creating it for a first version). That code inserts this way, and so do we; someone else's `public_id` finds none and the insert fails.
+
 ### resumes
-A generated resume. **Each row is one version**; old versions are kept.
+One **version** of a resume; old versions are kept. `document_id` is the [resume](#resume_documents) it belongs to, `on delete cascade`.
 - **Versioning**: all versions of one resume share the same `public_id`. `version` is an `int` starting at 1, with `unique (public_id, version)`. The **current** version is the highest number (`ORDER BY version DESC LIMIT 1`).
   - `/resumes/{public_id}` returns the current version; `/resumes/{public_id}/versions/{n}` returns an old one; the user's resume list is the latest row per `public_id`.
   - Why an int and not an `is_main boolean`: the int also gives the order of the history, and adding a version is a single insert. A boolean needs two rows updated together and a partial unique index to guarantee exactly one main version.
@@ -367,7 +391,7 @@ A generated resume. **Each row is one version**; old versions are kept.
   - Two concurrent saves can compute the same `version`; the unique key makes one fail and the backend retries.
 - `content` is a **complete, independent snapshot** (Thierry): name, contact details and the tailored entries as they were when the version was made. Rendering it never pulls newer data from `users` or `experiences`, so editing the Master Resume never changes a saved version.
 - `content` also holds the version's look: `setup` (font, type size and margins, from a fixed list, or null for the template's own) and `tex` (the whole document written by hand, typeset instead of the template; dropped by an AI rewrite or a template switch). See [resumes.md](../backend/endpoints/resumes.md#resume-object). No column: they're part of the snapshot.
-- `content` and `template_id` are never updated after insert. `title` is the one exception: renaming updates it on every row of that `public_id`, which is what `updated_at` tracks.
+- `content` and `template_id` are never updated after insert. `title` is the one exception: renaming updates it on the document and on every version, which is what `updated_at` tracks.
 - `template_id` is per version, so the old version still renders as it was after a template switch. Rendering an existing `content` with another template doesn't need a new AI call.
 - `job_posting_id` is the job it's tailored to; null for a generic resume. `on delete set null`, so deleting a posting doesn't delete resumes.
 - `origin` is what made the version: `ai`, `user` (an edit), `mcp` (an AI app's edit), `restore` or `duplicate`; null for versions from before the column. `ai_call_id` is the call that wrote it, `on delete set null`.
@@ -513,6 +537,8 @@ An append-only record of what happened in the app: security events and user acti
 | `password_reset_tokens`, `oauth_codes` | a day after they expire (the hourly email cap still counts them) |
 | `rate_limits` | 2 days after the window started |
 | `events` | after 25 months (two years to compare, and a month to do it in), or when the user turns usage off |
+| `resume_documents` | 30 days after they're deleted, with their versions, renders, PDFs and chat |
+| `users` | at `erase_after`, 30 days after `DELETE /me`, with everything they own, their picture, logos and PDFs. `logs`, `ai_calls` and `events` stay, with no `user_id` |
 | `ai_calls` | stay, but lose `user_id` and `entity_id` after 90 days: what a call cost is kept, whose it was isn't |
 
 ## Reading it
@@ -548,15 +574,17 @@ A view added later needs the second `GRANT` again.
 Beyond PKs and the `UK` columns in the diagram:
 - **Row level security is on for every table, with no policy.** Supabase serves `public` over its own API; this closes it. The backend connects as the owner, which it doesn't apply to. A migration that creates a table ends with `ALTER TABLE ... ENABLE ROW LEVEL SECURITY`.
 - `unique (lower(username))` on `users`, instead of a plain unique on `username`.
-- Index every FK: `experiences.user_id`, `job_postings.user_id`, `resumes.user_id`, `resumes.template_id`, `resumes.job_posting_id`, `job_postings.sent_resume_id`, `resume_renders.resume_id`, `resume_renders.template_id`, `sessions.user_id`, `refresh_tokens.user_id`, `refresh_tokens.family_id`, `password_reset_tokens.user_id`, `api_tokens.user_id`, `oauth_codes.client_id`, `oauth_codes.user_id`, `oauth_codes.token_id`, `resumes.ai_call_id`, `events.ai_call_id`.
+- Index every FK: `experiences.user_id`, `job_postings.user_id`, `resume_documents.user_id`, `resume_documents.job_posting_id`, `resumes.document_id`, `resumes.user_id`, `resumes.template_id`, `resumes.job_posting_id`, `job_postings.sent_resume_id`, `resume_renders.resume_id`, `resume_renders.template_id`, `sessions.user_id`, `refresh_tokens.user_id`, `refresh_tokens.family_id`, `password_reset_tokens.user_id`, `api_tokens.user_id`, `oauth_codes.client_id`, `oauth_codes.user_id`, `oauth_codes.token_id`, `resumes.ai_call_id`, `events.ai_call_id`.
 - `events (user_id, created_at)`, `events (name, created_at)` and `events (created_at)`: a person's history, one event over time, the cleanup.
 - `unique (public_id, version)` on `resumes` (also serves "latest version" lookups).
 - `unique (resume_id, kind, template_id, content_hash)` on `resume_renders`.
 - `resume_renders (status, created_at)` for the worker's queue.
 - `sessions (expires_at)` for the cleanup.
 - `logs (user_id, created_at)`, `logs (event, created_at)` and `logs (created_at)` for per-user history, per-event queries and retention cleanup.
-- FKs to `users` use `on delete cascade` (except `logs`, `ai_calls` and `events`, which use `set null`); that only fires on a hard delete, since soft delete never removes the row.
+- FKs to `users` use `on delete cascade` (except `logs`, `ai_calls` and `events`, which use `set null`); that only fires when the cleanup erases an account.
 - `resume_renders.resume_id` and `resume_renders.template_id` use `on delete cascade`. `resumes.template_id` uses `on delete restrict`: a template in use can't be deleted.
+
+- **Checks**, so a bug or a hand-written query can't store what the code can't read: `users.language` is `en` or `pt-BR`, `users.email` is lowercase, `erase_after` needs `disabled_at`, `resumes.version` is above 0, and each jsonb column has its shape (array or object; the nullable ones allow JSON null, which is how SQLAlchemy stores `None`). Tying `job_postings.stage` to `applied_on` waits a release: older code marks a job applied without a stage.
 
 ## Migrations
 

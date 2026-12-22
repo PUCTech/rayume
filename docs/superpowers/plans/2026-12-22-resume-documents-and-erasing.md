@@ -10,7 +10,7 @@
 - `DELETE /me` sets `erase_after`, 30 days on. Any sign-in before that undoes it, and says so. Then `cleanup.py` deletes the files and the row. Accounts deleted before this step have no `erase_after`: they were told the data stays, so they aren't erased.
 - `stage` tied to `applied_on` isn't checked yet: the code in production marks a job applied without a stage. A release later.
 
-- [ ] 1. Tables, migration, checks; delete and undelete for resumes; tests
-- [ ] 2. Undo and erase for accounts; tests
-- [ ] 3. The site: Undo and Recently deleted on `/resumes`, the delete page, the sign-in notice; policy and Terms first
-- [ ] 4. Docs, Postman, full suites
+- [x] 1. Tables, migration, checks; delete and undelete for resumes; tests
+- [x] 2. Undo and erase for accounts; tests
+- [x] 3. The site: Undo and Recently deleted on `/resumes`, the delete page, the sign-in notice; policy and Terms first
+- [x] 4. Docs, Postman, full suites

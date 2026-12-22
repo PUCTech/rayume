@@ -159,7 +159,7 @@ const sections: Section[] = [
     body: (
       <>
         <p>
-          You can delete your account at any time in the app, and ask us to erase your data permanently as described in the{" "}
+          You can delete your account at any time in the app. We erase your data {legal.eraseDays} days later, as described in the{" "}
           <Link href="/legal/privacy#retention">Privacy Policy</Link>.
         </p>
         <p>

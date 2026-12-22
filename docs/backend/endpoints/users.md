@@ -94,10 +94,11 @@ No auth. A stored picture, `image/webp`, `Cache-Control: public, max-age=3153600
 
 ### DELETE /me
 
-Disables the account (soft delete). No body.
+Closes the account, and erases it 30 days later. No body.
 
-- `204`. In one transaction: `disabled_at = now()` and every session ended (their access tokens stop working). Clears the refresh cookie. Logs `user.disabled` (no `ip`).
-- Rows stay. Login and token validation now reject the user. Reactivation is a manual/admin operation, not an endpoint. A hard (LGPD) delete is a separate explicit operation, also not an endpoint.
+- `204`. In one transaction: `disabled_at = now()`, `erase_after` 30 days on, and every session ended (their access tokens stop working). Clears the refresh cookie. Logs `user.disabled` (no `ip`).
+- Until `erase_after`, signing in any way (password, a provider, a password reset) brings the account back as it was, logs `user.restored` and answers [`restored: true`](auth.md). After it, sign-in is refused and the daily [cleanup](../../database/README.md#cleanup) deletes the account, everything in it and its files; its email and username are free again. Someone who writes to ask for it sooner: set `erase_after` to now.
+- An account disabled without `erase_after` (by hand, or before December 22, 2026) can't sign in and isn't erased.
 
 ## Public profile
 

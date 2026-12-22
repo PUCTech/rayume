@@ -113,4 +113,4 @@ Saves the whole conversation as the page has it: created the first time, replace
 
 [`POST /resumes/{id}/changes`](resumes.md#post-resumespublic_idchanges): the user's message and the model's reply, on the version the change made, in the same commit. A failed AI call (`429`, `502`) saves nothing, chat included.
 
-Deleting a resume deletes its chat (`on delete cascade`); deleting the user deletes all of theirs, `chats` included. What's said is resume content, so it's never logged.
+A deleted resume's chat is `404` and comes back with it; both are erased after 30 days (`on delete cascade`). Erasing an account deletes all of its chats. What's said is resume content, so it's never logged.

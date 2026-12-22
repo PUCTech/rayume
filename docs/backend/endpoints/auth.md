@@ -21,9 +21,12 @@ What this asks of clients and of the deploy:
   "access_token": "eyJhbGciOi...",
   "token_type": "bearer",
   "expires_in": 900,
-  "user": { "...": "User object, see users.md" }
+  "user": { "...": "User object, see users.md" },
+  "restored": false
 }
 ```
+
+`restored` is `true` when this sign-in brought back an account [deleted](users.md#delete-me) in the last 30 days. Below, a "disabled user" is one that can't come back: past those 30 days, or closed by hand.
 
 ## Login and refresh
 
@@ -70,7 +73,7 @@ Email signup. Creates the user and logs them in.
 
 Responses:
 - `201` `TokenResponse` + refresh cookie, with `user.email_verified` false. Emails a confirmation link after the response (see [Email verification](#email-verification)). Logs `auth.login` with the client `ip`. Only sign-ups log it with an `ip` (here and in the OAuth callback).
-- `409` email or username taken (`{"detail": "email_taken"}` / `"username_taken"`). A disabled account still holds its email.
+- `409` email or username taken (`{"detail": "email_taken"}` / `"username_taken"`). A deleted account holds its email until it's erased.
 - `422` validation (a reserved username fails here, not as `409`).
 - `429` `{"detail": "rate_limited"}` after 5 sign-ups from the same IP in an hour. Checked before anything else.
 
@@ -274,7 +277,7 @@ Account resolution, in order:
 3. Otherwise create a user, unless the client IP already made 5 accounts in the last hour (the register limit, counted from the same `auth.login` rows): `oauth_failed` with reason `rate_limited`. `username` suggested from the GitHub login or the email's local part (number appended on collision), `name` and `picture_url` from the provider, `password_hash` null, `language` from the start's `language` (else `en`).
 
 Responses:
-- `302` to `{FRONTEND_URL}{redirect_to}` with the refresh cookie set (a new session). Logs `auth.login`, with the client `ip` only when step 3 created the account. The frontend then calls `POST /auth/refresh` to get an access token.
+- `302` to `{FRONTEND_URL}{redirect_to}` with the refresh cookie set (a new session), plus `?restored=1` when it brought back a deleted account. Logs `auth.login`, with the client `ip` only when step 3 created the account. The frontend then calls `POST /auth/refresh` to get an access token.
 - `302` to `{FRONTEND_URL}/login?error=account_link_required&provider={provider}&redirect_to={encoded_path}` when an existing account requires linking. `provider` is `github`, `google` or `linkedin`. `redirect_to` carries the original frontend path as a URL-encoded query parameter. Ask the user to sign in with their existing method, then call `POST /auth/{provider}/link` with their bearer token and the same destination.
 - `302` to `{FRONTEND_URL}/login?error=oauth_failed&provider={provider}[&reason={reason}]` on bad `state`, provider error, cancelled login, a disabled user, or a conflicting provider identity. Logs `auth.login_failed` (no user, with the client `ip`), also for `account_link_required`. These count towards `POST /auth/login`'s limit: after 10 from the same IP in 15 minutes the callback answers `oauth_failed` with reason `rate_limited` before calling the provider, and that blocked attempt logs nothing. `reason` is there only when the login page can say something useful:
 

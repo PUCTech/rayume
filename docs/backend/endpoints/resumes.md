@@ -1,6 +1,6 @@
 # Resumes
 
-Table: `resumes`. Each row is one **version**; all versions of a resume share its `public_id`. The current version is the highest `version`. `content` and the template are never changed after insert: every change inserts a new row.
+Tables: `resume_documents`, one row per resume, and `resumes`, one per **version**. The current version is the highest `version`. `content` and the template are never changed after insert: every change inserts a new row.
 
 ## Resume object
 
@@ -121,9 +121,19 @@ Rename only. Updates `title` on **every** version row; no new version.
 
 ### DELETE /resumes/{public_id}
 
-- `204`. Deletes every version and, by cascade, their renders. A job posting that recorded one of them as sent keeps the application, with `sent_resume` null.
-- Their PDFs stay in R2 until its 90-day rule deletes them. Nothing can reach them meanwhile: the signed URLs name render ids that are gone.
-- `404`.
+- `204`. The resume, its versions, PDFs and chat are gone from every other route (`404`), and it can come back for 30 days. Then the daily [cleanup](../../database/README.md#cleanup) deletes it all, PDFs included. A job posting that recorded one of its versions as sent keeps the application, with `sent_resume` null meanwhile.
+- `404`, also for one already deleted.
+
+### GET /resumes/deleted
+
+- `200` The resumes deleted in the last 30 days, last deleted first: `GET /resumes`' items plus `deleted_at`.
+
+### POST /resumes/{public_id}/undelete
+
+No body. Brings it back as it was: versions, chat, renders, and `sent_resume` on its job.
+
+- `200` Resume (current version).
+- `404`: not deleted, erased already, or someone else's.
 
 ## Versions
 

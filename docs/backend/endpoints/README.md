@@ -85,7 +85,7 @@ flowchart LR
 | ✅ | DELETE | `/me/picture` | bearer | Remove the profile picture |
 | ✅ | GET | `/pictures/{name}` | - | A stored profile picture |
 | ✅ | GET | `/logos/{name}` | - | A stored company logo ([job-postings](job-postings.md#get-logosname)) |
-| ✅ | DELETE | `/me` | bearer | Disable own account |
+| ✅ | DELETE | `/me` | bearer | Close own account; erased after 30 days |
 | ✅ | GET | `/users/{username}` | - | Public profile |
 | ✅ | GET | `/me/tokens` | bearer | List API tokens |
 | ✅ | POST | `/me/tokens` | bearer | Create an API token (shown once) |
@@ -118,7 +118,9 @@ flowchart LR
 | ✅ | POST | `/resumes` | bearer | Generate a resume (AI) |
 | ✅ | GET | `/resumes/{public_id}` | bearer | Current version |
 | ✅ | PATCH | `/resumes/{public_id}` | bearer | Rename |
-| ✅ | DELETE | `/resumes/{public_id}` | bearer | Delete resume and all versions |
+| ✅ | DELETE | `/resumes/{public_id}` | bearer | Delete a resume; it can come back for 30 days |
+| ✅ | GET | `/resumes/deleted` | bearer | Resumes deleted in the last 30 days |
+| ✅ | POST | `/resumes/{public_id}/undelete` | bearer | Bring a deleted resume back |
 | ✅ | POST | `/resumes/{public_id}/duplicate` | bearer | Copy the current version as a new resume (no AI) |
 | ✅ | GET | `/resumes/{public_id}/versions` | bearer | Version history |
 | ✅ | POST | `/resumes/{public_id}/versions` | bearer | Save an edit or template switch |
