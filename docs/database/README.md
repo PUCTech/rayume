@@ -233,6 +233,13 @@ One row per call to a model: what each feature costs, how long it takes and how 
 - **Never content:** not the prompt, the posting, the resume or the answer.
 - No `created_at`: `started_at` is that. Indexed by `(user_id, started_at)` and `(started_at)`.
 
+### payments
+One row per payment started for Plus or Pro. The user's plan is worked out from these rows ([the rules](../backend/api.md#plans)), and stored nowhere.
+- `plan`, `months` and `amount` (centavos of a real) are what was agreed when it started. A later price change doesn't touch them.
+- `status`: `pending` (on Stripe's page), `processing` (the bank hasn't confirmed), `paid`, `failed`, `expired`, `refunded`, `disputed` (a `CHECK`). Only `paid` gives a plan, from `paid_at`.
+- `stripe_payment_intent` (unique) and `stripe_dispute` are Stripe's ids. **Never** a card, a bank detail, a tax number or a name.
+- `user_id` FK, `on delete set null`: tax records outlive the account, without saying whose they were.
+
 ### events
 What people do in Rayume, for product analysis. One row per action, never updated. The list of names and the fields each may carry is `EVENTS` in [`events.py`](../../backend/src/backend/events.py); anything else raises, and no field takes a sentence, so nobody's words can end up here.
 
@@ -265,6 +272,7 @@ An append-only record of what happened in the app: security events and user acti
   - written today, auth: `auth.login` (also written on signup), `auth.login_failed`, `auth.logout`, `auth.refresh_reuse_detected`, `auth.password_reset_requested` (with `ip`), `auth.password_reset`, `auth.email_verification_sent`, `auth.email_verified`, `user.disabled`;
   - written today, rendering (by the dispatcher, `entity_type = resume_render`, `data` holds ids and status codes): `render.ok`, `render.failed`, `render.timeout`, `render.unavailable`, `render.error`, `render.store_failed`, `render.layout_error`, `render.too_long`, `render.unsupported_template`;
   - written today, content: `resume.version_created`, `job_posting.created`, `experience.updated`, `experience.imported`, `experience.deleted`;
+  - written today, payments (`entity_type = payment`): `payment.` and the new status, and two errors, `payment.mismatch` (an amount that isn't ours) and `payment.unknown`;
   - planned, not written yet: `user.reactivated`.
 - `entity_type` + `entity_id` point to the row the event is about (e.g. `resume` + its `id`). No FK, since it can point to any table and must outlive deleted rows.
 - `data` holds event-specific details as JSON.
@@ -285,6 +293,7 @@ An append-only record of what happened in the app: security events and user acti
 | `events` | after 25 months (two years to compare, and a month to do it in), or when the user turns usage off |
 | `resume_documents` | 30 days after they're deleted, with their versions, renders, PDFs and chat. A version a job was sent stays, without its chat, until the job goes |
 | `users` | at `erase_after`, 30 days after `DELETE /me`, with everything they own, their picture, logos and PDFs. `logs`, `ai_calls` and `events` stay, with no `user_id` |
+| `payments` | 30 days after they started if never paid; five years for the rest |
 | `ai_calls` | stay, but lose `user_id` and `entity_id` after 90 days: what a call cost is kept, whose it was isn't |
 
 ## Reading it
@@ -327,7 +336,7 @@ Beyond PKs and the `UK` columns in the diagram:
 - `resume_renders (status, created_at)` for the worker's queue.
 - `sessions (expires_at)` for the cleanup.
 - `logs (user_id, created_at)`, `logs (event, created_at)` and `logs (created_at)` for per-user history, per-event queries and retention cleanup.
-- FKs to `users` use `on delete cascade` (except `logs`, `ai_calls` and `events`, which use `set null`); that only fires when the cleanup erases an account.
+- FKs to `users` use `on delete cascade` (except `logs`, `ai_calls`, `payments` and `events`, which use `set null`); that only fires when the cleanup erases an account.
 - `resume_renders.resume_id` and `resume_renders.template_id` use `on delete cascade`. `resumes.template_id` uses `on delete restrict`: a template in use can't be deleted.
 
 - **Checks**, so a bug or a hand-written query can't store what the code can't read: `users.language` is `en` or `pt-BR`, `users.email` is lowercase, `erase_after` needs `disabled_at`, `resumes.version` is above 0, and each jsonb column has its shape (array or object; the nullable ones allow JSON null, which is how SQLAlchemy stores `None`). Tying `job_postings.stage` to `applied_on` waits a release: older code marks a job applied without a stage.

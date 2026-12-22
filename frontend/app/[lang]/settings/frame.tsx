@@ -9,7 +9,7 @@ import { copy } from "@/lib/i18n";
 import { plain } from "@/lib/utils";
 import { useLang } from "../lang";
 import { isSettings, settingsPages } from "../resumes/shared";
-import { useMe } from "../resumes/store";
+import { useMe, usePlan } from "../resumes/store";
 
 const text = copy({
   en: {
@@ -20,6 +20,7 @@ const text = copy({
     profile: "Personal information",
     apps: "Connected apps",
     account: "Account and data",
+    plan: "Plan",
     extension: "Extension",
     languages: "Languages",
     appearance: "Appearance",
@@ -32,6 +33,7 @@ const text = copy({
     profile: "Dados pessoais",
     apps: "Apps conectados",
     account: "Conta e dados",
+    plan: "Plano",
     extension: "Extensão",
     languages: "Idiomas",
     appearance: "Aparência",
@@ -47,9 +49,10 @@ export function SettingsFrame({ children }: { children: ReactNode }) {
   const t = text[lang];
   const me = useMe();
   const [q, setQ] = useState("");
+  const onSale = usePlan(isSettings(current)).data?.on_sale;
   if (!isSettings(current)) return children;
   const list = current === "/settings";
-  const found = settingsPages.filter((p) => plain(`${t[p.name]} ${p.words}`).includes(plain(q.trim())));
+  const found = settingsPages.filter((p) => (p.name !== "plan" || onSale) && plain(`${t[p.name]} ${p.words}`).includes(plain(q.trim())));
   return (
     <div className="lg:grid lg:min-h-[calc(100dvh-1rem)] lg:grid-cols-[16.5rem_minmax(0,1fr)]">
       <nav aria-label={t.settings} className={`px-5 pt-8 sm:px-8 lg:sticky lg:top-2 lg:self-start lg:px-4 lg:pb-8 lg:pt-12 ${list ? "" : "max-lg:hidden"}`}>

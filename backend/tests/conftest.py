@@ -11,6 +11,8 @@ os.environ["R2_BUCKET"] = ""
 os.environ["RESEND_API_KEY"] = ""
 # Same for the LaTeX worker: it is production's
 os.environ["RENDER_WORKER_URL"] = ""
+# Same for Stripe. The plan tests set their own keys, and no test reaches the network
+os.environ["STRIPE_SECRET_KEY"] = os.environ["STRIPE_WEBHOOK_SECRET"] = ""
 
 import pytest
 from sqlalchemy import select

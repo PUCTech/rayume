@@ -10,6 +10,8 @@ const ci = !!process.env.CI;
 const shift = Number(process.env.E2E_SHIFT ?? 0);
 export const site = `http://localhost:${3100 + shift}`;
 export const api = `http://localhost:${8100 + shift}`;
+export const plans = !!process.env.E2E_PLANS;
+export const webhookSecret = "e2e-only-not-a-secret-webhook";
 const fake = `http://127.0.0.1:${8200 + shift}`;
 
 export const stack = (frontend: string): Server[] => [
@@ -44,6 +46,10 @@ export const stack = (frontend: string): Server[] => [
         OPENROUTER_API_KEY: "fake",
         OPENROUTER_BASE_URL: fake,
         RESEND_API_KEY: "",
+        // E2E_PLANS=1 puts Plus and Pro on sale, against the fake (plans.e2e.ts); without it nothing is, as in production today
+        STRIPE_SECRET_KEY: plans ? "rk_test_e2e_only_not_a_key" : "",
+        STRIPE_WEBHOOK_SECRET: plans ? webhookSecret : "",
+        STRIPE_API_URL: fake,
         GITHUB_CLIENT_ID: "",
         GOOGLE_CLIENT_ID: "",
         LINKEDIN_CLIENT_ID: "",

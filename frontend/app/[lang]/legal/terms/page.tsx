@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { LegalDoc, type Section } from "../doc";
+import { plansOnSale } from "@/lib/on-sale";
 import { getLang } from "../../server-lang";
 import { shareIn } from "../../share";
 import * as pt from "./pt-BR";
@@ -12,7 +13,7 @@ export const generateMetadata = shareIn({
 
 const mail = <a href={`mailto:${legal.email}`}>{legal.email}</a>;
 
-const sections: Section[] = [
+const sections = (onSale: boolean): Section[] => [
   {
     id: "agreement",
     title: "Agreement",
@@ -48,7 +49,7 @@ const sections: Section[] = [
           jobs for you.
         </p>
         <p>
-          The Service is in <strong>beta</strong> and currently free. Features may change, be added or be removed, and the Service may be
+          The Service is in <strong>beta</strong>{onSale ? ", with a free plan and paid ones" : " and currently free"}. Features may change, be added or be removed, and the Service may be
           unavailable at times. We will tell you in advance before charging for anything you already use.
         </p>
       </>
@@ -66,6 +67,47 @@ const sections: Section[] = [
       </ul>
     ),
   },
+    // paid plans: only once they're on sale, since until then nobody can buy one
+    ...(onSale
+      ? [
+          {
+            id: "plans",
+            title: "Paid plans",
+            body: (
+              <>
+                <p>
+                  The free plan has every feature. A paid plan raises one monthly limit: how many resumes Rayume&apos;s AI writes or tailors for you. The{" "}
+                  <Link href="/pricing">Pricing page</Link> shows each plan&apos;s limit and its full price, in Brazilian reais, before you pay.
+                </p>
+                <ul>
+                  <li>
+                    <strong>One payment, no renewal.</strong> You pay once for the months you choose. A paid month lasts 31 days. When they end, your account goes back to the
+                    free plan with everything in it.
+                  </li>
+                  <li>
+                    <strong>When it starts.</strong> When Stripe, who takes the payment, confirms it. More months of a plan are added after the ones you have. If you buy Pro
+                    during Plus, Pro starts right away and the rest of your Plus waits until it ends.
+                  </li>
+                  <li>
+                    <strong>The limit.</strong> It counts by calendar month, Brasília time. A resume counts when the AI finishes it, including when you ask it to write one
+                    again. What you don&apos;t use doesn&apos;t carry over.
+                  </li>
+                  <li>
+                    <strong>Changing your mind.</strong> Within 7 days of paying, write to <a href={`mailto:${legal.contact}`}>{legal.contact}</a> and we refund the whole amount, however much you used, to
+                    the way you paid. The plan ends with the refund. After that, we refund when the law requires it or when the Service didn&apos;t work as promised.
+                  </li>
+                  <li>
+                    <strong>Contested payments.</strong> If you contest a payment with your bank, that plan is paused until the bank decides.
+                  </li>
+                  <li>
+                    <strong>Changes.</strong> A change in price or limits never touches months you already paid for.
+                  </li>
+                </ul>
+              </>
+            ),
+          },
+        ]
+      : []),
   {
     id: "content",
     title: "Your content",
@@ -176,7 +218,7 @@ const sections: Section[] = [
     body: (
       <>
         <p>
-          We work hard to keep the Service reliable and your data safe. Because it is a free beta, we provide it &ldquo;as is&rdquo; and
+          We work hard to keep the Service reliable and your data safe. Because it is a {onSale ? "" : "free "}beta, we provide it &ldquo;as is&rdquo; and
           &ldquo;as available&rdquo;, and, to the extent the law allows, we disclaim implied warranties such as merchantability, fitness for
           a particular purpose and non-infringement.
         </p>
@@ -259,7 +301,8 @@ const sections: Section[] = [
 
 // people in Brazil get their own document under Brazilian law (./pt-BR.tsx), not a translation of this one
 export default async function Terms() {
-  if ((await getLang()) === "pt-BR") return <LegalDoc updated={legal.termsUpdated} title={pt.title} intro={pt.intro} summary={pt.summary} sections={pt.sections} />;
+  const onSale = await plansOnSale();
+  if ((await getLang()) === "pt-BR") return <LegalDoc updated={legal.termsUpdated} title={pt.title} intro={pt.intro} summary={pt.summary(onSale)} sections={pt.sections(onSale)} />;
   return (
     <LegalDoc
       updated={legal.termsUpdated}
@@ -273,10 +316,11 @@ export default async function Terms() {
         `You need to be ${legal.minimumAge} or older, and you're responsible for your account.`,
         "Your content and the resumes made from it are yours. We use them only to run the Service for you.",
         "AI drafts text; you check it. Only claim what's true, and we can't promise interviews or offers.",
-        "Rayume is a free beta, provided as is, and your consumer rights always come first.",
+        ...(onSale ? ["A paid plan is one payment that never renews, and you can cancel it within 7 days for all of it back."] : []),
+        `Rayume is a ${onSale ? "" : "free "}beta, provided as is, and your consumer rights always come first.`,
         "Disputes go to individual arbitration, not class actions, unless you opt out within 30 days. Small claims court stays open.",
       ]}
-      sections={sections}
+      sections={sections(onSale)}
     />
   );
 }

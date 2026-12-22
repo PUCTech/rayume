@@ -99,6 +99,11 @@ export const sections: Section[] = [
               "Você, quando conecta um app em Configurações ou pelo próprio app",
             ],
             [
+              "Pagamentos",
+              "Se você comprar um plano pago: qual plano e por quantos meses, o valor, a data, se foi pago, devolvido ou contestado, e a referência dele na Stripe. Os dados do cartão ou do Pix você informa na página da própria Stripe, e eles nunca chegam até nós. Informamos à Stripe o seu email e o que você está comprando",
+              "Você, quando compra um plano, e a Stripe",
+            ],
+            [
               "Perguntas no FAQ do site",
               "A pergunta que você digita na caixa no fim do FAQ, enviada ao nosso provedor de IA para ser respondida e não guardada, e o seu endereço IP, guardado por até dois dias para limitar quantas perguntas cada visitante faz",
               "Você, quando pergunta; não precisa de conta",
@@ -114,7 +119,7 @@ export const sections: Section[] = [
         <h3>O que não coletamos</h3>
         <ul>
           <li>Não usamos cookies de publicidade, de análise ou de rastreamento, e não montamos perfis de publicidade.</li>
-          <li>Não pedimos dados de pagamento. O Rayume é gratuito durante o beta.</li>
+          <li>Nunca vemos nem guardamos número de cartão ou dados bancários, e não pedimos CPF. Quem recebe os pagamentos dos planos pagos é a Stripe.</li>
           <li>
             Não pedimos <strong>dados pessoais sensíveis</strong> (art. 5º, II da LGPD), como origem racial ou étnica, religião, opinião política, filiação sindical, saúde, vida
             sexual, dados genéticos ou biométricos. Currículos quase nunca precisam deles, então pedimos que você não os inclua. Também recomendamos não colocar foto, data de
@@ -142,6 +147,8 @@ export const sections: Section[] = [
             ],
             ["Manter seu calendário de entrevistas e datas, e enviá-lo ao app de calendário que você escolher", "Calendário, vagas", "Execução de contrato (art. 7º, V)"],
             ["Fazer o que você pede por um app de IA que você conecta", "Perfil, conteúdo de carreira, vagas, apps conectados", "Execução de contrato (art. 7º, V)"],
+            ["Receber o pagamento de um plano que você compra, liberar esse plano e devolver o dinheiro quando for o caso", "Pagamentos, seu email", "Execução de contrato (art. 7º, V)"],
+            ["Guardar os registros de pagamento que a lei tributária exige", "Pagamentos", "Cumprimento de obrigação legal (art. 7º, II)"],
             ["Responder perguntas feitas no FAQ do site, e limitar quantas cada visitante faz", "Perguntas no FAQ do site", "Legítimo interesse (art. 7º, IX)"],
             ["Mostrar seu perfil público, se você preenchê-lo", "Nome de usuário, nome, profissão, resumo, foto, links", "Execução de contrato (art. 7º, V)"],
             [
@@ -205,6 +212,11 @@ export const sections: Section[] = [
             encaminha os pedidos (IA). Eles são obrigados por contrato a proteger os dados.
           </li>
           <li>
+            <strong>Com a Stripe</strong>, quando você compra um plano pago: seu email e o que você está comprando. A Stripe também coleta ela mesma os seus dados de pagamento,
+            para receber o pagamento, evitar fraudes e cumprir as próprias obrigações legais, conforme a{" "}
+            <a href="https://stripe.com/br/privacy">Política de Privacidade da Stripe</a>.
+          </li>
+          <li>
             <strong>Com GitHub, Google ou LinkedIn</strong>, só no necessário para te conectar, quando você escolhe entrar por eles.
           </li>
           <li>
@@ -244,7 +256,7 @@ export const sections: Section[] = [
       <>
         <p>
           Nossos operadores guardam e processam seus dados fora do Brasil, principalmente nos Estados Unidos (banco de dados, hospedagem, armazenamento de arquivos, envio de
-          emails e IA). Essa transferência é necessária para executar o serviço que você pediu (art. 33, IX da LGPD) e acontece com operadores obrigados por
+          emails, pagamentos e IA). Essa transferência é necessária para executar o serviço que você pediu (art. 33, IX da LGPD) e acontece com operadores obrigados por
           contrato a proteger os dados como esta política descreve.
         </p>
         <p>Se você quiser saber quais são os fornecedores e onde cada um guarda os dados, escreva para {mail}.</p>
@@ -267,6 +279,7 @@ export const sections: Section[] = [
             ],
             ["Registros de segurança e de uso", `${legal.logRetentionDays} dias, depois são apagados automaticamente`],
             ["Uso dos recursos", `${legal.usageRetentionMonths} meses, depois é apagado automaticamente; desligar em Configurações apaga na hora`],
+            ["Pagamentos", `${legal.paymentYears} anos, para os registros fiscais, mesmo que você exclua a conta: aí eles deixam de ter ligação com ela. A Stripe guarda os próprios registros pelo tempo que a lei exigir dela`],
             ["Mensagens que você manda", "O tempo necessário para responder e manter o registro do pedido"],
           ]}
         />

@@ -8,6 +8,7 @@ import { CaretLeft, CaretRight, Check, CircleNotch, FileText } from "@/component
 import { buttonClass, useStill } from "@/components/site";
 import { ApiError, say, type Resume } from "@/lib/api";
 import type { Posting } from "../../app/data";
+import { PlanLeft } from "../../plan-left";
 import { createResume, saveJob, useJobs, useMe, usePast } from "../store";
 import { Logo } from "../shared";
 import { SheetBones } from "../[id]/skeleton";
@@ -29,6 +30,7 @@ const text = copy({
     nothingSaved: "Nothing was saved.",
     addExperience: "Add your experience",
     retry: "Try again",
+    plans: "See the plans",
     toResumes: "Back to your resumes",
     tailoring: (company: string) => `Tailoring your resume to ${company}`,
     writing: "Writing your resume",
@@ -60,6 +62,7 @@ const text = copy({
     nothingSaved: "Nada foi salvo.",
     addExperience: "Adicionar sua experiência",
     retry: "Tentar de novo",
+    plans: "Ver os planos",
     toResumes: "Voltar para seus currículos",
     tailoring: (company: string) => `Adaptando seu currículo: ${company}`,
     writing: "Escrevendo seu currículo",
@@ -150,6 +153,7 @@ function Choose({ template }: { template?: string }) {
         <motion.p {...rise(1)} className="mt-3 max-w-[52ch] text-[15px] leading-relaxed text-ink/70">
           {t.chooseLead}
         </motion.p>
+        <PlanLeft className="mt-4" />
 
         <motion.button {...rise(2)} type="button" onClick={() => go()} className="group mt-10 flex w-full items-center gap-4 rounded-2xl bg-surface p-4 text-left shadow-card transition-[translate,box-shadow,scale] duration-200 hover:-translate-y-px hover:shadow-float active:scale-[0.99] sm:p-5">
           <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-xl bg-mist">
@@ -249,7 +253,7 @@ function Write({ jobId, template }: { jobId: string | null; template?: string })
   const t = text[useLang()];
   const job = jobId ? jobs?.find((j) => j.id === jobId) : undefined;
   const [attempt, setAttempt] = useState(0);
-  const [failure, setError] = useState<{ text: string; empty?: boolean } | null>(null);
+  const [failure, setError] = useState<{ text: string; empty?: boolean; month?: boolean } | null>(null);
   const error = failure ?? (jobId && jobs && !job ? { text: t.gone } : null);
   const [step, setStep] = useState(0);
   const list = jobId ? t.tailorSteps : t.steps;
@@ -262,7 +266,7 @@ function Write({ jobId, template }: { jobId: string | null; template?: string })
     asked
       .get(key)!
       .then((r) => !gone && router.replace(`/resumes/${r.public_id}`))
-      .catch((e) => !gone && setError(e instanceof ApiError && e.detail === "no_experiences" ? { text: t.noExperience, empty: true } : { text: say(e) }));
+      .catch((e) => !gone && setError(e instanceof ApiError && e.detail === "no_experiences" ? { text: t.noExperience, empty: true } : { text: say(e), month: e instanceof ApiError && e.detail === "plan_limit" }));
     return () => {
       gone = true;
     };
@@ -294,6 +298,10 @@ function Write({ jobId, template }: { jobId: string | null; template?: string })
               {error.empty ? (
                 <Link href="/settings/experience" className={buttonClass({})}>
                   {t.addExperience}
+                </Link>
+              ) : error.month ? (
+                <Link href="/pricing" className={buttonClass({})}>
+                  {t.plans}
                 </Link>
               ) : (
                 <button

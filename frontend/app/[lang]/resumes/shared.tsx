@@ -8,7 +8,7 @@ import { usePath } from "@/lib/path";
 import { GeistSerifRegular } from "geist/font/serif/regular";
 import { Dialog } from "@base-ui/react/dialog";
 import { Menu } from "@base-ui/react/menu";
-import { ArrowSquareOut, Briefcase, CalendarBlank, CaretUpDown, CircleHalf, DotsThree, FileText, Gear, House, Keyboard, Lifebuoy, MagnifyingGlass, Plugs, Plus, PuzzlePiece, Question, SignOut, Stack, Translate, User, UserGear, X } from "@/components/icons";
+import { ArrowSquareOut, Briefcase, CalendarBlank, CaretUpDown, CircleHalf, DotsThree, FileText, Gear, House, Keyboard, Lifebuoy, MagnifyingGlass, Plugs, Plus, PuzzlePiece, Question, Receipt, SignOut, Stack, Translate, User, UserGear, X } from "@/components/icons";
 import { darkMode } from "@/lib/flags";
 import { CommandMenu, openCommand } from "../command";
 import { Confirm } from "../confirm";
@@ -195,6 +195,8 @@ export const settingsPages = [
   { href: "/settings/profile", name: "profile", Icon: User, words: "name username photo picture links phone city summary nome usuário foto telefone cidade resumo" },
   { href: "/settings/apps", name: "apps", Icon: Plugs, words: "mcp claude chatgpt tokens api ai ia" },
   { href: "/settings/account", name: "account", Icon: UserGear, words: "password email download export delete usage analytics privacy senha baixar excluir apagar dados uso privacidade" },
+  // only once the plans are on sale (settings/frame.tsx, command.tsx)
+  { href: "/settings/plan", name: "plan", Icon: Receipt, words: "plan plus pro free limit usage payment buy price plano grátis limite uso pagamento comprar preço" },
   { href: "/settings/extension", name: "extension", Icon: PuzzlePiece, words: "extension chrome browser linkedin template tailor save button extensão navegador modelo adaptar salvar botão" },
   { href: "/settings/languages", name: "languages", Icon: Translate, words: "language display english portuguese idioma exibição inglês português", split: true },
   // only while dark mode is behind its flag (lib/flags.ts); settings/appearance 404s without it

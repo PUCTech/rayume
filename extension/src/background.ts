@@ -8,7 +8,7 @@ import { API, diffResume, type Change, type Command, type Entry, type FitReply, 
 
 class SignedOut extends Error {}
 class ApiError extends Error {
-  constructor(readonly status: number, readonly detail: string) {
+  constructor(readonly status: number, readonly detail: string, readonly retryAfter = 0) {
     super(detail);
   }
 }
@@ -50,7 +50,7 @@ async function api<T>(path: string, init: RequestInit = {}, retry = true): Promi
   }
   if (res.status === 401) throw new SignedOut();
   const body = res.status === 204 ? null : await res.json().catch(() => null);
-  if (!res.ok) throw new ApiError(res.status, typeof body?.detail === "string" ? body.detail : "error");
+  if (!res.ok) throw new ApiError(res.status, typeof body?.detail === "string" ? body.detail : "error", Number(res.headers.get("Retry-After")));
   return body as T;
 }
 
@@ -159,7 +159,7 @@ async function explain(error: unknown): Promise<string> {
   const t = await words();
   if (error instanceof SignedOut) return "signed_out";
   if (!(error instanceof ApiError)) return t.errOffline;
-  if (error.status === 429) return error.detail === "daily_limit" ? t.errDaily : t.err429;
+  if (error.status === 429) return error.detail === "daily_limit" ? t.errDaily : error.detail === "plan_limit" ? t.errPlan(Date.now() + error.retryAfter * 1000) : t.err429;
   if (error.detail === "no_experiences") return "no_experiences";
   if (error.status === 502) return t.err502;
   if (error.status === 404) return t.err404;

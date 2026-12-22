@@ -1,0 +1,26 @@
+$kind: http-request
+description: |-
+  Starts one payment for 1 to 6 months of `plus` or `pro`, at the server's price, and returns the address of Stripe's page for it. Nothing is given until Stripe's webhook says it was paid.
+
+  503 `plans_not_on_sale` without the Stripe keys, 502 `stripe_failed` when Stripe doesn't answer, 429 `rate_limited` past 20 an hour. A price in the body is 422.
+url: "{{baseUrl}}/checkouts"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "plan": "plus",
+      "months": 3
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 201, or 503 without the Stripe keys', () => pm.expect(pm.response.code).to.be.oneOf([201, 503]));
+      if (pm.response.code === 201) {
+        pm.test('has the page to pay on', () => pm.expect(pm.response.json().url).to.match(/^http/));
+      } else {
+        pm.test('says why', () => pm.expect(pm.response.json().detail).to.eql('plans_not_on_sale'));
+      }
+order: 3000

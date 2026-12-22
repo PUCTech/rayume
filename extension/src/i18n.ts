@@ -3,6 +3,9 @@
 export type Lang = "en" | "pt-BR";
 export const guessLang = (): Lang => (navigator.language.toLowerCase().startsWith("pt") ? "pt-BR" : "en");
 
+// the day the month's tailored resumes start again, where its months are counted
+const monthDay = (tag: string, at: number) => new Intl.DateTimeFormat(tag, { month: "long", day: "numeric", timeZone: "America/Sao_Paulo" }).format(at);
+
 const en = {
   reading: "Reading the job",
   myJobs: "My jobs",
@@ -69,6 +72,7 @@ const en = {
   retailored: "Tailored it again from your Master Resume, as it is now.",
   errOffline: "Can't reach Rayume. Check your connection.",
   err429: "Too many requests. Wait a minute and try again.",
+  errPlan: (at: number) => `You've used this month's tailored resumes. More on ${monthDay("en-US", at)}, or sooner with a plan at rayume.com/pricing.`,
   errDaily: "You've used today's AI. It opens up again over the next 24 hours.",
   err502: "Rayume's AI didn't answer. Try again.",
   err404: "That's no longer on your Rayume. It may have been deleted on the site.",
@@ -145,6 +149,7 @@ export const text: Record<Lang, typeof en> = {
     retailored: "Adaptei de novo a partir do seu Currículo Mestre, como ele está agora.",
     errOffline: "Não conseguimos falar com o Rayume. Confira sua conexão.",
     err429: "Muitos pedidos. Espere um minuto e tente de novo.",
+    errPlan: (at) => `Você usou os currículos adaptados deste mês. Mais em ${monthDay("pt-BR", at)}, ou antes com um plano em rayume.com/pricing.`,
     errDaily: "Você usou a IA de hoje. Ela volta aos poucos nas próximas 24 horas.",
     err502: "A IA do Rayume não respondeu. Tente de novo.",
     err404: "Isso não está mais no seu Rayume. Pode ter sido apagado no site.",

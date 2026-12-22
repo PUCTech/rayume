@@ -5,7 +5,7 @@ const calls: string[] = [];
 let status = "queued";
 vi.mock("./auth", () => ({
   ApiError: class ApiError extends Error {
-    constructor(readonly status: number, readonly detail?: unknown) {
+    constructor(readonly status: number, readonly detail?: unknown, readonly body?: object, readonly retryAfter?: number) {
       super(String(detail));
     }
   },
@@ -52,6 +52,16 @@ describe("renderPdf", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(calls.length).toBe(made + 1);
   });
+});
+
+it("says when a used-up month starts again, in São Paulo", async () => {
+  vi.useFakeTimers({ now: new Date("2027-01-01T01:00:00Z") }); // 22:00 on December 31 there
+  const { say } = await import("./api");
+  const { ApiError } = await import("./auth");
+  const e = new ApiError(429, "plan_limit", undefined, 2 * 3600 + 1);
+  expect(say(e, "en")).toMatch(/More on January\s1\./);
+  expect(say(e, "pt-BR")).toMatch(/Mais em 1\sde\sjaneiro\./);
+  vi.useRealTimers();
 });
 
 it("tells a used-up day from a minute's wait", async () => {

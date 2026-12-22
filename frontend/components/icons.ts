@@ -63,6 +63,7 @@ export {
   PaperPlaneTilt,
   Paperclip,
   PersonArmsSpread,
+  Receipt,
   PersonSimpleWalk,
   Plugs,
   PencilSimple,

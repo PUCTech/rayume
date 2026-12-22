@@ -9,6 +9,8 @@ Point the API at it with RENDER_WORKER_URL=http://127.0.0.1:<port> and OPENROUTE
   fails loudly here instead of passing with nonsense. A prompt holding "[slow]" (put it in a job description) waits
   3 s first, so a test can look at a step halfway; a CV holding "[gaps]" imports an entry with no dates or bullets, and one holding
   "[nothing]" imports no entries at all.
+- POST /v1/checkout/sessions answers as Stripe's Checkout, with a page of its own (/pay) that only links back; the
+  test sends the webhook.
 - POST /decisions answers the job fit's questions with a 75/100 fit.
 Resend needs no fake: with RESEND_API_KEY empty and FRONTEND_URL on localhost, the API logs the reset link.
 """
@@ -19,6 +21,7 @@ import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qsl, urlencode, urlsplit
 
 PDF = (Path(__file__).parents[1] / "public" / "resumes" / "classic.pdf").read_bytes()
 
@@ -85,10 +88,18 @@ def answer(schema: dict, gaps: bool = False, nothing: bool = False) -> object:
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
+        if self.path.startswith("/pay?"):  # Stripe's page: paying or leaving, back to where the API said
+            links = "".join(f'<a href="{html.escape(q[1])}">{q[0]}</a> ' for q in parse_qsl(urlsplit(self.path).query))
+            return self.send(200, f"<title>Fake Stripe</title>{links}".encode(), "text/html")
         self.send(200, b'{"ok": true}', "application/json")
 
     def do_POST(self):
-        body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+        raw = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        if self.path == "/v1/checkout/sessions":
+            sent = dict(parse_qsl(raw.decode()))
+            page = f"http://{self.headers['Host']}/pay?" + urlencode({"Pay": sent["success_url"], "Leave": sent["cancel_url"]})
+            return self.send(200, json.dumps({"id": "cs_test_e2e", "url": page}).encode(), "application/json")
+        body = json.loads(raw or b"{}")
         if self.path == "/compile":
             return self.send(200, PDF, "application/pdf")
         if self.path == "/decisions":

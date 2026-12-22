@@ -95,12 +95,18 @@ class Settings(BaseSettings):
     file_url_secret: str = Field(min_length=32)
     # how long a signed render URL stays valid
     file_url_ttl_seconds: int = 300
+    # Stripe (docs/services/README.md). Both or neither: with them Plus and Pro are on sale and the monthly tailoring
+    # limit applies, without them neither is true
+    stripe_secret_key: str = ""
+    stripe_webhook_secret: str = ""
+    stripe_api_url: str = "https://api.stripe.com"  # the browser tests point it at their own
     # the API's public base URL, for the absolute signed URLs in responses
     api_public_url: str = "http://localhost:8000"
 
     # Values that go into HTTP headers or URLs: a newline pasted into a dashboard with the value makes httpx refuse
     # the header ("Illegal header value"), so every live preview fails before it leaves the API.
-    @field_validator("compile_token", "render_worker_url", "resend_api_key", "dispatcher_heartbeat_url", "render_logs_url", "render_logs_token")
+    @field_validator("compile_token", "render_worker_url", "resend_api_key", "dispatcher_heartbeat_url", "render_logs_url", "render_logs_token",
+                     "stripe_secret_key", "stripe_webhook_secret")
     @classmethod
     def strip_pasted_whitespace(cls, v: str) -> str:
         return v.strip()
@@ -111,6 +117,17 @@ class Settings(BaseSettings):
         if self.r2_bucket and not (self.r2_account_id and self.r2_access_key_id and self.r2_secret_access_key):
             raise ValueError("R2_BUCKET needs R2_ACCOUNT_ID, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY")
         return self
+
+    @model_validator(mode="after")
+    def stripe_is_complete(self):
+        # a key alone would take money and never give the plan
+        if bool(self.stripe_secret_key) != bool(self.stripe_webhook_secret):
+            raise ValueError("STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET go together")
+        return self
+
+    @property
+    def plans_on_sale(self) -> bool:
+        return bool(self.stripe_secret_key)
 
 
 settings = Settings()

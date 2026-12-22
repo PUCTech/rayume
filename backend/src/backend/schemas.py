@@ -1023,3 +1023,50 @@ class EventOut(BaseModel):
     source: str
     props: dict
     created_at: datetime
+
+
+class CheckoutCreate(BaseModel):
+    """What the browser may say about a purchase. The price is ours (billing.price)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    plan: Literal["plus", "pro"]
+    months: int = Field(ge=1, le=6)
+
+
+class CheckoutOut(BaseModel):
+    url: str  # Stripe's page, to send the browser to
+
+
+class PaymentOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    public_id: str
+    plan: Literal["plus", "pro"]
+    months: int
+    amount: int  # centavos of a real
+    status: Literal["pending", "processing", "paid", "failed", "expired", "refunded", "disputed"]
+    created_at: datetime
+    paid_at: datetime | None
+
+
+class PlanPeriod(BaseModel):
+    plan: Literal["plus", "pro"]
+    until: datetime
+
+
+class PlanOut(BaseModel):
+    """The user's plan (GET /me/plan). `limit` and `left` are null while the plans aren't on sale: nothing is limited."""
+
+    on_sale: bool
+    plan: Literal["free", "plus", "pro"]
+    periods: list[PlanPeriod]  # the current plan first, then the one waiting for it to end
+    limit: int | None
+    used: int
+    left: int | None
+    resets_at: datetime
+    payments: list[PaymentOut]  # newest first, without the ones never paid
+
+
+class OnSale(BaseModel):
+    on_sale: bool

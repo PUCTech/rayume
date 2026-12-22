@@ -1,5 +1,6 @@
 """API tokens (/me/tokens) and the MCP server at /mcp (docs/backend/mcp.md). Needs Postgres."""
 
+import json
 import re
 from contextlib import nullcontext
 from datetime import UTC, date, datetime
@@ -13,9 +14,11 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from backend import mcp_server
+from backend.config import settings
 from backend.main import app
 from backend.models import ApiToken, ExperienceType, JobPosting, Log, Resume, Template
 from test_experiences import make_experience
+from test_plans import on_sale, wrote  # noqa: F401 (fixture)
 from test_renders import CONTENT, auth, db, make_resume, make_user, new_slug, world  # noqa: F401 (fixtures)
 
 HEADERS = {"Accept": "application/json, text/event-stream", "Content-Type": "application/json"}
@@ -358,6 +361,20 @@ def test_a_draft_is_saved_with_the_facts_from_the_database(hunt, db):
     again = data(hunt.call("save_tailored_resume", resume_id=out["resume_id"], base_version=1, entries=[{"experience_id": hunt.work.public_id}]))
     assert again["version"] == 2 and again["resume_id"] == out["resume_id"] and again["job_id"] == hunt.job.public_id
     assert [c["experience_id"] for c in again["changes"] if c["where"] == "Game"] == [hunt.game.public_id]
+
+
+def test_the_users_own_ai_and_interview_prep_go_on_past_the_limit(hunt, client, db, fake_ai, on_sale, monkeypatch):
+    """Neither counts, and neither is stopped, once the month's ten are used."""
+    monkeypatch.setattr(settings, "rate_limits_enabled", False)  # ten in one minute, below
+    wrote(db, hunt.user, 10)
+    path, headers = f"/job-postings/{hunt.job.public_id}", auth(hunt.user)
+    saved = hunt.call("save_tailored_resume", job_id=hunt.job.public_id, entries=[{"experience_id": hunt.work.public_id}])
+    assert not saved.get("isError"), saved
+    fake_ai.return_value.text = json.dumps({"questions": [{"question": "Why us?", "from": [], "tip": ""}], "gaps": [], "ask": []})
+    assert client.post(f"{path}/prep", headers=headers).status_code == 200
+    assert client.get("/me/plan", headers=headers).json()["used"] == 10
+    refused = client.post("/resumes", headers=headers, json={"title": "Zz", "template": "classic"})
+    assert (refused.status_code, refused.json()["detail"]) == (429, "plan_limit")
 
 
 def test_a_draft_that_invents_is_refused_with_every_problem(hunt, db):

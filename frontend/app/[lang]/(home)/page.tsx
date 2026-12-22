@@ -2,6 +2,7 @@ import { Refraction } from "../lens";
 import { Nav } from "../nav";
 import { Footer } from "../footer";
 import { Band } from "./band";
+import { plansOnSale } from "@/lib/on-sale";
 import { Hero } from "./hero/hero";
 import { Tailor } from "./sections/tailor";
 import { Experience } from "./sections/experience";
@@ -34,7 +35,7 @@ export default async function Landing() {
       <Refraction />
       <Nav overlay />
       <main>
-        <Hero />
+        <Hero onSale={await plansOnSale()} />
         <Tailor />
         <Band>
           <Experience />

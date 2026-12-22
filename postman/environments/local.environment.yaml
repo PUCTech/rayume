@@ -52,6 +52,8 @@ values:
     value: ''
   - key: experienceOrder
     value: '[]'
+  - key: paymentPublicId
+    value: none
   - key: newResumePublicId
     value: ''
   - key: newResumeVersion

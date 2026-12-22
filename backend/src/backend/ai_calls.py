@@ -12,9 +12,10 @@ from typing import Literal
 
 import httpx
 from fastapi import HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from . import billing
 from .config import settings
 from .dependencies import lock_user
 from .models import AiCall, User
@@ -33,9 +34,30 @@ def count(db: Session, since: timedelta, *where) -> int:
                      .where(AiCall.started_at > datetime.now(timezone.utc) - since, *where))
 
 
+def tailored(db: Session, user: User) -> int:
+    """How many resumes our AI wrote for them this calendar month, the ones being written included. A failed one isn't
+    counted, nor one that ended with nothing saved (a version_conflict) once its turn is over."""
+    now = datetime.now(timezone.utc)
+    return db.scalar(select(func.count()).select_from(AiCall).where(
+        AiCall.user_id == user.id, AiCall.purpose == "tailor", AiCall.status != "failed",
+        AiCall.started_at >= billing.month(now)[0],
+        or_(AiCall.entity_id.is_not(None), AiCall.started_at > now - LEASE)))
+
+
+def check_plan(db: Session, user: User) -> None:
+    """429 `plan_limit` when the month's tailored resumes are used up, with the seconds until the next month. Never
+    while the plans aren't on sale."""
+    if not settings.plans_on_sale:
+        return
+    running = billing.periods(db, user)
+    if tailored(db, user) >= billing.PLANS[running[0][0] if running else "free"].tailored:
+        now = datetime.now(timezone.utc)
+        raise refuse("plan_limit", int((billing.month(now)[1] - now).total_seconds()) + 1)
+
+
 def check_limits(db: Session, user: User, purpose: Purpose) -> None:
-    """429 before the model is asked: `rate_limited` (one at a time, 10 a minute) or `daily_limit`. The daily ones cap
-    what we spend, so they hold even with RATE_LIMITS_ENABLED off."""
+    """429 before the model is asked: `rate_limited` (one at a time, 10 a minute), `plan_limit` or `daily_limit`. The daily
+    ones cap what we spend, so they hold even with RATE_LIMITS_ENABLED off."""
     if purpose in ASKED:
         lock_user(user, db)  # two requests at once can't both find the turn free
         asked = AiCall.user_id == user.id, AiCall.purpose.in_(ASKED)
@@ -43,6 +65,8 @@ def check_limits(db: Session, user: User, purpose: Purpose) -> None:
             raise refuse("rate_limited", 60)
         if settings.rate_limits_enabled and count(db, timedelta(minutes=1), *asked) >= PER_MINUTE:
             raise refuse("rate_limited", 60)
+        if purpose == "tailor":
+            check_plan(db, user)  # under the lock: two requests can't both take the last one
         if count(db, timedelta(days=1), *asked) >= settings.ai_calls_per_day:
             raise refuse("daily_limit", 3600)
     # the FAQ is left out: it has its own hourly cap, and visitors must not be able to use up the users' day
