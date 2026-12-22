@@ -31,6 +31,9 @@ test("signed in, a template previews your resume, switches one you have and star
   // sign-up's link, followed by someone with an account
   await page.goto("/signup?template=clean-resume");
   await expect(page).toHaveURL(/\/templates\/clean-resume$/);
+  // an Overleaf import Rayume can fill is kept the same way
+  await page.goto("/signup?template=rover-resume");
+  await expect(page).toHaveURL(/\/templates\/rover-resume$/);
 
   // the grid's cards are filled with your resume, and so is the template you open, without asking
   const live = page.waitForRequest((r) => r.url().endsWith("/renders/live") && r.postDataJSON().template === "clean-resume");

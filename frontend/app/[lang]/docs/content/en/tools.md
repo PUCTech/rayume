@@ -51,7 +51,7 @@ Tools marked **Rayume AI** run Rayume's own AI, one at a time per account and wi
 | Get resume LaTeX | Reads the whole LaTeX document a resume is typeset from |
 | Edit resume LaTeX | Saves LaTeX your app wrote, for layout changes the template can't make. It's typeset first, and saved only if it compiles |
 
-Fonts are Times, Palatino, Charter, Latin Modern and Helvetica; sizes 10, 11 and 12 pt; margins narrow or wide. They work on every template Rayume writes into: Classic, Modern, Jake's Resume, Awesome CV, AltaCV, moderncv, Harvard-like CV, Clean Resume, MBZUAI Resume, Minimal CV, SDE Resume and DTU Resume.
+Fonts are Times, Palatino, Charter, Latin Modern and Helvetica; sizes 10, 11 and 12 pt; margins narrow or wide. They work on every template marked "Ready for your resume" in the [gallery](/templates).
 
 Rewriting a resume's text (Edit resume, Change resume, Regenerate resume) or switching its template keeps the font, size and margins, and drops LaTeX written by hand, since it was written for the old text.
 

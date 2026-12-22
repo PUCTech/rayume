@@ -1,3 +1,5 @@
+import secrets
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
@@ -87,3 +89,17 @@ def test_storage_keys_hold_template_pdfs_but_nothing_else():
     for bad in ("templates/../x.pdf", "templates/A.pdf", "templates/x.png", "other/x.pdf"):
         with pytest.raises(ValueError):
             check_key(bad)
+
+
+def test_fills_only_when_the_template_sets_the_shared_body():
+    db = Session(engine)  # never committed
+
+    def fills(tex):
+        tpl = Template(slug=f"zz-{secrets.token_hex(4)}", name="Zz", tags=[], tex_source=tex)
+        db.add(tpl)
+        db.flush()
+        return tpl.fills
+    assert fills("\\newcommand{\\resheader}[2]{#1}\\input{body}") and fills("\\input{common}\\input{body}")
+    assert not fills("\\input{body}")  # a raw import with a body.tex of its own
+    assert not fills("\\newcommand{\\resheader}[2]{#1}")
+    db.close()

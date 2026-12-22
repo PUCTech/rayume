@@ -29,7 +29,6 @@ from urllib.parse import urlsplit
 import pytest
 
 HERE = pathlib.Path(__file__).resolve().parent
-REPO_TEMPLATES = HERE.parents[1] / "frontend" / "resumes"
 
 
 def _load_server():
@@ -130,7 +129,8 @@ def fake_root(tmp_path, monkeypatch):
     (root / "templates").mkdir()
     for name in ("common.tex", "body.tex", "awesome.cls"):
         (root / "templates" / name).write_text("%" + name)
-    for t in server.TEMPLATES:
+    (root / "templates/overleaf").mkdir()
+    for t in ("classic", "modern", "altacv", "overleaf/rover-resume"):
         (root / "templates" / f"{t}.tex").write_text("%" + t)
     monkeypatch.setattr(server, "ROOT", root)
     server.bundle_digest.cache_clear()

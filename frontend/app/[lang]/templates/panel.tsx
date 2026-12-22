@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { buttonClass } from "@/components/site";
 import type { Template } from "./api";
-import { usable } from "./data";
+import { templateOf } from "./data";
 import { myPicture } from "./mine";
 import { UseTemplate } from "./use";
 import { Viewer } from "./viewer";
@@ -16,13 +16,14 @@ const text = copy({
 });
 
 // A template: its name and what to do with it, its PDF or code, and its details. The full page and the grid's
-// drawer both render it. On phones the action comes before the page; from lg it's the column beside it. An
-// imported template can't be filled until it's rewritten for the shared body: it offers its LaTeX.
+// drawer both render it. On phones the action comes before the page; from lg it's the column beside it. One
+// Rayume can't fill (an import not rewritten for the shared body) offers its LaTeX.
 export function Detail({ t, tex, lang }: { t: Template; tex: string; lang: Lang }) {
   const w = text[lang];
-  const fills = usable.has(t.slug);
+  const fills = !!templateOf(t.slug);
   // the PDF with your own resume in it, instead of the sample
   const [mine, setMine] = useState<string>();
+  const [busy, setBusy] = useState(false);
   const facts = [
     [w.author, t.author],
     [w.license, t.license],
@@ -32,7 +33,7 @@ export function Detail({ t, tex, lang }: { t: Template; tex: string; lang: Lang 
   // ATS-friendly is the one positive claim, so it wears mint; the rest are plain facts
   const chips: [string, string][] = t.layout
     ? [
-        [t.ats ? w.ats : w.twoColumns, t.ats ? "bg-mint text-success-text" : "bg-ink/[0.05] text-ink/80"],
+        ...(t.ats ? [[w.ats, "bg-mint text-success-text"] as [string, string]] : t.layout === "Two column" ? [[w.twoColumns, "bg-ink/[0.05] text-ink/80"] as [string, string]] : []),
         ...[t.color, t.density].filter((v): v is string => Boolean(v)).map((v): [string, string] => [label(lang, v), "bg-ink/[0.05] text-ink/80"]),
       ]
     : [];
@@ -42,7 +43,7 @@ export function Detail({ t, tex, lang }: { t: Template; tex: string; lang: Lang 
       {/* below lg this box is gone (contents), so the viewer can sit between its two halves */}
       <aside className="contents lg:block lg:w-[23rem] lg:shrink-0 lg:overflow-y-auto lg:border-l lg:border-ink/10">
         <div className="order-1 p-5 sm:p-8 lg:pt-10 lg:in-[[role=dialog]]:pt-20">
-          <h1 id="tpl-title" className="font-heading max-w-[22ch] text-[30px] leading-[1.1] tracking-[-0.015em] sm:text-[34px]">
+          <h1 id="tpl-title" className="font-heading max-w-[22ch] wrap-anywhere text-[30px] leading-[1.1] tracking-[-0.015em] sm:text-[34px]">
             {t.name}
           </h1>
           {subtitle && <p className="mt-2 text-[14px] text-ink/70">{subtitle}</p>}
@@ -62,7 +63,7 @@ export function Detail({ t, tex, lang }: { t: Template; tex: string; lang: Lang 
           )}
           <div className="mt-6 lg:mt-7">
             {fills ? (
-              <UseTemplate slug={t.slug} name={t.name} onPreview={setMine} />
+              <UseTemplate slug={t.slug} name={t.name} onPreview={setMine} onBusy={setBusy} />
             ) : (
               <>
                 <p className="text-[14px] leading-relaxed text-ink/75">{w.imported}</p>
@@ -104,7 +105,7 @@ export function Detail({ t, tex, lang }: { t: Template; tex: string; lang: Lang 
         </div>
       </aside>
       <div className="order-2 flex min-w-0 border-t border-ink/10 lg:order-first lg:min-h-0 lg:flex-1 lg:border-t-0">
-        <Viewer file={t.slug} name={t.name} tex={tex} src={mine ?? t.pdf_url ?? undefined} rendered={!!t.pdf_url} poster={(fills && myPicture(t.slug)) || (t.preview_url ?? undefined)} />
+        <Viewer file={t.slug} name={t.name} tex={tex} src={mine ?? t.pdf_url ?? undefined} rendered={!!t.pdf_url} developing={busy} poster={(fills && myPicture(t.slug)) || (t.preview_url ?? undefined)} />
       </div>
     </div>
   );

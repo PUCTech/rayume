@@ -30,8 +30,6 @@ from pathlib import Path
 
 ROOT = Path("/opt/tectonic")          # bin/tectonic, cache/ and templates/ baked into the image
 WORK = Path("/tmp/latex-worker-work")  # job and session directories, owned by the server user
-TEMPLATES = ("classic", "modern", "jake", "awesome", "altacv", "moderncv", "cv-harvard-like", "clean-resume",
-             "mbzuai-resume-template", "minimal-cv-template", "sde-template-sharath", "dtu-sample-resume")
 MAX_CHARS = 100_000
 MAX_BODY_BYTES = 2_500_000            # JSON escaping can make 200,000 characters about 1.2 MB
 SESSION_RE = re.compile(r"[0-9a-fA-F]{16,64}")
@@ -87,6 +85,13 @@ def bundle_digest(root):
         if p.is_file() and (p.suffix in (".tex", ".cls", ".sty")):
             h.update(p.name.encode()); h.update(p.read_bytes())
     return h.hexdigest()
+
+
+@functools.lru_cache(maxsize=4)
+def templates(root):
+    """The templates a compile may name: the ones baked into the image (frontend/resumes/ and its overleaf/)."""
+    folder = root / "templates"
+    return frozenset(p.stem for p in (*folder.glob("*.tex"), *folder.glob("overleaf/*.tex"))) - {"common", "body"}
 
 
 def support_files(root):
@@ -362,7 +367,7 @@ def parse_request(obj):
         raise Reject(400, "bad session")
     if len(tex) > MAX_CHARS or (body is not None and len(body) > MAX_CHARS):
         raise Reject(413, "input too large")
-    if template not in TEMPLATES:
+    if not isinstance(template, str) or template not in templates(ROOT):
         raise Reject(400, "unknown template")
     return template, tex, body, session
 

@@ -189,14 +189,6 @@ def build_body(content: ResumeContent) -> str:
     return "\n".join(lines) + "\n"
 
 
-# templates whose body macros are the ones build_body writes: they all define \resheader, \ressection and \role
-# (frontend/resumes/*.tex). A template added without them has no builder, and its renders fail "can't be
-# rendered yet".
-BODY_TEMPLATES = {slug: build_body for slug in (
-    "classic", "modern", "jake", "awesome", "altacv", "moderncv", "cv-harvard-like", "clean-resume",
-    "mbzuai-resume-template", "minimal-cv-template", "sde-template-sharath", "dtu-sample-resume")}
-
-
 # ---- the document: the template with the resume's font, size and margins (tex.ts `styled`) -------------------------
 
 # frontend/resumes/setup.json, which the worker's image also caches (latex-worker/warm/); test_latex checks they match
@@ -238,12 +230,12 @@ def styled(template: str, setup) -> str:
     return template
 
 
-def document(template_slug: str, template_tex: str, content: ResumeContent) -> tuple[str, str | None]:
+def document(template_tex: str, content: ResumeContent) -> tuple[str, str | None]:
     """What the worker compiles for a resume: (tex, body). Hand-written LaTeX goes as it is, with no body; otherwise
-    the styled template and its body. KeyError when the template has no body builder."""
+    the styled template and its body, for a template that sets one (Template.fills)."""
     if content.tex:
         return content.tex, None
-    return styled(template_tex, content.setup), BODY_TEMPLATES[template_slug](content)
+    return styled(template_tex, content.setup), build_body(content)
 
 
 def inline(tex: str, body: str | None) -> str:

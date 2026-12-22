@@ -30,20 +30,23 @@ ENV TECTONIC_CACHE_DIR=/opt/tectonic/cache
 
 # The templates Rayume fills and their support files (the worker copies the support files into every job)
 COPY frontend/resumes/*.tex frontend/resumes/*.cls /opt/tectonic/templates/
+COPY frontend/resumes/overleaf /opt/tectonic/templates/overleaf/
 
 # Fill the bundle and format caches now: the worker runs Tectonic with -C (cached files only), so a missing
 # font fails the compile. The sample body (copied over the templates' own body.tex) covers the features the body
 # builder writes: italic and friends. It's copied after the templates, or the templates' body would replace it.
-# Each template is also compiled once per editor setting (font, type size, margins: frontend/resumes/setup.json,
+# The hand-set templates are also compiled once per editor setting (font, type size, margins: frontend/resumes/setup.json,
 # written in by warm/variants.py as the editor's styled does), so the live preview finds every font and size.
+# The Overleaf imports compile at each size.
+# WARM_JOBS compile at once: Tectonic downloads to a per-process name, then renames, so they can share the cache.
+ARG WARM_JOBS=4
 COPY latex-worker/warm/body.tex latex-worker/warm/variants.py frontend/resumes/setup.json /tmp/warm-src/
 RUN cp -r /opt/tectonic/templates/. /tmp/warm/ \
  && cp /tmp/warm-src/body.tex /tmp/warm-src/setup.json /tmp/warm/ \
  && mkdir -p /tmp/warm/out \
  && cd /tmp/warm \
- && for t in $(python3 /tmp/warm-src/variants.py /tmp/warm); do \
-      /opt/tectonic/bin/tectonic -X compile "$t.tex" --outdir /tmp/warm/out || exit 1; \
-    done \
+ && python3 /tmp/warm-src/variants.py /tmp/warm > /tmp/warm/names \
+ && xargs -P "$WARM_JOBS" -I{} /opt/tectonic/bin/tectonic -X compile {}.tex --outdir /tmp/warm/out < /tmp/warm/names \
  && rm -rf /tmp/warm \
  && chmod -R a+rX,go-w /opt/tectonic
 

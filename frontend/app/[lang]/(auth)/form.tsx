@@ -7,7 +7,7 @@ import { ApiError, currentUser, link, login, logout, register, resetPassword, si
 import { saveOnboarding } from "../onboarding/store";
 import { loadedMe, setMe } from "../resumes/store";
 import { badField, failure } from "./messages";
-import { templates } from "../templates/data";
+import { templateOf } from "../templates/data";
 import { copy, } from "@/lib/i18n";
 import { useLang } from "../lang";
 import { CheckCircle, CircleNotch, WarningCircle } from "@/components/icons";
@@ -471,7 +471,7 @@ export function SignupForm() {
   // "Use this template" on /templates: onboarding opens with it picked, after email or GitHub/Google alike
   // (undefined until the browser says which). Someone with an account goes back to the template, to use it there
   const picked = useSyncExternalStore(() => () => {}, () => new URLSearchParams(location.search).get("template"), () => undefined);
-  const chosen = templates.some((t) => t.file === picked);
+  const chosen = !!templateOf(picked);
   const home = chosen ? `/templates/${picked}` : "/resumes";
   useEffect(() => {
     if (chosen) saveOnboarding({ template: picked! });

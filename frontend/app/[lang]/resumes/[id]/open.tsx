@@ -11,6 +11,7 @@ import { EditorSkeleton } from "./skeleton";
 import { master as masterCard } from "../data";
 import type { Folded } from "../model";
 import { useLang } from "../../lang";
+import { source } from "../../templates/mine";
 
 const notHere = { en: "This resume isn't here.", "pt-BR": "Este currículo não está aqui." };
 
@@ -29,26 +30,33 @@ export function Missing({ text }: { text?: string }) {
   );
 }
 
+// a resume with its template's LaTeX: the page has the hand-set ones', an Overleaf import's comes from the API
+async function withSource(resume: Resume, tex: Record<string, string>) {
+  const template = tex[resume.template] ?? (await source(resume.template));
+  if (!template) throw new ApiError(502, "preview_failed");
+  return { resume, template };
+}
+
 // The resume in the URL, loaded from the API, in the editor: a resume's current version (each save a new
 // version), or the Master Resume (your profile and experiences, each save written back to them).
 export function Open({ tex }: { tex: Record<string, string> }) {
   const { id } = useParams<{ id: string }>();
   const list = useResumes();
   const lang = useLang();
-  const [loaded, setLoaded] = useState<{ resume?: Resume; master?: Master; error?: string; asked?: boolean }>();
+  const [loaded, setLoaded] = useState<{ resume?: Resume; master?: Master; error?: string; asked?: boolean; template?: string }>();
   // the resume's chat (GET /chat), kept here so it outlives the editor reopening on a version the chat asked for
   const [log, setLog] = useState<ChatLog>();
   useEffect(() => {
     let gone = false;
     const done = (v: typeof loaded) => !gone && setLoaded(v);
     if (id !== masterCard.id) chatLog(id).then((l) => !gone && setLog(l), () => !gone && setLog([]));
-    (id === masterCard.id ? loadMaster().then((master) => done({ master })) : getResume(id).then((resume) => done({ resume }))).catch((e) =>
+    (id === masterCard.id ? loadMaster().then((master) => done({ master })) : getResume(id).then((r) => withSource(r, tex)).then(done)).catch((e) =>
       done({ error: e instanceof ApiError && e.status === 404 ? notHere[lang] : say(e) }),
     );
     return () => {
       gone = true;
     };
-  }, [id, lang]);
+  }, [id, lang, tex]);
   if (!loaded) return <EditorSkeleton />;
   if (loaded.error) return <Missing text={loaded.error} />;
   if (loaded.master) return <MasterEditor m={loaded.master} tex={tex} />;
@@ -58,17 +66,17 @@ export function Open({ tex }: { tex: Record<string, string> }) {
   // a change from the chat: its message and reply join the log, and the editor opens on its version, chat open
   const changed = (resume: Resume & { reply: string }, message: string) => {
     setLog((l) => [...(l ?? []), { role: "user", text: message }, { role: "assistant", text: resume.reply }]);
-    setLoaded({ resume, asked: true });
+    withSource(resume, tex).then((r) => setLoaded({ ...r, asked: true }));
   };
   return (
-    <ResumeEditor key={r.version} r={r} card={card} tex={tex} log={log} chatOpen={loaded.asked} onReplaced={(resume) => setLoaded({ resume })} onChanged={changed} />
+    <ResumeEditor key={r.version} r={r} card={card} template={loaded.template!} log={log} chatOpen={loaded.asked} onReplaced={(resume) => withSource(resume, tex).then(setLoaded)} onChanged={changed} />
   );
 }
 
 function ResumeEditor({
   r,
   card,
-  tex,
+  template,
   log,
   chatOpen,
   onReplaced,
@@ -76,7 +84,7 @@ function ResumeEditor({
 }: {
   r: Resume;
   card: Parameters<typeof Editor>[0]["r"];
-  tex: Record<string, string>;
+  template: string;
   log?: ChatLog;
   chatOpen?: boolean;
   onReplaced: (r: Resume) => void;
@@ -95,7 +103,7 @@ function ResumeEditor({
     <Editor
       r={card}
       base={r.content}
-      template={tex[r.template]}
+      template={template}
       save={save}
       pdf={(version) => renderPdf(r.public_id, version)}
       regenerate={() => regenerate(r.public_id).then(onReplaced)}

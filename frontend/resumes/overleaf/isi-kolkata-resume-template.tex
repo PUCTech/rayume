@@ -1,0 +1,49 @@
+% ISI_Kolkata_resume_template (Keshav Aggarwal, Overleaf, Creative Commons CC BY 4.0), set on the shared content (body.tex) by
+% scripts/overleaf/adapt.py: its preamble is the original's, the sample content is gone.
+\documentclass[10pt,article]{article}
+\usepackage[letterpaper,margin=0.3in]{geometry}
+\usepackage{booktabs}
+\usepackage{url}
+\usepackage{enumitem}
+\usepackage{tabularx}
+\fontfamily{SansSerif}
+\selectfont
+\usepackage{color}
+\definecolor{mygrey}{gray}{0.82}
+\textheight=9.75in
+\raggedbottom
+\setlength{\tabcolsep}{0in}
+\newcommand{\isep}{-2 pt}
+\newcommand{\lsep}{-0.5cm}
+\newcommand{\psep}{-0.6cm}
+\renewcommand{\labelitemii}{$\circ$}
+\pagestyle{empty}
+\newcommand{\resitem}[1]{\item #1 \vspace{-2pt}}
+\newcommand{\resheading}[1]{{\small \colorbox{mygrey} { \begin{minipage}{0.99\textwidth}\centering{\textbf{#1 \vphantom{p\^{E}}}}\end{minipage}}}}
+\newcommand{\ressubheading}[3]{
+\begin{tabular*}{6.62in}{l @{\extracolsep{\fill}} r}
+	\textsc{{\textbf{#1}}} & \rightline\textsc{\textit{[#2]}} \\
+\end{tabular*}\vspace{-8pt}}
+\usepackage{fontspec}\setmainfont{texgyrepagella}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]\setsansfont{texgyrepagella}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
+\makeatletter
+\@ifpackageloaded{xcolor}{}{\@ifpackageloaded{color}{}{\usepackage{xcolor}}}
+\@ifpackageloaded{enumitem}{}{\usepackage{enumitem}}
+\@ifpackageloaded{geometry}{}{\usepackage[margin=0.7in]{geometry}}
+\@ifpackageloaded{hyperref}{}{\usepackage[hidelinks]{hyperref}}
+\makeatother
+\pagestyle{empty}
+\urlstyle{same}
+\raggedbottom
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\setlist[itemize]{leftmargin=1.4em,label=\textbullet,itemsep=1pt,parsep=0pt,topsep=2pt}
+
+% The shared content's commands, in this template's style
+\let\resheader\undefined\let\ressection\undefined\let\role\undefined
+\newcommand{\resheader}[2]{{\centering{\Large\bfseries #1}\par\vspace{5pt}{\small #2}\par}\vspace{2pt}}
+\newcommand{\ressection}[1]{\par\vspace{6pt}\noindent\resheading{#1}\par\vspace{3pt}}
+\newcommand{\role}[4]{\textbf{#1}\hfill #2\par\textit{#3}\hfill\textit{#4}\par}
+
+\begin{document}
+\input{body}
+\end{document}

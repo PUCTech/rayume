@@ -11,9 +11,9 @@ Guards and caveats:
     collides with one of them is skipped with a warning.
   - `author`, `license`, `abstract` and `source` are written and refreshed on re-runs; the shape
     fields (layout, color, density, ats, popular) are left to hand curation.
-  - These are raw Overleaf sources: they do not conform to the shared body contract
-    (frontend/resumes/*.tex) and are not in latex.BODY_TEMPLATES, so their renders answer
-    "can't be rendered yet" until each one is adapted. The gallery list and source view still work.
+  - A template rewritten by scripts/overleaf/adapt.py (frontend/resumes/overleaf/<slug>.tex) is loaded with that
+    LaTeX, so Rayume can fill it. The rest are raw Overleaf sources: their renders answer "can't be rendered yet",
+    while the gallery list and source view still work.
   - `preview_url` points at frontend/public/previews/<slug>.jpg when scripts/overleaf/previews.py
     downloaded it (Overleaf's own links are signed S3 URLs that expire), else null.
 """
@@ -33,7 +33,7 @@ from .config import settings
 from .db import engine
 from .storage import get_storage, template_pdf_key
 from .models import Template
-from .seed import TEMPLATES as TEAM_TEMPLATES
+from .seed import RESUMES, TEMPLATES as TEAM_TEMPLATES
 
 REPO_ROOT = Path(__file__).parents[3]
 PREVIEWS = REPO_ROOT / "frontend" / "public" / "previews"
@@ -81,12 +81,13 @@ def load(manifest: Path, write: bool, limit: int, allow_gaps: bool = False) -> N
             n += 1
             slug = f"{base}-{n}"
         used.add(slug)
+        adapted = RESUMES / "overleaf" / f"{slug}.tex"
         rows.append(
             {
                 "slug": slug,
                 "name": item.get("name") or slug,
                 "tags": ["overleaf"],
-                "tex_source": tex,
+                "tex_source": adapted.read_text() if adapted.exists() else tex,
                 # downloaded by scripts/overleaf/previews.py under the Overleaf id (slugs repeat, ids don't)
                 "preview_url": f"/previews/{item['id']}.jpg" if (PREVIEWS / f"{item['id']}.jpg").exists() else None,
                 # the sample PDF, uploaded to storage on --write and served by GET /templates/{slug}/pdf

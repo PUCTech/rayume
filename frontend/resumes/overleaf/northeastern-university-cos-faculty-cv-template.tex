@@ -1,0 +1,37 @@
+% Northeastern University COS Faculty CV Template (Zoe Kearney, Overleaf, LaTeX Project Public License 1.3c), set on the shared content (body.tex) by
+% scripts/overleaf/adapt.py: its preamble is the original's, the sample content is gone.
+\documentclass[a4paper,9pt]{extarticle}
+\usepackage{geometry} 
+\geometry{a4paper, margin=1in} 
+\usepackage{titlesec} 
+\usepackage{enumitem} 
+\usepackage{hyperref} 
+\usepackage{changepage} 
+\setlist{noitemsep} 
+\titleformat{\section}{\large\bfseries}{\thesection}{1em}{}[\titlerule] 
+\titlespacing*{\section}{0pt}{\baselineskip}{\baselineskip} 
+\newenvironment{subs} 
+  {\adjustwidth{2em}{0pt}}
+  {\endadjustwidth}
+\makeatletter
+\@ifpackageloaded{xcolor}{}{\@ifpackageloaded{color}{}{\usepackage{xcolor}}}
+\@ifpackageloaded{enumitem}{}{\usepackage{enumitem}}
+\@ifpackageloaded{geometry}{}{\usepackage[margin=0.7in]{geometry}}
+\@ifpackageloaded{hyperref}{}{\usepackage[hidelinks]{hyperref}}
+\makeatother
+\pagestyle{empty}
+\urlstyle{same}
+\raggedbottom
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\setlist[itemize]{leftmargin=1.4em,label=\textbullet,itemsep=1pt,parsep=0pt,topsep=2pt}
+
+% The shared content's commands, in this template's style
+\let\resheader\undefined\let\ressection\undefined\let\role\undefined
+\newcommand{\resheader}[2]{{\centering{\Large\bfseries #1}\par\vspace{5pt}{\small #2}\par}\vspace{2pt}}
+\newcommand{\ressection}[1]{\section*{#1}}
+\newcommand{\role}[4]{\textbf{#1}\hfill #2\par\textit{#3}\hfill\textit{#4}\par}
+
+\begin{document}
+\input{body}
+\end{document}

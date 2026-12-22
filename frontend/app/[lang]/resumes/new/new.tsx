@@ -12,7 +12,7 @@ import { createResume, saveJob, useJobs, useMe, usePast } from "../store";
 import { Logo } from "../shared";
 import { SheetBones } from "../[id]/skeleton";
 import { copy } from "@/lib/i18n";
-import { templates, usable } from "../../templates/data";
+import { templateName, templateOf } from "../../templates/data";
 import { useLang } from "../../lang";
 
 const text = copy({
@@ -111,7 +111,7 @@ function Bar({ back, children }: { back: string; children?: ReactNode }) {
 export function New() {
   const params = useSearchParams();
   const asked = params.get("template");
-  const template = asked && usable.has(asked) ? asked : undefined;
+  const template = asked && templateOf(asked) ? asked : undefined;
   return params.has("choose") ? <Choose template={template} /> : <Write jobId={params.get("job")} template={template} />;
 }
 
@@ -141,7 +141,7 @@ function Choose({ template }: { template?: string }) {
   return (
     <div className="flex min-h-dvh flex-col bg-paper">
       <Bar back="/resumes">
-        <p className="truncate text-[14px] font-medium">{template ? t.newIn(templates.find((x) => x.file === template)!.name) : t.newResume}</p>
+        <p className="truncate text-[14px] font-medium">{template ? t.newIn(templateName(template)) : t.newResume}</p>
       </Bar>
       <main className="mx-auto w-full max-w-2xl px-5 pb-24 pt-12 sm:px-8 sm:pt-20">
         <motion.h1 {...rise(0)} className="font-heading max-w-[18ch] text-[30px] leading-tight tracking-[-0.01em] sm:text-[34px]">

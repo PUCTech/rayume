@@ -9,7 +9,7 @@ The demo user is only written to a local database (LOCAL_HOSTS); against any oth
 import sys
 from pathlib import Path
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -20,7 +20,7 @@ from .security import create_access_token, hash_password
 
 RESUMES = Path(__file__).parents[3] / "frontend" / "resumes"
 
-# the templates Rayume fills with the user's content, with the metadata the API now serves (docs/backend/endpoints/templates.md).
+# the templates Rayume fills that were set by hand (the rest are imports, resumes/overleaf/), with the metadata the API now serves (docs/backend/endpoints/templates.md).
 # Kept in sync with frontend/app/templates/data.ts, which lists the same ones for the signed-in app.
 TEMPLATES = [
     {
@@ -218,8 +218,13 @@ def main():
                                             "author", "license", "abstract", "source", "layout", "color",
                                             "density", "language", "ats", "popular")} | {"updated_at": func.now()},
     )
+    adapted = {f.stem: f.read_text() for f in (RESUMES / "overleaf").glob("*.tex")}
     with Session(engine) as db, db.begin():
         db.execute(stmt, rows)
+        # imports rewritten so Rayume can fill them (scripts/overleaf/adapt.py): load_overleaf made their rows, and
+        # only the LaTeX of the ones that differ is set here
+        for slug, tex in adapted.items():
+            db.execute(update(Template).where(Template.slug == slug, Template.tex_source != tex).values(tex_source=tex))
         if is_local():
             seed_demo(db)
     if is_local():

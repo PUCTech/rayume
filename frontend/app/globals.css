@@ -123,6 +123,33 @@
   }
 }
 
+/* Your resume being typeset over a template's sample (the gallery's cards and viewer): the sample blurs under a light
+   that passes over it, then .develop wipes the new page in, from soft to sharp. */
+.typesetting {
+  --band: color-mix(in oklab, var(--color-accent) 22%, transparent);
+  background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.85) 44%, var(--band) 52%, transparent 66%) 100% 0 / 250% 100% no-repeat;
+  backdrop-filter: blur(4px);
+  animation: typesetting 1.1s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  transition: opacity 0.2s;
+  @starting-style {
+    opacity: 0;
+  }
+}
+@keyframes typesetting {
+  to { background-position: 0 0; }
+}
+.develop {
+  mask: linear-gradient(110deg, #000 38%, transparent 62%) 0 0 / 300% 100% no-repeat;
+  animation: develop 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes develop {
+  from { mask-position: 100% 0; filter: blur(8px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .typesetting { display: none; }
+  .develop { mask: none; animation: none; }
+}
+
 /* the ocean in the accent band: shades derived from the accent, so it follows the colour */
 :root {
   --ocean-sea: var(--color-accent);

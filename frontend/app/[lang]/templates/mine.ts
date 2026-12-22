@@ -100,32 +100,44 @@ async function draw(pdf: Blob) {
 // one card at a time, so the grid never crowds out a page someone is editing or opening
 let queue: Promise<unknown> = Promise.resolve();
 
-// A card's picture of your resume, typeset when the card comes near the screen; until then, and if it can't be,
-// the card keeps its sample.
+// A card's picture of your resume, typeset when the card is near the screen (busy while it is); until then, and if it
+// can't be, the card keeps its sample. A card scrolled past before its turn gives it up, and asks again when it's back.
 export function useMyPicture(slug: string, card: RefObject<HTMLElement | null>) {
   const content = useMyContent();
   const [picture, setPicture] = useState(() => myPicture(slug));
+  const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (!content || !card.current) return;
-    let live = true;
+    let near = false;
+    let waiting = false;
     const seen = new IntersectionObserver(
       ([e]) => {
-        if (!e.isIntersecting) return;
-        seen.disconnect();
+        near = e.isIntersecting;
+        if (!near || waiting) return;
+        waiting = true;
         queue = queue.then(async () => {
-          if (!live) return;
+          waiting = false;
+          if (!near) return;
+          seen.disconnect();
           const r = render(slug, content);
-          r.picture ??= await draw(await r.pdf);
-          if (live) setPicture(r.picture);
-        }).catch(() => {});
+          setBusy(!r.picture);
+          try {
+            r.picture ??= await draw(await r.pdf);
+            if (near) setPicture(r.picture);
+          } catch {
+            // the sample stays
+          } finally {
+            if (near) setBusy(false);
+          }
+        });
       },
       { rootMargin: "300px" },
     );
     seen.observe(card.current);
     return () => {
-      live = false;
+      near = false;
       seen.disconnect();
     };
   }, [slug, content, card]);
-  return picture;
+  return { picture, busy };
 }

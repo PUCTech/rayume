@@ -9,7 +9,7 @@ import type { Template } from "./api";
 import { matchesQuery } from "./search";
 import { label } from "./labels";
 import { Card } from "./cards";
-import { usable } from "./data";
+import { templateOf } from "./data";
 import { useSignedIn } from "./mine";
 import { Filters, Sheet, groups, type Key, type Picked } from "./filters";
 import { copy } from "@/lib/i18n";
@@ -123,8 +123,8 @@ export function Browser({ templates }: { templates: Template[] }) {
   // every filter but the one left out; the counts beside a value use it to say what ticking that value would show
   const passes = (tpl: Template, except?: Key | "ats") =>
     (except === "ats" || !ats || tpl.ats) && groups.every((key) => key === except || !picked[key].length || picked[key].includes(tpl[key] ?? ""));
-  // unranked templates (popular 0) sort after the ranked ones
-  const rank = (tpl: Template) => tpl.popular || Number.MAX_SAFE_INTEGER;
+  // unranked templates (popular 0) sort after the ranked ones, the ones Rayume can fill first
+  const rank = (tpl: Template) => tpl.popular || (templateOf(tpl.slug) ? 1e6 : 1e7);
   const shown = hits.filter((tpl) => passes(tpl)).sort((a, b) => (sort === "name" ? a.name.localeCompare(b.name) : rank(a) - rank(b)));
   const ticked = groups.flatMap((key) => picked[key].map((v) => [key, v] as const));
   const filtered = Boolean(q || ats || ticked.length);
@@ -260,7 +260,7 @@ export function Browser({ templates }: { templates: Template[] }) {
             {shown.length ? (
               <ul className="grid grid-cols-2 gap-x-4 gap-y-9 sm:grid-cols-3 sm:gap-x-6 lg:gap-x-7 lg:gap-y-12">
                 {shown.map((tpl, i) => (
-                  <Card key={tpl.slug} tpl={tpl} i={i} onOpen={preview} mine={signedIn && usable.has(tpl.slug)} />
+                  <Card key={tpl.slug} tpl={tpl} i={i} onOpen={preview} mine={signedIn && !!templateOf(tpl.slug)} />
                 ))}
               </ul>
             ) : (

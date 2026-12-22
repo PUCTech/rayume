@@ -1,0 +1,55 @@
+% IIT Dhanbad - Resume (OnCampus) (SCPT Members - IIT (ISM) Dhanbad , Sohail and Mahfooz, Overleaf, Creative Commons CC BY 4.0), set on the shared content (body.tex) by
+% scripts/overleaf/adapt.py: its preamble is the original's, the sample content is gone.
+\documentclass[letterpaper,11pt]{article}
+\usepackage{fontawesome5}
+\usepackage{latexsym}
+\usepackage{titlesec}
+\usepackage{marvosym}
+\usepackage[usenames,dvipsnames]{color}
+\usepackage{verbatim}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{fancyhdr}
+\usepackage{tabularx}
+\usepackage{mwe} 
+\usepackage{wrapfig}
+\usepackage[default]{lato}
+\pagestyle{fancy}
+\fancyhf{} 
+\fancyfoot{}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0pt}
+\addtolength{\oddsidemargin}{-0.6in}
+\addtolength{\evensidemargin}{-0.6in}
+\addtolength{\textwidth}{1in}
+\addtolength{\topmargin}{-.5in}
+\addtolength{\textheight}{1.0in}
+\urlstyle{same}
+\raggedbottom
+\raggedright
+\setlength{\tabcolsep}{0in}
+\titleformat{\section}{
+  \vspace{-4pt}\scshape\raggedright\large
+}{}{0em}{}[\color{black}\titlerule\vspace{-5pt}]
+\makeatletter
+\@ifpackageloaded{xcolor}{}{\@ifpackageloaded{color}{}{\usepackage{xcolor}}}
+\@ifpackageloaded{enumitem}{}{\usepackage{enumitem}}
+\@ifpackageloaded{geometry}{}{\usepackage[margin=0.7in]{geometry}}
+\@ifpackageloaded{hyperref}{}{\usepackage[hidelinks]{hyperref}}
+\makeatother
+\pagestyle{empty}
+\urlstyle{same}
+\raggedbottom
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\setlist[itemize]{leftmargin=1.4em,label=\textbullet,itemsep=1pt,parsep=0pt,topsep=2pt}
+
+% The shared content's commands, in this template's style
+\let\resheader\undefined\let\ressection\undefined\let\role\undefined
+\newcommand{\resheader}[2]{{\raggedright{\Huge #1}\par\vspace{5pt}{\small #2}\par}\vspace{2pt}}
+\newcommand{\ressection}[1]{\section*{#1}}
+\newcommand{\role}[4]{\textbf{#1}\hfill #2\par\textit{#3}\hfill\textit{#4}\par}
+
+\begin{document}
+\input{body}
+\end{document}

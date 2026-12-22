@@ -201,7 +201,7 @@ jobs:
           uv sync --locked
           uv run alembic upgrade head
           uv run alembic current
-          # the six templates' LaTeX from frontend/resumes/ (only templates against a non-local host): without it a
+          # the fillable templates' LaTeX from frontend/resumes/ (only templates against a non-local host): without it a
           # template change reached the worker but not the database, and classic failed to compile (issue #183)
           uv run python -m backend.seed
 

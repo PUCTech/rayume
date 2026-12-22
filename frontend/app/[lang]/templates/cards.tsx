@@ -1,11 +1,11 @@
 "use client";
 
-import { useRef, type MouseEvent } from "react";
+import { useRef, useState, type MouseEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { sheetSizes } from "../precache";
 import type { Template } from "./api";
-import { usable } from "./data";
+import { templateOf } from "./data";
 import { label } from "./labels";
 import { useMyPicture } from "./mine";
 import { hasSession } from "@/lib/auth";
@@ -60,15 +60,19 @@ export function AtsMark({ long = false }: { long?: boolean }) {
   );
 }
 
-// your own resume in the template, fading in over its sample
+// your own resume in the template: its sample blurs under a passing light while yours is typeset, then yours wipes in
+// sharp over it. One already typeset this visit is simply there
 function Mine({ tpl }: { tpl: Template }) {
   const t = text[useLang()];
   const box = useRef<HTMLDivElement>(null);
-  const src = useMyPicture(tpl.slug, box);
+  const { picture, busy } = useMyPicture(tpl.slug, box);
+  const [ready] = useState(picture);
+  const [settled, setSettled] = useState(!!picture);
   return (
-    <div ref={box} className="absolute inset-0">
+    <div ref={box} aria-busy={busy} className="absolute inset-0">
+      {(busy || (picture && !settled)) && <div aria-hidden className="typesetting absolute inset-0" />}
       {/* a blob URL: nothing for next/image to resize */}
-      {src && <Image src={src} alt={t.mine(tpl.name)} fill unoptimized draggable={false} className="animate-in fade-in bg-white object-cover object-top duration-700 motion-reduce:animate-none" />}
+      {picture && <Image src={picture} alt={t.mine(tpl.name)} fill unoptimized draggable={false} onAnimationEnd={() => setSettled(true)} className={`object-cover object-top ${ready ? "" : "develop"}`} />}
     </div>
   );
 }
@@ -98,7 +102,7 @@ function Page({ tpl, i, onOpen, sizes, className, sheet = "absolute inset-0", mi
         <span aria-hidden className="whitespace-nowrap rounded-full bg-surface px-4 py-2 text-[13px] font-medium text-ink shadow-float pointer-coarse:hidden">
           {t.preview}
         </span>
-        {usable.has(tpl.slug) && (
+        {templateOf(tpl.slug) && (
           // signed in, the drawer has the choices: a new resume in it, or one to switch
           <Link href={`/signup?template=${tpl.slug}`} onClick={(e) => hasSession() && onOpen(e, tpl)} className="pointer-events-auto whitespace-nowrap rounded-full bg-accent-deep px-4 py-2 text-[13px] font-medium text-white shadow-float transition hover:bg-accent-hover active:scale-[0.97]">
             {t.use}
@@ -123,7 +127,7 @@ export function Card({ tpl, i, onOpen, mine }: { tpl: Template; i: number; onOpe
         </h3>
         <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[13px] leading-snug text-ink/70">
           {tpl.ats && <AtsMark />}
-          {usable.has(tpl.slug) ? (
+          {templateOf(tpl.slug) ? (
             <span className="text-accent-text">{t.ready}</span>
           ) : (
             line && <span>{line}</span>

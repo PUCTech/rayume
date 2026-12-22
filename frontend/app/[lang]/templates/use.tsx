@@ -10,7 +10,7 @@ import { copy } from "@/lib/i18n";
 import { useLang } from "../lang";
 import { reloadResumes, saveVersion, useResumes, useResumesError } from "../resumes/store";
 import { master, type Saved } from "../resumes/data";
-import { templates } from "./data";
+import { templateName } from "./data";
 import { myPdf, useMyContent, useSignedIn } from "./mine";
 
 const text = copy({
@@ -44,8 +44,6 @@ const text = copy({
   },
 });
 
-const nameOf = (slug: string) => templates.find((t) => t.file === slug)?.name ?? slug;
-
 // your resume shows first; "Show the sample" stays on while you go from one template to the next
 let wanted = true;
 const listeners = new Set<() => void>();
@@ -57,7 +55,7 @@ const useWanted = () => useSyncExternalStore((l) => (listeners.add(l), () => voi
 
 // What to do with a template Rayume can fill. Signed out it goes to sign-up, which keeps the choice; signed in it
 // starts a new resume in it, or switches one you have (a new version, so the old look is one restore away).
-export function UseTemplate({ slug, name, onPreview }: { slug: string; name: string; onPreview: (pdf?: string) => void }) {
+export function UseTemplate({ slug, name, onPreview, onBusy }: { slug: string; name: string; onPreview: (pdf?: string) => void; onBusy: (busy: boolean) => void }) {
   const t = text[useLang()];
   const signedIn = useSignedIn();
   return (
@@ -66,12 +64,12 @@ export function UseTemplate({ slug, name, onPreview }: { slug: string; name: str
         {t.use}
       </Link>
       <p className="mt-2.5 text-[14px] leading-relaxed text-ink/70">{signedIn ? t.in : t.out}</p>
-      {signedIn && <Yours slug={slug} name={name} onPreview={onPreview} />}
+      {signedIn && <Yours slug={slug} name={name} onPreview={onPreview} onBusy={onBusy} />}
     </>
   );
 }
 
-function Yours({ slug, name, onPreview }: { slug: string; name: string; onPreview: (pdf?: string) => void }) {
+function Yours({ slug, name, onPreview, onBusy }: { slug: string; name: string; onPreview: (pdf?: string) => void; onBusy: (busy: boolean) => void }) {
   const t = text[useLang()];
   const router = useRouter();
   const list = useResumes()?.filter((r) => r.id !== master.id);
@@ -96,7 +94,7 @@ function Yours({ slug, name, onPreview }: { slug: string; name: string; onPrevie
 
   return (
     <div className="animate-in fade-in slide-in-from-top-1 duration-500 motion-reduce:animate-none">
-      <Mine key={slug} slug={slug} onPreview={onPreview} />
+      <Mine key={slug} slug={slug} onPreview={onPreview} onBusy={onBusy} />
       {!failed && list?.length !== 0 && (
         <section aria-labelledby="tpl-yours" className="mt-7">
           <h2 id="tpl-yours" className="text-[14px] font-medium">
@@ -123,7 +121,7 @@ function Yours({ slug, name, onPreview }: { slug: string; name: string; onPrevie
                       >
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-[14px] font-medium">{r.title}</span>
-                          <span className="block truncate text-[13px] text-ink/70">{nameOf(r.template)}</span>
+                          <span className="block truncate text-[13px] text-ink/70">{templateName(r.template)}</span>
                         </span>
                         {on ? (
                           <span className="inline-flex shrink-0 items-center gap-1 text-[13px] text-success-text">
@@ -150,7 +148,7 @@ function Yours({ slug, name, onPreview }: { slug: string; name: string; onPrevie
 }
 
 // The template with your own Master Resume in it, typeset like the editor's page (nothing is saved)
-function Mine({ slug, onPreview }: { slug: string; onPreview: (pdf?: string) => void }) {
+function Mine({ slug, onPreview, onBusy }: { slug: string; onPreview: (pdf?: string) => void; onBusy: (busy: boolean) => void }) {
   const t = text[useLang()];
   const content = useMyContent();
   const [busy, setBusy] = useState(false);
@@ -177,6 +175,11 @@ function Mine({ slug, onPreview }: { slug: string; onPreview: (pdf?: string) => 
       live = false;
     };
   }, [on, content, slug, onPreview]);
+  // the viewer shimmers meanwhile
+  useEffect(() => {
+    onBusy(busy);
+    return () => onBusy(false);
+  }, [busy, onBusy]);
   if (!content) return null;
   return (
     <>

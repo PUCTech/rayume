@@ -34,7 +34,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from .compile_client import compile_pdf
 from .config import settings
 from .db import engine
-from .latex import BODY_TEMPLATES, document, inline, styled
+from .latex import document, inline, styled
 from .models import ApiToken, Experience, JobPosting, Log, LogLevel, RenderKind, Resume, Template, User
 from .routers import experiences, job_postings, renders, resumes, templates, users
 from .resume_diff import marked_bodies, with_marks
@@ -192,6 +192,7 @@ class TemplateCard(BaseModel):
     layout: str | None
     language: str | None
     popular: int
+    fills: bool  # false: a sample to look at; Rayume can't write a resume in it yet
 
 
 class TemplatePage(BaseModel):
@@ -402,7 +403,7 @@ def _content_of(resume_id: str, u: User, db: Session) -> dict:
 
 @mcp.tool(title="Set template", annotations=WRITE)
 async def set_template(template: str, resume_id: str) -> ResumeOut:
-    """Switch a resume to another template (a slug from list_templates), as a new version. The content stays;
+    """Switch a resume to another template (a slug from list_templates with `fills: true`), as a new version. The content stays;
     LaTeX written by hand (edit_resume_latex) is dropped, since it was for the old template. Then call
     get_resume_pdf to show it."""
     return await _run("set_template", lambda u, db: _save(resume_id, u, db, template=template))
@@ -412,9 +413,8 @@ async def set_template(template: str, resume_id: str) -> ResumeOut:
 async def set_resume_style(resume_id: str, font: SetupFont | None = None, size: SetupSize | None = None,
                            margin: SetupMargin | None = None) -> ResumeOut:
     """Set a resume's font, type size (pt) and margins, as a new version. Each one left null is the template's own,
-    so send all three as they should end up (get_resume's content.setup has the current ones). Works on the six
-    templates Rayume writes (classic, modern, jake, awesome, altacv, moderncv, cv-harvard-like, clean-resume,
-    mbzuai-resume-template, minimal-cv-template, sde-template-sharath, dtu-sample-resume). Then call get_resume_pdf to show it."""
+    so send all three as they should end up (get_resume's content.setup has the current ones). Works on the
+    templates with `fills: true` in list_templates. Then call get_resume_pdf to show it."""
     setup = ResumeSetup(font=font, size=size, margin=margin).model_dump()
 
     def work(u: User, db: Session):
@@ -458,10 +458,10 @@ async def get_resume_latex(resume_id: str) -> ResumeLatex:
         resume = renders.find_resume(db, u, resume_id, None)
         content = ResumeContent.model_validate(resume.content)
         tpl = renders.resolve_template(db, resume, None)
-        if not content.tex and tpl.slug not in BODY_TEMPLATES:
+        if not content.tex and not tpl.fills:
             raise HTTPException(400, "template_not_supported")
         return {"version": resume.version, "template": tpl.slug, "hand_written": bool(content.tex),
-                "tex": inline(*document(tpl.slug, tpl.tex_source, content))}
+                "tex": inline(*document(tpl.tex_source, content))}
 
     return await _run("get_resume_latex", work)
 
@@ -521,6 +521,7 @@ class ResumePdf(BaseModel):
     title: str
     version: int
     template: str
+    fills: bool = True  # Rayume writes this template, so its font, size and margins can change
     url: str  # signed, works for a few minutes
     editor_url: str  # the resume on rayume.com
     setup: ResumeSetup | None = None  # font, size and margins; the view's Style panel starts from them
@@ -571,7 +572,7 @@ def _stored_pdf(resume_id: str, u: User, db: Session) -> tuple[ResumePdf, bytes 
     tpl = renders.resolve_template(db, resume, None)
     row = renders.find_render(db, resume, RenderKind.pdf, tpl, renders.content_hash(resume.content, tpl.tex_source))
     pdf = get_storage().get(row.file_url) if row and row.file_url else None
-    data = ResumePdf(resume_id=resume.public_id, title=resume.title, version=out.version, template=out.template,
+    data = ResumePdf(resume_id=resume.public_id, title=resume.title, version=out.version, template=out.template, fills=tpl.fills,
                      url=out.url, editor_url=f"{settings.frontend_url.rstrip('/')}/resumes/{resume.public_id}",
                      setup=resume.content.get("setup"))
     return data, pdf
@@ -617,7 +618,7 @@ def _compared(u: User, db: Session, resume_id: str, data: "ResumePdf", stored: b
     resume = renders.find_resume(db, u, resume_id, data.version)
     content = ResumeContent.model_validate(resume.content)
     master = _master_content(u, db, content.setup)
-    writes = data.template in BODY_TEMPLATES and not content.tex
+    writes = data.fills and not content.tex
     slug = data.template if writes else "classic"
     meta = MasterPdf(template=slug, entries=len(master.entries))
     tpl = db.scalar(select(Template).where(Template.slug == slug))
@@ -663,13 +664,14 @@ TEMPLATE_PAGE = 25
 @mcp.tool(title="List templates", annotations=READ)
 async def list_templates(search: str | None = None, tags: list[str] | None = None, ats: bool | None = None,
                          limit: int = TEMPLATE_PAGE, offset: int = 0) -> TemplatePage:
-    """Resume templates for create_resume, ATS-friendly and most used first, 25 at a time (`offset` for more).
+    """Resume templates for create_resume, 25 at a time (`offset` for more): first the ones a resume can be written
+    in (`fills: true`; the others are only samples), then ATS-friendly, then most used.
     `classic` is the default and a safe pick. `search` matches the name; `tags` must all match; `ats: true` keeps
     templates that applicant tracking systems read well. get_template has one template's details."""
 
     def work(u: User, db: Session):
         rows = [t for t in templates.list_templates(db, search, tags or []) if ats is None or t.ats == ats]
-        rows.sort(key=lambda t: (not t.ats, -t.popular, t.name))
+        rows.sort(key=lambda t: (not t.fills, not t.ats, -t.popular, t.name))
         page = rows[max(offset, 0):max(offset, 0) + min(max(limit, 1), 100)]
         return {"total": len(rows), "templates": _dump(list[TemplateCard], page)}
 

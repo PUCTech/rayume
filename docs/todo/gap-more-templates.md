@@ -1,4 +1,4 @@
-# Twelve templates; competitors offer ten to dozens
+# The well-known class-based templates can't be filled yet
 
 > Kind: `gap`. Found: 2026-12-14 by the competitor analysis ([`../proposals/competitors.md`](../proposals/competitors.md)) on `feat/product-review` (`93a4773`).
 > Blocks: nothing. Low priority: quality beats count, and every template must stay ATS-safe.
@@ -17,7 +17,9 @@ For tech students, the LaTeX looks they know from Reddit and Overleaf matter mor
 
 ## What we have today
 
-Twelve, all setting the shared `body.tex` through `\resheader`, `\ressection` and `\role` (`frontend/resumes/`): `altacv`, `awesome`, `classic`, `jake`, `modern`, `moderncv`, and six rewritten from their Overleaf imports: `cv-harvard-like`, `clean-resume`, `mbzuai-resume-template`, `minimal-cv-template`, `sde-template-sharath`, `dtu-sample-resume`. Seeded by `seed.py`; the worker caches their fonts at build (`latex-worker/warm/variants.py`).
+85, all setting the shared `body.tex` through `\resheader`, `\ressection` and `\role`: twelve set by hand (`frontend/resumes/`) and 73 Overleaf imports rewritten by `scripts/overleaf/adapt.py` (`frontend/resumes/overleaf/`). About 35 of those are Indian institutes' formats, close to each other without their logos.
+
+The other 243 imports show their sample only: 112 use a class of their own (awesome-cv, altacv, moderncv, deedy, resume.cls), 65 have no source of a licence we can change (CC BY 4.0, LPPL), 18 miss files of their project, and 48 didn't compile or lost their look.
 
 ## What the docs say
 

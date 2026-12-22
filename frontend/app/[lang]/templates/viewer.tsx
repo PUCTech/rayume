@@ -96,6 +96,7 @@ export function Viewer({
   rendered = true,
   plain = false,
   poster,
+  developing,
 }: {
   file: string;
   name: string;
@@ -109,6 +110,8 @@ export function Viewer({
   plain?: boolean;
   // a picture of the first page, shown while the PDF loads
   poster?: string;
+  // set by the gallery: true while your own resume is typeset, which then wipes in over the page shown
+  developing?: boolean;
 }) {
   const canRender = devRender || !!compile;
   const t = text[useLang()];
@@ -218,7 +221,7 @@ export function Viewer({
       </div>
 
       {mode === "pdf" ? (
-        <Pdf src={pdf} title={t.pdfTitle(name)} overlay={overlay} poster={poster} />
+        <Pdf src={pdf} title={t.pdfTitle(name)} overlay={overlay} poster={poster} developing={developing} />
       ) : (
         <>
           {/* Preview splits the space: rows 1fr 0fr to 1fr 1fr opens the PDF under the code */}

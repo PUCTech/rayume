@@ -72,7 +72,7 @@ Only when the code might be what's wrong: A) change the doc ... B) change the co
 | [`gap-interview-prep.md`](gap-interview-prep.md) | `gap` | A scope decision (Rezi, Kickresume, Enhancv) |
 | [`gap-public-profile-page.md`](gap-public-profile-page.md) | `gap` | Nothing; `GET /users/{username}` has no page (Kickresume) |
 | [`gap-linkedin-import.md`](gap-linkedin-import.md) | `gap` | Nothing (Teal, Rezi, Kickresume, Careerflow, Jobscan) |
-| [`gap-more-templates.md`](gap-more-templates.md) | `gap` | Nothing; twelve templates (Kickresume, Enhancv, Teal) |
+| [`gap-more-templates.md`](gap-more-templates.md) | `gap` | Nothing; the well-known class-based looks (Deedy, sb2nov) are missing |
 | [`gap-docx-export.md`](gap-docx-export.md) | `gap` | Nothing; PDF only (Teal, Rezi, Kickresume, Huntr) |
 | [`gap-mobile-app.md`](gap-mobile-app.md) | `gap` | Nothing; no web app manifest (Simplify, Jobright, Rezi, Kickresume) |
 | [`gap-zero-input-master.md`](gap-zero-input-master.md) | `gap` | Nothing; the Master Resume is forms, should be built from a CV, LinkedIn PDF, GitHub and chat |

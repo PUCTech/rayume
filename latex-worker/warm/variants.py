@@ -1,4 +1,4 @@
-"""Lists every template for the image build to compile, and writes each once per editor setting: font, type size, margins.
+"""Lists every template for the image build to compile, and writes the hand-set ones once per editor setting: font, type size, margins.
 
 The worker runs Tectonic with -C (cached files only), so a font file or a size file the editor can ask for
 must be fetched at build time, or the live preview fails on it. The choices are frontend/resumes/setup.json;
@@ -12,8 +12,16 @@ import re
 import sys
 from pathlib import Path
 
-TEMPLATES = ("classic", "modern", "jake", "awesome", "altacv", "moderncv", "cv-harvard-like", "clean-resume",
-             "mbzuai-resume-template", "minimal-cv-template", "sde-template-sharath", "dtu-sample-resume")
+
+def templates(folder):
+    """The templates set by hand: every .tex beside setup.json but the shared parts."""
+    return sorted(p.stem for p in Path(folder).glob("*.tex") if p.stem not in ("common", "body") and "--" not in p.stem)
+
+
+def adapted(folder):
+    """The Overleaf imports scripts/overleaf/adapt.py rewrote. Compiled at each size, as some fonts have
+    a file per size; the settings' fonts and margins use the files the templates above already cache."""
+    return sorted((Path(folder) / "overleaf").glob("*.tex"))
 
 
 def font_tex(f):
@@ -41,7 +49,7 @@ def preamble(template, extra):
 def main(folder):
     folder = Path(folder)
     setup = json.loads((folder / "setup.json").read_text())
-    for t in TEMPLATES:
+    for t in templates(folder):
         source = (folder / f"{t}.tex").read_text()
         variants = {f"font-{k}": preamble(source, font_tex(f)) for k, f in setup["fonts"].items()}
         variants |= {f"size-{s}": sized(source, s) for s in setup["sizes"]}
@@ -50,6 +58,10 @@ def main(folder):
         for name, tex in variants.items():
             (folder / f"{t}--{name}.tex").write_text(tex)
             print(f"{t}--{name}")
+    for source in adapted(folder):
+        for s in setup["sizes"]:
+            (folder / f"{source.stem}--size-{s}.tex").write_text(sized(source.read_text(), s))
+            print(f"{source.stem}--size-{s}")
 
 
 if __name__ == "__main__":

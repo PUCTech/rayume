@@ -5,6 +5,7 @@ import Image from "next/image";
 import { createPortal, flushSync } from "react-dom";
 import type { PDFDocumentProxy, PDFWorker } from "pdfjs-dist";
 import { copy } from "@/lib/i18n";
+import { reducedMotion } from "@/lib/motion";
 import { useLang } from "../lang";
 
 const text = copy({
@@ -65,15 +66,21 @@ const zoomButton = "grid size-8 place-items-center rounded-full text-ink/70 tran
 // scrolling sideways inside the box once it's wider. Fit to width fits it again, and so does resizing the
 // window, until you zoom yourself. Until the first page is drawn a blank sheet of that size stands where it
 // will land, so the editor doesn't open on an empty desk.
-export function Pdf({ src, title, overlay, poster }: { src: string; title: string; overlay?: (page: Page) => ReactNode; poster?: string }) {
+// developing (the gallery's viewer) shows the page being typeset until src's blob is drawn; the new page wipes in over it.
+export function Pdf({ src, title, overlay, poster, developing }: { src: string; title: string; overlay?: (page: Page) => ReactNode; poster?: string; developing?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const t = text[useLang()];
-  const [doc, setDoc] = useState<PDFDocumentProxy>();
+  const [loaded, setLoaded] = useState<{ doc: PDFDocumentProxy; src: string }>();
   // the zoom the pages are drawn at, 1 filling the width of the box
   const [zoom, setZoom] = useState(start);
-  const [failed, setFailed] = useState(false);
+  // the src that couldn't be shown: another one gets its own try
+  const [failed, setFailed] = useState<string>();
   const [pages, setPages] = useState<Page[]>([]);
   const vector = !!overlay;
+  // what's on screen: its src, and the document its pages were drawn from
+  const [drawnSrc, setDrawnSrc] = useState<string>();
+  const drawnDoc = useRef<PDFDocumentProxy>(undefined);
+  const develops = developing !== undefined;
   // the box's width the pages are drawn for; 0 until it's measured
   const [width, setWidth] = useState(0);
   // live is the zoom on screen, drawn the one the pages were drawn at (see zoomTo)
@@ -216,8 +223,8 @@ export function Pdf({ src, title, overlay, poster }: { src: string; title: strin
     const task = openPdf(src);
     task
       .then((t) => t.promise)
-      .then((d) => !cancelled && setDoc(d))
-      .catch(() => !cancelled && setFailed(true));
+      .then((doc) => !cancelled && setLoaded({ doc, src }))
+      .catch(() => !cancelled && setFailed(src));
     return () => {
       cancelled = true;
       task.then((t) => t.destroy());
@@ -225,7 +232,8 @@ export function Pdf({ src, title, overlay, poster }: { src: string; title: strin
   }, [src]);
 
   useEffect(() => {
-    if (!doc || !width) return;
+    if (!loaded || !width) return;
+    const { doc } = loaded;
     let cancelled = false;
     (async () => {
       // the viewer kit reads the pdf.js library from this global instead of importing it
@@ -298,6 +306,18 @@ export function Pdf({ src, title, overlay, poster }: { src: string; title: strin
       }
       // swapped in all at once, so a zoom replaces the old pages without a blank flash
       const sheets = box.current?.firstElementChild as HTMLElement | null;
+      const old = sheets?.querySelector("canvas");
+      if (develops && old && drawnDoc.current !== doc && !reducedMotion()) {
+        // the page that was there stays under the new one, blurred, while that wipes in
+        const canvas = pages[0].firstElementChild!;
+        old.classList.remove("develop");
+        old.classList.add("blur-xs");
+        canvas.classList.add("develop");
+        canvas.addEventListener("animationend", () => old.remove(), { once: true });
+        pages[0].prepend(old);
+      }
+      drawnDoc.current = doc;
+      setDrawnSrc(loaded.src);
       sheets?.replaceChildren(...pages);
       // drawn at this zoom: CSS zoom only covers what a pinch since added
       drawn.current = zoom;
@@ -364,26 +384,26 @@ export function Pdf({ src, title, overlay, poster }: { src: string; title: strin
       ));
       // a document replaced while it was being drawn (typing typesets a new one every pause) isn't a failure: the
       // new one draws next
-    })().catch(() => !cancelled && !doc.loadingTask.destroyed && setFailed(true));
+    })().catch(() => !cancelled && !doc.loadingTask.destroyed && setFailed(loaded.src));
     return () => {
       cancelled = true;
     };
-  }, [doc, zoom, vector, width]);
+  }, [loaded, zoom, vector, width, develops]);
 
-  if (failed) {
-    return (
-      <p className="m-auto p-6 text-sm text-ink/65">
-        {t.failed}{" "}
-        <a href={src} target="_blank" rel="noreferrer" className="font-medium text-accent-text underline underline-offset-2">
-          {t.open}
-        </a>
-      </p>
-    );
-  }
+  // the box stays, unseen: its listeners and its width are there for the next src
+  const broken = failed === src;
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
+      {broken && (
+        <p className="absolute inset-0 m-auto size-fit p-6 text-sm text-ink/65">
+          {t.failed}{" "}
+          <a href={src} target="_blank" rel="noreferrer" className="font-medium text-accent-text underline underline-offset-2">
+            {t.open}
+          </a>
+        </p>
+      )}
       {/* the stable gutter keeps the measured width the same once pages overflow and the scrollbar shows */}
-      <div ref={box} role="document" aria-label={title} className="relative min-h-0 flex-1 overflow-auto [scrollbar-gutter:stable]">
+      <div ref={box} role="document" aria-label={title} className={`relative isolate min-h-0 flex-1 overflow-auto [scrollbar-gutter:stable] ${broken ? "invisible" : ""}`}>
         {/* w-max centres pages narrower than the box and lets wider ones scroll from their left edge; at
             100% of the full box width pages sit edge to edge, as before zoom existed. The room above and below
             clears the View and Zoom pills, which otherwise sit over the page's corner and its foot; written on,
@@ -391,12 +411,15 @@ export function Pdf({ src, title, overlay, poster }: { src: string; title: strin
         <div className={`mx-auto flex w-max min-w-full flex-col items-center ${vector ? "gap-4 px-6 pt-16 pb-20" : shown === 1 ? "" : "gap-4 pt-16 pb-20"}`} />
         {/* the sheet, blank, exactly where the first page will be drawn (centred, below the same room) */}
         {vector && !pages.length && width > 0 && <div aria-hidden style={{ width: sheet * shown, height: sheet * shown * (11 / 8.5) }} className={`absolute inset-x-0 top-16 mx-auto animate-pulse bg-white ${shadow} motion-reduce:animate-none`} />}
+        {develops && (developing || (src.startsWith("blob:") && drawnSrc !== src)) && width > 0 && (
+          <div aria-hidden style={{ width: pages[0]?.width ?? width * shown, height: pages[0]?.height ?? width * shown * (11 / 8.5) }} className={`typesetting absolute inset-x-0 z-10 mx-auto ${pages.length && shown === 1 ? "top-0" : "top-16"}`} />
+        )}
         {!vector && poster && !pages.length && width > 0 && (
           <Image src={poster} alt="" width={850} height={1100} priority style={{ width: width * shown }} className={`absolute inset-x-0 top-16 mx-auto h-auto bg-white ${shadow}`} />
         )}
       </div>
       {overlay && pages.map((p) => createPortal(overlay(p), p.el, `page-${p.n}`))}
-      <div role="group" aria-label={t.zoom} className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center rounded-full bg-surface p-1 text-sm shadow-float">
+      <div role="group" aria-label={t.zoom} hidden={broken} className="[&[hidden]]:hidden absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center rounded-full bg-surface p-1 text-sm shadow-float">
         <button type="button" aria-label={t.out} disabled={shown <= min} onClick={() => zoomTo(steps.findLast((z) => z < shown - 0.01) ?? min)} className={zoomButton}>
           <svg aria-hidden viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
             <path d="M5 10h10" />

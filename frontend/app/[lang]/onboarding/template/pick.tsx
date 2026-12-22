@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { templates } from "../../templates/data";
+import { templateOf, templates } from "../../templates/data";
 import { Actions, heading, lede, next as button } from "../shell";
 import { readOnboarding, saveOnboarding } from "../store";
 import { copy } from "@/lib/i18n";
@@ -22,11 +22,13 @@ export function Template() {
   const lang = useLang();
   const t = text[lang];
   const [picked, setPicked] = useState(() => readOnboarding().template);
+  // one chosen in the gallery that isn't among these comes first
+  const [first] = useState(() => (templates.some((t) => t.file === picked) ? [] : [templateOf(picked)!]));
   const next = () => {
     saveOnboarding({ template: picked });
     router.push("/onboarding/write");
   };
-  const name = templates.find((t) => t.file === picked)?.name;
+  const name = templateOf(picked)?.name;
 
   return (
     <div className="flex flex-1 flex-col">
@@ -35,7 +37,7 @@ export function Template() {
       <fieldset className="mt-8">
         <legend className="sr-only">{t.template}</legend>
         <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3">
-          {templates.map((tpl, i) => {
+          {[...first, ...templates].map((tpl, i) => {
             const on = picked === tpl.file;
             return (
               <label
@@ -48,7 +50,7 @@ export function Template() {
                   data-theme="light"
                   className={`relative block aspect-[8.5/11] overflow-hidden rounded-lg bg-white transition duration-300 ease-out peer-focus-visible:outline-2 peer-focus-visible:outline-offset-3 peer-focus-visible:outline-accent-text motion-reduce:transition-none ${on ? "-translate-y-1 shadow-[0_0_0_2px_var(--color-accent-deep),0_20px_40px_-20px_rgb(22_27_34/0.35)]" : "shadow-card group-hover:-translate-y-0.5 group-hover:shadow-float"}`}
                 >
-                  <Image src={`/resumes/${tpl.file}.png`} alt="" fill draggable={false} sizes="(min-width: 640px) 180px, 45vw" className={`object-cover object-top transition duration-500 motion-reduce:transition-none ${on ? "scale-[1.03]" : ""}`} />
+                  <Image src={tpl.picture ?? `/resumes/${tpl.file}.png`} alt="" fill draggable={false} sizes="(min-width: 640px) 180px, 45vw" className={`object-cover object-top transition duration-500 motion-reduce:transition-none ${on ? "scale-[1.03]" : ""}`} />
                   {on && (
                     <span className="ob-pop absolute top-2 right-2 grid size-7 place-items-center rounded-full bg-accent-deep text-white">
                       <svg aria-hidden viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
