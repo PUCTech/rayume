@@ -13,7 +13,7 @@
 ## What we have today
 
 - `/settings/experience` (`frontend/app/[lang]/settings/experience/experience.tsx`, 655 lines) is one form per entry: type, title, organization, dates, location, bullets, skills. Onboarding's `write` step is the same forms.
-- `experiences.type` is a fixed enum of five (`models.py:19`) and decides both the section heading and the layout (`latex.py:147` `_SECTIONS`). "Hackathons", "Leadership", "Awards", "Languages" have nowhere to go. Headings are hardcoded in English, so pt-BR resumes print "Experience".
+- `experiences.type` is a fixed enum of five (`models.py:19`) and decides both the section heading and the layout (`latex.py:147` `_SECTIONS`). "Hackathons", "Leadership", "Awards", "Languages" have nowhere to go. Headings follow the resume's `content.language` (English or Portuguese) since 2026-12-20.
 - `POST /experiences/import` turns CV text into entries (onboarding `cv` step, pdf.js). It never merges with existing entries.
 - MCP tools `add_experience`, `import_cv` (`mcp_server.py:233`, `:263`).
 

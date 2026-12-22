@@ -59,7 +59,7 @@ def import_experiences(body: ExperienceImport, user: CurrentUser, db: Session = 
     (`profession`, `summary`, `phone`, `address`, `links`) that are still empty. Synchronous; on 429 or 502 nothing is
     saved. Phones and links are kept only when the CV has them."""
     with ai_call(db, user, "import", "import_failed") as call:
-        entries, profile, usage, stripped = experience_import.import_cv(body.text)
+        entries, profile, usage, stripped = experience_import.import_cv(body.text, body.language)
         call.used(usage, stripped)
     lock_user(user, db)
     position = db.scalar(select(func.coalesce(func.max(Experience.position) + 1, 0)).where(*mine(user)))

@@ -66,9 +66,9 @@ const zoomButton = "grid size-8 place-items-center rounded-full text-ink/70 tran
 // scrolling sideways inside the box once it's wider. Fit to width fits it again, and so does resizing the
 // window, until you zoom yourself. Until the first page is drawn a blank sheet of that size stands where it
 // will land, so the editor doesn't open on an empty desk.
-// fill opens the page at nearly the box's whole width, to read it beside something else.
+// start: the zoom it opens at and Reset comes back to, 1 filling the box's width (without it, see startIn).
 // developing (the gallery's viewer) shows the page being typeset until src's blob is drawn; the new page wipes in over it.
-export function Pdf({ src, title, overlay, poster, developing, fill }: { src: string; title: string; fill?: boolean; overlay?: (page: Page) => ReactNode; poster?: string; developing?: boolean }) {
+export function Pdf({ src, title, overlay, poster, developing, start: at }: { src: string; title: string; overlay?: (page: Page) => ReactNode; poster?: string; developing?: boolean; start?: number }) {
   const box = useRef<HTMLDivElement>(null);
   const t = text[useLang()];
   const [loaded, setLoaded] = useState<{ doc: PDFDocumentProxy; src: string }>();
@@ -131,7 +131,7 @@ export function Pdf({ src, title, overlay, poster, developing, fill }: { src: st
       if (!vector) {
         if (!opened.current) {
           opened.current = true;
-          live.current = drawn.current = fill ? 0.93 : startIn(el);
+          live.current = drawn.current = at ?? startIn(el);
           setZoom(live.current);
           setShown(live.current);
         }
@@ -426,7 +426,7 @@ export function Pdf({ src, title, overlay, poster, developing, fill }: { src: st
             <path d="M5 10h10" />
           </svg>
         </button>
-        <button type="button" aria-label={vector ? t.fit : t.reset} title={vector ? t.fit : undefined} onClick={() => (vector ? refit() : zoomTo(fill ? 0.93 : box.current ? startIn(box.current) : start))} className="w-14 rounded-full py-1.5 font-medium tabular-nums text-ink/70 transition hover:bg-ink/5 hover:text-ink">
+        <button type="button" aria-label={vector ? t.fit : t.reset} title={vector ? t.fit : undefined} onClick={() => (vector ? refit() : zoomTo(at ?? (box.current ? startIn(box.current) : start)))} className="w-14 rounded-full py-1.5 font-medium tabular-nums text-ink/70 transition hover:bg-ink/5 hover:text-ink">
           {Math.round(shown * 100)}%
         </button>
         <button type="button" aria-label={t.in} disabled={shown >= max} onClick={() => zoomTo(steps.find((z) => z > shown + 0.01) ?? max)} className={zoomButton}>

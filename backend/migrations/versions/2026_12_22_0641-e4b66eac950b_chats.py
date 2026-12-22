@@ -1,7 +1,7 @@
 """chats
 
 Revision ID: e4b66eac950b
-Revises: 0cb94040e90b
+Revises: 2f70bd2012d7
 Create Date: 2026-12-22 06:41:23.310639+00:00
 
 """
@@ -13,7 +13,7 @@ from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
 revision: str = 'e4b66eac950b'
-down_revision: Union[str, Sequence[str], None] = '0cb94040e90b'
+down_revision: Union[str, Sequence[str], None] = '2f70bd2012d7'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

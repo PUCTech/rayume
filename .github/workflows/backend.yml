@@ -87,7 +87,9 @@ jobs:
       - name: Audit dependencies
         run: |
           uv export --locked --no-dev --no-hashes --no-emit-project -o "$RUNNER_TEMP/requirements.txt"
-          uvx pip-audit==2.10.1 --strict -r "$RUNNER_TEMP/requirements.txt"
+          # Pillow's ImageMath can crash on a crafted image; we never call it, and no release has the fix yet
+          # (docs/todo/security-pillow-advisory.md)
+          uvx pip-audit==2.10.1 --strict --ignore-vuln GHSA-rr9w-vmjp-9cg9 -r "$RUNNER_TEMP/requirements.txt"
 
       # same as step 4 of backend/README.md; check fails if a model changed without a migration
       - name: Migrate

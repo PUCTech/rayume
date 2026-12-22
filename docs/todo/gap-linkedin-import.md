@@ -16,7 +16,7 @@
 ## What we have today
 
 - Sign in with LinkedIn (OAuth, `routers/auth.py`). LinkedIn's OpenID scope gives name, email and photo only; positions and education are not available to apps without partner access, so an API import isn't possible for us.
-- `POST /experiences/import` (`backend/src/backend/routers/experiences.py:95`) turns a whole CV into entries and fills the profile's empty fields. Onboarding's `cv` step reads a PDF in the browser with pdf.js (`frontend/app/[lang]/onboarding/cv/`).
+- `POST /experiences/import` (`backend/src/backend/routers/experiences.py:95`) turns a whole CV into entries and fills the profile's empty fields. Onboarding's first screen reads a PDF in the browser with pdf.js (`frontend/app/[lang]/onboarding/cv.ts`).
 - LinkedIn's own "More → Save to PDF" on a profile produces a CV-like PDF. Our import should read it, but nobody has checked its layout (sidebar with contact and skills, "Page 1 of 3" footers).
 
 ## What the docs say
@@ -26,7 +26,7 @@ Nothing about LinkedIn as a source.
 ## Proposed change
 
 1. Test our import on a few LinkedIn "Save to PDF" files (different languages, long profiles). Fix what breaks in `experience_import.py` (page footers, the skills sidebar, "Present" dates in pt-BR).
-2. Onboarding `cv` step: one line under the drop zone, "On LinkedIn? Open your profile → More → Save to PDF, then drop it here." with a small illustration. Same line on `/settings/experience`.
+2. Onboarding's chat: one line in Rayume's first message, "On LinkedIn? Open your profile → More → Save to PDF, then drop it here." with a small illustration. Same line on `/settings/experience`.
 3. LinkedIn rewrite (Careerflow, Jobscan): later, if at all. A `POST /me/linkedin` that writes a headline (≤ 220 chars) and an About (≤ 2600 chars) from the master, shown with Copy buttons. We never post to LinkedIn.
 
 ## Options

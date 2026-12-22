@@ -1,7 +1,7 @@
 "use client";
 
 import type { CareerStage } from "@/lib/auth";
-import { copy } from "@/lib/i18n";
+import { copy, type Lang } from "@/lib/i18n";
 import { input } from "./(auth)/form";
 import { useLang } from "./lang";
 
@@ -24,12 +24,14 @@ const text = copy({
   },
 });
 export type Career = { career_stage: CareerStage | null; target_role: string };
-const stages = ["student", "graduating", "junior", "experienced"] as const;
+// the four stages with their names, for Personal information and onboarding's question
+export const stages = (lang: Lang) => Object.entries(text[lang].stages) as [CareerStage, string][];
 
 // Where someone is in their career and the role they're after: asked once in onboarding, changed in Personal
 // information. Picking the lit stage again clears it.
 export function CareerFields({ v, onChange, disabled }: { v: Career; onChange: (v: Career) => void; disabled?: boolean }) {
-  const t = text[useLang()];
+  const lang = useLang();
+  const t = text[lang];
   return (
     <section aria-labelledby="career" className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <div>
@@ -39,7 +41,7 @@ export function CareerFields({ v, onChange, disabled }: { v: Career; onChange: (
         <p className="mt-1 max-w-[52ch] text-[13px] leading-snug text-ink/70">{t.why}</p>
       </div>
       <div role="group" aria-label={t.where} className="flex flex-wrap gap-2">
-        {stages.map((s) => {
+        {stages(lang).map(([s, name]) => {
           const on = v.career_stage === s;
           return (
             <button
@@ -50,7 +52,7 @@ export function CareerFields({ v, onChange, disabled }: { v: Career; onChange: (
               onClick={() => onChange({ ...v, career_stage: on ? null : s })}
               className={`h-10 rounded-full px-4 text-[14px] transition duration-200 active:scale-[0.98] disabled:opacity-60 motion-reduce:transition-none pointer-coarse:h-11 ${on ? "bg-accent/10 font-medium text-accent-text ring-1 ring-inset ring-accent-text" : "bg-surface text-ink/80 shadow-card hover:text-ink"}`}
             >
-              {t.stages[s]}
+              {name}
             </button>
           );
         })}

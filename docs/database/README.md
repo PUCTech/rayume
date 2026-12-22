@@ -72,6 +72,7 @@ erDiagram
     text target_role
     text picture_url
     text language
+    text resume_language
     jsonb links
     jsonb preferences
     timestamptz onboarded_at
@@ -330,7 +331,7 @@ The Master Resume owner. One row per person.
   - Changing it breaks old profile links; we don't keep redirects for the MVP. A disabled user keeps their username, like their email, until the account is erased.
 - `github_id` / `google_id` / `linkedin_id`: the provider's user id (LinkedIn's OpenID `sub`), unique and nullable. Columns instead of an `accounts` table, since there are three fixed providers.
 - `phone` is **text** (keeps the leading `+` and zeros). `summary` is the "about me" text, not an experience.
-- `language` is the UI preference: `en` | `pt-BR`.
+- `language` is the UI preference: `en` | `pt-BR`. `resume_language` (nullable) is the Master Resume's: a BCP 47 tag of the language its entries are written in (`es`, `pt-BR`, `de`...), set by the first CV import (`POST /experiences/import` fills it when empty) and changeable with `PATCH /me`; null means the UI's. An English CV in a pt-BR account prints English headings, not Portuguese ones over English text (migration `2f70bd2012d7`).
 - `links` is a JSON array: `[{ "label": "GitHub", "url": "https://..." }]`.
 - **`preferences`** (`jsonb`, null): what the user picked in Settings, validated by `Preferences` in `schemas.py`: `template` (a `templates.slug`, default `classic`) `tailor_action` (`ask` | `tailor` | `save`, default `ask`: the extension's main button), `page_button` (default true: the extension's pill on job sites), `side_panel` (default false: open the extension in the side panel) and `past_jobs_until` (default null). The last one is how someone starts a new job search: jobs saved up to it, and the resumes tailored to them, move to "past" on the site. It's the newest job's own `created_at`, not a clock reading, so it can't catch a job saved a second later; nothing is deleted or changed on the jobs, and null brings them all back. `usage_events` (default null) says whether [events](#events) are recorded: `true` for new accounts, `false` once turned off, null for an account from before the privacy policy covered it, which isn't recorded until it answers. Null or a missing key means the default, so adding a setting needs no migration, only a field in `Preferences`. It lives on the account, not in the browser, so the site and the extension read the same values (migration `25c391557657`).
 - **`career_stage`** (`student` | `graduating` | `junior` | `experienced`, `CHECK`ed) and **`target_role`** (up to 100 characters), both null until answered: who Rayume works for. Never on a resume, never sent to the AI.
@@ -390,7 +391,7 @@ One **version** of a resume; old versions are kept. `document_id` is the [resume
 - Each change (AI regeneration, user edit, template switch) inserts a new row with `version = current + 1`, copying `title` and `job_posting_id`. Restoring an old version copies it into a new row, so history is never rewritten.
   - Two concurrent saves can compute the same `version`; the unique key makes one fail and the backend retries.
 - `content` is a **complete, independent snapshot** (Thierry): name, contact details and the tailored entries as they were when the version was made. Rendering it never pulls newer data from `users` or `experiences`, so editing the Master Resume never changes a saved version.
-- `content` also holds the version's look: `setup` (font, type size and margins, from a fixed list, or null for the template's own) and `tex` (the whole document written by hand, typeset instead of the template; dropped by an AI rewrite or a template switch). See [resumes.md](../backend/endpoints/resumes.md#resume-object). No column: they're part of the snapshot.
+- `content` also holds `language` (a BCP 47 tag, null on older versions: English), so the PDF's headings and dates match the text. And the version's look: `setup` (font, type size and margins, from a fixed list, or null for the template's own) and `tex` (the whole document written by hand, typeset instead of the template; dropped by an AI rewrite or a template switch). See [resumes.md](../backend/endpoints/resumes.md#resume-object). No column: they're part of the snapshot.
 - `content` and `template_id` are never updated after insert. `title` is the one exception: renaming updates it on the document and on every version, which is what `updated_at` tracks.
 - `template_id` is per version, so the old version still renders as it was after a template switch. Rendering an existing `content` with another template doesn't need a new AI call.
 - `job_posting_id` is the job it's tailored to; null for a generic resume. `on delete set null`, so deleting a posting doesn't delete resumes.

@@ -27,7 +27,7 @@ import type { Lang } from "@/lib/i18n";
 import type { Posting } from "../app/data";
 import { ask } from "../confirm";
 import { useLang } from "../lang";
-import { pdfText } from "../onboarding/cv/cv";
+import { pdfText } from "../onboarding/cv";
 import type { Saved } from "../resumes/data";
 import { menuItem, menuPopup, secondary } from "../resumes/shared";
 import { checkSkills, getChat, hideSkill, reloadExperiences, useExperiences, useJobs, useJobsError, useMe, usePast, useResumes, useResumesError, useSkills } from "../resumes/store";
@@ -219,7 +219,7 @@ function Talk({ me, list, jobs, experiences, skills }: { me: User; list: Saved[]
   const readCv = async (file: File) => {
     if (busy || (experiences.length && !(await ask(t.again)))) return;
     await work(thread, { id: newId(), role: "user", text: "", card: { kind: "file", name: file.name.slice(0, 300) } }, async () => {
-      const { experiences: added } = await importCv((await pdfText(file)).text);
+      const { experiences: added } = await importCv(await pdfText(file));
       reloadExperiences();
       if (wide()) setPanel(true);
       return { id: newId(), role: "assistant", text: t.imported(added.length), card: { kind: "news", done: true } };

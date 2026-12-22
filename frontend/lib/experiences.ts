@@ -43,4 +43,6 @@ export const deleteExperience = (id: string) => authed<void>("DELETE", one(id));
 export const reorderExperiences = (ids: string[]) => authed<Experience[]>("PUT", "/experiences/order", { ids });
 // One AI call over a whole CV's text (max 20,000): entries saved after the existing ones, and the empty profile
 // fields it could fill. 429 past the minute's quota, 502 when it fails (nothing saved)
-export const importCv = (text: string) => authed<{ experiences: Experience[]; profile: string[] }>("POST", "/experiences/import", { text });
+// language: write the entries in it, translating the CV (onboarding's "write it in Portuguese"); absent, the CV's own
+export const importCv = (text: string, language?: string) =>
+  authed<{ experiences: Experience[]; profile: string[] }>("POST", "/experiences/import", language ? { text, language } : { text });

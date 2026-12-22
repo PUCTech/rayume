@@ -8,7 +8,11 @@ from pydantic import AliasChoices, AwareDatetime, BaseModel, ConfigDict, Field, 
 from .models import ChatRole, ExperienceType, RenderKind, RenderStatus
 
 # "2024-03"
-YearMonth = Annotated[str, Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")]
+# YYYY-MM, or YYYY when only the year is known ("2022 – 2026"): the resume prints the year alone
+# a resume's language as a BCP 47 tag ("en", "pt-BR", "es", "de-AT"), any language: words.json prints the ones it
+# knows in their own words and the rest in English
+ResumeLanguage = Annotated[str, Field(pattern=r"^[a-z]{2,3}(-[A-Za-z0-9]{2,8}){0,2}$", max_length=20)]
+YearMonth = Annotated[str, Field(pattern=r"^\d{4}(-(0[1-9]|1[0-2]))?$")]
 # the frontend's top-level routes, plus names that read as official
 RESERVED_USERNAMES = frozenset({
     "admin", "api", "app", "auth", "docs", "forgot-password", "jobs", "legal", "login", "logout", "me", "onboarding",
@@ -73,6 +77,9 @@ class ExperienceImport(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     text: str = Field(min_length=1, max_length=20000)
+    # write the entries in this language, translating the CV (onboarding asks when the CV's differs from the app's);
+    # absent, they stay in the CV's own
+    language: ResumeLanguage | None = None
 
 
 class ExperienceOut(BaseModel):
@@ -154,6 +161,8 @@ class ResumeContent(BaseModel):
     skills: list[SkillGroup] = Field([], max_length=8)
     setup: ResumeSetup | None = None
     tex: str | None = Field(None, min_length=1, max_length=MAX_TEX)
+    # the language its text is written in, so headings, months and "Present" match; null (older versions) is English
+    language: ResumeLanguage | None = None
 
 
 Title = Annotated[str, Field(min_length=1, max_length=200)]
@@ -532,7 +541,8 @@ class UserOut(BaseModel):
     name: str
     email: EmailStr
     username: str
-    language: str
+    language: str  # the app's: its pages, emails and Rayume's chat
+    resume_language: str | None  # the Master Resume's: the language its entries are written in (null: the app's)
 
     profession: str | None
     summary: str | None
@@ -598,6 +608,7 @@ class UserUpdate(BaseModel):
     phone: str | None = Field(default=None, max_length=30)
     address: str | None = Field(default=None, max_length=200)
     language: Literal["en", "pt-BR"] | None = None
+    resume_language: ResumeLanguage | None = None
     links: list[Link] | None = Field(default=None, max_length=10)
     career_stage: CareerStage | None = None
     target_role: str | None = Field(default=None, max_length=100)

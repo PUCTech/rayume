@@ -20,7 +20,7 @@
     "tw-shimmer": "^0.4.15"
   },
   "devDependencies": {
-    "@playwright/test": "^1.66.0",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/chrome": "^0.3.10",
     "@types/node": "^26.6.12",
@@ -31,7 +31,7 @@
     "playwright": "^1.66.0",
     "tailwindcss": "^4",
     "typescript": "^6",
-    "vite": "^8.4.2",
+    "vite": "^8.4.4",
     "vitest": "^5.1.2"
   }
 }

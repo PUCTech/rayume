@@ -120,7 +120,8 @@ def test_create_requires_auth(client, generate):
 @pytest.mark.parametrize("output, repaired", [
     (dict(DATA, title="t" * 201), {"title": "t" * 200}),
     (dict(DATA, bullets=["b"] * 9), {"bullets": ["b"] * 8}),
-    (dict(DATA, start="2024-13"), {"start": None, "end": None}),
+    # an unreadable date clears both, then the entry's own text gives them ("since March 2024")
+    (dict(DATA, start="2024-13"), {"start": "2024-03", "end": None}),
 ])
 def test_create_repairs_output_past_a_cap_or_pattern(client, generate, alice, output, repaired):
     generate.return_value.text = json.dumps(output)

@@ -1,7 +1,7 @@
 import type { Link } from "@/lib/auth";
 import type { ExperienceType, ResumeContent, ResumeEntry } from "@/lib/api";
 import type { Entry } from "../app/data";
-import { dates, esc, fromTex, linkKey, months, outline, projectBullets, tidy, toTex, undates, type Doc, type Field, type Group } from "./tex";
+import { dates, esc, fromTex, linkKey, month as monthOf, outline, projectBullets, tidy, toTex, undates, wordsFor, monthLists, type Doc, type Field, type Group, type ResumeLang } from "./tex";
 
 // A resume as the API keeps it (ResumeContent) and as the editor works on it. The editor's machinery (tex.ts)
 // lays edits over a fixed LaTeX body; here that body is written from the content (the same lines the backend's
@@ -19,8 +19,8 @@ const sections: [ExperienceType, string][] = [
   ["volunteering", "Volunteering"],
 ];
 const t = toTex;
-const month = (ym: string | null) => (ym ? `${months[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}` : "");
-const datesOf = (e: { start: string | null; end: string | null }) => (e.start ? dates(e.start, e.end) : "");
+const month = (ym: string | null, lang?: ResumeLang) => (ym ? monthOf(ym, lang) : "");
+const datesOf = (e: { start: string | null; end: string | null }, lang?: ResumeLang) => (e.start ? dates(e.start, e.end, lang) : "");
 
 // A bullet as the editor keeps it: its own "&" and "<" spelled &amp; and &lt; (tex.ts's mark), its bold and
 // italic tags kept. The API keeps them bare: the backend's escaper reads its text as is.
@@ -34,18 +34,18 @@ const hardSkills = (c: ResumeContent) => [...new Set(c.entries.flatMap((e) => e.
 // the Technical Skills lines, as latex.py's skill_groups: the resume's own groups, else one line of every entry's
 // hard skills. Soft skills are never listed: a resume shows them in its bullets.
 const skillGroups = (c: ResumeContent): [string, string[]][] =>
-  c.skills?.length ? c.skills.map((g) => [g.label, g.items]) : hardSkills(c).length ? [["Skills", hardSkills(c)]] : [];
+  c.skills?.length ? c.skills.map((g) => [g.label, g.items]) : hardSkills(c).length ? [[wordsFor(c.language ?? "en").skills, hardSkills(c)]] : [];
 
 const bulletLines = (b: string[]) => (b.length ? ["\\begin{itemize}", ...b.map((x) => `\\item ${t(x)}`), "\\end{itemize}"] : [""]);
 // the dates at the line's right edge; when the line has no room left for them, whole on a line of their own
 const atRight = (when: string) => (when ? `\\hfill\\allowbreak\\hspace*{\\fill}\\mbox{${t(when)}}` : "");
-const role = (e: ResumeEntry) => `\\role{${t(e.organization ?? "")}}{${t(e.location ?? "")}}{${t(e.title)}}{${t(datesOf(e))}}`;
-const heads: Record<ExperienceType, (e: ResumeEntry) => string> = {
+const role = (e: ResumeEntry, lang?: ResumeLang) => `\\role{${t(e.organization ?? "")}}{${t(e.location ?? "")}}{${t(e.title)}}{${t(datesOf(e, lang))}}`;
+const heads: Record<ExperienceType, (e: ResumeEntry, lang?: ResumeLang) => string> = {
   professional: role,
   volunteering: role,
   project: (e) => `\\textbf{${t(e.title)}}${e.hard_skills.length ? ` $\\bullet$ ${t(e.hard_skills.join(", "))}` : ""}`,
-  education: (e) => `\\textbf{${t(e.title)}}${e.organization ? ` -- ${t(e.organization)}` : ""}${atRight(datesOf(e))}`,
-  certification: (e) => `\\textbf{${t(e.title)}}${e.organization ? ` -- ${t(e.organization)}` : ""}${atRight(month(e.start))}`,
+  education: (e, lang) => `\\textbf{${t(e.title)}}${e.organization ? ` -- ${t(e.organization)}` : ""}${atRight(datesOf(e, lang))}`,
+  certification: (e, lang) => `\\textbf{${t(e.title)}}${e.organization ? ` -- ${t(e.organization)}` : ""}${atRight(month(e.start, lang))}`,
 };
 
 // The body.tex the classic and modern templates \input. Header links are plain underlined texts: their URLs go
@@ -61,7 +61,7 @@ export function buildBody(c: ResumeContent, empty = true): string {
     const own = list.filter((x) => x.e.type === type);
     if ((type === "volunteering" || !empty) && !own.length) continue;
     lines.push(`\\ressection{${title}}`);
-    for (const { e } of own) lines.push(heads[type](e), ...bulletLines(type === "certification" ? [] : e.bullets), "\\vspace{3pt}");
+    for (const { e } of own) lines.push(heads[type](e, c.language ?? undefined), ...bulletLines(type === "certification" ? [] : e.bullets), "\\vspace{3pt}");
   }
   const skills = skillGroups(c);
   if (empty || skills.length) lines.push("\\ressection{Technical Skills}");
@@ -94,6 +94,7 @@ export const startDoc = (c: ResumeContent): Doc => ({
   links: Object.fromEntries([[linkKey(c.profile.email), `mailto:${c.profile.email}`], ...c.profile.links.map((l) => [linkKey(l.label), l.url])]),
   // the saved font, size and margins; the toolbar's "" (the template's own) is the API's null
   setup: Object.fromEntries(Object.entries(c.setup ?? {}).filter(([, v]) => v)),
+  lang: c.language ?? undefined,
 });
 
 // "March 2025", "2025", "March 2025 – Present", "2022 – 2026": the start and end a typed date says, or null
@@ -102,15 +103,17 @@ function loose(s: string): { start: string | null; end: string | null } | null {
   if (d) return d;
   const one = (x: string) => {
     const [a, b] = x.trim().split(/\s+/);
-    const i = months.findIndex((m) => m.toLowerCase().startsWith((b ? a : "").toLowerCase().slice(0, 3)) && b);
+    const named = (list: string[]) => list.findIndex((m) => !!b && m.toLowerCase().startsWith(a.toLowerCase().slice(0, 3)));
+    const i = Math.max(...monthLists.map(named));
     const year = (b ?? a).match(/^\d{4}$/)?.[0];
-    return year ? `${year}-${String(i >= 0 ? i + 1 : 1).padStart(2, "0")}` : null;
+    // a year alone stays a year: the resume prints "2022", not a month the user never gave
+    return year ? (i >= 0 ? `${year}-${String(i + 1).padStart(2, "0")}` : year) : null;
   };
   const [a, b] = s.split(/\s*[–-]+\s*/);
   const start = a ? one(a) : null;
   if (!start) return null;
   if (b === undefined) return { start, end: start };
-  return { start, end: /present|now|current/i.test(b) ? null : (one(b) ?? start) };
+  return { start, end: /present|now|current|atual|hoje/i.test(b) ? null : (one(b) ?? start) };
 }
 const split = (s: string) => [...new Set(s.split(",").map((x) => x.trim()).filter(Boolean))];
 
@@ -231,7 +234,7 @@ export function fold(base: ResumeContent, body: string, doc: Doc): Folded {
 
   // the setup is saved with the version; LaTeX written by hand (base.tex) isn't: the page is the template's again
   const setup = { font: doc.setup?.font || null, size: doc.setup?.size || null, margin: doc.setup?.margin || null };
-  return { content: { profile: profileOf(base, out[0]?.groups[0]?.fields ?? [], run, doc), entries, ...(skills?.length ? { skills } : {}), setup }, keys };
+  return { content: { profile: profileOf(base, out[0]?.groups[0]?.fields ?? [], run, doc), entries, ...(skills?.length ? { skills } : {}), setup, ...(base.language ? { language: base.language } : {}) }, keys };
 }
 
 // The header: the name, then the city, then the underlined texts (the email, the phone and the links, each

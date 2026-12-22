@@ -144,7 +144,7 @@ async function oneAtATime<T>(key: string, step: string, work: () => Promise<T>):
 // when this browser session started, for the side panel's list of this session's jobs
 void chrome.storage.session.get("since").then((s) => s.since || chrome.storage.session.set({ since: Date.now() }));
 
-// Chrome stops an idle worker after 30 s; a Gemini call takes longer. Any extension API call resets that timer.
+// Chrome stops an idle worker after 30 s; an AI call can take longer. Any extension API call resets that timer.
 async function busy<T>(work: () => Promise<T>): Promise<T> {
   const ping = setInterval(() => chrome.runtime.getPlatformInfo(), 20_000);
   try {

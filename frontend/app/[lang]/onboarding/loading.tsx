@@ -1,6 +1,5 @@
-import { StepSkeleton } from "../skeletons";
+import { DeskSkeleton } from "./skeleton";
 
-// inside the story card the layout draws
 export default function Loading() {
-  return <StepSkeleton />;
+  return <DeskSkeleton />;
 }

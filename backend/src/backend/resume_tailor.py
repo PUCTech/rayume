@@ -8,15 +8,15 @@ The model only picks and orders entries (by public id) and rewrites their bullet
 import json
 import re
 from html import escape
-from typing import Annotated
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
 from .config import settings
 from . import ai
 from .experience_refine import remove_new_contacts
 from .models import Experience, JobPosting, User
-from .schemas import ResumeContent
+from .schemas import ResumeContent, ResumeLanguage
 
 INSTRUCTION = (
     "You are a senior tech recruiter editing a student or early-career developer's resume, for a recruiter's "
@@ -64,7 +64,7 @@ INSTRUCTION = (
     "(a concrete project, result or tool from the entries) and nothing the entries don't show. Never name the "
     "hiring company, never write 'applying for', no empty praise like passionate, eager or hard-working, and no "
     "strength the entries don't prove ('strong', 'extensive'): one project is a project, not experience.\n"
-    "Write in the language of the master_resume."
+    "Write in the language of the master_resume. language: the BCP 47 tag of the language the resume is written in, like en, pt-BR, es or fr."
 )
 
 CHANGE = (
@@ -75,6 +75,10 @@ CHANGE = (
     "something master_resume doesn't have (a skill, leadership, a result), don't invent it: bring forward the "
     "nearest thing the entries do state, and say so plainly in reply. To shorten, first cut the weakest bullets, "
     "then only the least relevant projects; keep paid roles, education and the projects closest to the job. "
+    "Sections always print in the same order (experience, projects, education, certifications, volunteering), "
+    "so the order of entries only changes their order inside their own section: a request to put one section "
+    "above another can't be done, so say so in reply, and when the entry it names isn't already first in its "
+    "section, move it there. "
     "reply: one sentence under 200 characters, to the user, saying what changed, or why nothing could."
 )
 
@@ -108,6 +112,8 @@ def grounded(text: str, source: str) -> bool:
 
 Bullet = Annotated[str, Field(min_length=1, max_length=300)]
 
+_LANGUAGE = TypeAdapter(ResumeLanguage)
+
 
 class TailoredEntry(BaseModel):
     experience_id: str = Field(max_length=20)
@@ -126,6 +132,7 @@ class Tailored(BaseModel):
     skills: list[TailoredSkills] = Field([], max_length=8)
     reply: str | None = Field(None, max_length=300)  # only asked for on a change
     headline: str | None = Field(None, max_length=100)  # only asked for with a job
+    language: str | None = Field(None, max_length=20)  # the language the resume is written in, for its headings
 
 
 def response_schema(ids: list[str], change: bool = False, job: bool = False) -> dict:
@@ -140,13 +147,22 @@ def response_schema(ids: list[str], change: bool = False, job: bool = False) -> 
         "label": {"type": "string"}, "items": {"type": "array", "items": {"type": "string"}},
     }}
     properties = {"summary": {"type": "string"}, "entries": {"type": "array", "items": entry},
-                  "skills": {"type": "array", "items": group}}
+                  "skills": {"type": "array", "items": group},
+                  "language": {"type": "string"}}
     if change:
         properties["reply"] = {"type": "string"}
     if job:
         properties["headline"] = {"type": "string"}
-    return {"type": "object", "required": ["entries", "skills", "reply"] if change else ["entries", "skills"],
+    return {"type": "object", "required": ["entries", "skills", "language", "reply"] if change else ["entries", "skills", "language"],
             "properties": properties}
+
+
+def _language(tag: str | None) -> str | None:
+    """The model's tag when it is one; anything else prints English words rather than failing the resume."""
+    try:
+        return _LANGUAGE.validate_python((tag or "").strip()) if tag else None
+    except ValidationError:
+        return None
 
 
 def tailor_resume(user: User, experiences: list[Experience], job: JobPosting | None,
@@ -239,6 +255,7 @@ def tailor_resume(user: User, experiences: list[Experience], job: JobPosting | N
                     "phone": user.phone, "address": user.address, "links": user.links or []},
         "entries": entries,
         "skills": skills[:8],
+        "language": _language(tailored.language),
     })
     reply = (clean(tailored.reply or "") or "Done.") if change else None
     return content.model_dump(mode="json"), usage, removed, reply

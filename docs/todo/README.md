@@ -53,7 +53,6 @@ Only when the code might be what's wrong: A) change the doc ... B) change the co
 | [`contradiction-render-storage-dir-relative.md`](contradiction-render-storage-dir-relative.md) | `contradiction` | Nothing; bites anyone who runs the API or dispatcher from another folder |
 | [`contradiction-code-nits.md`](contradiction-code-nits.md) | `contradiction` | Nothing |
 | [`contradiction-crash-reads-as-offline.md`](contradiction-crash-reads-as-offline.md) | `contradiction` | Nothing; meanwhile every API crash tells people to check their connection |
-| [`missing-schema-year-only-dates.md`](missing-schema-year-only-dates.md) | `missing-schema` | Nothing; imported CVs with years only get invented months meanwhile |
 | [`missing-endpoint-tailoring-proposals.md`](missing-endpoint-tailoring-proposals.md) | `missing-endpoint` | Building `POST /resumes` with `job_posting_id` |
 | Decide how an empty `experience_ids` list behaves on [resume creation](../backend/endpoints/resumes.md) | `missing-doc` | Building `POST /resumes` |
 | [`missing-load-test.md`](missing-load-test.md) | `missing-doc` | Nothing; do it before inviting 100 people |
@@ -64,6 +63,7 @@ Only when the code might be what's wrong: A) change the doc ... B) change the co
 | [`security-frontend-csp.md`](security-frontend-csp.md) | `security` | Nothing |
 | [`security-reset-email-lockout.md`](security-reset-email-lockout.md) | `security` | Nothing |
 | [`security-vm-root-access.md`](security-vm-root-access.md) | `security` | Nothing; but a leaked SSH key or a bad merge is root on the VM |
+| [`security-pillow-advisory.md`](security-pillow-advisory.md) | `security` | Nothing; waits for the next Pillow release |
 | [`gap-accessibility-settings.md`](gap-accessibility-settings.md) | `gap` | Nothing; decisions are in the file |
 | [`gap-cover-letters.md`](gap-cover-letters.md) | `gap` | A scope decision; most competitors write one per job |
 | [`gap-follow-up-day.md`](gap-follow-up-day.md) | `gap` | Nothing; needs `job_postings.follow_up_on` (Huntr, Teal) |
@@ -72,6 +72,7 @@ Only when the code might be what's wrong: A) change the doc ... B) change the co
 | [`gap-linkedin-import.md`](gap-linkedin-import.md) | `gap` | Nothing (Teal, Rezi, Kickresume, Careerflow, Jobscan) |
 | [`gap-more-templates.md`](gap-more-templates.md) | `gap` | Nothing; the well-known class-based looks (Deedy, sb2nov) are missing |
 | [`gap-docx-export.md`](gap-docx-export.md) | `gap` | Nothing; PDF only (Teal, Rezi, Kickresume, Huntr) |
+| [`gap-resume-scripts.md`](gap-resume-scripts.md) | `gap` | Russian, Chinese, Japanese, Korean, Arabic, Hindi resumes print missing letters; Latin alphabets work |
 | [`gap-mobile-app.md`](gap-mobile-app.md) | `gap` | Nothing; no web app manifest (Simplify, Jobright, Rezi, Kickresume) |
 | [`gap-zero-input-master.md`](gap-zero-input-master.md) | `gap` | Nothing; the Master Resume is forms, should be built from a CV, LinkedIn PDF, GitHub and chat |
 | [`scope-calendar.md`](scope-calendar.md) | `scope` | A team decision: interviews and tests calendar, email in through the user's own MCP assistant |

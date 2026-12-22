@@ -73,7 +73,7 @@ export function Panel({ me, experiences, jobs, list, tab, onTab, onClose }: { me
         {!content ? (
           <p className="mx-auto max-w-[30ch] pt-24 text-center text-[14px] text-ink/70">{t.empty}</p>
         ) : pdf.url ? (
-          <Pdf src={pdf.url} title={t.master} developing={pdf.of !== content} fill />
+          <Pdf src={pdf.url} title={t.master} developing={pdf.of !== content} start={0.93} />
         ) : pdf.failed ? (
           <div className="h-full overflow-y-auto p-5">
             <Paper me={me} experiences={experiences} />

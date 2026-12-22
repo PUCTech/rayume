@@ -12,6 +12,8 @@ export type User = {
   username: string;
   email: string;
   language: "en" | "pt-BR";
+  // the Master Resume's language (BCP 47), set by the first CV import; null means the app's
+  resume_language: string | null;
   profession: string | null;
   summary: string | null;
   phone: string | null;

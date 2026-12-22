@@ -1,25 +1,23 @@
 import { Skeleton } from "@/components/ui/skeleton";
-import { StepSkeleton } from "../skeletons";
 
-// Onboarding's frame while the session is checked: the phone's bar and step bars, or the desktop rail, then a step.
-export function FrameSkeleton() {
+// Onboarding while the session is checked, laid out as the page: the bar, Rayume's chat in the margin, the page beside it
+export function DeskSkeleton() {
   return (
-    <div className="min-h-dvh w-full lg:grid lg:h-dvh lg:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[19rem_minmax(0,1fr)]">
-      <div aria-hidden className="px-5 pt-2 sm:px-8 lg:border-r lg:border-ink/10 lg:px-8 lg:py-6">
-        <div className="flex h-12 items-center lg:h-auto">
-          <Skeleton className="h-6 w-28 rounded-full" />
-        </div>
-        <div className="flex gap-1.5 py-3 lg:mt-16 lg:flex-col lg:gap-5 lg:py-2">
-          {Array.from({ length: 4 }, (_, i) => (
-            <div key={i} className="flex-1 lg:flex lg:flex-none lg:items-center lg:gap-3">
-              <Skeleton className="h-1 rounded-full lg:size-7" />
-              <Skeleton className="hidden h-4 w-28 rounded-full lg:block" />
-            </div>
-          ))}
-        </div>
+    <div aria-hidden className="flex h-dvh flex-col">
+      <div className="flex h-16 shrink-0 items-center justify-between border-b border-ink/10 px-4 sm:px-6">
+        <Skeleton className="h-6 w-28 rounded-full" />
+        <Skeleton className="h-10 w-28 rounded-full" />
       </div>
-      <div className="mx-auto flex w-full max-w-[600px] flex-col px-5 sm:px-8 lg:pt-[min(14vh,8rem)]">
-        <StepSkeleton />
+      <div className="flex min-h-0 flex-1">
+        <div className="flex w-full flex-col justify-center gap-4 px-6 lg:w-[26rem] lg:border-r lg:border-ink/10 xl:w-[28rem]">
+          <Skeleton className="h-10 w-4/5 rounded-full" />
+          <Skeleton className="h-4 w-full rounded-full" />
+          <Skeleton className="h-4 w-3/5 rounded-full" />
+          <Skeleton className="mt-4 h-28 rounded-card" />
+        </div>
+        <div className="grid flex-1 place-items-center bg-mist/60 max-lg:hidden">
+          <Skeleton className="aspect-[8.5/11] h-[80%] rounded-[3px]" />
+        </div>
       </div>
     </div>
   );

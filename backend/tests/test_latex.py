@@ -4,10 +4,13 @@ The injection payloads are the ones in docs/security/README.md ("The attack"), p
 payloads usually come in. Every one must come out as literal text.
 """
 
+import json
 import re
+from pathlib import Path
 
 import pytest
 
+from backend import latex
 from backend.latex import build_body, dates, href, tex_escape, tex_text
 from backend.seed import RESUMES, TEMPLATES
 from backend.schemas import ResumeContent
@@ -117,6 +120,20 @@ def test_dates_match_the_frontend_form():
     assert dates("2025-02", None) == "February 2025 -- Present"
     assert dates("2022-01", "2023-12") == "January 2022 -- December 2023"
     assert dates(None, None) == ""
+    # a date the CV gave only as a year prints as that year
+    assert dates("2022", "2026") == "2022 -- 2026"
+    assert dates("2024", "2024") == "2024"
+    assert dates("2024", None, "pt-BR") == "2024 -- Atual"
+    assert dates("2025-03", "2025-12", "pt-BR") == "Março 2025 -- Dezembro 2025"
+
+
+def test_a_portuguese_resume_has_portuguese_headings():
+    content = payload_content().model_copy(update={"language": "pt-BR", "skills": []})
+    body = build_body(content)
+    for section in ("Experiência", "Projetos", "Formação", "Certificações", "Habilidades Técnicas"):
+        assert f"\\ressection{{{section}}}" in body
+    assert "\\textbf{Habilidades:}" in body
+    assert "Experience" not in build_body(content.model_copy(update={"language": "pt-BR"}))
 
 
 def payload_content():
@@ -243,6 +260,29 @@ def test_document_is_the_hand_written_tex_when_there_is_one():
     assert document("unused", content) == ("\\documentclass{article}", None)
     tex, body = document("\\documentclass{article}\\begin{document}\\input{body}\\end{document}", content.model_copy(update={"tex": None}))
     assert "\\resheader{Zz}" in inline(tex, body) and "\\input{body}" not in inline(tex, body)
+
+
+def test_words_match_the_frontend_table():
+    # one table, two copies: the API's image holds only backend/, the browser only frontend/
+    assert json.loads((RESUMES / "words.json").read_text()) == json.loads(
+        (Path(latex.__file__).parent / "words.json").read_text())
+
+
+@pytest.mark.parametrize(("lang", "heading", "present"), [
+    ("es", "Experiencia", "Actualidad"), ("de", "Berufserfahrung", "Heute"), ("fr", "Expérience", "Aujourd'hui"),
+    ("pt", "Experiência", "Atual"),  # a base language finds its variant
+    ("pt-PT", "Experiência", "Presente"),
+    ("ja", "Experience", "Present"), ("xx-YY", "Experience", "Present"), (None, "Experience", "Present"),  # English
+])
+def test_words_for_any_language(lang, heading, present):
+    words = latex.words_for(lang)
+    assert (words["Experience"], words["present"]) == (heading, present)
+    assert len(words["months"]) == 12
+
+
+def test_a_spanish_resume_prints_spanish_headings_and_months():
+    body = build_body(payload_content().model_copy(update={"language": "es", "skills": []}))
+    assert "\\ressection{Experiencia}" in body and "Experience" not in body
 
 
 # Two page setups in one file is how the first imports lost their proportions: a second one won over the original's.

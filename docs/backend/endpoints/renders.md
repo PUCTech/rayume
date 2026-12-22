@@ -131,7 +131,7 @@ The editor's page as it's written, typeset now. The browser builds the whole doc
 
 Each user and template gets a warm directory in the sandbox (`session`, a hash that names neither), so repeated compiles reuse the last one's `.aux`. The sandbox also answers repeats from its cache.
 
-The editor and the template gallery use it, in development too. When it answers `502` or `503`, the editor falls back to the stored render of the last saved version, which has the font, size and margins saved with it (`content.setup`). The master has no stored render, so there they're turned off.
+The editor, the template gallery and onboarding's desk (once per template with the user's own details, and again after each answer changes them) use it, in development too. When it answers `502` or `503`, the editor falls back to the stored render of the last saved version, which has the font, size and margins saved with it (`content.setup`). The master has no stored render, so there they're turned off.
 
 ## Implementation status
 

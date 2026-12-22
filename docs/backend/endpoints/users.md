@@ -18,6 +18,7 @@ Returned by `GET /me`, `PATCH /me` and inside `TokenResponse`.
   "address": "São Paulo, BR",
   "picture_url": "https://storage.../signed",
   "language": "en",
+  "resume_language": "en",
   "links": [{ "label": "GitHub", "url": "https://github.com/raulkolaric" }],
   "preferences": { "template": "classic", "tailor_action": "ask", "page_button": true, "side_panel": false, "past_jobs_until": null, "usage_events": true },
   "career_stage": "graduating",
@@ -59,7 +60,8 @@ Every field optional. Email and password changes are not covered here (see "Not 
 | `summary` | string \| null | max 2000 |
 | `phone` | string \| null | max 30, kept as text |
 | `address` | string \| null | max 200 |
-| `language` | string | `en` or `pt-BR`, not null |
+| `language` | string | `en` or `pt-BR`, not null: the app's |
+| `resume_language` | string \| null | a BCP 47 tag (`es`, `pt-BR`, `de-AT`), max 20: the language the Master Resume's entries are written in. The first CV import sets it; null means `language` |
 | `links` | array \| null | max 10 items of `{label: string (1-40), url: http(s) URL}` |
 | `preferences` | object | Partial: only the keys sent change, the rest stay. `template`: a template's slug, must exist. `tailor_action`: `ask` (Save and Tailor), `tailor` (Tailor only, which saves too) or `save` (Save only). `page_button`: the extension's pill on job sites (boolean). `side_panel`: the toolbar icon opens the side panel instead of the popup (boolean). `past_jobs_until`: a new job search began; jobs with `created_at` up to this time are past (ISO 8601 with a time zone, or null to bring them all back). `usage_events`: record which features I use (boolean or null); anything but `true` also deletes what was recorded. Not null, nor any other key in it |
 | `career_stage` | string \| null | `student`, `graduating`, `junior` or `experienced` |

@@ -132,6 +132,8 @@ export type ThreadComponents = {
   ComposerExtra?: ComponentType | undefined;
   // Rayume: the composer's placeholder, which follows the chat's mode
   placeholder?: string | undefined;
+  // Rayume: a scripted conversation (onboarding): no edit, retry, branches or copy, which would replay it out of order
+  plain?: boolean | undefined;
 };
 
 const messageGroupBy = groupPartByType({
@@ -233,8 +235,8 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean }> = ({
       style={{
         ["--thread-max-width" as string]: "44rem",
         ["--composer-bg" as string]: "var(--color-surface)",
-        ["--composer-radius" as string]: "1rem",
-        ["--composer-padding" as string]: "8px",
+        ["--composer-radius" as string]: "1.25rem",
+        ["--composer-padding" as string]: "10px",
       }}
     >
       <ThreadPrimitive.Viewport
@@ -456,7 +458,7 @@ const ThreadLoadEarlier: FC = () => {
 
 const ThreadScrollToBottom: FC = () => {
   return (
-    <ThreadPrimitive.ScrollToBottom render={<TooltipIconButton tooltip={tr("Scroll to bottom")} variant="outline" className="aui-thread-scroll-to-bottom dark:border-border dark:bg-background dark:hover:bg-muted absolute -top-12 z-10 self-center rounded-full p-4 disabled:invisible" />}><ArrowDownIcon /></ThreadPrimitive.ScrollToBottom>
+    <ThreadPrimitive.ScrollToBottom render={<TooltipIconButton tooltip={tr("Scroll to bottom")} variant="ghost" className="aui-thread-scroll-to-bottom absolute -top-12 z-10 size-9 self-center rounded-full bg-surface text-ink shadow-float hover:bg-surface hover:-translate-y-px disabled:invisible pointer-coarse:size-11" />}><ArrowDownIcon /></ThreadPrimitive.ScrollToBottom>
   );
 };
 
@@ -495,9 +497,9 @@ const Composer: FC<{ autoFocus: boolean }> = ({ autoFocus }) => {
   const { placeholder = "Send a message..." } = useContext(ThreadComponentsContext);
   return (
     <ComposerPrimitive.Root className="aui-composer-root relative flex w-full flex-col">
-      <ComposerPrimitive.AttachmentDropzone render={<div data-slot="aui_composer-shell" className="flex w-full cursor-text flex-col gap-1 rounded-(--composer-radius) bg-(--composer-bg) p-(--composer-padding) shadow-card transition-[box-shadow] duration-200 focus-within:shadow-[0_0_0_1px_var(--color-accent-text),0_0_0_4px_color-mix(in_oklab,var(--color-accent)_12%,transparent),0_8px_24px_-12px_rgb(22_27_34/0.2)] data-[dragging=true]:border data-[dragging=true]:border-ring data-[dragging=true]:border-dashed data-[dragging=true]:bg-[color-mix(in_oklab,var(--color-muted)_70%,var(--color-background))]" />}><ComposerAttachments /><ComposerPrimitive.Input
+      <ComposerPrimitive.AttachmentDropzone render={<div data-slot="aui_composer-shell" className="flex w-full cursor-text flex-col gap-1 rounded-(--composer-radius) bg-(--composer-bg) p-(--composer-padding) shadow-card transition-[box-shadow] duration-200 focus-within:shadow-float data-[dragging=true]:border data-[dragging=true]:border-ring data-[dragging=true]:border-dashed data-[dragging=true]:bg-[color-mix(in_oklab,var(--color-muted)_70%,var(--color-background))]" />}><ComposerAttachments /><ComposerPrimitive.Input
                       placeholder={placeholder}
-                      className="aui-composer-input caret-primary placeholder:text-ink/50 max-h-48 min-h-12 w-full resize-none bg-transparent px-2.5 pt-1.5 text-base leading-6 outline-none sm:text-[15px]"
+                      className="aui-composer-input caret-primary placeholder:text-ink/50 max-h-48 min-h-11 w-full resize-none bg-transparent px-2 pt-1 text-base leading-6 outline-none sm:text-[15px]"
                       rows={1}
                       autoFocus={autoFocus}
                       enterKeyHint="send"
@@ -517,16 +519,16 @@ const ComposerAction: FC = () => {
   );
 
   return (
-    <div className="aui-composer-action-wrapper relative flex items-center justify-between">
+    <div className="aui-composer-action-wrapper relative flex items-end justify-between gap-1.5">
       {/* Rayume takes no files (quotes come in as attachments from the page), so no attach button */}
-      <div className="aui-composer-action-start flex min-w-0 items-center gap-1.5">{ComposerExtra && <ComposerExtra />}</div>
+      <div className="aui-composer-action-start flex min-w-0 flex-wrap items-center gap-1.5">{ComposerExtra && <ComposerExtra />}</div>
       <div className="flex items-center gap-1.5">
         <AuiIf condition={(s) => s.thread.capabilities.dictation}>
           <AuiIf condition={(s) => s.composer.dictation == null}>
-            <ComposerPrimitive.Dictate render={<TooltipIconButton tooltip={tr("Voice input")} side="bottom" type="button" variant="ghost" size="icon" className="aui-composer-dictate text-muted-foreground hover:text-foreground size-7 rounded-full" aria-label={tr("Start voice input")} />}><MicIcon className="aui-composer-dictate-icon size-4" /></ComposerPrimitive.Dictate>
+            <ComposerPrimitive.Dictate render={<TooltipIconButton tooltip={tr("Voice input")} side="bottom" type="button" variant="ghost" size="icon" className="aui-composer-dictate size-9 rounded-full text-ink/70 hover:text-ink pointer-coarse:size-11" aria-label={tr("Start voice input")} />}><MicIcon className="aui-composer-dictate-icon size-4" /></ComposerPrimitive.Dictate>
           </AuiIf>
           <AuiIf condition={(s) => s.composer.dictation != null}>
-            <ComposerPrimitive.StopDictation render={<TooltipIconButton tooltip={tr("Stop dictation")} side="bottom" type="button" variant="ghost" size="icon" className="aui-composer-stop-dictation text-ink size-7 rounded-full" aria-label={tr("Stop voice input")} />}><SquareIcon className="aui-composer-stop-dictation-icon size-3.5 animate-pulse fill-current" /></ComposerPrimitive.StopDictation>
+            <ComposerPrimitive.StopDictation render={<TooltipIconButton tooltip={tr("Stop dictation")} side="bottom" type="button" variant="ghost" size="icon" className="aui-composer-stop-dictation text-ink size-9 rounded-full pointer-coarse:size-11" aria-label={tr("Stop voice input")} />}><SquareIcon className="aui-composer-stop-dictation-icon size-3.5 animate-pulse fill-current" /></ComposerPrimitive.StopDictation>
           </AuiIf>
         </AuiIf>
         <AuiIf
@@ -537,7 +539,7 @@ const ComposerAction: FC = () => {
             !shouldShowComposerResume(s)
           }
         >
-          <ComposerPrimitive.Send render={<TooltipIconButton tooltip={tr("Send message")} side="bottom" type="button" variant="default" size="icon" className="aui-composer-send size-8 rounded-full bg-accent-deep text-white transition hover:bg-accent-hover active:scale-90 disabled:bg-ink/10 disabled:text-ink/40 disabled:opacity-100 pointer-coarse:size-10" aria-label={tr("Send message")} />}><ArrowUpIcon className="aui-composer-send-icon size-4" /></ComposerPrimitive.Send>
+          <ComposerPrimitive.Send render={<TooltipIconButton tooltip={tr("Send message")} side="bottom" type="button" variant="default" size="icon" className="aui-composer-send size-9 rounded-full bg-accent-deep text-white transition hover:bg-accent-hover active:scale-90 disabled:bg-ink/10 disabled:text-ink/40 disabled:opacity-100 pointer-coarse:size-11" aria-label={tr("Send message")} />}><ArrowUpIcon className="aui-composer-send-icon size-[18px]" strokeWidth={2.25} /></ComposerPrimitive.Send>
         </AuiIf>
         <AuiIf condition={shouldShowComposerResume}>
           <ComposerPrimitive.Resume render={<TooltipIconButton tooltip={tr("Resume generating")} side="bottom" type="button" variant="default" size="icon" className="aui-composer-resume size-7 rounded-full" aria-label={tr("Resume generating")} />}><PlayIcon className="aui-composer-resume-icon size-4" /></ComposerPrimitive.Resume>
@@ -549,7 +551,7 @@ const ComposerAction: FC = () => {
               s.composer.submission !== undefined)
           }
         >
-          <ComposerPrimitive.Cancel render={<Button type="button" variant="default" size="icon" className="aui-composer-cancel size-7 rounded-full" aria-label={isSending ? "Cancel sending" : "Stop generating"} />}><SquareIcon className="aui-composer-cancel-icon size-3.5 fill-current" /></ComposerPrimitive.Cancel>
+          <ComposerPrimitive.Cancel render={<Button type="button" variant="default" size="icon" className="aui-composer-cancel size-9 rounded-full bg-accent-deep text-white hover:bg-accent-hover pointer-coarse:size-11" aria-label={isSending ? "Cancel sending" : "Stop generating"} />}><SquareIcon className="aui-composer-cancel-icon size-3.5 fill-current" /></ComposerPrimitive.Cancel>
         </AuiIf>
       </div>
     </div>
@@ -578,6 +580,7 @@ const AssistantMessage: FC = () => {
     ToolGroup,
     ReasoningGroup,
     TaskGroup: TaskGroupComponent,
+    plain,
   } = useContext(ThreadComponentsContext);
   const groupBy = TaskGroupComponent ? taskAwareGroupBy : messageGroupBy;
 
@@ -593,7 +596,7 @@ const AssistantMessage: FC = () => {
     >
       <div
         data-slot="aui_assistant-message-content"
-        className="text-foreground px-2 text-[14px] leading-relaxed wrap-break-word"
+        className="px-2 text-[15px] leading-[1.65] text-ink wrap-break-word"
       >
         <MessagePrimitive.GroupedParts groupBy={groupBy}>
           {({ part, children }) => {
@@ -669,13 +672,15 @@ const AssistantMessage: FC = () => {
         <MessageError />
       </div>
 
-      <div
-        data-slot="aui_assistant-message-footer"
-        className={cn("ms-2 flex items-center", ACTION_BAR_HEIGHT)}
-      >
-        <BranchPicker />
-        <AssistantActionBar />
-      </div>
+      {!plain && (
+        <div
+          data-slot="aui_assistant-message-footer"
+          className={cn("ms-2 flex items-center", ACTION_BAR_HEIGHT)}
+        >
+          <BranchPicker />
+          <AssistantActionBar />
+        </div>
+      )}
     </MessagePrimitive.Root>
   );
 };
@@ -741,29 +746,34 @@ const UserImagePart: ImageMessagePartComponent = (part) => (
 );
 
 const UserMessage: FC = () => {
+  const { plain } = useContext(ThreadComponentsContext);
   return (
     <MessagePrimitive.Root
       data-slot="aui_user-message-root"
-      className="fade-in slide-in-from-bottom-1 animate-in grid auto-rows-auto grid-cols-[minmax(72px,1fr)_auto] content-start gap-y-2 px-2 duration-150 [contain-intrinsic-size:auto_200px] [content-visibility:auto] [&:where(>*)]:col-start-2"
+      className="fade-in slide-in-from-bottom-1 animate-in grid auto-rows-auto grid-cols-[minmax(15%,1fr)_auto] content-start gap-y-2 px-2 duration-150 [contain-intrinsic-size:auto_200px] [content-visibility:auto] [&:where(>*)]:col-start-2"
       data-role="user"
     >
       <UserMessageAttachments />
 
       <div className="aui-user-message-content-wrapper relative col-start-2 min-w-0">
-        <div className="aui-user-message-content peer rounded-2xl rounded-br-md bg-ink/[0.06] px-3.5 py-2 text-[14px] leading-relaxed text-ink wrap-break-word empty:hidden">
+        <div className="aui-user-message-content peer rounded-[20px] bg-ink/[0.06] px-4 py-2.5 text-[15px] leading-[1.55] text-ink wrap-break-word empty:hidden">
           <MessagePrimitive.Parts
             components={{ File: UserFilePart, Image: UserImagePart }}
           />
         </div>
-        <div className="aui-user-action-bar-wrapper absolute start-0 top-1/2 -translate-x-full -translate-y-1/2 pe-2 peer-empty:hidden rtl:translate-x-full">
-          <UserActionBar />
-        </div>
+        {!plain && (
+          <div className="aui-user-action-bar-wrapper absolute start-0 top-1/2 -translate-x-full -translate-y-1/2 pe-2 peer-empty:hidden rtl:translate-x-full">
+            <UserActionBar />
+          </div>
+        )}
       </div>
 
-      <BranchPicker
-        data-slot="aui_user-branch-picker"
-        className="col-span-full col-start-1 -me-1 justify-end"
-      />
+      {!plain && (
+        <BranchPicker
+          data-slot="aui_user-branch-picker"
+          className="col-span-full col-start-1 -me-1 justify-end"
+        />
+      )}
     </MessagePrimitive.Root>
   );
 };

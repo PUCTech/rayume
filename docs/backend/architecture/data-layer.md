@@ -115,7 +115,7 @@ Validation rules come from the endpoint docs:
 
 | Rule | Where |
 |------|-------|
-| `start` / `end` are `YYYY-MM`; `end: null` means current | `YearMonth` |
+| `start` / `end` are `YYYY-MM` or `YYYY` (year only); `end: null` means current | `YearMonth` |
 | link `label` 1 to 40 characters, `url` a real http(s) URL | `Link` |
 | a resume entry is an experience plus its `type` | `ResumeEntry(ExperienceData)` |
 

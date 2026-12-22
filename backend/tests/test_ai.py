@@ -61,3 +61,41 @@ def test_a_200_without_a_message_is_a_value_error(upstream):
     upstream[0].append(httpx.Response(200, json={"error": {"message": "provider died"}}))
     with pytest.raises(ValueError, match="provider died"):
         call()
+
+
+@pytest.mark.parametrize(("written", "kept"), [
+    ("2026-09", "2026-09"), ("2026", "2026"), ("2026-09-01", "2026-09"), ("9/2026", "2026-09"), ("2026/9", "2026-09"),
+    ("September 2026", "2026-09"), ("Sept. 2026", "2026-09"), ("set. 2026", "2026-09"), ("setembro de 2026", "2026-09"),
+    ("", None), (" Present ", None), ("Atual", None), ("null", None),
+])
+def test_year_month_reads_the_forms_cvs_and_models_write(written, kept):
+    assert ai.year_month(written) == kept
+
+
+@pytest.mark.parametrize("written", ["soon", "2026-13", "13/2026", "Smarch 2026"])
+def test_year_month_refuses_what_it_cant_read(written):
+    with pytest.raises(ValueError):
+        ai.year_month(written)
+
+
+@pytest.mark.parametrize(("lines", "found"), [
+    ("Business Program Management Intern September 2026 – Present", ("2026-09", None)),
+    ("B.Sc. Computer Science, UFPE, 2022 - 2026", ("2022", "2026")),
+    ("Estagiária, jan. de 2024 a fev. de 2026", ("2024-01", "2026-02")),
+    ("Intern, Mar 2025 to Atual", ("2025-03", None)),
+    ("Backup Teams • Python, FastAPI", None),  # none given
+    ("Built it for 2,000 students in 2024", ("2024", "2024")),  # one date: it's the entry's
+    ("Manager of Information 02/2003 to 07/2005 Company Name", ("2003-02", "2005-07")),
+    ("RF Systems Engineer May 2014 to Current", ("2014-05", None)),
+    ("Help desk 01/2010 to date", ("2010-01", None)),
+    ("Bachelor of Science: Industrial Psychology 1985 University of Santo Tomas", ("1985", "1985")),
+    ("B.S. Computer Science, December 1993, Georgia Tech", ("1993-12", "1993-12")),
+    ("Microsoft Certified Technology Specialist 2008 (MCTS 2008)", ("2008", "2008")),
+    ("Backend dev at Acme since March 2024", ("2024-03", None)),
+    ("Estagiário desde 2025 na Acme", ("2025", None)),
+    ("Support lead\nServed 2000 users, then 3000 in 2019", None),  # a number past the first line isn't a date
+    ("Jan 2024 - Jun 2024, then Jul 2024 - Present", None),  # two: not sure which is the entry's
+    ("2026 - 2022", None),  # backwards
+])
+def test_dates_in_reads_the_one_range_an_entrys_lines_give(lines, found):
+    assert ai.dates_in(lines) == found
