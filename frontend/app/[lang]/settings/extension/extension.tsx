@@ -7,7 +7,7 @@ import type { Preferences } from "@/lib/auth";
 import { copy } from "@/lib/i18n";
 import { useLang } from "../../lang";
 import { toast } from "../../toast";
-import { extensionUrl } from "../../resumes/shared";
+import { extensionUrl } from "@/lib/extension";
 import { updateMe, useMe } from "../../resumes/store";
 import { templates } from "../../templates/data";
 import { radio, RowsSkeleton, SettingsHeader, SwitchRow, group, settingsMain } from "../frame";

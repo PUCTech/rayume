@@ -1,3 +1,4 @@
+import { extensionUrl } from "@/lib/extension";
 import { copy } from "@/lib/i18n";
 import { Container, ButtonLink, Reveal } from "@/components/site";
 import { getLang } from "../../server-lang";
@@ -5,8 +6,6 @@ import { job, story } from "../story";
 import { BrandLogo } from "../brand-logo";
 import type { Cast } from "../hero/world";
 import { World } from "../hero/world-canvas";
-
-const extensionUrl = "https://github.com/PUCTech/rayume/releases/latest/download/rayume-extension.zip";
 
 const text = copy({
   en: {

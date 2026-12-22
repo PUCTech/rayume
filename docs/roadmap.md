@@ -61,7 +61,7 @@ Extract the text of every template Rayume fills and check that names, dates, sec
 Go through every promise, in both languages: each one works in the product, or it goes. Demos use real output.
 
 ### 11. Launch checks
-The load test, a server that doesn't fall asleep, the remaining security to-dos, the legal pages (they still need a lawyer), the licences of the templates we copied, and the Chrome Web Store.
+The load test, a server that doesn't fall asleep, the remaining security to-dos, the legal pages (they still need a lawyer), the licences of the templates we copied, and the revamped extension on the Chrome Web Store.
 
 **Phase 3 is done when:** Raul uses only Rayume for their own applications, and then ten people Raul doesn't know use it for theirs.
 
