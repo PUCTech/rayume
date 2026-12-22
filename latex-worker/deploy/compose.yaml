@@ -8,8 +8,8 @@
 #   mkdir -p run && sudo chown 10001:10001 run        # the socket's directory, owned by the worker's uid
 #
 # Nothing here is privileged, and the container has no network at all: it serves on the socket file
-# ./run/worker.sock, which callers on this machine reach with RENDER_WORKER_URL=unix:<path>. Exposing it to Vercel
-# is a separate, approved step (render-worker.md, "Deploy").
+# ./run/worker.sock, which callers on this machine reach with RENDER_WORKER_URL=unix:<path>. The API (on Render)
+# reaches it as https://latex.rayume.com, through the VM's Cloudflare Tunnel (render-worker.md, "Deploy").
 
 name: latex-worker
 
