@@ -61,6 +61,7 @@ The home page's chat. One AI call reads what the user typed, their experiences a
 - `job`: `{title, company}` when the message is a pasted posting, else null (`company` is empty when the posting doesn't name it). Never both.
 - `suggestion`: the line's id, null without a `draft`. The page sends it back when the line is added or undone ([events](events.md)); it stands for the line in our numbers, so its words never have to.
 - `title`: 2 to 5 words naming the conversation (up to 60 characters), null while there's nothing to name (a greeting). The page keeps the first one it gets and sends it with `PUT /chats/{id}`.
+- The `reply` is in the language the user writes in; the `draft` is in the Master Resume's, so its entries never mix two languages. Numbers are compared across both ways of writing them (3,000 and 3.000).
 - **Nothing is invented.** A draft with a number the user never typed is dropped, and the reply asks for it instead; new links, emails and phones are stripped; an `experience_id` that isn't the user's becomes null. Tools and names rest on the instruction and on the user reading the line before adding it.
 - The user adds the line (`PATCH /experiences/{id}`, or `POST /experiences` for a new entry) and saves the job (`POST /job-postings`).
 - `429` ([AI limits](README.md#ai-calls-and-their-limits)), `502` `chat_failed`: nothing is saved. `422` a bad body, `401` `invalid_token`. One `ai_calls` row (`chat`), never the conversation.

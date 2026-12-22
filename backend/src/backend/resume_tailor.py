@@ -166,15 +166,16 @@ def _language(tag: str | None) -> str | None:
 
 
 def tailor_resume(user: User, experiences: list[Experience], job: JobPosting | None,
-                  change: tuple[dict, str] | None = None) -> tuple[dict, ai.Usage, bool, str | None]:
+                  change: tuple[dict, str] | None = None, profile: dict | None = None) -> tuple[dict, ai.Usage, bool, str | None]:
     """The ResumeContent (as JSON), what the call used, whether contacts the user didn't write were removed, and on a
-    change (`(current content, message)`) the model's one-line reply for the chat.
+    change (`(current content, message)`) the model's one-line reply for the chat. `profile` is the profession and summary
+    in the entries' language (translate.py), when it isn't the user's own.
 
     Raises ValueError (pydantic's ValidationError included) on missing or invalid output, or an id not offered.
     """
     master = [{"id": e.public_id, "type": e.type.value, **{k: v for k, v in e.data.items() if k != "soft_skills"}}
               for e in experiences]
-    profile = {"profession": user.profession, "summary": user.summary}
+    profile = profile or {"profession": user.profession, "summary": user.summary}
     contents = (f"<profile>{escape(json.dumps(profile, ensure_ascii=False))}</profile>"
                 f"<master_resume>{escape(json.dumps(master, ensure_ascii=False))}</master_resume>")
     if job is not None:
@@ -232,7 +233,7 @@ def tailor_resume(user: User, experiences: list[Experience], job: JobPosting | N
     everything = json.dumps([master, profile], ensure_ascii=False)
     sentences = re.split(r"(?<=[.!?])\s+", clean(tailored.summary or ""))
     # no summary on the Master Resume means none on the resume: the user didn't want one
-    summary = (" ".join(s for s in sentences if s and grounded(s, everything)) or user.summary) if user.summary else None
+    summary = (" ".join(s for s in sentences if s and grounded(s, everything)) or profile["summary"]) if profile["summary"] else None
     # the headline may borrow the job title's words, but a seniority claim must come from the user's own data
     headline = clean(tailored.headline or "") if job is not None else ""
     claims = {w.lower() for w in WORD.findall(headline)} & INFLATION - set(WORD.findall(everything.lower()))
@@ -251,7 +252,7 @@ def tailor_resume(user: User, experiences: list[Experience], job: JobPosting | N
             skills.append({"label": label, "items": items})
 
     content = ResumeContent.model_validate({
-        "profile": {"name": user.name, "profession": headline or user.profession, "summary": summary, "email": user.email,
+        "profile": {"name": user.name, "profession": headline or profile["profession"], "summary": summary, "email": user.email,
                     "phone": user.phone, "address": user.address, "links": user.links or []},
         "entries": entries,
         "skills": skills[:8],

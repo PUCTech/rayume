@@ -131,3 +131,16 @@ def test_bad_chats_are_refused(client, db):
         assert client.put(f"/chats/{ID}", json={"messages": messages}, headers=auth(user)).status_code == 422
     assert client.put("/chats/short", json={"messages": [SAID]}, headers=auth(user)).status_code == 422
     assert client.get("/chats").status_code == 401
+
+
+def test_the_draft_is_in_the_masters_language(client, db, fake_ai):
+    user = make_user(db)
+    e = entry(db, user)
+    e.data = DATA | {"bullets": ["Built the payments API for the team"]}
+    db.commit()
+    # told in Portuguese, written in the English of the Master, with the same number
+    says(fake_ai, "Pronto.", draft(experience_id=e.public_id, bullet="Built an API for 3,000 stores"))
+    out = client.post("/chat", json={"message": "fiz uma API para 3.000 lojas"}, headers=auth(user)).json()
+    assert out["draft"]["bullet"] == "Built an API for 3,000 stores"
+    sent = fake_ai.call_args.kwargs
+    assert "English" in sent["system"] + sent["contents"]

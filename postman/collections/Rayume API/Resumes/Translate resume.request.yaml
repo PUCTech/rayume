@@ -1,0 +1,21 @@
+$kind: http-request
+description: |-
+  The current version in its other language, saved as a new one, with the same numbers and tools. 400 `same_language`, 404 `resume_not_found`, 409 `version_conflict`, 429 `rate_limited`, 502 `translate_failed` (nothing saved).
+url: "{{baseUrl}}/resumes/{{newResumePublicId}}/translate"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "language": "pt-BR"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 201', () => pm.response.to.have.status(201));
+      const resume = pm.response.json();
+      pm.test('in Portuguese', () => pm.expect(resume.content.language).to.eql('pt-BR'));
+      if (pm.response.code === 201) pm.environment.set('newResumeVersion', resume.version);
+order: 9600

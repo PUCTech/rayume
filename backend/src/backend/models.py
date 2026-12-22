@@ -147,6 +147,25 @@ class Experience(Timestamps, Base):
     deleted_at: Mapped[datetime | None]
 
 
+class MasterText(Timestamps, Base):
+    """The words of one entry, or of the profile (experience_id null), in the language they weren't written in
+    (translate.py). Only words: dates, employers and links are read from the original, so the two can't disagree."""
+
+    __tablename__ = "master_texts"
+    __table_args__ = (
+        UniqueConstraint("user_id", "experience_id", "language", name="uq_master_texts_entry_language", postgresql_nulls_not_distinct=True),
+        CheckConstraint("language IN ('en', 'pt-BR')", name="ck_master_texts_language"),
+        CheckConstraint("jsonb_typeof(data) = 'object'", name="ck_master_texts_data"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    experience_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("experiences.id", ondelete="CASCADE"), index=True)
+    language: Mapped[str]
+    data: Mapped[dict] = mapped_column(JSONB)
+    source_hash: Mapped[str]  # of the original's words it was made from; another one now means the original changed
+    edited_at: Mapped[datetime | None]  # the user corrected it: never overwritten unless they ask
+
+
 class JobPosting(Timestamps, Base):
     __tablename__ = "job_postings"
 
@@ -156,6 +175,7 @@ class JobPosting(Timestamps, Base):
     company: Mapped[str]
     url: Mapped[str | None]
     description: Mapped[str]
+    language: Mapped[str | None]  # the description's: en or pt-BR (languages.py), null when it's neither or can't be told
     keywords: Mapped[list] = mapped_column(JSONB)
     logo_url: Mapped[str | None]  # our copy of the company's logo (logos.py), or null
     # How well the Master Resume fits it (job_fit.py, schemas.JobFit), or null: never scored, or the model failed.
@@ -190,6 +210,7 @@ class JobPosting(Timestamps, Base):
     __table_args__ = (
         CheckConstraint("sent_resume_id IS NULL OR applied_on IS NOT NULL", name="ck_job_postings_sent_needs_applied"),
         CheckConstraint("stage IN ('saved', 'applied', 'interviewing', 'offer', 'rejected', 'withdrawn')", name="ck_job_postings_stage"),
+        CheckConstraint("language IN ('en', 'pt-BR')", name="ck_job_postings_language"),
         CheckConstraint("jsonb_typeof(keywords) = 'array'", name="ck_job_postings_keywords"),
         CheckConstraint("jsonb_typeof(fit) IN ('object', 'null')", name="ck_job_postings_fit"),
     )

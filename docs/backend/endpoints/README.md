@@ -10,6 +10,7 @@ One file per resource:
 | [`auth.md`](auth.md) | Register, login, refresh, logout, GitHub/Google OAuth |
 | [`users.md`](users.md) | The signed-in user (`/me`), public profiles |
 | [`experiences.md`](experiences.md) | Master Resume entries, AI refinement, ordering |
+| [`master-texts.md`](master-texts.md) | The Master Resume's words in English and Portuguese |
 | [`job-postings.md`](job-postings.md) | Captured jobs, keyword extraction |
 | [`resumes.md`](resumes.md) | Generated resumes, versions, restore, regenerate, changes in words |
 | [`renders.md`](renders.md) | PDF export and previews (async LaTeX), and the editor's live preview |
@@ -104,6 +105,10 @@ flowchart LR
 | ✅ | POST | `/experiences/{public_id}/refine` | bearer | Re-run AI on `raw_text` |
 | ✅ | DELETE | `/experiences/{public_id}` | bearer | Delete entry |
 | ✅ | PUT | `/experiences/order` | bearer | Reorder entries |
+| ✅ | GET | `/master-texts/{language}` | bearer | The Master's words in one language |
+| ✅ | POST | `/master-texts/{language}` | bearer | Translate what is missing (AI) |
+| ✅ | PUT | `/master-texts/{language}/profile` | bearer | Correct the profile's translation |
+| ✅ | PUT | `/master-texts/{language}/experiences/{public_id}` | bearer | Correct an entry's translation |
 | ✅ | GET | `/job-postings` | bearer | List saved jobs |
 | ✅ | POST | `/job-postings` | bearer | Save job (AI extracts keywords, scores the fit) |
 | ✅ | GET | `/job-postings/{public_id}` | bearer | One job |
@@ -128,6 +133,7 @@ flowchart LR
 | ✅ | POST | `/resumes/{public_id}/versions/{n}/restore` | bearer | Copy an old version on top |
 | ✅ | POST | `/resumes/{public_id}/regenerate` | bearer | New AI version from the current Master Resume |
 | ✅ | POST | `/resumes/{public_id}/changes` | bearer | New AI version from a change asked for in words |
+| ✅ | POST | `/resumes/{public_id}/translate` | bearer | The current version in its other language (AI) |
 | ✅ | POST | `/resumes/{public_id}/renders/{kind}` | bearer | Queue a PDF or preview |
 | ✅ | GET | `/resumes/{public_id}/renders/{kind}` | bearer | Render status and signed URL |
 | ✅ | POST | `/renders/live` | bearer | The editor's live preview: LaTeX in, PDF out, nothing stored |

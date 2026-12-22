@@ -1,6 +1,6 @@
 # Schema v2: every gap, and where each one goes
 
-> Status: **approved** (2026-12-22): option B, in the order below. Built on `feat/home`: steps 1, 2, 3, 5 and 6. Step 4 (languages) waits for #204, and `resume_documents.language` with it. Left out: `user_skills.experience_id` (nothing would read it). A release later: the check tying `stage` to `applied_on`, and dropping the columns the old code reads.
+> Status: **approved** (2026-12-22): option B, in the order below. Built on `feat/home`: all six steps. Left out: `resume_documents.language` (each version already says its own in `content.language`) and `user_skills.experience_id` (nothing would read it). A release later: the check tying `stage` to `applied_on`, and dropping the columns the old code reads.
 > Checked against the code on `feat/home`, a scratch database, and production's table sizes and Supabase advisors (no user data was read).
 
 Production today: 11 users, 32 resume versions, 12 jobs, 1,281 logs, **814 refresh tokens**. Moving things is as cheap as it will ever be.

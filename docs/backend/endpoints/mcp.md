@@ -96,9 +96,10 @@ Each tool calls the route function that does the same thing, so ownership (someo
 | `mark_applied` | `applied_on` (required: the user's own day, since the server runs in UTC and has no time zone; `null` moves the job back to saved), `job_id`, then `resume_id` and `resume_version` (optional) | `PATCH /job-postings/{id}` | write |
 | `list_resumes` | - | `GET /resumes` (with each one's `version`, `created_at` of that version and `updated_at`) | read-only |
 | `get_resume` | `resume_id` | `GET /resumes/{id}` | read-only |
-| `create_resume` | `title`, `job_id` (optional), `template` (default `classic`) | `POST /resumes` (AI) | write |
+| `create_resume` | `title`, `job_id` (optional), `template` (default `classic`), `language` (optional) | `POST /resumes` (AI) | write |
 | `change_resume` | `resume_id`, `request` | `POST /resumes/{id}/changes` (AI) | write |
 | `regenerate_resume` | `resume_id` | `POST /resumes/{id}/regenerate` (AI) | write |
+| `translate_resume` | `language`, `resume_id` | `POST /resumes/{id}/translate` (AI) | write |
 | `rename_resume` | `title`, `resume_id` | `PATCH /resumes/{id}` | write |
 | `duplicate_resume` | `resume_id` | `POST /resumes/{id}/duplicate` | write |
 | `list_resume_versions` | `resume_id` | `GET /resumes/{id}/versions` | read-only |

@@ -1,6 +1,6 @@
 # AI review, and a schema for two languages
 
-> Status: **option B approved** (2026-12-22). Skills are built (without `experience_id`, which nothing would read); languages wait for PR #204. Its place among the other schema work is in [`schema-v2.md`](schema-v2.md).
+> Status: **option B approved** (2026-12-22). Skills are built (without `experience_id`, which nothing would read); so are languages (`experiences.language` left out: it's worked out from the text). Its place among the other schema work is in [`schema-v2.md`](schema-v2.md).
 
 ## What the review found
 

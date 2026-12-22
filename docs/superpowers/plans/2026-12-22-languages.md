@@ -16,7 +16,7 @@
 
 ## Guard (translate.py)
 
-An entry passes when: the same number of bullets and skills, none empty; each text has the same numbers once separators go (`3.000` is `3,000`); a skill the translation kept as it is (a tool) is still in every text that had it; no new link, email or phone; no text over twice its length plus 40. One that fails is asked for once more, alone.
+An entry passes when: the same number of bullets and skills, none empty; each text has the same numbers, however thousands are written (`3.000` is `3,000`, but `3.5` isn't `35`); a skill the translation kept as it is (a tool) is still in every text that had it; no new link, email or phone; no text over twice its length plus 40. One that fails is asked for once more, alone.
 
 ## Tasks
 

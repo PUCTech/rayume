@@ -9,8 +9,8 @@ from pydantic import BaseModel, Field
 from . import ai
 from .experience_refine import remove_new_contacts
 from .models import ChatRole, Experience
-from .resume_tailor import NUMBER
 from .schemas import ChatDraft, ChatJob
+from .translate import numbers
 
 INSTRUCTION = (
     "You are Rayume. You interview someone about what they have really done, to write lines for their resume. "
@@ -23,7 +23,7 @@ INSTRUCTION = (
     "Only talk about their experience, their jobs and their resume.\n"
     "- draft: as soon as they state something concrete they did, one resume line under 300 characters, starting with a "
     "verb, no first person, no period at the end, built from every answer so far on this topic. Use only facts the user stated in the "
-    "conversation. Never add a number, tool, employer or result they didn't state: ask instead. Write a number exactly as they wrote it (six stays six, 3k stays 3k). "
+    "conversation. Never add a number, tool, employer or result they didn't state: ask instead. Write a number as they wrote it (six stays six, 3k stays 3k), with only its separators as the line's language has them (3.000 is 3,000 in English). "
     "Having used a tool, "
     "with nothing they did with it, is not enough for a draft: draft is null.\n"
     "- draft.skills: at most 5 tools or skills the user named, with their usual spelling (postgres is PostgreSQL).\n"
@@ -37,7 +37,9 @@ INSTRUCTION = (
     "When they say the resume already shows the topic, or that it's wrong to ask, look at experiences: a skill counts as shown in "
     "any language and under any name, and a degree or a course shows its own field ('Ciência da Computação' is Computer "
     "Science). If it's shown, say so in one sentence and leave it: never ask for hands-on work to back up a degree.\n"
-    "Write in the language of the user's last message; for a pasted job, write reply in the interface language."
+    "Write reply and title in the language of the user's last message (for a pasted job, reply in the interface language), but "
+    "draft.bullet and draft.skills always in resume_language: the line joins a resume written in it. When the two differ, "
+    "translate what they said, exactly as strong as they said it."
 )
 
 
@@ -48,7 +50,7 @@ class HomeReply(BaseModel):
     title: str | None = Field(None, max_length=60)
 
 
-def answer(message: str, topic: str | None, language: str, experiences: list[Experience],
+def answer(message: str, topic: str | None, language: str, resume_language: str, experiences: list[Experience],
            history: list[tuple[ChatRole, str]]) -> tuple[HomeReply, ai.Usage, bool]:
     """The reply, what the call used, and whether something the user never said was removed.
 
@@ -58,7 +60,7 @@ def answer(message: str, topic: str | None, language: str, experiences: list[Exp
     said = "".join(f'<message from="{role.value}">{escape(text)}</message>' for role, text in history)
     text, usage = ai.generate_json(
         system=INSTRUCTION, schema=HomeReply.model_json_schema(), max_tokens=1500, timeout_s=30,
-        contents=(f"<interface_language>{language}</interface_language>"
+        contents=(f"<interface_language>{language}</interface_language><resume_language>{resume_language}</resume_language>"
                   f"<experiences>{escape(json.dumps(listed, ensure_ascii=False))}</experiences>"
                   f"<topic>{escape(topic or '')}</topic>"
                   f'<conversation>{said}<message from="user">{escape(message)}</message></conversation>'),
@@ -77,7 +79,7 @@ def answer(message: str, topic: str | None, language: str, experiences: list[Exp
         if out.draft.experience_id not in {e.public_id for e in experiences}:
             out.draft.experience_id = None
         # a number the user never typed is the one thing they could add without noticing: the line goes, not the chat
-        if not out.draft.bullet or any(n not in words for n in NUMBER.findall(out.draft.bullet)):
+        if not out.draft.bullet or numbers(out.draft.bullet).keys() - numbers(words).keys():
             out.draft, removed = None, True
             out.reply = ("Me conte com números o que mudou, se souber. Eu só escrevo o que você disser." if language == "pt-BR"
                          else "Tell me what changed, with a number if you know it. I only write what you tell me.")

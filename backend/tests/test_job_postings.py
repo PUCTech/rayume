@@ -35,7 +35,7 @@ def test_create(client, db, generate, url):
         res = client.post(PATH, json=body, headers=auth(user))
         assert res.status_code == 201
         data = res.json()
-        assert data == dict(body, public_id=data["public_id"], created_at=data["created_at"],
+        assert data == dict(body, language="en", public_id=data["public_id"], created_at=data["created_at"],
                             updated_at=data["updated_at"], keywords=["Python"],
                             applied_on=None, stage="saved", stage_on=None, sent_resume=None, notes=None, logo_url=None, fit=data["fit"])
         ids.add(data["public_id"])
@@ -131,7 +131,7 @@ def test_list_returns_own_jobs_newest_first(client, db):
     assert response.status_code == 200
     assert response.json() == [
         {"public_id": f"job-{day}", "title": "Engineer", "company": "Acme", "url": None,
-         "keywords": ["Python"], "created_at": f"2026-01-0{day}T00:00:00Z",
+         "keywords": ["Python"], "language": None, "created_at": f"2026-01-0{day}T00:00:00Z",
          "updated_at": f"2026-02-0{4-day}T00:00:00Z", "applied_on": None, "stage": "saved", "stage_on": None, "sent_resume": None, "logo_url": None, "fit": None}
         for day in (2, 1)
     ]
@@ -161,7 +161,7 @@ def test_get_job_returns_full_object(client, owned_job):
     response = client.get(f"{PATH}/{job.public_id}", headers=auth(owner))
     assert response.status_code == 200
     data = response.json()
-    assert data == {**BODY, "url": job.url, "keywords": ["Python"], "public_id": job.public_id,
+    assert data == {**BODY, "url": job.url, "keywords": ["Python"], "language": None, "public_id": job.public_id,
                     "created_at": data["created_at"], "updated_at": data["updated_at"],
                     "applied_on": None, "stage": "saved", "stage_on": None, "sent_resume": None, "notes": None, "logo_url": None, "fit": None}
     assert datetime.fromisoformat(data["created_at"]) == job.created_at

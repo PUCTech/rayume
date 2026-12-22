@@ -13,16 +13,17 @@ from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session, defer, selectinload
 
-from .. import resume_tailor
+from .. import resume_tailor, translate
 from ..ai_calls import ai_call
 from ..db import get_db
 from ..dependencies import CurrentUser, lock_user
 from ..events import record
+from ..languages import language_of, master_language, supported
 from ..latex import _SECTIONS
 from ..models import (LIVE, AiCall, ChatMessage, ChatRole, Experience, JobPosting, Log, LogLevel, Resume, ResumeDocument,
                       Template, User)
 from ..schemas import (DeletedResume, ResumeChange, ResumeChangeOut, ResumeContent, ResumeCreate, ResumeListItem, ResumeOut, ResumeRegenerate,
-                       ResumeRename, ResumeVersionCreate, VersionSummary)
+                       ResumeRename, ResumeTranslate, ResumeVersionCreate, VersionSummary)
 from .experiences import mine
 from .renders import find_resume
 
@@ -69,14 +70,23 @@ def pick_experiences(db: Session, user: User, ids: list[str] | None) -> list[Exp
     return [by_id[i] for i in dict.fromkeys(ids)]
 
 
-def tailor(db: Session, user: User, experiences: list[Experience], job: JobPosting | None,
+def language_for(user: User, experiences: list[Experience], job: JobPosting | None) -> str:
+    """What a resume is written in when nobody chose: the job's language, else the Master Resume's."""
+    asked = job and (job.language or supported(language_of(job.description)))  # no column on a job from before 2026-12
+    return asked or master_language(user, experiences)
+
+
+def tailor(db: Session, user: User, experiences: list[Experience], job: JobPosting | None, language: str,
            change: tuple[dict, str] | None = None) -> tuple[dict, AiCall, str | None]:
-    """Run the AI. Returns the content, the call (save_version links it to the version) and, on a change, the model's
+    """Run the AI on the Master Resume in `language` (translated first where it isn't). Returns the content, the call (save_version links it to the version) and, on a change, the model's
     reply. 502 when it fails, saving nothing. Everything read before it is stale after it: lock, then read again."""
+    # a copy: translating commits, and the job can be deleted meanwhile
+    job = job and JobPosting(title=job.title, company=job.company, description=job.description)
+    master = translate.master_in(db, user, experiences, language)
     with ai_call(db, user, "change" if change else "tailor", "tailor_failed") as call:
-        content, usage, stripped, reply = resume_tailor.tailor_resume(user, experiences, job, change)
+        content, usage, stripped, reply = resume_tailor.tailor_resume(user, master.entries, job, change, master.profile)
         call.used(usage, stripped)
-    return content, call, reply
+    return content | ({"language": master.language} if master.language else {}), call, reply
 
 
 def still_current(db: Session, user: User, public_id: str, version: int) -> Resume:
@@ -175,7 +185,7 @@ def create_resume(body: ResumeCreate, user: CurrentUser, db: DbSession):
         if job is None:
             raise HTTPException(404, "job_posting_not_found")
     experiences = pick_experiences(db, user, body.experience_ids)  # every check before the AI spends no call
-    content, call, _ = tailor(db, user, experiences, job)
+    content, call, _ = tailor(db, user, experiences, job, body.language or language_for(user, experiences, job))
     lock_user(user, db)
     # the job may have been deleted meanwhile: like any resume whose job is gone, this one stays, unlinked
     job = body.job_posting_id and db.scalar(select(JobPosting).where(JobPosting.public_id == body.job_posting_id, JobPosting.user_id == user.id))
@@ -306,8 +316,31 @@ def regenerate_resume(public_id: str, user: CurrentUser, db: DbSession, body: Re
     current = find_resume(db, user, public_id, None)
     version = current.version
     experiences = pick_experiences(db, user, body.experience_ids if body else None)
-    content, call, _ = tailor(db, user, experiences, current.document.job_posting)
+    job = current.document.job_posting
+    content, call, _ = tailor(db, user, experiences, job, translate.written_in(current.content) or language_for(user, experiences, job))
     current = still_current(db, user, public_id, version)
+    return save_version(db, user, next_version(current, content=rewritten(current, content)), call)
+
+
+@router.post("/{public_id}/translate", summary="Translate resume", status_code=201, response_model=ResumeOut, responses={
+    **AUTH, 400: {"description": "same_language"}, 404: {"description": "resume_not_found"},
+    409: {"description": "version_conflict"}, 429: {"description": "rate_limited"}, 502: {"description": "translate_failed"},
+})
+def translate_resume(public_id: str, body: ResumeTranslate, user: CurrentUser, db: DbSession):
+    """The current version in the other language, as a new version: the same entries, bullets and numbers. Texts that are
+    still the Master Resume's own use its translation, corrections included. LaTeX written by hand is dropped. On 429 or
+    502 nothing is saved, nor on 409 `version_conflict`: a newer version was saved while the AI worked."""
+    current = find_resume(db, user, public_id, None)
+    base, content = current.version, current.content
+    if translate.written_in(content) == body.language:
+        raise HTTPException(400, "same_language")
+    experiences = db.scalars(select(Experience).where(*mine(user))).all()
+    known = translate.pairs(db, user, experiences, body.language)
+    with ai_call(db, user, "translate", "translate_failed") as call:
+        content, usage = translate.translate_content(content, body.language, known)
+        if usage:
+            call.used(usage)
+    current = still_current(db, user, public_id, base)
     return save_version(db, user, next_version(current, content=rewritten(current, content)), call)
 
 
@@ -323,7 +356,9 @@ def change_resume(public_id: str, body: ResumeChange, user: CurrentUser, db: DbS
     current = find_resume(db, user, public_id, None)
     base = current.version
     experiences = pick_experiences(db, user, None)
-    content, call, reply = tailor(db, user, experiences, current.document.job_posting, (current.content, body.message))
+    job = current.document.job_posting
+    content, call, reply = tailor(db, user, experiences, job, translate.written_in(current.content) or language_for(user, experiences, job),
+                                  (current.content, body.message))
     current = still_current(db, user, public_id, base)
     content = rewritten(current, content)
     if printed(content) == printed(current.content):

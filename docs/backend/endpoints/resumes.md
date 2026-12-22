@@ -86,6 +86,9 @@ Generates version 1 with the AI from the current Master Resume (synchronous).
 | `template` | string | required, existing template slug |
 | `job_posting_id` | string \| null | optional; when set, the AI tailors to it (keywords, summary, entry choice) |
 | `experience_ids` | string[] | optional, restrict to these experiences; default: the AI picks from all |
+| `language` | `en` \| `pt-BR` | optional; default: the job's language, else the Master Resume's |
+
+The Master Resume is put in that language first ([master-texts](master-texts.md)): the user's own words, else the saved translation, else a `translate` call whose result is kept. Tailoring then works inside one language, so its grounding below still holds. If any part can't be translated faithfully, the resume is written in the language the user wrote in, never in a mix.
 
 Flow: load user + live experiences (+ job posting) → AI call → copy the facts → validate as `ResumeContent` → insert `version = 1`.
 
@@ -200,5 +203,16 @@ The same call and rules as create (`resume_tailor.py`, [security doc, 2](../../s
 - `201` Resume plus `reply`: the model's one line for the chat ("Shortened your summary to two lines."), with new links, emails and phone numbers removed like the rest. The message and the reply join the resume's chat ([`chat.md`](chat.md), `GET /chat?resume_id=`) in the same commit. Logs `resume.version_created`, never the message; the `ai_calls` row is a `change`.
 - When the answer changes nothing (a request it can't do, like putting Education above Experience, since sections always print in the same order, or one already done), no version is saved: the response is the current version with the `reply` saying why, and the message and reply join the chat on that version. Only the `ai_calls` row is written.
 - `404` `resume_not_found`. `400` `no_experiences`. `422` validation. `409` `version_conflict` (saved meanwhile), `429` (as on create). `502` `tailor_failed` (nothing saved).
+
+### POST /resumes/{public_id}/translate
+
+The current version in the other language, saved as a new one: the same entries, order, numbers and tools. Lines that are the Master Resume's own use its saved words in that language; the rest are translated in one AI call (`translate`), under the guard in [master-texts](master-texts.md#the-guard). `regenerate` and `changes` stay in the language the resume is in.
+
+| Body field | Type | Rules |
+|------------|------|-------|
+| `language` | `en` \| `pt-BR` | required |
+
+- `201` Resume (new version). Logs `resume.version_created`.
+- `400` `same_language`. `404` `resume_not_found`. `409` `version_conflict` (saved meanwhile). `422`, `429` (as on create). `502` `translate_failed`: the AI failed, or a line came back with a number or a tool changed. Nothing is saved.
 
 Every route answers `401` `invalid_token` without a valid access token.

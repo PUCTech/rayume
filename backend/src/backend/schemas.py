@@ -42,6 +42,66 @@ class ExperienceData(BaseModel):
     soft_skills: Skills = []
 
 
+Language = Literal["en", "pt-BR"]  # languages.LANGUAGES: the ones a resume can be translated into
+
+
+class EntryWords(BaseModel):
+    """PUT /master-texts/{language}/experiences/{public_id}: an entry's words in its other language. Its employer and
+    dates are the original's."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(min_length=1, max_length=200)
+    location: str | None = Field(None, max_length=100)
+    bullets: list[Annotated[str, Field(min_length=1, max_length=300)]] = Field([], max_length=8)
+    hard_skills: Skills = []
+    soft_skills: Skills = []
+
+
+class ProfileWords(BaseModel):
+    """PUT /master-texts/{language}/profile."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    profession: str | None = Field(None, max_length=100)
+    summary: str | None = Field(None, max_length=2000)
+
+
+class MasterTextState(BaseModel):
+    """`original`: the user wrote it in this language. `edited`: the user corrected the translation. `stale`: they did,
+    and its original changed since."""
+
+    original: bool
+    edited: bool = False
+    stale: bool = False
+
+
+class MasterProfileText(MasterTextState):
+    data: ProfileWords | None  # null: not translated yet
+
+
+class MasterEntryText(MasterTextState):
+    experience_id: str
+    data: EntryWords | None
+
+
+class MasterTextsOut(BaseModel):
+    """The Master Resume's words in one language."""
+
+    language: Language
+    written_in: str  # the Master's own language
+    profile: MasterProfileText
+    experiences: list[MasterEntryText]
+
+
+class MasterTranslate(BaseModel):
+    """POST /master-texts/{language}: `redo` translates again one the user corrected (an experience's id, or `profile`)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    redo: str | None = None
+
+
 RawText = Annotated[str, Field(min_length=1, max_length=5000)]
 
 
@@ -178,12 +238,19 @@ class ResumeCreate(BaseModel):
     template: str  # slug
     job_posting_id: str | None = None
     experience_ids: ExperienceIds | None = None  # null: the AI picks from all of them
+    language: Language | None = None  # null: the job's, else the Master Resume's
 
 
 class ResumeRegenerate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     experience_ids: ExperienceIds | None = None
+
+
+class ResumeTranslate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    language: Language
 
 
 class ResumeChange(BaseModel):
@@ -744,6 +811,7 @@ class JobPostingOut(JobPostingCreate):
     model_config = ConfigDict(from_attributes=True)
 
     public_id: str
+    language: Language | None  # the posting's; null: neither, or it can't be told
     keywords: JobKeywords
     logo_url: str | None = None
     fit: JobFit | None = Field(None, validation_alias=AliasChoices("fit_now", "fit"))
@@ -763,6 +831,7 @@ class JobPostingListItem(BaseModel):
     title: str
     company: str
     url: HttpUrl | None
+    language: Language | None  # the posting's; null: neither, or it can't be told
     keywords: JobKeywords
     logo_url: str | None
     fit: JobFit | None = Field(None, validation_alias=AliasChoices("fit_now", "fit"))

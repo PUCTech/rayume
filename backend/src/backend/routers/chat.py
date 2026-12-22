@@ -13,6 +13,7 @@ from ..ai_calls import ai_call
 from ..db import get_db
 from ..dependencies import CurrentUser
 from ..events import record
+from ..languages import master_language
 from ..models import LIVE, Chat, ChatMessage, Experience, Resume, new_public_id
 from ..schemas import ChatFound, ChatItem, ChatMessageCreate, ChatMessageOut, ChatOut, ChatReplyOut, ChatSave
 from .experiences import mine
@@ -52,8 +53,9 @@ def send_message(body: ChatMessageCreate, user: CurrentUser, db: Annotated[Sessi
     job a pasted posting is for (`job`). Nothing is saved: the page keeps the conversation (PUT /chats/{id}), and the
     user adds the line and the job (PATCH /experiences, POST /job-postings)."""
     experiences = db.scalars(select(Experience).where(*mine(user)).order_by(Experience.position, Experience.id)).all()
+    written_in = master_language(user, experiences)
     with ai_call(db, user, "chat", "chat_failed") as call:
-        out, usage, removed = home_chat.answer(body.message, body.topic, user.language, experiences,
+        out, usage, removed = home_chat.answer(body.message, body.topic, user.language, written_in, experiences,
                                                [(turn.role, turn.text) for turn in body.history])
         call.used(usage, removed)
     suggestion = new_public_id() if out.draft else None

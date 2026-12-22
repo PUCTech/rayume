@@ -13,6 +13,7 @@ Table: `job_postings`. Jobs captured by the browser extension or pasted in the a
   "company": "Acme",
   "url": "https://jobs.acme.com/123",
   "description": "We are looking for...",
+  "language": "en",
   "keywords": ["Python", "Kubernetes", "mentoring"],
   "logo_url": "https://api.rayume.com/logos/Zq3x9Kp0aB1cD2eF3gH4iJ.webp",
   "fit": { "score": 82, "stack": true, "level": true, "education": true, "seniority": "intern",
@@ -25,6 +26,8 @@ Table: `job_postings`. Jobs captured by the browser extension or pasted in the a
   "updated_at": "2026-11-06T18:25:00Z"
 }
 ```
+
+`language` is what the posting is written in (`en` or `pt-BR`), worked out from its words when it's saved or its description changes, with no AI. Null for any other language, one too short to tell, and jobs saved before it existed. Resumes for the job are written in it.
 
 `applied_on` is the day the user says they applied (`YYYY-MM-DD`), or null while the job is only saved. `sent_resume` is the resume version that went with the application, or null (none picked, or the resume was deleted since: the UI says "Resume deleted").
 

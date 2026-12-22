@@ -13,6 +13,7 @@ from ..dependencies import CurrentUser, lock_user
 from ..events import record
 from ..job_fit import score_fit, shows
 from ..job_keywords import extract_keywords
+from ..languages import language_of, supported
 from ..logos import LOGO_NAME, copy_logo, drop_logo
 from ..storage import get_storage
 from ..models import LIVE, AiCall, Experience, JobPosting, Log, LogLevel, Resume, User
@@ -101,7 +102,7 @@ def create_job_posting(body: JobPostingCreate, user: CurrentUser, db: Session = 
         logo = copy_logo(body.logo_source and str(body.logo_source))
     fit, score, checked = scored(db, user, body.title, body.company, body.description, skills.unchecked(db, user, asked))
     lock_user(user, db)
-    job = JobPosting(user_id=user.id, keywords=[], logo_url=logo, fit=fit, **body.model_dump(mode="json"))
+    job = JobPosting(user_id=user.id, keywords=[], logo_url=logo, fit=fit, language=supported(language_of(body.description)), **body.model_dump(mode="json"))
     db.add(job)
     db.flush()
     skills.attach(db, user, job, asked, checked)
@@ -168,6 +169,7 @@ def update_job_posting(public_id: str, body: JobPostingUpdate, user: CurrentUser
     if asked is not None:
         call.entity_id = score.entity_id = job.id
         job.fit = fit or job.fit  # on a failure the old one stays
+        job.language = supported(language_of(body["description"]))
         skills.attach(db, user, job, asked, checked)
     for field, value in body.items():
         if field not in ("applied_on", "sent_resume", "stage", "stage_on"):

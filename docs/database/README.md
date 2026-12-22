@@ -25,6 +25,8 @@
 ```mermaid
 erDiagram
   USERS ||--o{ EXPERIENCES : has
+  USERS ||--o{ MASTER_TEXTS : "words per language"
+  EXPERIENCES ||--o{ MASTER_TEXTS : "in the other language"
   USERS ||--o{ JOB_POSTINGS : saves
   USERS ||--o{ RESUMES : owns
   USERS ||--o{ SESSIONS : "is signed in on"
@@ -248,6 +250,18 @@ erDiagram
     uuid entity_id
   }
 
+  MASTER_TEXTS {
+    uuid id PK
+    uuid user_id FK
+    uuid experience_id FK "null for the profile"
+    text language "en, pt-BR"
+    jsonb data
+    text source_hash
+    timestamptz edited_at
+    timestamptz created_at
+    timestamptz updated_at
+  }
+
   EVENTS {
     uuid id PK
     uuid user_id FK
@@ -281,7 +295,7 @@ Enums:
 - `log_level`: `info | warning | error`
 - `chat_role`: `user | assistant`
 
-Result: 21 tables. That is above the "about 2 to 5" guideline from the proposal round; the extra tables come from in-scope features (job tailoring, async LaTeX compilation, the chat) and the logging requirement. `chat_messages` came after the schema was accepted (December 2026), for the extension's chat, `chats` for the home page's, `password_reset_tokens` for "Forgot password", `api_tokens`, `oauth_clients` and `oauth_codes` for the MCP server, and `sessions`, `rate_limits`, `ai_calls`, `events`, `user_skills`, `job_skills` and `resume_documents` for [schema v2](../proposals/schema-v2.md).
+Result: 22 tables. That is above the "about 2 to 5" guideline from the proposal round; the extra tables come from in-scope features (job tailoring, async LaTeX compilation, the chat) and the logging requirement. `chat_messages` came after the schema was accepted (December 2026), for the extension's chat, `chats` for the home page's, `password_reset_tokens` for "Forgot password", `api_tokens`, `oauth_clients` and `oauth_codes` for the MCP server, and `sessions`, `rate_limits`, `ai_calls`, `events`, `user_skills`, `job_skills`, `resume_documents` and `master_texts` for [schema v2](../proposals/schema-v2.md).
 
 ## Public IDs
 
@@ -351,9 +365,16 @@ Every entry of the Master Resume: jobs, education, projects, certifications, vol
 - **`deleted_at` (soft delete)**: null means live. `DELETE /experiences/{public_id}` sets it to `now()`; the row stays, and every route filters it out (lists, reorders and new positions count only live entries, and the deleted one answers 404). Like `users.disabled_at`, a timestamp so we know when. Nothing purges these rows yet, and no route restores one.
 - Experiences are always the live, editable state. Their history lives in the resume snapshots (`resumes.content`), not here.
 
+### master_texts
+The Master Resume's words in the language the user didn't write them in ([the routes](../backend/endpoints/master-texts.md)). One row per entry and language, plus one for the profile (`experience_id` null): `unique nulls not distinct (user_id, experience_id, language)`.
+- `experiences.data` and `users.profession`/`summary` stay the original. Which language they're in is worked out from the text (`languages.py`), not stored: editing one could make a stored tag wrong.
+- `data` holds words only: title, location, bullets and skills (`EntryWords`), or profession and summary (`ProfileWords`). Employers, dates and links have one value, on the original.
+- `source_hash` is the original's words when it was translated. Once they change, an AI translation is made again the next time it's needed; one the user corrected (`edited_at`) is kept and shown as `stale`.
+
 ### job_postings
 A job captured by the browser extension or pasted in the app (feature 3, job tailoring). From Lorenzo's proposal, with `created_at` / `updated_at` added.
 - `title`, `company` and `url` are what the extension captures; `url` is nullable for pasted jobs.
+- `language text null` (`en` or `pt-BR`, `CHECK`ed): what the description is written in, by its words (`languages.py`), or null when it's neither or too short to tell. Resumes for the job are written in it.
 - `description` is the raw job text. What it asks for is in [`job_skills`](#user_skills); `keywords` (jsonb array of strings) and `fit.met` repeat it for code from before those tables. **Drop both a release after `backfill_skills` has run.**
 - One posting can be used by several resumes. Replaces Raul's `resumes.job_description` column.
 - `applied_on date null`: the day the user says they applied (the UI picks a day and never shows a time, so it's a `date`, not a timestamp). Null means saved, not applied.
@@ -480,7 +501,7 @@ The home page's conversations, one row each, replaced whole on every save ([`PUT
 ### ai_calls
 One row per call to a model: what each feature costs, how long it takes and how often it fails. The AI limits count it ([the limits](../backend/endpoints/README.md#ai-calls-and-their-limits)).
 - `user_id` FK, `on delete set null`: the cost stays when the account goes. Null for the landing FAQ.
-- `purpose`: `tailor`, `change`, `refine`, `import`, `keywords`, `rescore`, `chat`, `fit` (scored with a saved job), `fit_preview` (the extension), `skills` (the home page's check, and the backfill), `faq`. `Purpose` in `ai_calls.py` is the list.
+- `purpose`: `tailor`, `change`, `refine`, `import`, `keywords`, `rescore`, `chat`, `fit` (scored with a saved job), `fit_preview` (the extension), `skills` (the home page's check, and the backfill), `translate`, `faq`. `Purpose` in `ai_calls.py` is the list.
 - `status` is `running` until the answer, then `ok` or `failed` (a `CHECK`). `running` and older than 2 minutes means its process died.
 - `error` is the kind of failure (`ReadTimeout`, `HTTPStatusError 429`), never its text. On an `ok` `fit`, `met: ...` means the score came and the keywords didn't.
 - `cost_usd` is what OpenRouter says it charged. `prompt_version` is a hash of the instructions, so it changes whenever they do.
@@ -575,7 +596,7 @@ A view added later needs the second `GRANT` again.
 Beyond PKs and the `UK` columns in the diagram:
 - **Row level security is on for every table, with no policy.** Supabase serves `public` over its own API; this closes it. The backend connects as the owner, which it doesn't apply to. A migration that creates a table ends with `ALTER TABLE ... ENABLE ROW LEVEL SECURITY`.
 - `unique (lower(username))` on `users`, instead of a plain unique on `username`.
-- Index every FK: `experiences.user_id`, `job_postings.user_id`, `resume_documents.user_id`, `resume_documents.job_posting_id`, `resumes.document_id`, `resumes.user_id`, `resumes.template_id`, `resumes.job_posting_id`, `job_postings.sent_resume_id`, `resume_renders.resume_id`, `resume_renders.template_id`, `sessions.user_id`, `refresh_tokens.user_id`, `refresh_tokens.family_id`, `password_reset_tokens.user_id`, `api_tokens.user_id`, `oauth_codes.client_id`, `oauth_codes.user_id`, `oauth_codes.token_id`, `resumes.ai_call_id`, `events.ai_call_id`.
+- Index every FK: `experiences.user_id`, `master_texts.experience_id` (`user_id` is covered by its unique), `job_postings.user_id`, `resume_documents.user_id`, `resume_documents.job_posting_id`, `resumes.document_id`, `resumes.user_id`, `resumes.template_id`, `resumes.job_posting_id`, `job_postings.sent_resume_id`, `resume_renders.resume_id`, `resume_renders.template_id`, `sessions.user_id`, `refresh_tokens.user_id`, `refresh_tokens.family_id`, `password_reset_tokens.user_id`, `api_tokens.user_id`, `oauth_codes.client_id`, `oauth_codes.user_id`, `oauth_codes.token_id`, `resumes.ai_call_id`, `events.ai_call_id`.
 - `events (user_id, created_at)`, `events (name, created_at)` and `events (created_at)`: a person's history, one event over time, the cleanup.
 - `unique (public_id, version)` on `resumes` (also serves "latest version" lookups).
 - `unique (resume_id, kind, template_id, content_hash)` on `resume_renders`.

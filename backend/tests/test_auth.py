@@ -779,9 +779,10 @@ def ips(db, event):
 
 def test_oauth_sign_up_logs_its_ip_and_a_login_does_not(db, limited, linkedin_login):
     assert linkedin_login(linkedin_profile("oauth-ip"), via=limited).status_code == 302
+    assert ips(db, "auth.login") == [LIMITED_IP]
     limited.cookies.clear()
     assert linkedin_login(linkedin_profile("oauth-ip"), via=limited).status_code == 302
-    assert ips(db, "auth.login") == [LIMITED_IP, None]
+    assert set(ips(db, "auth.login")) == {LIMITED_IP, None}  # one transaction, one created_at: no order
 
 
 def test_oauth_sign_up_shares_the_register_limit(db, client, limited, linkedin_login):
