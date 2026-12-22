@@ -38,6 +38,58 @@ test("save a job, tailor a resume to it, mark it applied", async ({ page }) => {
   await expect(page.getByRole("region", { name: "Applied" }).getByRole("button", { name: "Frontend intern", exact: true })).toBeVisible();
 });
 
+test("a job keeps the resume it was sent, after an edit and after a delete", async ({ page }) => {
+  await onboard(page);
+  await open(page, "/jobs");
+  await saveJob(page, "Frontend intern", "Globex");
+  await page.getByRole("region", { name: "To tailor" }).getByRole("button", { name: "Tailor a resume" }).click();
+  await expect(page).toHaveURL(/\/resumes\/[\w-]{12}$/, { timeout: 30_000 });
+  const resume = page.url();
+  await open(page, "/jobs");
+  await page.getByRole("region", { name: "Ready to send" }).getByRole("button", { name: "Mark as applied" }).click();
+  const card = page.getByRole("region", { name: "Applied" }).getByRole("button", { name: "Frontend intern", exact: true });
+  await expect(card).toBeVisible();
+
+  // edited after it was sent
+  await open(page, resume);
+  await page.getByRole("button", { name: "More options" }).click();
+  await page.getByRole("switch", { name: "Advanced mode" }).click();
+  await page.keyboard.press("Escape");
+  const saved = page.waitForResponse((r) => /\/resumes\/[\w-]+\/versions$/.test(r.url()) && r.request().method() === "POST");
+  await page.getByRole("textbox", { name: "Job title" }).first().fill("Changed after sending");
+  expect((await saved).status()).toBe(201);
+
+  const job = page.getByRole("dialog", { name: "Frontend intern" });
+  const showsWhatWasSent = async () => {
+    await expect(job.getByText(/Version 1$/)).toBeVisible();
+    await expect(job.getByText(/Software engineering intern/)).toBeVisible();
+    await expect(job.getByText(/Changed after sending/)).toHaveCount(0);
+    const pdf = page.waitForEvent("download");
+    const asked = page.waitForRequest((r) => r.url().includes("/renders/pdf") && r.method() === "POST");
+    await job.getByRole("button", { name: "Download PDF" }).click();
+    expect((await asked).url()).toContain("version=1");
+    await pdf;
+  };
+  await open(page, "/jobs");
+  await card.click();
+  await expect(job.getByRole("link", { name: "Open the latest version" })).toBeVisible();
+  await showsWhatWasSent();
+  // correcting the application's details doesn't swap it for the newer version
+  await job.getByRole("button", { name: "Change details" }).click();
+  const patched = page.waitForResponse((r) => r.url().includes("/job-postings/") && r.request().method() === "PATCH");
+  await job.getByRole("button", { name: "Save details" }).click();
+  expect((await (await patched).json()).sent_resume.version).toBe(1);
+
+  await open(page, "/resumes");
+  const title = (await page.getByRole("link", { name: /^Open .*Globex|^Open .*Frontend intern/ }).first().getAttribute("aria-label"))!.replace("Open ", "");
+  await page.getByRole("button", { name: `More for ${title}` }).click();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await open(page, "/jobs");
+  await card.click();
+  await expect(job.getByRole("link", { name: "Open the latest version" })).toHaveCount(0);
+  await showsWhatWasSent();
+});
+
 test("an applied job moves on to an interview, and closes under the board", async ({ page }) => {
   await onboard(page);
   await open(page, "/jobs");

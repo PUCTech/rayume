@@ -819,7 +819,7 @@ class JobPostingOut(JobPostingCreate):
     stage: JobStage
     stage_on: date | None  # the day it got there; null while saved
     applied_on: date | None
-    sent_resume: SentResume | None = Field(None, validation_alias=AliasChoices("sent_now", "sent_resume"))
+    sent_resume: SentResume | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -838,7 +838,7 @@ class JobPostingListItem(BaseModel):
     stage: JobStage
     stage_on: date | None
     applied_on: date | None
-    sent_resume: SentResume | None = Field(None, validation_alias=AliasChoices("sent_now", "sent_resume"))
+    sent_resume: SentResume | None = None
     created_at: datetime
     updated_at: datetime
 

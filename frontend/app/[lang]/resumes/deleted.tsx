@@ -12,7 +12,7 @@ import { undeleteResume, useDeleted } from "./store";
 const text = copy({
   en: {
     deleted: "Recently deleted",
-    keep: "Each one is erased for good 30 days after you delete it.",
+    keep: "Each one is erased for good 30 days after you delete it. A version you sent stays with its job.",
     on: (when: string) => `Deleted ${when}`,
     restore: "Restore",
     restoreIt: (title: string) => `Restore ${title}`,
@@ -20,7 +20,7 @@ const text = copy({
   },
   "pt-BR": {
     deleted: "Apagados recentemente",
-    keep: "Cada um é apagado de vez 30 dias depois de você excluir.",
+    keep: "Cada um é apagado de vez 30 dias depois de você excluir. A versão que você enviou continua na vaga.",
     on: (when: string) => `Apagado em ${when}`,
     restore: "Restaurar",
     restoreIt: (title: string) => `Restaurar ${title}`,

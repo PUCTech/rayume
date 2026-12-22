@@ -227,7 +227,7 @@ const sections: Section[] = [
         <Table
           head={["Data", "How long"]}
           rows={[
-            ["Account, profile, career content, resumes and job postings", `While your account is active. A resume you delete is erased after ${legal.eraseDays} days, and so is everything when you delete your account`],
+            ["Account, profile, career content, resumes and job postings", `While your account is active. A resume you delete is erased after ${legal.eraseDays} days, except the version you recorded as sent to a job, which is kept with that job until you delete the job. Everything is erased ${legal.eraseDays} days after you delete your account`],
             ["Compiled PDFs and previews", "While the resume version they belong to exists"],
             [
               "Sign-in sessions",

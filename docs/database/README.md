@@ -95,7 +95,7 @@ A job captured by the browser extension or pasted in the app (feature 3, job tai
 - `notes text null`: the user's own notes on the job (up to 5000 characters, checked by the API), never sent to the AI.
 - `logo_url text null`: the API's own copy of the company's logo (`{API}/logos/<name>`, stored as `logos/<22 random chars>.webp`), made once when the job is saved from LinkedIn. Null for pasted jobs or when the copy failed; the UI then shows the company's initial. Deleting the job deletes the file.
 - `fit jsonb null`: how well the user's Master Resume fits the job, from a Decisions model (`job_fit.py`, validated as `JobFit`): `{score 0-100, stack, level, education (booleans), seniority (intern, junior, mid, senior), scored_at, met}`, `met` being the `keywords` the Master Resume backs up (null: not checked). Set when the job is saved and when its `description` changes, and by `POST /job-postings/{id}/fit`; null when never scored or the model failed. Holds no text from the model.
-- `sent_resume_id uuid null references resumes(id) on delete set null`: the exact resume version sent with the application. Deleting the resume keeps the application. A check (`ck_job_postings_sent_needs_applied`) keeps it null while `applied_on` is null.
+- `sent_resume_id uuid null references resumes(id) on delete set null`: the exact resume version sent with the application. Deleting the resume keeps the application and that version. A check (`ck_job_postings_sent_needs_applied`) keeps it null while `applied_on` is null.
 
 ### user_skills
 One thing this person's jobs ask for, once, whatever the wording or language: "Computer Science" and "Ciência da Computação" are one row. Code: `skills.py`, `job_keywords.py`.
@@ -272,7 +272,7 @@ An append-only record of what happened in the app: security events and user acti
 | `password_reset_tokens`, `oauth_codes` | a day after they expire (the hourly email cap still counts them) |
 | `rate_limits` | 2 days after the window started |
 | `events` | after 25 months (two years to compare, and a month to do it in), or when the user turns usage off |
-| `resume_documents` | 30 days after they're deleted, with their versions, renders, PDFs and chat |
+| `resume_documents` | 30 days after they're deleted, with their versions, renders, PDFs and chat. A version a job was sent stays, without its chat, until the job goes |
 | `users` | at `erase_after`, 30 days after `DELETE /me`, with everything they own, their picture, logos and PDFs. `logs`, `ai_calls` and `events` stay, with no `user_id` |
 | `ai_calls` | stay, but lose `user_id` and `entity_id` after 90 days: what a call cost is kept, whose it was isn't |
 

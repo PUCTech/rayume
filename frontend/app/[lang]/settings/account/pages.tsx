@@ -277,7 +277,8 @@ export function DataPage({ username }: { username: string }) {
       const [jobs, items, usage] = await Promise.all([ api<JobPosting[]>("/job-postings"), api<ResumeItem[]>("/resumes"), api<object[]>("/events")]);
       const resumes = await Promise.all(items.map((r) => api<Resume>(`/resumes/${r.public_id}`)));
       const full = await Promise.all(jobs.map((j) => api<JobPosting>(`/job-postings/${j.public_id}`)));
-      const blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), me, experiences, translations: translated, jobs: full, resumes, usage }, null, 2)], { type: "application/json" });
+      const sent = await Promise.all(jobs.flatMap((j) => (j.sent_resume ? [api<Resume>(`/resumes/${j.sent_resume.public_id}/versions/${j.sent_resume.version}`)] : [])));
+      const blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), me, experiences, translations: translated, jobs: full, resumes, sent_resumes: sent, usage }, null, 2)], { type: "application/json" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = `rayume-${username}.json`;

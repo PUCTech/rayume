@@ -8,7 +8,7 @@ from sqlalchemy import func, inspect, select
 
 from backend import cleanup, dispatcher
 from backend.config import settings
-from backend.models import (AiCall, Event, Experience, JobPosting, Log, OAuthClient, OAuthCode, PasswordResetToken, RateLimit,
+from backend.models import (AiCall, ChatMessage, Event, Experience, JobPosting, Log, OAuthClient, OAuthCode, PasswordResetToken, RateLimit,
                             RefreshToken, Resume, ResumeRender, Template, User, UserSession)
 from backend.storage import get_storage, render_key
 from test_auth import EMAIL, client, db, register  # noqa: F401 (fixtures)
@@ -91,6 +91,30 @@ def test_a_deleted_resume_goes_for_good_after_30_days_with_its_pdfs(db, files): 
     assert [db.get(Resume, id) is None for id in ids] == [True, False]
     # the resume's PDF went; the job's logo and the person's picture are still theirs
     assert [files.get(key) is None for key in old_keys + young_keys] == [True, False, False, False, False, False]
+
+
+def test_the_version_sent_to_a_job_outlives_its_deleted_resume(db, files):  # noqa: F811
+    now = datetime.now(timezone.utc)
+    user, sent, [pdf, *_] = full(db, files)
+    edited = make_resume(db, user, db.get(Template, sent.template_id), version=2, public_id=sent.public_id)
+    job = db.scalar(select(JobPosting).where(JobPosting.user_id == user.id))
+    job.applied_on, job.sent_resume_id = now.date(), sent.id
+    said = ChatMessage(user_id=user.id, resume_id=sent.id, role="user", text="zz")
+    db.add(said)
+    sent.document.deleted_at = now - timedelta(days=31)
+    db.flush()
+    ids, job_id, said_id = (sent.id, edited.id), job.id, said.id
+    assert cleanup.clean(db)["resume_documents"] == 0
+    db.expunge_all()
+    assert [db.get(Resume, id) is None for id in ids] == [False, True]
+    assert db.get(JobPosting, job_id).sent_resume_id == ids[0] and files.get(pdf)
+    assert db.get(ChatMessage, said_id) is None
+    # once no job holds it, it goes like the rest
+    db.delete(db.get(JobPosting, job_id))
+    db.flush()
+    assert cleanup.clean(db)["resume_documents"] == 1
+    db.expunge_all()
+    assert db.get(Resume, ids[0]) is None and files.get(pdf) is None
 
 
 def test_a_deleted_account_is_erased_when_its_time_is_up(db, files):  # noqa: F811
