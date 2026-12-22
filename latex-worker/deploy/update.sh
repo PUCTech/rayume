@@ -32,7 +32,8 @@ docker compose -f "$SRC/latex-worker/deploy/compose.yaml" --project-directory "$
 # the shared dev stack, on a VM that has one (backend/deploy/dev/compose.yaml); its database follows main's schema
 DEV=/home/raul/rayume-dev
 if [ -f "$DEV/dev.env" ]; then
-  dev() { docker compose -f "$SRC/backend/deploy/dev/compose.yaml" --project-directory "$DEV" "$@"; }
+  # RAYUME_SRC: with a --project-directory, compose looks for `extends` files from there, not from its own folder
+  dev() { RAYUME_SRC="$SRC" docker compose -f "$SRC/backend/deploy/dev/compose.yaml" --project-directory "$DEV" "$@"; }
   dev pull -q && dev up -d && dev run --rm -T migrate >/dev/null 2>&1 || echo "dev stack update failed"
 fi
 
