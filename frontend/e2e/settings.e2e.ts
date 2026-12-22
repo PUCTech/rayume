@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { logIn, logSize, open, resetCode, signUp } from "./helpers";
+import { api } from "./stack";
 
 // Settings → Account and data (docs/design/SYSTEM.md, Settings): a row per topic, each its own page
 
@@ -103,10 +104,10 @@ test("a deleted account comes back by signing in, and says so", async ({ page })
 test("usage: an account from before it is asked once, and the switch turns it off", async ({ page }) => {
   await signUp(page);
   // as an account made before usage was in the Privacy Policy
-  const token = page.waitForRequest((r) => r.url() === "http://localhost:8100/me" && !!r.headers().authorization);
+  const token = page.waitForRequest((r) => r.url() === `${api}/me` && !!r.headers().authorization);
   await open(page, "/settings/account");
   const headers = { Authorization: (await token).headers().authorization };
-  await page.request.patch("http://localhost:8100/me", { headers, data: { preferences: { usage_events: null } } });
+  await page.request.patch(`${api}/me`, { headers, data: { preferences: { usage_events: null } } });
   await open(page, "/settings/account");
   const ask = page.getByRole("region", { name: "Can Rayume learn from how you use it?" }).filter({ visible: true });
   const usage = page.getByRole("switch", { name: /Share how you use Rayume/ });
