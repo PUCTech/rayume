@@ -249,7 +249,7 @@ export const sections: Section[] = [
         <Table
           head={["Dados", "Por quanto tempo"]}
           rows={[
-            ["Conta, perfil, conteúdo de carreira, currículos e vagas", `Enquanto sua conta estiver ativa. Um currículo que você apaga é eliminado depois de ${legal.eraseDays} dias, e tudo é eliminado quando você exclui a conta`],
+            ["Conta, perfil, conteúdo de carreira, currículos e vagas", `Enquanto sua conta estiver ativa. Um currículo que você apaga é eliminado depois de ${legal.eraseDays} dias, exceto a versão que você registrou como enviada para uma vaga, que fica guardada com essa vaga até você excluir a vaga. Tudo é eliminado ${legal.eraseDays} dias depois que você exclui a conta`],
             ["PDFs e prévias compilados", "Enquanto existir a versão do currículo a que pertencem"],
             [
               "Sessões de login",

@@ -9,12 +9,13 @@ from datetime import datetime, timezone
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Response
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session, defer, selectinload
 
 from .. import resume_tailor, translate
 from ..ai_calls import ai_call
+from ..cleanup import DELETED
 from ..db import get_db
 from ..dependencies import CurrentUser, lock_user
 from ..events import record
@@ -167,7 +168,7 @@ def current_versions(db: Session, user: User, *where) -> list[Resume]:
 def list_deleted(user: CurrentUser, db: DbSession):
     """What `POST /resumes/{public_id}/undelete` can bring back, the last deleted first. Each goes for good 30 days after
     `deleted_at`."""
-    rows = current_versions(db, user, ~LIVE)
+    rows = current_versions(db, user, Resume.document.has(ResumeDocument.deleted_at > func.now() - DELETED))
     return [to_out(r, DeletedResume) for r in sorted(rows, key=lambda r: r.document.deleted_at, reverse=True)]
 
 
@@ -217,8 +218,7 @@ def rename_resume(public_id: str, body: ResumeRename, user: CurrentUser, db: DbS
                responses={**AUTH, **NOT_FOUND})
 def delete_resume(public_id: str, user: CurrentUser, db: DbSession):
     """Deletes the resume with every version. `POST /resumes/{public_id}/undelete` brings it back for 30 days; then it's
-    gone for good, its PDFs too. 204 has no body. A job that recorded it as sent keeps the application, and shows no
-    resume meanwhile."""
+    gone for good, its PDFs too. 204 has no body. The version a job was sent stays with that job."""
     lock_user(user, db)
     find_resume(db, user, public_id, None).document.deleted_at = datetime.now(timezone.utc)
     db.commit()
@@ -229,7 +229,8 @@ def undelete_resume(public_id: str, user: CurrentUser, db: DbSession):
     """Bring back a deleted resume as it was: every version, its chat, and the application it was sent with. No body."""
     lock_user(user, db)
     document = db.scalar(select(ResumeDocument).where(
-        ResumeDocument.user_id == user.id, ResumeDocument.public_id == public_id, ResumeDocument.deleted_at.is_not(None)))
+        ResumeDocument.user_id == user.id, ResumeDocument.public_id == public_id,
+        ResumeDocument.deleted_at > func.now() - DELETED))
     if document is None:
         raise HTTPException(404, "resume_not_found")
     document.deleted_at = None
@@ -292,8 +293,8 @@ def save_resume_version(public_id: str, body: ResumeVersionCreate, user: Current
 @router.get("/{public_id}/versions/{n}", summary="Get version", response_model=ResumeOut,
             responses={**AUTH, **NOT_FOUND})
 def get_version(public_id: str, n: VersionNumber, user: CurrentUser, db: DbSession):
-    """One version, current or old, with `content`."""
-    return to_out(find_resume(db, user, public_id, n))
+    """One version, current or old, with `content`. One a job was sent can be read after the resume is deleted."""
+    return to_out(find_resume(db, user, public_id, n, sent=True))
 
 
 @router.post("/{public_id}/versions/{n}/restore", summary="Restore version", status_code=201, response_model=ResumeOut,

@@ -6,7 +6,7 @@ import uuid
 from datetime import date, datetime, timezone
 from decimal import Decimal
 
-from sqlalchemy import CheckConstraint, Enum, FetchedValue, ForeignKey, Index, Numeric, String, Text, UniqueConstraint, func, text
+from sqlalchemy import CheckConstraint, Enum, FetchedValue, ForeignKey, Index, Numeric, String, Text, UniqueConstraint, func, select, text
 from sqlalchemy.dialects.postgresql import ARRAY, INET, JSONB
 from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
 
@@ -185,7 +185,7 @@ class JobPosting(Timestamps, Base):
     # where it stands (schemas.JobStage), and the day it got there; saved has no day of its own
     stage: Mapped[str] = mapped_column(server_default="saved")
     stage_on: Mapped[date | None]
-    # The exact resume version sent with the application.
+    # The exact resume version sent with the application. It outlives its resume: cleanup.py never deletes it.
     sent_resume_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("resumes.id", ondelete="SET NULL"), index=True)
     sent_resume: Mapped["Resume | None"] = relationship(foreign_keys=[sent_resume_id], lazy="joined")
     # The user's own notes (who they talked to, interview days); never sent to the AI.
@@ -193,11 +193,6 @@ class JobPosting(Timestamps, Base):
     # What it asks for, in the posting's order. Empty for a job from before 2026-12 (backfill_skills.py): `keywords` has it
     skills: Mapped[list["JobSkill"]] = relationship(order_by="JobSkill.position", lazy="selectin",
                                                     cascade="all, delete-orphan", passive_deletes=True)
-
-    @property
-    def sent_now(self) -> "Resume | None":
-        """`sent_resume`, unless it was deleted. It shows again if the resume comes back."""
-        return self.sent_resume if self.sent_resume and self.sent_resume.document.deleted_at is None else None
 
     @property
     def fit_now(self) -> dict | None:
@@ -289,7 +284,7 @@ class ResumeDocument(Timestamps, Base):
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     job_posting_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("job_postings.id", ondelete="SET NULL"), index=True)
     title: Mapped[str]
-    deleted_at: Mapped[datetime | None]  # it can come back for 30 days, then cleanup.py deletes it with its versions
+    deleted_at: Mapped[datetime | None]  # it can come back for 30 days, then cleanup.py deletes it with its versions, but one a job was sent
     job_posting: Mapped[JobPosting | None] = relationship()
 
 
@@ -326,6 +321,8 @@ class Resume(Timestamps, Base):
 
 # every query for a user's resumes takes it: a deleted one is a 404
 LIVE = Resume.document.has(ResumeDocument.deleted_at.is_(None))
+# a version some job was sent
+SENT = select(JobPosting.id).where(JobPosting.sent_resume_id == Resume.id).correlate(Resume).exists()
 
 
 class ResumeRender(Timestamps, Base):

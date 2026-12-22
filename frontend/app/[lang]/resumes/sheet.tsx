@@ -9,15 +9,16 @@ import { wordsFor, type ResumeLang } from "./tex";
 // A resume card's page: the resume's own content (name, contact, its sections and bullets) laid out as a small
 // sheet, so every card looks like the person's resume and no two look alike. It's a sketch in the site's serif, not
 // the typeset template: that needs a render per card.
-// shortcut: one GET /resumes/{id} per card, fetched when the card scrolls into view; a list endpoint that returns
+// shortcut: one GET /resumes/{id}/versions/{n} per card, fetched when the card scrolls into view; a list endpoint that returns
 // content (or preview renders) would replace it once there are many resumes.
 
 const loaded = new Map<string, Promise<ResumeContent>>();
-const contentOf = (id: string, updated: string) => {
-  const key = `${id}:${updated}`;
+// a version never changes, so it is fetched once
+const contentOf = (id: string, version?: number) => {
+  const key = `${id}:${version}`;
   let hit = loaded.get(key);
   if (!hit) {
-    hit = api<Resume>(`/resumes/${id}`).then((r) => r.content);
+    hit = api<Resume>(`/resumes/${id}${version ? `/versions/${version}` : ""}`).then((r) => r.content);
     hit.catch(() => loaded.delete(key));
     loaded.set(key, hit);
   }
@@ -33,11 +34,11 @@ function useContent(r: Saved, seen: boolean): ResumeContent | undefined {
   useEffect(() => {
     if (isMaster || !seen) return;
     let live = true;
-    contentOf(r.id, r.updated).then((c) => live && setContent(c), () => {});
+    contentOf(r.id, r.version).then((c) => live && setContent(c), () => {});
     return () => {
       live = false;
     };
-  }, [isMaster, seen, r.id, r.updated]);
+  }, [isMaster, seen, r.id, r.version]);
   if (isMaster) return me && experiences ? masterOf(me, experiences).content : undefined;
   return content;
 }

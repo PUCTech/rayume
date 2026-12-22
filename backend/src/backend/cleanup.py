@@ -10,7 +10,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from .db import engine
-from .models import (AiCall, Event, JobPosting, Log, OAuthCode, PasswordResetToken, RateLimit, RefreshToken, Resume,
+from .models import (SENT, AiCall, ChatMessage, Event, JobPosting, Log, OAuthCode, PasswordResetToken, RateLimit, RefreshToken, Resume,
                      ResumeDocument, ResumeRender, User, UserSession)
 from .storage import get_storage, render_key
 
@@ -41,17 +41,24 @@ def clean(db: Session) -> dict[str, int]:
     gone["ai_calls"] = db.execute(update(AiCall).where(AiCall.user_id.is_not(None), older(AiCall.started_at, RECORDS))
                                   .values(user_id=None, entity_id=None)).rowcount
     db.commit()
-    gone["resume_documents"] = erase(db, ResumeDocument, older(ResumeDocument.deleted_at, DELETED))
+    # a deleted resume, but for the versions jobs were sent: those stay, without their chat, until no job holds them
+    deleted = older(ResumeDocument.deleted_at, DELETED)
+    erase(db, Resume, Resume.document.has(deleted) & ~SENT)
+    db.execute(delete(ChatMessage).where(ChatMessage.resume_id.in_(select(Resume.id).where(Resume.document.has(deleted)))))
+    gone["resume_documents"] = db.execute(delete(ResumeDocument).where(
+        deleted, ~select(Resume.id).where(Resume.document_id == ResumeDocument.id).exists())
+        .execution_options(synchronize_session=False)).rowcount
+    db.commit()
     gone["users"] = erase(db, User, older(User.erase_after))
     return gone
 
 
-def erase(db: Session, model: type[User] | type[ResumeDocument], where) -> int:
-    """Accounts or resumes, each with everything in it. Its files go first: if one can't be deleted, the row stays and
+def erase(db: Session, model: type[User] | type[Resume], where) -> int:
+    """Accounts or resume versions, each with everything in it. Its files go first: if one can't be deleted, the row stays and
     the next run tries again. The rest of the database follows by cascade; logs, AI calls and events lose their owner."""
     done = 0
     while (row := db.scalar(select(model).where(where).limit(1).with_for_update(skip_locked=True, of=model))) is not None:
-        inside = (Resume.user_id if model is User else Resume.document_id) == row.id
+        inside = (Resume.user_id if model is User else Resume.id) == row.id
         files = [render_key(id) for id in db.scalars(select(ResumeRender.id).join(Resume, Resume.id == ResumeRender.resume_id).where(inside))]
         if model is User:
             urls = [row.picture_url, *db.scalars(select(JobPosting.logo_url).where(JobPosting.user_id == row.id))]

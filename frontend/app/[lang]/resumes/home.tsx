@@ -5,8 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Dialog } from "@base-ui/react/dialog";
 import { templateName } from "../templates/data";
-import { renderPdf, say } from "@/lib/api";
-import { report } from "../usage";
+import { say } from "@/lib/api";
 import { AnimatePresence, motion } from "motion/react";
 import {
   CaretDown,
@@ -36,6 +35,7 @@ import {
   type VersionSummary,
 } from "./store";
 import { master, type Saved } from "./data";
+import { downloadPdf } from "./download";
 import {
   Logo,
   More,
@@ -54,7 +54,7 @@ import {
 import { Deleted } from "./deleted";
 import { ResumeSheet } from "./sheet";
 import { CardsSkeleton, RowsSkeleton } from "../skeletons";
-import { dismiss, toast } from "../toast";
+import { toast } from "../toast";
 import { copy, intl, type Lang } from "@/lib/i18n";
 import { useLang } from "../lang";
 
@@ -69,8 +69,6 @@ const text = copy({
     undo: "Undo",
     made: (title: string) => `Made "${title}"`,
     open: "Open",
-    gettingPdf: "Getting the PDF ready…",
-    downloaded: "Downloaded",
     more: (title: string) => `More for ${title}`,
     editExperience: "Edit experience",
     readJob: "Read the job",
@@ -120,8 +118,6 @@ const text = copy({
     undo: "Desfazer",
     made: (title: string) => `"${title}" criado`,
     open: "Abrir",
-    gettingPdf: "Preparando o PDF…",
-    downloaded: "Baixado",
     more: (title: string) => `Mais opções para ${title}`,
     editExperience: "Editar experiência",
     readJob: "Ler a vaga",
@@ -287,22 +283,9 @@ export function Resumes() {
       (e) => toast(say(e), { tone: "error" }),
     );
   };
-  // the API's PDF of its current version: queued, typeset, then saved
-  const download = async (r: Saved) => {
+  const download = (r: Saved) => {
     setMenu(null);
-    const note = toast(t.gettingPdf, { ms: 60_000 });
-    try {
-      const a = document.createElement("a");
-      a.href = await renderPdf(r.id);
-      a.download = `${r.title}.pdf`;
-      a.click();
-      report({ name: "resume.downloaded", resume_id: r.id });
-      toast(t.downloaded);
-    } catch (e) {
-      toast(say(e), { tone: "error" });
-    } finally {
-      dismiss(note);
-    }
+    downloadPdf(r);
   };
 
   const resumeMenu = (r: Saved, p?: Posting) => (
@@ -350,7 +333,7 @@ export function Resumes() {
     r.job ? postings.find((x) => x.id === r.job) : undefined;
   // where a tailored resume stands: gone to its job, or still to go
   const wentOn = (r: Saved, p: Posting) =>
-    p.applied && p.sent === r.id ? (
+    p.applied && p.sent?.id === r.id ? (
       <span className="text-success-text">{t.sent(day(p.applied))}</span>
     ) : (
       t.notSent

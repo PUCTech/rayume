@@ -173,8 +173,8 @@ export const skillGroups: [string, string][] = [
 ];
 
 // Job postings, shaped like the API's JobPosting (docs/backend/api.md); logo is a demo asset
-// in public/logos/, not part of the schema. saved is created_at. applied (a day, YYYY-MM-DD) and sent (the id
-// of the resume that went with it) are the user's own record of applying: the API's applied_on and
+// in public/logos/, not part of the schema. saved is created_at. applied (a day, YYYY-MM-DD) and sent (the
+// version of the resume that went with it) are the user's own record of applying: the API's applied_on and
 // sent_resume (a public id and version there). The companies are real names used as demo data; the postings,
 // their text and the dates are invented. Dates agree with resumes/data.ts: a job is saved before its
 // resume was last edited and applied on or after that.
@@ -194,7 +194,7 @@ export type Posting = {
   // where it stands, and the day it got there
   stage?: JobStage;
   stageOn?: string;
-  sent?: string;
+  sent?: { id: string; version: number; title: string };
   // the user's own notes on the job (GET /job-postings/{id} carries them)
   notes?: string;
 };
@@ -209,7 +209,6 @@ export const postings: Posting[] = [
     description: "We're looking for a full stack engineer to join one of the teams behind the screens customers use every day to manage their money.\n\nWhat you'd do:\n- Build web features end to end, from React and TypeScript interfaces to the Clojure services behind them\n- Work with designers and product managers from the first sketch to the release\n- Write tests and review your teammates' code\n- Help newer engineers find their feet\n\nWhat we ask for:\n- Experience shipping web applications with React and TypeScript\n- Comfort working with relational data, such as PostgreSQL\n- Curiosity about functional programming; Clojure and Kafka are a plus, not a requirement",
     saved: "2026-11-05",
     applied: "2026-11-12",
-    sent: "r1",
   },
   {
     id: "stripe",
@@ -222,7 +221,6 @@ export const postings: Posting[] = [
     description: "The Payments team builds the APIs businesses use to accept and move money, and the systems that keep those APIs correct when the network isn't.\n\nWhat you'd do:\n- Design and build backend services in Ruby and Java\n- Make every operation safe to retry, with idempotency built in from the start\n- Own your services in production, including an on-call rotation\n- Write clear API documentation for the developers who rely on it\n\nWhat we ask for:\n- Experience building and running backend services\n- A solid grasp of relational databases (PostgreSQL) and caching (Redis)\n- Some time on AWS or another cloud\n- Care for API design and the people who use your APIs",
     saved: "2026-10-30",
     applied: "2026-11-05",
-    sent: "r2",
   },
   {
     id: "vercel",
@@ -245,7 +243,6 @@ export const postings: Posting[] = [
     description: "Join a product team building commerce features for retailers around the world.\n\nWhat you'd do:\n- Build TypeScript services in Node.js and the GraphQL APIs that expose them\n- Build React components for storefronts\n- Ship to AWS, on Kubernetes\n- Review code every day and help keep the codebase healthy\n\nWhat we ask for:\n- Two or more years building with TypeScript and Node.js\n- Experience with React\n- Some time on AWS\n- GraphQL and Kubernetes are a plus",
     saved: "2026-10-20",
     applied: "2026-10-27",
-    sent: "r5",
   },
   {
     id: "spotify",

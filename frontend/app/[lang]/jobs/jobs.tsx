@@ -17,6 +17,7 @@ import { LanesSkeleton } from "../skeletons";
 import { FieldError } from "../(auth)/form";
 import { ask } from "../confirm";
 import { toast } from "../toast";
+import { downloadPdf } from "../resumes/download";
 import { ResumeSheet } from "../resumes/sheet";
 import { templateName } from "../templates/data";
 import { Activity } from "./charts";
@@ -69,6 +70,10 @@ const text = copy({
     saved: "Saved",
     close: "Close",
     resumeSent: "Resume sent",
+    version: (n: number) => `Version ${n}`,
+    sentVersion: (title: string, n: number) => `${title} (version ${n}, as sent)`,
+    downloadPdf: "Download PDF",
+    openLatest: "Open the latest version",
     tailoredResume: "Tailored resume",
     openIn: (title: string) => `Open ${title} in the editor`,
     noResume: "No resume for this job yet",
@@ -145,6 +150,10 @@ const text = copy({
     saved: "Salva em",
     close: "Fechar",
     resumeSent: "Currículo enviado",
+    version: (n: number) => `Versão ${n}`,
+    sentVersion: (title: string, n: number) => `${title} (versão ${n}, como foi enviado)`,
+    downloadPdf: "Baixar PDF",
+    openLatest: "Abrir a versão mais recente",
     tailoredResume: "Currículo adaptado",
     openIn: (title: string) => `Abrir ${title} no editor`,
     noResume: "Nenhum currículo para esta vaga ainda",
@@ -221,7 +230,7 @@ const byEdited = (a: Saved, b: Saved) => Number(a.id === master.id) - Number(b.i
 // dialog to read (?job=<id>, so it can be linked and Back closes it); its hit area covers the card, under the
 // card's own controls.
 // A resume is attached to a job when it was tailored to it (Saved.job); an applied job shows the one that was
-// sent, recorded when it was marked, which may since have been deleted.
+// sent, recorded when it was marked: that version, even if the resume was edited or deleted since.
 // Every change goes to /job-postings; saving a job waits for Rayume to read its requirements (AI keywords).
 export function Jobs() {
   const loaded = useJobs();
@@ -320,7 +329,7 @@ export function Jobs() {
     else await saveJob(v);
     setDialog((d) => ({ ...d, open: false }));
   };
-  const apply = (j: Posting, day: string, sent: string) => {
+  const apply = (j: Posting, day: string, sent?: Sent) => {
     setMenu(null);
     updateJob(j.id, applied(day, sent))
       .then(() => !j.applied && toast(t.marked, { action: { label: t.undo, run: () => updateJob(j.id, applied(null)).catch(oops) } }))
@@ -328,7 +337,7 @@ export function Jobs() {
   };
   // Mark as applied is one click: today, with the resume tailored to it (the likeliest one sent), or none.
   // Undo covers a slip; Change details on an applied job corrects the day or the resume.
-  const send = (j: Posting) => apply(j, fromToday(), tailored(list, j)[0]?.id ?? "");
+  const send = (j: Posting) => apply(j, fromToday(), latest(tailored(list, j)[0]));
   const unapply = (j: Posting) => {
     setMenu(null);
     updateJob(j.id, applied(null))
@@ -340,7 +349,7 @@ export function Jobs() {
   // On to another stage, today. A job that skipped Applied is marked applied on the way
   const move = (j: Posting, to: JobStage) => {
     setMenu(null);
-    updateJob(j.id, { ...(j.applied ? {} : applied(fromToday(), tailored(list, j)[0]?.id)), stage: to, stage_on: fromToday() })
+    updateJob(j.id, { ...(j.applied ? {} : applied(fromToday(), latest(tailored(list, j)[0]))), stage: to, stage_on: fromToday() })
       .then(() => toast(t.movedTo(t.lanes[to as Lane]), { action: { label: t.undo, run: () => updateJob(j.id, j.applied ? at(j) : applied(null)).catch(oops) } }))
       .catch(oops);
   };
@@ -396,12 +405,12 @@ export function Jobs() {
           <Popover.Positioner side="bottom" align="end" sideOffset={6} collisionPadding={12} className="z-40 outline-none">
             <Popover.Popup className="origin-(--transform-origin) rounded-xl bg-surface shadow-float outline-none transition-[scale,opacity] duration-150 ease-out data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none">
               {menu === `details:${j.id}` ? (
-                <Apply j={j} list={sendable} preset={list.find((r) => r.id === j.sent)?.id ?? (tailored(list, j)[0] ?? sendable[0])?.id ?? ""} onDone={(d, r) => apply(j, d, r)} />
+                <Apply j={j} list={sendable} onDone={(d, r) => apply(j, d, r)} />
               ) : (
                 <div className="w-52 p-1">
                   {resume && (
                     <Link href={`/resumes/${resume.id}`} onPointerEnter={() => prefetchResume(resume.id)} onFocus={() => prefetchResume(resume.id)} className={item}>
-                      {t.openResume}
+                      {j.applied ? t.openLatest : t.openResume}
                     </Link>
                   )}
                   {url && (
@@ -706,11 +715,15 @@ export function Jobs() {
   );
 }
 
+// what to record as sent: a version, or without one the resume as it is now
+type Sent = { id: string; version?: number };
+const latest = (r?: Saved): Sent | undefined => r && { id: r.id };
+
 // resumes tailored to a job, the one most likely sent first
 const tailored = (list: Saved[], j: Posting) => list.filter((r) => r.job === j.id).sort(byEdited);
 
-// the resume that goes with a job: the one sent, or the latest tailored to it
-const resumeOf = (list: Saved[], j: Posting) => (j.applied ? list.find((r) => r.id === j.sent) : tailored(list, j)[0]);
+// the resume that goes with a job, to open in the editor: the one sent, unless it was deleted, or the latest tailored to it
+const resumeOf = (list: Saved[], j: Posting) => (j.applied ? list.find((r) => r.id === j.sent?.id) : tailored(list, j)[0]);
 
 // how well the Master Resume fits the job, 0 to 100 (the job's own page says why)
 function Fit({ score }: { score: number }) {
@@ -731,12 +744,13 @@ function Step({ ready, onTailor, onSend }: { ready: boolean; onTailor: () => voi
 
 // Marking a job as applied, or correcting it: the day (today unless said otherwise, never in the future or
 // before it was saved) and the resume that was sent. In the job's menu, or in its dialog (inline).
-function Apply({ j, list, preset, onDone, inline }: { j: Posting; list: Saved[]; preset: string; onDone: (day: string, resume: string) => void; inline?: boolean }) {
+function Apply({ j, list, onDone, inline }: { j: Posting; list: Saved[]; onDone: (day: string, resume?: Sent) => void; inline?: boolean }) {
   const t = text[useLang()];
   const max = fromToday();
   const min = localDay(j.saved) < max ? localDay(j.saved) : max;
   const [when, setWhen] = useState(j.applied ?? max);
-  const [resume, setResume] = useState(preset);
+  // the version already recorded is its own choice, so correcting the day never swaps it for a newer one
+  const [resume, setResume] = useState(j.sent ? "sent" : ((tailored(list, j)[0] ?? list[0])?.id ?? ""));
   const [error, setError] = useState("");
   const id = useId();
   return (
@@ -746,7 +760,7 @@ function Apply({ j, list, preset, onDone, inline }: { j: Posting; list: Saved[];
         e.preventDefault();
         if (!when || when > max) setError(t.upToToday);
         else if (when < min) setError(t.fromSaved(day(min)));
-        else onDone(when, resume);
+        else onDone(when, resume === "sent" ? j.sent : resume ? { id: resume } : undefined);
       }}
       className={`grid gap-3 rounded-2xl bg-surface p-4 text-left ${inline ? "shadow-card sm:grid-cols-2 sm:items-start" : "w-[min(20rem,calc(100vw-3rem))]"}`}
     >
@@ -772,7 +786,8 @@ function Apply({ j, list, preset, onDone, inline }: { j: Posting; list: Saved[];
         {t.which}
         <select value={resume} onChange={(e) => setResume(e.target.value)} className="mt-1.5 block h-10 w-full rounded-xl bg-surface px-3 text-base font-normal shadow-card outline-none focus:ring-2 focus:ring-accent-text sm:text-[14px] pointer-coarse:h-11">
           <option value="">{t.noneOfThese}</option>
-          {[...list].sort(byEdited).map((r) => (
+          {j.sent && <option value="sent">{t.sentVersion(j.sent.title, j.sent.version)}</option>}
+          {[...list].filter((r) => r.id !== j.sent?.id || r.version !== j.sent.version).sort(byEdited).map((r) => (
             <option key={r.id} value={r.id}>
               {r.title}
             </option>
@@ -792,12 +807,11 @@ function Apply({ j, list, preset, onDone, inline }: { j: Posting; list: Saved[];
 // resume as a page (the one sent, or the latest tailored), which opens the editor, or a blank sheet. Each side
 // scrolls on its own; below lg it's one column, the page first. The same actions as the row; marking as
 // applied opens the popover's fields here, and the dialog stays on the job.
-function JobView({ open, j, list, sendable, onClose, onTailor, onApply, onUnapply, onMove, onEdit }: { open: boolean; j: Posting; list: Saved[]; sendable: Saved[]; onClose: () => void; onTailor: () => void; onApply: (day: string, resume: string) => void; onUnapply: () => void; onMove: (to: JobStage) => void; onEdit: () => void }) {
+function JobView({ open, j, list, sendable, onClose, onTailor, onApply, onUnapply, onMove, onEdit }: { open: boolean; j: Posting; list: Saved[]; sendable: Saved[]; onClose: () => void; onTailor: () => void; onApply: (day: string, resume?: Sent) => void; onUnapply: () => void; onMove: (to: JobStage) => void; onEdit: () => void }) {
   const [applying, setApplying] = useState(false);
   const t = text[useLang()];
   const url = safeUrl(j.url);
   const r = resumeOf(list, j);
-  const preset = list.find((x) => x.id === j.sent)?.id ?? (tailored(list, j)[0] ?? sendable[0])?.id ?? "";
   const button = secondary;
   // the sheet: as wide as the column, up to the page's own 816px; on a phone short enough to see what's below
   const sheet = "relative mx-auto block aspect-[8.5/11] w-[min(100%,calc(60dvh*8.5/11))] lg:w-full lg:max-w-[816px]";
@@ -838,10 +852,33 @@ function JobView({ open, j, list, sendable, onClose, onTailor, onApply, onUnappl
             </div>
 
             <div className="order-1 bg-paper px-5 py-6 lg:order-2 lg:overflow-y-auto lg:overscroll-contain lg:px-8">
-              {r ? (
+              {j.applied && j.sent ? (
                 <>
                   <p className="mx-auto mb-3 max-w-[816px] text-[13px] text-ink/65">
-                    {j.applied ? t.resumeSent : t.tailoredResume}
+                    {t.resumeSent}
+                    <span className="block truncate text-[15px] font-medium text-ink" title={j.sent.title}>
+                      {j.sent.title}
+                    </span>
+                    {t.version(j.sent.version)}
+                  </p>
+                  <div className="mx-auto mb-4 flex max-w-[816px] flex-wrap items-center gap-2">
+                    <button type="button" onClick={() => downloadPdf(j.sent!, j.sent!.version)} className={secondary}>
+                      {t.downloadPdf}
+                    </button>
+                    {r && (
+                      <Link href={`/resumes/${r.id}`} onPointerEnter={() => prefetchResume(r.id)} onFocus={() => prefetchResume(r.id)} className="rounded-full px-3 py-1 text-sm font-medium text-accent-text transition hover:underline pointer-coarse:py-3">
+                        {t.openLatest}
+                      </Link>
+                    )}
+                  </div>
+                  <div className={`${sheet} overflow-hidden rounded-md bg-white shadow-card`}>
+                    <ResumeSheet key={`${j.sent.id}:${j.sent.version}`} r={{ ...j.sent, template: "", updated: "" }} />
+                  </div>
+                </>
+              ) : r ? (
+                <>
+                  <p className="mx-auto mb-3 max-w-[816px] text-[13px] text-ink/65">
+                    {t.tailoredResume}
                     <span className="block truncate text-[15px] font-medium text-ink" title={r.title}>
                       {r.title}
                     </span>
@@ -877,7 +914,6 @@ function JobView({ open, j, list, sendable, onClose, onTailor, onApply, onUnappl
                   inline
                   j={j}
                   list={sendable}
-                  preset={preset}
                   onDone={(d, x) => {
                     onApply(d, x);
                     setApplying(false);
@@ -904,7 +940,7 @@ function JobView({ open, j, list, sendable, onClose, onTailor, onApply, onUnappl
                 </>
               ) : (
                 <>
-                  <button type="button" onClick={() => onApply(fromToday(), tailored(list, j)[0]?.id ?? "")} className={primary}>
+                  <button type="button" onClick={() => onApply(fromToday(), latest(tailored(list, j)[0]))} className={primary}>
                     {t.markApplied}
                   </button>
                   <button type="button" onClick={onEdit} className={button}>

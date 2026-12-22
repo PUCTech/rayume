@@ -103,7 +103,7 @@ const toPosting = (j: JobPosting): Posting => ({
   applied: j.applied_on ?? undefined,
   stage: j.stage,
   stageOn: j.stage_on ?? undefined,
-  sent: j.sent_resume?.public_id,
+  sent: j.sent_resume ? { id: j.sent_resume.public_id, version: j.sent_resume.version, title: j.sent_resume.title } : undefined,
   notes: j.notes ?? undefined,
 });
 
@@ -161,8 +161,6 @@ export async function deleteResume(id: string) {
   await api(`/resumes/${id}`, { method: "DELETE" });
   const list = resumes.read();
   if (list) resumes.set(list.filter((x) => x.public_id !== id));
-  // a job that recorded it as sent keeps the application, with no resume
-  jobs.reload();
   deleted.reload();
 }
 export const useDeleted = () => deleted.use().data;
@@ -171,7 +169,6 @@ export async function undeleteResume(id: string) {
   const r = await api<Resume>(`/resumes/${id}/undelete`, { method: "POST" });
   resumes.set([r, ...(resumes.read() ?? []).filter((x) => x.public_id !== id)]);
   deleted.set((deleted.read() ?? []).filter((x) => x.public_id !== id));
-  jobs.reload();
 }
 // A copy of a resume's current version, as a new resume (no AI call)
 export async function duplicateResume(id: string) {
@@ -250,7 +247,7 @@ export async function saveJob(v: JobFields) {
   reloadSkills();
   return toPosting(j);
 }
-type JobPatch = Partial<JobFields> & { applied_on?: string | null; stage?: JobStage; stage_on?: string; sent_resume?: { public_id: string } | null; notes?: string | null };
+type JobPatch = Partial<JobFields> & { applied_on?: string | null; stage?: JobStage; stage_on?: string; sent_resume?: { public_id: string; version?: number } | null; notes?: string | null };
 export async function updateJob(id: string, patch: JobPatch) {
   const body = "url" in patch ? { ...patch, url: patch.url ?? null } : patch;
   const j = await api<JobPosting>(`/job-postings/${id}`, { method: "PATCH", body });
@@ -258,9 +255,9 @@ export async function updateJob(id: string, patch: JobPatch) {
   if (patch.description) reloadSkills();
   return toPosting(j);
 }
-// what marking a job as applied says: the day, and the resume that went (none recorded without one); no day moves it
-// back to saved
-export const applied = (day: string | null, resume?: string): JobPatch => ({ applied_on: day, ...(day ? { sent_resume: resume ? { public_id: resume } : null } : {}) });
+// what marking a job as applied says: the day, and the resume that went (none recorded without one), its current
+// version unless one is named; no day moves it back to saved
+export const applied = (day: string | null, resume?: { id: string; version?: number }): JobPatch => ({ applied_on: day, ...(day ? { sent_resume: resume ? { public_id: resume.id, version: resume.version } : null } : {}) });
 export async function deleteJob(id: string) {
   await api(`/job-postings/${id}`, { method: "DELETE" });
   jobs.set((jobs.read() ?? []).filter((x) => x.public_id !== id));

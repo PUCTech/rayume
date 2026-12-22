@@ -350,6 +350,12 @@ def test_apply_with_resume_then_back_to_saved(client, db, world, generate):
     response = client.patch(path, headers=auth(world.alice), json={"sent_resume": {"public_id": "zzresume00001", "version": 1}})
     assert response.json()["sent_resume"]["version"] == 1
 
+    # correcting the day of an application whose resume is deleted keeps what was sent
+    world.resume.document.deleted_at = datetime.now(timezone.utc)
+    db.flush()
+    response = client.patch(path, headers=auth(world.alice), json={"applied_on": today, "sent_resume": {"public_id": "zzresume00001", "version": 1}})
+    assert response.status_code == 200 and response.json()["sent_resume"]["version"] == 1
+
     response = client.patch(path, headers=auth(world.alice), json={"applied_on": None})
     assert response.json()["applied_on"] is None and response.json()["sent_resume"] is None
     generate.assert_not_called()

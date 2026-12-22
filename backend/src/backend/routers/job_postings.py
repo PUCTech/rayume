@@ -26,7 +26,7 @@ router = APIRouter(prefix="/job-postings", tags=["Job postings"])
 logos = APIRouter(tags=["Job postings"])
 
 # the sent resume is shown by public id and version only; its content stays in the database
-SENT = joinedload(JobPosting.sent_resume).options(load_only(Resume.public_id, Resume.version, Resume.document_id), joinedload(Resume.document))
+SENT = joinedload(JobPosting.sent_resume).load_only(Resume.public_id, Resume.version, Resume.title)
 
 
 def master(db: Session, user: User) -> list[Experience]:
@@ -248,8 +248,9 @@ def application_changes(body: JobPostingUpdate, job: JobPosting, user: User, db:
         else:
             if changes.get("applied_on", job.applied_on) is None:
                 raise HTTPException(422, "not_applied")
-            query = select(Resume).where(Resume.public_id == ref.public_id, Resume.user_id == user.id, LIVE)
-            query = query.where(Resume.version == ref.version) if ref.version else query.order_by(Resume.version.desc())
+            query = select(Resume).where(Resume.public_id == ref.public_id, Resume.user_id == user.id)
+            # a version named is kept even from a deleted resume: the application's day can still be corrected
+            query = query.where(Resume.version == ref.version) if ref.version else query.where(LIVE).order_by(Resume.version.desc())
             resume = db.scalars(query.limit(1)).first()
             if resume is None:
                 raise HTTPException(404, "resume_not_found")

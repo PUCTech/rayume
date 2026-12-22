@@ -6,13 +6,6 @@ Rules: one step at a time, each its own PR. A step is done when its "Done when" 
 
 ## Phase 1: make the core good
 
-### 2. Keep the exact resume that was sent
-Small, and it's half of the promise. The database stores the version sent, but the site drops the number (`frontend/app/[lang]/resumes/store.ts`) and shows the newest one.
-- The job opens the version that was sent, read-only, with its PDF.
-- Deleting a resume never deletes a version that was sent; only erasing the account does.
-
-**Done when:** a test edits, then deletes, a sent resume, and the job still shows what was sent.
-
 ### 3. Fix tailoring
 The biggest problem in the product. Measure first, then change.
 1. **Real cases:** at least 5 real CVs, most of them thin, against 10 real LinkedIn jobs. **Needs Raul:** the CVs, with their owners' consent. They stay out of git, in an ignored folder.

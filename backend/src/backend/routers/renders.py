@@ -10,7 +10,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
-from sqlalchemy import func, select, text
+from sqlalchemy import func, or_, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload, undefer
 
@@ -18,7 +18,7 @@ from ..config import settings
 from ..db import get_db
 from ..dependencies import CurrentUser
 from ..dispatcher_channel import RENDERS_CHANNEL
-from ..models import LIVE, JobPosting, RenderKind, RenderStatus, Resume, ResumeDocument, ResumeRender, Template
+from ..models import LIVE, SENT, JobPosting, RenderKind, RenderStatus, Resume, ResumeDocument, ResumeRender, Template
 from ..schemas import RenderOut
 from .. import signing
 
@@ -48,10 +48,11 @@ def wake_dispatcher(db: Session) -> None:
     db.execute(text(f"NOTIFY {RENDERS_CHANNEL}"))
 
 
-def find_resume(db: Session, user, public_id: str, version: int | None) -> Resume:
-    """The version asked for, or the current one (the highest). Someone else's resume is a 404."""
+def find_resume(db: Session, user, public_id: str, version: int | None, sent: bool = False) -> Resume:
+    """The version asked for, or the current one (the highest). Someone else's resume is a 404, and so is a deleted one,
+    unless `sent` (to read it) and a job was sent that version."""
     # to_out reads the template's slug and the posting's id: one query, not three
-    stmt = (select(Resume).where(Resume.public_id == public_id, Resume.user_id == user.id, LIVE)
+    stmt = (select(Resume).where(Resume.public_id == public_id, Resume.user_id == user.id, or_(LIVE, SENT) if sent and version is not None else LIVE)
             .options(joinedload(Resume.template), joinedload(Resume.document).joinedload(ResumeDocument.job_posting)
                      .lazyload(JobPosting.sent_resume)))
     stmt = stmt.where(Resume.version == version) if version is not None else stmt.order_by(Resume.version.desc())
@@ -158,7 +159,7 @@ def queue_render(
     """
     render_kind = parse_kind(kind)
     check_template_param(render_kind, template)
-    resume = find_resume(db, user, public_id, version)
+    resume = find_resume(db, user, public_id, version, sent=True)
     tpl = resolve_template(db, resume, template)
     key = content_hash(resume.content, tpl.tex_source)
 
@@ -211,7 +212,7 @@ def get_render(
     """
     render_kind = parse_kind(kind)
     check_template_param(render_kind, template)
-    resume = find_resume(db, user, public_id, version)
+    resume = find_resume(db, user, public_id, version, sent=True)
     tpl = resolve_template(db, resume, template)
     render = find_render(db, resume, render_kind, tpl, content_hash(resume.content, tpl.tex_source))
     if render is None:

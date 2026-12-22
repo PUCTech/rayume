@@ -2,6 +2,7 @@
 
 import json
 import secrets
+from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock
 
 import pytest
@@ -262,14 +263,18 @@ def test_a_deleted_resume_is_gone_everywhere_and_comes_back_whole(client, db, wo
     posting = f"/job-postings/{job.public_id}"
     for method, url, body in [
         ("GET", path, None), ("GET", f"{path}/versions", None), ("GET", f"{path}/versions/1", None), ("DELETE", path, None),
+        ("GET", f"{path}/renders/pdf?version=1", None), ("POST", f"{path}/versions/2/restore", None),
         ("PATCH", path, {"title": "X"}), ("POST", f"{path}/duplicate", None), ("POST", f"{path}/versions/1/restore", None),
         ("POST", f"{path}/versions", {"base_version": 2, "template": world["modern"].slug}), ("GET", f"{path}/renders/pdf", None),
         ("GET", f"/chat?resume_id={resume.public_id}", None), ("PATCH", posting, {"sent_resume": {"public_id": resume.public_id}}),
     ]:
         assert client.request(method, url, json=body, **me).status_code == 404, (method, url)
     assert client.get("/resumes", **me).json() == []
-    sent = client.get(posting, **me).json()
-    assert sent["sent_resume"] is None and sent["applied_on"]  # the application stays
+    # the version that was sent is still the job's, to read and to typeset
+    assert client.get(posting, **me).json()["sent_resume"]["version"] == 2
+    assert client.get(f"{path}/versions/2", **me).json()["content"]["profile"]["name"] == latest.content["profile"]["name"]
+    assert client.post(f"{path}/renders/pdf?version=2", **me).status_code == 202
+    assert client.get(f"{path}/versions/2", headers=auth(world["bob"])).status_code == 404
 
     [gone] = client.get("/resumes/deleted", **me).json()
     assert (gone["public_id"], gone["version"], "content" in gone) == (resume.public_id, 2, False) and gone["deleted_at"]
@@ -281,6 +286,16 @@ def test_a_deleted_resume_is_gone_everywhere_and_comes_back_whole(client, db, wo
     assert [r["public_id"] for r in client.get("/resumes", **me).json()] == [resume.public_id]
     assert len(client.get(f"{path}/versions", **me).json()) == 2
     assert client.get(posting, **me).json()["sent_resume"]["public_id"] == resume.public_id
+
+
+def test_a_resume_deleted_30_days_ago_cannot_come_back(client, db, world):
+    """What's left of it by then is the version a job was sent, or nothing."""
+    alice = world["alice"]
+    resume = make_resume(db, alice, world["classic"])
+    resume.document.deleted_at = datetime.now(timezone.utc) - timedelta(days=30, minutes=5)
+    db.flush()
+    assert client.get("/resumes/deleted", headers=auth(alice)).json() == []
+    assert client.post(f"/resumes/{resume.public_id}/undelete", headers=auth(alice)).status_code == 404
 
 
 def test_every_version_shares_one_document_even_from_the_code_before_it(client, db, world):
