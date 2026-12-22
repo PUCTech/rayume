@@ -86,6 +86,20 @@ test("deleting waits for the username, and the other topics open their own pages
   }
 });
 
+test("a deleted account comes back by signing in, and says so", async ({ page }) => {
+  const user = await signUp(page);
+  await open(page, "/settings/account/delete");
+  await expect(page.getByText("Sign in again within 30 days")).toBeVisible();
+  await page.getByLabel(/Type your username/).fill(user.username);
+  await page.getByRole("button", { name: "Delete account" }).click();
+  await expect(page).toHaveURL(/localhost:\d+\/$/);
+  await logIn(page, user);
+  await expect(page.getByText("Your account is back. It won't be erased.")).toBeVisible();
+  // said once
+  await open(page, "/settings/account");
+  await expect(page.getByText("Your account is back.")).toHaveCount(0);
+});
+
 test("usage: an account from before it is asked once, and the switch turns it off", async ({ page }) => {
   await signUp(page);
   // as an account made before usage was in the Privacy Policy

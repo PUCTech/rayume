@@ -26,6 +26,7 @@ export type ResumeSetup = { font: string | null; size: string | null; margin: st
 export type SkillGroup = { label: string; items: string[] };
 export type ResumeContent = { profile: ResumeProfile; entries: ResumeEntry[]; skills?: SkillGroup[]; setup?: ResumeSetup | null; tex?: string | null };
 export type ResumeItem = { public_id: string; version: number; title: string; template: string; job_posting_id: string | null; created_at: string; updated_at: string };
+export type DeletedResume = ResumeItem & { deleted_at: string };
 export type Resume = ResumeItem & { content: ResumeContent };
 export type JobStage = "saved" | "applied" | "interviewing" | "offer" | "rejected" | "withdrawn";
 export type JobPosting = {

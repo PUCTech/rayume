@@ -28,6 +28,8 @@ export const legal = {
   logRetentionDays: 90,
   // feature usage (EVENTS in the backend's cleanup.py)
   usageRetentionMonths: 25,
+  // a deleted resume or account can come back for this long, then it is erased (ERASE_AFTER in routers/users.py, DELETED in cleanup.py)
+  eraseDays: 30,
   // since the last use, and since sign-in at most (REFRESH_TOKEN_TTL_DAYS and SESSION_MAX_DAYS in the backend)
   sessionDays: 30,
   sessionMaxDays: 180,

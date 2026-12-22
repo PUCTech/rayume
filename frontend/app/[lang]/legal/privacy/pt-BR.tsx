@@ -22,7 +22,7 @@ export const summary = [
   "Não vendemos seus dados, não mostramos anúncios e não usamos cookies de rastreamento.",
   "Seus dados são guardados em servidores fora do Brasil, principalmente nos EUA, por fornecedores obrigados por contrato a protegê-los.",
   `Registramos quais recursos você usa, nunca o que você escreve, por ${legal.usageRetentionMonths} meses. Um botão em Configurações desliga e apaga.`,
-  `Os registros de segurança são apagados depois de ${legal.logRetentionDays} dias. Sua conta e seu conteúdo ficam até você pedir para apagar.`,
+  `Os registros de segurança são apagados depois de ${legal.logRetentionDays} dias. Exclua sua conta e tudo nela é apagado depois de ${legal.eraseDays} dias.`,
   `Escreva para ${legal.email} para exercer qualquer direito da LGPD: acesso, correção, portabilidade, eliminação e outros.`,
 ];
 
@@ -249,7 +249,7 @@ export const sections: Section[] = [
         <Table
           head={["Dados", "Por quanto tempo"]}
           rows={[
-            ["Conta, perfil, conteúdo de carreira, currículos e vagas", "Enquanto sua conta estiver ativa, e até você pedir para apagar"],
+            ["Conta, perfil, conteúdo de carreira, currículos e vagas", `Enquanto sua conta estiver ativa. Um currículo que você apaga é eliminado depois de ${legal.eraseDays} dias, e tudo é eliminado quando você exclui a conta`],
             ["PDFs e prévias compilados", "Enquanto existir a versão do currículo a que pertencem"],
             [
               "Sessões de login",
@@ -261,9 +261,10 @@ export const sections: Section[] = [
           ]}
         />
         <p>
-          <strong>Desativar e eliminar.</strong> Quando você exclui a conta no app, ela é desativada na hora: você sai de todos os lugares e ninguém consegue vê-la, incluindo o
-          perfil público, mas os dados ficam para o caso de você mudar de ideia. Para eliminá-los de vez, escreva para {mail}. Vamos apagar dos nossos sistemas, exceto o que a
-          lei nos obriga a guardar, e eles também saem dos backups dos fornecedores conforme esses backups são renovados.
+          <strong>Excluir a conta.</strong> Quando você exclui a conta no app, ela é fechada na hora: você sai de todos os lugares e ninguém consegue vê-la, incluindo o perfil
+          público. Por {legal.eraseDays} dias você pode mudar de ideia entrando de novo. Depois disso, apagamos a conta dos nossos sistemas com tudo o que há nela, incluindo os
+          arquivos, exceto o que a lei nos obriga a guardar, e ela também sai dos backups dos fornecedores conforme eles são renovados. Os registros de segurança e de uso ficam
+          pelos prazos acima, sem ligação com você. Para apagar antes, ou se você excluiu a conta antes de 22 de dezembro de 2026, escreva para {mail}.
         </p>
       </>
     ),

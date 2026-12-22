@@ -22,6 +22,7 @@ import { ease, useStill } from "@/components/site";
 import type { Posting } from "../app/data";
 import {
   deleteResume,
+  undeleteResume,
   duplicateResume,
   listVersions,
   prefetchResume,
@@ -50,23 +51,22 @@ import {
   useMenu,
   useTailor,
 } from "./shared";
+import { Deleted } from "./deleted";
 import { ResumeSheet } from "./sheet";
 import { CardsSkeleton, RowsSkeleton } from "../skeletons";
 import { dismiss, toast } from "../toast";
 import { copy, intl, type Lang } from "@/lib/i18n";
 import { useLang } from "../lang";
-import { ask } from "../confirm";
 
 const text = copy({
   en: {
-    deleteTitle: (title: string) => `Delete "${title}"?`,
-    deleteBody: "Every version of it goes too. You can't undo this.",
     masterLead: "Every new resume starts here",
     sent: (when: string) => `Sent ${when}`,
     notSent: "Not sent yet",
     tabs: { all: "All", tailored: "Tailored", general: "General", past: "Past" },
     sorts: { edited: "Last edited", name: "Name" },
     deleted: (title: string) => `Deleted "${title}"`,
+    undo: "Undo",
     made: (title: string) => `Made "${title}"`,
     open: "Open",
     gettingPdf: "Getting the PDF ready…",
@@ -111,14 +111,13 @@ const text = copy({
     nextJobTitle: "Save a job you want",
   },
   "pt-BR": {
-    deleteTitle: (title: string) => `Apagar "${title}"?`,
-    deleteBody: "Todas as versões dele vão junto. Não dá para desfazer.",
     masterLead: "Todo currículo novo começa aqui",
     sent: (when: string) => `Enviado em ${when}`,
     notSent: "Ainda não enviado",
     tabs: { all: "Todos", tailored: "Adaptados", general: "Gerais", past: "Anteriores" },
     sorts: { edited: "Editados por último", name: "Nome" },
     deleted: (title: string) => `"${title}" apagado`,
+    undo: "Desfazer",
     made: (title: string) => `"${title}" criado`,
     open: "Abrir",
     gettingPdf: "Preparando o PDF…",
@@ -179,7 +178,7 @@ const at = (lang: Lang) =>
 
 // Every resume you have (what to do next is on /home). The Master Resume on a row of its own (your profile and
 // experience: every new resume starts from it), then the resumes made from it: a grid of small pages drawn from each one's own content (sheet.tsx), or a list. A resume's menu opens,
-// downloads, copies, shows its history (every version, any one restorable) or deletes it.
+// downloads, copies, shows its history (every version, any one restorable) or deletes it, with Undo.
 export function Resumes() {
   const all = useResumes();
   const list = all ?? [];
@@ -262,19 +261,16 @@ export function Resumes() {
           ? "job"
           : null;
 
-  const remove = async (r: Saved) => {
+  // no "are you sure": it comes back from the note, or from Recently deleted for 30 days
+  const remove = (r: Saved) => {
     setMenu(null);
-    if (
-      !(await ask({
-        title: t.deleteTitle(r.title),
-        body: t.deleteBody,
-        action: t.delete,
-      }))
-    )
-      return;
+    const failed = (e: unknown) => toast(say(e), { tone: "error" });
     deleteResume(r.id).then(
-      () => toast(t.deleted(r.title)),
-      (e) => toast(say(e), { tone: "error" }),
+      () =>
+        toast(t.deleted(r.title), {
+          action: { label: t.undo, run: () => undeleteResume(r.id).catch(failed) },
+        }),
+      failed,
     );
   };
   // a copy of its current version, as a new resume (no AI call), with a way to open it
@@ -650,6 +646,7 @@ export function Resumes() {
                   </AnimatePresence>
                 </ul>
               )}
+              {!q && <Deleted />}
             </>
           )}
         </section>

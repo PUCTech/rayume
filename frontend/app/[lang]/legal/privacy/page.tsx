@@ -227,7 +227,7 @@ const sections: Section[] = [
         <Table
           head={["Data", "How long"]}
           rows={[
-            ["Account, profile, career content, resumes and job postings", "While your account is active, and until you ask us to erase it"],
+            ["Account, profile, career content, resumes and job postings", `While your account is active. A resume you delete is erased after ${legal.eraseDays} days, and so is everything when you delete your account`],
             ["Compiled PDFs and previews", "While the resume version they belong to exists"],
             [
               "Sign-in sessions",
@@ -239,10 +239,11 @@ const sections: Section[] = [
           ]}
         />
         <p>
-          <strong>Disabling vs. erasing.</strong> When you delete your account in the app, it is disabled immediately: you are signed out
-          everywhere and nobody can see it, including your public profile, but the data stays so you can change your mind. To erase it
-          permanently, write to {mail}. We will delete it from our systems, except data we must keep by law, and it will also leave our
-          providers&apos; backups as they cycle.
+          <strong>Deleting your account.</strong> When you delete your account in the app, it is closed immediately: you are signed out
+          everywhere and nobody can see it, including your public profile. For {legal.eraseDays} days you can change your mind by signing
+          in again. After that we erase it from our systems with everything in it, files included, except data we must keep by law, and it
+          also leaves our providers&apos; backups as they cycle. Security and usage records stay for the times above, no longer linked to
+          you. To have it erased sooner, or if you deleted your account before December 22, 2026, write to {mail}.
         </p>
       </>
     ),
@@ -366,7 +367,7 @@ export default async function Privacy() {
         "We don't sell your data, show ads, or use tracking cookies.",
         "Your public profile shows only your name, profession, summary, picture and links, if you fill them in.",
         `We record which features you use, never what you write, for ${legal.usageRetentionMonths} months. One switch in Settings stops it and deletes it.`,
-        `Security logs are deleted after ${legal.logRetentionDays} days. Your account and content stay until you ask us to erase them.`,
+        `Security logs are deleted after ${legal.logRetentionDays} days. Delete your account and everything in it is erased after ${legal.eraseDays} days.`,
         `Write to ${legal.email} to access, correct, export or erase your data.`,
       ]}
       sections={sections}

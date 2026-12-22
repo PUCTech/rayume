@@ -50,13 +50,13 @@ const text = copy({
     willDelete: "This will delete your account",
     willDeleteBody: "You're about to close your Rayume account. You'll be signed out everywhere, and the browser extension and connected apps stop working.",
     know: "What else you should know",
-    noComeback: "You can't sign in to it again, and your @username stays taken.",
-    erase: "Your resumes and data aren't erased right away. To have them erased too, write to",
+    comeback: "Sign in again within 30 days and everything is back as you left it.",
+    erase: "After that, your resumes and data are erased for good, and your email and @username are free again. To have it done sooner, write to",
     usernameOnly: "If you just want to change your @username, you don't need to delete your account: edit it in",
     profile: "Personal information",
     copyFirst: "If you want a copy of your data,",
     downloadIt: "download it",
-    copyFirstEnd: "first. You can't sign in to get it afterwards.",
+    copyFirstEnd: "first. Once erased, it can't be recovered.",
     typeToConfirm: (u: string) => `Type your username (${u}) to confirm`,
     delete: "Delete account",
     deleting: "Deleting…",
@@ -96,13 +96,13 @@ const text = copy({
     willDelete: "Isso vai excluir sua conta",
     willDeleteBody: "Você está prestes a fechar sua conta do Rayume. Sua sessão será encerrada em todos os lugares, e a extensão do navegador e os apps conectados param de funcionar.",
     know: "O que mais você deve saber",
-    noComeback: "Você não vai conseguir entrar nela de novo, e seu @nome de usuário continua ocupado.",
-    erase: "Seus currículos e dados não são apagados na hora. Para apagar também, escreva para",
+    comeback: "Entre de novo em até 30 dias e tudo volta como você deixou.",
+    erase: "Depois disso, seus currículos e dados são apagados de vez, e seu email e @nome de usuário ficam livres. Para apagar antes, escreva para",
     usernameOnly: "Se você só quer mudar seu @nome de usuário, não precisa excluir a conta: edite em",
     profile: "Dados pessoais",
     copyFirst: "Se você quer uma cópia dos seus dados,",
     downloadIt: "baixe",
-    copyFirstEnd: "antes. Depois não dá para entrar e pegar.",
+    copyFirstEnd: "antes. Depois de apagados, não dá para recuperar.",
     typeToConfirm: (u: string) => `Digite seu nome de usuário (${u}) para confirmar`,
     delete: "Excluir conta",
     deleting: "Excluindo…",
@@ -339,7 +339,7 @@ export function DeletePage({ me }: { me: User }) {
       <h2 className={heading}>{t.willDelete}</h2>
       <p className={body}>{t.willDeleteBody}</p>
       <h2 className={`${heading} pt-2`}>{t.know}</h2>
-      <p className={body}>{t.noComeback}</p>
+      <p className={body}>{t.comeback}</p>
       <p className={body}>
         {t.erase}{" "}
         <a href={`mailto:${legal.email}`} className={link}>

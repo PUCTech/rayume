@@ -119,3 +119,27 @@ test("what two jobs ask for and the resume doesn't show becomes a question, and 
   await expect(page.getByRole("textbox")).toBeVisible();
   await expect(page.getByRole("button", { name: "Add Docker" })).toHaveCount(0);
 });
+
+test("a deleted resume comes back from Undo, and later from Recently deleted", async ({ page }) => {
+  await onboard(page);
+  await open(page, "/resumes");
+  const card = page.getByRole("link", { name: /^Open (?!Master)/ });
+  const title = (await card.getAttribute("aria-label"))!.replace("Open ", "");
+  const remove = async () => {
+    await page.getByRole("button", { name: `More for ${title}` }).click();
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(card).toHaveCount(0);
+  };
+  await remove();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(card).toBeVisible();
+  await expect(page.getByRole("button", { name: /Recently deleted/ })).toHaveCount(0);
+  await remove();
+  await open(page, "/resumes");
+  await page.getByRole("button", { name: /Recently deleted/ }).click();
+  await page.getByRole("button", { name: `Restore ${title}` }).click();
+  await expect(card).toBeVisible();
+  // whole: it opens
+  await card.click();
+  await expect(page).toHaveURL(/\/resumes\/[\w-]{12}$/);
+});

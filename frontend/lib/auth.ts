@@ -34,7 +34,8 @@ export type User = {
 };
 export type Preferences = { template: string; tailor_action: "ask" | "tailor" | "save"; page_button: boolean; side_panel: boolean; past_jobs_until: string | null; usage_events: boolean | null };
 export type CareerStage = "student" | "graduating" | "junior" | "experienced";
-type Session = { access_token: string; expires_in: number; user: User };
+type Session = { access_token: string; expires_in: number; user: User; restored?: boolean };
+export const restoredKey = "rayume:restored";
 
 // detail is the API's code ("invalid_credentials", "email_taken", ...); status 0 means the API wasn't reached;
 // body is the whole error body, for the routes that say more than a code (POST /renders/live's lines)
@@ -76,6 +77,7 @@ async function send<T>(method: string, path: string, body?: object, headers?: Re
 // a minute early, so a token never expires between the check and the request
 function keep(s: Session) {
   token = { value: s.access_token, until: Date.now() + (s.expires_in - 60) * 1000, user: s.user };
+  if (s.restored) sessionStorage.setItem(restoredKey, "1");
   return s.user;
 }
 

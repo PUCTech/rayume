@@ -12,6 +12,7 @@ import { darkMode } from "@/lib/flags";
 import { CommandMenu, openCommand } from "../command";
 import { Confirm } from "../confirm";
 import { Toaster } from "../toast";
+import { Restored } from "../restored";
 import { UsageNotice } from "../usage";
 import { Mark } from "../logo";
 import type { Posting } from "../app/data";
@@ -522,6 +523,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {shell && <TabBar current={current} />}
       <CommandMenu />
       <Toaster />
+      <Restored />
       <Confirm />
       <Shortcuts open={keys} onOpenChange={setKeys} />
     </div>

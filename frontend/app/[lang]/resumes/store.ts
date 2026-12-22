@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { api, type ChatItem, type Experience, type ExperienceData, type JobPosting, type JobStage, type Resume, type ResumeContent, type ResumeItem, type Skill } from "@/lib/api";
+import { api, type ChatItem, type DeletedResume, type Experience, type ExperienceData, type JobPosting, type JobStage, type Resume, type ResumeContent, type ResumeItem, type Skill } from "@/lib/api";
 import type { User } from "@/lib/auth";
 import { says } from "@/lib/utils";
 import type { Posting } from "../app/data";
@@ -40,6 +40,7 @@ function remote<T>(load: () => Promise<T>) {
 
 const me = remote(() => api<User>("/me"));
 const resumes = remote(() => api<ResumeItem[]>("/resumes"));
+const deleted = remote(() => api<DeletedResume[]>("/resumes/deleted"));
 const jobs = remote(() => api<JobPosting[]>("/job-postings"));
 const experiences = remote(() => api<Experience[]>("/experiences"));
 const skills = remote(() => api<Skill[]>("/skills"));
@@ -160,6 +161,15 @@ export async function deleteResume(id: string) {
   const list = resumes.read();
   if (list) resumes.set(list.filter((x) => x.public_id !== id));
   // a job that recorded it as sent keeps the application, with no resume
+  jobs.reload();
+  deleted.reload();
+}
+export const useDeleted = () => deleted.use().data;
+// back as it was, for 30 days after deleting it
+export async function undeleteResume(id: string) {
+  const r = await api<Resume>(`/resumes/${id}/undelete`, { method: "POST" });
+  resumes.set([r, ...(resumes.read() ?? []).filter((x) => x.public_id !== id)]);
+  deleted.set((deleted.read() ?? []).filter((x) => x.public_id !== id));
   jobs.reload();
 }
 // A copy of a resume's current version, as a new resume (no AI call)
