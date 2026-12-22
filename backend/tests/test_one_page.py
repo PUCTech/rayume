@@ -77,3 +77,9 @@ def test_a_worker_that_cannot_answer_changes_nothing(worker, monkeypatch, answer
 def test_one_page_is_for_everyone_but_the_experienced(stage, title, yes):
     assert one_page.wanted(stage, Row(title=title, fit=None)) is yes
     assert not one_page.wanted(stage, None)
+
+
+def test_a_weak_project_goes_before_the_best_one_loses_a_line(worker):
+    many = content(("project", ["Python API", "PostgreSQL schema", "Shipped it"]), ("project", ["Python CLI"]), ("project", ["Python bot"]), ("project", ["Painted a wall"]))
+    worker.room = 5
+    assert bullets(one_page.one_page(many, JOB, "classic", "")) == ["Python API", "PostgreSQL schema", "Shipped it", "Python CLI", "Python bot"]

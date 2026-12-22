@@ -237,7 +237,7 @@ def test_a_spoken_language_reads_in_the_resumes_language(skill, language, out):
     ("Desenvolveu um sistema que reduziu custos e recebeu prêmio", "Desenvolvi um sistema que reduziu custos e recebeu prêmio"),
     ("Construiu a API, fez o deploy e alcançou 50 alunos", "Construí a API, fiz o deploy e alcancei 50 alunos"),
     ("Atuou com Python ou C no seu time", "Atuei com Python ou C no seu time"), ("Entregou", "Entreguei"),
-    ("Desenvolvi a API", "Desenvolvi a API"), ("Pesquisa e design", "Pesquisa e design"), ("", ""),
+    ("Desenvolvi a API", "Desenvolvi a API"), ("Foi utilizada por 50 alunos", "Foi utilizada por 50 alunos"), ("Pesquisa e design", "Pesquisa e design"), ("", ""),
 ])
 def test_a_portuguese_bullet_is_in_the_first_person(bullet, out):
     assert first_person(bullet) == out
