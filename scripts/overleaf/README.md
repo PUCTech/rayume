@@ -82,12 +82,14 @@ depends on those is not a complete, compilable project here.
 
 ## Filling an import
 
-`python3 -I scripts/overleaf/adapt.py` (from the repo root, with `data/`) rewrites the imports that stand on their own:
-it keeps the preamble, drops the sample, and adds the shared macros in the template's style. It writes
-`frontend/resumes/overleaf/<slug>.tex` and `frontend/app/[lang]/templates/overleaf.json`, the names the site shows.
+`python3 -I scripts/overleaf/adapt.py` (from the repo root, with `data/`) writes `frontend/resumes/overleaf/<slug>.tex`
+for each import in its `TEMPLATES`, and `frontend/app/[lang]/templates/overleaf.json`, the names the site shows. Each entry
+says what the original looks like: paper and margins, type size, font, header, section title, entry layout and bullets.
+Nothing is taken from the original's preamble by itself: that's how the first 73 ended up with one margin and one header.
 
-1. Compile the new files with the worker's Tectonic (on the VM or in CI) and look at each beside its original.
-2. Add the ones that fail or lose their look to `OUT` in the script, and run it again.
+1. Read the original's source and measure its sample PDF (paper, margins, type sizes), then add its entry.
+2. Compile with the worker's Tectonic (on the VM or in CI), with a long and a short resume, and look at each beside its
+   original. One the shared body can't follow (dates in a left column, a photo) stays a sample.
 3. Commit. The image build compiles them into the worker's cache, and the deploy's seed puts their LaTeX on their rows.
 
 Run it again whenever the manifest changes: repeated slugs are numbered (`-2`, `-3`) in its order, as the loader does.

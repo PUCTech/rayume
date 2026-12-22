@@ -2,7 +2,7 @@
 % Its look kept: Roboto for the name, section titles in large bold over a rule, the organization over the
 % title, the location and dates in grey and red on the right. The name and contact line are the body's
 % \resheader rather than \makecvheader, which wants the name split and each contact in its own command.
-\documentclass[10pt, letterpaper]{rayume-awesome-cv}
+\documentclass[10pt, a4paper]{rayume-awesome-cv}
 \geometry{left=1.4cm, top=.8cm, right=1.4cm, bottom=1.2cm, footskip=.5cm}
 \colorlet{awesome}{awesome-red}
 \setlength{\parskip}{0pt}
@@ -12,7 +12,7 @@
 % red first three letters: the editor reads it from the page as one run of text.
 \newcommand{\resheader}[2]{{\centering{\fontsize{30pt}{1em}\headerfont\bfseries\color{darktext}#1}\par\vspace{8pt}{\small\color{text}#2}\par}\vspace{2pt}}
 \newcommand{\ressection}[1]{\par\vspace{6pt}{\fontsize{15pt}{1em}\bodyfont\bfseries\color{awesome}#1}\par\vspace{1pt}{\color{gray}\hrule}\vspace{4pt}}
-\newcommand{\role}[4]{{\bfseries\color{darktext}#1}\hfill{\small\itshape\color{awesome}#2}\par\vspace{1pt}{\small\color{graytext}#3}\hfill{\small\itshape\color{graytext}#4}\par}
+\newcommand{\role}[4]{\ifx\relax#1\relax\else{\bfseries\color{darktext}#1}\hfill{\small\itshape\color{awesome}#2}\par\vspace{1pt}\fi{\small\color{graytext}#3}\hfill{\small\itshape\color{graytext}#4}\par}
 
 \begin{document}
 \color{text}

@@ -37,13 +37,15 @@ const skillGroups = (c: ResumeContent): [string, string[]][] =>
   c.skills?.length ? c.skills.map((g) => [g.label, g.items]) : hardSkills(c).length ? [["Skills", hardSkills(c)]] : [];
 
 const bulletLines = (b: string[]) => (b.length ? ["\\begin{itemize}", ...b.map((x) => `\\item ${t(x)}`), "\\end{itemize}"] : [""]);
+// the dates at the line's right edge; when the line has no room left for them, whole on a line of their own
+const atRight = (when: string) => (when ? `\\hfill\\allowbreak\\hspace*{\\fill}\\mbox{${t(when)}}` : "");
 const role = (e: ResumeEntry) => `\\role{${t(e.organization ?? "")}}{${t(e.location ?? "")}}{${t(e.title)}}{${t(datesOf(e))}}`;
 const heads: Record<ExperienceType, (e: ResumeEntry) => string> = {
   professional: role,
   volunteering: role,
   project: (e) => `\\textbf{${t(e.title)}}${e.hard_skills.length ? ` $\\bullet$ ${t(e.hard_skills.join(", "))}` : ""}`,
-  education: (e) => `\\textbf{${t(e.title)}}${e.organization ? ` -- ${t(e.organization)}` : ""}\\hfill ${t(datesOf(e))}`,
-  certification: (e) => `\\textbf{${t(e.title)}}${e.organization ? ` -- ${t(e.organization)}` : ""}\\hfill ${t(month(e.start))}\\\\`,
+  education: (e) => `\\textbf{${t(e.title)}}${e.organization ? ` -- ${t(e.organization)}` : ""}${atRight(datesOf(e))}`,
+  certification: (e) => `\\textbf{${t(e.title)}}${e.organization ? ` -- ${t(e.organization)}` : ""}${atRight(month(e.start))}`,
 };
 
 // The body.tex the classic and modern templates \input. Header links are plain underlined texts: their URLs go
@@ -59,7 +61,7 @@ export function buildBody(c: ResumeContent, empty = true): string {
     const own = list.filter((x) => x.e.type === type);
     if ((type === "volunteering" || !empty) && !own.length) continue;
     lines.push(`\\ressection{${title}}`);
-    for (const { e } of own) lines.push(heads[type](e), ...(type === "certification" ? [] : bulletLines(e.bullets)), "\\vspace{3pt}");
+    for (const { e } of own) lines.push(heads[type](e), ...bulletLines(type === "certification" ? [] : e.bullets), "\\vspace{3pt}");
   }
   const skills = skillGroups(c);
   if (empty || skills.length) lines.push("\\ressection{Technical Skills}");

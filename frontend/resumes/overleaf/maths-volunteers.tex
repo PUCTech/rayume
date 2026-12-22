@@ -1,73 +1,57 @@
 % Maths_Volunteers (Maths Volunteers Team, Overleaf, Creative Commons CC BY 4.0), set on the shared content (body.tex) by
-% scripts/overleaf/adapt.py: its preamble is the original's, the sample content is gone.
-\documentclass[11pt]{article}
-\usepackage{inter} 
-\renewcommand*\familydefault{\sfdefault}
-\usepackage{geometry}
-\geometry{
-    a4paper,
-    top=1.8cm,
-    bottom=1in,
-    left=2.5cm,
-    right=2.5cm
-}
-\setcounter{secnumdepth}{0} 
+% scripts/overleaf/adapt.py: the original's page, type and layout, rewritten as the body's three commands.
+\documentclass[a4paper,11pt]{article}
+\usepackage[a4paper,top=1.8cm,bottom=1in,left=2.5cm,right=2.5cm]{geometry}
+\usepackage{inter}
+\renewcommand{\familydefault}{\sfdefault}
 \usepackage{enumitem}
-\setlist[itemize]{
-    noitemsep,
-    left=2em
-}
-\setlist[description]{itemsep=0pt}
-\setlist[enumerate]{align=left}
-\usepackage[dvipsnames]{xcolor}
-\colorlet{icnclr}{gray}
-\usepackage{titlesec}
-\titlespacing{\subsection}{0pt}{*0}{*0}
-\titlespacing{\subsubsection}{0pt}{*0}{*0}
-\titleformat{\section}{\color{Sepia}\large\fontseries{black}\selectfont\uppercase}{}{}{\ruleafter}[\global\RemVStrue]
-\titleformat{\subsection}{\fontseries{bold}\selectfont}{}{}{\rvs}
-\titleformat{\subsubsection}{\color{gray}\fontseries{bold}\selectfont}{}{}{}
-\usepackage{xhfill} 
-\newcommand\ruleafter[1]{#1~\xrfill[.5ex]{1pt}[gray]} 
-\newif\ifRemVS 
-\newcommand{\rvs}{
-    \ifRemVS
-        \vspace{-1.5ex}
-    \fi
-    \global\RemVSfalse
-}
-\usepackage{fontawesome5}
-\usepackage[bookmarks=false]{hyperref} 
-\hypersetup{ 
-    colorlinks=true,
-    urlcolor=Sepia,
-    pdftitle={My Resume},
-}
-\usepackage[page]{totalcount}
-\usepackage{fancyhdr}
-\pagestyle{fancy}
-\renewcommand{\headrulewidth}{0pt}	
-\fancyhf{}							
-\usepackage{amsmath}
-\usepackage{amsfonts}
-\makeatletter
-\@ifpackageloaded{xcolor}{}{\@ifpackageloaded{color}{}{\usepackage{xcolor}}}
-\@ifpackageloaded{enumitem}{}{\usepackage{enumitem}}
-\@ifpackageloaded{geometry}{}{\usepackage[margin=0.7in]{geometry}}
-\@ifpackageloaded{hyperref}{}{\usepackage[hidelinks]{hyperref}}
-\makeatother
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
 \pagestyle{empty}
-\urlstyle{same}
 \raggedbottom
+\raggedright
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{0pt}
-\setlist[itemize]{leftmargin=1.4em,label=\textbullet,itemsep=1pt,parsep=0pt,topsep=2pt}
 
-% The shared content's commands, in this template's style
-\let\resheader\undefined\let\ressection\undefined\let\role\undefined
-\newcommand{\resheader}[2]{{\centering{\Huge\color{icnclr} #1}\par\vspace{5pt}{\small #2}\par}\vspace{2pt}}
-\newcommand{\ressection}[1]{\section*{#1}}
-\newcommand{\role}[4]{\textbf{#1}\hfill #2\par\textit{#3}\hfill\textit{#4}\par}
+\ExplSyntaxOn
+\seq_new:N \l_ry_all_seq
+\seq_new:N \l_ry_direct_seq
+\seq_new:N \l_ry_links_seq
+\tl_new:N \contactaddress
+\cs_new_protected:Npn \ry_sort:n #1
+  {
+    \regex_match:nnTF { @ } {#1} { \seq_put_right:Nn \l_ry_direct_seq { \contactitem{mail}{#1} } }
+      { \regex_match:nnTF { \c{underline} } {#1}
+          { \regex_match:nnTF { \A \c{underline} . [\+\(\d] [\d\s\(\)\-\.]{5} } {#1}
+              { \seq_put_right:Nn \l_ry_direct_seq { \contactitem{phone}{#1} } }
+              { \regex_match:nnTF { (?i)linkedin } {#1} { \seq_put_right:Nn \l_ry_links_seq { \contactitem{linkedin}{#1} } }
+                  { \regex_match:nnTF { (?i)github } {#1} { \seq_put_right:Nn \l_ry_links_seq { \contactitem{github}{#1} } }
+                      { \seq_put_right:Nn \l_ry_links_seq { \contactitem{link}{#1} } } } } }
+          { \tl_set:Nn \contactaddress {#1} } }
+  }
+\NewDocumentCommand \readcontact { m }
+  { \seq_set_split:Nnn \l_ry_all_seq { $\bullet$ } {#1} \seq_map_function:NN \l_ry_all_seq \ry_sort:n }
+\NewDocumentCommand \contactdirect { m } { \seq_use:Nn \l_ry_direct_seq {#1} }
+\NewDocumentCommand \contactlinks { m } { \seq_use:Nn \l_ry_links_seq {#1} }
+\NewDocumentCommand \contactlist { m }
+  { \seq_concat:NNN \l_ry_all_seq \l_ry_direct_seq \l_ry_links_seq \seq_use:Nn \l_ry_all_seq {#1} }
+\NewDocumentCommand \contactall { m }
+  { \tl_if_empty:NF \contactaddress { \seq_put_left:NV \l_ry_direct_seq \contactaddress } \contactlist {#1} }
+\NewDocumentCommand \ifaddress { +m } { \tl_if_empty:NF \contactaddress {#1} }
+\NewDocumentCommand \iflinks { +m } { \seq_if_empty:NF \l_ry_links_seq {#1} }
+\ExplSyntaxOff
+\newcommand{\contactitem}[2]{#2}
+\definecolor{sepia}{HTML}{671800}
+\usepackage{fontawesome5}
+\newcommand{\iconof}[1]{\csname icon#1\endcsname}
+\newcommand{\iconmail}{\faEnvelope}\newcommand{\iconphone}{\faPhone*}\newcommand{\iconlink}{\faLink}
+\newcommand{\iconlinkedin}{\faLinkedin}\newcommand{\icongithub}{\faGithub}
+\renewcommand{\contactitem}[2]{{\renewcommand{\underline}[1]{{\color{sepia}##1}}\mbox{{\color{gray}\iconof{#1}}\ #2}}}
+\renewcommand{\iconmail}{\faEnvelope[regular]}\renewcommand{\iconphone}{\faIcon{mobile-alt}}
+\newcommand{\ressection}[1]{\par\vspace{11pt}{\color{sepia}\large\interheavy\MakeUppercase{#1}}~{\color{gray}\leaders\hrule height 0.75ex depth -0.6ex\hfill}\null\par\nobreak\vspace{3pt}}
+\newcommand{\resheader}[2]{\readcontact{#2}{\centering{\fontsize{28}{28}\selectfont #1\par}\vspace{12pt}\small\ifaddress{{\color{gray}\faMapMarker*}\ \contactaddress\quad}\contactlist{\quad}\par}\vspace{0pt}}
+\newcommand{\role}[4]{\if\relax\detokenize{#1}\relax\textbf{#3}\hfill #4\par\else\textbf{#1}\hfill #4\par{\color{gray}\bfseries #3\par}\fi\if\relax\detokenize{#2}\relax\else{\color{gray}#2\par}\fi}
+\setlist[itemize]{leftmargin=2.2em,label=\textbullet,itemsep=1pt,parsep=0pt,topsep=2pt,partopsep=0pt}
 
 \begin{document}
 \input{body}

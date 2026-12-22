@@ -62,7 +62,7 @@ describe("styled", () => {
 
   it("sets the size wherever the class options have it", () => {
     expect(styled(template("jake"), { size: "12" })).toContain("\\documentclass[letterpaper,12pt]{article}");
-    expect(styled(template("awesome"), { size: "11" })).toContain("\\documentclass[11pt, letterpaper]{rayume-awesome-cv}");
+    expect(styled(template("awesome"), { size: "11" })).toContain("\\documentclass[11pt, a4paper]{rayume-awesome-cv}");
     expect(styled("\\documentclass[letterpaper]{article}", { size: "12" })).toBe("\\documentclass[12pt,letterpaper]{article}");
     expect(styled("\\documentclass{article}", { size: "11" })).toBe("\\documentclass[11pt]{article}");
   });

@@ -130,11 +130,16 @@ def _project(entry) -> str:
     return f"{head}\n{_bullets(entry.bullets)}"
 
 
+def _at_right(when: str) -> str:
+    """The dates at the line's right edge; when the line has no room left for them, whole on a line of their own."""
+    return f"\\hfill\\allowbreak\\hspace*{{\\fill}}\\mbox{{{tex_text(when)}}}" if when else ""
+
+
 def _education(entry) -> str:
     head = f"\\textbf{{{tex_text(entry.title)}}}"
     if entry.organization:
         head += f" -- {tex_text(entry.organization)}"
-    return f"{head}\\hfill {tex_text(dates(entry.start, entry.end))}\n{_bullets(entry.bullets)}"
+    return f"{head}{_at_right(dates(entry.start, entry.end))}\n{_bullets(entry.bullets)}"
 
 
 def _certification(entry) -> str:
@@ -142,7 +147,7 @@ def _certification(entry) -> str:
     if entry.organization:
         head += f" -- {tex_text(entry.organization)}"
     when = _month(entry.start) if entry.start else ""  # the month it was issued: a certification has no "Present"
-    return f"{head}\\hfill {tex_text(when)}\\\\"
+    return f"{head}{_at_right(when)}\n"
 
 
 # (entry type, section title, how one entry is written), in the order the sections appear

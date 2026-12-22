@@ -1,27 +1,33 @@
 % AltaCV (CTAN, LPPL, LianTze Lim's two-column template on Overleaf), set on the shared content (body.tex).
-% Its look kept: two columns, the name in capitals, uppercase section titles over a red rule, organizations in
-% red. The body is one list of sections, so Education and what follows it (Certifications, Volunteering,
+% Its look kept: two columns, the name in capitals, uppercase Roboto Slab section titles over a gold rule, organizations in
+% dark red, Lato for the rest. The body is one list of sections, so Education and what follows it (Certifications, Volunteering,
 % Technical Skills) go to the right column, and Experience and Projects stay on the left.
 % pdfx (PDF/A) breaks under Tectonic, so mark it loaded before the class asks for it;
 % hyperref, which pdfx would have pulled in, is loaded right after instead.
 \expandafter\def\csname ver@pdfx.sty\endcsname{}
 \expandafter\def\csname opt@pdfx.sty\endcsname{a-1b}
 \providecommand\pdfstringdefDisableCommands[1]{}
-\documentclass[10pt,letterpaper,ragged2e,withhyper]{altacv}
+\documentclass[10pt,a4paper,ragged2e,withhyper]{altacv}
 \usepackage{hyperref}
 \geometry{left=1.25cm,right=1.25cm,top=1.5cm,bottom=1.5cm,columnsep=1.2cm}
 \usepackage{paracol}
+% a worker built before these fonts were in its cache sets it in Latin Modern instead of failing
+\IfFileExists{roboto.sty}{\usepackage[rm]{roboto}\usepackage[defaultsans]{lato}\renewcommand{\familydefault}{\sfdefault}}{}
 \definecolor{SlateGrey}{HTML}{2E2E2E}
 \definecolor{LightGrey}{HTML}{666666}
-\definecolor{DarkPastelRed}{HTML}{D63C16}
+\definecolor{DarkPastelRed}{HTML}{450808}
+\definecolor{PastelRed}{HTML}{8F0D0D}
+\definecolor{GoldenEarth}{HTML}{E7D192}
 \colorlet{name}{black}
-\colorlet{tagline}{DarkPastelRed}
-\colorlet{heading}{black}
-\colorlet{headingrule}{DarkPastelRed}
-\colorlet{subheading}{DarkPastelRed}
-\colorlet{accent}{DarkPastelRed}
+\colorlet{tagline}{PastelRed}
+\colorlet{heading}{DarkPastelRed}
+\colorlet{headingrule}{GoldenEarth}
+\colorlet{subheading}{PastelRed}
+\colorlet{accent}{PastelRed}
 \colorlet{emphasis}{SlateGrey}
 \colorlet{body}{LightGrey}
+\renewcommand{\namefont}{\Huge\rmfamily\bfseries}
+\renewcommand{\cvsectionfont}{\LARGE\rmfamily\bfseries}
 \renewcommand{\itemmarker}{{\small\textbullet}}
 \renewcommand{\ratingmarker}{\faCircle}
 \setlist[itemize]{itemsep=0pt,after=\vspace{2pt}}
@@ -40,7 +46,7 @@
   \fi
   \cvsection{#1}}
 \newcommand{\role}[4]{%
-  {\color{accent}\bfseries #1\par}
+  \ifstrempty{#1}{}{{\color{accent}\bfseries #1\par}}
   {\color{emphasis}#3\par}
   {\small\color{body}\ifstrempty{#4}{}{\faCalendar[regular]~#4}\ifstrempty{#2}{}{\hfill\faMapMarker~#2}\par}\smallskip}
 

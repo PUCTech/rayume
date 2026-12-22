@@ -146,6 +146,7 @@ def test_body_has_no_active_command_from_any_field():
     body = build_body(payload_content())
     # the only commands in the body are the ones build_body writes itself; strip them and check the rest
     own = re.compile(
+        r"\\hfill\\allowbreak\\hspace\*\{\\fill\}\\mbox\{[^{}\\]*\}|"  # only build_body's own dates: nothing but plain text inside
         r"\\(resheader|ressection|role|textbf|textit|underline|href|item|begin|end|hfill|vspace|par|bullet)\b"
         r"|\$\\bullet\$|\\\\|\\\}|\\\{|\$\\rightarrow\$|\$\\approx\$|\$\\geq\$|\$\\leq\$"
         r"|\\texttimes\{\}|\\textpm\{\}|\\textdegree\{\}|\\ldots\{\}"
@@ -242,3 +243,17 @@ def test_document_is_the_hand_written_tex_when_there_is_one():
     assert document("unused", content) == ("\\documentclass{article}", None)
     tex, body = document("\\documentclass{article}\\begin{document}\\input{body}\\end{document}", content.model_copy(update={"tex": None}))
     assert "\\resheader{Zz}" in inline(tex, body) and "\\input{body}" not in inline(tex, body)
+
+
+# Two page setups in one file is how the first imports lost their proportions: a second one won over the original's.
+@pytest.mark.parametrize("path", [p for p in SOURCES if p.parent.name == "overleaf"], ids=lambda p: p.stem)
+def test_an_import_sets_its_page_once(path):
+    source = path.read_text()
+    assert len(re.findall(r"\\usepackage\[[^\]]+\]\{geometry\}", source)) == 1
+    assert not re.search(r"\\geometry\{|\\(addtolength|setlength)\{?\\(oddsidemargin|evensidemargin|topmargin|textwidth|textheight)", source)
+
+
+def test_a_certification_ends_its_line_without_an_empty_one():
+    content = payload_content()
+    line = next(l for l in build_body(content).splitlines() if r"\hspace*{\fill}\mbox{May 2024}" in l)
+    assert not line.endswith("\\\\")

@@ -1,8 +1,8 @@
 % MBZUAI Resume Template (MBZUAI Library, Overleaf, CC BY 4.0), rewritten for the shared content (body.tex).
 % Its look kept: Source Sans, everything on the left, the name and section titles in deep blue, each entry headed in a
 % bold lighter blue. That blue (2EC1E0) is darkened to 0B7A94 so it reads on white paper.
-\documentclass[letterpaper,10pt]{article}
-\usepackage[letterpaper,margin=0.55in]{geometry}
+\documentclass[a4paper,10pt]{article}
+\usepackage[a4paper,left=0.8in,right=0.8in,top=0.7in,bottom=0.55in]{geometry}
 \usepackage{enumitem}
 \usepackage{xcolor}
 \usepackage[hidelinks]{hyperref}
@@ -21,7 +21,7 @@
 \newcommand{\resheader}[2]{{\Huge\bfseries\color{titleblue}#1}\par\vspace{5pt}{\small #2}\par}
 \newcommand{\ressection}[1]{\par\vspace{7pt}{\Large\bfseries\color{titleblue}#1}\par\vspace{2pt}}
 % The organization comes first and in a font of its own: the editor finds an entry on the page by it.
-\newcommand{\role}[4]{{\bfseries\color{roleblue}#1}\hfill #4\par\textit{#3}\hfill\textit{#2}\par}
+\newcommand{\role}[4]{\ifx\relax#1\relax{\bfseries\color{roleblue}#3}\hfill #4\par\else{\bfseries\color{roleblue}#1}\hfill #4\par\textit{#3}\hfill\textit{#2}\par\fi}
 
 \begin{document}
 \color{darktext}
