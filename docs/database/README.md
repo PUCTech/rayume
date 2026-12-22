@@ -98,6 +98,7 @@ A job captured by the browser extension or pasted in the app (feature 3, job tai
 - `logo_url text null`: the API's own copy of the company's logo (`{API}/logos/<name>`, stored as `logos/<22 random chars>.webp`), made once when the job is saved from LinkedIn. Null for pasted jobs or when the copy failed; the UI then shows the company's initial. Deleting the job deletes the file.
 - `fit jsonb null`: how well the user's Master Resume fits the job, from a Decisions model (`job_fit.py`, validated as `JobFit`): `{score 0-100, stack, level, education (booleans), seniority (intern, junior, mid, senior), scored_at, met}`, `met` being the `keywords` the Master Resume backs up (null: not checked). Set when the job is saved and when its `description` changes, and by `POST /job-postings/{id}/fit`; null when never scored or the model failed. Holds no text from the model.
 - `sent_resume_id uuid null references resumes(id) on delete set null`: the exact resume version sent with the application. Deleting the resume keeps the application and that version. A check (`ck_job_postings_sent_needs_applied`) keeps it null while `applied_on` is null.
+- `prep jsonb null`: the interview sheet, written when the user asks for it (`interview_prep.py`, validated as `InterviewPrep`). It quotes the user's lines as they were then, and its gaps come from `user_skills.status`; the model writes only the questions and the tips. Never made from `notes`.
 - `follow_up_dismissed_at timestamptz null`: the user said no to the suggested follow-up, so it isn't suggested again.
 
 ### calendar_events
@@ -224,7 +225,7 @@ The home page's conversations, one row each, replaced whole on every save ([`PUT
 ### ai_calls
 One row per call to a model: what each feature costs, how long it takes and how often it fails. The AI limits count it ([the limits](../backend/api.md#ai-calls)).
 - `user_id` FK, `on delete set null`: the cost stays when the account goes. Null for the landing FAQ.
-- `purpose`: `tailor`, `change`, `refine`, `import`, `keywords`, `rescore`, `chat`, `fit` (scored with a saved job), `fit_preview` (the extension), `skills` (the home page's check, and the backfill), `translate`, `faq`. `Purpose` in `ai_calls.py` is the list.
+- `purpose`: `tailor`, `change`, `refine`, `import`, `keywords`, `rescore`, `chat`, `fit` (scored with a saved job), `fit_preview` (the extension), `skills` (the home page's check, and the backfill), `translate`, `faq`, `prep` (the interview sheet). `Purpose` in `ai_calls.py` is the list.
 - `status` is `running` until the answer, then `ok` or `failed` (a `CHECK`). `running` and older than 2 minutes means its process died.
 - `error` is the kind of failure (`ReadTimeout`, `HTTPStatusError 429`), never its text. On an `ok` `fit`, `met: ...` means the score came and the keywords didn't.
 - `cost_usd` is what OpenRouter says it charged. `prompt_version` is a hash of the instructions, so it changes whenever they do.

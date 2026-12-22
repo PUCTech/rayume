@@ -15,7 +15,7 @@ import { Logo, secondary, useTailor } from "../resumes/shared";
 import { deleteEvent, eventFile, loadJob, useResumes } from "../resumes/store";
 import { toast } from "../toast";
 import { dayOf } from "./days";
-import { StageOffer, kindName, sayFromNow, sayWhen } from "./parts";
+import { PrepLink, StageOffer, kindName, sayFromNow, sayWhen } from "./parts";
 
 const text = copy({
   en: {
@@ -137,7 +137,12 @@ export function EventView({ open, e, j, onClose, onEdit }: { open: boolean; e: C
                     </Fact>
                   )}
                 </dl>
-                {e.kind === "interview" && <StageOffer j={j} />}
+                {e.kind === "interview" && (
+                  <>
+                    <PrepLink j={j} />
+                    <StageOffer j={j} />
+                  </>
+                )}
               </div>
               <div className="shrink-0 max-lg:order-3 max-lg:px-5 max-lg:py-6">
                 <JobDetails j={j} notesFirst />

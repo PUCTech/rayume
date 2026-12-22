@@ -195,6 +195,8 @@ class JobPosting(Timestamps, Base):
     sent_resume: Mapped["Resume | None"] = relationship(foreign_keys=[sent_resume_id], lazy="joined")
     # The user's own notes (who they talked to, interview days); never sent to the AI.
     notes: Mapped[str | None]
+    # What to walk into the interview with (interview_prep.py, schemas.InterviewPrep), or null: never asked for
+    prep: Mapped[dict | None] = mapped_column(JSONB)
     # "No thanks" to the calendar's follow-up suggestion: it isn't made again
     follow_up_dismissed_at: Mapped[datetime | None]
     # What it asks for, in the posting's order. Empty for a job from before 2026-12 (backfill_skills.py): `keywords` has it
@@ -215,6 +217,7 @@ class JobPosting(Timestamps, Base):
         CheckConstraint("language IN ('en', 'pt-BR')", name="ck_job_postings_language"),
         CheckConstraint("jsonb_typeof(keywords) = 'array'", name="ck_job_postings_keywords"),
         CheckConstraint("jsonb_typeof(fit) IN ('object', 'null')", name="ck_job_postings_fit"),
+        CheckConstraint("jsonb_typeof(prep) IN ('object', 'null')", name="ck_job_postings_prep"),
     )
 
 

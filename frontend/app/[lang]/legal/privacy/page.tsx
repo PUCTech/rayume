@@ -57,7 +57,7 @@ const sections: Section[] = [
             ],
             [
               "Job postings",
-              "Title, company, link and description of jobs you save, what they ask for and whether your resume shows it, and where each application stands. The title, company and description of the job you open are sent to score how well your resume fits it, when you open the extension on that job or, with the extension's job page button on, when you open a LinkedIn job; that score is kept in your browser, and the job is not stored on our servers unless you save it",
+              "Title, company, link and description of jobs you save, what they ask for and whether your resume shows it, where each application stands, and the interview sheet you ask for. The title, company and description of the job you open are sent to score how well your resume fits it, when you open the extension on that job or, with the extension's job page button on, when you open a LinkedIn job; that score is kept in your browser, and the job is not stored on our servers unless you save it",
               "You, or the browser extension when you choose to capture a page",
             ],
             [
@@ -153,8 +153,8 @@ const sections: Section[] = [
       <>
         <p>
           Rayume uses large language models, reached through OpenRouter, to read a CV you import, rewrite your experience, tailor your resume
-          to a job posting, write resume lines from what you tell it in the home page&apos;s chat, make the changes you ask for in the editor&apos;s chat, translate your resume and experience between English and Portuguese, answer questions in the site&apos;s FAQ, and score how
-          well your resume fits a saved job. When you ask for one of these, we send the text needed for that request (for example one
+          to a job posting, write resume lines from what you tell it in the home page&apos;s chat, make the changes you ask for in the editor&apos;s chat, translate your resume and experience between English and Portuguese, answer questions in the site&apos;s FAQ, score how
+          well your resume fits a saved job, and write the interview sheet you ask for from the job and your entries, never from your notes. When you ask for one of these, we send the text needed for that request (for example one
           experience entry, or your entries plus a job description) to OpenRouter, which passes it to the company that runs the model, such
           as Anthropic. The result comes back structured, and we validate it before storing it in your account.
         </p>

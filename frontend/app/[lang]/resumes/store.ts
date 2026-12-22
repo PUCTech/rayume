@@ -106,6 +106,7 @@ const toPosting = (j: JobPosting): Posting => ({
   stageOn: j.stage_on ?? undefined,
   sent: j.sent_resume ? { id: j.sent_resume.public_id, version: j.sent_resume.version, title: j.sent_resume.title } : undefined,
   notes: j.notes ?? undefined,
+  prep: j.prep ?? undefined,
 });
 
 export function useJobs(): Posting[] | undefined {
@@ -280,6 +281,11 @@ export async function loadJob(id: string) {
 export async function rescoreJob(id: string) {
   const j = await api<JobPosting>(`/job-postings/${id}/fit`, { method: "POST" });
   jobs.set((jobs.read() ?? []).map((x) => (x.public_id === id ? { ...x, ...j } : x)));
+}
+
+export async function prepareJob(id: string) {
+  const j = await api<JobPosting>(`/job-postings/${id}/prep`, { method: "POST" });
+  jobs.set((jobs.read() ?? []).map((x) => (x.public_id === id ? j : x)));
 }
 
 // Which of a job's requirements (its keywords) you meet. The API checks each against your experience by meaning

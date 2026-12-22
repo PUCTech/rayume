@@ -46,6 +46,17 @@ export type JobPosting = {
   created_at: string;
   updated_at: string;
   notes?: string | null;
+  prep?: InterviewPrep | null; // left out of the list too
+};
+// a sheet for the interview: likely questions with your own lines that answer each, the requirements you lack, and what to ask
+export type PrepLine = { title: string; organization: string | null; text: string; sent: boolean };
+export type InterviewPrep = {
+  language: Lang;
+  questions: { question: string; lines: PrepLine[]; tip: string | null }[];
+  gaps: { requirement: string; line: PrepLine | null }[]; // line: the closest thing you have
+  ask: string[];
+  resume: { public_id: string; version: number } | null;
+  made_at: string;
 };
 export type EventKind = "interview" | "follow_up" | "deadline" | "other";
 // something with a day in a job's process: day for all day, or starts_at, a moment each device shows in its own time zone

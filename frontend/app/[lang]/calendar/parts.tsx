@@ -41,6 +41,7 @@ const text = copy({
     saved: "Saved to your calendar",
     calendar: "Calendar",
     addHere: "Add an interview or a date",
+    prepare: "Prepare for the interview",
     offer: "This job is still in Applied.",
     offerSaved: "This job is still in Saved. Moving it also marks it as applied today.",
     move: "Move to Interviewing",
@@ -72,6 +73,7 @@ const text = copy({
     saved: "Salvo no seu calendário",
     calendar: "Calendário",
     addHere: "Adicionar uma entrevista ou data",
+    prepare: "Preparar para a entrevista",
     offer: "Esta vaga ainda está em Candidatura enviada.",
     offerSaved: "Esta vaga ainda está nas salvas. Ao mover, a candidatura fica registrada com a data de hoje.",
     move: "Mover para Em entrevista",
@@ -317,6 +319,16 @@ export function EventLink({ e, label }: { e: CalendarEvent; label: string }) {
   );
 }
 
+// To the job's interview sheet (/prep)
+export function PrepLink({ j }: { j: Posting }) {
+  return (
+    <Link href={`/prep/${j.id}`} className={`${secondary} justify-self-start`}>
+      <ChatsCircle aria-hidden className="size-4" />
+      {text[useLang()].prepare}
+    </Link>
+  );
+}
+
 // A job's own events, in its dialog, and adding one
 export function JobEvents({ j }: { j: Posting }) {
   const lang = useLang();
@@ -339,6 +351,11 @@ export function JobEvents({ j }: { j: Posting }) {
         <Plus aria-hidden className="size-4" />
         {t.addHere}
       </button>
+      {j.applied && (
+        <div className="mt-2">
+          <PrepLink j={j} />
+        </div>
+      )}
       {events.some((e) => e.kind === "interview") && (
         <div className="mt-3">
           <StageOffer j={j} />

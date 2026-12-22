@@ -24,7 +24,7 @@ FEED = "/calendar/feed/"
 FOLLOW_UP_AFTER = timedelta(days=7)
 FOLLOW_UP_UNTIL = timedelta(days=30)
 # a job without what makes it heavy: its text, its skills and the resume that was sent
-LIGHT = (defer(JobPosting.description), lazyload(JobPosting.skills), lazyload(JobPosting.sent_resume))
+LIGHT = (defer(JobPosting.description), defer(JobPosting.prep), lazyload(JobPosting.skills), lazyload(JobPosting.sent_resume))
 
 
 class HideFeedSecret(logging.Filter):

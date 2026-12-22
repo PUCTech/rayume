@@ -52,6 +52,10 @@ def answer(schema: dict, gaps: bool = False, nothing: bool = False) -> object:
         return {"reply": "How many people used it?", "job": None, "title": "Dashboard in React", "draft": {
             "experience_id": None, "type": "professional", "bullet": "Built a dashboard in React", "skills": ["React"]}}
     # tailoring to a job: what it needs, each entry's rewrites, and the checker's yes (backend/src/backend/rewrite.py)
+    if set(props) == {"questions", "gaps", "ask"}:  # the interview sheet
+        return {"questions": [{"question": "What did you build with React?", "from": [0], "tip": "Start with who used it."},
+                              {"question": "Why this company?", "from": [], "tip": ""}],
+                "gaps": [{"i": 0, "near": 0}], "ask": ["Who reviews the code?"]}
     if set(props) == {"needs"}:
         return {"needs": ["React", "TypeScript"]}
     if set(props) == {"bullets"}:
