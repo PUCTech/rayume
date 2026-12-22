@@ -470,12 +470,12 @@ export function PageSkeleton() {
 export function PricingSkeleton() {
   return (
     <Busy>
-      <div className="flex flex-col items-center bg-[linear-gradient(to_bottom,var(--color-water-top)_8%,var(--color-paper)_100%)] px-5 pb-24 pt-32 lg:pt-36">
-        <Skeleton className="h-14 w-full max-w-xl rounded-full lg:h-20" />
-        <Skeleton className="mt-3 h-14 w-2/3 max-w-sm rounded-full lg:h-20" />
-        <Line className="mt-7 w-full max-w-lg" />
-        <Line className="mt-3 w-2/3 max-w-sm" />
-        <Skeleton className="mt-60 h-13 w-full max-w-4xl rounded-full sm:mt-72" />
+      <div className="flex flex-col items-center bg-[linear-gradient(to_bottom,var(--color-water-top)_8%,var(--color-paper)_100%)] px-5 pb-6 pt-24 lg:pt-26">
+        <Skeleton className="h-14 w-full max-w-3xl rounded-full" />
+        <Line className="mt-4 w-full max-w-2xl" />
+        <Skeleton className="mt-[clamp(7.5rem,100svh-31rem,18rem)] h-13 w-full max-w-4xl rounded-full" />
+        <Skeleton className="mt-12 h-20 w-full max-w-4xl rounded-[20px] lg:hidden" />
+        <Line className="mt-4 w-full max-w-lg max-lg:hidden" />
       </div>
       <div className="mx-auto grid max-w-7xl grid-cols-1 gap-4 px-5 pb-20 sm:px-8 lg:grid-cols-3 lg:gap-5">
         {[0, 1, 2].map((i) => (
