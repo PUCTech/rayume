@@ -475,7 +475,7 @@ export function PricingSkeleton() {
         <Skeleton className="mt-3 h-14 w-2/3 max-w-sm rounded-full lg:h-20" />
         <Line className="mt-7 w-full max-w-lg" />
         <Line className="mt-3 w-2/3 max-w-sm" />
-        <Skeleton className="mt-56 h-13 w-full max-w-2xl rounded-full" />
+        <Skeleton className="mt-60 h-13 w-full max-w-4xl rounded-full sm:mt-72" />
       </div>
       <div className="mx-auto grid max-w-7xl grid-cols-1 gap-4 px-5 pb-20 sm:px-8 lg:grid-cols-3 lg:gap-5">
         {[0, 1, 2].map((i) => (
