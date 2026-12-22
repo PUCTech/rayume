@@ -38,7 +38,7 @@ test("the pill on a job page, the panel, and both switched by the account's sett
   await login.getByRole("textbox", { name: "Email" }).fill(user.email);
   await login.getByRole("textbox", { name: /Senha|Password/ }).fill(user.password);
   await login.getByRole("button", { name: /^(Entrar|Sign in)$/ }).click();
-  await login.waitForURL(new RegExp(`${site}/(resumes|onboarding)`));
+  await login.waitForURL(new RegExp(`${site}/(home|onboarding)`));
   await page.close();
   page = await popup();
   await expect(page.getByRole("button", { name: "Tailor my resume" })).toBeVisible();

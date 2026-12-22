@@ -22,7 +22,7 @@ test("a Greenhouse page, read from its JSON-LD, in the account's language and pr
   await login.getByRole("textbox", { name: "Email" }).fill(user.email);
   await login.getByRole("textbox", { name: /Senha|Password/ }).fill(user.password);
   await login.getByRole("button", { name: /^(Entrar|Sign in)$/ }).click();
-  await login.waitForURL(new RegExp(`${site}/(resumes|onboarding)`));
+  await login.waitForURL(new RegExp(`${site}/(home|onboarding)`));
   await page.close();
 
   page = await popup();
