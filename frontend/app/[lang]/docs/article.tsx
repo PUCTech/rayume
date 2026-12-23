@@ -5,6 +5,7 @@ import { getLang } from "../server-lang";
 import { share } from "../share";
 import { Chevron, Markdown } from "./markdown";
 import { doc, href, slugs } from "./pages";
+import { pageTitle } from "@/components/site";
 
 export async function docMeta(slug: string): Promise<Metadata> {
   const lang = await getLang();
@@ -34,7 +35,7 @@ export async function DocPage({ slug }: { slug: string }) {
   return (
     <div className="grid grid-cols-1 gap-12 xl:grid-cols-[minmax(0,1fr)_11rem] xl:gap-14">
       <article className="min-w-0 transition duration-500 ease-out starting:translate-y-2 starting:opacity-0 motion-reduce:transition-none">
-        <h1 className="max-w-[18ch] font-heading text-[clamp(2.4rem,4.4vw,3.25rem)] leading-[1.04] tracking-[-0.025em]">{d.title}</h1>
+        <h1 className={`${pageTitle} max-w-[18ch]`}>{d.title}</h1>
         <div className="prose prose-rayume mt-5 max-w-[56ch] text-[18px] leading-[1.6] prose-p:my-0 prose-p:text-ink/70 prose-a:text-accent-text prose-a:underline-offset-4">
           <Markdown body={lede} lang={lang} />
         </div>

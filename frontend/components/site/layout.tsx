@@ -16,6 +16,9 @@ export function Section({ children, id, labelledBy, className = "" }: { children
   );
 }
 
+// The one size for a public page's title (its h1). The landing's hero is the only larger one.
+export const pageTitle = "font-heading text-[clamp(2.4rem,4.6vw,3.75rem)] leading-[1.03] tracking-[-0.025em]";
+
 // Title on the left (serif), an optional lead on the right; content goes below at mt-10 lg:mt-12.
 export function SectionHead({ id, title, lead, titleWidth = "max-w-[20ch]", className = "" }: { id: string; title: ReactNode; lead?: ReactNode; titleWidth?: string; className?: string }) {
   return (

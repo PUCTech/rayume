@@ -51,7 +51,7 @@ export function World({ desktop, phone, night = false, melt = false }: { desktop
     const load = () => import("./world")
       .then(({ mount }) => {
         if (gone) return;
-        world = mount(canvas, { ...(small ? phone : desktop), cell: small ? 2 : 3, night: dark, melt, still }, () => setReady(false));
+        world = mount(canvas, { ...(small ? phone : desktop), cell: Math.max(1, Math.floor(devicePixelRatio * 1.5)) / devicePixelRatio, night: dark, melt, still }, () => setReady(false));
         sized.observe(host);
         inView.observe(canvas);
         if (!still) {

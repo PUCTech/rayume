@@ -123,7 +123,7 @@ export function mountRay(canvas: HTMLCanvasElement, who: Who, still: boolean) {
 }
 
 // a box's own place: hills in one colour under a sky in another
-export function mountPlace(canvas: HTMLCanvasElement, sun: [number, number], still: boolean) {
+export function mountPlace(canvas: HTMLCanvasElement, sun: [number, number], words: boolean, still: boolean) {
   const three = () => ({ value: [new Color(), new Color(), new Color()] });
   const u = {
     size: { value: new Vector2(1, 1) }, lean: { value: new Vector2() }, cell: { value: 1 }, crest: { value: 0 }, time: { value: 0 }, dark: { value: 0 }, light: { value: LIGHT }, sun: { value: new Vector2(...sun) },
@@ -154,8 +154,8 @@ export function mountPlace(canvas: HTMLCanvasElement, sun: [number, number], sti
           float s = ball(p, o, vec2(r), d);
           if (s >= 0.) col = dots(orb, s, 8.);
           float k = clamp(z.x / 900., .5, .9);
-          cotton(col, p, vec2(.06 * z.x + sin(time * .09) * 14., .8 * z.y) + lean * 12., k);
-          cotton(col, p, vec2(.97 * z.x + sin(time * .07 + 2.) * 14., .66 * z.y) + lean * 16., k * .85);
+          ${words ? "" : "cotton(col, p, vec2(.06 * z.x + sin(time * .09) * 14., .8 * z.y) + lean * 12., k);"}
+          ${words ? "if (z.x > 600.) " : ""}cotton(col, p, vec2(.97 * z.x + sin(time * .07 + 2.) * 14., .66 * z.y) + lean * 16., k * .85);
           hill(col, back, p, vec2(.02, .12) * z + lean * 5., vec2(.42 * z.x, .42 * z.y));
           hill(col, back, p, vec2(.98, .1) * z + lean * 5., vec2(.46 * z.x, .38 * z.y));
           hill(col, mid, p, vec2(.86, -.04) * z + lean * 10., vec2(.5 * z.x, .36 * z.y));
@@ -171,14 +171,16 @@ export function mountPlace(canvas: HTMLCanvasElement, sun: [number, number], sti
     every: 3, // only clouds drift here, 20 frames a second is plenty
     sized(w, h, cell) {
       u.size.value.set(w, h);
+      const [x, y] = words && w < 600 ? [9, 9] : sun;
+      u.sun.value.set(x, y);
       u.cell.value = cell;
       u.crest.value = h * 0.06;
     },
     paint({ hills: h, sky, dark }) {
       u.dark.value = dark ? 1 : 0;
-      const deep = "#10122a"; // every box shares one night, and keeps its own hills
+      const deep = "#10122a"; // every box shares one night, and keeps its own hills, darker under words
       Object.assign(goal, dark
-        ? { sky: ["#12183a", "#33305f", "#8d6088"].map(rgb), back: [mix(h, deep, 0.74), mix(h, deep, 0.56), mix(h, "#ffffff", 0.08)], mid: [mix(h, deep, 0.84), mix(h, deep, 0.68), mix(h, deep, 0.3)], cloud: ["#3b3560", "#64568a", "#a78cb0"].map(rgb), orb: ["#d9b871", "#ffecc0", "#ffffff"].map(rgb) }
+        ? { sky: ["#12183a", "#33305f", "#8d6088"].map(rgb), back: [mix(h, deep, 0.74), mix(h, deep, 0.56), words ? mix(h, deep, 0.48) : mix(h, "#ffffff", 0.08)], mid: [mix(h, deep, 0.84), mix(h, deep, 0.68), mix(h, deep, words ? 0.5 : 0.3)], cloud: ["#3b3560", "#64568a", "#a78cb0"].map(rgb), orb: ["#d9b871", "#ffecc0", "#ffffff"].map(rgb) }
         : { sky: [mix(sky, "#ffffff", 0.12), mix(sky, "#ffffff", 0.42), mix(sky, "#ffffff", 0.78)], back: [mix(h, "#ffffff", 0.45), mix(h, "#ffffff", 0.62), mix(h, "#ffffff", 0.82)], mid: [mix(h, "#ffffff", 0.18), mix(h, "#ffffff", 0.4), mix(h, "#ffffff", 0.68)], cloud: [mix(sky, "#ffffff", 0.35), mix(sky, "#ffffff", 0.88), rgb("#ffffff")], orb: ["#ffb84d", "#ffd98a", "#fff3d2"].map(rgb) });
       if (first || still) settle(1);
       first = false;

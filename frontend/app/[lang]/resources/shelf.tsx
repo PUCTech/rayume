@@ -1,47 +1,42 @@
-"use client";
-
 import Link from "next/link";
-import { useState } from "react";
+import { Stagger, StaggerItem } from "@/components/site";
+import { buttonClass } from "@/components/site";
 import { Cover } from "./cover";
 
 type Guide = { slug: string; title: string; description: string; meta: string };
 
-// The index's opening: guides standing side by side across the whole window, behind the nav. The one you point at (or
-// tab to) opens and sets its title large; the others keep theirs small. Below lg they stack, the first one tall.
-export function Shelf({ guides, read }: { guides: Guide[]; read: string }) {
-  const [open, setOpen] = useState(0);
-  return (
-    <ul className="flex flex-col lg:h-[calc(100svh-9.5rem)] lg:min-h-[34rem] lg:flex-row">
-      {guides.map((g, i) => {
-        const on = open === i;
-        return (
-          <li key={g.slug} className={`transition-[flex-grow] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none lg:min-w-0 lg:basis-0 ${on ? "lg:grow-[5]" : "lg:grow"}`}>
-            <Link
-              href={`/resources/${g.slug}`}
-              onPointerEnter={() => setOpen(i)}
-              onFocus={() => setOpen(i)}
-              className={`relative isolate flex h-full flex-col justify-end overflow-hidden text-white outline-offset-[-4px] focus-visible:outline-2 focus-visible:outline-white ${i ? "min-h-32 max-lg:justify-center" : "min-h-[78svh] lg:min-h-0"}`}
-            >
-              {/* on a phone a closed guide is a band: its words on the left, the shape on the right */}
-              <Cover slug={g.slug} priority={i === 0} sizes="(min-width: 1024px) 60vw, 100vw" className={`-z-10 ${i ? "max-lg:hidden" : ""}`} />
-              {i > 0 && <Cover slug={g.slug} wide sizes="100vw" className="-z-10 lg:hidden [&_img]:origin-left [&_img]:scale-120" />}
+const focus = "outline-offset-4 focus-visible:outline-2 focus-visible:outline-accent-text";
 
-              <span aria-hidden={on || undefined} className={`font-heading absolute inset-x-0 bottom-0 hyphens-auto p-3 [hyphenate-limit-chars:12_4_4] pb-5 wrap-break-word xl:p-6 text-[clamp(1.05rem,1.35vw,1.5rem)] leading-[1.15] tracking-[-0.01em] transition-opacity max-lg:hidden ${on ? "opacity-0 duration-150" : "delay-300 duration-300"}`}>
-                {g.title}
+// Every guide, in job-hunt order: the first one large, with its words in the sky, and the rest as cards under it, two
+// then three to a row.
+export function Shelf({ guides: [first, ...rest], read }: { guides: Guide[]; read: string }) {
+  return (
+    <>
+      <Link href={`/resources/${first.slug}`} className={`group relative isolate flex min-h-[34rem] flex-col items-start rounded-[32px] p-6 sm:p-10 lg:min-h-[32rem] lg:p-14 ${focus}`}>
+        <Cover slug={first.slug} words ray="bottom-2 right-2 w-52 sm:right-[6%] sm:w-72 lg:bottom-[8%] lg:right-[8%] lg:w-[24rem]" className="-z-10" />
+        <h2 className="font-heading max-w-[13ch] text-[clamp(2.4rem,5vw,4.5rem)] leading-[1] tracking-[-0.03em]">{first.title}</h2>
+        <p className="mt-5 max-w-[40ch] text-[17px] leading-[1.55] text-ink/80 sm:text-[18px]">{first.description}</p>
+        <p className="mt-7 flex items-center gap-4 text-[14px] text-ink/80">
+          <span className={buttonClass({ size: "lg", className: "group-hover:-translate-y-px group-hover:bg-accent-hover" })}>{read}</span>
+          {first.meta}
+        </p>
+      </Link>
+      <Stagger className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-6">
+        {rest.map((g, i) => (
+          <StaggerItem key={g.slug} className={i < 2 ? "lg:col-span-3" : "lg:col-span-2"}>
+            <Link href={`/resources/${g.slug}`} className={`flex h-full flex-col rounded-[28px] bg-surface p-2 shadow-card transition duration-200 hover:-translate-y-0.5 hover:shadow-float ${focus}`}>
+              <span className={`relative block rounded-[22px] ${i < 2 ? "h-56 lg:h-64" : "h-56 lg:h-52"}`}>
+                <Cover slug={g.slug} ray={i % 2 ? "bottom-1 left-[10%] w-44" : "bottom-1 right-[10%] w-44"} />
               </span>
-              {/* set at the open width from the start, so its lines don't reflow while the panel opens */}
-              <span aria-hidden={!on || undefined} className={`block p-5 transition-opacity sm:p-8 lg:w-[55vw] lg:p-8 ${i ? "max-lg:max-w-[62%]" : ""} ${on ? "lg:delay-200 lg:duration-500" : "lg:opacity-0 lg:duration-150"}`}>
-                <span className={`font-heading block text-balance tracking-[-0.03em] ${g.title.length > 45 ? "lg:max-w-[17ch] lg:text-[clamp(2.4rem,4.4vw,5rem)]" : "lg:max-w-[12ch] lg:text-[clamp(3rem,6.4vw,7.5rem)]"} lg:leading-[0.95] ${i ? "text-[1.3rem] leading-[1.12]" : "text-[clamp(2.75rem,13vw,4.5rem)] leading-[0.95]"}`}>{g.title}</span>
-                <span className={`mt-5 block max-w-[46ch] text-[16px] leading-relaxed text-white/90 ${i ? "max-lg:hidden" : ""}`}>{g.description}</span>
-                <span className={`flex items-center gap-4 text-[14px] text-white/90 ${i ? "mt-1.5 lg:mt-6" : "mt-6"}`}>
-                  <span className={`h-11 items-center rounded-full bg-white px-5 font-medium text-black ${i ? "hidden lg:flex" : "flex"}`}>{read}</span>
-                  {g.meta}
-                </span>
+              <span className="flex flex-1 flex-col px-4 pb-5 pt-5">
+                <span className="font-heading block max-w-[26ch] text-balance text-[24px] leading-[1.12] tracking-[-0.015em]">{g.title}</span>
+                <span className="mt-2 block max-w-[52ch] text-[15px] leading-relaxed text-ink/70">{g.description}</span>
+                <span className="mt-auto block pt-4 text-[13px] text-ink/70">{g.meta}</span>
               </span>
             </Link>
-          </li>
-        );
-      })}
-    </ul>
+          </StaggerItem>
+        ))}
+      </Stagger>
+    </>
   );
 }

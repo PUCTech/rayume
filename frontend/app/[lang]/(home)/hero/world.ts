@@ -52,7 +52,7 @@ const brands = {
 const day: Record<Id, Ramp> = {
   ...brands,
   sky: ["#b5d4fa", "#d3e5fb", "#f4f0ea"],
-  hills: ["#271bf4", "#7f9dfb", "#c9defb"],
+  hills: ["#5f7df2", "#8fabfa", "#cfe0fb"],
   paper: ["#a9bdf0", "#ffffff", "#ffffff"],
   ink: ["#161b22", "#161b22", "#3a4250"],
   cloud: ["#9cc3f7", "#ffffff", "#ffffff"],
@@ -209,10 +209,11 @@ export function mount(canvas: HTMLCanvasElement, options: WorldOptions, onLost: 
       time: { value: 0 },
       night: { value: o.night ? 1 : 0 },
       melt: { value: o.melt ? 1 : 0 },
+      cell: { value: o.cell },
     },
     vertexShader: "void main() { gl_Position = vec4(position.xy, 0., 1.); }",
     fragmentShader: /* glsl */ `
-      uniform sampler2D cells; uniform vec3 ramps[${Object.keys(ids).length * 3}]; uniform vec2 size; uniform vec3 at; uniform float time, night, melt;
+      uniform sampler2D cells; uniform vec3 ramps[${Object.keys(ids).length * 3}]; uniform vec2 size; uniform vec3 at; uniform float time, night, melt, cell;
       ${SHADE}
       float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       void main() {
@@ -221,13 +222,14 @@ export function mount(canvas: HTMLCanvasElement, options: WorldOptions, onLost: 
         if (id == 0) {
           // the sky: flat at the top (the browser's bars continue it), paler towards the hills
           s = smoothstep(.98, .28, y) * .9;
-          float d = distance(c, at.xy);
+          float d = distance(c, at.xy) * cell / 3.;
           s += (night > .5 ? .5 : -.42) * at.z * smoothstep(46., 0., d) * (.72 + .28 * sin(d * .42 - time * 5.));
-          if (night > .5 && hash(c) > .9972 && y > .35 && abs(c.x / size.x - .5) > .37) { s = .5 + .5 * sin(time * 1.4 + hash(c.yx) * 40.); id = ${ids.sun}; }
-        } else if (id == ${ids.hills}) s -= .3 * at.z * smoothstep(34., 0., distance(c, at.xy));
-        s = clamp(s, 0., .998) * 2.;
-        int step = int(s);
-        vec3 col = ramps[id * 3 + step + (fract(s) > th ? 1 : 0)];
+          if (night > .5 && hash(floor(c * cell / 3.)) > .9972 && y > .35 && abs(c.x / size.x - .5) > .37) { s = .5 + .5 * sin(time * 1.4 + hash(floor(c * cell / 3.).yx) * 40.); id = ${ids.sun}; }
+        } else if (id == ${ids.hills}) s -= .3 * at.z * smoothstep(34., 0., distance(c, at.xy) * cell / 3.);
+        if (id == ${ids.hills} || id == ${ids.cloud}) s += (hash(floor(c * cell / 3.)) - .5) * .07;
+        s = clamp(s, 0., .998) * 12.;
+        s = (floor(s) + step(th, fract(s))) / 6.;
+        vec3 col = s < 1. ? mix(ramps[id * 3], ramps[id * 3 + 1], s) : mix(ramps[id * 3 + 1], ramps[id * 3 + 2], s - 1.);
         if (melt > .5 && smoothstep(0., .13, y) < th) discard;
         gl_FragColor = vec4(col, 1.);
       }`,

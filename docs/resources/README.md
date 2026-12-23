@@ -17,10 +17,10 @@ A guide or a post is **data**: an `Article` object whose sections are JSX in pla
 | `guide.tsx` | Builds a guide's page and metadata from its slug, links its neighbours |
 | `posts/<slug>.tsx`, `posts/pt-BR/<slug>.tsx`, `posts/index.ts` | One file per post and its Portuguese version; `posts`, per language, newest first |
 | `blog/[slug]/page.tsx` | One dynamic route for every post (static params from `posts`) |
-| `page.tsx`, `shelf.tsx` | The index. `Shelf`: the first five guides side by side across the whole window, behind the nav; the one you point at or tab to opens with its title set large (on a phone they stack, the first one tall). Under it, partly on the first screen, `List` (`post-list.tsx`): the other guides and the posts by date, one line each, ten at most. Then the closing call |
+| `page.tsx`, `shelf.tsx` | The index. `Shelf`: the first guide large, the rest as cards under it. Then the five newest posts and the closing call |
 | `blog/page.tsx` | The blog: words only, every post by date with its line (`List`) |
-| `cover.tsx`, `frontend/scripts/covers.mjs`, `public/covers/metal/` | The guides' covers: one liquid-metal shape each, drawn into images by the script. `Cover` fills its parent and darkens the side its words are on. Posts have none |
-| `article.tsx` | The one page every guide and post renders through. A guide (`art`) opens on its cover across the window, has its contents beside the text and ends on the next guide's cover; a post is one column of words |
+| `cover.tsx` | The covers of the guides and the blog: a felt place with one ray (`docs/design/SYSTEM.md`, The felt world). Posts have none |
+| `article.tsx` | The one page every guide and post renders through. A guide (`art`) opens on its cover has its contents beside the text and ends on the next guide's cover; a post is one column of words |
 
 ## Guide or post?
 
@@ -30,9 +30,9 @@ A guide or a post is **data**: an `Article` object whose sections are JSX in pla
 | Length | 6 to 10 min, 1,300 to 2,300 words, 6 to 11 sections | 3 to 5 min, 500 to 950 words, 4 or 5 sections (more for a numbered list) |
 | Tone | Calm and complete. Ends on something to do (often a `Checklist`) | Sharper, more opinion. Links back to the guide that goes deeper |
 | Lives at | `/resources/{slug}` | `/resources/blog/{slug}` |
-| Listed on | The index (the first five on the shelf, the rest in the list); the previous and next guide links | The blog page (all); the index's list; the older and newer post links |
+| Listed on | The index (all); the previous and next guide links | The blog page (all); the index (the five newest); the older and newer post links |
 
-Guides are read in order. `guides` in `articles/index.ts` is that order: the index lists them in it (the first five on the shelf), and each guide's "Next guide" link follows it; the last one hands over to the blog. Put a new guide where it falls in the job hunt (write, send, land).
+Guides are read in order. `guides` in `articles/index.ts` is that order: the index lists them in it, and each guide's "Next guide" link follows it; the last one hands over to the blog. Put a new guide where it falls in the job hunt (write, send, land).
 
 The shelf opens on **`guides[0]`**. If you change the first guide, its title and description have to say alone why to start there.
 
@@ -137,7 +137,7 @@ The shelf opens on **`guides[0]`**. If you change the first guide, its title and
 
    No route folder: `blog/[slug]/page.tsx` prerenders every slug in `posts.en`. Add the Portuguese version too ([Both languages](#both-languages)).
 
-3. **No cover.** Posts are words only. A new **guide** needs one: add its slug to `covers` in `frontend/scripts/covers.mjs` (a shape, a dark ground, a tint and a frame number; try a few), run `node scripts/covers.mjs` in `frontend/`, commit the two images it writes to `public/covers/metal/` (`<slug>.webp`, `<slug>-wide.webp`), and repeat the ground in `cover.tsx`. The shapes come from Paper Shaders (`@paper-design/shaders`, a dev dependency pinned to one version), so the site ships pictures and no WebGL. When you redraw a cover that is already live, give the file a new name: production keeps an image for a month by its address.
+3. **No cover.** Posts are words only. A new **guide** needs one: add its slug to `looks` in `cover.tsx`, with the colour of its hills, the colour of its sky and the ray that lives there.
 
 ## The Article fields
 

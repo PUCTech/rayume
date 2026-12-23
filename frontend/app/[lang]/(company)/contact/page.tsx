@@ -5,7 +5,7 @@ import { copy, } from "@/lib/i18n";
 import { getLang } from "../../server-lang";
 import { legal } from "../../legal/info";
 import { Stamp } from "../stamp";
-import { Stagger, StaggerItem } from "@/components/site";
+import { Stagger, StaggerItem, pageTitle } from "@/components/site";
 
 
 export const generateMetadata = shareIn({
@@ -48,7 +48,7 @@ export default async function Contact() {
     <section className="mx-auto max-w-7xl px-5 pb-20 pt-8 sm:px-8 lg:pt-12">
       <div className="flex items-start justify-between gap-8">
         <div>
-          <h1 className="font-heading max-w-[16ch] text-[clamp(2.6rem,5.4vw,4.5rem)] leading-[1.02] tracking-[-0.025em]">{t.title}</h1>
+          <h1 className={`${pageTitle} max-w-[16ch]`}>{t.title}</h1>
           <p className="mt-5 max-w-[44ch] text-[17px] leading-[1.6] text-ink/70 sm:text-[18px]">{t.lead}</p>
         </div>
         <Stamp className="relative mr-2 mt-2 shrink-0 max-sm:hidden" />

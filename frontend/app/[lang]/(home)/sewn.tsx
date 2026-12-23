@@ -67,8 +67,9 @@ function useView(mount: (m: typeof import("./sewn-stage"), canvas: HTMLCanvasEle
 
 const look = "pointer-events-none absolute left-0 top-0 max-w-none transition-opacity duration-700 motion-reduce:transition-none";
 
-export function Place({ hills, sky, sun = [0.92, 0.84] }: { hills: string; sky: string; sun?: [number, number] }) {
-  const { ref, ready } = useView((m, canvas, still) => m.mountPlace(canvas, sun, still), hills, sky);
+// words: the box has a title at its top left, so no cloud goes behind it, nor the sun on a phone
+export function Place({ hills, sky, sun = [0.92, 0.84], words = false }: { hills: string; sky: string; sun?: [number, number]; words?: boolean }) {
+  const { ref, ready } = useView((m, canvas, still) => m.mountPlace(canvas, sun, words, still), hills, sky);
   return <canvas ref={ref} aria-hidden style={{ imageRendering: "pixelated" }} className={`${look} -z-10 ${ready ? "" : "opacity-0"}`} />;
 }
 

@@ -4,6 +4,7 @@ import { copy, intl, type Lang } from "@/lib/i18n";
 export const words = copy({
   en: {
     resources: "Resources",
+    lead: "Guides for your first tech job, in the order you will need them.",
     blog: "Blog",
     crumbs: "Breadcrumb",
     by: (who: string) => `By ${who}`,
@@ -24,14 +25,12 @@ export const words = copy({
     newerPost: "Newer post",
     readGuide: "Read the guide",
     blogLead: "Shorter notes on resumes, applicant tracking systems and the hiring side of tech, newest first.",
-    rest: "Everything else",
-    guide: "Guide",
-    post: "Post",
     sourcesN: (n: number) => `${n} sources`,
     minLeft: (n: number) => (n > 0 ? `${n} min left` : "Done"),
   },
   "pt-BR": {
     resources: "Conteúdos",
+    lead: "Guias para o primeiro emprego em tecnologia, na ordem em que você vai precisar deles.",
     blog: "Blog",
     crumbs: "Navegação estrutural",
     by: (who: string) => `Por ${who}`,
@@ -52,9 +51,6 @@ export const words = copy({
     newerPost: "Post mais recente",
     readGuide: "Ler o guia",
     blogLead: "Notas mais curtas sobre currículos, sistemas de recrutamento (ATS) e o lado da contratação em tecnologia, das mais novas para as mais antigas.",
-    rest: "Todo o resto",
-    guide: "Guia",
-    post: "Post",
     sourcesN: (n: number) => `${n} fontes`,
     minLeft: (n: number) => (n > 0 ? `Faltam ${n} min` : "Fim"),
   },

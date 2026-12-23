@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 
-export type EdgeName = "water" | "signup" | "quiet";
+export type EdgeName = "water" | "signup";
 
 // Safari 26 on iPhone paints the bars around the page (the status bar by the island, the toolbar at the bottom) in
 // the root background, read live, not from theme-color; the overscroll bounce past either end shows it too. A page

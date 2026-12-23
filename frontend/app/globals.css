@@ -44,8 +44,6 @@
   --color-pool: #DCEBFA;
   /* the top of the hero's sky (hero/world.ts), a flat colour, for the bars and bounce above the landing */
   --color-water-top: #B5D4FA;
-  /* the same water at 70% over paper, behind sign in, reset and verify */
-  --color-water-quiet: #DAE3EC;
   /* the pool thinned into the paper: the ground a resume page sits on in the editor and the template drawer */
   --color-shallows: color-mix(in oklab, var(--color-pool) 55%, var(--color-paper));
   --shadow-card: 0 0 0 1px color-mix(in oklab, var(--color-ink) 8%, transparent), 0 1px 2px rgb(22 27 34 / 0.06);
@@ -170,7 +168,6 @@
   --foreground: #edebe8;
   --color-pool: #16233A;
   --color-water-top: #12183A;
-  --color-water-quiet: #192936;
   --color-shallows: color-mix(in oklab, #16233A 55%, #171615);
   --color-paper: #171615;
   --color-ink: #edebe8;
@@ -242,16 +239,12 @@ html[data-edge="water"] body {
 html[data-edge="water"] {
   --footer-end: var(--color-water-top);
 }
-/* sign up: the water on phones, paper beside the story on desktop */
+/* sign up: the sky on phones, paper beside the story on desktop */
 @media (width < 64rem) {
   html[data-edge="signup"],
   html[data-edge="signup"] body {
     background: var(--color-water-top);
   }
-}
-html[data-edge="quiet"],
-html[data-edge="quiet"] body {
-  background: var(--color-water-quiet);
 }
 
 @layer base {
