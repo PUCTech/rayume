@@ -193,6 +193,13 @@
   /* full saturation turns the backdrop neon over the deep band */
   --glass-sat: 115%;
 }
+[data-night] {
+  --color-paper: #0b0c12;
+  --color-mist: #14161e;
+  --color-surface: #1b1e28;
+  --color-ink: #eceef5;
+  --color-on-ink: #0b0c12;
+}
 
 /* a part that keeps its light look in dark mode (the lens's sheet of paper, an ink panel): light tokens back */
 [data-theme="light"] {

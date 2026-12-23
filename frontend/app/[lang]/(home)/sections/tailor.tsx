@@ -48,7 +48,7 @@ const RAYUME = "#4338f5";
 
 // The app's window over the hero: the resume rewritten in place for each job. Pick one and its bullets reword and reorder,
 // and its words light up in the company's colour. A pick stops the tour; reduced motion shows Nubank's version.
-export function Tailor() {
+export function Tailor({ lift = true }: { lift?: boolean }) {
   const lang = useLang();
   const t = text[lang];
   const s = story[lang];
@@ -75,10 +75,12 @@ export function Tailor() {
   const move = still ? { duration: 0 } : { duration: 0.6, ease };
 
   return (
-    <section id="tailoring" aria-labelledby="tailor-title" className="relative z-10 scroll-mt-24 pb-16 md:-mt-[19rem] lg:pb-24">
-      <div aria-hidden className="absolute inset-x-0 -top-24 isolate -z-10 h-[30rem] md:hidden">
-        <Sheets shape="low" />
-      </div>
+    <section id="tailoring" aria-labelledby="tailor-title" className={`relative z-10 scroll-mt-24 pb-16 lg:pb-24 ${lift ? "md:-mt-[19rem]" : "-mt-8 md:-mt-20"}`}>
+      {lift && (
+        <div aria-hidden className="absolute inset-x-0 -top-24 isolate -z-10 h-[30rem] md:hidden">
+          <Sheets shape="low" />
+        </div>
+      )}
       <Container>
         <div ref={root} className="overflow-hidden rounded-2xl bg-surface shadow-[0_0_0_1px_color-mix(in_oklab,var(--color-ink)_10%,transparent),0_40px_80px_-32px_rgb(12_14_20/0.35)]">
           <div className="grid grid-cols-1 lg:grid-cols-[15.5rem_minmax(0,1fr)_15.5rem]">

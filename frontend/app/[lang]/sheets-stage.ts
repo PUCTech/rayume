@@ -1,7 +1,7 @@
 import { Color, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, WebGLRenderer } from "three";
 
 export type Shape = "hero" | "box" | "low" | "corner" | "right";
-export type Look = { colors: string[]; night: boolean; count: number };
+export type Look = { colors: string[]; night: boolean; dots?: boolean; count: number };
 export type Sheets = { paint(look: Look): void; resize(): void; visible: boolean; destroy(): void };
 
 const MAX = 150;
@@ -44,7 +44,7 @@ void main() {
 }`;
 
 const fragmentShader = `
-uniform vec3 uColors[4]; uniform float uNight;
+uniform vec3 uColors[4]; uniform float uNight, uDots;
 varying vec2 vUv; varying float vT; varying vec3 vN;
 vec3 ramp(float t) {
   float s = clamp(t, 0., 1.) * 3.;
@@ -64,6 +64,11 @@ void main() {
   float edge = min(min(vUv.x, 1. - vUv.x) / fwidth(vUv.x), min(vUv.y, 1. - vUv.y) / fwidth(vUv.y));
   float thin = smoothstep(.35, .06, fwidth(vUv.x) + fwidth(vUv.y));
   c = mix(mix(c, vec3(1.), .55 * thin), c, smoothstep(.4, 1.6, edge));
+  if (uDots > 0.) {
+    vec2 cell = fract(gl_FragCoord.xy / uDots) - .5;
+    if (length(cell) > mix(.46, .16, body * .8) ) discard;
+    c = mix(tone, c, .25);
+  }
   gl_FragColor = vec4(c, 1.);
 }`;
 
@@ -105,6 +110,7 @@ export function mount(canvas: HTMLCanvasElement, shape: Shape, still: boolean): 
     uCount: { value: 100 },
     uGrow: { value: 1 },
     uNight: { value: 0 },
+    uDots: { value: 0 },
     uColors: { value: ["#fff", "#fff", "#fff", "#fff"].map((c) => new Color(c)) },
   };
   const material = new ShaderMaterial({ vertexShader, fragmentShader, uniforms, side: DoubleSide });
@@ -159,7 +165,8 @@ export function mount(canvas: HTMLCanvasElement, shape: Shape, still: boolean): 
       view.visible = on;
       if (on && !still && !frame) frame = requestAnimationFrame(tick);
     },
-    paint({ colors, night, count: n }) {
+    paint({ colors, night, dots, count: n }) {
+      uniforms.uDots.value = dots ? 4.5 * Math.min(2, devicePixelRatio) : 0;
       colors.forEach((c, i) => uniforms.uColors.value[i].setStyle(c, "srgb-linear"));
       uniforms.uNight.value = night ? 1 : 0;
       want = Math.min(MAX, n);

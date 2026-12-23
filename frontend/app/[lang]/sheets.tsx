@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { reducedMotion } from "@/lib/motion";
 import { softwareGL, useDark } from "./(home)/backdrop";
 import type { Shape, Sheets as Live } from "./sheets-stage";
@@ -26,10 +26,13 @@ function solid(colors: string[]) {
   return out;
 }
 
+export const SheetsLook = createContext({ night: false, dots: false });
+
 export function Sheets({ shape = "box", tone, night = false, count = 110, className = "" }: { shape?: Shape; tone?: string; night?: boolean; count?: number; className?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [live, setLive] = useState<Live>();
   const dark = useDark() || night;
+  const look = useContext(SheetsLook);
 
   useEffect(() => {
     const canvas = ref.current!;
@@ -62,7 +65,7 @@ export function Sheets({ shape = "box", tone, night = false, count = 110, classN
     };
   }, [shape]);
 
-  useEffect(() => live?.paint({ colors: solid(tone ? from(tone) : spectrum), night: dark, count }), [live, tone, dark, count]);
+  useEffect(() => live?.paint({ colors: solid(tone ? from(tone) : spectrum), night: dark || look.night, dots: look.dots, count }), [live, tone, dark, count, look]);
 
   return <canvas ref={ref} aria-hidden className={`pointer-events-none absolute inset-0 -z-10 size-full max-w-none transition-opacity duration-700 motion-reduce:transition-none ${live ? "" : "opacity-0"} ${className}`} />;
 }
