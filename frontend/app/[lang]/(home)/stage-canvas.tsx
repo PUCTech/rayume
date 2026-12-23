@@ -1,0 +1,43 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { reducedMotion } from "@/lib/motion";
+import { softwareGL } from "./backdrop";
+
+const pieces = {
+  peel: () => import("./hero/peel").then((m) => m.peel),
+  field: () => import("./hero/field").then((m) => m.field),
+};
+
+export function StageCanvas({ piece, className = "" }: { piece: keyof typeof pieces; className?: string }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const [live, setLive] = useState(false);
+
+  useEffect(() => {
+    const canvas = ref.current!;
+    let stop: (() => void) | undefined;
+    let gone = false;
+    const near = new IntersectionObserver(
+      ([e]) => {
+        if (!e.isIntersecting) return;
+        near.disconnect();
+        Promise.all([import("./hero/stage"), pieces[piece]()])
+          .then(([m, build]) => {
+            if (gone) return;
+            stop = m.stage(canvas, canvas.closest("section") ?? canvas, reducedMotion() || softwareGL(), build);
+            setLive(true);
+          })
+          .catch(() => {});
+      },
+      { rootMargin: "500px" },
+    );
+    near.observe(canvas);
+    return () => {
+      gone = true;
+      near.disconnect();
+      stop?.();
+    };
+  }, [piece]);
+
+  return <canvas ref={ref} aria-hidden className={`block transition-opacity duration-700 motion-reduce:transition-none ${live ? "" : "opacity-0"} ${className}`} />;
+}

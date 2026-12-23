@@ -56,10 +56,10 @@ export function Ask() {
   return (
     <>
       {turns.map((turn, i) => (
-        <li key={i} className="border-b border-ink/15 py-4 motion-safe:animate-rise [--rise:8px]" aria-live="polite">
+        <li key={i} className="border-b border-ink/10 py-4 motion-safe:animate-rise [--rise:8px]" aria-live="polite">
           <p className="text-[17px] font-medium">{turn.q}</p>
           {turn.a ? (
-            <p className="mt-3 max-w-[62ch] text-[16px] leading-[1.65] text-ink/75 motion-safe:animate-rise [--rise:6px]">{turn.a}</p>
+            <p className="mt-3 max-w-[62ch] text-[16px] leading-[1.6] lg:ml-[41.666%] text-ink/75 motion-safe:animate-rise [--rise:6px]">{turn.a}</p>
           ) : turn.error ? (
             <p className="mt-3 text-[15px] text-error-text" role="alert">{turn.error}</p>
           ) : (
@@ -70,7 +70,7 @@ export function Ask() {
           )}
         </li>
       ))}
-      <li className="border-b border-ink/15 transition-colors duration-200 focus-within:border-ink/60">
+      <li className="border-b border-ink/10 transition-colors duration-200 focus-within:border-ink/60">
         <form onSubmit={submit} className="group/ask flex min-h-14 items-center gap-4">
           <label htmlFor="faq-question" className="sr-only">{t.placeholder}</label>
           <input

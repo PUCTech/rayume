@@ -1,4 +1,5 @@
 import { DoubleSide, Group, Mesh, PlaneGeometry, ShaderMaterial, type Texture } from "three";
+import { makeField } from "./field";
 import { ramp, spectrum, templates, type Build } from "./stage";
 
 const vertexShader = `
@@ -47,9 +48,11 @@ void main() {
 const W = 3.2;
 const FAR = 9;
 
-export const peel: Build = ({ scene, camera, still, redraw, page }) => {
+export const peel: Build = ({ scene, camera, renderer, still, redraw, page }) => {
   const pile = new Group();
-  scene.add(pile);
+  const waves = makeField({ clear: 1, focus: -3 });
+  waves.points.position.z = -4.5;
+  scene.add(waves.points, pile);
   const time = { value: 0 };
   const shade = new Mesh(
     new PlaneGeometry(9, 10),
@@ -115,12 +118,18 @@ export const peel: Build = ({ scene, camera, still, redraw, page }) => {
     resize(w, h) {
       const phone = w < 768;
       camera.position.z = 9;
+      const tan = Math.tan((16 * Math.PI) / 180);
+      waves.uniforms.uUnit.value = (h * renderer.getPixelRatio()) / (2 * tan);
+      waves.uniforms.uWide.value = Math.max(9, tan * 9 * (w / h) * 4.6);
+      waves.uniforms.uFloor.value = phone ? -2 : -2.1;
+      waves.uniforms.uClear.value = phone ? 0 : 1;
       const half = Math.tan((16 * Math.PI) / 180) * 9 * (w / h);
-      pile.position.set(phone ? 0 : Math.min(half * 0.5, half - 1.7), phone ? -0.25 : -0.25, 0);
-      pile.scale.setScalar(phone ? 0.92 : 1.06);
+      pile.position.set(phone ? 0 : Math.min(half * 0.5, half - 1.7), phone ? -0.25 : -0.02, 0);
+      pile.scale.setScalar(phone ? 0.92 : 0.9);
     },
     frame(t, dt, pointer) {
       time.value = t;
+      waves.uniforms.uTime.value = t + 4;
       if (!still) {
         wait += dt;
         if (going || wait > 4.2) {

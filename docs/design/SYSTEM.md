@@ -2,7 +2,7 @@
 
 > Status: **current**. Every page follows this file. Tokens live in `frontend/app/globals.css`; what a page does lives in its code.
 
-**In one line:** white page, black type, one ultramarine, the real product as the picture, and one piece of art: a sweep of resume pages. The references are Stripe, Linear, Vercel, Attio, Notion and Mercury.
+**In one line:** white page, black type, one ultramarine, the real product as the picture, and one piece of art: resume pages (they peel on the landing and sweep everywhere else). The references are Stripe, Linear, Vercel, Attio, Notion and Mercury.
 
 ## 0. One style
 
@@ -10,13 +10,15 @@ The site has one look. A new page is made from these parts and adds none:
 
 | A page that | Opens on |
 |---|---|
-| Sells (`/`, `/pricing`) | The title and the sweep, with the product or the price coming up over it |
+| Sells (`/`) | The title beside a pile of real resumes that peels itself, over a soft field of dots |
+| Sells (`/pricing`) | The title and the sweep, with the price coming up over it |
 | Teaches (a guide, the blog) | One cover: `bg-mist`, the title at the left, the sweep at the right in that guide's colour |
 | Lists or states (resources, templates, docs, contact, legal, a post) | The page, with `pageTitle` |
 | Lets you in (sign in, sign up, reset, verify, forgot password) | The form on one white card over the sweep (on the page beside the story for sign up on desktop) |
 
 - **Show the product.** A section's picture is a working piece of Rayume in a window. The art only stands behind it.
 - **No other kind of picture**: no characters, scenery, stock photos, blobs or glows. The one exception is the About letter with its stamp, which is a real letter.
+- **No two sections in a row share a layout.** Never "heading, paragraph, card with a coloured ground" as the default.
 - **One title size**: `pageTitle` from `components/site`. Only the landing's hero is larger.
 - A page that needs something not in this file changes this file first, in the same PR, with Raul's yes.
 
@@ -53,11 +55,16 @@ The signed-in app has no pictures: its chrome is neutral (the sidebar's current 
 `<Sheets>` (`app/[lang]/sheets.tsx`) fills its positioned parent. Every line in it is the edge of a page.
 
 - `shape`: `hero`, `low` (along the foot of a box), `corner` and `right` (covers), `box` (behind a window).
-- `tone` is the job's brand, the template's or the guide's colour. Without one it runs orange, pink, violet, ultramarine, which is only for the hero, pricing, the close and the auth pages.
+- `tone` is the job's brand, the template's or the guide's colour. Without one it runs orange, pink, violet, ultramarine, which is only for pricing and the auth pages.
 - `count` is how many pages. On pricing it follows the months.
 - Its box is `bg-mist`, or `bg-ink` with `night`. Text never lies on the sweep.
 - All of them share one WebGL context (`sheets-stage.ts`) and stop off screen. Reduced motion and computers without a graphics card get one still frame; without WebGL the box stays plain.
-- Not in the signed-in app, docs or legal pages.
+- Not on the landing, in the signed-in app, docs or legal pages.
+
+### The dots
+
+- Only on the landing: behind the hero's pages, beside the dark section's title, under the close (`(home)/hero/field.ts`).
+- They go out of focus with distance and never run behind text.
 
 ## 2. Type
 
@@ -100,21 +107,21 @@ Buttons: primary `bg-accent-deep` for the one main action, secondary white with 
 - Curve: `[0.22, 1, 0.36, 1]`. Durations: hover and press 150–200ms, reveals 600–800ms, the hero entrance in by about 900ms.
 - **Hero entrance:** the picture or window settles (fades in, rises 40px or scales from 1.03), then the headline word by word, then the rest in reading order, with the last part starting by 300ms.
 - **Reveals:** fade plus 14px rise, once, 70–90ms apart, on **only a third to a half of the sections**. Headings arrive the same way on every page (fade-up). Pictures don't move on scroll.
-- **One big moment per page.** On the landing it's the tailoring window; on pricing, the sweep growing with the months. Other pages get at most one considered moment, such as the editor's live retypeset or the jobs board's drag.
+- **One big moment per page.** On the landing it's the peeling page; on pricing, the sweep growing with the months. Other pages get at most one considered moment, such as the editor's live retypeset or the jobs board's drag.
 - **Motion that answers the user** is welcome and expected: press (`active:scale-[0.98]`), hover lift (`hover:-translate-y-px`), menus and dialogs opening from their trigger (scale 0.96 to 1 plus fade), list items entering and leaving, toasts, a skeleton turning into content (crossfade, not a jump), number counters when a value changes.
 - **Reduced motion** goes straight to the finished state. Use `useStill()` and *always render the same element* with `transition={{ duration: 0 }}`. Never swap a `motion.div` for a `div`, or the server's hidden first frame sticks.
 - Pause anything looping while it's off screen (`useInView`).
-- **The landing's demos loop.** Each one (the tailoring tour, Experience, the AI chat, the Editor, Proof) plays, rests about 4 s on its finished frame (`REST` in `app/[lang]/(home)/loop.ts`), then plays again, only while on screen. A click that takes over (a job, a state, a note's dot) stops the loop.
+- **Nothing follows the scroll**: no parallax, no pinned scenes.
+- **The landing's demos loop** on timers (`useSteps` in `(home)/kit.tsx`): steps of 1.5 to 4 s, a longer rest on the finished frame, only while on screen, at a constant height. A pick stops the loop.
 
 ## 6. Continuity: one thing travels
 
-The landing (and the app's empty states and examples) follows one person and one job: **Lucas Mendes**, a computer science student at PUC-SP, and a **Backend Engineer** job at **Nubank**. They come back in a new state in each section: his rough notes, then the Master Resume, the Nubank version, the job saved from LinkedIn, the version asked for from Claude, the PDF and ATS parse, the templates showing his data, and "Applied" in the job notebook at the close. Use the same name, the same bullets and the same numbers everywhere (`app/[lang]/(home)/story.ts` holds them). Never invent outcomes ("he got the job"), fake metrics or testimonials.
+The landing (and the app's empty states and examples) follows one person and one job: **Lucas Mendes**, a computer science student at PUC-SP, and a **Backend Engineer** job at **Nubank**. They come back in a new state in each section. Use the same name, the same bullets and the same numbers everywhere (`app/[lang]/(home)/story.ts` holds them). Never invent outcomes ("he got the job"), fake metrics or testimonials.
 
-Read the headings in order: each joins the one before with *so*, *but* or *then*, never *and also*.
 
 ## 7. Copy
 
-Plain and direct, a little sassy about competitors and never about the user. No exclamation marks. One short paragraph at most per block. Every page ships in English and pt-BR (`copy({ en, "pt-BR" })`) and you can switch between them on the page.
+Plain and direct, a little sassy about competitors and never about the user. A heading states something true about the reader's job hunt or what Rayume does with it ("Three weeks later, they call."), never the section's name ("Questions, answered"). No exclamation marks. One short paragraph at most per block. Every page ships in English and pt-BR (`copy({ en, "pt-BR" })`) and you can switch between them on the page.
 
 ## 8. Done means
 
@@ -124,7 +131,6 @@ Plain and direct, a little sassy about competitors and never about the user. No 
 
 ### Phones get their own version of a demo
 - When a desktop demo would be screens tall on a phone, build a phone version (`lg:hidden`) instead of stacking the desktop one:
-  - Experience plays one note at a time in one card, with dots to pick a note.
 - Same story, same copy, same tokens.
 
 ### Auth (`app/[lang]/(auth)/frame.tsx`)
@@ -133,11 +139,19 @@ Plain and direct, a little sassy about competitors and never about the user. No 
   - phones: a line and the job's terms rising, then the form in one `bg-surface` card, the three providers side by side.
 - **Sign in, reset, verify and forgot password** are one quiet card (`Quiet`) over the sweep.
 
-### The editor demo (landing)
-- Five Rayume cursors, each labelled with its job ("Nubank terms", "Number first", "Shorter", "Stronger verb", "ATS keywords"), take turns:
-  - one glides to a line, selects it and retypesets it every 0.7 s;
-  - every round they swap lines, so the order keeps changing;
-  - desktop stacks the latest four changes beside the page.
+### The landing's measures
+Measured on Stripe, Linear, Vercel, Ramp, Mercury, Attio, Notion and Cursor (December 2026):
+
+| What | Phone | Desktop |
+|---|---|---|
+| Section title and its grey second sentence (`Statement`) | 28px | 40px (32px in a narrow column) |
+| Title to component | 40px | 64px |
+| Between sections | 112px | 160px |
+| Panel padding | 24px | 32 to 40px |
+| Body, line height | 16px, 24px | the same |
+| Text inside a demo | 12px or more, except on a drawn resume | the same |
+
+- Panels are a 1px `ink/10` line with no shadow, and cells inside one are split by the same line. Only a floating window gets a shadow.
 - Rewrites keep the facts already on the page: no new numbers.
 
 ### Resources covers

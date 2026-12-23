@@ -1,13 +1,14 @@
 import { copy } from "@/lib/i18n";
-import { Section, Reveal, Stagger, StaggerItem } from "@/components/site";
 import { plansOnSale } from "@/lib/on-sale";
 import { getLang } from "../../server-lang";
 import { JsonLd, faqLd } from "../../json-ld";
 import { Ask } from "./faq-ask";
+import { Chapter, Statement } from "../kit";
 
 export const faq = copy({
   en: {
-    title: "Questions, answered",
+    title: "Free, private, and no LaTeX required.",
+    rest: "The rest of what people ask before they start.",
     // the first answer, once the plans can be bought
     onSale: "Yes. The free plan keeps every feature, with 10 resumes tailored by Rayume's AI a month. Plus and Pro tailor more, paid once for the months you need.",
     items: [
@@ -22,7 +23,8 @@ export const faq = copy({
     ] as [string, string][],
   },
   "pt-BR": {
-    title: "Perguntas frequentes",
+    title: "Grátis, privado e sem precisar de LaTeX.",
+    rest: "O resto do que perguntam antes de começar.",
     onSale: "Sim. O plano grátis tem todas as funções, com 10 currículos adaptados por mês pela IA do Rayume. O Plus e o Pro adaptam mais, pagos uma vez pelos meses que você precisar.",
     items: [
       ["O Rayume é gratuito?", "Sim. O Rayume está em beta e é gratuito. Os planos pagos vêm depois. O grátis mantém todas as funções, com um limite mensal de adaptações."],
@@ -37,42 +39,32 @@ export const faq = copy({
   },
 });
 
-// The questions people ask before signing up, as native disclosures (every answer is in the HTML, for search engines
-// and with JS off), ending in one more row where you type your own (faq-ask.tsx). One wide, centred column.
 export async function Faq() {
   const lang = await getLang();
   const t = faq[lang];
   const items = (await plansOnSale()) ? t.items.map(([q, a], i) => [q, i ? a : t.onSale] as [string, string]) : t.items;
   return (
-    <Section id="faq" labelledBy="faq-h">
+    <Chapter id="faq" labelledBy="faq-title">
       <JsonLd data={faqLd(items)} />
-      <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-8">
-      <div className="lg:sticky lg:top-28 lg:col-span-4 lg:self-start">
-      <Reveal as="h2" id="faq-h" className="max-w-[12ch] font-heading text-[clamp(2rem,3.4vw,3rem)] leading-[1.05] tracking-[-0.02em]">
+      <Statement id="faq-title" rest={t.rest}>
         {t.title}
-      </Reveal>
-      </div>
-      <div className="lg:col-span-8">
-        <Stagger as="ul" className="border-t border-ink/15" gap={0.05}>
-          {/* keyed by position, not text: a row remounted after the list has shown stays hidden at opacity 0 (a language switch
-              or an edit used to leave blank gaps) */}
-          {items.map(([q, a], i) => (
-            <StaggerItem as="li" key={i} className="border-b border-ink/15">
-              <details className="group">
-                <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-6 rounded-sm py-4 text-[17px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-accent-text [&::-webkit-details-marker]:hidden">
-                  {q}
-                  <svg aria-hidden viewBox="0 0 16 16" className="size-4 shrink-0 text-ink/60 transition-transform duration-300 ease-out group-open:rotate-45 motion-reduce:transition-none" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
-                    <path d="M8 3v10M3 8h10" />
-                  </svg>
-                </summary>
-                <p className="max-w-[62ch] pb-5 text-[16px] leading-[1.65] text-ink/75 motion-safe:animate-rise [--rise:6px]">{a}</p>
-              </details>
-            </StaggerItem>
-          ))}
-          <Ask />
-        </Stagger>
-      </div>
-      </div>
-    </Section>
+      </Statement>
+      <ul className="mt-10 border-t border-ink/10 md:mt-16">
+        {items.map(([q, a], i) => (
+          <li key={i} className="border-b border-ink/10">
+            <details name="faq" open={i === 0} className="group">
+              <summary className="grid min-h-[60px] cursor-pointer list-none grid-cols-[1fr_auto] items-center gap-6 rounded-sm py-4 text-[17px] font-medium leading-6 outline-none focus-visible:ring-2 focus-visible:ring-accent-text [&::-webkit-details-marker]:hidden">
+                {q}
+                <svg aria-hidden viewBox="0 0 16 16" className="size-4 shrink-0 text-ink/60 transition-transform duration-300 ease-out group-open:rotate-45 motion-reduce:transition-none" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+                  <path d="M8 3v10M3 8h10" />
+                </svg>
+              </summary>
+              <p className="max-w-[62ch] pb-7 text-[16px] leading-[1.6] text-ink/70 motion-safe:animate-rise [--rise:6px] lg:ml-[41.666%]">{a}</p>
+            </details>
+          </li>
+        ))}
+        <Ask />
+      </ul>
+    </Chapter>
   );
 }

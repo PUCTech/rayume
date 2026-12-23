@@ -56,9 +56,9 @@ export const versions = copy<Version[]>({
       keys: ["Kafka", "orientados a eventos", "Go", "PostgreSQL"],
       bullets: facts(
         [
-          "Levou a troca de mensagens entre serviços para o Kafka, com 40% menos falhas de sincronização",
-          "Construiu serviços orientados a eventos em Go e PostgreSQL para uma plataforma usada por 1.200 clínicas",
-          "Levou a cobertura de testes de 41% para 78% e revisou o código do time de backend",
+          "Levei a troca de mensagens entre serviços para o Kafka, com 40% menos falhas de sincronização",
+          "Construí serviços orientados a eventos em Go e PostgreSQL para uma plataforma usada por 1.200 clínicas",
+          "Levei a cobertura de testes de 41% para 78% e revisei o código do time de backend",
         ],
         ["kafka", "services", "tests"],
       ),
@@ -69,9 +69,9 @@ export const versions = copy<Version[]>({
       keys: ["gRPC", "API", "Go", "cobertura de testes"],
       bullets: facts(
         [
-          "Entregou serviços em Go para uma plataforma de agendamento usada por 1.200 clínicas, revisando cada mudança de API em gRPC",
-          "Levou a cobertura de testes de 41% para 78% em todo o backend",
-          "Reduziu em 40% as falhas de sincronização ao levar as mensagens entre serviços para o Kafka",
+          "Entreguei serviços em Go para uma plataforma de agendamento usada por 1.200 clínicas, revisando cada mudança de API em gRPC",
+          "Levei a cobertura de testes de 41% para 78% em todo o backend",
+          "Reduzi em 40% as falhas de sincronização ao levar as mensagens entre serviços para o Kafka",
         ],
         ["services", "tests", "kafka"],
       ),
@@ -96,9 +96,9 @@ export const vtex = copy<Version>({
     company: { ...vtexJob, name: vtexJob.company },
     keys: ["distribuídos", "mensageria", "testes"],
     bullets: facts([
-        "Desenvolveu serviços de backend distribuídos em Go e PostgreSQL para uma plataforma de agendamento",
-        "Levou a mensageria entre serviços para o Kafka, reduzindo as falhas de sincronização em 40%",
-        "Escreveu testes e revisou código do time de backend",
+        "Desenvolvi serviços de backend distribuídos em Go e PostgreSQL para uma plataforma de agendamento",
+        "Levei a mensageria entre serviços para o Kafka, reduzindo as falhas de sincronização em 40%",
+        "Escrevi testes e revisei código do time de backend",
       ]),
   },
 });
