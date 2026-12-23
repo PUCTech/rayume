@@ -113,6 +113,13 @@
     from { opacity: 0; translate: 0 var(--rise, 14px); }
   }
 
+  /* the landing's faint blue ground, breathing behind the white sections */
+  --animate-drift: drift 16s ease-in-out infinite alternate;
+  @keyframes drift {
+    from { transform: translate3d(-4%, -3%, 0) scale(1); }
+    to { transform: translate3d(5%, 5%, 0) scale(1.12); }
+  }
+
   /* a light running from the app to Rayume on /connect */
   --animate-flow: flow 1.8s cubic-bezier(0.6, 0, 0.4, 1) infinite;
   @keyframes flow {

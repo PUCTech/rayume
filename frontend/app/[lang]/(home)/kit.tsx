@@ -4,9 +4,25 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useInView, type Variants } from "motion/react";
 import { Container, Reveal, ease, useStill } from "@/components/site";
 
-export function Chapter({ id, labelledBy, className = "", children }: { id?: string; labelledBy: string; className?: string; children: ReactNode }) {
+const sides = { left: "left-[-16rem] top-[8%]", right: "right-[-16rem] top-[14%]", middle: "inset-x-0 mx-auto top-[24%]" };
+const lattice = { left: "0% 40%", right: "100% 45%", middle: "50% 60%" };
+
+export function Ground({ side }: { side: keyof typeof sides }) {
   return (
-    <section id={id} aria-labelledby={labelledBy} className={`scroll-mt-28 py-14 lg:py-20 ${className}`}>
+    <div aria-hidden className="pointer-events-none absolute inset-x-0 -inset-y-40 -z-10">
+      <div className={`absolute h-[52rem] w-[72rem] max-w-[150vw] bg-[radial-gradient(closest-side,color-mix(in_oklab,var(--color-accent)_15%,transparent),transparent)] motion-safe:animate-drift ${sides[side]}`} />
+      <div
+        style={{ maskImage: `radial-gradient(46rem 30rem at ${lattice[side]}, black, transparent)` }}
+        className="absolute inset-0 max-md:opacity-50 bg-[radial-gradient(circle,color-mix(in_oklab,var(--color-accent)_34%,transparent)_1.1px,transparent_1.6px)] bg-[length:22px_22px]"
+      />
+    </div>
+  );
+}
+
+export function Chapter({ id, labelledBy, className = "", ground, children }: { id?: string; labelledBy: string; className?: string; ground?: keyof typeof sides; children: ReactNode }) {
+  return (
+    <section id={id} aria-labelledby={labelledBy} className={`relative scroll-mt-28 py-14 lg:py-20 ${className}`}>
+      {ground && <Ground side={ground} />}
       <Container>{children}</Container>
     </section>
   );
@@ -75,11 +91,11 @@ const bare = (w: string) => w.replace(/[.,;:]+$/, "");
 export function Morph({ text, keys = [], color, still, quick = false }: { text: string; keys?: readonly string[]; color?: string; still: boolean; quick?: boolean }) {
   const marks = new Set(keys.flatMap((k) => k.split(" ")));
   const words = text.split(" ");
-  const gap = quick ? 0.008 : 0.026;
+  const gap = quick ? 0.004 : 0.014;
   const word: Variants = {
     out: { opacity: 0, filter: "blur(5px)" },
-    in: (i: number) => ({ opacity: 1, filter: "blur(0px)", transition: still ? { duration: 0 } : { duration: 0.42, delay: 0.24 + i * gap, ease } }),
-    gone: (i: number) => ({ opacity: 0, filter: "blur(5px)", transition: still ? { duration: 0 } : { duration: 0.2, delay: i * gap * 0.4 } }),
+    in: (i: number) => ({ opacity: 1, filter: "blur(0px)", transition: still ? { duration: 0 } : { duration: 0.32, delay: 0.13 + i * gap, ease } }),
+    gone: (i: number) => ({ opacity: 0, filter: "blur(5px)", transition: still ? { duration: 0 } : { duration: 0.14, delay: i * gap * 0.4 } }),
   };
   return (
     <span className="grid">

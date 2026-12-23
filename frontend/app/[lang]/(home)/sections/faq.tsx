@@ -44,12 +44,13 @@ export async function Faq() {
   const t = faq[lang];
   const items = (await plansOnSale()) ? t.items.map(([q, a], i) => [q, i ? a : t.onSale] as [string, string]) : t.items;
   return (
-    <Chapter id="faq" labelledBy="faq-title">
+    <Chapter ground="left" id="faq" labelledBy="faq-title">
       <JsonLd data={faqLd(items)} />
-      <Statement id="faq-title" rest={t.rest}>
+      <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-8">
+      <Statement id="faq-title" rest={t.rest} className="lg:col-span-5 lg:max-w-[16ch]!">
         {t.title}
       </Statement>
-      <ul className="mt-10 border-t border-ink/10 md:mt-16">
+      <ul className="lg:col-span-7">
         {items.map(([q, a], i) => (
           <li key={i} className="border-b border-ink/10">
             <details name="faq" open={i === 0} className="group">
@@ -59,12 +60,13 @@ export async function Faq() {
                   <path d="M8 3v10M3 8h10" />
                 </svg>
               </summary>
-              <p className="max-w-[62ch] pb-7 text-[16px] leading-[1.6] text-ink/70 motion-safe:animate-rise [--rise:6px] lg:ml-[41.666%]">{a}</p>
+              <p className="max-w-[62ch] pb-7 text-[16px] leading-[1.6] text-ink/70 motion-safe:animate-rise [--rise:6px]">{a}</p>
             </details>
           </li>
         ))}
         <Ask />
       </ul>
+      </div>
     </Chapter>
   );
 }

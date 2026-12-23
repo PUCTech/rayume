@@ -10,14 +10,14 @@ The site has one look. A new page is made from these parts and adds none:
 
 | A page that | Opens on |
 |---|---|
-| Sells (`/`) | The title beside a pile of real resumes that peels itself, over a soft field of dots |
+| Sells (`/`) | A full-screen sky of colour and dots that fades into the page, with the title beside a pile of real resumes that peels itself. Each page has the tab of the company it was written for |
 | Sells (`/pricing`) | The title and the sweep, with the price coming up over it |
 | Teaches (a guide, the blog) | One cover: `bg-mist`, the title at the left, the sweep at the right in that guide's colour |
 | Lists or states (resources, templates, docs, contact, legal, a post) | The page, with `pageTitle` |
 | Lets you in (sign in, sign up, reset, verify, forgot password) | The form on one white card over the sweep (on the page beside the story for sign up on desktop) |
 
 - **Show the product.** A section's picture is a working piece of Rayume in a window. The art only stands behind it.
-- **No other kind of picture**: no characters, scenery, stock photos, blobs or glows. The one exception is the About letter with its stamp, which is a real letter.
+- **No other kind of picture**: no characters, scenery, stock photos, blobs or glows. The exceptions are the About letter with its stamp, which is a real letter, and on the landing the hero's sky, `Ground` and the eye that reads the resumes in the dark section.
 - **No two sections in a row share a layout.** Never "heading, paragraph, card with a coloured ground" as the default.
 - **One title size**: `pageTitle` from `components/site`. Only the landing's hero is larger.
 - A page that needs something not in this file changes this file first, in the same PR, with Raul's yes.
@@ -64,7 +64,12 @@ The signed-in app has no pictures: its chrome is neutral (the sidebar's current 
 ### The dots
 
 - Only on the landing: behind the hero's pages, beside the dark section's title, under the close (`(home)/hero/field.ts`).
-- They go out of focus with distance and never run behind text.
+- They go out of focus with distance. In the hero they span the screen and thin out behind the text, which must still pass AA.
+
+### Behind the landing's white sections
+
+- `Chapter` takes `ground` (`(home)/kit.tsx`): one faint ultramarine glow and a lattice of dots, on alternating sides. It drifts on its own, never with the scroll.
+- The one dark section and the footer are the only black on the page. The footer is black on every page.
 
 ## 2. Type
 
@@ -112,11 +117,11 @@ Buttons: primary `bg-accent-deep` for the one main action, secondary white with 
 - **Reduced motion** goes straight to the finished state. Use `useStill()` and *always render the same element* with `transition={{ duration: 0 }}`. Never swap a `motion.div` for a `div`, or the server's hidden first frame sticks.
 - Pause anything looping while it's off screen (`useInView`).
 - **Nothing follows the scroll**: no parallax, no pinned scenes.
-- **The landing's demos loop** on timers (`useSteps` in `(home)/kit.tsx`): steps of 1.5 to 4 s, a longer rest on the finished frame, only while on screen, at a constant height. A pick stops the loop.
+- **The landing's demos loop** on timers (`useSteps` in `(home)/kit.tsx`): steps of 0.4 to 2.5 s, a longer rest on the finished frame, only while on screen, at a constant height. A pick stops the loop.
 
 ## 6. Continuity: one thing travels
 
-The landing (and the app's empty states and examples) follows one person and one job: **Lucas Mendes**, a computer science student at PUC-SP, and a **Backend Engineer** job at **Nubank**. They come back in a new state in each section. Use the same name, the same bullets and the same numbers everywhere (`app/[lang]/(home)/story.ts` holds them). Never invent outcomes ("he got the job"), fake metrics or testimonials.
+The landing (and the app's empty states and examples) follows one person and one job: **Lucas Mendes**, a computer science student at PUC-SP, and a **Backend Engineer** job at **Nubank**. They come back in a new state in each section. Use the same name, the same bullets and the same numbers everywhere (`app/[lang]/(home)/story.ts` holds them). A resume drawn in a demo is a full page of real text (`<Paper>`), never grey bars or three lines. Never invent outcomes ("he got the job"), fake metrics or testimonials.
 
 
 ## 7. Copy

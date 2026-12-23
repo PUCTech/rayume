@@ -1,14 +1,16 @@
-import { DoubleSide, Group, Mesh, PlaneGeometry, ShaderMaterial, type Texture } from "three";
+import { Color, DoubleSide, Group, Mesh, NoColorSpace, PlaneGeometry, ShaderMaterial, type Texture } from "three";
 import { makeField } from "./field";
+import { makeSky } from "./sky";
 import { ramp, spectrum, templates, type Build } from "./stage";
+import { companies, glyph } from "./tabs";
 
 const vertexShader = `
-uniform vec2 uSize; uniform float uLine, uRadius;
+uniform vec2 uSize, uAt; uniform float uLine, uRadius;
 varying vec2 vUv; varying vec3 vN; varying float vS;
 const vec2 D = vec2(-.751, -.66);
 void main() {
   vUv = uv;
-  vec2 p = (uv - .5) * uSize;
+  vec2 p = (uv - .5) * uSize + uAt;
   float s = dot(p, D), q = s - uLine, z = 0.;
   vec3 n = vec3(0., 0., 1.);
   vS = s;
@@ -33,7 +35,7 @@ void main() {
   if (gl_FrontFacing) {
     c = mix(vec3(1.), texture2D(uPage, vUv).rgb, uReady) * mix(.8, 1.02, light);
     float q = vS - uAbove;
-    if (q > 0.) c *= 1. - .34 * exp(-q * 1.5);
+    if (q > 0.) c *= 1. - vec3(.24, .23, .17) * exp(-q * 3.4);
     c = mix(vec3(.8, .81, .84), c, smoothstep(.3, 1.4, edge));
   } else {
     float w = vUv.x * 1.15 - vUv.y * .35 + .12 + .06 * sin(vUv.y * 7. + uTime * .6);
@@ -45,22 +47,41 @@ void main() {
   gl_FragColor = vec4(min(c, 1.), 1.);
 }`;
 
+const tabShader = `
+uniform sampler2D uPage; uniform float uReady, uOn; uniform vec3 uBrand; uniform vec2 uSize;
+varying vec2 vUv; varying vec3 vN; varying float vS;
+void main() {
+  vec2 p = (vUv - .5) * uSize, half_ = uSize * .5;
+  float r = p.x > 0. ? .1 : 0.;
+  vec2 q = abs(p) - half_ + r;
+  float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r;
+  float ink = texture2D(uPage, vUv).a * uReady;
+  vec3 c = mix(mix(vec3(1.), uBrand, .07 + .93 * uOn), mix(uBrand, vec3(1.), uOn), gl_FrontFacing ? ink : 0.);
+  float line = smoothstep(-.012, -.004, d) * (1. - uOn);
+  c = mix(c, mix(vec3(1.), uBrand, .3), line);
+  c *= 1. - .14 * smoothstep(.3, .2, vUv.x) * (1. - uOn);
+  gl_FragColor = vec4(c, smoothstep(.004, -.004, d));
+}`;
+
 const W = 3.2;
+const TAB = [1.06, 0.36];
 const FAR = 9;
 
 export const peel: Build = ({ scene, camera, renderer, still, redraw, page }) => {
   const pile = new Group();
+  const sky = makeSky();
   const waves = makeField({ clear: 1, focus: -3 });
   waves.points.position.z = -4.5;
-  scene.add(waves.points, pile);
+  scene.add(sky.mesh, waves.points, pile);
   const time = { value: 0 };
   const shade = new Mesh(
-    new PlaneGeometry(9, 10),
+    new PlaneGeometry(10, 11),
     new ShaderMaterial({
       transparent: true,
       depthWrite: false,
       vertexShader: "varying vec2 p; void main() { p = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
-      fragmentShader: "varying vec2 p; void main() { vec2 q = abs(p) - vec2(1.45, 1.95); float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.); gl_FragColor = vec4(.05, .06, .16, .24 * smoothstep(1., -.4, d)); }",
+      fragmentShader:
+        "varying vec2 p; float box(vec2 a, vec2 b) { vec2 q = abs(a) - b; return max(0., length(max(q, 0.)) + min(max(q.x, q.y), 0.)); } void main() { float near = box(p - vec2(-.25, .4), vec2(1.5, 2.)), far = box(p, vec2(1.3, 1.8)); gl_FragColor = vec4(.09, .06, .36, .2 * exp(-near * near * 26.) + .24 * exp(-far * far * 3.2)); }",
     }),
   );
   shade.position.set(0.25, -0.45, -0.35);
@@ -71,25 +92,49 @@ export const peel: Build = ({ scene, camera, renderer, still, redraw, page }) =>
       uPage: { value: null as Texture | null },
       uReady: { value: 0 },
       uSize: { value: [W, W * 1.295] },
+      uAt: { value: [0, 0] },
       uLine: { value: FAR },
       uRadius: { value: 0.34 },
       uAbove: { value: FAR },
       uTime: time,
       uColors: { value: spectrum },
     };
+    const tilt = [0, -0.035, 0.03, -0.05, 0.045, -0.02][i];
     const mesh = new Mesh(new PlaneGeometry(1, 1, 90, 116), new ShaderMaterial({ uniforms, vertexShader, fragmentShader, side: DoubleSide }));
     mesh.frustumCulled = false;
     pile.add(mesh);
+    const tab = {
+      ...uniforms,
+      uPage: { value: null as Texture | null },
+      uReady: { value: 0 },
+      uSize: { value: TAB },
+      uAt: { value: [W / 2 + TAB[0] / 2 - 0.22, 1.62 - i * 0.44] },
+      uBrand: { value: new Color().setStyle(companies[i].brand, NoColorSpace) },
+      uOn: { value: 0 },
+    };
     page(name).then((t) => {
       uniforms.uPage.value = t;
       const { width, height } = t.image as HTMLImageElement;
       const tall = (W * height) / width;
       uniforms.uSize.value = [W, tall];
       mesh.position.y = (W * 1.295 - tall) / 2;
+      tab.uAt.value[0] = W / 2 + TAB[0] / 2 - 0.22 - tilt * 2.2;
+      tab.uAt.value[1] = 1.62 - i * 0.44 - mesh.position.y - tilt * 1.9;
       uniforms.uReady.value = 1;
       redraw();
     });
-    return { mesh, uniforms, tilt: [0, -0.035, 0.03, -0.05, 0.045, -0.02][i] };
+    const label = new Mesh(new PlaneGeometry(1, 1, 30, 14), new ShaderMaterial({ uniforms: tab, vertexShader, fragmentShader: tabShader, side: DoubleSide, transparent: true }));
+    label.frustumCulled = false;
+    label.position.z = -0.012;
+    mesh.add(label);
+    glyph(companies[i])
+      .then((t) => {
+        tab.uPage.value = t;
+        tab.uReady.value = 1;
+        redraw();
+      })
+      .catch(() => {});
+    return { mesh, uniforms, tab, tilt };
   });
 
   const corner = 2.5;
@@ -100,10 +145,12 @@ export const peel: Build = ({ scene, camera, renderer, still, redraw, page }) =>
   let wait = 0;
   const place = () =>
     order.forEach((n, k) => {
-      const { mesh, uniforms, tilt } = sheets[n];
+      const { mesh, uniforms, tab, tilt } = sheets[n];
       mesh.position.z = -k * 0.035;
       mesh.position.x += ((k ? tilt * 2.2 : 0) - mesh.position.x) * (still ? 1 : 0.12);
       mesh.rotation.z += ((k ? tilt : 0) - mesh.rotation.z) * (still ? 1 : 0.12);
+      const on = k === (going ? 1 : 0) ? 1 : 0;
+      tab.uOn.value += (on - tab.uOn.value) * (still ? 1 : 0.14);
       uniforms.uLine.value = k ? FAR : line;
       uniforms.uAbove.value = k === 1 ? line : k ? -FAR : FAR;
     });
@@ -118,21 +165,25 @@ export const peel: Build = ({ scene, camera, renderer, still, redraw, page }) =>
     resize(w, h) {
       const phone = w < 1024;
       camera.position.z = 9;
-      const tan = Math.tan((16 * Math.PI) / 180);
-      waves.uniforms.uUnit.value = (h * renderer.getPixelRatio()) / (2 * tan);
-      waves.uniforms.uWide.value = Math.max(9, tan * 9 * (w / h) * 4.6);
-      waves.uniforms.uFloor.value = phone ? -2 : -2.1;
+      const tall = 2 * Math.tan((16 * Math.PI) / 180) * 9;
+      const half = (tall / 2) * (w / h);
+      const part = phone ? (w < 768 ? 416 : 544) / h : 1;
+      waves.uniforms.uUnit.value = ((h * renderer.getPixelRatio()) / tall) * 9 * part;
+      waves.uniforms.uWide.value = Math.max(9, half * 4.6);
+      waves.uniforms.uFloor.value = phone ? -(1 - part) * 4.2 - 2.2 * part : -3;
       waves.uniforms.uClear.value = phone ? 0 : 1;
-      const half = Math.tan((16 * Math.PI) / 180) * 9 * (w / h);
-      pile.position.set(phone ? 0 : Math.min(half * 0.5, half - 1.7), phone ? -0.25 : -0.02, 0);
-      pile.scale.setScalar(phone ? 0.92 : 0.9);
+      sky.uniforms.uPhone.value = phone ? 1 : 0;
+      const size = phone ? Math.min(0.84 * part, (half * 1.86) / 4.1) : Math.min(0.94, half / 4.3);
+      pile.scale.setScalar(size);
+      pile.position.set(phone ? -0.38 * size : Math.min(2.3, half - 0.3 - 2.5 * size), phone ? (-(1 - part) * tall) / 2 + 0.1 * part : 0.05, 0);
     },
     frame(t, dt, pointer) {
       time.value = t;
       waves.uniforms.uTime.value = t + 4;
+      sky.uniforms.uTime.value = t;
       if (!still) {
         wait += dt;
-        if (going || wait > 4.2) {
+        if (going || wait > 3.2) {
           going += dt * (1.2 + going * 7);
           line -= dt * going * 2.2;
           if (line < -corner - 5.5) next();

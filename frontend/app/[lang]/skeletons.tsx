@@ -414,43 +414,29 @@ export function NavSkeleton() {
 // The landing's hero: the headline, lead and buttons at the left, then the product window across the page.
 export function LandingSkeleton() {
   return (
-    <Busy className="min-h-dvh bg-paper">
+    <Busy className="min-h-dvh overflow-hidden bg-paper">
       <NavSkeleton />
-      <div className="mx-auto max-w-7xl px-5 pb-24 pt-8 sm:px-8 md:pt-16 lg:pt-20">
+      <div className="mx-auto grid max-w-7xl grid-cols-1 gap-12 px-5 pt-16 sm:px-8 lg:min-h-[calc(100dvh-4rem)] lg:grid-cols-2 lg:items-center lg:pb-16 lg:pt-0">
         <div className="max-w-lg">
-          <Skeleton className="h-12 w-11/12 rounded-full sm:h-16" />
-          <Skeleton className="mt-3 h-12 w-full rounded-full sm:h-16" />
-          <Skeleton className="mt-3 h-12 w-2/3 rounded-full sm:h-16" />
+          <Skeleton className="h-11 w-11/12 rounded-full sm:h-16" />
+          <Skeleton className="mt-3 h-11 w-full rounded-full sm:h-16" />
+          <Skeleton className="mt-3 h-11 w-2/3 rounded-full sm:h-16" />
           <Line className="mt-8 w-full max-w-md" />
           <Line className="mt-2.5 w-4/5 max-w-sm" />
-          <div className="mt-9 flex gap-3">
+          <div className="mt-9 flex flex-wrap gap-3">
             <Skeleton className="h-12 w-40 rounded-full" />
             <Skeleton className="h-12 w-40 rounded-full" />
           </div>
         </div>
-        <div className="mt-16 grid grid-cols-1 overflow-hidden rounded-2xl bg-surface shadow-float lg:grid-cols-[15.5rem_minmax(0,1fr)_15.5rem]">
-          <div className="space-y-5 border-ink/10 p-5 max-lg:border-b lg:border-r">
-            {["w-32", "w-28", "w-20", "w-20", "w-24"].map((w, i) => (
-              <Line key={i} className={`${w} ${i ? "max-lg:hidden" : ""}`} />
-            ))}
-          </div>
-          <div className="bg-mist px-4 pt-5 sm:px-10 sm:pt-10">
-            <div className="mx-auto h-96 max-w-[560px] rounded-t-md bg-surface p-8 shadow-card">
-              <Line className="h-5 w-1/2" />
-              {[0, 1, 2].map((k) => (
-                <div key={k} className="mt-8 space-y-2.5">
-                  <Line className="w-1/4" />
-                  <Line className="w-full" />
-                  <Line className="w-11/12" />
-                </div>
-              ))}
+        <div className="mx-auto aspect-[1000/1295] w-4/5 max-w-[27rem] rotate-6 rounded-md bg-surface p-8 shadow-float">
+          <Line className="mx-auto h-5 w-1/2" />
+          {[0, 1, 2, 3].map((k) => (
+            <div key={k} className="mt-8 space-y-2.5">
+              <Line className="w-1/4" />
+              <Line className="w-full" />
+              <Line className="w-11/12" />
             </div>
-          </div>
-          <div className="space-y-5 border-ink/10 p-5 max-lg:hidden lg:border-l">
-            {["w-36", "w-20", "w-24", "w-16"].map((w) => (
-              <Line key={w} className={w} />
-            ))}
-          </div>
+          ))}
         </div>
       </div>
     </Busy>

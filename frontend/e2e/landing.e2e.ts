@@ -71,3 +71,27 @@ test("the hero's pages are decoration, and a click on it leaves the page working
   await expect(page).toHaveURL(/\/templates/);
   expect(errors).toEqual([]);
 });
+
+test("an edit tool changes one line, and undo puts it back", async ({ page }) => {
+  await open(page, "/?lang=en");
+  const tool = page.getByRole("button", { name: "Result first" });
+  await tool.click();
+  await expect(tool).toHaveAttribute("aria-pressed", "true");
+  const undo = page.getByRole("button", { name: "Undo" });
+  await expect(undo).toBeEnabled();
+  await page.waitForTimeout(4_000);
+  await expect(tool).toHaveAttribute("aria-pressed", "true");
+  await undo.click();
+  await expect(undo).toBeDisabled();
+});
+
+test("a template can be picked from the row", async ({ page }) => {
+  await open(page, "/?lang=en");
+  const row = page.getByRole("group", { name: "Try a template on Lucas's resume" });
+  const next = row.getByRole("button", { name: /^Show / }).nth(1);
+  await next.focus();
+  await next.press("Enter");
+  await expect(next).toHaveAttribute("aria-pressed", "true");
+  await page.waitForTimeout(3_000);
+  await expect(next).toHaveAttribute("aria-pressed", "true");
+});

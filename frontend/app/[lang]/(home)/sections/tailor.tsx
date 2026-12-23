@@ -4,7 +4,7 @@ import { motion } from "motion/react";
 import { copy } from "@/lib/i18n";
 import { useLang } from "../../lang";
 import { BrandLogo } from "../brand-logo";
-import { person, story } from "../story";
+import { Paper } from "../paper";
 import { versions, vtex } from "../hero/versions";
 import { Chapter, Morph, Statement, useSteps } from "../kit";
 
@@ -15,9 +15,6 @@ const text = copy({
     group: "Tailor Lucas's resume to a job",
     wrote: "In your Master Resume",
     sent: (c: string) => `In the resume for ${c}`,
-    experience: "Experience",
-    skills: "Skills",
-    education: "Education",
   },
   "pt-BR": {
     title: "O mesmo trabalho, nas palavras da vaga.",
@@ -25,18 +22,14 @@ const text = copy({
     group: "Adaptar o currículo do Lucas a uma vaga",
     wrote: "No seu currículo mestre",
     sent: (c: string) => `No currículo para ${c}`,
-    experience: "Experiência",
-    skills: "Habilidades",
-    education: "Formação",
   },
 });
 
-const HOLD = 4200;
+const HOLD = 2300;
 
 export function Tailor() {
   const lang = useLang();
   const t = text[lang];
-  const s = story[lang];
   const [master, nubank, ifood, stripe] = versions[lang];
   const jobs = [nubank, ifood, stripe, vtex[lang]];
   const { ref, still, running, held, step, pick } = useSteps<HTMLDivElement>([HOLD, HOLD, HOLD, HOLD], 0);
@@ -46,14 +39,14 @@ export function Tailor() {
   const line = v.bullets.find((b) => b.id === "services")!.text;
 
   return (
-    <Chapter id="tailoring" labelledBy="tailor-title" className="lg:pt-24!">
+    <Chapter ground="right" id="tailoring" labelledBy="tailor-title" className="lg:pt-24!">
       <Statement id="tailor-title" rest={t.rest}>
         {t.title}
       </Statement>
 
-      <div ref={ref} className="mt-10 overflow-hidden rounded-2xl border border-ink/10 md:mt-16">
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.72fr)_minmax(0,1fr)]">
-          <div className="flex flex-col justify-between gap-12 p-6 md:p-10 lg:min-h-[27rem]">
+      <div ref={ref} className="mt-10 overflow-hidden rounded-2xl border border-ink/10 bg-paper md:mt-16">
+        <div className="grid grid-cols-1 lg:h-[29rem] lg:grid-cols-[minmax(0,1.72fr)_minmax(0,1fr)]">
+          <div className="flex flex-col justify-between gap-12 p-6 md:p-10">
             <div>
               <p className="text-[13px] leading-5 text-ink/60">{t.wrote}</p>
               <p className="mt-2 max-w-[52ch] text-[16px] leading-6 text-ink/70">{master.bullets[0].text}</p>
@@ -66,29 +59,16 @@ export function Tailor() {
             </div>
           </div>
 
-          <div className="relative max-h-[19rem] overflow-hidden border-ink/10 bg-mist px-8 pt-8 max-lg:border-t lg:max-h-none lg:border-l lg:px-10 lg:pt-10">
-            <article data-theme="light" className="mx-auto h-full max-w-[21rem] rounded-t-[4px] bg-white px-6 pb-8 pt-7 font-['Times_New_Roman',Times,serif] text-ink shadow-float">
-              <h3 className="text-center text-[20px] leading-none">{person.name}</h3>
-              <p className="mt-1.5 text-center text-[9px] text-ink/70">
-                {person.email} | {person.github}
-              </p>
-              <Rule>{t.experience}</Rule>
-              <p className="mt-1.5 text-[10px] font-bold">{s.employer}</p>
-              <ul className="mt-1 space-y-1">
-                {v.bullets.map((b, i) => (
-                  <li key={i} className="flex min-h-[28px] gap-1.5 text-[10px] leading-[1.4]">
-                    <span aria-hidden>•</span>
-                    <span style={{ backgroundColor: b.id === "services" ? `color-mix(in oklab, ${color} 13%, white)` : "transparent" }} className="h-fit flex-1 rounded-[2px] transition-colors duration-500">
-                      <Morph text={b.text} still={still} quick />
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              <Rule>{t.education}</Rule>
-              <p className="mt-1.5 text-[10px]">{s.degree}</p>
-              <Rule>{t.skills}</Rule>
-              <p className="mt-1.5 text-[10px]">Go, PostgreSQL, Kafka, gRPC, Docker, Python</p>
-            </article>
+          <div className="relative max-h-[19rem] overflow-hidden border-ink/10 bg-mist pl-8 pt-8 max-lg:border-t lg:max-h-none lg:border-l lg:pl-10 lg:pt-10">
+            <Paper
+              lang={lang}
+              className="-mr-[42%] min-h-full rounded-tl-[4px] shadow-float"
+              first={v.bullets.map((b, i) => (
+                <span key={i} style={{ backgroundColor: b.id === "services" ? `color-mix(in oklab, ${color} 16%, white)` : "transparent" }} className="block rounded-[2px] transition-colors duration-300">
+                  <Morph text={b.text} still={still} quick />
+                </span>
+              ))}
+            />
           </div>
         </div>
 
@@ -125,5 +105,3 @@ export function Tailor() {
     </Chapter>
   );
 }
-
-const Rule = ({ children }: { children: string }) => <p className="mt-4 border-b border-ink/70 pb-0.5 text-[11px] font-bold leading-none">{children}</p>;

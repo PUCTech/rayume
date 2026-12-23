@@ -59,7 +59,7 @@ export function Ask() {
         <li key={i} className="border-b border-ink/10 py-4 motion-safe:animate-rise [--rise:8px]" aria-live="polite">
           <p className="text-[17px] font-medium">{turn.q}</p>
           {turn.a ? (
-            <p className="mt-3 max-w-[62ch] text-[16px] leading-[1.6] lg:ml-[41.666%] text-ink/75 motion-safe:animate-rise [--rise:6px]">{turn.a}</p>
+            <p className="mt-3 max-w-[62ch] text-[16px] leading-[1.6] text-ink/75 motion-safe:animate-rise [--rise:6px]">{turn.a}</p>
           ) : turn.error ? (
             <p className="mt-3 text-[15px] text-error-text" role="alert">{turn.error}</p>
           ) : (

@@ -3,7 +3,7 @@ import { ramp, spectrum, type Build } from "./stage";
 
 const vertexShader = `
 attribute vec2 cell;
-uniform float uTime, uUnit, uWide, uFloor, uFocus, uClear, uAlpha;
+uniform float uTime, uUnit, uWide, uFloor, uFocus, uClear, uAlpha, uGlow;
 varying vec3 vC; varying float vA; varying float vSoft;
 ${ramp}
 void main() {
@@ -14,13 +14,16 @@ void main() {
   gl_Position = projectionMatrix * view;
   float off = abs(z - uFocus);
   vSoft = clamp(off * .3, 0., 1.);
-  float size = .028 + .17 * vSoft * vSoft + .012 * (a + b);
+  float seed = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5);
+  float glint = smoothstep(.965, 1., seed) * (.5 + .5 * sin(uTime * 1.6 + seed * 900.));
+  float crest = smoothstep(.8, 1., sin(x * .55 - uTime * .7 + z * .4));
+  float size = .046 + .24 * vSoft * vSoft + .018 * (a + b) + .045 * glint + .022 * crest;
   gl_PointSize = max(1., uUnit * size / gl_Position.w);
-  vC = ramp(cell.x * 1.05 + a * .1 - .03);
+  vC = mix(ramp(cell.x * 1.05 + a * .1 - .03), vec3(1.), .25 * crest * uGlow);
   float sx = gl_Position.x / gl_Position.w;
-  float clear = mix(1., smoothstep(-.36, .2, sx), uClear);
+  float clear = mix(1., (.22 + .78 * smoothstep(-.75, .1, sx)), uClear);
   float edge = smoothstep(0., .14, cell.y) * smoothstep(1., .72, cell.y);
-  vA = uAlpha * clear * edge * mix(.85, .2, vSoft) * (.62 + .38 * a);
+  vA = uAlpha * clear * edge * mix(.85, .2, vSoft) * (.62 + .38 * a) * (1. + .5 * glint + .35 * crest);
 }`;
 const fragmentShader = `
 varying vec3 vC; varying float vA; varying float vSoft;
@@ -29,8 +32,8 @@ void main() {
   gl_FragColor = vec4(vC, vA * smoothstep(1., mix(.72, .0, vSoft), d));
 }`;
 
-export function makeField({ clear = 0, alpha = 1, focus = -1.5 } = {}) {
-  const [cols, rows] = innerWidth < 768 ? [90, 60] : [190, 74];
+export function makeField({ clear = 0, alpha = 1, focus = -1.5, glow = 0 } = {}) {
+  const [cols, rows] = innerWidth < 768 ? [70, 46] : [156, 60];
   const cell = new Float32Array(cols * rows * 2);
   for (let i = 0; i < cols * rows; i++) {
     const row = Math.floor(i / cols);
@@ -47,6 +50,7 @@ export function makeField({ clear = 0, alpha = 1, focus = -1.5 } = {}) {
     uFocus: { value: focus },
     uClear: { value: clear },
     uAlpha: { value: alpha },
+    uGlow: { value: glow },
     uColors: { value: spectrum },
   };
   const points = new Points(geometry, new ShaderMaterial({ uniforms, vertexShader, fragmentShader, transparent: true, depthWrite: false }));

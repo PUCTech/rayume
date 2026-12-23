@@ -12,8 +12,8 @@ const text = copy({
 export async function Close() {
   const t = text[await getLang()];
   return (
-    <section aria-labelledby="close-title" className="relative isolate mt-10 overflow-hidden pb-72 pt-24 lg:pb-[24rem] lg:pt-32">
-      <StageCanvas piece="field" className="absolute inset-x-0 bottom-0 -z-10 h-[26rem] w-full [mask-image:linear-gradient(transparent,black_30%,black_80%,transparent)] lg:h-[34rem]" />
+    <section aria-labelledby="close-title" className="relative isolate mt-10 overflow-hidden pb-80 pt-24 lg:pb-[28rem] lg:pt-32">
+      <StageCanvas piece="field" className="absolute inset-x-0 bottom-0 -z-10 h-[28rem] w-full [mask-image:linear-gradient(transparent,black_30%)] lg:h-[40rem]" />
       <Container className="text-center">
         <Reveal as="h2" id="close-title" className="font-heading text-[clamp(2.25rem,5vw,4rem)] leading-[1.04] tracking-[-0.045em]">
           <span className="block">{t.title}</span>

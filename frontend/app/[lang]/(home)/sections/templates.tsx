@@ -11,93 +11,73 @@ import { Chapter, Statement, useSteps } from "../kit";
 const text = copy({
   en: {
     title: "Change the template. Keep every word.",
-    rest: "You see all of them with your own resume in it, so you pick the one that suits what you wrote.",
-    pick: "Templates",
-    alt: (name: string) => `Lucas Mendes's resume in the ${name} template`,
-    looks: { classic: "Plain and centred", jake: "The one engineers pass around", awesome: "Red headings", altacv: "Two columns", moderncv: "Dates in the margin", modern: "Blue headings" } as Record<string, string>,
-    see: "See the templates",
+    rest: "Hundreds of LaTeX designs, and switching takes one click. Your resume moves into the new one, line by line.",
+    see: "See all the templates",
+    pick: "Try a template on Lucas's resume",
+    show: (n: string) => `Show ${n}`,
   },
   "pt-BR": {
     title: "Troque o modelo. Fique com cada palavra.",
-    rest: "Você vê todos já com o seu currículo dentro e escolhe o que combina com o que escreveu.",
-    pick: "Modelos",
-    alt: (name: string) => `O currículo de Lucas Mendes no modelo ${name}`,
-    looks: { classic: "Simples e centralizado", jake: "O que os devs passam adiante", awesome: "Títulos em vermelho", altacv: "Duas colunas", moderncv: "Datas na margem", modern: "Títulos em azul" } as Record<string, string>,
-    see: "Ver os modelos",
+    rest: "São centenas de designs em LaTeX, e trocar leva um clique. O seu currículo passa para o novo, linha por linha.",
+    see: "Ver todos os modelos",
+    pick: "Experimentar um modelo no currículo do Lucas",
+    show: (n: string) => `Mostrar ${n}`,
   },
 });
 
-const templates = all.slice(0, 6);
-const HOLD = 3400;
+const wanted = ["jake", "awesome", "cv-harvard-like", "altacv", "modern", "minimal-cv-template", "classic", "sde-template-sharath", "moderncv"];
+const templates = wanted.map((f) => all.find((t) => t.file === f)!);
+const N = templates.length;
 
 export function Templates() {
   const t = text[useLang()];
-  const { ref, still, running, step, pick } = useSteps<HTMLDivElement>(templates.map(() => HOLD), 1);
-  const now = templates[step];
+  const { ref, still, step, pick } = useSteps<HTMLDivElement>(templates.map(() => 1650), 0);
+  const slide = still ? { duration: 0 } : { duration: 0.6, ease };
 
   return (
-    <Chapter labelledBy="templates-title">
-      <div ref={ref} className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-8">
-        <div className="flex flex-col lg:col-span-5">
-          <Statement id="templates-title" rest={t.rest} inline className="lg:max-w-[22ch]! md:text-[32px]! md:leading-[1.16]!">
-            {t.title}
-          </Statement>
-          <ul aria-label={t.pick} className="mt-10 border-t border-ink/10 max-lg:order-last lg:mt-auto lg:max-w-[26rem]">
-            {templates.map((tp, i) => {
-              const on = i === step;
-              return (
-                <li key={tp.file} className="relative border-b border-ink/10">
-                  <button type="button" aria-pressed={on} onClick={() => pick(i)} className="flex h-14 w-full items-center justify-between gap-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent-text">
-                    <span className={`text-[16px] transition-colors duration-300 ${on ? "font-medium text-ink" : "text-ink/65"}`}>{tp.name}</span>
-                    <span className={`text-[14px] text-ink/65 transition-opacity duration-300 ${on ? "" : "opacity-0"}`}>{t.looks[tp.file]}</span>
-                  </button>
-                  {on && (
-                    <motion.span
-                      key={`${step}-${running}`}
-                      aria-hidden
-                      initial={{ scaleX: running ? 0 : 1 }}
-                      animate={{ scaleX: 1 }}
-                      transition={running ? { duration: HOLD / 1000, ease: "linear" } : { duration: 0 }}
-                      className="absolute inset-x-0 -bottom-px h-px origin-left bg-ink"
-                    />
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-          <div className="mt-8 max-lg:order-last">
-            <ButtonLink href="/templates" variant="secondary">
-              {t.see}
-            </ButtonLink>
-          </div>
-        </div>
+    <Chapter ground="middle" labelledBy="templates-title">
+      <Statement id="templates-title" rest={t.rest}>
+        {t.title}
+      </Statement>
 
-        <div className="relative h-[25rem] overflow-hidden rounded-2xl bg-mist sm:h-[36rem] lg:col-span-7 lg:h-[43rem]">
-          <div className="absolute left-6 right-[-12%] top-6 aspect-[1000/1295] bg-white shadow-float sm:left-14 sm:right-[-6%] sm:top-14">
-            <AnimatePresence initial={false}>
-              <motion.div
-                key={now.file}
-                initial={{ clipPath: "inset(0 0 100% 0)" }}
-                animate={{ clipPath: "inset(0 0 0% 0)" }}
-                exit={{ opacity: 1, transition: { duration: still ? 0 : 0.95 } }}
-                transition={still ? { duration: 0 } : { duration: 0.9, ease }}
-                className="absolute inset-0 bg-white"
+      <div ref={ref} className="mx-[calc(50%-50vw)] mt-10 md:mt-14">
+        <div role="group" aria-label={t.pick} className="relative h-[29rem] overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_12%,black_88%,transparent)] md:h-[44rem]">
+          {templates.map((tp, i) => {
+            const d = ((i - step + N + Math.floor(N / 2)) % N) - Math.floor(N / 2);
+            const far = Math.abs(d);
+            return (
+              <motion.button
+                key={tp.file}
+                type="button"
+                aria-label={t.show(tp.name)}
+                aria-pressed={d === 0}
+                onClick={() => pick(i)}
+                tabIndex={far > 2 ? -1 : undefined}
+                initial={false}
+                animate={{ x: `${d * 90 - (d ? Math.sign(d) * -7 : 0)}%`, scale: d ? 0.8 : 1, opacity: far > 3 ? 0 : 1 }}
+                transition={slide}
+                style={{ zIndex: 5 - far }}
+                className="absolute inset-x-0 top-5 mx-auto aspect-[1000/1295] w-[19rem] overflow-hidden rounded-[6px] bg-white shadow-float outline-none focus-visible:ring-2 focus-visible:ring-accent-text md:top-8 md:w-[30rem]"
               >
-                <Image src={`/resumes/${now.file}.png`} alt={t.alt(now.name)} fill sizes="(min-width: 1024px) 740px, 100vw" className="object-cover object-top" />
-              </motion.div>
-            </AnimatePresence>
-            <AnimatePresence>
-              {!still && (
-                <motion.span key={now.file} aria-hidden initial={{ top: "0%", opacity: 1 }} animate={{ top: "100%", opacity: 0 }} exit={{ opacity: 0, transition: { duration: 0 } }} transition={{ top: { duration: 0.9, ease }, opacity: { duration: 0.3, delay: 0.7 } }} className="absolute inset-x-0 h-px bg-accent-deep shadow-[0_0_24px_6px_color-mix(in_oklab,var(--color-accent)_35%,transparent)]" />
-              )}
-            </AnimatePresence>
-          </div>
-          <div aria-hidden className="invisible absolute inset-0">
-            {templates.map((tp) => (
-              <Image key={tp.file} src={`/resumes/${tp.file}.png`} alt="" fill sizes="(min-width: 1024px) 740px, 100vw" />
-            ))}
-          </div>
+                <Image src={`/resumes/${tp.file}.png`} alt="" fill sizes="(min-width: 768px) 480px, 304px" className="object-cover object-top" />
+                <span className={`absolute inset-0 bg-paper transition-opacity duration-500 ${d ? "opacity-45" : "opacity-0"}`} />
+              </motion.button>
+            );
+          })}
         </div>
+      </div>
+
+      <div className="mt-6 flex flex-col items-center gap-6">
+        <p aria-hidden className="grid h-7 place-items-center text-[17px] font-medium">
+          <AnimatePresence mode="popLayout" initial={false}>
+            <motion.span key={step} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={still ? { duration: 0 } : { duration: 0.25, ease }}>
+              {templates[step].name}
+            </motion.span>
+          </AnimatePresence>
+        </p>
+        <ButtonLink href="/templates" size="lg" className="h-14! px-8! text-[17px]!">
+          {t.see}
+        </ButtonLink>
       </div>
     </Chapter>
   );
