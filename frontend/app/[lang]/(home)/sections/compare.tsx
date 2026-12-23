@@ -1,55 +1,65 @@
 import { copy } from "@/lib/i18n";
 import { Reveal } from "@/components/site";
 import { getLang } from "../../server-lang";
-import { BrandMark, type Brand } from "../../brands";
 import { Mark } from "../../logo";
 import { Chapter, Statement } from "../kit";
 
 type Tick = "yes" | "part" | "no";
-const tools: { name: string; brand?: Brand; cells: Tick[] }[] = [
-  { name: "Rayume", cells: ["yes", "yes", "yes", "yes", "yes"] },
-  { name: "Word", brand: "word", cells: ["yes", "part", "part", "no", "no"] },
-  { name: "Canva", brand: "canva", cells: ["part", "part", "yes", "no", "no"] },
-  { name: "Overleaf", brand: "overleaf", cells: ["yes", "no", "part", "no", "no"] },
-  { name: "ChatGPT", brand: "openai", cells: ["part", "yes", "no", "part", "no"] },
+const tools: { name: string; cells: Tick[] }[] = [
+  { name: "Rayume", cells: ["yes", "yes", "yes", "yes"] },
+  { name: "Teal", cells: ["yes", "yes", "no", "no"] },
+  { name: "Huntr", cells: ["yes", "yes", "no", "part"] },
+  { name: "Rezi", cells: ["yes", "part", "no", "yes"] },
+  { name: "Overleaf", cells: ["no", "no", "yes", "no"] },
+  { name: "ChatGPT", cells: ["part", "no", "part", "yes"] },
 ];
 
 const text = copy({
   en: {
-    title: "You could do this with four tools.",
-    rest: "Plenty of people do. Then they do the copying, the pasting and the remembering themselves.",
-    caption: "What Rayume, Word, Canva, Overleaf and ChatGPT each do for a resume",
-    task: "Task",
-    rows: ["Comes out in the right order when a machine reads it", "Helps you write the lines", "Lays out the page for you", "Rewrites it for each job", "Remembers which one you sent where"],
+    title: "Other tools do parts of this.",
+    rest: "Some write, some track, some set the page. Rayume does all of it for the same job, so nothing gets copied between tabs.",
+    caption: "What Rayume, Teal, Huntr, Rezi, Overleaf and ChatGPT each do",
+    tool: "Tool",
+    cols: [
+      ["Tailors", "your resume to each job"],
+      ["Tracks", "every job you applied to"],
+      ["LaTeX", "pages, and the source"],
+      ["AI apps", "can work in it"],
+    ],
     tick: { yes: "Yes", part: "Partly", no: "No" },
+    note: "Half a circle means it does part of it. Checked in December 2026.",
   },
   "pt-BR": {
-    title: "Dá para fazer isso com quatro ferramentas.",
-    rest: "Muita gente faz. E aí copiar, colar e lembrar de tudo fica por conta dela.",
-    caption: "O que Rayume, Word, Canva, Overleaf e ChatGPT fazem por um currículo",
-    task: "Tarefa",
-    rows: ["Sai na ordem certa quando uma máquina lê", "Ajuda você a escrever as linhas", "Diagrama a página por você", "Reescreve para cada vaga", "Lembra qual você mandou para onde"],
+    title: "Outras ferramentas fazem partes disso.",
+    rest: "Umas escrevem, umas organizam, umas montam a página. O Rayume faz tudo para a mesma vaga, e você não copia nada de uma aba para outra.",
+    caption: "O que Rayume, Teal, Huntr, Rezi, Overleaf e ChatGPT fazem",
+    tool: "Ferramenta",
+    cols: [
+      ["Adapta", "o currículo a cada vaga"],
+      ["Organiza", "suas candidaturas"],
+      ["LaTeX", "na página e no código"],
+      ["IA", "Claude e outros trabalham nele"],
+    ],
     tick: { yes: "Sim", part: "Em parte", no: "Não" },
+    note: "Meio círculo quer dizer que faz uma parte. Conferido em dezembro de 2026.",
   },
 });
 
-function Tick({ v, us, label }: { v: Tick; us: boolean; label: string }) {
+function Cell({ v, us, label }: { v: Tick; us: boolean; label: string }) {
   return (
-    <span className="inline-flex">
-      <span aria-hidden className={`grid size-7 place-items-center rounded-full md:size-8 ${us ? "bg-white text-accent-deep" : v === "yes" ? "bg-sky text-accent-text" : v === "part" ? "text-ink/60" : "text-ink/30"}`}>
-        <svg viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth={v === "yes" ? 2.2 : 1.6} strokeLinecap="round" strokeLinejoin="round">
-          {v === "yes" ? (
-            <path d="m3.5 8.5 3 3 6-7" />
-          ) : v === "part" ? (
-            <>
-              <circle cx="8" cy="8" r="5.5" />
-              <path d="M8 2.5a5.5 5.5 0 0 1 0 11z" fill="currentColor" stroke="none" />
-            </>
-          ) : (
-            <path d="M4.5 8h7" />
-          )}
-        </svg>
-      </span>
+    <span className={`inline-flex ${us ? "text-accent-text" : v === "yes" ? "text-ink" : v === "part" ? "text-ink/65" : "text-ink/30"}`}>
+      <svg aria-hidden viewBox="0 0 16 16" className="size-5" fill="none" stroke="currentColor" strokeWidth={v === "yes" ? 2 : 1.5} strokeLinecap="round" strokeLinejoin="round">
+        {v === "yes" ? (
+          <path d="m3 8.5 3.2 3.2L13 4.5" />
+        ) : v === "part" ? (
+          <>
+            <circle cx="8" cy="8" r="5" />
+            <path d="M8 3a5 5 0 0 1 0 10z" fill="currentColor" stroke="none" />
+          </>
+        ) : (
+          <path d="M5 8h6" />
+        )}
+      </svg>
       <span className="sr-only">{label}</span>
     </span>
   );
@@ -59,52 +69,50 @@ export async function Compare() {
   const t = text[await getLang()];
   return (
     <Chapter ground="right" id="why" labelledBy="why-title">
-      <Statement id="why-title" rest={t.rest}>
-        {t.title}
-      </Statement>
-      <Reveal className="mt-10 md:mt-14">
-        <table className="w-full table-fixed border-separate border-spacing-0 text-left">
-          <caption className="sr-only">{t.caption}</caption>
-          <colgroup>
-            <col className="w-[34%] md:w-[38%]" />
-            <col className="w-[17%] md:w-[15%]" />
-            <col span={4} />
-          </colgroup>
-          <thead>
-            <tr>
-              <th scope="col">
-                <span className="sr-only">{t.task}</span>
-              </th>
-              {tools.map((o, i) => (
-                <th key={o.name} scope="col" className={`text-center font-medium ${i ? "pb-3" : "rounded-t-2xl bg-accent-deep pb-3 pt-6 text-white md:pt-7"}`}>
-                  <span className="flex flex-col items-center gap-2 text-[15px]">
-                    {o.brand ? <BrandMark brand={o.brand} className="size-6" /> : <Mark className="h-6 w-auto" />}
-                    <span className="max-md:sr-only">{o.name}</span>
-                  </span>
+      <div className="grid grid-cols-1 gap-x-8 gap-y-10 lg:grid-cols-12">
+        <Statement id="why-title" rest={t.rest} className="lg:col-span-4 lg:max-w-[14ch]!">
+          {t.title}
+        </Statement>
+        <Reveal className="lg:col-span-8">
+          <table className="w-full table-fixed border-separate border-spacing-0 text-left">
+            <caption className="sr-only">{t.caption}</caption>
+            <colgroup>
+              <col className="w-[28%] md:w-[24%]" />
+              <col span={4} />
+            </colgroup>
+            <thead>
+              <tr>
+                <th scope="col">
+                  <span className="sr-only">{t.tool}</span>
                 </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {t.rows.map((row, r) => {
-              const band = r % 2 ? "" : "bg-ink/[0.035]";
-              const last = r === t.rows.length - 1;
-              return (
-                <tr key={row}>
-                  <th scope="row" className={`rounded-l-xl py-4 pl-3 pr-3 text-[14px] font-medium leading-[1.35] md:py-6 md:pl-6 md:text-[17px] ${band}`}>
-                    {row}
+                {t.cols.map(([a, b]) => (
+                  <th key={a} scope="col" className="px-1 pb-4 align-bottom text-[13px] font-medium leading-5 md:px-3 md:text-[15px]">
+                    {a} <span className="block font-normal text-ink/65 max-md:sr-only md:text-[14px]">{b}</span>
                   </th>
-                  {tools.map((o, i) => (
-                    <td key={o.name} className={`text-center align-middle ${i === 0 ? `bg-accent-deep ${last ? "rounded-b-2xl" : ""}` : `${band} ${i === tools.length - 1 ? "rounded-r-xl" : ""}`}`}>
-                      <Tick v={o.cells[r]} us={i === 0} label={t.tick[o.cells[r]]} />
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {tools.map((o, i) => (
+                <tr key={o.name} className={i ? "" : "bg-tint text-accent-text"}>
+                  <th scope="row" className={`h-14 pl-3 text-[15px] font-medium md:pl-5 md:text-[17px] ${i ? "" : "rounded-l-xl"}`}>
+                    <span className="flex items-center gap-2">
+                      {o.name}
+                      {!i && <Mark className="h-4 w-auto max-md:hidden" />}
+                    </span>
+                  </th>
+                  {o.cells.map((v, k) => (
+                    <td key={k} className={`px-1 md:px-3 ${!i && k === 3 ? "rounded-r-xl" : ""}`}>
+                      <Cell v={v} us={!i} label={t.tick[v]} />
                     </td>
                   ))}
                 </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </Reveal>
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-5 pl-3 text-[13px] leading-5 text-ink/65 md:pl-5">{t.note}</p>
+        </Reveal>
+      </div>
     </Chapter>
   );
 }

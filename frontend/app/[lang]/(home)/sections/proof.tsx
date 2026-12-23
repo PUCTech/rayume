@@ -6,6 +6,7 @@ import { copy } from "@/lib/i18n";
 import { useLang } from "../../lang";
 import { StageCanvas } from "../stage-canvas";
 import { person } from "../story";
+import { AsciiEye } from "./ascii-eye";
 import { Statement, useSteps } from "../kit";
 
 const text = copy({
@@ -44,7 +45,7 @@ const HOLDS = [500, ...Array(LINES - 1).fill(430), 3800];
 
 export function Proof() {
   const t = text[useLang()];
-  const { ref, still, step } = useSteps<HTMLDivElement>(HOLDS);
+  const { ref, still, running, step } = useSteps<HTMLDivElement>(HOLDS);
   const over = step === LINES;
   const at = Math.min(step, LINES - 1);
   const quick = still ? { duration: 0 } : { duration: 0.22, ease };
@@ -64,14 +65,18 @@ export function Proof() {
           {sheets.map((s, k) => (
             <div key={s.name} aria-hidden className="flex flex-col">
               <p className="text-[15px] font-medium leading-6">{s.name}</p>
-              <div className="mt-4 grid flex-1 grid-cols-1 overflow-hidden rounded-2xl border border-ink/10 bg-paper sm:grid-cols-[1.28fr_1fr]">
-                <div className="relative bg-ink/[0.05] p-4 pr-14 sm:p-5 sm:pr-11">
+              <div className="mt-4 grid flex-1 grid-cols-1 overflow-hidden rounded-2xl border border-ink/10 bg-paper grid-rows-[auto_1fr] sm:grid-cols-[1.28fr_1fr]">
+                <div className="grid justify-items-center border-b border-ink/10 px-6 pb-6 pt-7 sm:col-span-2">
+                  <AsciiEye mood={over ? (k ? "passes" : "rejects") : !k && step > 3 ? "lost" : "reading"} line={at / LINES} moving={running} />
+                </div>
+                <div className="relative bg-ink/[0.05] p-4 sm:p-5">
                   <div data-theme="light" className="relative overflow-hidden rounded-[4px] bg-white px-4 pb-5 pt-4 font-['Times_New_Roman',Times,serif] text-ink">
                     <p className="text-center text-[18px] font-bold leading-none">{person.name}</p>
                     <p className="mt-1 text-center text-[9px]">{t.contact}</p>
                     <div className="relative mt-3">
-                      <motion.span initial={false} animate={{ y: at * ROW, opacity: over ? 0 : 1 }} transition={quick} style={{ height: ROW }} className="absolute -inset-x-2 top-0 overflow-hidden rounded-[3px] bg-accent/10">
-                        {!over && <motion.span key={step} initial={{ x: "-100%" }} animate={{ x: "0%" }} transition={still ? { duration: 0 } : { duration: 0.34, ease: "linear" }} className="absolute inset-0 border-r-2 border-accent bg-accent/15" />}
+                      <motion.span initial={false} animate={{ height: (over ? LINES : at) * ROW }} transition={quick} className={`absolute -inset-x-2 top-0 ${k ? "bg-success/10" : "bg-warning/15"}`} />
+                      <motion.span initial={false} animate={{ y: at * ROW, opacity: over ? 0 : 1 }} transition={quick} style={{ height: ROW }} className="absolute -inset-x-4 top-0 border-b-2 border-accent">
+                        {!over && <motion.span key={step} initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={still ? { duration: 0 } : { duration: 0.36, ease: "linear" }} className="absolute inset-0 origin-left bg-linear-to-t from-accent/30 to-accent/5" />}
                       </motion.span>
                       {s.rows.map((r, i) => (
                         <div key={i} style={{ height: ROW }} className={`relative grid items-center gap-3 text-[10.5px] leading-[1.1] ${r.length > 1 ? "grid-cols-[0.62fr_1.38fr]" : ""}`}>
@@ -92,13 +97,10 @@ export function Proof() {
                       {t.verdicts[k]}
                     </motion.p>
                   </div>
-                  <motion.div initial={false} animate={{ y: (over ? LINES / 2 : at) * ROW }} transition={still ? { duration: 0 } : { duration: 0.3, ease }} className="absolute right-1 top-[3.1rem] sm:right-0 sm:translate-x-1/2">
-                    <Watcher step={step} over={over} lost={!k} still={still} />
-                  </motion.div>
                 </div>
-                <div className="flex flex-col border-ink/10 p-5 pl-6 max-sm:border-t sm:border-l sm:pl-12">
+                <div className="flex flex-col border-ink/10 p-5 max-sm:border-t sm:border-l">
                   <p className="text-[13px] leading-5 text-ink/65 max-sm:hidden">{t.reads}</p>
-                  <div className="mt-2 min-h-[26.5rem] max-sm:hidden font-mono text-[11.5px] leading-[1.4]">
+                  <div className="mt-2 min-h-[25rem] max-sm:hidden font-mono text-[11.5px] leading-[1.4]">
                     {s.rows.map((r, i) => (
                       <motion.p key={i} initial={false} animate={{ opacity: step >= i ? 1 : 0, x: step >= i ? 0 : -6 }} transition={quick} className="mb-1 text-ink/85">
                         {r.map((c, j) => (
@@ -119,37 +121,5 @@ export function Proof() {
         </div>
       </Container>
     </section>
-  );
-}
-
-function Watcher({ step, over, lost, still }: { step: number; over: boolean; lost: boolean; still: boolean }) {
-  const puzzled = lost && step > 3;
-  const angry = lost && over;
-  const glad = !lost && over;
-  const quick = still ? { duration: 0 } : { duration: 0.18 };
-  const tone = angry ? "var(--color-error)" : glad ? "var(--color-success)" : puzzled ? "var(--color-warning)" : "var(--color-accent)";
-  const open = angry ? "M4 24 Q28 15 52 24 Q28 41 4 24Z" : glad ? "M4 24 Q28 4 52 24 Q28 26 4 24Z" : puzzled ? "M4 24 Q28 9 52 24 Q28 38 4 24Z" : "M4 24 Q28 3 52 24 Q28 45 4 24Z";
-  return (
-    <div className="relative">
-      <motion.svg viewBox="0 0 56 48" className="h-12 w-14 sm:h-[4.4rem] sm:w-[5.1rem] drop-shadow-lg" animate={!still && puzzled && !over ? { rotate: [0, -7, 6, 0] } : { rotate: 0 }} transition={{ duration: 0.3 }} key={puzzled && !over ? step : "calm"}>
-        <defs>
-          <clipPath id={`lid-${lost}`}>
-            <path d={open} />
-          </clipPath>
-        </defs>
-        <path d={open} fill="white" stroke={tone} strokeWidth="2.5" strokeLinejoin="round" className="transition-all duration-200" />
-        <g clipPath={`url(#lid-${lost})`}>
-          <motion.g key={step} initial={still || over ? false : { x: -11 }} animate={over ? { x: 0 } : { x: puzzled ? [-11, 8, -3, 9] : 11 }} transition={still ? { duration: 0 } : { duration: 0.34, ease: "linear" }}>
-            <circle cx="28" cy="24" r="10.5" fill={tone} />
-            <circle cx="28" cy="24" r="4.8" fill="var(--color-paper)" />
-            <circle cx="31.5" cy="20.5" r="2" fill="white" />
-          </motion.g>
-        </g>
-        <motion.path initial={false} animate={{ opacity: puzzled ? 1 : 0 }} transition={quick} d={angry ? "M10 6 L44 15" : "M12 8 Q26 1 42 10"} stroke={tone} strokeWidth="3" strokeLinecap="round" fill="none" />
-      </motion.svg>
-      <motion.span initial={false} animate={{ opacity: puzzled && !over ? 1 : 0, y: puzzled && !over ? 0 : 6 }} transition={quick} className="absolute left-[34%] -top-6 font-heading text-[24px] font-semibold leading-none text-warning-text">
-        ?
-      </motion.span>
-    </div>
   );
 }

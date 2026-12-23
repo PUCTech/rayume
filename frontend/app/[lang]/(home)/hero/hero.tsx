@@ -76,7 +76,7 @@ function HeroText({ onSale }: { onSale: boolean }) {
           {t.templates}
         </ButtonLink>
       </div>
-      <p style={at(0.6)} className={`${rise} mt-4 text-[13px] text-ink/80`}>
+      <p style={at(0.6)} className={`${rise} mt-5 text-[15px] font-medium text-ink`}>
         {onSale ? t.free : t.beta}
       </p>
     </div>

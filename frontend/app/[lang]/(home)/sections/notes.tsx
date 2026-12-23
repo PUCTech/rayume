@@ -3,7 +3,6 @@
 import { AnimatePresence, motion } from "motion/react";
 import { copy } from "@/lib/i18n";
 import { Reveal, ease } from "@/components/site";
-import { Check } from "@/components/icons";
 import { useLang } from "../../lang";
 import { story } from "../story";
 import { Chapter, Typed, useSteps } from "../kit";
@@ -89,24 +88,15 @@ export function Notes() {
                   transition={{ ...quick, delay: still || beat !== 1 ? 0 : 0.3 }}
                   className={`inline-block whitespace-nowrap rounded-lg px-[0.3em] leading-[1.18] transition-colors duration-300 ${beat === 3 ? "bg-mint text-success-text" : "bg-tint text-accent-text ring-1 ring-inset ring-accent/40"}`}
                 >
-                  {beat === 3 ? (
-                    r.got
-                  ) : (
-                    <>
-                      <span className="text-[0.62em] tracking-[-0.01em]">{r.ask}</span>
-                      <span aria-hidden className="ml-1 inline-block h-[0.8em] w-[2px] translate-y-[0.1em] bg-accent-deep motion-safe:animate-pulse" />
-                    </>
-                  )}
+                  {beat === 3 ? r.got : r.ask}
+                  {beat < 3 && <span aria-hidden className="ml-1 inline-block h-[0.8em] w-[2px] translate-y-[0.1em] bg-accent-deep motion-safe:animate-pulse" />}
                 </motion.span>
               )}
             </AnimatePresence>
           </p>
-          <ul aria-hidden className="mt-auto flex flex-wrap gap-x-6 gap-y-2 pt-8 text-[14px]">
+          <ul aria-hidden className="mt-auto flex flex-wrap gap-x-4 gap-y-1 pt-8 font-heading text-[16px] leading-7 tracking-[-0.02em] md:gap-x-7 md:text-[22px]">
             {t.parts.map((p, i) => (
-              <li key={p} className={`flex items-center gap-2 transition-colors duration-300 ${reach[i] ? "text-ink" : "text-ink/65"}`}>
-                <span className={`grid size-5 place-items-center rounded-full transition-colors duration-300 ${reach[i] ? ["bg-ink text-on-ink", "bg-accent-deep text-white", "bg-success text-white"][i] : "bg-ink/[0.07] text-transparent"}`}>
-                  <Check weight="bold" className="size-3" />
-                </span>
+              <li key={p} className={`transition-colors duration-300 ${reach[i] ? ["text-ink", "text-accent-text", "text-success-text"][i] : "text-ink/60"}`}>
                 {p}
               </li>
             ))}

@@ -17,7 +17,7 @@ The site has one look. A new page is made from these parts and adds none:
 | Lets you in (sign in, sign up, reset, verify, forgot password) | The form on one white card over the sweep (on the page beside the story for sign up on desktop) |
 
 - **Show the product.** A section's picture is a working piece of Rayume in a window. The art only stands behind it.
-- **No other kind of picture**: no characters, scenery, stock photos, blobs or glows. The exceptions are the About letter with its stamp, which is a real letter, and on the landing the hero's sky, `Ground` and the eye that reads the resumes in the dark section.
+- **No other kind of picture**: no characters, scenery, stock photos, blobs or glows. The exceptions are the About letter with its stamp, which is a real letter, and on the landing the hero's sky, `Ground` and the eye drawn in characters that reads the resumes in the dark section.
 - **No two sections in a row share a layout.** Never "heading, paragraph, card with a coloured ground" as the default.
 - **One title size**: `pageTitle` from `components/site`. Only the landing's hero is larger.
 - A page that needs something not in this file changes this file first, in the same PR, with Raul's yes.
@@ -123,6 +123,8 @@ Buttons: primary `bg-accent-deep` for the one main action, secondary white with 
 
 The landing (and the app's empty states and examples) follows one person and one job: **Lucas Mendes**, a computer science student at PUC-SP, and a **Backend Engineer** job at **Nubank**. They come back in a new state in each section. Use the same name, the same bullets and the same numbers everywhere (`app/[lang]/(home)/story.ts` holds them). A resume drawn in a demo is a full page of real text (`<Paper>`), never grey bars or three lines. Never invent outcomes ("he got the job"), fake metrics or testimonials.
 
+A claim about a named competitor (`sections/compare.tsx`) is checked on its own site or listing first, and the table says when.
+
 
 ## 7. Copy
 
@@ -149,7 +151,8 @@ Measured on Stripe, Linear, Vercel, Ramp, Mercury, Attio, Notion and Cursor (Dec
 
 | What | Phone | Desktop |
 |---|---|---|
-| Section title and its grey second sentence (`Statement`) | 28px | 40px (32px in a narrow column) |
+| Section title (`Statement`) | 28px | 40px |
+| Its grey second sentence, on its own lines under the title | 18px | 22px |
 | Title to component | 40px | 64px |
 | Between sections | 112px | 160px |
 | Panel padding | 24px | 32 to 40px |

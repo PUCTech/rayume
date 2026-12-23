@@ -28,10 +28,10 @@ export function Chapter({ id, labelledBy, className = "", ground, children }: { 
   );
 }
 
-export function Statement({ id, children, rest, inline = false, className = "" }: { id: string; children: ReactNode; rest?: ReactNode; inline?: boolean; className?: string }) {
+export function Statement({ id, children, rest, className = "" }: { id: string; children: ReactNode; rest?: ReactNode; className?: string }) {
   return (
     <Reveal as="h2" id={id} className={`max-w-[26ch] font-heading text-[28px] leading-[1.14] tracking-[-0.03em] sm:max-w-[34ch] md:text-[40px] md:leading-[1.1] md:tracking-[-0.035em] ${className}`}>
-      <span className={inline ? "" : "md:block"}>{children}</span> {rest && <span className="text-ink/60">{rest}</span>}
+      <span className="block">{children}</span> {rest && <span className="mt-3 block max-w-[50ch] text-[18px] leading-[1.45] tracking-[-0.012em] text-ink/65 md:mt-4 md:text-[22px]">{rest}</span>}
     </Reveal>
   );
 }
