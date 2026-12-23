@@ -30,10 +30,10 @@ const text = copy({
 export function Hero({ onSale }: { onSale: boolean }) {
   return (
     <section aria-labelledby="hero-title" className="relative isolate -mt-20 overflow-hidden pt-20 sm:-mt-24 sm:pt-24">
-      <Container className="w-full pb-6 pt-12 md:pb-44 md:pt-24 lg:pt-32">
+      <Container className="w-full pb-6 pt-12 md:pt-20 lg:pb-44 lg:pt-32">
         <HeroText onSale={onSale} />
       </Container>
-      <StageCanvas piece="peel" className="h-[26rem] w-full [mask-image:linear-gradient(black_93%,transparent)] md:absolute md:inset-0 md:-z-10 md:h-full" />
+      <StageCanvas piece="peel" className="h-[26rem] w-full [mask-image:linear-gradient(black_93%,transparent)] md:h-[34rem] lg:absolute lg:inset-0 lg:-z-10 lg:h-full" />
     </section>
   );
 }

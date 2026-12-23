@@ -116,7 +116,7 @@ export const peel: Build = ({ scene, camera, renderer, still, redraw, page }) =>
 
   return {
     resize(w, h) {
-      const phone = w < 768;
+      const phone = w < 1024;
       camera.position.z = 9;
       const tan = Math.tan((16 * Math.PI) / 180);
       waves.uniforms.uUnit.value = (h * renderer.getPixelRatio()) / (2 * tan);

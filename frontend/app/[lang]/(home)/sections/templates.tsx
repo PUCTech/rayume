@@ -92,9 +92,9 @@ export function Templates() {
               )}
             </AnimatePresence>
           </div>
-          <div aria-hidden className="hidden">
+          <div aria-hidden className="invisible absolute inset-0">
             {templates.map((tp) => (
-              <Image key={tp.file} src={`/resumes/${tp.file}.png`} alt="" width={740} height={958} sizes="(min-width: 1024px) 740px, 100vw" />
+              <Image key={tp.file} src={`/resumes/${tp.file}.png`} alt="" fill sizes="(min-width: 1024px) 740px, 100vw" />
             ))}
           </div>
         </div>
