@@ -45,6 +45,7 @@ export const test = base.extend<{ context: BrowserContext; extensionId: string; 
   context: async ({}, use) => {
     const context = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), "rayume-ext-")), {
       channel: "chromium",
+      executablePath: process.env.E2E_CHROMIUM,
       args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`],
     });
     // LinkedIn is a saved page, so CI never depends on its markup or network

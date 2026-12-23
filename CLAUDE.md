@@ -61,4 +61,4 @@ cd backend && uv run fastapi dev src/backend/main.py         # API on :8000
 cd frontend && npm run dev                                   # site on :3000
 ```
 
-Tests: `uv run pytest -q` in `backend/`; `npm test`, `npm run lint` and `npm run e2e` in `frontend/`. Nothing compiles LaTeX on a laptop: the dev API needs `RENDER_WORKER_URL` and `COMPILE_TOKEN`.
+Before calling a change done, run the `verify` skill (`.claude/skills/verify/SKILL.md`). Tests: `uv run pytest -q` in `backend/`, on a migrated database (`uv run alembic upgrade head`); `npm test`, `npm run lint` and `npm run e2e` in `frontend/`. Nothing compiles LaTeX on a laptop: the dev API needs `RENDER_WORKER_URL` and `COMPILE_TOKEN`.

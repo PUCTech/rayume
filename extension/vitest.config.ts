@@ -5,6 +5,6 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     include: ["src/**/*.test.ts"],
-    browser: { enabled: true, headless: true, provider: playwright(), instances: [{ browser: "chromium" }] },
+    browser: { enabled: true, headless: true, provider: playwright({ launchOptions: { executablePath: process.env.E2E_CHROMIUM } }), instances: [{ browser: "chromium" }] },
   },
 });

@@ -12,7 +12,7 @@ export default defineConfig({
   forbidOnly: ci,
   retries: ci ? 1 : 0,
   reporter: ci ? [["github"], ["html", { open: "never" }]] : "list",
-  use: { baseURL: site, trace: "retain-on-failure" },
+  use: { baseURL: site, trace: "retain-on-failure", launchOptions: { executablePath: process.env.E2E_CHROMIUM } },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"] }, testIgnore: /phone\.e2e\.ts/ },
     { name: "phone", use: { ...devices["Pixel 7"] }, testMatch: /phone\.e2e\.ts/ },
