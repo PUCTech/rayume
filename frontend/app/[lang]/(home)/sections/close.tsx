@@ -4,8 +4,7 @@ import { Container, ButtonLink, Reveal } from "@/components/site";
 import { getLang } from "../../server-lang";
 import { job, story } from "../story";
 import { BrandLogo } from "../brand-logo";
-import type { Cast } from "../hero/world";
-import { World } from "../hero/world-canvas";
+import { Sheets } from "../../sheets";
 
 const text = copy({
   en: {
@@ -35,12 +34,7 @@ const text = copy({
 });
 
 // The bookend: the hero's Nubank job comes back as a row in the job notebook, marked applied today (never an outcome
-// past that), under the closing line and the two ways in. The hero's world again, at night: the page ends where it
-// began (always dark, so it keeps the light theme's ink in both).
-const stand = (who: Cast, x: number, z: number) => ({ who, x, z });
-const desktop = { cast: [stand("stripe", -0.78, 0.2), stand("rayume", -0.45, -1.6), stand("nubank", 0, 0.8), stand("ifood", 0.42, -1.2), stand("vtex", 0.76, 0.4)], tall: 160, floor: 0.91 };
-const phone = { cast: [stand("ifood", -0.6, -0.4), stand("nubank", 0.02, 0.8), stand("vtex", 0.64, 0)], tall: 118, floor: 0.93 };
-
+// past that), under the closing line and the two ways in.
 export async function Close() {
   const lang = await getLang();
   const t = text[lang];
@@ -49,8 +43,8 @@ export async function Close() {
     <section aria-labelledby="close-h" className="pb-8 pt-8 lg:pb-12">
       <Container>
         <div data-theme="light">
-        <Reveal className="relative isolate overflow-hidden rounded-[32px] bg-ink px-5 pb-60 pt-14 text-on-ink sm:px-12 sm:pt-20 lg:px-16 lg:pb-72">
-          <World desktop={desktop} phone={phone} night />
+        <Reveal className="relative isolate overflow-hidden rounded-2xl bg-ink px-5 pb-60 pt-14 text-on-ink sm:px-12 sm:pt-20 lg:px-16 lg:pb-72">
+          <Sheets shape="low" night />
           <h2 id="close-h" className="font-heading mx-auto max-w-[18ch] text-center text-[clamp(1.85rem,4.4vw,3.5rem)] leading-[1.04] tracking-[-0.02em]">
             {t.title}
           </h2>

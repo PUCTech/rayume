@@ -46,8 +46,8 @@ export function generateStaticParams() {
 // the paper the pages are on, for the browser's bar on phones (the dark paper too, while dark mode is flagged on)
 export const viewport: Viewport = {
   themeColor: darkMode
-    ? [{ media: "(prefers-color-scheme: dark)", color: "#171615" }, { media: "(prefers-color-scheme: light)", color: "#f4f0ea" }]
-    : "#f4f0ea",
+    ? [{ media: "(prefers-color-scheme: dark)", color: "#171615" }, { media: "(prefers-color-scheme: light)", color: "#ffffff" }]
+    : "#ffffff",
 };
 
 // Appearance (behind the dark mode flag): sets <html data-theme, data-contrast, data-links, data-motion, data-colors> before the first paint

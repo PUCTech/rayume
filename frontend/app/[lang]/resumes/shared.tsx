@@ -364,7 +364,7 @@ function Shortcuts({ open, onOpenChange }: { open: boolean; onOpenChange: (o: bo
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-[70] bg-ink/25 transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none" />
-        <Dialog.Popup className="fixed left-1/2 top-1/2 z-[70] w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-[20px] bg-surface p-6 shadow-float outline-none transition duration-200 ease-out data-[ending-style]:scale-[0.97] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.97] data-[starting-style]:opacity-0 motion-reduce:transition-none">
+        <Dialog.Popup className="fixed left-1/2 top-1/2 z-[70] w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-surface p-6 shadow-float outline-none transition duration-200 ease-out data-[ending-style]:scale-[0.97] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.97] data-[starting-style]:opacity-0 motion-reduce:transition-none">
           <Dialog.Title className="font-heading text-[22px] leading-tight tracking-[-0.01em]">{t.shortcuts}</Dialog.Title>
           <dl className="mt-4 divide-y divide-ink/10">
             {t.keys.map(([k, v]) => (
@@ -514,7 +514,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {shell ? (
         // the page on its panel; on a phone the panel is the screen, down to the tabs
         <div className="pb-(--tabbar) lg:py-2 lg:pr-2">
-          <div className="min-h-[calc(100dvh-3.5rem-var(--tabbar))] bg-surface pb-px lg:min-h-[calc(100dvh-1rem)] lg:rounded-[20px] lg:shadow-card">
+          <div className="min-h-[calc(100dvh-3.5rem-var(--tabbar))] bg-surface pb-px lg:min-h-[calc(100dvh-1rem)] lg:rounded-2xl lg:shadow-card">
             {/* a phone has no sidebar to ask in; the home page is one full-height screen, so not there */}
             {current !== "/home" && (
               <div className="px-5 pt-5 empty:hidden sm:px-8 lg:hidden">

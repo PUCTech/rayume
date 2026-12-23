@@ -5,11 +5,11 @@ import { copy } from "@/lib/i18n";
 import { ButtonLink, Section, SectionHead, Stagger, StaggerItem, keepLast } from "@/components/site";
 import { Briefcase, DownloadSimple, FileText, MagnifyingGlass } from "@/components/icons";
 import { useLang } from "../../lang";
-import { Place, Plush } from "../sewn";
 import { Mark } from "../../logo";
 import { LoopVideo } from "./motion";
 import { BrandLogo } from "../brand-logo";
 import { job, story } from "../story";
+import { Sheets } from "../../sheets";
 
 const text = copy({
   en: {
@@ -57,14 +57,14 @@ export function FromThePost() {
   const t = text[lang];
   return (
     <Section id="extension" labelledBy="extension-title">
-      <SectionHead id="extension-title" title={keepLast(t.title)} lead={keepLast(t.lead)} titleWidth="max-w-[16ch]" />
+      <SectionHead id="extension-title" title={keepLast(t.title)} lead={keepLast(t.lead)} />
 
       <div className="mt-10 grid grid-cols-1 items-center gap-10 lg:mt-12 lg:grid-cols-12 lg:gap-12">
         {/* phones: the clip's browser would shrink to a smudge, so the popup itself, at a size you can read */}
         <Popup t={t} role={story[lang].role} where={story[lang].where} />
-        <div className="relative isolate overflow-hidden rounded-[32px] bg-mint p-10 max-lg:hidden lg:col-span-8 xl:p-12">
-        <Place hills="#5fae7e" sky="#ffe9a8" sun={[0.05, 0.9]} />
-        <figure className="overflow-hidden rounded-[24px] bg-surface shadow-float">
+        <div className="relative isolate overflow-hidden rounded-2xl bg-mist p-10 max-lg:hidden lg:col-span-8 xl:p-12">
+        <Sheets tone="#12a37a" />
+        <figure className="overflow-hidden rounded-2xl bg-surface shadow-float">
           <div aria-hidden className="flex h-11 items-center gap-3 border-b border-ink/10 px-4">
             <span className="flex gap-1.5">
               <span className="size-2.5 rounded-full bg-ink/15" />
@@ -78,7 +78,6 @@ export function FromThePost() {
           </div>
           <LoopVideo name="extension" label={t.clip} className="block aspect-[16/10] w-full bg-mist object-cover" />
         </figure>
-        <Plush who="nina" className="absolute -bottom-4 -left-2 w-40" />
         </div>
 
         <div className="lg:col-span-4">
@@ -113,7 +112,7 @@ export function FromThePost() {
 // and its two actions. A picture, not a control, so none of it takes focus.
 function Popup({ t, role, where }: { t: (typeof text)["en"]; role: string; where: string }) {
   return (
-    <figure aria-label={t.popup} className="mx-auto w-full max-w-[420px] overflow-hidden rounded-[24px] bg-paper shadow-float lg:hidden">
+    <figure aria-label={t.popup} className="mx-auto w-full max-w-[420px] overflow-hidden rounded-2xl bg-paper shadow-float lg:hidden">
       <div aria-hidden className="relative h-[88px] bg-(--color-pool)">
         {/* eslint-disable-next-line @next/next/no-img-element -- a 17 KB still of the landing's water */}
         <img src="/demos/pool.jpg" alt="" className="absolute inset-0 size-full object-cover" />
@@ -125,8 +124,8 @@ function Popup({ t, role, where }: { t: (typeof text)["en"]; role: string; where
           <span data-theme="light" className="glass inline-flex h-9 items-center rounded-full px-3.5 text-[13px] font-medium text-ink">{t.myJobs}</span>
         </div>
       </div>
-      <div aria-hidden className="relative -mt-6 rounded-t-[24px] bg-paper p-4">
-        <div className="rounded-[20px] bg-surface p-5 shadow-card">
+      <div aria-hidden className="relative -mt-6 rounded-t-2xl bg-paper p-4">
+        <div className="rounded-2xl bg-surface p-5 shadow-card">
           <div className="flex items-center gap-3">
             <BrandLogo src={job.logo} color={job.brand} size={20} tile />
             <div className="min-w-0">

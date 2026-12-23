@@ -8,9 +8,9 @@ import { ArrowUp, Check, CircleNotch, Copy } from "@/components/icons";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { copy } from "@/lib/i18n";
 import { useLang } from "../../lang";
-import { Place, Plush } from "../sewn";
 import { Mark } from "../../logo";
 import { job, person, story } from "../story";
+import { Sheets } from "../../sheets";
 
 // "Ask your AI" (#ai-apps): Lucas asks Claude for the Nubank version and the chat shows three of the calls Claude
 // makes on Rayume's MCP server (list_jobs, save_tailored_resume, get_resume_pdf; docs/backend/mcp.md) and the typeset
@@ -90,7 +90,7 @@ export function AskYourAi() {
   const t = text[useLang()];
   return (
     <Section id="ai-apps" labelledBy="ai-apps-h">
-      <SectionHead id="ai-apps-h" title={keepLast(t.title)} titleWidth="max-w-[17ch]" lead={t.lead} />
+      <SectionHead id="ai-apps-h" title={keepLast(t.title)} lead={t.lead} />
       <div className="mt-10 grid grid-cols-1 gap-12 lg:mt-12 lg:grid-cols-12 lg:gap-8">
         <Chat t={t} />
         <Setup t={t} />
@@ -128,7 +128,7 @@ function Chat({ t }: { t: T }) {
 
   return (
     <figure ref={ref} className="min-w-0 lg:col-span-7">
-      <div className="overflow-hidden rounded-[32px] bg-surface shadow-float">
+      <div className="overflow-hidden rounded-2xl bg-surface shadow-float">
         {/* the app's title bar */}
         <div className="flex h-12 items-center gap-2.5 border-b border-ink/10 px-4">
           {/* eslint-disable-next-line @next/next/no-img-element -- tiny static SVG */}
@@ -206,21 +206,18 @@ function Chat({ t }: { t: T }) {
 function ResumeView({ t, on, still }: { t: T; on: boolean; still: boolean }) {
   const s = story[useLang()];
   return (
-    <div className="relative isolate overflow-hidden rounded-[24px] bg-tint">
-      <Place hills={job.brand} sky="#ffd0d9" />
+    <div className="relative isolate overflow-hidden rounded-2xl bg-mist">
+      <Sheets tone={job.brand} />
       <div className="relative h-[236px] overflow-hidden px-4 pt-4 [mask-image:linear-gradient(to_bottom,black_75%,transparent)] sm:h-[292px] sm:px-10 sm:pt-7">
-        {/* waits here until the page slides up in front */}
-        <Plush who="otto" className="absolute bottom-1 left-1/2 w-40 -translate-x-1/2 sm:w-48" />
         {/* a PDF page stays white in dark mode, as in the real view */}
         <motion.div
           aria-hidden
           initial={{ y: "105%" }}
           animate={{ y: on ? "0%" : "105%" }}
           transition={still ? { duration: 0 } : { duration: 0.8, ease }}
-          className="relative mx-auto max-w-[460px] overflow-hidden rounded-t-[24px] bg-white pb-8 text-black/85 shadow-float"
+          className="relative mx-auto max-w-[460px] overflow-hidden rounded-t-2xl bg-white pb-8 text-black/85 shadow-float"
         >
           <div style={{ backgroundColor: job.brand }} className="relative h-10 sm:h-12">
-            <span aria-hidden className="absolute inset-x-0 bottom-2 border-b-2 border-dashed border-white/50" />
           </div>
           <div className="px-5 sm:px-8">
           <p className="mt-2 font-heading text-[22px] leading-none sm:text-[26px]">{person.name}</p>

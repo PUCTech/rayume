@@ -72,7 +72,7 @@ export function Drawer({ children, onClose, prev, next }: { children: ReactNode;
         aria-modal="true"
         aria-labelledby="tpl-title"
         tabIndex={-1}
-        className="absolute inset-x-0 bottom-0 top-3 overflow-y-auto overscroll-contain rounded-t-[24px] bg-paper shadow-float outline-none transition duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-data-closing:translate-y-10 group-data-closing:opacity-0 group-data-closing:duration-200 group-data-closing:ease-in starting:translate-y-16 starting:opacity-0 motion-reduce:transition-none md:inset-y-2 md:left-auto md:right-2 md:w-[min(76rem,calc(100vw-10rem))] md:rounded-[20px] md:group-data-closing:translate-x-6 md:group-data-closing:translate-y-0 md:starting:translate-x-10 md:starting:translate-y-0 lg:overflow-hidden"
+        className="absolute inset-x-0 bottom-0 top-3 overflow-y-auto overscroll-contain rounded-t-2xl bg-paper shadow-float outline-none transition duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-data-closing:translate-y-10 group-data-closing:opacity-0 group-data-closing:duration-200 group-data-closing:ease-in starting:translate-y-16 starting:opacity-0 motion-reduce:transition-none md:inset-y-2 md:left-auto md:right-2 md:w-[min(76rem,calc(100vw-10rem))] md:rounded-2xl md:group-data-closing:translate-x-6 md:group-data-closing:translate-y-0 md:starting:translate-x-10 md:starting:translate-y-0 lg:overflow-hidden"
       >
         {/* below lg its own row, which stays put while the panel scrolls; from lg the top of the details' column */}
         <div className="sticky top-0 z-20 flex items-center bg-surface/90 px-2 py-1.5 backdrop-blur lg:absolute lg:top-5 lg:right-6 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">

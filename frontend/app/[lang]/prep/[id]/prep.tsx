@@ -144,7 +144,7 @@ function Page({ j }: { j: Posting }) {
                 <Sheet p={p} />
               </>
             ) : (
-              <section className={`rounded-[24px] bg-paper p-6 sm:p-8 ${enter}`}>
+              <section className={`rounded-2xl bg-paper p-6 sm:p-8 ${enter}`}>
                 <ChatsCircle aria-hidden className="size-7 text-accent-text" />
                 <h2 className={`${heading} mt-4 max-w-[24ch]`}>{t.start}</h2>
                 <p className="mt-2 max-w-[56ch] text-[15px] leading-relaxed text-ink/70">{empty ? t.noExperience : t.startBody}</p>
@@ -161,7 +161,7 @@ function Page({ j }: { j: Posting }) {
             )}
           </div>
           <aside className="min-w-0 lg:row-span-2">
-            <div className="rounded-[24px] bg-paper p-5 lg:sticky lg:top-6">
+            <div className="rounded-2xl bg-paper p-5 lg:sticky lg:top-6">
               <JobResume j={j} list={list} onTailor={() => tailor(j)} />
             </div>
           </aside>

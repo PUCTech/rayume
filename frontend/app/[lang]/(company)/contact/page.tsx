@@ -54,7 +54,7 @@ export default async function Contact() {
         <Stamp className="relative mr-2 mt-2 shrink-0 max-sm:hidden" />
       </div>
 
-      <Stagger as="ul" className="mt-14 divide-y divide-ink/10 rounded-[20px] bg-surface shadow-card lg:mt-20">
+      <Stagger as="ul" className="mt-14 divide-y divide-ink/10 rounded-2xl bg-surface shadow-card lg:mt-20">
         {cards.map(({ Icon, title, body, label, href }) => (
           <StaggerItem as="li" key={title}>
             <a href={href} className="group grid grid-cols-[2.5rem_minmax(0,1fr)] gap-x-4 gap-y-3 p-6 transition duration-200 hover:bg-ink/[0.02] sm:p-8 lg:grid-cols-[2.5rem_minmax(0,1fr)_auto] lg:items-center lg:gap-x-6">

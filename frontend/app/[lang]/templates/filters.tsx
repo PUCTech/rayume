@@ -164,7 +164,7 @@ export function Sheet({ onClose, footer, children }: { onClose: () => void; foot
         aria-modal="true"
         aria-label={t.filters}
         tabIndex={-1}
-        className="absolute inset-x-0 bottom-0 flex max-h-[88dvh] flex-col rounded-t-[24px] bg-paper shadow-float outline-none transition duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-data-closing:translate-y-full group-data-closing:duration-200 group-data-closing:ease-in starting:translate-y-full motion-reduce:transition-none"
+        className="absolute inset-x-0 bottom-0 flex max-h-[88dvh] flex-col rounded-t-2xl bg-paper shadow-float outline-none transition duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-data-closing:translate-y-full group-data-closing:duration-200 group-data-closing:ease-in starting:translate-y-full motion-reduce:transition-none"
       >
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-6 pt-4">{children}</div>
         <div className="border-t border-ink/10 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4" onClick={(e) => (e.target as HTMLElement).closest("[data-close]") && close()}>

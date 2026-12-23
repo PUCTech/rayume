@@ -63,7 +63,7 @@ export function ShellSkeleton({ children }: { children: ReactNode }) {
         <Skeleton className="size-8 rounded-full" />
       </div>
       <div className="pb-(--tabbar) lg:py-2 lg:pr-2">
-        <div className="min-h-[calc(100dvh-3.5rem-var(--tabbar))] bg-surface pb-px lg:min-h-[calc(100dvh-1rem)] lg:rounded-[20px] lg:shadow-card">{children}</div>
+        <div className="min-h-[calc(100dvh-3.5rem-var(--tabbar))] bg-surface pb-px lg:min-h-[calc(100dvh-1rem)] lg:rounded-2xl lg:shadow-card">{children}</div>
       </div>
       <div aria-hidden className="fixed inset-x-0 bottom-0 z-40 h-(--tabbar) border-t border-ink/10 bg-surface lg:hidden">
         <div className="mx-auto grid h-15 max-w-lg grid-cols-5 place-items-center">
@@ -140,7 +140,7 @@ export function HomeSkeleton() {
       <div className="flex min-w-0 flex-1 flex-col items-center justify-center px-5 pb-36">
         <Skeleton className="h-9 w-64 rounded-lg" />
         <Line className="mt-4 w-80 max-w-full" />
-        <Skeleton className="mt-7 h-12.5 w-full max-w-[42rem] rounded-[26px]" />
+        <Skeleton className="mt-7 h-12.5 w-full max-w-[42rem] rounded-2xl" />
         <div className="mt-4 flex gap-2">
           <Skeleton className="h-8 w-24 rounded-full" />
           <Skeleton className="h-8 w-24 rounded-full" />
@@ -238,7 +238,7 @@ export function PrepSkeleton() {
       <HeaderSkeleton search={false} />
       <div className="mx-auto grid max-w-6xl gap-12 px-5 pb-20 pt-14 sm:px-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         <PrepBones />
-        <Skeleton className="aspect-[8.5/11] w-full rounded-[24px]" />
+        <Skeleton className="aspect-[8.5/11] w-full rounded-2xl" />
       </div>
     </>
   );
@@ -391,70 +391,65 @@ export function StepSkeleton() {
 
 // ---- the public site ---------------------------------------------------------------------------------------------
 
-// the floating glass nav pill of the landing (its own page draws it, so its loading screen draws it too)
+// the nav bar of the landing (its own page draws it, so its loading screen draws it too)
 export function NavSkeleton() {
   return (
-    <div className="fixed inset-x-0 top-3 z-40 px-3 sm:top-4">
-      <div className="glass mx-auto flex h-14 max-w-5xl items-center gap-3 rounded-full pl-4 pr-2">
+    <div className="mb-4 px-5 sm:mb-8 sm:px-8">
+      <div className="mx-auto flex h-16 max-w-[var(--page-w,76rem)] items-center">
         <span className="inline-flex items-center gap-2">
           <Mark className="h-6 w-auto" />
           <span className={`${serif} text-[22px] leading-none`}>Rayume</span>
         </span>
-        <div className="ml-8 flex gap-6 max-lg:hidden">
-          {["w-16", "w-20", "w-14", "w-16"].map((w, i) => (
+        <div className="mx-auto flex gap-8 max-md:hidden">
+          {["w-20", "w-16", "w-16", "w-12", "w-16"].map((w, i) => (
             <Line key={i} className={`h-3 ${w}`} />
           ))}
         </div>
-        <Skeleton className="ml-auto h-9 w-20 rounded-full max-sm:hidden" />
-        <Skeleton className="h-10 w-32 rounded-full max-sm:ml-auto" />
+        <Skeleton className="h-10 w-24 rounded-full max-md:ml-auto" />
       </div>
     </div>
   );
 }
 
-// The landing's hero: the headline, lead and buttons on the left, the product window on the right.
+// The landing's hero: the headline, lead and buttons at the left, then the product window across the page.
 export function LandingSkeleton() {
   return (
     <Busy className="min-h-dvh bg-paper">
       <NavSkeleton />
-      <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 px-5 pb-24 pt-28 sm:px-8 sm:pt-36 lg:grid-cols-12 lg:gap-8 lg:pt-44">
-        <div className="lg:col-span-5">
-          <Skeleton className="h-12 w-full rounded-full sm:h-14" />
-          <Skeleton className="mt-3 h-12 w-11/12 rounded-full sm:h-14" />
-          <Skeleton className="mt-3 h-12 w-2/3 rounded-full sm:h-14" />
+      <div className="mx-auto max-w-7xl px-5 pb-24 pt-8 sm:px-8 md:pt-16 lg:pt-20">
+        <div className="max-w-lg">
+          <Skeleton className="h-12 w-11/12 rounded-full sm:h-16" />
+          <Skeleton className="mt-3 h-12 w-full rounded-full sm:h-16" />
+          <Skeleton className="mt-3 h-12 w-2/3 rounded-full sm:h-16" />
           <Line className="mt-8 w-full max-w-md" />
           <Line className="mt-2.5 w-4/5 max-w-sm" />
           <div className="mt-9 flex gap-3">
             <Skeleton className="h-12 w-40 rounded-full" />
-            <Skeleton className="h-12 w-32 rounded-full" />
+            <Skeleton className="h-12 w-40 rounded-full" />
           </div>
         </div>
-        {/* the product window: its bar, then the sheet beside a chat column */}
-        <div className="overflow-hidden rounded-[20px] bg-surface shadow-float lg:col-span-7">
-          <div className="flex h-11 items-center gap-1.5 border-b border-ink/10 px-4">
-            {[0, 1, 2].map((i) => (
-              <span key={i} className="size-2.5 rounded-full bg-ink/10" />
+        <div className="mt-16 grid grid-cols-1 overflow-hidden rounded-2xl bg-surface shadow-float lg:grid-cols-[15.5rem_minmax(0,1fr)_15.5rem]">
+          <div className="space-y-5 border-ink/10 p-5 max-lg:border-b lg:border-r">
+            {["w-32", "w-28", "w-20", "w-20", "w-24"].map((w, i) => (
+              <Line key={i} className={`${w} ${i ? "max-lg:hidden" : ""}`} />
             ))}
-            <Line className="ml-4 h-3 w-40" />
           </div>
-          <div className="grid grid-cols-1 gap-4 bg-paper/60 p-4 sm:grid-cols-[minmax(0,1fr)_12rem] sm:p-6">
-            <div className="aspect-[8.5/11] rounded-md bg-surface p-[7%] shadow-card max-sm:max-h-80">
-              <Line className="mx-auto h-3 w-1/2" />
-              <Line className="mx-auto mt-2 h-2 w-3/4" />
+          <div className="bg-mist px-4 pt-5 sm:px-10 sm:pt-10">
+            <div className="mx-auto h-96 max-w-[560px] rounded-t-md bg-surface p-8 shadow-card">
+              <Line className="h-5 w-1/2" />
               {[0, 1, 2].map((k) => (
-                <div key={k} className="mt-6 space-y-2">
-                  <Line className="h-2.5 w-1/3" />
-                  <Line className="h-2 w-full" />
-                  <Line className="h-2 w-11/12" />
+                <div key={k} className="mt-8 space-y-2.5">
+                  <Line className="w-1/4" />
+                  <Line className="w-full" />
+                  <Line className="w-11/12" />
                 </div>
               ))}
             </div>
-            <div className="flex flex-col gap-2.5 max-sm:hidden">
-              <Skeleton className="h-14 rounded-2xl" />
-              <Skeleton className="ml-6 h-10 rounded-2xl" />
-              <Skeleton className="h-20 rounded-2xl" />
-              <Skeleton className="mt-auto h-10 rounded-full" />
-            </div>
+          </div>
+          <div className="space-y-5 border-ink/10 p-5 max-lg:hidden lg:border-l">
+            {["w-36", "w-20", "w-24", "w-16"].map((w) => (
+              <Line key={w} className={w} />
+            ))}
           </div>
         </div>
       </div>
@@ -534,20 +529,20 @@ export function PageSkeleton() {
 }
 
 
-// Pricing: the sky with a title and the month picker, then three plans
+// Pricing: a title and the month picker, then three plans
 export function PricingSkeleton() {
   return (
     <Busy>
-      <div className="flex flex-col items-center bg-[linear-gradient(to_bottom,var(--color-water-top)_8%,var(--color-paper)_100%)] px-5 pb-6 pt-24 lg:pt-26">
+      <div className="flex flex-col items-center px-5 pb-6 pt-24 lg:pt-26">
         <Skeleton className="h-14 w-full max-w-3xl rounded-full" />
         <Line className="mt-4 w-full max-w-2xl" />
         <Skeleton className="mt-[clamp(7.5rem,100svh-31rem,18rem)] h-13 w-full max-w-4xl rounded-full" />
-        <Skeleton className="mt-12 h-20 w-full max-w-4xl rounded-[20px] lg:hidden" />
+        <Skeleton className="mt-12 h-20 w-full max-w-4xl rounded-2xl lg:hidden" />
         <Line className="mt-4 w-full max-w-lg max-lg:hidden" />
       </div>
       <div className="mx-auto grid max-w-7xl grid-cols-1 gap-4 px-5 pb-20 sm:px-8 lg:grid-cols-3 lg:gap-5">
         {[0, 1, 2].map((i) => (
-          <Skeleton key={i} className="h-[43rem] rounded-[30px]" />
+          <Skeleton key={i} className="h-[43rem] rounded-2xl" />
         ))}
       </div>
     </Busy>

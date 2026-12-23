@@ -19,7 +19,7 @@ A guide or a post is **data**: an `Article` object whose sections are JSX in pla
 | `blog/[slug]/page.tsx` | One dynamic route for every post (static params from `posts`) |
 | `page.tsx`, `shelf.tsx` | The index. `Shelf`: the first guide large, the rest as cards under it. Then the five newest posts and the closing call |
 | `blog/page.tsx` | The blog: words only, every post by date with its line (`List`) |
-| `cover.tsx` | The covers of the guides and the blog: a felt place with one ray (`docs/design/SYSTEM.md`, The felt world). Posts have none |
+| `cover.tsx` | The covers of the guides and the blog: the sweep of pages in its own colour (`docs/design/SYSTEM.md`). Posts have none |
 | `article.tsx` | The one page every guide and post renders through. A guide (`art`) opens on its cover has its contents beside the text and ends on the next guide's cover; a post is one column of words |
 
 ## Guide or post?

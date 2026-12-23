@@ -3,10 +3,10 @@
 @import "tw-animate-css";
 @plugin "@tailwindcss/typography";
 
-/* paper, not white or a dark-mode black: macOS rubber-band overscroll shows this color */
+/* macOS rubber-band overscroll shows this color */
 :root {
-  --background: #f4f0ea;
-  --foreground: #161b22;
+  --background: #ffffff;
+  --foreground: #0c0e14;
 }
 
 @theme inline {
@@ -40,10 +40,8 @@
   --color-tint: color-mix(in oklab, var(--color-accent) 9%, var(--color-surface));
   --color-sky: color-mix(in oklab, var(--color-accent) 20%, var(--color-surface));
   --color-mint: color-mix(in oklab, var(--color-success) 11%, var(--color-surface));
-  /* the landing's water: the hero pool's baby blue (app/[lang]/(home)/backdrop.tsx) */
-  --color-pool: #DCEBFA;
-  /* the top of the hero's sky (hero/world.ts), a flat colour, for the bars and bounce above the landing */
-  --color-water-top: #B5D4FA;
+  /* a quiet well */
+  --color-pool: #F4F5F8;
   /* the pool thinned into the paper: the ground a resume page sits on in the editor and the template drawer */
   --color-shallows: color-mix(in oklab, var(--color-pool) 55%, var(--color-paper));
   --shadow-card: 0 0 0 1px color-mix(in oklab, var(--color-ink) 8%, transparent), 0 1px 2px rgb(22 27 34 / 0.06);
@@ -67,9 +65,9 @@
 }
 
 @theme {
-  --color-paper: #f4f0ea;
-  --color-ink: #161b22;
-  --color-mist: #e9e3d9;
+  --color-paper: #ffffff;
+  --color-ink: #0c0e14;
+  --color-mist: #f1f2f5;
   /* ultramarine; deeper shades keep AA contrast: white text on accent-deep, accent-text on paper */
   --color-accent: #4338f5;
   --color-accent-deep: #271bf4;
@@ -87,7 +85,10 @@
   --color-surface: #fff;
   --color-on-ink: #fff;
   /* one container radius: cards, panels, dialogs, frames. Controls stay rounded-full */
-  --radius-card: 24px;
+  --radius-card: 14px;
+  --radius-xl: 10px;
+  --radius-2xl: 12px;
+  --radius-3xl: 16px;
   /* three heading sizes for every page (Geist Serif): the hero, a page or section title, a smaller title */
   --text-display: clamp(2.5rem, 6.2vw, 5.25rem);
   --text-display--line-height: 0.96;
@@ -167,7 +168,6 @@
   --background: #171615;
   --foreground: #edebe8;
   --color-pool: #16233A;
-  --color-water-top: #12183A;
   --color-shallows: color-mix(in oklab, #16233A 55%, #171615);
   --color-paper: #171615;
   --color-ink: #edebe8;
@@ -197,11 +197,11 @@
 /* a part that keeps its light look in dark mode (the lens's sheet of paper, an ink panel): light tokens back */
 [data-theme="light"] {
   color-scheme: light;
-  --background: #f4f0ea;
-  --foreground: #161b22;
-  --color-paper: #f4f0ea;
-  --color-ink: #161b22;
-  --color-mist: #e9e3d9;
+  --background: #ffffff;
+  --foreground: #0c0e14;
+  --color-paper: #ffffff;
+  --color-ink: #0c0e14;
+  --color-mist: #f1f2f5;
   --color-surface: #fff;
   --color-on-ink: #fff;
   --color-accent: #4338f5;
@@ -229,24 +229,6 @@ body {
   font-family: var(--font-geist-sans), sans-serif;
 }
 
-/* The page's edges. Safari paints its status bar and toolbar, and the overscroll bounce past either end shows, the
-   root background, so a page whose top isn't paper names its edge (edge.tsx sets <html data-edge>). One colour
-   serves both ends: the landing's top is the hero's sky and its footer ends on the same colour (--footer-end). */
-html[data-edge="water"],
-html[data-edge="water"] body {
-  background: var(--color-water-top);
-}
-html[data-edge="water"] {
-  --footer-end: var(--color-water-top);
-}
-/* sign up: the sky on phones, paper beside the story on desktop */
-@media (width < 64rem) {
-  html[data-edge="signup"],
-  html[data-edge="signup"] body {
-    background: var(--color-water-top);
-  }
-}
-
 @layer base {
   :focus-visible {
     outline: 2px solid var(--color-accent-text);
@@ -261,12 +243,11 @@ html[data-edge="water"] {
   }
 }
 
-/* Headings: Geist Serif, its one weight, tight (docs/design/SYSTEM.md, Typography); the same face as the wordmark.
-   Emphasis comes from size, never bold or italic. */
+/* Headings: Geist Sans, medium and tight (docs/design/SYSTEM.md, Typography). The wordmark alone keeps the serif. */
 @utility font-heading {
-  font-family: var(--font-geist-serif-regular), "Times New Roman", serif;
-  font-weight: 400;
-  letter-spacing: -0.03em;
+  font-family: var(--font-geist-sans), sans-serif;
+  font-weight: 500;
+  letter-spacing: -0.04em;
 }
 
 /* Liquid glass: thin tinted body, heavy saturation, a bright rim and an inner glow. */

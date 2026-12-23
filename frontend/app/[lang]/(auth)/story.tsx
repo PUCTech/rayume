@@ -7,8 +7,8 @@ import { LayoutGroup, motion, useInView } from "motion/react";
 import { ease, useStill } from "@/components/site";
 import { copy } from "@/lib/i18n";
 import { useLang } from "../lang";
-import { Place, Plush } from "../(home)/sewn";
 import { job, person, story } from "../(home)/story";
+import { Sheets } from "../sheets";
 
 const text = copy({
   en: {
@@ -55,7 +55,7 @@ function Line({ i, play, shown, still, as = "p", className = "", children }: { i
   );
 }
 
-// The visual side of sign in and sign up: one large sheet of paper on the landing's hills. On sign up, Lucas's
+// The visual side of sign in and sign up: one large sheet of paper over the sweep of pages. On sign up, Lucas's
 // resume (docs/design/SYSTEM.md, Continuity) typesets itself line by line; on sign in it's already set. Then the
 // Nubank job's terms appear on the field and fall into the page one by one, where they settle as highlights.
 // Plays once, and waits while off screen or hidden. Reduced motion shows the settled page. Decorative: the form is the page.
@@ -116,8 +116,8 @@ export function Story() {
 
   return (
     <aside aria-hidden className="hidden p-3 lg:block">
-      <div ref={ref} className="sticky top-3 isolate h-[calc(100dvh-1.5rem)] overflow-hidden rounded-[32px] bg-(--color-water-top)">
-        <Place hills="#7f93ff" sky="#abcef9" sun={[0.9, 0.9]} words />
+      <div ref={ref} className="sticky top-3 isolate h-[calc(100dvh-1.5rem)] overflow-hidden rounded-2xl bg-mist">
+        <Sheets shape="low" />
         <LayoutGroup>
           <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={quick ?? { duration: 0.8, ease }} className="absolute top-0 left-0 px-12 pt-12 xl:px-14 xl:pt-14">
             <p className="max-w-[20ch] font-heading text-[clamp(2rem,2.7vw,2.75rem)] leading-[1.06] tracking-[-0.02em]">{signup ? t.signup : t.login}</p>
@@ -213,7 +213,6 @@ export function Story() {
             </div>
           </motion.div>
         </LayoutGroup>
-        <Plush who="pipa" className="absolute -right-2 bottom-0 w-28" />
       </div>
     </aside>
   );

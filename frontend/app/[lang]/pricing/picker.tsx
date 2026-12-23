@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
@@ -12,7 +11,7 @@ import { copy } from "@/lib/i18n";
 import { useLang } from "../lang";
 import { legal } from "../legal/info";
 import { MONTHS, brl, monthly, plans, saved, total, type Plan } from "./plans";
-import { Rays } from "./rays-canvas";
+import { Sheets } from "../sheets";
 
 type Card = { name: string; who: string; base?: string; has: string[]; planned: string[] };
 const text = copy({
@@ -22,14 +21,6 @@ const text = copy({
     leadOnSale: "Then stop, because you got the job. You pay once, and nothing renews by itself.",
     legend: "How many months will you be looking?",
     hint: "Each month you add makes all of them cheaper.",
-    rays: [
-      ["Pipa", "The eager one. Applies before breakfast."],
-      ["Nina", "The curious one. Reads every post twice."],
-      ["Téo", "The calm one. A no doesn't spoil the day."],
-      ["Zeca", "The stubborn one. Heard no, applied again."],
-      ["Luna", "The dreamer. Knows where the desk will go."],
-      ["Otto", "The wise one. Keeps every resume ever sent."],
-    ],
     month: (n: number): string => (n === 1 ? "month" : "months"),
     perMonth: "a month",
     zero: "Free, for as long as you need",
@@ -82,14 +73,6 @@ const text = copy({
     leadOnSale: "Depois pare, porque a vaga é sua. Você paga uma vez, e nada renova sozinho.",
     legend: "Por quantos meses você vai procurar?",
     hint: "Cada mês a mais deixa todos eles mais baratos.",
-    rays: [
-      ["Pipa", "A apressada. Se candidata antes do café."],
-      ["Nina", "A curiosa. Lê cada vaga duas vezes."],
-      ["Téo", "O tranquilo. Um não não estraga o dia."],
-      ["Zeca", "O teimoso. Ouviu um não e tentou de novo."],
-      ["Luna", "A sonhadora. Já sabe onde vai ficar a mesa."],
-      ["Otto", "O sábio. Guarda cada currículo que enviou."],
-    ],
     month: (n: number): string => (n === 1 ? "mês" : "meses"),
     perMonth: "por mês",
     zero: "Grátis, pelo tempo que precisar",
@@ -152,8 +135,10 @@ export function Pricing({ onSale }: { onSale: boolean }) {
   }, []);
   return (
     <>
-      <section className="relative isolate overflow-hidden bg-[linear-gradient(to_bottom,var(--color-water-top)_8%,var(--color-paper)_90%)]">
-        <Rays months={months} over={over} />
+      <section className="relative isolate overflow-hidden ">
+        <div aria-hidden className="absolute inset-x-0 top-0 bottom-[3.75rem] isolate -z-10 max-lg:bottom-[11.5rem]">
+          <Sheets shape="low" count={(over || months) * 22} />
+        </div>
         <Container className="pt-24 text-center lg:pt-26">
           <h1 className="mx-auto max-w-[17ch] font-heading text-[clamp(2rem,9.4vw,2.6rem)] leading-[1] sm:text-[clamp(2.6rem,4.4vw,3.75rem)] lg:max-w-none tracking-[-0.03em] motion-safe:animate-rise">{t.title}</h1>
           <p className="mx-auto mt-3 max-w-[56ch] text-[15px] leading-normal text-ink/80 motion-safe:animate-rise sm:text-[17px] lg:max-w-none" style={{ animationDelay: "0.12s" }}>
@@ -183,15 +168,13 @@ export function Pricing({ onSale }: { onSale: boolean }) {
   );
 }
 
-// The prices are always on the first screen: the rays only take the height that's left (the labels' top padding), and
+// The prices are always on the first screen: the picture only takes the height that's left (the labels' top padding), and
 // where the cards stack, a row of the three prices sits under the months.
-// The page's one big moment: a radio group under six plush rays (rays.ts). Each month you pay for wakes one up; the one
-// you picked comes forward and says who it is. The rays are the labels' tall empty tops, so a click on one picks it.
+// The page's one big moment: a radio group under a sweep of pages that gets longer with every month you pick.
 function Months({ t, months, pick, over, hover }: { t: T; months: number; pick: (n: number) => void; over: number; hover: (n: number) => void }) {
   const still = useStill();
-  const [name, line] = t.rays[months - 1];
   return (
-    <fieldset className="mx-auto max-w-4xl px-3 pb-6 sm:px-8">
+    <fieldset className="mx-auto max-w-4xl px-3 pb-8 sm:px-8">
       <legend className="sr-only">{t.legend}</legend>
       <div className="relative grid grid-cols-6" onPointerLeave={() => hover(0)}>
         <div aria-hidden className="absolute inset-x-0 bottom-0 h-13 rounded-full bg-surface shadow-card" />
@@ -209,11 +192,9 @@ function Months({ t, months, pick, over, hover }: { t: T; months: number; pick: 
         ))}
       </div>
       <motion.p key={months} initial={still ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease }} className="mt-3 text-center text-[15px] text-ink/80 max-sm:text-[14px]">
-        <span className="font-heading text-[19px] leading-none text-ink">{name}</span>
-        <span className="ml-2">{line}</span>
-        <span className="ml-2 text-ink/70 max-lg:hidden">{t.hint}</span>
+        <span className="max-lg:hidden">{t.hint}</span>
       </motion.p>
-      <ul className="mt-3 grid grid-cols-3 divide-x divide-ink/10 rounded-[20px] bg-surface py-2.5 text-center shadow-card lg:hidden">
+      <ul className="mt-3 grid grid-cols-3 divide-x divide-ink/10 rounded-2xl bg-surface py-2.5 text-center shadow-card lg:hidden">
         {(Object.keys(plans) as Plan[]).map((plan) => (
           <li key={plan}>
             <a href={`#${plan}`} className="block rounded-xl outline-accent focus-visible:outline-2">
@@ -229,11 +210,11 @@ function Months({ t, months, pick, over, hover }: { t: T; months: number; pick: 
   );
 }
 
-// one ray for each plan, its fur (plush.ts, which would pull three.js in here), and an icon for each line of its list, in the order of the copy
+// the colour of each plan's pages, and an icon for each line of its list, in the order of the copy
 const looks = {
-  free: { ray: "pipa", fur: "#ffc04d", icons: [FileText, Briefcase, PencilSimple, Plugs] },
-  plus: { ray: "nina", fur: "#ae96ff", icons: [Briefcase, ChartBar] },
-  pro: { ray: "zeca", fur: "#ff7f69", icons: [Stack, Microphone, EnvelopeSimple] },
+  free: { fur: "var(--color-ink)", icons: [FileText, Briefcase, PencilSimple, Plugs] },
+  plus: { fur: "var(--color-accent-deep)", icons: [Briefcase, ChartBar] },
+  pro: { fur: "var(--color-ink)", icons: [Stack, Microphone, EnvelopeSimple] },
 } as const;
 
 // Two layers: the price and the button on a raised panel, and what you get on the tray under it. The one number that
@@ -243,13 +224,11 @@ function Tier({ plan, months, t, onSale }: { plan: Plan; months: number; t: T; o
   const free = plan === "free";
   const ours = plan === "plus";
   const off = saved(plan, months);
-  const { ray, fur, icons } = looks[plan];
+  const { fur, icons } = looks[plan];
   const lines = free ? c.has : c.planned;
   return (
-    <section id={plan} aria-labelledby={`plan-${plan}`} className={`relative flex scroll-mt-28 flex-col rounded-[30px] ${ours ? "bg-tint ring-2 ring-accent-deep" : "bg-ink/[0.045]"}`}>
-      {/* leans on the card's top edge */}
-      <Image src={`/pricing/${ray}.png`} alt="" width={320} height={320} sizes="96px" className="pointer-events-none absolute -top-7 right-5 z-10 size-24" />
-      <div className="relative rounded-[28px] bg-surface p-6 shadow-card sm:px-7">
+    <section id={plan} aria-labelledby={`plan-${plan}`} className={`relative flex scroll-mt-28 flex-col rounded-2xl ${ours ? "bg-tint ring-2 ring-accent-deep" : "bg-ink/[0.045]"}`}>
+      <div className="relative rounded-2xl bg-surface p-6 shadow-card sm:px-7">
         <h2 id={`plan-${plan}`} className="flex items-center gap-2.5 font-heading text-[26px] leading-tight tracking-[-0.01em]">
           {c.name}
           {ours && <span className="rounded-full bg-accent-deep px-2.5 py-1 font-sans text-[12px] font-medium leading-none tracking-normal text-white">{t.pick}</span>}
@@ -389,11 +368,10 @@ function Pages({ filled, fur }: { filled: number; fur: string }) {
 function Campus({ t }: { t: T["campus"] }) {
   return (
     <Reveal as="section" className="mt-4 lg:mt-5">
-      <div className="grid rounded-[28px] bg-mint grid-cols-1 gap-8 p-6 sm:p-8 lg:min-h-64 lg:grid-cols-3 lg:gap-5">
+      <div className="grid rounded-2xl bg-mist grid-cols-1 gap-8 p-6 sm:p-8 lg:grid-cols-3 lg:gap-5">
         <div>
           <h2 className="font-heading text-[26px] leading-tight tracking-[-0.01em]">{t.name}</h2>
           <p className="mt-1 max-w-[36ch] text-[15px] leading-relaxed text-ink/70">{t.who}</p>
-          <Image src="/pricing/school.png" alt="" width={1718} height={360} sizes="400px" className="mt-6 h-auto w-full max-w-sm lg:-ml-3" />
         </div>
         <ul className="space-y-3 text-[15px] leading-snug max-lg:order-3 lg:px-8">
           {t.has.map((line) => (

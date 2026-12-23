@@ -67,7 +67,7 @@ export default async function Page() {
       <Pricing onSale={onSale} />
 
       <Section labelledBy="own-ai">
-        <SectionHead id="own-ai" title={keepLast(t.ai.title)} titleWidth="max-w-[16ch]" lead={t.ai.lead} />
+        <SectionHead id="own-ai" title={keepLast(t.ai.title)} lead={t.ai.lead} />
         <Reveal className="mt-10 flex flex-wrap items-center gap-3">
           {apps.map(([file, name]) => (
             <span key={file} title={name} data-theme="light" className="grid size-14 place-items-center rounded-2xl bg-white shadow-card">

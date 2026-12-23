@@ -20,8 +20,8 @@ export default async function Blog() {
   const w = words[lang];
   return (
     <Container className="pb-20">
-      <header className="relative isolate rounded-[32px] p-6 pb-44 sm:min-h-[22rem] sm:p-10 lg:p-14">
-        <Cover slug="blog" words ray="bottom-0 right-3 w-40 sm:right-[8%] sm:w-64" className="-z-10" />
+      <header className="relative isolate rounded-2xl p-6 pb-44 sm:min-h-[22rem] sm:p-10 lg:p-14">
+        <Cover slug="blog" className="-z-10" />
         <Crumbs trail={[{ href: "/resources", label: w.resources }]} />
         <h1 className={`${pageTitle} ${rise} mt-1`}>{w.blog}</h1>
         <p className={`${rise} mt-4 max-w-[42ch] text-[17px] leading-[1.6] text-ink/80 motion-safe:delay-100 sm:text-[18px]`}>{w.blogLead}</p>

@@ -59,7 +59,7 @@ export default async function LegalIndex() {
         <p className="text-[14px] text-ink/70 lg:col-span-7 lg:col-start-6 lg:self-end lg:pb-3">{t.updated}</p>
       </header>
 
-      <ul className="mt-12 divide-y divide-ink/10 rounded-[20px] bg-surface shadow-card lg:mt-16">
+      <ul className="mt-12 divide-y divide-ink/10 rounded-2xl bg-surface shadow-card lg:mt-16">
         {t.docs.map((d) => (
           <li key={d.href}>
             <Link href={d.href} className="group grid gap-2 p-6 transition duration-200 hover:bg-ink/[0.02] sm:p-8 lg:grid-cols-12 lg:gap-8">

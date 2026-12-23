@@ -7,7 +7,7 @@ import { copy } from "@/lib/i18n";
 import { Section, SectionHead, keepLast, useStill, ease } from "@/components/site";
 import { useLang } from "../../lang";
 import { story } from "../story";
-import { Face } from "../band";
+import { Mark } from "../../logo";
 
 type Tone = "tech" | "metric";
 type Mark = [text: string, tone: Tone];
@@ -86,7 +86,7 @@ function split(src: string, marks: Mark[] = []) {
 // Rayume, asking
 const Asker = () => (
   <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent-deep text-white">
-    <Face className="size-6" />
+    <Mark className="h-5 w-auto" />
   </span>
 );
 
@@ -167,10 +167,10 @@ export function Experience() {
 
   return (
     <Section id="how" labelledBy="experience-title">
-      <SectionHead id="experience-title" title={keepLast(t.title)} lead={keepLast(t.lead)} titleWidth="max-w-[19ch]" />
+      <SectionHead id="experience-title" title={keepLast(t.title)} lead={keepLast(t.lead)} />
 
       <OneNote />
-      <div ref={sheet} role="group" aria-label={t.label} className="mt-10 overflow-hidden rounded-[32px] bg-surface shadow-card max-lg:hidden lg:mt-12">
+      <div ref={sheet} role="group" aria-label={t.label} className="mt-10 overflow-hidden rounded-2xl bg-surface shadow-card max-lg:hidden lg:mt-12">
         <div key={cycle} className="contents">
         {/* column heads, desktop only; phones label the first row instead */}
         <div className="hidden grid-cols-[minmax(0,5fr)_minmax(0,3fr)_minmax(0,6fr)] border-b border-ink/10 lg:grid">
@@ -299,7 +299,7 @@ function OneNote() {
   const found = row.ask ? 2 : 0.7;
 
   return (
-    <div ref={ref} role="group" aria-label={t.label} className="mt-8 overflow-hidden rounded-[32px] bg-surface shadow-card lg:hidden">
+    <div ref={ref} role="group" aria-label={t.label} className="mt-8 overflow-hidden rounded-2xl bg-surface shadow-card lg:hidden">
       <AnimatePresence mode="wait" initial={false}>
         <motion.div key={i} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: still ? 0 : 0.25 }}>
           {/* what he typed; room for the follow-up kept, so the card doesn't change height between notes */}

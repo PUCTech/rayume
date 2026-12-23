@@ -61,7 +61,7 @@ export async function Compare() {
   const t = text[await getLang()];
   return (
     <Section id="why" labelledBy="why-h">
-      <SectionHead id="why-h" title={t.title} lead={t.lead} titleWidth="max-w-[20ch]" />
+      <SectionHead id="why-h" title={t.title} lead={t.lead} />
       <Reveal className="mt-10 lg:mt-12">
         <table className="w-full table-fixed border-separate border-spacing-0 text-left text-[15px]">
           <caption className="sr-only">{t.caption}</caption>
@@ -95,7 +95,7 @@ export async function Compare() {
               const cell = us ? "bg-accent-deep py-5 text-white sm:py-6" : `py-4 ${i > 1 ? "border-t border-ink/10" : ""}`;
               return (
                 <tr key={row.name}>
-                  <th scope="row" className={`${cell} pl-3 pr-2 text-left align-middle font-normal sm:pl-4 ${us ? "rounded-l-[24px]" : ""}`}>
+                  <th scope="row" className={`${cell} pl-3 pr-2 text-left align-middle font-normal sm:pl-4 ${us ? "rounded-l-2xl" : ""}`}>
                     <span className="flex items-center gap-2.5">
                       {row.brand ? <BrandMark brand={row.brand} className="size-4 shrink-0 text-ink/70" /> : <Mark className="h-[18px] w-auto shrink-0" />}
                       <span className={`truncate ${us ? "font-medium" : ""}`}>{row.name}</span>
@@ -103,11 +103,11 @@ export async function Compare() {
                     <span className={`mt-1 block text-[13px] leading-snug lg:hidden ${us ? "text-white" : "text-ink/70"}`}>{t.notes[i]}</span>
                   </th>
                   {row.cells.map((c, j) => (
-                    <td key={j} className={`${cell} text-center align-middle ${us && j === 3 ? "max-lg:rounded-r-[24px]" : ""}`}>
+                    <td key={j} className={`${cell} text-center align-middle ${us && j === 3 ? "max-lg:rounded-r-2xl" : ""}`}>
                       <Mark3 v={c} us={us} label={t.tick[c]} />
                     </td>
                   ))}
-                  <td className={`${cell} pl-6 pr-4 align-middle text-[14px] max-lg:hidden ${us ? "rounded-r-[24px]" : "text-ink/70"}`}>{t.notes[i]}</td>
+                  <td className={`${cell} pl-6 pr-4 align-middle text-[14px] max-lg:hidden ${us ? "rounded-r-2xl" : "text-ink/70"}`}>{t.notes[i]}</td>
                 </tr>
               );
             })}

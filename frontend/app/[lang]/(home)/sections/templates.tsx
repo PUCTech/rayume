@@ -6,7 +6,7 @@ import { Section, SectionHead, ButtonLink, Reveal } from "@/components/site";
 import { copy } from "@/lib/i18n";
 import { useLang } from "../../lang";
 import { templates as all } from "../../templates/data";
-import { Place, Plush } from "../sewn";
+import { Sheets } from "../../sheets";
 
 const text = copy({
   en: {
@@ -32,7 +32,7 @@ const text = copy({
 // the landing shows the first six; the gallery has the rest
 const templates = all.slice(0, 6);
 
-// the hills behind each template
+// the colour behind each template
 const backs: Record<string, string> = {
   classic: "var(--color-accent)",
   jake: "var(--color-success)",
@@ -52,17 +52,16 @@ export function Templates() {
 
   return (
     <Section labelledBy="templates-h">
-      <SectionHead id="templates-h" title={t.title} lead={t.lead} titleWidth="max-w-[22ch]" />
+      <SectionHead id="templates-h" title={t.title} lead={t.lead} />
 
       <Reveal className="mt-10 grid grid-cols-1 gap-6 lg:mt-12 lg:grid-cols-12 lg:gap-8">
         {/* the large page, cut by the bottom of its well like a viewer */}
-        <div className="relative isolate h-[340px] overflow-hidden rounded-[32px] bg-tint px-6 pt-6 sm:h-[520px] sm:px-12 sm:pt-10 lg:col-span-8 lg:h-[600px] lg:px-16 lg:pt-12">
-          <Place hills={backs[current.file]} sky="#ffe6bd" />
-          <Plush who="luna" className="absolute -bottom-3 -right-1 z-10 w-28 sm:w-44" />
+        <div className="relative isolate h-[340px] overflow-hidden rounded-2xl bg-mist px-6 pt-6 sm:h-[520px] sm:px-12 sm:pt-10 lg:col-span-8 lg:h-[600px] lg:px-16 lg:pt-12">
+          <Sheets tone={backs[current.file]} />
           {/* the rest of the pile, fanned out behind it */}
-          <div aria-hidden className="absolute inset-x-6 top-6 mx-auto aspect-[1000/1295] max-w-[560px] origin-bottom rotate-[3.5deg] rounded-[24px] bg-white/80 shadow-card sm:inset-x-12 sm:top-10 lg:top-12" />
-          <div aria-hidden className="absolute inset-x-6 top-6 mx-auto aspect-[1000/1295] max-w-[560px] origin-bottom -rotate-[3deg] rounded-[24px] bg-white/80 shadow-card sm:inset-x-12 sm:top-10 lg:top-12" />
-          <div className="relative mx-auto aspect-[1000/1295] w-full max-w-[560px] overflow-hidden rounded-[24px] bg-white shadow-float">
+          <div aria-hidden className="absolute inset-x-6 top-6 mx-auto aspect-[1000/1295] max-w-[560px] origin-bottom rotate-[3.5deg] rounded-2xl bg-white/80 shadow-card sm:inset-x-12 sm:top-10 lg:top-12" />
+          <div aria-hidden className="absolute inset-x-6 top-6 mx-auto aspect-[1000/1295] max-w-[560px] origin-bottom -rotate-[3deg] rounded-2xl bg-white/80 shadow-card sm:inset-x-12 sm:top-10 lg:top-12" />
+          <div className="relative mx-auto aspect-[1000/1295] w-full max-w-[560px] overflow-hidden rounded-2xl bg-white shadow-float">
             {templates.map((tp, i) => (
               <Image
                 key={tp.file}

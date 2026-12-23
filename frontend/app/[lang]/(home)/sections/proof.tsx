@@ -21,7 +21,7 @@ import {
 import { copy } from "@/lib/i18n";
 import { useLang } from "../../lang";
 import { job, person, story } from "../story";
-import { Place } from "../sewn";
+import { Sheets } from "../../sheets";
 
 type Stage = "tex" | "page" | "wire";
 const stages: Stage[] = ["tex", "page", "wire"];
@@ -164,13 +164,13 @@ export function Proof() {
         id="proof-h"
         title={t.title}
         lead={t.lead}
-        titleWidth="max-w-[17ch]"
+       
       />
 
-      <Reveal className="mt-10 grid grid-cols-1 overflow-hidden rounded-[32px] bg-surface shadow-float lg:mt-12 lg:grid-cols-12">
+      <Reveal className="mt-10 grid grid-cols-1 overflow-hidden rounded-2xl bg-surface shadow-float lg:mt-12 lg:grid-cols-12">
         {/* the sheet, in its three states */}
-        <div className="relative isolate overflow-hidden bg-tint p-4 sm:p-8 lg:col-span-7 lg:p-10">
-          <Place hills="#9a83e0" sky="#ffd3e4" sun={[0.95, 0.6]} />
+        <div className="relative isolate overflow-hidden bg-mist p-4 sm:p-8 lg:col-span-7 lg:p-10">
+          <Sheets tone="#7a4dff" />
           <div className="mb-3 flex items-center justify-between gap-4">
             <p className="truncate text-[13px] text-ink/70">{t.file[stage]}</p>
             <div
@@ -209,7 +209,7 @@ export function Proof() {
             lang="en"
             aria-hidden
             data-stage={stage}
-            className={`group/sheet relative overflow-hidden @container rounded-[24px] bg-white px-[7%] pb-[9%] pt-[7%] shadow-float ${serif}`}
+            className={`group/sheet relative overflow-hidden @container rounded-2xl bg-white px-[7%] pb-[9%] pt-[7%] shadow-float ${serif}`}
           >
             {/* the parser's pass: one accent hairline sweeping down as the page turns to text */}
             {stage === "wire" && !still && (

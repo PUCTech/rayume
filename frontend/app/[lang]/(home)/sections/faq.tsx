@@ -4,7 +4,6 @@ import { plansOnSale } from "@/lib/on-sale";
 import { getLang } from "../../server-lang";
 import { JsonLd, faqLd } from "../../json-ld";
 import { Ask } from "./faq-ask";
-import { Face } from "../band";
 
 export const faq = copy({
   en: {
@@ -52,12 +51,6 @@ export async function Faq() {
       <Reveal as="h2" id="faq-h" className="max-w-[12ch] font-heading text-[clamp(2rem,3.4vw,3rem)] leading-[1.05] tracking-[-0.02em]">
         {t.title}
       </Reveal>
-        <div className="group/face relative isolate mt-8 h-44 w-36 -rotate-3 overflow-hidden rounded-[32px] bg-white text-ink shadow-float transition-transform duration-300 ease-out hover:rotate-2 motion-reduce:transform-none max-lg:hidden" data-theme="light" aria-hidden>
-          <div className="relative h-12 bg-accent">
-            <span aria-hidden className="absolute inset-x-0 bottom-2 border-b-2 border-dashed border-white/50" />
-          </div>
-          <Face className="mx-auto mt-1 size-20" />
-        </div>
       </div>
       <div className="lg:col-span-8">
         <Stagger as="ul" className="border-t border-ink/15" gap={0.05}>

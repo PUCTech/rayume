@@ -38,7 +38,7 @@ export function Toaster() {
       {list.map((t) => (
         <div
           key={t.id}
-          className="pointer-events-auto flex max-w-[min(32rem,100%)] items-center gap-2.5 rounded-[22px] bg-ink py-1.5 pl-4 pr-1.5 text-[14px] text-on-ink shadow-float transition duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none starting:translate-y-3 starting:scale-95 starting:opacity-0"
+          className="pointer-events-auto flex max-w-[min(32rem,100%)] items-center gap-2.5 rounded-2xl bg-ink py-1.5 pl-4 pr-1.5 text-[14px] text-on-ink shadow-float transition duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none starting:translate-y-3 starting:scale-95 starting:opacity-0"
         >
           {t.tone === "error" ? <WarningCircle aria-hidden className="size-4 shrink-0 text-[color-mix(in_oklab,var(--color-error)_45%,white)]" /> : <CheckCircle aria-hidden className="size-4 shrink-0 text-[color-mix(in_oklab,var(--color-success)_45%,white)]" />}
           <span className="line-clamp-2 min-w-0">{t.text}</span>

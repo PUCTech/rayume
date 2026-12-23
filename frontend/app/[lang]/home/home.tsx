@@ -275,7 +275,7 @@ function Talk({ me, list, jobs, experiences, skills }: { me: User; list: Saved[]
   return (
     <TalkContext value={talk}>
       <AssistantRuntimeProvider runtime={runtime}>
-        <div className="relative flex h-[calc(100dvh-3.5rem-var(--tabbar))] overflow-hidden lg:h-[calc(100dvh-1rem)] lg:rounded-[20px]">
+        <div className="relative flex h-[calc(100dvh-3.5rem-var(--tabbar))] overflow-hidden lg:h-[calc(100dvh-1rem)] lg:rounded-2xl">
           {/* from lg it opens beside the chat, under it over the chat */}
           <aside
             aria-label={t.past}
@@ -393,7 +393,7 @@ function Composer({ placeholder, onCv }: { placeholder: string; onCv: (f: File) 
   const router = useRouter();
   const file = useRef<HTMLInputElement>(null);
   return (
-    <ComposerPrimitive.Root className="flex items-end gap-0.5 rounded-[26px] border border-ink/15 bg-ink/[0.03] p-1.5 transition-colors duration-200 focus-within:border-ink/45">
+    <ComposerPrimitive.Root className="flex items-end gap-0.5 rounded-2xl border border-ink/15 bg-ink/[0.03] p-1.5 transition-colors duration-200 focus-within:border-ink/45">
       <Menu.Root>
         <Menu.Trigger aria-label={t.more} title={t.more} className={icon}>
           <Plus aria-hidden className="size-[18px]" />

@@ -8,7 +8,7 @@ import { copy } from "@/lib/i18n";
 import { useLang } from "../../lang";
 import { job, story } from "../story";
 import { BrandLogo } from "../brand-logo";
-import { Place, Plush } from "../sewn";
+import { Sheets } from "../../sheets";
 
 const text = copy({
   en: {
@@ -115,9 +115,9 @@ export function Editor() {
 
   return (
     <Section id="editor" labelledBy="editor-h">
-      <SectionHead id="editor-h" title={t.title} lead={t.lead} titleWidth="max-w-[16ch]" />
+      <SectionHead id="editor-h" title={t.title} lead={t.lead} />
 
-      <div ref={ref} className="mt-10 overflow-hidden rounded-[32px] bg-surface shadow-float lg:mt-12">
+      <div ref={ref} className="mt-10 overflow-hidden rounded-2xl bg-surface shadow-float lg:mt-12">
         {/* the editor's bar: which version, and whether the PDF is current */}
         <div className="flex h-12 items-center justify-between gap-4 border-b border-ink/10 px-4 sm:px-5">
           <p className="flex min-w-0 items-center gap-2.5 text-[14px] font-medium">
@@ -134,12 +134,11 @@ export function Editor() {
         </div>
 
         {/* the canvas: the page runs past the bottom edge, like a long PDF in a viewer */}
-        <div className="relative isolate overflow-hidden bg-tint px-4 pt-5 sm:px-10 sm:pt-10 lg:h-[480px] lg:px-14 lg:pt-12">
-          <Place hills="#e0785c" sky="#ffc48f" sun={[0.72, 0.4]} />
-          <Plush who="zeca" className="absolute -bottom-3 right-6 w-52 max-lg:hidden xl:right-14" />
+        <div className="relative isolate overflow-hidden bg-mist px-4 pt-5 sm:px-10 sm:pt-10 lg:h-[480px] lg:px-14 lg:pt-12">
+          <Sheets tone="#ff6a4d" />
           <div className="relative w-full max-lg:aspect-[2000/1250] max-lg:overflow-hidden lg:w-[62%]">
-            <div className="@container relative aspect-[2000/2589] w-full rounded-t-[24px] bg-white shadow-float">
-              <Image src="/resumes/modern.png" alt={t.alt} fill sizes="(min-width: 1024px) 680px, 92vw" className="rounded-t-[24px] object-cover" />
+            <div className="@container relative aspect-[2000/2589] w-full rounded-t-2xl bg-white shadow-float">
+              <Image src="/resumes/modern.png" alt={t.alt} fill sizes="(min-width: 1024px) 680px, 92vw" className="rounded-t-2xl object-cover" />
 
               {lines.map((line, l) => (
                 <div key={l} aria-hidden className="absolute left-[7.2%] right-[4.6%] h-[1.5%] bg-white" style={{ top: `${line.y - 0.75}%` }}>

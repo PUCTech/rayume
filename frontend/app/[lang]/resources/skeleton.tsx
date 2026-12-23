@@ -25,7 +25,7 @@ export function ArticleSkeleton({ art = true }: { art?: boolean }) {
       <div aria-hidden>
         {art ? (
           <Container>
-            <div className="h-[36rem] rounded-[32px] bg-mist p-6 sm:p-10 lg:h-[34rem] lg:p-14">
+            <div className="h-[36rem] rounded-2xl bg-mist p-6 sm:p-10 lg:h-[34rem] lg:p-14">
               <Line className="mt-3 h-3 w-24 bg-ink/[0.08]" />
               <Skeleton className="mt-8 h-[clamp(2.4rem,4.6vw,3.75rem)] w-4/5 max-w-[34rem] rounded-2xl bg-ink/[0.08]" />
               <Line className="mt-6 h-5 w-full max-w-[26rem] bg-ink/[0.08]" />
