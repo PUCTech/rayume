@@ -28,7 +28,7 @@ test("a Greenhouse page, read from its JSON-LD, in the account's language and pr
   page = await popup();
   // Tailor only: no Save button
   await expect(page.getByRole("button", { name: "Adaptar meu currículo" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Salvar para depois" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Salvar", exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Configurações da extensão" })).toHaveAttribute("href", `${site}/settings/extension`);
   if (process.env.OUT) await page.screenshot({ path: `${process.env.OUT}/greenhouse-pt.png` });
 });

@@ -106,7 +106,7 @@ test("the pill on a job page, the panel, and both switched by the account's sett
   // the saved one, from the list
   await signedIn.getByRole("button", { name: /This session/ }).click();
   await signedIn.getByRole("button", { name: /Software Engineer Intern/ }).click();
-  await expect(signedIn.getByRole("heading", { name: "Saved to your jobs" })).toBeVisible();
+  await expect(signedIn.getByText("Saved to your jobs")).toBeVisible();
   if (process.env.OUT) await signedIn.waitForTimeout(500).then(() => signedIn.screenshot({ path: `${process.env.OUT}/saved.png` }));
 
   // the footer's report link: the issue form, with what the extension can tell and nothing about the person

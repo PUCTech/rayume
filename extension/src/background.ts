@@ -1,7 +1,7 @@
 import { MARK_D } from "../../frontend/app/[lang]/logo";
 import { capture } from "./capture";
 import { guessLang, text, type Lang } from "./i18n";
-import { API, diffResume, type Change, type Command, type Entry, type FitReply, type Job, type Me, type PageReply, type Preferences } from "./state";
+import { API, SITE, diffResume, type Change, type Command, keyFor, STALE, type Entry, type Fit, type FitReply, type Job, type Me, type Next, type PageReply, type Preferences, type Session, type Stage } from "./state";
 
 // The service worker: signs in with the site's refresh cookie, calls the API and writes each job's progress to
 // chrome.storage.local, where the popup reads it. It outlives the popup, so a tailoring keeps going after a click away.
@@ -194,7 +194,7 @@ const postingKey = (url: string) => url.match(/linkedin\.com\/jobs\/view\/(\d+)/
 // ---- the fit score (docs/extension/README.md#the-fit-score) ----
 // Only the LinkedIn job the user opened is scored: nothing is fetched for the rest of the list, whose cards get a
 // badge only once they've been opened. Cached per account in chrome.storage.local as `fits:<public_id>`.
-type Fits = Record<string, { score: number; at: number }>;
+type Fits = Record<string, Fit & { at: number }>;
 const FIT_DAYS = 7;
 const FIT_KEEP = 500;
 const linkedInId = (url: string) => url.match(/linkedin\.com\/jobs\/view\/(\d+)/)?.[1];
@@ -206,25 +206,25 @@ async function cachedFits(): Promise<[string, Fits]> {
   const fresh = Object.entries(all).filter(([, f]) => Date.now() - f.at < FIT_DAYS * 86_400_000);
   return [key, Object.fromEntries(fresh)];
 }
-const scoring = new Map<string, Promise<number | null>>(); // one call per job, shared by tabs asking together
+const scoring = new Map<string, Promise<Fit | null>>(); // one call per job, shared by tabs asking together
 // the job's score: cached, else the saved posting's `fit`, else POST /job-postings/fit (saves nothing). Any failure
 // (429, 502, offline, no experience) is null and not retried: the next time the job is opened asks again.
-function scoreJob(id: string, job: Job): Promise<number | null> {
+function scoreJob(id: string, job: Job): Promise<Fit | null> {
   const running = scoring.get(id);
   if (running) return running;
   const work = (async () => {
     const [key, fits] = await cachedFits();
-    if (fits[id]) return fits[id].score;
-    const saved = (await api<{ url: string | null; fit: { score: number } | null }[]>("/job-postings")).find((p) => p.url && jobKey(p.url) === id);
-    const score =
-      saved?.fit?.score ??
-      (await api<{ fit: { score: number } }>("/job-postings/fit", {
+    if (fits[id]) return fits[id];
+    const saved = (await api<{ url: string | null; fit: Fit | null }[]>("/job-postings")).find((p) => p.url && jobKey(p.url) === id);
+    const { score, stack, level, education } =
+      saved?.fit ??
+      (await api<{ fit: Fit }>("/job-postings/fit", {
         method: "POST",
         body: JSON.stringify({ title: job.title.slice(0, 200), company: (job.company || "Unknown company").slice(0, 200), description: job.description }),
-      })).fit.score;
-    const kept = Object.entries({ ...fits, [id]: { score, at: Date.now() } }).sort(([, a], [, b]) => b.at - a.at).slice(0, FIT_KEEP);
+      })).fit;
+    const kept = Object.entries({ ...fits, [id]: { score, stack, level, education, at: Date.now() } }).sort(([, a], [, b]) => b.at - a.at).slice(0, FIT_KEEP);
     await chrome.storage.local.set({ [key]: Object.fromEntries(kept) });
-    return score;
+    return { score, stack, level, education };
   })()
     .catch(() => null)
     .finally(() => scoring.delete(id));
@@ -257,7 +257,7 @@ async function fitReply(tabId: number) {
     return null;
   }
   const job = await readOpenJob(tabId);
-  const score = job ? await scoreJob(linkedInId(job.url)!, job) : null;
+  const score = job ? ((await scoreJob(linkedInId(job.url)!, job))?.score ?? null) : null;
   const [, fits] = await cachedFits().catch(() => ["", {} as Fits] as const);
   return { score, scores: Object.fromEntries(Object.entries(fits).map(([id, f]) => [id, f.score])), name: (await words()).fitName };
 }
@@ -285,6 +285,70 @@ async function pollRender(path: string): Promise<string> {
     render = await api<Render>(path);
   }
   return render.url!;
+}
+
+const readQuietly = (key: string) => read(key).catch(() => undefined);
+const working = (e?: Entry) => !!e && ["saving", "tailoring", "changing"].includes(e.phase) && Date.now() - (e.startedAt ?? 0) < STALE;
+type Posting = { public_id: string; title: string; company: string; url: string | null; logo_url: string | null; stage: Stage; applied_on: string | null; sent_resume: { public_id: string; version: number } | null };
+type Resume = { public_id: string; version: number; job_posting_id: string | null; updated_at: string };
+
+async function sync(key: string, job: Job) {
+  if (working(await read(key))) return;
+  const [postings, resumes] = await Promise.all([api<Posting[]>("/job-postings"), api<Resume[]>("/resumes")]);
+  const entry = await read(key);
+  if (working(entry)) return;
+  const posting = postings.find((p) => p.public_id === entry?.postingId) ?? postings.find((p) => p.url && postingKey(p.url) === postingKey(job.url));
+  if (!posting) return entry?.applied ? write(key, { applied: undefined, stage: undefined, sent: undefined }) : undefined;
+  const mine = resumes.filter((r) => r.job_posting_id === posting.public_id).sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+  const resume = resumes.find((r) => r.public_id === entry?.resumeId) ?? mine.find((r) => r.public_id === posting.sent_resume?.public_id) ?? mine[0];
+  await write(key, {
+    job: entry?.job ?? job,
+    phase: !resume || (entry?.error && entry.phase === "saved") ? "saved" : "ready",
+    step: undefined,
+    postingId: posting.public_id,
+    resumeId: resume?.public_id,
+    version: resume?.version,
+    messages: resume?.public_id === entry?.resumeId ? (entry?.messages ?? []) : [],
+    applied: posting.applied_on ?? undefined,
+    stage: posting.stage,
+    sent: posting.sent_resume && posting.sent_resume.public_id === resume?.public_id ? posting.sent_resume.version : undefined,
+  });
+}
+
+async function markApplied(key: string, on: boolean) {
+  const entry = await read(key);
+  if (!entry?.postingId) return;
+  const day = on ? new Date().toLocaleDateString("en-CA") : null;
+  const sent = on && entry.resumeId ? { sent_resume: { public_id: entry.resumeId, version: entry.version } } : {};
+  try {
+    const posting = await api<Posting>(`/job-postings/${entry.postingId}`, { method: "PATCH", body: JSON.stringify({ applied_on: day, ...sent }) });
+    await write(key, { applied: posting.applied_on ?? undefined, stage: posting.stage, sent: on ? entry.version : undefined, error: undefined });
+  } catch (e) {
+    await write(key, { error: await explain(e) });
+  }
+}
+
+type CalendarEvent = { job_posting_id: string; kind: string; day: string | null; starts_at: string | null; minutes: number | null };
+async function next(): Promise<Next[]> {
+  const [postings, resumes, calendar] = await Promise.all([
+    api<Posting[]>("/job-postings"),
+    api<Resume[]>("/resumes"),
+    api<{ events: CalendarEvent[]; follow_ups: string[] }>("/calendar"),
+  ]);
+  const today = new Date().toLocaleDateString("en-CA");
+  const make = (kind: Next["kind"], p: Posting, more: Partial<Next> = {}): Next => ({ kind, id: p.public_id, title: p.title, company: p.company, logo: p.logo_url, url: p.url ?? `${SITE}/jobs?job=${p.public_id}`, ...more });
+  const interviews = calendar.events
+    .filter((e) => e.kind === "interview" && (e.starts_at ? Date.parse(e.starts_at) + (e.minutes ?? 60) * 60_000 > Date.now() : e.day! >= today))
+    .flatMap((e) => postings.filter((p) => p.public_id === e.job_posting_id).map((p) => make("interview", p, { url: `${SITE}/prep/${p.public_id}`, at: e.starts_at ?? undefined, day: e.day ?? undefined })));
+  const rest = postings.filter((p) => !interviews.some((i) => i.id === p.public_id));
+  const waiting = rest.filter((p) => p.stage === "saved" && !p.applied_on);
+  const written = (p: Posting) => resumes.some((r) => r.job_posting_id === p.public_id);
+  return [
+    ...interviews.slice(0, 2),
+    ...waiting.filter(written).map((p) => make("send", p)).slice(0, 3),
+    ...rest.filter((p) => calendar.follow_ups.includes(p.public_id)).map((p) => make("follow", p, { url: `${SITE}/jobs?job=${p.public_id}` })).slice(0, 2),
+    ...waiting.filter((p) => !written(p)).map((p) => make("tailor", p)),
+  ].slice(0, 5);
 }
 
 async function save(key: string, job: Job) {
@@ -386,7 +450,9 @@ chrome.runtime.onMessage.addListener((command: Command, sender, reply) => {
         freshen();
         if (!picked.page_button) return null;
         const [read] = await chrome.scripting.executeScript({ target: { tabId: sender.tab!.id! }, func: capture }).catch(() => []);
-        return (read?.result ? { label: (await words()).pill, panel: picked.side_panel, mark: MARK_D } : null) satisfies PageReply;
+        const known = read?.result && (await readQuietly(keyFor(read.result as Job)));
+        const t = await words();
+        return (read?.result ? { label: known?.applied ? t.pillApplied : known?.resumeId ? t.pillReady : t.pill, panel: picked.side_panel, mark: MARK_D } : null) satisfies PageReply;
       }
       case "fit":
         return (sender.tab?.id ? fitReply(sender.tab.id) : null) satisfies Promise<FitReply> | null;
@@ -405,19 +471,30 @@ chrome.runtime.onMessage.addListener((command: Command, sender, reply) => {
             async ([me, list]) => {
               await chrome.storage.session.set({ user: me.public_id, lang: me.language }); // the site may have switched accounts since
               await remember(me.preferences);
-              return { signedIn: true, hasExperience: list.length > 0, me };
+              const session: Session = { signedIn: true, hasExperience: list.length > 0, me };
+              await chrome.storage.session.set({ session });
+              return session;
             },
             (e) => ({ signedIn: !(e instanceof SignedOut) }), // unknown: keep Tailor, its own call explains a failure
           ),
-          () => ({ signedIn: false }),
+          async () => {
+            await chrome.storage.session.remove("session");
+            return { signedIn: false };
+          },
         );
       case "logout":
         // the site's session too: the extension has none of its own (it signs in with the site's refresh cookie)
         await fetch(`${API}/auth/logout`, { method: "POST", credentials: "include" }).catch(() => undefined);
-        await chrome.storage.session.remove(["token", "user", "lang"]);
+        await chrome.storage.session.remove(["token", "user", "lang", "session"]);
         await forgetJobs();
         await remember();
         return null;
+      case "sync":
+        return sync(command.key, command.job).catch(() => undefined);
+      case "next":
+        return next().catch(() => []);
+      case "applied":
+        return markApplied(command.key, command.on);
       case "save":
         return void busy(() => save(command.key, command.job));
       case "tailor":

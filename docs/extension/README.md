@@ -18,7 +18,7 @@ On a LinkedIn job, the pill also says how well the user's Master Resume fits it:
 
 - **Only the job the user opened.** Once the pill shows, `page.ts` asks the worker `fit`; the worker runs `capture()` in that tab again and scores that one job. Nothing else is read or fetched: no other job in the list, no LinkedIn API (`/voyager/...`), no page opened in the background. Scraping and a job feed are out of scope ([`../PROJECT.md`](../PROJECT.md)), so the list's badges only fill in as the user opens jobs. LinkedIn only (the score is keyed by its job id); other job sites show the plain pill.
 - **Where the score comes from**, in order: the cache, then the job's stored `fit` if the user already saved it (`GET /job-postings`, matched by LinkedIn id), then [`POST /job-postings/fit`](../backend/api.md), which scores without saving anything (the job's text goes to the model, not to the database). A save still scores and stores `fit` as before.
-- **The cache:** `fits:<account public_id>` in `chrome.storage.local`, `{score, at}` per LinkedIn job id, 7 days, the newest 500. Sign out deletes it with the jobs. A score doesn't follow a Master Resume change until it expires.
+- **The cache:** `fits:<account public_id>` in `chrome.storage.local`, the score and its three checks per job, 7 days, the newest 500. Sign out deletes it with the jobs. A score doesn't follow a Master Resume change until it expires.
 - **Failures** (signed out, no experience, `429`, `502`, offline) show the plain pill and no badge, with no retry: the next open of that job asks again. Calls for one job are shared, so two tabs on it make one.
 - **The pane's lag:** LinkedIn changes the address before the pane. A read that still holds the description last scored in that tab under another id waits 1.5 s and reads again (4 tries), so a score never lands on the wrong job.
 - **Limits** (the API's): 30 previews a minute, 300 a day per account, apart from the 10-a-minute AI quota. About $0.0001 a score.
@@ -80,9 +80,12 @@ The extension has no login form: it uses the session the user has on the site.
 
 ## The worker and its state
 
-The popup closes on every click outside it, and an AI call takes 10 to 30 seconds, so the popup does no work itself. It sends commands (`save`, `tailor`, `change`, `pdf`, `downloaded`, which only [reports the download](../backend/api.md)) to the service worker, which calls the API and writes the job's progress to `chrome.storage.local` under `job:<linkedin id>` (other sites: `job:<url>`): the job, its `phase` (`idle`, `saving`, `saved`, `tailoring`, `ready`, `changing`), the current step, the last error, the posting and resume ids, the version and the chat. The popup reads that entry and listens for changes, so it can close and reopen at any point and pick up where things are.
+The popup closes on every click outside it, and an AI call takes 10 to 30 seconds, so the popup does no work itself. It sends commands (`sync`, `next`, `save`, `tailor`, `change`, `applied`, `pdf`, `downloaded`, which only [reports the download](../backend/api.md)) to the service worker, which calls the API and writes the job's progress to `chrome.storage.local` under `job:<linkedin id>` (other sites: `job:<url>`): the job, its `phase` (`idle`, `saving`, `saved`, `tailoring`, `ready`, `changing`), the current step, the last error, the posting and resume ids, the version and the chat. The popup reads that entry and listens for changes, so it can close and reopen at any point and pick up where things are.
 
 - **Tailor:** `POST /job-postings` (skipped when the job was already saved, here or anywhere: the worker first looks for the same job in `GET /job-postings`, by LinkedIn id or else by `url`; a posting deleted on the site since is saved again) → `POST /resumes` with the account's `preferences.template` and the posting → `POST` then `GET /resumes/{id}/renders/pdf?version=n` every 1.5 s until `ok`.
+- **Sync:** opening a job looks it up in `GET /job-postings` and `GET /resumes`, so one saved, tailored or applied to anywhere else opens in that state. It never touches a job the worker is busy with, and a failure leaves the stored entry as it is.
+- **I applied:** `PATCH /job-postings/{id}` with today and the resume version on screen. Undo is offered only while the job's stage is still `applied`. The pill says "You applied" or "Resume ready" from the stored entry alone, with no call.
+- **Next:** with no job open, the popup lists up to five next steps in the order `/home` uses: interviews, resumes ready to send, follow-ups, saved jobs without a resume.
 - **Change:** `POST /resumes/{id}/changes` with the message (or `regenerate` for Tailor again) ([`resumes.md`](../backend/api.md)), then the same render poll. The reply joins the chat.
 - **The PDF** comes from a signed `/files/{token}` URL that lasts 5 minutes, so the popup asks the worker for a fresh one for the thumbnail, each Preview and each Download. Download fetches it into a blob URL with a file name.
 - **Staying alive.** Chrome stops an idle worker after 30 seconds, so during a call it calls an extension API every 20 seconds. If the browser closes mid-call, the phase stays behind; the popup treats a phase older than 3 minutes as cut off.
@@ -96,6 +99,8 @@ The popup closes on every click outside it, and an AI call takes 10 to 30 second
 - **The logo.** The popup shows LinkedIn's logo image. Saving sends its URL as `logo_source`, and the API keeps its own copy, fetched only from `media.licdn.com` ([job-postings](../backend/api.md)), so /jobs shows it without loading anything from LinkedIn.
 
 ## CI and release
+
+- **End to end, a job from start to end** ([`e2e/loop.e2e.ts`](../../extension/e2e/loop.e2e.ts)): in both languages, a job saved on the site opens as saved, is tailored, marked as applied with its version, undone, and found again after the browser forgets it; the next steps with no job open; long Portuguese text at 320 and 400 px.
 
 [`.github/workflows/extension.yml`](../../.github/workflows/extension.yml):
 

@@ -1,0 +1,134 @@
+import type { BrowserContext, Page } from "@playwright/test";
+import { account, api, expect, GREENHOUSE_URL, site, test } from "./fixtures";
+
+test.use({ jobUrl: GREENHOUSE_URL });
+
+const shot = async (page: Page, name: string) => {
+  if (process.env.OUT) await page.waitForTimeout(900).then(() => page.screenshot({ path: `${process.env.OUT}/${name}.png` }));
+};
+async function signIn(context: BrowserContext, user: { email: string; password: string }) {
+  const login = await context.newPage();
+  await login.goto(`${site}/login`, { waitUntil: "networkidle" });
+  await login.getByRole("textbox", { name: "Email" }).fill(user.email);
+  await login.getByRole("textbox", { name: /Senha|Password/ }).fill(user.password);
+  await login.getByRole("button", { name: /^(Entrar|Sign in)$/ }).click();
+  await expect(login).not.toHaveURL(/\/login/);
+  await login.close();
+}
+
+for (const pt of [false, true])
+  test(`a job saved on the site is known here, tailored, then marked as applied (${pt ? "pt-BR" : "en"})`, async ({ context, job, popup }) => {
+    test.slow();
+    const user = await account();
+    const call = (path: string, method = "GET", body?: unknown) =>
+      fetch(`${api}${path}`, { method, headers: { "Content-Type": "application/json", Authorization: `Bearer ${user.token}` }, body: body ? JSON.stringify(body) : undefined }).then((r) => r.json());
+    if (pt) await call("/me", "PATCH", { language: "pt-BR" });
+    const saved = await call("/job-postings", "POST", { title: job.title, company: job.company, url: job.url, description: job.description });
+    await signIn(context, user);
+
+    let page = await popup();
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await expect(page.getByText(pt ? "Salva nas suas vagas" : "Saved to your jobs")).toBeVisible();
+    await expect(page.getByRole("button", { name: pt ? "Salvar" : "Save for later" })).toHaveCount(0);
+    await expect(page.getByRole("region", { name: /75\/100/ })).toBeVisible();
+    await shot(page, `saved-${pt}`);
+
+    await page.getByRole("button", { name: pt ? "Adaptar meu currículo" : "Tailor my resume" }).click();
+    await expect(page.getByRole("status").filter({ hasText: /Writing|Compiling|Escrevendo|Gerando/ })).toBeVisible();
+    await shot(page, `working-${pt}`);
+    const apply = page.getByRole("button", { name: pt ? "Me candidatei" : "I applied" });
+    await expect(apply).toBeVisible({ timeout: 30_000 });
+    await shot(page, `result-${pt}`);
+
+    await apply.click();
+    await expect(page.getByText(pt ? /^Candidatura em/ : /^Applied on/)).toBeVisible();
+    await shot(page, `applied-${pt}`);
+    const [resume] = await call("/resumes");
+    expect(await call(`/job-postings/${saved.public_id}`)).toMatchObject({ stage: "applied", sent_resume: { public_id: resume.public_id, version: resume.version } });
+
+    const tab = await context.newPage();
+    await tab.goto(GREENHOUSE_URL);
+    await expect(tab.locator("rayume-pill")).toHaveCount(1);
+    await expect
+      .poll(async () => {
+        const cdp = await context.newCDPSession(tab);
+        const { nodes } = await cdp.send("Accessibility.getFullAXTree");
+        await cdp.detach();
+        return nodes.map((n) => n.name?.value);
+      })
+      .toContain(pt ? "Você já se candidatou" : "You applied");
+
+    await page.getByRole("button", { name: pt ? "Desfazer" : "Undo" }).click();
+    await expect(apply).toBeVisible();
+    expect(await call(`/job-postings/${saved.public_id}`)).toMatchObject({ stage: "saved", applied_on: null });
+
+    await page.evaluate(() => chrome.storage.local.clear());
+    await page.close();
+    page = await popup();
+    await expect(page.getByRole("button", { name: pt ? "Baixar PDF" : "Download PDF" })).toBeVisible();
+    expect(await page.evaluate(() => [document.documentElement.scrollWidth <= innerWidth, document.documentElement.scrollHeight <= innerHeight])).toEqual([true, true]);
+    expect(errors).toEqual([]);
+  });
+
+for (const pt of [false, true])
+  test(`with no job open, what to do next (${pt ? "pt-BR" : "en"})`, async ({ context, extensionId }) => {
+    const user = await account();
+    const call = (path: string, method: string, body: unknown) =>
+      fetch(`${api}${path}`, { method, headers: { "Content-Type": "application/json", Authorization: `Bearer ${user.token}` }, body: JSON.stringify(body) }).then((r) => r.json());
+    if (pt) await call("/me", "PATCH", { language: "pt-BR" });
+    await signIn(context, user);
+    const page = await context.newPage();
+    await page.setViewportSize({ width: 400, height: 600 });
+    await page.addInitScript(() => {
+      chrome.tabs.query = (async () => []) as unknown as typeof chrome.tabs.query;
+    });
+    await page.goto(`chrome-extension://${extensionId}/popup.html`);
+    await expect(page.getByRole("heading", { name: pt ? "Abra uma vaga" : "Open a job posting" })).toBeVisible();
+    await shot(page, `nojob-${pt}`);
+
+    const make = (company: string) => call("/job-postings", "POST", { title: "Backend Engineer", company, url: `https://jobs.lever.co/${company.toLowerCase()}/1`, description: "Python and Postgres." });
+    const [met, ready] = [await make("Nubank"), await make("Stripe")];
+    await make("Linear");
+    const day = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+    await call("/calendar/events", "POST", { job_posting_id: met.public_id, kind: "interview", day });
+    await call("/resumes", "POST", { title: "Stripe", template: "classic", job_posting_id: ready.public_id });
+    await page.reload();
+    await expect(page.getByRole("heading", { name: pt ? "O que fazer agora" : "What to do next" })).toBeVisible();
+    const rows = page.getByRole("listitem");
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(0)).toContainText(pt ? /Nubank.*Entrevista/ : /Nubank.*Interview/);
+    await expect(rows.nth(1)).toContainText(pt ? /Stripe.*Currículo pronto/ : /Stripe.*Resume ready/);
+    await expect(rows.nth(2)).toContainText(pt ? /Linear.*sem currículo/ : /Linear.*no resume yet/);
+    await shot(page, `next-${pt}`);
+    const [prep] = await Promise.all([context.waitForEvent("page"), rows.nth(0).getByRole("button").click()]);
+    await expect(prep).toHaveURL(new RegExp(`${site}/prep/${met.public_id}`));
+  });
+
+const inside = (page: Page) =>
+  page.evaluate(() => [...document.querySelectorAll("header a, header button, main button, main a")].filter((e) => e.getClientRects().length && (e.getBoundingClientRect().right > innerWidth - 8 || e.getBoundingClientRect().left < 8)).map((e) => e.textContent));
+
+for (const width of [320, 400])
+  test(`a long Portuguese job and its buttons fit ${width} px`, async ({ context, extensionId, job }) => {
+    const user = await account();
+    await fetch(`${api}/me`, { method: "PATCH", headers: { "Content-Type": "application/json", Authorization: `Bearer ${user.token}` }, body: JSON.stringify({ language: "pt-BR" }) });
+    await signIn(context, user);
+    const page = await context.newPage();
+    await page.setViewportSize({ width, height: 600 });
+    await page.addInitScript(
+      (j) => {
+        chrome.tabs.query = (async () => [{ id: 1, url: j.url }]) as unknown as typeof chrome.tabs.query;
+        chrome.scripting.executeScript = (async () => [{ result: j }]) as unknown as typeof chrome.scripting.executeScript;
+      },
+      { ...job, title: "Pessoa Desenvolvedora Backend com Foco em Pagamentos Instantâneos e Plataformas", company: "Companhia Brasileira de Meios de Pagamento S.A.", description: `${job.description}\n`.repeat(40) },
+    );
+    await page.goto(`chrome-extension://${extensionId}/panel.html`);
+    await expect(page.getByRole("button", { name: "Adaptar meu currículo" })).toBeVisible();
+    await expect(page.getByRole("region", { name: /75\/100/ })).toBeVisible();
+    await shot(page, `long-${width}`);
+    expect(await inside(page)).toEqual([]);
+    await page.getByRole("button", { name: "Salvar", exact: true }).click();
+    await expect(page.getByText("Salva nas suas vagas")).toBeVisible();
+    await shot(page, `longsaved-${width}`);
+    expect(await inside(page)).toEqual([]);
+  });

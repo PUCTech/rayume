@@ -1,11 +1,11 @@
 import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Mark } from "../../frontend/app/[lang]/logo";
 import resumePng from "../../frontend/public/resumes/classic.png";
-import pool from "./pool.jpg";
+import sky from "./sky.jpg";
 import { capture } from "./capture";
 import { guessLang, text } from "./i18n";
-import { keyFor, REPO, send, SITE, STALE, type Change, type Entry, type Job, type Me, type Session } from "./state";
-import { ArrowLeft, ArrowUp, Briefcase, CheckCircle, Gear, WarningCircle } from "./icons";
+import { keyFor, REPO, send, SITE, STALE, type Change, type Entry, type Fit, type Job, type Me, type Next, type Session } from "./state";
+import { ArrowLeft, ArrowUp, Briefcase, Check, CheckCircle, Gear, Minus, WarningCircle } from "./icons";
 import { Thumb } from "./thumb";
 
 // The popup shows the open LinkedIn job and whatever the service worker (background.ts) is doing with it, from
@@ -16,8 +16,10 @@ const primary =
   "inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-accent-deep px-5 text-[15px] font-medium text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.22),0_1px_2px_rgb(22_27_34/0.18)] transition duration-200 hover:-translate-y-px hover:bg-accent-hover active:scale-[0.98] disabled:opacity-60";
 const secondary =
   "inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full bg-surface px-5 text-[15px] font-medium text-ink shadow-card transition duration-200 hover:-translate-y-px active:scale-[0.98] disabled:opacity-60";
-const heading = "font-serif text-[1.75rem] leading-[1.04] tracking-[-0.025em]";
-const sheet = "overflow-hidden rounded-xl bg-surface shadow-card";
+const quiet = "inline-flex min-h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-full bg-surface px-3.5 text-[13px] font-medium text-ink shadow-card transition duration-200 hover:-translate-y-px active:scale-[0.98] disabled:opacity-60";
+const heading = "font-heading text-[26px] leading-[1.1]";
+const enter = "motion-safe:animate-[rise_.3s_cubic-bezier(.22,1,.36,1)_both]";
+const sheet = "overflow-hidden rounded-lg bg-surface shadow-card";
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const tab = (url: string) => chrome.tabs.create({ url });
 // the same screens in the side panel (panel.html, Settings → Extension): its full size, following the tab you're on
@@ -55,6 +57,8 @@ export function Popup() {
   const tabKey = job ? keyFor(job) : "";
   const key = pinned ?? tabKey;
   const shown = pinned ? entry?.job : job;
+  const [synced, setSynced] = useState("");
+  const out = useRef(false);
   const lastTab = useRef("");
   const lastText = useRef(""); // the last job's description, to tell a LinkedIn pane that hasn't switched yet
 
@@ -92,18 +96,31 @@ export function Popup() {
       if (change.url) setJob(undefined); // a new page: say so at once, the old job isn't this one
       void read();
     };
-    const onActivated = () => (setJob(undefined), void read());
+    const who = () =>
+      send<Session>({ type: "session" }).then((s) => {
+        out.current = !s.signedIn;
+        setSignedIn(s.signedIn);
+        setNoExperience(s.hasExperience === false);
+        setMe(s.me);
+      });
+    const back = () => out.current && void who();
+    const onActivated = () => (setJob(undefined), back(), void read());
     if (panel) {
       chrome.tabs.onUpdated.addListener(onUpdated);
       chrome.tabs.onActivated.addListener(onActivated);
     }
-    send<Session>({ type: "session" }).then((s) => {
-      setSignedIn(s.signedIn);
-      setNoExperience(s.hasExperience === false);
-      setMe(s.me);
+    window.addEventListener("focus", back);
+    void chrome.storage.session.get("session").then((all) => {
+      const last = all.session as Session | undefined;
+      if (!last || out.current) return;
+      setSignedIn((now) => now ?? last.signedIn);
+      setMe((now) => now ?? last.me);
+      setNoExperience(last.hasExperience === false);
     });
+    void who();
     return () => {
       run++;
+      window.removeEventListener("focus", back);
       chrome.tabs.onUpdated.removeListener(onUpdated);
       chrome.tabs.onActivated.removeListener(onActivated);
     };
@@ -119,14 +136,24 @@ export function Popup() {
   }, [key]);
 
   useEffect(() => {
-    if (entry?.error === "signed_out") setSignedIn(false);
+    if (!shown || !signedIn || !me) return;
+    let live = true;
+    void send({ type: "sync", key, job: shown }).finally(() => live && setSynced(key));
+    return () => void (live = false);
+  }, [key, signedIn, me?.public_id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (entry?.error === "signed_out") (setSignedIn(false), (out.current = true));
   }, [entry?.error]);
+
+  const reading = !pinned && (job === undefined || (job && (signedIn === undefined || (signedIn && !entry && synced !== key))));
 
   return (
     <Words.Provider value={text[me?.language ?? guessLang()]}>
-    <div className={`relative flex flex-col ${panel ? "h-screen w-full" : "max-h-[600px] w-[600px]"}`}>
-      <Banner signedIn={signedIn} me={signedIn ? me : undefined} onSignOut={() => send({ type: "logout" }).then(() => (setSignedIn(false), setMe(undefined)))} />
-      <main className={`relative -mt-6 flex min-h-0 flex-1 flex-col rounded-t-[24px] bg-paper shadow-[0_-1px_0_color-mix(in_oklab,var(--color-ink)_6%,transparent)] ${panel ? "px-4 pb-4 pt-3" : "px-5 pb-5 pt-5"}`}>
+    <div className={`relative isolate flex flex-col overflow-hidden bg-paper ${panel ? "h-screen w-full" : "h-[600px] w-[400px]"}`}>
+      <img src={sky} alt="" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-48 w-full object-cover [mask-image:linear-gradient(black_35%,transparent)]" />
+      <Banner signedIn={signedIn} me={signedIn ? me : undefined} onSignOut={() => send({ type: "logout" }).then(() => (setSignedIn(false), (out.current = true), setMe(undefined)))} />
+      <main className="flex min-h-0 flex-1 flex-col px-5 pb-3 pt-3">
         {/* always there in the panel, so it's found before the first job, not only after */}
         {panel && signedIn && !listing && (
           <SessionBar working={session.filter(([, e]) => isWorking(e)).length} count={session.length} onOpen={() => setListing(true)} />
@@ -138,15 +165,15 @@ export function Popup() {
             onBack={() => (setListing(false), setPinned(undefined))}
             onPick={(k) => (setPinned(k === tabKey ? undefined : k), setListing(false))}
           />
-        ) : !pinned && (job === undefined || (job && signedIn === undefined)) ? (
+        ) : reading ? (
           <JobSkeleton label={text[me?.language ?? guessLang()].reading} />
         ) : !shown ? (
-          !pinned && <NoJob /> // a picked job's entry is still loading: nothing, not No job
+          !pinned && <NoJob me={signedIn ? me : undefined} known={signedIn !== undefined} /> // a picked job's entry is still loading: nothing, not No job
 
         ) : !signedIn ? (
           <SignedOut job={shown} />
         ) : (
-          <Flow job={shown} entry={entry} jobKey={key} noExperience={noExperience} me={me} />
+          <Flow key={key} job={shown} entry={entry} jobKey={key} noExperience={noExperience} me={me} />
         )}
         <Footer page={shown?.url} lang={me?.language ?? guessLang()} />
       </main>
@@ -155,39 +182,35 @@ export function Popup() {
   );
 }
 
-// the landing's water (frontend/app/[lang]/(home)/backdrop.tsx): a still of the baby-blue pool, the controls in light
-// glass with ink text, the paper sheet rising over it
 function Banner({ signedIn, me, onSignOut }: { signedIn?: boolean; me?: Me; onSignOut: () => void }) {
   const t = useT();
+  const link = "inline-flex h-11 whitespace-nowrap items-center rounded-full px-3 text-[14px] font-medium text-ink/80 transition hover:bg-ink/5 hover:text-ink active:scale-[0.97]";
   return (
-    // no z-index or overflow here: the account menu (z-20) has to land over the paper sheet below
-    <header className={`relative shrink-0 bg-pool ${panel ? "h-[96px]" : "h-[116px]"}`}>
-      <img src={pool} alt="" className="absolute inset-0 size-full object-cover" />
-      <div className={`relative flex items-center justify-between px-4 ${panel ? "pt-2.5" : "pt-3.5"}`}>
-        <a href={SITE} target="_blank" rel="noreferrer" aria-label={t.home} className="glass inline-flex h-11 items-center gap-2 rounded-full pl-3.5 pr-4 text-ink">
-          <Mark className="h-5 w-auto" />
-          <span className="font-serif text-[20px] leading-none max-[400px]:hidden">Rayume</span>
+    <header className="relative z-20 flex shrink-0 items-center justify-between pl-5 pr-3 pt-2">
+      <a href={SITE} target="_blank" rel="noreferrer" aria-label={t.home} className="inline-flex h-11 items-center gap-2 rounded-full text-ink">
+        <Mark className="h-5 w-auto" />
+        <span className="font-serif text-[20px] leading-none max-[350px]:hidden">Rayume</span>
+      </a>
+      <div className="flex items-center">
+        <a href={`${SITE}/jobs`} target="_blank" rel="noreferrer" className={link}>
+          {t.myJobs}
         </a>
-        <div className="flex items-center gap-2">
-          <a href={`${SITE}/jobs`} target="_blank" rel="noreferrer" className="glass inline-flex h-11 items-center rounded-full px-4 text-[14px] font-medium text-ink">
-            {t.myJobs}
+        {signedIn !== false && (
+          <a href={`${SITE}/settings/extension`} target="_blank" rel="noreferrer" aria-label={t.settings} title={t.settings} className={`${link} w-11 justify-center px-0`}>
+            <Gear aria-hidden className="size-5" />
           </a>
-          {/* every extension setting lives on the site, on the account: this only opens that page */}
-          {/* shown while sign-in is still unknown too, so My jobs doesn't slide when it's known */}
-          {signedIn !== false && (
-            <a href={`${SITE}/settings/extension`} target="_blank" rel="noreferrer" aria-label={t.settings} title={t.settings} className="glass grid size-11 place-items-center rounded-full text-ink">
-              <Gear aria-hidden className="size-5" />
-            </a>
-          )}
-          {me && <Account me={me} onSignOut={onSignOut} />}
-          {/* while the worker says who's signed in: the avatar's place, so My jobs doesn't jump when it lands */}
-          {signedIn !== false && !me && <span aria-hidden className="glass size-11 rounded-full" />}
-          {signedIn === false && (
-            <button type="button" onClick={() => tab(`${SITE}/login`)} className="glass inline-flex h-11 items-center rounded-full px-4 text-[14px] font-medium text-ink">
-              {t.signIn}
-            </button>
-          )}
-        </div>
+        )}
+        {me && <Account me={me} onSignOut={onSignOut} />}
+        {signedIn !== false && !me && (
+          <span aria-hidden className="grid size-11 place-items-center">
+            <span className="size-8 animate-pulse rounded-full bg-ink/[0.07] motion-reduce:animate-none" />
+          </span>
+        )}
+        {signedIn === false && (
+          <button type="button" onClick={() => tab(`${SITE}/login`)} className={link}>
+            {t.signIn}
+          </button>
+        )}
       </div>
     </header>
   );
@@ -222,16 +245,16 @@ function Account({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
 
   return (
     <div ref={root} className="relative z-20">
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={t.account(me.name)} className="glass grid size-11 place-items-center rounded-full p-1">
-        <Avatar me={me} className="size-full" />
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={t.account(me.name)} className="grid size-11 place-items-center rounded-full transition hover:bg-ink/5 active:scale-[0.97]">
+        <Avatar me={me} className="size-8" />
       </button>
       {open && (
-        <div className="absolute right-0 top-full mt-2 w-60 rounded-2xl bg-surface p-1.5 text-ink shadow-float">
+        <div className="absolute right-0 top-full mt-1 w-60 origin-top-right rounded-2xl bg-surface p-1.5 text-ink shadow-float transition duration-150 motion-reduce:transition-none starting:scale-95 starting:opacity-0">
           <div className="flex items-center gap-3 px-2.5 pb-3 pt-2">
             <Avatar me={me} className="size-9 shrink-0" />
             <div className="min-w-0">
               <p className="truncate text-sm font-medium">{me.name}</p>
-              <p className="truncate text-xs text-ink/55">{me.email}</p>
+              <p className="truncate text-xs text-ink/65">{me.email}</p>
             </div>
           </div>
           <div className="mx-1 mb-1 h-px bg-ink/10" />
@@ -259,8 +282,7 @@ function Flow({ job, entry, jobKey, noExperience, me }: { job: Job; entry?: Entr
 
   if (phase === "tailoring") return <Working job={job} step={entry?.step} />;
   if ((phase === "ready" || phase === "changing") && entry) return <Result job={job} entry={entry} jobKey={jobKey} busy={phase === "changing"} error={error} />;
-  if (phase === "saved") return <Saved job={job} onTailor={tailor} error={error} />;
-  return <JobScreen job={job} saving={phase === "saving"} onSave={save} onTailor={tailor} error={error} />;
+  return <JobScreen job={job} entry={entry} jobKey={jobKey} saved={phase === "saved"} saving={phase === "saving"} onSave={phase === "saved" ? undefined : save} onTailor={tailor} error={error} />;
 }
 
 function Problem({ error }: { error?: string }) {
@@ -286,10 +308,10 @@ function Problem({ error }: { error?: string }) {
   );
 }
 
-function Logo({ job, size = "size-11" }: { job: Job; size?: string }) {
+function Logo({ job, size = "size-11" }: { job: { company: string; logo?: string | null }; size?: string }) {
   return (
     <span className={`grid ${size} shrink-0 place-items-center overflow-hidden rounded-lg bg-surface shadow-card`}>
-      {job.logo ? <img src={job.logo} alt="" className="size-full object-cover" /> : <span className="font-serif text-lg text-ink/60">{job.company.charAt(0)}</span>}
+      {job.logo ? <img src={job.logo} alt="" className="size-full object-cover" /> : <span className="font-heading text-[17px] text-ink/65">{job.company.charAt(0)}</span>}
     </span>
   );
 }
@@ -301,82 +323,179 @@ function JobRow({ job }: { job: Job }) {
       <Logo job={job} size="size-9" />
       <div className="min-w-0">
         <p className="truncate text-sm font-medium">{job.title}</p>
-        <p className="truncate text-[13px] text-ink/60">{job.company}</p>
+        <p className="truncate text-[13px] text-ink/65">{job.company}</p>
       </div>
     </div>
   );
 }
 
-// the job card's bones while the tab is read, so the job lands in place instead of replacing a line of text
 function JobSkeleton({ label }: { label: string }) {
   const bone = "rounded-full bg-ink/[0.07] animate-pulse motion-reduce:animate-none";
   return (
-    <div role="status" aria-busy="true">
+    <div role="status" aria-busy="true" className="flex min-h-0 flex-1 flex-col">
       <span className="sr-only">{label}</span>
-      <div aria-hidden className="rounded-[20px] bg-surface p-5 shadow-card">
-        <div className="flex items-start gap-3">
-          <span className="size-11 shrink-0 animate-pulse rounded-lg bg-ink/[0.07] motion-reduce:animate-none" />
-          <div className="flex-1 pt-1">
-            <span className={`block h-4 w-3/4 ${bone}`} />
-            <span className={`mt-2.5 block h-3 w-1/2 ${bone}`} />
-          </div>
+      <div aria-hidden className="flex items-center gap-3">
+        <span className="size-11 shrink-0 animate-pulse rounded-lg bg-ink/[0.07] motion-reduce:animate-none" />
+        <div className="flex-1">
+          <span className={`block h-4 w-3/4 ${bone}`} />
+          <span className={`mt-2.5 block h-3 w-1/2 ${bone}`} />
         </div>
-        {["w-full", "w-11/12", "w-4/5", "w-2/3"].map((w) => (
-          <span key={w} className={`mt-3 block h-3 ${w} ${bone} first-of-type:mt-5`} />
+      </div>
+      <div aria-hidden className="mt-5">
+        <FitBones />
+      </div>
+      <div aria-hidden className="mt-5 flex-1">
+        {["w-1/3", "w-full", "w-11/12", "w-4/5"].map((w) => (
+          <span key={w} className={`mb-3 block h-3 ${w} ${bone}`} />
         ))}
       </div>
-      <div aria-hidden className="mt-4 grid grid-cols-[2fr_3fr] gap-2.5">
-        <span className={`h-11 ${bone}`} />
-        <span className={`h-11 ${bone}`} />
+      <span aria-hidden className={`h-11 shrink-0 ${bone}`} />
+    </div>
+  );
+}
+
+function FitBones() {
+  const bone = "block rounded-full bg-ink/[0.07] animate-pulse motion-reduce:animate-none";
+  return (
+    <div aria-hidden className="rounded-2xl bg-wash p-4">
+      <div className="flex h-[70px] items-center gap-4">
+        <div className="w-20 shrink-0">
+          <span className={`h-3 w-12 ${bone}`} />
+          <span className={`mt-3 h-8 w-20 ${bone}`} />
+        </div>
+        <div className="flex-1 pl-4">
+          {["w-11/12", "w-4/5", "w-5/6"].map((w) => (
+            <span key={w} className={`my-2.5 h-2.5 ${w} ${bone}`} />
+          ))}
+        </div>
       </div>
+      <span className={`mt-3 h-1.5 w-full ${bone}`} />
+    </div>
+  );
+}
+
+function FitCard({ fit }: { fit: Fit }) {
+  const t = useT();
+  const checks = (["stack", "level", "education"] as const).filter((k) => typeof fit[k] === "boolean");
+  return (
+    <section aria-label={`${t.fitName}: ${fit.score}/100`} className={`rounded-2xl bg-wash p-4 ${enter}`}>
+      <div className="flex items-center gap-4">
+        <div className="shrink-0">
+          <p className="max-w-20 text-[13px] leading-tight text-ink/70">{t.fit}</p>
+          <p className="mt-1 font-heading text-[40px] leading-none tracking-[-0.05em] tabular-nums">
+            {fit.score}
+            <span className="text-[14px] tracking-[-0.02em] text-ink/65">/100</span>
+          </p>
+        </div>
+        {checks.length > 0 && (
+          <ul className="grid min-w-0 flex-1 gap-1 border-l border-ink/10 pl-4 text-[13px] leading-[1.35]">
+            {checks.map((k) => (
+              <li key={k} className={`flex items-start gap-1.5 ${fit[k] ? "text-ink/80" : "text-warning-text"}`}>
+                {fit[k] ? <Check aria-hidden weight="bold" className="mt-0.5 size-3.5 shrink-0 text-success" /> : <Minus aria-hidden weight="bold" className="mt-0.5 size-3.5 shrink-0" />}
+                {t.fitChecks[k][fit[k] ? 0 : 1]}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <div aria-hidden className="mt-3 h-1.5 overflow-hidden rounded-full bg-ink/[0.08]">
+        <span style={{ width: `${fit.score}%` }} className="block h-full origin-left rounded-full bg-accent-deep motion-safe:animate-[fill_.6s_cubic-bezier(.22,1,.36,1)_both]" />
+      </div>
+    </section>
+  );
+}
+
+function Applied({ entry, jobKey, busy }: { entry: Entry; jobKey: string; busy?: boolean }) {
+  const t = useT();
+  const [saving, setSaving] = useState(false);
+  const mark = (on: boolean) => (setSaving(true), void send({ type: "applied", key: jobKey, on }).finally(() => setSaving(false)));
+  if (!entry.applied)
+    return (
+      <div className="flex shrink-0 items-center gap-3 rounded-2xl bg-wash py-2 pl-4 pr-2">
+        <p className="min-w-0 flex-1 text-[13px] leading-snug text-ink/75">{t.sentIt}</p>
+        <button type="button" onClick={() => mark(true)} disabled={saving || busy} className={quiet}>
+          {t.applied}
+        </button>
+      </div>
+    );
+  return (
+    <div role="status" className={`flex min-h-[52px] shrink-0 items-center gap-2 rounded-2xl bg-mint py-2 pl-4 pr-2 text-success-text ${enter}`}>
+      <CheckCircle aria-hidden weight="fill" className="size-5 shrink-0" />
+      <div className="min-w-0 flex-1 text-[13px] leading-snug">
+        <p className="font-medium">{t.appliedOn(entry.applied)}</p>
+        {entry.sent !== undefined && entry.sent !== entry.version && <p>{t.sentOlder}</p>}
+      </div>
+      {entry.stage === "applied" && (
+        <button type="button" onClick={() => mark(false)} disabled={saving || busy} className="min-h-9 rounded-full px-3 text-[13px] font-medium hover:underline disabled:opacity-60">
+          {t.undo}
+        </button>
+      )}
+      {entry.stage === "interviewing" && (
+        <button type="button" onClick={() => tab(`${SITE}/prep/${entry.postingId}`)} className={quiet}>
+          {t.prepare}
+        </button>
+      )}
     </div>
   );
 }
 
 // Everything Rayume picked up from the listing, shown before anything is saved: hidden text on the page can't
 // ride along unseen (docs/security/README.md, prompt injection).
-function JobScreen({ job, saving, onSave, onTailor, error }: { job: Job; saving: boolean; onSave?: () => void; onTailor?: () => void; error?: string }) {
+function JobScreen({ job, entry, jobKey, saved, saving, onSave, onTailor, error }: { job: Job; entry?: Entry; jobKey: string; saved: boolean; saving: boolean; onSave?: () => void; onTailor?: () => void; error?: string }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   // undefined while it's scored, null when there's none (signed out, a limit, the model failed)
-  const [score, setScore] = useState<number | null>();
+  const [fit, setFit] = useState<Fit | null>();
   useEffect(() => {
     let live = true;
-    setScore(undefined);
-    send<number | null>({ type: "score", job }).then((s) => live && setScore(s ?? null), () => live && setScore(null));
+    setFit(undefined);
+    send<Fit | null>({ type: "score", job }).then((s) => live && setFit(s ?? null), () => live && setFit(null));
     return () => void (live = false);
-  }, [job]);
+  }, [job.url]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <>
-      <article className="flex min-h-0 flex-col rounded-[20px] bg-surface p-5 shadow-card">
-        <div className="flex items-start gap-3">
-          <Logo job={job} />
-          <div className="min-w-0">
-            <h1 className="font-serif text-[1.3rem] leading-[1.12] tracking-[-0.02em]">{job.title}</h1>
-            <p className="mt-1 text-sm text-ink/60">{[job.company, job.place].filter(Boolean).join(", ")}</p>
-            {score === undefined ? (
-              <span aria-hidden className="mt-2 block h-4 w-36 rounded-full bg-ink/[0.07] animate-pulse motion-reduce:animate-none" />
-            ) : (
-              score !== null && <p className="mt-1.5 text-[13px] font-medium tabular-nums text-accent-text motion-safe:animate-[rise_.3s_ease-out_both]">{t.fitLine(score)}</p>
-            )}
+    <div className={`flex min-h-0 flex-1 flex-col ${enter}`}>
+      <div className="flex shrink-0 items-center gap-3">
+        <Logo job={job} />
+        <div className="min-w-0">
+          <h1 className="line-clamp-2 font-heading text-[19px] leading-[1.2]">{job.title}</h1>
+          <p className="mt-0.5 truncate text-[14px] text-ink/70">{[job.company, job.place].filter(Boolean).join(", ")}</p>
+        </div>
+      </div>
+      <div className="-mx-5 mt-4 min-h-0 flex-1 overflow-y-auto px-5 pb-3 [scrollbar-width:thin]">
+        {saved && entry?.applied && (
+          <div className="mb-3">
+            <Applied entry={entry} jobKey={jobKey} />
           </div>
+        )}
+        {saved && !entry?.applied && (
+          <div role="status" className={`mb-3 flex min-h-11 items-center gap-2 rounded-2xl bg-mint pl-4 pr-2 text-[13px] font-medium text-success-text ${enter}`}>
+            <CheckCircle aria-hidden weight="fill" className="size-5 shrink-0" />
+            <span className="flex-1">{t.alreadySaved}</span>
+            <button type="button" onClick={() => tab(entry?.postingId ? `${SITE}/jobs?job=${entry.postingId}` : `${SITE}/jobs`)} className="min-h-11 rounded-full px-2 hover:underline">
+              {t.myJobs}
+            </button>
+          </div>
+        )}
+        <div className={`grid transition-[grid-template-rows,opacity] duration-300 motion-reduce:transition-none ${fit === null ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr]"}`}>
+          <div className="min-h-0 overflow-hidden">{fit ? <FitCard fit={fit} /> : <FitBones />}</div>
         </div>
-        <div className={`relative mt-4 min-h-0 ${open ? `${panel ? "max-h-[45vh]" : "max-h-56"} overflow-y-auto [scrollbar-width:thin]` : `${panel ? "max-h-40" : "max-h-28"} overflow-hidden`}`}>
-          <p className="whitespace-pre-line text-sm leading-relaxed text-ink/75">{job.description}</p>
-          {!open && <span aria-hidden className="absolute inset-x-0 bottom-0 h-12 bg-linear-to-t from-white" />}
+        <h2 className="mt-4 text-[14px] font-medium">{t.about}</h2>
+        <div className={`relative mt-1.5 ${open ? "" : "max-h-[92px] overflow-hidden"}`}>
+          <p className="whitespace-pre-line break-words text-[14px] leading-relaxed text-ink/75">{job.description}</p>
+          {!open && <span aria-hidden className="absolute inset-x-0 bottom-0 h-10 bg-linear-to-t from-paper" />}
         </div>
-        <div className="mt-3 flex items-center justify-between text-[13px] font-medium">
-          <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="rounded-full text-accent-text hover:underline">
+        <div className="mt-1 flex items-center justify-between text-[13px] font-medium">
+          <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="min-h-9 rounded-full text-accent-text hover:underline">
             {open ? t.showLess : t.showMore}
           </button>
-          <a href={job.url} target="_blank" rel="noreferrer" className="rounded-full text-ink/60 hover:text-ink">
+          <a href={job.url} target="_blank" rel="noreferrer" className="inline-flex min-h-9 items-center rounded-full text-ink/70 hover:text-ink">
             {t.openListing}
           </a>
         </div>
-      </article>
+      </div>
       <Problem error={error} />
-      <div className={`mt-4 grid shrink-0 gap-2.5 ${onTailor && onSave ? "grid-cols-[auto_1fr]" : ""}`}>
+      <div className={`grid shrink-0 gap-2 pt-3 ${onTailor && onSave ? "grid-cols-[auto_minmax(0,1fr)] max-[350px]:[&>button]:px-3.5" : ""}`}>
         {onSave && (
           <button type="button" onClick={onSave} disabled={saving} className={onTailor ? secondary : primary}>
             {saving ? t.saving : t.saveForLater}
@@ -388,19 +507,60 @@ function JobScreen({ job, saving, onSave, onTailor, error }: { job: Job; saving:
           </button>
         )}
       </div>
-    </>
+    </div>
   );
 }
 
-function NoJob() {
+const sayWhen = (n: Next, lang: string) =>
+  n.at
+    ? new Intl.DateTimeFormat(lang, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(n.at))
+    : new Intl.DateTimeFormat(lang, { weekday: "short", month: "short", day: "numeric" }).format(new Date(`${n.day}T12:00`));
+
+function NoJob({ me, known }: { me?: Me; known: boolean }) {
   const t = useT();
+  const [list, setList] = useState<Next[]>();
+  const id = me?.public_id;
+  useEffect(() => {
+    if (!id) return;
+    let live = true;
+    void send<Next[]>({ type: "next" }).then((l) => live && setList(l ?? []), () => live && setList([]));
+    return () => void (live = false);
+  }, [id]);
+  const find = (
+    <a href="https://www.linkedin.com/jobs/" target="_blank" rel="noreferrer" className={`${primary} w-full shrink-0`}>
+      {t.findJobs}
+    </a>
+  );
+  if (!known || (id && !list))
+    return (
+      <div role="status" aria-busy="true" className="flex-1">
+        <span className="sr-only">{t.starting}</span>
+        {["w-3/4", "w-full", "w-5/6", "w-full", "w-2/3"].map((w, i) => (
+          <span key={i} aria-hidden className={`mt-4 block ${i ? "h-4" : "h-7"} ${w} animate-pulse rounded-full bg-ink/[0.07] motion-reduce:animate-none`} />
+        ))}
+      </div>
+    );
+  const detail = { interview: (n: Next) => t.nextInterview(sayWhen(n, me?.language ?? guessLang())), send: () => t.nextSend, follow: () => t.nextFollow, tailor: () => t.nextTailor };
   return (
-    <div className="pb-1">
-      <h1 className={heading}>{t.noJobTitle}</h1>
-      <p className="mt-2 text-[15px] leading-relaxed text-ink/70">{t.noJobBody}</p>
-      <a href="https://www.linkedin.com/jobs/" target="_blank" rel="noreferrer" className={`${primary} mt-5 w-full`}>
-        {t.findJobs}
-      </a>
+    <div className={`flex min-h-0 flex-1 flex-col ${enter}`}>
+      <h1 className={heading}>{list?.length ? t.nextTitle : t.noJobTitle}</h1>
+      <p className="mt-2 text-[15px] leading-relaxed text-ink/70">{list?.length ? t.nextLead : t.noJobBody}</p>
+      <ul className="-mx-2 my-3 min-h-0 flex-1 overflow-y-auto [scrollbar-width:thin]">
+        {list?.map((n) => (
+          <li key={`${n.kind}${n.id}`}>
+            <button type="button" onClick={() => tab(n.url)} className="flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left transition hover:bg-ink/[0.05] active:scale-[0.99]">
+              <Logo job={n} size="size-9" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[14px] font-medium">
+                  {n.company}, {n.title}
+                </span>
+                <span className="block truncate text-[13px] text-ink/70">{detail[n.kind](n)}</span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {find}
     </div>
   );
 }
@@ -408,11 +568,11 @@ function NoJob() {
 function SignedOut({ job }: { job: Job }) {
   const t = useT();
   return (
-    <div>
+    <div className={`flex flex-1 flex-col ${enter}`}>
       <JobRow job={job} />
-      <h1 className={`${heading} mt-5`}>{t.signedOutTitle}</h1>
+      <h1 className={`${heading} mt-8`}>{t.signedOutTitle}</h1>
       <p className="mt-2 text-[15px] leading-relaxed text-ink/70">{t.signedOutBody}</p>
-      <div className="mt-5 grid gap-2.5">
+      <div className="mt-6 grid gap-2.5">
         <button type="button" onClick={() => tab(`${SITE}/login`)} className={primary}>
           {t.signIn}
         </button>
@@ -428,45 +588,30 @@ function SignedOut({ job }: { job: Job }) {
 // Reduced motion: no band, the step text holds still.
 function Working({ job, step }: { job: Job; step?: string }) {
   const t = useT();
+  const at = step === t.stepCompile ? 2 : step === t.stepWrite ? 1 : 0;
   return (
-    <div className="flex flex-col">
+    <div className={`flex min-h-0 flex-1 flex-col ${enter}`}>
       <JobRow job={job} />
-      <div className={`${sheet} relative mt-4 ${panel ? "aspect-[8.5/11] max-h-[52vh]" : "h-[300px]"}`}>
-        <img src={resumePng} alt="" className="w-full scale-[1.02] opacity-50 blur-[5px]" />
-        <span aria-hidden className="absolute inset-x-0 top-0 h-1/3 animate-scan bg-linear-to-b from-transparent via-accent/20 to-transparent motion-reduce:hidden" />
+      <div className="mt-4 min-h-0 flex-1 overflow-hidden rounded-2xl bg-wash px-10 pt-8">
+        <div className="relative overflow-hidden rounded-t-lg bg-white shadow-float">
+          <img src={resumePng} alt="" className="w-full scale-[1.02] opacity-50 blur-[4px]" />
+          <span aria-hidden className="absolute inset-x-0 top-0 h-1/3 animate-scan bg-linear-to-b from-transparent via-accent/20 to-transparent motion-reduce:hidden" />
+        </div>
       </div>
-      <p role="status" className="mt-4 flex items-center gap-2 text-[15px] font-medium">
+      <div aria-hidden className="mt-4 grid shrink-0 grid-cols-3 gap-1.5">
+        {[0, 1, 2].map((i) => (
+          <span key={i} className="h-1 overflow-hidden rounded-full bg-ink/[0.08]">
+            <span className={`block h-full origin-left rounded-full bg-accent-deep transition-transform duration-700 ease-out motion-reduce:transition-none ${i < at ? "" : i === at ? "scale-x-50" : "scale-x-0"}`} />
+          </span>
+        ))}
+      </div>
+      <p role="status" className="mt-3 flex shrink-0 items-center gap-2 text-[15px] font-medium">
         <Mark className="h-4 w-auto shrink-0 text-accent-deep" />
-        <span key={step} className="shimmer text-ink/45 transition-opacity duration-300 starting:opacity-0">
+        <span key={step} className="shimmer text-ink/65 transition-opacity duration-300 starting:opacity-0">
           {step ?? t.starting}
         </span>
       </p>
-      <p className="mt-1.5 text-[13px] text-ink/55">{panel ? t.canBrowse : t.canClose}</p>
-    </div>
-  );
-}
-
-function Saved({ job, onTailor, error }: { job: Job; onTailor?: () => void; error?: string }) {
-  const t = useT();
-  return (
-    <div>
-      <JobRow job={job} />
-      <div className="mt-6 flex items-center gap-2.5">
-        <CheckCircle aria-hidden weight="fill" className="size-8 shrink-0 text-success" />
-        <h1 className={heading}>{t.savedTitle}</h1>
-      </div>
-      <p className="mt-2 text-[15px] leading-relaxed text-ink/70">{t.savedBody}</p>
-      <Problem error={error} />
-      <div className={`mt-5 grid gap-2.5 ${onTailor ? "grid-cols-[auto_1fr]" : ""}`}>
-        <button type="button" onClick={() => tab(`${SITE}/jobs`)} className={secondary}>
-          {t.openMyJobs}
-        </button>
-        {onTailor && (
-          <button type="button" onClick={onTailor} className={primary}>
-            {t.tailorNow}
-          </button>
-        )}
-      </div>
+      <p className="mt-1 shrink-0 text-[13px] leading-snug text-ink/70">{panel ? t.canBrowse : t.canClose}</p>
     </div>
   );
 }
@@ -516,31 +661,32 @@ function Result({ job, entry, jobKey, busy, error }: { job: Job; entry: Entry; j
   };
 
   return (
-    <div className={`flex flex-col ${panel ? "min-h-0 flex-1" : "h-[424px]"}`}>
-      <div className="flex shrink-0 gap-4">
-        <button type="button" onClick={preview} aria-label={t.openPdf} className={`${sheet} group relative h-[150px] w-[116px] shrink-0 cursor-zoom-in`}>
+    <div className={`flex min-h-0 flex-1 flex-col ${enter}`}>
+      <JobRow job={job} />
+      <div className="mt-4 flex shrink-0 gap-4">
+        <button type="button" onClick={preview} aria-label={t.openPdf} className={`${sheet} group relative h-[136px] w-[105px] shrink-0 cursor-zoom-in`}>
           <Thumb url={url} busy={busy} />
           <span className="absolute inset-x-2 bottom-2 rounded-full bg-ink/80 py-1 text-xs font-medium text-on-ink opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100">
             {t.preview}
           </span>
         </button>
-        <div className="flex min-w-0 flex-1 flex-col py-1">
-          <JobRow job={job} />
-          <div className="mt-auto flex flex-wrap gap-2">
-            <button type="button" onClick={download} disabled={busy} className={`${primary} flex-1`}>
-              {t.download}
-            </button>
-            <button type="button" onClick={() => tab(`${SITE}/resumes/${entry.resumeId}`)} disabled={busy} className={secondary}>
-              {t.openEditor}
-            </button>
-          </div>
-          <button type="button" onClick={() => send({ type: "regenerate", key: jobKey })} disabled={busy} className="mt-2 self-start rounded-full px-1 text-[13px] font-medium text-accent-text hover:underline disabled:opacity-60">
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <button type="button" onClick={download} disabled={busy} className={primary}>
+            {t.download}
+          </button>
+          <button type="button" onClick={() => tab(`${SITE}/resumes/${entry.resumeId}`)} disabled={busy} className={secondary}>
+            {t.openEditor}
+          </button>
+          <button type="button" onClick={() => send({ type: "regenerate", key: jobKey })} disabled={busy} className="mt-auto rounded-full px-1 text-left text-[13px] font-medium leading-tight text-accent-text hover:underline disabled:opacity-60">
             {t.tailorAgain}
           </button>
         </div>
       </div>
+      <div className="mt-4 shrink-0">
+        <Applied entry={entry} jobKey={jobKey} busy={busy} />
+      </div>
 
-      <div ref={box} className="relative mt-4 min-h-0 flex-1 overflow-y-auto border-t border-ink/10 pt-4 [scrollbar-width:thin]" aria-live="polite">
+      <div ref={box} className="relative -mx-1 mt-3 min-h-0 flex-1 overflow-y-auto px-1 pb-1 pt-1 [scrollbar-width:thin]" aria-live="polite">
         <div className="grid gap-3">
           {entry.messages.map((m, i) => (
             <div key={i} ref={i === entry.messages.length - 1 ? last : undefined} className="scroll-mt-1">
@@ -552,7 +698,7 @@ function Result({ job, entry, jobKey, busy, error }: { job: Job; entry: Entry; j
           {busy && (
             <p className="flex items-center gap-2 text-sm font-medium">
               <Mark className="h-3.5 w-auto shrink-0 text-accent-deep" />
-              <span className="shimmer text-ink/45">{entry.step ?? t.updating}</span>
+              <span className="shimmer text-ink/65">{entry.step ?? t.updating}</span>
             </p>
           )}
         </div>
@@ -566,7 +712,7 @@ function Result({ job, entry, jobKey, busy, error }: { job: Job; entry: Entry; j
           maxLength={500}
           placeholder={t.ask}
           aria-label={t.ask}
-          className="min-w-0 flex-1 bg-transparent text-[15px] placeholder:text-ink/40 focus:outline-none"
+          className="min-w-0 flex-1 bg-transparent text-[15px] placeholder:text-ink/50 focus:outline-none"
         />
         <button type="submit" disabled={!draft.trim() || busy} aria-label={t.send} className="grid size-9 shrink-0 place-items-center rounded-full bg-accent-deep text-white transition hover:bg-accent-hover active:scale-[0.94] disabled:bg-ink/15">
           <ArrowUp aria-hidden weight="bold" className="size-4" />
@@ -598,7 +744,7 @@ function Changes({ changes }: { changes: Change[] }) {
     <div className="mt-2.5 overflow-hidden rounded-xl bg-surface text-[13px] leading-snug shadow-card">
       {changes.map((c, i) => (
         <section key={i} className={i ? "border-t border-ink/10" : ""}>
-          <h3 className="bg-mist/60 px-3 py-1.5 text-xs font-medium text-ink/65">{c.title}</h3>
+          <h3 className="bg-mist px-3 py-1.5 text-xs font-medium text-ink/65">{c.title}</h3>
           <ul>
             {c.lines.map((l, j) => (
               <li key={j} className={`flex gap-2 px-3 py-1.5 ${l.kind === "removed" ? "bg-error/8 text-error-text" : "bg-success/8 text-success-text"}`}>
@@ -666,7 +812,7 @@ function SessionList({ entries, current, onBack, onPick }: { entries: [string, E
               <Logo job={e.job} size="size-10" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium">{e.job.title}</span>
-                <span className="block truncate text-[13px] text-ink/60">
+                <span className="block truncate text-[13px] text-ink/65">
                   {e.job.company}
                   {k === current && ` · ${t.current}`}
                 </span>
@@ -683,7 +829,7 @@ function SessionList({ entries, current, onBack, onPick }: { entries: [string, E
 // a job's state in words and a mark, never colour alone (docs/design/SYSTEM.md)
 function Status({ entry }: { entry: Entry }) {
   const t = useT();
-  if (isWorking(entry)) return <span className="shimmer shrink-0 text-[13px] font-medium text-ink/45">{t.statusWorking}</span>;
+  if (isWorking(entry)) return <span className="shimmer shrink-0 text-[13px] font-medium text-ink/65">{t.statusWorking}</span>;
   const [label, tone, Icon] =
     entry.phase === "ready" || entry.phase === "changing"
       ? [t.statusReady, "text-success-text", CheckCircle]
@@ -711,7 +857,7 @@ function Footer({ page, lang }: { page?: string; lang: string }) {
   ].join("\n");
   const url = `${REPO}/issues/new?${new URLSearchParams({ template: "extension-bug.yml", environment })}`;
   return (
-    <footer className="mt-auto shrink-0 pt-3 text-center text-[12px] text-ink/65">
+    <footer className="mt-auto shrink-0 pt-2.5 text-center text-[12px] text-ink/65">
       {t.broken}{" "}
       <a href={url} target="_blank" rel="noreferrer" className="rounded-full font-medium text-accent-text underline-offset-2 hover:underline">
         {t.report}

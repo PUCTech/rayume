@@ -48,10 +48,19 @@ export type Entry = {
   resumeId?: string;
   version?: number;
   messages: Message[];
+  applied?: string;
+  stage?: Stage;
+  sent?: number;
 };
+export type Stage = "saved" | "applied" | "interviewing" | "offer" | "rejected" | "withdrawn";
+export type Fit = { score: number; stack?: boolean; level?: boolean; education?: boolean };
+export type Next = { kind: "interview" | "send" | "follow" | "tailor"; id: string; title: string; company: string; logo: string | null; url: string; at?: string; day?: string };
 
 export type Command =
   | { type: "session" }
+  | { type: "sync"; key: string; job: Job }
+  | { type: "next" }
+  | { type: "applied"; key: string; on: boolean }
   | { type: "save"; key: string; job: Job }
   | { type: "tailor"; key: string; job: Job; template: string }
   | { type: "change"; key: string; message: string }

@@ -26,7 +26,7 @@ try {
 
   // 1. signed out: the banner's Sign in goes to the LOCAL site
   let popup = await ctx.newPage();
-  await popup.setViewportSize({ width: 600, height: 600 });
+  await popup.setViewportSize({ width: 400, height: 600 });
   await popup.goto(popupUrl);
   const signIn = popup.getByRole("button", { name: "Sign in" }).first();
   await signIn.waitFor({ timeout: 15000 });
@@ -129,7 +129,7 @@ try {
       // the popup as you'd see it on that LinkedIn tab. Chromium can't click the toolbar icon, so only the tab lookup
       // is stubbed (it answers with the job captured above); storage, the worker, the API and the PDF are real
       const shown = await ctx.newPage();
-      await shown.setViewportSize({ width: 600, height: 600 });
+      await shown.setViewportSize({ width: 400, height: 600 });
       await shown.addInitScript((job) => {
         chrome.tabs.query = async () => [{ id: 1, url: job.url }];
         chrome.scripting.executeScript = async () => [{ result: { ...job, html: "" } }];

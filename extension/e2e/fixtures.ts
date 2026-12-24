@@ -70,7 +70,7 @@ export const test = base.extend<{ context: BrowserContext; extensionId: string; 
   popup: async ({ context, extensionId, job }, use) => {
     await use(async () => {
       const page = await context.newPage();
-      await page.setViewportSize({ width: 600, height: 600 });
+      await page.setViewportSize({ width: 400, height: 600 });
       await page.addInitScript((job) => {
         chrome.tabs.query = (async () => [{ id: 1, url: job.url }]) as unknown as typeof chrome.tabs.query;
         chrome.scripting.executeScript = (async () => [{ result: job }]) as unknown as typeof chrome.scripting.executeScript;

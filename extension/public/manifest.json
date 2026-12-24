@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Rayume",
   "description": "Save a job posting from LinkedIn or any job page to Rayume and tailor your resume to it.",
-  "version": "0.6.3",
+  "version": "0.7.0",
   "permissions": [
     "activeTab",
     "scripting",
@@ -31,6 +31,13 @@
       "32": "icons/32.png",
       "48": "icons/48.png",
       "128": "icons/128.png"
+    }
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+R"
+      }
     }
   },
   "side_panel": {
