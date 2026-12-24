@@ -210,7 +210,7 @@ function useErrors() {
 
 // A message about the whole form, not one field, so it isn't drawn under one: a callout over the fields,
 // like the account-link notice
-function Notice({ className = "mt-6", children }: { className?: string; children: ReactNode }) {
+export function Notice({ className = "mt-6", children }: { className?: string; children: ReactNode }) {
   return (
     <p role="alert" className={`${className} flex items-start gap-2.5 rounded-xl bg-error/[0.06] px-4 py-3 text-[14px] leading-snug text-error-text shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--color-error)_22%,transparent)] transition duration-300 ease-out motion-reduce:transition-none starting:-translate-y-1 starting:opacity-0`}>
       <WarningCircle aria-hidden weight="fill" className="mt-px size-4 shrink-0 text-error" />

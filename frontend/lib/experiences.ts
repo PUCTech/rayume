@@ -49,6 +49,18 @@ export const reorderExperiences = (ids: string[]) => authed<Experience[]>("PUT",
 export const importCv = (text: string, language?: string) =>
   authed<{ experiences: Experience[]; profile: string[] }>("POST", "/experiences/import", language ? { text, language } : { text });
 
+// Someone's public repositories, written as project entries. Saves nothing: each one wanted goes to createExperience.
+// The other lists are repository names that aren't proposed, and why
+export type GitHubRead = {
+  username: string;
+  proposals: { repository: string; url: string; raw_text: string; data: ExperienceData }[];
+  known: string[];
+  skipped: string[];
+  bare: string[];
+  unread: string[];
+};
+export const readGitHub = (username: string) => authed<GitHubRead>("POST", "/experiences/github", { username });
+
 // The Master Resume's words in one language (docs/backend/api.md): the user's own where they wrote in
 // it, else a translation they can correct. data is null until it's translated, and again once its original changes.
 export type EntryWords = Pick<ExperienceData, "title" | "location" | "bullets" | "hard_skills" | "soft_skills" | "section">;

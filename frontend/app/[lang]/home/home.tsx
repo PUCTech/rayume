@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Menu } from "@base-ui/react/menu";
@@ -402,6 +403,13 @@ function Talk({ me, list, jobs, experiences, skills, calendar }: { me: User; lis
                       </button>
                     </li>
                   ))}
+                  {!experiences.some((e) => /github\.com\//i.test(e.raw_text)) && (
+                    <li>
+                      <Link href="/settings/experience?github" className={`${quiet} h-auto! min-h-8 py-1`}>
+                        {t.starters.github}
+                      </Link>
+                    </li>
+                  )}
                 </ul>
               )}
               {empty && missing.length > 0 && (

@@ -11,7 +11,8 @@ Signing up: with an email and password, or with GitHub, Google or LinkedIn. Forg
 The Master Resume: the user describes their experience (jobs, internships, class projects, hackathons, volunteering,
 education, certifications) in plain words, the way they'd tell a friend. Rayume pulls out the facts and writes the
 resume lines. When a number is missing, it asks instead of making one up. An existing CV can be imported as a PDF
-when you sign up, and Rayume turns it into experiences you can edit. Writing a first Master Resume takes a few
+when you sign up, and Rayume turns it into experiences you can edit. Public GitHub projects can be
+imported too (Your experience, Import from GitHub): each line is shown before it's added. Writing a first Master Resume takes a few
 minutes; a tailored version takes under a minute.
 
 Tailoring to a job: the user pastes a job posting (or saves it with the browser extension) and Rayume writes a new

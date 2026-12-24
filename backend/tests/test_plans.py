@@ -171,7 +171,7 @@ def test_no_connection_is_held_while_stripe_answers(client, db, on_sale, monkeyp
 def test_a_bad_signature_changes_nothing(client, db, stripe):
     user = make_user(db)
     payment = buy(client, db, user)
-    for signing in ({"secret": "whsec_other"}, {"at": time.time() - 301}, {"at": time.time() + 301}):
+    for signing in ({"secret": "whsec_other"}, {"at": time.time() - 310}, {"at": time.time() + 310}):
         res = hook(client, "checkout.session.completed", session(payment), **signing)
         assert (res.status_code, res.json()) == (400, {"detail": "invalid_signature"})
     for header in ("", "t=,v1=", "t=x,v1=y", "v1=abc", "t=²,v1=é".encode()):

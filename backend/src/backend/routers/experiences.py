@@ -1,17 +1,20 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import experience_import, experience_refine
+from .. import experience_import, experience_refine, github_import
 from ..ai_calls import ai_call
 from ..caps import check_room
 from ..db import get_db
 from ..dependencies import CurrentUser, lock_user
 from ..events import record
+from ..languages import master_language
 from ..models import Experience, ExperienceType, Log, LogLevel, User
-from ..schemas import (ExperienceCreate, ExperienceImport, ExperienceImportOut, ExperienceOrder, ExperienceOut,
+from ..rate_limits import count_try
+from ..schemas import (ExperienceCreate, GitHubImport, GitHubImportOut, ExperienceImport, ExperienceImportOut, ExperienceOrder, ExperienceOut,
                        ExperienceUpdate)
 
 router = APIRouter(prefix="/experiences", tags=["Experiences"])
@@ -81,6 +84,33 @@ def import_experiences(body: ExperienceImport, user: CurrentUser, db: Session = 
     snapshot = ExperienceImportOut(experiences=[ExperienceOut.model_validate(e) for e in created], profile=sorted(added))
     db.commit()
     return snapshot
+
+
+@router.post("/github", summary="Read GitHub projects", response_model=GitHubImportOut, responses={
+    **AUTH, 404: {"description": "github_user_not_found"}, 429: {"description": "rate_limited"},
+    502: {"description": "github_failed (GitHub didn't answer) or import_failed (the AI didn't)"},
+})
+def read_github(body: GitHubImport, user: CurrentUser, db: Session = Depends(get_db)):
+    """Read someone's public repositories and write the ones worth showing as project entries. Saves nothing: the user
+    sees them first, and each one they want goes to `POST /experiences`. One that's already an entry isn't proposed
+    again. No AI call when there is nothing new to write."""
+    count_try(db, f"github:user:{user.id}", (10, timedelta(minutes=10)))
+    mine_now = db.scalars(select(Experience).where(*mine(user))).all()
+    entries = [(e.raw_text, e.data) for e in mine_now]
+    language = body.language or master_language(user, mine_now)
+    db.commit()  # lets go of the connection while GitHub answers
+    try:
+        found = github_import.read(body.username, entries)
+    except httpx.HTTPError:
+        raise HTTPException(502, "github_failed") from None
+    if found is None:
+        raise HTTPException(404, "github_user_not_found")
+    proposals = []
+    if found.repositories:
+        with ai_call(db, user, "import", "import_failed") as call:
+            proposals, usage, stripped = github_import.write(found, entries, language)
+            call.used(usage, stripped)
+    return GitHubImportOut(username=body.username, proposals=proposals, known=found.known, skipped=found.skipped, bare=found.bare, unread=found.unread)
 
 
 @router.get("", summary="List experiences", response_model=list[ExperienceOut], responses=AUTH)

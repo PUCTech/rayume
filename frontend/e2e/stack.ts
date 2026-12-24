@@ -45,6 +45,7 @@ export const stack = (frontend: string): Server[] => [
         R2_BUCKET: "",
         OPENROUTER_API_KEY: "fake",
         OPENROUTER_BASE_URL: fake,
+        GITHUB_API_URL: fake,
         RESEND_API_KEY: "",
         // E2E_PLANS=1 puts Plus and Pro on sale, against the fake (plans.e2e.ts); without it nothing is, as in production today
         STRIPE_SECRET_KEY: plans ? "rk_test_e2e_only_not_a_key" : "",
