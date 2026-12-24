@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { Popover } from "@base-ui/react/popover";
-import { CaretRight, Check, CheckCircle, Plus, Rows, Sparkle, SquaresFour, X, WarningCircle } from "@/components/icons";
+import { CaretRight, Check, CheckCircle, Minus, Plus, Rows, Sparkle, SquaresFour, X, WarningCircle } from "@/components/icons";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -26,6 +26,8 @@ import { byEdited, fromToday, latest, tailored, type Sent } from "./sent";
 import { JobEvents } from "../calendar/parts";
 import { JobDialog, safeUrl, type JobFields } from "./dialog";
 import { copy } from "@/lib/i18n";
+import { reducedMotion } from "@/lib/motion";
+import { FitMark, FitScore, FitSkills } from "../fit";
 import { useLang } from "../lang";
 
 const text = copy({
@@ -38,9 +40,8 @@ const text = copy({
     saveJob: "Save a job",
     appliedOn: "Applied ",
     savedOn: "Saved ",
-    fit: (n: number) => `${n}% fit`,
-    fitTitle: "How you fit",
-    fitNote: "From your Master Resume against this posting.",
+    fitName: "Fit with your resume",
+    fitTitle: "Your fit",
     fitChecks: { stack: ["You've used most of its tools", "Some of its tools are new to you"], level: ["Your experience matches its level", "It asks for more experience"], education: ["You meet its education ask", "It asks for different education"] },
     markApplied: "Mark as applied",
     more: (what: string) => `More for ${what}`,
@@ -92,8 +93,7 @@ const text = copy({
     emptyTitle: "Every job you want, and where it stands",
     openResume: "Open resume",
     showMore: (n: number) => `Show ${n} more`,
-    met: (n: number, of: number) => `You meet ${n} of ${of}`,
-    metOne: "(you have it)",
+    skills: { have: "On your resume", miss: "Not on it yet", missOnly: "Not on your resume yet", asks: "What it asks for", more: (n: number) => `Show ${n} more` },
     checking: "Checking them against your experience",
     thisSearch: "This search",
     past: "Past jobs",
@@ -118,9 +118,8 @@ const text = copy({
     saveJob: "Salvar uma vaga",
     appliedOn: "Candidatura em ",
     savedOn: "Salva em ",
-    fit: (n: number) => `${n}% de match`,
-    fitTitle: "Seu match",
-    fitNote: "Do seu Currículo Mestre comparado a esta vaga.",
+    fitName: "Compatibilidade com seu currículo",
+    fitTitle: "O quanto combina",
     fitChecks: { stack: ["Você já usou a maioria das ferramentas", "Algumas ferramentas são novas para você"], level: ["Sua experiência bate com o nível", "A vaga pede mais experiência"], education: ["Você atende à formação pedida", "A vaga pede outra formação"] },
     markApplied: "Registrar candidatura",
     more: (what: string) => `Mais opções para ${what}`,
@@ -172,8 +171,7 @@ const text = copy({
     emptyTitle: "Cada vaga que você quer, e em que pé está",
     openResume: "Abrir o currículo",
     showMore: (n: number) => `Mostrar mais ${n}`,
-    met: (n: number, of: number) => `Você atende a ${n} de ${of}`,
-    metOne: "(você tem)",
+    skills: { have: "No seu currículo", miss: "Ainda não está nele", missOnly: "Ainda não está no seu currículo", asks: "O que a vaga pede", more: (n: number) => `Mostrar mais ${n}` },
     checking: "Comparando com a sua experiência",
     thisSearch: "Busca atual",
     past: "Vagas anteriores",
@@ -505,7 +503,7 @@ export function Jobs() {
       </div>
       {(j.fit || !j.applied) && (
         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[12px]">
-          {j.fit ? <Fit score={j.fit.score} /> : <span />}
+          {j.fit ? <FitMark score={j.fit.score} name={t.fitName} /> : <span />}
           {!j.applied && <Step ready={lane === "ready"} onTailor={() => tailor(j)} onSend={() => send(j)} />}
         </div>
       )}
@@ -536,7 +534,7 @@ export function Jobs() {
             <span className="sm:hidden"> · {t.lanes[lane]}</span>
           </p>
         </div>
-        <span className="w-20 shrink-0 text-[12px] max-lg:hidden">{j.fit && <Fit score={j.fit.score} />}</span>
+        <span className="w-16 shrink-0 max-sm:w-auto sm:max-lg:hidden">{j.fit && <FitMark score={j.fit.score} name={t.fitName} />}</span>
         <p className="w-32 shrink-0 truncate text-[13px] text-ink/70 max-md:hidden">{when(j)}</p>
         <span className="w-36 shrink-0 max-sm:hidden">
           <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[12px] font-medium ${stage[lane]}`}>
@@ -713,12 +711,6 @@ export function Jobs() {
 
 // the resume that goes with a job, to open in the editor: the one sent, unless it was deleted, or the latest tailored to it
 const resumeOf = (list: Saved[], j: Posting) => (j.applied ? list.find((r) => r.id === j.sent?.id) : tailored(list, j)[0]);
-
-// how well the Master Resume fits the job, 0 to 100 (the job's own page says why)
-function Fit({ score }: { score: number }) {
-  const t = text[useLang()];
-  return <span className="rounded-md bg-accent/10 px-2 py-0.5 font-medium tabular-nums text-accent-text">{t.fit(score)}</span>;
-}
 
 // the lane's one next step, over the card's link
 function Step({ ready, onTailor, onSend }: { ready: boolean; onTailor: () => void; onSend: () => void }) {
@@ -974,23 +966,27 @@ export function JobDetails({ j, notesFirst }: { j: Posting; notesFirst?: boolean
   return (
     <>
       {notesFirst && notes}
-      {j.fit && (
-        <section className="mb-6">
-          <h3 className={heading}>
-            {t.fitTitle}: <span className="tabular-nums text-accent-text">{j.fit.score}%</span>
-          </h3>
-          <p className="mt-1 text-[13px] text-ink/65">{t.fitNote}</p>
-          <ul className="mt-2 space-y-1 text-[14px]">
-            {(["stack", "level", "education"] as const).map((k) => (
-              <li key={k} className={j.fit![k] ? "text-success-text" : "text-warning-text"}>
-                {j.fit![k] ? "✓ " : "– "}
-                {t.fitChecks[k][j.fit![k] ? 0 : 1]}
-              </li>
-            ))}
-          </ul>
-        </section>
+      {j.fit ? (
+        <div className="mb-7">
+          <FitScore
+            score={j.fit.score}
+            name={t.fitName}
+            label={<h3 className="text-[13px] text-ink/70">{t.fitTitle}</h3>}
+            checks={(["stack", "level", "education"] as const).map((k) => ({ text: t.fitChecks[k][j.fit![k] ? 0 : 1], ok: j.fit![k] }))}
+            icons={{ yes: <Check aria-hidden weight="bold" />, no: <Minus aria-hidden weight="bold" /> }}
+            still={reducedMotion}
+          >
+            {j.keywords.length > 0 && <Requirements j={j} className="mt-5" />}
+          </FitScore>
+        </div>
+      ) : (
+        j.keywords.length > 0 && (
+          <section className="mb-6">
+            <h3 className={heading}>{t.requirements}</h3>
+            <Requirements j={j} className="mt-2" />
+          </section>
+        )
       )}
-      {j.keywords.length > 0 && <Requirements j={j} />}
       {!notesFirst && notes}
       <section>
         <h3 className={heading}>{t.description}</h3>
@@ -1000,30 +996,17 @@ export function JobDetails({ j, notesFirst }: { j: Posting; notesFirst?: boolean
   );
 }
 
-// What the job asks for, the ones you meet lit and first (useMet)
-function Requirements({ j }: { j: Posting }) {
+// What the job asks for, by whether your resume shows it (useMet)
+function Requirements({ j, className }: { j: Posting; className: string }) {
   const t = text[useLang()];
   const { met, busy } = useMet(j);
   return (
-    <section className="mb-6">
-      <h3 className="flex flex-wrap items-baseline justify-between gap-x-3 text-[14px] font-medium">
-        {t.requirements}
-        <span role="status" className={`text-[13px] font-normal text-ink/70 ${busy ? "animate-pulse motion-reduce:animate-none" : ""}`}>
-          {busy ? t.checking : t.met(met.size, j.keywords.length)}
-        </span>
-      </h3>
-      <ul className="mt-2 flex flex-wrap gap-1.5">
-        {[...j.keywords]
-          .sort((a, b) => Number(met.has(b)) - Number(met.has(a)))
-          .map((k) => (
-            <li key={k} className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[13px] transition-colors duration-300 ${met.has(k) ? "bg-success/[0.12] font-medium text-success-text" : "bg-ink/[0.05] text-ink/75"}`}>
-              {met.has(k) && <Check aria-hidden weight="bold" className="size-3 shrink-0" />}
-              {k}
-              {met.has(k) && <span className="sr-only">{t.metOne}</span>}
-            </li>
-          ))}
-      </ul>
-    </section>
+    <div aria-busy={busy} className={className}>
+      <FitSkills skills={j.keywords.map((label) => ({ label, met: met.has(label) }))} words={t.skills} />
+      <p role="status" className={busy ? "mt-2 animate-pulse text-[13px] text-ink/70 motion-reduce:animate-none" : "sr-only"}>
+        {busy && t.checking}
+      </p>
+    </div>
   );
 }
 

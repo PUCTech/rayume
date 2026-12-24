@@ -21,10 +21,11 @@ test("the open job's fit on the pill and its card, cached", async ({ context }) 
   const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker"));
   await worker.evaluate(() => {
     const real = fetch;
-    const counted = self as unknown as { previews: number };
-    counted.previews = 0;
+    const counted = self as unknown as { previews: number; skills: number };
+    counted.previews = counted.skills = 0;
     globalThis.fetch = (input, init) => {
       if (String(input).endsWith("/job-postings/fit")) counted.previews++;
+      if (String(input).endsWith("/job-postings/skills")) counted.skills++;
       return real(input, init);
     };
   });
@@ -63,6 +64,8 @@ test("the open job's fit on the pill and its card, cached", async ({ context }) 
   await expect.poll(names).toContain("Compatibilidade com seu currículo: 75/100");
   if (process.env.OUT) await tab.screenshot({ path: `${process.env.OUT}/fit-pt-BR.png` });
   expect(await previews()).toBe(1);
+  // the skills cost more: browsing never asks for them
+  expect(await worker.evaluate(() => (self as unknown as { skills: number }).skills)).toBe(0);
   // and nothing was saved
   const saved = await (await fetch(`${api}/job-postings`, { headers: { Authorization: `Bearer ${user.token}` } })).json();
   expect(saved).toEqual([]);

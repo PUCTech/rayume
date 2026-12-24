@@ -14,7 +14,7 @@ from backend.config import settings
 from backend.db import engine
 from backend.main import app
 from backend.models import AiCall, Experience, ExperienceType, JobPosting, Log, Resume, Template, User
-from conftest import calls
+from conftest import asks, calls
 from test_experiences import DATA
 from test_job_postings import BODY
 from test_renders import CONTENT, auth, make_user, new_slug
@@ -76,6 +76,7 @@ ROUTES = [
     ("PATCH", "/job-postings/{job}", lambda u: {"description": "Rust"}, ["Rust"]),
     ("POST", "/job-postings/{job}/fit", lambda u: None, None),
     ("POST", "/job-postings/fit", lambda u: BODY, None),
+    ("POST", "/job-postings/skills", lambda u: BODY, json.loads(asks("Python"))),
     ("POST", "/resumes", lambda u: {"title": "T", "template": u.template, "job_posting_id": u.job.public_id}, None),
     ("POST", "/resumes/{resume}/regenerate", lambda u: None, None),
     ("POST", "/resumes/{resume}/changes", lambda u: {"message": "shorter"}, None),

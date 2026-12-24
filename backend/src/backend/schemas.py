@@ -846,7 +846,7 @@ class InterviewPrep(BaseModel):
 
 
 class JobFitRequest(BaseModel):
-    """POST /job-postings/fit: the job to score, with JobPostingCreate's caps."""
+    """POST /job-postings/fit and /skills: the job to read, with JobPostingCreate's caps."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -859,6 +859,17 @@ class JobFitPreview(BaseModel):
     """POST /job-postings/fit: a job's fit, scored and not saved."""
 
     fit: JobFit
+
+
+class PreviewSkill(BaseModel):
+    label: str = Field(max_length=40)  # in the posting's own words
+    met: bool  # the Master Resume shows it
+
+
+class JobSkillsPreview(BaseModel):
+    """POST /job-postings/skills: what a job asks for, checked and not saved."""
+
+    skills: list[PreviewSkill] = Field(max_length=30)
 
 
 class SentResumeRef(BaseModel):

@@ -74,13 +74,26 @@ function badges() {
       if (getComputedStyle(card).position === "static") (card as HTMLElement).style.position = "relative";
       const root = host.attachShadow({ mode: "closed" });
       const style = document.createElement("style");
-      // a pill in the site's accent-text on white with a hairline: the number carries the meaning, not the colour
+      // the site's small fit mark (frontend/app/[lang]/fit.tsx), on white with a hairline
       style.textContent = `
-        span { all: initial; display: inline-block; padding: 2px 8px; border-radius: 999px;
-          background: #fff; color: #180BEA; box-shadow: 0 0 0 1px rgb(12 14 20 / .12);
-          font: 600 12px/18px ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums; }`;
+        .fit { all: initial; display: grid; gap: 4px; padding: 5px 8px; border-radius: 8px; background: #fff; color: #0C0E14;
+          box-shadow: 0 0 0 1px rgb(12 14 20 / .12); font: 500 14px/1 ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+        small { font-size: 12px; font-weight: 400; color: rgb(12 14 20 / .65); }
+        .ruler { display: flex; align-items: end; justify-content: space-between; width: 42px; height: 8px; }
+        i { width: 2px; height: 40%; background: rgb(12 14 20 / .2); }
+        .on { height: 70%; background: #271BF4; }
+        .at { height: 100%; }`;
       const badge = document.createElement("span");
-      badge.textContent = `${score}/100`;
+      badge.className = "fit";
+      const number = document.createElement("span");
+      const of = document.createElement("small");
+      of.textContent = "/100";
+      number.append(String(score), of);
+      const ruler = document.createElement("span");
+      ruler.className = "ruler";
+      const on = score > 0 ? Math.max(1, Math.round((score / 100) * 11)) : 0;
+      for (let n = 1; n <= 11; n++) ruler.append(Object.assign(document.createElement("i"), { className: n > on ? "" : n === on ? "on at" : "on" }));
+      badge.append(number, ruler);
       badge.title = fitName;
       badge.setAttribute("role", "img"); // read as one thing, with what the number is
       badge.setAttribute("aria-label", `${fitName}: ${score}/100`);
