@@ -8,6 +8,7 @@ Run what the change touches, then use the change itself as a person would. Tests
 ## Set up, once per machine
 
 ```bash
+pg_isready -q -h localhost || service postgresql start   # cloud container with its own Postgres: skip the Docker lines and use psql -h localhost
 docker info >/dev/null 2>&1 || (nohup dockerd >/tmp/dockerd.log 2>&1 &)   # cloud container only: Docker isn't started
 timeout 30 sh -c 'until docker info >/dev/null 2>&1; do sleep 1; done'
 docker compose up -d --wait
@@ -48,7 +49,7 @@ A server already on `:3100` is reused with its old build: after a frontend chang
 
 ## Extension
 
-In `extension/`: `npm test`, then `npm run e2e -- --trace off`. Never plain `npm run build` to check something: it is the release build and overwrites `dist/` with production URLs. Live LinkedIn is only checked by `npm run e2e:live`, which needs a person's machine.
+In `extension/`: `npm test`, then `npm run e2e -- --trace off`. To see it, `npm run look`: every screen, signed out to applied, in `.look/all-en.png` and `.look/all-pt-br.png`. A new screen gets its line in `e2e/look.ts`. Never plain `npm run build` to check something: it is the release build and overwrites `dist/` with production URLs. Live LinkedIn is only checked by `npm run e2e:live`, which needs a person's machine.
 
 ## Try to break it
 
@@ -58,4 +59,4 @@ Fix what you find and run it again. A bug found this way gets a test.
 
 ## Report
 
-Say what you ran, what it showed, and what you did not check. If something didn't start, give the error. Show the pt-BR screenshots of a page that changed.
+Say what you ran, what it showed, and what you did not check. If something didn't start, give the error. Show the pt-BR screenshots of what changed. In a cloud session Raul may be on a phone: send the pictures themselves, not their paths.

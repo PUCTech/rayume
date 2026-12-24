@@ -9,6 +9,7 @@
     "build:local": "tsc --noEmit && vite build --mode development",
     "e2e": "npm run build:e2e && playwright test",
     "build:e2e": "tsc --noEmit && VITE_API_URL=http://localhost:8100 VITE_SITE_URL=http://localhost:3100 vite build --mode development",
+    "look": "npm run build:e2e && OUT=${OUT:-.look} playwright test -c playwright.look.config.ts",
     "e2e:live": "node e2e/popup.mjs"
   },
   "dependencies": {
