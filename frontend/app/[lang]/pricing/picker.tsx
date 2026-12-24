@@ -11,6 +11,7 @@ import { copy } from "@/lib/i18n";
 import { useLang } from "../lang";
 import { legal } from "../legal/info";
 import { MONTHS, brl, monthly, plans, saved, total, type Plan } from "./plans";
+import { Ladder } from "./ladder";
 import { Months } from "./months";
 import { PageSky } from "../page-sky";
 
@@ -21,19 +22,19 @@ const text = copy({
     lead: "Then stop, because you got the job. Rayume is free today and the paid plans aren't on sale yet. This is what we plan to charge.",
     leadOnSale: "Then stop, because you got the job. You pay once, and nothing renews by itself.",
     legend: "How many months will you be looking?",
-    hint: "Each month you add makes all of them cheaper.",
     month: (n: number): string => (n === 1 ? "month" : "months"),
     perMonth: "a month",
     zero: "Free, for as long as you need",
     once: (sum: string) => `${sum}, paid once`,
     save: (sum: string) => `You save ${sum}`,
     resumes: "resumes tailored by Rayume every month",
+    pace: { free: "Two or three a week", plus: "About three a day", pro: "About ten a day" },
     pick: "Our pick",
     was: "Price for one month:",
     planned: "Planned",
     start: "Start free",
     soon: "Not on sale yet",
-    get: (name: string) => `Get ${name}`,
+    get: (name: string, sum: string) => `Get ${name} for ${sum}`,
     opening: "Opening Stripe",
     fine: "One payment in reais, on Stripe's page. Cancel within 7 days and get all of it back.",
     terms: "Terms",
@@ -73,19 +74,19 @@ const text = copy({
     lead: "Depois pare, porque a vaga é sua. O Rayume é grátis hoje e os planos pagos ainda não estão à venda. Isto é o que planejamos cobrar.",
     leadOnSale: "Depois pare, porque a vaga é sua. Você paga uma vez, e nada renova sozinho.",
     legend: "Por quantos meses você vai procurar?",
-    hint: "Cada mês a mais deixa todos eles mais baratos.",
     month: (n: number): string => (n === 1 ? "mês" : "meses"),
     perMonth: "por mês",
     zero: "Grátis, pelo tempo que precisar",
     once: (sum: string) => `${sum}, pago uma vez`,
     save: (sum: string) => `Você economiza ${sum}`,
     resumes: "currículos adaptados pelo Rayume por mês",
+    pace: { free: "Dois ou três por semana", plus: "Uns três por dia", pro: "Uns dez por dia" },
     pick: "Nossa sugestão",
     was: "Preço de um mês só:",
     planned: "Planejado",
     start: "Começar grátis",
     soon: "Ainda não está à venda",
-    get: (name: string) => `Comprar o ${name}`,
+    get: (name: string, sum: string) => `Comprar o ${name} por ${sum}`,
     opening: "Abrindo a Stripe",
     fine: "Um pagamento só, em reais, na página da Stripe. Cancele em até 7 dias e receba tudo de volta.",
     terms: "Termos",
@@ -127,7 +128,6 @@ type T = (typeof text)["en"];
 export function Pricing({ onSale }: { onSale: boolean }) {
   const t = text[useLang()];
   const [months, setMonths] = useState(3);
-  const [over, setOver] = useState(0);
   // back from signing in on the way to a payment
   useEffect(() => {
     const asked = Number(new URLSearchParams(location.search).get("months"));
@@ -137,28 +137,24 @@ export function Pricing({ onSale }: { onSale: boolean }) {
   return (
     <>
       <section className="relative isolate">
-        <PageSky piece="skyWide" className="top-0! h-[46rem]!" />
-        <Container className="pt-22 text-center lg:pt-28">
-          <h1 className={`${pageTitle} mx-auto max-w-[17ch] motion-safe:animate-rise lg:max-w-none`}>{t.title}</h1>
-          <p className="mx-auto mt-3 max-w-[56ch] text-[15px] leading-normal text-ink/80 motion-safe:animate-rise sm:text-[17px] lg:max-w-none" style={{ animationDelay: "0.12s" }}>
+        <PageSky className="top-0! h-[46rem]!" />
+        <Container className="pt-22 lg:pt-30">
+          <h1 className={`${pageTitle} max-w-[17ch] motion-safe:animate-rise lg:max-w-none`}>{t.title}</h1>
+          <p className="mt-3 max-w-[60ch] text-[15px] leading-normal text-ink/80 motion-safe:animate-rise sm:text-[18px] lg:mt-4" style={{ animationDelay: "0.12s" }}>
             {onSale ? t.leadOnSale : t.lead}
           </p>
-          <div className="mx-auto mt-5 max-w-3xl lg:mt-8">
-            <Months legend={t.legend} label={(n) => `${n} ${t.month(n)}`} months={months} pick={setMonths} over={over} hover={setOver} />
-          </div>
-          <p className="mt-3 text-[14px] text-ink/80 sm:text-[15px]">
-            <span className="font-medium text-ink">
-              {months} {t.month(months)}.
-            </span>{" "}
-            {t.hint}
-          </p>
-          <Prices t={t} months={months} />
         </Container>
-        <Container className="mt-8 lg:mt-7">
-          <div className="grid grid-cols-1 divide-y divide-ink/10 overflow-hidden rounded-2xl border border-ink/10 bg-surface lg:grid-cols-3 lg:divide-x lg:divide-y-0">
-            {(Object.keys(plans) as Plan[]).map((plan) => (
-              <Tier key={plan} plan={plan} months={months} t={t} onSale={onSale} />
-            ))}
+        <Container className="mt-5 sm:mt-8 lg:mt-10">
+          <div className="overflow-hidden rounded-2xl bg-surface shadow-float">
+            <div className="border-b border-ink/10 p-4 sm:px-8 sm:py-5 lg:pr-5">
+              <Months legend={t.legend} label={(n) => `${n} ${t.month(n)}`} months={months} pick={setMonths} />
+              <Prices t={t} months={months} />
+            </div>
+            <div className="grid grid-cols-1 divide-y divide-ink/10 lg:grid-cols-3 lg:divide-x lg:divide-y-0">
+              {(Object.keys(plans) as Plan[]).map((plan) => (
+                <Tier key={plan} plan={plan} months={months} t={t} onSale={onSale} />
+              ))}
+            </div>
           </div>
           {onSale && (
             <p className="mt-5 text-center text-[14px] text-ink/70">
@@ -171,14 +167,15 @@ export function Pricing({ onSale }: { onSale: boolean }) {
           <Campus t={t.campus} />
         </Container>
       </section>
+      <Ladder months={months} />
     </>
   );
 }
 
-// Where the plans stack, a row of the three prices sits under the months, so all of them are on the first screen.
+// Where the plans stack, a row of the three prices sits under the lengths, so all of them are on the first screen.
 function Prices({ t, months }: { t: T; months: number }) {
   return (
-    <ul className="mt-3 grid grid-cols-3 divide-x divide-ink/10 rounded-2xl bg-surface py-2.5 text-center shadow-card lg:hidden">
+    <ul className="mt-4 grid grid-cols-3 divide-x divide-ink/10 text-center lg:hidden">
       {(Object.keys(plans) as Plan[]).map((plan) => (
         <li key={plan}>
           <a href={`#${plan}`} className="block rounded-xl outline-accent focus-visible:outline-2">
@@ -192,21 +189,21 @@ function Prices({ t, months }: { t: T; months: number }) {
   );
 }
 
-// the colour of each plan's pages, and an icon for each line of its list, in the order of the copy
+// an icon for each line of a plan's list, in the order of the copy
 const looks = {
-  free: { fur: "var(--color-ink)", icons: [FileText, Briefcase, PencilSimple, Plugs] },
-  plus: { fur: "var(--color-accent-deep)", icons: [Briefcase, ChartBar] },
-  pro: { fur: "var(--color-ink)", icons: [Stack, Microphone, EnvelopeSimple] },
+  free: [FileText, Briefcase, PencilSimple, Plugs],
+  plus: [Briefcase, ChartBar],
+  pro: [Stack, Microphone, EnvelopeSimple],
 } as const;
 
-// One column of the ruled sheet the three plans share: the price and its button, then what you get. The one number
-// that differs between plans stands alone, drawn as pages (each is ten resumes).
+// One column of the ruled sheet the three plans share: the price and its button, then what you get,
+// led by the one number that differs between plans.
 function Tier({ plan, months, t, onSale }: { plan: Plan; months: number; t: T; onSale: boolean }) {
   const c = t.cards[plan];
   const free = plan === "free";
   const ours = plan === "plus";
   const off = saved(plan, months);
-  const { fur, icons } = looks[plan];
+  const icons = looks[plan];
   const lines = free ? c.has : c.planned;
   return (
     <section id={plan} aria-labelledby={`plan-${plan}`} className={`relative flex scroll-mt-28 flex-col ${ours ? "bg-tint" : ""}`}>
@@ -243,17 +240,16 @@ function Tier({ plan, months, t, onSale }: { plan: Plan; months: number; t: T; o
           ) : onSale ? (
             <Buy plan={plan} months={months} t={t} />
           ) : (
-            <p className="grid h-12 w-full place-items-center rounded-full bg-ink/[0.05] text-[14px] text-ink/70">{t.soon}</p>
+            <p className="grid h-12 w-full place-items-center rounded-full border border-ink/10 text-[14px] text-ink/70">{t.soon}</p>
           )}
         </div>
       </div>
 
       <div className="mx-6 flex-1 border-t border-ink/10 pb-8 pt-7 sm:mx-8">
-        <p className="flex items-center gap-3">
-          <span className="font-heading text-[40px] leading-none tracking-[-0.02em] tabular-nums">{plans[plan].resumes}</span>
-          <span className="max-w-[20ch] text-[14px] leading-snug text-ink/80">{t.resumes}</span>
+        <p className="text-[17px] font-medium leading-snug">
+          <span className="tabular-nums">{plans[plan].resumes}</span> {t.resumes}
         </p>
-        <Pages filled={plans[plan].resumes / 10} fur={fur} />
+        <p className="mt-1 text-[15px] text-ink/70">{t.pace[plan]}</p>
 
         {c.base && (
           <p className="mt-6 flex items-center gap-3 text-[15px] font-medium">
@@ -311,7 +307,7 @@ function Buy({ plan, months, t }: { plan: Plan; months: number; t: T }) {
     <>
       <Button size="lg" variant={plan === "plus" ? "primary" : "ink"} disabled={busy} onClick={buy} className="w-full">
         {busy && <CircleNotch aria-hidden className="animate-spin motion-reduce:animate-none" />}
-        {busy ? t.opening : t.get(t.cards[plan].name)}
+        {busy ? t.opening : t.get(t.cards[plan].name, brl(total(plan, months)))}
       </Button>
       {failed && (
         <p role="alert" className="mt-3 text-[14px] leading-snug text-error-text">
@@ -319,29 +315,6 @@ function Buy({ plan, months, t }: { plan: Plan; months: number; t: T }) {
         </p>
       )}
     </>
-  );
-}
-
-// thirty small pages, filled in one after the other as they come into view
-function Pages({ filled, fur }: { filled: number; fur: string }) {
-  const still = useStill();
-  return (
-    <div aria-hidden className="mt-4 grid grid-cols-15 gap-1">
-      {Array.from({ length: 30 }, (_, i) => (
-        <span key={i} className="relative aspect-[4/5] overflow-hidden rounded-[3px] bg-ink/10">
-          {i < filled && (
-            <motion.span
-              className="absolute inset-0 rounded-[3px]"
-              style={{ backgroundColor: fur }}
-              initial={still ? false : { opacity: 0, scale: 0.4 }}
-              whileInView={{ opacity: 1, scale: 1 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.3, ease, delay: i * 0.02 }}
-            />
-          )}
-        </span>
-      ))}
-    </div>
   );
 }
 

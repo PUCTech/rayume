@@ -11,7 +11,7 @@ The site has one look. A new page is made from these parts and adds none:
 | A page that | Opens on |
 |---|---|
 | Sells (`/`) | A full-screen sky of colour and dots that fades into the page, with the title beside a pile of real resumes that peels itself. Each page has the tab of the company it was written for |
-| Sells (`/pricing`) | The title centred on the sky, the months as calendar sheets, and the three plans as one ruled sheet |
+| Sells (`/pricing`) | `pageTitle` on the sky, then one sheet: the length of the search in its header, the three plans under it. Every total is listed on the page |
 | Lists (templates, resources) | `pageTitle` on the sky, with the real thing beside or right under it |
 | Teaches (a guide, the blog) | One cover in that guide's colour: the title at the left, a small working scene from the guide at the right |
 | States (contact, about, legal, a missing page) | `pageTitle` on the sky, the content on a white sheet |
@@ -56,7 +56,7 @@ The signed-in app has no pictures: its chrome is neutral (the sidebar's current 
 
 `<PageSky>` (`app/[lang]/page-sky.tsx`) puts the landing's sky behind the head of a page and fades into white. Its parent spans the page and is `relative isolate`.
 
-- `sky` leaves the left clear, for a title at the left. `skyWide` is for a centred title and the auth pages. `skyPlain` has no dots, for pages where the text runs over it.
+- `sky` leaves the left clear, for a title at the left. `skyWide` is for the auth pages and the missing page. `skyPlain` has no dots, for pages where the text runs over it.
 - Text over the sky must still pass AA. Long text lies on a white sheet or on plain paper.
 - One canvas per page head. It stops off screen, and reduced motion gets one still frame.
 - Not in the signed-in app or the docs.
@@ -92,7 +92,7 @@ The signed-in app has no pictures: its chrome is neutral (the sidebar's current 
 
 - Container: `mx-auto max-w-7xl px-5 sm:px-8` (`<Container>`), 80rem: use the width. The nav bar matches it (`--page-w`, 76rem).
 - Section rhythm: `py-16 lg:py-24` (`<Section>`). The hero has its own spacing. Dense beats sparse: a screen should show more content than paper.
-- Section head (`<SectionHead>`): the title and its lead stacked at the left, content below at `mt-10 lg:mt-12`. Only pricing's title and the closing call may centre.
+- Section head (`<SectionHead>`): the title and its lead stacked at the left, content below at `mt-10 lg:mt-12`. Only the closing call may centre.
 - Grids start at `grid-cols-1`. Cards in a row are **not** three identical cards. Vary their span (bento) or turn the row into a list.
 - Radii: controls `rounded-full` (pills), every container `rounded-2xl` (12px), rows and small things inside `rounded-lg`.
 
@@ -107,7 +107,7 @@ Buttons: primary `bg-accent-deep` for the one main action, secondary white with 
 - Curve: `[0.22, 1, 0.36, 1]`. Durations: hover and press 150–200ms, reveals 600–800ms, the hero entrance in by about 900ms.
 - **Hero entrance:** the picture or window settles (fades in, rises 40px or scales from 1.03), then the headline word by word, then the rest in reading order, with the last part starting by 300ms.
 - **Reveals:** fade plus 14px rise, once, 70–90ms apart, on **only a third to a half of the sections**. Headings arrive the same way on every page (fade-up). Pictures don't move on scroll.
-- **One big moment per page.** On the landing it's the peeling page; on pricing, the calendars filling with the months. Other pages get at most one considered moment, such as the editor's live retypeset or the jobs board's drag.
+- **One big moment per page.** On the landing it's the peeling page; on pricing, the figures rolling when the length changes. Other pages get at most one considered moment, such as the editor's live retypeset or the jobs board's drag.
 - **Motion that answers the user** is welcome and expected: press (`active:scale-[0.98]`), hover lift (`hover:-translate-y-px`), menus and dialogs opening from their trigger (scale 0.96 to 1 plus fade), list items entering and leaving, toasts, a skeleton turning into content (crossfade, not a jump), number counters when a value changes.
 - **Reduced motion** goes straight to the finished state. Use `useStill()` and *always render the same element* with `transition={{ duration: 0 }}`. Never swap a `motion.div` for a `div`, or the server's hidden first frame sticks.
 - Pause anything looping while it's off screen (`useInView`).
