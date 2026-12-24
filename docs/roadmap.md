@@ -1,18 +1,24 @@
 # Roadmap
 
-> Status: **current** (2026-12-22). The order of work, and why it's this order. The decisions behind it: [`direction.md`](direction.md). Delete a step when it ships and keep the other numbers; git keeps the history.
+> Status: **current** (2026-12-24). The order of work, and why it's this order. The decisions behind it: [`direction.md`](direction.md). Delete a step when it ships and keep the other numbers; git keeps the history.
 
 Rules: one step at a time, each its own PR. A step is done when its "Done when" is true, not when the code is written. A new idea goes under [Later](#later) unless it replaces a step.
+
+## The launch
+
+Free, in January 2027, then the campaign. Plus and Pro go on sale once people we don't know use it ([how](services/README.md#selling-plus-and-pro)).
+
+Before it, in this order: steps 3, 4, 6, 9, 10 and 11. The rest waits. No new feature gets in unless a step needs it.
+
+**Only Raul can do:** the real CVs (step 3), the paid hosting and the lawyer (step 11), and finding the ten people.
 
 ## Phase 1: make the core good
 
 ### 3. Fix tailoring
 The biggest problem in the product. Measure first, then change.
 1. **Real cases:** at least 5 real CVs, most of them thin, against 10 real LinkedIn jobs. **Needs Raul:** the CVs, with their owners' consent. They stay out of git, in an ignored folder.
-2. **Baseline:** run today's pipeline, the staged one (PR #212, never run on the real model) and one larger model. This tells a prompt problem from a model problem.
-3. **Stop throwing good lines away:** allow what the experience clearly implies, record what it was implied from, and never fall back to the master in silence. Update the security doc in the same PR.
-4. **Fit one page:** check the typeset page count, and cut the least relevant lines until it fits.
-5. Ship the winner and remove the loser.
+2. **Measure on the production model.** The last numbers (15 of 70 bullets rewritten, on five pairs) came from a stand-in. Run a larger model too: this tells a prompt problem from a model problem.
+3. **A strong CV** can come back with no line changed. Decide whether that's right, and say so when it happens.
 
 **Done when:** Raul, reading them without knowing which pipeline wrote each, would send 8 of 10 with no more than small edits, and none has an invented fact.
 
@@ -61,7 +67,11 @@ Extract the text of every template Rayume fills and check that names, dates, sec
 Go through every promise, in both languages: each one works in the product, or it goes. Demos use real output.
 
 ### 11. Launch checks
-The load test, a server that doesn't fall asleep, the remaining security to-dos, the legal pages (they still need a lawyer), the licences of the templates we copied, and the revamped extension on the Chrome Web Store.
+- The load test, and what one active person costs in AI calls.
+- Paid hosting: Render's free plan sleeps after 15 minutes, and Vercel's Hobby plan isn't for commercial use. Backups of the database, restored once to prove they work.
+- The open items in issue #218.
+- The legal pages, read by a lawyer, and the licences of the templates we copied.
+- The current extension on the Chrome Web Store.
 
 **Phase 3 is done when:** Raul uses only Rayume for their own applications, and then ten people Raul doesn't know use it for theirs.
 
@@ -75,7 +85,9 @@ The load test, a server that doesn't fall asleep, the remaining security to-dos,
 
 ## Later
 
-ORCID and Google Scholar, a CLI, openings from companies' public job boards, cover letters, filling in application forms, follow-up reminders by email, spoken interview practice, switching on Plus and Pro ([built, off](services/README.md#selling-plus-and-pro)).
+ORCID and Google Scholar, a CLI, openings from companies' public job boards, cover letters, filling in application forms, spoken interview practice, switching on Plus and Pro ([built, off](services/README.md#selling-plus-and-pro)).
+
+Of what `/pricing` lists as planned, the two for Plus come first: a reminder to follow up, and which resumes got interviews (step 15). Pro's three come after.
 
 ## Not doing
 
