@@ -73,7 +73,8 @@ const preamble = String.raw`\documentclass[letterpaper,11pt]{article}
 \begin{document}
 \resheader{Lucas Mendes}{\underline{\href{mailto:lucas@
   lucasmendes.dev}{lucas@lucasmendes.dev}} $\bullet$ \dots}`.split("\n");
-const tex = (s: string) => s.replace(/\\/g, "\\textbackslash{}").replace(/%/g, "\\%").replace(/R\$/g, "R\\$").replace(/’/g, "'").replace(/ s /g, "\\,s ");
+const special: Record<string, string> = { "\\": "\\textbackslash{}", "%": "\\%", $: "\\$", "’": "'" };
+const tex = (s: string) => s.replace(/[\\%$’]/g, (c) => special[c]).replace(/ s /g, "\\,s ");
 const paint = (s: string) =>
   s.split(/(\\[A-Za-z]+|[{}[\]]|#\d)/).map((p, i) => (
     <span key={i} className={p[0] === "\\" ? "text-accent-text" : /^[{}[\]]$/.test(p) ? "text-ink/40" : p[0] === "#" ? "text-warning-text" : ""}>
