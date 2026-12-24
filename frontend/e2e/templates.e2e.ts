@@ -59,3 +59,22 @@ test("signed in, a template previews your resume, switches one you have and star
   expect((await made).postDataJSON().template).toBe("sde-template-sharath");
   await expect(page).toHaveURL(/\/resumes\/[\w-]{12}$/, { timeout: 20_000 });
 });
+
+test("the gallery typesets four templates at once, the first in the grid first", async ({ page }) => {
+  await onboard(page);
+  const asked: string[] = [];
+  let free = () => {};
+  const held = new Promise<void>((ok) => (free = ok));
+  await page.route("**/renders/live", async (route) => {
+    const sent = route.request().postDataJSON();
+    if (sent) asked.push(sent.template);
+    await held;
+    await route.continue();
+  });
+  await open(page, "/templates");
+  await expect.poll(() => asked.length).toBe(4);
+  await page.waitForTimeout(500); // a fifth would have been asked by now
+  expect([...asked].sort()).toEqual(["altacv", "awesome", "jake", "moderncv"]);
+  free();
+  await expect(page.getByRole("img", { name: "Your resume in the Classic template" })).toBeVisible({ timeout: 20_000 });
+});

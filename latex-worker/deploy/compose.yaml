@@ -24,8 +24,11 @@ services:
     init: true
     stop_grace_period: 30s
 
-    # the token, and nothing else, goes into the container
+    # the token, and nothing else secret, goes into the container
     env_file: latex-worker.env
+    environment:
+      # goes with cpus and mem_limit below (512 MB a compile, plus /tmp); wins over latex-worker.env
+      COMPILE_SLOTS: "4"
 
     user: "10001:10001"
     read_only: true
@@ -42,9 +45,9 @@ services:
       # the profile lets bubblewrap's jail run; it must be an absolute path on this machine (see .env.example)
       - seccomp=${LATEX_WORKER_SECCOMP_PROFILE:?set LATEX_WORKER_SECCOMP_PROFILE in .env to the absolute path of latex-worker/seccomp.json}
 
-    mem_limit: 2g
-    memswap_limit: 2g
-    cpus: 1.5
+    mem_limit: 3g
+    memswap_limit: 3g
+    cpus: 3
     pids_limit: 128
 
     # no interface but loopback: nothing on this VM or beyond is reachable from a compile that breaks out
