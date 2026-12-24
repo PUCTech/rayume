@@ -18,6 +18,7 @@ DATA = {
     "title": "Backend Developer", "organization": "Acme", "start": "2024-03", "end": None,
     "location": None, "bullets": ["Cut payments API latency by 50%"],
     "hard_skills": ["Python"], "soft_skills": [],
+    "section": None,
 }
 
 
@@ -281,6 +282,14 @@ def test_refine_replaces_data_from_current_raw_text(client, db, generate, alice)
     assert "raw</experience>" in generate.call_args.kwargs["contents"]
     assert calls(db, alice)[0].entity_id == experience.id
     assert logs(db, alice, "experience.updated")[0].data == {"fields": ["data"]}
+
+
+def test_refine_keeps_the_section_the_user_named(client, db, generate, alice):
+    experience = make_experience(db, alice)
+    experience.data = experience.data | {"section": "Hackathons"}
+    db.flush()
+    res = client.post(f"{PATH}/{experience.public_id}/refine", headers=auth(alice))
+    assert res.json()["data"] == DATA | {"section": "Hackathons"}
 
 
 def test_refine_failure_keeps_data(client, db, generate, alice):

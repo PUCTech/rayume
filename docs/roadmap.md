@@ -25,10 +25,10 @@ The biggest problem in the product. Measure first, then change.
 ## Phase 2: find what they didn't think counted
 
 ### 5. Sections with any name
-Before the interview, because a hackathon or an award has no home today: there are five fixed types.
-- An optional section name per entry, and a general layout. The AI picks both; the user can rename.
+Built: an entry can carry a heading of its own, picked by the import or typed, and every template Rayume fills prints it.
+- Left: import a real CV with hackathons, awards and leadership on the production model, and see that it picks the headings.
 
-**Done when:** a CV with hackathons, awards and leadership imports and prints under its own headings, in all the templates Rayume fills.
+**Done when:** that CV imports and prints under its own headings.
 
 ### 6. The hidden-experience interview
 What the landing page promises. Ask about what is **not** on the CV: class projects, bots, events, tutoring, helping a family business.

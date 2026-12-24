@@ -173,11 +173,12 @@ const sizedTo = (template: string, size: string) =>
     ? template.replace(/(\\documentclass\[[^\]]*?)\b\d+pt\b/, `$1${size}pt`)
     : template.replace(/\\documentclass(\[?)/, (_, open: string) => `\\documentclass[${size}pt${open ? "," : "]"}`);
 // The body keeps its headings in English (the editor finds its sections by them); a Portuguese resume prints them
-// in Portuguese through \ressection, which looks each one up (latex.py's build_body writes them directly).
+// in Portuguese through \ressection, which looks each one up (latex.py's build_body writes them directly). A section's
+// own name isn't in the list and prints as it is; \detokenize lets it hold an escaped character ("\&").
 const headingsTex = (lang: ResumeLang) =>
   [
     "\\let\\rsorigsection\\ressection",
-    "\\renewcommand{\\ressection}[1]{\\ifcsname rs@#1\\endcsname\\expandafter\\let\\expandafter\\rstitle\\csname rs@#1\\endcsname\\else\\def\\rstitle{#1}\\fi\\expandafter\\rsorigsection\\expandafter{\\rstitle}}",
+    "\\renewcommand{\\ressection}[1]{\\ifcsname rs@\\detokenize{#1}\\endcsname\\expandafter\\let\\expandafter\\rstitle\\csname rs@\\detokenize{#1}\\endcsname\\else\\def\\rstitle{#1}\\fi\\expandafter\\rsorigsection\\expandafter{\\rstitle}}",
     ...Object.entries(wordsFor(lang).headings).map(([en, to]) => `\\expandafter\\def\\csname rs@${en}\\endcsname{${to}}`),
   ].join("\n");
 export function styled(template: string, setup: Setup = {}, lang: ResumeLang = "en") {
@@ -316,7 +317,7 @@ function tagged(body: string, doc: Doc): (Tagged & { entry?: string })[] {
           );
       return;
     }
-    if (plainLine(line)) n++;
+    if (plainLine(line) || line.startsWith("\\role")) n++;
     const entry = n < 0 ? undefined : `${section}/${n}`;
     if (entry && doc.dropped?.includes(entry)) return;
     out.push({ line, tag: "post", i, entry });
@@ -499,7 +500,7 @@ export function outline(body: string, doc: Doc, bullets: { id: string; text: str
       sections.at(-1)!.groups.at(-1)?.fields.push({ key: `${seen}:${was}`, was, hint: queue.shift(), link: before === "\\underline" });
     };
     // an escaped character (\{, \$) or a spelled one (\textbackslash{}) is part of the text, not a break in it
-    for (const m of line.matchAll(/\\(?:textbackslash|textasciitilde|textasciicircum)\{\}|\\[^a-zA-Z\\]|\$[^$]*\$|\\\\(?:\[[^\]]*\])?|\\[a-zA-Z]+|[{}]/g)) {
+    for (const m of line.matchAll(/\\(?:textbackslash|textasciitilde|textasciicircum)\{\}|\\[^a-zA-Z\\]|\$[^$]*\$|\\\\(?:\[[^\]]*\])?|\\[a-zA-Z]+\*?|[{}]/g)) {
       if (/^\\(?:[^a-zA-Z\\]|text\w+\{\})$/.test(m[0])) continue;
       // an empty argument (a job with no company or place) still uses up its label, so the next texts keep theirs
       if (m[0] === "}" && line[last - 1] === "{" && !line.slice(last, m.index).trim()) queue.shift();

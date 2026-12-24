@@ -32,7 +32,8 @@ export function regions(spans: Span[], entries: Entry[]): Region[] {
       return i < 0 ? [] : [{ e, i }];
     })
     .sort((a, b) => a.i - b.i);
-  const stops = runs.flatMap((r, i) => (sections.has(r.p) ? [i] : []));
+  const named = new Set(entries.flatMap((e) => (e.section ? [plain(e.section)] : [])));
+  const stops = runs.flatMap((r, i) => (sections.has(r.p) || named.has(r.p) ? [i] : []));
 
   return starts.map(({ e, i }, k) => {
     const end = Math.min(starts[k + 1]?.i ?? runs.length, stops.find((j) => j > i) ?? runs.length);

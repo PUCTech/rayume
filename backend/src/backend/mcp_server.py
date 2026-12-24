@@ -367,6 +367,7 @@ class BriefEntry(BaseModel):
     end: str | None
     bullets: dict[str, str]  # numbered, so a draft can keep one by its number
     hard_skills: list[str]
+    section: str | None = None  # the heading it prints under, when not its kind's own
 
 
 class BriefProfile(BaseModel):
@@ -739,7 +740,7 @@ async def get_tailoring_brief(
             "language": lang, "one_page": one_page.wanted(u.career_stage, job), "fits_whole": fits_one_page(master.entries), "profile": profile,
             "entries": [{"experience_id": e.public_id, "type": e.type.value, **{k: e.data.get(k) for k in ("title", "organization", "start", "end")},
                          "bullets": {str(n): b for n, b in enumerate(own_model.in_voice(e.data, lang == "pt-BR")["bullets"])},
-                         "hard_skills": e.data.get("hard_skills", [])} for e in master.entries],
+                         "hard_skills": e.data.get("hard_skills", []), "section": e.data.get("section")} for e in master.entries],
             "resumes_for_this_job": [_card(r) for r in resumes.list_resumes(u, db, job.public_id)] if job else [],
             "rules": own_model.RULES})
 

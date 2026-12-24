@@ -19,6 +19,7 @@ export type Entry = {
   bullets: Bullet[];
   hard_skills: string[];
   soft_skills: string[];
+  section?: string | null;
 };
 
 export const profile = {

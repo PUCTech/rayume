@@ -87,4 +87,10 @@ def correct_experience(language: Language, public_id: str, body: EntryWords, use
     experience = db.scalar(select(Experience).where(Experience.public_id == public_id, *mine(user)))
     if experience is None:
         raise HTTPException(404, "experience_not_found")
-    return correct(db, user, experience, language, body.model_dump())
+    words, own = body.model_dump(), experience.data.get("section")
+    if own and not words["section"]:
+        row = translate.stored(db, user, language).get(public_id)
+        words["section"] = (row and row.data.get("section")) or own
+    if not own:
+        del words["section"]
+    return correct(db, user, experience, language, words)

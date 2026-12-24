@@ -41,6 +41,13 @@ describe("fold", () => {
     expect(content.entries[1]).toEqual(base.entries[1]);
   });
 
+  it("reads an edit to a dated school or certification", () => {
+    const school = fields().find((s) => s.title === "Education")!.groups[0].fields;
+    expect(school.map((f) => f.was)).toEqual(["B.S. in Computer Science", "– PUC-SP", "February 2022 – December 2026"]);
+    const { content } = read({ ...doc0, runs: { [school[0].key]: "B.S. in Physics", [school[2].key]: "2021 – 2025" } });
+    expect(content.entries[3]).toMatchObject({ title: "B.S. in Physics", organization: "PUC-SP", start: "2021", end: "2025" });
+  });
+
   it("reads edited, added and deleted bullets, keeping their bold", () => {
     const d: Doc = { ...doc0, bullets: { "b0-1": "", "b1-0": "Built <i>live</i> dashboards &amp; alerts" }, added: [{ id: "new-1", after: "b0-0", text: "Mentored two interns" }] };
     const { content } = read(d);
@@ -146,6 +153,26 @@ describe("dates in the resume's language", () => {
 });
 
 describe("form labels", () => {
+  it("prints sections with names of their own, and reads edits in them back", () => {
+    const award = { ...base.entries[2], title: "2nd place", organization: "HackPUC", start: "2023-08", end: "2023-08", bullets: ["Won with a safe-route map"], hard_skills: [], section: "Hackathons & prizes" };
+    const lead = { ...base.entries[0], title: "President", organization: "PUC Tech", bullets: ["Ran the weekly meetups"], hard_skills: [], section: "Leadership" };
+    const own: ResumeContent = { ...base, language: "pt-BR", entries: [...base.entries, award, lead, { ...award, title: "Finalist", bullets: [] }] };
+    const tex = buildBody(own);
+    expect([...tex.matchAll(/ressection\{(.*)\}/g)].map((m) => m[1])).toEqual(["Experience", "Projects", "Hackathons \\& prizes", "Leadership", "Education", "Certifications", "Technical Skills"]);
+    const doc = startDoc(own);
+    const again = (d: Doc) => fold(own, tex, d);
+    expect(again(doc).keys).toEqual(["e0", "e1", "e2", "e5", "e7", "e6", "e3", "e4"]);
+    expect(again(doc).content.entries.map((e) => e.section ?? "")).toEqual(["", "", "", award.section, award.section, "Leadership", "", ""]);
+    const shown = outline(tex, doc, entriesOf(own).flatMap((e) => e.bullets));
+    const [first, second] = shown.find((s) => s.title === "Hackathons & prizes")!.groups;
+    const title = first.fields.find((f) => f.was === "2nd place")!;
+    expect(again({ ...doc, runs: { [title.key]: "1st place" } }).content.entries[3]).toEqual({ ...award, title: "1st place" });
+    // either kind of entry comes off by its id
+    expect(again(withoutEntry(tex, doc, second.entry!)).keys).toEqual(["e0", "e1", "e2", "e5", "e6", "e3", "e4"]);
+    const president = shown.find((s) => s.title === "Leadership")!.groups[0];
+    expect(again(withoutEntry(tex, doc, president.entry!)).keys).toEqual(["e0", "e1", "e2", "e5", "e7", "e3", "e4"]);
+  });
+
   it("keeps a job's labels when its company and place are empty", () => {
     const c: ResumeContent = { ...base, entries: [{ type: "professional", title: "Monitor de Cálculo I", organization: null, location: null, start: "2024", end: "2024", bullets: ["Ajudei 60 alunos"], hard_skills: [], soft_skills: [] }] };
     const job = outline(buildBody(c), startDoc(c), entriesOf(c).flatMap((e) => e.bullets)).find((s) => s.title === "Experience")!.groups[0];

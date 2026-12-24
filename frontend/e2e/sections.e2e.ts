@@ -1,0 +1,73 @@
+import { expect, test } from "@playwright/test";
+import { newUser, onboard, open } from "./helpers";
+import { api } from "./stack";
+
+for (const width of [390, 1440]) {
+  test(`an entry gets a section of its own, renamed in one place, at ${width}px`, async ({ page }) => {
+    await onboard(page);
+    await page.setViewportSize({ width, height: 844 });
+    await open(page, "/settings/experience");
+    await page.getByRole("button", { name: "Add project" }).click();
+    const form = page.getByRole("form", { name: "New project" });
+    await form.getByLabel("Project name").fill("2nd place");
+    await form.getByLabel("Organization (optional)").fill("HackPUC");
+    await form.getByLabel("Section (optional)").fill("Hackathons");
+    await form.getByRole("button", { name: "Add project" }).click();
+
+    const section = page.getByRole("region", { name: "Hackathons", exact: true });
+    await expect(section.getByRole("button", { name: /2nd place/ })).toBeVisible();
+    // another goes in beside it, without saying the section again
+    await section.getByRole("button", { name: "Add entry" }).click();
+    await section.getByRole("textbox", { name: "Name", exact: true }).fill("Finalist");
+    await section.getByRole("button", { name: "Add entry" }).last().click();
+    await expect(section.getByRole("button", { name: /Finalist/ })).toBeVisible();
+
+    const name = section.getByRole("textbox", { name: "Section name" });
+    await name.fill("Awards & prizes");
+    await name.press("Enter");
+    const renamed = page.getByRole("region", { name: "Awards & prizes" });
+    await expect(renamed.getByRole("button", { name: /2nd place|Finalist/ })).toHaveCount(2);
+    await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    await page.reload();
+    await expect(renamed.getByRole("button", { name: /2nd place|Finalist/ })).toHaveCount(2);
+
+    // a usual name sends an entry back to its type's own section
+    await renamed.getByRole("button", { name: /Finalist/ }).click();
+    const field = renamed.getByLabel("Section (optional)");
+    await field.fill("Projects");
+    await field.press("Enter");
+    await expect(page.getByRole("region", { name: "Projects", exact: true }).getByRole("button", { name: /Finalist/ })).toBeVisible();
+    await expect(renamed.getByRole("button", { name: /Finalist/ })).toHaveCount(0);
+  });
+}
+
+test("a resume made from named sections shows them in the editor's form, and an edit there is saved", async ({ page }) => {
+  const user = newUser();
+  const headers = { "Content-Type": "application/json", Authorization: "" };
+  const call = async (path: string, method: string, body: unknown) => {
+    const res = await fetch(`${api}${path}`, { method, headers, body: JSON.stringify(body) });
+    expect(res.ok, `${path} ${res.status}`).toBe(true);
+    return res.json();
+  };
+  headers.Authorization = `Bearer ${(await call("/auth/register", "POST", user)).access_token}`;
+  await call("/me", "PATCH", { onboarded: true });
+  await call("/experiences", "POST", { type: "project", data: { title: "2nd place", organization: "HackPUC", start: "2023-08", end: "2023-08", bullets: ["Built a map of safe routes"], section: "Hackathons & prizes" } });
+  await call("/experiences", "POST", { type: "professional", data: { title: "President", organization: "PUC Tech", start: "2024-01", bullets: ["Ran weekly meetups"], section: "Leadership" } });
+  const { public_id } = await call("/resumes", "POST", { title: "Named", template: "classic" });
+
+  await open(page, "/login");
+  await page.getByRole("textbox", { name: "Email" }).fill(user.email);
+  await page.getByRole("textbox", { name: "Password" }).fill(user.password);
+  await page.getByRole("button", { name: /^(Sign in|Log in)$/ }).click();
+  await expect(page).not.toHaveURL(/login/);
+  await open(page, `/resumes/${public_id}`);
+  await page.getByRole("button", { name: "More options" }).click();
+  await page.getByRole("button", { name: "Edit as a form" }).click();
+  await expect(page.getByRole("region", { name: "Leadership" }).getByRole("textbox", { name: "Job title" })).toHaveValue("President");
+  const saved = page.waitForResponse((r) => /\/versions$/.test(r.url()) && r.request().method() === "POST");
+  await page.getByRole("region", { name: "Hackathons & prizes" }).getByRole("textbox", { name: "Title" }).fill("1st place");
+  const { content } = await (await saved).json();
+  expect(content.entries.find((e: { title: string }) => e.title === "1st place")).toMatchObject({ section: "Hackathons & prizes", organization: "HackPUC", start: "2023-08", end: "2023-08" });
+  expect(content.entries.find((e: { title: string }) => e.title === "President")).toMatchObject({ section: "Leadership", type: "professional" });
+});

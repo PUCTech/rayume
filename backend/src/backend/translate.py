@@ -41,7 +41,7 @@ MOST = 12_000  # characters in one request: its translation fits in max_tokens
 TEXTS = ("title", "location")
 LISTS = ("bullets", "hard_skills", "soft_skills")
 # the caps of ExperienceData, PATCH /me and SkillGroup: a translation past one is not kept
-CAPS = {"title": 200, "location": 100, "bullets": 300, "hard_skills": 40, "soft_skills": 40, "profession": 100, "summary": 2000, "label": 40}
+CAPS = {"title": 200, "location": 100, "bullets": 300, "hard_skills": 40, "soft_skills": 40, "profession": 100, "summary": 2000, "label": 40, "section": 40}
 MIXED = re.compile(r"\b\w*[a-zà-ÿ][A-Z]\w*")  # FastAPI, GitHub, iOS: a name, the same in any language
 TAG = re.compile(r"</?[biu]>")
 
@@ -74,7 +74,9 @@ class Master:
 
 
 def words_of(data: dict) -> Words:
-    return {k: data.get(k) for k in TEXTS} | {k: data.get(k) or [] for k in LISTS}
+    # a section only when there is one, so the hash of an entry without it is what it was before sections had names
+    return ({k: data.get(k) for k in TEXTS} | {k: data.get(k) or [] for k in LISTS}
+            | ({"section": data["section"]} if data.get("section") else {}))
 
 
 def profile_of(user: User) -> Words:
@@ -129,7 +131,7 @@ def source_hash(words: Words) -> str:
 
 def spoken(words: Words) -> str | None:
     """The language of its sentences. Skills and places are the same words in both."""
-    return language_of(" ".join(flat({k: v for k, v in words.items() if k not in ("location", "hard_skills", "soft_skills")})))
+    return language_of(" ".join(flat({k: v for k, v in words.items() if k not in ("location", "hard_skills", "soft_skills", "section")})))
 
 
 def numbers(text: str) -> Counter:
@@ -259,6 +261,12 @@ def master_in(db: Session, user: User, experiences: list[Experience], language: 
         parts, rows = parts_of(user, experiences, language), stored(db, user, language)
         whole = all(usable(rows.get(id), words) for id, words in parts.items())  # an entry can change while the AI works
         other = {id: rows[id].data for id in parts} if whole else {}
+        # entries are translated apart: one heading stays one, in the first words it got
+        names: dict[str, str] = {}
+        for e in experiences:
+            if (own := e.data.get("section")) and e.public_id in other:
+                name = names.setdefault(own.casefold(), other[e.public_id].get("section") or own)
+                other[e.public_id] = other[e.public_id] | {"section": name}
     return Master(language=language if whole else None,
                   entries=[Entry(e.public_id, e.type, e.data | other.get(e.public_id, {})) for e in experiences],
                   profile=other.get(PROFILE, profile_of(user)))

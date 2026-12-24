@@ -20,6 +20,25 @@ const sections: [ExperienceType, string][] = [
 ];
 // as latex.py's sections: a resume for an internship opens with Education
 export const sectionsOf = (c: ResumeContent) => (c.education_first ? [...sections].sort(([a], [b]) => +(b === "education") - +(a === "education")) : sections);
+// The sections a resume prints, each with its entries and their index in content.entries (latex.py's grouped). One with
+// a name of its own has no type: they come after Projects, in the order they first appear.
+export function groupsOf(c: ResumeContent) {
+  const all = c.entries.map((e, i) => ({ e, i }));
+  const named = new Map<string, { title: string; type?: ExperienceType; list: typeof all }>();
+  for (const x of all) {
+    const name = x.e.section;
+    if (!name) continue;
+    const key = name.toLowerCase();
+    if (!named.has(key)) named.set(key, { title: name, list: [] });
+    named.get(key)!.list.push(x);
+  }
+  return sectionsOf(c).flatMap(([type, title]): { title: string; type?: ExperienceType; list: typeof all }[] => [
+    { title, type, list: all.filter((x) => x.e.type === type && !x.e.section) },
+    ...(type === "project" ? named.values() : []),
+  ]);
+}
+// how an entry's lines are written: under a name of its own, a project says who and when instead of its stack
+const shape = (e: ResumeEntry): ExperienceType => (e.section && e.type === "project" ? "education" : e.type);
 const t = toTex;
 const month = (ym: string | null, lang?: ResumeLang) => (ym ? monthOf(ym, lang) : "");
 const datesOf = (e: { start: string | null; end: string | null }, lang?: ResumeLang) => (e.start ? dates(e.start, e.end, lang) : "");
@@ -30,7 +49,7 @@ const markup = (s: string) => s.replace(/&/g, "&amp;").replace(/<(?!\/?[biu]>)/g
 const unmark = (s: string) => s.replace(/&(amp|lt);/g, (_, e) => (e === "amp" ? "&" : "<"));
 
 // the entries in the order the body writes them, each with its index in content.entries
-const ordered = (c: ResumeContent) => sectionsOf(c).flatMap(([type]) => c.entries.flatMap((e, i) => (e.type === type ? [{ e, i }] : [])));
+const ordered = (c: ResumeContent) => groupsOf(c).flatMap((g) => g.list);
 const bulletId = (i: number, j: number) => `b${i}-${j}`;
 const hardSkills = (c: ResumeContent) => [...new Set(c.entries.flatMap((e) => e.hard_skills))];
 // the Technical Skills lines, as latex.py's skill_groups: the resume's own groups, else one line of every entry's
@@ -58,12 +77,10 @@ export function buildBody(c: ResumeContent, empty = true): string {
   const items = [...(p.address ? [t(p.address)] : []), `\\underline{${esc(p.email)}}`, ...(p.phone ? [`\\underline{${esc(p.phone)}}`] : []), ...p.links.map((l) => `\\underline{${t(l.label)}}`)];
   const lines = [`\\resheader{${t(p.name)}}{${items.join(" $\\bullet$\n")}}`];
   if (p.summary) lines.push(`\\par ${t(p.summary)}`);
-  const list = ordered(c);
-  for (const [type, title] of sectionsOf(c)) {
-    const own = list.filter((x) => x.e.type === type);
+  for (const { title, type, list: own } of groupsOf(c)) {
     if ((type === "volunteering" || !empty) && !own.length) continue;
-    lines.push(`\\ressection{${title}}`);
-    for (const { e } of own) lines.push(heads[type](e, c.language ?? undefined), ...bulletLines(type === "certification" ? [] : e.bullets), "\\vspace{3pt}");
+    lines.push(`\\ressection{${t(title)}}`);
+    for (const { e } of own) lines.push(heads[shape(e)](e, c.language ?? undefined), ...bulletLines(type === "certification" ? [] : e.bullets), "\\vspace{3pt}");
   }
   const skills = skillGroups(c);
   if (empty || skills.length) lines.push("\\ressection{Technical Skills}");
@@ -85,6 +102,7 @@ export const entriesOf = (c: ResumeContent): Entry[] =>
     bullets: e.bullets.map((text, j) => ({ id: bulletId(i, j), text: markup(text) })),
     hard_skills: e.hard_skills,
     soft_skills: e.soft_skills,
+    section: e.section,
   }));
 
 // The document a resume opens with: no edits, its header links' addresses in place, the email's as mailto.
@@ -129,7 +147,7 @@ const fieldsOf: Record<ExperienceType, (e: ResumeEntry) => [string, string][]> =
 // an entry with its texts as the page now has them: the form's fields in the order the body writes them,
 // the empty ones left out (outline skips them too); a text that doesn't read back leaves its field as it was
 function written(e: ResumeEntry, fields: string[]): ResumeEntry {
-  const names = fieldsOf[e.type](e).filter(([, v]) => fromTex(t(v)));
+  const names = fieldsOf[shape(e)](e).filter(([, v]) => fromTex(t(v)));
   if (names.length !== fields.length) return e;
   const next = { ...e };
   names.forEach(([name], k) => {
@@ -171,13 +189,13 @@ export function fold(base: ResumeContent, body: string, doc: Doc): Folded {
   ];
   const withBullets = (e: ResumeEntry, ids: string[]) => ({ ...e, bullets: ids.flatMap(chain).map((b) => unmark(tidy(b))).filter(Boolean) });
 
-  const nth = (type: ExperienceType) => ordered(base).filter((x) => x.e.type === type);
+  const groups = groupsOf(base);
   const entries: ResumeEntry[] = [];
   const keys: string[] = [];
   const push = (e: ResumeEntry, key: string) => (entries.push(e), keys.push(key));
-  // an entry of the base, by its place among its type: its fields and its bullets as the page has them
-  const own = (type: ExperienceType, n: number, g: Group) => {
-    const at = nth(type)[n];
+  // an entry of the base, by its place in its section: its fields and its bullets as the page has them
+  const own = (section: (typeof groups)[number], n: number, g: Group) => {
+    const at = section.list[n];
     if (!at) return;
     push(withBullets(written(at.e, g.fields.map(run)), at.e.bullets.map((_, j) => bulletId(at.i, j))), `e${at.i}`);
   };
@@ -185,7 +203,7 @@ export function fold(base: ResumeContent, body: string, doc: Doc): Folded {
 
   let skillsShown: { label: string; items: string[] }[] | null = null;
   for (const s of out) {
-    const type = sections.find(([, title]) => title === s.title)?.[0];
+    const section = groups.find((g) => fromTex(t(g.title)) === s.title);
     if (s.title === "Contact") continue;
     if (s.title === "Technical Skills") {
       skillsShown = s.groups.map((g) => {
@@ -194,7 +212,7 @@ export function fold(base: ResumeContent, body: string, doc: Doc): Folded {
       });
       continue;
     }
-    if (!type) continue;
+    if (!section) continue;
     s.groups.forEach((g, k) => {
       const id = g.job ?? g.entry;
       const job = doc.jobs?.find((j) => j.id === id);
@@ -211,11 +229,11 @@ export function fold(base: ResumeContent, body: string, doc: Doc): Folded {
       if (line) {
         const [title, organization, when] = g.fields.map(run);
         const d = loose(when ?? "");
-        return push({ ...empty(type, (title ?? "").replace(/^[–-]\s*/, "") || "Untitled"), organization: organization?.replace(/^[–-]\s*/, "") || null, start: d?.start ?? null, end: type === "certification" ? null : (d?.end ?? null) }, line.id);
+        return push({ ...empty(section.type!, (title ?? "").replace(/^[–-]\s*/, "") || "Untitled"), organization: organization?.replace(/^[–-]\s*/, "") || null, start: d?.start ?? null, end: section.type === "certification" ? null : (d?.end ?? null) }, line.id);
       }
-      // the body's own: Experience's are "exp-<n>", the others "<section>/<n>"; Volunteering's go by place
+      // the body's own: Experience's are "exp-<n>", the others "<section>/<n>"
       const n = id?.startsWith("exp-") ? Number(id.slice(4)) : id?.includes("/") ? Number(id.slice(id.lastIndexOf("/") + 1)) : k;
-      own(type, n, g);
+      own(section, n, g);
     });
   }
 

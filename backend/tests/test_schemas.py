@@ -27,3 +27,16 @@ def test_header_settings_lose_pasted_whitespace(monkeypatch):
     s = Settings()
     assert s.compile_token == "abc123"
     assert s.render_worker_url == "https://latex.example.com"
+
+
+@pytest.mark.parametrize(("name", "kept"), [
+    ("Hackathons", "Hackathons"), ("  Prêmios e\nhonrarias: ", "Prêmios e honrarias"), ("<b>Awards</b>", "Awards"),
+    ("Projects", None), ("EXPERIÊNCIA", None), ("Habilidades", None), ("Work Experience", None), ("", None), (None, None),
+])
+def test_a_sections_name(name, kept):
+    assert ExperienceData(title="x", section=name).section == kept
+
+
+def test_a_long_section_name_is_refused():
+    with pytest.raises(ValidationError):
+        ExperienceData(title="x", section="a" * 41)

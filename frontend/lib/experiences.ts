@@ -16,6 +16,7 @@ export type ExperienceData = {
   bullets: string[];
   hard_skills: string[];
   soft_skills: string[];
+  section?: string | null; // the heading it prints under, when not its type's own (Hackathons, Awards)
 };
 
 export type Experience = {
@@ -29,7 +30,7 @@ export type Experience = {
 };
 
 // ExperienceData's caps in the backend (schemas.py); past them the API answers 422
-export const caps = { raw: 5000, title: 200, organization: 200, location: 100, bullets: 8, bullet: 300, skills: 30, skill: 40 };
+export const caps = { raw: 5000, title: 200, organization: 200, location: 100, bullets: 8, bullet: 300, skills: 30, skill: 40, section: 40 };
 
 const one = (id: string) => `/experiences/${encodeURIComponent(id)}`;
 
@@ -50,7 +51,7 @@ export const importCv = (text: string, language?: string) =>
 
 // The Master Resume's words in one language (docs/backend/api.md): the user's own where they wrote in
 // it, else a translation they can correct. data is null until it's translated, and again once its original changes.
-export type EntryWords = Pick<ExperienceData, "title" | "location" | "bullets" | "hard_skills" | "soft_skills">;
+export type EntryWords = Pick<ExperienceData, "title" | "location" | "bullets" | "hard_skills" | "soft_skills" | "section">;
 export type ProfileWords = { profession: string | null; summary: string | null };
 type Words<T> = { data: T | null; original: boolean; edited: boolean; stale: boolean };
 export type MasterTexts = { language: Lang; written_in: string; profile: Words<ProfileWords>; experiences: (Words<EntryWords> & { experience_id: string })[] };

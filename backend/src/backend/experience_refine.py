@@ -17,7 +17,9 @@ INSTRUCTION = (
     "says it is ongoing. "
     "bullets: at most 8, each under 300 characters, starting with a verb in the past tense (present tense only for an "
     "entry that is current), keeping the text's results and its numbers exactly. "
-    "hard_skills and soft_skills: at most 30 each, each under 40 characters. " + VOICE +
+    "hard_skills and soft_skills: at most 30 each, each under 40 characters. "
+    "section: null, unless it is a hackathon, an award, a competition, a publication, a talk or leadership: then the heading "
+    "a resume gives those, in the text's language, like 'Hackathons' or 'Prêmios'. " + VOICE +
     "Write in the language of the text; when it mixes two (a CV's lines, then answers in another language), in the "
     "language of its first lines."
 )
@@ -78,7 +80,7 @@ def strip_new_contacts(data: ExperienceData, raw_text: str) -> tuple[ExperienceD
         return text
 
     fields = data.model_dump()
-    for name in ("title", "organization", "location"):
+    for name in ("title", "organization", "location", "section"):
         if fields[name] is not None:
             fields[name] = clean(fields[name]) or None
     for name in ("bullets", "hard_skills", "soft_skills"):

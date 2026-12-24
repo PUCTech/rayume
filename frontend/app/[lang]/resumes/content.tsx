@@ -66,6 +66,7 @@ const text = copy({
     addLink: "Add link",
     addBullet: "Add bullet",
     removeExperience: "Remove experience",
+    removeEntry: "Remove entry",
     name: "Name",
     stack: "Stack",
     stackPlaceholder: "TypeScript, open source",
@@ -125,6 +126,7 @@ const text = copy({
     addLink: "Adicionar link",
     addBullet: "Adicionar tópico",
     removeExperience: "Remover experiência",
+    removeEntry: "Remover item",
     name: "Nome",
     stack: "Stack",
     stackPlaceholder: "TypeScript, open source",
@@ -843,7 +845,7 @@ export function Content({
                           {t.addLink}
                         </button>
                       ))}
-                    {(g.items.length > 0 || g.job || (g.entry && nouns[s.title] && !crossed)) && (
+                    {(g.items.length > 0 || g.job || (g.entry && !crossed)) && (
                       <div className="flex items-center justify-between gap-2">
                         {g.items.length > 0 && !open ? (
                           <button type="button" onClick={() => setAdding({ group: id, after: shown.at(-1)?.id ?? g.items.at(-1)!, text: "" })} className={quiet}>
@@ -853,7 +855,7 @@ export function Content({
                         ) : (
                           <span />
                         )}
-                        {g.job ? removal(g.job, t.removeExperience, () => onDrop(g.job!)) : g.entry && nouns[s.title] && !crossed && removal(g.entry, nouns[s.title].remove, () => onEntryDrop(g.entry!))}
+                        {g.job ? removal(g.job, t.removeExperience, () => onDrop(g.job!)) : g.entry && !crossed && removal(g.entry, nouns[s.title]?.remove ?? t.removeEntry, () => onEntryDrop(g.entry!))}
                       </div>
                     )}
                   </div>
@@ -903,7 +905,7 @@ export function Content({
                   </button>
                 ))}
               {/* the jobs' section takes new ones, even once it's emptied */}
-              {(s.title === "Experience" || s.groups.some((g) => by(g, "Company"))) &&
+              {s.title === "Experience" &&
                 (newJob ? (
                   <NewJob
                     onAdd={(j) => {
