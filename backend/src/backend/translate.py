@@ -304,4 +304,5 @@ def translate_content(content: dict, language: str, known: dict[str, str]) -> tu
         "skills": [{"label": out[f"skills-{i}"]["label"], "items": list(dict.fromkeys(out[f"skills-{i}"]["hard_skills"]))}
                    for i in range(len(content.get("skills") or []))],
         "language": language,
+        "rewrites": [], "left_out": [],
     }, usage

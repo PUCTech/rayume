@@ -36,8 +36,8 @@ WRITE = (
     "in the line of the work it came from. Use only facts in the entry: no new tool, number, result, purpose or claim, "
     "save what a tool is by definition (Supabase is PostgreSQL, Next.js is React). A need the entry doesn't meet is left "
     "alone, never hinted at. Write in the entry's language and tense, first person without a pronoun ('Pesquiso', never "
-    "'Pesquisa'), under 200 characters each. from: the indexes of the bullets each one is based on. A bullet comes back "
-    "unchanged only when none of this improves it." + DATA
+    "'Pesquisa'), under 200 characters each. from: the indexes of the bullets each one is based on. need: the index of the "
+    "need it answers, or -1 for none. A bullet comes back unchanged only when none of this improves it." + DATA
 )
 CHECK = (
     "Each pair has resume text as the person wrote it and a rewrite. facts is everything they said about it. honest: "
@@ -59,6 +59,7 @@ class Needs(BaseModel):
 class Rewrite(BaseModel):
     source: list[int] = Field(alias="from", min_length=1, max_length=8)
     text: str = Field(min_length=1, max_length=300)
+    need: int | None = None
 
 
 class Rewrites(BaseModel):
@@ -85,7 +86,7 @@ def _list(items: dict) -> dict:
 
 TEXT, INDEX, FLAG = {"type": "string"}, {"type": "integer"}, {"type": "boolean"}
 NEEDS_SCHEMA = _object(needs=_list(TEXT))
-WRITE_SCHEMA = _object(bullets=_list(_object(**{"from": _list(INDEX), "text": TEXT})))
+WRITE_SCHEMA = _object(bullets=_list(_object(**{"from": _list(INDEX), "text": TEXT, "need": INDEX})))
 CHECK_SCHEMA = _object(verdicts=_list(_object(i=INDEX, why=TEXT, honest=FLAG, better=FLAG)))
 
 
@@ -115,25 +116,29 @@ def approved(pairs: list[tuple[str, str]], facts: dict, needs: list[str]) -> tup
     return [bool(vs) and all(v.honest and v.better for v in vs) for vs in said], usage
 
 
-def rewrite(data: dict, needs: list[str], allowed: Callable[[list[str], list[str]], list[str] | None]) -> tuple[list[tuple[list[int], list[str]]], ai.Usage]:
-    """The rewrites of one entry worth keeping, each with the indexes of the bullets it replaces: one line, or the lines a long
-    bullet was split into, which stand or fall together. `allowed` is the check in code: the lines to use, or None to drop them."""
+def rewrite(data: dict, needs: list[str], allowed: Callable[[list[str], list[str]], list[str] | None]) -> tuple[list[tuple[list[int], list[str], str | None]], ai.Usage]:
+    """The rewrites of one entry worth keeping, each with the indexes of the bullets it replaces and the need it answers: one
+    line, or the lines a long bullet was split into, which stand or fall together. `allowed` is the check in code: the lines to use, or None to drop them."""
     own = data["bullets"]
     out, usage = _ask(Rewrites, WRITE, WRITE_SCHEMA, timeout_s=30, needs=needs,
                       entry={k: data.get(k) for k in ("title", "organization", "bullets", "hard_skills")})
     lines: dict[tuple[int, ...], list[str]] = {}
+    why: dict[tuple[int, ...], str] = {}
     for r in out.bullets if out else []:
-        lines.setdefault(tuple(dict.fromkeys(r.source)), []).append(r.text)
+        source = tuple(dict.fromkeys(r.source))
+        lines.setdefault(source, []).append(r.text)
+        if r.need is not None and 0 <= r.need < len(needs):
+            why.setdefault(source, needs[r.need])
     found = []
     for source, texts in lines.items():
         if all(t in own for t in texts) or any(not 0 <= i < len(own) for i in source):
             continue
         if texts := allowed(texts, [own[i] for i in source]):
-            found.append((list(source), texts))
+            found.append((list(source), texts, why.get(source)))
     # two rewrites that share only some of their bullets would say a thing twice
     found = [f for f in found if not any(g is not f and set(g[0]) & set(f[0]) for g in found)]
     if not found:
         return [], usage
     facts = {k: v for k, v in data.items() if k != "soft_skills"}
-    kept, checked = approved([("\n".join(own[i] for i in source), "\n".join(texts)) for source, texts in found], facts, needs)
+    kept, checked = approved([("\n".join(own[i] for i in source), "\n".join(texts)) for source, texts, _ in found], facts, needs)
     return [f for f, ok in zip(found, kept) if ok], usage.plus(checked)

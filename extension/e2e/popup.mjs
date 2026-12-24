@@ -115,8 +115,8 @@ try {
       await popup.waitForTimeout(1000);
     }
     const took = ((Date.now() - started) / 1000).toFixed(1);
-    const diff = done?.messages?.[0]?.changes;
-    check("tailoring lists what it rewrote", Array.isArray(diff) && diff.length > 0 && diff.every((c) => c.lines.length), `${diff?.length ?? 0} entries, ${diff?.flatMap((c) => c.lines).length ?? 0} lines`);
+    const diff = done?.messages?.[0]?.edits;
+    check("tailoring lists what it rewrote", Array.isArray(diff) && diff.length > 0 && diff.every((e) => e.text !== null || e.was.length || e.whole), `${diff?.length ?? 0} lines`);
     check("tailor reaches the result", done?.phase === "ready" && !!done.resumeId, `phase ${done?.phase}, ${took}s, error: ${done?.error ?? "none"}, step: ${done?.step ?? "-"}`);
     if (done?.phase === "ready") {
       const url = await send({ type: "pdf", key });

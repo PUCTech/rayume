@@ -315,7 +315,7 @@ def _written(contents: str, ids: list[str], job: JobPosting | None, change: tupl
     return ai.fit(Planned if plan else Tailored, text), usage
 
 
-def _in_order(mine: list[str], chosen: list[int], rewrites: list[tuple[list[int], list[str]]], all_of_it: bool) -> list[str]:
+def _in_order(mine: list[str], chosen: list[int], rewrites: list[tuple[list[int], list[str], str | None]], all_of_it: bool) -> list[str]:
     """The entry's bullets in the plan's order, each rewrite in the place of the first bullet it replaces. An empty plan
     shows them all."""
     chosen = [i for i in chosen if 0 <= i < len(mine)]
@@ -324,10 +324,38 @@ def _in_order(mine: list[str], chosen: list[int], rewrites: list[tuple[list[int]
     bullets, done = [], set()
     for i in chosen:
         if i not in done:
-            source, texts = next((r for r in rewrites if i in r[0]), ([i], [mine[i]]))
+            source, texts, _ = next((r for r in rewrites if i in r[0]), ([i], [mine[i]], None))
             bullets += texts
             done.update(source)
     return bullets if len(bullets) <= 8 else mine  # splits can pass what a resume's entry holds
+
+
+def _key(entry: dict) -> tuple:
+    return entry.get("title"), entry.get("organization"), entry.get("start")
+
+
+def left_out(before: list[dict], after: list[dict], rewrites: list[dict]) -> list[dict]:
+    """What `before` says that `after` doesn't: whole entries, and of an entry both have, only the bullets that are gone. A
+    bullet a rewrite replaced isn't gone."""
+    kept = {_key(e): e["bullets"] for e in after}
+    gone = []
+    for entry in before:
+        if (bullets := kept.get(_key(entry))) is None:
+            gone.append(entry)
+            continue
+        said = {*bullets, *(w for r in rewrites if all(t in bullets for t in r["now"]) for w in r["was"])}
+        if missing := [b for b in entry["bullets"] if b not in said]:
+            gone.append(entry | {"bullets": missing})
+    return gone
+
+
+def shortened(content: dict, shorter: dict) -> dict:
+    """`shorter`, with what was cut to fit the page added to what the tailoring had left out."""
+    gone = {_key(e): e for e in content["left_out"]}
+    for entry in left_out(content["entries"], shorter["entries"], []):
+        earlier = gone.get(_key(entry), {"bullets": []})["bullets"]
+        gone[_key(entry)] = entry | {"bullets": [*entry["bullets"], *earlier][:8]}
+    return shorter | {"left_out": list(gone.values())}
 
 
 def tailor_resume(user: User, experiences: list[Experience], job: JobPosting | None,
@@ -354,10 +382,9 @@ def tailor_resume(user: User, experiences: list[Experience], job: JobPosting | N
     if change is not None:
         current, message = change
         # content holds no ids: an entry gets its experience's id back when title, organization and start match
-        key = lambda d: (d.get("title"), d.get("organization"), d.get("start"))  # noqa: E731
-        ids = {key(e.data): e.public_id for e in experiences}
+        ids = {_key(e.data): e.public_id for e in experiences}
         shown = {"summary": current["profile"].get("summary"), "entries": [
-            {"id": ids.get(key(e)), "title": e.get("title"), "organization": e.get("organization"),
+            {"id": ids.get(_key(e)), "title": e.get("title"), "organization": e.get("organization"),
              "bullets": e.get("bullets", [])} for e in current["entries"]], "skills": current.get("skills", [])}
         contents += (f"<current_resume>{escape(json.dumps(shown, ensure_ascii=False))}</current_resume>"
                      f"<change_request>{escape(message)}</change_request>")
@@ -367,7 +394,7 @@ def tailor_resume(user: User, experiences: list[Experience], job: JobPosting | N
     asked = stems(f"{job.title} {job.description}") if job is not None else set()
     needs, spent = needs_of(job.title, job.description) if plan else ([], ai.Usage())
 
-    def worded(data: dict) -> tuple[list[tuple[list[int], list[str]]], ai.Usage]:
+    def worded(data: dict) -> tuple[list[tuple[list[int], list[str], str | None]], ai.Usage]:
         def allowed(texts: list[str], originals: list[str]) -> list[str] | None:
             texts = [first_person(t) for t in texts] if pt else texts
             said, was = " ".join(texts), " ".join(originals)
@@ -479,7 +506,20 @@ def tailor_resume(user: User, experiences: list[Experience], job: JobPosting | N
         if items and label:
             skills.append({"label": label, "items": items})
 
+    lines, gone = [], []
+    if plan:
+        for entry, printed in zip(tailored.entries, entries):
+            mine = facts[entry.experience_id]["bullets"]
+            lines += [{"now": now, "was": [mine[i] for i in source], "why": why}
+                      for source, now, why in rewrites.get(entry.experience_id, []) if all(t in printed["bullets"] for t in now)]
+        if summary and summary != profile["summary"]:
+            lines.append({"now": [summary], "was": [profile["summary"]]})
+        if headline and headline != profile["profession"]:
+            lines.append({"now": [headline], "was": [profile["profession"]] if profile["profession"] else []})
+        gone = left_out([{**facts[e.public_id], "type": e.type.value} for e in experiences], entries, lines)
+
     content = ResumeContent.model_validate({
+        "rewrites": lines, "left_out": gone,
         "profile": {"name": user.name, "profession": headline or profile["profession"], "summary": summary, "email": user.email,
                     "phone": user.phone, "address": user.address, "links": user.links or []},
         "entries": entries,

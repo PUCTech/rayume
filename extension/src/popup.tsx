@@ -4,8 +4,8 @@ import resumePng from "../../frontend/public/resumes/classic.png";
 import sky from "./sky.jpg";
 import { capture } from "./capture";
 import { guessLang, text } from "./i18n";
-import { keyFor, REPO, send, SITE, STALE, type Change, type Entry, type Fit, type Job, type Me, type Next, type Session } from "./state";
-import { ArrowLeft, ArrowUp, Briefcase, Check, CheckCircle, Gear, Minus, WarningCircle } from "./icons";
+import { keyFor, REPO, send, SITE, STALE, lit, type Edit, type Entry, type Fit, type Job, type Me, type Next, type Session } from "./state";
+import { ArrowLeft, ArrowUp, Briefcase, CaretDown, Check, CheckCircle, Gear, Minus, WarningCircle } from "./icons";
 import { Thumb } from "./thumb";
 
 // The popup shows the open LinkedIn job and whatever the service worker (background.ts) is doing with it, from
@@ -409,15 +409,7 @@ function Applied({ entry, jobKey, busy }: { entry: Entry; jobKey: string; busy?:
   const t = useT();
   const [saving, setSaving] = useState(false);
   const mark = (on: boolean) => (setSaving(true), void send({ type: "applied", key: jobKey, on }).finally(() => setSaving(false)));
-  if (!entry.applied)
-    return (
-      <div className="flex shrink-0 items-center gap-3 rounded-2xl bg-wash py-2 pl-4 pr-2">
-        <p className="min-w-0 flex-1 text-[13px] leading-snug text-ink/75">{t.sentIt}</p>
-        <button type="button" onClick={() => mark(true)} disabled={saving || busy} className={quiet}>
-          {t.applied}
-        </button>
-      </div>
-    );
+  if (!entry.applied) return null;
   return (
     <div role="status" className={`flex min-h-[52px] shrink-0 items-center gap-2 rounded-2xl bg-mint py-2 pl-4 pr-2 text-success-text ${enter}`}>
       <CheckCircle aria-hidden weight="fill" className="size-5 shrink-0" />
@@ -663,34 +655,37 @@ function Result({ job, entry, jobKey, busy, error }: { job: Job; entry: Entry; j
   return (
     <div className={`flex min-h-0 flex-1 flex-col ${enter}`}>
       <JobRow job={job} />
-      <div className="mt-4 flex shrink-0 gap-4">
-        <button type="button" onClick={preview} aria-label={t.openPdf} className={`${sheet} group relative h-[136px] w-[105px] shrink-0 cursor-zoom-in`}>
+      <div className="mt-3.5 flex shrink-0 gap-3.5">
+        <button type="button" onClick={preview} aria-label={t.openPdf} title={t.preview} className={`${sheet} relative h-[92px] w-[71px] shrink-0 cursor-zoom-in transition duration-200 hover:-translate-y-px`}>
           <Thumb url={url} busy={busy} />
-          <span className="absolute inset-x-2 bottom-2 rounded-full bg-ink/80 py-1 text-xs font-medium text-on-ink opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100">
-            {t.preview}
-          </span>
         </button>
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
           <button type="button" onClick={download} disabled={busy} className={primary}>
             {t.download}
           </button>
-          <button type="button" onClick={() => tab(`${SITE}/resumes/${entry.resumeId}`)} disabled={busy} className={secondary}>
-            {t.openEditor}
-          </button>
-          <button type="button" onClick={() => send({ type: "regenerate", key: jobKey })} disabled={busy} className="mt-auto rounded-full px-1 text-left text-[13px] font-medium leading-tight text-accent-text hover:underline disabled:opacity-60">
-            {t.tailorAgain}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => tab(`${SITE}/resumes/${entry.resumeId}`)} disabled={busy} className={`${quiet} flex-1`}>
+              {t.openEditor}
+            </button>
+            {!entry.applied && (
+              <button type="button" onClick={() => send({ type: "applied", key: jobKey, on: true })} disabled={busy} className={`${quiet} flex-1`}>
+                {t.applied}
+              </button>
+            )}
+          </div>
         </div>
       </div>
-      <div className="mt-4 shrink-0">
-        <Applied entry={entry} jobKey={jobKey} busy={busy} />
-      </div>
+      {entry.applied && (
+        <div className="mt-3 shrink-0">
+          <Applied entry={entry} jobKey={jobKey} busy={busy} />
+        </div>
+      )}
 
       <div ref={box} className="relative -mx-1 mt-3 min-h-0 flex-1 overflow-y-auto px-1 pb-1 pt-1 [scrollbar-width:thin]" aria-live="polite">
-        <div className="grid gap-3">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
           {entry.messages.map((m, i) => (
             <div key={i} ref={i === entry.messages.length - 1 ? last : undefined} className="scroll-mt-1">
-              <Bubble from={m.from} changes={m.changes}>
+              <Bubble from={m.from} quiet={!i && !!m.edits?.length} edits={!!m.edits?.length && <Edits edits={m.edits} busy={busy} onUndo={(edit, on) => send({ type: "undo", key: jobKey, message: i, edit, on })} />}>
                 {m.text}
               </Bubble>
             </div>
@@ -700,6 +695,11 @@ function Result({ job, entry, jobKey, busy, error }: { job: Job; entry: Entry; j
               <Mark className="h-3.5 w-auto shrink-0 text-accent-deep" />
               <span className="shimmer text-ink/65">{entry.step ?? t.updating}</span>
             </p>
+          )}
+          {!busy && (
+            <button type="button" onClick={() => send({ type: "regenerate", key: jobKey })} className="min-h-9 justify-self-start rounded-full px-1 text-left text-[13px] font-medium leading-tight text-accent-text hover:underline">
+              {t.tailorAgain}
+            </button>
           )}
         </div>
       </div>
@@ -722,41 +722,87 @@ function Result({ job, entry, jobKey, busy, error }: { job: Job; entry: Entry; j
   );
 }
 
-function Bubble({ from, changes, children }: { from: "you" | "rayume"; changes?: Change[]; children: ReactNode }) {
+function Bubble({ from, children, edits, quiet }: { from: "you" | "rayume"; children: ReactNode; edits?: ReactNode; quiet?: boolean }) {
   return from === "you" ? (
     <p className="ml-auto max-w-[85%] rounded-[20px] rounded-br-md bg-ink px-4 py-2.5 text-sm text-on-ink">{children}</p>
   ) : (
-    <div className="flex gap-2 text-sm leading-relaxed text-ink/80">
-      <Mark className="mt-1 h-3.5 w-auto shrink-0 text-accent-deep" />
-      <div className="min-w-0 flex-1">
-        <p>{children}</p>
-        {!!changes?.length && <Changes changes={changes} />}
-      </div>
+    <div className="text-sm leading-relaxed text-ink/80">
+      <p className={quiet ? "sr-only" : "mb-2.5 flex gap-2"}>
+        <Mark className="mt-1 h-3.5 w-auto shrink-0 text-accent-deep" />
+        <span className="min-w-0">{children}</span>
+      </p>
+      {edits}
     </div>
   );
 }
 
-// What the rewrite changed, like a GitHub diff: per entry, each old bullet in red right before the one that replaced
-// it in green. The − and + (and the screen reader's words) say it too, so colour is never the only cue.
-function Changes({ changes }: { changes: Change[] }) {
+function Edits({ edits, busy, onUndo }: { edits: Edit[]; busy: boolean; onUndo: (edit: number, on: boolean) => void }) {
   const t = useT();
+  const [open, setOpen] = useState(false);
+  const all = edits.map((edit, i) => ({ edit, i }));
+  const changed = all.filter(({ edit }) => edit.now.length > 0);
+  const left = all.filter(({ edit }) => !edit.now.length);
+  const row = ({ edit, i }: (typeof all)[number], titled: boolean) => <Line key={i} edit={edit} titled={titled} busy={busy} onUndo={(on) => onUndo(i, on)} />;
   return (
-    <div className="mt-2.5 overflow-hidden rounded-xl bg-surface text-[13px] leading-snug shadow-card">
-      {changes.map((c, i) => (
-        <section key={i} className={i ? "border-t border-ink/10" : ""}>
-          <h3 className="bg-mist px-3 py-1.5 text-xs font-medium text-ink/65">{c.title}</h3>
-          <ul>
-            {c.lines.map((l, j) => (
-              <li key={j} className={`flex gap-2 px-3 py-1.5 ${l.kind === "removed" ? "bg-error/8 text-error-text" : "bg-success/8 text-success-text"}`}>
-                <span aria-hidden className="w-2 shrink-0 font-medium">{l.kind === "removed" ? "−" : "+"}</span>
-                <span className="sr-only">{l.kind === "removed" ? t.removed : t.added}</span>
-                <span>{l.text}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+    <div className="overflow-hidden rounded-2xl bg-surface shadow-card">
+      <ul className="divide-y divide-ink/[0.07]">{changed.map((e, k) => row(e, e.edit.title !== changed[k - 1]?.edit.title))}</ul>
+      {left.length > 0 && (
+        <>
+          <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={`flex min-h-11 w-full items-center gap-2 px-3.5 text-left text-[13px] font-medium text-ink/70 transition hover:bg-ink/[0.03] ${changed.length ? "border-t border-ink/[0.07]" : ""}`}>
+            <span className="flex-1">{t.leftOut(left.length)}</span>
+            <CaretDown aria-hidden className={`size-4 shrink-0 transition-transform duration-200 motion-reduce:transition-none ${open ? "rotate-180" : ""}`} />
+          </button>
+          {open && <ul className={`divide-y divide-ink/[0.07] border-t border-ink/[0.07] ${enter}`}>{left.map((e, k) => row(e, e.edit.title !== left[k - 1]?.edit.title))}</ul>}
+        </>
+      )}
     </div>
+  );
+}
+
+function Line({ edit, titled, busy, onUndo }: { edit: Edit; titled: boolean; busy: boolean; onUndo: (on: boolean) => void }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const out = !edit.now.length;
+  const undone = !!edit.undone;
+  const line = edit.whole ? edit.title : undone || out ? edit.was.join(" ") : edit.now.join(" ");
+  const [label, name] = out ? (undone ? [t.takeOut, t.takeOutLine] : [t.putBack, t.putBackLine]) : undone ? [t.redo, t.redoLine] : [t.undo, t.undoLine];
+  const original = !out && !undone && edit.was.length > 0;
+  return (
+    <li className="px-3.5 py-2.5">
+      {titled && !edit.whole && <p className="mb-1 truncate text-xs text-ink/60">{edit.title}</p>}
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1 text-[13px] leading-snug">
+          <button type="button" disabled={!original} aria-expanded={original ? open : undefined} title={original ? t.before : undefined} onClick={() => setOpen(!open)} className={`block w-full rounded text-left transition-colors duration-200 ${(out && !undone) || (undone && !out) ? "text-ink/60" : "text-ink"} ${edit.whole ? "font-medium" : ""}`}>
+            {out || undone ? line : edit.now.map((l, n) => (
+              <span key={n} className={n ? "mt-1.5 block" : "block"}>
+                {lit(l, edit.was).map((r, i) => (
+                  <span key={i}>
+                    {i > 0 && " "}
+                    {r.hit ? <mark className="rounded-[3px] bg-success/20 box-decoration-clone px-0.5 text-ink">{r.text}</mark> : r.text}
+                  </span>
+                ))}
+              </span>
+            ))}
+          </button>
+          {original && open && (
+            <p className={`mt-1.5 text-ink/60 ${enter}`}>
+              <span className="font-medium">{t.yours}</span> {edit.was.join(" ")}
+            </p>
+          )}
+          {edit.why && !undone && (
+            <p className="mt-1.5 flex items-start gap-1 text-xs font-medium text-accent-text">
+              <Check aria-hidden weight="bold" className="mt-px size-3 shrink-0" />
+              <span className="line-clamp-2">
+                {t.asks}: {edit.why}
+              </span>
+            </p>
+          )}
+        </div>
+        <button type="button" disabled={busy} aria-label={name(line)} onClick={() => onUndo(!undone)} className="-mr-2 -mt-1.5 min-h-8 shrink-0 rounded-full px-2.5 text-[13px] font-medium text-accent-text transition hover:bg-accent/10 active:scale-95 disabled:opacity-50">
+          {label}
+        </button>
+      </div>
+    </li>
   );
 }
 

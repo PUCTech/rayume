@@ -236,7 +236,7 @@ export function fold(base: ResumeContent, body: string, doc: Doc): Folded {
 
   // the setup is saved with the version; LaTeX written by hand (base.tex) isn't: the page is the template's again
   const setup = { font: doc.setup?.font || null, size: doc.setup?.size || null, margin: doc.setup?.margin || null };
-  return { content: { profile: profileOf(base, out[0]?.groups[0]?.fields ?? [], run, doc), entries, ...(skills?.length ? { skills } : {}), ...(base.education_first ? { education_first: true } : {}), setup, ...(base.language ? { language: base.language } : {}) }, keys };
+  return { content: { profile: profileOf(base, out[0]?.groups[0]?.fields ?? [], run, doc), entries, ...(skills?.length ? { skills } : {}), ...(base.education_first ? { education_first: true } : {}), setup, ...(base.language ? { language: base.language } : {}), ...(base.rewrites?.length ? { rewrites: base.rewrites } : {}), ...(base.left_out?.length ? { left_out: base.left_out } : {}) }, keys };
 }
 
 // The header: the name, then the city, then the underlined texts (the email, the phone and the links, each

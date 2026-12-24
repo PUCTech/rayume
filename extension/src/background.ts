@@ -1,7 +1,7 @@
 import { MARK_D } from "../../frontend/app/[lang]/logo";
 import { capture } from "./capture";
 import { guessLang, text, type Lang } from "./i18n";
-import { API, SITE, diffResume, type Change, type Command, keyFor, STALE, type Entry, type Fit, type FitReply, type Job, type Me, type Next, type PageReply, type Preferences, type Session, type Stage } from "./state";
+import { API, SITE, diffEdits, editsOf, swap, type Command, type Content, type Edit, keyFor, STALE, type Entry, type Fit, type FitReply, type Job, type Me, type Next, type PageReply, type Preferences, type Session, type Stage } from "./state";
 
 // The service worker: signs in with the site's refresh cookie, calls the API and writes each job's progress to
 // chrome.storage.local, where the popup reads it. It outlives the popup, so a tailoring keeps going after a click away.
@@ -301,6 +301,9 @@ async function sync(key: string, job: Job) {
   if (!posting) return entry?.applied ? write(key, { applied: undefined, stage: undefined, sent: undefined }) : undefined;
   const mine = resumes.filter((r) => r.job_posting_id === posting.public_id).sort((a, b) => b.updated_at.localeCompare(a.updated_at));
   const resume = resumes.find((r) => r.public_id === entry?.resumeId) ?? mine.find((r) => r.public_id === posting.sent_resume?.public_id) ?? mine[0];
+  const known = resume?.public_id === entry?.resumeId ? (entry?.messages ?? []) : [];
+  const messages = resume && !known.length ? [{ from: "rayume" as const, text: (await words()).ready(posting.company), edits: await editsIn(resume.public_id, resume.version) }] : known;
+  if (working(await read(key))) return;
   await write(key, {
     job: entry?.job ?? job,
     phase: !resume || (entry?.error && entry.phase === "saved") ? "saved" : "ready",
@@ -308,7 +311,7 @@ async function sync(key: string, job: Job) {
     postingId: posting.public_id,
     resumeId: resume?.public_id,
     version: resume?.version,
-    messages: resume?.public_id === entry?.resumeId ? (entry?.messages ?? []) : [],
+    messages,
     applied: posting.applied_on ?? undefined,
     stage: posting.stage,
     sent: posting.sent_resume && posting.sent_resume.public_id === resume?.public_id ? posting.sent_resume.version : undefined,
@@ -361,19 +364,40 @@ async function save(key: string, job: Job) {
   }
 }
 
-// What the rewrite changed, for the chat: a tailoring against the Master Resume (your experiences and summary), a
-// change or a Tailor again against the version before. Only a nicety: if reading fails, the chat just has no diff.
-type Content = { profile: { summary: string | null }; entries: { title: string; organization: string | null; start: string | null; bullets: string[] }[] };
-const asSide = (c: Content) => ({ summary: c.profile.summary, entries: c.entries });
-async function changesFrom(resumeId: string, version: number): Promise<Change[] | undefined> {
-  const { summary } = await words();
-  const side = (n: number) => api<{ content: Content }>(`/resumes/${resumeId}/versions/${n}`).then((r) => asSide(r.content));
-  if (version > 1) {
-    const [before, now] = await Promise.all([side(version - 1), side(version)]);
-    return diffResume(before, now, summary);
+// What was touched, for the chat: a tailoring says so itself (its rewrites and what it left out), a change asked for in
+// words is compared with the version before. Only a nicety: if reading fails, the chat just has no list.
+const contentOf = (resumeId: string, version: number) => api<{ content: Content }>(`/resumes/${resumeId}/versions/${version}`).then((r) => r.content);
+async function editsIn(resumeId: string, version: number, asked = false): Promise<Edit[] | undefined> {
+  try {
+    const names = await words();
+    if (!asked) return editsOf(await contentOf(resumeId, version), names);
+    const [before, now] = await Promise.all([contentOf(resumeId, version - 1), contentOf(resumeId, version)]);
+    return diffEdits(before, now, names);
+  } catch {
+    return undefined;
   }
-  const [me, experiences, now] = await Promise.all([api<{ summary: string | null }>("/me"), api<{ data: Content["entries"][number] }[]>("/experiences"), side(version)]);
-  return diffResume({ summary: me.summary, entries: experiences.map((e) => e.data) }, now, summary);
+}
+
+async function undo(key: string, message: number, edit: number, on: boolean) {
+  const mark = async (undone: boolean, more: Partial<Entry> = {}) => {
+    const messages = (await read(key))?.messages ?? [];
+    await write(key, { ...more, messages: messages.map((m, i) => (i === message ? { ...m, edits: m.edits?.map((e, j) => (j === edit ? { ...e, undone } : e)) } : m)) });
+  };
+  await navigator.locks.request(`rayume:undo:${key}`, async () => {
+    const entry = await read(key);
+    const line = entry?.messages[message]?.edits?.[edit];
+    if (!entry?.resumeId || !line || !!line.undone === on || working(entry)) return;
+    await mark(on, { error: undefined });
+    try {
+      const current = await api<{ version: number; content: Content }>(`/resumes/${entry.resumeId}`);
+      const content = swap(current.content, line, on);
+      if (!content) return await mark(!on, { error: (await words()).errMoved });
+      const saved = await api<{ version: number }>(`/resumes/${entry.resumeId}/versions`, { method: "POST", body: JSON.stringify({ base_version: current.version, content }) });
+      await write(key, { version: saved.version });
+    } catch (e) {
+      await mark(!on, { error: await explain(e) });
+    }
+  });
 }
 
 async function tailor(key: string, job: Job, template: string) {
@@ -400,11 +424,11 @@ async function tailor(key: string, job: Job, template: string) {
       await write(key, { resumeId: resume.public_id, version: resume.version });
     }
     await write(key, { step: (await words()).stepCompile });
-    const [, changes] = await Promise.all([pdfUrl(resume.public_id, resume.version), changesFrom(resume.public_id, resume.version).catch(() => undefined)]);
+    const [, edits] = await Promise.all([pdfUrl(resume.public_id, resume.version), editsIn(resume.public_id, resume.version)]);
     await write(key, {
       phase: "ready",
       step: undefined,
-      messages: [{ from: "rayume", text: (await words()).ready(job.company), changes }],
+      messages: [{ from: "rayume", text: (await words()).ready(job.company), edits }],
     });
     badge(true);
   } catch (e) {
@@ -428,8 +452,8 @@ async function change(key: string, message?: string) {
         : { ...(await api<{ version: number }>(`/resumes/${entry.resumeId}/regenerate`, { method: "POST", body: "{}" })), reply: t.retailored },
     );
     await write(key, { step: t.stepCompile, version: resume.version });
-    const [, changes] = await Promise.all([pdfUrl(entry.resumeId, resume.version), changesFrom(entry.resumeId, resume.version).catch(() => undefined)]);
-    await write(key, { phase: "ready", step: undefined, messages: [...messages, { from: "rayume", text: resume.reply, changes }] });
+    const [, edits] = await Promise.all([pdfUrl(entry.resumeId, resume.version), editsIn(entry.resumeId, resume.version, !!message)]);
+    await write(key, { phase: "ready", step: undefined, messages: [...messages, { from: "rayume", text: resume.reply, edits }] });
     badge(true);
   } catch (e) {
     // the resume was deleted on the site: back to the saved job, so Tailor can write a new one
@@ -503,6 +527,8 @@ chrome.runtime.onMessage.addListener((command: Command, sender, reply) => {
         return void busy(() => change(command.key, command.message));
       case "regenerate":
         return void busy(() => change(command.key));
+      case "undo":
+        return void busy(() => undo(command.key, command.message, command.edit, command.on));
       case "downloaded": {
         const entry = await read(command.key);
         if (entry?.resumeId) await api("/events", { method: "POST", body: JSON.stringify({ name: "resume.downloaded", resume_id: entry.resumeId }) }).catch(() => null);
