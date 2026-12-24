@@ -12,15 +12,15 @@ import { copy } from "@/lib/i18n";
 import { useLang } from "./lang";
 
 const text = copy({
-  en: { how: "How it works", templates: "Templates", pricing: "Pricing", resources: "Resources", resumes: "Resumes", home: "Rayume home", main: "Main", yours: (name: string) => `Your home, ${name}`, signIn: "Sign in", start: "Start free", menu: "Menu" },
-  "pt-BR": { how: "Como funciona", templates: "Modelos", pricing: "Preços", resources: "Conteúdos", resumes: "Currículos", home: "Início do Rayume", main: "Principal", yours: (name: string) => `Seu início, ${name}`, signIn: "Entrar", start: "Começar", menu: "Menu" },
+  en: { how: "How it works", templates: "Templates", pricing: "Pricing", resources: "Resources", resumes: "Resumes", home: "Rayume home", main: "Main", yours: (name?: string) => (name ? `Your home, ${name}` : "Your home"), signIn: "Sign in", start: "Start free", menu: "Menu" },
+  "pt-BR": { how: "Como funciona", templates: "Modelos", pricing: "Preços", resources: "Conteúdos", resumes: "Currículos", home: "Início do Rayume", main: "Principal", yours: (name?: string) => (name ? `Seu início, ${name}` : "Seu início"), signIn: "Entrar", start: "Começar", menu: "Menu" },
 });
 
 const spring = { type: "spring", stiffness: 420, damping: 34 } as const;
 
 // The public site's nav: a flat bar as wide as the content, with a hairline once the page scrolls. A lozenge rests under
 // the current page's link and glides to the link you point at. On a phone the links open in a sheet under the bar. Signed
-// in, your photo replaces the sign-in links and opens your resumes.
+// in, your photo (a blank disc until the session is confirmed) replaces the sign-in links and opens your home.
 // overlay: the page draws under the bar (pricing); otherwise the bar keeps its own room above the page.
 export function Nav({ overlay = false }: { overlay?: boolean }) {
   const [scrolled, setScrolled] = useState(false);
@@ -43,7 +43,7 @@ export function Nav({ overlay = false }: { overlay?: boolean }) {
   const current = links.find(([, href]) => !href.includes("#") && (path === href || path.startsWith(`${href}/`)))?.[1] ?? null;
   const lozenge = hover ?? current;
 
-  // shortcut: every visit asks POST /auth/refresh, a 401 when signed out; a readable "signed in" hint cookie would skip it
+  // shortcut: every visit asks POST /auth/refresh, a 401 when signed out
   useEffect(() => {
     currentUser().then(setUser, () => {});
   }, []);
@@ -118,12 +118,11 @@ export function Nav({ overlay = false }: { overlay?: boolean }) {
         </ul>
 
         <div className="ml-auto flex items-center gap-1 md:ml-0">
-          {user ? (
-            <Link href="/home" aria-label={t.yours(user.name)} className="rounded-full transition hover:opacity-85">
-              <UserPhoto name={user.name} src={user.picture_url} className="size-10" />
-            </Link>
-          ) : (
-            <>
+          <Link href="/home" aria-label={t.yours(user?.name)} className={`rounded-full transition hover:opacity-85 ${user ? "" : "hidden in-data-signed-in:block"}`}>
+            {user ? <UserPhoto name={user.name} src={user.picture_url} className="size-10" /> : <span className="block size-10 rounded-full bg-ink/10" />}
+          </Link>
+          {!user && (
+            <div className="contents in-data-signed-in:hidden">
               <Link href="/login" className="hidden whitespace-nowrap rounded-full px-3 py-2 text-[14px] text-ink/75 md:px-2 lg:px-4 transition hover:bg-surface/50 hover:text-ink sm:inline-block">
                 {t.signIn}
               </Link>
@@ -133,7 +132,7 @@ export function Nav({ overlay = false }: { overlay?: boolean }) {
               >
                 {t.start}
               </Link>
-            </>
+            </div>
           )}
           <button
             ref={toggle}
@@ -169,7 +168,7 @@ export function Nav({ overlay = false }: { overlay?: boolean }) {
                 href={href}
                 onClick={() => setOpen(false)}
                 aria-current={href === current ? "page" : undefined}
-                className={`block rounded-full px-4 py-3 text-[16px] transition hover:bg-surface/60 hover:text-ink ${href === current ? "bg-surface/70 text-ink" : "text-ink/80"}`}
+                className={`block rounded-full px-4 py-3 text-[16px] transition hover:bg-surface/60 hover:text-ink ${href === "/login" ? "in-data-signed-in:hidden" : ""} ${href === current ? "bg-surface/70 text-ink" : "text-ink/80"}`}
               >
                 {label}
               </Link>

@@ -7,8 +7,8 @@ export const legal = {
   // 30 days later, as the Terms' own Changes section promises
   termsUpdated: "December 14, 2026",
   termsEffective: "January 13, 2027",
-  // the Cookie Policy: a session now lasts from its last use
-  cookiesUpdated: "December 22, 2026",
+  // the Cookie Policy: the signed-in note in local storage
+  cookiesUpdated: "December 24, 2026",
   // the Privacy Policy: the home page's chats, kept until deleted; how long sessions last; feature usage; payments
   privacyUpdated: "December 22, 2026",
   // confirm: the governing law. No US entity yet, so a neutral state; the consumer's own state laws still apply.

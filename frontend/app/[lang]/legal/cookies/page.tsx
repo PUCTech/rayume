@@ -63,6 +63,7 @@ const sections: Section[] = [
         <h3>Browser storage</h3>
         <ul>
           <li>Display choices (list or board view, theme) and the boxes you tick in our guides stay in your browser&apos;s local storage.</li>
+          <li>While you&apos;re signed in, local storage also holds a note that says only that, so our pages don&apos;t show you the sign-in links while they load. Signing out removes it.</li>
           <li>While you sign up, the CV text you paste or import stays in that tab&apos;s session storage until you finish, so a reload loses nothing.</li>
           <li>
             The browser extension keeps the jobs you open with it (the job, its fit score and the resume made for it) in the extension&apos;s own

@@ -5,13 +5,13 @@ import { Mark } from "../../logo";
 import { Chapter, Statement } from "../kit";
 
 type Tick = "yes" | "part" | "no";
-const tools: { name: string; cells: Tick[] }[] = [
+const tools: { name: string; logo?: string; cells: Tick[] }[] = [
   { name: "Rayume", cells: ["yes", "yes", "yes", "yes"] },
-  { name: "Teal", cells: ["yes", "yes", "no", "no"] },
-  { name: "Huntr", cells: ["yes", "yes", "no", "part"] },
-  { name: "Rezi", cells: ["yes", "part", "no", "yes"] },
-  { name: "Overleaf", cells: ["no", "no", "yes", "no"] },
-  { name: "ChatGPT", cells: ["part", "no", "part", "yes"] },
+  { name: "Teal", logo: "/logos/tools/teal.svg", cells: ["yes", "yes", "no", "no"] },
+  { name: "Huntr", logo: "/logos/tools/huntr.png", cells: ["yes", "yes", "no", "part"] },
+  { name: "Rezi", logo: "/logos/tools/rezi.png", cells: ["yes", "part", "no", "yes"] },
+  { name: "Overleaf", logo: "/logos/tools/overleaf.svg", cells: ["no", "no", "yes", "no"] },
+  { name: "ChatGPT", logo: "/logos/apps/openai.svg", cells: ["part", "no", "part", "yes"] },
 ];
 
 const text = copy({
@@ -47,7 +47,7 @@ const text = copy({
 
 function Cell({ v, us, label }: { v: Tick; us: boolean; label: string }) {
   return (
-    <span className={`inline-flex ${us ? "text-accent-text" : v === "yes" ? "text-ink" : v === "part" ? "text-ink/65" : "text-ink/30"}`}>
+    <span className={`inline-flex align-middle ${us ? "text-accent-text" : v === "yes" ? "text-ink" : v === "part" ? "text-ink/65" : "text-ink/30"}`}>
       <svg aria-hidden viewBox="0 0 16 16" className="size-5" fill="none" stroke="currentColor" strokeWidth={v === "yes" ? 2 : 1.5} strokeLinecap="round" strokeLinejoin="round">
         {v === "yes" ? (
           <path d="m3 8.5 3.2 3.2L13 4.5" />
@@ -77,7 +77,7 @@ export async function Compare() {
           <table className="w-full table-fixed border-separate border-spacing-0 text-left">
             <caption className="sr-only">{t.caption}</caption>
             <colgroup>
-              <col className="w-[28%] md:w-[24%]" />
+              <col className="w-[29%] md:w-[24%]" />
               <col span={4} />
             </colgroup>
             <thead>
@@ -95,10 +95,13 @@ export async function Compare() {
             <tbody>
               {tools.map((o, i) => (
                 <tr key={o.name} className={i ? "" : "bg-tint text-accent-text"}>
-                  <th scope="row" className={`h-14 pl-3 text-[15px] font-medium md:pl-5 md:text-[17px] ${i ? "" : "rounded-l-xl"}`}>
-                    <span className="flex items-center gap-2">
+                  <th scope="row" className={`h-14 pl-2 text-[15px] font-medium max-[359px]:text-[13px] md:pl-5 md:text-[17px] ${i ? "" : "rounded-l-xl"}`}>
+                    <span className="flex items-center gap-1.5 md:gap-2.5">
+                      <span className="grid size-4 shrink-0 md:size-5 place-items-center">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        {o.logo ? <img src={o.logo} alt="" width={20} height={20} className="size-full object-contain" /> : <Mark className="h-full w-auto" />}
+                      </span>
                       {o.name}
-                      {!i && <Mark className="h-4 w-auto max-md:hidden" />}
                     </span>
                   </th>
                   {o.cells.map((v, k) => (
@@ -110,7 +113,7 @@ export async function Compare() {
               ))}
             </tbody>
           </table>
-          <p className="mt-5 pl-3 text-[13px] leading-5 text-ink/65 md:pl-5">{t.note}</p>
+          <p className="mt-5 pl-2 text-[13px] leading-5 text-ink/65 md:pl-5">{t.note}</p>
         </Reveal>
       </div>
     </Chapter>

@@ -68,6 +68,7 @@ export const sections: Section[] = [
         <h3>Armazenamento no navegador</h3>
         <ul>
           <li>Escolhas de exibição (lista ou quadro, tema) e os itens que você marca nos nossos guias ficam no armazenamento local do seu navegador.</li>
+          <li>Enquanto você está com a conta aberta, o armazenamento local também guarda um aviso que diz só isso, para as páginas não mostrarem os links de login enquanto carregam. Sair da conta apaga esse aviso.</li>
           <li>Durante o cadastro, o texto do currículo que você cola ou importa fica no armazenamento da sessão daquela aba até você terminar, para não se perder ao recarregar.</li>
           <li>
             A extensão de navegador guarda as vagas que você abre com ela (a vaga, a nota de compatibilidade e o currículo feito para ela) no armazenamento da própria extensão,
