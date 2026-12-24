@@ -21,6 +21,10 @@ Read only what the task touches. If the code and a doc disagree, say so and fix 
 
 ## Rules
 
+**Shipping**
+- When the work is done and checked, commit it, push, open the PR and merge it. Never ask Raul for a go-ahead on any of these, and never end a reply by offering them: do it, then say it's done.
+- Don't wait for CI to merge. Look at `main`'s runs afterwards and open a PR for what fails.
+
 **Product**
 - Work on the current roadmap step. A new idea goes under Later unless Raul says otherwise.
 - Not doing: scraping LinkedIn, applying in the background, a recruiter side.
