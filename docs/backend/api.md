@@ -30,7 +30,7 @@ Every call goes through `ai_call` (`ai_calls.py`), which writes one row: purpose
 
 - **Hold no database connection while the model works.** Read, check the limits, commit, call the model, then take the lock and **read again** before writing. What changed meanwhile wins, with a `409`.
 - **Limits:** one call at a time per user, 10 a minute, `AI_CALLS_PER_DAY` per user and `AI_CALLS_PER_DAY_TOTAL` for everyone. Failed calls count.
-- The fit score, the extension's previews, the skill check and the FAQ have their own limits instead.
+- The fit score, the extension's previews, the skill check, the links read for the home chat (`POST /chat/pages`) and the FAQ have their own limits instead.
 - **`POST /job-postings/fit` and `/skills`** read a job that isn't saved and store nothing about it. They're apart because `/fit` runs on every LinkedIn job someone opens, and `/skills` costs more: call it only when the person has the extension open on that job. A saved job already has both (`keywords`, `fit.met`).
 - **A month's tailored resumes** are limited only while the [plans](#plans) are on sale: `429 plan_limit`, with `Retry-After` until the next month.
 

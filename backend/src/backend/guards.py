@@ -5,8 +5,8 @@ from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 MAX_BODY = 1_000_000
-MAX_UPLOAD = 2_500_000  # PUT /me/picture takes 2 MB, and the form around it
-UPLOADS = {"/me/picture"}
+LARGER = {"/me/picture": 2_500_000,  # 2 MB, and the form around it
+          "/chat": 5_000_000}
 
 
 class ReadableCrash:
@@ -43,7 +43,7 @@ class BodyLimit:
     async def __call__(self, scope: Scope, receive: Receive, send: Send):
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
-        cap = MAX_UPLOAD if scope["path"] in UPLOADS else MAX_BODY
+        cap = LARGER.get(scope["path"], MAX_BODY)
         length = dict(scope["headers"]).get(b"content-length", b"")
         if length.isdigit() and int(length) > cap:
             return await JSONResponse({"detail": "too_large"}, 413)(scope, receive, send)

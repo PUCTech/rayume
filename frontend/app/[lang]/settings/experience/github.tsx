@@ -2,7 +2,7 @@
 
 import { useId, useRef, useState, type FormEvent } from "react";
 import { Dialog } from "@base-ui/react/dialog";
-import { ArrowSquareOut, CircleNotch, X } from "@/components/icons";
+import { CircleNotch, X } from "@/components/icons";
 import { say } from "@/lib/api";
 import { ApiError } from "@/lib/auth";
 import { createExperience, readGitHub, type GitHubRead } from "@/lib/experiences";
@@ -10,6 +10,7 @@ import { copy } from "@/lib/i18n";
 import { Notice, input } from "../../(auth)/form";
 import { useLang } from "../../lang";
 import { primary, secondary } from "../../resumes/shared";
+import { Projects } from "./projects";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "../../toast";
 
@@ -21,7 +22,6 @@ const text = copy({
     read: "Read my repositories",
     reading: "Reading your repositories. This takes up to a minute.",
     pick: "Uncheck what you don't want. You can edit each one after adding it.",
-    open: (name: string) => `Open ${name} on GitHub`,
     add: (n: number) => (n === 1 ? "Add 1 project" : `Add ${n} projects`),
     adding: "Adding",
     added: (n: number) => (n === 1 ? "1 project added" : `${n} projects added`),
@@ -42,7 +42,6 @@ const text = copy({
     read: "Ler meus repositórios",
     reading: "Lendo seus repositórios. Isso leva até um minuto.",
     pick: "Desmarque o que você não quer. Dá para editar cada um depois de adicionar.",
-    open: (name: string) => `Abrir ${name} no GitHub`,
     add: (n: number) => (n === 1 ? "Adicionar 1 projeto" : `Adicionar ${n} projetos`),
     adding: "Adicionando",
     added: (n: number) => (n === 1 ? "1 projeto adicionado" : `${n} projetos adicionados`),
@@ -57,8 +56,6 @@ const text = copy({
     close: "Fechar",
   },
 });
-
-const years = (start: string | null, end: string | null) => [...new Set([start?.slice(0, 4), end?.slice(0, 4)])].filter(Boolean).join("–");
 
 // The projects on someone's GitHub, written as entries and shown as additions, like a tailoring's changes. Nothing is
 // saved until "Add", which sends the checked ones as they are.
@@ -164,34 +161,7 @@ export function GitHubImport({ open, username, onClose, onAdded }: { open: boole
               <div className="animate-in fade-in duration-300 motion-reduce:animate-none">
                 <p className="mt-2 text-[15px] leading-relaxed text-ink/75">{found.proposals.length ? t.pick : t.none}</p>
                 {found.proposals.length > 0 && (
-                  <ul className="mt-4 space-y-3">
-                    {found.proposals.map((p) => {
-                      const on = !off.includes(p.url);
-                      return (
-                        <li key={p.url} className={`overflow-hidden rounded-xl shadow-card transition-opacity duration-200 motion-reduce:transition-none ${on ? "" : "opacity-60"}`}>
-                          <div className="flex items-center gap-1 pr-2">
-                            <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 px-4 py-3">
-                              <input type="checkbox" checked={on} disabled={stage === "adding"} onChange={() => setOff((o) => (on ? [...o, p.url] : o.filter((u) => u !== p.url)))} className="size-4 shrink-0 accent-accent-deep" />
-                              <span className="min-w-0 flex-1 text-[15px] font-medium [overflow-wrap:anywhere]">{p.data.title}</span>
-                              <span className="shrink-0 text-[13px] text-ink/65">{years(p.data.start, p.data.end)}</span>
-                            </label>
-                            <a href={p.url} target="_blank" rel="noreferrer noopener" aria-label={t.open(p.repository)} title={t.open(p.repository)} className="grid size-9 shrink-0 place-items-center rounded-full text-ink/60 transition hover:bg-ink/5 hover:text-ink pointer-coarse:size-11">
-                              <ArrowSquareOut aria-hidden className="size-4" />
-                            </a>
-                          </div>
-                          {p.data.bullets.map((b) => (
-                            <p key={b} className="grid grid-cols-[1.25rem_minmax(0,1fr)] bg-success/[0.08] px-4 py-2 text-[14px] leading-6 [overflow-wrap:anywhere]">
-                              <span aria-hidden className="select-none text-success-text">
-                                +
-                              </span>
-                              {b}
-                            </p>
-                          ))}
-                          {p.data.hard_skills.length > 0 && <p className="px-4 py-2.5 text-[13px] leading-5 text-ink/70">{p.data.hard_skills.join(", ")}</p>}
-                        </li>
-                      );
-                    })}
-                  </ul>
+                  <Projects className="mt-4" proposals={found.proposals} off={off} disabled={stage === "adding"} onOff={setOff} />
                 )}
                 {rest.length > 0 && (
                   <dl className="mt-5 space-y-3 text-[13px] leading-5">

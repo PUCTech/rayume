@@ -19,16 +19,42 @@ const MAX_BYTES = 5 * 1024 * 1024;
 const MAX_PAGES = 5;
 export const MAX_CHARS = 20000;
 
-// The PDF is read here, in the browser, and only its text is kept: nothing is uploaded. Checked by its
-// bytes, not its name, and capped in size and pages so a hostile file can't hang the tab for long.
-export async function pdfText(file: File) {
+async function openPdf(file: File) {
   const t = text[pageLang()];
   if (file.size > MAX_BYTES) throw new Error(t.tooBig);
   const data = new Uint8Array(await file.arrayBuffer());
   if (new TextDecoder().decode(data.subarray(0, 5)) !== "%PDF-") throw new Error(t.notPdf);
   const pdfjs = await import("pdfjs-dist");
   pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
-  const task = pdfjs.getDocument({ data });
+  return pdfjs.getDocument({ data });
+}
+
+export async function pdfPictures(file: File, most: number) {
+  const task = await openPdf(file);
+  try {
+    const doc = await task.promise;
+    const pictures: HTMLCanvasElement[] = [];
+    for (let i = 1; i <= Math.min(doc.numPages, most); i++) {
+      const page = await doc.getPage(i);
+      const { width, height } = page.getViewport({ scale: 1 });
+      const viewport = page.getViewport({ scale: Math.min(1568 / Math.max(width, height), 3) });
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(viewport.width);
+      canvas.height = Math.round(viewport.height);
+      await page.render({ canvas, viewport }).promise;
+      pictures.push(canvas);
+    }
+    return pictures;
+  } finally {
+    await task.destroy();
+  }
+}
+
+// The PDF is read here, in the browser, and only its text is kept: the file isn't uploaded. Checked by its
+// bytes, not its name, and capped in size and pages so a hostile file can't hang the tab for long.
+export async function pdfText(file: File) {
+  const t = text[pageLang()];
+  const task = await openPdf(file);
   try {
     const doc = await task.promise;
     const pages = Math.min(doc.numPages, MAX_PAGES);

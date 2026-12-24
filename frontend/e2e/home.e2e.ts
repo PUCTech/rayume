@@ -31,7 +31,7 @@ test("a CV sent to the chat adds its entries to the resume", async ({ page }) =>
   await open(page, "/home");
   const count = () => page.getByRole("link", { name: /^Experience/ }).first().textContent();
   const before = await count();
-  await page.locator('input[type="file"]').setInputFiles("public/resumes/jake.pdf");
+  await page.getByLabel("Import a CV (PDF)").setInputFiles("public/resumes/jake.pdf");
   await page.getByRole("button", { name: "Import", exact: true }).click();
   await expect(page.getByText(/^Done\. I added \d+ entr/)).toBeVisible({ timeout: 15_000 });
   await expect.poll(count).not.toBe(before);
@@ -113,4 +113,88 @@ test("telling the chat about an interview moves the job and puts it on the calen
   const gone = page.waitForResponse((r) => r.request().method() === "DELETE" && r.ok());
   await Promise.all([gone, page.getByRole("button", { name: "Undo" }).click()]);
   await expect(step.getByRole("button", { name: "Confirm" })).toBeVisible();
+});
+
+test("links are read while you watch, GitHub's become projects, and all of it is there after a reload", async ({ page }) => {
+  await onboard(page);
+  await open(page, "/home");
+  const chat = page.getByRole("textbox");
+  await chat.fill("my site https://ana.dev/slow, my work github.com/ana and linkedin.com/in/ana");
+  await chat.press("Enter");
+  const said = page.getByRole("link", { name: "https://ana.dev/slow" }).first();
+  await expect(said).toHaveAttribute("href", "https://ana.dev/slow");
+  await expect(said).toHaveAttribute("target", "_blank");
+  await expect(page.getByRole("button", { name: "Reading 3 things you sent" })).toBeVisible();
+  const steps = page.getByRole("button", { name: "Read 2 of the 3 things you sent" });
+  await expect(steps).toBeVisible();
+  await expect(page.getByText("Thinking", { exact: true })).toBeVisible();
+  await expect(page.getByText(/your queue app stands out/)).toBeVisible();
+  await expect(steps).toHaveAttribute("aria-expanded", "false");
+  await steps.click();
+  await expect(page.getByText("Couldn't open it")).toBeVisible();
+
+  const projects = page.getByRole("region", { name: "Projects from your GitHub" });
+  await expect(projects).toContainText("Built a web app that shows the cafeteria queue, used by 600 students");
+  await projects.getByRole("checkbox").uncheck();
+  await expect(projects.getByRole("button", { name: "Add 0 projects" })).toBeDisabled();
+  await projects.getByRole("checkbox").check();
+  await Promise.all([
+    page.waitForResponse((r) => r.request().method() === "PUT" && r.url().includes("/chats/") && r.ok() && !!r.request().postData()?.includes('"done":1')),
+    projects.getByRole("button", { name: "Add 1 project" }).click(),
+  ]);
+  await expect(page.getByText("1 project added to your resume")).toBeVisible();
+
+  await page.evaluate(() => sessionStorage.clear());
+  await open(page, "/home");
+  await page.getByRole("button", { name: "Chats", exact: true }).click();
+  await page.getByRole("button", { name: /^What Ana sent/ }).click();
+  await expect(page.getByText("1 project added to your resume")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Read 2 of the 3 things you sent" })).toBeVisible();
+});
+
+test("images and PDFs go with a message, and other files are refused", async ({ page }) => {
+  await onboard(page);
+  await open(page, "/home");
+  const attach = page.getByLabel("Attach images or PDFs");
+  await attach.setInputFiles({ name: "notes.zip", mimeType: "application/zip", buffer: Buffer.from("x") });
+  await expect(page.getByText("Only images and PDFs can be attached.")).toBeVisible();
+  await attach.setInputFiles(["public/companies/puctech.jpg", "public/resumes/jake.pdf"]);
+  await expect(page.getByRole("button", { name: "Open puctech.jpg" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Remove jake.pdf" })).toBeVisible();
+  const asked = page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/chat"));
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  const body = (await asked).postDataJSON();
+  expect(body.images).toHaveLength(1);
+  expect(body.images[0]).toMatch(/^data:image\/jpeg;base64,/);
+  expect(body.sources).toEqual([
+    { kind: "image", name: "puctech.jpg" },
+    { kind: "pdf", name: "jake.pdf", text: expect.stringContaining("Bandejão PUC") },
+  ]);
+  await expect(page.getByText("I read it. What did you do there?")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Read the 2 things you sent" })).toBeVisible();
+  await page.getByRole("button", { name: "Open puctech.jpg" }).click();
+  await expect(page.getByRole("dialog", { name: "puctech.jpg" })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  const next = page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/chat"));
+  await page.getByRole("textbox").fill("it was a course");
+  await page.getByRole("textbox").press("Enter");
+  expect((await next).postDataJSON().history[0].sources[0].text).toBe("A certificate: Docker course, 40 hours");
+});
+
+test("a reload while a link is being read leaves a chat that still answers", async ({ page }) => {
+  await onboard(page);
+  await open(page, "/home");
+  const chat = page.getByRole("textbox");
+  await chat.fill("ana.dev/slow");
+  await chat.press("Enter");
+  await expect(page.getByRole("button", { name: "Reading ana.dev/slow" })).toBeVisible();
+  await page.reload({ waitUntil: "networkidle" });
+  await chat.fill("github.com/ana");
+  await chat.press("Enter");
+  const added: string[] = [];
+  page.on("request", (r) => r.method() === "POST" && r.url().endsWith("/experiences") && added.push(r.url()));
+  await page.getByRole("button", { name: "Add 1 project" }).dblclick();
+  await expect(page.getByText("1 project added to your resume")).toBeVisible();
+  expect(added).toHaveLength(1);
 });

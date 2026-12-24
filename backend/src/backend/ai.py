@@ -53,10 +53,12 @@ THINKING_TOKENS = 8192
 
 
 def generate_json(*, system: str, contents: str | list, schema: dict, max_tokens: int, timeout_s: float,
-                  model: str | None = None, effort: str = "low", turns: Sequence[dict] = ()) -> tuple[str | None, Usage]:
+                  model: str | None = None, effort: str = "low", turns: Sequence[dict] = (),
+                  tools: Sequence[dict] = ()) -> tuple[str | None, Usage]:
     """The model's JSON text and what the call used. `contents` is the user message: text, or OpenAI-style content parts
     (an image); `turns` are the messages before it, in a conversation; `model` overrides AI_MODEL. `max_tokens` caps the answer; `effort` is how hard the model thinks first ("none" to
-    not think at all). HTTP errors (httpx.HTTPError) propagate for the route's 502; a reply without a message is a ValueError."""
+    not think at all). `tools` are ones OpenRouter runs itself; an answer that used none of them is a ValueError, since the model
+    made it up. HTTP errors (httpx.HTTPError) propagate for the route's 502; a reply without a message is a ValueError."""
     body = {
         "model": model or settings.ai_model,
         "messages": [{"role": "system", "content": system}, *turns, {"role": "user", "content": contents}],
@@ -67,6 +69,8 @@ def generate_json(*, system: str, contents: str | list, schema: dict, max_tokens
         "reasoning": {"effort": effort},
         "max_tokens": max_tokens if effort == "none" else max_tokens + THINKING_TOKENS,
     }
+    if tools:
+        body["tools"] = list(tools)
     headers = {"Authorization": f"Bearer {settings.openrouter_api_key}"}
     for attempt in range(ATTEMPTS):
         res = _http.post("/chat/completions", json=body, headers=headers, timeout=timeout_s)
@@ -80,6 +84,8 @@ def generate_json(*, system: str, contents: str | list, schema: dict, max_tokens
     except (KeyError, IndexError, TypeError):
         # OpenRouter can answer 200 with {"error": ...} when the provider fails mid-request
         raise ValueError(f"No message in the AI reply: {str(data.get('error'))[:200]}") from None
+    if tools and not ((data.get("usage") or {}).get("server_tool_use_details") or {}).get("tool_calls_executed"):
+        raise ValueError("The model answered without using its tool")
     return text, usage_of(data, system)
 
 

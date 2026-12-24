@@ -175,6 +175,12 @@ const sections: Section[] = [
           you&apos;re talking about. Never your notes, nor the email and phone on your profile.
         </p>
         <p>
+          When you put a link in a message there, we send its address, and nothing about you, to OpenRouter, which opens the page so that the model can copy out what it
+          says. The site you linked to receives that visit from OpenRouter, not from you. A link to GitHub is read from GitHub, as below, and LinkedIn is never opened.
+          When you attach a PDF, your browser reads it and sends us its text; an image, or a PDF that is only a picture, is sent as an image. The model receives them with your
+          message. We don&apos;t keep the files: what they say, and what the page said, stays in your chat until you delete it.
+        </p>
+        <p>
           When you dictate with the microphone, your browser turns your voice into text, and some browsers send the audio to their maker to
           do it (Chrome sends it to Google). We receive only the text, once you send it, and never the audio.
         </p>
@@ -210,8 +216,8 @@ const sections: Section[] = [
             payment, prevent fraud and meet its own legal duties, under the <a href="https://stripe.com/privacy">Stripe Privacy Policy</a>.
           </li>
           <li>
-            <strong>With GitHub, Google or LinkedIn</strong>, only to the extent needed to sign you in, when you choose to use them. When you import your GitHub projects, we ask
-            GitHub for the username you type, and don&apos;t tell it who is asking.
+            <strong>With GitHub, Google or LinkedIn</strong>, only to the extent needed to sign you in, when you choose to use them. When you import your GitHub projects, or
+            put a GitHub link in the chat, we ask GitHub for the username or repository in it, and don&apos;t tell it who is asking.
           </li>
           <li>
             <strong>With AI apps you connect</strong>, such as Claude or ChatGPT: the data you ask them to read or change through Rayume,

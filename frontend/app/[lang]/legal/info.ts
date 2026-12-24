@@ -9,7 +9,8 @@ export const legal = {
   termsEffective: "January 13, 2027",
   // the Cookie Policy: the signed-in note in local storage, and the gallery's pages of your resume
   cookiesUpdated: "December 24, 2026",
-  // the Privacy Policy: the home page's chats, kept until deleted, and what they send the AI; how long sessions last; feature usage; payments; dictation
+  // the Privacy Policy: the home page's chats, kept until deleted, and what they send the AI; how long sessions last; feature usage; payments; dictation;
+  // links and files sent in the chat
   privacyUpdated: "December 24, 2026",
   // confirm: the governing law. No US entity yet, so a neutral state; the consumer's own state laws still apply.
   governingState: "Delaware",
