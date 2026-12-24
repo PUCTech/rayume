@@ -7,6 +7,7 @@ Callers still validate the text with Pydantic and treat everything coming back a
 import json
 import re
 import time
+from collections.abc import Sequence
 from decimal import Decimal
 from hashlib import sha256
 from typing import NamedTuple, TypeVar
@@ -52,13 +53,13 @@ THINKING_TOKENS = 8192
 
 
 def generate_json(*, system: str, contents: str | list, schema: dict, max_tokens: int, timeout_s: float,
-                  model: str | None = None, effort: str = "low") -> tuple[str | None, Usage]:
+                  model: str | None = None, effort: str = "low", turns: Sequence[dict] = ()) -> tuple[str | None, Usage]:
     """The model's JSON text and what the call used. `contents` is the user message: text, or OpenAI-style content parts
-    (an image); `model` overrides AI_MODEL. `max_tokens` caps the answer; `effort` is how hard the model thinks first ("none" to
+    (an image); `turns` are the messages before it, in a conversation; `model` overrides AI_MODEL. `max_tokens` caps the answer; `effort` is how hard the model thinks first ("none" to
     not think at all). HTTP errors (httpx.HTTPError) propagate for the route's 502; a reply without a message is a ValueError."""
     body = {
         "model": model or settings.ai_model,
-        "messages": [{"role": "system", "content": system}, {"role": "user", "content": contents}],
+        "messages": [{"role": "system", "content": system}, *turns, {"role": "user", "content": contents}],
         "response_format": {"type": "json_schema", "json_schema": {"name": "output", "strict": True, "schema": schema}},
         # only providers that honour response_format, so the schema is enforced, not a hint, and that neither keep
         # nor train on what we send (the Privacy Policy's promise)

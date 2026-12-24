@@ -75,10 +75,13 @@ export type Skill = {
 };
 // POST /chat: Rayume's answer on the home page, with a resume line written from what was said, or the job a pasted
 // posting is for
-export type ChatDraft = { experience_id: string | null; type: ExperienceType; bullet: string; skills: string[] };
+// replaces: the entry's line it's a better version of; revises: it takes the place of the line proposed just before
+export type ChatDraft = { experience_id: string | null; type: ExperienceType; bullet: string; skills: string[]; replaces?: string | null; revises?: boolean };
+// something to do with a saved job: a resume for it, or where it stands now, with an interview's day and time
+export type ChatStep = { job_id: string; do: "tailor" | Exclude<JobStage, "saved">; day: string | null; time: string | null };
 // a past conversation on the home page (GET /chats), without its messages
 export type ChatItem = { public_id: string; title: string; updated_at: string; match?: string | null };
-export type ChatReply = { reply: string; draft: ChatDraft | null; job: { title: string; company: string } | null; title: string | null; suggestion: string | null };
+export type ChatReply = { reply: string; draft: ChatDraft | null; job: { title: string; company: string } | null; step: ChatStep | null; title: string | null; suggestion: string | null };
 export type Render = { kind: "pdf" | "preview"; version: number; template: string; status: "queued" | "running" | "ok" | "failed"; url: string | null; error: string | null };
 
 // replace: Back from sign-in skips the page that sent you there

@@ -91,3 +91,26 @@ test("what a job needs next is on /home, and done from there", async ({ page }) 
   await expect(page.getByRole("region", { name: "Your line" })).toBeVisible();
   await expect(next).toHaveCount(0);
 });
+
+test("telling the chat about an interview moves the job and puts it on the calendar, once confirmed", async ({ page }) => {
+  await onboard(page);
+  await open(page, "/jobs?save=1");
+  const save = page.getByRole("dialog", { name: "Save a job" });
+  await save.getByRole("textbox", { name: "Job title" }).fill("Frontend intern");
+  await save.getByRole("textbox", { name: "Company" }).fill("Globex");
+  await save.getByRole("textbox", { name: "Description" }).fill("We want React and TypeScript.");
+  await save.getByRole("button", { name: "Save job" }).click();
+  await expect(page.getByRole("button", { name: "Frontend intern", exact: true })).toBeVisible();
+  await open(page, "/home");
+  await page.getByRole("textbox").fill("globex called me for an interview");
+  await page.getByRole("textbox").press("Enter");
+  const step = page.getByRole("region", { name: "Globex: Interview" });
+  await expect(step).toContainText("2:30");
+  // both are saved, and Undo takes both back
+  const event = page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/calendar/events") && r.ok());
+  await Promise.all([event, step.getByRole("button", { name: "Confirm" }).click()]);
+  await expect(step.getByRole("status")).toContainText("Confirmed");
+  const gone = page.waitForResponse((r) => r.request().method() === "DELETE" && r.ok());
+  await Promise.all([gone, page.getByRole("button", { name: "Undo" }).click()]);
+  await expect(step.getByRole("button", { name: "Confirm" })).toBeVisible();
+});

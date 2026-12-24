@@ -47,12 +47,16 @@ def translate(prompt: str) -> object:
     return {"items": [{"id": i["id"], "texts": [PT.get(t, t) for t in i["texts"]]} for i in items]}
 
 
-def answer(schema: dict, gaps: bool = False, nothing: bool = False) -> object:
+def answer(schema: dict, gaps: bool = False, nothing: bool = False, messages: list = []) -> object:
     props = schema.get("properties", {})
     if set(props) == {"skills"}:  # what a job asks for
         return {"skills": [{"label": s, "key": s.lower(), "kind": "tool", "en": s, "pt": s} for s in ("Python", "React", "PostgreSQL", "Docker")]}
-    if "draft" in props:  # the home page's chat: always the same line, with no number the user didn't say
-        return {"reply": "How many people used it?", "job": None, "title": "Dashboard in React", "draft": {
+    if "draft" in props and "interview" in messages[-1]["content"]:  # a step for the first saved job, in the context
+        job = json.loads(html.unescape(messages[1]["content"].split("<saved_jobs>")[1].split("</saved_jobs>")[0]))[0]["id"]
+        return {"reply": "Confirm it below.", "draft": None, "job": None, "title": "Interview",
+                "step": {"job_id": job, "do": "interviewing", "day": "2099-01-05", "time": "14:30"}}
+    if "draft" in props:  # the home page's chat: otherwise always the same line, with no number the user didn't say
+        return {"reply": "How many people used it?", "job": None, "step": None, "title": "Dashboard in React", "draft": {
             "experience_id": None, "type": "professional", "bullet": "Built a dashboard in React", "skills": ["React"]}}
     # tailoring to a job: what it needs, each entry's rewrites, and the checker's yes (backend/src/backend/rewrite.py)
     if set(props) == {"questions", "gaps", "ask"}:  # the interview sheet
@@ -116,7 +120,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 said = json.dumps(body.get("messages"))
                 translating = set(schema.get("properties", {})) == {"items"}
-                text = json.dumps(translate(body["messages"][-1]["content"]) if translating else answer(schema, "[gaps]" in said, "[nothing]" in said))
+                text = json.dumps(translate(body["messages"][-1]["content"]) if translating else answer(schema, "[gaps]" in said, "[nothing]" in said, body["messages"]))
             except ValueError as e:
                 # 400, not 5xx: the API retries a 5xx, and a missing canned answer should fail at once
                 return self.send(400, json.dumps({"error": {"code": 400, "message": str(e)}}).encode(), "application/json")

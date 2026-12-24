@@ -9,8 +9,8 @@ export const legal = {
   termsEffective: "January 13, 2027",
   // the Cookie Policy: the signed-in note in local storage
   cookiesUpdated: "December 24, 2026",
-  // the Privacy Policy: the home page's chats, kept until deleted; how long sessions last; feature usage; payments
-  privacyUpdated: "December 22, 2026",
+  // the Privacy Policy: the home page's chats, kept until deleted, and what they send the AI; how long sessions last; feature usage; payments
+  privacyUpdated: "December 23, 2026",
   // confirm: the governing law. No US entity yet, so a neutral state; the consumer's own state laws still apply.
   governingState: "Delaware",
   // confirm: who is legally responsible for the Service. Today it is the project team.
