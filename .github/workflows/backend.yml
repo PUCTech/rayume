@@ -30,7 +30,8 @@ jobs:
           # the compare API lists at most 300 files; past that, or if it fails, run everything
           files=$(gh api "repos/$GITHUB_REPOSITORY/compare/$BASE...$HEAD" \
                     --jq 'if (.files | length) < 300 then .files[].filename else "*" end') || files='*'
-          if grep -qE '^(\*|backend/|\.github/workflows/backend\.yml)' <<<"$files"; then hit=true; else hit=false; fi
+          # frontend/resumes/ too: the tests read it, and a deploy whose tests were skipped is skipped as well
+          if grep -qE '^(\*|backend/|frontend/resumes/|\.github/workflows/backend\.yml)' <<<"$files"; then hit=true; else hit=false; fi
           echo "hit=$hit" | tee -a "$GITHUB_OUTPUT"
           # what goes into the image or the database (Dockerfile + .dockerignore; frontend/resumes/ is the templates'
           # LaTeX, which the seed writes); tests, docs and smoke.py don't redeploy
