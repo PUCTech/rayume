@@ -56,6 +56,11 @@ const sections: Section[] = [
               "You, and our processing of what you provide",
             ],
             [
+              "GitHub projects",
+              "When you ask us to import them: the public repositories of the username you type (name, description, dates, languages, README). We read them to write the entries we show you, and keep only the ones you add",
+              "GitHub",
+            ],
+            [
               "Job postings",
               "Title, company, link and description of jobs you save, what they ask for and whether your resume shows it, where each application stands, and the interview sheet you ask for. The title, company and description of the job you open are sent to score how well your resume fits it, when you open the extension on that job or, with the extension's job page button on, when you open a LinkedIn job; that score is kept in your browser, and the job is not stored on our servers unless you save it",
               "You, or the browser extension when you choose to capture a page",
@@ -205,7 +210,8 @@ const sections: Section[] = [
             payment, prevent fraud and meet its own legal duties, under the <a href="https://stripe.com/privacy">Stripe Privacy Policy</a>.
           </li>
           <li>
-            <strong>With GitHub, Google or LinkedIn</strong>, only to the extent needed to sign you in, when you choose to use them.
+            <strong>With GitHub, Google or LinkedIn</strong>, only to the extent needed to sign you in, when you choose to use them. When you import your GitHub projects, we ask
+            GitHub for the username you type, and don&apos;t tell it who is asking.
           </li>
           <li>
             <strong>With AI apps you connect</strong>, such as Claude or ChatGPT: the data you ask them to read or change through Rayume,

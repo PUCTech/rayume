@@ -74,6 +74,11 @@ export const sections: Section[] = [
               "Você, e o nosso tratamento do que você fornece",
             ],
             [
+              "Projetos do GitHub",
+              "Quando você pede para importar: os repositórios públicos do usuário que você digita (nome, descrição, datas, linguagens, README). Lemos para escrever os itens que mostramos a você, e só guardamos os que você adiciona",
+              "GitHub",
+            ],
+            [
               "Vagas",
               "Cargo, empresa, link e descrição das vagas que você salva, o que elas pedem e se o seu currículo mostra isso, em que pé está cada candidatura, e o preparo para a entrevista que você pede. O cargo, a empresa e a descrição da vaga que você abre são enviados para medir o quanto o seu currículo combina com ela, quando você abre a extensão nessa vaga ou, com o botão da extensão nas páginas de vaga ligado, quando você abre uma vaga do LinkedIn; essa nota fica no seu navegador, e a vaga não é guardada nos nossos servidores, a não ser que você a salve",
               "Você, ou a extensão de navegador quando você escolhe capturar uma página",
@@ -226,7 +231,8 @@ export const sections: Section[] = [
             <a href="https://stripe.com/br/privacy">Política de Privacidade da Stripe</a>.
           </li>
           <li>
-            <strong>Com GitHub, Google ou LinkedIn</strong>, só no necessário para te conectar, quando você escolhe entrar por eles.
+            <strong>Com GitHub, Google ou LinkedIn</strong>, só no necessário para te conectar, quando você escolhe entrar por eles. Quando você importa seus projetos do GitHub, pedimos ao
+            GitHub os do usuário que você digita, sem dizer quem está pedindo.
           </li>
           <li>
             <strong>Com apps de IA que você conecta</strong>, como Claude ou ChatGPT: os dados que você pede para eles lerem ou mudarem pelo Rayume, sob as políticas de

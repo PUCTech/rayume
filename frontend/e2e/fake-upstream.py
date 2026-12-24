@@ -11,6 +11,7 @@ Point the API at it with RENDER_WORKER_URL=http://127.0.0.1:<port> and OPENROUTE
   "[nothing]" imports no entries at all.
 - POST /v1/checkout/sessions answers as Stripe's Checkout, with a page of its own (/pay) that only links back; the
   test sends the webhook.
+- GET /users/<name>/repos and what it leads to answers as GitHub's API, with two repositories for anyone but "nobody" (a 404).
 - POST /decisions answers the job fit's questions with a 75/100 fit, or 12 and 50 for a posting holding "[low]" or "[mid]".
   A posting holding "[many]" asks for 18 skills with long names, and reading one holding "[noskills]" fails.
 Resend needs no fake: with RESEND_API_KEY empty and FRONTEND_URL on localhost, the API logs the reset link.
@@ -43,6 +44,12 @@ PT = {
 }
 
 
+REPOS = {
+    "cafeteria-queue": ("Shows how long the queue at the university cafeteria is", "Web app used by 600 students. Built with React and FastAPI."),
+    "course-notes": ("My notes from the algorithms course, week by week", ""),
+}
+
+
 MANY = ("Python", "Kubernetes", "Arquitetura orientada a eventos", "Terraform", "PostgreSQL", "Observabilidade com OpenTelemetry", "Docker",
         "Integração e entrega contínuas (CI/CD)", "Go", "Kafka", "Testes automatizados", "gRPC", "Git", "Amazon Web Services", "APIs REST", "Redis",
         "Desenvolvimento orientado a testes, TDD", "Segurança de aplicações web")
@@ -68,6 +75,9 @@ def answer(schema: dict, gaps: bool = False, nothing: bool = False, messages: li
     if "draft" in props:  # the home page's chat: otherwise always the same line, with no number the user didn't say
         return {"reply": "How many people used it?", "job": None, "step": None, "title": "Dashboard in React", "draft": {
             "experience_id": None, "type": "professional", "bullet": "Built a dashboard in React", "skills": ["React"]}}
+    if set(props) == {"projects"}:  # GitHub: the web app is worth showing, the notes aren't
+        return {"projects": [{"id": i, "same": False, "worth": i == 0, "title": "Cafeteria queue", "hard_skills": ["React", "FastAPI"],
+                              "bullets": ["Built a web app that shows the cafeteria queue, used by 600 students"]} for i in range(2)]}
     # tailoring to a job: what it needs, each entry's rewrites, and the checker's yes (backend/src/backend/rewrite.py)
     if set(props) == {"questions", "gaps", "ask"}:  # the interview sheet
         return {"questions": [{"question": "What did you build with React?", "from": [0], "tip": "Start with who used it."},
@@ -105,6 +115,17 @@ class Handler(BaseHTTPRequestHandler):
         if self.path.startswith("/pay?"):  # Stripe's page: paying or leaving, back to where the API said
             links = "".join(f'<a href="{html.escape(q[1])}">{q[0]}</a> ' for q in parse_qsl(urlsplit(self.path).query))
             return self.send(200, f"<title>Fake Stripe</title>{links}".encode(), "text/html")
+        parts = self.path.split("?")[0].split("/")
+        if parts[1] == "users":
+            if parts[2] == "nobody":
+                return self.send(404, b"{}", "application/json")
+            repos = [{"name": n, "html_url": f"https://github.com/{parts[2]}/{n}", "description": d, "fork": False, "private": False, "size": 9, "topics": [],
+                      "created_at": "2024-03-02T10:00:00Z", "pushed_at": "2024-11-20T10:00:00Z", "stargazers_count": 0} for n, (d, _) in REPOS.items()]
+            return self.send(200, json.dumps(repos).encode(), "application/json")
+        if parts[1] == "repos":
+            if parts[4] == "languages":
+                return self.send(200, b'{"TypeScript": 9}', "application/json")
+            return self.send(200, REPOS[parts[3]][1].encode(), "text/plain")
         self.send(200, b'{"ok": true}', "application/json")
 
     def do_POST(self):

@@ -38,9 +38,8 @@ What the landing page promises. Ask about what is **not** on the CV: class proje
 **Done when:** a student with a nearly empty CV ends with at least three true entries they hadn't listed.
 
 ### 7. GitHub import
-- Reads the user's public repositories, picks the ones worth showing, and writes them as project entries in recruiters' words.
-- Adds to what's there and never duplicates it. The user sees the changes first, in the same diff.
-- A README is untrusted text, handled like a job posting.
+Built: a username's public repositories, written as project entries the user sees before adding. One already there isn't proposed again.
+- Left: run it on real accounts with the production model.
 
 **Done when:** connecting an account with real projects gives entries Raul would keep, and importing twice changes nothing.
 

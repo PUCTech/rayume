@@ -8,6 +8,7 @@ import { WarningCircle as AlertCircle, ArrowDown, ArrowUp, Check, CaretDown as C
 import { say as sayAny } from "@/lib/api";
 import { ApiError, currentUser } from "@/lib/auth";
 import { caps, correctProfile, correctWords, createExperience, deleteExperience, kinds, listExperiences, masterTexts, refineExperience, reorderExperiences, translateMaster, updateExperience, type EntryWords, type Experience as Entry, type ExperienceData, type Kind, type MasterTexts, type ProfileWords } from "@/lib/experiences";
+import { GitHub } from "../../(auth)/form";
 import { Dates, input, Labeled, quiet, Text } from "../../resumes/content";
 import { master } from "../../resumes/data";
 import { PageHeader, secondary } from "../../resumes/shared";
@@ -15,6 +16,7 @@ import { ExperienceSkeleton } from "../../skeletons";
 import { tidy } from "../../resumes/tex";
 import { copy, isLang, langs, pageLang, tongue, type Lang } from "@/lib/i18n";
 import { useLang } from "../../lang";
+import { GitHubImport } from "./github";
 
 const signIn = `/login?${new URLSearchParams({ redirect_to: "/settings/experience" })}`;
 
@@ -41,6 +43,7 @@ const text = copy({
     failed: "Couldn't save that change. Try again.",
     title: "Your experience",
     openMaster: "Open master resume",
+    github: "Import from GitHub",
     noLoad: "Couldn't load your experience.",
     retry: "Try again",
     saving: "Saving",
@@ -114,6 +117,7 @@ const text = copy({
     failed: "Não deu para salvar essa mudança. Tente de novo.",
     title: "Sua experiência",
     openMaster: "Abrir currículo mestre",
+    github: "Importar do GitHub",
     noLoad: "Não deu para carregar sua experiência.",
     retry: "Tentar de novo",
     saving: "Salvando",
@@ -228,17 +232,29 @@ export function Experience() {
   const [other, setOther] = useState<Lang | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  // whose GitHub: the profile's link, when it has one
+  const [handle, setHandle] = useState("");
+  const [github, setGithub] = useState(false);
   const saves = useSaves();
   const { settled } = saves;
   useEffect(() => {
     let live = true;
     currentUser()
-      .then((user) => (user ? settled() : Promise.reject(new ApiError(401)))) // the other view's last edits are in the list
+      .then((user) => {
+        if (!user) throw new ApiError(401);
+        if (live) setHandle(user.links.find((l) => /^https:\/\/(www\.)?github\.com\/[^/]+\/?$/i.test(l.url))?.url.replace(/^.*github\.com\/|\/$/gi, "") ?? "");
+        return settled();
+      }) // the other view's last edits are in the list
       .then(() => Promise.all([listExperiences(), masterTexts("en")]))
       .then(([list, texts]) => {
         if (!live) return;
         setEntries(list);
         setHome(texts.written_in);
+        // the home page's "Import my GitHub projects" comes here with it open
+        if (new URLSearchParams(location.search).has("github")) {
+          setGithub(true);
+          history.replaceState(null, "", location.pathname);
+        }
       })
       .catch((e) => {
         if (!live) return;
@@ -258,6 +274,10 @@ export function Experience() {
     <div className="text-ink">
       <PageHeader title={t.title}>
         {home && (entries === null || entries.length > 0) && <Languages home={home} value={other ?? home} onChange={show} />}
+        <button type="button" onClick={() => setGithub(true)} className={secondary}>
+          <GitHub />
+          {t.github}
+        </button>
         <Link href={`/resumes/${master.id}`} className={secondary}>
           {t.openMaster}
         </Link>
@@ -273,6 +293,7 @@ export function Experience() {
           <Editor initial={entries} saves={saves} />
         )}
       </main>
+      <GitHubImport open={github} username={handle} onClose={() => setGithub(false)} onAdded={() => (setEntries(null), setAttempt((n) => n + 1))} />
     </div>
   );
 }

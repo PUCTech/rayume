@@ -34,6 +34,7 @@ class Settings(BaseSettings):
     # OAuth apps (docs/backend/api.md); a provider with an empty id or secret answers 503
     github_client_id: str = ""
     github_client_secret: str = ""
+    github_api_url: str = "https://api.github.com"  # public repositories (github_import.py); the browser tests point it at their own
     github_redirect_uri: str = "http://localhost:8000/auth/github/callback"
     google_client_id: str = ""
     google_client_secret: str = ""

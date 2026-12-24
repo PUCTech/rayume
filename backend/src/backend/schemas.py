@@ -169,6 +169,22 @@ class ExperienceImport(BaseModel):
     language: ResumeLanguage | None = None
 
 
+def _github_username(value: object) -> object:
+    """A username, from one or from any github.com address of theirs."""
+    if isinstance(value, str):
+        value = re.sub(r"^(https?://)?(www\.)?github\.com/", "", value.strip(), flags=re.IGNORECASE).lstrip("@").split("/")[0].split("?")[0]
+    return value
+
+
+class GitHubImport(BaseModel):
+    """POST /experiences/github: whose public repositories to read. The pattern is GitHub's own, so it can only be a name in the path we call."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    username: Annotated[str, BeforeValidator(_github_username), Field(pattern=r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$")]
+    language: ResumeLanguage | None = None  # absent: the one the Master Resume is written in
+
+
 class ExperienceOut(BaseModel):
     """One Master Resume entry. Never the uuid or user_id."""
 
@@ -1049,6 +1065,27 @@ class ExperienceImportOut(BaseModel):
 
     experiences: list[ExperienceOut]
     profile: list[str]
+
+
+class GitHubProposal(BaseModel):
+    """A repository written as a project entry, to send to POST /experiences as it is if the user wants it."""
+
+    repository: str
+    url: str
+    raw_text: str
+    data: ExperienceData
+
+
+class GitHubImportOut(BaseModel):
+    """Nothing here is saved. The other lists are repository names: already in the Master Resume, not worth showing, with too
+    little written about them to say anything, and past the ones read at a time."""
+
+    username: str
+    proposals: list[GitHubProposal]
+    known: list[str]
+    skipped: list[str]
+    bare: list[str]
+    unread: list[str]
 
 
 class ApiTokenCreate(BaseModel):
