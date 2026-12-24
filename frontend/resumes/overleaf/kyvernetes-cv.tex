@@ -1,0 +1,60 @@
+% Kyvernetes CV (Aritra Sen, Overleaf, Creative Commons CC BY 4.0), set on the shared content (body.tex) by
+% scripts/overleaf/adapt.py: the original's page, type and layout, rewritten as the body's three commands.
+\documentclass[letterpaper,11pt]{article}
+\usepackage[letterpaper,left=0.49in,right=0.49in,top=0.35in,bottom=0.45in]{geometry}
+\usepackage{fontspec}\setmainfont{IBMPlexSans}[Extension=.otf,UprightFont=*-Light,BoldFont=*-Bold,ItalicFont=*-LightItalic,BoldItalicFont=*-BoldItalic]
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\pagestyle{empty}
+\raggedbottom
+\raggedright
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+
+\ExplSyntaxOn
+\seq_new:N \l_ry_all_seq
+\seq_new:N \l_ry_direct_seq
+\seq_new:N \l_ry_links_seq
+\tl_new:N \contactaddress
+\cs_new_protected:Npn \ry_sort:n #1
+  {
+    \regex_match:nnTF { @ } {#1} { \seq_put_right:Nn \l_ry_direct_seq { \contactitem{mail}{#1} } }
+      { \regex_match:nnTF { \c{underline} } {#1}
+          { \regex_match:nnTF { \A \c{underline} . [\+\(\d] [\d\s\(\)\-\.]{5} } {#1}
+              { \seq_put_right:Nn \l_ry_direct_seq { \contactitem{phone}{#1} } }
+              { \regex_match:nnTF { (?i)linkedin } {#1} { \seq_put_right:Nn \l_ry_links_seq { \contactitem{linkedin}{#1} } }
+                  { \regex_match:nnTF { (?i)github } {#1} { \seq_put_right:Nn \l_ry_links_seq { \contactitem{github}{#1} } }
+                      { \seq_put_right:Nn \l_ry_links_seq { \contactitem{link}{#1} } } } } }
+          { \tl_set:Nn \contactaddress {#1} } }
+  }
+\NewDocumentCommand \readcontact { m }
+  { \seq_set_split:Nnn \l_ry_all_seq { $\bullet$ } {#1} \seq_map_function:NN \l_ry_all_seq \ry_sort:n }
+\NewDocumentCommand \contactdirect { m } { \seq_use:Nn \l_ry_direct_seq {#1} }
+\NewDocumentCommand \contactlinks { m } { \seq_use:Nn \l_ry_links_seq {#1} }
+\NewDocumentCommand \contactlist { m }
+  { \seq_concat:NNN \l_ry_all_seq \l_ry_direct_seq \l_ry_links_seq \seq_use:Nn \l_ry_all_seq {#1} }
+\NewDocumentCommand \contactall { m }
+  { \tl_if_empty:NF \contactaddress { \seq_put_left:NV \l_ry_direct_seq \contactaddress } \contactlist {#1} }
+\NewDocumentCommand \ifaddress { +m } { \tl_if_empty:NF \contactaddress {#1} }
+\NewDocumentCommand \iflinks { +m } { \seq_if_empty:NF \l_ry_links_seq {#1} }
+\ExplSyntaxOff
+\newcommand{\contactitem}[2]{#2}
+\definecolor{deep}{HTML}{005389}
+\definecolor{link}{HTML}{032BC6}
+\newcommand{\cell}[1]{\sbox0{#1}\ifdim\wd0<0.48\linewidth\makebox[0.5\linewidth][l]{\usebox0}\else\mbox{\usebox0\ }\fi\allowbreak}
+\usepackage{fontawesome5}
+\newcommand{\iconof}[1]{\csname icon#1\endcsname}
+\newcommand{\iconmail}{\faEnvelope}\newcommand{\iconphone}{\faPhone*}\newcommand{\iconlink}{\faLink}
+\newcommand{\iconlinkedin}{\faLinkedin}\newcommand{\icongithub}{\faGithub}
+\renewcommand{\contactitem}[2]{{\renewcommand{\underline}[1]{{\color{link}##1}}\cell{\iconof{#1}\ \ #2}}}
+\newcommand{\resheader}[2]{\readcontact{#2}\begin{minipage}[c]{0.48\textwidth}\raggedright \fontsize{31}{34}\selectfont\bfseries\color{deep} #1\par\end{minipage}\begin{minipage}[c]{\dimexpr\textwidth-0.48\textwidth}\raggedright \small\contactlist{}\ifaddress{\cell{\faFlag\ \ \contactaddress}}\end{minipage}\par\vspace{6pt}}
+\newcommand{\ressection}[1]{\par\leftskip=0pt\vspace{8pt}{\bfseries\itshape\color{deep} #1\par}\nobreak\vspace{2.5pt}{\color{deep}\hrule}\nobreak\vspace{5pt}\vspace{2.5pt}\leftskip=0.23in}
+\newcommand{\role}[4]{\if\relax\detokenize{#1}\relax
+  {\bfseries #3}\hfill{\itshape #4}\par\if\relax\detokenize{#2}\relax\else{\itshape #2}\par\fi
+  \else{\bfseries #1}\hfill{\itshape #4}\par{\itshape #3}\hfill{\itshape #2}\par\fi}
+\setlist[itemize]{leftmargin=0.53in,label=\textbullet,itemsep=1pt,parsep=0pt,topsep=2pt,partopsep=0pt,topsep=4pt}
+
+\begin{document}
+\input{body}
+\end{document}
