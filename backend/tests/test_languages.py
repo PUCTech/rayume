@@ -5,7 +5,7 @@ import json
 import pytest
 from sqlalchemy import select
 
-from backend.languages import first_person, language_of
+from backend.languages import first_person, language_of, typed_in
 from backend.models import Experience, MasterText
 from backend import translate
 from backend.translate import faithful
@@ -30,6 +30,28 @@ POSTING = "Buscamos uma pessoa para o time de pagamentos, com experiência em Py
 ])
 def test_language_of(text, language):
     assert language_of(text) == language
+
+
+@pytest.mark.parametrize("text, language", [
+    ("I built a telegram bot for my college", "en"),
+    ("I fixed bugs", "en"),
+    ("yes, Python", "en"),
+    ("hi", "en"),
+    ("what should I say about the monitoria in an interview?", "en"),
+    ("I worked at a startup in São Paulo", "en"),
+    ("fiz um bot de telegram pra faculdade", "pt-BR"),
+    ("arrumei o login que caia toda hora", "pt-BR"),
+    ("oi", "pt-BR"),
+    ("nao sei o que colocar", "pt-BR"),
+    ("me ajuda com o README em inglês", "pt-BR"),
+    ("ok", None),
+    ("React, Docker", None),
+    ("https://ana.dev/o-que-eu-fiz", None),
+    ("ana.com", None),
+    ("", None),
+])
+def test_typed_in(text, language):
+    assert typed_in(text) == language
 
 
 @pytest.mark.parametrize("source, out, ok", [
@@ -104,6 +126,19 @@ def test_a_resume_comes_out_in_the_jobs_language(client, db, world, model):
     assert english["language"] == "en" and english["entries"][0]["title"] == "Backend Developer"
     assert len(model.asked) == 1
     assert [c.status for c in calls(db, alice, "translate")] == ["ok"]
+
+
+def test_an_english_job_gets_an_english_resume_from_a_portuguese_master(client, db, world, model):
+    alice = world["alice"]
+    alice.language = alice.resume_language = "pt-BR"
+    alice.summary = WORDS[alice.summary]
+    for e in (world["first"], world["second"]):
+        e.data = e.data | {"title": WORDS[e.data["title"]], "bullets": [WORDS.get(b, b) for b in e.data["bullets"]]}
+    model.words = {v: k for k, v in WORDS.items()}
+    world["job"].description, world["job"].language = "We are looking for a developer to work with our team on the API", "en"
+    content = new_resume(client, world, job_posting_id=world["job"].public_id).json()["content"]
+    assert content["language"] == "en" and content["entries"][0]["title"] == "Backend Developer"
+    assert content["entries"][0]["bullets"] == ["Built the payments API"]
 
 
 def test_the_posting_says_its_language_when_the_row_does_not(client, world, model):

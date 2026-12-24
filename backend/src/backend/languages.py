@@ -28,6 +28,23 @@ def language_of(text: str) -> str | None:
     return first if score[first] > score[second] else None
 
 
+CHAT = {
+    "en": "i my hi hello hey yes yeah thanks please this it they but not did does have had what how why when where which can could should "
+          "would want need help about some fixed made worked think know",
+    "pt-BR": "o eu meu minha meus minhas oi olá ola sim não nao pra pro fiz fui foi era tenho tive trabalhei ajudei arrumei isso esse essa "
+             "está tá mas ou como quando onde qual quero queria preciso ajuda vaga currículo curriculo obrigado obrigada muito já também "
+             "sobre acho sei vou posso",
+}
+CHAT = {language: WORDS[language] | set(words.split()) for language, words in CHAT.items()}
+
+
+def typed_in(text: str) -> str | None:
+    words = re.findall(r"[^\W\d_]+", re.sub(r"\S+[.:/@]\S+", " ", text.lower()))
+    en = sum(w in CHAT["en"] for w in words)
+    pt = sum(w in CHAT["pt-BR"] or bool(re.search("ã|õ|ç", w)) for w in words)
+    return None if en == pt else "en" if en > pt else "pt-BR"
+
+
 def supported(tag: str | None) -> str | None:
     """`en` or `pt-BR` for any tag of either ("pt", "en-GB"), else None."""
     base = (tag or "").split("-")[0].lower()

@@ -107,23 +107,23 @@ def answer(schema: dict, gaps: bool = False, nothing: bool = False, messages: li
     if "search" in props and not pictures and "nubank" in said.lower():
         done = said.count("&quot;kind&quot;: &quot;search&quot;")
         if done < (2 if "salary" in said else 1):
-            return {"reply": "Let me look.", "search": "empty" if "empty" in said else ["Nubank junior engineer hiring steps", "Nubank junior engineer salary"][done]}
+            return {"posting": False, "language": "English", "reply": "Let me look.", "search": "empty" if "empty" in said else ["Nubank junior engineer hiring steps", "Nubank junior engineer salary"][done]}
     if "draft" in props and "nubank" in said.lower() and "<attached>" in said:
         time.sleep(0.5)
-        return {"reply": "I found nothing about it. From memory, it starts with an exercise." if "could_not_open" in said else
+        return {"posting": False, "language": "English", "reply": "I found nothing about it. From memory, it starts with an exercise." if "could_not_open" in said else
                 "Nubank's own blog says there are three steps: a take-home exercise, pair programming and a talk about culture. Entrevia says the exercise takes about ten days. "
                 "Which of your projects could you explain line by line?", "title": "Interview at Nubank"}
     if "draft" in props and (pictures or "<attached>" in said):
         time.sleep(0.8)
         ours = "queue app" in said
-        return {"reply": "On https://ana.dev your queue app stands out: 600 students used it. Which part did you write yourself?" if ours else "I read it. What did you do there?",
+        return {"posting": False, "language": "English", "reply": "On https://ana.dev your queue app stands out: 600 students used it. Which part did you write yourself?" if ours else "I read it. What did you do there?",
                 "job": None, "step": None, "title": "What Ana sent", "draft": None, "seen": "A certificate: Docker course, 40 hours" if pictures else None}
     if "draft" in props and "interview" in said:  # a step for the first saved job, in the context
         job = json.loads(html.unescape(messages[1]["content"].split("<saved_jobs>")[1].split("</saved_jobs>")[0]))[0]["id"]
-        return {"reply": "Confirm it below.", "draft": None, "job": None, "title": "Interview",
+        return {"posting": False, "language": "English", "reply": "Confirm it below.", "draft": None, "job": None, "title": "Interview",
                 "step": {"job_id": job, "do": "interviewing", "day": "2099-01-05", "time": "14:30"}}
     if "draft" in props:  # the home page's chat: otherwise always the same line, with no number the user didn't say
-        return {"reply": "How many people used it?", "job": None, "step": None, "title": "Dashboard in React", "draft": {
+        return {"posting": False, "language": "English", "reply": "How many people used it?", "job": None, "step": None, "title": "Dashboard in React", "draft": {
             "experience_id": None, "type": "professional", "bullet": "Built a dashboard in React", "skills": ["React"]}}
     if set(props) == {"projects"}:  # GitHub: the web app is worth showing, the notes aren't
         return {"projects": [{"id": i, "same": False, "worth": i == 0, "title": "Cafeteria queue", "hard_skills": ["React", "FastAPI"],
