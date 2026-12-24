@@ -21,7 +21,7 @@ Shared logins and the team inbox are `rayume.app@gmail.com` unless a row says ot
 |---------|-------------------|-------------------|--------------------|
 | **OpenRouter** (plain `httpx`, OpenAI-compatible API) | Every AI call: CV import, refine, tailoring, job keywords ([`ai.py`](../../backend/src/backend/ai.py)). The model is `AI_MODEL` (default `anthropic/claude-haiku-5.5`); any slug with structured outputs works. Every completion asks for `data_collection: "deny"` (only providers that neither keep nor train on the request), which the Privacy Policy promises; keep the account-wide setting of the same name on too, since it also covers the Decisions call. The job fit score uses the Decisions API (`/decisions`) with `DECISION_MODEL` (default `liquid/d1.3-ultra`, about $0.00004 a job). The landing FAQ's public question box uses `FAQ_MODEL` (default `anthropic/claude-haiku-5.5`) | Prepaid credits on an OpenRouter account; the key is made there | `OPENROUTER_API_KEY`, `AI_MODEL`, `DECISION_MODEL`, `FAQ_MODEL` on Render (the last three optional) |
 | **Resend** | Password-reset and email-verification emails from `no-reply@mail.rayume.com` ([`mail.py`](../../backend/src/backend/mail.py)); click and open tracking off | Domain `mail.rayume.com` verified there. To give your Claude Code access (sent emails, delivery status, domains): `claude mcp add --scope user --transport http resend https://mcp.resend.com/mcp`, then `/mcp` → resend → Authenticate (your own Resend login, OAuth) | `RESEND_API_KEY` (sending only), `EMAIL_FROM` on Render |
-| **Stripe** (plain `httpx`) | One-off payments for Plus and Pro on Stripe's own page ([`billing.py`](../../backend/src/backend/billing.py)). **Not set up:** without its two settings nothing is on sale and nothing is limited ([how to switch it on](#selling-plus-and-pro)) | No account yet | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, on Render: both or neither |
+| **Stripe** (plain `httpx`) | One-off payments for Plus and Pro on Stripe's own page ([`billing.py`](../../backend/src/backend/billing.py)). **Off in production:** without its two settings nothing is on sale and nothing is limited ([how to switch it on](#selling-plus-and-pro)) | A sandbox, with cards and Pix on. No live account yet | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, on Render: both or neither |
 | **GitHub OAuth** | "Continue with GitHub" | An OAuth app (`rayume-dev` for local) | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_REDIRECT_URI` |
 | **Google OAuth** | "Continue with Google" | A web client in Google Cloud console → APIs & Services → Credentials; branding verification still open | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` |
 | **Chrome Web Store** | Where people install the extension; CI sends each new version ([release](../extension/README.md#ci-and-release)) | A Google service account with the Chrome Web Store API on, its email saved in the [developer dashboard](https://chrome.google.com/webstore/devconsole) under Settings → Service account | Repo secret `CHROME_WEB_STORE_KEY`, repo variable `CHROME_PUBLISHER_ID` |
@@ -33,7 +33,7 @@ Shared logins and the team inbox are `rayume.app@gmail.com` unless a row says ot
 
 Before selling:
 
-1. The seller's name, CPF or CNPJ, and address must be on the site, and the terms read by a lawyer ([Decreto 7.962/2013](https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2013/decreto/d7962.htm), art. 2). An individual would publish their own.
+1. The seller's name, CPF or CNPJ, and address must be on the site, and the terms read by a lawyer ([Decreto 7.962/2013](https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2013/decreto/d7962.htm), art. 2). An individual would publish their own. Put them in one line in `SELLER` on Vercel, never in git, and redeploy: `/pricing` and the terms show it while plans are on sale.
 2. Ask an accountant how the income is taxed, and whether each sale needs a nota fiscal.
 
 Try it in a [sandbox](https://docs.stripe.com/sandboxes), with a local API. A sandbox has its own keys, and no money moves.
@@ -51,7 +51,7 @@ Then for real:
 3. In the business settings, set the public name, the support email and the statement descriptor, and turn on receipts by email.
 4. Put both settings on Render together and deploy: the API won't start with only one. The site follows within an hour; redeploy it on Vercel to have it at once.
 5. Buy one month yourself, see the plan start, and refund it.
-6. The terms get their Paid plans section by themselves. Move `termsUpdated` and `termsEffective` in [`info.ts`](../../frontend/app/[lang]/legal/info.ts), and tell people 30 days before, as the terms promise. Reword "Free while in beta" in `app/banner.tsx` and on the sign-up form.
+6. The terms get their Paid plans section by themselves. Move `termsUpdated` and `termsEffective` in [`info.ts`](../../frontend/app/[lang]/legal/info.ts), and tell people 30 days before, as the terms promise.
 
 **To stop selling,** remove both settings: every limit goes too, payments stay, and the API refuses new ones at once, before the site's buttons go. Refund anyone with months left first.
 

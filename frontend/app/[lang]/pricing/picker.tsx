@@ -38,6 +38,7 @@ const text = copy({
     opening: "Opening Stripe",
     fine: "One payment in reais, on Stripe's page. Cancel within 7 days and get all of it back.",
     terms: "Terms",
+    seller: "Sold by",
     failed: "Couldn't open the payment page, and nothing was charged. Try again.",
     cards: {
       free: {
@@ -90,6 +91,7 @@ const text = copy({
     opening: "Abrindo a Stripe",
     fine: "Um pagamento só, em reais, na página da Stripe. Cancele em até 7 dias e receba tudo de volta.",
     terms: "Termos",
+    seller: "Vendido por",
     failed: "Não deu para abrir a página de pagamento, e nada foi cobrado. Tente de novo.",
     cards: {
       free: {
@@ -125,7 +127,7 @@ const text = copy({
 
 type T = (typeof text)["en"];
 
-export function Pricing({ onSale }: { onSale: boolean }) {
+export function Pricing({ onSale, seller }: { onSale: boolean; seller?: string }) {
   const t = text[useLang()];
   const [months, setMonths] = useState(3);
   // back from signing in on the way to a payment
@@ -162,6 +164,7 @@ export function Pricing({ onSale }: { onSale: boolean }) {
               <Link href="/legal/terms#plans" className="text-accent-text underline underline-offset-2">
                 {t.terms}
               </Link>
+              {seller && <span className="mt-1 block">{t.seller} {seller}</span>}
             </p>
           )}
           <Campus t={t.campus} />
