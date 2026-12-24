@@ -1,9 +1,12 @@
 """Pydantic shapes for the jsonb columns and the HTTP bodies, from docs/backend/api.md."""
 
+import json
+import re
 from datetime import date, datetime, timezone
+from pathlib import Path
 from typing import Annotated, Literal, TypedDict
 
-from pydantic import AliasChoices, AliasPath, AwareDatetime, BaseModel, ConfigDict, Field, HttpUrl, EmailStr, ValidationInfo, field_validator, model_validator, with_config
+from pydantic import AliasChoices, AliasPath, AwareDatetime, BaseModel, BeforeValidator, ConfigDict, Field, HttpUrl, EmailStr, ValidationInfo, field_validator, model_validator, with_config
 
 from .models import ChatRole, ExperienceType, RenderKind, RenderStatus
 
@@ -31,6 +34,25 @@ Skills = Annotated[list[Annotated[str, Field(min_length=1, max_length=40)]], Fie
 ProfileSkills = Annotated[list[Annotated[str, Field(min_length=1, max_length=40)]], Field(max_length=60)]
 
 
+# the headings every resume has, in any language it prints, and what else CVs call them: an entry under one of these
+# goes where its type does
+_USUAL = {h.casefold() for words in json.loads((Path(__file__).parent / "words.json").read_text(encoding="utf-8")).values()
+          for h in (*words["headings"].values(), words["skills"])} | {
+    "contact", "contato", "summary", "resumo", "work experience", "professional experience", "experiência profissional",
+    "academic background", "formação acadêmica", "personal projects", "projetos pessoais"}
+
+
+def _section(value: object) -> object:
+    """A section's name on one line, without markup. None for a usual one or an empty one."""
+    if not isinstance(value, str):
+        return value
+    name = " ".join(re.sub(r"</?[biu]>|[<>\x00-\x1f\x7f]", " ", value).split()).rstrip(" :")
+    return None if not name or name.casefold() in _USUAL else name
+
+
+SectionName = Annotated[Annotated[str, Field(max_length=40)] | None, BeforeValidator(_section)]
+
+
 class ExperienceData(BaseModel):
     """experiences.data: the AI's structured output for one entry. The caps bound model output too (security doc)."""
 
@@ -42,6 +64,8 @@ class ExperienceData(BaseModel):
     bullets: list[Annotated[str, Field(min_length=1, max_length=300)]] = Field([], max_length=8)
     hard_skills: Skills = []
     soft_skills: Skills = []
+    section: SectionName = Field(None, description="The heading it prints under when that isn't its type's own, like "
+                                 "Hackathons, Awards or Leadership; else null")
 
 
 Language = Literal["en", "pt-BR"]  # languages.LANGUAGES: the ones a resume can be translated into
@@ -58,6 +82,7 @@ class EntryWords(BaseModel):
     bullets: list[Annotated[str, Field(min_length=1, max_length=300)]] = Field([], max_length=8)
     hard_skills: Skills = []
     soft_skills: Skills = []
+    section: SectionName = None  # left out: it stays as it was
 
 
 class ProfileWords(BaseModel):

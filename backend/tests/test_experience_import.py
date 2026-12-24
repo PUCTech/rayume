@@ -350,3 +350,10 @@ def test_a_read_that_left_out_the_certifications_is_done_again(client, generate,
     generate.side_effect = [first, second]
     res = client.post(PATH, json={"text": CV + "Certifications: AWS Cloud Practitioner"}, headers=auth(mariana))
     assert [e["type"] for e in res.json()["experiences"]] == ["professional", "education", "certification"]
+
+
+def test_a_heading_of_the_cvs_own_is_kept_and_a_usual_one_is_not(client, generate, mariana):
+    award = SCHOOL | {"type": "project", "title": "2nd place", "source": "2nd place, HackPUC", "organization": "HackPUC", "section": "Hackathons"}
+    generate.return_value.text = output(entries=[JOB | {"section": "Work experience"}, award])
+    res = client.post("/experiences/import", json={"text": CV}, headers=auth(mariana))
+    assert [e["data"]["section"] for e in res.json()["experiences"]] == [None, "Hackathons"]

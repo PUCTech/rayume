@@ -89,7 +89,7 @@ def context(user: User, experiences: list[Experience], jobs: list[JobPosting], r
     person = _filled(first_name=user.name.split()[0] if user.name.split() else None, profession=user.profession, career_stage=user.career_stage,
                      wants=user.target_role, summary=user.summary, skills=user.skills)
     listed = [{"id": e.public_id, "type": e.type.value, **_filled(**{k: e.data.get(k) for k in (
-        "title", "organization", "start", "end", "bullets", "hard_skills")})} for e in experiences]
+        "title", "organization", "section", "start", "end", "bullets", "hard_skills")})} for e in experiences]
     low = said.lower()
     # the last one named is the one being talked about
     named = max((j for j in jobs if has(said, j.company)), key=lambda j: low.rfind(j.company.lower()), default=None)

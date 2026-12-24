@@ -21,7 +21,7 @@ from ..db import get_db
 from ..dependencies import CurrentUser, lock_user
 from ..events import record
 from ..languages import language_of, master_language, supported
-from ..latex import _SECTIONS
+from ..latex import grouped
 from ..models import (LIVE, AiCall, ChatMessage, ChatRole, Experience, JobPosting, Log, LogLevel, Resume, ResumeDocument,
                       Template, User)
 from ..rate_limits import count_try
@@ -142,10 +142,9 @@ def rewritten(current: Resume, content: dict) -> dict:
 def printed(content: dict) -> dict:
     """Content as the PDF prints it: entries grouped by section (which always come in the same order) and in their
     order within it, so moving the degree above a job, which prints the same, isn't a change."""
-    out = ResumeContent.model_validate(content).model_dump(mode="json", exclude={"language", "tex", "rewrites", "left_out"})
-    order = [kind for kind, _, _ in _SECTIONS]
-    out["entries"].sort(key=lambda e: order.index(e["type"]))  # stable: an entry keeps its place in its section
-    return out
+    model = ResumeContent.model_validate(content)
+    return model.model_dump(mode="json", exclude={"language", "tex", "rewrites", "left_out", "entries"}) | {
+        "entries": [e.model_dump(mode="json") for _, entries, _ in grouped(model) for e in entries]}
 
 
 def next_version(current: Resume, **changes) -> Resume:

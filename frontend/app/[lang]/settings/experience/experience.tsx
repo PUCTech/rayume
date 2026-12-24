@@ -69,6 +69,12 @@ const text = copy({
     ownWords: "In your own words",
     ownWordsLabel: "In your own words, for Rewrite with Rayume (optional)",
     addBullet: "Add bullet",
+    section: "Section (optional)",
+    sectionPlaceholder: (usual: string) => `${usual}, or a name like Hackathons`,
+    sectionName: "Section name",
+    addHere: "Add entry",
+    removeHere: "Remove entry",
+    entryName: "Name",
     moveUp: (title: string) => `Move ${title} up`,
     up: "Move up",
     moveDown: (title: string) => `Move ${title} down`,
@@ -136,6 +142,12 @@ const text = copy({
     ownWords: "Com suas palavras",
     ownWordsLabel: "Com suas palavras, para Reescrever com o Rayume (opcional)",
     addBullet: "Adicionar tópico",
+    section: "Seção (opcional)",
+    sectionPlaceholder: (usual: string) => `${usual}, ou um nome como Hackathons`,
+    sectionName: "Nome da seção",
+    addHere: "Adicionar item",
+    removeHere: "Remover item",
+    entryName: "Nome",
     moveUp: (title: string) => `Subir ${title}`,
     up: "Subir",
     moveDown: (title: string) => `Descer ${title}`,
@@ -161,6 +173,23 @@ const text = copy({
 type Text = (typeof text)["en"];
 // a new entry's form before anything is typed; skills stay text until it's sent
 const empty = { title: "", organization: "", location: "", start: null as string | null, end: null as string | null, bullets: [""], hard: "", soft: "" };
+
+// The page's sections: one per type, and one per name its entries carry (Hackathons, Awards), after Projects as the
+// resume prints them. A named one's new entries are written as its first.
+// under a name of its own an entry isn't called by its type: a prize is no "project"
+const wordsFor = (t: Text, kind: Kind, section?: string | null) => ({ ...t.sections[kind], ...(section && { remove: t.removeHere, add: t.addHere, ...(kind === "project" && { name: t.entryName }) }) });
+type Group = { key: string; kind: Kind; name?: string; mine: Entry[] };
+const sectionKey = (e: Entry) => e.data.section?.toLowerCase() ?? e.type;
+function groupsOf(entries: Entry[]): Group[] {
+  const named = new Map<string, Group>();
+  for (const e of entries)
+    if (e.data.section) {
+      const key = sectionKey(e);
+      if (!named.has(key)) named.set(key, { key: `named-${named.size}`, kind: e.type, name: e.data.section, mine: [] });
+      named.get(key)!.mine.push(e);
+    }
+  return kinds.flatMap((kind) => [{ key: kind, kind, mine: entries.filter((e) => e.type === kind && !e.data.section) }, ...(kind === "project" ? named.values() : [])]);
+}
 
 // bullets keep <b>, <i> and <u> (docs/backend/api.md); the form shows and writes plain text
 const plain = (s: string) => s.replace(/<\/?[biu]>/g, "");
@@ -392,8 +421,8 @@ function Translated({ entries, lang, saves }: { entries: Entry[]; lang: Lang; sa
   const send = (work: () => Promise<MasterTexts>) => run(() => work().then((m) => void (saves.last() && set(m))), back);
   const edit = (e: Entry, change: (d: ExperienceData) => ExperienceData) => {
     const was = current.current!.experiences.find((x) => x.experience_id === e.public_id)!;
-    const { title, location, bullets, hard_skills, soft_skills } = change({ ...e.data, ...was.data });
-    const data: EntryWords = { title, location, bullets, hard_skills, soft_skills };
+    const { title, location, bullets, hard_skills, soft_skills, section } = change({ ...e.data, ...was.data });
+    const data: EntryWords = { title, location, bullets, hard_skills, soft_skills, ...(section ? { section } : {}) };
     if (JSON.stringify(data) === JSON.stringify(was.data)) return;
     set({ ...current.current!, experiences: current.current!.experiences.map((x) => (x === was ? { ...x, data } : x)) });
     // an entry the user wrote in this language is its own original
@@ -445,11 +474,12 @@ function Translated({ entries, lang, saves }: { entries: Entry[]; lang: Lang; sa
           </div>
         </section>
       )}
-      {kinds.map((kind) => {
-        const mine = entries.filter((e) => e.type === kind);
+      {groupsOf(entries).map(({ key, kind, name, mine }) => {
+        // the heading in this language: any of its entries' words has it
+        const called = name && (mine.map((e) => texts.experiences.find((x) => x.experience_id === e.public_id)?.data?.section).find(Boolean) ?? name);
         return (
           mine.length > 0 && (
-            <Kindred key={kind} kind={kind} count={mine.length}>
+            <Kindred key={key} id={key} kind={kind} name={called} count={mine.length}>
               {mine.map((e) => {
                 const x = texts.experiences.find((x) => x.experience_id === e.public_id);
                 return x && <Card key={e.public_id} entry={{ ...e, data: { ...e.data, ...x.data } }} busy={redoing === e.public_id} edit={(change) => edit(e, change)} note={note(e.public_id, x) || undefined} fixed={!x.data} />;
@@ -482,7 +512,8 @@ function Editor({ initial, saves }: { initial: Entry[]; saves: Saves }) {
     const data = change(was.data);
     if (JSON.stringify(data) === JSON.stringify(was.data)) return;
     set(current.current.map((e) => (e.public_id === id ? { ...e, data } : e)));
-    run(() => updateExperience(id, { data }));
+    // a usual name ("Projects") comes back as none: the entry goes to its type's own section
+    run(() => updateExperience(id, { data })).then((fresh) => fresh.data.section !== data.section && saves.last() && replace(fresh), () => {});
   };
   const editRaw = (id: string, raw_text: string) => {
     const said = raw_text.trim();
@@ -491,11 +522,11 @@ function Editor({ initial, saves }: { initial: Entry[]; saves: Saves }) {
     run(() => updateExperience(id, { raw_text: said }));
   };
   const replace = (fresh: Entry) => set(current.current.map((e) => (e.public_id === fresh.public_id ? fresh : e)));
-  // up or down past the next entry of its own type; positions are the list's, across types
+  // up or down past the next entry of its own section; positions are the list's, across types
   const move = (id: string, up: boolean) => {
     const list = current.current;
     const me = list.find((e) => e.public_id === id)!;
-    const same = list.filter((e) => e.type === me.type);
+    const same = list.filter((e) => sectionKey(e) === sectionKey(me));
     const other = same[same.indexOf(me) + (up ? -1 : 1)];
     if (!other) return;
     const next = list.map((e) => (e === me ? other : e === other ? me : e)).map((e, position) => ({ ...e, position }));
@@ -526,10 +557,9 @@ function Editor({ initial, saves }: { initial: Entry[]; saves: Saves }) {
   return (
     <div>
       <SaveStatus status={saves.status} hint={entries.length ? t.hint : t.empty} />
-      {kinds.map((kind) => {
-        const mine = entries.filter((e) => e.type === kind);
+      {groupsOf(entries).map(({ key, kind, name, mine }) => {
         return (
-          <Kindred key={kind} kind={kind} add={add} count={mine.length}>
+          <Kindred key={key} id={key} kind={kind} name={name} add={add} rename={(to) => mine.forEach((e) => edit(e.public_id, (d) => ({ ...d, section: to })))} count={mine.length}>
             {mine.map((e, i) => (
               <Card
                 key={e.public_id}
@@ -555,15 +585,17 @@ function Editor({ initial, saves }: { initial: Entry[]; saves: Saves }) {
 
 // One kind of entry: its name and its Add button on the left (above, on a phone), its entries in one card beside
 // them, one open at a time. A new one's form opens over the list.
-function Kindred({ kind, add, count, children }: { kind: Kind; add?: (kind: Kind, data: ExperienceData) => Promise<Entry>; count: number; children: ReactNode }) {
-  const s = text[useLang()].sections[kind];
+function Kindred({ id: key, kind, name, add, rename, count, children }: { id: string; kind: Kind; name?: string; add?: (kind: Kind, data: ExperienceData) => Promise<Entry>; rename?: (to: string) => void; count: number; children: ReactNode }) {
+  const t = text[useLang()];
+  const s = wordsFor(t, kind, name);
   const [adding, setAdding] = useState(false);
-  const id = `exp-${kind}`;
+  const id = `exp-${key}`;
   return (
     <section aria-labelledby={id} className="grid grid-cols-1 gap-x-10 gap-y-3 border-t border-ink/10 py-6 lg:grid-cols-[13rem_minmax(0,1fr)] lg:py-8">
       <div className="flex items-center justify-between gap-3 lg:flex-col lg:items-start lg:justify-start">
-        <h2 id={id} className="text-[17px] font-medium">
-          {s.title}
+        <h2 id={id} aria-label={name} className="min-w-0 text-[17px] font-medium lg:w-full">
+          {/* a name of its own is changed here, for all its entries at once */}
+          {name && rename ? <Text value={name} label={t.sectionName} maxLength={caps.section} multiline late onSave={(v) => rename(tidy(v))} className="-ml-3 bg-transparent text-[17px]! font-medium ring-transparent pointer-coarse:ring-ink/10" /> : (name ?? s.title)}
         </h2>
         {add && (
           <button type="button" disabled={adding} onClick={() => setAdding(true)} className={`${secondary} h-9 px-3.5 text-[13px] disabled:opacity-40`}>
@@ -574,7 +606,7 @@ function Kindred({ kind, add, count, children }: { kind: Kind; add?: (kind: Kind
       </div>
       {(count > 0 || adding) && (
         <div className="min-w-0 space-y-3">
-          {adding && add && <New kind={kind} add={add} onClose={() => setAdding(false)} />}
+          {adding && add && <New kind={kind} section={name} add={add} onClose={() => setAdding(false)} />}
           {count > 0 && <Accordion.Root className="divide-y divide-ink/10 rounded-2xl bg-surface shadow-card">{children}</Accordion.Root>}
         </div>
       )}
@@ -600,7 +632,7 @@ function Card({
   fixed?: boolean;
 }) {
   const t = text[useLang()];
-  const s = t.sections[entry.type];
+  const s = wordsFor(t, entry.type, entry.data.section);
   const d = entry.data;
   // what a first press on Remove or Rewrite asked about: a second one does it (there's no undo here)
   const [asking, setAsking] = useState<"remove" | "rewrite" | null>(null);
@@ -689,6 +721,9 @@ function Card({
           <Labeled label={t.softLabel}>
             <Text value={d.soft_skills.join(", ")} label={t.soft} placeholder="Mentoring, Code review" empty onSave={(v) => edit((x) => ({ ...x, soft_skills: skills(v) }))} />
           </Labeled>
+          {own && <Labeled label={t.section}>
+            <Text value={d.section ?? ""} label={t.section} placeholder={t.sectionPlaceholder(s.title)} maxLength={caps.section} late empty onSave={(v) => edit((x) => ((tidy(v) || null) === (x.section ?? null) ? x : { ...x, section: tidy(v) || null }))} />
+          </Labeled>}
           {/* an entry filled in by hand has none until you write one; Rewrite with Rayume turns it into the fields above */}
           {own && <Labeled label={t.ownWordsLabel}>
             <Text value={entry.raw_text} label={t.ownWords} placeholder={s.prompt} multiline maxLength={caps.raw} onSave={own.editRaw} className="text-ink/75" />
@@ -738,14 +773,14 @@ function Card({
 
 // A new entry's form: its fields, filled in by hand and saved as they are (POST with
 // data), so adding an entry spends no AI call. The form stays open, says why, and keeps what you typed if it fails.
-function New({ kind, add, onClose }: { kind: Kind; add: (kind: Kind, data: ExperienceData) => Promise<Entry>; onClose: () => void }) {
+function New({ kind, section, add, onClose }: { kind: Kind; section?: string; add: (kind: Kind, data: ExperienceData) => Promise<Entry>; onClose: () => void }) {
   const t = text[useLang()];
-  const s = t.sections[kind];
-  const [f, setF] = useState(empty);
-  const set = (patch: Partial<typeof empty>) => setF((was) => ({ ...was, ...patch }));
+  const s = wordsFor(t, kind, section);
+  const [f, setF] = useState({ ...empty, section: section ?? "" });
+  const set = (patch: Partial<typeof f>) => setF((was) => ({ ...was, ...patch }));
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const ready = !!tidy(f.title) && (!s.orgRequired || !!tidy(f.organization));
+  const ready = !!tidy(f.title) && (!s.orgRequired || !!tidy(f.section) || !!tidy(f.organization));
   return (
     <form
       aria-label={s.fresh}
@@ -763,6 +798,7 @@ function New({ kind, add, onClose }: { kind: Kind; add: (kind: Kind, data: Exper
           bullets: f.bullets.map(tidy).filter(Boolean),
           hard_skills: skills(f.hard),
           soft_skills: skills(f.soft),
+          section: tidy(f.section) || null,
         })
           .then(onClose)
           .catch((err) => setError(say(err)))
@@ -772,7 +808,7 @@ function New({ kind, add, onClose }: { kind: Kind; add: (kind: Kind, data: Exper
     >
       {/* disabled while it's sent, so nothing typed now is lost when it closes */}
       <fieldset disabled={working} className="space-y-3">
-        <p className="text-[15px] font-medium">{s.fresh}</p>
+        <p className="text-[15px] font-medium">{section ?? s.fresh}</p>
         <Labeled label={s.name}>
           <input autoFocus value={f.title} maxLength={caps.title} onChange={(e) => set({ title: e.target.value })} placeholder={s.example} className={input} />
         </Labeled>
@@ -824,6 +860,9 @@ function New({ kind, add, onClose }: { kind: Kind; add: (kind: Kind, data: Exper
         </Labeled>
         <Labeled label={t.softOptional}>
           <input value={f.soft} onChange={(e) => set({ soft: e.target.value })} placeholder="Mentoring, Code review" className={input} />
+        </Labeled>
+        <Labeled label={t.section}>
+          <input value={f.section} maxLength={caps.section} onChange={(e) => set({ section: e.target.value })} placeholder={t.sectionPlaceholder(s.title)} className={input} />
         </Labeled>
         {error && (
           <p role="alert" className="flex items-start gap-1.5 rounded-xl bg-error/15 px-3 py-2 text-[13px] text-error-text">

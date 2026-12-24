@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, type Resume, type ResumeContent, type ResumeEntry } from "@/lib/api";
 import { masterOf, useExperiences, useMe } from "./store";
 import { master, type Saved } from "./data";
-import { sectionsOf } from "./model";
+import { groupsOf } from "./model";
 import { wordsFor, type ResumeLang } from "./tex";
 
 // A resume card's page: the resume's own content (name, contact, its sections and bullets) laid out as a small
@@ -56,13 +56,12 @@ function Page({ c }: { c: ResumeContent }) {
     <div className="font-serif text-[1.55cqw] leading-[1.35] text-ink">
       <p className="text-center text-[4.6cqw] font-semibold uppercase leading-none tracking-[0.04em]">{c.profile.name}</p>
       {contact && <p className="mt-[1.4cqw] truncate text-center text-[1.45cqw] text-ink/70">{contact}</p>}
-      {sectionsOf(c).map(([type, title]) => {
-        const list = c.entries.filter((e) => e.type === type);
+      {groupsOf(c).map(({ title, list }) => {
         if (!list.length) return null;
         return (
-          <section key={type} className="mt-[3cqw]">
+          <section key={title} className="mt-[3cqw]">
             <p className="border-b border-ink/60 pb-[0.5cqw] text-[2cqw] font-semibold">{wordsFor(lang).headings[title] ?? title}</p>
-            {list.slice(0, 3).map((e, i) => (
+            {list.slice(0, 3).map(({ e, i }) => (
               <div key={i} className="mt-[1.3cqw]">
                 <p className="flex justify-between gap-[2cqw]">
                   <span className="truncate font-semibold">{[e.organization, e.title].filter(Boolean).join(", ")}</span>
