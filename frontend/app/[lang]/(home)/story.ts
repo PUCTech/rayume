@@ -34,7 +34,6 @@ export const story = copy({
       "Moved service messaging to Kafka, cutting failed syncs by 40%",
       "Raised test coverage from 41% to 78% and reviewed every gRPC change",
     ],
-    match: { before: 54, after: 92 },
   },
   "pt-BR": {
     role: "Engenheiro de Backend",
@@ -56,6 +55,5 @@ export const story = copy({
       "Levei a troca de mensagens entre serviços para o Kafka, com 40% menos falhas de sincronização",
       "Levei a cobertura de testes de 41% para 78% e revisei cada mudança em gRPC",
     ],
-    match: { before: 54, after: 92 },
   },
 });

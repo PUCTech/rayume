@@ -30,6 +30,7 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "pypdf>=7.4.2",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
 ]

@@ -8,7 +8,7 @@ Rules: one step at a time, each its own PR. A step is done when its "Done when" 
 
 Free, in January 2027, then the campaign. Plus and Pro go on sale once people we don't know use it ([how](services/README.md#selling-plus-and-pro)).
 
-Before it, in this order: steps 3, 6, 9, 10 and 11. The rest waits. No new feature gets in unless a step needs it.
+Before it, in this order: steps 3, 6, 10 and 11. The rest waits. No new feature gets in unless a step needs it.
 
 **Only Raul can do:** the real CVs (step 3), the paid hosting and the lawyer (step 11), and finding the ten people.
 
@@ -52,11 +52,8 @@ What the landing page promises. Ask about what is **not** on the CV: class proje
 
 ## Phase 3: ready for strangers
 
-### 9. Prove the ATS claim
-Extract the text of every template Rayume fills and check that names, dates, sections and bullets survive, in order, accents included. Fix or remove the ones that fail. Run it in CI.
-
 ### 10. Make the landing page true
-Go through every promise, in both languages: each one works in the product, or it goes. Demos use real output.
+The claims were checked against the code. Left: the demos show real output from the production model (after step 3), not lines written by hand.
 
 ### 11. Launch checks
 - The load test, and what one active person costs in AI calls.
