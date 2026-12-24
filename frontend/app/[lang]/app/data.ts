@@ -1,4 +1,4 @@
-import type { InterviewPrep, JobStage } from "@/lib/api";
+import type { InterviewPrep, JobNews, JobStage } from "@/lib/api";
 
 // Demo data for the signed-in workspace: Lucas Mendes's Master Resume (the same fictional person as
 // resumes/body.tex), shaped like the API's Experience and Resume objects in docs/backend/api.md.
@@ -199,6 +199,7 @@ export type Posting = {
   // the user's own notes on the job (GET /job-postings/{id} carries them)
   notes?: string;
   prep?: InterviewPrep;
+  news?: JobNews[];
 };
 export const postings: Posting[] = [
   {

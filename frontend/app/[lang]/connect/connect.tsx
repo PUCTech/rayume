@@ -15,7 +15,7 @@ import { useLang } from "../lang";
 const text = copy({
   en: {
     // what an app can do with the token (the MCP tools, in words)
-    can: ["See your profile, experience, saved jobs and resumes", "Add to and correct your profile and experience", "Save jobs, update your applications and add to your calendar", "Write new resumes and change them", "Download your resumes as PDFs"],
+    can: ["See your profile, experience, saved jobs and resumes", "Add to and correct your profile and experience", "Save jobs, and keep your applications and calendar up to date", "Write new resumes and change them", "Download your resumes as PDFs"],
     invalid: "This link to connect an app isn't valid. Start again from the app.",
     invalidTitle: "This link doesn't work",
     help: "How to connect an app",
@@ -25,7 +25,7 @@ const text = copy({
     notYou: "Not you?",
     switch: "Switch account",
     able: "It will be able to:",
-    cantTitle: "It can't delete anything.",
+    cantTitle: "It can't delete your resumes, jobs or account, or apply for you.",
     back: "After you choose, you go back to",
     manage: "Disconnect it any time in Settings, Connected apps.",
     connecting: "Connecting…",
@@ -33,7 +33,7 @@ const text = copy({
     cancel: "Cancel",
   },
   "pt-BR": {
-    can: ["Ver seu perfil, experiência, vagas salvas e currículos", "Completar e corrigir seu perfil e sua experiência", "Salvar vagas, atualizar suas candidaturas e usar seu calendário", "Escrever currículos novos e mudá-los", "Baixar seus currículos em PDF"],
+    can: ["Ver seu perfil, experiência, vagas salvas e currículos", "Completar e corrigir seu perfil e sua experiência", "Salvar vagas e manter em dia suas candidaturas e seu calendário", "Escrever currículos novos e mudá-los", "Baixar seus currículos em PDF"],
     invalid: "Este link para conectar um app não é válido. Comece de novo pelo app.",
     invalidTitle: "Este link não funciona",
     help: "Como conectar um app",
@@ -43,7 +43,7 @@ const text = copy({
     notYou: "Não é você?",
     switch: "Trocar de conta",
     able: "Ele vai poder:",
-    cantTitle: "Ele não pode apagar nada.",
+    cantTitle: "Ele não pode apagar seus currículos, vagas ou conta, nem se candidatar por você.",
     back: "Depois de escolher, você volta para",
     manage: "Desconecte quando quiser em Configurações, Apps conectados.",
     connecting: "Conectando…",

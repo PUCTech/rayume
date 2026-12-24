@@ -950,6 +950,20 @@ class SkillUpdate(BaseModel):
     hidden: bool
 
 
+NewsKind = Literal["received", "reply", "assessment", "interview", "cancelled", "offer", "rejected", "other"]
+
+
+class JobNewsOut(BaseModel):
+    """One thing that happened to an application, told by the user's AI app (job_news.py)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    public_id: str
+    kind: NewsKind
+    happened_on: date
+    summary: str
+
+
 class JobPostingOut(JobPostingCreate):
     model_config = ConfigDict(from_attributes=True)
 
@@ -964,6 +978,7 @@ class JobPostingOut(JobPostingCreate):
     stage_on: date | None  # the day it got there; null while saved
     applied_on: date | None
     sent_resume: SentResume | None = None
+    news: list[JobNewsOut] = []  # the latest first
     created_at: datetime
     updated_at: datetime
 
@@ -1031,6 +1046,25 @@ class CalendarEventUpdate(TypedDict, total=False):
     minutes: EventMinutes | None
     place: EventPlace | None
     note: EventNote | None
+
+
+class NewsItem(BaseModel):
+    """One piece of news for the MCP server's record_news."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    job_id: str = Field(description="The application it's about, from get_email_brief or list_jobs")
+    kind: NewsKind = Field(description=(
+        "received: an automatic \"we got your application\". reply: a person wrote back. assessment: a test or a task. interview: a date for "
+        "one, or asking for one. cancelled: a date is off (send its event_id). offer, rejected, other"))
+    happened_on: EventDay = Field(description="The day the message arrived (YYYY-MM-DD)")
+    summary: str = Field(min_length=1, max_length=400, description="One or two plain sentences: what it says, and what the user has to do. Never the message itself")
+    email_id: str | None = Field(None, min_length=1, max_length=300, description="The message's id in the mailbox, so the same one is never recorded twice")
+    event_id: str | None = Field(None, description="A date already on the calendar that this moves or cancels")
+    day: EventDay | None = Field(None, description="When the interview or the deadline is, with no time (YYYY-MM-DD)")
+    starts_at: EventTime | None = Field(None, description="When it is, with a time: ISO 8601 with its offset, like 2027-01-15T14:00:00-03:00")
+    minutes: EventMinutes | None = Field(None, description="How long, only with starts_at")
+    place: EventPlace | None = Field(None, description="An address or the call's link")
 
 
 class CalendarEventOut(BaseModel):

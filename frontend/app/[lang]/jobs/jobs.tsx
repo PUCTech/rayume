@@ -24,6 +24,7 @@ import { templateName } from "../templates/data";
 import { Activity } from "./charts";
 import { byEdited, fromToday, latest, tailored, type Sent } from "./sent";
 import { JobEvents } from "../calendar/parts";
+import { News } from "./news";
 import { JobDialog, safeUrl, type JobFields } from "./dialog";
 import { copy } from "@/lib/i18n";
 import { reducedMotion } from "@/lib/motion";
@@ -66,7 +67,7 @@ const text = copy({
     notRecorded: "No resume recorded",
     tailor: "Tailor a resume",
     upToToday: "Pick a day up to today.",
-    fromSaved: (when: string) => `Pick a day from ${when}, when you saved it.`,
+    fromSaved: (when: string) => `Pick a day from ${when} on.`,
     when: "When did you apply",
     which: "Which resume did you send",
     noneOfThese: "None of these",
@@ -144,7 +145,7 @@ const text = copy({
     notRecorded: "Nenhum currículo registrado",
     tailor: "Adaptar um currículo",
     upToToday: "Escolha um dia até hoje.",
-    fromSaved: (when: string) => `Escolha um dia a partir de ${when}, quando você salvou a vaga.`,
+    fromSaved: (when: string) => `Escolha um dia a partir de ${when}.`,
     when: "Quando você se candidatou",
     which: "Qual currículo você enviou",
     noneOfThese: "Nenhum destes",
@@ -728,7 +729,8 @@ function Step({ ready, onTailor, onSend }: { ready: boolean; onTailor: () => voi
 function Apply({ j, list, onDone, inline }: { j: Posting; list: Saved[]; onDone: (day: string, resume?: Sent) => void; inline?: boolean }) {
   const t = text[useLang()];
   const max = fromToday();
-  const min = localDay(j.saved) < max ? localDay(j.saved) : max;
+  // people apply first and save the job here later; the API takes up to a year before (day_of)
+  const min = `${Number(j.saved.slice(0, 4)) - 1}${localDay(j.saved).slice(4).replace("02-29", "02-28")}`;
   const [when, setWhen] = useState(j.applied ?? max);
   // the version already recorded is its own choice, so correcting the day never swaps it for a newer one
   const [resume, setResume] = useState(j.sent ? "sent" : ((tailored(list, j)[0] ?? list[0])?.id ?? ""));
@@ -965,6 +967,7 @@ export function JobDetails({ j, notesFirst }: { j: Posting; notesFirst?: boolean
   const heading = "text-[14px] font-medium";
   return (
     <>
+      <News j={j} />
       {notesFirst && notes}
       {j.fit ? (
         <div className="mb-7">

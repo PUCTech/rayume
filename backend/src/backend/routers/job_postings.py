@@ -265,11 +265,14 @@ def prepare_interview(public_id: str, user: CurrentUser, db: Session = Depends(g
     return snapshot
 
 
+# people apply first and save the job here later: an application may be this much older than its row
+BEFORE_SAVING = timedelta(days=365)
+
+
 def day_of(job: JobPosting, value: date, error: str) -> date:
-    """A day the user picked, since they saved the job and not in the future. A day of slack each way: their calendar day
-    can differ from UTC's."""
+    """A day the user picked, not in the future. A day of slack each way: their calendar day can differ from UTC's."""
     today = datetime.now(timezone.utc).date()
-    if not job.created_at.date() - timedelta(days=1) <= value <= today + timedelta(days=1):
+    if not job.created_at.date() - BEFORE_SAVING - timedelta(days=1) <= value <= today + timedelta(days=1):
         raise HTTPException(422, error)
     return value
 

@@ -21,6 +21,7 @@ from test_experiences import make_experience
 from test_plans import on_sale, wrote  # noqa: F401 (fixture)
 from test_renders import CONTENT, auth, db, make_resume, make_user, new_slug, world  # noqa: F401 (fixtures)
 
+FOR_VIEWS = {"preview_resume_look", "save_resume_look", "undo_resume_change", "get_event_file"}
 HEADERS = {"Accept": "application/json, text/event-stream", "Content-Type": "application/json"}
 FILLABLE = "\\documentclass{article}\n\\newcommand{\\resheader}[2]{#1}\n\\begin{document}\n\\input{body}\n\\end{document}"
 
@@ -138,16 +139,25 @@ def test_lists_the_tools(client, db):
         "list_resumes", "get_resume", "get_resume_changes", "list_resume_versions", "get_resume_pdf", "compare_with_master",
         "get_tailoring_brief", "save_tailored_resume", "edit_resume", "translate_resume", "rename_resume", "duplicate_resume",
         "restore_resume_version", "list_templates", "get_template", "set_template", "set_resume_style", "get_resume_latex", "edit_resume_latex",
-    }
+        "read_github_projects", "get_translation", "correct_translation", "check_fit", "prepare_interview", "list_asked_skills", "remove_event",
+        "dismiss_follow_up", "get_email_brief", "record_news", "undo_news", "show_job_search", "show_job", "undelete_resume", "get_plan",
+    } | FOR_VIEWS
+    # an app that draws our views hides these from its model
+    assert {n for n, t in tools.items() if t.get("_meta", {}).get("ui", {}).get("visibility") == ["app"]} == FOR_VIEWS
     for name, t in tools.items():
         assert t["title"] and t["outputSchema"], name  # Claude labels each step with the title, not the function name
         assert {"readOnlyHint", "destructiveHint", "openWorldHint"} <= set(t["annotations"]), name  # the app stores ask for all three
-        assert all(tool in tools for tool in re.findall(r"\b(?:get|list|save|update|edit|add|set|import)_[a-z_]+\b", t["description"])
-                   if tool not in {"add_entries"}), name
+        named = re.findall(r"\b(?:get|list|save|update|edit|add|set|import|show|record|undo|remove|undelete|check)_[a-z_]+\b", t["description"])
+        assert set(named) - {"add_entries"} <= set(tools), name
     assert {n for n, t in tools.items() if t["annotations"]["destructiveHint"]} == {
-        "update_profile", "update_experience", "reorder_experiences", "update_job", "update_event", "rename_resume"}  # no older version keeps what they replace
+        "update_profile", "update_experience", "reorder_experiences", "correct_translation", "update_job", "update_event", "remove_event",
+        "dismiss_follow_up", "undo_news", "rename_resume"}  # no older version keeps what they replace
     assert tools["get_resume_pdf"]["annotations"]["readOnlyHint"] is False  # it may queue a render
-    assert len(rpc(client, token, "prompts/list").json()["result"]["prompts"]) == 3
+    assert len(rpc(client, token, "prompts/list").json()["result"]["prompts"]) == 6
+    info = rpc(client, token, "initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}}).json()["result"]
+    assert info["serverInfo"]["icons"][0]["src"].startswith("data:image/png;base64,") and len(json.dumps(info["serverInfo"])) < 16000  # what Claude takes
+    said = set(re.findall(r"\b[a-z]+(?:_[a-z]+)+\b", info["instructions"] + mcp_server.job_news.RULES))
+    assert {w for w in said if w.split("_")[0] in {"get", "list", "save", "update", "edit", "add", "record", "show"}} <= set(tools)
 
 
 def test_tools_act_as_the_tokens_user_and_log_without_content(client, db, world):
@@ -471,17 +481,24 @@ def test_resume_versions_rename_and_duplicate(client, db, world):
 
 # ---- the look: template, style, text and LaTeX, written by the client's own model --------------------------------
 
-def test_show_resume_has_a_view(client, db):
+def test_the_views_are_whole_pages_that_load_only_what_they_declare(client, db):
     token = new_token(client, make_user(db))["token"]
     tools = {t["name"]: t for t in rpc(client, token, "tools/list").json()["result"]["tools"]}
-    uri = tools["get_resume_pdf"]["_meta"]["ui"]["resourceUri"]
-    [resource] = [r for r in rpc(client, token, "resources/list").json()["result"]["resources"] if r["uri"] == uri]
-    assert resource["mimeType"] == "text/html;profile=mcp-app"
-    [content] = rpc(client, token, "resources/read", {"uri": uri}).json()["result"]["contents"]
-    # the view calls the look tools itself (Style panel) and sends the chat a message (selected text)
-    for used in ("ui/initialize", "tools/call", "set_template", "set_resume_style", "ui/message", "ui/update-model-context"):
-        assert used in content["text"]
-    assert content["_meta"]["ui"]["csp"]["resourceDomains"] == [mcp_server.PDF_JS_ORIGIN]
+    resources = {r["uri"]: r for r in rpc(client, token, "resources/list").json()["result"]["resources"]}
+    drawn = {n: t["_meta"]["ui"]["resourceUri"] for n, t in tools.items() if "resourceUri" in t.get("_meta", {}).get("ui", {})}
+    assert set(drawn) == {"get_resume_pdf", "compare_with_master", "show_job_search", "show_job"} and set(drawn.values()) == set(resources)
+    assert all(tools[n]["_meta"]["openai/outputTemplate"] == uri for n, uri in drawn.items())
+    for uri, resource in resources.items():
+        assert resource["mimeType"] == "text/html;profile=mcp-app"
+        [content] = rpc(client, token, "resources/read", {"uri": uri}).json()["result"]["contents"]
+        html, allowed = content["text"], content["_meta"]["ui"]["csp"]["resourceDomains"]
+        assert allowed[0] == mcp_server.mcp_views.CDN and content["_meta"]["ui"]["csp"]["connectDomains"] == []
+        loaded = set(re.findall(r"https?://[^/\"'`\s)]+", html)) - {"http://www.w3.org"}
+        assert loaded <= set(allowed), loaded
+        assert "ui/initialize" in html and "/*SCRIPT*/" not in html and "/*STYLE*/" not in html and "{VIEW}" not in html
+        # every tool it calls is there, and ChatGPT lets it
+        for tool in set(re.findall(r"call\(\"([a-z_]+)\"", html)):
+            assert tools[tool]["_meta"]["openai/widgetAccessible"] is True, tool
 
 
 def test_set_template_and_style_make_new_versions(client, db, world):

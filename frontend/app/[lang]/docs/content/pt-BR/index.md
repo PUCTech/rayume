@@ -1,23 +1,22 @@
 # Documentação do Rayume
 
-Como usar o Rayume fora do rayume.com. Hoje isso quer dizer apps de IA: conecte o Rayume ao Claude, ChatGPT, Grok, Claude Code, Codex ou Cursor e cuide dos seus currículos e vagas salvas pedindo com as suas palavras.
+Use o Rayume pelo app de IA que você já deixa aberto. Conecte ao Claude, ChatGPT, Grok, Claude Code, Codex ou Cursor e peça um currículo, uma resposta sobre uma candidatura ou um lembrete com as suas palavras.
 
 ## Comece aqui
 
-- [Conectar um app de IA](/docs/connect): o passo a passo de cada app, e como desconectar um.
+- [Conectar um app de IA](/docs/connect): o passo a passo de cada app, o que pedir primeiro e como desconectar.
+- [O Rayume no chat](/docs/chat): leia, mude e troque o visual do seu currículo sem sair da conversa, e veja toda a sua busca por emprego.
+- [Notícias pelo seu e-mail](/docs/email): o seu app de IA lê a caixa de entrada, e o Rayume avança a candidatura e põe a entrevista no seu calendário.
 - [O que a sua IA pode fazer](/docs/tools): cada ferramenta que o Rayume dá a um app conectado, e o que cada uma muda.
 - [O servidor MCP](/docs/mcp): o endereço, como os apps entram, erros e limites. Para devs e outros clientes MCP.
 
-## Para que serve um app conectado
+## O que pedir
 
-Peça o que você faria clicando no site:
-
-- "Escreve um currículo para a vaga de backend que salvei ontem e me mostra."
-- "Faz meu currículo da Nubank caber em uma página."
-- "Troca meu último currículo para o modelo Jake, em Charter, 11 pt."
-- "Para quais vagas salvas eu ainda não mandei currículo?"
-
-O app lê o seu Rayume pelas ferramentas de [O que a sua IA pode fazer](/docs/tools), salva cada mudança como uma versão nova e, no Claude e no ChatGPT, mostra o PDF diagramado ali mesmo no chat.
+- "Adapta meu currículo pra esta vaga", com o anúncio colado.
+- "Qual currículo eu mandei pro Nubank?"
+- "Vê no meu e-mail se tem novidade das minhas candidaturas."
+- "O que vem agora na minha busca por emprego?"
+- "Me prepara para a entrevista de sexta."
 
 ## Para ferramentas de IA
 

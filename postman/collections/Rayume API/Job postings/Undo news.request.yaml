@@ -1,0 +1,16 @@
+$kind: http-request
+description: |-
+  Take back one piece of a job's `news` (what the user's own AI app read in their email and told Rayume through the MCP server; `news` is on the job from Get job posting). No body. 200 with the job: its `stage` and its calendar go back to what they were before that news, except what changed again since. The same email read again doesn't bring it back. 404 `news_not_found` for news that isn't there, was taken back already or belongs to someone else's job. News is only added through the MCP server, so set `newsId` by hand to try a 200.
+url: "{{baseUrl}}/job-postings/news/{{newsId}}/undo"
+method: POST
+scripts:
+  - type: afterResponse
+    code: |-
+      if (pm.environment.get('newsId') === 'none') {
+        pm.test('status 404', () => pm.response.to.have.status(404));
+        pm.test('says it was not found', () => pm.expect(pm.response.json().detail).to.eql('news_not_found'));
+      } else {
+        pm.test('status 200', () => pm.response.to.have.status(200));
+        pm.test('the news is gone', () => pm.expect(pm.response.json().news.map((n) => n.public_id)).to.not.include(pm.environment.get('newsId')));
+      }
+order: 4500

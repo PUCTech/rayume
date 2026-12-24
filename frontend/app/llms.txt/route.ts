@@ -26,7 +26,7 @@ Rayume does not list jobs, give an ATS score, apply to jobs or offer recruiter t
 
 Rayume is an MCP server: ${server} (streamable HTTP). Apps that connect by address (Claude, ChatGPT, Grok) sign in with OAuth 2.1 and dynamic client registration, starting from the 401's \`resource_metadata\`. Other clients (Claude Code, Codex, Cursor, any MCP client) send \`Authorization: Bearer <token>\`, with a token the user makes in Settings, Connected apps.
 
-Once connected, an assistant can read the user's profile, experience, saved jobs and resumes with their versions; save jobs and mark them applied; save a resume the assistant tailored, and edit or translate one; change a resume's template, font, size and margins, or save text and LaTeX the assistant wrote itself; and show the typeset resume (in Claude and ChatGPT, as an interactive view in the chat). No tool deletes anything.
+Once connected, an assistant can read and correct the user's profile and experience; save jobs, check the fit and track each application; write, edit, translate and restyle resumes, with every change a new version; keep interviews, deadlines and follow-ups on the calendar; and record what companies answered, found in the user's email with the assistant's own access (Rayume never reads email). In Claude and ChatGPT the typeset resume and the whole job search open as interactive views in the chat. No tool deletes a resume, a job, an experience or the account, applies to a job or contacts anyone.
 
 ## Docs
 

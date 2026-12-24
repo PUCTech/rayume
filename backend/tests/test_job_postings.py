@@ -37,7 +37,7 @@ def test_create(client, db, generate, url):
         data = res.json()
         assert data == dict(body, language="en", public_id=data["public_id"], created_at=data["created_at"],
                             updated_at=data["updated_at"], keywords=["Python"],
-                            applied_on=None, stage="saved", stage_on=None, sent_resume=None, notes=None, prep=None, logo_url=None, fit=data["fit"])
+                            applied_on=None, stage="saved", stage_on=None, sent_resume=None, notes=None, prep=None, logo_url=None, fit=data["fit"], news=[])
         ids.add(data["public_id"])
         job = db.scalars(select(JobPosting).where(JobPosting.public_id == data["public_id"])).one()
         assert job.user_id == user.id and job.keywords == ["Python"]
@@ -163,7 +163,7 @@ def test_get_job_returns_full_object(client, owned_job):
     data = response.json()
     assert data == {**BODY, "url": job.url, "keywords": ["Python"], "language": None, "public_id": job.public_id,
                     "created_at": data["created_at"], "updated_at": data["updated_at"],
-                    "applied_on": None, "stage": "saved", "stage_on": None, "sent_resume": None, "notes": None, "prep": None, "logo_url": None, "fit": None}
+                    "applied_on": None, "stage": "saved", "stage_on": None, "sent_resume": None, "notes": None, "prep": None, "logo_url": None, "fit": None, "news": []}
     assert datetime.fromisoformat(data["created_at"]) == job.created_at
     assert datetime.fromisoformat(data["updated_at"]) == job.updated_at
 
@@ -384,6 +384,16 @@ def test_application_errors_change_nothing_and_skip_ai(client, db, world, genera
     db.refresh(job)
     assert (job.applied_on, job.sent_resume_id, job.description) == (None, None, BODY["description"])
     assert job.stage == "saved"
+
+
+def test_applied_before_it_was_saved_here(client, db, world, generate):
+    job = applied_job(db, world)
+    today = datetime.now(timezone.utc).date()
+    for days, status in ((90, 200), (400, 422)):
+        day = (today - timedelta(days=days)).isoformat()
+        response = client.patch(f"{PATH}/{job.public_id}", headers=auth(world.alice), json={"applied_on": day})
+        assert response.status_code == status
+        assert response.json()["applied_on" if status == 200 else "detail"] == (day if status == 200 else "applied_on_out_of_range")
 
 
 def test_stages_after_applying(client, db, world, generate):

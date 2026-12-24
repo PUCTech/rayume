@@ -122,6 +122,7 @@ const toPosting = (j: JobPosting): Posting => ({
   sent: j.sent_resume ? { id: j.sent_resume.public_id, version: j.sent_resume.version, title: j.sent_resume.title } : undefined,
   notes: j.notes ?? undefined,
   prep: j.prep ?? undefined,
+  news: j.news,
 });
 
 export function useJobs(): Posting[] | undefined {
@@ -303,6 +304,13 @@ export async function rescoreJob(id: string) {
 export async function prepareJob(id: string) {
   const j = await api<JobPosting>(`/job-postings/${id}/prep`, { method: "POST" });
   jobs.set((jobs.read() ?? []).map((x) => (x.public_id === id ? j : x)));
+}
+
+// one piece of news taken back: the stage and the dates it changed go back with it
+export async function undoNews(job: string, news: string) {
+  const j = await api<JobPosting>(`/job-postings/news/${news}/undo`, { method: "POST" });
+  jobs.set((jobs.read() ?? []).map((x) => (x.public_id === job ? j : x)));
+  reloadCalendar();
 }
 
 // Which of a job's requirements (its keywords) you meet. The API checks each against your experience by meaning

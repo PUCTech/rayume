@@ -30,7 +30,8 @@
 | Landing page | Raul wants the product to do what it promises. Until it does, a promise is built or removed | Raul; removing is proposed |
 | LinkedIn scraping | No: against their terms, and it could cost users their accounts. Openings can come from companies' public job boards | Proposed |
 | Applying in the background | No: nobody should send a CV they haven't read. A queue of prepared applications, approved one by one, instead | Proposed |
-| Email | Through the user's own AI assistant and our MCP server, so Rayume never holds access to an inbox | Proposed |
+| Email | Through the user's own AI assistant and our MCP server ([News](backend/mcp.md#news)), so Rayume never holds access to an inbox | Proposed, Raul agreed |
+| AI apps | Everything the site does that isn't about the account can be done from Claude or ChatGPT, with the resume and the job search drawn in the chat. Only deleting stays on the site | Raul asked for it all; deleting is proposed |
 
 ## Questions and answers
 

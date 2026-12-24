@@ -44,6 +44,8 @@ values:
     value: ''
   - key: jobPostingPublicId
     value: demojob00001
+  - key: newsId
+    value: none
   - key: calendarEventId
     value: ''
   - key: calendarFeedUrl
