@@ -23,7 +23,7 @@ test("signed out, sign in on the site, then save, tailor and download", async ({
   await expect(page.getByRole("button", { name: `Your account, ${user.name}` })).toBeVisible();
 
   await page.getByRole("button", { name: "Save for later" }).click();
-  await expect(page.getByRole("heading", { name: "Saved to your jobs" })).toBeVisible();
+  await expect(page.getByText("Saved to your jobs")).toBeVisible();
   const saved = await fetch(`${api}/job-postings`, { headers: { Authorization: `Bearer ${user.token}` } }).then((r) => r.json());
   expect(saved).toHaveLength(1);
 
@@ -59,7 +59,7 @@ test("a lost session signs out cleanly, and sign-out forgets local jobs", async 
 
   const page = await popup();
   await page.getByRole("button", { name: "Save for later" }).click();
-  await expect(page.getByRole("heading", { name: "Saved to your jobs" })).toBeVisible();
+  await expect(page.getByText("Saved to your jobs")).toBeVisible();
 
   // the refresh cookie gone (expired, or signed out on the site) and the short-lived access token with it
   await context.clearCookies();

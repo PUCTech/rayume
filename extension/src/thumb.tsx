@@ -32,10 +32,13 @@ export function Thumb({ url, busy }: { url: string | null; busy: boolean }) {
   }, [url]);
 
   return (
-    <canvas
-      ref={canvas}
-      aria-hidden
-      className={`block w-full bg-white transition-[filter,opacity] duration-700 ${drawn && !busy ? "" : "opacity-50 blur-[3px]"}`}
-    />
+    <>
+      {!drawn && <span aria-hidden className="absolute inset-0 animate-pulse bg-ink/[0.07] motion-reduce:animate-none" />}
+      <canvas
+        ref={canvas}
+        aria-hidden
+        className={`block w-full bg-white transition-[filter,opacity] duration-700 motion-reduce:transition-none ${!drawn ? "opacity-0" : busy ? "opacity-50 blur-[3px]" : ""}`}
+      />
+    </>
   );
 }

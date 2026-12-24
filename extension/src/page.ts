@@ -77,7 +77,7 @@ function badges() {
       // a pill in the site's accent-text on white with a hairline: the number carries the meaning, not the colour
       style.textContent = `
         span { all: initial; display: inline-block; padding: 2px 8px; border-radius: 999px;
-          background: #fff; color: #180BEA; box-shadow: 0 0 0 1px rgb(22 27 34 / .12);
+          background: #fff; color: #180BEA; box-shadow: 0 0 0 1px rgb(12 14 20 / .12);
           font: 600 12px/18px ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums; }`;
       const badge = document.createElement("span");
       badge.textContent = `${score}/100`;
@@ -100,7 +100,7 @@ function show({ label, panel, mark }: NonNullable<PageReply>) {
     button { all: initial; position: fixed; right: 24px; bottom: 24px; z-index: 2147483647; display: inline-flex;
       align-items: center; gap: 8px; min-height: 44px; padding: 0 20px 0 16px; border-radius: 999px; cursor: pointer;
       background: #271BF4; color: #fff; font: 500 15px/1 ui-sans-serif, system-ui, sans-serif;
-      box-shadow: inset 0 1px 0 rgb(255 255 255 / .22), 0 0 0 1px rgb(22 27 34 / .08), 0 20px 48px -20px rgb(22 27 34 / .45);
+      box-shadow: inset 0 1px 0 rgb(255 255 255 / .22), 0 0 0 1px rgb(12 14 20 / .08), 0 20px 48px -20px rgb(12 14 20 / .45);
       transition: transform .2s ease-out, opacity .2s ease-out; }
     button:hover { background: #3328f4; transform: translateY(-1px); }
     button:active { transform: scale(.98); }
