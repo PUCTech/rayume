@@ -1,6 +1,7 @@
 import { MARK_D } from "../../frontend/app/[lang]/logo";
 import { capture } from "./capture";
 import { guessLang, text, type Lang } from "./i18n";
+import type { Skill } from "../../frontend/app/[lang]/fit";
 import { API, SITE, diffEdits, editsOf, swap, type Command, type Content, type Edit, keyFor, STALE, type Entry, type Fit, type FitReply, type Job, type Me, type Next, type PageReply, type Preferences, type Session, type Stage } from "./state";
 
 // The service worker: signs in with the site's refresh cookie, calls the API and writes each job's progress to
@@ -194,7 +195,8 @@ const postingKey = (url: string) => url.match(/linkedin\.com\/jobs\/view\/(\d+)/
 // ---- the fit score (docs/extension/README.md#the-fit-score) ----
 // Only the LinkedIn job the user opened is scored: nothing is fetched for the rest of the list, whose cards get a
 // badge only once they've been opened. Cached per account in chrome.storage.local as `fits:<public_id>`.
-type Fits = Record<string, Fit & { at: number }>;
+// The score and the job's skills land in either order, so an entry can hold one without the other; both expire together.
+type Fits = Record<string, Partial<Fit> & { skills?: Skill[]; at: number }>;
 const FIT_DAYS = 7;
 const FIT_KEEP = 500;
 const linkedInId = (url: string) => url.match(/linkedin\.com\/jobs\/view\/(\d+)/)?.[1];
@@ -206,6 +208,20 @@ async function cachedFits(): Promise<[string, Fits]> {
   const fresh = Object.entries(all).filter(([, f]) => Date.now() - f.at < FIT_DAYS * 86_400_000);
   return [key, Object.fromEntries(fresh)];
 }
+async function keepFit(id: string, found: Omit<Partial<Fits[string]>, "at">) {
+  await navigator.locks.request("rayume:fits", async () => {
+    const [key, fits] = await cachedFits();
+    const kept = Object.entries({ ...fits, [id]: { ...fits[id], ...found, at: fits[id]?.at ?? Date.now() } }).sort(([, a], [, b]) => b.at - a.at).slice(0, FIT_KEEP);
+    await chrome.storage.local.set({ [key]: Object.fromEntries(kept) });
+  });
+}
+type SavedFit = { url: string | null; keywords: string[]; fit: (Fit & { met?: string[] | null }) | null };
+let listing: Promise<SavedFit[]> | undefined; // the score and the skills ask together: one request
+async function savedJob(id: string) {
+  listing ??= api<SavedFit[]>("/job-postings").finally(() => (listing = undefined));
+  return (await listing).find((p) => p.url && jobKey(p.url) === id);
+}
+const asPreview = (job: Job) => JSON.stringify({ title: job.title.slice(0, 200), company: (job.company || "Unknown company").slice(0, 200), description: job.description });
 const scoring = new Map<string, Promise<Fit | null>>(); // one call per job, shared by tabs asking together
 // the job's score: cached, else the saved posting's `fit`, else POST /job-postings/fit (saves nothing). Any failure
 // (429, 502, offline, no experience) is null and not retried: the next time the job is opened asks again.
@@ -213,22 +229,37 @@ function scoreJob(id: string, job: Job): Promise<Fit | null> {
   const running = scoring.get(id);
   if (running) return running;
   const work = (async () => {
-    const [key, fits] = await cachedFits();
-    if (fits[id]) return fits[id];
-    const saved = (await api<{ url: string | null; fit: Fit | null }[]>("/job-postings")).find((p) => p.url && jobKey(p.url) === id);
-    const { score, stack, level, education } =
-      saved?.fit ??
-      (await api<{ fit: Fit }>("/job-postings/fit", {
-        method: "POST",
-        body: JSON.stringify({ title: job.title.slice(0, 200), company: (job.company || "Unknown company").slice(0, 200), description: job.description }),
-      })).fit;
-    const kept = Object.entries({ ...fits, [id]: { score, stack, level, education, at: Date.now() } }).sort(([, a], [, b]) => b.at - a.at).slice(0, FIT_KEEP);
-    await chrome.storage.local.set({ [key]: Object.fromEntries(kept) });
+    const cached = (await cachedFits())[1][id];
+    if (cached?.score !== undefined) return cached as Fit;
+    const { score, stack, level, education } = (await savedJob(id))?.fit ?? (await api<{ fit: Fit }>("/job-postings/fit", { method: "POST", body: asPreview(job) })).fit;
+    await keepFit(id, { score, stack, level, education });
     return { score, stack, level, education };
   })()
     .catch(() => null)
     .finally(() => scoring.delete(id));
   scoring.set(id, work);
+  return work;
+}
+// What the job asks for: cached, else the saved posting's, else POST /job-postings/skills (saves nothing). That one costs
+// more than a score, so the pill and the badges never ask for it. A failure is null, and the next open asks again.
+const readingSkills = new Map<string, Promise<Skill[] | null>>();
+function skillsOf(id: string, job: Job): Promise<Skill[] | null> {
+  const running = readingSkills.get(id);
+  if (running) return running;
+  const work = (async () => {
+    const cached = (await cachedFits())[1][id]?.skills;
+    if (cached) return cached;
+    const saved = await savedJob(id);
+    const met = saved?.fit?.met;
+    // never checked against the resume: shown as only what it asks for, and not kept, since a later check fills it in
+    if (saved && !met) return saved.keywords.map((label) => ({ label, met: null }));
+    const skills = saved ? saved.keywords.map((label) => ({ label, met: met!.includes(label) })) : (await api<{ skills: Skill[] }>("/job-postings/skills", { method: "POST", body: asPreview(job) })).skills;
+    await keepFit(id, { skills });
+    return skills;
+  })()
+    .catch(() => null)
+    .finally(() => readingSkills.delete(id));
+  readingSkills.set(id, work);
   return work;
 }
 // LinkedIn's pane lands after the address changes, so a read can hold the last job's text under the new id: the
@@ -259,7 +290,7 @@ async function fitReply(tabId: number) {
   const job = await readOpenJob(tabId);
   const score = job ? ((await scoreJob(linkedInId(job.url)!, job))?.score ?? null) : null;
   const [, fits] = await cachedFits().catch(() => ["", {} as Fits] as const);
-  return { score, scores: Object.fromEntries(Object.entries(fits).map(([id, f]) => [id, f.score])), name: (await words()).fitName };
+  return { score, scores: Object.fromEntries(Object.entries(fits).flatMap(([id, f]) => (f.score === undefined ? [] : [[id, f.score]]))), name: (await words()).fitName };
 }
 
 type Render = { status: "queued" | "running" | "ok" | "failed"; url: string | null; error: string | null };
@@ -482,6 +513,8 @@ chrome.runtime.onMessage.addListener((command: Command, sender, reply) => {
         return (sender.tab?.id ? fitReply(sender.tab.id) : null) satisfies Promise<FitReply> | null;
       case "score":
         return scoreJob(jobKey(command.job.url), command.job);
+      case "skills":
+        return busy(() => skillsOf(jobKey(command.job.url), command.job));
       case "open":
         // the pill's click is a user gesture, and it ends at the first await: open before anything else
         return (command.panel ? chrome.sidePanel.open({ tabId: sender.tab!.id! }) : chrome.action.openPopup({ windowId: sender.tab!.windowId })).then(

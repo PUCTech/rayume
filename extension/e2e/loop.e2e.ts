@@ -30,6 +30,7 @@ for (const pt of [false, true])
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await expect(page.getByText(pt ? "Salva nas suas vagas" : "Saved to your jobs")).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("lang", pt ? "pt-BR" : "en");
     await expect(page.getByRole("button", { name: pt ? "Salvar" : "Save for later" })).toHaveCount(0);
     await expect(page.getByRole("region", { name: /75\/100/ })).toBeVisible();
     await shot(page, `saved-${pt}`);

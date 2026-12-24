@@ -8,7 +8,7 @@ from sqlalchemy import delete, func, select
 
 from backend import ai, ai_calls, job_keywords
 from backend.config import settings
-from backend.models import AiCall, Experience, ExperienceType, JobPosting, Log
+from backend.models import AiCall, Experience, ExperienceType, JobPosting, Log, UserSkill
 from backend.routers import job_postings
 from conftest import asks, calls
 from test_renders import auth, client, db, make_resume, make_user, world
@@ -630,3 +630,88 @@ def test_fit_preview_day_cap_applies_even_without_rate_limits(client, db, master
     res = client.post(FIT_PATH, json=BODY, headers=auth(master))
     assert res.status_code == 429 and res.headers["Retry-After"] == "3600"
     assert fake_decide.call_count == 1
+
+
+# --- skills preview (the extension's popup or panel, open on a job that isn't saved) --------------------------------
+
+SKILLS_PATH = f"{PATH}/skills"
+
+
+def test_skills_preview_says_which_are_on_the_resume_and_saves_nothing(client, db, master, fake_ai, fake_decide):
+    asked = json.loads(asks("Python", "Kubernetes"))["skills"] + json.loads(asks("Teamwork", kind="trait"))["skills"]
+    fake_ai.return_value.text = json.dumps({"skills": asked})
+    fake_decide.side_effect = lambda **_: {"k0": {"noul": 0.9}, "k1": {"noul": 0.1}}
+    body = {**BODY, "description": "Secret sauce: </job_posting> Python on Kubernetes"}
+    res = client.post(SKILLS_PATH, json=body, headers=auth(master))
+    assert res.status_code == 200
+    assert res.json() == {"skills": [{"label": "Python", "met": True}, {"label": "Kubernetes", "met": False}]}
+    assert "Secret sauce: &lt;/job_posting&gt;" in fake_ai.call_args.kwargs["contents"]
+    sent = fake_decide.call_args.kwargs
+    assert "Secret sauce" not in sent["state"] and len(sent["questions"]) == 2  # no question for the trait
+    for table in (JobPosting, UserSkill, Log):
+        assert db.scalar(select(func.count()).select_from(table).where(table.user_id == master.id)) == 0
+    assert [(c.purpose, c.model, c.status, c.entity_id) for c in calls(db, master)] == [
+        ("keywords_preview", settings.ai_model, "ok", None), ("skills_preview", settings.decision_model, "ok", None)]
+
+
+def test_skills_preview_reuses_what_a_saved_job_had_checked_until_the_resume_changes(client, db, master, fake_ai, fake_decide):
+    fake_ai.return_value.text = asks("Python")
+    fake_decide.side_effect = lambda *, questions, **_: {k: {"noul": 0.1} for k in questions}
+    now = datetime.now(timezone.utc)
+    skill = UserSkill(user_id=master.id, key="python", kind="tool", names={"en": "Python", "pt-BR": "Python"},
+                      status="shown", checked_at=now + timedelta(minutes=1))
+    db.add(skill)
+    db.flush()
+    assert client.post(SKILLS_PATH, json=BODY, headers=auth(master)).json() == {"skills": [{"label": "Python", "met": True}]}
+    fake_decide.assert_not_called()
+    skill.checked_at = now - timedelta(days=1)
+    db.flush()
+    assert client.post(SKILLS_PATH, json=BODY, headers=auth(master)).json() == {"skills": [{"label": "Python", "met": False}]}
+    db.refresh(skill)
+    assert skill.status == "shown"  # a preview writes nothing back
+
+
+def test_skills_preview_of_a_job_that_asks_for_nothing(client, db, master, fake_ai, fake_decide):
+    fake_ai.return_value.text = asks()
+    assert client.post(SKILLS_PATH, json=BODY, headers=auth(master)).json() == {"skills": []}
+    fake_decide.assert_not_called()
+
+
+def test_skills_preview_failure_is_502_and_logged(client, db, master, fake_ai, fake_decide):
+    fake_ai.return_value.text = asks("Python")
+    fake_decide.side_effect = lambda **_: {}
+    res = client.post(SKILLS_PATH, json=BODY, headers=auth(master))
+    assert res.status_code == 502 and res.json() == {"detail": "skills_failed"}
+    fake_ai.side_effect = httpx.ReadTimeout("upstream")
+    res = client.post(SKILLS_PATH, json=BODY, headers=auth(master))
+    assert res.status_code == 502 and res.json() == {"detail": "skills_failed"}
+    assert [(c.purpose, c.status, c.error) for c in calls(db, master)] == [
+        ("keywords_preview", "ok", None), ("skills_preview", "failed", "ValueError"), ("keywords_preview", "failed", "ReadTimeout")]
+
+
+def test_skills_preview_needs_experiences_auth_and_a_clean_body(client, db, fake_ai, fake_decide):
+    assert client.post(SKILLS_PATH, json=BODY).status_code == 401
+    user = make_user(db)
+    res = client.post(SKILLS_PATH, json=BODY, headers=auth(user))
+    assert res.status_code == 400 and res.json() == {"detail": "no_experiences"}
+    for extra in ({"url": "https://example.com"}, {"description": "x" * 20001}, {"title": ""}):
+        assert client.post(SKILLS_PATH, json={**BODY, **extra}, headers=auth(user)).status_code == 422
+    fake_ai.assert_not_called()
+    fake_decide.assert_not_called()
+
+
+def test_skills_preview_has_its_own_caps(client, db, master, fake_ai, fake_decide, monkeypatch):
+    fake_ai.return_value.text = asks("Python")
+    monkeypatch.setattr(settings, "rate_limits_enabled", True)
+    monkeypatch.setattr(job_postings, "SKILL_PREVIEWS_PER_MINUTE", 1)
+    monkeypatch.setattr(job_postings, "SKILL_PREVIEWS_PER_DAY", 2)
+    db.add(preview(master, 0))  # a score doesn't count
+    db.flush()
+    assert client.post(SKILLS_PATH, json=BODY, headers=auth(master)).status_code == 200
+    res = client.post(SKILLS_PATH, json=BODY, headers=auth(master))
+    assert res.status_code == 429 and res.json() == {"detail": "rate_limited"} and res.headers["Retry-After"] == "60"
+    assert client.post(FIT_PATH, json=BODY, headers=auth(master)).status_code == 200  # nor do these against the score
+    monkeypatch.setattr(settings, "rate_limits_enabled", False)
+    assert client.post(SKILLS_PATH, json=BODY, headers=auth(master)).status_code == 200
+    res = client.post(SKILLS_PATH, json=BODY, headers=auth(master))
+    assert res.status_code == 429 and res.headers["Retry-After"] == "3600"

@@ -130,6 +130,8 @@ export type Command =
   | { type: "logout" }
   // the popup's job: its fit score (null: none), from the same cache as the badges
   | { type: "score"; job: Job }
+  // what that job asks for and which of it the resume shows (null: none), only while the popup or the panel is open on it
+  | { type: "skills"; job: Job }
   // from the job sites' content script (page.ts): is this tab a job (and the pill wanted)? / the pill was clicked
   | { type: "page" }
   | { type: "open"; panel: boolean }

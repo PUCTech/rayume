@@ -7,7 +7,8 @@ on:
   pull_request:
     paths:
       - "extension/**"
-      - "frontend/app/logo.tsx"
+      - "frontend/app/*/logo.tsx"
+      - "frontend/app/*/fit.tsx"
       - "frontend/public/logos/**"
       - "frontend/public/resumes/classic.*"
       - ".github/workflows/extension.yml"

@@ -11,7 +11,8 @@ Point the API at it with RENDER_WORKER_URL=http://127.0.0.1:<port> and OPENROUTE
   "[nothing]" imports no entries at all.
 - POST /v1/checkout/sessions answers as Stripe's Checkout, with a page of its own (/pay) that only links back; the
   test sends the webhook.
-- POST /decisions answers the job fit's questions with a 75/100 fit.
+- POST /decisions answers the job fit's questions with a 75/100 fit, or 12 and 50 for a posting holding "[low]" or "[mid]".
+  A posting holding "[many]" asks for 18 skills with long names, and reading one holding "[noskills]" fails.
 Resend needs no fake: with RESEND_API_KEY empty and FRONTEND_URL on localhost, the API logs the reset link.
 """
 
@@ -42,6 +43,11 @@ PT = {
 }
 
 
+MANY = ("Python", "Kubernetes", "Arquitetura orientada a eventos", "Terraform", "PostgreSQL", "Observabilidade com OpenTelemetry", "Docker",
+        "Integração e entrega contínuas (CI/CD)", "Go", "Kafka", "Testes automatizados", "gRPC", "Git", "Amazon Web Services", "APIs REST", "Redis",
+        "Desenvolvimento orientado a testes, TDD", "Segurança de aplicações web")
+
+
 def translate(prompt: str) -> object:
     items = json.loads(html.unescape(prompt.split("<items>")[1].split("</items>")[0]))
     return {"items": [{"id": i["id"], "texts": [PT.get(t, t) for t in i["texts"]]} for i in items]}
@@ -50,7 +56,11 @@ def translate(prompt: str) -> object:
 def answer(schema: dict, gaps: bool = False, nothing: bool = False, messages: list = []) -> object:
     props = schema.get("properties", {})
     if set(props) == {"skills"}:  # what a job asks for
-        return {"skills": [{"label": s, "key": s.lower(), "kind": "tool", "en": s, "pt": s} for s in ("Python", "React", "PostgreSQL", "Docker")]}
+        said = messages[-1]["content"]
+        if "[noskills]" in said:
+            raise ValueError("no skills")
+        names = MANY if "[many]" in said else ("Python", "React", "PostgreSQL", "Docker")
+        return {"skills": [{"label": s, "key": s.lower(), "kind": "tool", "en": s, "pt": s} for s in names]}
     if "draft" in props and "interview" in messages[-1]["content"]:  # a step for the first saved job, in the context
         job = json.loads(html.unescape(messages[1]["content"].split("<saved_jobs>")[1].split("</saved_jobs>")[0]))[0]["id"]
         return {"reply": "Confirm it below.", "draft": None, "job": None, "title": "Interview",
@@ -110,7 +120,9 @@ class Handler(BaseHTTPRequestHandler):
             # the job fit (backend/src/backend/job_fit.py QUESTIONS): a "Good fit", so 75/100
             # and a yes to every other skill (k0, k2, ...)
             met = {k: {"noul": 0.9 if int(k[1:]) % 2 == 0 else 0.1} for k in body["questions"] if k[1:].isdigit()}
-            out = {"answers": met or {"score": {"type": "score", "score": 3.0}, "stack": {"noul": 0.9}, "level": {"noul": 0.8},
+            low, mid = "[low]" in body["state"], "[mid]" in body["state"]
+            out = {"answers": met or {"score": {"type": "score", "score": 0.48 if low else 2.0 if mid else 3.0},
+                               "stack": {"noul": 0.1 if low else 0.9}, "level": {"noul": 0.1 if low or mid else 0.8},
                                "education": {"noul": 0.7}, "seniority": {"choice": "intern"}}, "usage": {"total_tokens": 42}}
             return self.send(200, json.dumps(out).encode(), "application/json")
         if self.path == "/chat/completions":

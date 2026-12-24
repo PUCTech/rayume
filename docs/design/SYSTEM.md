@@ -102,6 +102,8 @@ The signed-in app has no pictures: its chrome is neutral (the sidebar's current 
 
 Buttons: primary `bg-accent-deep` for the one main action, secondary white with a hairline, ghost text-only. Labels are 1–3 word verbs ("Build my resume", "Save job"). Touch targets are at least 44px.
 
+The fit score is always `FitMark` (a card, a row) or `FitScore` (the job itself) from `app/[lang]/fit.tsx`, which the extension uses too: "72/100", never a percentage, and never red or amber for a low one.
+
 ## 5. Motion (one vocabulary, `components/site/motion.tsx`)
 
 - Curve: `[0.22, 1, 0.36, 1]`. Durations: hover and press 150–200ms, reveals 600–800ms, the hero entrance in by about 900ms.

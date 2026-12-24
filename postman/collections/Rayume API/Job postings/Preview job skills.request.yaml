@@ -1,0 +1,24 @@
+$kind: http-request
+description: |-
+  What a job asks for and whether the Master Resume shows each, without saving the job. The extension calls it with its popup or side panel open on a job that isn't saved. Body: the same as **Preview job fit**. 200 `{"skills": [{"label", "met"}]}`, at most 30, in the posting's order. Traits like teamwork are left out.
+
+  400 `no_experiences` when the Master is empty. 429 `rate_limited` past 10 a minute (only with RATE_LIMITS_ENABLED=true) or 100 a day (always): its own limits, apart from the AI quota. 429 `daily_limit` when everyone's AI for the day is used up. 502 `skills_failed` when the model fails.
+url: "{{baseUrl}}/job-postings/skills"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "title": "Software Development Engineer Intern",
+      "company": "Amazon",
+      "description": "Software Development Engineer Intern, Greater São Paulo Area. Full-time internship.\n\nBasic qualifications\n- Currently enrolled in a Bachelor's degree in Computer Science or a related field.\n- Proficiency in one of: Java, Python, Ruby, Node.js, C#, or C++.\n- Knowledge of the fundamentals of networking, databases and operating systems.\n- High intermediate proficiency in English."
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 200', () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      pm.test('says which skills the resume shows', () => body.skills.forEach((s) => pm.expect(s.met).to.be.a('boolean')));
+order: 3650

@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Mark } from "../../frontend/app/[lang]/logo";
+import { FitBones, FitScore, FitSkills, SkillBones, type Skill } from "../../frontend/app/[lang]/fit";
 import resumePng from "../../frontend/public/resumes/classic.png";
 import sky from "./sky.jpg";
 import { capture } from "./capture";
@@ -61,6 +62,8 @@ export function Popup() {
   const out = useRef(false);
   const lastTab = useRef("");
   const lastText = useRef(""); // the last job's description, to tell a LinkedIn pane that hasn't switched yet
+
+  useEffect(() => void (document.documentElement.lang = me?.language ?? guessLang()), [me?.language]);
 
   // opening the popup reads whatever the toolbar badge announced
   useEffect(() => void chrome.action.setBadgeText({ text: "" }), [stored?.phase]);
@@ -343,8 +346,11 @@ function JobSkeleton({ label }: { label: string }) {
       </div>
       <div aria-hidden className="mt-5">
         <FitBones />
+        <div className="mt-4">
+          <SkillBones />
+        </div>
       </div>
-      <div aria-hidden className="mt-5 flex-1">
+      <div aria-hidden className="mt-5 min-h-0 flex-1 overflow-hidden">
         {["w-1/3", "w-full", "w-11/12", "w-4/5"].map((w) => (
           <span key={w} className={`mb-3 block h-3 ${w} ${bone}`} />
         ))}
@@ -354,54 +360,37 @@ function JobSkeleton({ label }: { label: string }) {
   );
 }
 
-function FitBones() {
-  const bone = "block rounded-full bg-ink/[0.07] animate-pulse motion-reduce:animate-none";
+function FitCard({ fit, skills }: { fit: Fit; skills?: Skill[] | null }) {
+  const t = useT();
+  const checks = (["stack", "level", "education"] as const).filter((k) => typeof fit[k] === "boolean").map((k) => ({ text: t.fitChecks[k][fit[k] ? 0 : 1], ok: !!fit[k] }));
   return (
-    <div aria-hidden className="rounded-2xl bg-wash p-4">
-      <div className="flex h-[70px] items-center gap-4">
-        <div className="w-20 shrink-0">
-          <span className={`h-3 w-12 ${bone}`} />
-          <span className={`mt-3 h-8 w-20 ${bone}`} />
-        </div>
-        <div className="flex-1 pl-4">
-          {["w-11/12", "w-4/5", "w-5/6"].map((w) => (
-            <span key={w} className={`my-2.5 h-2.5 ${w} ${bone}`} />
-          ))}
-        </div>
-      </div>
-      <span className={`mt-3 h-1.5 w-full ${bone}`} />
+    <div className={enter}>
+      <FitScore score={fit.score} name={t.fitName} label={<p className="whitespace-nowrap text-[13px] leading-tight max-[350px]:max-w-24 max-[350px]:whitespace-normal text-ink/70">{t.fit}</p>} checks={checks} icons={{ yes: <Check aria-hidden weight="bold" />, no: <Minus aria-hidden weight="bold" /> }} still={reduced}>
+        {skills !== null && skills?.length !== 0 && (
+          <div aria-busy={!skills} className="mt-4">
+            {skills ? <FitSkills skills={skills} words={t.skills} few={4} /> : <SkillBones />}
+          </div>
+        )}
+      </FitScore>
     </div>
   );
 }
 
-function FitCard({ fit }: { fit: Fit }) {
-  const t = useT();
-  const checks = (["stack", "level", "education"] as const).filter((k) => typeof fit[k] === "boolean");
+// Eases to its content's height whenever that changes, so the bones, the skills and "Show more" never jump
+function Ease({ children }: { children: ReactNode }) {
+  const inner = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState<number>();
+  useEffect(() => {
+    const watch = new ResizeObserver(() => setHeight(inner.current?.offsetHeight));
+    watch.observe(inner.current!);
+    return () => watch.disconnect();
+  }, []);
   return (
-    <section aria-label={`${t.fitName}: ${fit.score}/100`} className={`rounded-2xl bg-wash p-4 ${enter}`}>
-      <div className="flex items-center gap-4">
-        <div className="shrink-0">
-          <p className="max-w-20 text-[13px] leading-tight text-ink/70">{t.fit}</p>
-          <p className="mt-1 font-heading text-[40px] leading-none tracking-[-0.05em] tabular-nums">
-            {fit.score}
-            <span className="text-[14px] tracking-[-0.02em] text-ink/65">/100</span>
-          </p>
-        </div>
-        {checks.length > 0 && (
-          <ul className="grid min-w-0 flex-1 gap-1 border-l border-ink/10 pl-4 text-[13px] leading-[1.35]">
-            {checks.map((k) => (
-              <li key={k} className={`flex items-start gap-1.5 ${fit[k] ? "text-ink/80" : "text-warning-text"}`}>
-                {fit[k] ? <Check aria-hidden weight="bold" className="mt-0.5 size-3.5 shrink-0 text-success" /> : <Minus aria-hidden weight="bold" className="mt-0.5 size-3.5 shrink-0" />}
-                {t.fitChecks[k][fit[k] ? 0 : 1]}
-              </li>
-            ))}
-          </ul>
-        )}
+    <div style={{ height }} className="-mx-1 overflow-hidden transition-[height] duration-300 ease-out motion-reduce:transition-none">
+      <div ref={inner} className="px-1 pb-1">
+        {children}
       </div>
-      <div aria-hidden className="mt-3 h-1.5 overflow-hidden rounded-full bg-ink/[0.08]">
-        <span style={{ width: `${fit.score}%` }} className="block h-full origin-left rounded-full bg-accent-deep motion-safe:animate-[fill_.6s_cubic-bezier(.22,1,.36,1)_both]" />
-      </div>
-    </section>
+    </div>
   );
 }
 
@@ -438,10 +427,13 @@ function JobScreen({ job, entry, jobKey, saved, saving, onSave, onTailor, error 
   const [open, setOpen] = useState(false);
   // undefined while it's scored, null when there's none (signed out, a limit, the model failed)
   const [fit, setFit] = useState<Fit | null>();
+  const [skills, setSkills] = useState<Skill[] | null>(); // the same, and never waited for by the score
   useEffect(() => {
     let live = true;
     setFit(undefined);
+    setSkills(undefined);
     send<Fit | null>({ type: "score", job }).then((s) => live && setFit(s ?? null), () => live && setFit(null));
+    send<Skill[] | null>({ type: "skills", job }).then((s) => live && setSkills(s ?? null), () => live && setSkills(null));
     return () => void (live = false);
   }, [job.url]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -469,9 +461,18 @@ function JobScreen({ job, entry, jobKey, saved, saving, onSave, onTailor, error 
             </button>
           </div>
         )}
-        <div className={`grid transition-[grid-template-rows,opacity] duration-300 motion-reduce:transition-none ${fit === null ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr]"}`}>
-          <div className="min-h-0 overflow-hidden">{fit ? <FitCard fit={fit} /> : <FitBones />}</div>
-        </div>
+        <Ease>
+          {fit ? (
+            <FitCard fit={fit} skills={skills} />
+          ) : fit === null ? null : (
+            <>
+              <FitBones />
+              <div className="mt-4">
+                <SkillBones />
+              </div>
+            </>
+          )}
+        </Ease>
         <h2 className="mt-4 text-[14px] font-medium">{t.about}</h2>
         <div className={`relative mt-1.5 ${open ? "" : "max-h-[92px] overflow-hidden"}`}>
           <p className="whitespace-pre-line break-words text-[14px] leading-relaxed text-ink/75">{job.description}</p>

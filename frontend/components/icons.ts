@@ -58,6 +58,7 @@ export {
   Medal,
   Microphone,
   MediumLogo,
+  Minus,
   Moon,
   NotePencil,
   PaperPlaneTilt,

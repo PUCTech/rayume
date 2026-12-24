@@ -1,5 +1,7 @@
 @import "tailwindcss";
 @import "tw-shimmer";
+/* the fit score, drawn by the site's file */
+@source "../../frontend/app/*/fit.tsx";
 
 /* Geist from the npm package, bundled: a popup never waits on a font CDN. main.tsx waits for both before the first
    paint, and block keeps any late text from drawing in a fallback first */

@@ -38,12 +38,17 @@ def stale(skill: UserSkill, changed: datetime | None) -> bool:
     return skill.checked_at is None or (changed is not None and changed > skill.checked_at)
 
 
+def fresh(db: Session, user: User, asked: list[Asked]) -> dict[str, bool]:
+    """Whether the resume shows each, by key, for the ones checked since it last changed."""
+    changed = changed_at(db, user)
+    return {s.key: s.status == "shown" for s in db.scalars(select(UserSkill).where(UserSkill.user_id == user.id, UserSkill.key.in_([a.key for a in asked])))
+            if not stale(s, changed)}
+
+
 def unchecked(db: Session, user: User, asked: list[Asked]) -> dict[str, str]:
     """The names of the skills nobody has checked since the resume changed, by key."""
-    changed = changed_at(db, user)
-    fresh = {s.key for s in db.scalars(select(UserSkill).where(UserSkill.user_id == user.id, UserSkill.key.in_([a.key for a in asked])))
-             if not stale(s, changed)}
-    return {a.key: a.called for a in asked if a.key not in fresh}
+    answered = fresh(db, user, asked)
+    return {a.key: a.called for a in asked if a.key not in answered}
 
 
 def mark(skills: list[UserSkill], checked: Checked | None) -> None:

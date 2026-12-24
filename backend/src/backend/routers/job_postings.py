@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, defer, joinedload, load_only
 
 from .. import skills
-from ..ai_calls import ai_call, count
+from ..ai_calls import Purpose, ai_call, count
 from ..config import settings
 from ..db import get_db
 from ..dependencies import CurrentUser, lock_user
@@ -19,7 +19,7 @@ from ..logos import LOGO_NAME, copy_logo, drop_logo
 from ..storage import get_storage
 from ..models import LIVE, AiCall, Experience, JobPosting, Log, LogLevel, Resume, User
 from ..rate_limits import refuse
-from ..schemas import JobFitPreview, JobFitRequest, JobPostingCreate, JobPostingListItem, JobPostingOut, JobPostingUpdate
+from ..schemas import JobFitPreview, JobFitRequest, JobPostingCreate, JobPostingListItem, JobPostingOut, JobPostingUpdate, JobSkillsPreview
 from .experiences import mine
 
 router = APIRouter(prefix="/job-postings", tags=["Job postings"])
@@ -59,15 +59,18 @@ def scored(db: Session, user: User, title: str, company: str, description: str, 
 # so it applies even with RATE_LIMITS_ENABLED off (the minute one follows that switch, as in ai_calls.py).
 FIT_PREVIEWS_PER_MINUTE = 30
 FIT_PREVIEWS_PER_DAY = 300
+# reading what a job asks for costs more than a score, and is only asked for with the popup or the side panel open
+SKILL_PREVIEWS_PER_MINUTE = 10
+SKILL_PREVIEWS_PER_DAY = 100
 
 
-def check_fit_quota(user: User, db: Session) -> None:
-    """429 past 30 fit previews a minute or 300 a day. No user lock: a preview must not wait on, or 429 because of, a
+def check_preview_quota(user: User, db: Session, purpose: Purpose, per_minute: int, per_day: int) -> None:
+    """429 past the preview's own caps. No user lock: a preview must not wait on, or 429 because of, a
     tailoring in flight, so two parallel ones can pass the cap by one."""
-    previews = AiCall.user_id == user.id, AiCall.purpose == "fit_preview"
-    if count(db, timedelta(days=1), *previews) >= FIT_PREVIEWS_PER_DAY:
+    previews = AiCall.user_id == user.id, AiCall.purpose == purpose
+    if count(db, timedelta(days=1), *previews) >= per_day:
         raise refuse("rate_limited", 3600)
-    if settings.rate_limits_enabled and count(db, timedelta(minutes=1), *previews) >= FIT_PREVIEWS_PER_MINUTE:
+    if settings.rate_limits_enabled and count(db, timedelta(minutes=1), *previews) >= per_minute:
         raise refuse("rate_limited", 60)
 
 
@@ -78,7 +81,7 @@ def check_fit_quota(user: User, db: Session) -> None:
 def preview_fit(body: JobFitRequest, user: CurrentUser, db: Session = Depends(get_db)):
     """Score how well the Master Resume fits a job without saving it (the extension, on the job the user opened).
     Saves nothing but a record of the call, never the job's text."""
-    check_fit_quota(user, db)
+    check_preview_quota(user, db, "fit_preview", FIT_PREVIEWS_PER_MINUTE, FIT_PREVIEWS_PER_DAY)
     experiences = master(db, user)
     if not experiences:
         raise HTTPException(400, "no_experiences")
@@ -86,6 +89,34 @@ def preview_fit(body: JobFitRequest, user: CurrentUser, db: Session = Depends(ge
         fit, usage = score_fit(user, experiences, body.title, body.company, body.description)
         call.used(usage)
     return {"fit": fit}
+
+
+@router.post("/skills", summary="Preview job skills", response_model=JobSkillsPreview, responses={
+    400: {"description": "no_experiences"}, 401: {"description": "invalid_token"},
+    429: {"description": "rate_limited, daily_limit"}, 502: {"description": "skills_failed"},
+})
+def preview_skills(body: JobFitRequest, user: CurrentUser, db: Session = Depends(get_db)):
+    """What a job asks for, in the posting's order, and whether the Master Resume shows each, without saving it (the
+    extension, open on that job). Traits like teamwork are left out: a resume doesn't list them."""
+    check_preview_quota(user, db, "keywords_preview", SKILL_PREVIEWS_PER_MINUTE, SKILL_PREVIEWS_PER_DAY)
+    if not master(db, user):
+        raise HTTPException(400, "no_experiences")
+    known = skills.known(db, user)
+    with ai_call(db, user, "keywords_preview", "skills_failed") as call:
+        asked, usage, stripped = extract_keywords(body.description, known)
+        call.used(usage, stripped)
+    asked = [a for a in asked if a.kind != "trait"]
+    # what the user's saved jobs already had checked isn't asked again
+    met, names, experiences = skills.fresh(db, user, asked), skills.unchecked(db, user, asked), master(db, user)
+    if names:
+        with ai_call(db, user, "skills_preview", "skills_failed", settings.decision_model) as call:
+            try:
+                shown, usage = shows(user, experiences, names)
+            except KeyError as e:
+                raise ValueError("Unexpected decision answer") from e
+            call.used(usage)
+        met |= shown
+    return {"skills": [{"label": a.label, "met": met[a.key]} for a in asked]}
 
 
 @router.post("", summary="Create job posting", status_code=201, response_model=JobPostingOut, responses={

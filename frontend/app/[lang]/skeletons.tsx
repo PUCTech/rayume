@@ -215,7 +215,10 @@ export function LanesSkeleton() {
                 </div>
               </div>
               <div className="mt-2.5 flex items-center justify-between">
-                <Line className="h-5 w-14" />
+                <span className="grid gap-1">
+                  <Line className="h-3.5 w-11" />
+                  <Line className="h-2 w-11" />
+                </span>
                 <Skeleton className="h-8 w-32 rounded-full" />
               </div>
             </div>

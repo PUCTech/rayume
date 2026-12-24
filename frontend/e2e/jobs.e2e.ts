@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { onboard, open } from "./helpers";
+import { api } from "./stack";
 
 async function saveJob(page: Page, title: string, company: string) {
   await page.getByRole("button", { name: "Save a job" }).first().click();
@@ -19,12 +20,12 @@ test("save a job, tailor a resume to it, mark it applied", async ({ page }) => {
   const lane = page.getByRole("region", { name: "To tailor" });
   await expect(lane.getByRole("button", { name: "Frontend intern", exact: true })).toBeVisible();
 
-  // its dialog: what it asks for (the AI's keywords, faked), the ones the master meets lit
+  // its dialog: how well it fits, and what it asks for (faked) by whether the master shows it
   await lane.getByRole("button", { name: "Frontend intern", exact: true }).click();
   const job = page.getByRole("dialog", { name: "Frontend intern" });
-  await expect(job.getByText("You meet 2 of 4")).toBeVisible();
-  await expect(job.getByRole("listitem").filter({ hasText: "Python" })).toContainText("(you have it)");
-  await expect(job.getByRole("listitem").filter({ hasText: "React" })).not.toContainText("(you have it)");
+  await expect(job.getByRole("region", { name: "Fit with your resume: 75/100" })).toBeVisible();
+  await expect(job.getByRole("list", { name: "On your resume" }).getByRole("listitem")).toHaveText(["Python", "PostgreSQL"]);
+  await expect(job.getByRole("list", { name: "Not on it yet" }).getByRole("listitem")).toHaveText(["React", "Docker"]);
   await page.keyboard.press("Escape");
 
   // tailoring makes a resume for the job and opens it in the editor
@@ -195,3 +196,50 @@ test("a deleted resume comes back from Undo, and later from Recently deleted", a
   await card.click();
   await expect(page).toHaveURL(/\/resumes\/[\w-]{12}$/);
 });
+
+for (const pt of [false, true])
+  for (const width of [390, 1440])
+    test(`the fit reads the same on the board, in the list and on the job at ${width} px (${pt ? "pt-BR" : "en"})`, async ({ page }) => {
+      test.slow();
+      const user = await onboard(page);
+      const token = (await (await fetch(`${api}/auth/login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: user.email, password: user.password }) })).json()).access_token;
+      const call = (path: string, method: string, body: unknown) => fetch(`${api}${path}`, { method, headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify(body) }).then((r) => r.json());
+      if (pt) await call("/me", "PATCH", { language: "pt-BR" });
+      const jobs = [["Backend Engineer", "Nubank", "Go."], ["Pessoa Desenvolvedora de Plataformas de Pagamento", "Companhia Brasileira de Pagamentos", "Go. [mid] [many]"], ["Data Scientist", "iFood", "R. [low]"], ["Designer", "Globex", "Figma."]];
+      for (const [title, company, description] of jobs) await call("/job-postings", "POST", { title, company, description });
+      // a job whose score failed when it was saved
+      await page.route(/\/job-postings$/, async (route) => {
+        const res = await route.fetch();
+        if (route.request().method() !== "GET") return route.fulfill({ response: res });
+        const list = await res.json();
+        return route.fulfill({ response: res, json: list.map((j: { title: string }) => (j.title === "Designer" ? { ...j, fit: null } : j)) });
+      });
+      await page.setViewportSize({ width, height: 900 });
+      await open(page, pt ? "/pt-BR/jobs" : "/jobs");
+      const name = pt ? "Compatibilidade com seu currículo" : "Fit with your resume";
+      const shot = async (what: string) => {
+        if (process.env.OUT) await page.waitForTimeout(1200).then(() => page.screenshot({ path: `${process.env.OUT}/site-${what}-${width}-${pt ? "pt" : "en"}.png` }));
+      };
+      const fits = async () => {
+        for (const score of [75, 50, 12]) await expect(page.getByRole("img", { name: `${name}: ${score}/100` })).toBeVisible();
+        await expect(page.getByRole("img", { name: new RegExp(`^${name}`) })).toHaveCount(3);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+      };
+      await fits();
+      await shot("board");
+      for (const [title, score] of [["Backend Engineer", 75], [jobs[1][0], 50], ["Data Scientist", 12]] as const) {
+        await page.getByRole("button", { name: title, exact: true }).click();
+        const dialog = page.getByRole("dialog", { name: title });
+        await expect(dialog.getByRole("region", { name: `${name}: ${score}/100` })).toBeVisible();
+        await expect(dialog.getByRole("list", { name: pt ? "No seu currículo" : "On your resume" })).toContainText("Python");
+        await dialog.getByRole("region", { name }).scrollIntoViewIfNeeded();
+        expect(await dialog.evaluate((d) => [...d.querySelectorAll("section li")].filter((e) => e.getBoundingClientRect().right > innerWidth).length)).toBe(0);
+        await shot(`job-${score}`);
+        await page.keyboard.press("Escape");
+        await expect(dialog).toHaveCount(0);
+      }
+      await page.getByRole("button", { name: pt ? "Lista" : "List", exact: true }).click();
+      await expect(page.getByRole("button", { name: "Designer", exact: true })).toBeVisible();
+      await fits();
+      await shot("list");
+    });
