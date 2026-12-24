@@ -3,8 +3,9 @@
 import Image from "next/image";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { AnimatePresence, motion } from "motion/react";
 import { CircleNotch } from "@/components/icons";
-import { ButtonLink, Container } from "@/components/site";
+import { ButtonLink, Container, ease, useStill } from "@/components/site";
 import { ApiError, currentUser } from "@/lib/auth";
 import { api, type Payment as Row } from "@/lib/api";
 import { copy } from "@/lib/i18n";
@@ -95,9 +96,16 @@ async function read(id: string): Promise<State> {
   }
 }
 
+const roll = {
+  below: { y: 44, opacity: 0 },
+  here: (still: boolean) => ({ y: 0, opacity: 1, transition: still ? { duration: 0 } : { duration: 0.65, delay: 0.2, ease } }),
+  above: (still: boolean) => ({ y: -44, opacity: 0, transition: still ? { duration: 0 } : { duration: 0.28, ease: "easeIn" as const } }),
+};
+
 export function PaymentFrame({ state, onLive }: { state: State; onLive?: () => void }) {
   const t = text[useLang()];
   const { title, body, cta } = t.states[state];
+  const still = useStill();
   const over = state === "failed" || state === "gone";
   return (
     <section aria-busy={state === "waiting"} className="relative isolate overflow-hidden pb-24 pt-[min(30rem,56svh)] text-center sm:pt-[min(36rem,62svh)]">
@@ -114,9 +122,17 @@ export function PaymentFrame({ state, onLive }: { state: State; onLive?: () => v
         )}
       </div>
       <Container>
-        <div key={state} role="status" className="motion-safe:animate-rise">
-          <h1 className="mx-auto max-w-[18ch] font-heading text-[clamp(2rem,9vw,2.6rem)] leading-[1.05] tracking-[-0.02em] sm:text-[clamp(2.6rem,4.4vw,3.25rem)]">{title}</h1>
-          <p className="mx-auto mt-4 max-w-[46ch] text-[16px] leading-relaxed text-ink/80">{body}</p>
+        <div role="status" className="relative">
+          <AnimatePresence initial={false} mode="popLayout">
+            <motion.div key={state} className="w-full" initial="below" animate="here" exit="above">
+              <motion.h1 custom={still} variants={roll} className="mx-auto max-w-[18ch] font-heading text-[clamp(2rem,9vw,2.6rem)] leading-[1.05] tracking-[-0.02em] sm:max-w-[26ch] sm:text-[clamp(2.6rem,4.4vw,3.25rem)]">
+                {title}
+              </motion.h1>
+              <motion.p custom={still} variants={roll} className="mx-auto mt-4 min-h-[3.25em] max-w-[46ch] text-[16px] leading-relaxed text-ink/80">
+                {body}
+              </motion.p>
+            </motion.div>
+          </AnimatePresence>
         </div>
         <div className="mt-7 min-h-12">
           {cta && (

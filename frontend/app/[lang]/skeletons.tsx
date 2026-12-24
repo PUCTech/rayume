@@ -52,10 +52,7 @@ export function ShellSkeleton({ children }: { children: ReactNode }) {
         <Skeleton className="mb-10 mt-1 h-9 w-1/2 rounded-lg" />
         <div className="flex items-center gap-2.5 border-t border-ink/10 p-1.5 pt-3.5">
           <Skeleton className="size-8 rounded-full" />
-          <div className="flex-1">
-            <Line className="h-3 w-24" />
-            <Line className="mt-1.5 h-2.5 w-32" />
-          </div>
+          <Line className="h-3 w-24" />
         </div>
       </aside>
       <div aria-hidden className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-ink/10 bg-paper/90 pl-5 pr-3.5 sm:pl-8 sm:pr-6.5 lg:hidden">

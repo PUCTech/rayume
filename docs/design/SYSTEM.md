@@ -19,7 +19,7 @@ The site has one look. A new page is made from these parts and adds none:
 | Lets you in (sign in, sign up, reset, verify, forgot password) | The form on one white card over the sky (on the page beside the story for sign up on desktop) |
 
 - **Show the product.** A section's picture is a working piece of Rayume in a window. The art only stands behind it.
-- **No other kind of picture**: no characters, scenery, stock photos, blobs or glows. The exceptions are the About letter with its stamp, which is a real letter, the sky, `Ground`, the eye drawn in characters that stands for the ATS, and the mantas, who appear only around paying: Stripe's page, `/pricing/payment` and the banner that says a plan is on.
+- **No other kind of picture**: no characters, scenery, stock photos, blobs or glows. The exceptions are the About letter with its stamp, which is a real letter, the sky, `Ground`, the eye drawn in characters that stands for the ATS, and the mantas, who appear only around paying: Stripe's page, `/pricing/payment` (its sky turns green once paid) and the banner that says a plan is on.
 - **No two sections in a row share a layout.** Never "heading, paragraph, card with a coloured ground" as the default.
 - **One title size**: `pageTitle` from `components/site`. Only the landing's hero is larger.
 - A page that needs something not in this file changes this file first, in the same PR, with Raul's yes.

@@ -93,6 +93,7 @@ export function stage(canvas: HTMLCanvasElement, area: HTMLElement, still: boole
     down = null;
   });
   on(window, "pointercancel", () => (down = null));
+  canvas.addEventListener("mood", redraw, { signal: off.signal });
 
   return () => {
     gone = true;

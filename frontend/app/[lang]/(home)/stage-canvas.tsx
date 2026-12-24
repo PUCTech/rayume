@@ -43,6 +43,9 @@ export function StageCanvas({ piece, mood, onLive, className = "" }: { piece: ke
     };
   }, [piece]);
   useEffect(() => {
+    if (live) ref.current?.dispatchEvent(new Event("mood"));
+  }, [live, mood]);
+  useEffect(() => {
     if (live) onLive?.();
   }, [live, onLive]);
 

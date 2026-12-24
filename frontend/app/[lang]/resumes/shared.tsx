@@ -17,7 +17,7 @@ import { Restored } from "../restored";
 import { UsageNotice } from "../usage";
 import { Mark } from "../logo";
 import type { Posting } from "../app/data";
-import { useExperiences, useJobs, useMe, usePast, useResumes } from "./store";
+import { useExperiences, useJobs, useMe, usePast, usePlan, useResumes } from "./store";
 import { UserPhoto } from "../user-photo";
 import { logout } from "@/lib/auth";
 import { copy, intl, pageLang } from "@/lib/i18n";
@@ -35,6 +35,7 @@ const text = copy({
     account: "Account and data",
     languages: "Languages",
     yourAccount: "Your account",
+    plans: { free: "Free", plus: "Plus", pro: "Pro" },
     signOut: "Sign out",
     help: "Help",
     shortcuts: "Keyboard shortcuts",
@@ -68,6 +69,7 @@ const text = copy({
     account: "Conta e dados",
     languages: "Idiomas",
     yourAccount: "Sua conta",
+    plans: { free: "Grátis", plus: "Plus", pro: "Pro" },
     signOut: "Sair",
     help: "Ajuda",
     shortcuts: "Atalhos de teclado",
@@ -209,8 +211,19 @@ export const menuPopup =
 const navItem = (on: boolean) =>
   `group flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[14px] transition duration-200 ease-out pointer-coarse:h-11 ${on ? "bg-ink/[0.07] font-medium text-ink" : "text-ink/70 hover:bg-ink/[0.05] hover:text-ink active:scale-[0.98]"}`;
 
-// You: your photo, name and email at the foot of the sidebar (compact: just the photo, in the phone's bar), opening
+// You: your photo, first name and plan at the foot of the sidebar (compact: just the photo, in the phone's bar), opening
 // your settings and signing out; on a phone it also holds what Help holds on a wide screen, and the language.
+function Who({ name }: { name: string }) {
+  const t = text[useLang()];
+  const plan = usePlan().data?.plan;
+  return (
+    <span className="flex text-[14px] leading-tight">
+      <span className="truncate font-medium">{name.split(" ")[0]}</span>
+      {plan && <span className="shrink-0 whitespace-pre text-ink/70 transition-opacity duration-300 motion-reduce:transition-none starting:opacity-0">{` · ${t.plans[plan]}`}</span>}
+    </span>
+  );
+}
+
 function Account({ compact }: { compact?: boolean }) {
   const me = useMe();
   const lang = useLang();
@@ -218,7 +231,7 @@ function Account({ compact }: { compact?: boolean }) {
   const photo = me ? <UserPhoto name={me.name} src={me.picture_url} className="size-8" /> : <span className="size-8 animate-pulse rounded-full bg-mist motion-reduce:animate-none" />;
   return (
     <Menu.Root>
-      {/* its name is what it shows (name, email) plus "Your account", so voice control finds it by what's on screen */}
+      {/* its name is what it shows (first name, plan) plus "Your account", so voice control finds it by what's on screen */}
       <Menu.Trigger
         className={
           compact
@@ -229,8 +242,7 @@ function Account({ compact }: { compact?: boolean }) {
         {photo}
         {!compact && (
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[14px] font-medium leading-tight">{me?.name ?? " "}</span>
-            <span className="mt-0.5 block truncate text-[12px] leading-tight text-ink/70">{me?.email ?? " "}</span>
+            {me && <Who name={me.name} />}
           </span>
         )}
         <span className="sr-only">{t.yourAccount}</span>
@@ -239,6 +251,12 @@ function Account({ compact }: { compact?: boolean }) {
       <Menu.Portal>
         <Menu.Positioner side={compact ? "bottom" : "top"} align={compact ? "end" : "start"} sideOffset={6} className="z-60 outline-none">
           <Menu.Popup className={menuPopup}>
+            {me && (
+              <div className="px-2.5 pb-2 pt-1.5">
+                {compact && <Who name={me.name} />}
+                <span className="block truncate text-[13px] text-ink/70">{me.email}</span>
+              </div>
+            )}
             <Menu.Item render={<Link href="/settings/profile" />} className={menuItem}>
               <User aria-hidden className="size-4 text-ink/65" />
               {t.profile}

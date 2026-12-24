@@ -73,6 +73,7 @@ test.describe("on sale", () => {
     const welcome = page.getByRole("dialog", { name: "Your Plus plan is active" });
     await expect(welcome).toContainText("100tailored resumes a month");
     await expect(welcome).toContainText("90 left this month");
+    await expect(page.getByText("Test · Plus")).toBeVisible();
     await welcome.getByRole("link", { name: /^Tailor a resume/ }).click();
     await expect(page).toHaveURL(/\/resumes\/new\?choose$/);
     await expect(welcome).toBeHidden();

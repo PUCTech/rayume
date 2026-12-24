@@ -3,8 +3,8 @@ import { logIn, signUp } from "./helpers";
 
 test("sign up, reload on the refresh cookie, sign out, sign back in", async ({ page }) => {
   const user = await signUp(page);
-  // the button's name is what it shows (name, email) and then "Your account"
-  const account = page.getByRole("button", { name: new RegExp(`^.*${user.name}.*Your account$`) });
+  // the button's name is what it shows (first name, plan) and then "Your account"
+  const account = page.getByRole("button", { name: new RegExp(`^.*${user.name.split(" ")[0]} · Free.*Your account$`) });
 
   // the access token lives in memory only: a reload must come back through the /auth refresh cookie
   await page.goto("/resumes");

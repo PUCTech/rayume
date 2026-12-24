@@ -1,13 +1,14 @@
-import { BufferAttribute, BufferGeometry, CapsuleGeometry, CatmullRomCurve3, CylinderGeometry, DirectionalLight, DoubleSide, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PCFShadowMap, PlaneGeometry, ShaderMaterial, SphereGeometry, SRGBColorSpace, Vector3 } from "three";
+import { BufferAttribute, BufferGeometry, CapsuleGeometry, CatmullRomCurve3, Color, CylinderGeometry, DirectionalLight, DoubleSide, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, NoColorSpace, PCFShadowMap, PlaneGeometry, ShaderMaterial, SphereGeometry, SRGBColorSpace, Vector3 } from "three";
 import { makeManta } from "./manta";
 import { makeSky } from "./sky";
-import type { Build } from "./stage";
+import { spectrum, type Build } from "./stage";
 
 const TAU = Math.PI * 2;
 const LOOP = 8.4;
 const OUT = [0.9, 3.9];
 const HOME = [5.1, 8.1];
 const DOTS = 16;
+const greens = ["#c8f59a", "#5fe0a0", "#22bf7d", "#12a06a"].map((c) => new Color().setStyle(c, NoColorSpace));
 const smooth = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 const bump = (t: number, a: number, b: number) => (t <= a || t >= b ? 0 : Math.sin((Math.PI * (t - a)) / (b - a)));
 const pop = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : 1 + 2.7 * (x - 1) ** 3 + 1.7 * (x - 1) ** 2);
@@ -27,6 +28,9 @@ export const play: Build = ({ scene, camera, renderer, still, redraw, page }) =>
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
   const sky = makeSky();
+  const tones = spectrum.map((c) => c.clone());
+  sky.uniforms.uColors.value = tones;
+  const dusk = { value: 0 };
   const world = new Group();
   scene.add(sky.mesh, world, new HemisphereLight("#ffffff", "#d9d3ff", 2.35));
   const sun = new DirectionalLight("#ffffff", 1.9);
@@ -61,8 +65,9 @@ export const play: Build = ({ scene, camera, renderer, still, redraw, page }) =>
     new ShaderMaterial({
       transparent: true,
       depthWrite: false,
+      uniforms: { uPaid: dusk },
       vertexShader: "varying vec2 p; void main() { p = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
-      fragmentShader: "varying vec2 p; void main() { vec2 q = abs(p) - vec2(.72, .96); float d = max(0., length(max(q, 0.)) + min(max(q.x, q.y), 0.)); gl_FragColor = vec4(.09, .06, .42, .34 * exp(-d * d * 7.)); }",
+      fragmentShader: "varying vec2 p; uniform float uPaid; void main() { vec2 q = abs(p) - vec2(.72, .96); float d = max(0., length(max(q, 0.)) + min(max(q.x, q.y), 0.)); gl_FragColor = vec4(mix(vec3(.09, .06, .42), vec3(.02, .26, .15), uPaid), .34 * exp(-d * d * 7.)); }",
     }),
   );
   shade.position.set(0.1, -0.24, -0.5);
@@ -70,7 +75,7 @@ export const play: Build = ({ scene, camera, renderer, still, redraw, page }) =>
   world.add(shade);
 
   const seal = new Group();
-  const ink = new MeshStandardMaterial({ color: "#271bf4", roughness: 0.4 });
+  const ink = new MeshStandardMaterial({ color: "#17a566", roughness: 0.4 });
   const tick = new MeshStandardMaterial({ color: "#ffffff", emissive: "#ffffff", emissiveIntensity: 0.5 });
   const disc = new Mesh(new CylinderGeometry(0.34, 0.34, 0.07, 56).rotateX(Math.PI / 2), ink);
   const [short, long] = [0.13, 0.27].map((l) => new Mesh(new CapsuleGeometry(0.032, l, 6, 12), tick));
@@ -139,6 +144,8 @@ export const play: Build = ({ scene, camera, renderer, still, redraw, page }) =>
       if (cheer >= 0) cheer += dt;
       if (cheer > 3 && !paid) cheer = -1;
       const joy = Math.max(0, cheer);
+      dusk.value = paid ? (still ? 1 : smooth(joy / 1.3)) : 0;
+      tones.forEach((c, i) => c.lerpColors(spectrum[i], greens[i], dusk.value));
       const turn = still ? 0 : smooth(joy / 1.15) * TAU;
 
       const out = (t - OUT[0]) / (OUT[1] - OUT[0]);
