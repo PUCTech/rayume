@@ -382,20 +382,6 @@ export function SettingsSkeleton() {
 }
 
 
-// An onboarding step: a question, its answer and the button; inside the card the layout already draws.
-export function StepSkeleton() {
-  return (
-    <Busy className="flex flex-1 flex-col">
-      <Skeleton className="mt-10 h-9 w-3/4 rounded-full" />
-      <Line className="mt-4 w-full" />
-      <Line className="mt-2 w-2/3" />
-      <Skeleton className="mt-8 h-40 rounded-card" />
-      <Skeleton className="mt-auto h-12 rounded-full" />
-    </Busy>
-  );
-}
-
-
 // ---- the public site ---------------------------------------------------------------------------------------------
 
 // the nav bar of the landing (its own page draws it, so its loading screen draws it too)

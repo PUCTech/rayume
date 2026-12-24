@@ -12,8 +12,6 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
-    // vendored Taste Skill effect library (MIT), served as is
-    "public/fx/**",
   ]),
 ]);
 

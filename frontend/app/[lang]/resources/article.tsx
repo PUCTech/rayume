@@ -3,7 +3,7 @@ import type { Article } from "./content";
 import { Toc } from "./toc";
 import { Cover } from "./cover";
 import { StageCanvas } from "../(home)/stage-canvas";
-import { ButtonLink, Container, buttonClass, pageTitle } from "@/components/site";
+import { ButtonLink, Container, pageTitle } from "@/components/site";
 import { getLang } from "../server-lang";
 import { day, words } from "./words";
 import { rise } from "./motion/rise";
@@ -18,8 +18,6 @@ export { day };
 // that stands alone is set as a pull-quote: serif, larger, on a hairline, still upright (Geist Serif has no italic)
 export const prose =
   "prose prose-rayume max-w-none wrap-break-word text-[17px] lg:text-[18px] prose-h2:font-heading prose-h2:text-[clamp(1.5rem,2.1vw,1.8rem)] prose-h2:font-normal prose-h2:leading-[1.12] prose-h2:tracking-[-0.018em] prose-h3:text-[1.05em] prose-h3:font-medium prose-blockquote:my-10 prose-blockquote:border-l prose-blockquote:border-ink/20 prose-blockquote:pl-6 prose-blockquote:font-heading prose-blockquote:text-[1.3em] prose-blockquote:font-normal prose-blockquote:not-italic prose-blockquote:leading-[1.35] prose-blockquote:tracking-[-0.01em] prose-blockquote:text-ink prose-code:rounded-md prose-code:bg-ink/[0.05] prose-code:px-1.5 prose-code:py-0.5 prose-code:text-[0.86em] prose-code:font-medium prose-code:before:content-none prose-code:after:content-none [&_blockquote_p]:before:content-none [&_blockquote_p]:after:content-none";
-
-export const primary = buttonClass({ size: "lg" });
 
 // "www.harvard.edu/x" as "harvard.edu": where a source lives, so a reader can judge it before they click
 const host = (url: string) => new URL(url).hostname.replace(/^www\./, "");

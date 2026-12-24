@@ -29,7 +29,6 @@
   --color-popover: var(--color-surface);
   --color-popover-foreground: var(--color-ink);
   --color-card: var(--color-surface);
-  --color-card-foreground: var(--color-ink);
   /* the clean pass (docs/design/SYSTEM.md, Shape and depth): one hover for the primary button, and elevation as a
      hairline plus a whisper. Inline so they follow the theme blocks that redefine ink and accent */
   --color-accent-hover: color-mix(in oklab, var(--color-accent) 45%, var(--color-accent-deep));
@@ -89,16 +88,6 @@
   --radius-xl: 10px;
   --radius-2xl: 12px;
   --radius-3xl: 16px;
-  /* three heading sizes for every page (Geist Serif): the hero, a page or section title, a smaller title */
-  --text-display: clamp(2.5rem, 6.2vw, 5.25rem);
-  --text-display--line-height: 0.96;
-  --text-display--letter-spacing: -0.035em;
-  --text-section: clamp(2.1rem, 4vw, 3.25rem);
-  --text-section--line-height: 1.02;
-  --text-section--letter-spacing: -0.03em;
-  --text-title: clamp(1.75rem, 5vw, 2.25rem);
-  --text-title--line-height: 1.08;
-  --text-title--letter-spacing: -0.02em;
   --animate-shake: shake 0.4s cubic-bezier(0.36, 0.07, 0.19, 0.97);
 
   @keyframes shake {
@@ -162,15 +151,6 @@
   .develop { mask: none; animation: none; }
 }
 
-/* the ocean in the accent band: shades derived from the accent, so it follows the colour */
-:root {
-  --ocean-sea: var(--color-accent);
-  --ocean-deep: var(--color-accent-text);
-  --ocean-shade: color-mix(in oklab, var(--color-accent-text), var(--color-accent-deep));
-  --ocean-mid: color-mix(in oklab, var(--color-accent-deep) 80%, var(--color-accent));
-  --ocean-light: color-mix(in oklab, var(--color-accent) 60%, white);
-}
-
 /* Dark mode, behind NEXT_PUBLIC_FLAG_DARK_MODE: only the root layout's script sets data-theme on <html>, so
    with the flag off none of this matches. Designed for dark, not inverted: near-neutral charcoals with a trace
    of the paper's warmth (like the OS's own dark greys), a neutral off-white, a softer ultramarine, the band
@@ -195,12 +175,6 @@
   --color-warning-text: #f2bc63;
   --color-success: #228457;
   --color-success-text: #6fd3a2;
-  /* the band is night water: deep enough to sit in a dark page, white text 11:1 on it */
-  --ocean-sea: #2a23a6;
-  --ocean-deep: #15107a;
-  --ocean-shade: #1c1690;
-  --ocean-mid: #3029c0;
-  --ocean-light: #5a53e0;
   --glass-tint: rgb(255 255 255 / 0.06);
   --glass-edge: 0.3;
   /* full saturation turns the backdrop neon over the deep band */
@@ -215,7 +189,7 @@
   --color-on-ink: #0b0c12;
 }
 
-/* a part that keeps its light look in dark mode (the lens's sheet of paper, an ink panel): light tokens back */
+/* a part that keeps its light look in dark mode (an ink panel): light tokens back */
 [data-theme="light"] {
   color-scheme: light;
   --background: #ffffff;
@@ -233,11 +207,6 @@
   --color-warning-text: #7a4700;
   --color-success: #1e7b52;
   --color-success-text: #135c3c;
-  --ocean-sea: var(--color-accent);
-  --ocean-deep: var(--color-accent-text);
-  --ocean-shade: color-mix(in oklab, var(--color-accent-text), var(--color-accent-deep));
-  --ocean-mid: color-mix(in oklab, var(--color-accent-deep) 80%, var(--color-accent));
-  --ocean-light: color-mix(in oklab, var(--color-accent) 60%, white);
   --glass-tint: rgb(255 255 255 / 0.22);
   --glass-edge: 1;
   --glass-sat: initial;
@@ -333,32 +302,11 @@ body {
   }
 }
 
-@utility glass-dark {
-  background: rgb(255 255 255 / 0.07);
-  box-shadow:
-    inset 0 1px 0.5px rgb(255 255 255 / 0.35),
-    inset 0 0 0 0.5px rgb(255 255 255 / 0.15),
-    inset 0 12px 28px -18px rgb(255 255 255 / 0.35),
-    0 12px 36px -14px rgb(0 0 0 / 0.5);
-}
-
 /* Chromium only (set by <Refraction/>): bend the backdrop through an SVG displacement map.
    Other engines keep the plain blur above instead of losing the backdrop entirely. */
 [data-refract] .glass {
   -webkit-backdrop-filter: url(#lg-refract) blur(6px) saturate(var(--glass-sat, 190%));
   backdrop-filter: url(#lg-refract) blur(6px) saturate(var(--glass-sat, 190%));
-}
-
-/* Hero lens: registered so its radius and zoom can transition. */
-@property --r {
-  syntax: "<length>";
-  inherits: true;
-  initial-value: 84px;
-}
-@property --zoom {
-  syntax: "<number>";
-  inherits: true;
-  initial-value: 2;
 }
 
 @custom-variant data-open (&:where([data-state="open"], [data-open]:not([data-open="false"])));
@@ -523,4 +471,3 @@ body {
   transition-delay: 0s !important;
   scroll-behavior: auto !important;
 }
-

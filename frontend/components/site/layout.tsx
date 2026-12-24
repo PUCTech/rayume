@@ -70,10 +70,5 @@ export function Button({ children, variant, size, className, type = "button", ..
   );
 }
 
-// The one card: white, a hairline, 16px corners.
-export function Card({ children, className = "", as: As = "div" }: { children: ReactNode; className?: string; as?: "div" | "article" | "li" }) {
-  return <As className={`rounded-2xl bg-surface shadow-card ${className}`}>{children}</As>;
-}
-
 // Keeps the last two words of a line together, so a heading or button never ends on a lone word.
 export const keepLast = (text: string) => text.replace(/\s+(\S+)\s*$/, " $1");

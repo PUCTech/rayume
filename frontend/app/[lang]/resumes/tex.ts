@@ -196,8 +196,6 @@ const table = wordsTable as Record<string, Words>;
 export const wordsFor = (lang: ResumeLang = "en"): Words =>
   table[lang] ?? Object.entries(table).find(([k]) => k.split("-")[0] === lang.split("-")[0].toLowerCase())?.[1] ?? table.en;
 
-export const months = table.en.months;
-
 // A job's dates as the body writes them ("February 2025 – Present", "2022 – 2026" when only the years are
 // known), and back, in either language: null when a text isn't dates written that way.
 export const month = (ym: string, lang: ResumeLang = "en") => (ym.length === 4 ? ym : `${wordsFor(lang).months[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`);
