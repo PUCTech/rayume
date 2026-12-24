@@ -424,3 +424,6 @@ export async function saveMaster(synced: Synced, next: Folded) {
   synced.keys = next.keys;
   experiences.reload();
 }
+
+// resumes tailored just now (new/new.tsx): the editor opens them on what changed, when anything did
+export const justTailored = new Set<string>();

@@ -9,6 +9,7 @@ on:
       - "extension/**"
       - "frontend/app/*/logo.tsx"
       - "frontend/app/*/fit.tsx"
+      - "frontend/app/*/resumes/edits.ts"
       - "frontend/public/logos/**"
       - "frontend/public/resumes/classic.*"
       - ".github/workflows/extension.yml"

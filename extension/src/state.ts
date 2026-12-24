@@ -1,99 +1,14 @@
 import type { Captured } from "./capture";
 import type { Lang } from "./i18n";
+import type { Edit } from "../../frontend/app/[lang]/resumes/edits";
+
+export * from "../../frontend/app/[lang]/resumes/edits";
 
 // What the popup shows for one job (LinkedIn or any page with a JobPosting), kept in chrome.storage.local under `job:<linkedin id>` (else `job:<url>`). The service
 // worker (background.ts) does the work and writes it; the popup only reads it and sends commands, so closing the
 // popup mid-tailoring loses nothing.
 export type Job = Omit<Captured, "html">;
-export type ResumeEntry = { title: string; organization?: string | null; start?: string | null; bullets: string[]; [more: string]: unknown };
-export type Content = {
-  profile: { profession?: string | null; summary?: string | null; [more: string]: unknown };
-  entries: ResumeEntry[];
-  tex?: string | null;
-  rewrites?: { now: string[]; was: string[]; why?: string | null }[];
-  left_out?: ResumeEntry[];
-  [more: string]: unknown;
-};
-// One line a tailoring or a change touched. now: what it says, two lines for a long one that was split (none: it was left out); was: the lines it replaced
-// (none: it's new); why: what in the job it answers. entry: where it goes back to, for a line of an entry.
-export type Edit = { title: string; field?: "profession" | "summary"; entry?: ResumeEntry; whole?: boolean; now: string[]; was: string[]; why?: string; undone?: boolean };
 export type Message = { from: "you" | "rayume"; text: string; edits?: Edit[] };
-type Names = { summary: string; headline: string };
-
-const same = (a: ResumeEntry, b: ResumeEntry) => a.title === b.title && (a.organization ?? null) === (b.organization ?? null) && (a.start ?? null) === (b.start ?? null);
-const nameOf = (e: ResumeEntry) => [e.title, e.organization].filter(Boolean).join(", ");
-
-export function editsOf(content: Content, names: Names): Edit[] {
-  const { profession, summary } = content.profile;
-  const edits = (content.rewrites ?? []).flatMap((r): Edit[] => {
-    const line = { now: r.now, was: r.was, why: r.why ?? undefined };
-    if (r.now[0] === profession) return [{ title: names.headline, field: "profession", ...line }];
-    if (r.now[0] === summary) return [{ title: names.summary, field: "summary", ...line }];
-    const entry = content.entries.find((e) => e.bullets.some((b) => r.now.includes(b)));
-    // one half of a split line may have been cut to fit the page; one that was edited leaves nothing safe to undo
-    const cut = (content.left_out ?? []).flatMap((e) => e.bullets);
-    const now = r.now.filter((l) => entry?.bullets.includes(l));
-    return entry && r.now.every((l) => now.includes(l) || cut.includes(l)) ? [{ title: nameOf(entry), entry, ...line, now }] : [];
-  });
-  const place = (e: Edit) => (e.field ? -1 : content.entries.indexOf(e.entry!));
-  const left = (content.left_out ?? []).flatMap((e): Edit[] => {
-    const now = content.entries.find((x) => same(x, e));
-    if (!now) return [{ title: nameOf(e), entry: e, whole: true, now: [], was: e.bullets }];
-    return e.bullets.filter((b) => !now.bullets.includes(b)).map((b) => ({ title: nameOf(e), entry: e, now: [], was: [b] }));
-  });
-  return [...edits.sort((a, b) => place(a) - place(b)), ...left];
-}
-
-export function diffEdits(before: Content, after: Content, names: Names): Edit[] {
-  const edits: Edit[] = [];
-  for (const field of ["profession", "summary"] as const) {
-    const [old, now] = [before.profile[field], after.profile[field]];
-    if ((old ?? "") !== (now ?? "")) edits.push({ title: field === "summary" ? names.summary : names.headline, field, now: now ? [now] : [], was: old ? [old] : [] });
-  }
-  for (const entry of after.entries) {
-    const old = before.entries.find((e) => same(e, entry));
-    const removed = old?.bullets.filter((b) => !entry.bullets.includes(b)) ?? [];
-    const added = entry.bullets.filter((b) => !old?.bullets.includes(b));
-    for (let i = 0; i < Math.max(removed.length, added.length); i++) edits.push({ title: nameOf(entry), entry, now: added.slice(i, i + 1), was: removed.slice(i, i + 1) });
-  }
-  for (const e of before.entries) if (!after.entries.some((x) => same(x, e))) edits.push({ title: nameOf(e), entry: e, whole: true, now: [], was: e.bullets });
-  return edits;
-}
-
-// The content with one edit undone (or done again), or null when what it touched isn't there anymore: edited on the site.
-export function swap(content: Content, edit: Edit, undo: boolean): Content | null {
-  if (content.tex) return null;
-  const [from, to] = undo ? [edit.now, edit.was] : [edit.was, edit.now];
-  if (edit.field) {
-    if ((content.profile[edit.field] ?? "") !== (from[0] ?? "")) return null;
-    return { ...content, profile: { ...content.profile, [edit.field]: to[0] ?? null } };
-  }
-  const at = content.entries.findIndex((e) => same(e, edit.entry!));
-  if (edit.whole) {
-    if (undo) return at < 0 ? { ...content, entries: [...content.entries, edit.entry!] } : null;
-    return at < 0 ? null : { ...content, entries: content.entries.filter((_, i) => i !== at) };
-  }
-  if (at < 0) return null;
-  const { bullets } = content.entries[at];
-  if (from.some((b) => !bullets.includes(b))) return null;
-  const first = from.length ? Math.min(...from.map((b) => bullets.indexOf(b))) : bullets.length;
-  const kept = (part: string[]) => part.filter((b) => !from.includes(b) && !to.includes(b));
-  const next = [...kept(bullets.slice(0, first)), ...to, ...kept(bullets.slice(first))];
-  return next.length > 8 ? null : { ...content, entries: content.entries.map((e, i) => (i === at ? { ...e, bullets: next } : e)) };
-}
-
-// The text in runs, lit where its words aren't in what it replaced
-export function lit(text: string, was: string[]): { text: string; hit: boolean }[] {
-  const bare = (w: string) => w.toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}+#]+$/gu, "");
-  const said = new Set(was.flatMap((w) => w.split(/\s+/)).map(bare));
-  return text.split(/\s+/).reduce<{ text: string; hit: boolean }[]>((runs, w) => {
-    const hit = was.length > 0 && !said.has(bare(w));
-    const last = runs.at(-1);
-    if (last?.hit === hit) last.text += ` ${w}`;
-    else runs.push({ text: w, hit });
-    return runs;
-  }, []);
-}
 export type Phase = "idle" | "saving" | "saved" | "tailoring" | "ready" | "changing";
 export type Entry = {
   user: string; // the account's public_id: another account on this browser never sees it

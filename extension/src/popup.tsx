@@ -798,6 +798,7 @@ function Line({ edit, titled, busy, onUndo }: { edit: Edit; titled: boolean; bus
               </span>
             </p>
           )}
+          {!!edit.implied?.length && !undone && <p className="mt-1 text-xs text-ink/70">{t.implied(edit.implied.join(", "))}</p>}
         </div>
         <button type="button" disabled={busy} aria-label={name(line)} onClick={() => onUndo(!undone)} className="-mr-2 -mt-1.5 min-h-8 shrink-0 rounded-full px-2.5 text-[13px] font-medium text-accent-text transition hover:bg-accent/10 active:scale-95 disabled:opacity-50">
           {label}

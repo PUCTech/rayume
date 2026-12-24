@@ -1,3 +1,4 @@
+import type { ResumeContent } from "@/lib/api";
 import { plain } from "./regions";
 import setupChoices from "../../../resumes/setup.json";
 import wordsTable from "../../../resumes/words.json";
@@ -40,6 +41,9 @@ export type Doc = {
   setup?: Setup;
   // the resume's language (ResumeContent.language): its headings, months and "Present"
   lang?: ResumeLang;
+  // the content this document's edits are laid over, when it isn't the one the editor opened with: a line put back in
+  // What changed starts a document over the content it gives (editor.tsx's swapped)
+  base?: ResumeContent;
 };
 export const blank: Doc = { bullets: {}, runs: {}, added: [], projects: [] };
 // a bullet's text written into the document: an added bullet's own, any other's by its id ("" deletes it)

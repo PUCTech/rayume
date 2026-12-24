@@ -697,7 +697,7 @@ def test_a_long_bullet_may_be_split_whole(client, db, world, generate, lines, ke
     res = create(client, world, job_posting_id=world["job"].public_id, experience_ids=[world["first"].public_id])
     content = res.json()["content"]
     assert content["entries"][0]["bullets"] == (lines if kept else [LONG])
-    assert content["rewrites"] == ([{"now": lines, "was": [LONG], "why": None}] if kept else [])
+    assert content["rewrites"] == ([{"now": lines, "was": [LONG], "why": None, "implied": []}] if kept else [])
 
 
 @pytest.mark.parametrize(("bullets", "kept"), [
@@ -730,9 +730,18 @@ def test_a_rewriter_that_fails_leaves_the_users_words(client, world, generate):
 def test_a_tailored_resume_says_what_it_did(client, world, generate):
     staged(generate, [{"experience_id": world["first"].public_id, "bullets": [0]}], rewrites=[([0], GOOD)], summary="Payments developer.")
     content = create(client, world, job_posting_id=world["job"].public_id, experience_ids=[world["first"].public_id]).json()["content"]
-    assert content["rewrites"][0] == {"now": [GOOD], "was": DATA["bullets"], "why": None}
-    assert {"now": [content["profile"]["summary"]], "was": [world["alice"].summary], "why": None} in content["rewrites"]
+    assert content["rewrites"][0] == {"now": [GOOD], "was": DATA["bullets"], "why": None, "implied": []}
+    assert {"now": [content["profile"]["summary"]], "was": [world["alice"].summary], "why": None, "implied": []} in content["rewrites"]
     assert content["left_out"] == []
+
+
+def test_a_line_says_what_the_person_never_wrote(client, db, world, generate):
+    world["first"].data = world["first"].data | {"bullets": ["Did the backend of a bakery's stock system, tables and access rules, with Supabase"], "hard_skills": ["Supabase"]}
+    db.flush()
+    line = "Built a bakery's stock system backend: PostgreSQL tables and access rules in Supabase"
+    staged(generate, [{"experience_id": world["first"].public_id, "bullets": [0]}], rewrites=[([0], line)])
+    content = create(client, world, job_posting_id=world["job"].public_id, experience_ids=[world["first"].public_id]).json()["content"]
+    assert [(r["now"], r["implied"]) for r in content["rewrites"] if r["now"] == [line]] == [([line], ["PostgreSQL"])]
 
 
 @pytest.mark.parametrize(("need", "why"), [(0, "Python APIs"), (7, None), (-1, None)])
