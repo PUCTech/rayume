@@ -59,7 +59,7 @@ for (const pt of [false, true])
       })
       .toContain(pt ? "Você já se candidatou" : "You applied");
 
-    await page.getByRole("button", { name: pt ? "Desfazer" : "Undo" }).click();
+    await page.getByRole("button", { name: pt ? "Desfazer" : "Undo", exact: true }).click();
     await expect(apply).toBeVisible();
     expect(await call(`/job-postings/${saved.public_id}`)).toMatchObject({ stage: "saved", applied_on: null });
 
@@ -130,5 +130,76 @@ for (const width of [320, 400])
     await page.getByRole("button", { name: "Salvar", exact: true }).click();
     await expect(page.getByText("Salva nas suas vagas")).toBeVisible();
     await shot(page, `longsaved-${width}`);
+    expect(await inside(page)).toEqual([]);
+  });
+
+for (const pt of [false, true])
+  test(`what tailoring changed, why, and undoing one line (${pt ? "pt-BR" : "en"})`, async ({ context, job, popup }) => {
+    test.slow();
+    const user = await account();
+    const call = (path: string, method = "GET", body?: unknown) =>
+      fetch(`${api}${path}`, { method, headers: { "Content-Type": "application/json", Authorization: `Bearer ${user.token}` }, body: body ? JSON.stringify(body) : undefined }).then((r) => r.json());
+    if (pt) await call("/me", "PATCH", { language: "pt-BR" });
+    await signIn(context, user);
+    let page = await popup();
+    await page.getByRole("button", { name: pt ? "Adaptar meu currículo" : "Tailor my resume" }).click();
+    await expect(page.getByText(pt ? "A vaga pede: React" : "Job asks for: React")).toBeVisible({ timeout: 30_000 });
+
+    const [{ public_id: id }] = await call("/resumes");
+    const bullets = async (): Promise<string[]> => (await call(`/resumes/${id}`)).content.entries[0].bullets;
+    const [line] = await bullets();
+    const { rewrites } = (await call(`/resumes/${id}`)).content;
+    const was = rewrites.find((r: { text: string }) => r.text === line).was;
+    const undo = page.getByRole("button", { name: `${pt ? "Desfazer" : "Undo"}: ${line}` });
+    await undo.click();
+    const redo = page.getByRole("button", { name: `${pt ? "Refazer" : "Redo"}: ${was[0]}` });
+    await expect(redo).toBeVisible();
+    await expect.poll(bullets).toEqual(was);
+    await shot(page, `edits-undone-${pt}`);
+    await redo.click();
+    await expect.poll(bullets).toEqual([line]);
+    await expect(undo).toBeVisible();
+
+    const { version, content } = await call(`/resumes/${id}`);
+    const [first] = content.entries;
+    const text = pt
+      ? { now: "Desenvolvi APIs REST em Python que registram os pedidos de 40 restaurantes parceiros", was: ["Fiz o backend em Python dos pedidos de 40 restaurantes"], why: "Experiência com APIs REST", kept: "Escrevi testes automatizados com pytest", gone: "Atendi clientes no balcão e organizei o estoque", club: "Clube de xadrez" }
+      : { now: "Built REST APIs in Python that record orders from 40 partner restaurants", was: ["Made the Python backend for orders from 40 restaurants"], why: "Experience with REST APIs", kept: "Wrote automated tests with pytest", gone: "Served customers at the counter and organised stock", club: "Chess club" };
+    await call(`/resumes/${id}/versions`, "POST", {
+      base_version: version,
+      content: {
+        ...content,
+        entries: [{ ...first, bullets: [text.now, text.kept] }],
+        rewrites: [{ text: text.now, was: text.was, why: text.why }, ...content.rewrites.filter((r: { text: string }) => r.text === content.profile.summary)],
+        left_out: [{ ...first, bullets: [text.gone] }, { ...first, type: "volunteering", title: text.club, organization: null, bullets: ["Ran it"] }],
+      },
+    });
+    await page.evaluate(() => chrome.storage.local.clear());
+    await page.close();
+    page = await popup();
+    await expect(page.getByText(`${pt ? "A vaga pede" : "Job asks for"}: ${text.why}`)).toBeVisible();
+    const thumb = page.getByRole("button", { name: pt ? /^Abrir o currículo/ : "Open the resume in a new tab" });
+    expect(await thumb.evaluate((e) => [...e.children].every((c) => (c as HTMLElement).offsetParent === e || getComputedStyle(c).position !== "absolute"))).toBe(true);
+    await shot(page, `edits-${pt}`);
+    await page.getByRole("button", { name: text.now, exact: true }).click();
+    await expect(page.getByText(text.was[0])).toBeVisible();
+    await shot(page, `edits-original-${pt}`);
+    await page.getByRole("button", { name: pt ? "Ficou de fora (2)" : "Left out (2)" }).click();
+    await page.getByRole("button", { name: `${pt ? "Pôr de volta" : "Put back"}: ${text.gone}` }).click();
+    await expect.poll(bullets).toEqual([text.now, text.kept, text.gone]);
+    await page.getByRole("button", { name: `${pt ? "Pôr de volta" : "Put back"}: ${text.club}` }).click();
+    await expect.poll(async () => (await call(`/resumes/${id}`)).content.entries.length).toBe(2);
+    await shot(page, `edits-left-${pt}`);
+
+    const latest = await call(`/resumes/${id}`);
+    await call(`/resumes/${id}/versions`, "POST", { base_version: latest.version, content: { ...latest.content, entries: [{ ...first, bullets: ["Mine now"] }] } });
+    await page.getByRole("button", { name: `${pt ? "Desfazer" : "Undo"}: ${text.now}` }).click();
+    await expect(page.getByRole("alert")).toContainText(pt ? "Mude no editor" : "Change it in the editor");
+    expect(await bullets()).toEqual(["Mine now"]);
+    expect(await inside(page)).toEqual([]);
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.goto(page.url().replace("popup.html", "panel.html"));
+    await page.getByRole("button", { name: pt ? "Ficou de fora (2)" : "Left out (2)" }).click();
+    await shot(page, `edits-320-${pt}`);
     expect(await inside(page)).toEqual([]);
   });

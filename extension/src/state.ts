@@ -5,36 +5,92 @@ import type { Lang } from "./i18n";
 // worker (background.ts) does the work and writes it; the popup only reads it and sends commands, so closing the
 // popup mid-tailoring loses nothing.
 export type Job = Omit<Captured, "html">;
-// what a tailoring or a change did to the bullets, GitHub-style: per entry, each replaced bullet (removed) right
-// before what replaced it (added)
-export type Line = { kind: "removed" | "added"; text: string };
-export type Change = { title: string; lines: Line[] };
-export type Message = { from: "you" | "rayume"; text: string; changes?: Change[] };
+export type ResumeEntry = { title: string; organization?: string | null; start?: string | null; bullets: string[]; [more: string]: unknown };
+export type Content = {
+  profile: { profession?: string | null; summary?: string | null; [more: string]: unknown };
+  entries: ResumeEntry[];
+  tex?: string | null;
+  rewrites?: { text: string; was: string[]; why?: string | null }[];
+  left_out?: ResumeEntry[];
+  [more: string]: unknown;
+};
+// One line a tailoring or a change touched. text: what it says now (null: it was left out); was: the lines it replaced
+// (none: it's new); why: what in the job it answers. entry: where it goes back to, for a line of an entry.
+export type Edit = { title: string; field?: "profession" | "summary"; entry?: ResumeEntry; whole?: boolean; text: string | null; was: string[]; why?: string; undone?: boolean };
+export type Message = { from: "you" | "rayume"; text: string; edits?: Edit[] };
+type Names = { summary: string; headline: string };
 
-type Side = { summary?: string | null; entries: { title: string; organization?: string | null; start?: string | null; bullets: string[] }[] };
-const same = (a: Side["entries"][number], b: Side["entries"][number]) =>
-  a.title === b.title && (a.organization ?? null) === (b.organization ?? null) && (a.start ?? null) === (b.start ?? null);
+const same = (a: ResumeEntry, b: ResumeEntry) => a.title === b.title && (a.organization ?? null) === (b.organization ?? null) && (a.start ?? null) === (b.start ?? null);
+const nameOf = (e: ResumeEntry) => [e.title, e.organization].filter(Boolean).join(", ");
 
-// Entries are matched the way the API matches them to experiences: title, organization and start. Entries on only one
-// side (left out of a tailoring) aren't listed: this is about what was rewritten.
-export function diffResume(before: Side, after: Side, summary = "Summary"): Change[] {
-  const changes: Change[] = [];
-  const pair = (title: string, old: string[], now: string[]) => {
-    const removed = old.filter((b) => !now.includes(b));
-    const added = now.filter((b) => !old.includes(b));
-    const lines: Line[] = [];
-    for (let i = 0; i < Math.max(removed.length, added.length); i++) {
-      if (removed[i]) lines.push({ kind: "removed", text: removed[i] });
-      if (added[i]) lines.push({ kind: "added", text: added[i] });
-    }
-    if (lines.length) changes.push({ title, lines });
-  };
-  pair(summary, before.summary ? [before.summary] : [], after.summary ? [after.summary] : []);
+export function editsOf(content: Content, names: Names): Edit[] {
+  const { profession, summary } = content.profile;
+  const edits = (content.rewrites ?? []).flatMap((r): Edit[] => {
+    const line = { text: r.text, was: r.was, why: r.why ?? undefined };
+    if (r.text === profession) return [{ title: names.headline, field: "profession", ...line }];
+    if (r.text === summary) return [{ title: names.summary, field: "summary", ...line }];
+    const entry = content.entries.find((e) => e.bullets.includes(r.text));
+    return entry ? [{ title: nameOf(entry), entry, ...line }] : [];
+  });
+  const place = (e: Edit) => (e.field ? -1 : content.entries.indexOf(e.entry!));
+  const left = (content.left_out ?? []).flatMap((e): Edit[] => {
+    const now = content.entries.find((x) => same(x, e));
+    if (!now) return [{ title: nameOf(e), entry: e, whole: true, text: null, was: e.bullets }];
+    return e.bullets.filter((b) => !now.bullets.includes(b)).map((b) => ({ title: nameOf(e), entry: e, text: null, was: [b] }));
+  });
+  return [...edits.sort((a, b) => place(a) - place(b)), ...left];
+}
+
+export function diffEdits(before: Content, after: Content, names: Names): Edit[] {
+  const edits: Edit[] = [];
+  for (const field of ["profession", "summary"] as const) {
+    const [old, now] = [before.profile[field], after.profile[field]];
+    if ((old ?? "") !== (now ?? "")) edits.push({ title: field === "summary" ? names.summary : names.headline, field, text: now || null, was: old ? [old] : [] });
+  }
   for (const entry of after.entries) {
     const old = before.entries.find((e) => same(e, entry));
-    if (old) pair([entry.title, entry.organization].filter(Boolean).join(", "), old.bullets, entry.bullets);
+    const removed = old?.bullets.filter((b) => !entry.bullets.includes(b)) ?? [];
+    const added = entry.bullets.filter((b) => !old?.bullets.includes(b));
+    for (let i = 0; i < Math.max(removed.length, added.length); i++) edits.push({ title: nameOf(entry), entry, text: added[i] ?? null, was: removed.slice(i, i + 1) });
   }
-  return changes;
+  for (const e of before.entries) if (!after.entries.some((x) => same(x, e))) edits.push({ title: nameOf(e), entry: e, whole: true, text: null, was: e.bullets });
+  return edits;
+}
+
+// The content with one edit undone (or done again), or null when what it touched isn't there anymore: edited on the site.
+export function swap(content: Content, edit: Edit, undo: boolean): Content | null {
+  if (content.tex) return null;
+  const now = edit.text === null ? [] : [edit.text];
+  const [from, to] = undo ? [now, edit.was] : [edit.was, now];
+  if (edit.field) {
+    if ((content.profile[edit.field] ?? "") !== (from[0] ?? "")) return null;
+    return { ...content, profile: { ...content.profile, [edit.field]: to[0] ?? null } };
+  }
+  const at = content.entries.findIndex((e) => same(e, edit.entry!));
+  if (edit.whole) {
+    if (undo) return at < 0 ? { ...content, entries: [...content.entries, edit.entry!] } : null;
+    return at < 0 ? null : { ...content, entries: content.entries.filter((_, i) => i !== at) };
+  }
+  if (at < 0) return null;
+  const { bullets } = content.entries[at];
+  if (from.some((b) => !bullets.includes(b))) return null;
+  const first = from.length ? Math.min(...from.map((b) => bullets.indexOf(b))) : bullets.length;
+  const kept = (part: string[]) => part.filter((b) => !from.includes(b) && !to.includes(b));
+  const next = [...kept(bullets.slice(0, first)), ...to, ...kept(bullets.slice(first))];
+  return next.length > 8 ? null : { ...content, entries: content.entries.map((e, i) => (i === at ? { ...e, bullets: next } : e)) };
+}
+
+// The text in runs, lit where its words aren't in what it replaced
+export function lit(text: string, was: string[]): { text: string; hit: boolean }[] {
+  const bare = (w: string) => w.toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}+#]+$/gu, "");
+  const said = new Set(was.flatMap((w) => w.split(/\s+/)).map(bare));
+  return text.split(/\s+/).reduce<{ text: string; hit: boolean }[]>((runs, w) => {
+    const hit = was.length > 0 && !said.has(bare(w));
+    const last = runs.at(-1);
+    if (last?.hit === hit) last.text += ` ${w}`;
+    else runs.push({ text: w, hit });
+    return runs;
+  }, []);
 }
 export type Phase = "idle" | "saving" | "saved" | "tailoring" | "ready" | "changing";
 export type Entry = {
@@ -65,6 +121,7 @@ export type Command =
   | { type: "tailor"; key: string; job: Job; template: string }
   | { type: "change"; key: string; message: string }
   | { type: "regenerate"; key: string }
+  | { type: "undo"; key: string; message: number; edit: number; on: boolean }
   | { type: "pdf"; key: string }
   // the PDF was saved to disk (POST /events)
   | { type: "downloaded"; key: string }

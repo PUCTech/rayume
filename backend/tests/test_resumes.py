@@ -693,9 +693,46 @@ def test_a_rewriter_that_fails_leaves_the_users_words(client, world, generate):
     assert content["profile"]["summary"] == world["alice"].summary
 
 
+def test_a_tailored_resume_says_what_it_did(client, world, generate):
+    staged(generate, [{"experience_id": world["first"].public_id, "bullets": [0]}], rewrites=[([0], GOOD)], summary="Payments developer.")
+    content = create(client, world, job_posting_id=world["job"].public_id, experience_ids=[world["first"].public_id]).json()["content"]
+    assert content["rewrites"][0] == {"text": GOOD, "was": DATA["bullets"], "why": None}
+    assert {"text": content["profile"]["summary"], "was": [world["alice"].summary], "why": None} in content["rewrites"]
+    assert content["left_out"] == []
+
+
+@pytest.mark.parametrize(("need", "why"), [(0, "Python APIs"), (7, None), (-1, None)])
+def test_a_rewrite_carries_the_need_it_answers(monkeypatch, need, why):
+    from backend import ai, rewrite
+    answers = iter([{"bullets": [{"from": [0], "text": GOOD, "need": need}]}, {"verdicts": [{"i": 0, "honest": True, "better": True}]}])
+    monkeypatch.setattr(ai, "generate_json", lambda **kw: (json.dumps(next(answers)), ai.Usage()))
+    found, _ = rewrite.rewrite({"bullets": ["Payments API"]}, ["Python APIs"], lambda text, _: text)
+    assert found == [([0], GOOD, why)]
+
+
+def test_what_was_left_out_and_then_cut_to_fit():
+    from backend.resume_tailor import left_out, shortened
+    job, project = ({"title": t, "organization": None, "start": None, "bullets": b} for t, b in (("Job", ["a", "b", "c"]), ("Project", ["d"])))
+    rewrites = [{"text": "A", "was": ["a"]}]
+    kept = [job | {"bullets": ["A", "b"]}]
+    gone = left_out([job, project], kept, rewrites)
+    assert gone == [job | {"bullets": ["c"]}, project]
+    shorter = shortened({"entries": kept, "left_out": gone}, {"entries": [job | {"bullets": ["A"]}]})
+    assert shorter["left_out"] == [job | {"bullets": ["b", "c"]}, project]
+
+
+def test_a_change_in_words_keeps_the_record(client, world, generate):
+    staged(generate, [{"experience_id": world["first"].public_id, "bullets": [0]}], rewrites=[([0], GOOD)])
+    made = create(client, world, job_posting_id=world["job"].public_id, experience_ids=[world["first"].public_id]).json()
+    generate.side_effect = None
+    generate.return_value.text = json.dumps({"summary": "Shorter.", "reply": "Done.", "entries": [{"experience_id": world["first"].public_id, "bullets": [GOOD]}]})
+    res = client.post(f"/resumes/{made['public_id']}/changes", json={"message": "shorter"}, headers=auth(world["alice"]))
+    assert res.status_code == 201 and res.json()["content"]["rewrites"] == made["content"]["rewrites"] != []
+
+
 def test_the_plans_order_and_a_merged_rewrite():
     from backend.resume_tailor import _in_order
     mine = ["a", "b", "c", "d"]
     assert _in_order(mine, [2, 0, 9], [], all_of_it=False) == ["c", "a"]
-    assert _in_order(mine, [2, 0], [([0, 1], "ab")], all_of_it=True) == ["c", "ab", "d"]
+    assert _in_order(mine, [2, 0], [([0, 1], "ab", None)], all_of_it=True) == ["c", "ab", "d"]
     assert _in_order(mine, [], [], all_of_it=False) == mine

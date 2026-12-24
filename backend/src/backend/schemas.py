@@ -210,12 +210,22 @@ class ResumeSetup(BaseModel):
 MAX_TEX = 100_000
 
 
+class LineRewrite(BaseModel):
+    """A line the tailoring reworded: what it says now, the user's own lines it replaced, and what in the job it answers."""
+
+    text: str = Field(min_length=1, max_length=2000)
+    was: list[Annotated[str, Field(min_length=1, max_length=2000)]] = Field([], max_length=8)
+    why: str | None = Field(None, max_length=120)
+
+
 class ResumeContent(BaseModel):
     """resumes.content: a full snapshot, so rendering never reads users or experiences.
 
     tex, when set, is the whole document as written by hand (Code mode, or an assistant over MCP): it's typeset
     instead of the template with the body, in the sandbox, raw. A rewrite of the content (AI) or a template switch
-    drops it, since it would no longer match."""
+    drops it, since it would no longer match.
+
+    rewrites and left_out are what a tailoring did to the Master Resume, so each line can be put back. They never print."""
 
     profile: ResumeProfile
     entries: list[ResumeEntry] = Field(max_length=50)
@@ -226,6 +236,8 @@ class ResumeContent(BaseModel):
     tex: str | None = Field(None, min_length=1, max_length=MAX_TEX)
     # the language its text is written in, so headings, months and "Present" match; null (older versions) is English
     language: ResumeLanguage | None = None
+    rewrites: list[LineRewrite] = Field([], max_length=100)
+    left_out: list[ResumeEntry] = Field([], max_length=50)  # an entry the resume still has holds only the bullets it lost
 
 
 Title = Annotated[str, Field(min_length=1, max_length=200)]

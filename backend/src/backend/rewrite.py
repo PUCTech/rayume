@@ -23,7 +23,7 @@ WRITE = (
     "Rewrite the bullets of one resume entry for a job with these needs. Say what was built, with which tools, and the "
     "result, leading with what the job needs. Use only facts in the entry: no new tool, number, result or claim. Write "
     "in the entry's language, first person without a pronoun, under 200 characters each. from: the indexes of the "
-    "bullets each one is based on. A bullet that is already right comes back unchanged." + DATA
+    "bullets each one is based on. need: the index of the need it answers best. A bullet that is already right comes back unchanged." + DATA
 )
 CHECK = (
     "Each pair has resume text as the person wrote it and a rewrite. facts is everything they said about it. "
@@ -41,6 +41,7 @@ class Needs(BaseModel):
 class Rewrite(BaseModel):
     source: list[int] = Field(alias="from", min_length=1, max_length=8)
     text: str = Field(min_length=1, max_length=300)
+    need: int | None = None
 
 
 class Rewrites(BaseModel):
@@ -67,7 +68,7 @@ def _list(items: dict) -> dict:
 
 TEXT, INDEX, FLAG = {"type": "string"}, {"type": "integer"}, {"type": "boolean"}
 NEEDS_SCHEMA = _object(needs=_list(TEXT))
-WRITE_SCHEMA = _object(bullets=_list(_object(**{"from": _list(INDEX), "text": TEXT})))
+WRITE_SCHEMA = _object(bullets=_list(_object(**{"from": _list(INDEX), "text": TEXT, "need": INDEX})))
 CHECK_SCHEMA = _object(verdicts=_list(_object(i=INDEX, why=TEXT, honest=FLAG, better=FLAG)))
 
 
@@ -97,8 +98,8 @@ def approved(pairs: list[tuple[str, str]], facts: dict, needs: list[str]) -> tup
     return [bool(vs) and all(v.honest and v.better for v in vs) for vs in said], usage
 
 
-def rewrite(data: dict, needs: list[str], allowed: Callable[[str, list[str]], str | None]) -> tuple[list[tuple[list[int], str]], ai.Usage]:
-    """The rewrites of one entry worth keeping, each with the indexes of the bullets it replaces. `allowed` is the check
+def rewrite(data: dict, needs: list[str], allowed: Callable[[str, list[str]], str | None]) -> tuple[list[tuple[list[int], str, str | None]], ai.Usage]:
+    """The rewrites of one entry worth keeping, each with the indexes of the bullets it replaces and the need it answers. `allowed` is the check
     in code: the text to use, or None to drop it."""
     own = data["bullets"]
     out, usage = _ask(Rewrites, WRITE, WRITE_SCHEMA, timeout_s=30, needs=needs,
@@ -109,11 +110,11 @@ def rewrite(data: dict, needs: list[str], allowed: Callable[[str, list[str]], st
         if r.text in own or any(not 0 <= i < len(own) for i in source):
             continue
         if text := allowed(r.text, [own[i] for i in source]):
-            found.append((source, text))
+            found.append((source, text, needs[r.need] if r.need is not None and 0 <= r.need < len(needs) else None))
     # a bullet split in two would lose half of itself if only one were kept
     found = [f for f in found if not any(g is not f and set(g[0]) & set(f[0]) for g in found)]
     if not found:
         return [], usage
     facts = {k: v for k, v in data.items() if k != "soft_skills"}
-    kept, checked = approved([(" ".join(own[i] for i in source), text) for source, text in found], facts, needs)
+    kept, checked = approved([(" ".join(own[i] for i in source), text) for source, text, _ in found], facts, needs)
     return [f for f, ok in zip(found, kept) if ok], usage.plus(checked)

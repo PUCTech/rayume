@@ -62,7 +62,7 @@ def answer(schema: dict, gaps: bool = False, nothing: bool = False) -> object:
     if set(props) == {"needs"}:
         return {"needs": ["React", "TypeScript"]}
     if set(props) == {"bullets"}:
-        return {"bullets": [{"from": [0], "text": "Shipped a React dashboard used by 40 people"}]}
+        return {"bullets": [{"from": [0], "text": "Shipped a React dashboard used by 40 people", "need": 0}]}
     if set(props) == {"verdicts"}:
         return {"verdicts": [{"i": 0, "why": "", "honest": True, "better": True}]}
     item = props.get("entries", {}).get("items", {}).get("properties", {})

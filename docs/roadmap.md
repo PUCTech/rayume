@@ -20,7 +20,7 @@ The biggest problem in the product. Measure first, then change.
 Tailoring opens on what changed. `resumes/diff.ts` and Compare already work out the differences.
 - Only changed lines, each with a short reason (which requirement it answers), Undo, and a mark on anything implied. Entries left out can come back.
 - Everything starts accepted, so a good result takes one glance.
-- The extension shows the same thing, smaller.
+- The extension already shows it; the site is what's left.
 
 **Done when:** someone who has never seen it can say what changed, and undo one line, on a phone and on a desktop.
 

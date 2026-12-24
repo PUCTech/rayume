@@ -93,7 +93,8 @@ def tailor(db: Session, user: User, experiences: list[Experience], job: JobPosti
         content, usage, stripped, reply = resume_tailor.tailor_resume(user, master.entries, job, change, profile)
         call.used(usage, stripped)
         if page:
-            content = one_page.one_page(content | {"setup": setup}, job, *page) | {"setup": content.get("setup")}
+            shorter = one_page.one_page(content | {"setup": setup}, job, *page)
+            content = resume_tailor.shortened(content, shorter) | {"setup": content.get("setup")}
     return content | ({"language": master.language} if master.language else {}), call, reply
 
 
@@ -138,7 +139,7 @@ def rewritten(current: Resume, content: dict) -> dict:
 def printed(content: dict) -> dict:
     """Content as the PDF prints it: entries grouped by section (which always come in the same order) and in their
     order within it, so moving the degree above a job, which prints the same, isn't a change."""
-    out = ResumeContent.model_validate(content).model_dump(mode="json", exclude={"language", "tex"})
+    out = ResumeContent.model_validate(content).model_dump(mode="json", exclude={"language", "tex", "rewrites", "left_out"})
     order = [kind for kind, _, _ in _SECTIONS]
     out["entries"].sort(key=lambda e: order.index(e["type"]))  # stable: an entry keeps its place in its section
     return out
@@ -369,7 +370,7 @@ def change_resume(public_id: str, body: ResumeChange, user: CurrentUser, db: DbS
     content, call, reply = tailor(db, user, experiences, job, translate.written_in(current.content) or language_for(user, experiences, job),
                                   (current.content, body.message))
     current = still_current(db, user, public_id, base)
-    content = rewritten(current, content)
+    content = rewritten(current, content) | {k: current.content.get(k) or [] for k in ("rewrites", "left_out")}
     if printed(content) == printed(current.content):
         # nothing to change (a request it can't do, or one already done): the reply says so, and the exchange stays
         # on the current version instead of a copy of it
