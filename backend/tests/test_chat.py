@@ -225,7 +225,7 @@ def test_links_and_files_are_read_with_the_message(client, db, fake_ai):
     res = client.post("/chat", json={"message": "", "sources": [page, {"kind": "page", "name": "x.dev", "url": "https://x.dev", "state": "failed"}]}, headers=auth(user))
     assert res.status_code == 201, res.text
     assert res.json()["draft"]["bullet"].endswith("600 students")
-    assert "https://ana.dev" in res.json()["reply"] and "evil" not in res.json()["reply"]
+    assert res.json()["reply"].startswith("On https://ana.dev you say so.") and "evil" not in res.json()["reply"]
     sent = fake_ai.call_args.kwargs["contents"]
     assert sent.count("</attached>") == 1 and "could_not_open" in sent
     client.post("/chat", json={"message": "and then?", "history": [{"role": "user", "text": "", "sources": [page]}]}, headers=auth(user))
