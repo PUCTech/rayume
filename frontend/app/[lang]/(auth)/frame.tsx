@@ -6,6 +6,7 @@ import { BrandLogo } from "../(home)/brand-logo";
 import { job, story } from "../(home)/story";
 import { copy } from "@/lib/i18n";
 import { useLang } from "../lang";
+import { LangSwitch } from "../lang-switch";
 import { StageCanvas } from "../(home)/stage-canvas";
 
 const text = copy({
@@ -27,15 +28,17 @@ export function Frame({ head, foot, story, children }: { head: ReactNode; foot: 
       <div className="grid min-h-dvh bg-paper font-sans text-ink antialiased lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)]">
         {/* phones: the form one white card over the sky; desktop: paper and the story */}
         <div className="relative isolate flex min-h-dvh flex-col px-4 sm:px-8 lg:px-12">
-          <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 bottom-16 isolate -z-10 overflow-hidden lg:hidden">
+          <div aria-hidden className="pointer-events-none absolute inset-0 isolate -z-10 overflow-hidden lg:hidden">
             <StageCanvas piece="skyWide" className="size-full" />
           </div>
-          <header className="flex h-16 shrink-0 items-center lg:h-20">{head}</header>
+          <header className="flex h-16 shrink-0 items-center justify-between lg:h-20">
+            {head}
+            <LangSwitch className="-mr-2 text-[13px] text-ink/70 max-[359px]:[&_svg]:hidden" />
+          </header>
           <Shore />
           <main className="mx-auto flex w-full max-w-[400px] flex-1 flex-col justify-center pt-5 pb-6 lg:pt-4 lg:pb-16">
             <div className={`rounded-2xl bg-surface px-5 py-6 shadow-float max-lg:mx-auto max-lg:w-full sm:px-7 sm:py-8 lg:rounded-none lg:bg-transparent lg:p-0 lg:shadow-none ${settle}`}>{children}</div>
           </main>
-          <div className="py-4 lg:border-t lg:border-ink/10 lg:py-5">{foot}</div>
         </div>
         {story}
       </div>

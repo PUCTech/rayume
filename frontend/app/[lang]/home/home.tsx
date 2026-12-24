@@ -20,26 +20,27 @@ import {
   type ThreadMessageLike,
 } from "@assistant-ui/react";
 import { ArrowClockwise, ArrowDown, ArrowUp, Briefcase, Check, CheckCircle, Copy, EnvelopeSimple, FileArrowUp, FileText, Microphone, NotePencil, PencilSimple, Plus, SidebarSimple, SpeakerHigh, Stop } from "@/components/icons";
-import { api, say, type ChatReply, type Experience, type Skill } from "@/lib/api";
+import { api, say, type Calendar, type ChatReply, type Experience, type Skill } from "@/lib/api";
 import { ApiError, resendVerification, type User } from "@/lib/auth";
 import { importCv } from "@/lib/experiences";
 import type { Lang } from "@/lib/i18n";
 import type { Posting } from "../app/data";
 import { ask } from "../confirm";
-import { NextUp } from "../calendar/parts";
 import { useLang } from "../lang";
 import { pdfText } from "../onboarding/cv";
 import type { Saved } from "../resumes/data";
 import { menuItem, menuPopup, secondary } from "../resumes/shared";
-import { checkSkills, getChat, hideSkill, reloadExperiences, useExperiences, useJobs, useJobsError, useMe, usePast, useResumes, useResumesError, useSkills } from "../resumes/store";
+import { checkSkills, getChat, hideSkill, reloadExperiences, useCalendar, useExperiences, useJobs, useJobsError, useMe, usePast, useResumes, useResumesError, useSkills } from "../resumes/store";
 import { HomeSkeleton } from "../skeletons";
 import { toast } from "../toast";
 import { icon, IconButton } from "./button";
 import { Ask, Draft, FileCard, Job, quiet, TalkContext, useTalk, type Card } from "./cards";
 import { Chats, flush, keep } from "./chats";
 import { gaps } from "./gaps";
+import { Today } from "./list";
 import { Panel } from "./panel";
 import { text } from "./text";
+import { todos } from "./today";
 
 type Message = { id: string; role: "user" | "assistant"; text: string; card?: Card };
 type Chat = { id: string; title?: string; messages: Message[] };
@@ -61,7 +62,7 @@ const opening = (messages: Message[]) => {
   return m && (m.text || (m.card?.kind === "file" ? m.card.name : "")).split(/\s+/).join(" ").trim().slice(0, 80);
 };
 
-// Where you land signed in: a chat. You say what you did and Rayume writes the line, or you paste a job posting and it
+// Where you land signed in: what your job hunt needs next, and under it a chat. You say what you did and Rayume writes the line, or you paste a job posting and it
 // becomes a resume. The Master Resume it's writing sits beside it, typeset. The library is /resumes, the board is /jobs.
 export function Home() {
   const me = useMe();
@@ -72,14 +73,15 @@ export function Home() {
   const failed = useJobsError() ?? resumesError;
   // a failure here only means nothing to ask about
   const { data: skills, error: noSkills } = useSkills();
+  const { data: calendar, error: noCalendar } = useCalendar();
   if (failed)
     return (
       <p role="alert" className="mx-auto max-w-6xl px-5 pt-12 text-[14px] text-error-text sm:px-8">
         {say(failed)}
       </p>
     );
-  if (!me || !list || !jobs || !experiences || (!skills && !noSkills)) return <HomeSkeleton />;
-  return <Talk key={me.public_id} me={me} list={list} jobs={jobs} experiences={experiences} skills={skills ?? []} />;
+  if (!me || !list || !jobs || !experiences || (!skills && !noSkills) || (!calendar && !noCalendar)) return <HomeSkeleton />;
+  return <Talk key={me.public_id} me={me} list={list} jobs={jobs} experiences={experiences} skills={skills ?? []} calendar={calendar} />;
 }
 
 // a line another one follows before the next question is that one's earlier version
@@ -101,7 +103,7 @@ const toMessage = (m: Message): ThreadMessageLike => ({
   content: [...(m.text ? [{ type: "text" as const, text: m.text }] : []), ...(m.card ? [{ type: "data-card" as const, data: { id: m.id, card: m.card } }] : [])],
 });
 
-function Talk({ me, list, jobs, experiences, skills }: { me: User; list: Saved[]; jobs: Posting[]; experiences: Experience[]; skills: Skill[] }) {
+function Talk({ me, list, jobs, experiences, skills, calendar }: { me: User; list: Saved[]; jobs: Posting[]; experiences: Experience[]; skills: Skill[]; calendar?: Calendar }) {
   const lang = useLang();
   const t = text[lang];
   const past = usePast();
@@ -110,7 +112,6 @@ function Talk({ me, list, jobs, experiences, skills }: { me: User; list: Saved[]
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
   const run = useRef(0);
-  const [tab, setTab] = useState<"resume" | "jobs">("resume");
   // the chats on the left: open or not as you left them on this device, on a screen with room for them
   const [chats, setChats] = useState(() => (localStorage.getItem(listKey) ?? (wider() ? "open" : "")) === "open" && window.matchMedia("(min-width: 64rem)").matches);
   const [panel, setPanelOpen] = useState(() => wide() && (!chats || wider()));
@@ -169,6 +170,8 @@ function Talk({ me, list, jobs, experiences, skills }: { me: User; list: Saved[]
     ? [...messages, { id: `ask-${messages.length}-${gap?.skill ?? ""}`, role: "assistant", text: gap ? t.question(gap.skill, gap.jobs, current.length) : t.clear, card: { kind: "ask", skill: gap?.skill } }]
     : messages;
   const empty = !thread.length;
+  const next = todos(current, list, calendar?.events ?? [], calendar?.follow_ups ?? []);
+  const due = empty && next.length > 0;
 
   // what's said goes on top of `before`; a failure or a stop puts the conversation back as it was
   const work = async (before: Message[], mine: Message, reply: (open: Message[]) => Promise<Message & { title?: string | null }>, undo?: () => void) => {
@@ -266,7 +269,6 @@ function Talk({ me, list, jobs, experiences, skills }: { me: User; list: Saved[]
     // around the list and back to the first
     another: missing.length > 1 ? () => setPick(missing[(missing.indexOf(gap) + 1) % missing.length].skill) : undefined,
     show: () => {
-      setTab("resume");
       if (wide()) setPanel(true);
     },
   };
@@ -328,11 +330,18 @@ function Talk({ me, list, jobs, experiences, skills }: { me: User; list: Saved[]
               )}
             </div>
             {!me.email_verified && <Unverified email={me.email} />}
-            {empty && <NextUp />}
 
-            {/* empty, the box waits in the middle; it goes down to the foot with the first words */}
-            <ThreadPrimitive.Viewport aria-label={t.chat} className="flex min-h-0 grow basis-0 flex-col overflow-y-auto px-4 sm:px-6">
-              {empty ? (
+            {/* empty, the box waits in the middle, under what's next; it goes down to the foot with the first words */}
+            {due && <div className="grow basis-0" />}
+            <ThreadPrimitive.Viewport autoScroll={!due} scrollToBottomOnInitialize={!due} scrollToBottomOnThreadSwitch={!due} aria-label={t.chat} className={`flex min-h-0 flex-col overflow-y-auto px-4 sm:px-6 ${due ? "" : "grow basis-0"}`}>
+              {due ? (
+                <div className="mx-auto w-full max-w-2xl pb-5 pt-4 transition duration-300 ease-out starting:translate-y-1 starting:opacity-0 motion-reduce:transition-none">
+                  <h1 className="font-heading mb-3 text-[28px] leading-tight tracking-[-0.015em] sm:text-[34px]">
+                    {greeting(lang)}, {me.name.split(" ")[0]}
+                  </h1>
+                  <Today all={next} />
+                </div>
+              ) : empty ? (
                 <div className="mx-auto mt-auto w-full max-w-2xl pb-7 text-center">
                   <h1 className="font-heading text-[30px] leading-tight tracking-[-0.015em] sm:text-[36px]">
                     {greeting(lang)}, {me.name.split(" ")[0]}
@@ -351,9 +360,9 @@ function Talk({ me, list, jobs, experiences, skills }: { me: User; list: Saved[]
                   <ArrowDown aria-hidden className="size-4" />
                 </ThreadPrimitive.ScrollToBottom>
               )}
-              <Composer placeholder={empty ? t.say : t.reply} onCv={readCv} />
+              <Composer placeholder={due ? t.sayNext : empty ? t.say : t.reply} onCv={readCv} />
             </div>
-            <div className={`basis-0 overflow-hidden px-4 transition-[flex-grow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${empty ? "grow-[1.15]" : "grow-0"}`}>
+            <div className={`overflow-hidden px-4 transition-[flex-grow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${due ? "shrink-0 grow" : empty ? "basis-0 grow-[1.15]" : "basis-0 grow-0"}`}>
               {empty && missing.length > 0 && (
                 <ul aria-label={t.askWhy} title={t.askWhy} className="flex flex-wrap justify-center gap-2 pt-4">
                   {missing.slice(0, 4).map((g) => (
@@ -379,7 +388,7 @@ function Talk({ me, list, jobs, experiences, skills }: { me: User; list: Saved[]
             className={`overflow-hidden border-ink/10 bg-surface duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] [--panel:clamp(26rem,38vw,46rem)] motion-reduce:transition-none max-xl:absolute max-xl:inset-0 max-xl:z-20 max-xl:transition-[translate,visibility] xl:shrink-0 xl:transition-[width] ${panel ? "xl:w-(--panel) xl:border-l" : "max-xl:invisible max-xl:translate-x-full xl:w-0"}`}
           >
             <div className="h-full xl:w-(--panel)">
-              <Panel me={me} experiences={experiences} jobs={current} list={list} tab={tab} onTab={setTab} onClose={() => setPanel(false)} />
+              <Panel me={me} experiences={experiences} onClose={() => setPanel(false)} />
             </div>
           </aside>
         </div>

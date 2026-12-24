@@ -26,6 +26,7 @@
 | Code mode | Stays, for transparency, in Advanced mode. No new work on it | Raul; "no new work" is proposed |
 | Money | Free, with limits. No sales and no company until people we don't know want it: Plus and Pro are built and [off](services/README.md#selling-plus-and-pro), so `/pricing` shows proposed prices and says nothing is on sale. Paid means more tailoring and new features, one payment for 1 to 6 months, never a feature that is free today. Using your own AI (MCP) is on every plan and never counts. Campus is the "enterprise" plan: for schools and student groups, by e-mail | Raul asked for the page, Claude proposed the numbers |
 | Current users | All people Raul knows, so breaking changes are fine | Raul |
+| Home | Opens on what each job needs next (an interview, a resume to send, a company gone quiet, a job to tailor), one action a line, with the chat under it | Proposed, Raul agreed |
 | Landing page | Raul wants the product to do what it promises. Until it does, a promise is built or removed | Raul; removing is proposed |
 | LinkedIn scraping | No: against their terms, and it could cost users their accounts. Openings can come from companies' public job boards | Proposed |
 | Applying in the background | No: nobody should send a CV they haven't read. A queue of prepared applications, approved one by one, instead | Proposed |
