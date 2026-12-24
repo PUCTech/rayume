@@ -52,6 +52,8 @@ test("signed in, a template previews your resume, switches one you have and star
   await expect(page.getByRole("button", { name: /My resume.*Uses it/ })).toBeDisabled();
 
   await open(page, "/templates/sde-template-sharath");
+  // prerendered signed out: the link changes once the page knows who's here
+  await expect(page.getByRole("link", { name: "Use this template" })).toHaveAttribute("href", /^\/resumes\/new/);
   await page.getByRole("link", { name: "Use this template" }).click();
   await expect(page).toHaveURL(/\/resumes\/new\?choose=&template=sde-template-sharath$/);
   const made = page.waitForRequest((r) => r.url().endsWith("/resumes") && r.method() === "POST");

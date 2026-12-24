@@ -163,3 +163,32 @@ for (const width of [390, 1440]) {
     await expect(changes.getByRole("button", { name: `Redo: ${was}` })).toBeVisible();
   });
 }
+
+test("after a tailoring, one answer about what the job asks for goes into the experience, and the resume is offered again", async ({ page }) => {
+  await onboard(page);
+  await open(page, "/jobs");
+  await page.getByRole("button", { name: "Save a job" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Save a job" });
+  await dialog.getByRole("textbox", { name: "Job title" }).fill("Backend intern");
+  await dialog.getByRole("textbox", { name: "Company" }).fill("Globex");
+  await dialog.getByRole("textbox", { name: "Description" }).fill("We want Python and Docker.");
+  await dialog.getByRole("button", { name: "Save job" }).click();
+  await page.getByRole("button", { name: "Tailor a resume" }).first().click();
+  await expect(page).toHaveURL(/\/resumes\/[\w-]{12}$/, { timeout: 30_000 });
+
+  const hint = page.getByRole("complementary", { name: "Have you used Docker?" });
+  await expect(hint).toBeVisible();
+  await hint.getByRole("link", { name: "Tell Rayume" }).click();
+  await expect(page).toHaveURL(/\/home$/);
+  await expect(page.getByText(/^Globex asks for Docker/)).toBeVisible();
+  const box = page.getByRole("textbox", { name: "Reply" });
+  await box.fill("I ran my class project in Docker");
+  await box.press("Enter");
+  const line = page.getByRole("region", { name: "Your line" });
+  await line.getByRole("button", { name: "Add to resume" }).click();
+  await page.getByRole("menuitemradio", { name: "Acme" }).click();
+  await line.getByRole("button", { name: "Add to resume" }).click();
+  await expect(page.getByText(/Write the Globex resume again/)).toBeVisible();
+  await page.getByRole("region", { name: /^Globex/ }).getByRole("button").click();
+  await expect(page).toHaveURL(/\/resumes\/(new\?job=|[\w-]{12}$)/, { timeout: 30_000 });
+});

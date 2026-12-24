@@ -169,6 +169,10 @@ const sections: Section[] = [
           experience, and your saved jobs: title, company, stage, fit, the skills your resume doesn&apos;t show yet, the dates in your calendar, and the posting of the job
           you&apos;re talking about. Never your notes, nor the email and phone on your profile.
         </p>
+        <p>
+          When you dictate with the microphone, your browser turns your voice into text, and some browsers send the audio to their maker to
+          do it (Chrome sends it to Google). We receive only the text, once you send it, and never the audio.
+        </p>
         <ul>
           <li>
             OpenRouter and the model providers act as our service providers (processors) for these requests. Every request asks OpenRouter

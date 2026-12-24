@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { copy } from "@/lib/i18n";
 import type { ResumeContent } from "@/lib/api";
 import { WarningCircle } from "@/components/icons";
@@ -32,6 +33,9 @@ const text = copy({
     addLine: (line: string) => `Add back: ${line}`,
     dropLine: (line: string) => `Take out: ${line}`,
     full: "This one already has 8 lines on the resume. Delete one first.",
+    ask: (skill: string) => `Have you used ${skill}?`,
+    askWhy: "The job asks for it and your resume doesn't show it. If you have, even in class, tell Rayume and it writes the line.",
+    tell: "Tell Rayume",
     all: "Compare with your whole master resume",
   },
   "pt-BR": {
@@ -56,6 +60,9 @@ const text = copy({
     addLine: (line: string) => `Incluir: ${line}`,
     dropLine: (line: string) => `Tirar: ${line}`,
     full: "Este item já tem 8 linhas no currículo. Apague uma antes.",
+    ask: (skill: string) => `Você já usou ${skill}?`,
+    askWhy: "A vaga pede e seu currículo não mostra. Se já usou, mesmo na faculdade, conte ao Rayume e ele escreve a linha.",
+    tell: "Contar ao Rayume",
     all: "Comparar com todo o currículo mestre",
   },
 });
@@ -199,7 +206,8 @@ function Cards({ edits, t, onSwap }: { edits: Edit[]; t: Text; onSwap: (edit: Ed
 // What tailoring did to the resume, a line at a time (edits.ts): what it said, what it says, what in the job that answers,
 // and what it names that the person never wrote. All of it is on the resume already; Undo puts a line back and stays there
 // to be done again, and what was left out comes back the same way.
-export function Changes({ edits: given, onSwap, onAll, onClose }: { edits: Edit[]; onSwap: (edit: Edit, undo: boolean) => boolean; onAll: () => void; onClose: () => void }) {
+export type Asked = { skill: string; href: string };
+export function Changes({ edits: given, asked, onSwap, onAll, onClose }: { edits: Edit[]; asked?: Asked; onSwap: (edit: Edit, undo: boolean) => boolean; onAll: () => void; onClose: () => void }) {
   const t = text[useLang()];
   const edits = given.map((e) => (e.field ? { ...e, title: t.summary } : e));
   const changed = edits.filter((e) => e.now.length);
@@ -217,6 +225,17 @@ export function Changes({ edits: given, onSwap, onAll, onClose }: { edits: Edit[
           {t.close}
         </button>
       </div>
+      {asked && (
+        <aside aria-label={t.ask(asked.skill)} className="mt-5 flex animate-in flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl bg-tint p-4 fade-in duration-300 motion-reduce:animate-none">
+          <div className="min-w-0 flex-1 basis-64">
+            <p className="text-[15px] font-medium">{t.ask(asked.skill)}</p>
+            <p className="mt-0.5 text-[14px] leading-6 text-ink/70">{t.askWhy}</p>
+          </div>
+          <Link href={asked.href} className={buttonClass({ size: "sm", variant: "secondary" })}>
+            {t.tell}
+          </Link>
+        </aside>
+      )}
       {changed.length > 0 && <Cards edits={changed} t={t} onSwap={onSwap} />}
       {left.length > 0 && (
         <>

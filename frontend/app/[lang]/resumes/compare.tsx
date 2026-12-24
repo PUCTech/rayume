@@ -6,7 +6,7 @@ import { say, type ResumeContent } from "@/lib/api";
 import { CaretDown, X } from "@/components/icons";
 import { useLang } from "../lang";
 import { LoadingLabel } from "../loading-label";
-import { Changes, changesIn } from "./changes";
+import { Changes, changesIn, type Asked } from "./changes";
 import type { Edit } from "./edits";
 import { diff, type Line, type Part } from "./diff";
 import { loadMaster } from "./store";
@@ -157,10 +157,10 @@ function Entry({ p, t }: { p: Part; t: Text }) {
 
 // What changed: on a resume tailored to a job, what the tailoring did (changes.tsx), with the whole comparison a press
 // away; on any other, the comparison.
-export function Compare({ content, onSwap, onClose }: { content: ResumeContent; onSwap: (edit: Edit, undo: boolean) => boolean; onClose: () => void }) {
+export function Compare({ content, asked, onSwap, onClose }: { content: ResumeContent; asked?: Asked; onSwap: (edit: Edit, undo: boolean) => boolean; onClose: () => void }) {
   const edits = changesIn(content);
   const [all, setAll] = useState(!edits.length);
-  if (!all && edits.length) return <Changes edits={edits} onSwap={onSwap} onAll={() => setAll(true)} onClose={onClose} />;
+  if (!all && edits.length) return <Changes edits={edits} asked={asked} onSwap={onSwap} onAll={() => setAll(true)} onClose={onClose} />;
   return <Whole content={content} onBack={edits.length ? () => setAll(false) : undefined} onClose={onClose} />;
 }
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Menu } from "@base-ui/react/menu";
 import {
   ActionBarPrimitive,
@@ -36,14 +36,15 @@ import { toast } from "../toast";
 import { icon, IconButton } from "./button";
 import { Ask, Draft, FileCard, Job, quiet, Step, TalkContext, useTalk, type Card } from "./cards";
 import { Chats, flush, keep } from "./chats";
-import { gaps } from "./gaps";
+import { asksFor, gaps, wordsOf, type Gap } from "./gaps";
 import { Today } from "./list";
 import { Panel } from "./panel";
 import { text } from "./text";
 import { todos } from "./today";
 
 type Message = { id: string; role: "user" | "assistant"; text: string; card?: Card };
-type Chat = { id: string; title?: string; messages: Message[] };
+// job: the saved job a tailored resume sent you here from, to tailor again once the line is in
+type Chat = { id: string; title?: string; messages: Message[]; job?: string };
 
 const greeting = (lang: Lang) => {
   const h = new Date().getHours();
@@ -114,7 +115,13 @@ function Talk({ me, list, jobs, experiences, skills, calendar }: { me: User; lis
   const t = text[lang];
   const past = usePast();
   // the skill picked to talk about, once one is (undefined: nothing asked yet)
-  const [pick, setPick] = useState<string>();
+  const from = useSearchParams();
+  const [sent] = useState(() => {
+    const s = skills.find((s) => s.public_id === from.get("ask") && asksFor(s));
+    const job = jobs.find((j) => j.id === from.get("job"));
+    return s && job ? { gap: { id: s.public_id, skill: s.names[lang], jobs: s.jobs } satisfies Gap, job } : undefined;
+  });
+  const [pick, setPick] = useState(sent?.gap.skill);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
   const run = useRef(0);
@@ -133,7 +140,7 @@ function Talk({ me, list, jobs, experiences, skills, calendar }: { me: User; lis
   // the open chat stays in the tab, so opening a resume and coming back finds it; every chat is kept in the account
   // v3: the chat has an id
   const key = `rayume-home-3:${me.public_id}`;
-  const [chat, setChat] = useState<Chat>(() => JSON.parse(sessionStorage.getItem(key) ?? "null") ?? newChat());
+  const [chat, setChat] = useState<Chat>(() => sent ? { ...newChat(), job: sent.job.id } : JSON.parse(sessionStorage.getItem(key) ?? "null") ?? newChat());
   const { messages } = chat;
   const setMessages = (f: (m: Message[]) => Message[]) => setChat((c) => ({ ...c, messages: f(c.messages) }));
   useEffect(() => sessionStorage.setItem(key, JSON.stringify(chat)), [key, chat]);
@@ -157,6 +164,11 @@ function Talk({ me, list, jobs, experiences, skills, calendar }: { me: User; lis
     setChat(next);
   };
 
+  // asked once: a reload keeps the conversation instead of asking again
+  useEffect(() => {
+    if (sent) history.replaceState(null, "", location.pathname);
+  }, [sent]);
+
   // once a visit: what the resume was checked for before it last changed
   const stale = useRef(skills.some((s) => s.stale));
   useEffect(() => {
@@ -165,14 +177,14 @@ function Talk({ me, list, jobs, experiences, skills, calendar }: { me: User; lis
   }, []);
 
   const current = jobs.filter((p) => !past.job(p));
-  const words = experiences.map((e) => [e.data.title, ...e.data.bullets, ...e.data.hard_skills, ...e.data.soft_skills].join("\n")).join("\n").replace(/<\/?[biu]>/g, "");
-  const missing = experiences.length ? gaps(skills, words, lang) : [];
-  const gap = missing.find((g) => g.skill === pick) ?? missing[0];
+  const missing = experiences.length ? gaps(skills, wordsOf(experiences), lang) : [];
+  const here = sent && chat.job === sent.job.id && pick === sent.gap.skill ? sent : undefined;
+  const gap = here?.gap ?? missing.find((g) => g.skill === pick) ?? missing[0];
 
   // a skill picked to start with is asked about here; from then on the model leads
   const settled = !messages.length && !!pick && !!gap;
   const thread: Message[] = settled
-    ? [...messages, { id: `ask-${messages.length}-${gap?.skill ?? ""}`, role: "assistant", text: t.question(gap.skill, gap.jobs, current.length), card: { kind: "ask", skill: gap.skill } }]
+    ? [...messages, { id: `ask-${messages.length}-${gap?.skill ?? ""}`, role: "assistant", text: here ? t.questionFor(gap.skill, here.job.company) : t.question(gap.skill, gap.jobs, current.length), card: { kind: "ask", skill: gap.skill } }]
     : messages;
   const empty = !thread.length;
   const next = todos(current, list, calendar?.events ?? [], calendar?.follow_ups ?? []);
@@ -270,7 +282,15 @@ function Talk({ me, list, jobs, experiences, skills, calendar }: { me: User; lis
     open: thread.at(-1)?.card?.kind === "ask" ? thread.at(-1)?.id : undefined,
     old: rewritten(thread),
     shown,
-    set: (id: string, card: Card) => setMessages((x) => x.map((m) => (m.id === id ? { ...m, card } : m))),
+    set: (id: string, card: Card) => {
+      const job = jobs.find((j) => j.id === chat.job);
+      setMessages((x) => {
+        const now = x.map((m) => (m.id === id ? { ...m, card } : m));
+        // the line is in your experience, not on the resume you came from: offer to write that one again, once
+        if (!job || card.kind !== "draft" || !card.done || x.some((m) => m.card?.kind === "step")) return now;
+        return [...now, { id: `offer-${newId()}`, role: "assistant", text: t.tailorAgain(job.company), card: { kind: "step", step: { job_id: job.id, do: "tailor", day: null, time: null }, company: job.company } }];
+      });
+    },
     notYet: () => {
       if (!gap) return;
       const hide = (on: boolean) => hideSkill(gap.id, on).catch((e) => toast(say(e)));
@@ -540,11 +560,11 @@ function Bubble() {
   const none = useAuiState((s) => s.message.content.length === 0);
   const editing = useAuiState((s) => s.message.composer.isEditing);
   const typed = useAuiState((s) => s.message.content.some((p) => p.type === "text"));
-  // an answer to words, not settled yet, can be asked for again
+  // an answer to words, not settled yet, can be asked for again (an offer of Rayume's own answers none)
   const again = useAuiState((s) => {
     const p = s.message.content.find((p) => p.type === "data") as { data: { card: Card } } | undefined;
     const c = p?.data.card;
-    return s.message.isLast && (!c || ((c.kind === "draft" || c.kind === "job" || c.kind === "step") && !c.done));
+    return s.message.isLast && !s.message.id.startsWith("offer-") && (!c || ((c.kind === "draft" || c.kind === "job" || c.kind === "step") && !c.done));
   });
   if (role === "user" && editing)
     return (
