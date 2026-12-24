@@ -23,8 +23,8 @@ Editing: the editor shows the real PDF. The user can edit text on the page, ask 
 a chat ("make the summary shorter"), or edit the LaTeX directly in Code mode. Every change is saved as a version that
 can be restored. Font, size and margins can be changed.
 
-Templates: a gallery of LaTeX resume templates, each previewed with the user's own data, so they choose by how their
-page reads. Switching templates keeps the content.
+Templates: a gallery of LaTeX resume templates. Dozens of them take the user's own resume in one click, and switching
+between those keeps the content. The rest open as LaTeX source, for people who want to fill them in themselves.
 
 Why LaTeX: LaTeX typesets one clean column of real, selectable text, so an applicant tracking system (ATS) reads the
 page the way a recruiter does. Rayume does not give an ATS score.
@@ -64,7 +64,7 @@ saved job gets a fit score from 0 to 100 against the Master Resume.
 
 Browser extension (Chrome): on a job posting on LinkedIn or any other job site, it shows the job's fit score, saves
 the job, and tailors the resume in one click, with a chat for changes and a PDF download. On LinkedIn the score also
-appears on each job in the list. A "Tailor with Rayume" button appears on job pages at LinkedIn, Greenhouse,
+appears in the list, on each job the user has opened. A "Tailor with Rayume" button appears on job pages at LinkedIn, Greenhouse,
 Lever, Ashby, Workday, Indeed and Gupy; on other sites, opening the extension reads any page that publishes its job
 posting in a standard format. It reads only the job page the user opens, and only when they use it. It is
 free on the Chrome Web Store; the buttons on rayume.com open its page there.

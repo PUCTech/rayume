@@ -18,16 +18,16 @@ export const story = copy({
     where: "São Paulo, hybrid",
     degree: "B.Sc. in Computer Science, PUC-SP",
     employer: "Lumen Labs, Junior Full Stack Engineer",
-    // what he typed, then what Rayume made of it, then the Nubank wording of the same fact
+    // what he typed, then what Rayume made of it with the numbers it asked for (sections/notes.tsx), then the Nubank wording of the same fact
     notes: [
       "worked on the backend of a scheduling app, go + postgres",
       "moved our service messages to kafka, way fewer failed syncs",
       "wrote tests, reviewed PRs",
     ],
     master: [
-      "Built backend services for a scheduling platform in Go and PostgreSQL",
+      "Built backend services in Go and PostgreSQL for a scheduling platform used by 1,200 clinics",
       "Moved service messaging to Kafka, cutting failed syncs by 40%",
-      "Wrote tests and reviewed code for the backend team",
+      "Wrote tests, taking coverage from 41% to 78%, and reviewed every gRPC change",
     ],
     tailored: [
       "Shipped Go and PostgreSQL services for a scheduling platform used by 1,200 clinics",
@@ -47,9 +47,9 @@ export const story = copy({
       "escrevi testes, revisei PRs",
     ],
     master: [
-      "Construí serviços de backend para uma plataforma de agendamento em Go e PostgreSQL",
+      "Construí serviços de backend em Go e PostgreSQL para uma plataforma de agendamento usada por 1.200 clínicas",
       "Levei a troca de mensagens entre serviços para o Kafka, com 40% menos falhas de sincronização",
-      "Escrevi testes e revisei código do time de backend",
+      "Escrevi testes, levando a cobertura de 41% para 78%, e revisei cada mudança em gRPC",
     ],
     tailored: [
       "Entreguei serviços em Go e PostgreSQL para uma plataforma de agendamento usada por 1.200 clínicas",
