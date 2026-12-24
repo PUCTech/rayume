@@ -8,7 +8,7 @@ Rules: one step at a time, each its own PR. A step is done when its "Done when" 
 
 Free, in January 2027, then the campaign. Plus and Pro go on sale once people we don't know use it ([how](services/README.md#selling-plus-and-pro)).
 
-Before it, in this order: steps 3, 4, 6, 9, 10 and 11. The rest waits. No new feature gets in unless a step needs it.
+Before it, in this order: steps 3, 6, 9, 10 and 11. The rest waits. No new feature gets in unless a step needs it.
 
 **Only Raul can do:** the real CVs (step 3), the paid hosting and the lawyer (step 11), and finding the ten people.
 
@@ -21,14 +21,6 @@ The biggest problem in the product. Measure first, then change.
 3. **A strong CV** can come back with no line changed. Decide whether that's right, and say so when it happens.
 
 **Done when:** Raul, reading them without knowing which pipeline wrote each, would send 8 of 10 with no more than small edits, and none has an invented fact.
-
-### 4. The diff
-Tailoring opens on what changed. `resumes/diff.ts` and Compare already work out the differences.
-- Only changed lines, each with a short reason (which requirement it answers), Undo, and a mark on anything implied. Entries left out can come back.
-- Everything starts accepted, so a good result takes one glance.
-- The extension already shows it; the site is what's left.
-
-**Done when:** someone who has never seen it can say what changed, and undo one line, on a phone and on a desktop.
 
 ## Phase 2: find what they didn't think counted
 

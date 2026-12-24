@@ -9,7 +9,7 @@ import { buttonClass, useStill } from "@/components/site";
 import { ApiError, say, type Resume } from "@/lib/api";
 import type { Posting } from "../../app/data";
 import { PlanLeft } from "../../plan-left";
-import { createResume, saveJob, useJobs, useMe, usePast } from "../store";
+import { createResume, justTailored, saveJob, useJobs, useMe, usePast } from "../store";
 import { Logo } from "../shared";
 import { SheetBones } from "../[id]/skeleton";
 import { copy } from "@/lib/i18n";
@@ -265,7 +265,11 @@ function Write({ jobId, template }: { jobId: string | null; template?: string })
     let gone = false;
     asked
       .get(key)!
-      .then((r) => !gone && router.replace(`/resumes/${r.public_id}`))
+      .then((r) => {
+        if (gone) return;
+        justTailored.add(r.public_id);
+        router.replace(`/resumes/${r.public_id}`);
+      })
       .catch((e) => !gone && setError(e instanceof ApiError && e.detail === "no_experiences" ? { text: t.noExperience, empty: true } : { text: say(e), month: e instanceof ApiError && e.detail === "plan_limit" }));
     return () => {
       gone = true;

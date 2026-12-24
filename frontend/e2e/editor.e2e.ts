@@ -92,3 +92,74 @@ test("the simple editor keeps the form and the versions in its menu, and Compare
   await page.getByRole("button", { name: /Version history/ }).click();
   await expect(page.getByRole("button", { name: "Restore version 1" })).toBeVisible();
 });
+
+for (const width of [390, 1440]) {
+  test(`a tailored resume opens on what changed, and a line can be put back, at ${width}px`, async ({ page }) => {
+    await onboard(page);
+    await page.setViewportSize({ width, height: 844 });
+    // the fake model's own record is thin, so a fuller one is written into its answer: one line reworded, one entry left out
+    const now = "Shipped the internal dashboard the support team opens every day, in Next.js";
+    const club = { type: "volunteering", title: "Chess club organizer", organization: "Campus", start: "2022-03", end: "2023-01", location: null, bullets: ["Ran a weekly tournament"], hard_skills: [], soft_skills: [] };
+    let was = "";
+    await page.route(/:81\d\d\/resumes(\/[\w-]{12})?$/, async (route) => {
+      const res = await route.fetch();
+      const resume = await res.json();
+      if (resume.version !== 1 || !resume.job_posting_id) return route.fulfill({ response: res });
+      const entry = resume.content.entries.find((e: { bullets: string[] }) => e.bullets.length);
+      was = entry.bullets[0];
+      entry.bullets[0] = now;
+      resume.content.rewrites = [{ now: [now], was: [was], why: "React in production", implied: ["Next.js"] }];
+      resume.content.left_out = [club];
+      return route.fulfill({ response: res, json: resume });
+    });
+    await open(page, "/jobs");
+    await page.getByRole("button", { name: "Save a job" }).first().click();
+    const dialog = page.getByRole("dialog", { name: "Save a job" });
+    await dialog.getByRole("textbox", { name: "Job title" }).fill("Frontend intern");
+    await dialog.getByRole("textbox", { name: "Company" }).fill("Globex");
+    await dialog.getByRole("textbox", { name: "Description" }).fill("We want React and TypeScript.");
+    await dialog.getByRole("button", { name: "Save job" }).click();
+    await page.getByRole("button", { name: "Tailor a resume" }).first().click();
+    await expect(page).toHaveURL(/\/resumes\/[\w-]{12}$/, { timeout: 30_000 });
+
+    const changes = page.getByRole("region", { name: "What changed for this job" });
+    await expect(changes.getByText("React in production")).toBeVisible();
+    await expect(changes.getByText(/You didn't write Next\.js/)).toBeVisible();
+    const saved = () => page.waitForResponse((r) => /\/versions$/.test(r.url()) && r.request().method() === "POST");
+    const said = async (action: Promise<void>, posted: ReturnType<typeof saved>) => {
+      await action;
+      const res = await posted;
+      expect(res.status()).toBe(201);
+      return res.request().postDataJSON().content.entries.flatMap((e: { title: string; bullets: string[] }) => [e.title, ...e.bullets]);
+    };
+    let posted = saved();
+    const undone = await said(changes.getByRole("button", { name: `Undo: ${now}` }).click(), posted);
+    expect(undone).toContain(was);
+    expect(undone).not.toContain(now);
+    await expect(changes.getByText("Your line is back")).toBeVisible();
+
+    // what was left out comes back whole
+    posted = saved();
+    expect(await said(changes.getByRole("button", { name: "Add back: Chess club organizer" }).click(), posted)).toEqual(expect.arrayContaining([club.title, ...club.bullets]));
+    await expect(changes.getByRole("button", { name: "Take out: Chess club organizer" })).toBeVisible();
+
+    // each is a step in the editor's own undo
+    posted = saved();
+    expect(await said(page.keyboard.press("ControlOrMeta+z"), posted)).not.toContain(club.title);
+    await expect(changes.getByRole("button", { name: "Add back: Chess club organizer" })).toBeVisible();
+
+    await changes.getByRole("button", { name: "Compare with your whole master resume" }).click();
+    await page.getByRole("button", { name: "Only what changed for this job" }).click();
+    await changes.getByRole("button", { name: "See the resume" }).click();
+    await expect(changes).toBeHidden();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+
+    // opened again it's the page, and the changes are where the button (on a phone, the menu) has them
+    await page.reload();
+    await expect(page.getByRole("button", { name: "More options" })).toBeVisible();
+    await expect(changes).toBeHidden();
+    if (width < 640) await page.getByRole("button", { name: "More options" }).click();
+    await page.getByRole("button", { name: "What changed" }).click();
+    await expect(changes.getByRole("button", { name: `Redo: ${was}` })).toBeVisible();
+  });
+}

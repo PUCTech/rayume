@@ -19,12 +19,14 @@ import type { ResumeContent } from "@/lib/api";
 import { ApiError, say, toPdf } from "@/lib/api";
 import { report } from "../usage";
 import { master as masterCard, type Saved } from "./data";
-import { renameResume, useJobs, useMet, useResumes, type ChatLog, type VersionSummary } from "./store";
+import { justTailored, renameResume, useJobs, useMet, useResumes, type ChatLog, type VersionSummary } from "./store";
 import { SheetBones } from "./[id]/skeleton";
 import { buildBody, entriesOf as entriesIn, fold as foldDoc, startDoc, type Folded } from "./model";
 import { Overlay, type Target } from "./overlay";
 import { Content } from "./content";
 import { Compare } from "./compare";
+import { changesIn } from "./changes";
+import { swap, type Edit } from "./edits";
 import { copy, isLang, langs, tongue, type Lang } from "@/lib/i18n";
 import { says } from "@/lib/utils";
 import { useLang } from "../lang";
@@ -101,6 +103,7 @@ const text = copy({
     typesettingShort: "Typesetting",
     compare: "Compare",
     compareHint: "Compare with your master resume",
+    changed: "What changed",
     more: "More options",
     form: "Edit as a form",
     history: "Version history",
@@ -186,6 +189,7 @@ const text = copy({
     typesettingShort: "Diagramando",
     compare: "Comparar",
     compareHint: "Comparar com o seu currículo mestre",
+    changed: "O que mudou",
     more: "Mais opções",
     form: "Editar em formulário",
     history: "Histórico de versões",
@@ -416,7 +420,7 @@ function Shortcuts({ t }: { t: Text }) {
 
 // Everything the simple editor keeps out of the way, behind ••• at the end of the bar: the content form, the page's
 // look, the history, the keys, and the advanced mode, which puts them all on screen. On a phone, Compare too.
-function Menu({ t, form, compare, language, style, versions, flush, advanced }: { t: Text; form: { on: boolean; toggle: () => void }; compare?: { on: boolean; toggle: () => void }; language?: { value: string; busy: boolean; pick: (to: Lang) => void }; style: ReactNode; versions?: History; flush: () => void; advanced: { on: boolean; set: (on: boolean) => void } }) {
+function Menu({ t, form, compare, language, style, versions, flush, advanced }: { t: Text; form: { on: boolean; toggle: () => void }; compare?: { label: string; on: boolean; toggle: () => void }; language?: { value: string; busy: boolean; pick: (to: Lang) => void }; style: ReactNode; versions?: History; flush: () => void; advanced: { on: boolean; set: (on: boolean) => void } }) {
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<"versions" | "keys" | null>(null);
   const row = "flex min-h-10 w-full items-center gap-3 rounded-xl px-2.5 text-left text-[14px] transition hover:bg-ink/[0.05] active:bg-ink/[0.07] pointer-coarse:min-h-11";
@@ -455,7 +459,7 @@ function Menu({ t, form, compare, language, style, versions, flush, advanced }: 
                 {compare && (
                   <button type="button" aria-pressed={compare.on} onClick={pick(compare.toggle)} className={`${row} sm:hidden`}>
                     <GitDiff aria-hidden className={icon} />
-                    {t.compareHint}
+                    {compare.label}
                   </button>
                 )}
                 <button type="button" aria-pressed={form.on} onClick={pick(form.toggle)} className={row}>
@@ -532,6 +536,17 @@ function Cant({ t, isMaster, onRetry }: { t: Text; isMaster: boolean; onRetry: (
 const seen = new Map<string, string[]>();
 // the resumes being compared with the master, for the same reopening
 const compared = new Set<string>();
+
+type Frame = { body: string; entries: ReturnType<typeof entriesIn>; originals: { id: string; text: string }[] };
+const frames = new WeakMap<ResumeContent, Frame>();
+function frameOf(c: ResumeContent): Frame {
+  const known = frames.get(c);
+  if (known) return known;
+  const entries = entriesIn(c);
+  const made = { body: buildBody(c), entries, originals: entries.flatMap((e) => e.bullets) };
+  frames.set(c, made);
+  return made;
+}
 const ADVANCED = "rayume:advanced-editor";
 
 const key = (t: Target | null) => (!t ? "" : t.kind === "run" ? `run:${t.key}` : `${t.kind}:${t.id}`);
@@ -613,18 +628,17 @@ export function Editor({
   const t = text[useLang()];
   const job = useJobs()?.find((p) => p.id === r.job);
   const master = useResumes()?.[0] ?? masterCard;
-  // the body and the entries the page was opened with, fixed for as long as it's open (see save)
-  const [{ body, entries, originals, start }] = useState(() => {
-    const entries = entriesIn(base);
-    return { body: buildBody(base), entries, originals: entries.flatMap((e) => e.bullets), start: startDoc(base) };
-  });
+  // the body and the entries a document's edits are laid over (see save): what the page opened with, or what a line put
+  // back in What changed left
+  const frame = (d: Doc) => frameOf(d.base ?? base);
+  const [start] = useState(() => startDoc(base));
   // a target's text in a document: what was written, or what the PDF started with
   const textIn = (d: Doc, t: Target, draft = "") => {
     if (t.kind === "run") return d.runs[t.key] ?? t.key.slice(t.key.indexOf(":") + 1);
     const added = d.added.find((a) => a.id === t.id);
     if (added) return added.text;
     if (t.kind === "new") return draft;
-    return d.bullets[t.id] ?? [...originals, ...projectBullets(d)].find((b) => b.id === t.id)?.text ?? "";
+    return d.bullets[t.id] ?? [...frame(d).originals, ...projectBullets(d)].find((b) => b.id === t.id)?.text ?? "";
   };
   const [jobOpen, setJobOpen] = useState(false);
   // the panels either side of the page: the content form and the chat. Both fold away, from their buttons or
@@ -653,7 +667,10 @@ export function Editor({
     if (on !== leftOpen && !isMaster) fold(left);
   };
   // the page swapped for what it changed from the master; a change asked for in the chat reopens the page, still so
-  const [comparing, setComparing] = useState(() => !!retypeset && compared.has(r.id));
+  const [comparing, setComparing] = useState(() => (!!retypeset && compared.has(r.id)) || (justTailored.has(r.id) && changesIn(base).length > 0));
+  useEffect(() => void justTailored.delete(r.id), [r.id]);
+  // whether a tailoring left a record of what it did, which Compare then opens on
+  const tailored = changesIn(base).length > 0;
   const compare = () => {
     flush.current();
     setComparing(!comparing);
@@ -698,10 +715,11 @@ export function Editor({
   const [live, setLive] = useState<{ key: string; text: string; at: number } | null>(null);
   // the document as written, and as the PDF on screen has it; the difference is drawn over the page
   const [doc, setDoc] = useState<Doc>(start);
+  const { body, originals } = frame(doc);
   // the version's hand-written LaTeX, shown until the first change (which saves the page as the template's again)
   const hand = useRef(base.tex ?? null);
   const [handShown, setHandShown] = useState(base.tex ?? null);
-  const whole = (d: Doc) => hand.current ?? inline(styled(template, d.setup, d.lang), withDoc(body, d, originals));
+  const whole = (d: Doc) => hand.current ?? inline(styled(template, d.setup, d.lang), withDoc(frame(d).body, d, frame(d).originals));
   const [inPdf, setInPdf] = useState<Doc>(blank);
   const past = useRef<Doc[]>([]);
   const future = useRef<Doc[]>([]);
@@ -793,6 +811,7 @@ export function Editor({
   // Saves one at a time, the newest waiting for the one in flight; each is the whole page (fold) as a new
   // version, so a save that fails is made good by the next. Off the dev server each save fetches its PDF.
   // error: what the last save that failed said, until one succeeds
+  const folded = (d: Doc) => foldDoc(d.base ?? base, frame(d).body, d);
   const saved = useRef<{ doc: Doc; version?: number; busy: boolean; next: Doc | null; error?: string }>({ doc: start, busy: false, next: null });
   const persist = async (d: Doc) => {
     const q = saved.current;
@@ -800,7 +819,7 @@ export function Editor({
     q.busy = true;
     setSaving("saving");
     try {
-      const version = await persistTo(foldDoc(base, body, d));
+      const version = await persistTo(folded(d));
       q.doc = d;
       q.version = version ?? undefined;
       q.error = undefined;
@@ -825,6 +844,12 @@ export function Editor({
     setDoc(next);
     persist(next);
     render(next);
+  };
+  // a line put back, or done again, in What changed: the content it gives is what the next edits are laid over
+  const swapped = (edit: Edit, undo: boolean) => {
+    const next = swap(folded(doc).content, edit, undo);
+    if (next) change({ ...startDoc(next), base: next });
+    return !!next;
   };
   const step = (back: boolean) => {
     const to = (back ? past : future).current.pop();
@@ -937,6 +962,7 @@ export function Editor({
     organization: d.runs[`0:${j.organization}`] ?? j.organization,
     bullets: j.bullets.map((text, i) => ({ id: `${j.id}-${i}`, text })),
   }));
+  const { entries } = frame(d);
   const own = entries.filter((e) => e.type !== "professional" || !d.hidden?.includes(`exp-${entries.filter((x) => x.type === "professional").indexOf(e)}`));
   return [...added, ...jobs, ...own].map((e) => ({
     ...e,
@@ -949,11 +975,12 @@ export function Editor({
   };
   const shown = entriesOf(inPdf);
   const pending = {
-    bullets: [...originals.map((b) => b.id), ...projectBullets(inPdf).map((b) => b.id), ...inPdf.added.map((a) => a.id)].filter((id) => textIn(doc, { kind: "bullet", id }) !== textIn(inPdf, { kind: "bullet", id })),
+    bullets: [...frame(inPdf).originals.map((b) => b.id), ...projectBullets(inPdf).map((b) => b.id), ...inPdf.added.map((a) => a.id)].filter((id) => textIn(doc, { kind: "bullet", id }) !== textIn(inPdf, { kind: "bullet", id })),
     runs: Object.keys({ ...doc.runs, ...inPdf.runs }).filter((k) => doc.runs[k] !== inPdf.runs[k]),
     added: doc.added.filter((a) => a.text && !inPdf.added.some((b) => b.id === a.id)),
   };
   const edit = (t: Target, at?: { x: number; y: number }, start?: number) => {
+    if (frame(inPdf) !== frame(doc)) return; // the page still shows the lines as they were before one was put back
     setLive(null);
     setEditAt(at);
     setEditStart(start);
@@ -1326,12 +1353,12 @@ export function Editor({
             type="button"
             aria-pressed={comparing}
             onClick={compare}
-            aria-label={t.compareHint}
-            title={t.compareHint}
+            aria-label={tailored ? t.changed : t.compareHint}
+            title={tailored ? t.changed : t.compareHint}
             className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[13px] font-medium text-ink/75 transition hover:bg-ink/[0.05] hover:text-ink active:scale-[0.98] aria-pressed:bg-accent/10 aria-pressed:text-accent-text max-sm:hidden pointer-coarse:h-11"
           >
             <GitDiff aria-hidden className="size-4" />
-            <span className="max-xl:hidden">{t.compare}</span>
+            <span className="max-xl:hidden">{tailored ? t.changed : t.compare}</span>
           </button>
         )}
         {versions && advanced && <Versions {...versions} t={t} flush={() => flush.current()} />}
@@ -1361,7 +1388,7 @@ export function Editor({
         <Menu
           t={t}
           form={{ on: leftOpen, toggle: () => fold(left) }}
-          compare={isMaster ? undefined : { on: comparing, toggle: compare }}
+          compare={isMaster ? undefined : { label: tailored ? t.changed : t.compareHint, on: comparing, toggle: compare }}
           language={translate && { value: base.language ?? "en", busy: !!translating, pick: speak }}
           style={<Looks {...look} rows />}
           versions={versions}
@@ -1441,7 +1468,7 @@ export function Editor({
                 <AnimatePresence>
                   {comparing && (
                     <motion.div key="compare" initial={{ opacity: 0, y: still ? 0 : 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: still ? 0 : 0.25, ease: [0.22, 1, 0.36, 1] }} className="absolute inset-0 z-20 overflow-y-auto bg-shallows">
-                      <Compare content={foldDoc(base, body, doc).content} onClose={compare} />
+                      <Compare content={folded(doc).content} onSwap={swapped} onClose={compare} />
                     </motion.div>
                   )}
                 </AnimatePresence>

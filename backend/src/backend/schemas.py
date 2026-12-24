@@ -217,6 +217,8 @@ class LineRewrite(BaseModel):
     now: list[Annotated[str, Field(min_length=1, max_length=2000)]] = Field(min_length=1, max_length=8)
     was: list[Annotated[str, Field(min_length=1, max_length=2000)]] = Field([], max_length=8)
     why: str | None = Field(None, max_length=120)
+    # what the line names that the entry only says by definition (Supabase is PostgreSQL), so the person can check it
+    implied: list[Annotated[str, Field(max_length=100)]] = Field([], max_length=20)
 
 
 class ResumeContent(BaseModel):

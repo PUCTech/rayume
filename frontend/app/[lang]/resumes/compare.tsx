@@ -6,6 +6,8 @@ import { say, type ResumeContent } from "@/lib/api";
 import { CaretDown, X } from "@/components/icons";
 import { useLang } from "../lang";
 import { LoadingLabel } from "../loading-label";
+import { Changes, changesIn } from "./changes";
+import type { Edit } from "./edits";
 import { diff, type Line, type Part } from "./diff";
 import { loadMaster } from "./store";
 
@@ -25,6 +27,7 @@ const text = copy({
     same: "This resume says everything your master does, word for word.",
     stat: (a: number, d: number) => `${a} ${a === 1 ? "line" : "lines"} added, ${d} removed`,
     retry: "Try again",
+    onlyChanged: "Only what changed for this job",
   },
   "pt-BR": {
     title: "Mudanças em relação ao currículo mestre",
@@ -41,6 +44,7 @@ const text = copy({
     same: "Este currículo diz tudo o que o mestre diz, palavra por palavra.",
     stat: (a: number, d: number) => `${a} ${a === 1 ? "linha adicionada" : "linhas adicionadas"}, ${d} ${d === 1 ? "removida" : "removidas"}`,
     retry: "Tentar de novo",
+    onlyChanged: "Só o que mudou para esta vaga",
   },
 });
 type Text = (typeof text)["en"];
@@ -151,10 +155,19 @@ function Entry({ p, t }: { p: Part; t: Text }) {
   );
 }
 
+// What changed: on a resume tailored to a job, what the tailoring did (changes.tsx), with the whole comparison a press
+// away; on any other, the comparison.
+export function Compare({ content, onSwap, onClose }: { content: ResumeContent; onSwap: (edit: Edit, undo: boolean) => boolean; onClose: () => void }) {
+  const edits = changesIn(content);
+  const [all, setAll] = useState(!edits.length);
+  if (!all && edits.length) return <Changes edits={edits} onSwap={onSwap} onAll={() => setAll(true)} onClose={onClose} />;
+  return <Whole content={content} onBack={edits.length ? () => setAll(false) : undefined} onClose={onClose} />;
+}
+
 // The resume against the Master Resume as it is now, as GitHub shows a change (diff.ts): a card for each entry with
 // what it added and took out, the words that changed lit inside a rewritten line, and the entries left out at the
 // end. It follows the resume as it's edited or changed in the chat beside it.
-export function Compare({ content, onClose }: { content: ResumeContent; onClose: () => void }) {
+function Whole({ content, onBack, onClose }: { content: ResumeContent; onBack?: () => void; onClose: () => void }) {
   const t = text[useLang()];
   const [master, setMaster] = useState<ResumeContent>();
   const [error, setError] = useState("");
@@ -194,6 +207,11 @@ export function Compare({ content, onClose }: { content: ResumeContent; onClose:
       ) : (
         <>
           <div className="mt-2 text-[14px] text-ink/70">{adds + dels ? <Stat adds={adds} dels={dels} t={t} /> : <p>{t.same}</p>}</div>
+          {onBack && (
+            <button type="button" onClick={onBack} className="mt-3 text-[14px] font-medium text-accent-text hover:underline pointer-coarse:min-h-11">
+              {t.onlyChanged}
+            </button>
+          )}
           <ul className="mt-6 grid gap-3">
             {here.map((p) => (
               <Entry key={p.id} p={p} t={t} />

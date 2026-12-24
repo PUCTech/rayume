@@ -169,12 +169,14 @@ def grounded(text: str, source: str) -> bool:
     return not unsupported(text, source)
 
 
-def unsupported(text: str, source: str) -> list[str]:
+def unsupported(text: str, source: str, by_definition: bool = True) -> list[str]:
     """The numbers, names and claim words in text that its source doesn't have. A name is any capitalised or
     symbol-bearing word ("Django", "AWS", "Next.js"), save a sentence's first when only its first letter is, so a tool or company the model took
-    from the job posting, the change request or another entry can't reach the bullet."""
+    from the job posting, the change request or another entry can't reach the bullet. by_definition off, what a tool is
+    (IMPLIED) counts as unsupported too."""
     lower, numbers = source.lower(), set(NUMBER.findall(source))
-    lower = " ".join([lower, *(names for tool, names in IMPLIED.items() if says(lower, tool))])
+    if by_definition:
+        lower = " ".join([lower, *(names for tool, names in IMPLIED.items() if says(lower, tool))])
     found = [n for n in NUMBER.findall(text) if n not in numbers]
     for sentence in re.split(r"(?<=[.!?;:])\s+", text):
         for i, word in enumerate(WORD.findall(sentence)):
@@ -510,7 +512,9 @@ def tailor_resume(user: User, experiences: list[Experience], job: JobPosting | N
     if plan:
         for entry, printed in zip(tailored.entries, entries):
             mine = facts[entry.experience_id]["bullets"]
-            lines += [{"now": now, "was": [mine[i] for i in source], "why": why}
+            own = json.dumps(facts[entry.experience_id], ensure_ascii=False)
+            lines += [{"now": now, "was": [mine[i] for i in source], "why": why,
+                       "implied": list(dict.fromkeys(w for t in now for w in unsupported(t, own, by_definition=False)))[:20]}
                       for source, now, why in rewrites.get(entry.experience_id, []) if all(t in printed["bullets"] for t in now)]
         if summary and summary != profile["summary"]:
             lines.append({"now": [summary], "was": [profile["summary"]]})

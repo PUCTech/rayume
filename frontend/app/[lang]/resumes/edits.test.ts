@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { diffEdits, editsOf, lit, swap, type Content } from "./state";
+import { diffEdits, editsOf, lit, swap, type Content } from "./edits";
 
 const names = { summary: "Summary", headline: "Headline" };
 const job = { title: "Backend Intern", organization: "Lumen", start: "2025-02" };
@@ -12,7 +12,7 @@ const content = (more: Partial<Content> = {}): Content => ({
     { now: ["New summary"], was: ["Old summary"] },
     { now: ["Edited since"], was: ["Gone"] },
   ],
-  left_out: [{ ...job, bullets: ["Made coffee", "Kept as is"] }, club],
+  left_out: [{ ...job, bullets: ["Made coffee"] }, club],
   ...more,
 });
 
@@ -38,7 +38,17 @@ describe("swap", () => {
       const undone = swap(now, edit, true)!;
       expect(undone).not.toEqual(now);
       expect(swap(undone, edit, false)).toEqual(now);
+      // it stays in the list, to be done again
+      const listed = editsOf(undone, names).find((e) => e.title === edit.title && e.was.join() === edit.was.join())!;
+      expect([listed.undone, swap(undone, listed, false)]).toEqual([true, now]);
     }
+  });
+
+  it("puts an entry back among its kind, newest first", () => {
+    const at = (title: string, start: string, end: string | null) => ({ type: "professional", title, organization: null, start, end, bullets: [title] });
+    const [now, old, back] = [at("Now", "2025-01", null), at("Old", "2020-01", "2021-01"), at("Back", "2022-01", "2023-01")];
+    const c = { ...content(), entries: [now, old, { ...at("School", "2019-01", "2023-12"), type: "education" }], rewrites: [], left_out: [back] };
+    expect(swap(c, editsOf(c, names)[0], true)!.entries.map((e) => e.title)).toEqual(["Now", "Back", "Old", "School"]);
   });
 
   it("puts the lines a rewrite joined back where it was", () => {
