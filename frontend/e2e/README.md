@@ -15,6 +15,14 @@ npx playwright show-report                      # after a failure: traces with D
 
 `playwright.config.ts` starts three servers on ports next to the dev ones, so `npm run dev` and the API on `:8000` keep running: the fake on `:8200`, the API on `:8100` (migrated and seeded first) and the site on `:3100`. Every API setting is set there, so your `backend/.env` (real keys, R2) never reaches a test. Locally, a server already on its port is reused: stop the `:3100` one after changing frontend code, or it serves the old build. To run two checkouts at once, give one `E2E_SHIFT=10` (added to every port) and its own `E2E_DATABASE_URL`.
 
+`E2E_CHROMIUM=/path/to/chrome` runs another Chromium than the one Playwright downloads, for this suite and the extension's: a cloud container has its own, at `/opt/pw-browsers/chromium`.
+
+To look at pages instead of testing them, name them in `LOOK` (add `LOOK_SIGNED_IN=1` for the app's): `look.ts` saves each at 390 and 1440 px, in English and pt-BR, to `.e2e/look/`, and fails on a page error, a failed request or sideways scroll.
+
+```bash
+LOOK="/ /pricing" npx playwright test -c playwright.look.config.ts
+```
+
 ## Writing a spec
 
 - One file per flow, named `<flow>.e2e.ts` (Vitest owns `*.test.ts`). `phone.e2e.ts` runs on a phone viewport, the rest on desktop Chrome.

@@ -43,7 +43,8 @@ Every page lives under `frontend/app/[lang]/` (`en`, `pt-BR`) and has one addres
 
 ## How we work
 
-- `main` is protected: changes go through a pull request with a merge commit, and no force push. Raul lets Claude merge its own.
+- Changes reach `main` only through a pull request, squash-merged: one commit, with the PR's title. No direct or force push. Raul lets Claude merge its own.
+- Start each PR's branch from `main`, and don't reuse one after its merge: a squash leaves its old commits out of `main`, so they come back in the next PR.
 - CI runs on every PR and push. A merge that touches `backend/` migrates the database and then deploys the API, so **a migration must work with the old code still running**. The site deploys from Vercel.
 - Open work that isn't on the roadmap is a GitHub issue.
 - The repository is public: nothing private about a person goes in it.
