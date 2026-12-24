@@ -1,42 +1,36 @@
 import Link from "next/link";
-import { Stagger, StaggerItem } from "@/components/site";
 import { buttonClass } from "@/components/site";
 import { Cover } from "./cover";
 
 type Guide = { slug: string; title: string; description: string; meta: string };
 
-const focus = "outline-offset-4 focus-visible:outline-2 focus-visible:outline-accent-text";
+const focus = "-outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent-text";
 
-// Every guide, in job-hunt order: the first one large, with its words in the sky, and the rest as cards under it, two
-// then three to a row.
+// Every guide, in job-hunt order, on one ruled sheet: the first one large, then two and three to a row.
 export function Shelf({ guides: [first, ...rest], read }: { guides: Guide[]; read: string }) {
   return (
-    <>
-      <Link href={`/resources/${first.slug}`} className={`group relative isolate flex min-h-[34rem] flex-col items-start rounded-2xl p-6 sm:p-10 lg:min-h-[32rem] lg:p-14 ${focus}`}>
-        <Cover slug={first.slug} className="-z-10" />
-        <h2 className="font-heading max-w-[13ch] text-[clamp(2.4rem,5vw,4.5rem)] leading-[1] tracking-[-0.03em]">{first.title}</h2>
-        <p className="mt-5 max-w-[40ch] text-[17px] leading-[1.55] text-ink/80 sm:text-[18px]">{first.description}</p>
+    <div className="grid grid-cols-1 gap-px overflow-hidden rounded-2xl border border-ink/10 bg-ink/10 sm:grid-cols-2 lg:grid-cols-6">
+      <Link href={`/resources/${first.slug}`} className={`group relative isolate flex flex-col items-start bg-surface p-6 pb-[20rem] sm:col-span-2 sm:p-10 sm:pb-[20rem] lg:col-span-6 lg:min-h-[30rem] lg:justify-center lg:p-14 lg:pr-[50%] ${focus}`}>
+        <Cover wide slug={first.slug} className="-z-10" />
+        <h2 className="max-w-[14ch] font-heading text-[34px] leading-[1.06] tracking-[-0.04em] md:text-[52px]">{first.title}</h2>
+        <p className="mt-4 max-w-[40ch] text-[17px] leading-[1.55] text-ink/80">{first.description}</p>
         <p className="mt-7 flex items-center gap-4 text-[14px] text-ink/80">
           <span className={buttonClass({ size: "lg", className: "group-hover:-translate-y-px group-hover:bg-accent-hover" })}>{read}</span>
           {first.meta}
         </p>
       </Link>
-      <Stagger className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-6">
-        {rest.map((g, i) => (
-          <StaggerItem key={g.slug} className={i < 2 ? "lg:col-span-3" : "lg:col-span-2"}>
-            <Link href={`/resources/${g.slug}`} className={`flex h-full flex-col rounded-2xl bg-surface p-2 shadow-card transition duration-200 hover:-translate-y-0.5 hover:shadow-float ${focus}`}>
-              <span className={`relative block rounded-2xl ${i < 2 ? "h-56 lg:h-64" : "h-56 lg:h-52"}`}>
-                <Cover slug={g.slug} />
-              </span>
-              <span className="flex flex-1 flex-col px-4 pb-5 pt-5">
-                <span className="font-heading block max-w-[26ch] text-balance text-[24px] leading-[1.12] tracking-[-0.015em]">{g.title}</span>
-                <span className="mt-2 block max-w-[52ch] text-[15px] leading-relaxed text-ink/70">{g.description}</span>
-                <span className="mt-auto block pt-4 text-[13px] text-ink/70">{g.meta}</span>
-              </span>
-            </Link>
-          </StaggerItem>
-        ))}
-      </Stagger>
-    </>
+      {rest.map((g, i) => (
+        <Link key={g.slug} href={`/resources/${g.slug}`} className={`group flex flex-col bg-surface ${i < 2 ? "lg:col-span-3" : "lg:col-span-2"} ${i === 4 ? "sm:max-lg:col-span-2" : ""} ${focus}`}>
+          <span className="relative block h-[21rem]">
+            <Cover slug={g.slug} />
+          </span>
+          <span className="flex flex-1 flex-col p-6 sm:p-8">
+            <span className="block max-w-[26ch] text-balance font-heading text-[22px] leading-[1.18] tracking-[-0.02em] transition-colors duration-200 group-hover:text-accent-text">{g.title}</span>
+            <span className="mt-2.5 block max-w-[48ch] text-[15px] leading-[1.55] text-ink/70">{g.description}</span>
+            <span className="mt-auto block pt-5 text-[13px] text-ink/70">{g.meta}</span>
+          </span>
+        </Link>
+      ))}
+    </div>
   );
 }

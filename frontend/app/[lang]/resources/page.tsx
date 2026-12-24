@@ -3,6 +3,7 @@ import { getLang } from "../server-lang";
 import { guides } from "./articles";
 import { posts } from "./posts";
 import { TryRayume } from "./article";
+import { PageSky } from "../page-sky";
 import { Shelf } from "./shelf";
 import { List } from "./post-list";
 import { ButtonLink, Container, pageTitle } from "@/components/site";
@@ -19,13 +20,15 @@ export default async function ResourcesIndex() {
   const lang = await getLang();
   const w = words[lang];
   return (
-    <Container className="pb-20">
+    <div className="relative isolate">
+    <PageSky />
+    <Container className="pb-20 pt-4 lg:pt-8">
       <h1 className={pageTitle}>{w.resources}</h1>
       <p className="mb-8 mt-4 max-w-[52ch] text-[17px] leading-[1.6] text-ink/70 sm:text-[18px] lg:mb-10">{w.lead}</p>
       <Shelf read={w.readGuide} guides={guides[lang].map((g) => ({ slug: g.slug, title: g.title, description: g.description, meta: w.minutes(g.minutes) }))} />
       <section aria-labelledby="blog-h" className="mt-20 lg:mt-28">
         <div className="flex items-center justify-between gap-6 pb-6">
-          <h2 id="blog-h" className="font-heading text-[clamp(2rem,3.4vw,3rem)] leading-[1.05] tracking-[-0.02em]">
+          <h2 id="blog-h" className="font-heading text-[28px] leading-[1.14] tracking-[-0.03em] md:text-[40px]">
             {w.blog}
           </h2>
           <ButtonLink href="/resources/blog" variant="secondary">
@@ -37,5 +40,6 @@ export default async function ResourcesIndex() {
       </section>
       <TryRayume className="mt-20 lg:mt-28" />
     </Container>
+    </div>
   );
 }

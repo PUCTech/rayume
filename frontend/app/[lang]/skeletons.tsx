@@ -522,14 +522,16 @@ export function PricingSkeleton() {
       <div className="flex flex-col items-center px-5 pb-6 pt-24 lg:pt-26">
         <Skeleton className="h-14 w-full max-w-3xl rounded-full" />
         <Line className="mt-4 w-full max-w-2xl" />
-        <Skeleton className="mt-[clamp(7.5rem,100svh-31rem,18rem)] h-13 w-full max-w-4xl rounded-full" />
-        <Skeleton className="mt-12 h-20 w-full max-w-4xl rounded-2xl lg:hidden" />
-        <Line className="mt-4 w-full max-w-lg max-lg:hidden" />
+        <div className="mt-6 grid w-full max-w-3xl grid-cols-6 gap-1.5 sm:gap-3">
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <Skeleton key={i} className="h-[clamp(5.4rem,100svh-36rem,9.5rem)] rounded-xl" />
+          ))}
+        </div>
+        <Line className="mt-4 w-full max-w-sm" />
+        <Skeleton className="mt-3 h-20 w-full rounded-2xl lg:hidden" />
       </div>
-      <div className="mx-auto grid max-w-7xl grid-cols-1 gap-4 px-5 pb-20 sm:px-8 lg:grid-cols-3 lg:gap-5">
-        {[0, 1, 2].map((i) => (
-          <Skeleton key={i} className="h-[43rem] rounded-2xl" />
-        ))}
+      <div className="mx-auto max-w-7xl px-5 pb-20 sm:px-8">
+        <Skeleton className="h-[43rem] rounded-2xl" />
       </div>
     </Busy>
   );

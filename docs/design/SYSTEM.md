@@ -2,7 +2,7 @@
 
 > Status: **current**. Every page follows this file. Tokens live in `frontend/app/globals.css`; what a page does lives in its code.
 
-**In one line:** white page, black type, one ultramarine, the real product as the picture, and one piece of art: resume pages (they peel on the landing and sweep everywhere else). The references are Stripe, Linear, Vercel, Attio, Notion and Mercury.
+**In one line:** white page, black type, one ultramarine, the real product as the picture, and one piece of art: a sky of colour and dots behind the head of a page. The references are Stripe, Linear, Vercel, Attio, Notion and Mercury.
 
 ## 0. One style
 
@@ -11,13 +11,15 @@ The site has one look. A new page is made from these parts and adds none:
 | A page that | Opens on |
 |---|---|
 | Sells (`/`) | A full-screen sky of colour and dots that fades into the page, with the title beside a pile of real resumes that peels itself. Each page has the tab of the company it was written for |
-| Sells (`/pricing`) | The title and the sweep, with the price coming up over it |
-| Teaches (a guide, the blog) | One cover: `bg-mist`, the title at the left, the sweep at the right in that guide's colour |
-| Lists or states (resources, templates, docs, contact, legal, a post) | The page, with `pageTitle` |
-| Lets you in (sign in, sign up, reset, verify, forgot password) | The form on one white card over the sweep (on the page beside the story for sign up on desktop) |
+| Sells (`/pricing`) | The title centred on the sky, the months as calendar sheets, and the three plans as one ruled sheet |
+| Lists (templates, resources) | `pageTitle` on the sky, with the real thing beside or right under it |
+| Teaches (a guide, the blog) | One cover in that guide's colour: the title at the left, a small working scene from the guide at the right |
+| States (contact, about, legal, a missing page) | `pageTitle` on the sky, the content on a white sheet |
+| Explains (docs, a post) | The page, with `pageTitle` and no art |
+| Lets you in (sign in, sign up, reset, verify, forgot password) | The form on one white card over the sky (on the page beside the story for sign up on desktop) |
 
 - **Show the product.** A section's picture is a working piece of Rayume in a window. The art only stands behind it.
-- **No other kind of picture**: no characters, scenery, stock photos, blobs or glows. The exceptions are the About letter with its stamp, which is a real letter, and on the landing the hero's sky, `Ground` and the eye drawn in characters that reads the resumes in the dark section.
+- **No other kind of picture**: no characters, scenery, stock photos, blobs or glows. The exceptions are the About letter with its stamp, which is a real letter, the sky, `Ground`, and the eye drawn in characters that stands for the ATS.
 - **No two sections in a row share a layout.** Never "heading, paragraph, card with a coloured ground" as the default.
 - **One title size**: `pageTitle` from `components/site`. Only the landing's hero is larger.
 - A page that needs something not in this file changes this file first, in the same PR, with Raul's yes.
@@ -50,21 +52,14 @@ Company and app logos keep their **real brand colours** (Nubank purple, iFood re
 
 The signed-in app has no pictures: its chrome is neutral (the sidebar's current item is an ink wash), and a resume page lies on `bg-shallows` in the editor and the template drawer, on an ink wash beside the chat.
 
-### The sweep of pages
+### The sky and the dots
 
-`<Sheets>` (`app/[lang]/sheets.tsx`) fills its positioned parent. Every line in it is the edge of a page.
+`<PageSky>` (`app/[lang]/page-sky.tsx`) puts the landing's sky behind the head of a page and fades into white. Its parent spans the page and is `relative isolate`.
 
-- `shape`: `hero`, `low` (along the foot of a box), `corner` and `right` (covers), `box` (behind a window).
-- `tone` is the job's brand, the template's or the guide's colour. Without one it runs orange, pink, violet, ultramarine, which is only for pricing and the auth pages.
-- `count` is how many pages. On pricing it follows the months.
-- Its box is `bg-mist`, or `bg-ink` with `night`. Text never lies on the sweep.
-- All of them share one WebGL context (`sheets-stage.ts`) and stop off screen. Reduced motion and computers without a graphics card get one still frame; without WebGL the box stays plain.
-- Not on the landing, in the signed-in app, docs or legal pages.
-
-### The dots
-
-- Only on the landing: behind the hero's pages, beside the dark section's title, under the close (`(home)/hero/field.ts`).
-- They go out of focus with distance. In the hero they span the screen and thin out behind the text, which must still pass AA.
+- `sky` leaves the left clear, for a title at the left. `skyWide` is for a centred title and the auth pages. `skyPlain` has no dots, for pages where the text runs over it.
+- Text over the sky must still pass AA. Long text lies on a white sheet or on plain paper.
+- One canvas per page head. It stops off screen, and reduced motion gets one still frame.
+- Not in the signed-in app or the docs.
 
 ### Behind the landing's white sections
 
@@ -76,7 +71,7 @@ The signed-in app has no pictures: its chrome is neutral (the sidebar's current 
 | Use | Classes |
 |---|---|
 | Page title `h1` | `pageTitle` from `components/site` |
-| Section `h2` | `<SectionHead>`: the title in ink, then the lead in `ink/60`, same size |
+| Section `h2` | `<SectionHead>`: the title in ink, then the lead in grey under it, smaller |
 | Card or panel title `h3` | `font-heading text-[22px] leading-tight tracking-[-0.01em]` (or Geist Sans `text-[15px] font-medium` inside dense UI) |
 | Page title in the app | `font-heading text-[30px] leading-tight sm:text-[34px]` |
 | Lead | `text-[17px] leading-[1.6] text-ink/70 sm:text-[18px]` |
@@ -112,7 +107,7 @@ Buttons: primary `bg-accent-deep` for the one main action, secondary white with 
 - Curve: `[0.22, 1, 0.36, 1]`. Durations: hover and press 150–200ms, reveals 600–800ms, the hero entrance in by about 900ms.
 - **Hero entrance:** the picture or window settles (fades in, rises 40px or scales from 1.03), then the headline word by word, then the rest in reading order, with the last part starting by 300ms.
 - **Reveals:** fade plus 14px rise, once, 70–90ms apart, on **only a third to a half of the sections**. Headings arrive the same way on every page (fade-up). Pictures don't move on scroll.
-- **One big moment per page.** On the landing it's the peeling page; on pricing, the sweep growing with the months. Other pages get at most one considered moment, such as the editor's live retypeset or the jobs board's drag.
+- **One big moment per page.** On the landing it's the peeling page; on pricing, the calendars filling with the months. Other pages get at most one considered moment, such as the editor's live retypeset or the jobs board's drag.
 - **Motion that answers the user** is welcome and expected: press (`active:scale-[0.98]`), hover lift (`hover:-translate-y-px`), menus and dialogs opening from their trigger (scale 0.96 to 1 plus fade), list items entering and leaving, toasts, a skeleton turning into content (crossfade, not a jump), number counters when a value changes.
 - **Reduced motion** goes straight to the finished state. Use `useStill()` and *always render the same element* with `transition={{ duration: 0 }}`. Never swap a `motion.div` for a `div`, or the server's hidden first frame sticks.
 - Pause anything looping while it's off screen (`useInView`).
@@ -144,7 +139,7 @@ Plain and direct, a little sassy about competitors and never about the user. A h
 - **Sign up** keeps the split:
   - desktop: the form on paper beside the story (`story.tsx`, Lucas's page with the Nubank terms falling in);
   - phones: a line and the job's terms rising, then the form in one `bg-surface` card, the three providers side by side.
-- **Sign in, reset, verify and forgot password** are one quiet card (`Quiet`) over the sweep.
+- **Sign in, reset, verify and forgot password** are one quiet card (`Quiet`) over the sky.
 
 ### The landing's measures
 Measured on Stripe, Linear, Vercel, Ramp, Mercury, Attio, Notion and Cursor (December 2026):
@@ -164,6 +159,7 @@ Measured on Stripe, Linear, Vercel, Ramp, Mercury, Attio, Notion and Cursor (Dec
 
 ### Resources covers
 - Each guide has its own colour (`tones` in `resources/cover.tsx`), the same on the index, its header and the link to it from the guide before. The blog has one too. Posts are words only.
+- A cover shows a scene (`resources/scenes.tsx`): a small loop of what the guide teaches, with figures that are in the guide. A new guide ships with its own, in both languages.
 - Nothing on these pages is pinned or drifts as you scroll, except a guide's contents.
 
 ### Extension

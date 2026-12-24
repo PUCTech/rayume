@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Article } from "./content";
 import { Toc } from "./toc";
 import { Cover } from "./cover";
+import { StageCanvas } from "../(home)/stage-canvas";
 import { ButtonLink, Container, buttonClass, pageTitle } from "@/components/site";
 import { getLang } from "../server-lang";
 import { day, words } from "./words";
@@ -82,8 +83,8 @@ export async function ArticlePage({ article: a, trail, prev, next, art = false }
       {art ? (
         // printed, the cover goes and the words stay
         <Container className="print:p-0">
-          <header className="relative isolate rounded-2xl p-6 pb-52 sm:p-10 sm:pb-64 lg:min-h-[34rem] lg:p-14 print:min-h-0 print:p-0">
-            <Cover slug={a.slug} className="-z-10 print:hidden" />
+          <header className="relative isolate rounded-2xl p-6 pb-[22rem] sm:p-10 sm:pb-[22rem] lg:min-h-[34rem] lg:p-14 lg:pr-[50%] print:min-h-0 print:p-0">
+            <Cover wide slug={a.slug} className="-z-10 print:hidden" />
             <Crumbs trail={trail} />
             <h1 className={`${rise} ${pageTitle} mt-3 max-w-[18ch]`}>{a.title}</h1>
             <p className={`${rise} mt-5 max-w-[44ch] text-[17px] leading-[1.6] text-ink/80 motion-safe:delay-100 sm:text-[18px]`}>{a.description}</p>
@@ -196,10 +197,10 @@ export async function ArticlePage({ article: a, trail, prev, next, art = false }
 
       {next?.cover && (
         <Container className="mt-20 lg:mt-28 print:hidden">
-          <Link href={next.href} className="group relative isolate block min-h-[24rem] rounded-2xl p-6 outline-offset-4 focus-visible:outline-2 focus-visible:outline-accent-text sm:p-10 lg:p-14">
-            <Cover slug={next.cover} className="-z-10" />
+          <Link href={next.href} className="group relative isolate block min-h-[24rem] rounded-2xl p-6 pb-[22rem] outline-offset-4 focus-visible:outline-2 focus-visible:outline-accent-text sm:p-10 sm:pb-[22rem] lg:min-h-[28rem] lg:p-14 lg:pr-[50%]">
+            <Cover wide slug={next.cover} className="-z-10" />
             <span className="text-[15px] text-ink/80">{next.label}</span>
-            <span className="font-heading mt-3 block max-w-[18ch] text-balance text-[clamp(2rem,3.4vw,3rem)] leading-[1.05] tracking-[-0.02em]">
+            <span className="font-heading mt-3 block max-w-[18ch] text-balance text-[28px] leading-[1.14] tracking-[-0.03em] md:text-[40px] md:leading-[1.1]">
               <span className="draw-line">{next.title}</span>
             </span>
           </Link>
@@ -214,14 +215,15 @@ export async function TryRayume({ className = "" }: { className?: string }) {
   const lang = await getLang();
   const w = words[lang];
   return (
-    <aside aria-labelledby="try-h" className={`rounded-2xl bg-surface px-6 py-8 shadow-card sm:px-10 sm:py-10 lg:flex lg:items-end lg:justify-between lg:gap-10 print:hidden ${className}`}>
+    <aside aria-labelledby="try-h" className={`relative isolate overflow-hidden rounded-2xl border border-ink/10 px-6 pb-52 pt-8 sm:px-10 sm:pt-10 print:hidden ${className}`}>
+      <StageCanvas piece="field" className="absolute inset-x-0 bottom-0 -z-10 h-72 w-full [mask-image:linear-gradient(transparent,black_45%)]" />
       <div>
-        <h2 id="try-h" className="font-heading max-w-[18ch] text-[clamp(1.8rem,3vw,2.4rem)] leading-[1.08] tracking-[-0.02em]">
+        <h2 id="try-h" className="font-heading max-w-[18ch] text-[28px] leading-[1.14] tracking-[-0.03em] md:text-[40px] md:leading-[1.1]">
           {w.tryTitle}
         </h2>
-        <p className="mt-4 max-w-[46ch] text-[15px] leading-relaxed text-ink/70">{w.tryBody}</p>
+        <p className="mt-3 max-w-[46ch] text-[16px] leading-[1.55] text-ink/75">{w.tryBody}</p>
       </div>
-      <ButtonLink href="/signup" size="lg" className="mt-8 lg:mt-0">
+      <ButtonLink href="/signup" size="lg" className="mt-6">
         {w.build}
       </ButtonLink>
     </aside>

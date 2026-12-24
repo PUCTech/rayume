@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Button, ButtonLink, Container, Reveal, ease, useStill } from "@/components/site";
+import { Button, ButtonLink, Container, Reveal, ease, pageTitle, useStill } from "@/components/site";
 import { Briefcase, ChartBar, Check, CircleNotch, EnvelopeSimple, FileText, Microphone, PencilSimple, Plugs, Sparkle, Stack } from "@/components/icons";
 import { api, say } from "@/lib/api";
 import { ApiError, currentUser } from "@/lib/auth";
@@ -11,7 +11,8 @@ import { copy } from "@/lib/i18n";
 import { useLang } from "../lang";
 import { legal } from "../legal/info";
 import { MONTHS, brl, monthly, plans, saved, total, type Plan } from "./plans";
-import { Sheets } from "../sheets";
+import { Months } from "./months";
+import { PageSky } from "../page-sky";
 
 type Card = { name: string; who: string; base?: string; has: string[]; planned: string[] };
 const text = copy({
@@ -135,21 +136,26 @@ export function Pricing({ onSale }: { onSale: boolean }) {
   }, []);
   return (
     <>
-      <section className="relative isolate overflow-hidden ">
-        <div aria-hidden className="absolute inset-x-0 top-0 bottom-[3.75rem] isolate -z-10 max-lg:bottom-[11.5rem]">
-          <Sheets shape="low" count={(over || months) * 22} />
-        </div>
-        <Container className="pt-24 text-center lg:pt-26">
-          <h1 className="mx-auto max-w-[17ch] font-heading text-[clamp(2rem,9.4vw,2.6rem)] leading-[1] sm:text-[clamp(2.6rem,4.4vw,3.75rem)] lg:max-w-none tracking-[-0.03em] motion-safe:animate-rise">{t.title}</h1>
+      <section className="relative isolate">
+        <PageSky piece="skyWide" className="top-0! h-[46rem]!" />
+        <Container className="pt-22 text-center lg:pt-28">
+          <h1 className={`${pageTitle} mx-auto max-w-[17ch] motion-safe:animate-rise lg:max-w-none`}>{t.title}</h1>
           <p className="mx-auto mt-3 max-w-[56ch] text-[15px] leading-normal text-ink/80 motion-safe:animate-rise sm:text-[17px] lg:max-w-none" style={{ animationDelay: "0.12s" }}>
             {onSale ? t.leadOnSale : t.lead}
           </p>
+          <div className="mx-auto mt-5 max-w-3xl lg:mt-8">
+            <Months legend={t.legend} label={(n) => `${n} ${t.month(n)}`} months={months} pick={setMonths} over={over} hover={setOver} />
+          </div>
+          <p className="mt-3 text-[14px] text-ink/80 sm:text-[15px]">
+            <span className="font-medium text-ink">
+              {months} {t.month(months)}.
+            </span>{" "}
+            {t.hint}
+          </p>
+          <Prices t={t} months={months} />
         </Container>
-        <Months t={t} months={months} pick={setMonths} over={over} hover={setOver} />
-      </section>
-
-        <Container className="pt-2">
-          <div className="grid grid-cols-1 gap-12 max-lg:pt-6 lg:grid-cols-3 lg:gap-5">
+        <Container className="mt-8 lg:mt-7">
+          <div className="grid grid-cols-1 divide-y divide-ink/10 overflow-hidden rounded-2xl border border-ink/10 bg-surface lg:grid-cols-3 lg:divide-x lg:divide-y-0">
             {(Object.keys(plans) as Plan[]).map((plan) => (
               <Tier key={plan} plan={plan} months={months} t={t} onSale={onSale} />
             ))}
@@ -164,49 +170,25 @@ export function Pricing({ onSale }: { onSale: boolean }) {
           )}
           <Campus t={t.campus} />
         </Container>
+      </section>
     </>
   );
 }
 
-// The prices are always on the first screen: the picture only takes the height that's left (the labels' top padding), and
-// where the cards stack, a row of the three prices sits under the months.
-// The page's one big moment: a radio group under a sweep of pages that gets longer with every month you pick.
-function Months({ t, months, pick, over, hover }: { t: T; months: number; pick: (n: number) => void; over: number; hover: (n: number) => void }) {
-  const still = useStill();
+// Where the plans stack, a row of the three prices sits under the months, so all of them are on the first screen.
+function Prices({ t, months }: { t: T; months: number }) {
   return (
-    <fieldset className="mx-auto max-w-4xl px-3 pb-8 sm:px-8">
-      <legend className="sr-only">{t.legend}</legend>
-      <div className="relative grid grid-cols-6" onPointerLeave={() => hover(0)}>
-        <div aria-hidden className="absolute inset-x-0 bottom-0 h-13 rounded-full bg-surface shadow-card" />
-        {MONTHS.map((n) => (
-          <label key={n} onPointerEnter={(e) => e.pointerType === "mouse" && hover(n)} className="group relative block cursor-pointer pt-[clamp(7.5rem,100svh-31rem,18rem)]">
-            <input type="radio" name="months" aria-label={`${n} ${t.month(n)}`} value={n} checked={n === months} onChange={() => pick(n)} className="sr-only" />
-            <span data-month aria-hidden className="relative grid h-13 place-items-center text-[15px] font-medium tabular-nums">
-              {n === months && <motion.span layoutId="months-pill" transition={still ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 34 }} className="absolute inset-1 rounded-full bg-accent-deep outline-offset-2 outline-accent group-has-focus-visible:outline-2" />}
-              <span className={`relative whitespace-nowrap transition-colors ${n === months ? "text-white" : n === over ? "text-ink" : "text-ink/70"}`}>
-                {n}
-                <span className={n === months ? "max-sm:hidden" : "hidden"}> {t.month(n)}</span>
-              </span>
-            </span>
-          </label>
-        ))}
-      </div>
-      <motion.p key={months} initial={still ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease }} className="mt-3 text-center text-[15px] text-ink/80 max-sm:text-[14px]">
-        <span className="max-lg:hidden">{t.hint}</span>
-      </motion.p>
-      <ul className="mt-3 grid grid-cols-3 divide-x divide-ink/10 rounded-2xl bg-surface py-2.5 text-center shadow-card lg:hidden">
-        {(Object.keys(plans) as Plan[]).map((plan) => (
-          <li key={plan}>
-            <a href={`#${plan}`} className="block rounded-xl outline-accent focus-visible:outline-2">
-              <span className="block text-[13px] text-ink/70">{t.cards[plan].name}</span>
-              <Rolling value={brl(monthly(plan, months))} small />
-              <span className="block text-[12px] text-ink/70">{plan === "free" ? "\u00a0" : t.perMonth}</span>
-            </a>
-          </li>
-        ))}
-      </ul>
-      <p className="mt-2 text-center text-[14px] text-ink/70 lg:hidden">{t.hint}</p>
-    </fieldset>
+    <ul className="mt-3 grid grid-cols-3 divide-x divide-ink/10 rounded-2xl bg-surface py-2.5 text-center shadow-card lg:hidden">
+      {(Object.keys(plans) as Plan[]).map((plan) => (
+        <li key={plan}>
+          <a href={`#${plan}`} className="block rounded-xl outline-accent focus-visible:outline-2">
+            <span className="block text-[13px] text-ink/70">{t.cards[plan].name}</span>
+            <Rolling value={brl(monthly(plan, months))} small />
+            <span className="block text-[12px] text-ink/70">{plan === "free" ? "\u00a0" : t.perMonth}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -217,8 +199,8 @@ const looks = {
   pro: { fur: "var(--color-ink)", icons: [Stack, Microphone, EnvelopeSimple] },
 } as const;
 
-// Two layers: the price and the button on a raised panel, and what you get on the tray under it. The one number that
-// differs between plans stands alone, drawn as pages (each is ten resumes).
+// One column of the ruled sheet the three plans share: the price and its button, then what you get. The one number
+// that differs between plans stands alone, drawn as pages (each is ten resumes).
 function Tier({ plan, months, t, onSale }: { plan: Plan; months: number; t: T; onSale: boolean }) {
   const c = t.cards[plan];
   const free = plan === "free";
@@ -227,8 +209,8 @@ function Tier({ plan, months, t, onSale }: { plan: Plan; months: number; t: T; o
   const { fur, icons } = looks[plan];
   const lines = free ? c.has : c.planned;
   return (
-    <section id={plan} aria-labelledby={`plan-${plan}`} className={`relative flex scroll-mt-28 flex-col rounded-2xl ${ours ? "bg-tint ring-2 ring-accent-deep" : "bg-ink/[0.045]"}`}>
-      <div className="relative rounded-2xl bg-surface p-6 shadow-card sm:px-7">
+    <section id={plan} aria-labelledby={`plan-${plan}`} className={`relative flex scroll-mt-28 flex-col ${ours ? "bg-tint" : ""}`}>
+      <div className="p-6 sm:p-8 sm:pb-7">
         <h2 id={`plan-${plan}`} className="flex items-center gap-2.5 font-heading text-[26px] leading-tight tracking-[-0.01em]">
           {c.name}
           {ours && <span className="rounded-full bg-accent-deep px-2.5 py-1 font-sans text-[12px] font-medium leading-none tracking-normal text-white">{t.pick}</span>}
@@ -266,7 +248,7 @@ function Tier({ plan, months, t, onSale }: { plan: Plan; months: number; t: T; o
         </div>
       </div>
 
-      <div className="flex-1 px-6 pb-7 pt-6 sm:px-7">
+      <div className="mx-6 flex-1 border-t border-ink/10 pb-8 pt-7 sm:mx-8">
         <p className="flex items-center gap-3">
           <span className="font-heading text-[40px] leading-none tracking-[-0.02em] tabular-nums">{plans[plan].resumes}</span>
           <span className="max-w-[20ch] text-[14px] leading-snug text-ink/80">{t.resumes}</span>
@@ -368,12 +350,12 @@ function Pages({ filled, fur }: { filled: number; fur: string }) {
 function Campus({ t }: { t: T["campus"] }) {
   return (
     <Reveal as="section" className="mt-4 lg:mt-5">
-      <div className="grid rounded-2xl bg-mist grid-cols-1 gap-8 p-6 sm:p-8 lg:grid-cols-3 lg:gap-5">
+      <div className="grid grid-cols-1 gap-8 rounded-2xl border border-ink/10 bg-surface p-6 sm:p-8 lg:grid-cols-3 lg:gap-0">
         <div>
           <h2 className="font-heading text-[26px] leading-tight tracking-[-0.01em]">{t.name}</h2>
           <p className="mt-1 max-w-[36ch] text-[15px] leading-relaxed text-ink/70">{t.who}</p>
         </div>
-        <ul className="space-y-3 text-[15px] leading-snug max-lg:order-3 lg:px-8">
+        <ul className="space-y-3 text-[15px] leading-snug max-lg:order-3 lg:pl-8 lg:pr-4">
           {t.has.map((line) => (
             <li key={line} className="flex gap-3">
               <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-accent-text" />
@@ -381,7 +363,7 @@ function Campus({ t }: { t: T["campus"] }) {
             </li>
           ))}
         </ul>
-        <div className="max-lg:order-2 lg:px-8">
+        <div className="max-lg:order-2 lg:pl-8">
           <p className="font-heading text-[26px] leading-tight tracking-[-0.01em]">{t.price}</p>
           <ButtonLink href={`mailto:${legal.contact}?subject=${encodeURIComponent(t.subject)}`} size="lg" variant="ink" className="mt-5 w-full">
             {t.cta}

@@ -4,6 +4,7 @@ import { copy } from "@/lib/i18n";
 import { getLang } from "./server-lang";
 import { privateTitle } from "./share";
 import { Foot, Wordmark } from "./(auth)/chrome";
+import { PageSky } from "./page-sky";
 
 export const generateMetadata = privateTitle({ en: "Page not found", "pt-BR": "Página não encontrada" });
 
@@ -38,7 +39,8 @@ const text = copy({
 export default async function NotFound() {
   const t = text[await getLang()];
   return (
-    <div className="flex min-h-dvh flex-col bg-paper px-5 font-sans text-ink antialiased sm:px-8 lg:px-12">
+    <div className="relative isolate flex min-h-dvh flex-col bg-paper px-5 font-sans text-ink antialiased sm:px-8 lg:px-12">
+      <PageSky className="top-0! h-full!" />
       <header className="flex h-20 shrink-0 items-center">
         <Wordmark />
       </header>
@@ -55,10 +57,10 @@ export default async function NotFound() {
             </ButtonLink>
           </div>
           <h2 className="mt-14 text-[14px] font-medium text-ink/70">{t.or}</h2>
-          <ul className="mt-3 divide-y divide-ink/10 border-y border-ink/10">
+          <ul className="mt-3 divide-y divide-ink/10 rounded-2xl bg-surface px-5 shadow-card">
             {t.links.map(([href, name, what]) => (
               <li key={href}>
-                <Link href={href} className="group -mx-3 flex flex-col gap-0.5 rounded-xl px-3 py-3.5 transition hover:bg-ink/[0.03] sm:flex-row sm:items-baseline sm:justify-between sm:gap-6">
+                <Link href={href} className="group flex flex-col gap-0.5 py-3.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6">
                   <span className="text-[15px] font-medium transition-colors group-hover:text-accent-text">{name}</span>
                   <span className="text-[14px] text-ink/70">{what}</span>
                 </Link>

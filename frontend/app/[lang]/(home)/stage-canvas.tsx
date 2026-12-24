@@ -6,6 +6,9 @@ import { softwareGL } from "./backdrop";
 
 const pieces = {
   peel: () => import("./hero/peel").then((m) => m.peel),
+  sky: () => import("./hero/skies").then((m) => m.sky),
+  skyWide: () => import("./hero/skies").then((m) => m.skyWide),
+  skyPlain: () => import("./hero/skies").then((m) => m.skyPlain),
   field: () => import("./hero/field").then((m) => m.field),
 };
 

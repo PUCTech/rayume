@@ -1,8 +1,10 @@
-import { ButtonLink, Reveal, Section, SectionHead, keepLast } from "@/components/site";
+import { Section, SectionHead } from "@/components/site";
 import { copy } from "@/lib/i18n";
 import { plansOnSale } from "@/lib/on-sale";
 import { shareIn } from "../share";
 import { getLang } from "../server-lang";
+import { Questions } from "../(home)/sections/questions";
+import { OwnAi } from "./own-ai";
 import { Pricing } from "./picker";
 
 const soon = shareIn({
@@ -17,12 +19,8 @@ export const generateMetadata = async () => ((await plansOnSale()) ? open() : so
 
 const text = copy({
   en: {
-    ai: {
-      title: "Already pay for an AI? Bring it.",
-      lead: "Connect Claude, ChatGPT, Cursor or another app on any plan, Free included. A resume your own AI writes doesn't count toward your month.",
-      cta: "Connect an app",
-    },
-    qTitle: "Before you ask",
+    qTitle: "No subscription to forget about.",
+    qRest: "What people ask before they pay.",
     qs: [
       ["Does it renew by itself?", "No. You pay once for the months you chose. When they end you're back on Free, with everything you made still there."],
       ["What do I lose on Free?", "No feature goes away. When the paid plans open, one thing gets a monthly limit: resumes tailored by Rayume's AI. Saving jobs, editing and downloading don't count."],
@@ -37,12 +35,8 @@ const text = copy({
     ],
   },
   "pt-BR": {
-    ai: {
-      title: "Já assina uma IA? Traga a sua.",
-      lead: "Conecte o Claude, o ChatGPT, o Cursor ou outro app em qualquer plano, até no Grátis. Um currículo que a sua própria IA escreve não conta no seu mês.",
-      cta: "Conectar um app",
-    },
-    qTitle: "Antes que você pergunte",
+    qTitle: "Nenhuma assinatura para esquecer.",
+    qRest: "O que perguntam antes de pagar.",
     qs: [
       ["Renova sozinho?", "Não. Você paga uma vez pelos meses que escolheu. Quando acabam, você volta para o Grátis, com tudo o que fez ainda lá."],
       ["O que eu perco no Grátis?", "Nenhuma função sai. Quando os planos pagos abrirem, só uma coisa passa a ter limite mensal: os currículos adaptados pela IA do Rayume. Salvar vagas, editar e baixar não contam."],
@@ -57,8 +51,6 @@ const text = copy({
   },
 });
 
-const apps = [["claude", "Claude"], ["openai", "ChatGPT"], ["grok", "Grok"], ["codex", "Codex"], ["cursor", "Cursor"]];
-
 export default async function Page() {
   const t = text[await getLang()];
   const onSale = await plansOnSale();
@@ -66,31 +58,15 @@ export default async function Page() {
     <>
       <Pricing onSale={onSale} />
 
-      <Section labelledBy="own-ai">
-        <SectionHead id="own-ai" title={keepLast(t.ai.title)} lead={t.ai.lead} />
-        <Reveal className="mt-10 flex flex-wrap items-center gap-3">
-          {apps.map(([file, name]) => (
-            <span key={file} title={name} data-theme="light" className="grid size-14 place-items-center rounded-2xl bg-white shadow-card">
-              {/* eslint-disable-next-line @next/next/no-img-element -- tiny static SVG */}
-              <img src={`/logos/apps/${file}.svg`} alt={name} className="size-7" />
-            </span>
-          ))}
-          <ButtonLink href="/docs/connect" size="lg" variant="secondary" className="sm:ml-3">
-            {t.ai.cta}
-          </ButtonLink>
-        </Reveal>
-      </Section>
+      <OwnAi />
 
       <Section labelledBy="pricing-q" className="!pt-0">
-        <SectionHead id="pricing-q" title={keepLast(t.qTitle)} />
-        <dl className="mt-10 divide-y divide-ink/15 border-y border-ink/15">
-          {(onSale ? [t.qs[0], ...t.onSale] : t.qs).map(([q, a]) => (
-            <div key={q} className="grid grid-cols-1 gap-2 py-6 lg:grid-cols-12 lg:gap-8">
-              <dt className="text-[17px] font-medium lg:col-span-5">{q}</dt>
-              <dd className="max-w-[62ch] text-[16px] leading-[1.65] text-ink/75 lg:col-span-7">{a}</dd>
-            </div>
-          ))}
-        </dl>
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-8">
+          <SectionHead id="pricing-q" title={t.qTitle} lead={t.qRest} titleWidth="max-w-[16ch]" className="lg:col-span-5" />
+          <ul className="lg:col-span-7">
+            <Questions items={(onSale ? [t.qs[0], ...t.onSale] : t.qs) as [string, string][]} />
+          </ul>
+        </div>
       </Section>
     </>
   );

@@ -1,7 +1,8 @@
 import { cn } from "@/lib/utils";
-import { Sheets } from "../sheets";
+import { Scene } from "./scenes";
 
-// A guide's cover, and the blog's: the sweep of pages in its own colour. Fills its parent, rounded with it.
+// A guide's picture, and the blog's: what the guide does to a piece of your job hunt, on its own colour. Fills its
+// parent; `wide` leaves the left of it (the top, on phones) for the words.
 const tones: Record<string, string> = {
   "resume-guide": "#4338f5",
   "github-profile": "#8a4dff",
@@ -12,10 +13,21 @@ const tones: Record<string, string> = {
   "first-offer": "#ff4d8d",
 };
 
-export function Cover({ slug, className = "" }: { slug: string; className?: string }) {
+export function Cover({ slug, wide = false, className = "" }: { slug: string; wide?: boolean; className?: string }) {
+  const tone = tones[slug];
   return (
-    <span aria-hidden className={cn("pointer-events-none absolute inset-0 isolate block overflow-hidden rounded-[inherit] bg-mist", className)}>
-      <Sheets shape={Object.keys(tones).indexOf(slug) % 2 ? "right" : "corner"} tone={tones[slug]} />
-    </span>
+    <div
+      aria-hidden
+      style={{ backgroundImage: `radial-gradient(120% 130% at ${wide ? "88% 85%" : "70% 100%"}, color-mix(in oklab, ${tone} 34%, transparent), color-mix(in oklab, ${tone} 7%, transparent) 62%)` }}
+      className={cn("pointer-events-none absolute inset-0 isolate overflow-hidden rounded-[inherit] bg-surface", className)}
+    >
+      <div
+        style={{ backgroundImage: `radial-gradient(circle, color-mix(in oklab, ${tone} 60%, transparent) 1.1px, transparent 1.6px)` }}
+        className="absolute inset-0 -z-10 bg-[length:22px_22px] [mask-image:radial-gradient(70%_90%_at_90%_100%,black,transparent)]"
+      />
+      <div className={`absolute grid place-items-center ${wide ? "inset-x-0 bottom-0 h-[22rem] px-6 lg:inset-y-0 lg:left-[52%] lg:h-auto lg:pl-0 lg:pr-14" : "inset-0 px-6"}`}>
+        <Scene slug={slug} />
+      </div>
+    </div>
   );
 }

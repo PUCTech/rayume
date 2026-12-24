@@ -6,7 +6,7 @@ import { BrandLogo } from "../(home)/brand-logo";
 import { job, story } from "../(home)/story";
 import { copy } from "@/lib/i18n";
 import { useLang } from "../lang";
-import { Sheets } from "../sheets";
+import { StageCanvas } from "../(home)/stage-canvas";
 
 const text = copy({
   en: { line: "Your experience, typeset for the job you want." },
@@ -18,17 +18,17 @@ const settle = "transition duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motio
 
 // Two rooms. Sign up is the pitch: the form on the left and Lucas's resume being tailored on the right (phones get
 // the form alone). Sign in, reset and verify are for people who already know Rayume: one quiet card
-// over the sweep of pages, nothing else to read.
+// over the sky, nothing else to read.
 export function Frame({ head, foot, story, children }: { head: ReactNode; foot: ReactNode; story: ReactNode; children: ReactNode }) {
   const signup = usePath().endsWith("/signup");
 
   if (signup)
     return (
       <div className="grid min-h-dvh bg-paper font-sans text-ink antialiased lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)]">
-        {/* phones: the form one white card over the sweep of pages; desktop: paper and the story */}
+        {/* phones: the form one white card over the sky; desktop: paper and the story */}
         <div className="relative isolate flex min-h-dvh flex-col px-4 sm:px-8 lg:px-12">
           <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 bottom-16 isolate -z-10 overflow-hidden lg:hidden">
-            <Sheets shape="low" />
+            <StageCanvas piece="skyWide" className="size-full" />
           </div>
           <header className="flex h-16 shrink-0 items-center lg:h-20">{head}</header>
           <Shore />
@@ -48,12 +48,12 @@ export function Frame({ head, foot, story, children }: { head: ReactNode; foot: 
   );
 }
 
-// One card over the sweep of pages: sign in, reset, verify and /forgot-password
+// One card over the sky: sign in, reset, verify and /forgot-password
 export function Quiet({ head, foot, children }: { head: ReactNode; foot: ReactNode; children: ReactNode }) {
   return (
     <div className="relative isolate min-h-dvh overflow-hidden bg-paper font-sans text-ink antialiased">
       <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 bottom-16 isolate -z-10 overflow-hidden">
-        <Sheets shape="low" />
+        <StageCanvas piece="skyWide" className="size-full" />
       </div>
       <div className="mx-auto flex min-h-dvh w-full max-w-[460px] flex-col px-4 sm:px-6">
         <header className="flex h-20 shrink-0 items-center justify-center">{head}</header>

@@ -19,16 +19,15 @@ export function Section({ children, id, labelledBy, className = "" }: { children
 // The one size for a public page's title (its h1). The landing's hero is the only larger one.
 export const pageTitle = "font-heading text-[clamp(2.4rem,4.4vw,3.5rem)] leading-[1.04] tracking-[-0.045em]";
 
-// Title in ink and its lead in grey, one under the other at the same size; content goes below at mt-10 lg:mt-12.
-export function SectionHead({ id, title, lead, titleWidth = "max-w-[34ch]", className = "" }: { id: string; title: ReactNode; lead?: ReactNode; titleWidth?: string; className?: string }) {
-  const line = "font-heading text-[clamp(1.6rem,2.5vw,2.25rem)] leading-[1.16] tracking-[-0.035em]";
+// Title in ink and, on its own lines under it, a smaller lead in grey (the landing's Statement); content goes below at mt-10 lg:mt-14.
+export function SectionHead({ id, title, lead, titleWidth = "max-w-[26ch] sm:max-w-[34ch]", className = "" }: { id: string; title: ReactNode; lead?: ReactNode; titleWidth?: string; className?: string }) {
   return (
     <div className={className}>
-      <Reveal as="h2" id={id} className={`${line} ${titleWidth}`}>
+      <Reveal as="h2" id={id} className={`font-heading text-[28px] leading-[1.14] tracking-[-0.03em] md:text-[40px] md:leading-[1.1] md:tracking-[-0.035em] ${titleWidth}`}>
         {title}
       </Reveal>
       {lead && (
-        <Reveal as="p" delay={0.08} className={`${line} max-w-[44ch] text-ink/60`}>
+        <Reveal as="p" delay={0.08} className="mt-3 max-w-[50ch] font-heading text-[18px] leading-[1.45] tracking-[-0.012em] text-ink/65 md:mt-4 md:text-[22px]">
           {lead}
         </Reveal>
       )}

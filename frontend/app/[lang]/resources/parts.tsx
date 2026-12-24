@@ -135,7 +135,7 @@ export function Steps({ items }: { items: { title: ReactNode; detail?: ReactNode
     <ol className={`${bare} mt-6! space-y-5`}>
       {items.map((it, i) => (
         <li key={i} className={`${item} grid grid-cols-[1.75rem_minmax(0,1fr)] gap-2`}>
-          <span aria-hidden className="font-medium tabular-nums text-ink/40">
+          <span aria-hidden className="font-medium tabular-nums text-ink/70">
             {i + 1}.
           </span>
           <div className="min-w-0">

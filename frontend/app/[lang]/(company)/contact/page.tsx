@@ -6,6 +6,7 @@ import { getLang } from "../../server-lang";
 import { legal } from "../../legal/info";
 import { Stamp } from "../stamp";
 import { Stagger, StaggerItem, pageTitle } from "@/components/site";
+import { PageSky } from "../../page-sky";
 
 
 export const generateMetadata = shareIn({
@@ -45,6 +46,8 @@ export default async function Contact() {
   const t = text[lang];
   const cards = t.cards.map(([title, body, label], i) => ({ Icon: icons[i], title, body, label, href: hrefs[i] }));
   return (
+    <div className="relative isolate">
+    <PageSky />
     <section className="mx-auto max-w-7xl px-5 pb-20 pt-8 sm:px-8 lg:pt-12">
       <div className="flex items-start justify-between gap-8">
         <div>
@@ -81,5 +84,6 @@ export default async function Contact() {
         {t.curious[2]}
       </p>
     </section>
+    </div>
   );
 }
