@@ -164,6 +164,11 @@ const sections: Section[] = [
           experience entry, or your entries plus a job description) to OpenRouter, which passes it to the company that runs the model, such
           as Anthropic. The result comes back structured, and we validate it before storing it in your account.
         </p>
+        <p>
+          So that the home page&apos;s chat can answer about your own case, each message goes with the last 30 messages of that chat, your first name, profile and
+          experience, and your saved jobs: title, company, stage, fit, the skills your resume doesn&apos;t show yet, the dates in your calendar, and the posting of the job
+          you&apos;re talking about. Never your notes, nor the email and phone on your profile.
+        </p>
         <ul>
           <li>
             OpenRouter and the model providers act as our service providers (processors) for these requests. Every request asks OpenRouter

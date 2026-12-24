@@ -34,8 +34,8 @@ Before the interview, because a hackathon or an award has no home today: there a
 
 ### 6. The hidden-experience interview
 What the landing page promises. Ask about what is **not** on the CV: class projects, bots, events, tutoring, helping a family business.
-- The code decides what to ask; the AI words it. One question at a time, always skippable, by voice too (the home chat already has a mic button: test it, then extend it).
-- In onboarding, on the home page, and after a tailoring when one answer would make it stronger.
+- The home chat asks, as a conversation: the model picks the question from the person's experience and jobs, and the code only checks what it writes. Left: voice (the mic button is there: test it, then extend it).
+- Left: in onboarding, and after a tailoring when one answer would make it stronger.
 
 **Done when:** a student with a nearly empty CV ends with at least three true entries they hadn't listed.
 

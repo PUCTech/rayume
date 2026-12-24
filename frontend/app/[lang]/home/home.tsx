@@ -34,7 +34,7 @@ import { checkSkills, getChat, hideSkill, reloadExperiences, useCalendar, useExp
 import { HomeSkeleton } from "../skeletons";
 import { toast } from "../toast";
 import { icon, IconButton } from "./button";
-import { Ask, Draft, FileCard, Job, quiet, TalkContext, useTalk, type Card } from "./cards";
+import { Ask, Draft, FileCard, Job, quiet, Step, TalkContext, useTalk, type Card } from "./cards";
 import { Chats, flush, keep } from "./chats";
 import { gaps } from "./gaps";
 import { Today } from "./list";
@@ -84,18 +84,24 @@ export function Home() {
   return <Talk key={me.public_id} me={me} list={list} jobs={jobs} experiences={experiences} skills={skills ?? []} calendar={calendar} />;
 }
 
-// a line another one follows before the next question is that one's earlier version
+// a line not added yet that a later one is a new version of
 function rewritten(thread: Message[]) {
   const old = new Set<string>();
   let before: string | undefined;
   for (const { id, card } of thread) {
-    if (card?.kind === "ask") before = undefined;
     if (card?.kind !== "draft") continue;
-    if (before) old.add(before);
+    if (before && card.draft.revises) old.add(before);
     before = id;
   }
   return old;
 }
+
+// what the model reads of the conversation: the words, and what each card proposed and became, without the long texts a card keeps
+const turns = (messages: Message[]) =>
+  messages
+    .filter((x) => x.text || x.card)
+    .slice(-30)
+    .map(({ role, text, card }) => ({ role, text: text.slice(0, 2000), card: card?.kind === "draft" ? { ...card, words: "" } : card?.kind === "job" ? { ...card, description: "" } : card }));
 
 const toMessage = (m: Message): ThreadMessageLike => ({
   id: m.id,
@@ -163,11 +169,10 @@ function Talk({ me, list, jobs, experiences, skills, calendar }: { me: User; lis
   const missing = experiences.length ? gaps(skills, words, lang) : [];
   const gap = missing.find((g) => g.skill === pick) ?? missing[0];
 
-  // Rayume asks when nothing is open: about the skill you picked, and once a line or a job is settled
-  const last = messages.at(-1);
-  const settled = last ? !!last.card && "done" in last.card && !!last.card.done : !!pick;
+  // a skill picked to start with is asked about here; from then on the model leads
+  const settled = !messages.length && !!pick && !!gap;
   const thread: Message[] = settled
-    ? [...messages, { id: `ask-${messages.length}-${gap?.skill ?? ""}`, role: "assistant", text: gap ? t.question(gap.skill, gap.jobs, current.length) : t.clear, card: { kind: "ask", skill: gap?.skill } }]
+    ? [...messages, { id: `ask-${messages.length}-${gap?.skill ?? ""}`, role: "assistant", text: t.question(gap.skill, gap.jobs, current.length), card: { kind: "ask", skill: gap.skill } }]
     : messages;
   const empty = !thread.length;
   const next = todos(current, list, calendar?.events ?? [], calendar?.follow_ups ?? []);
@@ -201,19 +206,20 @@ function Talk({ me, list, jobs, experiences, skills, calendar }: { me: User; lis
     if (!said || busy) return;
     const asked = before.findLast((x) => x.card?.kind === "ask")?.card;
     const topic = asked?.kind === "ask" ? asked.skill : undefined;
-    const history = before.filter((x) => x.text).slice(-10).map((x) => ({ role: x.role, text: x.text.slice(0, 2000) }));
     await work(
       before,
       { id: newId(), role: "user", text: said },
       async (open) => {
-        const { reply, draft, job, title, suggestion } = await api<ChatReply>("/chat", { method: "POST", body: { message: said, topic: topic?.slice(0, 40) ?? null, history } });
-        // everything said since the question: what a new entry is written from
-        const since = open.slice(open.findLastIndex((x) => x.card?.kind === "ask") + 1).filter((x) => x.role === "user");
+        const { reply, draft, job, step, title, suggestion } = await api<ChatReply>("/chat", { method: "POST", body: { message: said, topic: topic?.slice(0, 40) ?? null, history: turns(before) } });
+        // everything said since the question, or the last thing settled: what a new entry is written from
+        const since = open.slice(open.findLastIndex((x) => x.card?.kind === "ask" || (!!x.card && "done" in x.card && !!x.card.done)) + 1).filter((x) => x.role === "user");
         const card: Card | undefined = job
           ? { kind: "job", ...job, description: said }
           : draft
             ? { kind: "draft", suggestion: suggestion ?? undefined, words: since.map((x) => x.text).join("\n").slice(-5000), draft: { ...draft, skills: topic && !draft.skills.some((s) => s.toLowerCase() === topic.toLowerCase()) ? [topic, ...draft.skills] : draft.skills } }
-            : undefined;
+            : step
+              ? { kind: "step", step, company: jobs.find((j) => j.id === step.job_id)?.company ?? "" }
+              : undefined;
         return { id: newId(), role: "assistant", text: reply, card, title };
       },
       () => runtime.thread.composer.setText(said),
@@ -226,7 +232,9 @@ function Talk({ me, list, jobs, experiences, skills, calendar }: { me: User; lis
       const { experiences: added } = await importCv(await pdfText(file));
       reloadExperiences();
       if (wide()) setPanel(true);
-      return { id: newId(), role: "assistant", text: t.imported(added.length), card: { kind: "news", done: true } };
+      // it read the CV: it says what's missing from it. The entries are in, whether it answers or not
+      const said = await api<ChatReply>("/chat", { method: "POST", body: { message: t.sentCv(added.length), history: turns(thread) } }).catch(() => undefined);
+      return { id: newId(), role: "assistant", text: [t.imported(added.length), said?.reply].filter(Boolean).join(" "), title: said?.title, card: { kind: "news", done: true } };
     });
   };
 
@@ -257,6 +265,8 @@ function Talk({ me, list, jobs, experiences, skills, calendar }: { me: User; lis
 
   const talk = {
     experiences,
+    jobs,
+    list,
     open: thread.at(-1)?.card?.kind === "ask" ? thread.at(-1)?.id : undefined,
     old: rewritten(thread),
     shown,
@@ -363,9 +373,20 @@ function Talk({ me, list, jobs, experiences, skills, calendar }: { me: User; lis
               <Composer placeholder={due ? t.sayNext : empty ? t.say : t.reply} onCv={readCv} />
             </div>
             <div className={`overflow-hidden px-4 transition-[flex-grow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${due ? "shrink-0 grow" : empty ? "basis-0 grow-[1.15]" : "basis-0 grow-0"}`}>
+              {empty && (
+                <ul className="flex flex-wrap justify-center gap-2 pt-4">
+                  {[experiences.length ? t.starters.more : t.starters.thin, ...(experiences.length && current.length > 1 ? [t.starters.jobs] : [])].map((s) => (
+                    <li key={s}>
+                      <button type="button" onClick={() => send(thread, s)} className={`${quiet} h-auto! min-h-8 whitespace-normal! py-1 text-left`}>
+                        {s}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
               {empty && missing.length > 0 && (
-                <ul aria-label={t.askWhy} title={t.askWhy} className="flex flex-wrap justify-center gap-2 pt-4">
-                  {missing.slice(0, 4).map((g) => (
+                <ul aria-label={t.askWhy} title={t.askWhy} className="flex flex-wrap justify-center gap-2 pt-2">
+                  {missing.slice(0, 3).map((g) => (
                     <li key={g.skill}>
                       <button type="button" onClick={() => setPick(g.skill)} className={quiet}>
                         <Plus aria-hidden className="size-3" />
@@ -465,16 +486,16 @@ function Composer({ placeholder, onCv }: { placeholder: string; onCv: (f: File) 
 }
 const round = "grid size-9 shrink-0 place-items-center rounded-full bg-ink text-paper transition duration-150 hover:opacity-85 active:scale-95 disabled:bg-ink/10 disabled:text-ink/45 pointer-coarse:size-11";
 
-// Rayume's words arrive one by one
+// Rayume's words arrive one by one, a long answer's faster
 const Words: TextMessagePartComponent = ({ text: said }) => {
   const { shown } = useTalk();
   const id = useAuiState((s) => s.message.id);
   return (
-    <p className="font-heading text-[17px] leading-[1.6]">
+    <p className="whitespace-pre-line text-pretty text-[15px] leading-relaxed [overflow-wrap:anywhere]">
       {shown.has(id)
         ? said
-        : said.split(/(?<= )/).map((w, i) => (
-            <span key={i} className="animate-in fade-in fill-mode-both duration-200 motion-reduce:animate-none" style={{ animationDelay: `${i * 22}ms` }}>
+        : said.split(/(?<= )/).map((w, i, all) => (
+            <span key={i} className="animate-in fade-in fill-mode-both duration-200 motion-reduce:animate-none" style={{ animationDelay: `${i * Math.min(22, 1500 / all.length)}ms` }}>
               {w}
             </span>
           ))}
@@ -487,7 +508,7 @@ function CardPart({ data: { id, card } }: DataMessagePartProps<{ id: string; car
   if (card.kind === "file") return <FileCard name={card.name} />;
   return (
     <div className="animate-in fade-in fill-mode-both duration-500 [animation-delay:150ms] motion-reduce:animate-none">
-      {card.kind === "ask" ? <Ask id={id} skill={card.skill} /> : card.kind === "draft" ? <Draft id={id} card={card} /> : <Job id={id} card={card} />}
+      {card.kind === "ask" ? <Ask id={id} skill={card.skill} /> : card.kind === "draft" ? <Draft id={id} card={card} /> : card.kind === "step" ? <Step id={id} card={card} /> : <Job id={id} card={card} />}
     </div>
   );
 }
@@ -523,7 +544,7 @@ function Bubble() {
   const again = useAuiState((s) => {
     const p = s.message.content.find((p) => p.type === "data") as { data: { card: Card } } | undefined;
     const c = p?.data.card;
-    return s.message.isLast && (!c || ((c.kind === "draft" || c.kind === "job") && !c.done));
+    return s.message.isLast && (!c || ((c.kind === "draft" || c.kind === "job" || c.kind === "step") && !c.done));
   });
   if (role === "user" && editing)
     return (

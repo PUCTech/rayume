@@ -1,12 +1,13 @@
 """The app's chats, docs/backend/api.md: a resume's (GET /chat), and the home page's (POST /chat answers,
 /chats keeps the conversations)."""
 
+from datetime import datetime, timezone
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
 from sqlalchemy import and_, case, column, delete, func, or_, select
 from sqlalchemy.dialects.postgresql import JSONB, insert
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, load_only
 
 from .. import home_chat
 from ..ai_calls import ai_call
@@ -14,8 +15,9 @@ from ..db import get_db
 from ..dependencies import CurrentUser
 from ..events import record
 from ..languages import master_language
-from ..models import LIVE, Chat, ChatMessage, Experience, Resume, new_public_id
+from ..models import LIVE, Chat, ChatMessage, Experience, JobPosting, Resume, new_public_id
 from ..schemas import ChatFound, ChatItem, ChatMessageCreate, ChatMessageOut, ChatOut, ChatReplyOut, ChatSave
+from .calendar import events_of
 from .experiences import mine
 
 router = APIRouter(prefix="/chat", tags=["Chat"])
@@ -49,14 +51,21 @@ def list_messages(user: CurrentUser, db: Annotated[Session, Depends(get_db)],
     401: {"description": "invalid_token"}, 429: {"description": "rate_limited"}, 502: {"description": "chat_failed"},
 })
 def send_message(body: ChatMessageCreate, user: CurrentUser, db: Annotated[Session, Depends(get_db)]):
-    """The home page's chat: one AI call answers, with a resume line written from what the user said (`draft`) or the
-    job a pasted posting is for (`job`). Nothing is saved: the page keeps the conversation (PUT /chats/{id}), and the
-    user adds the line and the job (PATCH /experiences, POST /job-postings)."""
+    """The home page's chat: the model reads the user's experience, saved jobs and calendar with the conversation, and
+    answers, with a resume line written or improved from what they said (`draft`), the job a pasted posting is for (`job`) or
+    something to do with a saved one (`step`). Nothing is saved: the page keeps the conversation (PUT /chats/{id}), and
+    the user confirms each (PATCH /experiences, POST and PATCH /job-postings, POST /calendar/events)."""
     experiences = db.scalars(select(Experience).where(*mine(user)).order_by(Experience.position, Experience.id)).all()
     written_in = master_language(user, experiences)
+    jobs = db.scalars(select(JobPosting).where(JobPosting.user_id == user.id).order_by(JobPosting.updated_at.desc(), JobPosting.id)
+                      .limit(home_chat.JOBS)).all()
+    resumes = db.scalars(select(Resume).options(load_only(Resume.job_posting_id)).where(Resume.user_id == user.id, LIVE)).all()
+    today = datetime.now(timezone.utc)
+    events = [e for e in events_of(db, user) if (e.day or e.starts_at.date()) >= today.date()][:20]
+    said = "\n".join([*(turn.text for turn in body.history), body.message])
+    about = home_chat.context(user, experiences, jobs, resumes, events, said, written_in)
     with ai_call(db, user, "chat", "chat_failed") as call:
-        out, usage, removed = home_chat.answer(body.message, body.topic, user.language, written_in, experiences,
-                                               [(turn.role, turn.text) for turn in body.history])
+        out, usage, removed = home_chat.answer(body.message, body.topic, user.language, about, experiences, jobs, body.history)
         call.used(usage, removed)
     suggestion = new_public_id() if out.draft else None
     if suggestion:

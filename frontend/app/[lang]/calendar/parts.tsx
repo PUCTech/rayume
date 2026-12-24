@@ -92,7 +92,7 @@ const format = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(intl[p
 export const sayDay = (day: string, o: Intl.DateTimeFormatOptions) => format({ ...o, timeZone: "UTC" }).format(new Date(day));
 export const sayTime = (e: CalendarEvent) => (e.starts_at ? format({ hour: "numeric", minute: "2-digit" }).format(new Date(e.starts_at)) : "");
 // "Thursday, December 24, 2:00 – 2:45 PM"
-export function sayWhen(e: CalendarEvent, weekday: "long" | "short" = "long") {
+export function sayWhen(e: Pick<CalendarEvent, "day" | "starts_at" | "minutes">, weekday: "long" | "short" = "long") {
   const o = { weekday, month: weekday, day: "numeric" } as const;
   if (!e.starts_at) return sayDay(e.day!, o);
   const f = format({ ...o, hour: "numeric", minute: "2-digit" });
