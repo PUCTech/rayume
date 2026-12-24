@@ -142,7 +142,7 @@ def test_checkout_sends_our_price_and_gives_nothing_yet(client, db, stripe):
     assert sent["line_items[0][price_data][unit_amount]"] == str(3 * 4590) == str(payment.amount)
     assert sent["line_items[0][price_data][product_data][name]"] == "Rayume Pro, 3 meses" and sent["locale"] == "pt-BR"
     assert sent["line_items[0][price_data][product_data][description]"].startswith("300 currículos adaptados por mês. ")
-    assert sent["line_items[0][price_data][product_data][images][0]"].endswith("/pricing/zeca.png")
+    assert sent["line_items[0][price_data][product_data][images][0]"].endswith("/pricing/play.webp")
     assert sent["metadata[payment]"] == sent["payment_intent_data[metadata][payment]"] == payment.public_id
     assert not any(k.startswith("payment_method_types") for k in sent)
     assert payment.public_id in parse_qs(sent["success_url"].partition("?")[2])["id"]
@@ -164,7 +164,7 @@ def test_checkout_describes_the_plan_in_english_too(client, db, stripe):
     [sent] = stripe
     assert sent["line_items[0][price_data][product_data][name]"] == "Rayume Plus, 1 month"
     assert sent["line_items[0][price_data][product_data][description]"].startswith("100 tailored resumes a month. ")
-    assert sent["line_items[0][price_data][product_data][images][0]"].endswith("/pricing/nina.png")
+    assert sent["line_items[0][price_data][product_data][images][0]"].endswith("/pricing/play.webp")
 
 
 def test_no_connection_is_held_while_stripe_answers(client, db, on_sale, monkeypatch):
