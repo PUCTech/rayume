@@ -224,3 +224,12 @@ jobs:
           Built from ${GITHUB_SHA::7}.
           EOF
           )"
+
+  store:
+    name: Chrome Web Store
+    needs: [package, release]
+    uses: ./.github/workflows/extension-store.yml
+    with:
+      version: ${{ needs.package.outputs.version }}
+    secrets:
+      CHROME_WEB_STORE_KEY: ${{ secrets.CHROME_WEB_STORE_KEY }}
