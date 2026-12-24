@@ -58,15 +58,28 @@ test.describe("on sale", () => {
     // leaving Stripe's page charges nothing
     await page.getByRole("button", { name: "Get Plus" }).click();
     await page.getByRole("link", { name: "Leave" }).click();
-    await expect(page.getByRole("heading", { name: "Nothing was charged" })).toBeVisible();
-    await page.getByRole("link", { name: "Back to the plans" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Payment cancelled." })).toBeVisible();
+    await expect(page).toHaveURL(/\/pricing\?months=3$/);
 
     // coming back from it gives nothing either, until Stripe says it was paid
     await page.getByRole("button", { name: "Get Plus" }).click();
     await page.getByRole("link", { name: "Pay" }).click();
     await expect(page.getByRole("heading", { name: "Confirming your payment" })).toBeVisible();
     await paid(page, new URL(page.url()).searchParams.get("id")!, 6870);
-    await expect(page.getByRole("heading", { name: "Paid. Good luck out there." })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Payment confirmed" })).toBeVisible();
+
+    // then home, with what the plan has, said once
+    await expect(page).toHaveURL(/\/home$/, { timeout: 15_000 });
+    const welcome = page.getByRole("dialog", { name: "Your Plus plan is active" });
+    await expect(welcome).toContainText("100tailored resumes a month");
+    await expect(welcome).toContainText("90 left this month");
+    await expect(page.getByText("Test · Plus")).toBeVisible();
+    await welcome.getByRole("link", { name: /^Tailor a resume/ }).click();
+    await expect(page).toHaveURL(/\/resumes\/new\?choose$/);
+    await expect(welcome).toBeHidden();
+    await open(page, "/home");
+    await expect(page.getByRole("textbox", { name: /^Message/ })).toBeVisible();
+    await expect(welcome).toHaveCount(0);
 
     await open(page, "/settings/plan");
     await expect(page.getByRole("heading", { name: "Plus" })).toBeVisible();
@@ -75,6 +88,14 @@ test.describe("on sale", () => {
     await tailor(page, 1);
     await page.reload();
     await expect(page.getByText("11 of 100")).toBeVisible();
+  });
+
+  test("the address alone gives no plan and no banner", async ({ page }) => {
+    await onboard(page);
+    await open(page, "/home?plan=on");
+    await expect(page).toHaveURL(/\/home$/);
+    await expect(page.getByRole("textbox", { name: /^Message/ })).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 
   test("at the limit, the page says so and when it starts again", async ({ page }) => {
@@ -106,6 +127,7 @@ test.describe("on sale", () => {
     await check("/legal/terms");
     await onboard(page);
     await check("/settings/plan");
+    await check("/pricing?left=1", "header");
     await check("/pricing/payment?id=none", "header"); // the signed-in header's avatar fails on every public page
   });
 });

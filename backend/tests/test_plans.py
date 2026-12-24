@@ -146,6 +146,7 @@ def test_checkout_sends_our_price_and_gives_nothing_yet(client, db, stripe):
     assert sent["metadata[payment]"] == sent["payment_intent_data[metadata][payment]"] == payment.public_id
     assert not any(k.startswith("payment_method_types") for k in sent)
     assert payment.public_id in parse_qs(sent["success_url"].partition("?")[2])["id"]
+    assert sent["cancel_url"].endswith(f"/pricing?months={payment.months}&left=1")
     assert plan(client, user)["plan"] == "free" and plan(client, user)["payments"] == []
     assert client.get(f"/payments/{payment.public_id}", headers=auth(user)).json()["status"] == "pending"
     assert client.get(f"/payments/{payment.public_id}", headers=auth(make_user(db))).status_code == 404
