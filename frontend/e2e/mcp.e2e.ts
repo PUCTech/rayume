@@ -11,10 +11,10 @@ async function ana(language: "en" | "pt-BR" = "en") {
   const app = await connect({ name: "Ana Souza", language });
   const { experience_id } = await app.call<{ experience_id: string }>("add_experience", {
     type: "professional",
-    data: { title: "Software engineering intern", organization: "Loja Verde", start: "2025-02", end: "2026-06", bullets: ["Helped move the billing service to Python", "Wrote automated tests"], hard_skills: ["Python"] },
+    data: { title: "Software engineering intern", organization: "Loja Verde", start: "2025-02", end: "2026-06", bullets: ["Helped move the Queue<string> service to Python", "Wrote automated tests"], hard_skills: ["Python"] },
   });
   const { job_id } = await app.call<{ job_id: string }>("save_job", { title: "Backend <b>Developer</b>", company: "Nubank", description: "Python and PostgreSQL" });
-  const { resume_id } = await app.call<{ resume_id: string }>("save_tailored_resume", { job_id, entries: [{ experience_id, bullets: ["Moved the billing service to Python with the team", 1] }] });
+  const { resume_id } = await app.call<{ resume_id: string }>("save_tailored_resume", { job_id, entries: [{ experience_id, bullets: ["Moved the Queue<string> service to Python with the team", 1] }] });
   return { ...app, job_id, resume_id };
 }
 
@@ -34,6 +34,8 @@ test("the resume in the chat: what changed, a new look, an older version", async
   await view.getByRole("button", { name: "See changes and styles" }).click();
   await expect(view.locator("ins", { hasText: "Moved" })).toBeVisible();
   await expect(view.locator("del", { hasText: "Helped move" })).toBeVisible();
+  // only our own bold, italic and underline tags go: what looks like another is the user's words
+  await expect(view.locator(".change", { hasText: "Queue<string> service" })).toBeVisible();
 
   // a look is tried before it's kept
   await view.getByRole("tab", { name: "Look" }).click();

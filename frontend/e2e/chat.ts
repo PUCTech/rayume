@@ -52,12 +52,12 @@ export async function chat(page: Page, { rpc }: { rpc: (method: string, params: 
   });
   // the chat and the view on origins of their own, as real apps have them
   let drawn = { html: "", csp: "" };
-  await page.route("http://view.test/", (route) => route.fulfill({ body: drawn.html, contentType: "text/html; charset=utf-8", headers: { "Content-Security-Policy": drawn.csp } }));
-  await page.route("http://chat.test/", (route) => route.fulfill({ contentType: "text/html; charset=utf-8", body: `<!doctype html><title>Chat</title><style>
+  await page.route("https://view.test/", (route) => route.fulfill({ body: drawn.html, contentType: "text/html; charset=utf-8", headers: { "Content-Security-Policy": drawn.csp } }));
+  await page.route("https://chat.test/", (route) => route.fulfill({ contentType: "text/html; charset=utf-8", body: `<!doctype html><title>Chat</title><style>
     html { color-scheme: ${host.theme ?? "light"}; }
     body { margin: 0; background: ${host.theme === "dark" ? "#262624" : "#faf9f5"}; } #chat { max-width: ${host.width ?? 720}px; margin: 0 auto; padding: 20px 16px; }
     iframe { display: block; width: 100%; height: 40px; border: 0; } iframe.fullscreen { position: fixed; inset: 0; height: 100%; }</style><div id="chat"></div>` }));
-  await page.goto("http://chat.test/");
+  await page.goto("https://chat.test/");
   /** Calls a tool as the model would, and draws its view. */
   const show = async (tool: string, args: object = {}, { hold = false } = {}) => {
     const { tools } = await rpc("tools/list", {}) as { tools: { name: string; _meta: { ui: { resourceUri: string } } }[] };
@@ -88,7 +88,7 @@ export async function chat(page: Page, { rpc }: { rpc: (method: string, params: 
       };
       frame.title = tool;
       frame.setAttribute("sandbox", "allow-scripts");
-      frame.src = "http://view.test/";
+      frame.src = "https://view.test/";
       chat.replaceChildren(frame);
       return new Promise((done) => { frame.onload = done; });
     }, { host, tool });

@@ -38,8 +38,9 @@ function settingPage(width, ratio = 11 / 8.5) {
 }
 
 // ---- which words changed, and where they are on the paper ----
-const plain = (word) => word.replace(/<\/?[a-z]+>/gi, "").normalize("NFKD").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-const wordsOf = (text) => (text ?? "").replace(/<\/?[a-z]+>/gi, "").split(/\s+/).filter(Boolean);
+const bare = (text) => text.replace(/<\/?[biu]>/g, ""); // bold, italic and underline, the only tags a line can hold
+const plain = (word) => bare(word).normalize("NFKD").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+const wordsOf = (text) => bare(text ?? "").split(/\s+/).filter(Boolean);
 // the longest run of words both have, as GitHub's diff finds it: [kind, words], kind "same" | "gone" | "new"
 function wordDiff(before, after) {
   const a = wordsOf(before), b = wordsOf(after), ka = a.map((w) => plain(w) || w), kb = b.map((w) => plain(w) || w);
