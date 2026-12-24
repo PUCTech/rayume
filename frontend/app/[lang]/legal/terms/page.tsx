@@ -98,10 +98,12 @@ const sections = (onSale: boolean): Section[] => [
                     the way you paid. The plan ends with the refund. After that, we refund when the law requires it or when the Service didn&apos;t work as promised.
                   </li>
                   <li>
-                    <strong>Contested payments.</strong> If you contest a payment with your bank, that plan is paused until the bank decides.
+                    <strong>Contested payments.</strong> If you contest a payment with your bank, the months it paid for stop until the bank decides. If the payment stands, they come back, less the days that
+                    passed.
                   </li>
                   <li>
-                    <strong>Changes.</strong> A change in price or limits never touches months you already paid for.
+                    <strong>Changes.</strong> A change in price or limits never touches months you already paid for. If we stop offering your plan or shut the Service down, we refund the
+                    months you have left.
                   </li>
                 </ul>
               </>

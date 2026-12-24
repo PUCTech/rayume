@@ -97,10 +97,12 @@ export const sections = (onSale: boolean): Section[] => [
                     Serviço não funcionar como prometido.
                   </li>
                   <li>
-                    <strong>Pagamento contestado.</strong> Se você contestar um pagamento no seu banco, aquele plano fica pausado até o banco decidir.
+                    <strong>Pagamento contestado.</strong> Se você contestar um pagamento no seu banco, os meses que ele pagou param até o banco decidir. Se o pagamento for mantido, eles voltam,
+                    menos os dias que passaram.
                   </li>
                   <li>
-                    <strong>Mudanças.</strong> Uma mudança de preço ou de limite nunca atinge os meses que você já pagou.
+                    <strong>Mudanças.</strong> Uma mudança de preço ou de limite nunca atinge os meses que você já pagou. Se deixarmos de oferecer o seu plano ou encerrarmos o Serviço,
+                    devolvemos o valor dos meses que ainda faltam.
                   </li>
                 </ul>
               </>
