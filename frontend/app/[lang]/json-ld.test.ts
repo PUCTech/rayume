@@ -38,6 +38,7 @@ describe("articleLd", () => {
   });
 
   it("calls a guide an Article", () => {
-    expect(articleLd(post, "/resources/resume-verbs", trail.slice(0, 1), "en")["@graph"][0]["@type"]).toBe("Article");
+    const [guide] = articleLd(post, "/resources/resume-verbs", trail.slice(0, 1), "en")["@graph"];
+    expect(guide).toMatchObject({ "@type": "Article", mainEntityOfPage: "https://rayume.com/resources/resume-verbs" });
   });
 });
