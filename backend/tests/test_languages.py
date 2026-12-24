@@ -106,6 +106,19 @@ def test_a_resume_comes_out_in_the_jobs_language(client, db, world, model):
     assert [c.status for c in calls(db, alice, "translate")] == ["ok"]
 
 
+def test_an_english_job_gets_an_english_resume_from_a_portuguese_master(client, db, world, model):
+    alice = world["alice"]
+    alice.language = alice.resume_language = "pt-BR"
+    alice.summary = WORDS[alice.summary]
+    for e in (world["first"], world["second"]):
+        e.data = e.data | {"title": WORDS[e.data["title"]], "bullets": [WORDS.get(b, b) for b in e.data["bullets"]]}
+    model.words = {v: k for k, v in WORDS.items()}
+    world["job"].description, world["job"].language = "We are looking for a developer to work with our team on the API", "en"
+    content = new_resume(client, world, job_posting_id=world["job"].public_id).json()["content"]
+    assert content["language"] == "en" and content["entries"][0]["title"] == "Backend Developer"
+    assert content["entries"][0]["bullets"] == ["Built the payments API"]
+
+
 def test_the_posting_says_its_language_when_the_row_does_not(client, world, model):
     world["job"].description = POSTING
     assert new_resume(client, world, job_posting_id=world["job"].public_id).json()["content"]["language"] == "pt-BR"

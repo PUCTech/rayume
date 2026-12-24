@@ -21,6 +21,7 @@
 | Order | Newest first, always. For an internship, Education opens the resume | Raul |
 | Rewriting | A line is rewritten only when the job gives a reason, and a second AI call must find it honest and better. Otherwise the user's own words stay | Raul |
 | Voice | Portuguese resumes are in the first person: Configurei, never Configurou | Raul |
+| Language | A chat answers in the language the person types, whatever the site or the resume is in. A resume is written in its job's language, either way (2026-12-24) | Raul |
 | Experience | The master and the experience behind it can't disagree, and each keeps its page. Sections can have any name. As little typing as possible: files, taps, voice and connections before fields | Raul |
 | Fit score | Stays, on purpose. It's a model's opinion of the match, so it's called "fit", never an ATS score | Raul; the name is proposed |
 | Code mode | Stays, for transparency, in Advanced mode. No new work on it | Raul; "no new work" is proposed |

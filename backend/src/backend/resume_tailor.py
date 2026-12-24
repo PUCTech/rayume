@@ -131,7 +131,9 @@ CHANGE = (
     "so the order of entries only changes their order inside their own section: a request to put one section "
     "above another can't be done, so say so in reply, and when the entry it names isn't already first in its "
     "section, move it there. "
-    "reply: one sentence under 200 characters, to the user, saying what changed, or why nothing could."
+    "reply: one sentence under 200 characters, to the user, saying what changed, or why nothing could. "
+    "request_language: the tag of the language change_request is typed in, even two words of it ('add Docker' is en). "
+    "Write reply in it, even when the resume is in another; the resume itself stays in its own."
 )
 
 # Claims the model likes to add. A bullet or summary sentence using one its source doesn't use is dropped.
@@ -267,10 +269,10 @@ def response_schema(ids: list[str], change: bool = False, job: bool = False, pla
                   "skills": {"type": "array", "items": group},
                   "language": {"type": "string"}}
     if change:
-        properties["reply"] = {"type": "string"}
+        properties |= {"request_language": {"type": "string"}, "reply": {"type": "string"}}
     if job:
         properties["headline"] = {"type": "string"}
-    return {"type": "object", "required": ["entries", "skills", "language", "reply"] if change else ["entries", "skills", "language"],
+    return {"type": "object", "required": ["entries", "skills", "language", "request_language", "reply"] if change else ["entries", "skills", "language"],
             "properties": properties}
 
 

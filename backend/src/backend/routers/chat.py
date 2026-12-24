@@ -14,8 +14,8 @@ from ..ai_calls import ai_call
 from ..db import get_db
 from ..dependencies import CurrentUser
 from ..events import record
-from ..languages import master_language
-from ..models import LIVE, Chat, ChatMessage, Experience, JobPosting, Resume, new_public_id
+from ..languages import language_of, master_language
+from ..models import LIVE, Chat, ChatMessage, ChatRole, Experience, JobPosting, Resume, new_public_id
 from ..rate_limits import count_try
 from ..schemas import ChatFound, ChatItem, ChatMessageCreate, ChatMessageOut, ChatOut, ChatReplyOut, ChatSave, PageOut, PageRead, SearchAsk, SearchOut
 from .calendar import events_of
@@ -65,7 +65,8 @@ def send_message(body: ChatMessageCreate, user: CurrentUser, db: Annotated[Sessi
     today = datetime.now(timezone.utc)
     events = [e for e in events_of(db, user) if (e.day or e.starts_at.date()) >= today.date()][:20]
     said = "\n".join([*(turn.text for turn in body.history), body.message, *(s.text for s in body.sources if s.text)])
-    about = home_chat.context(user, experiences, jobs, resumes, events, said, written_in)
+    usual = language_of("\n".join(t.text for t in body.history if t.role == ChatRole.user)) or user.language
+    about = home_chat.context(user, experiences, jobs, resumes, events, said, written_in, usual)
     with ai_call(db, user, "chat", "chat_failed") as call:
         out, usage, removed = home_chat.answer(body.message, body.topic, user.language, about, experiences, jobs, body.history, body.sources, body.images)
         call.used(usage, removed)
