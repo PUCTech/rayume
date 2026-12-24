@@ -9,7 +9,6 @@ import type { Template } from "./api";
 import { matchesQuery } from "./search";
 import { label } from "./labels";
 import { Card } from "./cards";
-import { templateOf } from "./data";
 import { useSignedIn } from "./mine";
 import { Filters, Sheet, groups, type Key, type Picked } from "./filters";
 import { copy } from "@/lib/i18n";
@@ -20,12 +19,9 @@ import { buttonClass } from "@/components/site";
 const text = copy({
   en: {
     all: "All templates",
-    sorts: { popular: "Most popular", name: "Name" },
     search: "Search templates",
     filters: "Filters",
     count: (shown: number, all: number) => `${shown} of ${all}`,
-    total: (n: number) => `${n} templates`,
-    sortBy: "Sort by",
     show: (n: number) => (n === 1 ? "Show 1 template" : `Show ${n} templates`),
     remove: (v: string) => `Remove ${v}`,
     ats: "ATS-friendly",
@@ -35,12 +31,9 @@ const text = copy({
   },
   "pt-BR": {
     all: "Todos os modelos",
-    sorts: { popular: "Mais populares", name: "Nome" },
     search: "Buscar modelos",
     filters: "Filtros",
     count: (shown: number, all: number) => `${shown} de ${all}`,
-    total: (n: number) => `${n} modelos`,
-    sortBy: "Ordenar por",
     show: (n: number) => (n === 1 ? "Ver 1 modelo" : `Ver ${n} modelos`),
     remove: (v: string) => `Remover ${v}`,
     ats: "Bom para ATS",
@@ -51,20 +44,21 @@ const text = copy({
 });
 
 
-// each group lists the values present in the data, most common first (so English leads the languages);
+// each group lists the values present in the data, most common first;
 // a null shape field (a template imported but not curated) isn't a value to filter by
 const valuesOf = (templates: Template[], k: Key) => {
   const counts = new Map<string, number>();
   for (const t of templates) if (t[k]) counts.set(t[k], (counts.get(t[k]) ?? 0) + 1);
   return [...counts.keys()].sort((a, b) => counts.get(b)! - counts.get(a)!);
 };
-const none: Picked = { layout: [], color: [], density: [], language: [] };
-type Sort = "popular" | "name";
+const none: Picked = { color: [], density: [] };
+// the ranked ones first; the rest (popular 0) keep the API's order, by name
+const rank = (t: Template) => t.popular || 1e6;
 
 const noop = () => () => {};
 
 // Names only the cards on or near the screen for the transition: the browser snapshots every named element, and
-// naming all ~330 made a filter click take ~300 ms to paint; off-screen cards have nothing to animate anyway.
+// off-screen cards have nothing to animate anyway.
 function nameVisible() {
   const margin = innerHeight / 2;
   for (const li of document.querySelectorAll<HTMLElement>("li[data-slug]")) {
@@ -93,7 +87,6 @@ export function Browser({ templates }: { templates: Template[] }) {
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState(none);
   const [ats, setAts] = useState(false);
-  const [sort, setSort] = useState<Sort>("popular");
   const [sheet, setSheet] = useState(false);
   const bar = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -123,9 +116,7 @@ export function Browser({ templates }: { templates: Template[] }) {
   // every filter but the one left out; the counts beside a value use it to say what ticking that value would show
   const passes = (tpl: Template, except?: Key | "ats") =>
     (except === "ats" || !ats || tpl.ats) && groups.every((key) => key === except || !picked[key].length || picked[key].includes(tpl[key] ?? ""));
-  // unranked templates (popular 0) sort after the ranked ones, the ones Rayume can fill first
-  const rank = (tpl: Template) => tpl.popular || (templateOf(tpl.slug) ? 1e6 : 1e7);
-  const shown = hits.filter((tpl) => passes(tpl)).sort((a, b) => (sort === "name" ? a.name.localeCompare(b.name) : rank(a) - rank(b)));
+  const shown = hits.filter((tpl) => passes(tpl)).sort((a, b) => rank(a) - rank(b));
   const ticked = groups.flatMap((key) => picked[key].map((v) => [key, v] as const));
   const filtered = Boolean(q || ats || ticked.length);
   const values = Object.fromEntries(groups.map((k) => [k, valuesOf(templates, k)])) as Record<Key, string[]>;
@@ -157,18 +148,6 @@ export function Browser({ templates }: { templates: Template[] }) {
   };
 
   const filters = <Filters values={values} picked={picked} ats={ats} count={count} atsCount={atsCount} onToggle={toggle} onAts={toggleAts} onClear={clear} filtered={filtered} />;
-  const sortSelect = (id: string, className = "") => (
-    <>
-      <label className="sr-only" htmlFor={id}>{t.sortBy}</label>
-      <select id={id} value={sort} onChange={(e) => transition(() => setSort(e.target.value as Sort))} className={`h-11 rounded-full bg-surface pl-4 pr-2 text-[14px] text-ink/80 shadow-card outline-none transition hover:text-ink focus-visible:ring-2 focus-visible:ring-accent-text ${className}`}>
-        {Object.entries(t.sorts).map(([k, v]) => (
-          <option key={k} value={k}>
-            {v}
-          </option>
-        ))}
-      </select>
-    </>
-  );
 
   return (
     <>
@@ -210,10 +189,9 @@ export function Browser({ templates }: { templates: Template[] }) {
                 </kbd>
               )}
             </div>
-            <p aria-live="polite" className="hidden whitespace-nowrap text-[14px] tabular-nums text-ink/70 md:block">
-              {filtered ? t.count(shown.length, templates.length) : t.total(templates.length)}
+            <p aria-live="polite" className="hidden whitespace-nowrap text-[14px] tabular-nums text-ink/70 empty:hidden md:block">
+              {filtered && t.count(shown.length, templates.length)}
             </p>
-            <div className="hidden sm:block">{sortSelect("tpl-sort")}</div>
             <button
               type="button"
               onClick={() => setSheet(true)}
@@ -260,7 +238,7 @@ export function Browser({ templates }: { templates: Template[] }) {
             {shown.length ? (
               <ul className="grid grid-cols-2 gap-x-4 gap-y-9 sm:grid-cols-3 sm:gap-x-6 lg:gap-x-7 lg:gap-y-12">
                 {shown.map((tpl, i) => (
-                  <Card key={tpl.slug} tpl={tpl} i={i} onOpen={preview} mine={signedIn && !!templateOf(tpl.slug)} />
+                  <Card key={tpl.slug} tpl={tpl} i={i} onOpen={preview} mine={signedIn} />
                 ))}
               </ul>
             ) : (
@@ -280,12 +258,9 @@ export function Browser({ templates }: { templates: Template[] }) {
         <Sheet
           onClose={() => setSheet(false)}
           footer={
-            <div className="flex items-center gap-3">
-              <div className="sm:hidden">{sortSelect("tpl-sort-sheet")}</div>
-              <button type="button" data-close className={buttonClass({ size: "lg", className: "flex-1" })}>
-                {t.show(shown.length)}
-              </button>
-            </div>
+            <button type="button" data-close className={buttonClass({ size: "lg", className: "w-full" })}>
+              {t.show(shown.length)}
+            </button>
           }
         >
           {filters}

@@ -77,7 +77,7 @@ It's a check on words, not on meaning, so read the changes before you send a res
 | Get resume LaTeX | Reads the whole LaTeX document a resume is typeset from |
 | Edit resume LaTeX | Saves LaTeX your app wrote, for layout changes the template can't make. It's typeset first, and saved only if it compiles. Its words aren't checked |
 
-Fonts are Times, Palatino, Charter, Latin Modern and Helvetica; sizes 10, 11 and 12 pt; margins narrow or wide. They work on every template marked "Ready for your resume" in the [gallery](/templates).
+Fonts are Times, Palatino, Charter, Latin Modern and Helvetica; sizes 10, 11 and 12 pt; margins narrow or wide. They work on every template in the [gallery](/templates).
 
 Changing a resume's text or its template keeps the font, size and margins, and drops LaTeX written by hand, since it was written for the old text.
 

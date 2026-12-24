@@ -9,7 +9,7 @@ The demo user is only written to a local database (LOCAL_HOSTS); against any oth
 import sys
 from pathlib import Path
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -186,6 +186,18 @@ def seed_demo(db: Session) -> None:
             skills.attach(db, user, job, [Asked(label=k, key=slug(k), kind="tool", en=k, pt=k) for k in keywords], None)
 
 
+def upsert(db: Session, rows: list[dict]):
+    """Adds the templates, or brings theirs up to date. One already the same keeps its updated_at: every deploy seeds, and
+    browsers typeset a person's gallery page again when it moves (frontend/lib/kept.ts)."""
+    stmt = insert(Template)
+    new = {c: stmt.excluded[c] for c in ("name", "tags", "tex_source", "preview_url", "pdf_url", "author", "license", "abstract",
+                                         "source", "layout", "color", "density", "language", "ats", "popular")}
+    db.execute(stmt.on_conflict_do_update(
+        index_elements=["slug"], set_=new | {"updated_at": func.now()},
+        where=or_(*(getattr(Template, c).is_distinct_from(v) for c, v in new.items())),
+    ), rows)
+
+
 def main():
     if ("--demo-password" in sys.argv or "--demo-token" in sys.argv) and not is_local():
         sys.exit(f"refusing to create the demo user on {engine.url.host}: local databases only")
@@ -218,16 +230,9 @@ def main():
         }
         for t in TEMPLATES
     ]
-    stmt = insert(Template)
-    stmt = stmt.on_conflict_do_update(
-        index_elements=["slug"],
-        set_={c: stmt.excluded[c] for c in ("name", "tags", "tex_source", "preview_url", "pdf_url",
-                                            "author", "license", "abstract", "source", "layout", "color",
-                                            "density", "language", "ats", "popular")} | {"updated_at": func.now()},
-    )
     adapted = {f.stem: f.read_text() for f in (RESUMES / "overleaf").glob("*.tex")}
     with Session(engine) as db, db.begin():
-        db.execute(stmt, rows)
+        upsert(db, rows)
         # imports rewritten so Rayume can fill them (scripts/overleaf/adapt.py): load_overleaf made their rows, and
         # only the LaTeX of the ones that differ is set here
         for slug, tex in adapted.items():

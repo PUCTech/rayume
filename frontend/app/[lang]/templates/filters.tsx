@@ -1,33 +1,29 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { label } from "./labels";
 import { copy } from "@/lib/i18n";
 import { useLang } from "../lang";
 import { reducedMotion } from "@/lib/motion";
 
-export const groups = ["layout", "color", "density", "language"] as const;
+export const groups = ["color", "density"] as const;
 export type Key = (typeof groups)[number];
 export type Picked = Record<Key, string[]>;
 
 const text = copy({
   en: {
     filters: "Filters",
-    groups: { layout: "Layout", color: "Look", density: "Density", language: "Language" } as Record<Key, string>,
+    groups: { color: "Look", density: "Density" } as Record<Key, string>,
     ats: "ATS-friendly",
     atsHint: "One column, plain text a parser can read",
     clear: "Clear all",
-    more: (n: number) => `${n} more`,
-    fewer: "Fewer",
   },
   "pt-BR": {
     filters: "Filtros",
-    groups: { layout: "Layout", color: "Visual", density: "Densidade", language: "Idioma" } as Record<Key, string>,
+    groups: { color: "Visual", density: "Densidade" } as Record<Key, string>,
     ats: "Bom para ATS",
     atsHint: "Uma coluna, texto que um leitor de ATS entende",
     clear: "Limpar tudo",
-    more: (n: number) => `Mais ${n}`,
-    fewer: "Menos",
   },
 });
 
@@ -45,8 +41,6 @@ function Check({ on, tone }: { on: boolean; tone: "accent" | "success" }) {
     </span>
   );
 }
-
-const shownLanguages = 4;
 
 // The filter column (a sheet on phones): ATS-friendly first, then each group with its values and how many
 // templates each would show alongside the other filters already set. Nothing ticked in a group means it
@@ -74,7 +68,6 @@ export function Filters({
 }) {
   const lang = useLang();
   const t = text[lang];
-  const [all, setAll] = useState(false);
 
   return (
     <div className="flex flex-col gap-7">
@@ -100,13 +93,11 @@ export function Filters({
 
       {groups.map((key) => {
         const list = values[key];
-        const many = key === "language" && list.length > shownLanguages + 1;
-        const visible = many && !all ? list.filter((v, i) => i < shownLanguages || picked[key].includes(v)) : list;
         return (
           <fieldset key={key} className="min-w-0">
             <legend className="px-2.5 pb-1.5 text-[13px] text-ink/70">{t.groups[key]}</legend>
             <div className="flex flex-col gap-0.5">
-              {visible.map((v) => {
+              {list.map((v) => {
                 const on = picked[key].includes(v);
                 const n = count(key, v);
                 return (
@@ -117,11 +108,6 @@ export function Filters({
                   </button>
                 );
               })}
-              {many && (
-                <button type="button" aria-expanded={all} onClick={() => setAll((a) => !a)} className="mt-0.5 self-start whitespace-nowrap rounded-full px-2.5 py-1.5 text-[13px] font-medium text-accent-text transition hover:bg-tint pointer-coarse:py-2.5">
-                  {all ? t.fewer : t.more(list.length - shownLanguages)}
-                </button>
-              )}
             </div>
           </fieldset>
         );

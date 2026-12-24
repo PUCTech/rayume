@@ -6,7 +6,7 @@ import type { Template } from "./api";
 import { source } from "./mine";
 import { useLang } from "../lang";
 
-// The drawer's detail: fetches the template's source on open, so the grid never pays for 300 sources it
+// The drawer's detail: fetches the template's source on open, so the grid never pays for sources it
 // doesn't show; its page and details are there meanwhile. The full page (app/templates/[id]/page.tsx) fetches it server-side instead.
 export function OpenDetail({ t }: { t: Template }) {
   const [tex, setTex] = useState("");

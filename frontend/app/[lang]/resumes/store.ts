@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { api, type Calendar, type CalendarEvent, type ChatItem, type DeletedResume, type Experience, type ExperienceData, type JobPosting, type JobStage, type MyPlan, type Resume, type ResumeContent, type ResumeItem, type Skill } from "@/lib/api";
-import type { User } from "@/lib/auth";
+import { onSwitch, type User } from "@/lib/auth";
 import type { Lang } from "@/lib/i18n";
 import { says } from "@/lib/utils";
 import type { Posting } from "../app/data";
@@ -34,6 +34,10 @@ function remote<T>(load: () => Promise<T>) {
     subs.add(f);
     return () => void subs.delete(f);
   };
+  onSwitch(() => {
+    emit({});
+    if (subs.size) reload();
+  });
   const none: Snap<T> = {};
   return {
     read: () => snap.data,
@@ -82,6 +86,8 @@ export async function hideSkill(id: string, hidden: boolean) {
   skills.set((skills.read() ?? []).map((x) => (x.public_id === id ? s : x)));
 }
 export const useExperiences = () => experiences.use().data;
+// true when the account or its experience couldn't be read
+export const useMasterFailed = () => [me.use().error, experiences.use().error].some(Boolean);
 export const reloadExperiences = experiences.reload;
 // one experience's data replaced as it is, without the AI (a skill added from /home, and its undo)
 export async function saveExperience(id: string, data: ExperienceData) {

@@ -69,6 +69,11 @@ export const sections: Section[] = [
         <ul>
           <li>Escolhas de exibição (lista ou quadro, tema) e os itens que você marca nos nossos guias ficam no armazenamento local do seu navegador.</li>
           <li>Enquanto você está com a conta aberta, o armazenamento local também guarda um aviso que diz só isso, para as páginas não mostrarem os links de login enquanto carregam. Sair da conta apaga esse aviso.</li>
+          <li>
+            A galeria de modelos guarda o seu currículo em cada modelo que você já viu (o PDF e uma imagem da primeira página) no banco de dados do navegador (IndexedDB), e
+            no armazenamento local de qual conta eles são, para aparecerem na hora na próxima visita. Uma página é trocada quando o seu currículo ou o modelo muda, e depois de
+            30 dias. Todas são apagadas quando você sai ou exclui a conta, quando outra pessoa entra e, se a sua sessão terminou, na próxima vez que você abrir o Rayume.
+          </li>
           <li>Durante o cadastro, o texto do currículo que você cola ou importa fica no armazenamento da sessão daquela aba até você terminar, para não se perder ao recarregar.</li>
           <li>
             A extensão de navegador guarda as vagas que você abre com ela (a vaga, a nota de compatibilidade e o currículo feito para ela) no armazenamento da própria extensão,
