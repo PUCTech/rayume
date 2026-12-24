@@ -19,7 +19,7 @@ The site has one look. A new page is made from these parts and adds none:
 | Lets you in (sign in, sign up, reset, verify, forgot password) | The form on one white card over the sky (on the page beside the story for sign up on desktop) |
 
 - **Show the product.** A section's picture is a working piece of Rayume in a window. The art only stands behind it.
-- **No other kind of picture**: no characters, scenery, stock photos, blobs or glows. The exceptions are the About letter with its stamp, which is a real letter, the sky, `Ground`, and the eye drawn in characters that stands for the ATS.
+- **No other kind of picture**: no characters, scenery, stock photos, blobs or glows. The exceptions are the About letter with its stamp, which is a real letter, the sky, `Ground`, the eye drawn in characters that stands for the ATS, and the mantas, who appear only around paying: Stripe's page, `/pricing/payment` and the banner that says a plan is on.
 - **No two sections in a row share a layout.** Never "heading, paragraph, card with a coloured ground" as the default.
 - **One title size**: `pageTitle` from `components/site`. Only the landing's hero is larger.
 - A page that needs something not in this file changes this file first, in the same PR, with Raul's yes.
@@ -50,7 +50,7 @@ More colour, never louder. Use the tints mixed from our own accent and success c
 
 Company and app logos keep their **real brand colours** (Nubank purple, iFood red, Stripe indigo, the AI apps), which is colour taken from the material. Keep ink text on every tint (AA).
 
-The signed-in app has no pictures: its chrome is neutral (the sidebar's current item is an ink wash), and a resume page lies on `bg-shallows` in the editor and the template drawer, on an ink wash beside the chat.
+The signed-in app has no pictures, except the manta on the banner for a new plan: its chrome is neutral (the sidebar's current item is an ink wash), and a resume page lies on `bg-shallows` in the editor and the template drawer, on an ink wash beside the chat.
 
 ### The sky and the dots
 
@@ -125,7 +125,7 @@ A claim about a named competitor (`sections/compare.tsx`) is checked on its own 
 
 ## 7. Copy
 
-Plain and direct, a little sassy about competitors and never about the user. A heading states something true about the reader's job hunt or what Rayume does with it ("Three weeks later, they call."), never the section's name ("Questions, answered"). No exclamation marks. One short paragraph at most per block. Every page ships in English and pt-BR (`copy({ en, "pt-BR" })`) and you can switch between them on the page.
+Plain and direct, a little sassy about competitors and never about the user. A heading states something true about the reader's job hunt or what Rayume does with it ("Three weeks later, they call."), never the section's name ("Questions, answered"). Around a payment or an error, use the words people expect ("Pagamento confirmado"), never a clever line. No exclamation marks. One short paragraph at most per block. Every page ships in English and pt-BR (`copy({ en, "pt-BR" })`) and you can switch between them on the page.
 
 ## 8. Done means
 

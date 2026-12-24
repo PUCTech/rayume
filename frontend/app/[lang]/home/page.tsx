@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Home } from "./home";
+import { Welcome } from "./welcome";
 import { getLang } from "../server-lang";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -8,5 +9,10 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default function HomePage() {
-  return <Home />;
+  return (
+    <>
+      <Home />
+      <Welcome />
+    </>
+  );
 }

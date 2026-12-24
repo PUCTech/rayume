@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Button, ButtonLink, Container, Reveal, ease, pageTitle, useStill } from "@/components/site";
-import { Briefcase, ChartBar, Check, CircleNotch, EnvelopeSimple, FileText, Microphone, PencilSimple, Plugs, Sparkle, Stack } from "@/components/icons";
+import { Briefcase, ChartBar, Check, CheckCircle, CircleNotch, EnvelopeSimple, FileText, Microphone, PencilSimple, Plugs, Sparkle, Stack } from "@/components/icons";
 import { api, say } from "@/lib/api";
 import { ApiError, currentUser } from "@/lib/auth";
 import { copy } from "@/lib/i18n";
@@ -21,6 +21,7 @@ const text = copy({
     title: "Pay for the months you're\u00a0looking.",
     lead: "Then stop, because you got the job. Rayume is free today and the paid plans aren't on sale yet. This is what we plan to charge.",
     leadOnSale: "Then stop, because you got the job. You pay once, and nothing renews by itself.",
+    left: "Payment cancelled. You haven't been charged.",
     legend: "How many months will you be looking?",
     month: (n: number): string => (n === 1 ? "month" : "months"),
     perMonth: "a month",
@@ -74,6 +75,7 @@ const text = copy({
     title: "Pague só pelos meses de\u00a0procura.",
     lead: "Depois pare, porque a vaga é sua. O Rayume é grátis hoje e os planos pagos ainda não estão à venda. Isto é o que planejamos cobrar.",
     leadOnSale: "Depois pare, porque a vaga é sua. Você paga uma vez, e nada renova sozinho.",
+    left: "Pagamento cancelado. Nenhum valor foi cobrado.",
     legend: "Por quantos meses você vai procurar?",
     month: (n: number): string => (n === 1 ? "mês" : "meses"),
     perMonth: "por mês",
@@ -130,11 +132,17 @@ type T = (typeof text)["en"];
 export function Pricing({ onSale, seller }: { onSale: boolean; seller?: string }) {
   const t = text[useLang()];
   const [months, setMonths] = useState(3);
-  // back from signing in on the way to a payment
+  const [left, setLeft] = useState(false);
+  // back from signing in on the way to a payment, or from Stripe without paying
   useEffect(() => {
-    const asked = Number(new URLSearchParams(location.search).get("months"));
+    const url = new URL(location.href);
+    const asked = Number(url.searchParams.get("months"));
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the page is prerendered, so the address is only known here
     if (MONTHS.some((n) => n === asked)) setMonths(asked);
+    if (!url.searchParams.has("left")) return;
+    setLeft(true);
+    url.searchParams.delete("left");
+    window.history.replaceState(window.history.state, "", url);
   }, []);
   return (
     <>
@@ -145,6 +153,14 @@ export function Pricing({ onSale, seller }: { onSale: boolean; seller?: string }
           <p className="mt-3 max-w-[60ch] text-[15px] leading-normal text-ink/80 motion-safe:animate-rise sm:text-[18px] lg:mt-4" style={{ animationDelay: "0.12s" }}>
             {onSale ? t.leadOnSale : t.lead}
           </p>
+          <div role="status">
+            {left && (
+              <p className="mt-5 flex w-fit items-start gap-2.5 rounded-2xl bg-surface px-4 py-2.5 text-[15px] leading-snug shadow-card motion-safe:animate-rise">
+                <CheckCircle aria-hidden weight="fill" className="mt-px size-4.5 shrink-0 text-success" />
+                {t.left}
+              </p>
+            )}
+          </div>
         </Container>
         <Container className="mt-5 sm:mt-8 lg:mt-10">
           <div className="overflow-hidden rounded-2xl bg-surface shadow-float">

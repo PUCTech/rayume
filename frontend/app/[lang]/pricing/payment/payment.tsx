@@ -1,62 +1,63 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { CircleNotch } from "@/components/icons";
 import { ButtonLink, Container } from "@/components/site";
 import { ApiError, currentUser } from "@/lib/auth";
 import { api, type Payment as Row } from "@/lib/api";
 import { copy } from "@/lib/i18n";
+import { StageCanvas } from "../../(home)/stage-canvas";
 import { useLang } from "../../lang";
 import { legal } from "../../legal/info";
 
-type State = "waiting" | "slow" | "processing" | "paid" | "cancelled" | "failed" | "gone";
+type State = "waiting" | "slow" | "processing" | "paid" | "failed" | "gone";
 type Words = { title: string; body: string; cta?: [label: string, href: string] };
 
 const text = copy<{ again: string; states: Record<State, Words> }>({
   en: {
-    again: "Something wrong with a payment? Write to",
+    again: "Need help with a payment? Write to",
     states: {
-      waiting: { title: "Confirming your payment", body: "Stripe is telling us it went through. This takes a few seconds." },
-      slow: { title: "Still waiting for Stripe", body: "You can close this page. If the payment went through, your plan starts by itself as soon as Stripe tells us.", cta: ["See your plan", "/settings/plan"] },
-      processing: { title: "Your payment is on its way", body: "The bank hasn't confirmed it yet. Your plan starts by itself when it does.", cta: ["See your plan", "/settings/plan"] },
-      paid: { title: "Paid. Good luck out there.", body: "Your plan is on. Nothing renews by itself, and everything you make stays when it ends.", cta: ["Tailor a resume", "/resumes/new?choose"] },
-      cancelled: { title: "Nothing was charged", body: "You left before paying, so your plan stays as it was.", cta: ["Back to the plans", "/pricing"] },
-      failed: { title: "The payment didn't go through", body: "Nothing was charged. You can try again, or pay another way.", cta: ["Back to the plans", "/pricing"] },
-      gone: { title: "We can't find that payment", body: "It may belong to another account. Your own payments are on your Plan page.", cta: ["See your plan", "/settings/plan"] },
+      waiting: { title: "Confirming your payment", body: "This usually takes a few seconds." },
+      slow: { title: "We're still confirming your payment", body: "It's taking longer than usual. You can close this page: your plan starts automatically once the payment is confirmed.", cta: ["See my plan", "/settings/plan"] },
+      processing: { title: "Your payment is being processed", body: "Your bank hasn't confirmed it yet. Your plan starts automatically once it does.", cta: ["See my plan", "/settings/plan"] },
+      paid: { title: "Payment confirmed", body: "Thank you. Your plan is active, and we're taking you to Rayume." },
+      failed: { title: "We couldn't complete your payment", body: "You haven't been charged. Please try again or choose another payment method.", cta: ["Back to plans", "/pricing"] },
+      gone: { title: "We couldn't find this payment", body: "It may belong to another account. You can see your payments on your plan page.", cta: ["See my plan", "/settings/plan"] },
     },
   },
   "pt-BR": {
-    again: "Algum problema com um pagamento? Escreva para",
+    again: "Precisa de ajuda com um pagamento? Escreva para",
     states: {
-      waiting: { title: "Confirmando seu pagamento", body: "A Stripe está avisando a gente que deu certo. Leva alguns segundos." },
-      slow: { title: "Ainda esperando a Stripe", body: "Pode fechar esta página. Se o pagamento foi feito, seu plano começa sozinho assim que a Stripe avisar.", cta: ["Ver seu plano", "/settings/plan"] },
-      processing: { title: "Seu pagamento está a caminho", body: "O banco ainda não confirmou. Seu plano começa sozinho quando isso acontecer.", cta: ["Ver seu plano", "/settings/plan"] },
-      paid: { title: "Pago. Boa sorte nas vagas.", body: "Seu plano está ativo. Nada renova sozinho, e tudo o que você fizer continua aqui quando acabar.", cta: ["Adaptar um currículo", "/resumes/new?choose"] },
-      cancelled: { title: "Nada foi cobrado", body: "Você saiu antes de pagar, então seu plano continua como estava.", cta: ["Voltar aos planos", "/pricing"] },
-      failed: { title: "O pagamento não deu certo", body: "Nada foi cobrado. Você pode tentar de novo ou pagar de outro jeito.", cta: ["Voltar aos planos", "/pricing"] },
-      gone: { title: "Não encontramos esse pagamento", body: "Ele pode ser de outra conta. Os seus pagamentos ficam na página Plano.", cta: ["Ver seu plano", "/settings/plan"] },
+      waiting: { title: "Confirmando seu pagamento", body: "Isso costuma levar alguns segundos." },
+      slow: { title: "Ainda estamos confirmando seu pagamento", body: "Está demorando mais que o normal. Você pode fechar esta página: seu plano começa automaticamente quando o pagamento for confirmado.", cta: ["Ver meu plano", "/settings/plan"] },
+      processing: { title: "Seu pagamento está em processamento", body: "O banco ainda não confirmou. Seu plano começa automaticamente assim que isso acontecer.", cta: ["Ver meu plano", "/settings/plan"] },
+      paid: { title: "Pagamento confirmado", body: "Agradecemos a sua compra. Seu plano está ativo, e já vamos levar você ao Rayume." },
+      failed: { title: "Não foi possível concluir o pagamento", body: "Nenhum valor foi cobrado. Tente de novo ou escolha outra forma de pagamento.", cta: ["Voltar aos planos", "/pricing"] },
+      gone: { title: "Não encontramos este pagamento", body: "Ele pode ser de outra conta. Você pode ver seus pagamentos na página do seu plano.", cta: ["Ver meu plano", "/settings/plan"] },
     },
   },
 });
 
-const rays: Partial<Record<State, string>> = { paid: "zeca", cancelled: "pipa", failed: "pipa", gone: "pipa" };
 const EVERY = 2000;
 const TRIES = 30;
+const CHEER = 3200;
+const LOAD = 2500;
 
 // Where Stripe sends the browser back. It only asks the API what became of the payment, and gives nothing: the plan
 // starts when Stripe's webhook reaches the API, which can be before or after this page opens.
 export function Payment() {
-  const params = useSearchParams();
-  const id = params.get("id") ?? "";
-  const left = params.has("cancelled");
+  const id = useSearchParams().get("id") ?? "";
+  const router = useRouter();
   const [state, setState] = useState<State>("waiting");
+  const [drawn, setDrawn] = useState(false);
+  const onLive = useCallback(() => setDrawn(true), []);
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
     let gone = false;
     const ask = async (tries: number) => {
-      const next = await read(id, left);
+      const next = await read(id);
       if (gone) return;
       if (next !== "waiting") setState(next);
       else if (tries >= TRIES) setState("slow");
@@ -67,18 +68,24 @@ export function Payment() {
       gone = true;
       clearTimeout(timer);
     };
-  }, [id, left]);
-  return <PaymentFrame state={state} />;
+  }, [id]);
+  useEffect(() => {
+    if (state !== "paid") return;
+    router.prefetch("/home");
+    const timer = setTimeout(() => router.replace("/home?plan=on"), drawn ? CHEER : CHEER + LOAD);
+    return () => clearTimeout(timer);
+  }, [state, drawn, router]);
+  return <PaymentFrame state={state} onLive={onLive} />;
 }
 
-async function read(id: string, left: boolean): Promise<State> {
+async function read(id: string): Promise<State> {
   try {
     if (!(await currentUser())) {
       window.location.replace(`/login?${new URLSearchParams({ redirect_to: location.pathname + location.search })}`);
       return "waiting";
     }
     const { status } = await api<Row>(`/payments/${encodeURIComponent(id)}`);
-    if (status === "pending") return left ? "cancelled" : "waiting";
+    if (status === "pending") return "waiting";
     if (status === "processing" || status === "paid") return status;
     if (status === "failed" || status === "expired") return "failed";
     window.location.replace("/settings/plan"); // refunded or contested since: that page says which
@@ -88,25 +95,30 @@ async function read(id: string, left: boolean): Promise<State> {
   }
 }
 
-export function PaymentFrame({ state }: { state: State }) {
+export function PaymentFrame({ state, onLive }: { state: State; onLive?: () => void }) {
   const t = text[useLang()];
   const { title, body, cta } = t.states[state];
-  const busy = state === "waiting" || state === "slow" || state === "processing";
+  const over = state === "failed" || state === "gone";
   return (
-    <section aria-busy={state === "waiting"} className="grid min-h-[80svh] place-items-center py-28">
-      <Container className="text-center">
-        <div key={state} role="status" className="motion-safe:animate-rise">
-          {busy ? (
-            <span className="mx-auto grid size-24 place-items-center rounded-full bg-surface shadow-card">
-              <CircleNotch aria-hidden className="size-7 animate-spin text-accent-deep motion-reduce:animate-none" />
+    <section aria-busy={state === "waiting"} className="relative isolate overflow-hidden pb-24 pt-[min(30rem,56svh)] text-center sm:pt-[min(36rem,62svh)]">
+      <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-[min(30rem,56svh)] pt-14 sm:h-[min(36rem,62svh)]">
+        {over ? (
+          <Image src="/pricing/pipa.png" alt="" width={320} height={320} sizes="224px" className="mx-auto mt-[12svh] size-48 motion-safe:animate-rise sm:size-56" />
+        ) : (
+          <>
+            {onLive && <StageCanvas piece="play" mood={state} onLive={onLive} className="peer size-full [mask-image:linear-gradient(black_85%,transparent)]" />}
+            <span className="absolute inset-0 grid place-items-center transition-opacity duration-500 peer-data-live:opacity-0 motion-reduce:transition-none">
+              <CircleNotch className="size-7 animate-spin text-accent-deep motion-reduce:animate-none" />
             </span>
-          ) : (
-            <Image src={`/pricing/${rays[state]}.png`} alt="" width={320} height={320} sizes="144px" className="mx-auto size-36" />
-          )}
-          <h1 className="mx-auto mt-6 max-w-[18ch] font-heading text-[clamp(2rem,9vw,2.6rem)] leading-[1.05] tracking-[-0.02em] sm:text-[clamp(2.6rem,4.4vw,3.25rem)]">{title}</h1>
+          </>
+        )}
+      </div>
+      <Container>
+        <div key={state} role="status" className="motion-safe:animate-rise">
+          <h1 className="mx-auto max-w-[18ch] font-heading text-[clamp(2rem,9vw,2.6rem)] leading-[1.05] tracking-[-0.02em] sm:text-[clamp(2.6rem,4.4vw,3.25rem)]">{title}</h1>
           <p className="mx-auto mt-4 max-w-[46ch] text-[16px] leading-relaxed text-ink/80">{body}</p>
         </div>
-        <div className="mt-8 min-h-12">
+        <div className="mt-7 min-h-12">
           {cta && (
             <ButtonLink href={cta[1]} size="lg">
               {cta[0]}

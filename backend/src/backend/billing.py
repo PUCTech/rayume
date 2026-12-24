@@ -86,7 +86,6 @@ def start_checkout(payment: Payment, user: User) -> str:
     about = (f"{limit} currículos adaptados por mês. Nada renova sozinho. Reembolso em até 7 dias." if pt
              else f"{limit} tailored resumes a month. Nothing renews by itself. Refund within 7 days.")
     site = settings.frontend_url.rstrip("/")
-    back = f"{site}/pricing/payment?id={payment.public_id}"
     # payment_method_types is left out on purpose: which methods show (cards, Pix) is set in Stripe's Dashboard
     res = httpx.post(f"{settings.stripe_api_url}/v1/checkout/sessions", timeout=15, headers={
         "Authorization": f"Bearer {settings.stripe_secret_key}",
@@ -106,8 +105,8 @@ def start_checkout(payment: Payment, user: User) -> str:
         "metadata[payment]": payment.public_id,
         "payment_intent_data[metadata][payment]": payment.public_id,  # Stripe copies it to the charge: refunds name it too
         "expires_at": int(time.time()) + 3600,
-        "success_url": back,
-        "cancel_url": f"{back}&cancelled=1",
+        "success_url": f"{site}/pricing/payment?id={payment.public_id}",
+        "cancel_url": f"{site}/pricing?months={payment.months}&left=1",
         "integration_identifier": "rayume_plans_kqzvwmtb",
     })
     res.raise_for_status()
