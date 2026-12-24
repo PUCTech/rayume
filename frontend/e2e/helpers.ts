@@ -40,13 +40,26 @@ export async function logIn(page: Page, user: { email: string; password: string 
   await page.getByRole("button", { name: /^(Sign in|Log in)$/ }).click();
 }
 
-// sign-up, then onboarding from a CV pasted into Rayume's chat to its first resume, which ends on /resumes
+// onboarding's first card: a CV pasted instead of dropped
+export async function pasteCv(page: Page, cv: string) {
+  await page.getByRole("button", { name: "Paste it or say it" }).click();
+  await page.getByRole("textbox", { name: "Paste it or say it" }).fill(cv);
+  await page.getByRole("button", { name: "Read it" }).click();
+}
+
+// where they are and what they're going for, asked while the CV is read
+export async function aboutYou(page: Page) {
+  await page.getByRole("radio", { name: "Student", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "What are you going for?" })).toBeVisible();
+  await page.getByRole("button", { name: "Skip" }).click();
+}
+
+// sign-up, then onboarding from a pasted CV straight to its first resume, which ends on /resumes
 export async function onboard(page: Page) {
   const user = await signUp(page);
-  const box = page.getByRole("textbox", { name: "Message input" });
-  await box.fill(CV);
-  await box.press("Enter");
-  await expect(page.getByRole("complementary", { name: "Rayume" })).toContainText("Here's your resume", { timeout: 30_000 });
+  await pasteCv(page, CV);
+  await aboutYou(page);
+  await expect(page.getByRole("heading", { name: /it's already a resume/ })).toBeVisible({ timeout: 30_000 });
   await page.getByRole("button", { name: "Save my resume" }).click();
   // the AI writes it (faked); the page gets its tick, then drops into /resumes
   await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible({ timeout: 30_000 });

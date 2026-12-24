@@ -21,7 +21,7 @@
 | Order | Newest first, always. For an internship, Education opens the resume | Raul |
 | Rewriting | A line is rewritten only when the job gives a reason, and a second AI call must find it honest and better. Otherwise the user's own words stay | Raul |
 | Voice | Portuguese resumes are in the first person: Configurei, never Configurou | Raul |
-| Experience | One master document that can't disagree with the experience behind it. Sections can have any name. Less typing: chat, CV import and connections feed it | Raul wants it; the shape is proposed |
+| Experience | The master and the experience behind it can't disagree, and each keeps its page. Sections can have any name. As little typing as possible: files, taps, voice and connections before fields | Raul |
 | Fit score | Stays, on purpose. It's a model's opinion of the match, so it's called "fit", never an ATS score | Raul; the name is proposed |
 | Code mode | Stays, for transparency, in Advanced mode. No new work on it | Raul; "no new work" is proposed |
 | Money | Free, with limits. Plus and Pro go on sale now, without waiting for the launch or a company (2026-12-24): [the live Stripe keys](services/README.md#selling-plus-and-pro) are what's left, and until then `/pricing` says nothing is on sale. Paid means more tailoring and new features, one payment for 1 to 6 months, never a feature that is free today. Using your own AI (MCP) is on every plan and never counts. Campus is the "enterprise" plan: for schools and student groups, by e-mail | Raul decided to sell now and asked for the page, Claude proposed the numbers |

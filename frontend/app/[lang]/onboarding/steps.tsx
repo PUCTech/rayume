@@ -1,0 +1,522 @@
+"use client";
+
+import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { ArrowLeft, ArrowSquareOut, Check, CircleNotch, FileArrowUp, FileText, LinkSimple, Plus, NotePencil } from "@/components/icons";
+import { buttonClass } from "@/components/site";
+import { copy, type Lang } from "@/lib/i18n";
+import type { CareerStage } from "@/lib/auth";
+import type { Experience } from "@/lib/experiences";
+import { GitHub, input } from "../(auth)/form";
+import { stages } from "../career";
+import { useLang } from "../lang";
+import { Words } from "../words";
+import { ACCEPT, readFile } from "./cv";
+import { choices, isTech, nameOf, pasts, pastName, starts, type Past, type Q } from "./questions";
+
+const text = copy({
+  en: {
+    back: "Back",
+    next: "Continue",
+    skip: "Skip",
+    start: "Start with what you already have",
+    lead: "Rayume turns it into a resume and asks only about what's missing.",
+    drop: "Drop your CV here",
+    dropping: "Let go to read it",
+    choose: "or choose a PDF or text file",
+    add: "Add your CV",
+    kinds: "PDF or text file",
+    opening: "Opening your file",
+    linkedin: "I have LinkedIn",
+    linkedinHow: ["Open your profile on a computer", "Under your name, open More or Resources", "Pick Save to PDF, then drop the file above"],
+    linkedinOpen: "Open my profile",
+    github: "I have projects on GitHub",
+    paste: "Paste it or say it",
+    pasteHint: "Your old CV, or a few lines: where you study, what you built, any job",
+    read: "Read it",
+    nothing: "I don't have a CV yet",
+    stage: "Where are you right now?",
+    stageHint: "This stays off your resume.",
+    role: "What are you going for?",
+    roleHint: "This stays off your resume too. You can change it later.",
+    roleOther: "Something else",
+    language: (from: string) => `Your CV is in ${from}. Which language should the resume be in?`,
+    keep: (from: string) => `Keep it in ${from}`,
+    translate: (to: string) => `Write it in ${to}`,
+    when: { education: (n: string) => `When were you at ${n}?`, project: (n: string) => `When did you make ${n}?`, other: (n: string) => `When were you at ${n}?` },
+    from: "Started",
+    to: "Ended",
+    finish: "Finishes",
+    now: "Still there",
+    notYet: "Not sure yet",
+    earlier: "Earlier",
+    month: "Month (optional)",
+    what: { project: (n: string) => `What did you do in ${n}?`, other: (n: string) => `What did you do at ${n}?` },
+    whatHint: "Tap everything that's true.",
+    whatMore: "A detail makes it stronger: which feature, for whom, with what",
+    number: (n: string) => `How many people used your work in ${n}?`,
+    numberHint: "A rough size is fine.",
+    numberMore: "Or another number: time saved, a grade, downloads",
+    city: "Which city are you in?",
+    cityHint: "Recruiters filter by it.",
+    cityExample: "São Paulo, Brazil",
+    missing: "Is any of this missing from your CV?",
+    nothingYet: "Which of these have you done?",
+    missingHint: "It all counts, paid or not. Tap what's true and you'll tell me about each one.",
+    tellHint: "One or two lines, the way you'd tell a friend.",
+  },
+  "pt-BR": {
+    back: "Voltar",
+    next: "Continuar",
+    skip: "Pular",
+    start: "Comece com o que você já tem",
+    lead: "O Rayume transforma em currículo e só pergunta o que estiver faltando.",
+    drop: "Solte seu CV aqui",
+    dropping: "Pode soltar para eu ler",
+    choose: "ou escolha um PDF ou arquivo de texto",
+    add: "Adicionar meu CV",
+    kinds: "PDF ou arquivo de texto",
+    opening: "Abrindo seu arquivo",
+    linkedin: "Tenho LinkedIn",
+    linkedinHow: ["Abra seu perfil num computador", "Embaixo do seu nome, abra Mais ou Recursos", "Escolha Salvar como PDF e solte o arquivo ali em cima"],
+    linkedinOpen: "Abrir meu perfil",
+    github: "Tenho projetos no GitHub",
+    paste: "Quero colar ou falar",
+    pasteHint: "Seu CV antigo, ou algumas linhas: onde você estuda, o que construiu, algum emprego",
+    read: "Ler",
+    nothing: "Ainda não tenho CV",
+    stage: "Qual é o seu momento?",
+    stageHint: "Isso não entra no currículo.",
+    role: "Que vaga você procura?",
+    roleHint: "Isso também não entra no currículo. Dá para mudar depois.",
+    roleOther: "Outra coisa",
+    language: (from: string) => `Seu CV está em ${from}. Em que idioma fica o currículo?`,
+    keep: (from: string) => `Manter em ${from}`,
+    translate: (to: string) => `Escrever em ${to}`,
+    when: { education: (n: string) => `${n}: quando foi?`, project: (n: string) => `${n}: em que ano você fez?`, other: (n: string) => `${n}: de quando a quando?` },
+    from: "Começou",
+    to: "Terminou",
+    finish: "Termina",
+    now: "Ainda estou lá",
+    notYet: "Ainda não sei",
+    earlier: "Antes",
+    month: "Mês (opcional)",
+    what: { project: (n: string) => `${n}: o que você fez?`, other: (n: string) => `${n}: o que você fazia lá?` },
+    whatHint: "Toque em tudo que for verdade.",
+    whatMore: "Um detalhe ajuda muito: qual funcionalidade, para quem, com o quê",
+    number: (n: string) => `${n}: quantas pessoas usaram o seu trabalho?`,
+    numberHint: "Pode ser aproximado.",
+    numberMore: "Ou outro número: tempo economizado, uma nota, downloads",
+    city: "Em que cidade você está?",
+    cityHint: "Recrutadores filtram por ela.",
+    cityExample: "São Paulo, Brasil",
+    missing: "Algo disso ficou de fora do seu CV?",
+    nothingYet: "O que você já fez desta lista?",
+    missingHint: "Tudo conta, pago ou não. Toque no que for verdade e depois me conte sobre cada um.",
+    tellHint: "Uma ou duas linhas, como contaria a um amigo.",
+  },
+});
+
+export type Dates = { start: string; end: string | null };
+export type Answer = { picks: string[]; words: string; dates?: Dates };
+export const noAnswer: Answer = { picks: [], words: "" };
+
+const tap =
+  "ob-tap relative flex min-h-11 items-center gap-2.5 text-left text-[15px] leading-snug text-ink shadow-card transition-[background-color,box-shadow,transform] duration-200 ease-out hover:bg-ink/[0.03] active:scale-[0.98] aria-checked:bg-tint aria-checked:text-accent-text aria-checked:shadow-[0_0_0_1.5px_var(--color-accent-text)] motion-reduce:transition-none";
+const pill = `${tap} rounded-full px-4 py-2`;
+const row = `${tap} w-full rounded-card px-4 py-3.5`;
+
+function Tick({ on }: { on: boolean }) {
+  return (
+    <span aria-hidden className={`grid size-5 shrink-0 place-items-center rounded-full transition-colors duration-200 ${on ? "bg-accent-deep text-white" : "shadow-[inset_0_0_0_1.5px_color-mix(in_oklab,var(--color-ink)_22%,transparent)]"}`}>
+      {on && <Check weight="bold" className="ob-pop size-3" />}
+    </span>
+  );
+}
+
+function Taps({ label, options, picked, onPick, many = false, rows = false }: { label: string; options: string[]; picked: string[]; onPick: (o: string) => void; many?: boolean; rows?: boolean }) {
+  const move = (e: KeyboardEvent<HTMLDivElement>) => {
+    const by = ({ ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 } as Record<string, number>)[e.key];
+    if (!by) return;
+    const all = [...e.currentTarget.querySelectorAll<HTMLElement>("button")];
+    e.preventDefault();
+    all[(all.indexOf(document.activeElement as HTMLElement) + by + all.length) % all.length]?.focus();
+  };
+  return (
+    <div role={many ? "group" : "radiogroup"} aria-label={label} onKeyDown={move} className={rows ? "grid gap-2" : "flex flex-wrap gap-2"}>
+      {options.map((o, i) => {
+        const on = picked.includes(o);
+        return (
+          <button key={o} type="button" role={many ? "checkbox" : "radio"} aria-checked={on} onClick={() => onPick(o)} style={{ "--d": `${i * 28}ms` } as CSSProperties} className={rows ? row : pill}>
+            {rows && <Tick on={on} />}
+            {o}
+            {many && on && (
+              <span aria-hidden className="ob-pop absolute -right-1 -top-1 grid size-5 place-items-center rounded-full bg-accent-deep text-white ring-2 ring-paper">
+                <Check weight="bold" className="size-3" />
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function Frame({ title, hint, children, foot, onBack, aside }: { title: string; hint?: string; children?: ReactNode; foot?: ReactNode; onBack?: () => void; aside?: ReactNode }) {
+  const t = text[useLang()];
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-6 pt-6 sm:px-8 lg:pt-[max(2rem,9dvh)]">
+        <div className="mx-auto max-w-[30rem]">
+          <div className="flex items-start gap-4">
+            <div className="min-w-0 flex-1">
+              <h1 tabIndex={-1} data-step-title className="font-heading text-[27px] leading-[1.12] tracking-[-0.02em] text-balance outline-none [overflow-wrap:anywhere] sm:text-[31px]">
+                {title}
+              </h1>
+              {hint && <p className="mt-2.5 text-[15px] leading-relaxed text-ink/70">{hint}</p>}
+            </div>
+            {aside}
+          </div>
+          {children && <div className="mt-6">{children}</div>}
+        </div>
+      </div>
+      {(foot || onBack) && (
+        <div className="shrink-0 border-t border-ink/10 bg-paper px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:px-8">
+          <div className="mx-auto flex max-w-[30rem] items-center gap-2">
+            {onBack && (
+              <button type="button" onClick={onBack} className="-ml-3 flex h-11 items-center gap-1.5 rounded-full px-3 text-[14px] font-medium text-ink/70 transition hover:bg-ink/5 hover:text-ink">
+                <ArrowLeft aria-hidden className="size-4" />
+                {t.back}
+              </button>
+            )}
+            <div className={`ml-auto flex flex-wrap-reverse items-center justify-end gap-2 ${onBack ? "" : "max-sm:w-full max-sm:[&>button:nth-child(2)]:flex-1 max-sm:has-[>button:nth-child(2)]:[&>button]:flex-1"}`}>{foot}</div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function Start({ over, kept, onText, onGitHub, onNothing, problem }: { over: boolean; kept: string; onText: (words: string) => void; onGitHub: () => void; onNothing: () => void; problem: string }) {
+  const lang = useLang();
+  const t = text[lang];
+  const file = useRef<HTMLInputElement>(null);
+  const [opening, setOpening] = useState(false);
+  const [bad, setBad] = useState("");
+  const [open, setOpen] = useState<"" | "linkedin" | "paste">(kept ? "paste" : "");
+  const [words, setWords] = useState(kept);
+  const panel = useId();
+  const take = (f?: File) => {
+    if (!f) return;
+    setBad("");
+    setOpening(true);
+    readFile(f)
+      .then(onText, (e: Error) => setBad(e.message))
+      .finally(() => setOpening(false));
+  };
+  const latest = useRef(take);
+  useEffect(() => {
+    latest.current = take;
+  });
+  useEffect(() => {
+    const got = (e: Event) => latest.current((e as CustomEvent<File>).detail);
+    addEventListener("rayume:file", got);
+    return () => removeEventListener("rayume:file", got);
+  }, []);
+  const item = "flex min-h-13 w-full items-center gap-3 px-4 py-3 text-left text-[15px] font-medium transition-colors duration-150 hover:bg-ink/[0.03]";
+  const said = bad || problem;
+  return (
+    <Frame title={t.start} hint={t.lead}>
+      <button
+        type="button"
+        onClick={() => file.current?.click()}
+        disabled={opening}
+        className={`ob-tap flex w-full flex-col items-center rounded-card border-[1.5px] border-dashed px-5 py-9 text-center transition duration-200 ease-out motion-reduce:transition-none ${over ? "scale-[1.01] border-accent-text bg-tint" : "border-ink/20 bg-surface hover:border-accent-text hover:bg-tint/60"}`}
+      >
+        <span aria-hidden className={`grid size-12 place-items-center rounded-full transition duration-300 ${over ? "-translate-y-1 bg-accent-deep text-white" : "bg-tint text-accent-text"}`}>
+          {opening ? <CircleNotch className="size-6 animate-spin motion-reduce:animate-none" /> : <FileArrowUp className="size-6" />}
+        </span>
+        <span className="mt-3 text-[17px] font-medium">
+          {opening ? (
+            t.opening
+          ) : over ? (
+            t.dropping
+          ) : (
+            <>
+              <span className="pointer-coarse:hidden">{t.drop}</span>
+              <span className="hidden pointer-coarse:inline">{t.add}</span>
+            </>
+          )}
+        </span>
+        <span className="mt-0.5 text-[14px] text-ink/70">
+          <span className="pointer-coarse:hidden">{t.choose}</span>
+          <span className="hidden pointer-coarse:inline">{t.kinds}</span>
+        </span>
+      </button>
+      <input
+        ref={file}
+        type="file"
+        accept={ACCEPT}
+        hidden
+        onChange={(e) => {
+          take(e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
+      {said && (
+        <p role="alert" className="mt-3 rounded-xl bg-error/[0.06] px-4 py-3 text-[14px] leading-snug text-error-text">
+          {said}
+        </p>
+      )}
+      <ul className="mt-4 divide-y divide-ink/10 overflow-hidden rounded-card bg-surface shadow-card">
+        <li className="ob-tap" style={{ "--d": "60ms" } as CSSProperties}>
+          <button type="button" aria-expanded={open === "linkedin"} aria-controls={`${panel}-l`} onClick={() => setOpen((o) => (o === "linkedin" ? "" : "linkedin"))} className={item}>
+            <LinkSimple aria-hidden className="size-5 shrink-0 text-ink/65" />
+            <span className="flex-1">{t.linkedin}</span>
+            <Plus aria-hidden className={`size-4 shrink-0 text-ink/50 transition-transform duration-200 motion-reduce:transition-none ${open === "linkedin" ? "rotate-45" : ""}`} />
+          </button>
+          <Fold id={`${panel}-l`} open={open === "linkedin"}>
+            <ol className="grid gap-2 px-4 pb-3 pl-12 text-[14px] leading-snug text-ink/75">
+              {t.linkedinHow.map((s, i) => (
+                <li key={s} className="flex gap-2.5">
+                  <span aria-hidden className="grid size-5 shrink-0 place-items-center rounded-full bg-tint text-[12px] font-medium text-accent-text">{i + 1}</span>
+                  {s}
+                </li>
+              ))}
+            </ol>
+            <a href="https://www.linkedin.com/in/me/" target="_blank" rel="noreferrer noopener" className="mb-3 ml-12 inline-flex min-h-9 items-center gap-1.5 text-[14px] font-medium text-accent-text underline-offset-4 hover:underline pointer-coarse:min-h-11">
+              {t.linkedinOpen}
+              <ArrowSquareOut aria-hidden className="size-4" />
+            </a>
+          </Fold>
+        </li>
+        <li className="ob-tap" style={{ "--d": "100ms" } as CSSProperties}>
+          <button type="button" onClick={onGitHub} className={item}>
+            <span className="text-ink/65">
+              <GitHub />
+            </span>
+            {t.github}
+          </button>
+        </li>
+        <li className="ob-tap" style={{ "--d": "140ms" } as CSSProperties}>
+          <button type="button" aria-expanded={open === "paste"} aria-controls={`${panel}-p`} onClick={() => setOpen((o) => (o === "paste" ? "" : "paste"))} className={item}>
+            <NotePencil aria-hidden className="size-5 shrink-0 text-ink/65" />
+            <span className="flex-1">{t.paste}</span>
+            <Plus aria-hidden className={`size-4 shrink-0 text-ink/50 transition-transform duration-200 motion-reduce:transition-none ${open === "paste" ? "rotate-45" : ""}`} />
+          </button>
+          <Fold id={`${panel}-p`} open={open === "paste"}>
+            <div className="px-4 pb-4">
+              <Words value={words} onChange={setWords} label={t.paste} placeholder={t.pasteHint} focus={open === "paste"} tall onEnter={() => words.trim() && onText(words)} />
+              <button type="button" disabled={!words.trim()} onClick={() => onText(words)} className={`${buttonClass({ className: "mt-3" })} disabled:opacity-50`}>
+                {t.read}
+              </button>
+            </div>
+          </Fold>
+        </li>
+        <li className="ob-tap" style={{ "--d": "180ms" } as CSSProperties}>
+          <button type="button" onClick={onNothing} className={item}>
+            <FileText aria-hidden className="size-5 shrink-0 text-ink/65" />
+            {t.nothing}
+          </button>
+        </li>
+      </ul>
+    </Frame>
+  );
+}
+
+function Fold({ id, open, children }: { id: string; open: boolean; children: ReactNode }) {
+  return (
+    <div id={id} inert={!open} className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}>
+      <div className="overflow-hidden px-1 -mx-1 [&>*:first-child]:pt-1">{children}</div>
+    </div>
+  );
+}
+
+function When({ entry, value, onChange, onDone }: { entry: Experience; value?: Dates; onChange: (d: Dates | undefined) => void; onDone: (d: Dates) => void }) {
+  const lang = useLang();
+  const t = text[lang];
+  const year = new Date().getFullYear();
+  const once = entry.type === "project" || entry.type === "certification";
+  const study = entry.type === "education";
+  const [far, setFar] = useState(false);
+  const [draft, setDraft] = useState<Dates | undefined>(value);
+  const [startYear, startMonth] = (draft?.start ?? "").split("-");
+  const [endYear, endMonth] = (draft?.end ?? "").split("-");
+  const [ended, setEnded] = useState(!!value);
+  const put = (d: Dates, done: boolean) => {
+    setDraft(d);
+    setEnded(done);
+    onChange(done ? d : undefined);
+  };
+  const back = Array.from({ length: far ? 24 : 8 }, (_, i) => String(year - i));
+  const until = startYear ? Array.from({ length: year + (study ? 6 : 0) - Number(startYear) + 1 }, (_, i) => String(Number(startYear) + i)).slice(study ? -9 : -12) : [];
+  const months = Array.from({ length: 12 }, (_, i) => new Intl.DateTimeFormat(lang, { month: "long", timeZone: "UTC" }).format(Date.UTC(2020, i, 1)));
+  const open = study ? t.notYet : t.now;
+  const month = (which: string, y: string, m: string | undefined, put: (v: string) => void) => (
+    <select aria-label={`${which}: ${t.month}`} value={m ?? ""} onChange={(e) => put(e.target.value ? `${y}-${e.target.value}` : y)} className="ob-tap mt-2.5 h-11 rounded-full bg-surface px-4 text-[14px] text-ink shadow-card">
+      <option value="">{t.month}</option>
+      {months.map((name, i) => (
+        <option key={name} value={String(i + 1).padStart(2, "0")}>
+          {name}
+        </option>
+      ))}
+    </select>
+  );
+  const head = "mb-2 text-[14px] font-medium text-ink/75";
+  if (once)
+    return (
+      <>
+        <Taps label={t.from} options={back} picked={startYear ? [startYear] : []} onPick={(y) => onDone({ start: y, end: y })} />
+        {!far && <More onClick={() => setFar(true)}>{t.earlier}</More>}
+      </>
+    );
+  return (
+    <div className="grid gap-6">
+      <div>
+        <p className={head}>{t.from}</p>
+        <Taps
+          label={t.from}
+          options={back}
+          picked={startYear ? [startYear] : []}
+          onPick={(y) => {
+            const keep = ended && (!draft?.end || draft.end.slice(0, 4) >= y);
+            put({ start: y, end: keep ? draft!.end : null }, keep);
+          }}
+        />
+        {!far && <More onClick={() => setFar(true)}>{t.earlier}</More>}
+        {startYear && <div>{month(t.from, startYear, startMonth, (start) => put({ start, end: draft!.end }, ended))}</div>}
+      </div>
+      {startYear && (
+        <div className="ob-tap">
+          <p className={head}>{study ? t.finish : t.to}</p>
+          <Taps
+            label={study ? t.finish : t.to}
+            options={[...(study ? [] : [open]), ...until.toReversed(), ...(study ? [open] : [])]}
+            picked={ended ? [endYear || open] : []}
+            onPick={(y) => put({ start: draft!.start, end: y === open ? null : y }, true)}
+          />
+          {ended && endYear && <div>{month(study ? t.finish : t.to, endYear, endMonth, (end) => put({ start: draft!.start, end }, true))}</div>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function More({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" onClick={onClick} className="mt-1 min-h-9 px-1 text-[14px] font-medium text-accent-text underline-offset-4 hover:underline pointer-coarse:min-h-11">
+      {children}
+    </button>
+  );
+}
+
+const inLang = (tag: string, lang: Lang) => new Intl.DisplayNames([lang], { type: "language" }).of(tag.split("-")[0].toLowerCase()) ?? tag;
+
+export function Question({ q, saved, stage, onAnswer, onBack, aside }: { q: Q; saved: Answer; stage?: CareerStage; onAnswer: (a: Answer) => void; onBack?: () => void; aside?: ReactNode }) {
+  const lang = useLang();
+  const t = text[lang];
+  const c = choices[lang];
+  const [a, setA] = useState<Answer>(saved);
+  const going = useRef(false);
+  const put = (more: Partial<Answer>) => setA((was) => ({ ...was, ...more }));
+  const send = (last: Answer) => {
+    if (going.current) return;
+    going.current = true;
+    onAnswer({ ...last, words: last.words.trim() });
+  };
+  // a beat to see the tap land before the next question slides in
+  const pickOne = (picks: string[], more: Partial<Answer> = {}) => {
+    const last = { ...a, words: "", ...more, picks };
+    setA(last);
+    setTimeout(() => send(last), 260);
+  };
+  const toggle = (o: string) => setA((was) => ({ ...was, picks: was.picks.includes(o) ? was.picks.filter((x) => x !== o) : [...was.picks, o] }));
+  const filled = a.picks.length > 0 || !!a.words.trim() || !!a.dates;
+  const submit = (e?: FormEvent) => {
+    e?.preventDefault();
+    send(a);
+  };
+  const foot = (
+    <button type="button" onClick={() => submit()} className={filled ? buttonClass({ size: "lg" }) : buttonClass({ variant: "secondary", size: "lg" })}>
+      {filled ? t.next : t.skip}
+    </button>
+  );
+  const frame = { onBack, foot, aside };
+
+  if (q.kind === "stage") {
+    const all = stages(lang);
+    return (
+      <Frame {...frame} title={t.stage} hint={t.stageHint}>
+        <Taps rows label={t.stage} options={all.map(([, n]) => n)} picked={a.picks} onPick={(o) => pickOne([o])} />
+      </Frame>
+    );
+  }
+  if (q.kind === "role") {
+    const options = c.areas.map((x) => c.role(stage, x));
+    return (
+      <Frame {...frame} title={t.role} hint={t.roleHint}>
+        <Taps label={t.role} options={options.map((o) => o[0].toUpperCase() + o.slice(1))} picked={a.picks} onPick={(o) => pickOne([o])} />
+        <form onSubmit={submit}>
+          <input aria-label={t.roleOther} placeholder={t.roleOther} value={a.words} maxLength={100} onChange={(e) => put({ words: e.target.value, picks: [] })} className={`${input} mt-4`} />
+        </form>
+      </Frame>
+    );
+  }
+  if (q.kind === "language")
+    return (
+      <Frame title={t.language(inLang(q.from, lang))} aside={aside}>
+        <Taps rows label={t.language(inLang(q.from, lang))} options={[t.translate(inLang(lang, lang)), t.keep(inLang(q.from, lang))]} picked={a.picks} onPick={(o) => pickOne([o])} />
+      </Frame>
+    );
+  if (q.kind === "city")
+    return (
+      <Frame {...frame} title={t.city} hint={t.cityHint}>
+        <form onSubmit={submit}>
+          <input aria-label={t.city} placeholder={t.cityExample} value={a.words} maxLength={120} autoComplete="address-level2" onChange={(e) => put({ words: e.target.value })} className={input} />
+        </form>
+      </Frame>
+    );
+  if (q.kind === "missing") {
+    const list: readonly Past[] = q.from === "cv" ? pasts : starts;
+    return (
+      <Frame {...frame} title={q.from === "cv" ? t.missing : t.nothingYet} hint={t.missingHint}>
+        <Taps many label={q.from === "cv" ? t.missing : t.nothingYet} options={list.map((p) => pastName(lang, p))} picked={a.picks} onPick={toggle} />
+      </Frame>
+    );
+  }
+  if (q.kind === "tell") {
+    const [, ask, example] = c.pasts[q.past];
+    return (
+      <Frame {...frame} title={ask} hint={t.tellHint}>
+        <Words value={a.words} onChange={(words) => put({ words })} label={ask} placeholder={example} focus tall onEnter={() => a.words.trim() && submit()} />
+      </Frame>
+    );
+  }
+  const { entry, gap } = q.ask;
+  const n = nameOf(entry);
+  const type = entry.type === "project" ? "project" : "other";
+  if (gap === "when")
+    return (
+      <Frame {...frame} title={(entry.type === "education" ? t.when.education : t.when[type])(n)}>
+        <When entry={entry} value={a.dates} onChange={(dates) => put({ dates })} onDone={(dates) => pickOne([], { dates })} />
+      </Frame>
+    );
+  if (gap === "what") {
+    const label = t.what[type](n);
+    return (
+      <Frame {...frame} title={label} hint={t.whatHint}>
+        <Taps many label={label} options={isTech(entry) ? c.tech : c.other} picked={a.picks} onPick={toggle} />
+        <div className="mt-5">
+          <Words value={a.words} onChange={(words) => put({ words })} label={t.whatMore} placeholder={t.whatMore} onEnter={() => submit()} />
+        </div>
+      </Frame>
+    );
+  }
+  return (
+    <Frame {...frame} title={t.number(n)} hint={t.numberHint}>
+      <Taps label={t.number(n)} options={c.reach} picked={a.picks} onPick={(o) => pickOne([o])} />
+      <div className="mt-5">
+        <Words value={a.words} onChange={(words) => put({ words, picks: [] })} label={t.numberMore} placeholder={t.numberMore} onEnter={() => submit()} />
+      </div>
+    </Frame>
+  );
+}

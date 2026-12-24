@@ -1,4 +1,3 @@
-import type { AttachmentAdapter, PendingAttachment, CompleteAttachment } from "@assistant-ui/react";
 import { copy, pageLang } from "@/lib/i18n";
 
 const text = copy({
@@ -53,7 +52,7 @@ export async function pdfText(file: File) {
 }
 
 // a PDF goes through pdf.js, a text or Markdown file is read as it is
-async function read(file: File) {
+export async function readFile(file: File) {
   const t = text[pageLang()];
   if (file.size > MAX_BYTES) throw new Error(t.tooBig);
   if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) return pdfText(file);
@@ -61,29 +60,4 @@ async function read(file: File) {
   throw new Error(t.notPdf);
 }
 
-// The chat's files (assistant-ui's attachment adapter): read on the device as soon as they're added, so the chip
-// shows it working and then the result; what's sent is only the text. A file that can't be read stays in the
-// composer marked with why (and the composer's attachmentAddError says it).
-export class CvFiles implements AttachmentAdapter {
-  accept = "application/pdf,.pdf,text/plain,.txt,text/markdown,.md";
-
-  async *add({ file }: { file: File }): AsyncGenerator<PendingAttachment, void> {
-    const base = { id: crypto.randomUUID(), type: "document" as const, name: file.name, contentType: file.type || "application/pdf", file };
-    yield { ...base, status: { type: "running", reason: "uploading", progress: 0 } };
-    try {
-      const found = await read(file);
-      // the text rides on the pending attachment; send() completes it as is
-      yield { ...base, content: [{ type: "text", text: found }], status: { type: "requires-action", reason: "composer-send" } } as PendingAttachment;
-    } catch (e) {
-      const why = e instanceof Error ? e.message : text[pageLang()].unreadable;
-      yield { ...base, status: { type: "incomplete", reason: "error", message: why } } as PendingAttachment;
-    }
-  }
-
-  async send(a: PendingAttachment): Promise<CompleteAttachment> {
-    const content = (a as PendingAttachment & { content?: CompleteAttachment["content"] }).content ?? [];
-    return { ...a, status: { type: "complete" }, content };
-  }
-
-  async remove() {}
-}
+export const ACCEPT = "application/pdf,.pdf,text/plain,.txt,text/markdown,.md";

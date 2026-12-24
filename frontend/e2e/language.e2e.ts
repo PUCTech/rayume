@@ -57,7 +57,7 @@ test("an account made in Portuguese is in Portuguese, wins over a stale cookie a
   await page.getByRole("textbox", { name: "Como devemos te chamar?" }).fill(user.name);
   await page.getByRole("button", { name: "Criar conta" }).click();
   await expect(page).toHaveURL(/\/onboarding$/);
-  await expect(page.getByRole("heading", { name: "Entregue seu CV ao Rayume" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Comece com o que você já tem" })).toBeVisible();
 
   // a cookie saying English doesn't change the account: the page moves to the account's language
   await context.addCookies([{ name: "locale", value: "en", url: page.url() }]);
