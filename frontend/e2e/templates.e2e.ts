@@ -62,7 +62,7 @@ test("signed in, a template previews your resume, switches one you have and star
 
 test("the gallery typesets four templates at once, the first in the grid first", async ({ page }) => {
   await onboard(page);
-  await page.setViewportSize({ width: 1280, height: 1400 });
+  await page.setViewportSize({ width: 1280, height: 1600 }); // two rows on screen
   const asked: string[] = [];
   let free = () => {};
   const held = new Promise<void>((ok) => (free = ok));
