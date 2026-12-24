@@ -8,6 +8,7 @@ from sqlalchemy import DateTime, cast, func, select
 from sqlalchemy.orm import Session, contains_eager, defer, lazyload
 
 from .. import ics
+from ..caps import check_room
 from ..config import settings
 from ..db import get_db
 from ..dependencies import CurrentUser
@@ -99,13 +100,14 @@ def get_calendar(user: CurrentUser, db: DbSession):
 
 
 @router.post("/events", summary="Add event", status_code=201, response_model=CalendarEventOut, responses={
-    401: {"description": "invalid_token"}, 404: {"description": "job_posting_not_found"},
+    401: {"description": "invalid_token"}, 404: {"description": "job_posting_not_found"}, 409: {"description": "too_many_events"},
     422: {"description": "day_or_starts_at, minutes_need_starts_at"},
 })
 def add_event(body: CalendarEventCreate, user: CurrentUser, db: DbSession):
     """An event of a saved job: a `day` for all day, or `starts_at`, a moment with its offset. It never moves the job."""
     job = get_job_posting(body.job_posting_id, user, db)
     check_when(body.day, body.starts_at, body.minutes)
+    check_room(db, user, CalendarEvent)
     event = CalendarEvent(user_id=user.id, job_posting_id=job.id, **body.model_dump(exclude={"job_posting_id"}))
     db.add(event)
     return saved(event, db)

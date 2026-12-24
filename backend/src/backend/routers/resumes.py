@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session, defer, selectinload
 
 from .. import one_page, resume_tailor, translate
 from ..ai_calls import ai_call, check_plan
+from ..caps import VERSIONS_PER_DAY, check_room
 from ..cleanup import DELETED
 from ..db import get_db
 from ..dependencies import CurrentUser, lock_user
@@ -23,6 +24,7 @@ from ..languages import language_of, master_language, supported
 from ..latex import _SECTIONS
 from ..models import (LIVE, AiCall, ChatMessage, ChatRole, Experience, JobPosting, Log, LogLevel, Resume, ResumeDocument,
                       Template, User)
+from ..rate_limits import count_try
 from ..schemas import (DeletedResume, ResumeChange, ResumeChangeOut, ResumeContent, ResumeCreate, ResumeListItem, ResumeOut, ResumeRegenerate,
                        ResumeRename, ResumeTranslate, ResumeVersionCreate, VersionSummary)
 from .experiences import mine
@@ -111,6 +113,7 @@ def still_current(db: Session, user: User, public_id: str, version: int) -> Resu
 def save_version(db: Session, user: User, resume: Resume, call: AiCall | None = None, origin: str | None = None) -> ResumeOut:
     """Insert a version, log it (never its content) and commit. Returns the response, built before the commit.
     `origin` says who wrote it, when it's neither the AI (`call`) nor a hand."""
+    count_try(db, f"versions:user:{user.id}", VERSIONS_PER_DAY)
     resume.origin = origin or ("ai" if call else "mcp" if db.info.get("source") == "mcp" else "user")
     db.add(resume)
     db.flush()
@@ -182,10 +185,12 @@ def list_deleted(user: CurrentUser, db: DbSession):
 
 @router.post("", summary="Create resume", status_code=201, response_model=ResumeOut, responses={
     **AUTH, **AI, 404: {"description": "template_not_found, job_posting_not_found or experience_not_found"},
+    409: {"description": "too_many_resumes"},
 })
 def create_resume(body: ResumeCreate, user: CurrentUser, db: DbSession):
     """Version 1, written by the AI from the current Master Resume (synchronous). With `job_posting_id` it's tailored to
     that posting. `experience_ids` limits the entries the AI may pick from. On 429 or 502 nothing is saved."""
+    check_room(db, user, ResumeDocument)
     template = find_template(db, body.template)
     job = None
     if body.job_posting_id is not None:
@@ -249,11 +254,12 @@ def undelete_resume(public_id: str, user: CurrentUser, db: DbSession):
 
 
 @router.post("/{public_id}/duplicate", summary="Duplicate resume", status_code=201, response_model=ResumeOut,
-             responses={**AUTH, **NOT_FOUND})
+             responses={**AUTH, **NOT_FOUND, 409: {"description": "too_many_resumes"}})
 def duplicate_resume(public_id: str, user: CurrentUser, db: DbSession):
     """A new resume, version 1, with the current version's content, template and job. No AI call: a copy to edit."""
     lock_user(user, db)
     source = find_resume(db, user, public_id, None)
+    check_room(db, user, ResumeDocument)
     copy = Resume(user_id=user.id, template_id=source.template_id, job_posting_id=source.document.job_posting_id,
                   title=f"Copy of {source.document.title}"[:200], content=source.content, version=1)
     return save_version(db, user, copy, origin="duplicate")

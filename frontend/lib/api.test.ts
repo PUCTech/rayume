@@ -70,5 +70,8 @@ it("tells a used-up day from a minute's wait", async () => {
   expect(say(new ApiError(429, "daily_limit"), "en")).toMatch(/today's AI/);
   expect(say(new ApiError(429, "daily_limit"), "pt-BR")).toMatch(/IA de hoje/);
   expect(say(new ApiError(429, "rate_limited"), "en")).toMatch(/Wait a minute/);
+  expect(say(new ApiError(409, "too_many_jobs"), "en")).toMatch(/most an account keeps/);
+  expect(say(new ApiError(409, "too_many_jobs"), "pt-BR")).toMatch(/máximo/);
+  expect(say(new ApiError(409, "version_conflict"), "en")).toMatch(/another tab/);
   expect(say(new ApiError(429, "rate_limited"), "pt-BR")).toMatch(/Espere um minuto/);
 });

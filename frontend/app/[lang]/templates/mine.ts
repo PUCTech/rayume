@@ -140,9 +140,9 @@ async function draw(pdf: Blob) {
   }
 }
 
-// Cards ask four at a time, as many as the sandbox compiles at once, the first in the grid first: the browser reports
+// Cards ask three at a time, as many as the API runs at once for one person, the first in the grid first: the browser reports
 // the cards on screen in no particular order.
-const atOnce = 4;
+const atOnce = 3;
 type Ask = { card: HTMLElement; run: () => Promise<void> };
 const asks = new Set<Ask>();
 let running = 0;

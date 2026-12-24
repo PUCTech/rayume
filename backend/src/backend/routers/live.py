@@ -15,6 +15,7 @@ import logging
 import hashlib
 import threading
 import time
+from collections import Counter
 from typing import Annotated
 
 import httpx
@@ -72,6 +73,31 @@ class TokenBuckets:
 
 buckets = TokenBuckets()
 
+
+class InFlight:
+    """Compiles each user has running, on this instance, so no one holds every slot of the sandbox (4)."""
+
+    def __init__(self):
+        self.running: Counter = Counter()
+        self.lock = threading.Lock()
+
+    def start(self, key: object, most: int) -> bool:
+        with self.lock:
+            if self.running[key] >= most:
+                return False
+            self.running[key] += 1
+            return True
+
+    def end(self, key: object) -> None:
+        with self.lock:
+            self.running[key] -= 1
+            if self.running[key] <= 0:
+                del self.running[key]
+
+
+compiling = InFlight()
+COMPILES_EACH = 3
+
 _client: httpx.Client | None = None
 log = logging.getLogger(__name__)
 _client_lock = threading.Lock()
@@ -108,7 +134,7 @@ def unavailable(db: Session, user, template: str, reason: str) -> HTTPException:
         401: {"description": "invalid_token"},
         404: {"description": "template_not_found"},
         422: {"description": "latex_error (with the compiler's error lines), or a body that fails validation"},
-        429: {"description": "rate_limited, or preview_busy when the sandbox's compile slots are full"},
+        429: {"description": "rate_limited, or preview_busy when the sandbox's compile slots, or the 3 one person can hold, are full"},
         502: {"description": "preview_failed: the sandbox didn't answer"},
         503: {"description": "preview_unavailable: no sandbox configured"},
     },
@@ -127,11 +153,13 @@ def live_preview(body: LivePreviewIn, user: CurrentUser, db: DbSession):
     if settings.rate_limits_enabled and not buckets.take(user.id, settings.live_preview_per_second, settings.live_preview_burst):
         raise HTTPException(status_code=429, detail="rate_limited", headers={"Retry-After": "1"})
 
+    if not compiling.start(user.id, COMPILES_EACH):
+        raise HTTPException(status_code=429, detail="preview_busy", headers={"Retry-After": "1"})
     # end the transaction so the connection goes back to the pool for the compile (up to
     # live_preview_timeout_seconds); only a failure log takes one again
-    session = session_for(user.id, body.template)
-    db.commit()
+    session, key = session_for(user.id, body.template), user.id
     try:
+        db.commit()
         result = compile_pdf(
             url=settings.render_worker_url,
             token=settings.compile_token,
@@ -150,6 +178,8 @@ def live_preview(body: LivePreviewIn, user: CurrentUser, db: DbSession):
         reason = f"connection: {type(exc).__name__}"
         log.warning("live preview: worker unreachable: %s", reason)
         raise unavailable(db, user, body.template, reason) from None
+    finally:
+        compiling.end(key)
 
     if result.status_code == 200:
         return Response(result.pdf, media_type="application/pdf", headers={"Cache-Control": "private, no-store"})

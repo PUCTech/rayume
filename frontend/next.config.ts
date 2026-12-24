@@ -1,5 +1,25 @@
 import type { NextConfig } from "next";
 
+const dev = process.env.NODE_ENV === "development";
+const api = process.env.NEXT_PUBLIC_API_URL ?? "";
+// Where the site may load from and send to. Pages are prerendered, so no nonce: inline scripts are allowed, and this
+// keeps out scripts from other hosts and stops an injected one from sending data anywhere but our API.
+const csp = Object.entries({
+  "default-src": "'self'",
+  "script-src": `'self' 'unsafe-inline' 'wasm-unsafe-eval'${dev ? " 'unsafe-eval' https://va.vercel-scripts.com" : ""}`,
+  "style-src": "'self' 'unsafe-inline'",
+  // pictures from GitHub, Google and LinkedIn sign-ins, and ours from the API
+  "img-src": `'self' data: blob: ${api} https://avatars.githubusercontent.com https://*.googleusercontent.com https://media.licdn.com`,
+  "font-src": "'self' data: blob:",
+  "connect-src": `'self' data: blob: ${api}${dev ? " ws: wss:" : ""}`,
+  "media-src": "'self' blob:",
+  "worker-src": "'self' blob:",
+  "object-src": "'none'",
+  "base-uri": "'self'",
+  "form-action": "'self'",
+  "frame-ancestors": "'none'",
+}).map(([k, v]) => `${k} ${v}`).join("; ");
+
 const nextConfig: NextConfig = {
   // dev only: let a phone open the dev server through a Cloudflare quick tunnel or the LAN without its scripts being refused
   // no floating dev badge: Safari tints its bottom bar from a fixed element near the edge
@@ -11,7 +31,6 @@ const nextConfig: NextConfig = {
     optimizePackageImports: ["@phosphor-icons/react"],
   },
   cacheComponents: true,
-  // nothing frames the site, so no other site may (clickjacking); a full CSP is in issue #218
   async headers() {
     // public/ files are served with max-age=0 by default, so every visit asked again for each preview, PDF and
     // video. Their names aren't hashed, so a day fresh, then a week served stale while the browser rechecks.
@@ -21,7 +40,7 @@ const nextConfig: NextConfig = {
     return [{
       source: "/:path*",
       headers: [
-        { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+        { key: "Content-Security-Policy", value: csp },
         { key: "X-Frame-Options", value: "DENY" },
         { key: "X-Content-Type-Options", value: "nosniff" },
         { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },

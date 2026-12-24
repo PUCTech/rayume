@@ -63,8 +63,11 @@ REGISTER_LIMIT = 5, timedelta(hours=1)
 FORGOT_PASSWORD_LIMIT = 5, timedelta(hours=1)
 # a refresh cookie can't be guessed; past this, dead ones from one IP stop writing log rows
 REFRESH_FAILURES_LIMIT = 30, timedelta(minutes=15)
-# reset emails one account gets per hour, whoever asks: keeps a stranger from flooding someone's inbox
-RESET_EMAILS_PER_HOUR = 3
+# reset emails one account gets per hour, whoever asks: keeps a stranger from flooding someone's inbox. Above what one
+# IP can ask for (FORGOT_PASSWORD_LIMIT), so one stranger can't use up the owner's
+RESET_EMAILS_PER_ACCOUNT = 12, timedelta(hours=1)
+# an account's newest codes, so asking for many doesn't make one easier to guess
+CODES_THAT_WORK = 3
 PASSWORD_RESET_TTL = timedelta(minutes=30)
 # the emailed code: 6 digits, so it lives briefly and few wrong guesses are allowed
 PASSWORD_CODE_TTL = timedelta(minutes=15)
@@ -261,20 +264,15 @@ def forgot_password(body: ForgotPasswordRequest, request: Request, background: B
         db.add(Log(level=LogLevel.info, event="auth.password_reset_requested", ip=ip))
         db.commit()  # counted by the per-IP limit, so this can't be used to try emails freely
         raise HTTPException(status_code=404, detail="no_account")
-    recent = user is not None and db.scalar(
-        select(func.count())
-        .select_from(PasswordResetToken)
-        .where(PasswordResetToken.user_id == user.id, PasswordResetToken.created_at > func.now() - timedelta(hours=1))
-    )
-    if user is not None and recent < RESET_EMAILS_PER_HOUR:
-        code = f"{secrets.randbelow(10**6):06d}"
-        row = PasswordResetToken(user_id=user.id, token_hash=code_hash(user, code), expires_at=datetime.now(timezone.utc) + PASSWORD_CODE_TTL)
-        db.add(row)
-        db.flush()
-        # after the response, so an email with an account answers as fast as one without; in the account's language
-        background.add_task(send_password_reset, user.email, code, f"password-reset/{row.id}", user.language)
+    count_try(db, f"reset-email:user:{user.id}", RESET_EMAILS_PER_ACCOUNT)
+    code = f"{secrets.randbelow(10**6):06d}"
+    row = PasswordResetToken(user_id=user.id, token_hash=code_hash(user, code), expires_at=datetime.now(timezone.utc) + PASSWORD_CODE_TTL)
+    db.add(row)
+    db.flush()
+    # after the response, in the account's language
+    background.add_task(send_password_reset, user.email, code, f"password-reset/{row.id}", user.language)
 
-    db.add(Log(user_id=user.id if user else None, level=LogLevel.info, event="auth.password_reset_requested", ip=ip))
+    db.add(Log(user_id=user.id, level=LogLevel.info, event="auth.password_reset_requested", ip=ip))
     db.commit()
     return Response(status_code=202)
 
@@ -299,8 +297,9 @@ def verify_reset_code(body: VerifyResetCodeRequest, request: Request, db: Sessio
         tries.append(f"code:user:{user.id}")
         # locked even for the right code, or the cap would only slow a guesser down
         count_try(db, tries[1], CODE_FAILURES_PER_ACCOUNT)
+    newest = user and select(PasswordResetToken.id).where(PasswordResetToken.user_id == user.id).order_by(PasswordResetToken.created_at.desc()).limit(CODES_THAT_WORK)
     row = user and db.scalar(select(PasswordResetToken).where(
-        PasswordResetToken.user_id == user.id, PasswordResetToken.token_hash == code_hash(user, body.code),
+        PasswordResetToken.id.in_(newest), PasswordResetToken.token_hash == code_hash(user, body.code),
         PasswordResetToken.used_at.is_(None), PasswordResetToken.expires_at > func.now()).with_for_update())
     if not row:
         db.add(Log(user_id=user.id if user else None, level=LogLevel.warning, event="auth.password_code_failed", ip=ip))

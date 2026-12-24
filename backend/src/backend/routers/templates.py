@@ -49,12 +49,12 @@ def list_templates(
     return db.scalars(stmt).all()
 
 
-@router.get("/{slug}", summary="Get template", response_model=TemplateDetail, responses={404: {"description": "Template not found"}})
+@router.get("/{slug}", summary="Get template", response_model=TemplateDetail, responses={404: {"description": "template_not_found"}})
 def get_template(slug: str, db: Annotated[Session, Depends(get_db)]):
     """One template with its LaTeX source."""
     template = db.scalar(select(Template).options(undefer(Template.tex_source)).where(Template.slug == slug))
     if template is None:
-        raise HTTPException(404, "Template not found")
+        raise HTTPException(404, "template_not_found")
     return template
 
 
@@ -67,7 +67,7 @@ def get_template(slug: str, db: Annotated[Session, Depends(get_db)]):
 def get_template_pdf(slug: str, db: Annotated[Session, Depends(get_db)]):
     """An imported template's sample PDF, kept in storage (the PDFs of the templates Rayume fills are the frontend's)."""
     if db.scalar(select(Template.id).where(Template.slug == slug)) is None:
-        raise HTTPException(404, "Template not found")
+        raise HTTPException(404, "template_not_found")
     try:
         pdf = get_storage().get(template_pdf_key(slug))
     except ValueError:  # a slug the storage key can't hold has no PDF

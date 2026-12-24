@@ -111,6 +111,11 @@ class Settings(BaseSettings):
     def strip_pasted_whitespace(cls, v: str) -> str:
         return v.strip()
 
+    @field_validator("render_storage_dir")
+    @classmethod
+    def from_backend(cls, v: Path) -> Path:
+        return Path(__file__).parents[2] / v
+
     @model_validator(mode="after")
     def r2_is_complete(self):
         # fail at start, not on the first upload

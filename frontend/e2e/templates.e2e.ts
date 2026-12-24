@@ -60,7 +60,7 @@ test("signed in, a template previews your resume, switches one you have and star
   await expect(page).toHaveURL(/\/resumes\/[\w-]{12}$/, { timeout: 20_000 });
 });
 
-test("the gallery typesets four templates at once, the first in the grid first", async ({ page }) => {
+test("the gallery typesets three templates at once, the first in the grid first", async ({ page }) => {
   await onboard(page);
   await page.setViewportSize({ width: 1280, height: 1600 }); // two rows on screen
   const asked: string[] = [];
@@ -73,9 +73,9 @@ test("the gallery typesets four templates at once, the first in the grid first",
     await route.continue();
   });
   await open(page, "/templates");
-  await expect.poll(() => asked.length).toBe(4);
-  await page.waitForTimeout(500); // a fifth would have been asked by now
-  expect([...asked].sort()).toEqual(["altacv", "awesome", "jake", "moderncv"]);
+  await expect.poll(() => asked.length).toBe(3);
+  await page.waitForTimeout(500); // a fourth would have been asked by now
+  expect([...asked].sort()).toEqual(["awesome", "jake", "moderncv"]);
   free();
   await expect(page.getByRole("img", { name: "Your resume in the Classic template" })).toBeVisible({ timeout: 20_000 });
 });

@@ -15,7 +15,7 @@ engine = create_engine(
 )
 
 # Ping a pooled connection only when it sat idle long enough to have been dropped (the pooler closes idle
-# clients), instead of pool_pre_ping's SELECT 1 on every checkout: the database is a ~70 ms round trip from
+# clients), instead of pool_pre_ping's SELECT 1 on every checkout: from a laptop the database is a ~70 ms round trip from
 # the API, and a busy pool hands back connections used seconds ago. A failed ping makes the pool open a fresh one.
 IDLE_PING_SECONDS = 30
 
