@@ -14,6 +14,7 @@ import { langs } from "@/lib/i18n";
 import { LangProvider } from "./lang";
 import { getLang } from "./server-lang";
 import { Suggest } from "./suggest";
+import { RunLate } from "./run-late";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -48,7 +49,7 @@ export function generateStaticParams() {
 // the paper the pages are on, for the browser's bar on phones (the dark paper too, while dark mode is flagged on)
 export const viewport: Viewport = {
   themeColor: darkMode
-    ? [{ media: "(prefers-color-scheme: dark)", color: "#171615" }, { media: "(prefers-color-scheme: light)", color: "#ffffff" }]
+    ? [{ media: "(prefers-color-scheme: dark)", color: "#15161b" }, { media: "(prefers-color-scheme: light)", color: "#ffffff" }]
     : "#ffffff",
 };
 
@@ -59,7 +60,10 @@ export const viewport: Viewport = {
 // Links and colour-blind colours have no device setting, so they're off until turned on. "rayume:theme" is fired when a choice changes.
 const themeScript = `(function(){var d=document.documentElement,m=matchMedia("(prefers-color-scheme: dark)"),c=matchMedia("(prefers-contrast: more)"),r=matchMedia("(prefers-reduced-motion: reduce)");function g(k){try{return localStorage.getItem("rayume:"+k)}catch(e){}}function a(){var p=g("theme"),q=g("contrast"),s=g("motion");d.dataset.theme=p==="dark"?"dark":"light";d.dataset.contrast=(q?q==="on":c.matches)?"more":"normal";d.dataset.links=g("links")==="on"?"underline":"auto";d.dataset.motion=(s?s==="on":r.matches)?"reduce":"full";d.dataset.colors=g("colors")==="on"?"colorblind":"default"}a();m.addEventListener("change",a);c.addEventListener("change",a);r.addEventListener("change",a);addEventListener("rayume:theme",a)})()`;
 
-const signedInScript = `try{if(localStorage.getItem("${signedInKey}"))document.documentElement.dataset.signedIn="";if(localStorage.getItem("${keptKey}"))document.documentElement.dataset.kept=""}catch(e){}`;
+// headRan tells RunLate that the browser ran these
+const signedInScript = `window.headRan=1;try{if(localStorage.getItem("${signedInKey}"))document.documentElement.dataset.signedIn="";if(localStorage.getItem("${keptKey}"))document.documentElement.dataset.kept=""}catch(e){}`;
+
+const headScript = darkMode ? `${signedInScript};${themeScript}` : signedInScript;
 
 export default async function RootLayout({ children }: LayoutProps<"/[lang]">) {
   const lang = await getLang();
@@ -67,14 +71,14 @@ export default async function RootLayout({ children }: LayoutProps<"/[lang]">) {
     <html
       lang={lang}
       className={`${geistSans.variable} ${geistMono.variable} ${GeistSerifRegular.variable} h-full antialiased`}
-      // the scripts in <head> set data-signed-in, data-kept and data-theme before React hydrates
+      // the script in <head> sets data-signed-in, data-kept and data-theme before React hydrates
       suppressHydrationWarning
     >
       <head>
-        <script dangerouslySetInnerHTML={{ __html: signedInScript }} />
-        {darkMode && <script dangerouslySetInnerHTML={{ __html: themeScript }} />}
+        <script dangerouslySetInnerHTML={{ __html: headScript }} />
       </head>
       <body className="min-h-full flex flex-col">
+        <RunLate code={headScript} />
         <LangProvider lang={lang}>
           <Suggest />
           {children}

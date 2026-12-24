@@ -44,7 +44,7 @@ function Para({
       <p>{children}</p>
       {note && (
         <aside
-          className={`mt-2 flex items-start ${wide ? "max-xl:hidden" : ""} gap-2 text-sm leading-snug text-accent-text xl:absolute xl:left-full xl:top-0 xl:ml-[6.5rem] xl:mt-0 xl:w-52`}
+          className={`mt-2 flex items-start ${wide ? "max-xl:hidden" : ""} gap-2 text-sm leading-snug text-accent-text xl:text-(--margin) xl:absolute xl:left-full xl:top-0 xl:ml-[6.5rem] xl:mt-0 xl:w-52`}
         >
           {/* a hand-drawn arrow: pointing up at its paragraph below xl, back at the page from the margin on xl */}
           <svg
@@ -132,8 +132,8 @@ const letter = (lang: Lang): ReactNode[] => {
           <span className="flex items-center gap-3">
             {tried.map((b) => (
               <span key={b} className="relative grid size-7 place-items-center">
-                <BrandMark brand={b} className="size-5 text-ink/65" />
-                <span className="absolute h-px w-8 -rotate-45 bg-accent-text" />
+                <BrandMark brand={b} className="size-5 text-ink/65 xl:text-(color:--margin-ink)/65" />
+                <span className="absolute h-px w-8 -rotate-45 bg-current" />
               </span>
             ))}
             <span className="sr-only">{t.crossed}</span>
@@ -195,7 +195,8 @@ export default async function About() {
     <PageSky piece="skyPlain" />
     <section className="relative mx-auto max-w-7xl px-5 pb-20 pt-8 sm:px-8 lg:pt-12">
 
-      <div className="letter-in relative max-w-[26rem] xl:w-[816px] xl:max-w-none">
+      {/* --margin, --margin-ink: the page's own accent and ink, for the notes that hang off the light sheet */}
+      <div className="letter-in relative max-w-[26rem] [--margin:var(--color-accent-text)] [--margin-ink:var(--color-ink)] xl:w-[816px] xl:max-w-none">
         <Tilt className="relative">
           {/* the pile under the page on xl: two sheets fanned out a little (paper stays light in dark mode) */}
           <div data-theme="light" aria-hidden className="max-xl:hidden">

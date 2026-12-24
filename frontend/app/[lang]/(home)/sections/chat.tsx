@@ -91,8 +91,7 @@ export function Chat() {
             <div className="flex h-14 shrink-0 items-center gap-1 px-4 md:px-6">
               {apps.map(([file, name], i) => (
                 <span key={file} className={`flex h-9 items-center gap-2 rounded-full px-3 text-[14px] font-medium ${i ? "text-ink/65" : "bg-ink/[0.06]"}`}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={`/logos/apps/${file}.svg`} alt="" className="size-4" />
+                  <BrandLogo src={`/logos/apps/${file}.svg`} color={file === "claude" ? "#D97757" : "var(--color-ink)"} size={16} />
                   {name}
                 </span>
               ))}

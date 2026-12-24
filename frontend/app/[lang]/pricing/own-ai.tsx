@@ -65,7 +65,7 @@ export function OwnAi() {
               </p>
               <div className="mt-4 grid grid-cols-10 gap-1.5">
                 {Array.from({ length: 10 }, (_, i) => (
-                  <span key={i} className={`aspect-[4/5] rounded-[4px] transition-colors duration-500 ${i < used ? "bg-accent-deep" : "bg-ink/10"}`} />
+                  <span key={i} className={`aspect-[4/5] rounded-[4px] transition-colors duration-500 ${i < used ? "bg-accent" : "bg-ink/10"}`} />
                 ))}
               </div>
             </div>
@@ -73,7 +73,7 @@ export function OwnAi() {
               <AnimatePresence initial={false}>
                 {written.slice(0, step).map(({ job, by, logo }) => (
                   <motion.li key={job} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={quick} className="flex h-[4.375rem] items-center gap-3.5 border-b border-ink/10 last:border-b-0">
-                    <span data-theme="light" className="grid size-10 shrink-0 place-items-center rounded-xl bg-white shadow-card">
+                    <span data-theme="light" className="grid size-10 shrink-0 place-items-center rounded-xl bg-white text-ink shadow-card">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       {logo ? <img src={`/logos/apps/${logo}.svg`} alt="" className="size-5" /> : <Mark className="h-5 w-auto" />}
                     </span>

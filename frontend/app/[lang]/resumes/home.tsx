@@ -585,7 +585,7 @@ export function Resumes() {
                         <motion.li
                           key={r.id}
                           {...motionItem(i)}
-                          className={`group relative flex min-w-0 flex-col rounded-2xl bg-surface transition-shadow duration-300 hover:shadow-float ${fresh === r.id ? "ring-2 ring-accent-deep" : "shadow-card"} ${menu === r.id ? "z-40" : ""}`}
+                          className={`group relative flex min-w-0 flex-col rounded-2xl bg-surface transition-shadow duration-300 hover:shadow-float ${fresh === r.id ? "ring-2 ring-accent" : "shadow-card"} ${menu === r.id ? "z-40" : ""}`}
                         >
                           {/* the top of the page, coming out of the card's tray: that's where a resume differs */}
                           <div className="overflow-hidden rounded-t-2xl bg-ink/[0.045] px-3.5 pt-3.5 sm:px-5 sm:pt-5">
@@ -678,7 +678,7 @@ function History({ r, onClose }: { r: Saved | null; onClose: () => void }) {
   return (
     <Dialog.Root open={!!r} onOpenChange={(o) => !o && onClose()}>
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-[70] bg-ink/25 transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none" />
+        <Dialog.Backdrop className="fixed inset-0 z-[70] bg-scrim transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none" />
         <Dialog.Popup className="fixed inset-y-2 right-2 z-[70] flex w-[min(26rem,calc(100vw-1rem))] flex-col rounded-2xl bg-surface shadow-float outline-none transition duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] data-[ending-style]:translate-x-8 data-[ending-style]:opacity-0 data-[starting-style]:translate-x-8 data-[starting-style]:opacity-0 motion-reduce:transition-none">
           <div className="flex items-start gap-3 border-b border-ink/10 px-6 pb-5 pt-6">
             <div className="min-w-0 flex-1">
@@ -726,7 +726,7 @@ function History({ r, onClose }: { r: Saved | null; onClose: () => void }) {
                   >
                     <span
                       aria-hidden
-                      className={`relative ml-1.5 size-2.5 shrink-0 rounded-full ring-4 ring-surface ${i === 0 ? "bg-accent-deep" : "bg-ink/25"}`}
+                      className={`relative ml-1.5 size-2.5 shrink-0 rounded-full ring-4 ring-surface ${i === 0 ? "bg-accent" : "bg-ink/25"}`}
                     />
                     <div className="min-w-0 flex-1">
                       <p className="text-[15px] font-medium">

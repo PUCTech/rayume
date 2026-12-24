@@ -195,7 +195,7 @@ function Rounds() {
         <div key={name} className="relative rounded-xl px-3.5 py-2.5">
           {i === step && <motion.span layoutId="round" transition={swap(still)} className="absolute inset-0 rounded-xl bg-tint" />}
           <p className="relative flex items-center gap-2.5 text-[14px] font-medium">
-            <span className={`size-2 rounded-full transition-colors duration-300 ${i <= step ? "bg-accent-deep" : "bg-ink/20"}`} />
+            <span className={`size-2 rounded-full transition-colors duration-300 ${i <= step ? "bg-accent" : "bg-ink/20"}`} />
             {name}
           </p>
           <p className={`relative mt-1 pl-[1.15rem] text-[13px] transition-colors duration-300 ${i === step ? "text-ink/80" : "text-ink/65"}`}>{said}</p>
@@ -206,7 +206,7 @@ function Rounds() {
 }
 
 const parts = [60, 5, 1.7, 5.3];
-const fills = ["bg-accent-deep", "bg-accent-deep/75", "bg-accent-deep/55", "bg-accent-deep/40"];
+const fills = ["bg-accent", "bg-accent/75", "bg-accent/55", "bg-accent/40"];
 
 function Offer() {
   const t = text[useLang()].offer;

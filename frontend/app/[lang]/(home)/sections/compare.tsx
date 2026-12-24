@@ -2,16 +2,17 @@ import { copy } from "@/lib/i18n";
 import { Reveal } from "@/components/site";
 import { getLang } from "../../server-lang";
 import { Mark } from "../../logo";
+import { BrandLogo } from "../brand-logo";
 import { Chapter, Statement } from "../kit";
 
 type Tick = "yes" | "part" | "no";
-const tools: { name: string; logo?: string; cells: Tick[] }[] = [
+const tools: { name: string; logo?: string; brand?: string; cells: Tick[] }[] = [
   { name: "Rayume", cells: ["yes", "yes", "yes", "yes"] },
-  { name: "Teal", logo: "/logos/tools/teal.svg", cells: ["yes", "yes", "no", "no"] },
+  { name: "Teal", logo: "/logos/tools/teal.svg", brand: "#005149", cells: ["yes", "yes", "no", "no"] },
   { name: "Huntr", logo: "/logos/tools/huntr.png", cells: ["yes", "yes", "no", "part"] },
   { name: "Rezi", logo: "/logos/tools/rezi.png", cells: ["yes", "part", "no", "yes"] },
   { name: "Overleaf", logo: "/logos/tools/overleaf.svg", cells: ["no", "no", "yes", "no"] },
-  { name: "ChatGPT", logo: "/logos/apps/openai.svg", cells: ["part", "no", "part", "yes"] },
+  { name: "ChatGPT", logo: "/logos/apps/openai.svg", brand: "var(--color-ink)", cells: ["part", "no", "part", "yes"] },
 ];
 
 const text = copy({
@@ -98,8 +99,14 @@ export async function Compare() {
                   <th scope="row" className={`h-14 pl-2 text-[15px] font-medium max-[359px]:text-[13px] md:pl-5 md:text-[17px] ${i ? "" : "rounded-l-xl"}`}>
                     <span className="flex items-center gap-1.5 md:gap-2.5">
                       <span className="grid size-4 shrink-0 md:size-5 place-items-center">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        {o.logo ? <img src={o.logo} alt="" width={20} height={20} className="size-full object-contain" /> : <Mark className="h-full w-auto" />}
+                        {o.brand && o.logo ? (
+                          <BrandLogo src={o.logo} color={o.brand} size={18} />
+                        ) : o.logo ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={o.logo} alt="" width={20} height={20} className="size-full object-contain" />
+                        ) : (
+                          <Mark className="h-full w-auto" />
+                        )}
                       </span>
                       {o.name}
                     </span>

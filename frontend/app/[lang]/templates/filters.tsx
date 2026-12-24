@@ -32,7 +32,7 @@ const row =
 const box = "grid size-[18px] shrink-0 place-items-center rounded-[5px] transition duration-200";
 
 function Check({ on, tone }: { on: boolean; tone: "accent" | "success" }) {
-  const fill = tone === "accent" ? "bg-accent-deep" : "bg-success";
+  const fill = tone === "accent" ? "bg-accent" : "bg-success";
   return (
     <span aria-hidden className={`${box} ${on ? `${fill} text-white` : "bg-surface shadow-[inset_0_0_0_1.5px_color-mix(in_oklab,var(--color-ink)_22%,transparent)]"}`}>
       <svg viewBox="0 0 20 20" className={`size-3 transition duration-200 ${on ? "scale-100 opacity-100" : "scale-50 opacity-0"}`} fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
@@ -143,7 +143,7 @@ export function Sheet({ onClose, footer, children }: { onClose: () => void; foot
 
   return (
     <div ref={root} className="group fixed inset-0 z-50 lg:hidden">
-      <div aria-hidden onClick={close} className="absolute inset-0 bg-ink/25 transition duration-300 group-data-closing:opacity-0 group-data-closing:duration-200 starting:opacity-0" />
+      <div aria-hidden onClick={close} className="absolute inset-0 bg-scrim transition duration-300 group-data-closing:opacity-0 group-data-closing:duration-200 starting:opacity-0" />
       <div
         ref={panel}
         role="dialog"

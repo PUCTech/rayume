@@ -11,7 +11,20 @@ const axe = (page: Page) =>
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
     .analyze();
 
-for (const path of ["/", "/templates", "/pricing", "/legal", "/login", "/signup", "/forgot-password"]) {
+const dark = (page: Page) => page.addInitScript(() => localStorage.setItem("rayume:theme", "dark"));
+const publicPages = ["/", "/templates", "/pricing", "/legal", "/login", "/signup", "/forgot-password"];
+
+for (const path of [...publicPages, "/about", "/nowhere"]) {
+  test(`${path} has no axe violations in dark mode`, async ({ page }) => {
+    await dark(page);
+    await open(page, path);
+    // the 404 is drawn in the browser, where the <head> script doesn't run (run-late.tsx)
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    expect((await axe(page)).violations).toEqual([]);
+  });
+}
+
+for (const path of publicPages) {
   test(`${path} has no axe violations`, async ({ page }) => {
     await open(page, path);
     expect((await axe(page)).violations).toEqual([]);
@@ -42,10 +55,13 @@ test("onboarding has no axe violations", async ({ page }) => {
   await clean("found");
 });
 
-test("the signed-in pages have no axe violations", async ({ page }) => {
-  await onboard(page);
-  for (const path of ["/home", "/resumes", "/jobs", "/calendar", "/settings/experience", "/settings/profile"]) {
-    await open(page, path);
-    expect((await axe(page)).violations, path).toEqual([]);
-  }
-});
+for (const theme of ["light", "dark"]) {
+  test(`the signed-in pages have no axe violations in ${theme} mode`, async ({ page }) => {
+    await onboard(page);
+    if (theme === "dark") await dark(page);
+    for (const path of ["/home", "/resumes", "/jobs", "/calendar", "/settings/experience", "/settings/profile"]) {
+      await open(page, path);
+      expect((await axe(page)).violations, path).toEqual([]);
+    }
+  });
+}

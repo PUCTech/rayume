@@ -62,7 +62,7 @@ export const stack = (frontend: string): Server[] => [
       url: site,
       reuseExistingServer: !ci,
       timeout: 300_000,
-      env: { NEXT_PUBLIC_API_URL: api, NEXT_TELEMETRY_DISABLED: "1" },
+      env: { NEXT_PUBLIC_API_URL: api, NEXT_TELEMETRY_DISABLED: "1", NEXT_PUBLIC_FLAG_DARK_MODE: "true" },
   },
   
 ];

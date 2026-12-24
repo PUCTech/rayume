@@ -147,7 +147,7 @@ export function FullSize({ open, shown, template, onOpenChange }: { open: boolea
   return (
       <Dialog.Root open={open && !!shown} onOpenChange={onOpenChange}>
         <Dialog.Portal>
-          <Dialog.Backdrop className="fixed inset-0 z-50 bg-ink/40 transition duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0" />
+          <Dialog.Backdrop className="fixed inset-0 z-50 bg-scrim transition duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0" />
           <Dialog.Popup className="fixed inset-2 z-50 flex flex-col overflow-hidden rounded-card bg-paper shadow-float transition duration-200 ease-out data-[ending-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0 sm:inset-6 lg:inset-x-[max(1.5rem,calc(50vw-34rem))]">
             <div className="flex items-center gap-2 border-b border-ink/10 py-2 pr-2 pl-5">
               <Dialog.Title className="min-w-0 flex-1 truncate font-heading text-[22px] leading-tight">{tplName(template)}</Dialog.Title>

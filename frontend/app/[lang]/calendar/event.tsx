@@ -94,7 +94,7 @@ export function EventView({ open, e, j, onClose, onEdit }: { open: boolean; e: C
   return (
     <Dialog.Root open={open} onOpenChange={(o) => !o && onClose()}>
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-50 bg-ink/30 transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none" />
+        <Dialog.Backdrop className="fixed inset-0 z-50 bg-scrim transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none" />
         <Dialog.Popup
           // the calendar draws the month twice, for each screen: back to the one that shows
           finalFocus={() => [...document.querySelectorAll<HTMLElement>(`[data-event="${e.public_id}"]`)].find((x) => x.offsetParent) ?? true}

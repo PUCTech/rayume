@@ -116,7 +116,7 @@ export function PaymentFrame({ state, onLive }: { state: State; onLive?: () => v
           <>
             {onLive && <StageCanvas piece="play" mood={state} onLive={onLive} className="peer size-full [mask-image:linear-gradient(black_85%,transparent)]" />}
             <span className="absolute inset-0 grid place-items-center transition-opacity duration-500 peer-data-live:opacity-0 motion-reduce:transition-none">
-              <CircleNotch className="size-7 animate-spin text-accent-deep motion-reduce:animate-none" />
+              <CircleNotch className="size-7 animate-spin text-accent motion-reduce:animate-none" />
             </span>
           </>
         )}

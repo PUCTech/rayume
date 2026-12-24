@@ -118,7 +118,7 @@ export function GitHubImport({ open, username, onClose, onAdded }: { open: boole
   return (
     <Dialog.Root open={open} onOpenChange={(o) => !o && stage !== "adding" && onClose()} onOpenChangeComplete={(o) => !o && reset()}>
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-50 bg-ink/25 transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none" />
+        <Dialog.Backdrop className="fixed inset-0 z-50 bg-scrim transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none" />
         <Dialog.Popup className="fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 flex-col rounded-2xl bg-surface text-ink shadow-float outline-none transition duration-200 ease-out data-[ending-style]:scale-[0.97] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.97] data-[starting-style]:opacity-0 motion-reduce:transition-none">
           <div className="flex items-start justify-between gap-4 px-5 pt-5 sm:px-7 sm:pt-7">
             <Dialog.Title className="font-heading text-[26px] leading-tight tracking-[-0.015em]">{t.title}</Dialog.Title>

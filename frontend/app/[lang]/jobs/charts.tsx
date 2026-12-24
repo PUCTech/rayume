@@ -42,7 +42,7 @@ const iso = (d: Date) => d.toLocaleDateString("en-CA");
 const fill: Record<(typeof kinds)[number], string> = {
   saved: "bg-ink/20",
   tailored: "bg-accent/20 bg-[repeating-linear-gradient(135deg,var(--color-accent)_0_1.5px,transparent_1.5px_4px)]",
-  applied: "bg-accent-deep",
+  applied: "bg-accent",
 };
 const total = (t: Tally) => t.saved + t.tailored + t.applied;
 
