@@ -115,8 +115,6 @@ const reasoningDuration = (timing: ThreadGroupPart["timing"]) =>
  * `ToolFallback`. When `TaskGroup` is set, tool calls that carry a nested
  * conversation and have no registered UI render through it instead of the
  * tool group; without it they render like any other tool call.
- * `ComposerExtra` renders in the composer's action row beside the attach
- * button.
  */
 export type ThreadComponents = {
   AssistantMessage?: ComponentType | undefined;
@@ -129,11 +127,8 @@ export type ThreadComponents = {
     | ComponentType<PropsWithChildren<{ group: ThreadGroupPart }>>
     | undefined;
   TaskGroup?: ComponentType<{ group: ThreadGroupPart }> | undefined;
-  ComposerExtra?: ComponentType | undefined;
   // Rayume: the composer's placeholder, which follows the chat's mode
   placeholder?: string | undefined;
-  // Rayume: a scripted conversation (onboarding): no edit, retry, branches or copy, which would replay it out of order
-  plain?: boolean | undefined;
 };
 
 const messageGroupBy = groupPartByType({
@@ -510,7 +505,6 @@ const Composer: FC<{ autoFocus: boolean }> = ({ autoFocus }) => {
 };
 
 const ComposerAction: FC = () => {
-  const { ComposerExtra } = useContext(ThreadComponentsContext);
   // The stop control only cancels the send while no run it could stop is going.
   const isSending = useAuiState(
     (s) =>
@@ -521,7 +515,7 @@ const ComposerAction: FC = () => {
   return (
     <div className="aui-composer-action-wrapper relative flex items-end justify-between gap-1.5">
       {/* Rayume takes no files (quotes come in as attachments from the page), so no attach button */}
-      <div className="aui-composer-action-start flex min-w-0 flex-wrap items-center gap-1.5">{ComposerExtra && <ComposerExtra />}</div>
+      <div className="aui-composer-action-start" />
       <div className="flex items-center gap-1.5">
         <AuiIf condition={(s) => s.thread.capabilities.dictation}>
           <AuiIf condition={(s) => s.composer.dictation == null}>
@@ -580,7 +574,6 @@ const AssistantMessage: FC = () => {
     ToolGroup,
     ReasoningGroup,
     TaskGroup: TaskGroupComponent,
-    plain,
   } = useContext(ThreadComponentsContext);
   const groupBy = TaskGroupComponent ? taskAwareGroupBy : messageGroupBy;
 
@@ -672,15 +665,13 @@ const AssistantMessage: FC = () => {
         <MessageError />
       </div>
 
-      {!plain && (
-        <div
-          data-slot="aui_assistant-message-footer"
-          className={cn("ms-2 flex items-center", ACTION_BAR_HEIGHT)}
-        >
-          <BranchPicker />
-          <AssistantActionBar />
-        </div>
-      )}
+      <div
+        data-slot="aui_assistant-message-footer"
+        className={cn("ms-2 flex items-center", ACTION_BAR_HEIGHT)}
+      >
+        <BranchPicker />
+        <AssistantActionBar />
+      </div>
     </MessagePrimitive.Root>
   );
 };
@@ -746,7 +737,6 @@ const UserImagePart: ImageMessagePartComponent = (part) => (
 );
 
 const UserMessage: FC = () => {
-  const { plain } = useContext(ThreadComponentsContext);
   return (
     <MessagePrimitive.Root
       data-slot="aui_user-message-root"
@@ -761,19 +751,15 @@ const UserMessage: FC = () => {
             components={{ File: UserFilePart, Image: UserImagePart }}
           />
         </div>
-        {!plain && (
-          <div className="aui-user-action-bar-wrapper absolute start-0 top-1/2 -translate-x-full -translate-y-1/2 pe-2 peer-empty:hidden rtl:translate-x-full">
-            <UserActionBar />
-          </div>
-        )}
+        <div className="aui-user-action-bar-wrapper absolute start-0 top-1/2 -translate-x-full -translate-y-1/2 pe-2 peer-empty:hidden rtl:translate-x-full">
+          <UserActionBar />
+        </div>
       </div>
 
-      {!plain && (
-        <BranchPicker
-          data-slot="aui_user-branch-picker"
-          className="col-span-full col-start-1 -me-1 justify-end"
-        />
-      )}
+      <BranchPicker
+        data-slot="aui_user-branch-picker"
+        className="col-span-full col-start-1 -me-1 justify-end"
+      />
     </MessagePrimitive.Root>
   );
 };

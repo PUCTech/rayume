@@ -5,8 +5,6 @@ import type { Experience } from "@/lib/experiences";
 export type Gap = "when" | "what" | "number";
 export type Ask = { entry: Experience; gap: Gap };
 
-// shortcut: a CV with many bare entries is capped at 8 questions; ask per entry in Experience if people want more
-const MAX = 8;
 // a figure in a bullet: a digit not stuck to a letter, so "S3", "GPT-4" and "OAuth2" aren't results but "3 clinics",
 // "40%" and "80,000 requests" are
 const FIGURE = /(?<!\w-?)\d/;
@@ -20,7 +18,22 @@ export function asks(list: Experience[]): Ask[] {
     if (!data.bullets.length && ["professional", "project", "volunteering"].includes(type)) out.push({ entry, gap: "what" });
     if (data.bullets.length && !data.bullets.some((b) => FIGURE.test(b)) && ["professional", "project"].includes(type)) out.push({ entry, gap: "number" });
   }
-  return out.slice(0, MAX);
+  return out;
+}
+
+// The few asked first, in the CV's order: what they did, then when, then one number at most. The rest wait until the
+// end, for whoever wants to go on.
+const FIRST = 4;
+const rank: Record<Gap, number> = { what: 0, when: 1, number: 2 };
+export function split(all: Ask[]): { first: Ask[]; rest: Ask[] } {
+  const numbers = all.filter((a) => a.gap === "number");
+  const picked = new Set(
+    all
+      .filter((a) => a.gap !== "number" || a === numbers[0])
+      .sort((a, b) => rank[a.gap] - rank[b.gap])
+      .slice(0, FIRST),
+  );
+  return { first: all.filter((a) => picked.has(a)), rest: all.filter((a) => !picked.has(a)) };
 }
 
 // The answers join the entry's own text, so the AI's refine writes the entry from both (and never from nothing:

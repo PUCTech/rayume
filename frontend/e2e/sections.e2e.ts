@@ -9,6 +9,7 @@ for (const width of [390, 1440]) {
     await open(page, "/settings/experience");
     await page.getByRole("button", { name: "Add project" }).click();
     const form = page.getByRole("form", { name: "New project" });
+    await form.getByRole("button", { name: "Fill in the fields" }).click();
     await form.getByLabel("Project name").fill("2nd place");
     await form.getByLabel("Organization (optional)").fill("HackPUC");
     await form.getByLabel("Section (optional)").fill("Hackathons");
@@ -18,6 +19,7 @@ for (const width of [390, 1440]) {
     await expect(section.getByRole("button", { name: /2nd place/ })).toBeVisible();
     // another goes in beside it, without saying the section again
     await section.getByRole("button", { name: "Add entry" }).click();
+    await section.getByRole("button", { name: "Fill in the fields" }).click();
     await section.getByRole("textbox", { name: "Name", exact: true }).fill("Finalist");
     await section.getByRole("button", { name: "Add entry" }).last().click();
     await expect(section.getByRole("button", { name: /Finalist/ })).toBeVisible();
@@ -70,4 +72,17 @@ test("a resume made from named sections shows them in the editor's form, and an 
   const { content } = await (await saved).json();
   expect(content.entries.find((e: { title: string }) => e.title === "1st place")).toMatchObject({ section: "Hackathons & prizes", organization: "HackPUC", start: "2023-08", end: "2023-08" });
   expect(content.entries.find((e: { title: string }) => e.title === "President")).toMatchObject({ section: "Leadership", type: "professional" });
+});
+
+test("an entry told in a line is written up, and opens to be checked", async ({ page }) => {
+  await onboard(page);
+  await open(page, "/settings/experience");
+  await page.getByRole("button", { name: "Add project" }).click();
+  const form = page.getByRole("form", { name: "New project" });
+  await expect(form.getByRole("button", { name: "Write it up" })).toBeDisabled();
+  await form.getByRole("textbox", { name: "Say it in your words" }).fill("A dashboard in React, 40 people used it in 2024");
+  await form.getByRole("button", { name: "Write it up" }).click();
+  await expect(form).toBeHidden();
+  const projects = page.getByRole("region", { name: "Projects" });
+  await expect(projects.getByRole("textbox", { name: "Project name" })).toHaveValue("Software engineering intern");
 });

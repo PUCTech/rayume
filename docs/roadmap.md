@@ -32,7 +32,7 @@ Built: an entry can carry a heading of its own, picked by the import or typed, a
 
 ### 6. The hidden-experience interview
 What the landing page promises. Ask about what is **not** on the CV: class projects, bots, events, tutoring, helping a family business.
-- The home chat asks, as a conversation: the model picks the question from the person's experience and jobs, and the code only checks what it writes. Onboarding asks for three places it hides, and a tailored resume asks about one thing the job wants and it doesn't show.
+- The home chat asks, as a conversation: the model picks the question from the person's experience and jobs, and the code only checks what it writes. Onboarding offers the places it hides, to tap, and a tailored resume asks about one thing the job wants and it doesn't show.
 - Left: watch a student with a nearly empty CV go through it, talking into the mic on a real phone.
 
 **Done when:** a student with a nearly empty CV ends with at least three true entries they hadn't listed.
@@ -43,11 +43,12 @@ Built: a username's public repositories, written as project entries the user see
 
 **Done when:** connecting an account with real projects gives entries Raul would keep, and importing twice changes nothing.
 
-### 8. One master document
-- The master, as a page, becomes the one place to edit experience. Chat, CV and GitHub feed it. The forms page goes.
-- A new fact written in a tailored resume offers "Save this to your master too?"
+### 8. Experience without the typing
+- Your experience stays a page of its own, beside the master (Raul, 2026-12-24). What goes is the typing: anything a tap, a file or a sentence can say is never a field, and nobody waits for the AI to answer the next question.
+- Left: a new fact written in a tailored resume offers "Save this to your master too?".
+- Left: real people through onboarding with the production model, watching where they stop.
 
-**Done when:** the forms page is gone and nothing it could do is lost.
+**Done when:** someone new has a resume they'd send in under five minutes, on a phone.
 
 ## Phase 3: ready for strangers
 

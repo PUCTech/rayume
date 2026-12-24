@@ -16,6 +16,8 @@ import { ExperienceSkeleton } from "../../skeletons";
 import { tidy } from "../../resumes/tex";
 import { copy, isLang, langs, pageLang, tongue, type Lang } from "@/lib/i18n";
 import { useLang } from "../../lang";
+import { Words } from "../../words";
+import { Skeleton } from "@/components/ui/skeleton";
 import { GitHubImport } from "./github";
 
 const signIn = `/login?${new URLSearchParams({ redirect_to: "/settings/experience" })}`;
@@ -44,6 +46,11 @@ const text = copy({
     title: "Your experience",
     openMaster: "Open master resume",
     github: "Import from GitHub",
+    tellHint: "One or two lines, the way you'd tell a friend. Rayume writes the entry and you check it.",
+    write: "Write it up",
+    writing: "Writing it up",
+    byHand: "Fill in the fields",
+    inWords: "Say it in your words",
     noLoad: "Couldn't load your experience.",
     retry: "Try again",
     saving: "Saving",
@@ -118,6 +125,11 @@ const text = copy({
     title: "Sua experiência",
     openMaster: "Abrir currículo mestre",
     github: "Importar do GitHub",
+    tellHint: "Uma ou duas linhas, como contaria a um amigo. O Rayume escreve o item e você confere.",
+    write: "Escrever",
+    writing: "Escrevendo",
+    byHand: "Preencher os campos",
+    inWords: "Contar do meu jeito",
     noLoad: "Não deu para carregar sua experiência.",
     retry: "Tentar de novo",
     saving: "Salvando",
@@ -558,10 +570,14 @@ function Editor({ initial, saves }: { initial: Entry[]; saves: Saves }) {
     set(current.current.filter((e) => e.public_id !== id));
     run(() => deleteExperience(id));
   };
-  // filled in by hand, so no AI: shown once the API has it, and the form waits for that
-  const add = (type: Kind, data: ExperienceData) =>
+  // shown once the API has it, and the form waits for that. Filled in by hand it needs no AI; words are written up by it
+  const add: Add = (type, from) =>
     run(
-      () => createExperience(type, { data }),
+      async () => {
+        if (!("words" in from)) return createExperience(type, { data: from });
+        const e = await createExperience(type, { raw_text: from.words });
+        return from.section && e.data.section !== from.section ? updateExperience(e.public_id, { data: { ...e.data, section: from.section } }) : e;
+      },
       () => {},
     ).then((fresh) => {
       set([...current.current, fresh]);
@@ -606,10 +622,13 @@ function Editor({ initial, saves }: { initial: Entry[]; saves: Saves }) {
 
 // One kind of entry: its name and its Add button on the left (above, on a phone), its entries in one card beside
 // them, one open at a time. A new one's form opens over the list.
-function Kindred({ id: key, kind, name, add, rename, count, children }: { id: string; kind: Kind; name?: string; add?: (kind: Kind, data: ExperienceData) => Promise<Entry>; rename?: (to: string) => void; count: number; children: ReactNode }) {
+type Add = (kind: Kind, from: ExperienceData | { words: string; section?: string }) => Promise<Entry>;
+
+function Kindred({ id: key, kind, name, add, rename, count, children }: { id: string; kind: Kind; name?: string; add?: Add; rename?: (to: string) => void; count: number; children: ReactNode }) {
   const t = text[useLang()];
   const s = wordsFor(t, kind, name);
   const [adding, setAdding] = useState(false);
+  const [open, setOpen] = useState<string[]>([]);
   const id = `exp-${key}`;
   return (
     <section aria-labelledby={id} className="grid grid-cols-1 gap-x-10 gap-y-3 border-t border-ink/10 py-6 lg:grid-cols-[13rem_minmax(0,1fr)] lg:py-8">
@@ -627,8 +646,8 @@ function Kindred({ id: key, kind, name, add, rename, count, children }: { id: st
       </div>
       {(count > 0 || adding) && (
         <div className="min-w-0 space-y-3">
-          {adding && add && <New kind={kind} section={name} add={add} onClose={() => setAdding(false)} />}
-          {count > 0 && <Accordion.Root className="divide-y divide-ink/10 rounded-2xl bg-surface shadow-card">{children}</Accordion.Root>}
+          {adding && add && <New kind={kind} section={name} add={(k, from) => add(k, from).then((e) => ("words" in from && setOpen((was) => [...was, e.public_id]), e))} onClose={() => setAdding(false)} />}
+          {count > 0 && <Accordion.Root value={open} onValueChange={setOpen} className="divide-y divide-ink/10 rounded-2xl bg-surface shadow-card">{children}</Accordion.Root>}
         </div>
       )}
     </section>
@@ -794,14 +813,74 @@ function Card({
 
 // A new entry's form: its fields, filled in by hand and saved as they are (POST with
 // data), so adding an entry spends no AI call. The form stays open, says why, and keeps what you typed if it fails.
-function New({ kind, section, add, onClose }: { kind: Kind; section?: string; add: (kind: Kind, data: ExperienceData) => Promise<Entry>; onClose: () => void }) {
+function New({ kind, section, add, onClose }: { kind: Kind; section?: string; add: Add; onClose: () => void }) {
   const t = text[useLang()];
   const s = wordsFor(t, kind, section);
   const [f, setF] = useState({ ...empty, section: section ?? "" });
   const set = (patch: Partial<typeof f>) => setF((was) => ({ ...was, ...patch }));
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [byHand, setByHand] = useState(false);
+  const [words, setWords] = useState("");
   const ready = !!tidy(f.title) && (!s.orgRequired || !!tidy(f.section) || !!tidy(f.organization));
+  const tell = () => {
+    if (!words.trim() || working) return;
+    setWorking(true);
+    setError(null);
+    add(kind, { words: words.trim().slice(0, caps.raw), section })
+      .then(onClose)
+      .catch((err) => setError(say(err)))
+      .finally(() => setWorking(false));
+  };
+  const wrong = error && (
+    <p role="alert" className="flex items-start gap-1.5 rounded-xl bg-error/15 px-3 py-2 text-[13px] text-error-text">
+      <AlertCircle aria-hidden className="mt-0.5 size-3.5 shrink-0 text-error" />
+      {error}
+    </p>
+  );
+  const link = "rounded-full px-3 py-1.5 text-[13px] font-medium text-ink/70 transition hover:bg-ink/5 hover:text-ink disabled:opacity-40 pointer-coarse:py-2.5";
+  if (!byHand)
+    return (
+      <form
+        aria-label={s.fresh}
+        onSubmit={(e) => (e.preventDefault(), tell())}
+        className="rounded-2xl bg-surface p-4 shadow-card transition duration-300 ease-out starting:-translate-y-1 starting:opacity-0 motion-reduce:transition-none"
+      >
+        <fieldset disabled={working} className="space-y-3">
+          <div>
+            <p className="text-[15px] font-medium">{section ?? s.fresh}</p>
+            <p className="mt-1 text-[13px] leading-snug text-ink/70">{t.tellHint}</p>
+          </div>
+          {working ? (
+            <div role="status" className="space-y-2.5 rounded-card p-4 shadow-card">
+              <span className="sr-only">{t.writing}</span>
+              <Skeleton className="h-4 w-44" />
+              <Skeleton className="h-3.5 w-full" />
+              <Skeleton className="h-3.5 w-4/5" />
+            </div>
+          ) : (
+            <Words value={words} onChange={setWords} label={t.inWords} placeholder={s.prompt} onEnter={tell} focus tall />
+          )}
+          {wrong}
+          <div className="flex flex-wrap items-center justify-end gap-1.5 pt-1">
+            <button type="button" onClick={() => setByHand(true)} className={`${link} -ml-3 mr-auto`}>
+              {t.byHand}
+            </button>
+            <button type="button" onClick={onClose} className={link}>
+              {t.cancel}
+            </button>
+            <button
+              type="submit"
+              disabled={!words.trim()}
+              className="flex items-center gap-1.5 rounded-full bg-accent-deep px-3.5 py-1.5 text-[13px] font-medium text-white transition hover:bg-accent-hover active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40 pointer-coarse:py-2.5"
+            >
+              {working && <LoaderCircle aria-hidden className="size-3.5 animate-spin motion-reduce:animate-none" />}
+              {working ? t.writing : t.write}
+            </button>
+          </div>
+        </fieldset>
+      </form>
+    );
   return (
     <form
       aria-label={s.fresh}
@@ -885,14 +964,12 @@ function New({ kind, section, add, onClose }: { kind: Kind; section?: string; ad
         <Labeled label={t.section}>
           <input value={f.section} maxLength={caps.section} onChange={(e) => set({ section: e.target.value })} placeholder={t.sectionPlaceholder(s.title)} className={input} />
         </Labeled>
-        {error && (
-          <p role="alert" className="flex items-start gap-1.5 rounded-xl bg-error/15 px-3 py-2 text-[13px] text-error-text">
-            <AlertCircle aria-hidden className="mt-0.5 size-3.5 shrink-0 text-error" />
-            {error}
-          </p>
-        )}
+        {wrong}
         <div className="flex items-center justify-end gap-1.5 pt-1">
-          <button type="button" onClick={onClose} className="rounded-full px-3 py-1.5 text-[13px] font-medium text-ink/70 transition hover:bg-ink/5 hover:text-ink disabled:opacity-40 pointer-coarse:py-2.5">
+          <button type="button" onClick={() => setByHand(false)} className={`${link} -ml-3 mr-auto`}>
+            {t.inWords}
+          </button>
+          <button type="button" onClick={onClose} className={link}>
             {t.cancel}
           </button>
           <button

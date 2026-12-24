@@ -1,14 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
-import { onboard, open, signUp } from "./helpers";
+import { aboutYou, onboard, open, pasteCv, signUp } from "./helpers";
 
-const chat = (page: Page) => page.getByRole("complementary", { name: "Rayume" });
-const say = async (page: Page, words: string) => {
-  const box = page.getByRole("textbox", { name: "Message input" });
-  await box.fill(words);
-  await box.press("Enter");
-};
+const h = (page: Page, name: string | RegExp) => expect(page.getByRole("heading", { name })).toBeVisible({ timeout: 30_000 });
+const next = (page: Page) => page.getByRole("button", { name: "Continue" }).click();
+const skip = (page: Page) => page.getByRole("button", { name: "Skip" }).click();
+const start = "Start with what you already have";
 
-test("a CV pasted into the chat becomes a resume, listed in /resumes, that downloads as a typeset PDF", async ({ page }) => {
+test("a pasted CV becomes a resume, listed in /resumes, that downloads as a typeset PDF", async ({ page }) => {
   await onboard(page);
   await expect(page.getByRole("link", { name: "Open My resume" })).toBeVisible();
   await page.getByRole("button", { name: "More for My resume" }).click();
@@ -17,49 +15,129 @@ test("a CV pasted into the chat becomes a resume, listed in /resumes, that downl
   expect((await download).suggestedFilename()).toMatch(/\.pdf$/);
 });
 
-test("Rayume asks for what the CV left out, and the answers update the resume", async ({ page }) => {
+for (const width of [390, 1440])
+  test(`what the CV left out is answered with taps, at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await signUp(page);
+    await h(page, start);
+    const progress = page.getByRole("progressbar", { name: "Your progress" });
+    // the account counts as done, so nobody starts from zero
+    await expect(progress).toHaveAttribute("aria-valuenow", "25");
+    await pasteCv(page, "Software engineering intern, Acme [gaps]");
+
+    // asked while the CV is read
+    await page.getByRole("radio", { name: "About to graduate" }).click();
+    await h(page, "What are you going for?");
+    await page.getByRole("radio", { name: "Junior back-end developer" }).click();
+    await h(page, "Found one thing, and it's already a resume");
+    await expect(page.getByRole("radio", { name: "Classic" })).toHaveAttribute("aria-checked", "true");
+    await page.getByRole("button", { name: "Answer 4 questions" }).click();
+
+    await h(page, "When were you at Acme?");
+    await expect(progress).toHaveAttribute("aria-valuetext", "4 left");
+    await page.getByRole("radiogroup", { name: "Started" }).getByRole("radio", { name: "2023" }).click();
+    // a start alone isn't an answer: whether they're still there is never assumed
+    await expect(page.getByRole("button", { name: "Skip" })).toBeVisible();
+    await page.getByRole("radio", { name: "Still there" }).click();
+    await next(page);
+
+    await h(page, "What did you do at Acme?");
+    await page.getByRole("checkbox", { name: "Fixed bugs" }).click();
+    await page.getByRole("checkbox", { name: "Wrote tests" }).click();
+    await next(page);
+    // back shows what was answered
+    await h(page, "Which city are you in?");
+    await page.getByRole("button", { name: "Back" }).click();
+    await expect(page.getByRole("checkbox", { name: "Fixed bugs" })).toBeChecked();
+    await next(page);
+    await page.getByRole("textbox", { name: "Which city are you in?" }).fill("Recife, Brazil");
+    await next(page);
+
+    await h(page, "Is any of this missing from your CV?");
+    await page.getByRole("checkbox", { name: "Something I made" }).click();
+    await next(page);
+    await h(page, "What did you make, and who used it?");
+    await expect(progress).toHaveAttribute("aria-valuetext", "Last one");
+    await page.getByRole("textbox").fill("A Discord bot for my class");
+    await next(page);
+
+    // another look: the arrow keys move along the hand of templates, and the pick is kept for the resume
+    await h(page, "Pick how it looks");
+    await page.getByRole("radio", { name: "Classic" }).press("ArrowRight");
+    await expect(page.getByRole("radio", { name: "Jake's Resume" })).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByRole("radio", { name: "Jake's Resume" })).toBeFocused();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    await page.getByRole("button", { name: "Save my resume" }).click();
+    await expect(page).toHaveURL(/\/resumes(\?new=\w+)?$/, { timeout: 30_000 });
+
+    // the dates tapped win over what the AI wrote, and every answer went in once
+    await open(page, "/settings/experience");
+    await expect(page.getByRole("button", { name: /Acme.*2023–now/ })).toHaveCount(1);
+    await expect(page.getByRole("region", { name: "Experience", exact: true }).getByRole("button", { name: /Acme/ })).toHaveCount(2);
+    await open(page, "/settings/profile");
+    await expect(page.getByRole("button", { name: "About to graduate" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("textbox", { name: "The role you want" })).toHaveValue("Junior back-end developer");
+  });
+
+test("someone with no CV gets a resume from what they tap and tell", async ({ page }) => {
   await signUp(page);
-  await expect(page.getByRole("heading", { name: "Hand Rayume your CV" })).toBeVisible();
-  await say(page, "Software engineering intern, Acme [gaps]");
-  await expect(chat(page)).toContainText("Your CV left 3 things out", { timeout: 30_000 });
-  await expect(chat(page)).toContainText("When were you at Acme?");
-  await expect(page.getByRole("radio", { name: "Classic" })).toHaveAttribute("aria-checked", "true");
-  await say(page, "2024, the whole year");
-  await expect(chat(page)).toContainText("What did you do at Acme?");
-  await page.getByRole("button", { name: "Skip" }).click();
-  // refined from the CV's line and the answer (faked: the entry comes back dated)
-  await expect(chat(page)).toContainText("Updated Acme, January 2024 – December 2024.");
-  // what's never been on the CV: an answer becomes an entry of its own, a no costs nothing
-  await expect(chat(page)).toContainText("What's something you made or fixed?");
-  await say(page, "A Discord bot for my class");
-  await expect(chat(page)).toContainText("Added Acme.", { timeout: 30_000 });
-  await expect(chat(page)).toContainText("Who have you helped, paid or not?");
-  await say(page, "No, never");
-  await expect(chat(page)).toContainText("No problem.");
-  await expect(chat(page)).toContainText("Have you helped run something?");
-  await page.getByRole("button", { name: "Skip" }).click();
-  await expect(chat(page)).toContainText("Which city are you in?");
-  await say(page, "Recife, Brazil");
-  await expect(chat(page)).toContainText("Added to your contact line.");
-  // then what they're going for, which stays off the resume
-  await page.getByRole("button", { name: "About to graduate" }).click();
-  await expect(chat(page)).toContainText("What role are you going for?");
-  await say(page, "Backend internship");
-  await expect(chat(page)).toContainText("That's everything.");
-
-  // another look: the arrow keys move along the hand of templates, and the pick is kept for the resume
-  await page.getByRole("radio", { name: "Classic" }).press("ArrowRight");
-  await expect(page.getByRole("radio", { name: "Jake's Resume" })).toHaveAttribute("aria-checked", "true");
-  await expect(page.getByRole("radio", { name: "Jake's Resume" })).toBeFocused();
-
-  // what they're going for was kept, and is theirs to change
-  await open(page, "/settings/profile");
-  await expect(page.getByRole("button", { name: "About to graduate" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("textbox", { name: "The role you want" })).toHaveValue("Backend internship");
+  await page.getByRole("button", { name: "I don't have a CV yet" }).click();
+  await aboutYou(page);
+  await h(page, "Which of these have you done?");
+  await page.getByRole("checkbox", { name: "A job or internship" }).click();
+  await next(page);
+  await h(page, "Where did you work, and what did you do?");
+  await page.getByRole("textbox").fill("Intern at Acme in 2024, I built a dashboard");
+  await next(page);
+  await skip(page);
+  await h(page, "Pick how it looks");
+  await expect(page.getByRole("button", { name: "Save my resume" })).toBeEnabled({ timeout: 30_000 });
 });
 
-test("the questions can be answered by voice, in Portuguese too", async ({ page }) => {
-  // Chromium here has no speech service: a stand-in hears one sentence
+test("telling nothing leads back to the start, with why", async ({ page }) => {
+  await signUp(page);
+  await page.getByRole("button", { name: "I don't have a CV yet" }).click();
+  for (const name of ["Where are you right now?", "What are you going for?", "Which of these have you done?", "Which city are you in?"]) {
+    await h(page, name);
+    await skip(page);
+  }
+  await h(page, start);
+  await expect(page.getByRole("alert").filter({ hasText: "I couldn't find any jobs" })).toBeVisible();
+});
+
+test("GitHub projects are a way to start", async ({ page }) => {
+  await signUp(page);
+  await page.getByRole("button", { name: "I have projects on GitHub" }).click();
+  const dialog = page.getByRole("dialog", { name: "Import from GitHub" });
+  await dialog.getByLabel("GitHub username or profile link").fill("ana");
+  await dialog.getByRole("button", { name: "Read my repositories" }).click();
+  await dialog.getByRole("button", { name: "Add 1 project" }).click();
+  await aboutYou(page);
+  await h(page, "Found one thing, and it's already a resume");
+});
+
+test("an answer that didn't go in says so, and goes in on the second try", async ({ page }) => {
+  await signUp(page);
+  await pasteCv(page, "Software engineering intern, Acme [gaps]");
+  await aboutYou(page);
+  await page.getByRole("button", { name: "Answer 4 questions" }).click({ timeout: 30_000 });
+  await skip(page);
+  await h(page, "What did you do at Acme?");
+  await page.route("**/refine", (r) => (r.request().method() === "POST" ? r.abort() : r.continue()));
+  await page.getByRole("checkbox", { name: "Fixed bugs" }).click();
+  await next(page);
+  const alert = page.getByRole("alert").filter({ hasText: "One answer didn't go in." });
+  await expect(alert).toBeVisible();
+  // nothing waits for it: the next question is there already
+  await h(page, "Which city are you in?");
+  await page.unroute("**/refine");
+  const again = page.waitForResponse((r) => r.url().endsWith("/refine") && r.ok());
+  await alert.getByRole("button", { name: "Try again" }).click();
+  await again;
+  await expect(alert).toBeHidden();
+});
+
+test("a line can be said out loud, in Portuguese too", async ({ page }) => {
   await page.addInitScript(() => {
     class Heard extends EventTarget {
       lang = "";
@@ -81,75 +159,75 @@ test("the questions can be answered by voice, in Portuguese too", async ({ page 
     Object.assign(window, { SpeechRecognition: Heard, webkitSpeechRecognition: Heard });
   });
   await signUp(page);
-  await say(page, "Software engineering intern, Acme, 2025");
-  await expect(chat(page)).toContainText("Here's your resume", { timeout: 30_000 });
+  await h(page, start);
   await page.getByRole("banner").getByText("Português").click();
-  await expect(chat(page)).toContainText("Aqui está seu currículo", { timeout: 30_000 });
-  for (let i = 0; i < 3 && !(await chat(page).getByText("O que você já fez ou consertou?").count()); i++) await page.getByRole("button", { name: "Pular" }).click();
-  await page.getByRole("button", { name: "Falar" }).click();
-  await expect(chat(page).getByRole("textbox")).toHaveValue(/bot de Discord/);
+  await page.getByRole("button", { name: "Quero colar ou falar" }).click();
+  await page.getByRole("button", { name: "Falar", exact: true }).click();
+  await expect(page.getByRole("textbox", { name: "Quero colar ou falar" })).toHaveValue(/bot de Discord/);
   expect(await page.evaluate(() => (window as unknown as { heardIn: string }).heardIn)).toBe("pt-BR");
-  await chat(page).getByRole("textbox").press("Enter");
-  await expect(chat(page)).toContainText("Adicionei Acme.", { timeout: 30_000 });
+  await page.getByRole("button", { name: "Ler", exact: true }).click();
+  await h(page, "Qual é o seu momento?");
 });
 
-test("a file answers a question: its text goes in as the answer", async ({ page }) => {
+test("a file answers a question: its text goes in the box", async ({ page }) => {
   await signUp(page);
-  await say(page, "Software engineering intern, Acme [gaps]");
-  await expect(chat(page)).toContainText("When were you at Acme?", { timeout: 30_000 });
+  await pasteCv(page, "Software engineering intern, Acme [gaps]");
+  await aboutYou(page);
+  await page.getByRole("button", { name: "Answer 4 questions" }).click({ timeout: 30_000 });
+  await skip(page);
+  await h(page, "What did you do at Acme?");
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Attach a PDF or text file" }).click();
-  await (await chooser).setFiles({ name: "acme.md", mimeType: "text/markdown", buffer: Buffer.from("At Acme from January to December 2024.") });
-  await expect(chat(page)).toContainText("acme.md");
-  await page.getByRole("button", { name: "Send message" }).click();
-  await expect(chat(page)).toContainText("What did you do at Acme?");
+  await page.getByRole("button", { name: "Add a file" }).click();
+  await (await chooser).setFiles({ name: "acme.md", mimeType: "text/markdown", buffer: Buffer.from("I built the billing page.") });
+  await expect(page.getByRole("textbox")).toHaveValue("I built the billing page.");
 });
 
 test("a reload opens on the resume, without reading the CV again", async ({ page }) => {
   await signUp(page);
-  await say(page, "Software engineering intern, Acme, 2025");
-  await expect(chat(page)).toContainText("Here's your resume", { timeout: 30_000 });
+  await pasteCv(page, "Software engineering intern, Acme, 2025");
+  await aboutYou(page);
+  await h(page, /already a resume/);
   await page.reload();
-  await expect(chat(page)).toContainText("Here's your resume");
+  await h(page, /already a resume/);
   await expect(page.getByRole("button", { name: "Save my resume" })).toBeEnabled();
 });
 
-test("when the CV holds nothing for a resume, Rayume asks for a few lines and reads them the same way", async ({ page }) => {
+test("when the CV holds nothing for a resume, Rayume asks for a few lines", async ({ page }) => {
   await signUp(page);
-  // the fake model finds no entries in an empty-looking CV
-  await say(page, "[nothing]");
-  await expect(chat(page)).toContainText("I couldn't find any jobs, projects or schools", { timeout: 30_000 });
+  await pasteCv(page, "[nothing]");
+  await h(page, start);
+  await expect(page.getByRole("alert").filter({ hasText: "I couldn't find any jobs, projects or schools" })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole("button", { name: "Save my resume" })).toHaveCount(0);
-  await say(page, "Software engineering intern at Acme in 2025");
-  await expect(chat(page)).toContainText("Found one entry. It's on the page.", { timeout: 30_000 });
+});
+
+test("a CV that couldn't be read is still there to try again", async ({ page }) => {
+  await signUp(page);
+  await page.route("**/experiences/import**", (r) => (r.request().method() === "POST" ? r.abort() : r.continue()));
+  await pasteCv(page, "Software engineering intern, Acme, 2025");
+  await expect(page.getByRole("alert").filter({ hasText: "couldn't reach Rayume" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Paste it or say it" })).toHaveValue("Software engineering intern, Acme, 2025");
+  await page.unroute("**/experiences/import**");
+  await page.getByRole("button", { name: "Read it" }).click();
+  await aboutYou(page);
+  await h(page, /already a resume/);
 });
 
 test("a CV comes in from the file picker or pasted as a copied file, read on the device", async ({ page }) => {
   await signUp(page);
-  const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Choose a PDF" }).click();
-  await (await chooser).setFiles("public/resumes/classic.pdf");
-  await expect(chat(page)).toContainText("classic.pdf");
-  await page.getByRole("button", { name: /Remove classic\.pdf/ }).click();
-
-  // ⌘C on a file in Finder, then ⌘V anywhere on the page
-  await page.evaluate(async () => {
-    const bytes = await (await fetch("/resumes/classic.pdf")).arrayBuffer();
-    const data = new DataTransfer();
-    data.items.add(new File([bytes], "copied-cv.pdf", { type: "application/pdf" }));
-    window.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, cancelable: true }));
-  });
-  await expect(chat(page)).toContainText("copied-cv.pdf");
-  await page.getByRole("button", { name: "Send message" }).click();
-  await expect(chat(page)).toContainText("Here's your resume", { timeout: 30_000 });
-
+  await h(page, start);
   // a file it can't read is turned away with why
   await page.evaluate(() => {
     const data = new DataTransfer();
     data.items.add(new File([new Uint8Array([137, 80, 78, 71])], "photo.png", { type: "image/png" }));
     window.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, cancelable: true }));
   });
-  await expect(chat(page)).toContainText("I read PDFs and text files only.");
+  await expect(page.getByRole("alert").filter({ hasText: "That isn't a PDF or a text file." })).toBeVisible();
+
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: /Drop your CV here/ }).click();
+  await (await chooser).setFiles("public/resumes/classic.pdf");
+  await aboutYou(page);
+  await h(page, /already a resume/);
 });
 
 test("closing onboarding early leaves it open to come back to", async ({ page }) => {
@@ -158,5 +236,5 @@ test("closing onboarding early leaves it open to come back to", async ({ page })
   await expect(page).toHaveURL(/\/resumes$/);
   await page.goto("/onboarding");
   await expect(page).toHaveURL(/\/onboarding$/);
-  await expect(page.getByRole("heading", { name: "Hand Rayume your CV" })).toBeVisible();
+  await h(page, start);
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Experience } from "@/lib/experiences";
-import { asks, withAnswers } from "./ask";
+import { asks, split, withAnswers } from "./ask";
 
 const entry = (type: Experience["type"], data: Partial<Experience["data"]>, raw_text = ""): Experience =>
   ({
@@ -20,9 +20,25 @@ describe("asks", () => {
     ]).map((a) => `${a.entry.data.title}:${a.gap}`);
     expect(got).toEqual(["Dev:number", "B.Sc.:when", "App:what"]);
   });
+});
 
-  it("stops at eight", () => {
-    expect(asks(Array.from({ length: 10 }, (_, i) => entry("professional", { title: `J${i}` })))).toHaveLength(8);
+describe("split", () => {
+  const all = asks([
+    entry("education", { title: "B.Sc." }),
+    entry("project", { title: "App", start: "2023", bullets: ["Built it"] }),
+    entry("project", { title: "Bot", start: "2023", bullets: ["Built it"] }),
+    entry("professional", { title: "Intern" }),
+    entry("project", { title: "Site" }),
+  ]);
+  const names = (list: typeof all) => list.map((a) => `${a.entry.data.title}:${a.gap}`);
+
+  it("asks four first, what they did before when, in the CV's order", () => {
+    expect(names(split(all).first)).toEqual(["B.Sc.:when", "Intern:when", "Intern:what", "Site:what"]);
+    expect(names(split(all).rest)).toEqual(["App:number", "Bot:number", "Site:when"]);
+  });
+
+  it("asks for one number at most", () => {
+    expect(names(split(all.filter((a) => a.gap === "number")).first)).toEqual(["App:number"]);
   });
 });
 

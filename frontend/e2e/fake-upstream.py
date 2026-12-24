@@ -8,7 +8,7 @@ Point the API at it with RENDER_WORKER_URL=http://127.0.0.1:<port> and OPENROUTE
   refine, tailoring (one entry per id the schema allows), the home chat, job keywords or a translation. Anything else is a 400, so a new AI call
   fails loudly here instead of passing with nonsense. A prompt holding "[slow]" (put it in a job description) waits
   3 s first, so a test can look at a step halfway; a CV holding "[gaps]" imports an entry with no dates or bullets, and one holding
-  "[nothing]" imports no entries at all.
+  "[nothing]" imports no entries at all, and one holding "[student]" a whole CV in Portuguese (STUDENT), slowly.
 - POST /v1/checkout/sessions answers as Stripe's Checkout, with a page of its own (/pay) that only links back; the
   test sends the webhook.
 - GET /users/<name>/repos and what it leads to answers as GitHub's API, with two repositories for anyone but "nobody" (a 404).
@@ -32,6 +32,23 @@ ENTRY = {
     "location": "Remote", "bullets": ["Built an internal dashboard in React used by 40 people"],
     "hard_skills": ["React", "TypeScript"], "soft_skills": ["Teamwork"],
 }
+
+
+def _entry(type, source, title, organization, start, end, location, bullets, skills):
+    return {"type": type, "source": source, "title": title, "organization": organization, "start": start, "end": end, "location": location,
+            "bullets": bullets, "hard_skills": skills, "soft_skills": []}
+
+
+STUDENT = [
+    _entry("professional", "Estagiária de desenvolvimento, Loja Aurora", "Estagiária de desenvolvimento", "Loja Aurora", None, None, "Belo Horizonte", [], ["React"]),
+    _entry("professional", "Atendente, Café Central", "Atendente", "Café Central", "2022-02", "2022-12", "Belo Horizonte",
+           ["Atendi clientes no balcão e fechei o caixa em 3 turnos por semana"], []),
+    _entry("project", "Mapa do Bandejão", "Mapa do Bandejão", None, None, None, None, ["Criei um app que mostra o cardápio e a fila do bandejão"], ["TypeScript", "Supabase"]),
+    _entry("project", "Bot de prazos", "Bot de prazos", None, "2023", "2023", None, ["Desenvolvi um bot de Discord que lembra a turma dos prazos de entrega"], ["Python"]),
+    _entry("education", "Ciência da Computação, UFMG", "Ciência da Computação", "UFMG", "2022", "2026", "Belo Horizonte", [], []),
+]
+DONE = {"Loja Aurora": ["Criei telas novas da loja virtual em React e corrigi bugs do carrinho"],
+        "Mapa do Bandejão": ["Criei um app que mostra o cardápio e a fila do bandejão, usado por centenas de pessoas"]}
 
 
 # what the translation call answers, from English; a text that isn't here comes back as it was, which the API refuses
@@ -98,6 +115,9 @@ def answer(schema: dict, gaps: bool = False, nothing: bool = False, messages: li
                "entries": [{"experience_id": i, "bullets": [0] if planning else ["Shipped a React dashboard used by 40 people"]} for i in ids]}
         # a change answers with something changed (a shorter summary): one that changes nothing saves no version
         return out | ({"reply": "Done.", "summary": "Ships tested web apps."} if "reply" in props else {})
+    if "type" in item and "[student]" in json.dumps(messages):
+        time.sleep(4)
+        return {"profile": {"profession": "Estudante de Ciência da Computação", "language": "pt-BR"}, "entries": STUDENT}
     if "type" in item and nothing:
         return {"profile": {}, "entries": []}
     if "type" in item:
@@ -106,6 +126,10 @@ def answer(schema: dict, gaps: bool = False, nothing: bool = False, messages: li
                             # a CV holding "[gaps]": no dates and no bullets, for onboarding's questions to ask about
                             | ({"start": None, "end": None, "bullets": []} if gaps else {})]}
     if "bullets" in props and "title" in props:
+        for name, bullets in DONE.items():
+            if name in messages[-1]["content"]:
+                e = next(e for e in STUDENT if name in (e["organization"], e["title"]))
+                return {k: v for k, v in e.items() if k not in ("type", "source")} | {"bullets": bullets}
         return ENTRY
     raise ValueError(f"no canned answer for schema with {sorted(props)}")
 
