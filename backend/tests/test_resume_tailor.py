@@ -49,6 +49,8 @@ ASKED = stems("Build REST APIs in Python with PostgreSQL relational databases")
 @pytest.mark.parametrize(("rewrite", "original", "kept"), [
     ("Built an async pipeline archiving files via Graph into S3", "Built an asynchronous pipeline to archive files through Graph into S3", False),
     ("Built a dashboard with React and PostgreSQL", "Built a dashboard with React and Supabase", True),  # the job's word
+    ("Wrote a game in Godot where two players trade cards by turns", "Wrote a game where two players trade cards by turns", True),  # a tool it left out
+    ("Criei um jogo da velha com TypeScript e MySQL", "Criei um jogo da velha com Typescript e Mysql", True),  # spelled right
     ("Cut report time from 2h to 10 min with a FastAPI service", "Built a FastAPI service for 3 clinics, cut report time from 2h to 10 min", True),
 ])
 def test_a_rewrite_has_to_earn_its_place(rewrite, original, kept):
@@ -71,3 +73,18 @@ def test_a_fact_is_lost_when_its_number_or_its_words_are_gone():
 def test_unsupported_names_what_the_source_does_not_say(text, new):
     from backend.resume_tailor import unsupported
     assert unsupported(text, "Wrote 40 tests in Python") == new
+
+
+@pytest.mark.parametrize("text,source,new", [
+    ("Modelled PostgreSQL tables", "Modelled tables in Supabase", []),
+    ("Built React pages in Next.js", "Built pages in Next.js", []),
+    ("Built Next.js pages", "Built React pages", ["Next.js"]),  # it only goes one way
+    ("Built REST services in FastAPI", "Built services in FastAPI", ["REST"]),  # likely isn't by definition
+    ("Built it with Java", "Built it with JavaScript", ["Java"]),  # a name inside another isn't that name
+    ("Styled it with CSS", "Wrote it in C", ["CSS"]),
+    ("Styled HTML/CSS pages in Recife-PE", "Styled pages in HTML5 and CSS3, Recife, PE", []),
+    ("Wrote HTML/Django pages", "Wrote HTML pages", ["HTML/Django"]),
+])
+def test_a_name_may_come_from_what_a_tool_is_and_nothing_looser(text, source, new):
+    from backend.resume_tailor import unsupported
+    assert unsupported(text, source) == new

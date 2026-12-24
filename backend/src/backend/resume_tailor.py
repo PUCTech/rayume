@@ -25,7 +25,7 @@ from .schemas import ResumeContent, ResumeLanguage
 HEADLINE = (
     "headline: the user's profession aimed at this job's field (like 'Frontend Developer' for a frontend "
     "job), at most 5 words, describing the user, never the job's own title or a role or seniority the entries "
-    "don't show.\n"
+    "don't show. A profile.profession that says the user is a student stays as it is.\n"
 )
 SKILLS = (
     "hard_skills, per entry: the tools of that entry's own hard_skills that matter most here, most relevant first, "
@@ -45,8 +45,9 @@ SKILLS = (
 )
 SUMMARY = (
     "summary: null when profile.summary is null; otherwise 2 or 3 sentences under 450 characters, in the same voice "
-    "as the bullets, with no 'I' or 'my', never a copied bullet, naming the user's strongest evidence for this job "
-    "(a concrete project, result or tool from the entries) and nothing the entries don't show. Never name the "
+    "as the bullets, with no 'I' or 'my', never a copied bullet, opening with who the user is (their "
+    "studies or profession, as the profile says it), then their strongest evidence for this job (a concrete project, "
+    "result or tool from the entries) and nothing the entries don't show. Never name the "
     "hiring company, never write 'applying for', no empty praise like passionate, eager or hard-working, and no "
     "strength the entries don't prove ('strong', 'extensive'): one project is a project, not experience.\n"
 )
@@ -141,8 +142,27 @@ INFLATION = {
 }
 # the same claim in the person it was first written in
 SAME = {"liderei": "liderou", "liderou": "liderei"}
+# What a tool is by definition, so a bullet that has the first may name the rest. Add only what no user could deny in an
+# interview: "usually comes with" (FastAPI and REST, GitHub Actions and CD) doesn't count.
+IMPLIED = {
+    "supabase": "postgresql sql", "postgis": "postgresql sql", "postgresql": "sql", "mysql": "sql", "sqlite": "sql",
+    "next.js": "react", "react native": "react", "nestjs": "node.js", "nest.js": "node.js",
+    "fastapi": "python api", "django": "python", "flask": "python", "sqlalchemy": "python sql", "pytest": "python",
+    "numpy": "python", "pandas": "python", "laravel": "php", "github": "git", "gitlab": "git",
+    "ec2": "aws", "aws rds": "sql", "gemini": "ai ia llm", "llm": "ai ia", "rag": "ai ia llm", "machine learning": "ai ia",
+    "continuous integration": "ci", "integração contínua": "ci",
+}
 NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 WORD = re.compile(r"[\w][\w.#+/-]*[\w#+]|\w", re.UNICODE)
+
+
+def says(source: str, name: str) -> bool:
+    """Whether lowercase source has this name as a word of its own, in either number: "JavaScript" doesn't say "Java".
+    "HTML/CSS" and "Recife-PE" are two names each."""
+    def has(word: str) -> bool:
+        one = word.removesuffix("s") if len(word) > 3 else word  # not "css" or "aws"
+        return bool(re.search(rf"(?<![^\W\d_]){re.escape(one)}s?(?![^\W\d_])", source))
+    return has(name) or len(parts := [p for p in re.split("[/-]", name) if p]) > 1 and all(map(has, parts))
 
 
 def grounded(text: str, source: str) -> bool:
@@ -154,6 +174,7 @@ def unsupported(text: str, source: str) -> list[str]:
     symbol-bearing word ("Django", "AWS", "Next.js"), save a sentence's first when only its first letter is, so a tool or company the model took
     from the job posting, the change request or another entry can't reach the bullet."""
     lower, numbers = source.lower(), set(NUMBER.findall(source))
+    lower = " ".join([lower, *(names for tool, names in IMPLIED.items() if says(lower, tool))])
     found = [n for n in NUMBER.findall(text) if n not in numbers]
     for sentence in re.split(r"(?<=[.!?;:])\s+", text):
         for i, word in enumerate(WORD.findall(sentence)):
@@ -161,7 +182,7 @@ def unsupported(text: str, source: str) -> list[str]:
             if low in INFLATION and not re.search(rf"\b({re.escape(low)}|{SAME.get(low, re.escape(low))})\b", lower):
                 found.append(word)
             named = word[0].isalpha() and (i > 0 and word[0].isupper() or any(c in ".#+/" or c.isupper() for c in word[1:]))
-            if named and low not in lower and low.rstrip("s") not in lower:
+            if named and not says(lower, low):
                 found.append(word)
     return list(dict.fromkeys(found))
 
@@ -183,8 +204,11 @@ def closest(bullet: str, own: list[str]) -> tuple[str | None, float]:
 
 
 def worth_it(bullet: str, original: str, ratio: float, asked: set[str]) -> bool:
-    """Whether a rewrite earns its place: it reads differently, or brings in a word the job uses."""
-    return ratio < 0.75 or bool((stems(bullet) - stems(original)) & asked)
+    """Whether a rewrite earns its place: it reads differently, brings in a word the job uses, names a tool the
+    original left out, or spells one right ("Php")."""
+    was = set(WORD.findall(original))
+    spelled = any(w not in was and w.lower() in map(str.lower, was) and any(map(str.isupper, w[1:])) for w in WORD.findall(bullet))
+    return ratio < 0.75 or spelled or bool((stems(bullet) - stems(original)) & asked) or bool(unsupported(bullet, original))
 
 
 def lost(original: str, bullets: list[str]) -> bool:
@@ -291,7 +315,7 @@ def _written(contents: str, ids: list[str], job: JobPosting | None, change: tupl
     return ai.fit(Planned if plan else Tailored, text), usage
 
 
-def _in_order(mine: list[str], chosen: list[int], rewrites: list[tuple[list[int], str]], all_of_it: bool) -> list[str]:
+def _in_order(mine: list[str], chosen: list[int], rewrites: list[tuple[list[int], list[str]]], all_of_it: bool) -> list[str]:
     """The entry's bullets in the plan's order, each rewrite in the place of the first bullet it replaces. An empty plan
     shows them all."""
     chosen = [i for i in chosen if 0 <= i < len(mine)]
@@ -300,10 +324,10 @@ def _in_order(mine: list[str], chosen: list[int], rewrites: list[tuple[list[int]
     bullets, done = [], set()
     for i in chosen:
         if i not in done:
-            source, text = next((r for r in rewrites if i in r[0]), ([i], mine[i]))
-            bullets.append(text)
+            source, texts = next((r for r in rewrites if i in r[0]), ([i], [mine[i]]))
+            bullets += texts
             done.update(source)
-    return bullets
+    return bullets if len(bullets) <= 8 else mine  # splits can pass what a resume's entry holds
 
 
 def tailor_resume(user: User, experiences: list[Experience], job: JobPosting | None,
@@ -343,15 +367,21 @@ def tailor_resume(user: User, experiences: list[Experience], job: JobPosting | N
     asked = stems(f"{job.title} {job.description}") if job is not None else set()
     needs, spent = needs_of(job.title, job.description) if plan else ([], ai.Usage())
 
-    def worded(data: dict) -> tuple[list[tuple[list[int], str]], ai.Usage]:
-        own = json.dumps(data, ensure_ascii=False)
-
-        def allowed(text: str, originals: list[str]) -> str | None:
-            text = first_person(text) if pt else text
-            original, ratio = closest(text, originals)
-            ok = (grounded(text, own) and not remove_new_contacts(text, source)[1] and not any(lost(o, [text]) for o in originals)
-                  and (original is None or worth_it(text, original, ratio, asked)))
-            return text if ok else None
+    def worded(data: dict) -> tuple[list[tuple[list[int], list[str]]], ai.Usage]:
+        def allowed(texts: list[str], originals: list[str]) -> list[str] | None:
+            texts = [first_person(t) for t in texts] if pt else texts
+            said, was = " ".join(texts), " ".join(originals)
+            if len(texts) > 1 and (len(was) <= 200 or min(map(len, texts)) < 60):  # padding, or a result cut off from its work
+                return None
+            original, ratio = closest(said, originals)
+            # which bullet a tool or a number belongs to is a fact only the user knows: a line can name what its own
+            # bullets or the title say, and the entry's skills only when it tells the whole entry
+            whole = set(originals) == set(data["bullets"])
+            own = json.dumps([data.get("title"), data.get("organization"), originals, data.get("hard_skills") if whole else None], ensure_ascii=False)
+            ok = (all(grounded(t, own) for t in texts) and not remove_new_contacts(said, source)[1]
+                  and not any(lost(o, texts) for o in originals)
+                  and (len(texts) > 1 or original is None or worth_it(said, original, ratio, asked)))
+            return texts if ok else None
         return rewrite(data, needs, allowed)
 
     pool = ThreadPoolExecutor(8)
