@@ -1,0 +1,86 @@
+name: Extension store
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+    secrets:
+      CHROME_WEB_STORE_KEY:
+        required: false
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to send, such as 0.7.0. Empty: the newest release"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: extension-store
+
+jobs:
+  submit:
+    name: Send to the Chrome Web Store
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ inputs.version }}
+      KEY: ${{ secrets.CHROME_WEB_STORE_KEY }}
+      PUBLISHER: ${{ vars.CHROME_PUBLISHER_ID }}
+      ITEM: dhdkdbeedodioeiackajjagoccbaaapk
+      STORE: https://chromewebstore.googleapis.com
+    steps:
+      - name: Submit for review
+        run: |
+          set -euo pipefail
+          if [ -z "$KEY" ] || [ -z "$PUBLISHER" ]; then
+            echo "::warning::Not sent to the Chrome Web Store: CHROME_WEB_STORE_KEY or CHROME_PUBLISHER_ID is not set (docs/extension/README.md)"
+            exit 0
+          fi
+          if [ -z "$VERSION" ]; then
+            VERSION=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName --jq '[.[].tagName | select(startswith("extension-v"))][0] | ltrimstr("extension-v")')
+          fi
+          gh release download "extension-v$VERSION" --repo "$GITHUB_REPOSITORY" --pattern rayume-extension.zip
+
+          b64() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
+          now=$(date +%s)
+          uri=$(jq -r .token_uri <<<"$KEY")
+          claims=$(jq -c --arg aud "$uri" --argjson now "$now" '{iss: .client_email, scope: "https://www.googleapis.com/auth/chromewebstore", aud: $aud, iat: $now, exp: ($now + 900)}' <<<"$KEY")
+          body="$(printf '{"alg":"RS256","typ":"JWT"}' | b64).$(printf '%s' "$claims" | b64)"
+          signature=$(printf '%s' "$body" | openssl dgst -sha256 -sign <(jq -r .private_key <<<"$KEY") | b64)
+          token=$(curl -sS --fail-with-body "$uri" --data-urlencode grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer --data-urlencode "assertion=$body.$signature" | jq -r .access_token)
+          echo "::add-mask::$token"
+
+          item="publishers/$PUBLISHER/items/$ITEM"
+          call() { curl -sS --fail-with-body --max-time 120 -H "Authorization: Bearer $token" "$@"; }
+          status() { call "$STORE/v2/$item:fetchStatus"; }
+          post() { call -X POST -H "Content-Type: application/json" -d "$2" "$STORE/v2/$item:$1"; }
+
+          before=$(status)
+          if jq -e --arg v "$VERSION" '[.publishedItemRevisionStatus, .submittedItemRevisionStatus | select(.state != "REJECTED" and .state != "CANCELLED") | .distributionChannels[]?.crxVersion] | index($v)' <<<"$before" >/dev/null; then
+            echo "$VERSION is already on the store or in review"
+            exit 0
+          fi
+          if [ "$(jq -r '.submittedItemRevisionStatus.state // ""' <<<"$before")" = PENDING_REVIEW ]; then
+            echo "Replacing the version in review"
+            post cancelSubmission '{}'
+          fi
+
+          sent=$(call -X POST -H "Content-Type: application/zip" --data-binary @rayume-extension.zip "$STORE/upload/v2/$item:upload") || { echo "::error::The store refused the upload"; echo "$sent"; exit 1; }
+          state=$(jq -r .uploadState <<<"$sent")
+          for _ in $(seq 1 30); do
+            [ "$state" = IN_PROGRESS ] || break
+            sleep "${POLL:-5}"
+            state=$(status | jq -r .lastAsyncUploadState)
+          done
+          if [ "$state" != SUCCEEDED ]; then
+            echo "::error::The store did not take the upload: $state"
+            exit 1
+          fi
+          sent=$(post publish '{"publishType":"DEFAULT_PUBLISH"}') || { echo "::error::The store refused to publish"; echo "$sent"; exit 1; }
+          state=$(jq -r .state <<<"$sent")
+          echo "Extension $VERSION: $state" | tee -a "$GITHUB_STEP_SUMMARY"
