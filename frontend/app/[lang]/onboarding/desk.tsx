@@ -708,7 +708,7 @@ function Progress({ label, names, fill, left }: { label: string; names: string[]
       {names.map((name, i) => (
         <div key={name}>
           <span className="block h-1.5 overflow-hidden rounded-full bg-ink/[0.08]">
-            <span className={`block h-full origin-left rounded-full bg-accent-deep ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none transition-transform ${fill[i] === 0.9 ? "duration-[12s]" : "duration-700"}`} style={{ transform: `scaleX(${fill[i]})` }} />
+            <span className={`block h-full origin-left rounded-full bg-accent ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none transition-transform ${fill[i] === 0.9 ? "duration-[12s]" : "duration-700"}`} style={{ transform: `scaleX(${fill[i]})` }} />
           </span>
           <span className={`mt-1.5 flex items-center gap-1 truncate text-[12.5px] transition-colors duration-300 sm:text-[13px] ${i === at ? "font-medium text-ink" : "text-ink/65"}`}>
             {fill[i] === 1 && <Check aria-hidden weight="bold" className="ob-pop size-3 shrink-0 text-accent-text" />}

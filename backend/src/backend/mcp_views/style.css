@@ -13,11 +13,11 @@
   color-scheme: light;
 }
 :root[data-theme="dark"] {
-  --surface: #201f1d; --ground: #171615; --mist: #2a2927; --ink: #edebe8;
+  --surface: #1d1f25; --ground: #15161b; --mist: #272931; --ink: #eceef5;
   --accent: #655eff; --accent-deep: #4a42f0; --accent-text: #b3aeff; --tint: rgb(101 94 255 / .18);
   --success: #4fb286; --success-text: #8fd6b4; --mint: rgb(79 178 134 / .18);
   --error-text: #f3aaa4; --rose: rgb(240 120 110 / .16); --warning-text: #edc07a;
-  --muted: rgb(237 235 232 / .66); --line: rgb(237 235 232 / .14); --hair: rgb(237 235 232 / .1); --hover: rgb(237 235 232 / .06);
+  --muted: rgb(236 238 245 / .66); --line: rgb(236 238 245 / .14); --hair: rgb(236 238 245 / .1); --hover: rgb(236 238 245 / .06);
   --lift: 0 1px 2px rgb(0 0 0 / .35), 0 18px 40px -18px rgb(0 0 0 / .7);
   color-scheme: dark;
 }

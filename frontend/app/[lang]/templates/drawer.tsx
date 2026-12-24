@@ -64,7 +64,7 @@ export function Drawer({ children, onClose, prev, next }: { children: ReactNode;
       <div
         aria-hidden
         onClick={close}
-        className="absolute inset-0 bg-ink/25 transition duration-500 ease-out group-data-closing:opacity-0 group-data-closing:duration-200 starting:opacity-0"
+        className="absolute inset-0 bg-scrim transition duration-500 ease-out group-data-closing:opacity-0 group-data-closing:duration-200 starting:opacity-0"
       />
       <div
         ref={panel}

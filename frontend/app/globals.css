@@ -83,6 +83,11 @@
      only change under [data-theme="dark"] */
   --color-surface: #fff;
   --color-on-ink: #fff;
+  /* what a dialog puts over the page behind it: always darker, so it can't be mixed from the ink */
+  --color-scrim: rgb(12 14 20 / 0.25);
+  /* how far a brand colour moves toward the ink (brandInk, brand-logo.tsx): not at all as a logo on white, a little as words */
+  --brand-mark: 0%;
+  --brand-text: 14%;
   /* one container radius: cards, panels, dialogs, frames. Controls stay rounded-full */
   --radius-card: 14px;
   --radius-xl: 10px;
@@ -152,21 +157,23 @@
 }
 
 /* Dark mode, behind NEXT_PUBLIC_FLAG_DARK_MODE: only the root layout's script sets data-theme on <html>, so
-   with the flag off none of this matches. Designed for dark, not inverted: near-neutral charcoals with a trace
-   of the paper's warmth (like the OS's own dark greys), a neutral off-white, a softer ultramarine, the band
-   dropped to night water and glass rims dimmed. Accent and status bases keep 3:1 on every ground and white
+   with the flag off none of this matches. Designed for dark, not inverted: charcoals with a trace of the ink's blue,
+   the hue the light greys and the footer have, a cool off-white, a softer ultramarine and glass rims dimmed. Accent and status bases keep 3:1 on every ground and white
    text keeps 4.5:1 on them. */
 [data-theme="dark"] {
   color-scheme: dark;
-  --background: #171615;
-  --foreground: #edebe8;
-  --color-pool: #16233A;
-  --color-shallows: color-mix(in oklab, #16233A 55%, #171615);
-  --color-paper: #171615;
-  --color-ink: #edebe8;
-  --color-mist: #201f1d;
-  --color-surface: #2a2927;
-  --color-on-ink: #171615;
+  --background: #15161b;
+  --foreground: #eceef5;
+  --color-pool: #0c0d11;
+  --color-shallows: color-mix(in oklab, #0c0d11 55%, #15161b);
+  --color-paper: #15161b;
+  --color-ink: #eceef5;
+  --color-mist: #1d1f25;
+  --color-surface: #272931;
+  --color-on-ink: #15161b;
+  --color-scrim: rgb(0 0 0 / 0.6);
+  --brand-mark: 35%;
+  --brand-text: 42%;
   --color-accent: #655eff;
   --color-accent-deep: #4a42f0;
   --color-accent-text: #aaa5ff;
@@ -199,6 +206,8 @@
   --color-mist: #f1f2f5;
   --color-surface: #fff;
   --color-on-ink: #fff;
+  --brand-mark: 0%;
+  --brand-text: 14%;
   --color-accent: #4338f5;
   --color-accent-deep: #271bf4;
   --color-accent-text: #180bea;

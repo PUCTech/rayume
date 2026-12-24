@@ -89,7 +89,7 @@ export function Notes() {
                   className={`inline-block whitespace-nowrap rounded-lg px-[0.3em] leading-[1.18] transition-colors duration-300 ${beat === 3 ? "bg-mint text-success-text" : "bg-tint text-accent-text ring-1 ring-inset ring-accent/40"}`}
                 >
                   {beat === 3 ? r.got : r.ask}
-                  {beat < 3 && <span aria-hidden className="ml-1 inline-block h-[0.8em] w-[2px] translate-y-[0.1em] bg-accent-deep motion-safe:animate-pulse" />}
+                  {beat < 3 && <span aria-hidden className="ml-1 inline-block h-[0.8em] w-[2px] translate-y-[0.1em] bg-accent motion-safe:animate-pulse" />}
                 </motion.span>
               )}
             </AnimatePresence>

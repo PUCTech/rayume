@@ -140,7 +140,7 @@ function Used({ id, title, counts, count: { limit, used, left }, resets, t, lang
         <p className="shrink-0 tabular-nums">{t.of(used, limit)}</p>
       </div>
       <div role="progressbar" aria-labelledby={id} aria-valuemin={0} aria-valuemax={limit} aria-valuenow={Math.min(used, limit)} className="mt-3 h-2 overflow-hidden rounded-full bg-ink/10">
-        <div className="h-full origin-left rounded-full bg-accent-deep transition-transform duration-700 ease-out motion-reduce:transition-none starting:scale-x-0" style={{ width: `${Math.min(100, (used / limit) * 100)}%` }} />
+        <div className="h-full origin-left rounded-full bg-accent transition-transform duration-700 ease-out motion-reduce:transition-none starting:scale-x-0" style={{ width: `${Math.min(100, (used / limit) * 100)}%` }} />
       </div>
       <p className={`mt-3 ${quiet}`}>{t.left(left, planDay(resets, lang))}</p>
       <p className={`mt-1 max-w-[62ch] ${quiet}`}>{counts}</p>

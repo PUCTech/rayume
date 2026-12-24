@@ -48,7 +48,7 @@ More colour, never louder. Use the tints mixed from our own accent and success c
 | `bg-sky` | A stronger mark: an active filter's fill, a focused field's halo, a progress track. |
 | `bg-mint` + `text-success-text` | Positive facts: metrics, "Applied", "Ready to send". |
 
-Company and app logos keep their **real brand colours** (Nubank purple, iFood red, Stripe indigo, the AI apps), which is colour taken from the material. Keep ink text on every tint (AA).
+Company and app logos keep their **real brand colours** (Nubank purple, iFood red, Stripe indigo, the AI apps), which is colour taken from the material. In dark mode `brandInk` (`(home)/brand-logo.tsx`) lifts them toward the ink until they read, and a black mark turns white. Keep ink text on every tint (AA).
 
 The signed-in app has no pictures, except the manta on the banner for a new plan: its chrome is neutral (the sidebar's current item is an ink wash), and a resume page lies on `bg-shallows` in the editor and the template drawer, on an ink wash beside the chat.
 

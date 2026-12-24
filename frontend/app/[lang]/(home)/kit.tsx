@@ -80,7 +80,7 @@ export function Typed({ text, on, still, ms = 34 }: { text: string; on: boolean;
   return (
     <>
       {text.slice(0, at)}
-      {!still && on && <span aria-hidden className="-mr-[2px] inline-block h-[1.05em] w-[2px] translate-y-[0.18em] animate-pulse bg-accent-deep" />}
+      {!still && on && <span aria-hidden className="-mr-[2px] inline-block h-[1.05em] w-[2px] translate-y-[0.18em] animate-pulse bg-accent" />}
       <span className="opacity-0">{text.slice(at)}</span>
     </>
   );

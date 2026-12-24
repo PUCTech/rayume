@@ -139,7 +139,7 @@ export function Recover() {
             </span>
             <span
               aria-hidden
-              className={`block h-full origin-left rounded-full bg-accent-deep transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${i < at ? "scale-x-100" : i === at ? "scale-x-[0.35]" : "scale-x-0"}`}
+              className={`block h-full origin-left rounded-full bg-accent transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${i < at ? "scale-x-100" : i === at ? "scale-x-[0.35]" : "scale-x-0"}`}
             />
           </li>
         ))}

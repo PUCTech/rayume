@@ -211,7 +211,7 @@ const stage: Record<Lane, string> = {
   withdrawn: "bg-ink/[0.06] text-ink/80",
 };
 // the lane's dot, beside its name (the name says it; the dot only backs it up)
-const dot: Record<Lane, string> = { todo: "bg-ink/35", ready: "bg-accent-deep", applied: "bg-success/40", interviewing: "bg-success/70", offer: "bg-success", rejected: "bg-ink/35", withdrawn: "bg-ink/35" };
+const dot: Record<Lane, string> = { todo: "bg-ink/35", ready: "bg-accent", applied: "bg-success-text/45", interviewing: "bg-success-text/70", offer: "bg-success-text", rejected: "bg-ink/35", withdrawn: "bg-ink/35" };
 type Layout = "board" | "list";
 // a lane's cards before "Show more" (its class below says nth-[n+5]: Tailwind needs it written out)
 const FEW = 4;
@@ -798,7 +798,7 @@ function JobView({ open, j, list, sendable, onClose, onTailor, onApply, onUnappl
   return (
     <Dialog.Root open={open} onOpenChange={(o) => !o && (setApplying(false), onClose())}>
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-50 bg-ink/30 transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none" />
+        <Dialog.Backdrop className="fixed inset-0 z-50 bg-scrim transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none" />
         <Dialog.Popup
           finalFocus={() => document.getElementById(`job-${j.id}`)}
           className="fixed z-50 flex flex-col overflow-hidden bg-surface shadow-float outline-none transition duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none max-lg:inset-x-0 max-lg:bottom-0 max-lg:top-3 max-lg:rounded-t-2xl max-lg:data-[ending-style]:translate-y-8 max-lg:data-[starting-style]:translate-y-8 lg:left-1/2 lg:top-1/2 lg:h-[88dvh] lg:w-[calc(100%-4rem)] lg:max-w-6xl lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-2xl lg:data-[ending-style]:scale-[0.98] lg:data-[starting-style]:scale-[0.98]"
@@ -1135,7 +1135,7 @@ function EmptyJobs({ children }: { children: React.ReactNode }) {
             </p>
             <div className="rounded-lg bg-surface p-3 shadow-card">
               <div className="flex items-center gap-2">
-                <Image src={`/logos/${s.logo}.svg`} alt="" width={20} height={20} unoptimized className="size-5 shrink-0 rounded" />
+                <Image src={`/logos/${s.logo}.svg`} alt="" width={20} height={20} unoptimized className="size-5 shrink-0 rounded [[data-theme=dark]_&]:brightness-0 [[data-theme=dark]_&]:invert" />
                 <p className="min-w-0 truncate text-[13px] font-medium">{s.title}</p>
               </div>
               <p className="mt-0.5 pl-7 text-[12px] text-ink/70">{s.company}</p>

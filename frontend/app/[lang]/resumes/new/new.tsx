@@ -362,7 +362,7 @@ function Steps({ title, list, step, logo, t }: { title: string; list: string[]; 
                 aria-hidden
                 className={`grid size-6 shrink-0 place-items-center rounded-full transition duration-300 motion-reduce:transition-none ${i < step ? "bg-accent-deep text-white" : i === step ? "ring-[1.5px] ring-accent-deep ring-inset" : "ring-1 ring-ink/15 ring-inset"}`}
               >
-                {i < step ? <Check className="size-3.5 animate-in zoom-in-50 duration-200" weight="bold" /> : i === step ? <CircleNotch className="size-3.5 animate-spin text-accent-deep motion-reduce:animate-none" /> : null}
+                {i < step ? <Check className="size-3.5 animate-in zoom-in-50 duration-200" weight="bold" /> : i === step ? <CircleNotch className="size-3.5 animate-spin text-accent motion-reduce:animate-none" /> : null}
               </span>
               {s}
               {i < step && <span className="sr-only">{t.done}</span>}

@@ -136,7 +136,7 @@ export function Phrases() {
                 onClick={() => setAt(i)}
                 className={`flex min-h-11 w-full items-center gap-3 text-left text-[15px] transition-colors duration-200 max-lg:rounded-full max-lg:px-4 lg:min-h-[3.75rem] lg:text-[17px] ${i === at ? "font-medium text-accent-text max-lg:bg-tint" : "text-ink/80 hover:text-ink max-lg:bg-surface max-lg:shadow-card"}`}
               >
-                <span aria-hidden className={`h-5 w-0.5 rounded-full transition-colors duration-200 max-lg:hidden ${i === at ? "bg-accent-deep" : "bg-transparent"}`} />
+                <span aria-hidden className={`h-5 w-0.5 rounded-full transition-colors duration-200 max-lg:hidden ${i === at ? "bg-accent" : "bg-transparent"}`} />
                 {x.name}
               </button>
             </li>

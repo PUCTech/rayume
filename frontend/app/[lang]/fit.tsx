@@ -16,7 +16,7 @@ function Ruler({ score, ticks, className }: { score: number; ticks: number; clas
           key={i}
           style={{ transitionDelay: `${Math.round((i / ticks) * 500)}ms` }}
           className={`h-full w-0.5 origin-bottom transition-[scale,background-color] duration-300 ease-out motion-reduce:transition-none starting:scale-y-[0.4] starting:bg-ink/20 ${
-            i >= on ? "scale-y-[0.4] bg-ink/20" : i === on - 1 ? "scale-y-100 bg-accent-deep" : "scale-y-[0.7] bg-accent-deep"
+            i >= on ? "scale-y-[0.4] bg-ink/20" : i === on - 1 ? "scale-y-100 bg-accent" : "scale-y-[0.7] bg-accent"
           }`}
         />
       ))}
@@ -72,7 +72,7 @@ export function FitScore({ score, name, label, checks, icons, still, children }:
         {checks.length > 0 && (
           <ul className="grid min-w-0 flex-1 gap-1.5 text-[13px] leading-[1.35] text-ink/80">
             {checks.map(({ text, ok }) => (
-              <li key={text} className={`flex items-start gap-1.5 [&>svg]:mt-0.5 [&>svg]:size-3.5 [&>svg]:shrink-0 ${ok ? "[&>svg]:text-accent-deep" : "[&>svg]:text-ink/50"}`}>
+              <li key={text} className={`flex items-start gap-1.5 [&>svg]:mt-0.5 [&>svg]:size-3.5 [&>svg]:shrink-0 ${ok ? "[&>svg]:text-accent" : "[&>svg]:text-ink/50"}`}>
                 {ok ? icons.yes : icons.no}
                 {text}
               </li>

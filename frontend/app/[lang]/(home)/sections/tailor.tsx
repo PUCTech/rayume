@@ -3,7 +3,7 @@
 import { motion } from "motion/react";
 import { copy } from "@/lib/i18n";
 import { useLang } from "../../lang";
-import { BrandLogo } from "../brand-logo";
+import { BrandLogo, brandInk } from "../brand-logo";
 import { Paper } from "../paper";
 import { versions, vtex } from "../hero/versions";
 import { Chapter, Morph, Statement, useSteps } from "../kit";
@@ -35,7 +35,6 @@ export function Tailor() {
   const { ref, still, running, held, step, pick } = useSteps<HTMLDivElement>([HOLD, HOLD, HOLD, HOLD], 0);
   const v = jobs[step];
   const color = v.company!.brand;
-  const deep = `color-mix(in oklab, ${color} 86%, black)`;
   const line = v.bullets.find((b) => b.id === "services")!.text;
 
   return (
@@ -54,7 +53,7 @@ export function Tailor() {
             <div>
               <p className="text-[13px] leading-5 text-ink/60">{t.sent(v.company!.name)}</p>
               <p className="mt-3 min-h-[12rem] max-w-[27ch] font-heading text-[26px] leading-[1.22] tracking-[-0.03em] sm:min-h-[8rem] md:min-h-[9.6rem] md:text-[38px] md:leading-[1.18]">
-                <Morph text={line} keys={v.keys} color={deep} still={still} />
+                <Morph text={line} keys={v.keys} color={brandInk(color, "text")} still={still} />
               </p>
             </div>
           </div>
@@ -89,7 +88,7 @@ export function Tailor() {
                   initial={{ scaleX: on && running ? 0 : on ? 1 : 0 }}
                   animate={{ scaleX: on ? 1 : 0 }}
                   transition={on && running && !held ? { duration: HOLD / 1000, ease: "linear" } : { duration: 0 }}
-                  style={{ backgroundColor: j.company!.brand }}
+                  style={{ backgroundColor: brandInk(j.company!.brand) }}
                   className="absolute inset-x-0 -top-px h-px origin-left"
                 />
                 <span className="flex items-center gap-2 text-[15px] font-medium leading-5">

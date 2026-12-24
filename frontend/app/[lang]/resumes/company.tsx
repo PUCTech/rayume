@@ -9,7 +9,7 @@ const tiles = [
   "bg-accent-deep text-white",
   "bg-ink text-on-ink",
   "bg-[color-mix(in_oklab,var(--color-ink)_12%,var(--color-surface))] text-ink",
-  "bg-[color-mix(in_oklab,var(--color-accent)_55%,var(--color-ink))] text-white",
+  "bg-[color-mix(in_oklab,var(--color-accent)_55%,var(--color-ink))] text-on-ink",
 ];
 const tileOf = (name: string) => tiles[[...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % tiles.length];
 
@@ -26,7 +26,7 @@ export function Logo({ p, className }: { p: Pick<Posting, "company" | "logo">; c
       width={24}
       height={24}
       unoptimized
-      className={`${className} shrink-0 rounded-md ${logoSrc(p.logo).endsWith(".svg") ? "[[data-theme=dark]_&]:invert" : ""}`}
+      className={`${className} shrink-0 rounded-md ${logoSrc(p.logo).endsWith(".svg") ? "[[data-theme=dark]_&]:brightness-0 [[data-theme=dark]_&]:invert" : ""}`}
     />
   ) : (
     <span aria-hidden className={`${className} grid shrink-0 place-items-center rounded-md text-[0.8em] font-semibold ${tileOf(p.company)}`}>

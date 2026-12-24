@@ -56,7 +56,7 @@ function Progress({ checks, meta }: { checks: Check[]; meta: string }) {
   return (
     <span className="inline-flex items-center gap-2 text-accent-text">
       <span aria-hidden className="h-1 w-10 overflow-hidden rounded-full bg-ink/10">
-        <span className="block h-full rounded-full bg-accent-deep" style={{ width: `${(done / all) * 100}%` }} />
+        <span className="block h-full rounded-full bg-accent" style={{ width: `${(done / all) * 100}%` }} />
       </span>
       {t.of(done, all)}
     </span>
