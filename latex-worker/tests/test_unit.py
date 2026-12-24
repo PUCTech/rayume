@@ -259,7 +259,24 @@ def test_newer_waiting_request_replaces_the_older_one(fake_server):
     assert results["first"] == 200 and results["third"] == 200
 
 
-def test_global_slot_cap_returns_429(fake_server):
+def test_a_request_waits_for_a_slot(fake_server):
+    port, gate = fake_server["port"], fake_server["gate"]
+    gate["event"] = threading.Event()
+    results = []
+    clients = [threading.Thread(target=lambda i=i: results.append(
+        compile_req(port, {**VALID, "tex": f"wait{i}"}, timeout=60)[0])) for i in range(3)]  # slots=2
+    for c in clients:
+        c.start()
+    time.sleep(0.5)
+    assert results == []  # the third waits instead of getting a 429
+    gate["event"].set()
+    for c in clients:
+        c.join(30)
+    assert results == [200, 200, 200]
+
+
+def test_global_slot_cap_returns_429(fake_server, monkeypatch):
+    monkeypatch.setattr(server, "SLOT_WAIT", 0.1)
     port, gate = fake_server["port"], fake_server["gate"]
     gate["event"] = threading.Event()
     results = []

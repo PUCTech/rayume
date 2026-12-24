@@ -94,6 +94,7 @@ services:
     profiles: [render]
     environment:
       COMPILE_TOKEN: *compile-token
+      COMPILE_SLOTS: "4"
     init: true  # reaps bwrap's orphans (latex-worker/deploy/compose.yaml)
     user: "10001:10001"
     read_only: true
@@ -106,9 +107,9 @@ services:
       # grants the jail its user namespaces; a host with AppArmor (Colima, Ubuntu) must load it first, see backend/README.md
       - apparmor=latex-worker
       - seccomp=./latex-worker/seccomp.json
-    mem_limit: 2g
-    memswap_limit: 2g
-    cpus: 1.5
+    mem_limit: 3g
+    memswap_limit: 3g
+    cpus: 3
     pids_limit: 128
     networks: [render]
     healthcheck:

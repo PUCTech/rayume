@@ -97,8 +97,23 @@ async function draw(pdf: Blob) {
   }
 }
 
-// one card at a time, so the grid never crowds out a page someone is editing or opening
-let queue: Promise<unknown> = Promise.resolve();
+// Cards ask four at a time, as many as the sandbox compiles at once, the first in the grid first: the browser reports
+// the cards on screen in no particular order.
+const atOnce = 4;
+type Ask = { card: HTMLElement; run: () => Promise<void> };
+const asks = new Set<Ask>();
+let running = 0;
+function next() {
+  while (running < atOnce && asks.size) {
+    const first = [...asks].reduce((a, b) => (a.card.compareDocumentPosition(b.card) & Node.DOCUMENT_POSITION_PRECEDING ? b : a));
+    asks.delete(first);
+    running++;
+    first.run().finally(() => {
+      running--;
+      next();
+    });
+  }
+}
 
 // A card's picture of your resume, typeset when the card is near the screen (busy while it is); until then, and if it
 // can't be, the card keeps its sample. A card scrolled past before its turn gives it up, and asks again when it's back.
@@ -108,34 +123,35 @@ export function useMyPicture(slug: string, card: RefObject<HTMLElement | null>) 
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (!content || !card.current) return;
-    let near = false;
-    let waiting = false;
+    let live = true;
+    const ask: Ask = {
+      card: card.current,
+      run: async () => {
+        seen.disconnect();
+        const r = render(slug, content);
+        setBusy(!r.picture);
+        try {
+          r.picture ??= await draw(await r.pdf);
+          if (live) setPicture(r.picture);
+        } catch {
+          // the sample stays
+        } finally {
+          if (live) setBusy(false);
+        }
+      },
+    };
     const seen = new IntersectionObserver(
       ([e]) => {
-        near = e.isIntersecting;
-        if (!near || waiting) return;
-        waiting = true;
-        queue = queue.then(async () => {
-          waiting = false;
-          if (!near) return;
-          seen.disconnect();
-          const r = render(slug, content);
-          setBusy(!r.picture);
-          try {
-            r.picture ??= await draw(await r.pdf);
-            if (near) setPicture(r.picture);
-          } catch {
-            // the sample stays
-          } finally {
-            if (near) setBusy(false);
-          }
-        });
+        if (!e.isIntersecting) return void asks.delete(ask);
+        asks.add(ask);
+        setTimeout(next); // once every card on screen has asked
       },
       { rootMargin: "300px" },
     );
     seen.observe(card.current);
     return () => {
-      near = false;
+      live = false;
+      asks.delete(ask);
       seen.disconnect();
     };
   }, [slug, content, card]);
