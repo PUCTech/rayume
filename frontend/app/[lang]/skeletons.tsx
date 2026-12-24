@@ -133,17 +133,24 @@ export function CardsSkeleton({ count = 4, list }: { count?: number; list?: bool
   );
 }
 
-// /home: the greeting and the box to type in, in the middle, beside the Master Resume's sheet
+// /home: the greeting, what's next and the box to type in, beside the Master Resume's sheet
 export function HomeSkeleton() {
   return (
     <Busy className="flex h-[calc(100dvh-3.5rem-var(--tabbar,3.75rem))] lg:h-[calc(100dvh-1rem)]">
-      <div className="flex min-w-0 flex-1 flex-col items-center justify-center px-5 pb-36">
-        <Skeleton className="h-9 w-64 rounded-lg" />
-        <Line className="mt-4 w-80 max-w-full" />
-        <Skeleton className="mt-7 h-12.5 w-full max-w-[42rem] rounded-2xl" />
-        <div className="mt-4 flex gap-2">
-          <Skeleton className="h-8 w-24 rounded-full" />
-          <Skeleton className="h-8 w-24 rounded-full" />
+      <div className="flex min-w-0 flex-1 flex-col items-center justify-center px-4 sm:px-6">
+        <div className="w-full max-w-2xl">
+          <Skeleton className="mb-5 h-9 w-64 rounded-lg" />
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="flex items-center gap-3 border-t border-ink/10 py-3 first-of-type:border-t-0">
+              <Skeleton className="size-9 rounded-lg" />
+              <div className="grid flex-1 gap-2">
+                <Line className="w-48 max-w-full" />
+                <Line className="w-32" />
+              </div>
+              <Skeleton className="h-9 w-20 rounded-full" />
+            </div>
+          ))}
+          <Skeleton className="mt-5 h-12.5 w-full rounded-2xl" />
         </div>
       </div>
       <div className="w-[clamp(26rem,38vw,46rem)] shrink-0 border-l border-ink/10 max-xl:hidden">

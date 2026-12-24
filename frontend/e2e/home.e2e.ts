@@ -62,3 +62,32 @@ test("a past chat is kept in the account under its own name, is found by what wa
   // deleted while open, it closes too
   await expect(page.getByRole("region", { name: "Your line" })).toHaveCount(0);
 });
+
+test("what a job needs next is on /home, and done from there", async ({ page }) => {
+  await onboard(page);
+  await open(page, "/jobs?save=1");
+  const save = page.getByRole("dialog", { name: "Save a job" });
+  await save.getByRole("textbox", { name: "Job title" }).fill("Frontend intern");
+  await save.getByRole("textbox", { name: "Company" }).fill("Globex");
+  await save.getByRole("textbox", { name: "Description" }).fill("We want React and TypeScript.");
+  await save.getByRole("button", { name: "Save job" }).click();
+  await expect(page.getByRole("button", { name: "Frontend intern", exact: true })).toBeVisible();
+  await open(page, "/home");
+  const next = page.getByRole("list", { name: "What to do next" });
+  await expect(next.getByRole("listitem")).toHaveText(/no resume yet/);
+  await next.getByRole("button", { name: "Tailor, Globex" }).click();
+  await expect(page).toHaveURL(/\/resumes\/[\w-]{12}$/, { timeout: 30_000 });
+  await open(page, "/home");
+  await expect(next.getByRole("listitem")).toHaveText(/Resume ready to send/);
+  await next.getByRole("button", { name: "I applied, Globex" }).click();
+  await expect(next).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(next.getByRole("button", { name: "I applied, Globex" })).toBeVisible();
+  await page.setViewportSize({ width: 360, height: 640 });
+  await open(page, "/home");
+  await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
+  await page.getByRole("textbox").fill("made a dashboard in react");
+  await page.getByRole("textbox").press("Enter");
+  await expect(page.getByRole("region", { name: "Your line" })).toBeVisible();
+  await expect(next).toHaveCount(0);
+});

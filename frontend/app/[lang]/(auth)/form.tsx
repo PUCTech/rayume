@@ -559,7 +559,7 @@ export function SignupForm() {
         inert={email}
         className={`grid transition-[grid-template-rows,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${email ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr] opacity-100"}`}
       >
-        <div className="min-h-0 overflow-hidden">
+        <div className="-mx-1 min-h-0 overflow-hidden px-1">
           {/* someone who already has an account and signs in here lands on onboarding, which sends them on to their resumes */}
           <Providers redirectTo="/onboarding" />
         </div>

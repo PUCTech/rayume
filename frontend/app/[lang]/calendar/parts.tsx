@@ -13,7 +13,7 @@ import { useLang } from "../lang";
 import { primary, secondary } from "../resumes/shared";
 import { addEvent, applied, updateEvent, updateJob, useCalendar, useJobs, usePast, useResumes } from "../resumes/store";
 import { toast } from "../toast";
-import { dayOf, isAhead, timeOf, toMoment } from "./days";
+import { dayOf, timeOf, toMoment } from "./days";
 
 const text = copy({
   en: {
@@ -363,22 +363,5 @@ export function JobEvents({ j }: { j: Posting }) {
       )}
       <EventForm key={form.n} open={form.open} start={{ job: j.id }} onClose={() => setForm((f) => ({ ...f, open: false }))} />
     </section>
-  );
-}
-
-// The next event or two, on the home page; nothing when there are none
-export function NextUp() {
-  const lang = useLang();
-  const jobs = useJobs();
-  const next = (useCalendar().data?.events ?? []).filter((e) => isAhead(e)).slice(0, 2);
-  if (!next.length) return null;
-  return (
-    <ul aria-label={text[lang].calendar} className="mx-auto mt-2 grid w-full max-w-[44.5rem] gap-1 px-3 transition duration-300 ease-out starting:-translate-y-1 starting:opacity-0 motion-reduce:transition-none sm:px-5 md:grid-cols-[repeat(auto-fit,minmax(0,1fr))]">
-      {next.map((e) => (
-        <li key={e.public_id} className="min-w-0">
-          <EventLink e={e} label={[kindName(e.kind, lang), jobs?.find((j) => j.id === e.job_posting_id)?.company].filter(Boolean).join(": ")} />
-        </li>
-      ))}
-    </ul>
   );
 }

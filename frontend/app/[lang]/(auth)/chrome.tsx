@@ -10,7 +10,7 @@ const text = copy({
   "pt-BR": { home: "Início do Rayume", terms: "Termos", privacy: "Privacidade" },
 });
 
-// The frame around the auth and recover forms: the wordmark home on top, the legal links and the language at the foot.
+// The frame around the auth and recover forms: the wordmark home on top, the legal links and the language at the foot (sign up has its own: the terms by its button, the language on top).
 export async function Wordmark() {
   const t = text[await getLang()];
   return (
