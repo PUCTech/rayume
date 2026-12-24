@@ -19,8 +19,8 @@ def entry(db, user):
     return e
 
 
-def said_by_ai(reply="About how many fewer?", draft=None, job=None, title=None, step=None):
-    return json.dumps({"reply": reply, "draft": draft, "job": job, "title": title, "step": step})
+def said_by_ai(reply="About how many fewer?", draft=None, job=None, title=None, step=None, language="English"):
+    return json.dumps({"posting": False, "language": language, "reply": reply, "draft": draft, "job": job, "title": title, "step": step})
 
 
 def says(fake_ai, *args, **kw):
@@ -216,6 +216,32 @@ def test_the_draft_is_in_the_masters_language(client, db, fake_ai):
     assert "<resume_language>en</resume_language>" in sent["turns"][0]["content"]
 
 
+def test_the_reply_is_in_the_messages_language(client, db, fake_ai):
+    brazilian, american = make_user(db), make_user(db)
+    brazilian.language = "pt-BR"
+    db.commit()
+
+    def told(user, message, *replied):
+        says(fake_ai, "Ok.")
+        history = [{"role": "assistant", "text": text} for text in replied]
+        out = client.post("/chat", json={"message": message, "history": history}, headers=auth(user)).json()
+        sent = fake_ai.call_args.kwargs
+        assert not {"posting", "language"} & out.keys()
+        assert list(sent["schema"]["properties"])[:3] == ["posting", "language", "reply"] and {"posting", "language"} <= set(sent["schema"]["required"])
+        return sent["contents"].split("</message>\n(language: ")[1].split(". Write")[0]
+    en, pt = "English", "Brazilian Portuguese"
+    assert told(brazilian, "I built a telegram bot for my college") == en
+    assert told(american, "fiz um bot de telegram pra faculdade") == pt
+    assert told(brazilian, "ok") == pt and told(american, "React, Docker") == en
+    assert told(brazilian, "ok", "What was the last thing that broke and you had to fix?") == en
+    posting = "We are looking for an intern to work with our payments team. " * 10
+    assert told(american, posting) == en
+    assert told(brazilian, posting) == f"{pt} when posting is true, whatever the posting itself is in; {en} when it is false"
+    for language, reply in ((en, "only write what you tell me"), (pt, "só escrevo o que você disser")):
+        says(fake_ai, draft=draft(bullet="Built a bot, 40% faster"), language=language)
+        assert reply in client.post("/chat", json={"message": "a bot"}, headers=auth(brazilian)).json()["reply"]
+
+
 PNG = "data:image/png;base64,iVBORw0KGgo="
 
 
@@ -235,7 +261,7 @@ def test_links_and_files_are_read_with_the_message(client, db, fake_ai):
 
 def test_pictures(client, db, fake_ai):
     user = make_user(db)
-    fake_ai.return_value.text = json.dumps({"reply": "Nice.", "seen": "A certificate, 40 hours", "draft": draft(bullet="Finished a 40-hour course")})
+    fake_ai.return_value.text = json.dumps({"posting": False, "language": "English", "reply": "Nice.", "seen": "A certificate, 40 hours", "draft": draft(bullet="Finished a 40-hour course")})
     res = client.post("/chat", json={"message": "", "images": [PNG]}, headers=auth(user)).json()
     assert res["seen"] == "A certificate, 40 hours" and res["draft"]["bullet"] == "Finished a 40-hour course"
     assert [p["type"] for p in fake_ai.call_args.kwargs["contents"]] == ["text", "image_url"]
@@ -268,14 +294,14 @@ def found(text="At Nimbus a junior earns R$ 5.000. Call (11) 98888-7777, see htt
 
 def test_the_chat_asks_for_a_search_then_answers_from_it(client, db, fake_ai):
     user = make_user(db)
-    fake_ai.return_value.text = json.dumps({"reply": "Let me look.", "search": "junior salary Brazil me@ana.dev", "draft": draft()})
+    fake_ai.return_value.text = json.dumps({"posting": False, "language": "English", "reply": "Let me look.", "search": "junior salary Brazil me@ana.dev", "draft": draft()})
     first = client.post("/chat", json={"message": "how much does a junior earn?"}, headers=auth(user)).json()
     assert (first["search"], first["draft"], first["title"]) == ("junior salary Brazil", None, None)
-    fake_ai.return_value.text = json.dumps({"reply": "Around R$ 5.000 says https://pay.dev/junior, not https://evil.example/x", "draft": draft(bullet="Earned 5.000 at Nimbus")})
+    fake_ai.return_value.text = json.dumps({"posting": False, "language": "English", "reply": "Around R$ 5.000 says https://pay.dev/junior, not https://evil.example/x", "draft": draft(bullet="Earned 5.000 at Nimbus")})
     second = client.post("/chat", json={"message": "how much does a junior earn?", "sources": [found()]}, headers=auth(user)).json()
     assert second["search"] is None and "only write what you tell me" in second["reply"]
     assert "search" in fake_ai.call_args.kwargs["schema"]["properties"] and "Around" not in second["reply"]
-    fake_ai.return_value.text = json.dumps({"reply": "Around R$ 5.000 says https://pay.dev/junior, not https://evil.example/x"})
+    fake_ai.return_value.text = json.dumps({"posting": False, "language": "English", "reply": "Around R$ 5.000 says https://pay.dev/junior, not https://evil.example/x"})
     last = client.post("/chat", json={"message": "and now?", "sources": [found(), found()]}, headers=auth(user)).json()
     assert last["reply"] == "Around R$ 5.000 says https://pay.dev/junior, not"
     assert "search" not in fake_ai.call_args.kwargs["schema"]["properties"] and "no more" in fake_ai.call_args.kwargs["contents"]
@@ -284,7 +310,7 @@ def test_the_chat_asks_for_a_search_then_answers_from_it(client, db, fake_ai):
 
 def test_no_more_searches_with_pictures(client, db, fake_ai):
     user = make_user(db)
-    fake_ai.return_value.text = json.dumps({"reply": "Ok.", "seen": "x"})
+    fake_ai.return_value.text = json.dumps({"posting": False, "language": "English", "reply": "Ok.", "seen": "x"})
     res = client.post("/chat", json={"message": "", "images": [PNG], "sources": [found(), found()]}, headers=auth(user))
     assert res.status_code == 201
     text, picture = fake_ai.call_args.kwargs["contents"]

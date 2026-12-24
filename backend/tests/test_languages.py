@@ -5,7 +5,7 @@ import json
 import pytest
 from sqlalchemy import select
 
-from backend.languages import first_person, language_of
+from backend.languages import first_person, language_of, typed_in
 from backend.models import Experience, MasterText
 from backend import translate
 from backend.translate import faithful
@@ -30,6 +30,28 @@ POSTING = "Buscamos uma pessoa para o time de pagamentos, com experiência em Py
 ])
 def test_language_of(text, language):
     assert language_of(text) == language
+
+
+@pytest.mark.parametrize("text, language", [
+    ("I built a telegram bot for my college", "en"),
+    ("I fixed bugs", "en"),
+    ("yes, Python", "en"),
+    ("hi", "en"),
+    ("what should I say about the monitoria in an interview?", "en"),
+    ("I worked at a startup in São Paulo", "en"),
+    ("fiz um bot de telegram pra faculdade", "pt-BR"),
+    ("arrumei o login que caia toda hora", "pt-BR"),
+    ("oi", "pt-BR"),
+    ("nao sei o que colocar", "pt-BR"),
+    ("me ajuda com o README em inglês", "pt-BR"),
+    ("ok", None),
+    ("React, Docker", None),
+    ("https://ana.dev/o-que-eu-fiz", None),
+    ("ana.com", None),
+    ("", None),
+])
+def test_typed_in(text, language):
+    assert typed_in(text) == language
 
 
 @pytest.mark.parametrize("source, out, ok", [
