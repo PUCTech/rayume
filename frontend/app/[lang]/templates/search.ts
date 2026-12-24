@@ -6,7 +6,7 @@ import { label } from "./labels";
 // "deedy two column" or "howtotex" both work
 // (in pt-BR the shape words match in Portuguese too: "duas colunas")
 const haystack = (t: Template, lang: Lang) => {
-  const shape = [t.layout, t.color, t.density, t.language].filter((v): v is string => Boolean(v));
+  const shape = [t.layout, t.color, t.density].filter((v): v is string => Boolean(v));
   return [t.name, t.author, t.source, ...shape, ...(lang === "en" ? [] : shape.map((v) => label(lang, v))), t.ats && "ATS-friendly", t.abstract].filter(Boolean).join(" ").toLowerCase();
 };
 

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { forgotPassword } from "./auth";
+import { forgotPassword, login, onSwitch } from "./auth";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -15,5 +15,21 @@ describe("send", () => {
     await expect(forgotPassword("a@b.co")).resolves.toBeUndefined();
     vi.stubGlobal("fetch", async () => new Response(null, { status: 204 }));
     await expect(forgotPassword("a@b.co")).resolves.toBeUndefined();
+  });
+});
+
+describe("signing in", () => {
+  it("drops what the tab holds of another account, and only of another", async () => {
+    vi.stubGlobal("document", { documentElement: { toggleAttribute: () => {}, lang: "" } });
+    const as = (public_id: string) => vi.stubGlobal("fetch", async () => Response.json({ access_token: "t", expires_in: 900, user: { public_id } }));
+    const drop = vi.fn();
+    onSwitch(drop);
+    as("ana");
+    await login("ana@b.co", "x");
+    await login("ana@b.co", "x");
+    expect(drop).not.toHaveBeenCalled();
+    as("bia");
+    await login("bia@b.co", "x");
+    expect(drop).toHaveBeenCalledOnce();
   });
 });

@@ -1,8 +1,9 @@
 import secrets
+from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from backend.db import engine, get_db
@@ -10,7 +11,7 @@ from backend.main import app
 from backend.config import settings
 from backend.models import Template
 from backend.routers.templates import RETIRED
-from backend.seed import RESUMES
+from backend.seed import RESUMES, upsert
 from backend.storage import LocalStorage, check_key, template_pdf_key
 
 
@@ -56,6 +57,21 @@ def test_a_retired_template_leaves_the_gallery_but_still_opens(client):
 
 def test_no_import_rayume_fills_is_retired():
     assert not RETIRED & {p.stem for p in (RESUMES / "overleaf").glob("*.tex")}
+
+
+def test_seeding_again_moves_updated_at_only_when_the_template_changed():
+    old = datetime(2026, 1, 1, tzinfo=UTC)
+    row = {c: None for c in ("author", "license", "abstract", "source", "layout", "color", "density", "language", "preview_url", "pdf_url")} | {
+        "slug": f"zz-{secrets.token_hex(4)}", "name": "Zz", "tags": ["one-column"], "tex_source": "x", "ats": True, "popular": 1}
+    db = Session(engine)  # never committed
+    this = Template.slug == row["slug"]
+    upsert(db, [row])
+    db.execute(update(Template).where(this).values(updated_at=old))
+    upsert(db, [row])
+    assert db.scalar(select(Template.updated_at).where(this)) == old
+    upsert(db, [row | {"tex_source": "y"}])
+    assert db.scalar(select(Template.updated_at).where(this)) > old
+    db.close()
 
 
 def test_q_is_case_insensitive(client):

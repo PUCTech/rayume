@@ -77,7 +77,7 @@ A conferência é das palavras, não do sentido, então leia as mudanças antes 
 | Ver LaTeX do currículo | Lê o documento LaTeX inteiro a partir do qual o currículo é diagramado |
 | Editar LaTeX do currículo | Salva o LaTeX que o seu app escreveu, para mudanças de layout que o modelo não faz. É diagramado antes e só é salvo se compilar. As palavras não são conferidas |
 
-As fontes são Times, Palatino, Charter, Latin Modern e Helvetica; os tamanhos, 10, 11 e 12 pt; as margens, estreitas ou largas. Funcionam em todos os modelos marcados como "Pronto para o seu currículo" na [galeria](/templates).
+As fontes são Times, Palatino, Charter, Latin Modern e Helvetica; os tamanhos, 10, 11 e 12 pt; as margens, estreitas ou largas. Funcionam em todos os modelos da [galeria](/templates).
 
 Mudar o texto de um currículo ou trocar o modelo mantém a fonte, o tamanho e as margens, e descarta o LaTeX escrito à mão, que foi feito para o texto antigo.
 

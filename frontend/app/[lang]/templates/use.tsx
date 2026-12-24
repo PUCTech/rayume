@@ -8,7 +8,7 @@ import { buttonClass } from "@/components/site";
 import { ApiError, say } from "@/lib/api";
 import { copy } from "@/lib/i18n";
 import { useLang } from "../lang";
-import { reloadResumes, saveVersion, useResumes, useResumesError } from "../resumes/store";
+import { reloadResumes, saveVersion, useMe, useResumes, useResumesError } from "../resumes/store";
 import { master, type Saved } from "../resumes/data";
 import { templateName } from "./data";
 import { myPdf, useMyContent, useSignedIn } from "./mine";
@@ -55,7 +55,7 @@ const useWanted = () => useSyncExternalStore((l) => (listeners.add(l), () => voi
 
 // What to do with a template Rayume can fill. Signed out it goes to sign-up, which keeps the choice; signed in it
 // starts a new resume in it, or switches one you have (a new version, so the old look is one restore away).
-export function UseTemplate({ slug, name, onPreview, onBusy }: { slug: string; name: string; onPreview: (pdf?: string) => void; onBusy: (busy: boolean) => void }) {
+export function UseTemplate({ slug, name, edition, onPreview, onBusy }: { slug: string; name: string; edition: string; onPreview: (pdf?: string) => void; onBusy: (busy: boolean) => void }) {
   const t = text[useLang()];
   const signedIn = useSignedIn();
   return (
@@ -64,12 +64,12 @@ export function UseTemplate({ slug, name, onPreview, onBusy }: { slug: string; n
         {t.use}
       </Link>
       <p className="mt-2.5 text-[14px] leading-relaxed text-ink/70">{signedIn ? t.in : t.out}</p>
-      {signedIn && <Yours slug={slug} name={name} onPreview={onPreview} onBusy={onBusy} />}
+      {signedIn && <Yours slug={slug} name={name} edition={edition} onPreview={onPreview} onBusy={onBusy} />}
     </>
   );
 }
 
-function Yours({ slug, name, onPreview, onBusy }: { slug: string; name: string; onPreview: (pdf?: string) => void; onBusy: (busy: boolean) => void }) {
+function Yours({ slug, name, edition, onPreview, onBusy }: { slug: string; name: string; edition: string; onPreview: (pdf?: string) => void; onBusy: (busy: boolean) => void }) {
   const t = text[useLang()];
   const router = useRouter();
   const list = useResumes()?.filter((r) => r.id !== master.id);
@@ -94,7 +94,7 @@ function Yours({ slug, name, onPreview, onBusy }: { slug: string; name: string; 
 
   return (
     <div className="animate-in fade-in slide-in-from-top-1 duration-500 motion-reduce:animate-none">
-      <Mine key={slug} slug={slug} onPreview={onPreview} onBusy={onBusy} />
+      <Mine key={slug} slug={slug} edition={edition} onPreview={onPreview} onBusy={onBusy} />
       {!failed && list?.length !== 0 && (
         <section aria-labelledby="tpl-yours" className="mt-7">
           <h2 id="tpl-yours" className="text-[14px] font-medium">
@@ -148,20 +148,21 @@ function Yours({ slug, name, onPreview, onBusy }: { slug: string; name: string; 
 }
 
 // The template with your own Master Resume in it, typeset like the editor's page (nothing is saved)
-function Mine({ slug, onPreview, onBusy }: { slug: string; onPreview: (pdf?: string) => void; onBusy: (busy: boolean) => void }) {
+function Mine({ slug, edition, onPreview, onBusy }: { slug: string; edition: string; onPreview: (pdf?: string) => void; onBusy: (busy: boolean) => void }) {
   const t = text[useLang()];
+  const account = useMe()?.public_id;
   const content = useMyContent();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   // one that couldn't be typeset shows its sample and can be tried again; the others still show your resume
   const on = useWanted() && !error;
   useEffect(() => {
-    if (!on || !content) return;
+    if (!on || !content || !account) return;
     let live = true;
     const draw = async () => {
       setBusy(true);
       try {
-        const pdf = await myPdf(slug, content);
+        const pdf = await myPdf(slug, content, { account, edition });
         // the viewer frees the URL when another PDF takes its place
         if (live) onPreview(URL.createObjectURL(pdf));
       } catch (e) {
@@ -174,7 +175,7 @@ function Mine({ slug, onPreview, onBusy }: { slug: string; onPreview: (pdf?: str
     return () => {
       live = false;
     };
-  }, [on, content, slug, onPreview]);
+  }, [on, content, account, slug, edition, onPreview]);
   // the viewer shimmers meanwhile
   useEffect(() => {
     onBusy(busy);

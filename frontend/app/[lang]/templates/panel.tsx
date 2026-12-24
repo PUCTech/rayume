@@ -63,7 +63,7 @@ export function Detail({ t, tex, lang }: { t: Template; tex: string; lang: Lang 
           )}
           <div className="mt-6 lg:mt-7">
             {fills ? (
-              <UseTemplate slug={t.slug} name={t.name} onPreview={setMine} onBusy={setBusy} />
+              <UseTemplate slug={t.slug} name={t.name} edition={t.updated_at} onPreview={setMine} onBusy={setBusy} />
             ) : (
               <>
                 <p className="text-[14px] leading-relaxed text-ink/75">{w.imported}</p>

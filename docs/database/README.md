@@ -165,7 +165,8 @@ One row per LaTeX compilation of a resume version (the PDF export or a gallery p
 ### templates
 The LaTeX template gallery, written by the team (not uploaded by users).
 - `slug` is the stable public identifier. `tags` power the gallery search.
-- `tex_source` holds the LaTeX source; `preview_url` points to the preview image and `pdf_url` (nullable) to the sample PDF the gallery opens: the six team templates' `/resumes/<slug>.pdf`, an Overleaf import's `/overleaf/<slug>/<id>.pdf`, which the frontend proxies to Overleaf. A template can show a preview and PDF without being usable: only the six in the frontend's `data.ts` typeset someone's resume.
+- `tex_source` holds the LaTeX source; `preview_url` points to the preview image and `pdf_url` (nullable) to the sample PDF the gallery opens: the site's `/resumes/<slug>.pdf`, or `GET /templates/{slug}/pdf` for an Overleaf import. A template can have a preview and PDF without being usable: Rayume writes a resume only into those with `fills` (`models.Template`), and the site's gallery lists only those (`templateOf` in the frontend's `data.ts`). The others keep their own pages.
+- `updated_at` moves only when something in the row changed, seeding included: browsers keep the gallery's pages of a person's resume until it does.
 - Gallery metadata, served by `GET /templates` so the API is the single source of truth (moved here from the frontend's hardcoded `data.ts`): `author`, `license`, `abstract` and `source` (who made it and the credit), and `layout`, `color`, `density`, `language`, `ats`, `popular` (what it's like and how it ranks). All nullable except `ats` (default false) and `popular` (default 0); a template imported but not yet curated leaves them null.
 - Templates aren't versioned: fixing a template affects every resume that uses it. If that becomes a problem, add a `template_versions` table later.
 

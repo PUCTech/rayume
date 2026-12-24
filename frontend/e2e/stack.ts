@@ -20,7 +20,7 @@ export const stack = (frontend: string): Server[] => [
       // the API, and the dispatcher that compiles stored renders; the reset link is read from the API's log (no
       // RESEND_API_KEY on localhost), so it goes to a file too
       command:
-        "mkdir -p ../frontend/.e2e && uv run alembic upgrade head && uv run python -m backend.seed && " +
+        "mkdir -p ../frontend/.e2e && uv run alembic upgrade head && uv run python -m backend.seed && uv run python ../frontend/e2e/seed.py && " +
         `(uv run python -m backend.dispatcher &) && uv run fastapi run src/backend/main.py --port ${8100 + shift} 2>&1 | tee ../frontend/.e2e/api.log`,
       cwd: `${frontend}/../backend`,
       url: `${api}/health`,
@@ -39,7 +39,7 @@ export const stack = (frontend: string): Server[] => [
         API_PUBLIC_URL: api,
         // every test signs up from the same IP
         RATE_LIMITS_ENABLED: "false",
-        RENDER_WORKER_URL: fake,
+        RENDER_WORKER_URL: process.env.E2E_RENDER_WORKER_URL ?? fake,
         COMPILE_TOKEN: "e2e-only-compile-token-0000000000000000",
         RENDER_STORAGE_DIR: "../frontend/.e2e/storage",
         R2_BUCKET: "",

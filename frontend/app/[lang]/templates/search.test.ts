@@ -9,7 +9,6 @@ const t = {
   layout: "Two column",
   color: "Black & white",
   density: "Compact",
-  language: "English",
   ats: false,
   abstract: "A one-page resume for software engineers.",
 } as Template;
@@ -21,7 +20,7 @@ describe("matchesQuery", () => {
     expect(matchesQuery(t, "debarghya")).toBe(true);
     expect(matchesQuery(t, "software engineers")).toBe(true);
     expect(matchesQuery(t, "  ")).toBe(true);
-    expect(matchesQuery(t, "english deedy")).toBe(true);
+    expect(matchesQuery(t, "compact deedy")).toBe(true);
   });
   it("needs all the words", () => {
     expect(matchesQuery(t, "deedy roomy")).toBe(false);

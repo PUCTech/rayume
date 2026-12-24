@@ -7,7 +7,7 @@ import { getTemplate } from "./api";
 import { getLang } from "../server-lang";
 
 // The LaTeX of the templates Rayume fills, from resumes/, keyed by file. The resume editor reads these to
-// typeset (it only ever needs these); the gallery reads every template from the API.
+// typeset (it only ever needs these); the gallery reads its cards from the API.
 export async function sources() {
   "use cache";
   const tex = await Promise.all(templates.map((t) => readFile(path.join(process.cwd(), "resumes", `${t.file}.tex`), "utf8")));

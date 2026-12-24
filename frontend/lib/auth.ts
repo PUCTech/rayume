@@ -1,6 +1,7 @@
 // The browser's side of docs/backend/api.md. The access token lives in this module only (never
 // in storage); the refresh token is an HttpOnly cookie on /auth that the browser sends by itself.
 import { LOCALE_COOKIE, isLang, readCookie, setLocaleCookie, type Lang } from "./i18n";
+import { eraseKept, keptFor } from "./kept";
 
 const api = process.env.NEXT_PUBLIC_API_URL;
 
@@ -54,6 +55,11 @@ export class ApiError extends Error {
 let token: { value: string; until: number; user: User } | null = null;
 let refreshing: Promise<User | null> | null = null;
 
+// what a tab holds of an account in memory is dropped when another signs in to it without a reload
+let account: string | undefined;
+const switched = new Set<() => void>();
+export const onSwitch = (drop: () => void) => void switched.add(drop);
+
 const post = <T,>(path: string, body?: object, headers?: Record<string, string>) => send<T>("POST", path, body, headers);
 
 // read: how a successful response is read, JSON unless a route answers a file
@@ -92,6 +98,9 @@ function keep(s: Session) {
   token = { value: s.access_token, until: Date.now() + (s.expires_in - 60) * 1000, user: s.user };
   if (s.restored) sessionStorage.setItem(restoredKey, "1");
   remember(true);
+  if (account && account !== s.user.public_id) switched.forEach((drop) => drop());
+  account = s.user.public_id;
+  if (keptFor() && keptFor() !== account) void eraseKept();
   return s.user;
 }
 
@@ -153,6 +162,7 @@ export function refresh(): Promise<User | null> {
       if (!(e instanceof ApiError && e.status === 401)) throw e;
       token = null;
       remember(false);
+      if (keptFor()) void eraseKept();
       return null;
     });
   // request() resolves to what the callback's promise resolves to; its types nest the promise instead
@@ -205,7 +215,7 @@ export async function uploadPicture(file: File): Promise<User> {
 export async function logout() {
   token = null;
   remember(false);
-  await post("/auth/logout").catch(() => {});
+  await Promise.all([post("/auth/logout").catch(() => {}), eraseKept()]);
 }
 
 // redirect_to comes back from the URL, so only a path on this site, never //host or /\host

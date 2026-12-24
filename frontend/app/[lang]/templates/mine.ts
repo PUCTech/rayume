@@ -2,15 +2,17 @@
 
 import { useEffect, useMemo, useState, type RefObject } from "react";
 import { ApiError, typesetPdf } from "@/lib/api";
-import { currentUser } from "@/lib/auth";
+import { currentUser, onSwitch } from "@/lib/auth";
 import type { ResumeContent } from "@/lib/api";
+import { keep, readKept } from "@/lib/kept";
 import { buildBody } from "../resumes/model";
-import { masterOf, useExperiences, useMe } from "../resumes/store";
+import { masterOf, useExperiences, useMasterFailed, useMe } from "../resumes/store";
 import { inline, styled } from "../resumes/tex";
+import type { Template } from "./api";
 import { openPdf } from "./pdf";
 
 // The gallery with your own Master Resume in it: each template Rayume fills, typeset with it for its card and the
-// viewer. Nothing is saved; the PDFs live as long as the tab.
+// viewer. Nothing is saved on the server; the pages stay in this browser (lib/kept.ts) until the resume or the template changes.
 
 // each template's source, fetched once per visit: reopening a card shows it at once
 const sources = new Map<string, Promise<string>>();
@@ -27,11 +29,12 @@ export function source(slug: string) {
   return tex;
 }
 
+// undefined until it's known
 export function useSignedIn() {
-  const [on, setOn] = useState(false);
+  const [on, setOn] = useState<boolean>();
   useEffect(() => {
     let live = true;
-    currentUser().then((u) => live && setOn(!!u), () => {});
+    currentUser().then((u) => live && setOn(!!u), () => live && setOn(false));
     return () => {
       live = false;
     };
@@ -39,17 +42,44 @@ export function useSignedIn() {
   return on;
 }
 
-// what a template is filled with, once there's an experience to show. Signed in only: the store's calls send
+// what a template is filled with: undefined while it loads, null without an experience to show. Signed in only: the store's calls send
 // anyone else to /login
 export function useMyContent() {
   const me = useMe();
   const list = useExperiences();
-  return useMemo(() => (me && list?.length ? masterOf(me, list).content : undefined), [me, list]);
+  const failed = useMasterFailed();
+  return useMemo(() => (me && list ? (list.length ? masterOf(me, list).content : null) : failed ? null : undefined), [me, list, failed]);
 }
 
-type Render = { body: string; pdf: Promise<Blob>; picture?: string };
+// body is everything the page says; edition is the template's updated_at, unset when the page asking doesn't know it
+type Render = { body: string; edition?: string; pdf: Promise<Blob>; picture?: string };
 const renders = new Map<string, Render>();
+let unpacked: { body: string; done: Promise<void> } | undefined;
 export const myPicture = (slug: string) => renders.get(slug)?.picture;
+onSwitch(() => {
+  for (const r of renders.values()) if (r.picture) URL.revokeObjectURL(r.picture);
+  renders.clear();
+  unpacked = undefined;
+});
+
+const bodyOf = (content: ResumeContent) => `${content.language}\n${buildBody(content, false)}`;
+
+// the pages this browser kept from another visit, read once for each state of the resume
+function unpack(account: string, body: string) {
+  if (unpacked?.body !== body) {
+    const mine = {
+      body,
+      done: readKept(account, body).then((pages) => {
+        if (unpacked !== mine) return;
+        for (const k of pages)
+          if (renders.get(k.slug)?.body !== body)
+            renders.set(k.slug, { body, edition: k.edition, pdf: Promise.resolve(k.pdf), picture: URL.createObjectURL(k.picture) });
+      }),
+    };
+    unpacked = mine;
+  }
+  return unpacked!.done;
+}
 
 const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 async function typeset(slug: string, body: string, language?: string | null) {
@@ -66,18 +96,30 @@ async function typeset(slug: string, body: string, language?: string | null) {
   }
 }
 
-function render(slug: string, content: ResumeContent) {
-  const body = buildBody(content, false);
-  let r = renders.get(slug);
-  // typeset again only once the resume changed
-  if (r?.body !== body) {
-    r = { body, pdf: typeset(slug, body, content.language) };
-    renders.set(slug, r);
-    r.pdf.catch(() => renders.get(slug) === r && renders.delete(slug));
+// the page set with this text and this edition of the template, if there is one
+function found(slug: string, body: string, edition?: string) {
+  const r = renders.get(slug);
+  if (r?.body !== body || (edition && r.edition && r.edition !== edition)) return;
+  r.edition ??= edition;
+  return r;
+}
+
+function render(slug: string, content: ResumeContent, edition?: string) {
+  const body = bodyOf(content);
+  let r = found(slug, body, edition);
+  if (!r) {
+    const made: Render = { body, edition, pdf: typeset(slug, buildBody(content, false), content.language) };
+    renders.set(slug, made);
+    made.pdf.catch(() => renders.get(slug) === made && renders.delete(slug));
+    r = made;
   }
   return r;
 }
-export const myPdf = (slug: string, content: ResumeContent) => render(slug, content).pdf;
+
+export async function myPdf(slug: string, content: ResumeContent, kept?: { account: string; edition: string }) {
+  if (kept) await unpack(kept.account, bodyOf(content));
+  return render(slug, content, kept?.edition).pdf;
+}
 
 // the first page as a picture, wide enough for a card on a sharp screen
 async function draw(pdf: Blob) {
@@ -90,7 +132,8 @@ async function draw(pdf: Blob) {
     canvas.width = viewport.width;
     canvas.height = viewport.height;
     await page.render({ canvas, viewport }).promise;
-    return await new Promise<string>((ok, no) => canvas.toBlob((b) => (b ? ok(URL.createObjectURL(b)) : no(new Error("no picture")))));
+    // smaller than a PNG, which a browser that can't write WebP gives
+    return await new Promise<Blob>((ok, no) => canvas.toBlob((b) => (b ? ok(b) : no(new Error("no picture"))), "image/webp", 0.92));
   } finally {
     task.destroy();
     URL.revokeObjectURL(url);
@@ -115,24 +158,37 @@ function next() {
   }
 }
 
-// A card's picture of your resume, typeset when the card is near the screen (busy while it is); until then, and if it
-// can't be, the card keeps its sample. A card scrolled past before its turn gives it up, and asks again when it's back.
-export function useMyPicture(slug: string, card: RefObject<HTMLElement | null>) {
+// A card's picture of your resume. One kept from before is there as soon as the account is known (waiting until then);
+// otherwise it's typeset when the card is near the screen (busy while it is, fresh once it's in), and until then, or if
+// it can't be, the card keeps its sample. A card scrolled past before its turn gives it up, and asks again when it's back.
+export function useMyPicture({ slug, updated_at: edition }: Template, card: RefObject<HTMLElement | null>) {
+  const account = useMe()?.public_id;
   const content = useMyContent();
   const [picture, setPicture] = useState(() => myPicture(slug));
+  const [fresh, setFresh] = useState(false);
+  const [looked, setLooked] = useState(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    if (!content || !card.current) return;
+    if (!content || !account) return;
     let live = true;
+    const body = bodyOf(content);
+    let seen: IntersectionObserver | undefined;
     const ask: Ask = {
-      card: card.current,
+      card: card.current!,
       run: async () => {
-        seen.disconnect();
-        const r = render(slug, content);
-        setBusy(!r.picture);
+        seen?.disconnect();
+        setBusy(true);
         try {
-          r.picture ??= await draw(await r.pdf);
-          if (live) setPicture(r.picture);
+          const r = render(slug, content, edition);
+          if (!r.picture) {
+            const pdf = await r.pdf;
+            const page = await draw(pdf);
+            r.picture = URL.createObjectURL(page);
+            void keep({ account, slug, edition, body, pdf, picture: page });
+          }
+          if (!live) return;
+          setFresh(true);
+          setPicture(r.picture);
         } catch {
           // the sample stays
         } finally {
@@ -140,20 +196,26 @@ export function useMyPicture(slug: string, card: RefObject<HTMLElement | null>) 
         }
       },
     };
-    const seen = new IntersectionObserver(
-      ([e]) => {
-        if (!e.isIntersecting) return void asks.delete(ask);
-        asks.add(ask);
-        setTimeout(next); // once every card on screen has asked
-      },
-      { rootMargin: "300px" },
-    );
-    seen.observe(card.current);
+    unpack(account, body).then(() => {
+      if (!live) return;
+      setLooked(true);
+      const had = found(slug, body, edition)?.picture;
+      if (had) return setPicture(had);
+      seen = new IntersectionObserver(
+        ([e]) => {
+          if (!e.isIntersecting) return void asks.delete(ask);
+          asks.add(ask);
+          setTimeout(next); // once every card on screen has asked
+        },
+        { rootMargin: "300px" },
+      );
+      seen.observe(ask.card);
+    });
     return () => {
       live = false;
       asks.delete(ask);
-      seen.disconnect();
+      seen?.disconnect();
     };
-  }, [slug, content, card]);
-  return { picture, busy };
+  }, [slug, edition, account, content, card]);
+  return { picture, busy, fresh, waiting: !picture && (content === undefined || (!!content && !looked)) };
 }

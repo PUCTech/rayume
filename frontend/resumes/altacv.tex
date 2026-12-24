@@ -33,17 +33,28 @@
 \setlist[itemize]{itemsep=0pt,after=\vspace{2pt}}
 
 % The shared content's commands, in AltaCV's style. The header opens the two columns; the document closes them.
-\newif\ifresright
+% The narrow column's sections, by the headings words.json gives them in each language; any other goes in the wide one.
+\newif\ifresside
+\newcommand{\ressides}{%
+  Education,Formação,Educación,Formation,Ausbildung,Formazione,Opleiding,Wykształcenie,Eğitim,Educație,%
+  Utbildning,Uddannelse,Utdanning,Koulutus,Vzdělání,Formació,Pendidikan,Tanulmányok,Obrazovanje,Certifications,%
+  Certificações,Certificaciones,Zertifikate,Certificazioni,Certificeringen,Certyfikaty,Sertifikalar,Certificări,%
+  Certifieringar,Certificeringer,Sertifiseringer,Sertifikaatit,Certifikace,Certificacions,Sertifikasi,%
+  Tanúsítványok,Certifikati,Volunteering,Voluntariado,Bénévolat,Ehrenamt,Volontariato,Vrijwilligerswerk,%
+  Wolontariat,Gönüllülük,Voluntariat,Volontärarbete,Frivilligt Arbejde,Frivillig Arbeid,Vapaaehtoistyö,%
+  Dobrovolnictví,Relawan,Önkéntes Munka,Volontiranje,Technical Skills,Habilidades Técnicas,Competências Técnicas,%
+  Compétences Techniques,Technische Kenntnisse,Competenze Tecniche,Technische Vaardigheden,%
+  Umiejętności Techniczne,Teknik Yetenekler,Competențe Tehnice,Tekniska Färdigheter,Tekniske Kompetencer,%
+  Tekniske Ferdigheter,Tekniset Taidot,Technické Dovednosti,Habilitats Tècniques,Keahlian Teknis,%
+  Technikai Készségek,Tehničke Vještine}
 \newcommand{\resheader}[2]{%
   {\namefont\color{name}\MakeUppercase{#1}\par}\medskip
   {\personalinfofont\color{emphasis}#2\par}\bigskip
   \columnratio{0.62}\begin{paracol}{2}}
+\newcommand{\isside}[1]{\ressidefalse\renewcommand*{\do}[1]{\ifstrequal{#1}{##1}{\ressidetrue}{}}\expandafter\docsvlist\expandafter{\ressides}}
 \newcommand{\ressection}[1]{%
-  \par\ifresright\else
-    \ifboolexpr{test{\ifstrequal{#1}{Education}} or test{\ifstrequal{#1}{Certifications}}
-      or test{\ifstrequal{#1}{Volunteering}} or test{\ifstrequal{#1}{Technical Skills}}}%
-      {\switchcolumn\global\resrighttrue}{}%
-  \fi
+  \par\isside{#1}%
+  \ifresside\switchcolumn[1]\renewcommand{\cvsectionfont}{\Large\rmfamily\bfseries}\else\switchcolumn[0]\renewcommand{\cvsectionfont}{\LARGE\rmfamily\bfseries}\fi
   \cvsection{#1}}
 \newcommand{\role}[4]{%
   \ifstrempty{#1}{}{{\color{accent}\bfseries #1\par}}

@@ -61,6 +61,15 @@ CONTACT = r"""
 \ExplSyntaxOff
 \newcommand{\contactitem}[2]{#2}
 """
+# a section's icon goes by its heading, in every language words.json has
+def section_icons():
+    words = [w["headings"] for w in json.loads((ROOT / "frontend/resumes/words.json").read_text()).values()]
+    icons = {"Experience": "faBuilding", "Projects": "faCode", "Education": "faGraduationCap", "Certifications": "faCertificate",
+             "Volunteering": "faHeart", "Technical Skills": "faCogs"}
+    names = {section: dict.fromkeys(w[section].replace(" ", "~") for w in words) for section in icons}
+    return "\n".join("  " + " ".join(f"{{{name}}}{{\\{icons[section]}}}" for name in found) for section, found in names.items())
+
+
 ICONS = r"""\usepackage{fontawesome5}
 \newcommand{\iconof}[1]{\csname icon#1\endcsname}
 \newcommand{\iconmail}{\faEnvelope}\newcommand{\iconphone}{\faPhone*}\newcommand{\iconlink}{\faLink}
@@ -210,8 +219,7 @@ TEMPLATES = {
         options="a4paper,10pt", page="a4paper,margin=1in", font=LM, macros=ICONS + "\\definecolor{olive}{RGB}{85,107,47}\n"
         + item("\\mbox{\\iconof{#1}\\ #2}", "##1")
         + head("\\Huge\\bfseries", "\\vspace{2mm}" + ADDRESS + "\\vspace{3mm}\\contactlist{\\hspace{7mm plus 4mm}}", "4pt")
-        + "\\ExplSyntaxOn\n\\NewDocumentCommand \\sectionicon { m } { \\str_case:nnF {#1} { {Experience}{\\faBuilding} {Projects}{\\faCode}\n"
-        "  {Education}{\\faGraduationCap} {Certifications}{\\faCertificate} {Volunteering}{\\faHeart} {Technical~Skills}{\\faCogs} } {\\faUser} }\n\\ExplSyntaxOff\n"
+        + "\\ExplSyntaxOn\n\\NewDocumentCommand \\sectionicon { m } { \\str_case:nnF {#1} {\n" + section_icons() + "\n  } {\\faUser} }\n\\ExplSyntaxOff\n"
         + title("\\large\\bfseries\\color{olive}\\sectionicon{#1}\\ ", "11pt", "7pt", "\\color{olive}")
         + "\\newcommand{\\role}[4]{{\\bfseries\\color{olive}#1\\hfill #4$\\mathbf{:}$} \\textit{#3}\\par\\if\\relax\\detokenize{#2}\\relax\\else #2\\par\\fi}\n" + items("1.6em")),
     "dis-cv-template": dict(options="a4paper,11pt", page="a4paper,left=1in,right=1in,top=1.2in,bottom=1in", font="\\usepackage[sfdefault]{inter}",

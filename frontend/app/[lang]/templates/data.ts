@@ -3,7 +3,7 @@ import overleaf from "./overleaf.json";
 export type Fillable = { file: string; name: string; layout: string; color: string; picture?: string };
 
 // The templates set by hand (frontend/resumes/<file>.tex), with a sample in public/resumes: the ones onboarding and
-// the landing page show. The public gallery reads every template from the API instead (./api.ts).
+// the landing page show. The gallery reads the cards of all it can fill from the API (./api.ts).
 export const templates: Fillable[] = [
   { file: "classic", name: "Classic", layout: "One column", color: "Black & white" },
   { file: "jake", name: "Jake's Resume", layout: "One column", color: "Black & white" },
