@@ -29,6 +29,15 @@ test("Rayume asks for what the CV left out, and the answers update the resume", 
   await page.getByRole("button", { name: "Skip" }).click();
   // refined from the CV's line and the answer (faked: the entry comes back dated)
   await expect(chat(page)).toContainText("Updated Acme, January 2024 – December 2024.");
+  // what's never been on the CV: an answer becomes an entry of its own, a no costs nothing
+  await expect(chat(page)).toContainText("What's something you made or fixed?");
+  await say(page, "A Discord bot for my class");
+  await expect(chat(page)).toContainText("Added Acme.", { timeout: 30_000 });
+  await expect(chat(page)).toContainText("Who have you helped, paid or not?");
+  await say(page, "No, never");
+  await expect(chat(page)).toContainText("No problem.");
+  await expect(chat(page)).toContainText("Have you helped run something?");
+  await page.getByRole("button", { name: "Skip" }).click();
   await expect(chat(page)).toContainText("Which city are you in?");
   await say(page, "Recife, Brazil");
   await expect(chat(page)).toContainText("Added to your contact line.");
@@ -47,6 +56,41 @@ test("Rayume asks for what the CV left out, and the answers update the resume", 
   await open(page, "/settings/profile");
   await expect(page.getByRole("button", { name: "About to graduate" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("textbox", { name: "The role you want" })).toHaveValue("Backend internship");
+});
+
+test("the questions can be answered by voice, in Portuguese too", async ({ page }) => {
+  // Chromium here has no speech service: a stand-in hears one sentence
+  await page.addInitScript(() => {
+    class Heard extends EventTarget {
+      lang = "";
+      start() {
+        (window as unknown as { heardIn: string }).heardIn = this.lang;
+        setTimeout(() => {
+          this.dispatchEvent(new Event("start"));
+          const result = Object.assign([{ transcript: "Fiz um bot de Discord para a turma" }], { isFinal: true });
+          this.dispatchEvent(Object.assign(new Event("result"), { resultIndex: 0, results: [result] }));
+        }, 50);
+      }
+      stop() {
+        this.dispatchEvent(new Event("end"));
+      }
+      abort() {
+        this.stop();
+      }
+    }
+    Object.assign(window, { SpeechRecognition: Heard, webkitSpeechRecognition: Heard });
+  });
+  await signUp(page);
+  await say(page, "Software engineering intern, Acme, 2025");
+  await expect(chat(page)).toContainText("Here's your resume", { timeout: 30_000 });
+  await page.getByRole("banner").getByText("Português").click();
+  await expect(chat(page)).toContainText("Aqui está seu currículo", { timeout: 30_000 });
+  for (let i = 0; i < 3 && !(await chat(page).getByText("O que você já fez ou consertou?").count()); i++) await page.getByRole("button", { name: "Pular" }).click();
+  await page.getByRole("button", { name: "Falar" }).click();
+  await expect(chat(page).getByRole("textbox")).toHaveValue(/bot de Discord/);
+  expect(await page.evaluate(() => (window as unknown as { heardIn: string }).heardIn)).toBe("pt-BR");
+  await chat(page).getByRole("textbox").press("Enter");
+  await expect(chat(page)).toContainText("Adicionei Acme.", { timeout: 30_000 });
 });
 
 test("a file answers a question: its text goes in as the answer", async ({ page }) => {

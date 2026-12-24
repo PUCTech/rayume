@@ -4,7 +4,7 @@ import { createContext, use, useCallback, useEffect, useRef, useState, type CSSP
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Dialog } from "@base-ui/react/dialog";
-import { AssistantRuntimeProvider, ComposerPrimitive, useLocalRuntime, type ChatModelAdapter, type ThreadMessage } from "@assistant-ui/react";
+import { AssistantRuntimeProvider, ComposerPrimitive, WebSpeechDictationAdapter, useLocalRuntime, type ChatModelAdapter, type ThreadMessage } from "@assistant-ui/react";
 import { GeistSerifRegular } from "geist/font/serif/regular";
 import { ArrowsOut, FileArrowUp, Paperclip, X } from "@/components/icons";
 import { Thread } from "@/components/assistant-ui/elements/thread.aui";
@@ -88,6 +88,14 @@ const text = copy({
     slow: "Taking longer than usual: the AI is busy right now, and I keep trying.",
     ready: "Saved. Opening your resumes.",
     emptySave: "There's nothing on the page to save yet. Tell me about a job, a project or your course first.",
+    hidden: [
+      "Your CV may be missing things you think don't count. What's something you made or fixed? A bot, a script, a spreadsheet, a class project. What did it do, and who used it?",
+      "Who have you helped, paid or not? Tutoring, a family shop, a church, a friend's website. What did you do there?",
+      "Have you helped run something? An event, a student club, a hackathon, a game server. What was your part?",
+    ],
+    hiddenSaid: ["Something I made", "Someone I helped", "Something I helped run"],
+    none: "No problem.",
+    added: (names: string) => `Added ${names}.`,
     skip: "Skip",
     stage: "Where are you right now? It stays off your resume and tells us who Rayume works for.",
     language: (from: string, to: string) => `Your CV is in ${from}. Keep the resume in ${from}, or write it in ${to}?`,
@@ -161,6 +169,14 @@ const text = copy({
     slow: "Demorando mais que o normal: a IA está ocupada agora, e eu continuo tentando.",
     ready: "Salvo. Abrindo seus currículos.",
     emptySave: "Ainda não há nada na página para salvar. Me conte sobre um emprego, um projeto ou seu curso primeiro.",
+    hidden: [
+      "Seu CV pode estar sem coisas que você acha que não contam. O que você já fez ou consertou? Um bot, um script, uma planilha, um trabalho da faculdade. O que fazia, e quem usou?",
+      "Quem você já ajudou, pago ou não? Monitoria, a loja da família, a igreja, o site de alguém. O que você fez lá?",
+      "Você já ajudou a tocar alguma coisa? Um evento, uma atlética, um hackathon, um servidor de jogo. Qual foi a sua parte?",
+    ],
+    hiddenSaid: ["Algo que fiz", "Alguém que ajudei", "Algo que ajudei a tocar"],
+    none: "Sem problema.",
+    added: (names: string) => `Adicionei ${names}.`,
     skip: "Pular",
     stage: "Qual é o seu momento? Não entra no currículo; mostra para a gente para quem o Rayume funciona.",
     language: (from: string, to: string) => `Seu CV está em ${from}. Mantenho o currículo em ${from}, ou escrevo em ${to}?`,
@@ -183,7 +199,8 @@ const text = copy({
 
 // language: the CV's differs from the app's, so Rayume asks once which the resume is written in
 // stage: where they are in their career, picked from four, which (like the role) stays off the resume
-type Q = { kind: "profile"; field: Field } | { kind: "stage" } | { kind: "entry"; ask: Ask } | { kind: "language"; from: string };
+// hidden: what isn't on the CV at all, one place it hides at a time
+type Q = { kind: "profile"; field: Field } | { kind: "hidden"; at: number } | { kind: "stage" } | { kind: "entry"; ask: Ask } | { kind: "language"; from: string };
 // a template set with the resume as it was at rev: the PDF and a picture of its first page
 type Made = { pdf: string; pic: string; rev: number };
 
@@ -198,14 +215,18 @@ const textOf = (m: ThreadMessage) => m.content.flatMap((p) => (p.type === "text"
 // a language's name in the app's ("English", "inglês"), by its base: pt-BR and pt are both Portuguese
 const base = (tag: string) => tag.split("-")[0].toLowerCase();
 const nameIn = (tag: string, lang: Lang) => new Intl.DisplayNames([lang], { type: "language" }).of(base(tag)) ?? tag;
+// "no", "não", "nothing really": nothing to read
+const NO = /^(no|nope|nah|none|nothing|n[aã]o|nunca|nada|ningu[eé]m)\b[^\n]{0,20}$/i;
 const entryQs = (list: Experience[]) => asks(list).map((ask): Q => ({ kind: "entry", ask }));
 
 // What to ask, in order: what you do (it sits under your name, so the page changes at once), then what the CV left
-// out of each entry (ask.ts), then the city, then what they're going for (users.career_stage, target_role).
+// out of each entry (ask.ts), then what they never put on it, then the city, then what they're going for (users.career_stage, target_role).
 function questions(p: ResumeContent["profile"], list: Experience[]): Q[] {
   const me = loadedMe();
   const profile = (f: Field): Q[] => ((f === "target_role" ? me?.[f] : p[f]) ? [] : [{ kind: "profile", field: f }]);
-  return [...profile("profession"), ...entryQs(list), ...profile("address"), ...(me?.career_stage ? [] : [{ kind: "stage" } as Q]), ...profile("target_role")];
+  // a thin CV is asked all three, a full one only the first
+  const hidden = [0, 1, 2].slice(0, list.length < 5 ? 3 : 1).map((at): Q => ({ kind: "hidden", at }));
+  return [...profile("profession"), ...entryQs(list), ...hidden, ...profile("address"), ...(me?.career_stage ? [] : [{ kind: "stage" } as Q]), ...profile("target_role")];
 }
 // what the CV left out: not the language, nor what they're going for, which no CV says
 const gaps = (qs: Q[]) => qs.filter((q) => q.kind === "entry" || (q.kind === "profile" && q.field !== "target_role")).length;
@@ -213,6 +234,7 @@ function question(q: Q, lang: Lang) {
   const t = text[lang];
   if (q.kind === "profile") return t.profile[q.field];
   if (q.kind === "stage") return t.stage;
+  if (q.kind === "hidden") return t.hidden[q.at];
   if (q.kind === "language") return t.language(nameIn(q.from, lang), nameIn(lang, lang));
   return t.ask[q.ask.gap](q.ask.entry.type, nameOf(q.ask.entry));
 }
@@ -295,7 +317,7 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
     setWorking(true);
     try {
       // material for the resume: the CV, more of it, or a file once the questions are done or about you
-      if (!entries || !now || (files.length && now.kind !== "entry")) {
+      if (!entries || !now || (files.length && now.kind !== "entry" && now.kind !== "hidden")) {
         if (!said) return yield entries ? (now ? question(now, lang) : t.done) : t.needCv;
         setReading(said);
         yield t.phases[0];
@@ -358,6 +380,19 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
       }
 
       let changed = "";
+      if (now.kind === "hidden" && NO.test(said)) changed = t.none;
+      else if (now.kind === "hidden" && said) {
+        yield t.updating;
+        const out = await importCv(`${t.hiddenSaid[now.at]}: ${said}`.slice(0, MAX_CHARS), content?.language ?? undefined);
+        if (out.experiences.length) {
+          await reload();
+          setEntries((entries ?? 0) + out.experiences.length);
+          // what the answer left out of it is asked next, while it's fresh
+          f.queue.splice(f.at + 1, 0, ...entryQs(out.experiences));
+          changed = t.added(new Intl.ListFormat(lang).format(out.experiences.map((e) => nameOf(e))));
+          landed(changed);
+        } else changed = t.nothingNew;
+      }
       if (now.kind === "profile" && said) {
         yield t.updating;
         await updateMe({ [now.field]: said.slice(0, now.field === "target_role" ? 100 : 120) });
@@ -384,7 +419,7 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
           changed = t.updated(nameOf(out), out.data.start ? dates(out.data.start, out.data.end, lang) : null);
         }
       }
-      if (changed && !(now.kind === "profile" && now.field === "target_role")) landed(changed);
+      if (changed && now.kind !== "hidden" && !(now.kind === "profile" && now.field === "target_role")) landed(changed);
       asked(f.at + 1);
       const next = f.queue[f.at];
       yield [changed, next ? question(next, lang) : t.done].filter(Boolean).join("\n\n");
@@ -410,9 +445,9 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
         }
       },
     };
-    return { model, attachments: new CvFiles() };
+    return { model, attachments: new CvFiles(), dictation: WebSpeechDictationAdapter.isSupported() ? new WebSpeechDictationAdapter({ language: lang }) : undefined };
   });
-  const runtime = useLocalRuntime(adapters.model, { adapters: { attachments: adapters.attachments } });
+  const runtime = useLocalRuntime(adapters.model, { adapters: { attachments: adapters.attachments, dictation: adapters.dictation } });
   // Rayume says something outside a turn (the opening, a file that can't be read, saving)
   const say = useCallback(
     (words: string) => {

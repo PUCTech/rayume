@@ -190,6 +190,10 @@ export const sections: Section[] = [
           suas vagas salvas: título, empresa, etapa, o quanto seu currículo combina, as habilidades que ele ainda não mostra, as datas do seu calendário e o anúncio da vaga de
           que vocês estão falando. Nunca suas anotações, nem o e-mail e o telefone do seu perfil.
         </p>
+        <p>
+          Quando você dita pelo microfone, é o navegador que transforma sua voz em texto, e alguns mandam o áudio para a empresa que os faz (o Chrome manda para o Google).
+          Nós recebemos só o texto, quando você envia, e nunca o áudio.
+        </p>
         <ul>
           <li>
             O OpenRouter e os provedores dos modelos atuam como nossos <strong>operadores</strong> nesses pedidos. Todo pedido exige que o OpenRouter use só provedores que não

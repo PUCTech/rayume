@@ -19,7 +19,8 @@ import type { ResumeContent } from "@/lib/api";
 import { ApiError, say, toPdf } from "@/lib/api";
 import { report } from "../usage";
 import { master as masterCard, type Saved } from "./data";
-import { justTailored, renameResume, useJobs, useMet, useResumes, type ChatLog, type VersionSummary } from "./store";
+import { justTailored, renameResume, useJobs, useExperiences, useMet, useResumes, useSkills, type ChatLog, type VersionSummary } from "./store";
+import { asksFor, wordsOf } from "../home/gaps";
 import { SheetBones } from "./[id]/skeleton";
 import { buildBody, entriesOf as entriesIn, fold as foldDoc, startDoc, type Folded } from "./model";
 import { Overlay, type Target } from "./overlay";
@@ -625,7 +626,8 @@ export function Editor({
   flash?: boolean;
 }) {
   const isMaster = r.id === masterCard.id;
-  const t = text[useLang()];
+  const lang = useLang();
+  const t = text[lang];
   const job = useJobs()?.find((p) => p.id === r.job);
   const master = useResumes()?.[0] ?? masterCard;
   // the body and the entries a document's edits are laid over (see save): what the page opened with, or what a line put
@@ -1153,7 +1155,13 @@ export function Editor({
     return keywords?.filter((k) => says(said, k)) ?? [];
   }, [latex, keywords]);
   // the rest of them: the ones your experience has, which this resume could say, then the ones it doesn't
-  const { met } = useMet(jobOpen ? job : undefined);
+  const { met } = useMet(jobOpen || comparing ? job : undefined);
+  // the first tool or practice the job asks for that you were checked for and don't show: one answer would make this resume stronger
+  const { data: skills } = useSkills();
+  const listed = useExperiences();
+  const written = useMemo(() => (listed ? wordsOf(listed) : undefined), [listed]);
+  const lacks = comparing && job && written !== undefined ? job.keywords.filter((k) => !met.has(k) && !covered.includes(k)).flatMap((k) => (skills ?? []).filter((s) => asksFor(s) && Object.values(s.names).some((n) => n.toLowerCase() === k.toLowerCase()) && !Object.values(s.names).some((n) => says(written, n))))[0] : undefined;
+  const hint = lacks && job ? { skill: lacks.names[lang], href: `/home?${new URLSearchParams({ ask: lacks.public_id, job: job.id })}` } : undefined;
   const have = keywords?.filter((k) => !covered.includes(k) && met.has(k)) ?? [];
   const lack = keywords?.filter((k) => !covered.includes(k) && !met.has(k)) ?? [];
   // Every template sets the shared content (resumes/body.tex) in its own style. One added with its own copy of
@@ -1468,7 +1476,7 @@ export function Editor({
                 <AnimatePresence>
                   {comparing && (
                     <motion.div key="compare" initial={{ opacity: 0, y: still ? 0 : 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: still ? 0 : 0.25, ease: [0.22, 1, 0.36, 1] }} className="absolute inset-0 z-20 overflow-y-auto bg-shallows">
-                      <Compare content={folded(doc).content} onSwap={swapped} onClose={compare} />
+                      <Compare content={folded(doc).content} asked={hint} onSwap={swapped} onClose={compare} />
                     </motion.div>
                   )}
                 </AnimatePresence>
