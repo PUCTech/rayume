@@ -181,6 +181,75 @@ CAPITALS = title("\\large\\bfseries", "9pt", "8pt", text=UPPER)
 MARK = "\\newcommand{\\entrymark}{\\raisebox{0.45ex}{\\rule{2.2pt}{2.2pt}}\\hspace{3pt}}\n"
 MARKED = role("\\entrymark\\bfseries", "\\footnotesize\\itshape", "\\hspace*{5pt}\\footnotesize\\itshape", "\\footnotesize")
 
+
+def colors(**names):
+    return "".join(f"\\definecolor{{{n}}}{{HTML}}{{{c}}}\n" for n, c in names.items())
+
+
+def named(file, faces, ext="otf"):
+    """A family by its files: upright, bold, italic, bold italic."""
+    up, bold, italic, both = faces.split()
+    return otf(file, f"UprightFont=*{up},BoldFont=*{bold},ItalicFont=*{italic},BoldItalicFont=*{both}").replace(".otf", f".{ext}")
+
+
+HEROS = otf("texgyreheros")
+LMSANS = named("lmsans10", "-regular -bold -oblique -boldoblique")
+LATO = named("Lato", "-Light -Bold -LightItalic -BoldItalic", "ttf")
+SECTIONICON = "\\ExplSyntaxOn\n\\NewDocumentCommand \\sectionicon { m } { \\str_case:nnF {#1} {\n" + section_icons() + "\n  } {\\faUser} }\n\\ExplSyntaxOff\n"
+# contacts in two even columns; one too wide for its half takes the room it needs
+CELLS = ("\\newcommand{\\cell}[1]{\\sbox0{#1}\\ifdim\\wd0<0.48\\linewidth\\makebox[0.5\\linewidth][l]{\\usebox0}\\else\\mbox{\\usebox0\\ }\\fi\\allowbreak}\n"
+         + ICONS + item("\\cell{\\iconof{#1}\\ \\ #2}", "{\\color{link}##1}"))
+
+
+def beside(name, contact, left, valign="c"):
+    """The name on the left, in left of the width, and the contacts beside it."""
+    return (f"\\newcommand{{\\resheader}}[2]{{\\readcontact{{#2}}\\begin{{minipage}}[{valign}]{{{left}\\textwidth}}\\raggedright {name} #1\\par\\end{{minipage}}"
+            f"\\begin{{minipage}}[{valign}]{{\\dimexpr\\textwidth-{left}\\textwidth}}\\raggedright {contact}\\end{{minipage}}\\par\\vspace{{6pt}}")
+
+
+def line(sep, title, right="", tail=""):
+    """An entry on one line: the organization in bold, the title after sep, the dates at the right."""
+    return (f"\\newcommand{{\\role}}[4]{{\\if\\relax\\detokenize{{#1}}\\relax\\textbf{{#3}}\\else\\textbf{{#1}}{sep}{{{title}{' ' if title else ''}#3}}\\fi"
+            f"\\if\\relax\\detokenize{{#2}}\\relax\\else{tail}\\fi"
+            # dates that don't fit go to the next line whole, still at the right
+            f"\\hfill\\penalty50\\hskip1em\\null\\nobreak\\hfill\\mbox{{{right}{' ' if right else ''}#4}}\\par}}\n")
+
+
+def columns(ratio, wide, narrow, side=1, gap="0.3in"):
+    """Two columns, for a header to open with \\opencolumns: the short sections in the narrow one (side), the rest in the
+    other. wide, narrow: the section title in each. A section of the person's own goes in the wide one."""
+    words = [w["headings"] for w in json.loads((ROOT / "frontend/resumes/words.json").read_text()).values()]
+    names = dict.fromkeys(w[s].replace(" ", "~") for s in ("Education", "Certifications", "Volunteering", "Technical Skills") for w in words)
+    listed = "\n".join("  " + " ".join(f"{{{n}}}{{}}" for n in list(names)[i:i + 6]) for i in range(0, len(names), 6))
+    return ("\\usepackage{paracol}\n\\ExplSyntaxOn\n\\NewDocumentCommand \\ifside { m m m } { \\str_case:nnTF {#1} {\n" + listed + "\n  } {#2} {#3} }\n\\ExplSyntaxOff\n"
+            f"\\newcommand{{\\opencolumns}}{{\\setlength{{\\columnsep}}{{{gap}}}\\columnratio{{{ratio}}}\\begin{{paracol}}{{2}}\\raggedright}}\n"
+            + wide.replace("\\ressection", "\\widesection") + narrow.replace("\\ressection", "\\narrowsection")
+            + f"\\newcommand{{\\ressection}}[1]{{\\par\\ifside{{#1}}{{\\switchcolumn[{side}]\\raggedright\\narrowsection{{#1}}}}{{\\switchcolumn[{1 - side}]\\raggedright\\widesection{{#1}}}}}}\n")
+
+
+def bare(style, before, after, text=UPPER):
+    """A section title with no rule."""
+    return f"\\newcommand{{\\ressection}}[1]{{\\par\\vspace{{{before}}}{{{style} {text}\\par}}\\nobreak\\vspace{{{after}}}}}\n"
+
+
+# A band of color across the page's top, as tall as what it holds (#1), whatever the margins
+BAND = ("\\newsavebox{\\bandbox}\\newlength{\\bandheight}\\newlength{\\bandtop}\n"
+        "\\newcommand{\\band}[1]{\\sbox{\\bandbox}{\\parbox{\\textwidth}{\\centering #1}}"
+        "\\setlength{\\bandtop}{\\dimexpr1in+\\voffset+\\topmargin+\\headheight+\\headsep}"
+        "\\setlength{\\bandheight}{\\dimexpr\\bandtop+\\ht\\bandbox+\\dp\\bandbox+14pt}"
+        "\\AddToHookNext{shipout/background}{\\put(0,-\\bandheight){\\color{band}\\rule{\\paperwidth}{\\bandheight}}}"
+        "\\usebox{\\bandbox}\\par\\vspace{18pt}}\n")
+
+
+def deedy(header, extra="", sections=""):
+    """Deedy's resume: a hairline name over a rule across the page, light grey titles, organizations in capitals."""
+    return (PLAIN + colors(ink="333333", soft="5E5E5E") + "\\newfontfamily{\\raleway}{Raleway-Medium.otf}[Ligatures=TeX]\n" + extra + "\\AtBeginDocument{\\color{ink}}\n"
+            + "\\newcommand{\\resheader}[2]{\\readcontact{#2}{\\centering{\\fontsize{36}{40}\\selectfont #1\\par}\\vspace{5pt}"
+            "{\\raleway\\color{soft}\\contactall{ | }\\par}\\vspace{5pt}\\makebox[\\textwidth][c]{\\rule{\\paperwidth}{0.4pt}}\\par}\\vspace{4pt}" + header + "}\n"
+            + sections + "\\newcommand{\\role}[4]{\\if\\relax\\detokenize{#1}\\relax{\\large\\bfseries #3}\\else{\\large\\bfseries\\MakeUppercase{#1}} {\\raleway| }{\\raleway #3}\\fi\\par"
+            "{\\raleway\\small\\color{soft}#4\\if\\relax\\detokenize{#2}\\relax\\else{ | }#2\\fi\\par}}\n" + items("1.9em", "itemsep=0pt,topsep=3pt"))
+
+
 # by slug, as the gallery's rows have it
 TEMPLATES = {
     "70-plus-ats-rating-resume-template": dict(
@@ -227,8 +296,7 @@ TEMPLATES = {
         options="a4paper,10pt", page="a4paper,margin=1in", font=LM, macros=ICONS + "\\definecolor{olive}{RGB}{85,107,47}\n"
         + item("\\mbox{\\iconof{#1}\\ #2}", "##1")
         + head("\\Huge\\bfseries", "\\vspace{2mm}" + ADDRESS + "\\vspace{3mm}\\contactlist{\\hspace{7mm plus 4mm}}", "4pt")
-        + "\\ExplSyntaxOn\n\\NewDocumentCommand \\sectionicon { m } { \\str_case:nnF {#1} {\n" + section_icons() + "\n  } {\\faUser} }\n\\ExplSyntaxOff\n"
-        + title("\\large\\bfseries\\color{olive}\\sectionicon{#1}\\ ", "11pt", "7pt", "\\color{olive}")
+        + SECTIONICON + title("\\large\\bfseries\\color{olive}\\sectionicon{#1}\\ ", "11pt", "7pt", "\\color{olive}")
         + "\\newcommand{\\role}[4]{{\\bfseries\\color{olive}#1\\hfill #4$\\mathbf{:}$} \\textit{#3}\\par\\if\\relax\\detokenize{#2}\\relax\\else #2\\par\\fi}\n" + items("1.6em")),
     "dis-cv-template": dict(options="a4paper,11pt", page="a4paper,left=1in,right=1in,top=1.2in,bottom=1in", font="\\usepackage[sfdefault]{inter}",
                             macros=complexity("\\huge")),
@@ -275,6 +343,106 @@ TEMPLATES = {
         options="letterpaper,11pt", page="letterpaper,left=1in,right=1in,top=1.2in,bottom=1in", font=BASKERVILLE, macros=complexity("\\LARGE")),
     "swe-resume-template": sb2nov("\\usepackage[default]{lato}", "\\Huge\\bfseries", "\\contactall{\\quad}", "\\large", extra=ICONED),
     "tech-resume": jake(first="place", gap="\\vspace{2pt}"),
+    "adaptive-cv": dict(
+        options="a4paper,10pt", page="a4paper,left=57pt,right=57pt,top=22pt,bottom=0.6in", font=named("Roboto", "-Light -Bold -LightItalic -BoldItalic"),
+        macros=colors(band="343E48", salmon="E8503A", ink="555555") + ICONS + item("\\mbox{\\iconof{#1}\\ #2}", "{\\color{salmon}##1}") + BAND + "\\AtBeginDocument{\\color{ink}}\n"
+        + "\\newcommand{\\resheader}[2]{\\readcontact{#2}\\band{\\color{white}\\fontsize{25}{30}\\selectfont #1\\ifaddress{\\par\\vspace{4pt}\\large\\contactaddress}}"
+        "{\\centering\\contactlist{\\quad}\\par}\\vspace{6pt}}\n" + bare("\\Large\\bfseries\\color{salmon}", "9pt", "4pt", "#1")
+        + line(", ", "", tail=", #2") + items("1.4em", "itemsep=0pt")),
+    "asu-resume-template": dict(
+        options="letterpaper,10pt", page="letterpaper,left=0.5in,right=0.5in,top=0.45in,bottom=0.5in", font=HEROS, macros=PLAIN
+        + head("\\fontsize{23}{27}\\selectfont\\bfseries", "\\vspace{2pt}\\hrule\\vspace{5pt}\\contactall{ \\textbf{\\textbullet} }", text=UPPER)
+        + title("\\bfseries", "7pt", "2pt", text=UPPER) + role("\\bfseries", "", "", "") + items("2em")),
+    "cv-template-2": dict(
+        options="letterpaper,11pt", page="letterpaper,left=0.5in,right=0.5in,top=0.5in,bottom=0.5in", font=named("CormorantGaramond", "-Regular -Bold -Italic -BoldItalic", "ttf"),
+        macros=BAR + PLAIN + head("\\LARGE\\scshape", "\\vspace{3pt}\\contactall{ \\textbullet\\ }") + title("\\large\\scshape", "3pt", "2pt")
+        + role("\\bfseries\\scshape", "\\small", "\\small\\itshape", "\\small\\itshape") + items("0.7em", "labelsep=0.35em,itemsep=0pt")),
+    "data-science-tech-resume-template": dict(
+        options="letterpaper,10pt", page="letterpaper,left=0.5in,right=0.5in,top=0.55in,bottom=0.5in", font="\\usepackage[default,semibold]{sourcesanspro}",
+        macros=colors(steel="3D5A80") + item("#2", "{\\color{steel}##1}")
+        + "\\newcommand{\\resheader}[2]{\\readcontact{#2}\\begin{minipage}{0.27\\textwidth}\\raggedright\\contactdirect{\\\\}\\end{minipage}"
+        "\\begin{minipage}{0.46\\textwidth}\\centering{\\fontsize{25}{28}\\selectfont\\bfseries #1\\par}\\ifaddress{\\vspace{2pt}\\Large\\color{steel}\\contactaddress\\par}\\end{minipage}"
+        "\\begin{minipage}{0.27\\textwidth}\\raggedleft\\contactlinks{\\\\}\\end{minipage}\\par\\vspace{5pt}{\\color{steel}\\hrule height 1pt}\\vspace{7pt}}\n"
+        + title("\\large\\scshape\\color{steel}", "6pt", "1pt", "\\color{steel}") + role("\\bfseries", "\\bfseries", "\\itshape", "\\itshape") + items("1.2em", "itemsep=0pt,topsep=4pt")),
+    "dodi-resume-and-cv-template": dict(
+        options="letterpaper,10pt", page="letterpaper,margin=0.5in", font=HEROS, close="\\end{paracol}\n", macros=PLAIN + colors(ocean="0B5394", soft="595959")
+        + columns("0.65", bare("\\large\\bfseries\\color{ocean}", "10pt", "4pt"), bare("\\large\\bfseries\\color{ocean}", "10pt", "4pt"), gap="0.5in")
+        + beside("\\fontsize{34}{37}\\selectfont\\bfseries\\color{ocean}", "\\contactall{\\\\}", "0.68") + "\\opencolumns}\n"
+        "\\newcommand{\\role}[4]{\\if\\relax\\detokenize{#1}\\relax\\textbf{#3}\\else\\textbf{#1} -- \\textit{#3}\\fi\\if\\relax\\detokenize{#2}\\relax\\else, #2\\fi\\par{\\small\\color{soft}\\MakeUppercase{#4}\\par}}\n"
+        + items("1em", "before=\\small\\color{soft}")),
+    "elegant-resume": dict(
+        options="a4paper,10pt", page="a4paper,margin=1.2cm", font="\\usepackage[default]{lato}", macros=colors(sky="3F6FE0", ink="333333") + "\\AtBeginDocument{\\color{ink}}\n"
+        + ICONS + item("\\mbox{{\\color{sky}\\iconof{#1}}\\ \\ #2}", "##1")
+        + head("\\Large\\bfseries\\addfontfeatures{LetterSpace=8}", "\\vspace{6pt}{\\footnotesize\\bfseries\\ifaddress{{\\color{sky}\\faMapMarker*}\\ \\ \\contactaddress\\qquad}\\contactlist{\\qquad}\\par}", "2pt", text=UPPER)
+        + title("\\small\\bfseries\\addfontfeatures{LetterSpace=8}\\color{sky}", "11pt", "6pt", "\\color{sky}", text=UPPER).replace("\\hrule", "\\hrule height 1.2pt")
+        + "\\newcommand{\\role}[4]{\\if\\relax\\detokenize{#1}\\relax\\textbf{#3}\\else\\textbf{\\MakeUppercase{#1}}\\hfill\\textbf{#3}\\fi\\par"
+        "\\if\\relax\\detokenize{#2}\\relax\\else{\\color{sky}\\faMapMarker*}\\ \\ #2\\fi\\hfill{\\color{sky}\\faCalendar[regular]}\\ \\ #4\\par\\vspace{1pt}}\n"
+        + items("1.3em", "", "{\\color{sky}\\textbullet}")),
+    "elegant-resume-template": dict(
+        options="letterpaper,11pt", page="letterpaper,left=0.75in,right=0.75in,top=0.6in,bottom=0.6in", font=LM, macros=colors(navy="00367B") + PLAIN
+        + head("\\LARGE\\bfseries\\itshape\\color{navy}", "\\vspace{9pt}\\contactall{ {\\color{navy}$\\ast$} }", "2pt") + title("\\bfseries\\itshape\\color{navy}", "9pt", "5pt", "\\color{navy}", "0.22in")
+        + role("\\bfseries", "\\itshape", "\\itshape", "\\itshape") + items("0.5in", "itemsep=2pt,topsep=4pt", DOT)),
+    "faangpath-simple-template": dict(
+        options="letterpaper,11pt", page="letterpaper,left=0.4in,right=0.4in,top=0.4in,bottom=0.4in", font=LM, macros=item("\\mbox{#2}", "{\\color{blue}##1}")
+        + head("\\LARGE\\bfseries", "\\vspace{5pt}\\contactall{ $\\diamond$ }", "2pt", text=UPPER) + title("\\bfseries", "9pt", "4pt", text=UPPER)
+        + role("\\bfseries", "", "", "\\itshape") + items("2.1em", "itemsep=3pt,topsep=4pt")),
+    "first-year-resume-template-for-cs": dict(
+        options="a4paper,11pt", page="a4paper,left=60pt,right=60pt,top=0.45in,bottom=0.5in", font=LMSANS, macros=colors(blue="3873B3", soft="5F5F5F")
+        + ICONS + item("\\mbox{\\iconof{#1}\\ #2}", "##1") + head("\\Huge\\bfseries\\color{blue}", "\\vspace{2pt}\\color{soft}\\small\\contactall{\\ \\ \\raisebox{0.3ex}{\\rule{2.5pt}{2.5pt}}\\ \\ }", "4pt")
+        + title("\\Large\\bfseries\\color{blue}", "8pt", "4pt", "\\color{blue}") + role("\\bfseries", "\\bfseries", "\\itshape", "") + items("1.1em", "before=\\small", "{\\color{blue}\\textbullet}")),
+    "kyvernetes-cv": dict(
+        options="letterpaper,11pt", page="letterpaper,left=0.49in,right=0.49in,top=0.35in,bottom=0.45in", font=named("IBMPlexSans", "-Light -Bold -LightItalic -BoldItalic"),
+        macros=colors(deep="005389", link="032BC6") + CELLS + beside("\\fontsize{31}{34}\\selectfont\\bfseries\\color{deep}", "\\small\\contactlist{}\\ifaddress{\\cell{\\faFlag\\ \\ \\contactaddress}}", "0.48") + "}\n"
+        + title("\\bfseries\\itshape\\color{deep}", "8pt", "5pt", "\\color{deep}", "0.23in") + role("\\bfseries", "\\itshape", "\\itshape", "\\itshape") + items("0.53in", "topsep=4pt")),
+    "libre-cv": dict(
+        options="letterpaper,12pt", page="letterpaper,hmargin=1.75cm,top=2cm,bottom=1.8cm", close="\\end{paracol}\n",
+        font="\\usepackage{fontspec}\\setmainfont{LinBiolinum}[Extension=.otf,UprightFont=*_R,BoldFont=*_RB,ItalicFont=*_RI,BoldItalicFont=*_RB,BoldItalicFeatures={FakeSlant=0.2}]",
+        macros=ICONS + item("\\mbox{\\makebox[1.6em][l]{\\iconof{#1}}#2}", "##1")
+        + columns("0.65", title("\\LARGE\\scshape", "12pt", "4pt", text="\\MakeLowercase{#1}"), title("\\LARGE\\scshape", "12pt", "4pt", text="\\MakeLowercase{#1}"))
+        + "\\newcommand{\\resheader}[2]{\\readcontact{#2}\\begin{minipage}{0.63\\textwidth}\\centering{\\Huge #1\\par}\\ifaddress{\\vspace{8pt}\\large\\contactaddress\\par}\\end{minipage}\\hfill"
+        "\\begin{minipage}{0.33\\textwidth}\\small\\contactlist{\\\\[2pt]}\\end{minipage}\\par\\vspace{10pt}\\opencolumns}\n"
+        + role("\\bfseries", "", "", "", first="place") + items("1em", "before=\\small,itemsep=2pt,topsep=4pt")),
+    "modern-simple-ats-friendly-latex-cv": dict(
+        options="a4paper,11pt", page="a4paper,left=25pt,right=25pt,top=0.4in,bottom=0.4in", font=LMSANS, macros=ICONS + item("\\mbox{\\iconof{#1}\\ #2}", "{\\color{blue}##1}")
+        + head("\\Huge\\bfseries", "\\vspace{2pt}\\ifaddress{\\textbf{\\contactaddress}\\par\\vspace{5pt}}\\contactlist{\\quad}", "2pt") + title("\\Large\\bfseries", "8pt", "4pt")
+        + "\\newcommand{\\role}[4]{\\if\\relax\\detokenize{#1}\\relax\\textbf{#3}\\else\\textbf{#1},\\ {\\itshape\\color{blue}#3}\\fi\\hfill"
+        "\\if\\relax\\detokenize{#2}\\relax\\else\\textbf{#2}\\ \\ \\fi{\\itshape #4}\\par}\n"
+        + items("1.5em", "before=\\small,itemsep=2pt")),
+    "modified-deedy-resume": dict(
+        options="letterpaper,10pt", page="letterpaper,left=0.49in,right=0.49in,top=0.3in,bottom=0.4in", font=LATO, close="\\end{paracol}\n",
+        macros=deedy("\\opencolumns", columns("0.67", bare("\\Large\\color{soft}", "9pt", "3pt"), bare("\\Large\\color{soft}", "9pt", "3pt"), gap="0.2in"))),
+    "modular-professional-cv": dict(
+        options="letterpaper,10pt", page="letterpaper,left=0.49in,right=0.49in,top=0.45in,bottom=0.5in", font=named("FiraSans", "-Light -Bold -LightItalic -BoldItalic"),
+        macros=colors(link="0069D9", slate="3C454D") + CELLS + SECTIONICON + beside("\\LARGE\\bfseries", "\\small\\contactlist{}\\ifaddress{\\cell{\\faHome\\ \\ \\contactaddress}}", "0.48", "t") + "}\n"
+        + title("\\bfseries\\color{link}\\sectionicon{#1}\\ ", "9pt", "5pt", "\\color{link}", "0.14in") + role("\\bfseries", "\\small\\color{slate}", "\\small\\itshape\\color{slate}", "\\small\\itshape\\color{slate}")
+        + items("0.32in", "before=\\small")),
+    "naman-cv": dict(
+        options="a4paper,12pt", page="a4paper,left=30pt,right=30pt,top=0.45in,bottom=0.5in", font=LM, macros=colors(navy="003399") + ICONS + item("\\mbox{\\color{navy}\\iconof{#1}\\ #2}", "##1")
+        + head("\\Huge", "\\vspace{4pt}{\\small\\contactall{ $|$ }\\par}", "2pt") + title("\\Large\\scshape", "8pt", "5pt") + role("\\bfseries", "", "", "") + items("1.2em", "itemsep=2pt")),
+    "resume-public": dict(
+        options="letterpaper,10pt", page="letterpaper,left=0.52in,right=0.52in,top=0.35in,bottom=0.4in", font=otf("texgyretermes"), macros=BAR + PLAIN + colors(blue="4472C4", soft="414141")
+        + head("\\Large\\bfseries", "\\vspace{3pt}{\\footnotesize\\contactall{\\quad|\\quad}\\par}", "3pt", text=UPPER)
+        + "\\newcommand{\\ressection}[1]{\\par\\vspace{9pt}{\\bfseries\\color{blue}\\MakeUppercase{#1}}~{\\color{soft}\\leaders\\hrule height 0.5pt\\hfill}\\null\\par\\nobreak\\vspace{3pt}}\n"
+        + line(", ", "\\itshape", "\\small\\color{soft}", "\\ | #2") + items("1em", "itemsep=0pt,topsep=1pt")),
+    "resume-slash-cv": dict(
+        options="a4paper,10pt", page="a4paper,left=6mm,right=6mm,top=7mm,bottom=7mm", font=named("SourceSerifPro", "-Regular -Bold -RegularIt -BoldIt"), close="\\end{paracol}\n",
+        macros=PLAIN + colors(band="262626", soft="4C4D4C") + "\\newfontfamily{\\garamond}{CormorantGaramond}[Ligatures=TeX,Extension=.ttf,UprightFont=*-Regular,BoldFont=*-Bold]\n" + BAND
+        + columns("0.3", bare("\\Large\\garamond\\bfseries", "9pt", "4pt", "\\underline{\\MakeUppercase{#1}}"), bare("\\Large\\garamond\\bfseries", "9pt", "4pt", "\\underline{\\MakeUppercase{#1}}"), 0)
+        + "\\newcommand{\\resheader}[2]{\\readcontact{#2}\\band{\\garamond\\color{white}{\\fontsize{26}{30}\\selectfont #1\\par}\\vspace{4pt}\\large\\contactall{ | }}\\opencolumns}\n"
+        + line(" -- ", "", "\\color{soft}", ", #2") + items("1em", "itemsep=0pt,topsep=1pt")),
+    "resume-template-by-orest": dict(
+        options="letterpaper,10pt", page="letterpaper,left=0.5in,right=0.5in,top=0.45in,bottom=0.5in", font=HEROS, macros=PLAIN + colors(blue="006EB8")
+        + head("\\Huge\\bfseries\\scshape\\color{blue}", "\\vspace{3pt}\\contactall{ {\\color{gray}|} }") + title("\\large\\bfseries\\scshape", "5pt", "3pt")
+        + role("\\bfseries", "\\itshape", "", "") + items("1.2em", "itemsep=0pt,topsep=1pt")),
+    "single-column-deedy-cv-slash-resume-template": dict(
+        options="letterpaper,10pt", page="letterpaper,left=0.49in,right=0.49in,top=0.3in,bottom=0.4in", font=LATO, macros=deedy("", sections=bare("\\Large\\color{soft}", "9pt", "3pt"))),
+    "two-column-cv-template-with-moderncv": dict(
+        options="a4paper,11pt", page="a4paper,left=29pt,right=29pt,top=0.45in,bottom=0.45in", font=PALATINO, close="\\end{paracol}\n", macros=colors(blue="3873B3", soft="5F5F5F")
+        + ICONS + item("\\mbox{\\iconof{#1}\\ \\ #2}", "##1")
+        + columns("0.63", title("\\large\\bfseries\\color{blue}", "7pt", "4pt", "\\color{blue}", text=UPPER), title("\\large\\bfseries\\color{blue}", "7pt", "4pt", "\\color{blue}", text=UPPER), gap="0.22in")
+        + head("\\Huge\\bfseries\\color{blue}", "\\ifaddress{{\\color{soft}\\contactaddress\\par}}\\vspace{7pt}\\contactlist{\\hspace{2.5em}}", "2pt").rstrip("}\n") + "}\\opencolumns}\n"
+        + "\\newcommand{\\role}[4]{\\if\\relax\\detokenize{#1}\\relax{\\bfseries #3}\\hfill{\\itshape #4}\\par\\else{\\bfseries\\color{blue}#1}{\\color{blue}\\scriptsize\\dotfill}\\null\\par"
+        "{\\itshape #3}\\hfill\\penalty50\\hskip1em\\null\\nobreak\\hfill{\\itshape\\mbox{#4}\\if\\relax\\detokenize{#2}\\relax\\else, #2\\fi}\\par\\fi}\n" + items("1.1em", "itemsep=0pt", DOT)),
 }
 
 
@@ -285,9 +453,9 @@ def main():
         old.unlink()
     for slug, t in TEMPLATES.items():
         # its sample's picture is named by the original's Overleaf id, which tells apart two that share a slug
-        r, t = rows[Path(listed[slug]["picture"]).stem], {"cls": "article"} | t
+        r, t = rows[Path(listed[slug]["picture"]).stem], {"cls": "article", "close": ""} | t
         tex = HEAD.format(name=r["name"], author=r["author"], license=r["license"], **{k: t[k] for k in ("options", "cls", "page", "font")})
-        (OUT / f"{slug}.tex").write_text(f"{tex}{CONTACT}{t['macros']}\n\\begin{{document}}\n\\input{{body}}\n\\end{{document}}\n")
+        (OUT / f"{slug}.tex").write_text(f"{tex}{CONTACT}{t['macros']}\n\\begin{{document}}\n\\input{{body}}\n{t['close']}\\end{{document}}\n")
     lines = ",\n".join("  " + json.dumps(listed[slug], ensure_ascii=False) for slug in TEMPLATES)
     JSON.write_text(f"[\n{lines}\n]\n")
     print(len(TEMPLATES), "templates")
