@@ -32,6 +32,14 @@ function icon(name) {
   svg.append(path);
   return svg;
 }
+// a redraw in the middle of a press takes the button away, and the click with it: what comes back waits for the finger to lift
+let lifted = null;
+addEventListener("pointerdown", () => {
+  lifted = new Promise((go) => {
+    for (const end of ["pointerup", "pointercancel"]) addEventListener(end, () => setTimeout(go, 30), { once: true, capture: true });
+    setTimeout(go, 1500);
+  });
+}, true);
 const say = (text) => { document.getElementById("said").textContent = text; };
 
 const openai = window.openai;

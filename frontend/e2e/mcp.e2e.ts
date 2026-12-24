@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { chat, connect } from "./chat";
 import { logIn, open } from "./helpers";
@@ -29,7 +29,7 @@ test("the resume in the chat: what changed, a new look, an older version", async
   await expect(view.getByRole("heading", { name: "Nubank, Backend <b>Developer</b>" })).toBeVisible();
   await expect(view.getByText("1 line changed from your Master Resume")).toBeVisible();
   await view.getByRole("button", { name: "Download" }).click();
-  expect(app.files).toMatchObject([{ mimeType: "application/pdf" }]);
+  await expect.poll(() => app.files).toMatchObject([{ mimeType: "application/pdf" }]);
 
   await view.getByRole("button", { name: "See changes and styles" }).click();
   await expect(view.locator("ins", { hasText: "Moved" })).toBeVisible();
@@ -47,7 +47,7 @@ test("the resume in the chat: what changed, a new look, an older version", async
   await view.getByRole("button", { name: "Undo" }).click();
   await expect(view.getByText("This resume says what your Master Resume says.")).toBeVisible();
   await expect(view.getByText("Version 3")).toBeVisible();
-  expect(app.said.at(-1)).toMatchObject({ method: "ui/update-model-context", text: expect.stringContaining(user.resume_id) });
+  await expect.poll(() => app.said.at(-1)).toMatchObject({ method: "ui/update-model-context", text: expect.stringContaining(user.resume_id) });
 
   await view.getByRole("tab", { name: "Versions" }).click();
   await view.getByRole("button", { name: /^Version 1/ }).click();
@@ -67,7 +67,7 @@ test("the job search in the chat: a resume sent, news taken back, a date for the
   const { view } = await app.show("show_job_search");
   await expect(view.getByRole("button", { name: "1 Ready to send" })).toBeVisible();
   await view.getByRole("button", { name: "Check my email" }).click();
-  expect(app.said.at(-1)).toMatchObject({ method: "ui/message", text: expect.stringContaining("Check my email") });
+  await expect.poll(() => app.said.at(-1)).toMatchObject({ method: "ui/message", text: expect.stringContaining("Check my email") });
   await view.getByRole("button", { name: "Open job search" }).click();
 
   await view.getByRole("button", { name: "I sent it" }).click();
@@ -90,6 +90,24 @@ test("the job search in the chat: a resume sent, news taken back, a date for the
   await again.view.getByRole("button", { name: "Undo" }).click();
   await expect(again.view.getByText("They want an interview")).toBeHidden();
   await expect(again.view.getByRole("button", { name: "Saved", pressed: true })).toBeVisible();
+});
+
+test("a button held down while an earlier change comes back still works", async ({ page }) => {
+  const user = await ana();
+  const app = await chat(page, user);
+  const press = async (button: Locator) => { await button.hover(); await page.mouse.down(); await page.waitForTimeout(1000); await page.mouse.up(); };
+  const { view } = await app.show("show_job", { job_id: user.job_id });
+  await view.getByRole("button", { name: "Open", exact: true }).click();
+  await view.getByRole("button", { name: "Applied", exact: true }).click();
+  await press(view.getByRole("button", { name: "Interviewing", exact: true }));
+  await expect(view.getByRole("button", { name: "Interviewing", exact: true, pressed: true })).toBeVisible();
+
+  const resume = await app.show("get_resume_pdf", { resume_id: user.resume_id });
+  await resume.view.getByRole("button", { name: "See changes and styles" }).click();
+  await resume.view.getByRole("tab", { name: "Look" }).click();
+  await resume.view.getByRole("button", { name: "11 pt" }).click();
+  await press(resume.view.getByRole("button", { name: "10 pt" }));
+  await expect(resume.view.getByRole("button", { name: "10 pt", pressed: true })).toBeVisible();
 });
 
 test("in Portuguese, on a phone, in an app with no full screen", async ({ page }) => {

@@ -227,6 +227,7 @@ async function changed(tool, args, id = args.job_id) {
   await host.call(tool, args);
   await Promise.all([refresh(), q.shown.has(id) || q.job === id ? know(id) : null]);
   if (q.card?.job.job_id === id && q.shown.has(id)) q.card = q.shown.get(id);
+  await lifted;
   render();
 }
 // a move out of saved needs its day, and the resume that went: the one tailored to it, as the site records it
@@ -355,6 +356,6 @@ host.onshape = (big) => { if (!big) q.from = null; render(); };
 onspeak = () => { if (q.data || q.card) render(); };
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && root.classList.contains("grown")) host.fill(false); });
 let seenWidth = innerWidth, redraw;
-addEventListener("resize", () => { if (Math.abs(innerWidth - seenWidth) < 12) return; seenWidth = innerWidth; clearTimeout(redraw); redraw = setTimeout(() => (q.data || q.card) && render(), 160); });
+addEventListener("resize", () => { if (Math.abs(innerWidth - seenWidth) < 12) return; seenWidth = innerWidth; clearTimeout(redraw); redraw = setTimeout(async () => { await lifted; if (q.data || q.card) render(); }, 160); });
 waiting0();
 start();

@@ -200,7 +200,7 @@ async function doing(work) {
   s.busy++; s.failed = null; frame();
   try { return await work(); }
   catch (e) { s.failed = why(e); say(s.failed); }
-  finally { s.busy--; frame(); panel(); }
+  finally { await lifted; s.busy--; frame(); panel(); }
 }
 const placeOf = (w) => ({ headline: t.headline, summary: t.summary, skills: t.skills })[w] ?? w;
 
@@ -315,7 +315,7 @@ async function keepLook() {
 function versionsTab() {
   if (!s.versions) {
     host.call("list_resume_versions", { resume_id: s.card.resume_id })
-      .then(({ data }) => { s.versions = data.result ?? data; }, (e) => { s.versions = []; s.failed = why(e); }).then(panel);
+      .then(({ data }) => { s.versions = data.result ?? data; }, (e) => { s.versions = []; s.failed = why(e); }).then(() => lifted).then(panel);
     return [el("ul.versions", { "aria-hidden": "true" }, [1, 2, 3].map(() => el("li.bone")))];
   }
   const shown = s.old?.version ?? s.card.version;
@@ -398,5 +398,5 @@ waitingPage();
 d.foot.replaceChildren(el("div.name", {}, el("i.bone", { style: "width:52%" }), el("i.bone", { style: "width:34%" })));
 document.addEventListener("selectionchange", () => { clearTimeout(asking); asking = setTimeout(selection, 260); });
 let seenWidth = innerWidth;
-addEventListener("resize", () => { if (Math.abs(innerWidth - seenWidth) < 12) return; seenWidth = innerWidth; clearTimeout(redraw); redraw = setTimeout(() => { if (s.card) { frame(); pages(); } else waitingPage(); }, 160); });
+addEventListener("resize", () => { if (Math.abs(innerWidth - seenWidth) < 12) return; seenWidth = innerWidth; clearTimeout(redraw); redraw = setTimeout(async () => { await lifted; if (s.card) { frame(); pages(); } else waitingPage(); }, 160); });
 start();
