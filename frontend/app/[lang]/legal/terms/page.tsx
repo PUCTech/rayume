@@ -79,6 +79,7 @@ const sections = (onSale: boolean): Section[] => [
                   The free plan has every feature. A paid plan raises one monthly limit: how many resumes Rayume&apos;s AI writes or tailors for you. The{" "}
                   <Link href="/pricing">Pricing page</Link> shows each plan&apos;s limit and its full price, in Brazilian reais, before you pay.
                 </p>
+                {process.env.SELLER && <p>Paid plans are sold by {process.env.SELLER}.</p>}
                 <ul>
                   <li>
                     <strong>One payment, no renewal.</strong> You pay once for the months you choose. A paid month lasts 31 days. When they end, your account goes back to the

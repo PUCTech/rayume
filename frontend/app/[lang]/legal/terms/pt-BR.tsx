@@ -77,6 +77,7 @@ export const sections = (onSale: boolean): Section[] => [
                   O plano grátis tem todas as funções. Um plano pago aumenta um limite mensal: quantos currículos a IA do Rayume escreve ou adapta para você. A{" "}
                   <Link href="/pricing">página de preços</Link> mostra o limite de cada plano e o preço total, em reais, antes do pagamento.
                 </p>
+                {process.env.SELLER && <p>Os planos pagos são vendidos por {process.env.SELLER}.</p>}
                 <ul>
                   <li>
                     <strong>Um pagamento, sem renovação.</strong> Você paga uma vez pelos meses que escolher. Um mês pago dura 31 dias. Quando eles acabam, sua conta volta para o

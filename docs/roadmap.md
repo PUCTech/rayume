@@ -6,11 +6,11 @@ Rules: one step at a time, each its own PR. A step is done when its "Done when" 
 
 ## The launch
 
-Free, in January 2027, then the campaign. Plus and Pro go on sale once people we don't know use it ([how](services/README.md#selling-plus-and-pro)).
+Free, in January 2027, then the campaign. Plus and Pro go on sale before it, as soon as the live Stripe keys are in ([how](services/README.md#selling-plus-and-pro)).
 
 Before it, in this order: steps 3, 6, 10 and 11. The rest waits. No new feature gets in unless a step needs it.
 
-**Only Raul can do:** the real CVs (step 3), the paid hosting and the lawyer (step 11), and finding the ten people.
+**Only Raul can do:** the live Stripe account and its keys, the real CVs (step 3), the paid hosting and the lawyer (step 11), and finding the ten people.
 
 ## Phase 1: make the core good
 
@@ -74,7 +74,7 @@ The claims were checked against the code. Left: the demos show real output from 
 
 ## Later
 
-ORCID and Google Scholar, a CLI, openings from companies' public job boards, cover letters, filling in application forms, spoken interview practice, switching on Plus and Pro ([built, off](services/README.md#selling-plus-and-pro)).
+ORCID and Google Scholar, a CLI, openings from companies' public job boards, cover letters, filling in application forms, spoken interview practice.
 
 Of what `/pricing` lists as planned, the two for Plus come first: a reminder to follow up, and which resumes got interviews (step 15). Pro's three come after.
 

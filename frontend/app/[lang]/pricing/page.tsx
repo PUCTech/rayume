@@ -56,7 +56,7 @@ export default async function Page() {
   const onSale = await plansOnSale();
   return (
     <>
-      <Pricing onSale={onSale} />
+      <Pricing onSale={onSale} seller={process.env.SELLER} />
 
       <OwnAi />
 
