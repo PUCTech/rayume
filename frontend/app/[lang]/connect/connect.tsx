@@ -5,10 +5,9 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { api, say } from "@/lib/api";
 import { currentUser, logout, type User } from "@/lib/auth";
-import { Check, Plugs, WarningCircle } from "@/components/icons";
+import { Check, WarningCircle } from "@/components/icons";
 import { buttonClass } from "@/components/site";
-import { Mark } from "../logo";
-import { logoFor } from "../settings/apps/apps";
+import { Wire, logoFor } from "../settings/apps/apps";
 import { copy } from "@/lib/i18n";
 import { useLang } from "../lang";
 
@@ -114,24 +113,9 @@ export function Connect() {
       return redirect;
     }
   })();
-  const logo = logoFor(app.client_name);
-  const tile = "grid size-14 shrink-0 place-items-center rounded-2xl";
   return (
     <section aria-labelledby="connect-h" className={`${card} ${rise}`}>
-      {/* the app, the link between them (a light runs along it, faster once you allow), Rayume */}
-      <div aria-hidden className="flex items-center gap-3">
-        <span className={`${tile} bg-surface shadow-card`}>
-          {/* eslint-disable-next-line @next/next/no-img-element -- tiny static SVG */}
-          {logo ? <img src={logo} alt="" className="size-7" /> : <Plugs className="size-7 text-ink/70" />}
-        </span>
-        <span className="relative h-px flex-1">
-          <span className="absolute inset-0 bg-[repeating-linear-gradient(90deg,var(--color-ink)_0_3px,transparent_3px_8px)] opacity-20" />
-          <span className={`absolute top-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent animate-flow motion-reduce:hidden ${busy ? "[animation-duration:0.7s]" : ""}`} />
-        </span>
-        <span className={`${tile} bg-ink text-on-ink`}>
-          <Mark className="h-7 w-auto" />
-        </span>
-      </div>
+      <Wire logo={logoFor(app.client_name)} fast={busy} />
 
       <h1 id="connect-h" className="mt-8 max-w-[18ch] font-heading text-[30px] leading-[1.1] tracking-[-0.02em]">
         {t.title(app.client_name)}

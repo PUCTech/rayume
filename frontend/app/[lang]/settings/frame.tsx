@@ -103,7 +103,7 @@ export function SettingsFrame({ children }: { children: ReactNode }) {
 
 // A settings page's title, left-aligned like every page title in the app, and its lead under it. On a phone, or on a
 // page under another, a back link above it (to the list, or to `back`). The title is the page's h1.
-export function SettingsHeader({ title, back, lead }: { title: string; back?: string; lead?: string }) {
+export function SettingsHeader({ title, back, lead }: { title: string; back?: string; lead?: ReactNode }) {
   const t = text[useLang()];
   const parent = back ? settingsPages.find((p) => p.href === back) : undefined;
   return (

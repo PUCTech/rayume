@@ -1,17 +1,21 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { Check, Plugs, WarningCircle } from "@/components/icons";
+import { motion } from "motion/react";
+import { CaretDown, Check, Copy, Plugs, WarningCircle } from "@/components/icons";
+import { ease, useStill } from "@/components/site";
+import { Skeleton } from "@/components/ui/skeleton";
 import { api, say } from "@/lib/api";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { FieldError } from "../../(auth)/form";
 import { day, primary, secondary } from "../../resumes/shared";
 import { ask } from "../../confirm";
-import { RowsSkeleton } from "../../skeletons";
+import { LoadingLabel } from "../../loading-label";
+import { Mark } from "../../logo";
 import { copy } from "@/lib/i18n";
 import { useLang } from "../../lang";
-import { SettingsHeader } from "../frame";
+import { SettingsHeader, group, settingsMain } from "../frame";
 
 type Token = { public_id: string; name: string; created_at: string; last_used_at: string | null; revoked_at: string | null };
 type Made = { public_id: string; name: string; token: string };
@@ -42,10 +46,10 @@ const text = copy({
     title: "Connected apps",
     lead: "Ask Claude or ChatGPT to tailor a resume, find what you sent a company, or check your email for answers. Pick the app you use.",
     guide: "What it can do",
-    connectApp: "Connect an app",
     app: "App",
     connections: "Your connections",
-    none: "No apps connected yet.",
+    isOn: "connected",
+    showRevoked: (n: number) => `${n} revoked`,
     revoked: (d: string) => `Revoked ${d}`,
     used: (d: string) => `Used ${d}`,
     added: (d: string) => `Added ${d}, not used yet`,
@@ -83,10 +87,10 @@ const text = copy({
     title: "Apps conectados",
     lead: "Peça ao Claude ou ao ChatGPT para adaptar um currículo, achar o que você mandou a uma empresa ou ver no seu e-mail se responderam. Escolha o app que você usa.",
     guide: "O que ele pode fazer",
-    connectApp: "Conectar um app",
     app: "App",
     connections: "Suas conexões",
-    none: "Nenhum app conectado ainda.",
+    isOn: "conectado",
+    showRevoked: (n: number) => (n === 1 ? "1 revogada" : `${n} revogadas`),
     revoked: (d: string) => `Revogado em ${d}`,
     used: (d: string) => `Usado em ${d}`,
     added: (d: string) => `Adicionado em ${d}, ainda não usado`,
@@ -167,13 +171,42 @@ function Logo({ src, size = "size-10" }: { src?: string; size?: string }) {
   );
 }
 
+// the app, the line to Rayume, Rayume: a light runs along it until they're connected (here and on /connect)
+export function Wire({ logo, fast, on }: { logo?: string; fast?: boolean; on?: boolean }) {
+  return (
+    <div aria-hidden className="flex items-center gap-3">
+      <Logo src={logo} size="size-14" />
+      <span className="relative h-px flex-1">
+        {on ? (
+          <>
+            <span className="absolute inset-0 origin-left bg-success transition duration-500 ease-out starting:scale-x-0 motion-reduce:transition-none" />
+            <span className="absolute left-1/2 top-1/2 grid size-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-success text-white transition delay-200 duration-300 ease-out starting:scale-50 starting:opacity-0 motion-reduce:transition-none">
+              <Check weight="bold" className="size-3.5" />
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="absolute inset-0 bg-[repeating-linear-gradient(90deg,var(--color-ink)_0_3px,transparent_3px_8px)] opacity-20" />
+            <span className={`absolute top-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent animate-flow motion-reduce:hidden ${fast ? "[animation-duration:0.7s]" : ""}`} />
+          </>
+        )}
+      </span>
+      <span className="grid size-14 shrink-0 place-items-center rounded-xl bg-ink text-on-ink">
+        <Mark className="h-7 w-auto" />
+      </span>
+    </div>
+  );
+}
+
 // Connected apps (/settings/apps): Claude, Cursor or any MCP client can work with your resumes and jobs through
 // Rayume's MCP server. A token is shown once, when it's made; only its hash is kept (/me/tokens).
 export function Apps() {
   const t = text[useLang()];
+  const still = useStill();
   const [tokens, setTokens] = useState<Token[]>();
   const [failed, setFailed] = useState("");
   const [pick, setPick] = useState(apps[0].id);
+  const [showRevoked, setShowRevoked] = useState(false);
   const app = apps.find((a) => a.id === pick)!;
 
   useEffect(() => {
@@ -183,8 +216,10 @@ export function Apps() {
     document.addEventListener("visibilitychange", again);
     return () => document.removeEventListener("visibilitychange", again);
   }, []);
+  const live = tokens?.filter((k) => !k.revoked_at) ?? [];
+  const revoked = tokens?.filter((k) => k.revoked_at) ?? [];
   // an app that connects by address is on as soon as it's allowed; a token, once something used it
-  const on = !!tokens?.some((k) => !k.revoked_at && isFor(k.name, app) && (app.kind === "address" || k.last_used_at));
+  const isOn = (a: App) => live.some((k) => isFor(k.name, a) && (a.kind === "address" || k.last_used_at));
 
   const revoke = async (k: Token) => {
     if (!(await ask({ title: t.revokeTitle(k.name), body: t.revokeBody, action: t.revoke }))) return;
@@ -197,94 +232,133 @@ export function Apps() {
 
   return (
     <div className="text-ink">
-      <SettingsHeader title={t.title} />
-      <main className="max-w-5xl px-5 pb-24 sm:px-8 lg:px-10">
-        <p className="max-w-2xl text-[15px] leading-relaxed text-ink/70">
-          {t.lead}{" "}
-          <Link href="/docs/tools" className="whitespace-nowrap font-medium text-accent-text underline decoration-accent-text/30 underline-offset-4 transition hover:decoration-accent-text">
-            {t.guide}
-          </Link>
-        </p>
+      <SettingsHeader
+        title={t.title}
+        lead={
+          <>
+            {t.lead}{" "}
+            <Link href="/docs/tools" className="whitespace-nowrap font-medium text-accent-text underline decoration-accent-text/30 underline-offset-4 transition hover:decoration-accent-text">
+              {t.guide}
+            </Link>
+          </>
+        }
+      />
+      <main className={settingsMain}>
+        {failed && (
+          <p role="alert" className="mb-4 flex items-start gap-2 rounded-2xl bg-error/10 px-4 py-3 text-[14px] text-error-text">
+            <WarningCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-error" />
+            {failed}
+          </p>
+        )}
 
-        <div className="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-12">
-          <section aria-label={t.connectApp} className="grid grid-cols-[minmax(0,1fr)] content-start gap-5">
-            <div role="radiogroup" aria-label={t.app} className="grid grid-cols-2 gap-2.5 min-[1800px]:grid-cols-3">
-              {apps.map((a) => {
-                const on = a.id === pick;
-                return (
-                  <button
-                    key={a.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={on}
-                    onClick={() => setPick(a.id)}
-                    className={`flex items-center gap-3 rounded-2xl p-3 pr-4 text-left transition duration-200 active:scale-[0.98] ${on ? "bg-surface ring-2 ring-accent" : "bg-surface shadow-card hover:bg-ink/[0.025]"}`}
-                  >
+        {/* one sheet: the apps along its top, the picked one's setup under them */}
+        <div className="rounded-2xl bg-surface shadow-card">
+          {/* on a phone the chat apps take the first row and the coding ones the second */}
+          <div role="radiogroup" aria-label={t.app} className="grid grid-cols-12 gap-1 border-b border-ink/10 p-2 sm:grid-cols-7">
+            {apps.map((a, i) => {
+              const on = a.id === pick;
+              return (
+                <label
+                  key={a.id}
+                  className={`relative flex min-w-0 cursor-pointer flex-col items-center gap-2 rounded-lg pb-2.5 pt-3 sm:px-1 transition duration-200 active:scale-[0.98] has-focus-visible:outline-2 has-focus-visible:outline-accent-text sm:col-span-1 ${i < 3 ? "col-span-4" : "col-span-3"} ${on ? "" : "text-ink/70 hover:bg-ink/[0.03] hover:text-ink"}`}
+                >
+                  {on && <motion.span aria-hidden layoutId="picked-app" transition={still ? { duration: 0 } : { duration: 0.35, ease }} className="absolute inset-0 rounded-lg bg-tint" />}
+                  <span className="relative">
                     <Logo src={a.logo} />
-                    <span className="min-w-0">
-                      <span className="block truncate text-[15px] font-medium">{a.id === "other" ? t.another : a.name}</span>
-                      <span className="block truncate text-[13px] text-ink/70 max-sm:hidden">{t.apps[a.id].blurb}</span>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+                    {isOn(a) && (
+                      <span aria-hidden className="absolute -right-1.5 -top-1.5 grid size-[18px] place-items-center rounded-full bg-success text-white ring-2 ring-surface">
+                        <Check weight="bold" className="size-2.5" />
+                      </span>
+                    )}
+                  </span>
+                  <span className="relative max-w-full truncate text-[12px] font-medium sm:text-[13px]">
+                    {a.id === "other" ? t.another : a.name}
+                    {isOn(a) && <span className="sr-only">, {t.isOn}</span>}
+                  </span>
+                  <input type="radio" name="app" checked={on} onChange={() => setPick(a.id)} className="absolute inset-0 cursor-pointer opacity-0" />
+                </label>
+              );
+            })}
+          </div>
 
-            {/* keyed so each app's steps fade in fresh, and a made token never carries over to another app */}
-            <Steps key={app.id} app={app} on={on} onMade={made} />
-          </section>
+          {/* keyed so each app's steps fade in fresh, and a made token never carries over to another app */}
+          {tokens || failed ? <Steps key={app.id} app={app} on={isOn(app)} onMade={made} /> : <StepsSkeleton />}
+        </div>
 
-          <section aria-labelledby="tokens-h" className="grid content-start gap-3">
-            <h2 id="tokens-h" className="text-sm font-medium text-ink/70">
+        {!!tokens?.length && (
+          <section aria-labelledby="tokens-h" className="mt-10">
+            <h2 id="tokens-h" className="pb-3 text-[15px] font-medium">
               {t.connections}
             </h2>
-            {failed && (
-              <p role="alert" className="flex items-start gap-1.5 text-sm text-error-text">
-                <WarningCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-error" />
-                {failed}
-              </p>
-            )}
-            {!tokens ? (
-              !failed && <RowsSkeleton count={2} />
-            ) : tokens.length === 0 ? (
-              <p className="text-sm text-ink/70">{t.none}</p>
-            ) : (
-              <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">
-                {tokens.map((k) => (
-                  <li key={k.public_id} className={`flex items-center gap-3 rounded-2xl bg-surface p-3 shadow-card transition-opacity ${k.revoked_at ? "opacity-60" : ""}`}>
-                    <Logo src={logoFor(k.name)} size="size-9" />
-                    <div className="min-w-0 flex-1">
-                      <p className={`truncate text-sm font-medium ${k.revoked_at ? "line-through" : ""}`}>{k.name}</p>
-                      <p className="text-[12px] text-ink/70">
-                        {k.revoked_at ? t.revoked(day(k.revoked_at)) : k.last_used_at ? t.used(day(k.last_used_at)) : t.added(day(k.created_at))}
-                      </p>
-                    </div>
-                    {!k.revoked_at && (
-                      <button type="button" onClick={() => revoke(k)} className="rounded-full px-3 py-1.5 text-[13px] font-medium text-error-text transition hover:bg-error/10 pointer-coarse:min-h-11">
-                        {t.revoke}
-                      </button>
-                    )}
-                  </li>
+            {!!live.length && (
+              <ul className={group}>
+                {live.map((k) => (
+                  <Connection key={k.public_id} name={k.name} when={k.last_used_at ? t.used(day(k.last_used_at)) : t.added(day(k.created_at))}>
+                    <button type="button" onClick={() => revoke(k)} className="rounded-full px-3 py-1.5 text-[14px] font-medium text-ink/70 transition hover:bg-error/10 hover:text-error-text active:scale-[0.98] pointer-coarse:min-h-11">
+                      {t.revoke}
+                      <span className="sr-only"> {k.name}</span>
+                    </button>
+                  </Connection>
                 ))}
               </ul>
             )}
+            {!!revoked.length && (
+              <>
+                <button
+                  type="button"
+                  aria-expanded={showRevoked}
+                  onClick={() => setShowRevoked(!showRevoked)}
+                  className={`-ml-3 inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[14px] text-ink/70 transition hover:bg-ink/[0.05] hover:text-ink pointer-coarse:h-11 ${live.length ? "mt-3" : ""}`}
+                >
+                  {t.showRevoked(revoked.length)}
+                  <CaretDown aria-hidden className={`size-3.5 transition-transform duration-200 motion-reduce:transition-none ${showRevoked ? "rotate-180" : ""}`} />
+                </button>
+                <div inert={!showRevoked} className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none ${showRevoked ? "grid-rows-[1fr]" : "grid-rows-[0fr] opacity-0"}`}>
+                  {/* room for the card's shadow, which the fold would cut */}
+                  <div className="-mx-1 min-h-0 overflow-hidden px-1">
+                    <ul className={`${group} mb-1 mt-2`}>
+                      {revoked.map((k) => (
+                        <Connection key={k.public_id} name={k.name} when={t.revoked(day(k.revoked_at!))} />
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              </>
+            )}
           </section>
-        </div>
+        )}
       </main>
     </div>
   );
 }
 
+function Connection({ name, when, children }: { name: string; when: string; children?: ReactNode }) {
+  return (
+    <li className="flex min-h-16 items-center gap-3.5 px-4 py-3">
+      <Logo src={logoFor(name)} />
+      <div className="min-w-0 flex-1">
+        <p className={`truncate text-[15px] font-medium ${children ? "" : "text-ink/70"}`}>{name}</p>
+        <p className="text-[13px] text-ink/70">{when}</p>
+      </div>
+      {children}
+    </li>
+  );
+}
+
+const stage = "grid grid-cols-[minmax(0,1fr)] gap-6 p-5 sm:p-8";
+
 // the picked app's setup: the server address for connector apps, a token made in place for the rest; once it's
 // connected, what to ask it first
 function Steps({ app, on, onMade }: { app: App; on: boolean; onMade: (t: Made) => void }) {
   const t = text[useLang()];
-  const where = t.apps[app.id].where;
+  const { blurb, where } = t.apps[app.id];
   const name = app.id === "other" ? t.another : app.name;
   const [made, setMade] = useState<Made | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [again, setAgain] = useState(false);
+  // the step they're on: the address copied, then the app opened. The blue button moves with it
+  const [at, setAt] = useState(1);
 
   const done = on && !made && !again;
   const make = () => {
@@ -296,100 +370,146 @@ function Steps({ app, on, onMade }: { app: App; on: boolean; onMade: (t: Made) =
   };
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 rounded-2xl bg-ink/[0.035] p-5 transition duration-300 ease-out starting:translate-y-1 starting:opacity-0 motion-reduce:transition-none sm:p-6">
-      <div className="flex items-center gap-3">
-        <Logo src={app.logo} size="size-9" />
-        <h2 className="flex items-center gap-2 text-[17px] font-medium" aria-live="polite">
+    <div className={`${stage} transition duration-300 ease-out starting:translate-y-1 starting:opacity-0 motion-reduce:transition-none`}>
+      <div>
+        <div className="max-w-72">
+          <Wire logo={app.logo} fast={busy} on={done} />
+        </div>
+        <h2 className="mt-6 font-heading text-[22px] leading-tight tracking-[-0.01em]" aria-live="polite">
           {done ? t.connected(name) : t.connect(name)}
-          {done && <Check aria-hidden weight="bold" className="size-4 text-success-text transition duration-300 starting:scale-50 starting:opacity-0 motion-reduce:transition-none" />}
         </h2>
+        <p className="mt-1 text-[15px] leading-relaxed text-ink/70">{done ? t.tryIt : blurb}</p>
       </div>
 
       {done ? (
         <>
-          <p className="text-sm text-ink/70">{t.tryIt}</p>
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
+          <ul className={group}>
             {t.asks.map((ask) => (
-              <Copyable key={ask} text={ask} label={t.copy} words />
+              <Ask key={ask}>{ask}</Ask>
             ))}
-          </div>
+          </ul>
           <div className="flex flex-wrap items-center gap-2">
             {app.opens && (
-              <a href={app.opens} target="_blank" rel="noreferrer noopener" className={secondary}>
+              <a href={app.opens} target="_blank" rel="noreferrer noopener" className={primary}>
                 {t.open(name)}
               </a>
             )}
-            <button type="button" onClick={() => setAgain(true)} className="rounded-full px-3 py-1.5 text-[13px] font-medium text-ink/70 transition hover:bg-ink/[0.06] hover:text-ink pointer-coarse:min-h-11">
+            <button type="button" onClick={() => setAgain(true)} className={app.opens ? quiet : secondary}>
               {t.again}
             </button>
           </div>
         </>
       ) : app.kind === "address" ? (
-        <ol className="grid grid-cols-[minmax(0,1fr)] gap-5 text-sm leading-relaxed text-ink/80">
-          <Numbered n={1}>
+        <ol className="grid grid-cols-[minmax(0,1fr)] text-[15px] leading-relaxed">
+          <Step n={1} at={at}>
             <p>{t.first}</p>
-            <div className="mt-2">
-              <Copyable text={server} label={t.copyAddress} />
+            <div className="mt-3">
+              <Copyable text={server} label={t.copyAddress} main={at === 1} onCopy={() => setAt((n) => Math.max(n, 2))} />
             </div>
-          </Numbered>
-          <Numbered n={2}>
-            <p>{where}</p>
-            <a href={app.opens} target="_blank" rel="noreferrer noopener" className={`${secondary} mt-2.5`}>
+          </Step>
+          <Step n={2} at={at}>
+            <p className="max-w-[56ch]">{where}</p>
+            <a href={app.opens} target="_blank" rel="noreferrer noopener" onClick={() => setAt(3)} className={`${at === 2 ? primary : secondary} mt-3`}>
               {t.open(name)}
             </a>
-          </Numbered>
-          <Numbered n={3}>
+          </Step>
+          <Step n={3} at={at}>
             <p>{t.allow}</p>
-          </Numbered>
+          </Step>
         </ol>
       ) : !made ? (
-        <>
-          <p className="text-sm text-ink/70">{t.makeFor(name)}</p>
-          <div>
-            <button type="button" onClick={make} disabled={busy} className={`${primary} pointer-coarse:py-3 disabled:opacity-60`}>
-              {busy ? t.making : t.make}
-            </button>
-          </div>
+        <div>
+          <p className="max-w-[56ch] text-[15px] leading-relaxed">{t.makeFor(name)}</p>
+          <button type="button" onClick={make} disabled={busy} className={`${primary} mt-4`}>
+            {busy ? t.making : t.make}
+          </button>
           {error && <FieldError id="token-error">{error}</FieldError>}
-        </>
+        </div>
       ) : (
-        <>
-          <p className="text-sm text-ink/70">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
+          <p className="max-w-[56ch] text-[15px] leading-relaxed text-ink/70">
             {where} <span className="font-medium text-ink">{t.copyNow}</span>
           </p>
           {app.id === "other" && <Copyable text={server} label={t.copyAddress} />}
-          <Copyable text={app.snippet!(made.token)} label={t.copy} block />
-        </>
+          <Copyable text={app.snippet!(made.token)} label={t.copy} main block />
+        </div>
       )}
     </div>
   );
 }
 
-function Numbered({ n, children }: { n: number; children: React.ReactNode }) {
+const quiet = "inline-flex h-10 items-center rounded-full px-4 text-[14px] font-medium text-ink/70 transition hover:bg-ink/[0.05] hover:text-ink active:scale-[0.98] pointer-coarse:h-11";
+
+// a numbered step on the line to the next: ticked once done, blue while it's the one to do
+function Step({ n, at, children }: { n: number; at: number; children: ReactNode }) {
   return (
-    <li className="flex gap-3">
-      <span aria-hidden className="mt-px grid size-[22px] shrink-0 place-items-center rounded-full bg-tint text-[12px] font-medium text-accent-text">
-        {n}
+    <li className="group relative flex gap-4 pb-7 last:pb-0">
+      <span aria-hidden className="absolute bottom-1 left-[13px] top-8 w-px bg-ink/10 group-last:hidden" />
+      <span aria-hidden className={`grid size-7 shrink-0 place-items-center rounded-full text-[13px] font-medium transition-colors duration-300 ${n < at ? "bg-mint text-success-text" : n === at ? "bg-tint text-accent-text" : "bg-ink/[0.05] text-ink/70"}`}>
+        {n < at ? <Check weight="bold" className="size-3.5 transition duration-300 starting:scale-50 starting:opacity-0 motion-reduce:transition-none" /> : n}
       </span>
-      <div className="min-w-0 flex-1">{children}</div>
+      <div className="min-w-0 flex-1 pt-0.5">{children}</div>
     </li>
   );
 }
 
-// words: a sentence to read, not an address or code
-function Copyable({ text: value, label, block, words }: { text: string; label: string; block?: boolean; words?: boolean }) {
+// an address or a snippet with its copy button; main: copying it is what to do now
+function Copyable({ text: value, label, block, main, onCopy }: { text: string; label: string; block?: boolean; main?: boolean; onCopy?: () => void }) {
   const { isCopied, copyToClipboard } = useCopyToClipboard();
   const copied = text[useLang()].copied;
   return (
-    <div className={`${block ? "relative" : "flex items-center gap-2 pr-2"} rounded-2xl ${block ? "bg-ink text-on-ink" : "bg-surface shadow-card"}`}>
-      <pre className={`overflow-x-auto py-3 pl-4 ${words ? "whitespace-pre-wrap font-sans text-[14px]" : "font-mono text-[13px]"} ${block ? "whitespace-pre-wrap break-all pr-24" : "min-w-0 flex-1 [scrollbar-width:none]"}`}>{value}</pre>
-      <button
-        type="button"
-        onClick={() => copyToClipboard(value)}
-        className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-[13px] font-medium transition pointer-coarse:min-h-11 ${block ? "absolute right-2 top-2 bg-white/10 hover:bg-white/20" : "bg-ink/5 hover:bg-ink/10"}`}
-      >
-        {isCopied ? copied : label}
+    <div className={`flex gap-2 rounded-2xl bg-ink/[0.04] p-1.5 ${block ? "flex-col" : "max-sm:flex-col sm:items-center"}`}>
+      <pre className={`min-w-0 flex-1 px-3 py-2 font-mono text-[13px] leading-relaxed ${block ? "whitespace-pre-wrap break-all" : "overflow-x-auto [scrollbar-width:none]"}`}>{value}</pre>
+      <button type="button" onClick={() => (copyToClipboard(value), onCopy?.())} className={`${main ? primary : secondary} ${block ? "self-end" : ""}`}>
+        {isCopied ? <Check aria-hidden weight="bold" className="size-4" /> : <Copy aria-hidden className="size-4" />}
+        <span aria-live="polite">{isCopied ? copied : label}</span>
       </button>
+    </div>
+  );
+}
+
+// something to ask the app: the whole line copies it
+function Ask({ children }: { children: string }) {
+  const { isCopied, copyToClipboard } = useCopyToClipboard();
+  const t = text[useLang()];
+  return (
+    <li className="group">
+      <button type="button" onClick={() => copyToClipboard(children)} className="flex min-h-13 w-full items-center gap-3 px-4 py-3 text-left text-[15px] transition-colors duration-200 hover:bg-ink/[0.025] group-first:rounded-t-2xl group-last:rounded-b-2xl">
+        <span className="min-w-0 flex-1">{children}</span>
+        <span aria-live="polite" className={`flex shrink-0 items-center gap-1.5 text-[13px] font-medium ${isCopied ? "text-success-text" : "text-ink/70"}`}>
+          {isCopied ? <Check aria-hidden weight="bold" className="size-4" /> : <Copy aria-hidden className="size-4" />}
+          <span className={isCopied ? "" : "max-sm:sr-only"}>{isCopied ? t.copied : t.copy}</span>
+        </span>
+      </button>
+    </li>
+  );
+}
+
+// the setup's shape while we find out whether the app is already connected
+function StepsSkeleton() {
+  return (
+    <div role="status" aria-busy="true" className={stage}>
+      <LoadingLabel />
+      <div aria-hidden>
+        <div className="flex max-w-72 items-center gap-3">
+          <Skeleton className="size-14 rounded-xl" />
+          <span className="h-px flex-1 bg-ink/10" />
+          <Skeleton className="size-14 rounded-xl" />
+        </div>
+        <Skeleton className="mt-6 h-6 w-44 rounded-full" />
+        <Skeleton className="mt-3 h-4 w-32 rounded-full" />
+      </div>
+      <div aria-hidden className="grid gap-7">
+        {["h-13", "h-10 max-w-32", ""].map((extra, i) => (
+          <div key={i} className="flex gap-4">
+            <Skeleton className="size-7 shrink-0 rounded-full" />
+            <div className="flex-1 pt-1.5">
+              <Skeleton className="h-4 w-3/5 rounded-full" />
+              {extra && <Skeleton className={`mt-4 rounded-2xl ${extra}`} />}
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
