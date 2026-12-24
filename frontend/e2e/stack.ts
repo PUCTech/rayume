@@ -39,7 +39,7 @@ export const stack = (frontend: string): Server[] => [
         API_PUBLIC_URL: api,
         // every test signs up from the same IP
         RATE_LIMITS_ENABLED: "false",
-        RENDER_WORKER_URL: fake,
+        RENDER_WORKER_URL: process.env.E2E_RENDER_WORKER_URL ?? fake,
         COMPILE_TOKEN: "e2e-only-compile-token-0000000000000000",
         RENDER_STORAGE_DIR: "../frontend/.e2e/storage",
         R2_BUCKET: "",

@@ -43,6 +43,8 @@ uv run alembic upgrade head && uv run pytest -q
    ```
 
    A signed-in look is a new account just out of onboarding, with one experience and no jobs. For any other state (a saved job, an error, a dialog), write the steps in the flow's spec, which the PR needs anyway.
+
+   PDFs are one fake sample. For the real LaTeX, add `E2E_RENDER_WORKER_URL=https://latex.rayume.com` to a look (never to the whole suite: it is the production worker). It works where the environment holds that host's network secret.
 3. Billing (`plans`) is skipped unless it runs alone with `E2E_PLANS=1 npx playwright test plans --project desktop --trace off`.
 
 A server already on `:3100` is reused with its old build: after a frontend change, make sure none is left from an earlier run.

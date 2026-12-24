@@ -173,7 +173,7 @@ const sizedTo = (template: string, size: string) =>
 const headingsTex = (lang: ResumeLang) =>
   [
     "\\let\\rsorigsection\\ressection",
-    "\\renewcommand{\\ressection}[1]{\\ifcsname rs@#1\\endcsname\\edef\\rstitle{\\csname rs@#1\\endcsname}\\else\\def\\rstitle{#1}\\fi\\expandafter\\rsorigsection\\expandafter{\\rstitle}}",
+    "\\renewcommand{\\ressection}[1]{\\ifcsname rs@#1\\endcsname\\expandafter\\let\\expandafter\\rstitle\\csname rs@#1\\endcsname\\else\\def\\rstitle{#1}\\fi\\expandafter\\rsorigsection\\expandafter{\\rstitle}}",
     ...Object.entries(wordsFor(lang).headings).map(([en, to]) => `\\expandafter\\def\\csname rs@${en}\\endcsname{${to}}`),
   ].join("\n");
 export function styled(template: string, setup: Setup = {}, lang: ResumeLang = "en") {

@@ -268,6 +268,18 @@ def test_words_match_the_frontend_table():
         (Path(latex.__file__).parent / "words.json").read_text())
 
 
+def test_templates_that_know_a_section_by_its_heading_know_it_in_every_language():
+    # AltaCV's narrow column and CV Template 2024's icons
+    altacv = (RESUMES / "altacv.tex").read_text()
+    side = re.search(r"\\newcommand\{\\ressides\}\{(.+?)\}", altacv, re.S)[1].replace("%\n", "").strip()
+    side = {name.strip() for name in side.split(",")}
+    icons = (RESUMES / "overleaf" / "cv-template-2024.tex").read_text()
+    for words in json.loads((RESUMES / "words.json").read_text()).values():
+        for section, heading in words["headings"].items():
+            assert (heading in side) == (section not in ("Experience", "Projects")), heading
+            assert f"{{{heading.replace(' ', '~')}}}{{" in icons
+
+
 @pytest.mark.parametrize(("lang", "heading", "present"), [
     ("es", "Experiencia", "Actualidad"), ("de", "Berufserfahrung", "Heute"), ("fr", "Expérience", "Aujourd'hui"),
     ("pt", "Experiência", "Atual"),  # a base language finds its variant
