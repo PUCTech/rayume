@@ -153,7 +153,7 @@ The text can be invisible to the user: white-on-white, `display:none`, zero-widt
 
 Our calls are deliberately narrow, which caps the damage:
 
-- **No tools, but one.** The model can't call APIs or query the DB; it only returns text. The exception is a link sent in the home chat (`page_read.py`): OpenRouter's `web_fetch` opens it for the model, on that link's own host only, in a call that holds the address and no user data. What the page says then reaches the chat's call as text inside `<attached>`, like a posting.
+- **No tools, but two.** The model can't call APIs or query the DB; it only returns text. The exceptions run in the home chat, each in a call of its own. A web search (`web_search.py`): the chat's model picks the words and OpenRouter's `web_search` (Exa) runs them, in a call that holds those words and no user data; contacts are stripped from them, only addresses the tool itself returned are kept, and no number found can enter a resume line. A link they sent (`page_read.py`): OpenRouter's `web_fetch` opens it for the model, on that link's own host only, in a call that holds the address and no user data. What the search or the page says then reaches the chat's call as text inside `<attached>`, like a posting.
 - **No secrets and one user.** A prompt holds one user's experiences and one posting. Keys and other users' data are never in it.
 - **Output goes back to the same user.** It only reaches anyone else if that user exports it.
 
@@ -267,7 +267,7 @@ Everything below runs on its own; the repo settings are on Settings → Code sec
 - [ ] The lifecycle rule and `RENDER_RETENTION_DAYS` still agree.
 
 **PR that adds an AI call**
-- [ ] No tools; the prompt holds one user's data and no secrets.
+- [ ] No tools, or one in a call without user data; the prompt holds one user's data and no secrets.
 - [ ] JSON mode with a response schema, Pydantic validation and length caps (through `ai.fit`); `502` on invalid output.
 - [ ] Employer, dates, contacts and links copied from the DB, not the model; unknown `experience_ids` rejected.
 - [ ] New URLs, emails and phone numbers stripped from model text.

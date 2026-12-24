@@ -86,7 +86,7 @@ export type ChatDraft = { experience_id: string | null; type: ExperienceType; bu
 export type ChatStep = { job_id: string; do: "tailor" | Exclude<JobStage, "saved">; day: string | null; time: string | null };
 // a past conversation on the home page (GET /chats), without its messages
 export type ChatItem = { public_id: string; title: string; updated_at: string; match?: string | null };
-export type ChatReply = { reply: string; draft: ChatDraft | null; job: { title: string; company: string } | null; step: ChatStep | null; title: string | null; suggestion: string | null; seen: string | null };
+export type ChatReply = { reply: string; draft: ChatDraft | null; job: { title: string; company: string } | null; step: ChatStep | null; title: string | null; suggestion: string | null; seen: string | null; search: string | null };
 export type Render = { kind: "pdf" | "preview"; version: number; template: string; status: "queued" | "running" | "ok" | "failed"; url: string | null; error: string | null };
 
 // replace: Back from sign-in skips the page that sent you there
@@ -146,7 +146,7 @@ export const toPdf = (template: string, tex: string) => typesetPdf(template, tex
 // The user's plan (GET /me/plan). limit and left are null while the plans aren't on sale: nothing is limited then.
 export type PaidPlan = "plus" | "pro";
 export type Payment = { public_id: string; plan: PaidPlan; months: number; amount: number; status: "pending" | "processing" | "paid" | "failed" | "expired" | "refunded" | "disputed"; created_at: string; paid_at: string | null };
-export type MyPlan = { on_sale: boolean; plan: "free" | PaidPlan; periods: { plan: PaidPlan; until: string }[]; limit: number | null; used: number; left: number | null; resets_at: string; payments: Payment[] };
+export type MyPlan = { on_sale: boolean; plan: "free" | PaidPlan; periods: { plan: PaidPlan; until: string }[]; limit: number | null; used: number; left: number | null; chat: { limit: number | null; used: number; left: number | null }; resets_at: string; payments: Payment[] };
 
 // "January 1": a day of a plan, where its months are counted
 export const planDay = (at: string | number, lang: Lang, year = false) =>
@@ -159,6 +159,7 @@ const sayings = copy({
     busy: "Too many requests. Wait a minute and try again.",
     daily: "You've used today's AI. It opens up again over the next 24 hours; editing by hand still works.",
     month: (day: string) => `You've used this month's tailored resumes. More on ${day}. Editing, duplicating and your own AI still work.`,
+    chat: (day: string) => `You've used this month's chat messages. More on ${day}.`,
     ai: "Rayume's AI didn't answer. Try again.",
     full: "You've reached the most an account keeps. Delete something you no longer use to make room.",
     conflict: "This changed in another tab. Reload to see it.",
@@ -171,6 +172,7 @@ const sayings = copy({
     busy: "Muitos pedidos. Espere um minuto e tente de novo.",
     daily: "Você usou a IA de hoje. Ela volta aos poucos nas próximas 24 horas; editar à mão continua funcionando.",
     month: (day: string) => `Você usou os currículos adaptados deste mês. Mais em ${day}. Editar, duplicar e usar a sua própria IA continuam funcionando.`,
+    chat: (day: string) => `Você usou as mensagens do chat deste mês. Mais em ${day}.`,
     ai: "A IA do Rayume não respondeu. Tente de novo.",
     full: "Você chegou ao máximo que uma conta guarda. Apague algo que não usa mais para abrir espaço.",
     conflict: "Isso mudou em outra aba. Recarregue para ver.",
@@ -187,7 +189,7 @@ export const say = (e: unknown, lang: Lang = pageLang()) => {
     ? e.status === 0
       ? t.offline
       : e.status === 429
-        ? e.detail === "daily_limit" ? t.daily : e.detail === "plan_limit" ? t.month(planDay(Date.now() + (e.retryAfter ?? 0) * 1000, lang)) : t.busy
+        ? e.detail === "daily_limit" ? t.daily : e.detail === "plan_limit" || e.detail === "chat_limit" ? t[e.detail === "chat_limit" ? "chat" : "month"](planDay(Date.now() + (e.retryAfter ?? 0) * 1000, lang)) : t.busy
         : e.status === 502
           ? t.ai
           : e.status === 409

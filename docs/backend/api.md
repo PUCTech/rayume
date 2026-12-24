@@ -30,19 +30,20 @@ Every call goes through `ai_call` (`ai_calls.py`), which writes one row: purpose
 
 - **Hold no database connection while the model works.** Read, check the limits, commit, call the model, then take the lock and **read again** before writing. What changed meanwhile wins, with a `409`.
 - **Limits:** one call at a time per user, 10 a minute, `AI_CALLS_PER_DAY` per user and `AI_CALLS_PER_DAY_TOTAL` for everyone. Failed calls count.
-- The fit score, the extension's previews, the skill check, the links read for the home chat (`POST /chat/pages`) and the FAQ have their own limits instead.
+- The fit score, the extension's previews, the skill check, the links and searches read for the home chat (`POST /chat/pages`, `/chat/search`) and the FAQ have their own limits instead.
 - **`POST /job-postings/fit` and `/skills`** read a job that isn't saved and store nothing about it. They're apart because `/fit` runs on every LinkedIn job someone opens, and `/skills` costs more: call it only when the person has the extension open on that job. A saved job already has both (`keywords`, `fit.met`).
-- **A month's tailored resumes** are limited only while the [plans](#plans) are on sale: `429 plan_limit`, with `Retry-After` until the next month.
+- **A month's tailored resumes and chat messages** are limited only while the [plans](#plans) are on sale: `429 plan_limit` and `429 chat_limit`, with `Retry-After` until the next month.
+- **The home chat searches in steps.** `POST /chat` answers with `search`, the page shows it and runs it (`POST /chat/search`), then sends the message again with what it found. At most two a message, so the model never holds the user's data and a search tool in the same call.
 
 ## Plans
 
-Plus and Pro are on sale, and Free has its limit, only when both `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` are set. Without them `POST /checkouts` and the webhook answer `503`, and nothing is limited. Prices and limits are `PLANS` in `billing.py`; a test compares them with the pricing page's.
+Plus and Pro are on sale, and Free has its limits, only when both `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` are set. Without them `POST /checkouts` and the webhook answer `503`, and nothing is limited. Prices and limits are `PLANS` in `billing.py`; a test compares them with the pricing page's.
 
 - **One payment, never renewed.** The browser sends a plan and 1 to 6 months, and the server sets the price. A paid month is 31 days.
 - **Only a signed Stripe webhook gives or takes a plan.** The page Stripe sends people back to just reads the payment. Events come twice, late and in any order, so each only moves a payment to a status it can still reach. An amount that isn't ours gives nothing, and is logged as `payment.mismatch`.
 - **The plan isn't stored:** it's worked out from the payments with status `paid`. More months add to what's left. Pro runs before Plus, so moving up starts at once, and the Plus days wait.
 - **A full refund** counts as if the payment never happened; a partial one changes nothing. **A dispute** takes the plan away when the bank takes the money, and gives it back if the bank returns it.
-- **What counts:** a resume Rayume's AI finished, new or regenerated (`purpose` `tailor`), from the site or the extension. Not a failed one, a change asked for in the chat, a translation, interview prep, or anything the user's own AI writes over MCP. Deleting a resume gives nothing back.
+- **What counts:** a resume Rayume's AI finished, new or regenerated (`purpose` `tailor`), from the site or the extension. Not a failed one, a change asked for in the chat, a translation, interview prep, or anything the user's own AI writes over MCP. Deleting a resume gives nothing back. In the home chat, one message answered (`purpose` `chat`): the calls that only ask for a search (`chat_search`), the searches and the links don't count.
 - **The month** is the calendar month in São Paulo, whatever the plan: 10 used on Free leaves 90 after buying Plus.
 
 ## Sign-in

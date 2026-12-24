@@ -76,8 +76,8 @@ const sections = (onSale: boolean): Section[] => [
             body: (
               <>
                 <p>
-                  The free plan has every feature. A paid plan raises one monthly limit: how many resumes Rayume&apos;s AI writes or tailors for you. The{" "}
-                  <Link href="/pricing">Pricing page</Link> shows each plan&apos;s limit and its full price, in Brazilian reais, before you pay.
+                  The free plan has every feature. A paid plan raises two monthly limits: how many resumes Rayume&apos;s AI writes or tailors for you, and how many messages it answers in the home page&apos;s chat. The{" "}
+                  <Link href="/pricing">Pricing page</Link> shows each plan&apos;s limits and its full price, in Brazilian reais, before you pay.
                 </p>
                 {process.env.SELLER && <p>Paid plans are sold by {process.env.SELLER}.</p>}
                 <ul>
@@ -90,8 +90,8 @@ const sections = (onSale: boolean): Section[] => [
                     during Plus, Pro starts right away and the rest of your Plus waits until it ends.
                   </li>
                   <li>
-                    <strong>The limit.</strong> It counts by calendar month, Brasília time. A resume counts when the AI finishes it, including when you ask it to write one
-                    again. What you don&apos;t use doesn&apos;t carry over.
+                    <strong>The limits.</strong> They count by calendar month, Brasília time. A resume counts when the AI finishes it, including when you ask it to write one
+                    again. A message counts when the AI answers it, however many searches it takes, including when you ask for another answer. What you don&apos;t use doesn&apos;t carry over.
                   </li>
                   <li>
                     <strong>Changing your mind.</strong> Within 7 days of paying, write to <a href={`mailto:${legal.contact}`}>{legal.contact}</a> and we refund the whole amount, however much you used, to

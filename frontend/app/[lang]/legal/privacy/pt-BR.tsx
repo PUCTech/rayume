@@ -202,6 +202,10 @@ export const sections: Section[] = [
           que vocês estão falando. Nunca suas anotações, nem o e-mail e o telefone do seu perfil.
         </p>
         <p>
+          Para responder você, o modelo pode buscar na web. É ele que escolhe as palavras, e só elas, sem mais nada sobre você, vão para o OpenRouter e para o provedor de busca que ele
+          usa, a Exa. Pedimos ao modelo que nunca coloque nelas seu nome, seus contatos ou algo particular. A Exa trata essas palavras segundo a política de privacidade dela. Nós as guardamos, com o que foi encontrado, na sua conversa até você apagá-la.
+        </p>
+        <p>
           Quando você coloca um link em uma mensagem ali, mandamos o endereço dele, e nada sobre você, ao OpenRouter, que abre a página para o modelo copiar o que ela diz. O
           site recebe essa visita do OpenRouter, não de você. Um link do GitHub é lido no próprio GitHub, como explicado abaixo, e o LinkedIn nunca é aberto. Quando você anexa um PDF, seu
           navegador lê o arquivo e nos manda o texto; uma imagem, ou um PDF que é só imagem, vai como imagem. O modelo recebe tudo isso junto com a sua mensagem. Não guardamos os arquivos: o
@@ -235,7 +239,7 @@ export const sections: Section[] = [
           <li>
             <strong>Com operadores</strong> que executam partes do Serviço por nós e só podem usar seus dados para isso: Vercel e Render (hospedagem), Supabase (banco de
             dados), Cloudflare (armazenamento dos seus PDFs e fotos, e o nosso domínio), Resend (emails de login) e o OpenRouter com os provedores de modelos para onde ele
-            encaminha os pedidos (IA). Eles são obrigados por contrato a proteger os dados.
+            encaminha os pedidos (IA) e a Exa (buscas na web no chat). Eles são obrigados por contrato a proteger os dados.
           </li>
           <li>
             <strong>Com a Stripe</strong>, quando você compra um plano pago: seu email e o que você está comprando. A Stripe também coleta ela mesma os seus dados de pagamento,

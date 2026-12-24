@@ -29,6 +29,7 @@ const text = copy({
     once: (sum: string) => `${sum}, paid once`,
     save: (sum: string) => `You save ${sum}`,
     resumes: "resumes tailored by Rayume every month",
+    chat: "chat messages every month, with web search",
     pace: { free: "Two or three a week", plus: "About three a day", pro: "About ten a day" },
     pick: "Our pick",
     was: "Price for one month:",
@@ -83,6 +84,7 @@ const text = copy({
     once: (sum: string) => `${sum}, pago uma vez`,
     save: (sum: string) => `Você economiza ${sum}`,
     resumes: "currículos adaptados pelo Rayume por mês",
+    chat: "mensagens no chat por mês, com busca na web",
     pace: { free: "Dois ou três por semana", plus: "Uns três por dia", pro: "Uns dez por dia" },
     pick: "Nossa sugestão",
     was: "Preço de um mês só:",
@@ -216,8 +218,9 @@ const looks = {
 } as const;
 
 // One column of the ruled sheet the three plans share: the price and its button, then what you get,
-// led by the one number that differs between plans.
+// led by the two numbers that differ between plans.
 function Tier({ plan, months, t, onSale }: { plan: Plan; months: number; t: T; onSale: boolean }) {
+  const lang = useLang();
   const c = t.cards[plan];
   const free = plan === "free";
   const ours = plan === "plus";
@@ -269,6 +272,9 @@ function Tier({ plan, months, t, onSale }: { plan: Plan; months: number; t: T; o
           <span className="tabular-nums">{plans[plan].resumes}</span> {t.resumes}
         </p>
         <p className="mt-1 text-[15px] text-ink/70">{t.pace[plan]}</p>
+        <p className="mt-4 text-[17px] font-medium leading-snug">
+          <span className="tabular-nums">{plans[plan].chat.toLocaleString(lang)}</span> {t.chat}
+        </p>
 
         {c.base && (
           <p className="mt-6 flex items-center gap-3 text-[15px] font-medium">

@@ -12,13 +12,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import billing
-from ..ai_calls import tailored
+from ..ai_calls import chatted, tailored
 from ..config import settings
 from ..db import get_db
 from ..dependencies import CurrentUser
 from ..models import Log, LogLevel, Payment
 from ..rate_limits import count_try
-from ..schemas import CheckoutCreate, CheckoutOut, OnSale, PaymentOut, PlanOut, PlanPeriod
+from ..schemas import ChatLeft, CheckoutCreate, CheckoutOut, OnSale, PaymentOut, PlanOut, PlanPeriod
 
 router = APIRouter(tags=["Plans"])
 Db = Annotated[Session, Depends(get_db)]
@@ -41,13 +41,15 @@ def get_plans():
 
 @router.get("/me/plan", summary="Get my plan", response_model=PlanOut, responses={401: {"description": "invalid_token"}})
 def get_my_plan(user: CurrentUser, db: Db):
-    """The plan, when it ends, the resumes our AI wrote this month and how many are left, and past payments."""
+    """The plan, when it ends, the resumes our AI wrote and the chat messages it answered this month and how many are left, and past payments."""
     running = billing.periods(db, user)
     plan = running[0][0] if running else "free"
     used, limit = tailored(db, user), billing.PLANS[plan].tailored if settings.plans_on_sale else None
+    said, most = chatted(db, user), billing.PLANS[plan].chat if settings.plans_on_sale else None
     return PlanOut(
         on_sale=settings.plans_on_sale, plan=plan, periods=[PlanPeriod(plan=p, until=until) for p, until in running],
         limit=limit, used=used, left=None if limit is None else max(0, limit - used),
+        chat=ChatLeft(limit=most, used=said, left=None if most is None else max(0, most - said)),
         resets_at=billing.month(datetime.now(timezone.utc))[1],
         payments=[PaymentOut.model_validate(p) for p in db.scalars(
             select(Payment).where(Payment.user_id == user.id, Payment.status.in_(SHOWN)).order_by(Payment.created_at.desc()))],

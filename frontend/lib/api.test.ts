@@ -61,6 +61,7 @@ it("says when a used-up month starts again, in São Paulo", async () => {
   const e = new ApiError(429, "plan_limit", undefined, 2 * 3600 + 1);
   expect(say(e, "en")).toMatch(/More on January\s1\./);
   expect(say(e, "pt-BR")).toMatch(/Mais em 1\sde\sjaneiro\./);
+  expect(say(new ApiError(429, "chat_limit", undefined, 2 * 3600 + 1), "en")).toMatch(/chat messages\. More on January\s1\./);
   vi.useRealTimers();
 });
 

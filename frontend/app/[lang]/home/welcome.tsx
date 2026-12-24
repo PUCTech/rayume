@@ -20,6 +20,7 @@ const text = copy({
     ends: (day: string) => `Valid until ${day}.\nIt doesn't renew automatically.`,
     next: (plan: string, day: string) => `Then ${plan}, until ${day}.`,
     month: "tailored resumes a month",
+    chat: "chat messages a month",
     left: (n: number) => `${n} left this month`,
     first: "Where to start",
     tries: [
@@ -35,6 +36,7 @@ const text = copy({
     ends: (day: string) => `Válido até ${day}.\nNão renova automaticamente.`,
     next: (plan: string, day: string) => `Depois, ${plan} até ${day}.`,
     month: "currículos adaptados por mês",
+    chat: "mensagens no chat por mês",
     left: (n: number) => (n === 1 ? "Resta 1 neste mês" : `Restam ${n} neste mês`),
     first: "Por onde começar",
     tries: [
@@ -109,14 +111,18 @@ function Banner() {
             </Dialog.Close>
           </div>
           {data.limit !== null && data.left !== null && (
-            <div className="flex items-end justify-between gap-4 border-b border-ink/10 px-5 py-4 sm:px-6">
-              <p className="flex items-end gap-2.5">
-                <span className="font-heading text-[40px] leading-[0.9] tracking-[-0.03em] tabular-nums">
-                  <Counter to={data.limit} />
-                </span>
-                <span className="max-w-[14ch] text-[14px] leading-tight text-ink/80 sm:max-w-none">{t.month}</span>
-              </p>
-              <motion.p {...rise(0.9, 10)} className="text-right text-[13px] leading-tight text-ink/70 tabular-nums">{t.left(data.left)}</motion.p>
+            <div className="grid grid-cols-2 divide-x divide-ink/10 border-b border-ink/10 px-5 py-4 sm:px-6">
+              {[{ ...data, label: t.month }, { ...data.chat, label: t.chat }].map(({ limit, left, label }) => (
+                <div key={label} className="first:pr-4 last:pl-4 sm:last:pl-6">
+                  <p>
+                    <span className="font-heading block text-[40px] leading-[0.95] tracking-[-0.03em] tabular-nums">
+                      <Counter to={limit ?? 0} lang={lang} />
+                    </span>
+                    <span className="mt-1 block text-[14px] leading-tight text-ink/80">{label}</span>
+                  </p>
+                  <motion.p {...rise(0.9, 10)} className="mt-1.5 text-[13px] leading-tight text-ink/70 tabular-nums">{t.left(left ?? 0)}</motion.p>
+                </div>
+              ))}
             </div>
           )}
           <div className="px-2 pb-3 pt-4 sm:px-3">

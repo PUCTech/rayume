@@ -19,8 +19,8 @@ router = APIRouter(prefix="/faq", tags=["FAQ"])
 
 KNOWLEDGE = (Path(__file__).parent.parent / "faq_knowledge.md").read_text()
 FREE, SOLD = "There is no paid plan.", (
-    "The free plan has every feature and 10 resumes tailored by Rayume's AI a month. Plus has 100 a month and Pro has "
-    "300. They are paid once for 1 to 6 months, with no subscription; the prices are at rayume.com/pricing.")
+    "The free plan has every feature, with 10 resumes tailored by Rayume's AI and 50 messages in the home page's chat a month. "
+    "Plus has 100 resumes and 400 messages, and Pro has 300 and 1,000. They are paid once for 1 to 6 months, with no subscription; the prices are at rayume.com/pricing.")
 if settings.plans_on_sale:
     KNOWLEDGE = KNOWLEDGE.replace(f"Rayume is in beta and currently free. {FREE}", SOLD)
 PER_IP = 10, timedelta(hours=6)

@@ -74,8 +74,8 @@ export const sections = (onSale: boolean): Section[] => [
             body: (
               <>
                 <p>
-                  O plano grátis tem todas as funções. Um plano pago aumenta um limite mensal: quantos currículos a IA do Rayume escreve ou adapta para você. A{" "}
-                  <Link href="/pricing">página de preços</Link> mostra o limite de cada plano e o preço total, em reais, antes do pagamento.
+                  O plano grátis tem todas as funções. Um plano pago aumenta dois limites mensais: quantos currículos a IA do Rayume escreve ou adapta para você, e quantas mensagens ela responde no chat da página inicial. A{" "}
+                  <Link href="/pricing">página de preços</Link> mostra os limites de cada plano e o preço total, em reais, antes do pagamento.
                 </p>
                 {process.env.SELLER && <p>Os planos pagos são vendidos por {process.env.SELLER}.</p>}
                 <ul>
@@ -88,8 +88,8 @@ export const sections = (onSale: boolean): Section[] => [
                     o Pro durante o Plus, o Pro começa na hora e o resto do seu Plus espera ele acabar.
                   </li>
                   <li>
-                    <strong>O limite.</strong> Conta por mês do calendário, no horário de Brasília. Um currículo conta quando a IA o termina, inclusive quando você pede para ela
-                    escrever de novo. O que você não usa não acumula.
+                    <strong>Os limites.</strong> Contam por mês do calendário, no horário de Brasília. Um currículo conta quando a IA o termina, inclusive quando você pede para ela
+                    escrever de novo. Uma mensagem conta quando a IA a responde, não importa quantas buscas faça, inclusive quando você pede outra resposta. O que você não usa não acumula.
                   </li>
                   <li>
                     <strong>Direito de arrependimento.</strong> Até 7 dias depois do pagamento, escreva para <a href={`mailto:${legal.contact}`}>{legal.contact}</a> e devolvemos o valor inteiro, não importa

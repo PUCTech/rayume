@@ -32,8 +32,9 @@ import { ask } from "../confirm";
 import { useLang } from "../lang";
 import { pdfText } from "../onboarding/cv";
 import type { Saved } from "../resumes/data";
+import { PlanLeft } from "../plan-left";
 import { menuItem, menuPopup, secondary } from "../resumes/shared";
-import { checkSkills, getChat, hideSkill, reloadExperiences, useCalendar, useExperiences, useJobs, useJobsError, useMe, usePast, useResumes, useResumesError, useSkills } from "../resumes/store";
+import { checkSkills, getChat, hideSkill, reloadExperiences, reloadPlan, useCalendar, useExperiences, useJobs, useJobsError, useMe, usePast, usePlan, useResumes, useResumesError, useSkills } from "../resumes/store";
 import { HomeSkeleton } from "../skeletons";
 import { toast } from "../toast";
 import { icon, IconButton } from "./button";
@@ -44,7 +45,7 @@ import { Today } from "./list";
 import { Panel } from "./panel";
 import { ACCEPT, Files, PICTURES, pictureOf, readPdf } from "./files";
 import { Linked, linksIn } from "./links";
-import { readLink, sourceOf, Steps, Thinking, type Proposals, type Read, type Source } from "./sources";
+import { Found, readLink, searchWeb, sourceOf, Steps, Thinking, type Proposals, type Read, type Source } from "./sources";
 import { text } from "./text";
 import { todos } from "./today";
 
@@ -122,8 +123,11 @@ const turns = (messages: Message[]) => {
 };
 
 const pictures = new Map<string, string>();
-const filesOf = (m: Message) => m.sources?.filter((s) => !s.url) ?? [];
-const toMessage = (m: Message & { steps?: Source[] }): ThreadMessageLike => ({
+const isFile = (s: Source) => !s.url && s.kind !== "search";
+const filesOf = (m: Message) => m.sources?.filter(isFile) ?? [];
+const toMessage = (m: Message & { steps?: Source[] }): ThreadMessageLike => {
+  const found = m.steps?.flatMap((s) => s.found ?? []) ?? [];
+  return {
   id: m.id,
   role: m.role,
   attachments:
@@ -133,13 +137,28 @@ const toMessage = (m: Message & { steps?: Source[] }): ThreadMessageLike => ({
           return { id: `${m.id}/${i}`, type: picture ? "image" : "document", name: s.name, contentType: "", status: { type: "complete" }, content: picture ? [{ type: "image", image: picture }] : [] };
         })
       : undefined,
-  content: [...(m.steps ? [{ type: "data-steps" as const, data: { steps: m.steps } }] : []), ...(m.text ? [{ type: "text" as const, text: m.text }] : []), ...(m.card ? [{ type: "data-card" as const, data: { id: m.id, card: m.card } }] : [])],
-});
+  content: [...(m.steps ? [{ type: "data-steps" as const, data: { steps: m.steps } }] : []), ...(m.text ? [{ type: "text" as const, text: m.text }] : []), ...(m.text && found.length ? [{ type: "data-found" as const, data: { found } }] : []), ...(m.card ? [{ type: "data-card" as const, data: { id: m.id, card: m.card } }] : [])],
+  };
+};
+
+async function converse(body: object, now: Source[], tell: (now: Source[]) => void, stopped: () => boolean): Promise<ChatReply> {
+  for (;;) {
+    if (stopped()) throw new Error("stopped");
+    const answer = await api<ChatReply>("/chat", { method: "POST", body: { ...body, ...(now.length ? { sources: now } : {}) } });
+    if (!answer.search) return answer;
+    if (stopped()) throw new Error("stopped");
+    const asked: Source = { kind: "search", name: answer.search, state: "reading" };
+    tell([...now, asked]);
+    now.push(await searchWeb(asked));
+    tell([...now]);
+  }
+}
 
 function Talk({ me, list, jobs, experiences, skills, calendar }: { me: User; list: Saved[]; jobs: Posting[]; experiences: Experience[]; skills: Skill[]; calendar?: Calendar }) {
   const lang = useLang();
   const t = text[lang];
   const past = usePast();
+  const plan = usePlan().data;
   // the skill picked to talk about, once one is (undefined: nothing asked yet)
   const from = useSearchParams();
   const [sent] = useState(() => {
@@ -218,7 +237,7 @@ function Talk({ me, list, jobs, experiences, skills, calendar }: { me: User; lis
   const due = empty && next.length > 0;
 
   // what's said goes on top of `before`; a failure or a stop puts the conversation back as it was
-  const work = async (before: Message[], mine: Message, reply: (open: Message[], sources: (now: Source[]) => void) => Promise<Omit<Message, "id"> & { title?: string | null }>, undo?: () => void) => {
+  const work = async (before: Message[], mine: Message, reply: (open: Message[], sources: (now: Source[]) => void, stopped: () => boolean) => Promise<Omit<Message, "id"> & { title?: string | null }>, undo?: () => void) => {
     const id = ++run.current;
     const open = [...before, mine];
     const next = newId();
@@ -233,22 +252,23 @@ function Talk({ me, list, jobs, experiences, skills, calendar }: { me: User; lis
     try {
       const { title, ...answer } = await reply(open, (sources) => {
         if (id === run.current) setMessages((x) => x.map((m) => (m.id === mine.id ? { ...m, sources } : m)));
-      });
+      }, () => id !== run.current);
       if (id !== run.current) return;
       // named once, by the first answer that can
       setChat((c) => ({ ...c, title: c.title ?? title ?? undefined, messages: [...c.messages, { ...answer, id: next }] }));
     } catch (e) {
       if (id !== run.current) return;
       back.current();
-      setProblem(e instanceof ApiError ? say(e) : (e as Error).message);
+      if (!(plan && e instanceof ApiError && e.detail === "chat_limit")) setProblem(e instanceof ApiError ? say(e) : (e as Error).message);
     }
+    reloadPlan();
     setBusy(false);
   };
   const back = useRef(() => {});
   const seen = useRef(new Map<string, Read>());
   const send = async (before: Message[], said: string, files: { name: string; file?: File; type: string }[] = [], was?: Message) => {
     const kept = was?.sources ?? [];
-    const old = kept.filter((s) => !s.url);
+    const old = kept.filter(isFile);
     if ((!said && !files.length && !old.length) || busy) return;
     const mine = newId();
     old.forEach((_, i) => {
@@ -262,7 +282,7 @@ function Talk({ me, list, jobs, experiences, skills, calendar }: { me: User; lis
     await work(
       before,
       { id: mine, role: "user", text: said, ...(sources.length ? { sources } : {}) },
-      async (open, tell) => {
+      async (open, tell, stopped) => {
         const now = [...sources];
         const settle = (i: number, s: Source) => {
           now[i] = s;
@@ -297,14 +317,11 @@ function Talk({ me, list, jobs, experiences, skills, calendar }: { me: User; lis
           })(),
         ]);
         const sent = images.flat().slice(0, PICTURES);
-        const answer = await api<ChatReply>("/chat", {
-          method: "POST",
-          body: { message: said, topic: topic?.slice(0, 40) ?? null, history: turns(before), ...(now.length ? { sources: now } : {}), ...(sent.length ? { images: sent } : {}) },
-        });
+        const answer = await converse({ message: said, topic: topic?.slice(0, 40) ?? null, history: turns(before), ...(sent.length ? { images: sent } : {}) }, now, tell, stopped);
         const { reply, draft, job, step, title, suggestion } = answer;
         const pictured = now.findIndex((_, i) => images[i]?.length);
         if (pictured >= 0 && answer.seen) settle(pictured, { ...now[pictured], text: answer.seen });
-        const texts = now.flatMap((s) => s.text ?? []);
+        const texts = now.flatMap((s) => (s.kind !== "search" && s.text) || []);
         // everything said since the question, or the last thing settled: what a new entry is written from
         const since = open.slice(open.findLastIndex((x) => x.card?.kind === "ask" || (!!x.card && "done" in x.card && !!x.card.done)) + 1).filter((x) => x.role === "user");
         const card: Card | undefined = proposals.length
@@ -312,7 +329,7 @@ function Talk({ me, list, jobs, experiences, skills, calendar }: { me: User; lis
           : job
           ? { kind: "job", ...job, description: [said, ...texts].filter(Boolean).join("\n\n").slice(0, 20000) }
           : draft
-            ? { kind: "draft", suggestion: suggestion ?? undefined, words: since.flatMap((x) => [...(x.id === mine ? now : x.sources ?? []).flatMap((s) => s.text?.slice(0, 2500) ?? []), x.text]).join("\n").slice(-5000), draft: { ...draft, skills: topic && !draft.skills.some((s) => s.toLowerCase() === topic.toLowerCase()) ? [topic, ...draft.skills] : draft.skills } }
+            ? { kind: "draft", suggestion: suggestion ?? undefined, words: since.flatMap((x) => [...(x.id === mine ? now : x.sources ?? []).flatMap((s) => (s.kind !== "search" && s.text?.slice(0, 2500)) || []), x.text]).join("\n").slice(-5000), draft: { ...draft, skills: topic && !draft.skills.some((s) => s.toLowerCase() === topic.toLowerCase()) ? [topic, ...draft.skills] : draft.skills } }
             : step
               ? { kind: "step", step, company: jobs.find((j) => j.id === step.job_id)?.company ?? "" }
               : undefined;
@@ -327,12 +344,12 @@ function Talk({ me, list, jobs, experiences, skills, calendar }: { me: User; lis
   // a CV's entries, read from the PDF in the browser (onboarding's reader) and added to the ones there
   const readCv = async (file: File) => {
     if (busy || (experiences.length && !(await ask(t.again)))) return;
-    await work(thread, { id: newId(), role: "user", text: "", card: { kind: "file", name: file.name.slice(0, 300) } }, async () => {
+    await work(thread, { id: newId(), role: "user", text: "", card: { kind: "file", name: file.name.slice(0, 300) } }, async (_, tell, stopped) => {
       const { experiences: added } = await importCv(await pdfText(file));
       reloadExperiences();
       if (wide()) setPanel(true);
       // it read the CV: it says what's missing from it. The entries are in, whether it answers or not
-      const said = await api<ChatReply>("/chat", { method: "POST", body: { message: t.sentCv(added.length), history: turns(thread) } }).catch(() => undefined);
+      const said = await converse({ message: t.sentCv(added.length), history: turns(thread) }, [], tell, stopped).catch(() => undefined);
       return { role: "assistant", text: [t.imported(added.length), said?.reply].filter(Boolean).join(" "), title: said?.title, card: { kind: "news", done: true } };
     });
   };
@@ -488,6 +505,7 @@ function Talk({ me, list, jobs, experiences, skills, calendar }: { me: User; lis
                   <ArrowDown aria-hidden className="size-4" />
                 </ThreadPrimitive.ScrollToBottom>
               )}
+              {!problem && <PlanLeft what="chat" className="pb-2.5 text-center" />}
               <Composer placeholder={due ? t.sayNext : empty ? t.say : t.reply} onCv={readCv} />
             </div>
             <div className={`overflow-hidden px-4 transition-[flex-grow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${due ? "shrink-0 grow" : empty ? "basis-0 grow-[1.15]" : "basis-0 grow-0"}`}>
@@ -662,7 +680,7 @@ function CardPart({ data: { id, card } }: DataMessagePartProps<{ id: string; car
     </div>
   );
 }
-const card = { by_name: { card: CardPart, steps: Steps } };
+const card = { by_name: { card: CardPart, steps: Steps, found: Found } };
 const parts = { Text: Words, data: card };
 const saidParts = { Text: Said, data: card };
 

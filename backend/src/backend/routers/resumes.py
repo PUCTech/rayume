@@ -85,7 +85,7 @@ def tailor(db: Session, user: User, experiences: list[Experience], job: JobPosti
     reply. 502 when it fails, saving nothing. With a `template` (and the `setup` it will print in), it is cut to one page
     where one_page.wanted. Everything read before it is stale after it: lock, then read again."""
     if not change:
-        check_plan(db, user)  # ai_call checks it again; this one is before a translation that would be for nothing
+        check_plan(db, user, "tailor")  # ai_call checks it again; this one is before a translation that would be for nothing
     # a copy: translating commits, and the job can be deleted meanwhile
     job = job and JobPosting(title=job.title, company=job.company, description=job.description, fit=job.fit)
     page = (template.slug, template.tex_source) if template and template.fills and one_page.wanted(user.career_stage, job) else None
