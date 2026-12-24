@@ -1,47 +1,53 @@
 # What your AI can do
 
-These are the tools Rayume gives a connected app. The app picks them from what you ask; you don't name them. Every change to a resume is saved as a new version, and no tool deletes jobs, resumes, experiences or events: you do that on rayume.com.
+These are the tools Rayume gives a connected app. The app picks them from what you ask; you don't name them.
 
-Your app's own AI writes your resumes, and Rayume checks what it wrote. Tools marked **Rayume AI** run Rayume's own AI, one at a time per account and within its rate limits.
+Your app's own AI writes your resumes, and Rayume checks what it wrote. Tools marked **Rayume AI** run Rayume's own, one at a time per account and within its rate limits.
 
-## Things to ask
+## Show you things
 
-- "Tailor my resume to this job", with the posting pasted in or the name of a job you saved.
-- "What changed from my Master Resume? Put the second bullet back."
-- "What did I send to Nubank?"
-- "I have an interview with them on Friday at 2, put it on my calendar."
-- "What do I have this week, and who should I follow up with?"
-
-Apps that list prompts (Claude, Claude Code) also show three ready ones: tailor my resume to a job, what did I send to a company, and bring my CV into Rayume.
+| Tool | What it does |
+|---|---|
+| Show resume | The typeset pages, [in the chat](/docs/chat) where the app can draw them, with a download link. Any version, like the one you sent |
+| Compare with master | The resume beside your Master Resume, with what was added in green and what was left out in red |
+| Show job search | What to do next, how many applications are at each stage, the dates ahead and the latest news |
+| Show job | One application: its stage, the resume you sent, its dates and what the company answered |
 
 ## Your profile and experience
 
 | Tool | What it does |
 |---|---|
-| Get profile | Your name, contacts, links, summary and extra skills |
-| Update profile | Changes any of them |
+| Get profile, Update profile | Your name, contacts, links, summary, extra skills, target role, and the language and template new resumes start with |
 | List experiences | Your jobs, projects, education, certifications and volunteering |
 | Add experience | Adds one. Your app can structure it, or **Rayume AI** does from your words |
 | Update experience | Corrects one or adds to it |
 | Reorder experiences | Puts them in a new order |
 | Import CV | Turns the text of a CV into entries. **Rayume AI** |
+| Read GitHub projects | Finds projects worth adding in your public repositories. **Rayume AI** |
+| Get translation, Correct translation | How your Master Resume reads in its other language, and a better way to say a line |
 
 ## Jobs
 
 | Tool | What it does |
 |---|---|
-| Find saved jobs | Searches your saved jobs by company, title, keyword or stage, with the resume version you sent to each |
-| Get job | One job with its description, keywords and your notes |
+| Find saved jobs | Searches by company, title, keyword or stage, with the resume version you sent to each |
+| Get job | One job with its description, keywords, news and your notes |
 | Save job | Saves a posting. **Rayume AI** picks its keywords and scores the fit |
 | Update job | Moves it to applied, interviewing, offer, rejected or withdrawn, records which resume you sent, and adds notes |
+| Check fit | How well you fit a posting, before you save it. **Rayume AI** |
+| Prepare for interview | The questions to expect, and which of your own lines answers each. **Rayume AI** |
+| List skills jobs ask for | What your saved jobs ask for most, and whether your Master Resume shows it |
 
-## Calendar
+## Calendar and news
 
 | Tool | What it does |
 |---|---|
-| List calendar | Your coming interviews, follow-ups, deadlines and other dates, and the jobs worth a follow-up |
-| Add event | Puts a date of a saved job on your Rayume calendar. It invites nobody |
-| Update event | Moves or corrects one |
+| List calendar | Your interviews, follow-ups, deadlines and other dates, and the jobs worth a follow-up |
+| Add event, Update event, Remove event | Your own dates on your Rayume calendar. It invites nobody |
+| Stop suggesting a follow-up | For a company you already wrote to |
+| Prepare email check | Which applications are open and what to look for, for [an email check](/docs/email) |
+| Record news | A reply, a test, an interview, an offer or a rejection. Moves the job and puts the date on your calendar |
+| Undo news | Takes one back, with the stage and the date it changed |
 
 If you [subscribed to your calendar](/calendar) in Google or Apple, what your app adds shows up there too.
 
@@ -53,12 +59,11 @@ If you [subscribed to your calendar](/calendar) in Google or Apple, what your ap
 | Save tailored resume | Checks the resume your app wrote and saves it, as a new one or a new version |
 | Edit resume | Changes only the lines you ask for, undoes one change, or takes an entry off or puts it back |
 | List resume changes | What a resume says differently from your Master Resume, or from an older version |
-| Find resumes | Searches your resumes by title or job |
-| Get resume | What a resume says, in any version |
+| Find resumes, Get resume | Searches them by title or job, and reads one in any version |
 | List and restore versions | Lists old versions and brings one back as the newest |
 | Translate resume | Writes it in English or Portuguese as a new version. **Rayume AI** |
-| Rename resume | Changes its title |
-| Duplicate resume | Copies it into a new resume |
+| Rename, Duplicate | Changes its title, or copies it into a new one |
+| Bring back a deleted resume | One you deleted in the last 30 days |
 
 ### What Rayume checks
 
@@ -70,27 +75,20 @@ It's a check on words, not on meaning, so read the changes before you send a res
 
 | Tool | What it does |
 |---|---|
-| List templates | The template gallery, ATS-friendly ones first |
-| Get template | One template's details |
+| List templates, Get template | The [gallery](/templates), with the ones Rayume writes in first |
 | Set template | Switches a resume to another template |
 | Set resume style | Sets the font, type size and margins |
 | Get resume LaTeX | Reads the whole LaTeX document a resume is typeset from |
 | Edit resume LaTeX | Saves LaTeX your app wrote, for layout changes the template can't make. It's typeset first, and saved only if it compiles. Its words aren't checked |
 
-Fonts are Times, Palatino, Charter, Latin Modern and Helvetica; sizes 10, 11 and 12 pt; margins narrow or wide. They work on every template in the [gallery](/templates).
+Fonts are Times, Palatino, Charter, Latin Modern and Helvetica; sizes 10, 11 and 12 pt; margins narrow or wide.
 
 Changing a resume's text or its template keeps the font, size and margins, and drops LaTeX written by hand, since it was written for the old text.
 
-## Show resume
+## Your plan
 
-Typesets the resume, waiting up to 45 seconds, and gives your app a download link that works for a few minutes and the number of pages. It can show an older version too, like the one you sent to a job. In Claude and ChatGPT it also shows the pages in the chat, with **Download PDF** and **Open in Rayume** under them. Apps that don't show views get the link.
+Get plan answers what's left of your month. Resumes your own app writes never count toward it.
 
-In the pages you can also:
+## Ready-made prompts
 
-- **Style:** pick the template, font, size and margins, then **Apply**. Rayume saves them as a new version and shows the pages again, without asking your AI or using Rayume's AI.
-- **Select text** on a page, then **Rewrite**, **Shorten** or ask for something else. It goes to the chat as your message, and your AI makes the change.
-- **Zoom:** pinch on a trackpad, or use **−** and **+**. Click a page to read it full screen.
-
-## Compare with master
-
-Shows the resume beside your Master Resume (your profile and every experience), both typeset in the resume's template and style. Words the resume added or changed are highlighted green on it, and the master's words it left out are highlighted red on the master, right in the typeset pages. Download PDF still gives the clean resume. Zoom and full screen work as in Show resume; on a phone, tabs switch between the two.
+Apps that list prompts, like Claude and Claude Code, show six: tailor my resume to a job, what did I send to a company, bring my CV into Rayume, check my email for news, what's next in my job search, and get me ready for an interview.

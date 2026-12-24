@@ -7,7 +7,7 @@ import type { Lang } from "@/lib/i18n";
 // the same words. "" is the overview at /docs. A page's title is its file's first "# " line.
 export const groups: { title: Record<Lang, string>; slugs: string[] }[] = [
   { title: { en: "Get started", "pt-BR": "Comece aqui" }, slugs: [""] },
-  { title: { en: "AI apps", "pt-BR": "Apps de IA" }, slugs: ["connect", "tools"] },
+  { title: { en: "AI apps", "pt-BR": "Apps de IA" }, slugs: ["connect", "chat", "email", "tools"] },
   { title: { en: "Developers", "pt-BR": "Para devs" }, slugs: ["mcp"] },
 ];
 export const slugs = groups.flatMap((g) => g.slugs);

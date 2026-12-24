@@ -49,7 +49,10 @@ export type JobPosting = {
   updated_at: string;
   notes?: string | null;
   prep?: InterviewPrep | null; // left out of the list too
+  news?: JobNews[]; // and this
 };
+// one thing a company answered, told by the user's AI app (docs/backend/mcp.md, News)
+export type JobNews = { public_id: string; kind: "received" | "reply" | "assessment" | "interview" | "cancelled" | "offer" | "rejected" | "other"; happened_on: string; summary: string };
 // a sheet for the interview: likely questions with your own lines that answer each, the requirements you lack, and what to ask
 export type PrepLine = { title: string; organization: string | null; text: string; sent: boolean };
 export type InterviewPrep = {

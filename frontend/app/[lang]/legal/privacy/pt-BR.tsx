@@ -89,6 +89,11 @@ export const sections: Section[] = [
               "Você",
             ],
             [
+              "Notícias das suas candidaturas",
+              "O que um app de IA que você conecta nos conta que aconteceu com uma vaga salva, como uma resposta, uma entrevista ou uma recusa: o tipo, o dia, a frase ou duas que o app escreveu e a data que veio junto; quando ele procurou pela última vez; e um hash do id do e-mail, para o mesmo não contar duas vezes. Não temos acesso ao seu e-mail, e pedimos ao app que nunca nos mande uma mensagem",
+              "O app de IA que você conecta, quando você pede",
+            ],
+            [
               "Registros de segurança e de uso",
               "Eventos de login e de conta, o endereço IP de origem, o navegador, o sistema operacional e o país de cada dispositivo conectado (que você vê em Conta e dados), um registro de cada pedido à IA (modelo, tamanho, horário, sucesso) e erros",
               "Coletados automaticamente quando você usa o Serviço",
@@ -130,6 +135,7 @@ export const sections: Section[] = [
             sexual, dados genéticos ou biométricos. Currículos quase nunca precisam deles, então pedimos que você não os inclua. Também recomendamos não colocar foto, data de
             nascimento, estado civil nem CPF no currículo. Se você incluir algum dado sensível mesmo assim, ele é tratado só para produzir o currículo que você pediu.
           </li>
+          <li>Nunca lemos o seu e-mail. Um app de IA que você conecta pode ler, com o acesso que você deu a esse app, não por nós.</li>
           <li>Nossos registros de segurança nunca contêm suas senhas, tokens ou o conteúdo dos seus currículos e vagas.</li>
         </ul>
       </>
@@ -151,7 +157,7 @@ export const sections: Section[] = [
               "Execução de contrato (art. 7º, V)",
             ],
             ["Manter seu calendário de entrevistas e datas, e enviá-lo ao app de calendário que você escolher", "Calendário, vagas", "Execução de contrato (art. 7º, V)"],
-            ["Fazer o que você pede por um app de IA que você conecta", "Perfil, conteúdo de carreira, vagas, apps conectados", "Execução de contrato (art. 7º, V)"],
+            ["Fazer o que você pede por um app de IA que você conecta", "Perfil, conteúdo de carreira, vagas, calendário, notícias das suas candidaturas, apps conectados", "Execução de contrato (art. 7º, V)"],
             ["Receber o pagamento de um plano que você compra, liberar esse plano e devolver o dinheiro quando for o caso", "Pagamentos, seu email", "Execução de contrato (art. 7º, V)"],
             ["Guardar os registros de pagamento que a lei tributária exige", "Pagamentos", "Cumprimento de obrigação legal (art. 7º, II)"],
             ["Responder perguntas feitas no FAQ do site, e limitar quantas cada visitante faz", "Perguntas no FAQ do site", "Legítimo interesse (art. 7º, IX)"],
@@ -292,7 +298,7 @@ export const sections: Section[] = [
         <Table
           head={["Dados", "Por quanto tempo"]}
           rows={[
-            ["Conta, perfil, conteúdo de carreira, currículos, vagas e calendário", `Enquanto sua conta estiver ativa. Um currículo que você apaga é eliminado depois de ${legal.eraseDays} dias, exceto a versão que você registrou como enviada para uma vaga, que fica guardada com essa vaga até você excluir a vaga. Tudo é eliminado ${legal.eraseDays} dias depois que você exclui a conta`],
+            ["Conta, perfil, conteúdo de carreira, currículos, vagas, notícias das suas candidaturas e calendário", `Enquanto sua conta estiver ativa. Um currículo que você apaga é eliminado depois de ${legal.eraseDays} dias, exceto a versão que você registrou como enviada para uma vaga, que fica guardada com essa vaga até você excluir a vaga. Tudo é eliminado ${legal.eraseDays} dias depois que você exclui a conta`],
             ["PDFs e prévias compilados", "Enquanto existir a versão do currículo a que pertencem"],
             [
               "Sessões de login",

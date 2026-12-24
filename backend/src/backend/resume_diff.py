@@ -219,3 +219,42 @@ def marked_bodies(master: ResumeContent, resume: ResumeContent) -> tuple[str, st
 def with_marks(tex: str) -> str:
     """The styled template with the mark macros, defined last in the preamble."""
     return tex.replace("\\begin{document}", PREAMBLE + "\\begin{document}", 1)
+
+
+def reverted(before: ResumeContent, resume: ResumeContent, change: Change) -> ResumeContent | None:
+    """`resume` with one of its changes() put back as `before` has it. None when there is no single right place for it:
+    skills, whose groups each side draws in its own way, and a line that would be the entry's ninth."""
+    out = resume.model_copy(deep=True)
+    out.tex = None  # hand-written LaTeX was for the old words
+    if change.where == "skills":
+        return None
+    if change.where in ("headline", "summary") and change.entry is None:
+        setattr(out.profile, "profession" if change.where == "headline" else "summary", change.before)
+        return out
+    if change.entry is None:  # the whole entry was left out: back before the first of its kind that is older
+        name = lambda e: ", ".join(filter(None, [e.title, e.organization]))  # noqa: E731
+        kept = {entry_key(e) for e in out.entries}
+        old = next((e for e in before.entries if name(e) == change.where and entry_key(e) not in kept), None)
+        if old is None:
+            return None
+        age = lambda e: (e.end or ("9999" if e.start else ""), e.start or "")  # noqa: E731
+        at = next((i for i, e in enumerate(out.entries) if e.type == old.type and age(e) < age(old)), len(out.entries))
+        out.entries.insert(at, old.model_copy(deep=True))
+        return out
+    entry = out.entries[change.entry]
+    if change.before is None:
+        if change.bullet is None:
+            del out.entries[change.entry]
+        else:
+            del entry.bullets[change.bullet]
+    elif change.after is not None:
+        entry.bullets[change.bullet] = change.before
+    else:
+        if len(entry.bullets) >= 8:
+            return None
+        # back where it was among the lines that are still there
+        old = next((e.bullets for e in before.entries if entry_key(e) == entry_key(entry)), [])
+        pairs = _pairs(old, entry.bullets)
+        place = old.index(change.before) if change.before in old else len(old)
+        entry.bullets.insert(sum(i < place for i in pairs.values()), change.before)
+    return out

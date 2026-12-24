@@ -49,6 +49,15 @@ const components: Components = {
     </h3>
   ),
   a: ({ href = "", children }) => go(href, children),
+  // a picture of the product: x.webp, and x-dark.webp for the dark theme (only the one shown is downloaded)
+  img: ({ src = "", alt }) => (
+    <span className="not-prose my-6 block overflow-hidden rounded-2xl shadow-card">
+      {["", "-dark"].map((dark) => (
+        // eslint-disable-next-line @next/next/no-img-element -- already sized and compressed
+        <img key={dark} src={String(src).replace(/\.webp$/, `${dark}.webp`)} alt={alt} width={1600} height={1000} loading="lazy" className={`h-auto w-full ${dark ? "hidden in-data-[theme=dark]:block" : "in-data-[theme=dark]:hidden"}`} />
+      ))}
+    </span>
+  ),
   blockquote: ({ children }) => <aside className="not-prose my-6 rounded-xl bg-wash px-4 py-3 text-[15px] leading-relaxed text-ink/80 [&_p]:my-1">{children}</aside>,
   pre: ({ children }) => <Code code={text(children).replace(/\n$/, "")} />,
   // steps: the number in a small tinted circle, the text hanging beside it

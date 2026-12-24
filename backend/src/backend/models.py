@@ -108,6 +108,8 @@ class User(Timestamps, Base):
     email_verified_at: Mapped[datetime | None]
     # SHA-256 of the secret in their private calendar address (routers/calendar.py); null while it's off
     calendar_feed_hash: Mapped[str | None] = mapped_column(unique=True)
+    # when their own AI app last read their email for news (job_news.py), so the next look starts there
+    news_checked_at: Mapped[datetime | None]
 
     @property
     def can_sign_in(self) -> bool:
@@ -202,6 +204,10 @@ class JobPosting(Timestamps, Base):
     # What it asks for, in the posting's order. Empty for a job from before 2026-12 (backfill_skills.py): `keywords` has it
     skills: Mapped[list["JobSkill"]] = relationship(order_by="JobSkill.position", lazy="selectin",
                                                     cascade="all, delete-orphan", passive_deletes=True)
+    # What the company answered, the latest first, without what was undone
+    news: Mapped[list["JobNews"]] = relationship(
+        primaryjoin="and_(JobNews.job_posting_id == JobPosting.id, JobNews.undone_at.is_(None))",
+        order_by="JobNews.happened_on.desc(), JobNews.created_at.desc()", viewonly=True)
 
     @property
     def fit_now(self) -> dict | None:
@@ -242,6 +248,31 @@ class CalendarEvent(Timestamps, Base):
     minutes: Mapped[int | None]
     place: Mapped[str | None]  # an address or a link
     note: Mapped[str | None]
+
+
+class JobNews(Timestamps, Base):
+    """One thing that happened to an application, as the user or their AI app told it (job_news.py)."""
+
+    __tablename__ = "job_news"
+    __table_args__ = (
+        # the same email read twice is the same news
+        UniqueConstraint("user_id", "email_hash", name="uq_job_news_user_email"),
+        CheckConstraint("kind IN ('received', 'reply', 'assessment', 'interview', 'cancelled', 'offer', 'rejected', 'other')", name="ck_job_news_kind"),
+        CheckConstraint("jsonb_typeof(undo) = 'object'", name="ck_job_news_undo"),
+    )
+
+    public_id: Mapped[str] = mapped_column(unique=True, default=new_public_id)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    job_posting_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("job_postings.id", ondelete="CASCADE"), index=True)
+    job: Mapped[JobPosting] = relationship()
+    kind: Mapped[str]
+    happened_on: Mapped[date]
+    summary: Mapped[str]  # one or two sentences in the app's words, never the email
+    email_hash: Mapped[str | None]  # SHA-256 of the email's id in the user's mailbox
+    # what the job and the calendar were before it, to put back
+    undo: Mapped[dict] = mapped_column(JSONB)
+    # undone, but kept: the same email read again must not bring it back
+    undone_at: Mapped[datetime | None]
 
 
 class UserSkill(Timestamps, Base):

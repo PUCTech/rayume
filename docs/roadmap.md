@@ -67,8 +67,7 @@ The claims were checked against the code. Left: the demos show real output from 
 ## Phase 4: track without typing
 
 12. **LinkedIn onboarding** from its "Save to PDF" file: tested on real ones, with steps that show how.
-13. **A better MCP server.** People who pay for Claude or ChatGPT can have that model write the resume, at no model cost to us. Same truth rules, same diff.
-14. **Interviews and progress from email,** through the user's own assistant and the MCP server, into the calendar.
+13. **Rayume in Claude's and ChatGPT's app directories,** so connecting takes a click instead of an address. Raul submits it, from their own accounts.
 15. **What worked:** which resumes got interviews. Needs real applications first.
 16. **The application queue:** many jobs prepared at once, each approved by the user.
 

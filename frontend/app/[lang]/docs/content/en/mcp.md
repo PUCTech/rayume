@@ -32,16 +32,18 @@ A tool that fails answers with an error code, and a hint where an agent can act 
 
 | Error | What to do |
 |---|---|
-| `resume_not_found`, `job_posting_not_found`, `experience_not_found`, `event_not_found` | Call the matching list tool for real ids. Someone else's id answers the same |
+| `resume_not_found`, `job_posting_not_found`, `experience_not_found`, `event_not_found`, `news_not_found` | Call the matching list tool for real ids. Someone else's id answers the same |
 | `template_not_found` | Call List templates for slugs |
 | `not_saved: ...` | The draft says something the user's data doesn't, or a few cuts would make it one page. Every problem follows, one per line; fix those and send the whole call again |
 | `version_conflict` | The resume changed since you read it. Read it again, then save |
 | `not_applied` | The job has no application day yet. Ask the user for it and send `applied_on` |
+| `news_in_the_future` | `happened_on` is the day the message arrived. The interview's own date goes in `day` or `starts_at` |
 | `rate_limited` | Wait a minute. One Rayume AI call runs at a time per account |
+| `daily_limit` | Rayume's AI is used up for the day. Writing the text yourself needs none |
 | `latex_error: ...` | The LaTeX didn't compile; the compiler's error lines follow |
 | `invalid_arguments: ...` | An argument failed validation; the field and the reason follow |
 
-Every tool publishes an output schema, so results also come as structured content. Read tools are marked read-only. The ones that replace something no older version keeps (the profile, an experience, their order, a job's stage, an event, a resume's title) are marked destructive, so an app can ask first. Lists that can grow take `limit` and `offset` and answer with `total`.
+Every tool publishes an output schema, so results also come as structured content. Read tools are marked read-only. The ones that replace something no older version keeps (the profile, an experience, their order, a translation, a job's stage, an event, a resume's title) are marked destructive, so an app can ask first. Lists that can grow take `limit` and `offset` and answer with `total`.
 
 ## Writing a resume with your own model
 
@@ -50,11 +52,32 @@ Every tool publishes an output schema, so results also come as structured conten
 3. `save_tailored_resume` checks and saves it, or answers `not_saved` with what to fix. It lists every change from the Master Resume.
 4. `edit_resume` changes single lines afterwards. To undo one, send the `before` that `get_resume_changes` gives.
 
-Three prompts cover the main flows: `tailor_my_resume`, `what_did_i_send` and `bring_my_cv`.
+## Reporting news from email
 
-## The resume view
+1. `get_email_brief` answers with the open applications, the day to look from, and what counts as news.
+2. Read the user's email with the access they gave you. Rayume has none.
+3. `record_news` takes one item per message. Send the message's id as `email_id`, so the same one is never recorded twice, and `checked_email: true` when you finish, even with nothing new.
+4. Each item answers with the stage it moved the job to, the date it added and a `news_id` for `undo_news`. One wrong item doesn't stop the rest: `problems` says which, and why.
 
-Show resume (`get_resume_pdf`) carries an MCP Apps view at `ui://rayume/resume-v6.html`, which Claude and ChatGPT draw in the chat. The result's structured content is the resume's card (title, version, template, a signed link, its address on rayume.com), and its `_meta["rayume/pdf"]` is the PDF itself, which hosts pass to the view and never to the model. The card also has the resume's `setup` (font, size, margins), its number of `pages`, and `current`, false for an older version, which the view shows without Style. The view loads only pdf.js, from cdn.jsdelivr.net. Its Style panel calls `set_template`, `set_resume_style` and `get_resume_pdf` through the host (`tools/call`) and tells the model with `ui/update-model-context`; selected text goes to the chat with `ui/message`.
+## Prompts
+
+`tailor_my_resume`, `what_did_i_send`, `bring_my_cv`, `check_my_email`, `whats_next` and `get_me_ready`.
+
+## Views
+
+Four tools carry an [MCP Apps](https://github.com/modelcontextprotocol/ext-apps) view, which Claude and ChatGPT draw in the chat:
+
+| Tool | View |
+|---|---|
+| `get_resume_pdf`, `compare_with_master` | `ui://rayume/resume-v7.html` |
+| `show_job_search`, `show_job` | `ui://rayume/search-v1.html` |
+
+- The structured content is what the model reads. What only the view needs, like the PDF, travels in `_meta`, which hosts don't give the model.
+- A view loads pdf.js and its fonts from cdn.jsdelivr.net, and pictures from rayume.com and its API. It connects to nothing: what a person does in it goes through your app as `tools/call`.
+- After a change it tells the model with `ui/update-model-context`. Words a person selects go to the chat with `ui/message`.
+- `preview_resume_look`, `save_resume_look`, `undo_resume_change` and `get_event_file` are there for the views, and marked so an app keeps them from its model.
+
+An app that draws no views gets the same answer in text, with links.
 
 ## What Rayume logs
 

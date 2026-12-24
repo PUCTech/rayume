@@ -71,6 +71,11 @@ const sections: Section[] = [
               "You",
             ],
             [
+              "News about your applications",
+              "What an AI app you connect tells us happened to a saved job, such as a reply, an interview or a rejection: the type, the day, the sentence or two the app wrote and the date that came with it; when it last looked; and a hash of the email's id, so the same one isn't counted twice. We have no access to your email, and we ask the app never to send us a message",
+              "The AI app you connect, when you ask it to",
+            ],
+            [
               "Security and usage records",
               "Sign-in and account events, the IP address they came from, the browser, operating system and country of each signed-in device (shown to you under Account and data), a record of each AI request (model, size, time, success) and errors",
               "Collected automatically when you use the Service",
@@ -112,6 +117,7 @@ const sections: Section[] = [
             immigration status or biometric data. Resumes rarely need it, so please don&apos;t include it. If you choose to, it is processed only to produce the
             resume you asked for.
           </li>
+          <li>We never read your email. An AI app you connect may, with the access you gave that app, not through us.</li>
           <li>Our security logs never contain your passwords, tokens or the content of your resumes and job postings.</li>
         </ul>
       </>
@@ -132,7 +138,7 @@ const sections: Section[] = [
               "Profile, career content, job postings",
             ],
             ["Keep your calendar of interviews and dates, and send it to the calendar app you choose", "Calendar, job postings"],
-            ["Do what you ask through an AI app you connect", "Profile, career content, job postings, connected apps"],
+            ["Do what you ask through an AI app you connect", "Profile, career content, job postings, calendar, news about your applications, connected apps"],
             ["Take the payment for a plan you buy, give you that plan, refund you, and keep the records tax law asks for", "Payments, your email address"],
             ["Answer questions asked in the site's FAQ, and limit how many each visitor asks", "Questions in the site's FAQ"],
             ["Show your public profile, if you fill it in", "Username, name, profession, summary, picture, links"],
@@ -268,7 +274,7 @@ const sections: Section[] = [
         <Table
           head={["Data", "How long"]}
           rows={[
-            ["Account, profile, career content, resumes, job postings and calendar", `While your account is active. A resume you delete is erased after ${legal.eraseDays} days, except the version you recorded as sent to a job, which is kept with that job until you delete the job. Everything is erased ${legal.eraseDays} days after you delete your account`],
+            ["Account, profile, career content, resumes, job postings, news about your applications and calendar", `While your account is active. A resume you delete is erased after ${legal.eraseDays} days, except the version you recorded as sent to a job, which is kept with that job until you delete the job. Everything is erased ${legal.eraseDays} days after you delete your account`],
             ["Compiled PDFs and previews", "While the resume version they belong to exists"],
             [
               "Sign-in sessions",
