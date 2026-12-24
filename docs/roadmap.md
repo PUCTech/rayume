@@ -56,8 +56,8 @@ What the landing page promises. Ask about what is **not** on the CV: class proje
 The claims were checked against the code. Left: the demos show real output from the production model (after step 3), not lines written by hand.
 
 ### 11. Launch checks
-- The load test, and what one active person costs in AI calls.
-- Paid hosting: Render's free plan sleeps after 15 minutes, and Vercel's Hobby plan isn't for commercial use. Backups of the database, restored once to prove they work.
+- What one active person costs in AI calls, measured on ten people's real use: production has only Raul's so far.
+- Paid hosting: Render's free plan sleeps after 15 minutes, and Vercel's Hobby plan isn't for commercial use. Half a core holds 60 people clicking at once and one core about 150 (`backend/scripts/load.py`). Backups of the database, restored once to prove they work.
 - The open items in issue #218.
 - The legal pages, read by a lawyer, and the licences of the templates we copied.
 - The current extension on the Chrome Web Store.

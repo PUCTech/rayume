@@ -630,11 +630,32 @@ def test_forgot_password_emails_a_code_and_says_when_there_is_no_account(client,
     assert language == "en"
 
 
-def test_forgot_password_sends_three_an_hour_per_account(client, sent):
+def test_a_stranger_cant_use_up_the_owners_reset_emails(limited, db, sent):
+    assert register(limited).status_code == 201
+    asks = [forgot(limited).status_code for _ in range(6)]
+    assert asks == [202] * 5 + [429]
+    owner = TestClient(app, base_url="https://testserver", client=("198.51.100.20", 50000))
+    assert forgot(owner).status_code == 202
+    assert len(sent) == 6
+
+
+def test_only_the_three_newest_codes_work(client, db, sent):
     assert register(client).status_code == 201
-    for _ in range(4):
-        assert forgot(client).status_code == 202  # the fourth still answers 202, it just sends nothing
-    assert len(sent) == 3
+    user = db.scalar(select(auth.User).where(auth.User.email == EMAIL))
+    now = datetime.now(timezone.utc)
+    for n in range(4):
+        db.add(auth.PasswordResetToken(user_id=user.id, token_hash=auth.code_hash(user, f"00000{n}"), created_at=now + timedelta(seconds=n),
+                                       expires_at=now + timedelta(minutes=15)))
+    db.flush()
+    said = [client.post("/auth/password/verify", json={"email": EMAIL, "code": f"00000{n}"}).status_code for n in range(4)]
+    assert said == [400, 200, 200, 200]
+
+
+def test_an_account_gets_twelve_reset_emails_an_hour(limited, monkeypatch, sent):
+    monkeypatch.setattr(auth, "FORGOT_PASSWORD_LIMIT", (100, timedelta(hours=1)))
+    assert register(limited).status_code == 201
+    assert [forgot(limited).status_code for _ in range(13)] == [202] * 12 + [429]
+    assert len(sent) == 12
 
 
 def test_reset_password_sets_it_signs_out_everywhere_and_signs_in(client, db, sent):

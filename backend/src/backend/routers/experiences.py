@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from .. import experience_import, experience_refine
 from ..ai_calls import ai_call
+from ..caps import check_room
 from ..db import get_db
 from ..dependencies import CurrentUser, lock_user
 from ..events import record
@@ -51,13 +52,14 @@ def reorder_experiences(body: ExperienceOrder, user: CurrentUser, db: Session = 
 
 
 @router.post("/import", summary="Import a CV", status_code=201, response_model=ExperienceImportOut, responses={
-    **AUTH, 429: {"description": "rate_limited"}, 502: {"description": "import_failed"},
+    **AUTH, 409: {"description": "too_many_experiences"}, 429: {"description": "rate_limited"}, 502: {"description": "import_failed"},
     422: {"description": "text empty or over 20,000 characters"},
 })
 def import_experiences(body: ExperienceImport, user: CurrentUser, db: Session = Depends(get_db)):
     """One AI call turns the CV's text into entries, saved after the existing ones, and fills the profile fields
     (`profession`, `summary`, `phone`, `address`, `links`) that are still empty, and adds to `skills` what the CV lists and no entry names. Synchronous; on 429 or 502 nothing is
     saved. Phones and links are kept only when the CV has them."""
+    check_room(db, user, Experience)
     with ai_call(db, user, "import", "import_failed") as call:
         entries, profile, usage, stripped = experience_import.import_cv(body.text, body.language)
         call.used(usage, stripped)
@@ -91,10 +93,11 @@ def list_experiences(user: CurrentUser, type: ExperienceType | None = None, db: 
 
 
 @router.post("", summary="Create experience", status_code=201, response_model=ExperienceOut,
-             responses={**AUTH, **AI, 422: {"description": "data_or_raw_text_required, or a field past its cap"}})
+             responses={**AUTH, **AI, 409: {"description": "too_many_experiences"}, 422: {"description": "data_or_raw_text_required, or a field past its cap"}})
 def create_experience(body: ExperienceCreate, user: CurrentUser, db: Session = Depends(get_db)):
     """Save an entry at the end of the list. With `data` (the fields filled in) it's saved as is: no AI, no quota.
     With only `raw_text`, the AI structures it first (synchronous); on 429 or 502 nothing is saved."""
+    check_room(db, user, Experience)
     call = None
     if body.data is not None:
         data = body.data.model_dump(mode="json")

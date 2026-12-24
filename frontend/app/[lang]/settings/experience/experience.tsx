@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Accordion } from "@base-ui/react/accordion";
 import { WarningCircle as AlertCircle, ArrowDown, ArrowUp, Check, CaretDown as ChevronDown, CircleNotch as LoaderCircle, Plus, Sparkle as Sparkles, Trash as Trash2, X } from "@/components/icons";
+import { say as sayAny } from "@/lib/api";
 import { ApiError, currentUser } from "@/lib/auth";
 import { caps, correctProfile, correctWords, createExperience, deleteExperience, kinds, listExperiences, masterTexts, refineExperience, reorderExperiences, translateMaster, updateExperience, type EntryWords, type Experience as Entry, type ExperienceData, type Kind, type MasterTexts, type ProfileWords } from "@/lib/experiences";
 import { Dates, input, Labeled, quiet, Text } from "../../resumes/content";
@@ -172,7 +173,7 @@ function say(e: unknown) {
   if (status === 0) return t.offline;
   if (status === 401) return t.signedOut;
   if (status === 429) return e instanceof ApiError && e.detail === "daily_limit" ? t.daily : t.busy;
-  if (status === 409) return t.changed;
+  if (status === 409) return e instanceof ApiError && String(e.detail).startsWith("too_many_") ? sayAny(e) : t.changed;
   // 502 is any failed AI call (unreachable, timed out, or an answer past the caps), never the text's fault
   if (status === 502) return t.ai;
   if (status === 422) return t.tooLong(caps.title, caps.bullet, caps.skill);

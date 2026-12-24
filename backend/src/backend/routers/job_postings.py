@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session, defer, joinedload, load_only
 
 from .. import skills
 from ..ai_calls import Purpose, ai_call, count
+from ..caps import check_room
 from ..config import settings
 from ..db import get_db
 from ..dependencies import CurrentUser, lock_user
@@ -120,12 +121,13 @@ def preview_skills(body: JobFitRequest, user: CurrentUser, db: Session = Depends
 
 
 @router.post("", summary="Create job posting", status_code=201, response_model=JobPostingOut, responses={
-    401: {"description": "invalid_token"}, 429: {"description": "rate_limited"},
+    401: {"description": "invalid_token"}, 409: {"description": "too_many_jobs"}, 429: {"description": "rate_limited"},
     502: {"description": "keyword_extraction_failed"},
 })
 def create_job_posting(body: JobPostingCreate, user: CurrentUser, db: Session = Depends(get_db)):
     """Save a job, extract its keywords and score its fit (synchronous). On 502 nothing is saved; a failed
     score only leaves `fit` null."""
+    check_room(db, user, JobPosting)
     known = skills.known(db, user)
     with ai_call(db, user, "keywords", "keyword_extraction_failed") as call:
         asked, usage, stripped = extract_keywords(body.description, known)

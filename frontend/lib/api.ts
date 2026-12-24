@@ -156,6 +156,7 @@ const sayings = copy({
     daily: "You've used today's AI. It opens up again over the next 24 hours; editing by hand still works.",
     month: (day: string) => `You've used this month's tailored resumes. More on ${day}. Editing, duplicating and your own AI still work.`,
     ai: "Rayume's AI didn't answer. Try again.",
+    full: "You've reached the most an account keeps. Delete something you no longer use to make room.",
     conflict: "This changed in another tab. Reload to see it.",
     invalid: "Something here is too long or missing.",
     slow: "The PDF is taking longer than usual. Try again in a minute.",
@@ -167,6 +168,7 @@ const sayings = copy({
     daily: "Você usou a IA de hoje. Ela volta aos poucos nas próximas 24 horas; editar à mão continua funcionando.",
     month: (day: string) => `Você usou os currículos adaptados deste mês. Mais em ${day}. Editar, duplicar e usar a sua própria IA continuam funcionando.`,
     ai: "A IA do Rayume não respondeu. Tente de novo.",
+    full: "Você chegou ao máximo que uma conta guarda. Apague algo que não usa mais para abrir espaço.",
     conflict: "Isso mudou em outra aba. Recarregue para ver.",
     invalid: "Algo aqui está longo demais ou faltando.",
     slow: "O PDF está demorando mais que o normal. Tente de novo em um minuto.",
@@ -185,7 +187,7 @@ export const say = (e: unknown, lang: Lang = pageLang()) => {
         : e.status === 502
           ? t.ai
           : e.status === 409
-            ? t.conflict
+            ? String(e.detail).startsWith("too_many_") ? t.full : t.conflict
             : e.status === 422
               ? t.invalid
               : e.detail === "render_timeout"

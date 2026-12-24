@@ -16,10 +16,11 @@
 | 400 | Well formed but not allowed |
 | 401 | No valid access token, a failed sign-in, or a bad refresh cookie |
 | 404 | Doesn't exist, or isn't yours |
-| 409 | Taken (email, username), or changed since you read it |
-| 413 | Upload or live preview too large |
+| 409 | Taken (email, username), changed since you read it, or the account keeps no more (`too_many_…`, `caps.py`) |
+| 413 | A body over 1 MB, an upload or a live preview too large |
 | 422 | Fails validation, or LaTeX that doesn't compile (`latex_error`) |
 | 429 | A limit, with `Retry-After` |
+| 500 | Our bug (`internal_error`), never a listed answer |
 | 502 | The AI or the compile sandbox failed. Nothing is saved |
 | 503 | Something isn't configured (a sign-in provider, the sandbox) |
 

@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
 
+from anyio.to_thread import current_default_thread_limiter
 from fastapi import FastAPI
 from fastapi.responses import RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
@@ -7,10 +8,17 @@ from fastapi.middleware.cors import CORSMiddleware
 from .config import settings
 from .routers import templates, auth, renders, resumes, files, users, job_postings, experiences, live, chat, tokens, oauth, faq, events, skills, master_texts, calendar, plans
 from . import mcp_server
+from .guards import BodyLimit, ReadableCrash
+
+
+THREADS = 300  # mostly asleep, waiting for the database, a model or a compile
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    # A request waiting for a database connection holds a thread, and one that has a connection needs a thread to go on.
+    # With anyio's 40, a burst of 50 requests left none for those: nothing moved for 30 s, then every one failed.
+    current_default_thread_limiter().total_tokens = THREADS
     # a mounted app's own lifespan never runs, so the MCP server is started here
     async with mcp_server.running():
         yield
@@ -43,6 +51,8 @@ app = FastAPI(
     ],
 )
 
+app.add_middleware(BodyLimit)
+app.add_middleware(ReadableCrash)
 # the frontend runs on another origin (:3000 locally), so browser calls here need CORS
 app.add_middleware(
     CORSMiddleware,

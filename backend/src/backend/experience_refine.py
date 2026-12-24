@@ -22,12 +22,15 @@ INSTRUCTION = (
     "language of its first lines."
 )
 
-# Narrower than job_keywords.CONTACT: free text has "Node.js/Express", "2019-2023" and "1.500.000".
-# A link needs a scheme or www.; a phone needs a leading +, an (area code) or 10+ digits split only by spaces or hyphens.
-# shortcut: a bare "evil.com" or a local 8-9 digit number gets through; tighten if one shows up in a real output.
+# Narrower than job_keywords.CONTACT: free text has "Node.js/Express", "ASP.NET", "2019-2023" and "1.500.000".
+# A link has a scheme, www., a path after a domain that isn't a library's name, or an ending people register sites under.
+# A phone has a leading +, an (area code), 10+ digits split only by spaces or hyphens, or a Brazilian number's shape.
 CONTACT = re.compile(
     r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+|\bwww\.\S+|(?:\b[a-z][a-z0-9+.-]*://|\bmailto:|\btel:)\S+"
-    r"|\+\d(?:[\s().-]*\d){7,}|\(\d{2,3}\)[\s-]*\d(?:[\s.-]*\d){6,}|\b\d(?:[\s-]?\d){9,}\b",
+    r"|\b(?!(?:asp|ado|vb|ml)\.net\b|socket\.io\b)(?:[\w-]+\.)+(?!(?:js|jsx|ts|tsx|py|md|css|html|json|ya?ml|sql|java)\b)[a-z]{2,}/\S+"
+    r"|\b(?:[\w-]+\.)+(?:com|org|br|app|dev|xyz|info|site|online|link|shop|club|top|example)\b"
+    r"|\+\d(?:[\s().-]*\d){7,}|\(\d{2,3}\)[\s-]*\d(?:[\s.-]*\d){6,}|\b\d(?:[\s-]?\d){9,}\b"
+    r"|\b9\d{4}[\s-]?\d{4}\b|\b(?!\d\d00-|(?:19|20)\d\d-(?:19|20)\d\d\b)[2-5]\d{3}-\d{4}\b",
     re.I,
 )
 
@@ -56,7 +59,7 @@ def remove_new_contacts(text: str, source: str) -> tuple[str, bool]:
 
     def drop(match) -> str:
         nonlocal removed
-        if match[0] in source:
+        if match[0].rstrip(".,;:)").lower() in source.lower():
             return match[0]
         removed = True
         return ""

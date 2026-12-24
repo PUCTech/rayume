@@ -705,7 +705,7 @@ class RenderOut(BaseModel):
     version: int
     template: str  # slug
     status: RenderStatus
-    url: str | None = None  # signed URL, added with storage (later PR); null until then
+    url: str | None = None  # signed, once the render is ok
     error: str | None = None
     queued_at: datetime
     updated_at: datetime

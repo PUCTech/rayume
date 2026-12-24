@@ -40,7 +40,8 @@ from .db import engine
 from .dependencies import lock_user
 from .languages import LANGUAGES, master_language
 from .latex import document, inline, styled
-from .models import LIVE, ApiToken, CalendarEvent, Experience, JobPosting, Log, LogLevel, RenderKind, Resume, Template, User
+from .caps import check_room
+from .models import LIVE, ApiToken, CalendarEvent, Experience, JobPosting, Log, LogLevel, RenderKind, Resume, ResumeDocument, Template, User
 from .own_model import DraftEntry, EntryEdit
 from .routers import calendar, experiences, job_postings, renders, resumes, templates, users
 from .rate_limits import count_try
@@ -179,7 +180,6 @@ HINTS = {
     "day_or_starts_at": "send day for all day, or starts_at for a time, not both",
     "minutes_need_starts_at": "minutes only go with starts_at",
     "template_not_found": "call list_templates for slugs",
-    "Template not found": "call list_templates for slugs",
     "invalid_order": "send every id from list_experiences, once each",
     "applied_on_out_of_range": "send the user's own date, not before the job was saved nor in the future",
     "stage_on_out_of_range": "send the user's own date, not before the job was saved nor in the future",
@@ -189,6 +189,10 @@ HINTS = {
     "nothing_to_save": "that is what it already says, so no version was saved",
     "same_language": "it is already in that language",
     "template_not_supported": "Rayume can't write in this template; pick one with fills true in list_templates",
+    "too_many_experiences": "the account keeps no more; the user deletes some on rayume.com",
+    "too_many_resumes": "the account keeps no more; the user deletes some on rayume.com",
+    "too_many_jobs": "the account keeps no more; the user deletes some on rayume.com",
+    "too_many_events": "the account keeps no more; the user deletes some on rayume.com",
     "rate_limited": "wait a minute, then try again",
     "daily_limit": "the day's Rayume AI calls are used up, so don't retry today; writing the text yourself needs none",
     "translate_failed": "Rayume's AI didn't answer well; try once more",
@@ -804,6 +808,8 @@ async def save_tailored_resume(
                                                      Resume.created_at > datetime.now(UTC) - CREATE_DEDUP,
                                                      Resume.job_posting_id == row.id if row else Resume.job_posting_id.is_(None)))
             same = next((r for r in recent if r.content == content), None)
+            if not same:
+                check_room(db, u, ResumeDocument)
             saved = resumes.get_resume(same.public_id, u, db) if same else resumes.save_version(db, u, Resume(
                 user_id=u.id, template_id=tpl_id, job_posting_id=row.id if row else None, title=named, content=content, version=1))
         after = ResumeContent.model_validate(content)
