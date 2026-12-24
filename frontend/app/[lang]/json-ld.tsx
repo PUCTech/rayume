@@ -1,12 +1,12 @@
-import { langParam, type Lang } from "../../lib/i18n";
+import { indexed, type Lang } from "../../lib/i18n";
 import type { Article } from "./resources/content";
 
 // schema.org structured data (JSON-LD) for search engines: the landing, the guides and the posts.
 // Built on the server from our own content only, never user or model text (docs/security/README.md).
 export const origin = "https://rayume.com";
 
-// the page's canonical, the ?lang= address proxy.ts names in its Link header
-export const canonical = (path: string, lang: Lang) => `${origin}${path}?lang=${langParam[lang]}`;
+// the page's canonical, the address proxy.ts names in its Link header
+export const canonical = (path: string, lang: Lang) => indexed(origin + path, lang);
 
 export const organization = {
   "@type": "Organization",

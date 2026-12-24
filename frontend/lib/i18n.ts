@@ -20,6 +20,9 @@ export const isPublic = (path: string) =>
 
 // ?lang= in an address: /templates?lang=pt-br is the Portuguese page, whatever the cookie or the browser says
 export const langParam = { en: "en", "pt-BR": "pt-br" } as const satisfies Record<Lang, string>;
+// The address search engines should index for a page in a language (canonical, hreflang, sitemap, JSON-LD). English is
+// the bare one: it's what every link points to and what a crawler, which sends no language, gets there.
+export const indexed = (page: string, lang: Lang) => (lang === "en" ? page : `${page}?lang=${langParam[lang]}`);
 export const toLang = (s: string | null): Lang | null => {
   const l = s?.toLowerCase();
   return l === "en" ? "en" : l === "pt-br" || l === "pt" ? "pt-BR" : null;

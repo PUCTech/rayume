@@ -83,5 +83,13 @@ test("the internal and old paths redirect, and an unknown one is a 404", async (
   expect(old.status()).toBe(308);
   expect(old.headers().location).toMatch(/\/legal\/terms\?lang=pt-br$/);
   expect((await request.get("/pt-br/nope")).status()).toBe(404);
-  expect((await request.get("/templates")).headers().link).toContain('/templates?lang=pt-br>; rel="alternate"; hreflang="pt-BR"');
+});
+
+test("each language names one address for search engines, English the bare one", async ({ request }) => {
+  const link = async (path: string) => (await request.get(path, { headers: { "accept-language": "en" } })).headers().link;
+  const en = await link("/templates?lang=en");
+  expect(en).toContain('/templates>; rel="canonical"');
+  expect(en).toContain('/templates>; rel="alternate"; hreflang="en"');
+  expect(en).toContain('/templates?lang=pt-br>; rel="alternate"; hreflang="pt-BR"');
+  expect(await link("/templates?lang=pt-br")).toContain('/templates?lang=pt-br>; rel="canonical"');
 });

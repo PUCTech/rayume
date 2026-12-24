@@ -11,10 +11,10 @@ vi.mock("./[lang]/docs/pages", () => ({ slugs: ["", "mcp"] }));
 describe("sitemap", () => {
   it("lists public pages with both languages and no private ones", async () => {
     const pages = await sitemap();
-    const jake = pages.filter((p) => p.url.startsWith("https://rayume.com/templates/jake?"));
-    expect(jake.map((p) => p.url)).toEqual(["https://rayume.com/templates/jake?lang=en", "https://rayume.com/templates/jake?lang=pt-br"]);
+    const jake = pages.filter((p) => p.url.startsWith("https://rayume.com/templates/jake"));
+    expect(jake.map((p) => p.url)).toEqual(["https://rayume.com/templates/jake", "https://rayume.com/templates/jake?lang=pt-br"]);
     expect(jake[1].alternates?.languages).toEqual({
-      en: "https://rayume.com/templates/jake?lang=en",
+      en: "https://rayume.com/templates/jake",
       "pt-BR": "https://rayume.com/templates/jake?lang=pt-br",
       "x-default": "https://rayume.com/templates/jake",
     });

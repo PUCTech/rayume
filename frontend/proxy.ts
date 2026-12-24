@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { HINT_COOKIE, LOCALE_COOKIE, fromAcceptLanguage, isLang, isPublic, langParam, toLang, type Lang } from "./lib/i18n";
+import { HINT_COOKIE, LOCALE_COOKIE, fromAcceptLanguage, indexed, isLang, isPublic, langParam, langs, toLang, type Lang } from "./lib/i18n";
 
 // Which language a page renders in. Every page lives under app/[lang]; each address has one page, in the language
-// of (first that says one): ?lang= (en, pt-br: what search engines index and links shared on purpose; it also
+// of (first that says one): ?lang= (en, pt-br: links shared on purpose, and the Portuguese pages search engines index; it also
 // becomes the visitor's choice), the locale cookie (the footer, the banner, the account), the browser, English.
 // - /pt-br/x, the old Portuguese addresses, and /en/x, /pt-BR/x, the internal paths, redirect to /x?lang=
 export function proxy(req: NextRequest) {
@@ -35,9 +35,9 @@ export function proxy(req: NextRequest) {
 const join = (a: string, b: string) => (b === "/" ? a : a + b);
 
 // each language's address for search engines (hreflang, as a header so no page needs it); the bare one picks itself.
-// The canonical is the ?lang= address of the language rendered, so it matches one of the hreflang set (no page sets one in HTML).
+// The canonical is the indexed address of the language rendered, so it matches one of the hreflang set (no page sets one in HTML).
 const alternates = (page: string, lang: Lang) =>
-  [`<${page}?lang=${langParam[lang]}>; rel="canonical"`, ...(Object.entries(langParam) as [Lang, string][]).map(([l, p]) => `<${page}?lang=${p}>; rel="alternate"; hreflang="${l}"`), `<${page}>; rel="alternate"; hreflang="x-default"`].join(", ");
+  [`<${indexed(page, lang)}>; rel="canonical"`, ...langs.map((l) => `<${indexed(page, l)}>; rel="alternate"; hreflang="${l}"`), `<${page}>; rel="alternate"; hreflang="x-default"`].join(", ");
 
 export const config = {
   // everything but Next's files, the dev render route, files with an extension and the site's own images
