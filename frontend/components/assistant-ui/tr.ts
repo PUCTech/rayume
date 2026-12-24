@@ -4,7 +4,6 @@ import { pageLang } from "@/lib/i18n";
 // <html lang> says the language (lib/i18n.ts's pageLang); a word missing here shows in English.
 const pt: Record<string, string> = {
   "Remove the quote": "Remover a citação",
-  "Add Attachment": "Anexar",
   "Text file": "Arquivo de texto",
   Image: "Imagem",
   Open: "Abrir",
@@ -20,10 +19,6 @@ const pt: Record<string, string> = {
   Archive: "Arquivar",
   Delete: "Apagar",
   "Loading conversation": "Carregando a conversa",
-  "Voice conversation": "Conversa por voz",
-  "You said": "Você disse",
-  "Assistant said": "O assistente disse",
-  "Assistant is speaking": "O assistente está falando",
   Copy: "Copiar",
   "Loading earlier messages": "Carregando mensagens anteriores",
   "Load earlier messages": "Carregar mensagens anteriores",

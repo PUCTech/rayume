@@ -1,15 +1,5 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
-
-// follows <html data-theme>, which the layout's theme script sets (and changes when Settings does)
-const onTheme = (cb: () => void) => {
-  const o = new MutationObserver(cb);
-  o.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-  return () => o.disconnect();
-};
-export const useDark = () => useSyncExternalStore(onTheme, () => document.documentElement.dataset.theme === "dark", () => false);
-
 // WebGL drawn on the CPU (SwiftShader, llvmpipe: no graphics card, as on CI runners and some old laptops) can't keep
 // a scene moving without starving the page, so it holds the reduced-motion still frame there
 let software: boolean | undefined;

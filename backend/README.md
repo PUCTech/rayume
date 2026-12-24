@@ -2,8 +2,6 @@
 
 The API behind Rayume: **FastAPI** for HTTP, **SQLAlchemy** as the ORM (Python classes that map to database tables), and **PostgreSQL** as the database, which runs locally in Docker so everyone gets the exact same setup.
 
-Right now the backend has its data layer and three routes: `/health`, `GET /templates` and `GET /templates/{slug}`. The other routes are still to come. See [What's here so far](#whats-here-so-far).
-
 > More depth: [`docs/backend/`](../docs/backend/README.md) covers the stack, the [API contract](../docs/backend/api.md) and the [architecture](../docs/backend/README.md). The tables are specified in [`docs/database/`](../docs/database/README.md).
 
 > **Windows users:** run everything in **PowerShell** (Windows Terminal opens it by default). Almost every command below works the same there. Where Windows is different, there's a separate **Windows** block or note.
@@ -267,122 +265,6 @@ The first build downloads Tectonic's fonts and takes a few minutes.
 | Reset the database (**deletes all data**) | `docker compose down -v`, then steps 3 and 4 again | repo root |
 | Reload the templates after changing a `.tex` file | `uv run python -m backend.seed` | `backend/` |
 | Compile queued renders (its own process, needs the LaTeX worker running) | `uv run python -m backend.dispatcher` | `backend/` |
-
-## What's here so far
-
-```
-rayume/
-├── compose.yaml           Postgres, and with --profile app the whole backend (see Running everything in Docker)
-└── backend/
-    ├── .env.example       template for your .env
-    ├── .env               your local settings (you create it, git ignores it)
-    ├── .gitignore         keeps .env, .venv/, __pycache__/ and storage/ out of git
-    ├── alembic.ini        Alembic settings (no database URL in it)
-    ├── migrations/
-    │   ├── env.py         connects Alembic to settings.database_url and the models
-    │   └── versions/      one file per schema change, applied in order
-    ├── pyproject.toml     project metadata and dependencies
-    ├── uv.lock            the exact version of every dependency
-    ├── src/backend/
-    │   ├── main.py            creates the app: CORS, /health, plugs in the routers
-    │   ├── routers/
-    │   │   ├── templates.py   GET /templates and GET /templates/{slug}
-    │   │   ├── auth.py        register, login, refresh, logout
-    │   │   ├── renders.py     POST and GET /resumes/{public_id}/renders/{kind}
-    │   │   └── files.py       GET /files/{token}: the PDF behind a signed URL
-    │   ├── dependencies.py    get_current_user: the bearer token check for private routes
-    │   ├── security.py        password hashing, JWT create and decode
-    │   ├── auth_session.py    refresh-token families and the session cookie
-    │   ├── db.py              settings, database connection, Base, get_db()
-    │   ├── config.py          every setting, read from the environment and .env
-    │   ├── models.py          the 8 tables as Python classes (the ORM layer)
-    │   ├── schemas.py         Pydantic shapes: jsonb contents and HTTP bodies
-    │   ├── latex.py           tex_escape, href and the body.tex builder for templates
-    │   ├── dispatcher.py      its own process: claims queued renders, compiles, stores
-    │   ├── compile_client.py  the one HTTP call to the LaTeX worker (POST /compile)
-    │   ├── storage.py         where PDFs live: an interface and the local-disk backend
-    │   ├── signing.py         HMAC-signed, short-lived URLs for stored renders
-    │   └── seed.py            loads the templates, a fake demo resume and demo jobs
-    └── tests/                 pytest, against a real database (see section 6)
-```
-
-### How the pieces fit together
-
-```
-browser / frontend (Next.js, :3000)
-        │  HTTP request
-        ▼
-main.py        FastAPI receives it, checks CORS, hands it to a router
-        ▼
-routers/       the route function runs, and asks for a session with Depends(get_db)
-        ▼
-db.py          opens a SQLAlchemy Session on the engine (settings come from .env)
-        │  you work with Python objects from models.py ...
-        ▼
-models.py      ... and SQLAlchemy (the ORM) turns them into SQL
-        │  psycopg (the driver) sends that SQL over the network
-        ▼
-PostgreSQL     running in Docker, started by compose.yaml (:5432)
-```
-
-`schemas.py` sits beside this flow. Before JSON data goes into a `jsonb` column, a Pydantic model in `schemas.py` checks that it has the right shape.
-
-### Each file, one by one
-
-**`compose.yaml`** (repo root) · *Docker Compose, PostgreSQL*
-Describes the Postgres 18 container: its user, password and database name (all `rayume`), port `5432`, a volume so your data survives restarts, and a health check so `docker compose up --wait` knows when it's ready. **Why:** everyone gets the same database with one command, without installing Postgres on their machine. It lives at the repo root, not in `backend/`, because it also starts the whole backend: behind the `app` profile it runs the migrations, the API, the render dispatcher and the LaTeX worker (see [Running everything in Docker](#running-everything-in-docker-optional)). Plain `docker compose up` still starts Postgres only.
-
-**`backend/Dockerfile`** · *Docker, uv*
-The API's image: Python 3.14 with the locked dependencies in `/opt/venv`. Compose uses it three times (migrations, API, dispatcher) and mounts `src/` over it, so a save reloads without a rebuild. `.dockerignore` keeps `.env` out of the image.
-
-**`backend/.env.example`** · *pydantic-settings*
-A template listing every setting the backend needs (`DATABASE_URL`, `CORS_ORIGINS`), filled with values that work locally. **Why:** it's committed so a newcomer knows exactly what to configure. You copy it to `.env`.
-
-**`backend/.env`** · *pydantic-settings*
-Your own copy of the settings. `db.py` reads it on startup. **Why it's not in git:** later it will hold real secrets (API keys, production passwords), and anything committed stays in the git history forever. Production and CI set these values as environment variables instead.
-
-**`backend/.gitignore`** · *git*
-Keeps `.env`, the virtualenv `.venv/` and Python's compiled `__pycache__/` files out of git. **Why:** they're local to each machine or generated automatically, and committing them causes noise and conflicts. Before this file existed, `.pyc` files had been committed by accident.
-
-**`backend/alembic.ini` and `backend/migrations/`** · *Alembic*
-Alembic keeps the database's structure in versioned scripts, so everyone's database (and the shared one) changes the same way, in the same order. `migrations/versions/` holds one file per change; each says which one it follows, how to apply it (`upgrade`) and how to undo it (`downgrade`). `migrations/env.py` is the glue: it takes the database URL from `settings` (the same `.env` as the app, so `alembic.ini` holds no password) and compares against `Base.metadata` from `models.py`. **Why:** `create_all` only creates missing tables and never alters one, which breaks as soon as a model changes on a database that has data. See [Changing the database](#changing-the-database-migrations).
-
-**`backend/pyproject.toml` and `backend/uv.lock`** · *uv*
-`pyproject.toml` lists the dependencies we chose (FastAPI, SQLAlchemy, psycopg, pydantic-settings, ...). `uv.lock` pins the exact version of each one and of everything they depend on. **Why:** `uv sync` installs the same versions on every machine, so "works on my machine" problems don't come from version differences. Change them with `uv add`, not by hand, and commit both files.
-
-**`src/backend/main.py`** · *FastAPI, CORS*
-Creates the FastAPI `app`. That's what `uv run fastapi dev` starts. It adds the **CORS** middleware: browsers block a page on `localhost:3000` from calling an API on `localhost:8000` unless the API explicitly allows it, so we allow the origins listed in `CORS_ORIGINS`. `allow_credentials=True` lets the browser send the refresh-token cookie later. Then it plugs in each router with `app.include_router(...)`. The only route it defines itself is `/health`, which shows the server is up. **Why:** it's the entry point, and it stays short on purpose. The routes themselves live in `routers/`.
-
-**`src/backend/routers/templates.py`** · *FastAPI `APIRouter`, SQLAlchemy*
-The template gallery routes: `GET /templates` (with the `q` search and `tag` filters) and `GET /templates/{slug}`. The contract is in [`templates.md`](../docs/backend/api.md). An `APIRouter` is a mini-app: `prefix="/templates"` is set once, so the routes inside only write `""` and `"/{slug}"`, and `tags=["templates"]` groups them under one heading in `/docs`. **Why one file per resource:** it mirrors `docs/backend/api.md` (one doc, one router file), keeps `main.py` from growing forever, and means people working on different resources edit different files, so fewer merge conflicts. **Adding a new resource:** copy this file's shape into `routers/<resource>.py`, then add one `app.include_router(...)` line in `main.py`.
-
-**`src/backend/db.py`** · *pydantic-settings, SQLAlchemy, psycopg*
-Four things, all about connecting to the database:
-- `Settings` reads `.env` and checks it. If `DATABASE_URL` is missing, the app refuses to start with a clear error instead of failing later.
-- `engine` is SQLAlchemy's connection to Postgres. The `+psycopg` in `DATABASE_URL` tells it to use the psycopg driver.
-- `Base` is the parent class of every model. It applies the team rule *every `str` is `text`, every `datetime` is `timestamptz`*, so you never write `String(255)` or a plain `DateTime`.
-- `get_db()` is a FastAPI dependency that gives a route a database session and closes it when the request ends. Use it like this: `def my_route(db: Annotated[Session, Depends(get_db)])`.
-
-**`src/backend/models.py`** · *SQLAlchemy ORM, PostgreSQL*
-The 8 tables from [`docs/database/`](../docs/database/README.md), written as Python classes. This is the **ORM** (Object-Relational Mapper): instead of writing SQL by hand, you work with Python objects, `User(name="Ana")`, `db.add(user)`, `select(User)`, and SQLAlchemy writes the SQL. The file also defines:
-- the 4 enums (`ExperienceType`, `RenderKind`, ...), which become real Postgres enum types;
-- foreign keys and what happens on delete (cascade, set null, restrict);
-- every index and unique constraint, including the case-insensitive username index;
-- `new_public_id()`, which makes the short random ids that show up in URLs. Never put the internal `uuid` `id` in a URL.
-
-**Why:** one place defines the database's structure. Alembic compares these classes with the database to generate the migrations that build and change the tables (step 4).
-
-**`src/backend/schemas.py`** · *Pydantic*
-Pydantic models for data crossing a boundary. First, the JSON stored inside `jsonb` columns: `ExperienceData` (what the AI extracts from an experience), `ResumeContent` (a full resume snapshot) and `Link`. **Why:** Postgres stores any JSON in a `jsonb` column without checking it, and AI output can be malformed. These models reject bad data before it reaches the database. The difference from `models.py`: models describe *tables*, schemas describe *the shape of data*. Second, HTTP bodies: `TemplateOut` and `TemplateDetail` decide which fields `/templates` returns. `from_attributes=True` lets them read a SQLAlchemy object directly, and anything not listed (like the internal `id`) is left out of the JSON.
-
-**`src/backend/seed.py`** · *SQLAlchemy, PostgreSQL*
-Fills the `templates` table with the 6 LaTeX templates from the frontend's gallery. It reads the `.tex` files from `frontend/resumes/` and uses a Postgres *upsert* (`INSERT ... ON CONFLICT DO UPDATE`), so running it again updates the rows instead of duplicating them. **Why:** the app needs templates to exist before anyone can render a resume, and a script means everyone gets the same data. The six templates are also listed in `frontend/app/templates/data.ts`, so a new template has to be added in both places. It also creates the fake demo user, their resume and three made-up job postings with hand-written keywords (no AI call), which the Postman `Renders/` and `Job postings/` folders use.
-
-**`tests/test_health.py`** · *pytest, FastAPI TestClient*
-Calls `/health` through FastAPI's `TestClient`, without starting a real server, and checks the response. **Why:** it's the smallest possible test, proving the app starts and the test setup works. Real tests will follow the same pattern.
-
-**`tests/test_templates.py`** · *pytest, SQLAlchemy, PostgreSQL*
-Tests `/templates` against the real database: ordering, case-insensitive search, repeated tags and the `404`. A fixture opens a transaction, inserts three test templates, swaps `get_db` for a session inside that transaction (`app.dependency_overrides`), and rolls everything back afterwards. **Why:** testing against real Postgres catches what a fake wouldn't (array `@>`, `ILIKE`), and the rollback keeps your local data untouched. Use this fixture as the model for future database tests.
 
 ## Troubleshooting
 

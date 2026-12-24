@@ -1,8 +1,7 @@
 /* Prism glass, over .glass: colour caught at the edges (pink light in from the top left, cyan from the
    bottom right), an uneven rainbow rim instead of the white one, no cursor light, and a light blur that in
    Chromium also bends what's behind through #lg-refract (lens.tsx), the header's filter.
-   On the ultramarine band (with .glass-dark) the tint is all but clear, a faint iridescent sheen; on paper it
-   keeps .glass's white frosting, so dark text stays readable. */
+   It keeps .glass's white frosting, so dark text stays readable. */
 .glass.glass-prism {
   -webkit-backdrop-filter: blur(4px) saturate(var(--glass-sat, 180%));
   backdrop-filter: blur(4px) saturate(var(--glass-sat, 180%));
@@ -39,8 +38,4 @@
 [data-refract] .glass.glass-prism {
   -webkit-backdrop-filter: url(#lg-refract) blur(4px) saturate(var(--glass-sat, 180%));
   backdrop-filter: url(#lg-refract) blur(4px) saturate(var(--glass-sat, 180%));
-}
-
-.glass.glass-prism.glass-dark {
-  background: linear-gradient(135deg, rgb(255 190 235 / 0.1), rgb(160 225 255 / 0.05) 50%, rgb(200 255 225 / 0.09));
 }
