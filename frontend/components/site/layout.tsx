@@ -16,15 +16,18 @@ export function Section({ children, id, labelledBy, className = "" }: { children
   );
 }
 
-// Title on the left (serif), an optional lead on the right; content goes below at mt-10 lg:mt-12.
-export function SectionHead({ id, title, lead, titleWidth = "max-w-[20ch]", className = "" }: { id: string; title: ReactNode; lead?: ReactNode; titleWidth?: string; className?: string }) {
+// The one size for a public page's title (its h1). The landing's hero is the only larger one.
+export const pageTitle = "font-heading text-[clamp(2.4rem,4.4vw,3.5rem)] leading-[1.04] tracking-[-0.045em]";
+
+// Title in ink and, on its own lines under it, a smaller lead in grey (the landing's Statement); content goes below at mt-10 lg:mt-14.
+export function SectionHead({ id, title, lead, titleWidth = "max-w-[26ch] sm:max-w-[34ch]", className = "" }: { id: string; title: ReactNode; lead?: ReactNode; titleWidth?: string; className?: string }) {
   return (
-    <div className={`grid grid-cols-1 gap-5 lg:grid-cols-12 lg:gap-8 ${className}`}>
-      <Reveal as="h2" id={id} className={`font-heading ${titleWidth} text-[clamp(2rem,3.4vw,3rem)] leading-[1.05] tracking-[-0.02em] lg:col-span-7`}>
+    <div className={className}>
+      <Reveal as="h2" id={id} className={`font-heading text-[28px] leading-[1.14] tracking-[-0.03em] md:text-[40px] md:leading-[1.1] md:tracking-[-0.035em] ${titleWidth}`}>
         {title}
       </Reveal>
       {lead && (
-        <Reveal as="p" delay={0.08} className="max-w-[46ch] text-[17px] leading-[1.6] text-ink/70 lg:col-span-4 lg:col-start-9 lg:self-end">
+        <Reveal as="p" delay={0.08} className="mt-3 max-w-[50ch] font-heading text-[18px] leading-[1.45] tracking-[-0.012em] text-ink/65 md:mt-4 md:text-[22px]">
           {lead}
         </Reveal>
       )}

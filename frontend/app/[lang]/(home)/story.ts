@@ -4,12 +4,12 @@
 import { copy } from "@/lib/i18n";
 
 export const person = { name: "Lucas Mendes", email: "lucas@lucasmendes.dev", github: "github.com/lucasm", school: "PUC-SP" };
-export const job = { company: "Nubank", logo: "/logos/nubank.svg", brand: "#820ad1", keywords: ["Go", "PostgreSQL", "Kafka", "gRPC"] };
+export const job = { company: "Nubank", logo: "/logos/nubank.svg", brand: "#820ad1", fit: 82, keywords: ["Go", "PostgreSQL", "Kafka", "gRPC"] };
 // other postings his Master Resume is tailored to (logos in public/logos)
 export const otherJobs = [
-  { company: "iFood", logo: "/logos/ifood.svg", brand: "#ea1d2c" },
-  { company: "Stripe", logo: "/logos/stripe.svg", brand: "#635bff" },
-  { company: "VTEX", logo: "/logos/vtex.svg", brand: "#f71963" },
+  { company: "iFood", logo: "/logos/ifood.svg", brand: "#ea1d2c", fit: 76 },
+  { company: "Stripe", logo: "/logos/stripe.svg", brand: "#635bff", fit: 71 },
+  { company: "VTEX", logo: "/logos/vtex.svg", brand: "#f71963", fit: 64 },
 ];
 
 export const story = copy({
@@ -47,14 +47,14 @@ export const story = copy({
       "escrevi testes, revisei PRs",
     ],
     master: [
-      "Construiu serviços de backend para uma plataforma de agendamento em Go e PostgreSQL",
-      "Levou a troca de mensagens entre serviços para o Kafka, com 40% menos falhas de sincronização",
-      "Escreveu testes e revisou código do time de backend",
+      "Construí serviços de backend para uma plataforma de agendamento em Go e PostgreSQL",
+      "Levei a troca de mensagens entre serviços para o Kafka, com 40% menos falhas de sincronização",
+      "Escrevi testes e revisei código do time de backend",
     ],
     tailored: [
-      "Entregou serviços em Go e PostgreSQL para uma plataforma de agendamento usada por 1.200 clínicas",
-      "Levou a troca de mensagens entre serviços para o Kafka, com 40% menos falhas de sincronização",
-      "Levou a cobertura de testes de 41% para 78% e revisou cada mudança em gRPC",
+      "Entreguei serviços em Go e PostgreSQL para uma plataforma de agendamento usada por 1.200 clínicas",
+      "Levei a troca de mensagens entre serviços para o Kafka, com 40% menos falhas de sincronização",
+      "Levei a cobertura de testes de 41% para 78% e revisei cada mudança em gRPC",
     ],
     match: { before: 54, after: 92 },
   },

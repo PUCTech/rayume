@@ -18,12 +18,11 @@ const text = copy({
 
 const spring = { type: "spring", stiffness: 420, damping: 34 } as const;
 
-// The public site's nav: a floating liquid-glass pill. A lozenge rests under the current page's link and glides to the
-// link you point at; the pill firms up (more paper, a touch narrower) once the page scrolls. On a phone the links open in a glass sheet that
-// springs down from the pill. Signed in, your photo replaces the sign-in links and opens your resumes.
-// overlay: the page draws under the pill (the landing's hero); otherwise the pill keeps its own room above the page.
-// firm: the pill is more paper from the start, for a page that opens on a dark picture.
-export function Nav({ overlay = false, firm = false }: { overlay?: boolean; firm?: boolean }) {
+// The public site's nav: a flat bar as wide as the content, with a hairline once the page scrolls. A lozenge rests under
+// the current page's link and glides to the link you point at. On a phone the links open in a sheet under the bar. Signed
+// in, your photo replaces the sign-in links and opens your resumes.
+// overlay: the page draws under the bar (pricing); otherwise the bar keeps its own room above the page.
+export function Nav({ overlay = false }: { overlay?: boolean }) {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const [hover, setHover] = useState<string | null>(null);
@@ -80,15 +79,11 @@ export function Nav({ overlay = false, firm = false }: { overlay?: boolean; firm
       ref={header}
       onBlur={(e) => !header.current?.contains(e.relatedTarget) && setOpen(false)}
       // sticky, not fixed, so a banner above it (the language suggestion) pushes it down instead of hiding under it
-      className={`sticky top-3 z-50 mt-3 px-5 sm:top-4 sm:mt-4 sm:px-8 ${overlay ? "-mb-[4.25rem] sm:-mb-[4.5rem]" : "mb-6 sm:mb-10"}`}
+      className={`sticky top-0 z-50 border-b px-5 transition-colors duration-300 sm:px-8 ${scrolled || open ? "border-ink/10 bg-paper/90 backdrop-blur-md" : "border-transparent bg-paper/0"} ${overlay ? "-mb-16" : "mb-4 sm:mb-8"}`}
     >
       <nav
         aria-label={t.main}
-        // as wide as the page's content (--page-w, 76rem = Container's max-w-7xl less its padding; a wider page sets
-        // its own), with the page's gutter, so the pill's edges line up with the content at every width
-        className={`glass mx-auto flex h-14 max-w-[var(--page-w,76rem)] items-center rounded-full pl-5 pr-2 transition-[background-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-          scrolled || firm ? "bg-paper/80!" : "bg-paper/50!"
-        }`}
+        className="mx-auto flex h-16 max-w-[var(--page-w,76rem)] items-center"
       >
         <Link href="/" aria-label={t.home} className="inline-flex shrink-0 items-center gap-2 rounded-full pr-2">
           <Mark className="h-6 w-auto" />
@@ -115,7 +110,7 @@ export function Nav({ overlay = false, firm = false }: { overlay?: boolean; firm
                   layoutId="nav-hover"
                   transition={spring}
                   aria-hidden
-                  className="absolute inset-0 rounded-full bg-surface/80 shadow-[0_0_0_1px_color-mix(in_oklab,var(--color-ink)_6%,transparent),0_1px_2px_rgb(22_27_34/0.06)]"
+                  className="absolute inset-0 rounded-full bg-ink/[0.05]"
                 />
               )}
             </li>
@@ -166,7 +161,7 @@ export function Nav({ overlay = false, firm = false }: { overlay?: boolean; firm
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -8, scale: 0.97 }}
             transition={spring}
-            className="glass absolute inset-x-5 top-full mx-auto mt-2 max-w-[var(--page-w,76rem)] origin-top sm:inset-x-8 rounded-[28px] bg-paper/80! p-2 md:hidden"
+            className="absolute inset-x-5 top-full mx-auto mt-2 max-w-[var(--page-w,76rem)] origin-top rounded-2xl bg-surface p-2 shadow-float sm:inset-x-8 md:hidden"
           >
             {(user ? links : [...links, [t.signIn, "/login"]]).map(([label, href]) => (
               <Link

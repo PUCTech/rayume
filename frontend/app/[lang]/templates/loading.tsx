@@ -10,9 +10,14 @@ export default function Loading() {
       <LoadingLabel />
       <div aria-hidden>
         <div>
-          <div className="mx-auto flex max-w-7xl flex-col gap-3 px-5 pb-5 sm:px-8 lg:flex-row lg:items-end lg:justify-between lg:pb-6">
-            <Skeleton className={`h-12 w-56 rounded-xl lg:h-14 lg:w-80 ${bone}`} />
-            <Skeleton className={`h-5 w-72 rounded-full lg:w-[28rem] ${bone}`} />
+          <div className="mx-auto grid max-w-7xl grid-cols-1 px-5 sm:px-8 md:grid-cols-2 md:gap-24 lg:gap-8">
+            <div className="py-8 md:self-center lg:py-14">
+              <Skeleton className={`h-28 w-full max-w-md rounded-xl ${bone}`} />
+              <Skeleton className={`mt-5 h-5 w-full max-w-sm rounded-full ${bone}`} />
+            </div>
+            <div className="flex h-48 justify-center overflow-hidden pt-6 md:h-72 lg:h-96">
+              <Skeleton className={`h-full w-[13rem] rounded-b-none md:w-[11rem] rounded-t-[5px] lg:w-[17rem] ${bone}`} />
+            </div>
           </div>
         </div>
         <div className="mx-auto max-w-7xl px-5 pt-6 sm:px-8">

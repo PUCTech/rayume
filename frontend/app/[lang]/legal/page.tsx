@@ -4,6 +4,8 @@ import { getLang } from "../server-lang";
 import Link from "next/link";
 import { legal } from "./info";
 import "../resources/motion/motion.css";
+import { pageTitle } from "@/components/site";
+import { PageSky } from "../page-sky";
 
 
 export const generateMetadata = shareIn({
@@ -52,13 +54,15 @@ export default async function LegalIndex() {
   const lang = await getLang();
   const t = text[lang];
   return (
+    <div className="relative isolate">
+    <PageSky piece="skyPlain" className="h-[30rem]!" />
     <section className="mx-auto max-w-7xl px-5 pb-20 pt-8 sm:px-8 lg:pt-12">
       <header className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:gap-8">
-        <h1 className="font-heading text-[clamp(2.6rem,5.4vw,4.5rem)] leading-[1.02] tracking-[-0.025em] lg:col-span-5">{t.title}</h1>
+        <h1 className={`${pageTitle} lg:col-span-5`}>{t.title}</h1>
         <p className="text-[14px] text-ink/70 lg:col-span-7 lg:col-start-6 lg:self-end lg:pb-3">{t.updated}</p>
       </header>
 
-      <ul className="mt-12 divide-y divide-ink/10 rounded-[20px] bg-surface shadow-card lg:mt-16">
+      <ul className="mt-12 divide-y divide-ink/10 rounded-2xl bg-surface shadow-card lg:mt-16">
         {t.docs.map((d) => (
           <li key={d.href}>
             <Link href={d.href} className="group grid gap-2 p-6 transition duration-200 hover:bg-ink/[0.02] sm:p-8 lg:grid-cols-12 lg:gap-8">
@@ -92,5 +96,6 @@ export default async function LegalIndex() {
         </div>
       </div>
     </section>
+    </div>
   );
 }

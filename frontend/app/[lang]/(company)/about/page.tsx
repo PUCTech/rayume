@@ -8,6 +8,7 @@ import { BrandMark, type Brand } from "../../brands";
 import { Stamp } from "../stamp";
 import { Tilt } from "../tilt";
 import { Team } from "./team";
+import { PageSky } from "../../page-sky";
 import "../letter.css";
 
 
@@ -190,6 +191,8 @@ const letter = (lang: Lang): ReactNode[] => {
 export default async function About() {
   const parts = letter(await getLang());
   return (
+    <div className="relative isolate">
+    <PageSky piece="skyPlain" />
     <section className="relative mx-auto max-w-7xl px-5 pb-20 pt-8 sm:px-8 lg:pt-12">
 
       <div className="letter-in relative max-w-[26rem] xl:w-[816px] xl:max-w-none">
@@ -220,5 +223,6 @@ export default async function About() {
       {/* the footer's Team link (/about#team) lands here */}
       <Team />
     </section>
+    </div>
   );
 }

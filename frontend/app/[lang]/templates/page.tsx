@@ -3,6 +3,9 @@ import { copy } from "@/lib/i18n";
 import { getLang } from "../server-lang";
 import { Browser } from "./browser";
 import { listTemplates } from "./api";
+import { pageTitle } from "@/components/site";
+import { PageSky } from "../page-sky";
+import { Fan } from "./fan";
 
 
 export const generateMetadata = shareIn({
@@ -11,22 +14,28 @@ export const generateMetadata = shareIn({
 });
 
 const text = copy({
-  en: { title: "Templates", lead: "The Overleaf favorites and our own, each shown with a real resume. Search them all, or filter by what you need." },
-  "pt-BR": { title: "Modelos", lead: "Os favoritos do Overleaf e os nossos, cada um com um currículo de verdade. Busque entre todos ou filtre pelo que precisa." },
+  en: { title: "LaTeX templates, already filled in.", lead: "The Overleaf favorites and our own, each shown with a real resume. Search them all, or filter by what you need." },
+  "pt-BR": { title: "Modelos em LaTeX, já preenchidos.", lead: "Os favoritos do Overleaf e os nossos, cada um com um currículo de verdade. Busque entre todos ou filtre pelo que precisa." },
 });
 
-// One ground, top to bottom: a compact head (title and lead on one line), then the browser right under it: a
-// search bar that sticks under the nav pill, the filters and the grid.
+// The head, with a hand of real pages behind the search bar, then the browser: a search bar that sticks under the
+// nav, the filters and the grid.
 export default async function Templates() {
   const templates = await listTemplates();
   const t = text[await getLang()];
   return (
     <>
       {/* above the bar's paper (z-40), which reaches up behind the nav once the bar sticks */}
-      <header className="relative z-40">
-        <div className="mx-auto flex max-w-7xl flex-col gap-3 px-5 pb-5 sm:px-8 lg:flex-row lg:items-end lg:justify-between lg:gap-10 lg:pb-6">
-          <h1 className="font-heading text-[clamp(2.4rem,4.4vw,3.5rem)] leading-[1.02] tracking-[-0.025em]">{t.title}</h1>
-          <p className="max-w-[52ch] text-[16px] leading-[1.55] text-ink/70 lg:pb-1.5">{t.lead}</p>
+      <header className="relative isolate z-40 -mt-24 overflow-hidden pt-24">
+        <PageSky className="top-0!" />
+        <div className="mx-auto grid max-w-7xl grid-cols-1 px-5 sm:px-8 md:grid-cols-2 md:gap-24 lg:gap-8">
+          <div className="relative z-10 py-8 md:self-center lg:py-14">
+            <h1 className={`${pageTitle} max-w-[15ch]`}>{t.title}</h1>
+            <p className="mt-5 max-w-[44ch] text-[17px] leading-[1.6] text-ink/80 sm:text-[18px]">{t.lead}</p>
+          </div>
+          <div className="h-48 md:h-72 lg:h-96">
+            <Fan />
+          </div>
         </div>
       </header>
       <Browser templates={templates} />

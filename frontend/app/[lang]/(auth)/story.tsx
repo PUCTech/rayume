@@ -8,6 +8,7 @@ import { ease, useStill } from "@/components/site";
 import { copy } from "@/lib/i18n";
 import { useLang } from "../lang";
 import { job, person, story } from "../(home)/story";
+import { StageCanvas } from "../(home)/stage-canvas";
 
 const text = copy({
   en: {
@@ -33,13 +34,6 @@ const spots: Record<string, [number, number, number]> = { Go: [10, 52, 42], Post
 const arc = [0.65, 0, 0.35, 1] as const;
 const beats = { signup: [500, 2300, 1300, 380, 380, 380], login: [200, 500, 1200, 380, 380, 380] };
 
-// the deep field: our ultramarine sinking towards ink, with paper light falling where the sheet lies
-const field: CSSProperties = {
-  background: [
-    "radial-gradient(75% 50% at 50% 62%, color-mix(in oklab, var(--color-surface) 22%, transparent), transparent 72%)",
-    "linear-gradient(180deg, var(--color-accent-deep) 0%, color-mix(in oklab, var(--color-accent-deep) 82%, var(--color-ink)) 55%, color-mix(in oklab, var(--color-accent-deep) 55%, var(--color-ink)) 100%)",
-  ].join(","),
-};
 const lift: CSSProperties = {
   boxShadow: "0 60px 120px -40px color-mix(in oklab, var(--color-ink) 75%, transparent), 0 0 0 1px color-mix(in oklab, var(--color-ink) 10%, transparent)",
 };
@@ -61,7 +55,7 @@ function Line({ i, play, shown, still, as = "p", className = "", children }: { i
   );
 }
 
-// The visual side of sign in and sign up: one large sheet of paper on a deep ultramarine field. On sign up, Lucas's
+// The visual side of sign in and sign up: one large sheet of paper over the sky. On sign up, Lucas's
 // resume (docs/design/SYSTEM.md, Continuity) typesets itself line by line; on sign in it's already set. Then the
 // Nubank job's terms appear on the field and fall into the page one by one, where they settle as highlights.
 // Plays once, and waits while off screen or hidden. Reduced motion shows the settled page. Decorative: the form is the page.
@@ -108,7 +102,7 @@ export function Story() {
           {first && on && (
             <motion.span layoutId={`term-${part}`} transition={quick ?? { duration: 1.3, ease: arc }} className="absolute inset-0">
               <motion.span {...fade(0, 1, 0)} className="absolute -inset-x-[0.12em] inset-y-0 rounded-[0.2em] bg-tint" />
-              <motion.span {...fade(1, 0, 0)} className="absolute inset-0 text-white">
+              <motion.span {...fade(1, 0, 0)} className="absolute inset-0">
                 {part}
               </motion.span>
               <motion.span {...fade(0, 1, 0)} className="relative text-accent-text">
@@ -122,11 +116,12 @@ export function Story() {
 
   return (
     <aside aria-hidden className="hidden p-3 lg:block">
-      <div ref={ref} data-theme="light" style={field} className="sticky top-3 h-[calc(100dvh-1.5rem)] overflow-hidden rounded-[20px] text-white">
+      <div ref={ref} className="sticky top-3 isolate h-[calc(100dvh-1.5rem)] overflow-hidden rounded-2xl bg-mist">
+        <StageCanvas piece="skyWide" className="absolute inset-0 -z-10 size-full" />
         <LayoutGroup>
           <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={quick ?? { duration: 0.8, ease }} className="absolute top-0 left-0 px-12 pt-12 xl:px-14 xl:pt-14">
             <p className="max-w-[20ch] font-heading text-[clamp(2rem,2.7vw,2.75rem)] leading-[1.06] tracking-[-0.02em]">{signup ? t.signup : t.login}</p>
-            <p className="mt-5 flex items-center gap-2.5 text-[14px] text-white/80">
+            <p className="mt-5 flex items-center gap-2.5 text-[14px] text-ink/80">
               <span className="grid size-7 place-items-center rounded-lg bg-white">
                 <Image src={job.logo} alt="" width={18} height={18} className="size-[18px]" />
               </span>
@@ -163,7 +158,7 @@ export function Story() {
               initial={{ opacity: 0, rotate: 0 }}
               animate={{ opacity: 1, rotate: r }}
               transition={quick ?? { duration: 1.4, delay: 0.5 + i * 0.1, ease }}
-              className={`${sheet} border border-white/20 ${i ? "bg-white/[0.07]" : "bg-white/[0.12]"}`}
+              className={`${sheet} ${i ? "bg-white/40" : "bg-white/55"}`}
             />
           ))}
 
@@ -172,6 +167,7 @@ export function Story() {
             initial={{ opacity: 0, y: 60 }}
             animate={{ opacity: 1, y: 0 }}
             transition={quick ?? { duration: 1.1, delay: 0.1, ease }}
+            data-theme="light"
             style={lift}
             className={`@container ${sheet} bg-white font-serif text-ink`}
           >

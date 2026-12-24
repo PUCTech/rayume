@@ -187,26 +187,20 @@ function Grid({ t }: { t: (typeof text)["en"] }) {
   );
 }
 
-// The public site's footer: the hero's pool blue rising from the paper, the wordmark, one line on Rayume and the live
-// status beside four columns of links, the year and the language switch, then "Rayume" as wide as the page in an
-// ultramarine fading into the water, cut by the bottom edge.
-export async function Footer() {
+// The public site's footer: the wordmark, one line on Rayume and the live status beside four columns of links, then the
+// year and the language switch.
+export async function Footer({ flush = false }: { flush?: boolean }) {
   const lang = await getLang();
   const t = text[lang];
   return (
-    <footer className="mt-12 overflow-hidden bg-[linear-gradient(to_bottom,var(--color-paper),color-mix(in_oklab,var(--color-pool)_75%,var(--color-paper))_50%,var(--footer-end,var(--color-pool)))] text-[14px] lg:mt-16">
-      <Container className="pt-12 lg:pt-16">
+    <footer data-theme="dark" data-night className={`relative isolate overflow-hidden bg-paper pb-10 text-[14px] text-ink ${flush ? "" : "mt-12 lg:mt-16"}`}>
+      <div aria-hidden className="absolute inset-x-0 -top-64 -z-10 mx-auto h-[36rem] max-w-6xl bg-[radial-gradient(closest-side,color-mix(in_oklab,var(--color-accent)_34%,transparent),transparent)]" />
+      <Container className="pt-16 lg:pt-24">
         <Grid t={t} />
-        <div className="mt-12">
+        <div className="mt-16 lg:mt-24">
           <Legal />
         </div>
       </Container>
-      <p
-        aria-hidden
-        className={`${serif} pointer-events-none mt-2 select-none whitespace-nowrap bg-[linear-gradient(to_bottom,color-mix(in_oklab,var(--color-accent)_22%,transparent),transparent_85%)] bg-clip-text text-center text-[25.5vw] leading-[0.74] tracking-[-0.045em] text-transparent [margin-bottom:-0.1em]`}
-      >
-        Rayume
-      </p>
     </footer>
   );
 }

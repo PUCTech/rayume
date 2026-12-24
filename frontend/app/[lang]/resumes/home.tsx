@@ -679,7 +679,7 @@ function History({ r, onClose }: { r: Saved | null; onClose: () => void }) {
     <Dialog.Root open={!!r} onOpenChange={(o) => !o && onClose()}>
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-[70] bg-ink/25 transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none" />
-        <Dialog.Popup className="fixed inset-y-2 right-2 z-[70] flex w-[min(26rem,calc(100vw-1rem))] flex-col rounded-[20px] bg-surface shadow-float outline-none transition duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] data-[ending-style]:translate-x-8 data-[ending-style]:opacity-0 data-[starting-style]:translate-x-8 data-[starting-style]:opacity-0 motion-reduce:transition-none">
+        <Dialog.Popup className="fixed inset-y-2 right-2 z-[70] flex w-[min(26rem,calc(100vw-1rem))] flex-col rounded-2xl bg-surface shadow-float outline-none transition duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] data-[ending-style]:translate-x-8 data-[ending-style]:opacity-0 data-[starting-style]:translate-x-8 data-[starting-style]:opacity-0 motion-reduce:transition-none">
           <div className="flex items-start gap-3 border-b border-ink/10 px-6 pb-5 pt-6">
             <div className="min-w-0 flex-1">
               <p className="flex items-center gap-1.5 text-[13px] text-ink/70">

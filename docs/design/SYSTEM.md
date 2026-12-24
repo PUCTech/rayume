@@ -2,13 +2,33 @@
 
 > Status: **current**. Every page follows this file. Tokens live in `frontend/app/globals.css`; what a page does lives in its code.
 
-**In one line:** a calm, editorial product. Warm paper, ink, Geist Serif titles, Geist Sans text, 1px hairlines, white cards and one ultramarine used only where something happens. Quality comes from spacing, type, real product detail and a few motions done fully. It does not come from decoration.
+**In one line:** white page, black type, one ultramarine, the real product as the picture, and one piece of art: a sky of colour and dots behind the head of a page. The references are Stripe, Linear, Vercel, Attio, Notion and Mercury.
+
+## 0. One style
+
+The site has one look. A new page is made from these parts and adds none:
+
+| A page that | Opens on |
+|---|---|
+| Sells (`/`) | A full-screen sky of colour and dots that fades into the page, with the title beside a pile of real resumes that peels itself. Each page has the tab of the company it was written for |
+| Sells (`/pricing`) | `pageTitle` on the sky, then one sheet: the length of the search in its header, the three plans under it. Every total is listed on the page |
+| Lists (templates, resources) | `pageTitle` on the sky, with the real thing beside or right under it |
+| Teaches (a guide, the blog) | One cover in that guide's colour: the title at the left, a small working scene from the guide at the right |
+| States (contact, about, legal, a missing page) | `pageTitle` on the sky, the content on a white sheet |
+| Explains (docs, a post) | The page, with `pageTitle` and no art |
+| Lets you in (sign in, sign up, reset, verify, forgot password) | The form on one white card over the sky (on the page beside the story for sign up on desktop) |
+
+- **Show the product.** A section's picture is a working piece of Rayume in a window. The art only stands behind it.
+- **No other kind of picture**: no characters, scenery, stock photos, blobs or glows. The exceptions are the About letter with its stamp, which is a real letter, the sky, `Ground`, and the eye drawn in characters that stands for the ATS.
+- **No two sections in a row share a layout.** Never "heading, paragraph, card with a coloured ground" as the default.
+- **One title size**: `pageTitle` from `components/site`. Only the landing's hero is larger.
+- A page that needs something not in this file changes this file first, in the same PR, with Raul's yes.
 
 ## 1. Tokens (all in `frontend/app/globals.css`, never raw hex)
 
 | Role | Token / class | Notes |
 |---|---|---|
-| Page | `bg-paper` (#F4F0EA) | Every page, light only. Dark mode is opt-in from Settings; design light first. |
+| Page | `bg-paper` (white) | Every page, light only. Dark mode is opt-in from Settings; design light first. |
 | Card, input, panel | `bg-surface` (white) + `shadow-card` | `shadow-card` is a 1px hairline plus a whisper shadow. Never add a `ring-1` next to it. |
 | Floating (menu, dialog, toast, product window) | `bg-surface` + `shadow-float` | |
 | Wells, quiet fills, chips | `bg-mist` or `bg-ink/[0.04]` | |
@@ -23,44 +43,42 @@ More colour, never louder. Use the tints mixed from our own accent and success c
 
 | Token | Use |
 |---|---|
-| `bg-wash` | A section band on paper (every other landing section, with `border-y border-ink/[0.06]`), the hero's top fade, quiet page heads. |
+| `bg-wash` | A quiet panel, such as an empty state. |
 | `bg-tint` | Chips, icon tiles, the selected row or filter, a highlighted card, a keyword mark (`bg-tint text-accent-text`). |
 | `bg-sky` | A stronger mark: an active filter's fill, a focused field's halo, a progress track. |
 | `bg-mint` + `text-success-text` | Positive facts: metrics, "Applied", "Ready to send". |
 
 Company and app logos keep their **real brand colours** (Nubank purple, iFood red, Stripe indigo, the AI apps), which is colour taken from the material. Keep ink text on every tint (AA).
 
-No purple-blue gradient blobs, no glows, no `blur-[100px]` backgrounds, no page-wide grain. Two kinds of background art are allowed:
+The signed-in app has no pictures: its chrome is neutral (the sidebar's current item is an ink wash), and a resume page lies on `bg-shallows` in the editor and the template drawer, on an ink wash beside the chat.
 
-- **The sewn world, on the landing and `/pricing`** (below): felt hills, cotton clouds and the plush rays.
-- **Light through water, on sign-in and sign-up** (`Pool` in `app/[lang]/(home)/backdrop.tsx`, the Taste Skill `caustics` ground in `public/fx`).
+### The sky and the dots
 
-The signed-in app has none: its chrome is neutral (the sidebar's current item is an ink wash), and a resume page lies on `bg-shallows` in the editor and the template drawer, on an ink wash beside the chat.
+`<PageSky>` (`app/[lang]/page-sky.tsx`) puts the landing's sky behind the head of a page and fades into white. Its parent spans the page and is `relative isolate`.
 
-### The sewn world (the landing and `/pricing`)
+- `sky` leaves the left clear, for a title at the left. `skyWide` is for the auth pages and the missing page. `skyPlain` has no dots, for pages where the text runs over it.
+- Text over the sky must still pass AA. Long text lies on a white sheet or on plain paper.
+- One canvas per page head. It stops off screen, and reduced motion gets one still frame.
+- Not in the signed-in app or the docs.
 
-`app/[lang]/plush.ts` holds the rays and the hills, clouds and sun. `app/[lang]/(home)/sewn.tsx` puts them in a box: `<Place hills sky>` is the scenery and `<Plush who>` one ray.
+### Behind the landing's white sections
 
-- Every box has its own two colours, so the page never turns one blue. Hills take the job's brand or the template's colour when there is one. At night all boxes share one sky.
-- The dither is only fine shading on lit, sewn objects. Never put a dot pattern on a flat panel.
-- One ray to a box, never over text. On phones, leave it room or leave it out.
-- All boxes share one WebGL context (`sewn-stage.ts`). Never open one per box.
-- Not in the signed-in app, forms, docs or legal pages.
-- Resumes on the landing have round corners (`rounded-[24px]`), a hemmed header in the job's colour and the pixel face (`<Face />`). A page image from `public/resumes/` stays exactly as typeset; only its corners are rounded.
+- `Chapter` takes `ground` (`(home)/kit.tsx`): one faint ultramarine glow and a lattice of dots, on alternating sides. It drifts on its own, never with the scroll.
+- The one dark section and the footer are the only black on the page. The footer is black on every page.
 
 ## 2. Type
 
 | Use | Classes |
 |---|---|
-| Hero `h1` | `font-heading text-[clamp(2.6rem,5.4vw,4.5rem)] leading-[1.02] tracking-[-0.025em]` |
-| Section `h2` | `font-heading text-[clamp(2rem,3.4vw,3rem)] leading-[1.05] tracking-[-0.02em]` |
+| Page title `h1` | `pageTitle` from `components/site` |
+| Section `h2` | `<SectionHead>`: the title in ink, then the lead in grey under it, smaller |
 | Card or panel title `h3` | `font-heading text-[22px] leading-tight tracking-[-0.01em]` (or Geist Sans `text-[15px] font-medium` inside dense UI) |
 | Page title in the app | `font-heading text-[30px] leading-tight sm:text-[34px]` |
 | Lead | `text-[17px] leading-[1.6] text-ink/70 sm:text-[18px]` |
 | Body | `text-[15px] leading-relaxed` |
 | UI and small | `text-[14px]`, captions `text-[13px] text-ink/70`, never under 12px |
 
-- `font-heading` is Geist Serif (one weight, no italic). Emphasis comes from size, never from bold, italic or a coloured word.
+- `font-heading` is Geist Sans, medium and tight. Emphasis comes from size and from ink against grey, never from bold, italic or a coloured word. Only the wordmark and the resumes themselves are serif.
 - Sentence case. **No eyebrows, no uppercase or tracked labels, no mono labels, no 01/02 numbering** (except a real sequence shown as a list), no `→` appended to links, no emoji.
 
 ### Line breaks (non-negotiable)
@@ -72,15 +90,15 @@ The signed-in app has none: its chrome is neutral (the sidebar's current item is
 
 ## 3. Layout
 
-- Container: `mx-auto max-w-7xl px-5 sm:px-8` (`<Container>`), 80rem: use the width. The nav pill matches it (`--page-w`, 76rem).
+- Container: `mx-auto max-w-7xl px-5 sm:px-8` (`<Container>`), 80rem: use the width. The nav bar matches it (`--page-w`, 76rem).
 - Section rhythm: `py-16 lg:py-24` (`<Section>`). The hero has its own spacing. Dense beats sparse: a screen should show more content than paper.
-- Section head (`<SectionHead>`): left-aligned. Title on the left (`lg:col-span-7`), an optional lead on the right (`lg:col-span-4 lg:col-start-9`, aligned to the title's baseline with `lg:self-end`). Content goes below it at `mt-10 lg:mt-12`. Everything is left-aligned. Only the closing call may centre.
+- Section head (`<SectionHead>`): the title and its lead stacked at the left, content below at `mt-10 lg:mt-12`. Only the closing call may centre.
 - Grids start at `grid-cols-1`. Cards in a row are **not** three identical cards. Vary their span (bento) or turn the row into a list.
-- Radii: controls `rounded-full` (pills), cards `rounded-2xl` (16px), large panels and product windows `rounded-[20px]`, thumbnails and chips inside cards `rounded-lg`. The landing is rounder: product windows and wells `rounded-[32px]`, pages `rounded-[24px]`.
+- Radii: controls `rounded-full` (pills), every container `rounded-2xl` (12px), rows and small things inside `rounded-lg`.
 
 ## 4. Components (`frontend/components/site/`; use them, don't fork them)
 
-`Container`, `Section`, `SectionHead`, `Button` (variants `primary`, `secondary`, `ghost`; sizes `md`, `lg`; a link when given `href`), `Card`, `Reveal`, `Stagger`/`StaggerItem`, `Counter`, `useStill`. Read `components/site/index.ts`. If a page needs a new shared piece, build it inside your own area and report it, don't edit `components/site` yourself.
+`Container`, `Section`, `SectionHead`, `pageTitle`, `Button` (variants `primary`, `secondary`, `ghost`; sizes `md`, `lg`; a link when given `href`), `Card`, `Reveal`, `Stagger`/`StaggerItem`, `Counter`, `useStill`. Read `components/site/index.ts`. If a page needs a new shared piece, build it inside your own area and report it, don't edit `components/site` yourself.
 
 Buttons: primary `bg-accent-deep` for the one main action, secondary white with a hairline, ghost text-only. Labels are 1–3 word verbs ("Build my resume", "Save job"). Touch targets are at least 44px.
 
@@ -89,81 +107,64 @@ Buttons: primary `bg-accent-deep` for the one main action, secondary white with 
 - Curve: `[0.22, 1, 0.36, 1]`. Durations: hover and press 150–200ms, reveals 600–800ms, the hero entrance in by about 900ms.
 - **Hero entrance:** the picture or window settles (fades in, rises 40px or scales from 1.03), then the headline word by word, then the rest in reading order, with the last part starting by 300ms.
 - **Reveals:** fade plus 14px rise, once, 70–90ms apart, on **only a third to a half of the sections**. Headings arrive the same way on every page (fade-up). Pictures don't move on scroll.
-- **One big moment per page.** On the landing it's the hero's world (below). Other pages get at most one considered moment, such as the editor's live retypeset or the jobs board's drag.
+- **One big moment per page.** On the landing it's the peeling page; on pricing, the figures rolling when the length changes. Other pages get at most one considered moment, such as the editor's live retypeset or the jobs board's drag.
 - **Motion that answers the user** is welcome and expected: press (`active:scale-[0.98]`), hover lift (`hover:-translate-y-px`), menus and dialogs opening from their trigger (scale 0.96 to 1 plus fade), list items entering and leaving, toasts, a skeleton turning into content (crossfade, not a jump), number counters when a value changes.
 - **Reduced motion** goes straight to the finished state. Use `useStill()` and *always render the same element* with `transition={{ duration: 0 }}`. Never swap a `motion.div` for a `div`, or the server's hidden first frame sticks.
 - Pause anything looping while it's off screen (`useInView`).
-- **The landing's demos loop.** Each one (the tailoring tour, Experience, the AI chat, the Editor, Proof) plays, rests about 4 s on its finished frame (`REST` in `app/[lang]/(home)/loop.ts`), then plays again, only while on screen. A click that takes over (a job, a state, a note's dot) stops the loop.
+- **Nothing follows the scroll**: no parallax, no pinned scenes.
+- **The landing's demos loop** on timers (`useSteps` in `(home)/kit.tsx`): steps of 0.4 to 2.5 s, a longer rest on the finished frame, only while on screen, at a constant height. A pick stops the loop.
 
 ## 6. Continuity: one thing travels
 
-The landing (and the app's empty states and examples) follows one person and one job: **Lucas Mendes**, a computer science student at PUC-SP, and a **Backend Engineer** job at **Nubank**. They come back in a new state in each section: his rough notes, then the Master Resume, the Nubank version, the job saved from LinkedIn, the version asked for from Claude, the PDF and ATS parse, the templates showing his data, and "Applied" in the job notebook at the close. Use the same name, the same bullets and the same numbers everywhere (`app/[lang]/(home)/story.ts` holds them). Never invent outcomes ("he got the job"), fake metrics or testimonials.
+The landing (and the app's empty states and examples) follows one person and one job: **Lucas Mendes**, a computer science student at PUC-SP, and a **Backend Engineer** job at **Nubank**. They come back in a new state in each section. Use the same name, the same bullets and the same numbers everywhere (`app/[lang]/(home)/story.ts` holds them). A resume drawn in a demo is a full page of real text (`<Paper>`), never grey bars or three lines. Never invent outcomes ("he got the job"), fake metrics or testimonials.
 
-Read the headings in order: each joins the one before with *so*, *but* or *then*, never *and also*.
+A claim about a named competitor (`sections/compare.tsx`) is checked on its own site or listing first, and the table says when.
+
 
 ## 7. Copy
 
-Plain and direct, a little sassy about competitors and never about the user. No exclamation marks. One short paragraph at most per block. Every page ships in English and pt-BR (`copy({ en, "pt-BR" })`) and you can switch between them on the page.
+Plain and direct, a little sassy about competitors and never about the user. A heading states something true about the reader's job hunt or what Rayume does with it ("Three weeks later, they call."), never the section's name ("Questions, answered"). No exclamation marks. One short paragraph at most per block. Every page ships in English and pt-BR (`copy({ en, "pt-BR" })`) and you can switch between them on the page.
 
 ## 8. Done means
 
 - Typecheck and lint have no errors in your files. 390 and 1440 px screenshots in English and pt-BR are reviewed by eye. No sideways scroll. Headings checked for single-word lines. Reduced motion shows the final state. Skeletons match the loaded layout. Focus is visible (2px `accent-text`). axe stays clean (`e2e/a11y.e2e.ts`).
 
-### The hero's world
-
-`app/[lang]/(home)/hero/`: `world.ts` is a three.js scene drawn very small, then dithered to a fixed palette and scaled up with square pixels; `world-canvas.tsx` loads it as a section's background. Resumes with faces, one per company in the story, stand on hills under the headline. The closing panel shows the same world at night.
-
-`app/[lang]/pricing/rays.ts` is the sewn world with all six rays: cells of 1.5 px or less and ramps of many close steps, so the dots read as texture. Each ray has a name, an accessory and a way of moving; keep them the same wherever they appear.
-
-- **It never holds the page.** No pinned scroll, no scroll-driven animation: people should reach the next section by scrolling once.
-- **It answers people:** the resumes watch the pointer and hop when it touches them; a click folds one into a paper plane (a new one drops in); a click on the sky throws a plane; clouds move aside.
-- **It is only decoration:** `aria-hidden`, no pointer events, and it listens on its section so links and buttons work as usual.
-- **Fallback:** reduced motion and WebGL drawn on the CPU (as in CI) hold one still frame; without WebGL the sky's gradient stays.
-- It loads three.js only when its section is near, stops off screen, and draws one pixel per cell (3 px on desktop, 2 px on phones).
-- At night the words are light, so the moon and clouds stay away from them.
-- To see it in Playwright with a graphics card, launch with `channel: "chromium"` and `--use-angle=metal` (macOS).
-
-## 9. Pages beyond the landing (added 2026-12-19)
-
-### The page's edges (Safari)
-- Safari 26 on iPhone ignores `theme-color`. It paints the status bar by the island and the toolbar at the bottom in the page's own background, read live from `<html>` and `<body>`. The same colour shows in the overscroll gap (the rubber-band bounce past the top or bottom).
-- A page whose top isn't paper names its edge with `<Edge name="…" />` (`app/[lang]/edge.tsx`). This sets `<html data-edge>`, and `globals.css` colours the root for it, per breakpoint where the page changes:
-  - `water`: the landing and `/pricing`. `--color-water-top` is the flat colour at the top of the hero's sky, and the footer ends on the same colour (`--footer-end`).
-  - `signup`: the water on phones, paper on desktop.
-  - `quiet`: sign in, reset and verify, at `--color-water-quiet`.
-- One colour serves both ends, so it matches the top. Paper pages keep paper, even though the footer ends on the pool.
-- Check a new edge by measuring: the root's colour must equal the screenshot's top rows, light and dark, at 390 and 1440.
-- Use `<Edge>`, never a `:has()` stylesheet: Next keeps visited routes mounted but hidden, and `<Edge>`'s cleanup runs when a page hides.
-- Safari can tint from a fixed element near an edge, so no floating fixed badges near the bottom (the Next.js dev badge is off).
+## 9. Pages beyond the landing
 
 ### Phones get their own version of a demo
 - When a desktop demo would be screens tall on a phone, build a phone version (`lg:hidden`) instead of stacking the desktop one:
-  - Experience plays one note at a time in one card, with dots to pick a note.
-  - Sign up opens on the water with one white card.
 - Same story, same copy, same tokens.
 
 ### Auth (`app/[lang]/(auth)/frame.tsx`)
 - **Sign up** keeps the split:
-  - desktop: the form on paper beside the ultramarine story (`story.tsx`, Lucas's page with the Nubank terms falling in);
-  - phones: the whole page on the water, a line and the job's terms rising, then the form in one `bg-surface` card, the three providers side by side.
-- **Sign in, reset and verify** are one quiet card (`rounded-[24px] bg-surface shadow-float`) on the water.
+  - desktop: the form on paper beside the story (`story.tsx`, Lucas's page with the Nubank terms falling in);
+  - phones: a line and the job's terms rising, then the form in one `bg-surface` card, the three providers side by side.
+- **Sign in, reset, verify and forgot password** are one quiet card (`Quiet`) over the sky.
 
-### The editor demo (landing)
-- Five Rayume cursors, each labelled with its job ("Nubank terms", "Number first", "Shorter", "Stronger verb", "ATS keywords"), take turns:
-  - one glides to a line, selects it and retypesets it every 0.7 s;
-  - every round they swap lines, so the order keeps changing;
-  - desktop stacks the latest four changes beside the page.
+### The landing's measures
+Measured on Stripe, Linear, Vercel, Ramp, Mercury, Attio, Notion and Cursor (December 2026):
+
+| What | Phone | Desktop |
+|---|---|---|
+| Section title (`Statement`) | 28px | 40px |
+| Its grey second sentence, on its own lines under the title | 18px | 22px |
+| Title to component | 40px | 64px |
+| Between sections | 112px | 160px |
+| Panel padding | 24px | 32 to 40px |
+| Body, line height | 16px, 24px | the same |
+| Text inside a demo | 12px or more, except on a drawn resume | the same |
+
+- Panels are a 1px `ink/10` line with no shadow, and cells inside one are split by the same line. Only a floating window gets a shadow.
 - Rewrites keep the facts already on the page: no new numbers.
 
 ### Resources covers
-- Guides only: one liquid-metal or smoke shape on its own flat dark ground, the same in light and dark. Posts and the blog are words only.
-- This is the one place colours outside the tokens are allowed, since it's art taken from the material, like brand logos.
-- A cover is shown large and edge to edge (the shelf on the index, a guide's header, the next guide), square-cornered, with white words on the side the scrim darkens. Never as a small thumbnail.
+- Each guide has its own colour (`tones` in `resources/cover.tsx`), the same on the index, its header and the link to it from the guide before. The blog has one too. Posts are words only.
+- The index is one numbered path, not a grid of cards. No filters, search or newsletter while there are this few pieces.
+- A cover shows a scene (`resources/scenes.tsx`): a small loop of what the guide teaches, with figures that are in the guide. A new guide ships with its own, in both languages.
 - Nothing on these pages is pinned or drifts as you scroll, except a guide's contents.
-- How to add one: `docs/resources/README.md`.
 
 ### Extension
-- The popup and side panel use the landing's pool banner (`extension/src/pool.jpg`) and the site's buttons, cards and shadows, with tokens copied from `globals.css` (`docs/extension/README.md`).
+- The popup and side panel still use the old pool banner (`extension/src/pool.jpg`) and the site's buttons, cards and shadows, with tokens copied from `globals.css` (`docs/extension/README.md`).
 
 ## 10. Status colours
 

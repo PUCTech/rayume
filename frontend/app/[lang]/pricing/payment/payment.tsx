@@ -93,7 +93,7 @@ export function PaymentFrame({ state }: { state: State }) {
   const { title, body, cta } = t.states[state];
   const busy = state === "waiting" || state === "slow" || state === "processing";
   return (
-    <section aria-busy={state === "waiting"} className="grid min-h-[80svh] place-items-center bg-[linear-gradient(to_bottom,var(--color-water-top)_8%,var(--color-paper)_90%)] py-28">
+    <section aria-busy={state === "waiting"} className="grid min-h-[80svh] place-items-center py-28">
       <Container className="text-center">
         <div key={state} role="status" className="motion-safe:animate-rise">
           {busy ? (

@@ -51,7 +51,7 @@ export default async function TemplatePage({ params }: PageProps<"/[lang]/templa
         </svg>
         {text[lang].all}
       </Link>
-      <div className="mt-4 overflow-hidden rounded-[20px] bg-paper shadow-float lg:h-[calc(100vh-10rem)]">
+      <div className="mt-4 overflow-hidden rounded-2xl bg-paper shadow-float lg:h-[calc(100vh-10rem)]">
         <TemplateDetail params={params} />
       </div>
     </div>

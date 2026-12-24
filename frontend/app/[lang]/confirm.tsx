@@ -46,7 +46,7 @@ export function Confirm() {
     <AlertDialog.Root open={on} onOpenChange={(o) => !o && reply(false)}>
       <AlertDialog.Portal>
         <AlertDialog.Backdrop className="fixed inset-0 z-[90] bg-ink/25 transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none" />
-        <AlertDialog.Popup className="fixed left-1/2 top-1/2 z-[90] w-[min(26rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-[20px] bg-surface p-6 text-ink shadow-float outline-none transition duration-200 ease-out data-[ending-style]:scale-[0.97] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.97] data-[starting-style]:opacity-0 motion-reduce:transition-none">
+        <AlertDialog.Popup className="fixed left-1/2 top-1/2 z-[90] w-[min(26rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-surface p-6 text-ink shadow-float outline-none transition duration-200 ease-out data-[ending-style]:scale-[0.97] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.97] data-[starting-style]:opacity-0 motion-reduce:transition-none">
           <AlertDialog.Title className="font-heading text-[22px] leading-tight tracking-[-0.01em] [overflow-wrap:anywhere]">{q?.title}</AlertDialog.Title>
           {q?.body && <AlertDialog.Description className="mt-2 text-[14px] leading-relaxed text-ink/70">{q.body}</AlertDialog.Description>}
           <div className="mt-6 flex justify-end gap-2">

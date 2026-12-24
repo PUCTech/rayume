@@ -1,24 +1,33 @@
-import Image from "next/image";
 import { cn } from "@/lib/utils";
+import { Scene } from "./scenes";
 
-// A guide's cover: one liquid-metal shape on its own dark ground, drawn by `scripts/covers.mjs` into public/covers/metal.
-// The ground is the same in light and dark, so words on it are always white. Decorative: the title says it all.
-const ground: Record<string, string> = {
-  "resume-guide": "#0B0E2A",
-  "github-profile": "#2A0B33",
-  "ats-checklist": "#0B6B50",
-  applications: "#3A0D12",
-  "interview-prep": "#2B1A05",
-  "first-offer": "#33081F",
+// A guide's picture, and the blog's: what the guide does to a piece of your job hunt, on its own colour. Fills its
+// parent; `wide` leaves the left of it (the top, on phones) for the words.
+const tones: Record<string, string> = {
+  "resume-guide": "#4338f5",
+  "github-profile": "#8a4dff",
+  "ats-checklist": "#12a37a",
+  applications: "#ff6a4d",
+  "interview-prep": "#1f8fff",
+  blog: "#0fa3b8",
+  "first-offer": "#ff4d8d",
 };
 
-// fills its parent. wide: the shape on the right, for words on the left; otherwise it's above the middle, for words
-// under it. scrim darkens the side the words are on.
-export function Cover({ slug, sizes, wide = false, priority = false, className = "" }: { slug: string; sizes: string; wide?: boolean; priority?: boolean; className?: string }) {
+export function Cover({ slug, wide = false, className = "" }: { slug: string; wide?: boolean; className?: string }) {
+  const tone = tones[slug];
   return (
-    <span aria-hidden className={cn("absolute inset-0 overflow-hidden", className)} style={{ background: ground[slug] }}>
-      <Image src={`/covers/metal/${slug}${wide ? "-wide" : ""}.webp`} alt="" fill quality={90} sizes={sizes} priority={priority} className="object-cover" />
-      <span className={`absolute inset-0 ${wide ? "bg-linear-to-r from-black/60 via-black/50 via-50% to-transparent to-75%" : "bg-linear-to-t from-black/85 via-black/60 via-60% to-transparent to-90%"}`} />
-    </span>
+    <div
+      aria-hidden
+      style={{ backgroundImage: `radial-gradient(120% 130% at ${wide ? "88% 85%" : "70% 100%"}, color-mix(in oklab, ${tone} 34%, transparent), color-mix(in oklab, ${tone} 7%, transparent) 62%)` }}
+      className={cn("pointer-events-none absolute inset-0 isolate overflow-hidden rounded-[inherit] bg-surface", className)}
+    >
+      <div
+        style={{ backgroundImage: `radial-gradient(circle, color-mix(in oklab, ${tone} 60%, transparent) 1.1px, transparent 1.6px)` }}
+        className="absolute inset-0 -z-10 bg-[length:22px_22px] [mask-image:radial-gradient(70%_90%_at_90%_100%,black,transparent)]"
+      />
+      <div className={`absolute grid place-items-center ${wide ? "inset-x-0 bottom-0 h-[22rem] px-6 lg:inset-y-0 lg:left-[52%] lg:h-auto lg:pl-0 lg:pr-14" : "inset-0 px-6"}`}>
+        <Scene slug={slug} />
+      </div>
+    </div>
   );
 }

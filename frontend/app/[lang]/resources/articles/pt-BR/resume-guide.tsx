@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Article } from "../../content";
-import { Cite, Example, Note } from "../../parts";
+import { Checklist, Cite, Example, Note } from "../../parts";
 import { article as en } from "../resume-guide";
 
 // the pt-BR version of ../resume-guide.tsx: same slug, sections and sources; quotes from English sources in free translation
@@ -368,6 +368,29 @@ export const article: Article = {
             poluídas, várias colunas e frases longas se saíram pior.
             <Cite n={14} /> Então entenda os 7,4 segundos como “a primeira olhada é curta”, não como um cronômetro. Tudo acima é sobre fazer essa primeira olhada valer. Depois,
             passe a página pelo <Link href="/resources/ats-checklist">checklist de ATS</Link>.
+          </p>
+        </>
+      ),
+    },
+    {
+      id: "checklist",
+      title: "Antes de dar por pronto",
+      body: (
+        <>
+          <Checklist
+            id="resume-before-send"
+            items={[
+              { label: "Uma página", detail: "Se passar, corte o tópico mais fraco, não o tamanho da fonte." },
+              { label: "Formação primeiro, se você ainda estuda", detail: "Universidade, curso e mês e ano previstos para a formatura." },
+              { label: "Cada tópico diz o que você fez e o que mudou", detail: "Com um número, quando você tiver um de verdade." },
+              { label: "Você consegue falar sobre cada habilidade da lista", detail: "Alguém vai perguntar." },
+              { label: "Todos os links abrem", detail: "Clique em cada um a partir do próprio PDF." },
+              { label: "O texto copia na ordem certa", detail: "Selecione tudo, copie e cole num editor de texto simples." },
+              { label: "O nome do arquivo tem o seu nome", detail: "Nome-Sobrenome-Curriculo.pdf." },
+            ]}
+          />
+          <p>
+            Agora confira se os links se sustentam: o <Link href="/resources/github-profile">guia de GitHub</Link> mostra o que as pessoas encontram quando clicam.
           </p>
         </>
       ),

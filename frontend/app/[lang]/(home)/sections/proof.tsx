@@ -1,556 +1,125 @@
 "use client";
 
-import {
-  Fragment,
-  useEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-} from "react";
-import { motion, useInView } from "motion/react";
-import { REST, useLoop } from "../loop";
-import { Check } from "@/components/icons";
-import {
-  Section,
-  SectionHead,
-  Reveal,
-  useStill,
-  ease,
-} from "@/components/site";
+import { motion } from "motion/react";
+import { Container, ease } from "@/components/site";
 import { copy } from "@/lib/i18n";
 import { useLang } from "../../lang";
-import { job, person, story } from "../story";
-import { Place } from "../sewn";
-
-type Stage = "tex" | "page" | "wire";
-const stages: Stage[] = ["tex", "page", "wire"];
-type Field =
-  | "name"
-  | "contact"
-  | "experience"
-  | "dates"
-  | "education"
-  | "skills"
-  | "keywords";
+import { StageCanvas } from "../stage-canvas";
+import { person } from "../story";
+import { AsciiEye } from "./ascii-eye";
+import { Statement, useSteps } from "../kit";
 
 const text = copy({
   en: {
-    title: "So it reads right, to people and to parsers.",
-    lead: "LaTeX sets one clean column of real text, so an ATS reads the page the way a recruiter does.",
-    hint: "Point at or tap a field to see where it sits on the page.",
-    file: {
-      tex: "lucas-mendes-nubank.tex",
-      page: "lucas-mendes-nubank.pdf",
-      wire: "lucas-mendes-nubank.txt",
-    } as Record<Stage, string>,
-    views: "Show the resume as",
-    stages: { tex: "LaTeX", page: "PDF", wire: "ATS" } as Record<Stage, string>,
-    parsed: "What an ATS reads",
-    fields: {
-      name: "Name",
-      contact: "Email",
-      experience: "Experience",
-      dates: "Dates",
-      education: "Education",
-      skills: "Skills",
-      keywords: `${job.company} keywords`,
-    } as Record<Field, string>,
-    found: (n: number, of: number) => `${n} of ${of} in the resume`,
+    title: "The first reader is a machine.",
+    rest: "Many of them read straight across the page. Two columns come out shuffled. One column comes out the way you wrote it.",
+    two: "Two columns",
+    one: "One column, from Rayume",
+    reads: "What it reads",
+    verdicts: ["Rejected", "Every line read"],
+    why: ["Worked at “PostgreSQL, Redis Trilha”?", "Worked at Lumen Labs, then Trilha."],
+    alt: "An eye reads the same resume in two columns and in one. The first comes out shuffled and is rejected, the second is read in order",
+    contact: "São Paulo, Brazil | lucas@lucasmendes.dev",
   },
   "pt-BR": {
-    title: "Por isso é lido certo, por pessoas e por sistemas.",
-    lead: "O LaTeX monta uma coluna limpa de texto de verdade, então o ATS lê a página do jeito que o recrutador lê.",
-    hint: "Aponte ou toque em um campo e veja onde ele está na página.",
-    file: {
-      tex: "lucas-mendes-nubank.tex",
-      page: "lucas-mendes-nubank.pdf",
-      wire: "lucas-mendes-nubank.txt",
-    } as Record<Stage, string>,
-    views: "Mostrar o currículo como",
-    stages: { tex: "LaTeX", page: "PDF", wire: "ATS" } as Record<Stage, string>,
-    parsed: "O que um ATS lê",
-    fields: {
-      name: "Nome",
-      contact: "E-mail",
-      experience: "Experiência",
-      dates: "Datas",
-      education: "Formação",
-      skills: "Habilidades",
-      keywords: `Palavras-chave da ${job.company}`,
-    } as Record<Field, string>,
-    found: (n: number, of: number) => `${n} de ${of} no currículo`,
+    title: "O primeiro leitor é uma máquina.",
+    rest: "Muitas leem a página de ponta a ponta. Duas colunas saem embaralhadas. Uma coluna sai do jeito que você escreveu.",
+    two: "Duas colunas",
+    one: "Uma coluna, do Rayume",
+    reads: "O que ela lê",
+    verdicts: ["Recusado", "Leu todas as linhas"],
+    why: ["Trabalhou na “PostgreSQL, Redis Trilha”?", "Trabalhou na Lumen Labs, depois na Trilha."],
+    alt: "Um olho lê o mesmo currículo em duas colunas e em uma. O primeiro sai embaralhado e é recusado, o segundo é lido na ordem",
+    contact: "São Paulo, Brazil | lucas@lucasmendes.dev",
   },
 });
 
-// Lucas's Nubank version, as its PDF says it (in English: resumes keep their own language).
-const r = story.en;
-const role = r.employer.split(", ")[1];
-const roles = [
-  { at: "Lumen Labs", role, dates: "Feb 2025 – Present", lines: r.tailored },
-  {
-    at: "Trilha",
-    role: "Software Engineering Intern",
-    dates: "Jul 2024 – Jan 2025",
-    lines: [
-      "Built the course progress API in TypeScript and NestJS for 30,000 students",
-      "Set up GitHub Actions pipelines with linting, tests and preview deployments for every pull request",
-    ],
-  },
-];
-const skills = ["Go", "PostgreSQL", "Kafka", "gRPC", "TypeScript", "Docker"];
-const values: Record<Exclude<Field, "keywords">, string | string[]> = {
-  name: person.name,
-  contact: person.email,
-  experience: [
-    `${role}, Lumen\u00a0Labs`,
-    "Software Engineering Intern, Trilha",
-  ],
-  dates: ["02/2025 – present", "07/2024 – 01/2025"],
-  education: "B.S. Computer Science, PUC-SP, 2026",
-  skills: skills.join(", "),
-};
-const found = job.keywords.filter((k) =>
-  [...r.tailored, ...skills].some((l) => l.includes(k)),
-);
+const left = ["*Skills", "TypeScript, Python", "React, Next.js", "Node.js, NestJS", "FastAPI, gRPC", "PostgreSQL, Redis", "Docker, AWS", "*Languages", "Portuguese, English", "*Education", "Computer Science", "PUC‑SP, 2026", "*Awards", "HackPUC, 2nd place"];
+const right = ["*Experience", "~Lumen Labs, Feb 2025 – Present", "Junior Full Stack Engineer", "• Cut dashboard load from 3.8 s to 1.1 s", "• Raised test coverage from 41% to 78%", "~Trilha, Jul 2024 – Jan 2025", "Software Engineering Intern", "• Built the progress API for 30,000 students", "• Cut content errors in quizzes by 35%", "~Quintal Logística, Jan – Jun 2024", "Frontend Developer Intern", "• Tracked 400 delivery routes a day, live", "~pix-kit, open source", "• 300+ stars on GitHub"];
+const single = ["*Experience", "~Lumen Labs, Feb 2025 – Present", "Junior Full Stack Engineer", "• Cut dashboard load from 3.8 s to 1.1 s with Redis caching", "• Raised backend test coverage from 41% to 78%", "~Trilha, Jul 2024 – Jan 2025", "Software Engineering Intern", "• Built the course progress API for 30,000 students", "~Quintal Logística, Jan – Jun 2024", "• Tracked 400 delivery routes a day, live, in Next.js", "*Education", "Computer Science, PUC‑SP, 2026", "*Skills", "TypeScript, Python, React, Node.js, PostgreSQL, Docker, AWS"];
+const bare = (s: string) => s.replace(/^[*~]/, "");
+const face = (s: string) => (s[0] === "*" ? "font-bold border-b border-ink/60 pb-px" : s[0] === "~" ? "font-bold" : "");
+const LINES = left.length;
+const ROW = 31;
+const HOLDS = [500, ...Array(LINES - 1).fill(430), 3800];
 
-const serif = "font-['Times_New_Roman',Times,serif] text-[#111]";
-// how the source shows LaTeX's special characters (display only: this text is never compiled)
-const esc = (x: string) => x.replace(/[\\%&]/g, (c) => (c === "\\" ? "\\textbackslash{}" : `\\${c}`));
-
-// Why it gets read, in three states of one sheet: the LaTeX source Rayume writes, the page it typesets, and what an
-// ATS keeps of it, every line stripped to a hairline of plain text (no columns, no images, nothing to misread).
-// In view it plays source → page → hairlines and the parsed fields fill in on the right, rests, and plays again;
-// the switch picks any state (and stops the loop). Pointing at a field marks where it sits, on the page or on the hairlines. No score, only what's in the
-// text.
 export function Proof() {
   const t = text[useLang()];
-  const still = useStill();
-  const [active, setActive] = useState<Field>("keywords");
-  const sheet = useRef<HTMLDivElement>(null);
-  const seen = useInView(sheet, { once: true, margin: "0px 0px -25% 0px" });
-  const onScreen = useInView(sheet, { amount: 0.2 });
-  const [played, setPlayed] = useState<Stage>("tex");
-  const [picked, setPicked] = useState<Stage | null>(null);
-  // reduced motion opens on the finished state
-  const stage = picked ?? (still ? "wire" : played);
-  const read = still || stage === "wire" || played === "wire";
-
-  // source → page → hairlines, a rest on the hairlines, then from the source again; picking a state stops it
-  const cycle = useLoop(seen && onScreen && !still && !picked, 4200 + 1300 + REST);
-  useEffect(() => {
-    if (!seen || still || picked) return;
-    const ids = [setTimeout(() => setPlayed("tex"), 0), setTimeout(() => setPlayed("page"), 1600), setTimeout(() => setPlayed("wire"), 4200)];
-    return () => ids.forEach(clearTimeout);
-  }, [seen, still, picked, cycle]);
-
-  // marks the posting's keywords inside a line
-  const keyed = (line: string) =>
-    line.split(new RegExp(`(${job.keywords.join("|")})`)).map((part, i) =>
-      job.keywords.includes(part) ? (
-        <Hl key={i} on={active === "keywords"}>
-          {part}
-        </Hl>
-      ) : (
-        <Fragment key={i}>{part}</Fragment>
-      ),
-    );
-
-  let n = 0; // each line's place, for the top-to-bottom cascade
+  const { ref, still, running, step } = useSteps<HTMLDivElement>(HOLDS);
+  const over = step === LINES;
+  const at = Math.min(step, LINES - 1);
+  const quick = still ? { duration: 0 } : { duration: 0.22, ease };
+  const sheets = [
+    { name: t.two, rows: left.map((l, i) => [l, right[i]]) },
+    { name: t.one, rows: single.map((l) => [l]) },
+  ];
 
   return (
-    <Section labelledBy="proof-h">
-      <SectionHead
-        id="proof-h"
-        title={t.title}
-        lead={t.lead}
-        titleWidth="max-w-[17ch]"
-      />
-
-      <Reveal className="mt-10 grid grid-cols-1 overflow-hidden rounded-[32px] bg-surface shadow-float lg:mt-12 lg:grid-cols-12">
-        {/* the sheet, in its three states */}
-        <div className="relative isolate overflow-hidden bg-tint p-4 sm:p-8 lg:col-span-7 lg:p-10">
-          <Place hills="#9a83e0" sky="#ffd3e4" sun={[0.95, 0.6]} />
-          <div className="mb-3 flex items-center justify-between gap-4">
-            <p className="truncate text-[13px] text-ink/70">{t.file[stage]}</p>
-            <div
-              role="group"
-              aria-label={t.views}
-              className="flex shrink-0 rounded-full bg-ink/[0.05] p-0.5"
-            >
-              {stages.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  aria-pressed={stage === s}
-                  onClick={() => setPicked(s)}
-                  className={`relative h-9 whitespace-nowrap rounded-full px-3.5 text-[13px] transition-colors active:scale-[0.97] sm:h-8 pointer-coarse:h-11 ${stage === s ? "text-ink" : "text-ink/70 hover:text-ink"}`}
-                >
-                  {stage === s && (
-                    <motion.span
-                      layoutId="proof-stage"
-                      aria-hidden
-                      transition={
-                        still
-                          ? { duration: 0 }
-                          : { type: "spring", stiffness: 420, damping: 34 }
-                      }
-                      className="absolute inset-0 rounded-full bg-surface shadow-card"
-                    />
-                  )}
-                  <span className="relative">{t.stages[s]}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div
-            ref={sheet}
-            lang="en"
-            aria-hidden
-            data-stage={stage}
-            className={`group/sheet relative overflow-hidden @container rounded-[24px] bg-white px-[7%] pb-[9%] pt-[7%] shadow-float ${serif}`}
-          >
-            {/* the parser's pass: one accent hairline sweeping down as the page turns to text */}
-            {stage === "wire" && !still && (
-              <motion.span
-                key={`scan-${picked ?? "auto"}`}
-                aria-hidden
-                initial={{ top: "0%", opacity: 1 }}
-                animate={{ top: "100%", opacity: [1, 1, 0] }}
-                transition={{ duration: 1.3, ease }}
-                className="pointer-events-none absolute inset-x-0 z-10 h-px bg-accent shadow-[0_0_12px_2px_color-mix(in_oklab,var(--color-accent)_35%,transparent)]"
-              />
-            )}
-            <div className="text-[2.35cqw] leading-[1.32]">
-              <Line
-                i={n++}
-                tex={<Cmd c="name" a={[person.name]} />}
-                className="text-center"
-              >
-                <p className="text-[4.8cqw] font-bold leading-none tracking-[0.01em]">
-                  <Hl on={active === "name"}>{person.name.toUpperCase()}</Hl>
-                </p>
-              </Line>
-              <Line
-                i={n++}
-                tex={
-                  <Cmd
-                    c="contact"
-                    a={["São Paulo, Brazil", person.email, person.github]}
-                  />
-                }
-                className="mt-[1.6%] text-center"
-              >
-                São Paulo, Brazil •{" "}
-                <span className="underline">
-                  <Hl on={active === "contact"}>{person.email}</Hl>
-                </span>{" "}
-                • <span className="underline">{person.github}</span>
-              </Line>
-
-              <Line i={n++} tex={<Cmd c="section" a={["Experience"]} />} rule>
-                Experience
-              </Line>
-              {roles.map((x, k) => (
-                <Fragment key={x.at}>
-                  <Line
-                    i={n++}
-                    tex={
-                      <Cmd
-                        c="role"
-                        a={[x.at, x.role, x.dates.replace("–", "--")]}
-                      />
-                    }
-                    className={k ? "mt-[2.2%]" : ""}
-                  >
-                    <p className="flex justify-between font-bold">
-                      <span>{x.at}</span>
-                      <span className="font-normal">São Paulo, Brazil</span>
-                    </p>
-                    <p className="flex justify-between">
-                      <Hl on={active === "experience"} className="font-bold">
-                        {x.role}
-                      </Hl>
-                      <Hl on={active === "dates"}>{x.dates}</Hl>
-                    </p>
-                  </Line>
-                  {x.lines.map((l, j) => (
-                    <Line
-                      i={n++}
-                      key={l}
-                      tex={<Item text={l} />}
-                      className={`pl-[2%] ${j ? "mt-[0.4%]" : "mt-[0.8%]"}`}
+    <section aria-labelledby="proof-title" data-theme="dark" data-night className="relative isolate my-14 overflow-hidden bg-paper py-20 text-ink lg:my-20 lg:py-32">
+      <StageCanvas piece="field" className="absolute right-0 top-0 -z-10 h-[30rem] w-full opacity-90 [mask-composite:intersect] [mask-image:linear-gradient(to_right,transparent_42%,black_80%),linear-gradient(black_55%,transparent)] max-md:hidden" />
+      <Container>
+        <Statement id="proof-title" rest={t.rest}>
+          {t.title}
+        </Statement>
+        <div ref={ref} role="img" aria-label={t.alt} className="mt-12 grid grid-cols-1 gap-12 md:mt-20 xl:grid-cols-2 xl:gap-8">
+          {sheets.map((s, k) => (
+            <div key={s.name} aria-hidden className="flex flex-col">
+              <p className="text-[15px] font-medium leading-6">{s.name}</p>
+              <div className="mt-4 grid flex-1 grid-cols-1 overflow-hidden rounded-2xl border border-ink/10 bg-paper grid-rows-[auto_1fr] sm:grid-cols-[1.28fr_1fr]">
+                <div className="grid justify-items-center border-b border-ink/10 px-6 pb-6 pt-7 sm:col-span-2">
+                  <AsciiEye mood={over ? (k ? "passes" : "rejects") : !k && step > 3 ? "lost" : "reading"} line={at / LINES} moving={running} />
+                </div>
+                <div className="relative bg-ink/[0.05] p-4 sm:p-5">
+                  <div data-theme="light" className="relative overflow-hidden rounded-[4px] bg-white px-4 pb-5 pt-4 font-['Times_New_Roman',Times,serif] text-ink">
+                    <p className="text-center text-[18px] font-bold leading-none">{person.name}</p>
+                    <p className="mt-1 text-center text-[9px]">{t.contact}</p>
+                    <div className="relative mt-3">
+                      <motion.span initial={false} animate={{ height: (over ? LINES : at) * ROW }} transition={quick} className={`absolute -inset-x-2 top-0 ${k ? "bg-success/10" : "bg-warning/15"}`} />
+                      <motion.span initial={false} animate={{ y: at * ROW, opacity: over ? 0 : 1 }} transition={quick} style={{ height: ROW }} className="absolute -inset-x-4 top-0 border-b-2 border-accent">
+                        {!over && <motion.span key={step} initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={still ? { duration: 0 } : { duration: 0.36, ease: "linear" }} className="absolute inset-0 origin-left bg-linear-to-t from-accent/30 to-accent/5" />}
+                      </motion.span>
+                      {s.rows.map((r, i) => (
+                        <div key={i} style={{ height: ROW }} className={`relative grid items-center gap-3 text-[10.5px] leading-[1.1] ${r.length > 1 ? "grid-cols-[0.62fr_1.38fr]" : ""}`}>
+                          {r.map((c) => (
+                            <span key={c} className={face(c)}>
+                              {bare(c)}
+                            </span>
+                          ))}
+                        </div>
+                      ))}
+                    </div>
+                    <motion.p
+                      initial={false}
+                      animate={{ opacity: over ? 1 : 0, scale: over ? 1 : 1.7, rotate: k ? -4 : -11 }}
+                      transition={still ? { duration: 0 } : { duration: over ? 0.26 : 0.12, delay: over ? 0.25 : 0, ease: "easeOut" }}
+                      className={`absolute left-1/2 top-[45%] -translate-x-1/2 whitespace-nowrap rounded-lg border-[3px] bg-white/85 px-4 py-1.5 font-sans font-semibold tracking-[-0.03em] ${k ? "border-success text-[22px] text-success-text" : "border-error text-[34px] text-error-text"}`}
                     >
-                      <p className="flex gap-[1.6%]">
-                        <span>•</span>
-                        <span>{keyed(l)}.</span>
-                      </p>
-                    </Line>
-                  ))}
-                </Fragment>
-              ))}
-
-              <Line i={n++} tex={<Cmd c="section" a={["Projects"]} />} rule>
-                Projects
-              </Line>
-              <Line
-                i={n++}
-                tex={
-                  <Cmd
-                    c="project"
-                    a={["Bandejão PUC", "Next.js, Supabase, PostgreSQL"]}
-                  />
-                }
-              >
-                <b>Bandejão PUC</b> • Next.js, Supabase, {keyed("PostgreSQL")}
-              </Line>
-              <Line
-                i={n++}
-                tex={
-                  <Item text="Built a web app that publishes the PUC-SP cafeteria menu and live queue estimates" />
-                }
-                className="mt-[0.8%] pl-[2%]"
-              >
-                <p className="flex gap-[1.6%]">
-                  <span>•</span>
-                  <span>
-                    Built a web app that publishes the PUC-SP cafeteria menu and
-                    live queue estimates, used by about 2,000 students each
-                    month.
-                  </span>
-                </p>
-              </Line>
-
-              <Line i={n++} tex={<Cmd c="section" a={["Education"]} />} rule>
-                Education
-              </Line>
-              <Line
-                i={n++}
-                tex={
-                  <Cmd
-                    c="degree"
-                    a={["B.S. in Computer Science", "PUC-SP", "2022 -- 2026"]}
-                  />
-                }
-              >
-                <p className="flex justify-between">
-                  <Hl on={active === "education"}>
-                    <b>B.S. in Computer Science</b> – PUC-SP
-                  </Hl>
-                  <span>2022 – 2026</span>
-                </p>
-              </Line>
-
-              <Line
-                i={n++}
-                tex={<Cmd c="section" a={["Technical Skills"]} />}
-                rule
-              >
-                Technical Skills
-              </Line>
-              <Line
-                i={n++}
-                tex={
-                  <Cmd
-                    c="skills"
-                    a={["Languages and data", skills.join(", ")]}
-                  />
-                }
-              >
-                <b>Languages and data: </b>
-                <Hl on={active === "skills"}>
-                  {skills.map((s, i) => (
-                    <Fragment key={s}>
-                      {i > 0 && ", "}
-                      {keyed(s)}
-                    </Fragment>
-                  ))}
-                </Hl>
-                .
-              </Line>
+                      {t.verdicts[k]}
+                    </motion.p>
+                  </div>
+                </div>
+                <div className="flex flex-col border-ink/10 p-5 max-sm:border-t sm:border-l">
+                  <p className="text-[13px] leading-5 text-ink/65 max-sm:hidden">{t.reads}</p>
+                  <div className="mt-2 min-h-[25rem] max-sm:hidden font-mono text-[11.5px] leading-[1.4]">
+                    {s.rows.map((r, i) => (
+                      <motion.p key={i} initial={false} animate={{ opacity: step >= i ? 1 : 0, x: step >= i ? 0 : -6 }} transition={quick} className="mb-1 text-ink/85">
+                        {r.map((c, j) => (
+                          <span key={c} className={!k && j === 0 ? "text-warning-text" : ""}>
+                            {bare(c).replace("• ", "")}{" "}
+                          </span>
+                        ))}
+                      </motion.p>
+                    ))}
+                  </div>
+                  <motion.p initial={false} animate={{ opacity: over ? 1 : 0, y: over ? 0 : 6 }} transition={{ ...quick, delay: over && !still ? 0.4 : 0 }} className={`mt-auto min-h-10 text-[14px] sm:pt-3 font-medium leading-5 ${k ? "text-success-text" : "text-error-text"}`}>
+                    {t.why[k]}
+                  </motion.p>
+                </div>
+              </div>
             </div>
-          </div>
+          ))}
         </div>
-
-        {/* the parse: it fills in as the parser passes */}
-        <div className="p-5 sm:p-8 lg:col-span-5 lg:p-10">
-          <h3 className="text-[15px] font-medium">{t.parsed}</h3>
-          <p className="mt-1 text-[13px] text-ink/70">{t.hint}</p>
-          <dl className="mt-4 divide-y divide-ink/10 border-y border-ink/10">
-            {(Object.keys(values) as Exclude<Field, "keywords">[]).map(
-              (f, i) => (
-                <Row
-                  key={f}
-                  f={f}
-                  i={i}
-                  read={read}
-                  still={still}
-                  label={t.fields[f]}
-                  active={active}
-                  set={setActive}
-                >
-                  {[values[f]].flat().map((v) => (
-                    <span key={v} lang="en" className="block">
-                      {v}
-                    </span>
-                  ))}
-                </Row>
-              ),
-            )}
-            <Row
-              f="keywords"
-              i={6}
-              read={read}
-              still={still}
-              label={t.fields.keywords}
-              active={active}
-              set={setActive}
-            >
-              <span className="flex flex-wrap gap-1.5">
-                {job.keywords.map((k) => (
-                  <span
-                    key={k}
-                    className="inline-flex items-center gap-1 rounded-full bg-mint px-2.5 py-0.5 text-[13px] text-success-text"
-                  >
-                    {found.includes(k) && (
-                      <Check aria-hidden weight="bold" className="size-3" />
-                    )}
-                    {k}
-                  </span>
-                ))}
-              </span>
-              <span className="mt-1.5 block text-[13px] text-ink/70">
-                {t.found(found.length, job.keywords.length)}
-              </span>
-            </Row>
-          </dl>
-        </div>
-      </Reveal>
-    </Section>
-  );
-}
-
-// LaTeX source, coloured the way an editor would: the command, its braces, its text
-function Cmd({ c, a }: { c: string; a: string[] }) {
-  return (
-    <>
-      <span className="text-accent-text">\{c}</span>
-      {a.map((x, i) => (
-        <Fragment key={i}>
-          <span className="text-ink/40">{"{"}</span>
-          {esc(x)}
-          <span className="text-ink/40">{"}"}</span>
-        </Fragment>
-      ))}
-    </>
-  );
-}
-function Item({ text }: { text: string }) {
-  return (
-    <>
-      <span className="pl-[3%] text-accent-text">\item</span> {esc(text)}
-    </>
-  );
-}
-
-type LineProps = {
-  tex: ReactNode;
-  i: number;
-  rule?: boolean;
-  className?: string;
-  children: ReactNode;
-};
-
-// One line of the sheet: its source and its typeset form share a grid cell and swap. On the hairline state the
-// typeset text turns transparent and its strike-through (the exact width of the words) stays: text with no form.
-function Line({ tex, i, rule = false, className = "", children }: LineProps) {
-  const delay = { transitionDelay: `${i * 45}ms` } as CSSProperties;
-  return (
-    <div className={`grid ${rule ? "mb-[1%] mt-[3.4%]" : ""} ${className}`}>
-      <p
-        style={delay}
-        className="col-start-1 row-start-1 truncate text-left font-mono text-[2cqw] leading-[1.32] text-ink/85 opacity-0 transition-opacity duration-500 group-data-[stage=tex]/sheet:opacity-100"
-      >
-        {tex}
-      </p>
-      <div
-        style={delay}
-        className={`col-start-1 row-start-1 line-through decoration-transparent decoration-1 transition-[opacity,translate,color,text-decoration-color,border-color] duration-500 group-data-[stage=tex]/sheet:translate-y-[0.6cqw] group-data-[stage=tex]/sheet:opacity-0 group-data-[stage=wire]/sheet:text-transparent group-data-[stage=wire]/sheet:decoration-ink/45 ${
-          rule
-            ? "border-b border-[#111] pb-[0.4%] text-[2.9cqw] leading-tight group-data-[stage=tex]/sheet:border-transparent group-data-[stage=wire]/sheet:border-ink/15"
-            : ""
-        }`}
-      >
-        {children}
-      </div>
-    </div>
-  );
-}
-
-// a piece of the page that lights up while its field is active (on the hairlines, its wire turns accent)
-function Hl({
-  on,
-  children,
-  className = "",
-}: {
-  on: boolean;
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <span
-      className={`rounded-[2px] line-through decoration-transparent transition-[background-color,box-shadow,text-decoration-color] duration-200 ${
-        on
-          ? "bg-accent/12 shadow-[0_0_0_2px_color-mix(in_oklab,var(--color-accent)_12%,transparent)] group-data-[stage=wire]/sheet:decoration-accent group-data-[stage=wire]/sheet:bg-transparent group-data-[stage=wire]/sheet:shadow-none group-data-[stage=wire]/sheet:decoration-2"
-          : ""
-      } ${className}`}
-    >
-      {children}
-    </span>
-  );
-}
-
-function Row({
-  f,
-  i,
-  read,
-  still,
-  label,
-  active,
-  set,
-  children,
-}: {
-  f: Field;
-  i: number;
-  read: boolean;
-  still: boolean;
-  label: string;
-  active: Field;
-  set: (f: Field) => void;
-  children: ReactNode;
-}) {
-  const on = active === f;
-  return (
-    <div
-      tabIndex={0}
-      onMouseEnter={() => set(f)}
-      onFocus={() => set(f)}
-      className={`-mx-2 grid grid-cols-[7.5rem_1fr] gap-4 rounded-lg px-2 py-3 text-[14px] outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-accent-text ${on ? "bg-accent/[0.06]" : ""}`}
-    >
-      <dt className={on ? "text-ink" : "text-ink/70"}>{label}</dt>
-      <motion.dd
-        initial={false}
-        animate={read ? { opacity: 1, x: 0 } : { opacity: 0.18, x: -4 }}
-        transition={
-          still
-            ? { duration: 0 }
-            : { duration: 0.5, delay: read ? 0.35 + i * 0.12 : 0, ease }
-        }
-        className="min-w-0 break-words"
-      >
-        {children}
-      </motion.dd>
-    </div>
+      </Container>
+    </section>
   );
 }

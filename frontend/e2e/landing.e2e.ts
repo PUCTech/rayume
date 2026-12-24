@@ -1,8 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { open } from "./helpers";
 
-// The landing's first two sections: the hero (hero/hero.tsx: the headline and both actions over a world that is only
-// decoration) and Lucas's resume with a switcher of jobs that rewrites it for each one (sections/tailor.tsx). It tours the jobs, rests on Nubank and starts over; reduced motion stays on Nubank.
+// The landing's hero, and the section under it where one line of Lucas's resume is reworded for four jobs
+// (sections/tailor.tsx): it goes round them on its own, a pick stops it, and reduced motion stays on Nubank.
 
 const hero = (page: Page) => page.locator("section").first();
 const tailor = (page: Page) => page.locator("#tailoring");
@@ -24,35 +24,29 @@ test("the hero is in Portuguese too", async ({ page }) => {
   await expect(tailor(page).getByRole("group", { name: "Adaptar o currículo do Lucas a uma vaga" })).toBeVisible();
 });
 
-test("picking a job rewrites the resume for it", async ({ page }) => {
+test("picking a job rewords the resume for it and stops the tour", async ({ page }) => {
   await open(page, "/?lang=en");
   const ifood = jobs(page).getByRole("button", { name: "iFood" });
   await ifood.click();
   await expect(ifood).toHaveAttribute("aria-pressed", "true");
   await expect(bullet(page, "Built event-driven Go and PostgreSQL services for a platform used by 1,200 clinics")).toBeVisible();
-  // the Master Resume is the untailored wording, and a pick stops the tour
-  const master = jobs(page).getByRole("button", { name: /^Master/ });
-  await master.click();
-  await expect(bullet(page, "Built backend services for a scheduling platform in Go and PostgreSQL")).toBeVisible();
-  await page.waitForTimeout(4_000);
-  await expect(master).toHaveAttribute("aria-pressed", "true");
+  await page.waitForTimeout(5_000);
+  await expect(ifood).toHaveAttribute("aria-pressed", "true");
 });
 
-test("on its own it tours the jobs, rests on Nubank, then starts over", async ({ page }) => {
+test("on its own it goes round the jobs and starts over", async ({ page }) => {
   await open(page, "/?lang=en");
   await jobs(page).scrollIntoViewIfNeeded(); // it only plays on screen
-  await expect(jobs(page).getByRole("button", { name: "Stripe" })).toHaveAttribute("aria-pressed", "true", { timeout: 20_000 });
-  await expect(jobs(page).getByRole("button", { name: "Nubank" })).toHaveAttribute("aria-pressed", "true", { timeout: 12_000 });
-  await expect(bullet(page, "Shipped Go and PostgreSQL services for a scheduling platform used by 1,200 clinics")).toBeVisible();
-  // the rest on Nubank, then the tour loops back to the Master Resume
-  await expect(jobs(page).getByRole("button", { name: "Master Resume" })).toHaveAttribute("aria-pressed", "true", { timeout: 8_000 });
+  for (const name of ["iFood", "Stripe", "VTEX", "Nubank"]) await expect(jobs(page).getByRole("button", { name })).toHaveAttribute("aria-pressed", "true", { timeout: 10_000 });
 });
 
-test("with reduced motion the resume is already tailored to Nubank", async ({ page }) => {
+test("with reduced motion the resume stays on Nubank", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await open(page, "/?lang=en");
-  await expect(jobs(page).getByRole("button", { name: "Nubank" })).toHaveAttribute("aria-pressed", "true", { timeout: 3_000 });
   await expect(bullet(page, "Shipped Go and PostgreSQL services for a scheduling platform used by 1,200 clinics")).toBeVisible();
+  await jobs(page).scrollIntoViewIfNeeded();
+  await page.waitForTimeout(5_000);
+  await expect(jobs(page).getByRole("button", { name: "Nubank" })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("with reduced motion the hero is fully shown, not left at its first frame", async ({ page }) => {
@@ -64,16 +58,40 @@ test("with reduced motion the hero is fully shown, not left at its first frame",
   await expect.poll(() => page.getByRole("link", { name: "Build my resume" }).first().evaluate((el) => getComputedStyle(el.parentElement!).opacity)).toBe("1");
 });
 
-// the world is a background: it must never take a click meant for the page, nor be announced
-test("the hero's world is decoration, and a click on it leaves the page working", async ({ page }) => {
+// the pages are a picture: they must never take a click meant for the page, nor be announced
+test("the hero's pages are decoration, and a click on it leaves the page working", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   await open(page, "/?lang=en");
-  const world = hero(page).locator("canvas");
-  await expect(world).toHaveAttribute("aria-hidden", "true");
-  await expect.poll(() => world.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
+  const pages = hero(page).locator("canvas");
+  await expect(pages).toHaveAttribute("aria-hidden", "true");
+  await expect.poll(() => pages.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
   await hero(page).click({ position: { x: 40, y: 400 } });
   await hero(page).getByRole("link", { name: "See the templates" }).click();
   await expect(page).toHaveURL(/\/templates/);
   expect(errors).toEqual([]);
+});
+
+test("an edit tool changes one line, and undo puts it back", async ({ page }) => {
+  await open(page, "/?lang=en");
+  const tool = page.getByRole("button", { name: "Result first" });
+  await tool.click();
+  await expect(tool).toHaveAttribute("aria-pressed", "true");
+  const undo = page.getByRole("button", { name: "Undo" });
+  await expect(undo).toBeEnabled();
+  await page.waitForTimeout(4_000);
+  await expect(tool).toHaveAttribute("aria-pressed", "true");
+  await undo.click();
+  await expect(undo).toBeDisabled();
+});
+
+test("a template can be picked from the row", async ({ page }) => {
+  await open(page, "/?lang=en");
+  const row = page.getByRole("group", { name: "Try a template on Lucas's resume" });
+  const next = row.getByRole("button", { name: /^Show / }).nth(1);
+  await next.focus();
+  await next.press("Enter");
+  await expect(next).toHaveAttribute("aria-pressed", "true");
+  await page.waitForTimeout(3_000);
+  await expect(next).toHaveAttribute("aria-pressed", "true");
 });

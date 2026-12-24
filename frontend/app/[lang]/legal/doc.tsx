@@ -5,6 +5,7 @@ import { copy, intl, } from "@/lib/i18n";
 import { getLang } from "../server-lang";
 import { Toc } from "../resources/toc";
 import { prose } from "../resources/article";
+import { pageTitle } from "@/components/site";
 
 // info.ts keeps its dates in English ("December 14, 2026"); a Brazilian page shows "14 de dezembro de 2026"
 const ptDate = (d: string) => new Date(d).toLocaleDateString(intl["pt-BR"], { day: "numeric", month: "long", year: "numeric" });
@@ -42,7 +43,7 @@ export async function LegalDoc({
           </svg>
           {t.legal}
         </Link>
-        <h1 className="font-heading mt-3 max-w-[18ch] text-[clamp(2.4rem,4.6vw,3.6rem)] leading-[1.04] tracking-[-0.025em]">{title}</h1>
+        <h1 className={`${pageTitle} mt-3 max-w-[18ch]`}>{title}</h1>
         <p className="mt-6 border-t border-ink/10 pt-5 text-[14px] text-ink/70">{t.updated(updated)}</p>
       </header>
 
