@@ -131,7 +131,7 @@ function ToolGroupTrigger({
           active && "shimmer motion-reduce:animate-none",
         )}
       >
-        <span key={label} className="block animate-in fade-in slide-in-from-bottom-1 duration-300 motion-reduce:animate-none">{label}</span>
+        <span key={label} className="block truncate leading-snug animate-in fade-in slide-in-from-bottom-1 duration-300 motion-reduce:animate-none">{label}</span>
       </span>
       <ChevronDownIcon
         data-slot="tool-group-trigger-chevron"

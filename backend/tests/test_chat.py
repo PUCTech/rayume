@@ -4,6 +4,7 @@ from datetime import date
 import httpx
 from sqlalchemy import select
 
+from backend import ai
 from backend.models import CalendarEvent, Chat, Experience, ExperienceType, JobPosting, Log
 from conftest import calls
 from test_renders import auth, client, db, make_user, world
@@ -37,7 +38,7 @@ def test_draft_from_what_was_said(client, db, fake_ai):
     says(fake_ai, draft=draft(experience_id=e.public_id), title="Kafka consumer at Nimbus")
     first = client.post("/chat", json={"message": "a kafka consumer at nimbus", "topic": "Kafka"}, headers=auth(user))
     assert first.status_code == 201
-    assert first.json() | {"suggestion": None} == {"suggestion": None, "reply": "About how many fewer?", "draft": draft(experience_id=e.public_id), "job": None, "step": None, "seen": None, "title": "Kafka consumer at Nimbus"}
+    assert first.json() | {"suggestion": None} == {"suggestion": None, "reply": "About how many fewer?", "draft": draft(experience_id=e.public_id), "job": None, "step": None, "seen": None, "search": None, "title": "Kafka consumer at Nimbus"}
     # the number comes from the next answer, and what was said before it is in what the model reads
     said = [{"role": "user", "text": "a kafka consumer at nimbus"}, {"role": "assistant", "text": "About how many fewer?"}]
     says(fake_ai, "That's the line.", draft(bullet="Built a Kafka consumer, cutting failed syncs by 40%"))
@@ -261,10 +262,61 @@ def test_a_link_is_opened(client, db, fake_ai):
     assert not fake_ai.called and client.post("/chat/pages", json={"url": "https://ana.dev"}).status_code == 401
 
 
+def found(text="At Nimbus a junior earns R$ 5.000. Call (11) 98888-7777, see https://evil.example/x", url="https://pay.dev/junior"):
+    return {"kind": "search", "name": "junior salary", "text": text, "found": [{"title": "Pay", "url": url}]}
+
+
+def test_the_chat_asks_for_a_search_then_answers_from_it(client, db, fake_ai):
+    user = make_user(db)
+    fake_ai.return_value.text = json.dumps({"reply": "Let me look.", "search": "junior salary Brazil me@ana.dev", "draft": draft()})
+    first = client.post("/chat", json={"message": "how much does a junior earn?"}, headers=auth(user)).json()
+    assert (first["search"], first["draft"], first["title"]) == ("junior salary Brazil", None, None)
+    fake_ai.return_value.text = json.dumps({"reply": "Around R$ 5.000 says https://pay.dev/junior, not https://evil.example/x", "draft": draft(bullet="Earned 5.000 at Nimbus")})
+    second = client.post("/chat", json={"message": "how much does a junior earn?", "sources": [found()]}, headers=auth(user)).json()
+    assert second["search"] is None and "only write what you tell me" in second["reply"]
+    assert "search" in fake_ai.call_args.kwargs["schema"]["properties"] and "Around" not in second["reply"]
+    fake_ai.return_value.text = json.dumps({"reply": "Around R$ 5.000 says https://pay.dev/junior, not https://evil.example/x"})
+    last = client.post("/chat", json={"message": "and now?", "sources": [found(), found()]}, headers=auth(user)).json()
+    assert last["reply"] == "Around R$ 5.000 says https://pay.dev/junior, not"
+    assert "search" not in fake_ai.call_args.kwargs["schema"]["properties"] and "no more" in fake_ai.call_args.kwargs["contents"]
+    assert [c.purpose for c in calls(db, user)] == ["chat_search", "chat", "chat"]
+
+
+def test_no_more_searches_with_pictures(client, db, fake_ai):
+    user = make_user(db)
+    fake_ai.return_value.text = json.dumps({"reply": "Ok.", "seen": "x"})
+    res = client.post("/chat", json={"message": "", "images": [PNG], "sources": [found(), found()]}, headers=auth(user))
+    assert res.status_code == 201
+    text, picture = fake_ai.call_args.kwargs["contents"]
+    assert "no more" in text["text"] and picture["type"] == "image_url"
+
+
+def test_a_search(client, db, monkeypatch):
+    user, asked = make_user(db), []
+    out = {"results": [{"url": "https://pay.dev/junior", "says": "R$ 5.000"}, {"url": "https://made.up", "says": "x"}, {"url": "javascript:x", "says": "x"}]}
+    pages = [{"url": "https://pay.dev/junior", "title": " Pay\n now "}, {"url": "javascript:x", "title": "x"}]
+
+    def generate(**kw):
+        asked.append(kw)
+        if out is None:
+            raise httpx.ConnectError("down")
+        return json.dumps(out), ai.Usage(1, 1, None, "zz"), pages
+    monkeypatch.setattr(ai, "generate", generate)
+    ask = lambda query="junior <salary>", **kw: client.post("/chat/search", json={"query": query}, **kw)  # noqa: E731
+    res = ask(headers=auth(user))
+    assert res.json() == {"text": "Pay now\nhttps://pay.dev/junior\nR$ 5.000", "found": [{"title": "Pay now", "url": "https://pay.dev/junior"}]}
+    assert "junior &lt;salary&gt;" in asked[0]["contents"] and user.name not in asked[0]["contents"] + asked[0]["system"]
+    out = {"results": []}
+    assert ask(headers=auth(user)).json() == {"detail": "nothing_found"}
+    out = None
+    assert (ask(headers=auth(user)).status_code, [c.purpose for c in calls(db, user)]) == (502, ["search"] * 3)
+    assert ask().status_code == 401 and ask("x" * 151, headers=auth(user)).status_code == 422 and ask("  ", headers=auth(user)).status_code == 422
+
+
 def test_a_chat_keeps_what_was_attached(client, db):
     user = make_user(db)
     proposal = {"repository": "queue", "url": "https://github.com/ana/queue", "raw_text": "x", "data": DATA | {"title": "Queue", "start": None, "end": None, "location": None, "section": None}}
-    messages = [{"id": "1", "role": "user", "text": "", "sources": [{"kind": "image", "name": "cert.png", "text": "A certificate"}]},
+    messages = [{"id": "1", "role": "user", "text": "", "sources": [{"kind": "image", "name": "cert.png", "text": "A certificate"}, found()]},
                 {"id": "2", "role": "assistant", "text": "ok", "card": {"kind": "projects", "proposals": [proposal], "off": [], "done": 1}}]
     saved = client.put("/chats/abcdefghijkl", json={"messages": messages}, headers=auth(user))
     assert saved.status_code == 200 and saved.json()["title"] == "cert.png"

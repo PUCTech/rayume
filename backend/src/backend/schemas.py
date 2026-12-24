@@ -421,6 +421,7 @@ class ChatReplyOut(BaseModel):
     title: str | None  # the conversation's name for the list of chats; null while there's nothing to name
     suggestion: str | None  # the draft's id, for POST /events when it's added; null without a draft
     seen: str | None
+    search: str | None
 
 
 class _Card(BaseModel):
@@ -504,16 +505,22 @@ class ProjectsCard(_Card):
 HomeCard = AskCard | DraftCard | JobCard | StepCard | FileCard | NewsCard | ProjectsCard
 
 
+class FoundPage(_Card):
+    title: str = Field(max_length=200)
+    url: str = Field(max_length=500, pattern=r"^https?://")
+
+
 class ChatSource(_Card):
-    kind: Literal["page", "github", "pdf", "image"]
+    kind: Literal["page", "github", "pdf", "image", "search"]
     name: str = Field(max_length=300)
     url: str | None = Field(None, max_length=500)
     title: str | None = Field(None, max_length=300)
     text: str | None = Field(None, max_length=20000)
+    found: list[FoundPage] | None = Field(None, max_length=6)
     state: Literal["failed"] | None = None
 
 
-Sources = Annotated[list[ChatSource], Field(max_length=8)]
+Sources = Annotated[list[ChatSource], Field(max_length=10)]
 
 
 class HomeMessage(_Card):
@@ -564,6 +571,17 @@ class PageRead(BaseModel):
 class PageOut(BaseModel):
     title: str
     text: str
+
+
+class SearchAsk(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    query: str = Field(min_length=2, max_length=150)
+
+
+class SearchOut(BaseModel):
+    text: str
+    found: list[FoundPage]
 
 
 class ChatSave(BaseModel):
@@ -1220,6 +1238,12 @@ class PlanPeriod(BaseModel):
     until: datetime
 
 
+class ChatLeft(BaseModel):
+    limit: int | None
+    used: int
+    left: int | None
+
+
 class PlanOut(BaseModel):
     """The user's plan (GET /me/plan). `limit` and `left` are null while the plans aren't on sale: nothing is limited."""
 
@@ -1229,6 +1253,7 @@ class PlanOut(BaseModel):
     limit: int | None
     used: int
     left: int | None
+    chat: ChatLeft
     resets_at: datetime
     payments: list[PaymentOut]  # newest first, without the ones never paid
 

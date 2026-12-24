@@ -20,9 +20,11 @@ const text = copy({
     next: (plan: string, day: string) => `Then ${plan}, until ${day}.`,
     then: "After that you're back on Free, and everything you made stays.",
     used: "Tailored this month",
+    chat: "Chat messages this month",
+    chatCounts: "Each message Rayume answers on the home page counts as one, however many searches it takes.",
     of: (used: number, limit: number) => `${used} of ${limit}`,
     left: (n: number, day: string) => `${n} left. The count starts again on ${day}.`,
-    counts: "Only resumes written by Rayume's AI count, when they succeed. Edits, chat changes, downloads and your own AI never do.",
+    counts: "Only resumes written by Rayume's AI count, when they succeed. Edits, changes you ask for on a resume, downloads and your own AI never do.",
     add: "Add months",
     see: "See the plans",
     off: "Rayume is free today, with no monthly limit.",
@@ -42,9 +44,11 @@ const text = copy({
     next: (plan: string, day: string) => `Depois, ${plan} até ${day}.`,
     then: "Quando acabar, você volta para o Grátis, e tudo o que fez continua aqui.",
     used: "Adaptados neste mês",
+    chat: "Mensagens no chat neste mês",
+    chatCounts: "Cada mensagem que o Rayume responde na página inicial conta como uma, não importa quantas buscas ele faça.",
     of: (used: number, limit: number) => `${used} de ${limit}`,
     left: (n: number, day: string) => `${n === 1 ? "Resta 1" : `Restam ${n}`}. A contagem recomeça em ${day}.`,
-    counts: "Só contam os currículos que a IA do Rayume escreve, quando dá certo. Edições, mudanças pelo chat, downloads e a sua própria IA nunca contam.",
+    counts: "Só contam os currículos que a IA do Rayume escreve, quando dá certo. Edições, mudanças que você pede em um currículo, downloads e a sua própria IA nunca contam.",
     add: "Adicionar meses",
     see: "Ver os planos",
     off: "O Rayume é grátis hoje, sem limite mensal.",
@@ -97,19 +101,8 @@ function Loaded({ plan, t, lang }: { plan: MyPlan; t: T; lang: Lang }) {
             </ButtonLink>
           )}
         </div>
-        {plan.limit !== null && plan.left !== null && (
-          <div className="mt-6 border-t border-ink/10 pt-5">
-            <div className="flex items-baseline justify-between gap-4 text-[15px]">
-              <h3 id="used" className="font-medium">{t.used}</h3>
-              <p className="tabular-nums">{t.of(plan.used, plan.limit)}</p>
-            </div>
-            <div role="progressbar" aria-labelledby="used" aria-valuemin={0} aria-valuemax={plan.limit} aria-valuenow={Math.min(plan.used, plan.limit)} className="mt-3 h-2 overflow-hidden rounded-full bg-ink/10">
-              <div className="h-full origin-left rounded-full bg-accent-deep transition-transform duration-700 ease-out motion-reduce:transition-none starting:scale-x-0" style={{ width: `${Math.min(100, (plan.used / plan.limit) * 100)}%` }} />
-            </div>
-            <p className={`mt-3 ${quiet}`}>{t.left(plan.left, planDay(plan.resets_at, lang))}</p>
-            <p className={`mt-1 max-w-[62ch] ${quiet}`}>{t.counts}</p>
-          </div>
-        )}
+        <Used id="used" title={t.used} counts={t.counts} count={plan} resets={plan.resets_at} t={t} lang={lang} />
+        <Used id="chat" title={t.chat} counts={t.chatCounts} count={plan.chat} resets={plan.resets_at} t={t} lang={lang} />
       </section>
 
       {(plan.on_sale || payments) && (
@@ -134,6 +127,23 @@ function Loaded({ plan, t, lang }: { plan: MyPlan; t: T; lang: Lang }) {
           )}
         </section>
       )}
+    </div>
+  );
+}
+
+function Used({ id, title, counts, count: { limit, used, left }, resets, t, lang }: { id: string; title: string; counts: string; count: MyPlan["chat"]; resets: string; t: T; lang: Lang }) {
+  if (limit === null || left === null) return null;
+  return (
+    <div className="mt-6 border-t border-ink/10 pt-5">
+      <div className="flex items-baseline justify-between gap-4 text-[15px]">
+        <h3 id={id} className="font-medium">{title}</h3>
+        <p className="shrink-0 tabular-nums">{t.of(used, limit)}</p>
+      </div>
+      <div role="progressbar" aria-labelledby={id} aria-valuemin={0} aria-valuemax={limit} aria-valuenow={Math.min(used, limit)} className="mt-3 h-2 overflow-hidden rounded-full bg-ink/10">
+        <div className="h-full origin-left rounded-full bg-accent-deep transition-transform duration-700 ease-out motion-reduce:transition-none starting:scale-x-0" style={{ width: `${Math.min(100, (used / limit) * 100)}%` }} />
+      </div>
+      <p className={`mt-3 ${quiet}`}>{t.left(left, planDay(resets, lang))}</p>
+      <p className={`mt-1 max-w-[62ch] ${quiet}`}>{counts}</p>
     </div>
   );
 }

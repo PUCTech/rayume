@@ -39,6 +39,14 @@ async function tailor(page: Page, times: number) {
   }
 }
 
+async function chat(page: Page, times: number) {
+  const { access_token } = await (await page.request.post(`${api}/auth/refresh`)).json();
+  for (let i = 0; i < times; i++) {
+    const res = await page.request.post(`${api}/chat`, { headers: { Authorization: `Bearer ${access_token}` }, data: { message: "hi" } });
+    expect(res.status()).toBe(201);
+  }
+}
+
 test.describe("on sale", () => {
   test.skip(!plans, "needs E2E_PLANS=1");
 
@@ -73,6 +81,8 @@ test.describe("on sale", () => {
     const welcome = page.getByRole("dialog", { name: "Your Plus plan is active" });
     await expect(welcome).toContainText("100tailored resumes a month");
     await expect(welcome).toContainText("90 left this month");
+    await expect(welcome).toContainText("400chat messages a month");
+    await expect(welcome).toContainText("400 left this month");
     await expect(page.getByText("Test · Plus")).toBeVisible();
     await welcome.getByRole("link", { name: /^Tailor a resume/ }).click();
     await expect(page).toHaveURL(/\/resumes\/new\?choose$/);
@@ -107,6 +117,26 @@ test.describe("on sale", () => {
     await tailor(page, 1); // from another tab
     await page.getByRole("button", { name: /Everything I've done/ }).click();
     await expect(page.getByText(/You've used this month's tailored resumes\. More on /).first()).toBeVisible();
+  });
+
+  test("the chat's messages run out too, and the page says so before and at the limit", async ({ page }) => {
+    test.setTimeout(120_000);
+    await onboard(page);
+    await chat(page, 41);
+    await open(page, "/home");
+    await expect(page.getByText(/^9 chat messages left this month\. More on /)).toBeVisible();
+    await page.getByRole("textbox").fill("how does nubank hire juniors?");
+    await page.getByRole("textbox").press("Enter");
+    await expect(page.getByText(/^8 chat messages left this month\. More on /)).toBeVisible();
+    await chat(page, 8); // from another tab
+    await page.getByRole("textbox").fill("one more");
+    await page.getByRole("textbox").press("Enter");
+    await expect(page.getByText(/^You've used this month's chat messages\. More on /)).toHaveCount(1);
+    await expect(page.getByRole("textbox")).toHaveValue("one more");
+    await expect(page.getByRole("link", { name: "See the plans" })).toHaveAttribute("href", "/pricing");
+    await open(page, "/settings/plan");
+    await expect(page.getByText("50 of 50")).toBeVisible();
+    await expect(page.getByText("1 of 10")).toBeVisible();
   });
 
   test("signing in on the way keeps the months picked", async ({ page }) => {

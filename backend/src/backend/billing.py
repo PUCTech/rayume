@@ -23,12 +23,13 @@ Paid = Literal["plus", "pro"]
 
 class Plan(NamedTuple):
     tailored: int  # resumes a calendar month
+    chat: int
     monthly: int  # one month alone, in centavos
     less: int  # off every month, for each month after the first
 
 
 # frontend/app/[lang]/pricing/plans.ts shows the same numbers; test_plans.py fails when they differ
-PLANS = {"free": Plan(10, 0, 0), "plus": Plan(100, 2490, 100), "pro": Plan(300, 4990, 200)}
+PLANS = {"free": Plan(10, 50, 0, 0), "plus": Plan(100, 400, 2490, 100), "pro": Plan(300, 1000, 4990, 200)}
 MONTHS = 6
 # what one paid month lasts: the longest a month can be, so nobody gets less than the calendar would give them
 MONTH = timedelta(days=31)
@@ -82,9 +83,9 @@ def start_checkout(payment: Payment, user: User) -> str:
     """The address of Stripe's page for this payment. Needs no database connection. httpx.HTTPError when Stripe fails."""
     pt, name = user.language == "pt-BR", payment.plan.capitalize()
     unit = ("mês" if pt else "month") if payment.months == 1 else ("meses" if pt else "months")
-    limit = PLANS[payment.plan].tailored
-    about = (f"{limit} currículos adaptados por mês. Nada renova sozinho. Reembolso em até 7 dias." if pt
-             else f"{limit} tailored resumes a month. Nothing renews by itself. Refund within 7 days.")
+    limit, chat = PLANS[payment.plan].tailored, f"{PLANS[payment.plan].chat:,}"
+    about = (f"{limit} currículos adaptados e {chat.replace(',', '.')} mensagens no chat por mês. Nada renova sozinho. Reembolso em até 7 dias." if pt
+             else f"{limit} tailored resumes and {chat} chat messages a month. Nothing renews by itself. Refund within 7 days.")
     site = settings.frontend_url.rstrip("/")
     # payment_method_types is left out on purpose: which methods show (cards, Pix) is set in Stripe's Dashboard
     res = httpx.post(f"{settings.stripe_api_url}/v1/checkout/sessions", timeout=15, headers={

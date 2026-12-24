@@ -60,7 +60,7 @@ const calendar = remote(() => api<Calendar>("/calendar"));
 
 // the user's plan and what's left of the month, fetched again after each resume the AI writes, if a page has it
 export const usePlan = plan.use;
-const reloadPlan = () => void (plan.read() && plan.reload());
+export const reloadPlan = () => void (plan.read() && plan.reload());
 export const useMe = () => me.use().data;
 // the account as an answer just returned it (a picture upload)
 export const setMe = (u: User) => me.set(u);

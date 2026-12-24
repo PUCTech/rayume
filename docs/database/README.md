@@ -226,7 +226,7 @@ The home page's conversations, one row each, replaced whole on every save ([`PUT
 ### ai_calls
 One row per call to a model: what each feature costs, how long it takes and how often it fails. The AI limits count it ([the limits](../backend/api.md#ai-calls)).
 - `user_id` FK, `on delete set null`: the cost stays when the account goes. Null for the landing FAQ.
-- `purpose`: `tailor`, `change`, `refine`, `import`, `keywords`, `rescore`, `chat`, `fit` (scored with a saved job), `fit_preview`, `keywords_preview` and `skills_preview` (the extension, on a job that isn't saved), `skills` (the home page's check, and the backfill), `translate`, `faq`, `prep` (the interview sheet), `page` (a link sent in the chat). `Purpose` in `ai_calls.py` is the list.
+- `purpose`: `tailor`, `change`, `refine`, `import`, `keywords`, `rescore`, `chat`, `fit` (scored with a saved job), `fit_preview`, `keywords_preview` and `skills_preview` (the extension, on a job that isn't saved), `skills` (the home page's check, and the backfill), `translate`, `faq`, `prep` (the interview sheet), `page` (a link sent in the chat), `chat_search` (a chat call that asked for a search instead of answering), `search` (that search). `Purpose` in `ai_calls.py` is the list.
 - `status` is `running` until the answer, then `ok` or `failed` (a `CHECK`). `running` and older than 2 minutes means its process died.
 - `error` is the kind of failure (`ReadTimeout`, `HTTPStatusError 429`), never its text. On an `ok` `fit`, `met: ...` means the score came and the keywords didn't.
 - `cost_usd` is what OpenRouter says it charged. `prompt_version` is a hash of the instructions, so it changes whenever they do.

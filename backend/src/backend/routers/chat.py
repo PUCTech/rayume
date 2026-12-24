@@ -9,7 +9,7 @@ from sqlalchemy import and_, case, column, delete, func, or_, select
 from sqlalchemy.dialects.postgresql import JSONB, insert
 from sqlalchemy.orm import Session, load_only
 
-from .. import home_chat, page_read
+from .. import home_chat, page_read, web_search
 from ..ai_calls import ai_call
 from ..db import get_db
 from ..dependencies import CurrentUser
@@ -17,7 +17,7 @@ from ..events import record
 from ..languages import master_language
 from ..models import LIVE, Chat, ChatMessage, Experience, JobPosting, Resume, new_public_id
 from ..rate_limits import count_try
-from ..schemas import ChatFound, ChatItem, ChatMessageCreate, ChatMessageOut, ChatOut, ChatReplyOut, ChatSave, PageOut, PageRead
+from ..schemas import ChatFound, ChatItem, ChatMessageCreate, ChatMessageOut, ChatOut, ChatReplyOut, ChatSave, PageOut, PageRead, SearchAsk, SearchOut
 from .calendar import events_of
 from .experiences import mine
 
@@ -49,11 +49,12 @@ def list_messages(user: CurrentUser, db: Annotated[Session, Depends(get_db)],
 
 
 @router.post("", summary="Send chat message", status_code=201, response_model=ChatReplyOut, responses={
-    401: {"description": "invalid_token"}, 429: {"description": "rate_limited"}, 502: {"description": "chat_failed"},
+    401: {"description": "invalid_token"}, 429: {"description": "rate_limited, daily_limit or chat_limit (the month's messages)"}, 502: {"description": "chat_failed"},
 })
 def send_message(body: ChatMessageCreate, user: CurrentUser, db: Annotated[Session, Depends(get_db)]):
     """The home page's chat: the model reads the user's experience, saved jobs and calendar with the conversation, and
-    answers, with a resume line written or improved from what they said (`draft`), the job a pasted posting is for (`job`) or
+    answers, or asks for a web search first (`search`: run it with POST /chat/search and send the message again with what it
+    found in `sources`). An answer can come with a resume line written or improved from what they said (`draft`), the job a pasted posting is for (`job`) or
     something to do with a saved one (`step`). Nothing is saved: the page keeps the conversation (PUT /chats/{id}), and
     the user confirms each (PATCH /experiences, POST and PATCH /job-postings, POST /calendar/events)."""
     experiences = db.scalars(select(Experience).where(*mine(user)).order_by(Experience.position, Experience.id)).all()
@@ -68,6 +69,8 @@ def send_message(body: ChatMessageCreate, user: CurrentUser, db: Annotated[Sessi
     with ai_call(db, user, "chat", "chat_failed") as call:
         out, usage, removed = home_chat.answer(body.message, body.topic, user.language, about, experiences, jobs, body.history, body.sources, body.images)
         call.used(usage, removed)
+        if out.search:
+            call.purpose = "chat_search"
     suggestion = new_public_id() if out.draft else None
     if suggestion:
         record(db, user, "suggestion.shown", call=call, suggestion=suggestion)
@@ -92,6 +95,21 @@ def read_page(body: PageRead, user: CurrentUser, db: Db):
     if page is None:
         raise HTTPException(404, "page_not_opened")
     return page
+
+
+@router.post("/search", summary="Search the web", response_model=SearchOut, responses={
+    401: {"description": "invalid_token"}, 404: {"description": "nothing_found"}, 429: {"description": "rate_limited"}, 502: {"description": "search_failed"},
+})
+def search_web(body: SearchAsk, user: CurrentUser, db: Db):
+    """What the web says about the `search` that POST /chat asked for, to go with the message (`sources`, kind `search`). Only
+    those words leave, by way of OpenRouter to a search provider."""
+    count_try(db, f"search:user:{user.id}", (60, timedelta(days=1)))
+    with ai_call(db, user, "search", "search_failed") as call:
+        results, usage = web_search.search(body.query)
+        call.used(usage)
+    if not results:
+        raise HTTPException(404, "nothing_found")
+    return SearchOut(text="\n\n".join(f"{r.title}\n{r.url}\n{r.says}" for r in results), found=[{"title": r.title, "url": r.url} for r in results])
 
 
 def fold(column):

@@ -11,9 +11,9 @@ export const faq = copy({
     title: "Free, private, and no LaTeX required.",
     rest: "The rest of what people ask before they start.",
     // the first answer, once the plans can be bought
-    onSale: "Yes. The free plan keeps every feature, with 10 resumes tailored by Rayume's AI a month. Plus and Pro tailor more, paid once for the months you need.",
+    onSale: "Yes. The free plan keeps every feature, with 10 resumes tailored by Rayume's AI and 50 chat messages a month. Plus and Pro give more of both, paid once for the months you need.",
     items: [
-      ["Is Rayume free?", "Yes. Rayume is in beta and free. Paid plans will come later. The free one keeps every feature, with a monthly limit on tailoring."],
+      ["Is Rayume free?", "Yes. Rayume is in beta and free. Paid plans will come later. The free one keeps every feature, with a monthly limit on tailoring and chat."],
       ["Do I need to know LaTeX?", "No. You edit the text right on the page or ask for changes in plain words, and Rayume handles the LaTeX. If you like LaTeX, Code mode lets you edit it directly."],
       ["Will my resume get through an ATS?", "An ATS will be able to read it. We extract the text of every template Rayume fills and check that names, dates, sections and bullets come out whole. All are one column except AltaCV, and the gallery marks the ones that suit an ATS. No tool can promise an interview."],
       ["I don't have work experience. What goes on it?", "Class projects, hackathons, research, volunteering, a teaching assistant job, a side project people use. Describe them the way you'd tell a friend, and Rayume pulls out the facts and asks when a number is missing."],
@@ -26,9 +26,9 @@ export const faq = copy({
   "pt-BR": {
     title: "Grátis, privado e sem precisar de LaTeX.",
     rest: "O resto do que perguntam antes de começar.",
-    onSale: "Sim. O plano grátis tem todas as funções, com 10 currículos adaptados por mês pela IA do Rayume. O Plus e o Pro adaptam mais, pagos uma vez pelos meses que você precisar.",
+    onSale: "Sim. O plano grátis tem todas as funções, com 10 currículos adaptados pela IA do Rayume e 50 mensagens no chat por mês. O Plus e o Pro dão mais dos dois, pagos uma vez pelos meses que você precisar.",
     items: [
-      ["O Rayume é gratuito?", "Sim. O Rayume está em beta e é gratuito. Os planos pagos vêm depois. O grátis mantém todas as funções, com um limite mensal de adaptações."],
+      ["O Rayume é gratuito?", "Sim. O Rayume está em beta e é gratuito. Os planos pagos vêm depois. O grátis mantém todas as funções, com um limite mensal de adaptações e de mensagens no chat."],
       ["Preciso saber LaTeX?", "Não. Você edita o texto direto na página ou pede mudanças em palavras simples, e o Rayume cuida do LaTeX. Se você gosta de LaTeX, o modo Código deixa editar direto."],
       ["Meu currículo passa pelo ATS?", "O sistema vai conseguir ler. A gente extrai o texto de cada modelo que o Rayume preenche e confere se nomes, datas, seções e tópicos saem inteiros. Todos têm uma coluna, menos o AltaCV, e a galeria marca os que são bons para ATS. Nenhuma ferramenta garante entrevista."],
       ["Não tenho experiência de trabalho. O\u00a0que coloco?", "Projetos da faculdade, hackathons, iniciação científica, voluntariado, monitoria, um projeto pessoal que as pessoas usam. Conte como contaria a um amigo, e o Rayume separa os fatos e pergunta quando falta um número."],

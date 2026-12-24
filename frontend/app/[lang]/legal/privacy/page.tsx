@@ -175,6 +175,10 @@ const sections: Section[] = [
           you&apos;re talking about. Never your notes, nor the email and phone on your profile.
         </p>
         <p>
+          To answer you, the model can search the web. It chooses the words, and only those words, with nothing else about you, go to OpenRouter and to the search provider it
+          uses, Exa. We ask the model never to put your name, contacts or anything private in them. Exa handles those words under its own privacy policy. We keep them, and what was found, in your chat until you delete it.
+        </p>
+        <p>
           When you put a link in a message there, we send its address, and nothing about you, to OpenRouter, which opens the page so that the model can copy out what it
           says. The site you linked to receives that visit from OpenRouter, not from you. A link to GitHub is read from GitHub, as below, and LinkedIn is never opened.
           When you attach a PDF, your browser reads it and sends us its text; an image, or a PDF that is only a picture, is sent as an image. The model receives them with your
@@ -209,7 +213,7 @@ const sections: Section[] = [
           <li>
             <strong>With service providers</strong> that run parts of the Service on our behalf and may only use your data to provide it to
             us: Vercel and Render (hosting), Supabase (database), Cloudflare (file storage for your PDFs and pictures, and our domain),
-            Resend (sign-in emails), and OpenRouter with the model providers it routes to (AI). They are bound by contract to protect it.
+            Resend (sign-in emails), and OpenRouter with the model providers it routes to (AI) and Exa (web searches in the chat). They are bound by contract to protect it.
           </li>
           <li>
             <strong>With Stripe</strong>, when you buy a paid plan: your email address and what you are buying. Stripe also collects your payment details itself, to take the

@@ -198,3 +198,61 @@ test("a reload while a link is being read leaves a chat that still answers", asy
   await expect(page.getByText("1 project added to your resume")).toBeVisible();
   expect(added).toHaveLength(1);
 });
+
+test("the chat searches the web by itself, shows what it looked for and where it read it", async ({ page }) => {
+  await onboard(page);
+  await open(page, "/home");
+  const chat = page.getByRole("textbox");
+  await chat.fill("how does nubank hire juniors?");
+  const searched = page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/chat/search"));
+  await chat.press("Enter");
+  expect((await searched).postDataJSON()).toEqual({ query: "Nubank junior engineer hiring steps" });
+  await expect(page.getByRole("button", { name: "Searching the web for “Nubank junior engineer hiring steps”" })).toBeVisible();
+  await expect(page.getByText(/three steps: a take-home exercise/)).toBeVisible();
+  await expect(page.getByText("Let me look.")).toHaveCount(0);
+  const sources = page.getByRole("list", { name: "Sources" });
+  await expect(sources.getByRole("link")).toHaveText(["building.nubank.com", "entrevia.app", "glassdoor.com"]);
+  await expect(sources.getByRole("link").first()).toHaveAttribute("href", "https://building.nubank.com/hiring");
+  const step = page.getByRole("button", { name: "Searched the web for “Nubank junior engineer hiring steps”" });
+  await step.click();
+  await expect(page.getByRole("link", { name: "How Nubank hires engineers" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Open Nubank/ })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(step).toHaveCount(0);
+  await expect(page.getByText(/three steps: a take-home exercise/)).toBeVisible();
+  await expect(step).toHaveCount(1);
+
+  await chat.fill("and the nubank salary? here is my site https://ana.dev");
+  await chat.press("Enter");
+  await expect(page.getByRole("button", { name: "Checked 3 sources" })).toBeVisible();
+  await expect(page.getByText(/three steps: a take-home exercise/)).toHaveCount(2);
+
+  await chat.fill("nubank empty");
+  await chat.press("Enter");
+  await expect(page.getByRole("button", { name: "Found nothing for “empty”" })).toBeVisible();
+  await expect(page.getByText(/From memory/)).toBeVisible();
+
+  await page.evaluate(() => sessionStorage.clear());
+  await open(page, "/home");
+  await page.getByRole("button", { name: "Chats", exact: true }).click();
+  await page.getByRole("button", { name: /^Interview at Nubank/ }).click();
+  await expect(step).toBeVisible();
+  await expect(sources.first()).toBeVisible();
+});
+
+test("stopping during a search asks for nothing more", async ({ page }) => {
+  await onboard(page);
+  await open(page, "/home");
+  const asked: string[] = [];
+  page.on("request", (r) => r.method() === "POST" && /\/chat(\/search)?$/.test(r.url()) && asked.push(new URL(r.url()).pathname));
+  await page.getByRole("textbox").fill("how does nubank hire juniors?");
+  await page.getByRole("textbox").press("Enter");
+  await expect(page.getByRole("button", { name: /^Searching the web/ })).toBeVisible();
+  const done = page.waitForResponse((r) => r.url().endsWith("/chat/search"));
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+  await expect(page.getByRole("textbox")).toHaveValue("how does nubank hire juniors?");
+  await done;
+  await page.waitForTimeout(300);
+  expect(asked).toEqual(["/chat", "/chat/search"]);
+});

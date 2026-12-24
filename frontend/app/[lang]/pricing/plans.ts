@@ -3,9 +3,9 @@
 // fails when the two differ. In cents, so the maths stays exact.
 export const MONTHS = [1, 2, 3, 4, 5, 6] as const;
 export const plans = {
-  free: { resumes: 10, base: 0, less: 0 },
-  plus: { resumes: 100, base: 2490, less: 100 },
-  pro: { resumes: 300, base: 4990, less: 200 },
+  free: { resumes: 10, chat: 50, base: 0, less: 0 },
+  plus: { resumes: 100, chat: 400, base: 2490, less: 100 },
+  pro: { resumes: 300, chat: 1000, base: 4990, less: 200 },
 } as const;
 export type Plan = keyof typeof plans;
 

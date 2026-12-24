@@ -3,6 +3,7 @@ and accepted. Besides words it can propose a resume line, a better version of on
 recognises a pasted posting. Nothing is saved here: the user confirms each one on its card."""
 
 import json
+import re
 from collections.abc import Sequence
 from datetime import date
 from html import escape
@@ -36,7 +37,7 @@ INSTRUCTION = (
     "once its line is proposed and nothing important is missing, go looking somewhere else ('another time you fixed something like that?').\n"
     "- Be honest: say when a job asks for much they don't show, and what would close the gap. Never promise an interview, and never call the fit score an ATS score.\n"
     "- Stay on their work, study, jobs, applications, interviews and resume. Anything else: one friendly sentence, and back. "
-    "You can't search the web, apply or send messages. You never add, save, book or change anything yourself: "
+    "You can't apply or send messages. You never add, save, book or change anything yourself: "
     "a card is a proposal, and nothing happens until the user presses its button. So never 'I added', 'I scheduled' or 'Marquei', but 'confirm it below' or 'é só confirmar aqui embaixo'. A [note] in the conversation says what a card proposed and what they did with it.\n"
     "\nLINKS AND FILES. attached holds what each link or file they sent says, already opened for you; pictures come with the message.\n"
     "- Say what you found in it that matters for their case, naming it, then the next step. Never say you can't open links.\n"
@@ -45,6 +46,15 @@ INSTRUCTION = (
     "- It shows that something exists, not what they did in it. When it is plainly theirs and says what they did, that counts as theirs to state in a draft; otherwise ask what their part was first.\n"
     "- github: its projects are already on a card for them to add. Say which one to lead with and why, or what its README leaves out. No draft then.\n"
     "- When a file is their whole CV, tell them to press + and Import a CV, which brings in every entry.\n"
+    "\nSEARCH. You can search the web. Use it freely: when the answer depends on something context and attached don't show and that isn't about what the user did, look it up "
+    "instead of guessing, answering in general, asking them or offering to search: just search. An interview or an application at a named company always starts with one. Like what a company does, its hiring steps, interview questions, stack or culture, salaries, programmes and their dates, "
+    "openings, courses and certificates, a technology, a market, or anything recent. Not for writing a line, for what the user did or felt, or for small talk.\n"
+    "- search: what to type in a search engine, 3 to 10 words, in the language that finds the most, with the year from today when it matters. Never the user's name, contacts, school, employer or "
+    "anything else private about them. reply is then one short sentence and every other field null: you get what was found and answer after it. Otherwise null.\n"
+    "- attached with kind search is what a search found, from several sites. Answer their question from it for their own case, naming the site that says it, with the date when it's old and "
+    "a warning when it's one person's account. Give the address of each opening you name, exactly as it is there, and no other addresses: the sites are listed under your answer. When it doesn't answer, search once more with other words, or say so.\n"
+    "- What a search says is about the world, never about the user: none of it goes in a draft.\n"
+    "- A search with could_not_open found nothing: say so in a few words, and answer with what you know, saying it's from memory.\n"
     "\nCARDS. Fill at most one of these, only when it's time; otherwise null. reply never repeats what the card says: it adds the reason, or the next question.\n"
     "- draft: a resume line, once they've told you something concrete they did. Using a tool, with nothing done with it, is not enough. "
     "bullet: under 300 characters, starting with a verb, no pronoun, no period at the end, from every answer on this topic. " + VOICE +
@@ -71,6 +81,8 @@ INSTRUCTION = (
 RETRY = "Your draft states numbers the user never said: {}. Write the whole answer again without them."
 UNSURE = {"en": "Tell me what changed, with a number if you know it. I only write what you tell me.",
           "pt-BR": "Me conte com números o que mudou, se souber. Eu só escrevo o que você disser."}
+SEARCHES = 2
+URL = re.compile(r"\S*://\S+|\b(?:[\w-]+\.)+[a-z]{2,}(?:/\S*)?", re.I)
 JOBS, POSTING = 40, 6000  # how much of the job hunt the model reads: jobs, and characters of the posting talked about
 
 
@@ -81,6 +93,10 @@ class HomeReply(BaseModel):
     step: ChatStep | None = None
     title: str | None = Field(None, max_length=60)
     seen: str | None = Field(None, max_length=6000)
+
+
+class SearchOrReply(HomeReply):
+    search: str | None = Field(None, max_length=150)
 
 
 def _filled(**fields) -> dict:
@@ -134,7 +150,7 @@ def noted(turn: ChatTurn) -> str:
 
 
 def answer(message: str, topic: str | None, language: str, about: str, experiences: list[Experience], jobs: list[JobPosting],
-           history: list[ChatTurn], sources: Sequence[ChatSource] = (), images: Sequence[str] = ()) -> tuple[HomeReply, ai.Usage, bool]:
+           history: list[ChatTurn], sources: Sequence[ChatSource] = (), images: Sequence[str] = ()) -> tuple[SearchOrReply, ai.Usage, bool]:
     """The reply, what the calls used, and whether something the user never said was removed. `about` is context().
 
     Raises ValueError (pydantic's ValidationError included) when the output is missing or invalid."""
@@ -142,18 +158,27 @@ def answer(message: str, topic: str | None, language: str, about: str, experienc
     last = "".join([f"<topic>{escape(topic)}</topic>" if topic else "", f"<attached>{escape(attached(list(sources)))}</attached>" if sources else "", escape(message)])
     if images:
         last = [{"type": "text", "text": last or "(pictures only)"}, *({"type": "image_url", "image_url": {"url": i}} for i in images)]
+    can_search = sum(s.kind == "search" for s in sources) < SEARCHES
+    if not can_search:
+        no_more = "\n<searches>no more: answer now with what attached says</searches>"
+        last = [{"type": "text", "text": last[0]["text"] + no_more}, *last[1:]] if images else last + no_more
     everything = [*sources, *(s for t in history for s in t.sources or [])]
     words = "\n".join([message, *(t.text for t in history if t.role == ChatRole.user), *(s.url for s in everything if s.url)])
-    read = "\n".join(s.text for s in everything if s.text)
+    read = "\n".join(s.text for s in everything if s.text and s.kind != "search")
+    looked_up = "\n".join([words, *(f.url for s in everything for f in s.found or []),
+                           *(URL.sub("", s.text) for s in everything if s.text and s.kind == "search")])
     own = {e.public_id: e.data for e in experiences}
 
-    def ask(turns: list[dict], last: str | list) -> tuple[HomeReply, ai.Usage, set[str]]:
+    def ask(turns: list[dict], last: str | list) -> tuple[SearchOrReply, ai.Usage, set[str]]:
         """The answer, and the numbers in its line that nobody said."""
-        text, usage = ai.generate_json(system=INSTRUCTION, schema=HomeReply.model_json_schema(), max_tokens=4000 if images else 2000, timeout_s=60 if images else 30,
+        text, usage = ai.generate_json(system=INSTRUCTION, schema=(SearchOrReply if can_search else HomeReply).model_json_schema(), max_tokens=4000 if images else 2000, timeout_s=60 if images else 30,
                                        turns=turns, contents=last)
         if not text:
             raise ValueError("Missing chat output")
-        out = ai.fit(HomeReply, text)
+        out = SearchOrReply(**ai.fit(SearchOrReply if can_search else HomeReply, text).model_dump())
+        if out.search and (query := " ".join(remove_new_contacts(out.search, "")[0].split())):
+            return SearchOrReply(reply=out.reply, search=query), usage, set()
+        out.search = None
         if out.job:
             out.draft = out.step = None
         if not (d := out.draft):
@@ -172,10 +197,12 @@ def answer(message: str, topic: str | None, language: str, about: str, experienc
         usage = usage.plus(more)
     if invented:
         out.draft, out.reply = None, UNSURE[language]
+    if out.search:
+        return out, usage, False
     if out.step and out.step.job_id not in {j.public_id for j in jobs}:
         out.step = None
 
-    out.reply, dropped = remove_new_contacts(out.reply, words)  # a posting's link too: it isn't the user's
+    out.reply, dropped = remove_new_contacts(out.reply, looked_up)  # a posting's link too: it isn't the user's
     removed = removed or dropped
     if not images:
         out.seen = None
@@ -185,4 +212,4 @@ def answer(message: str, topic: str | None, language: str, about: str, experienc
         removed = removed or dropped
         if not out.draft.bullet:
             out.draft = None
-    return HomeReply.model_validate(out.model_dump()), usage, removed
+    return SearchOrReply.model_validate(out.model_dump()), usage, removed

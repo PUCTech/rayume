@@ -47,18 +47,23 @@ _http = httpx.Client(base_url=settings.openrouter_base_url)
 # A provider's transient 5xx is retried a few times. Never 429: a spent quota or credit stays spent.
 RETRY_STATUSES = {500, 502, 503, 504}
 ATTEMPTS = 4
+TOOL_RETRIES = 2
 # A model's thinking counts against max_tokens: at its default effort Haiku 5.5 spent 7,168 of a long CV's 8,192 on it
 # and the resume came back cut off. Room of its own, on top of what the caller allows for the answer.
 THINKING_TOKENS = 8192
 
 
-def generate_json(*, system: str, contents: str | list, schema: dict, max_tokens: int, timeout_s: float,
-                  model: str | None = None, effort: str = "low", turns: Sequence[dict] = (),
-                  tools: Sequence[dict] = ()) -> tuple[str | None, Usage]:
-    """The model's JSON text and what the call used. `contents` is the user message: text, or OpenAI-style content parts
+def generate_json(**asked) -> tuple[str | None, Usage]:
+    return generate(**asked)[:2]
+
+
+def generate(*, system: str, contents: str | list, schema: dict, max_tokens: int, timeout_s: float,
+             model: str | None = None, effort: str = "low", turns: Sequence[dict] = (),
+             tools: Sequence[dict] = ()) -> tuple[str | None, Usage, list[dict]]:
+    """The model's JSON text, what the call used and the pages its tools cite. `contents` is the user message: text, or OpenAI-style content parts
     (an image); `turns` are the messages before it, in a conversation; `model` overrides AI_MODEL. `max_tokens` caps the answer; `effort` is how hard the model thinks first ("none" to
-    not think at all). `tools` are ones OpenRouter runs itself; an answer that used none of them is a ValueError, since the model
-    made it up. HTTP errors (httpx.HTTPError) propagate for the route's 502; a reply without a message is a ValueError."""
+    not think at all). `tools` are ones OpenRouter runs itself; an answer that used none of them is asked for again, then a
+    ValueError, since the model made it up. HTTP errors (httpx.HTTPError) propagate for the route's 502; a reply without a message is a ValueError."""
     body = {
         "model": model or settings.ai_model,
         "messages": [{"role": "system", "content": system}, *turns, {"role": "user", "content": contents}],
@@ -71,6 +76,24 @@ def generate_json(*, system: str, contents: str | list, schema: dict, max_tokens
     }
     if tools:
         body["tools"] = list(tools)
+    data = _complete(body, timeout_s)
+    usage = usage_of(data, system)
+    for _ in range(TOOL_RETRIES if tools else 0):
+        if _used_tool(data):
+            break
+        data = _complete(body, timeout_s)
+        usage = usage.plus(usage_of(data, system))
+    if tools and not _used_tool(data):
+        raise ValueError("The model answered without using its tool")
+    message = data["choices"][0]["message"]
+    return message["content"], usage, [a["url_citation"] for a in message.get("annotations") or [] if a.get("type") == "url_citation"]
+
+
+def _used_tool(data: dict) -> bool:
+    return bool(((data.get("usage") or {}).get("server_tool_use_details") or {}).get("tool_calls_executed"))
+
+
+def _complete(body: dict, timeout_s: float) -> dict:
     headers = {"Authorization": f"Bearer {settings.openrouter_api_key}"}
     for attempt in range(ATTEMPTS):
         res = _http.post("/chat/completions", json=body, headers=headers, timeout=timeout_s)
@@ -80,13 +103,11 @@ def generate_json(*, system: str, contents: str | list, schema: dict, max_tokens
     res.raise_for_status()
     data = res.json()
     try:
-        text = data["choices"][0]["message"]["content"]
+        data["choices"][0]["message"]["content"]
     except (KeyError, IndexError, TypeError):
         # OpenRouter can answer 200 with {"error": ...} when the provider fails mid-request
         raise ValueError(f"No message in the AI reply: {str(data.get('error'))[:200]}") from None
-    if tools and not ((data.get("usage") or {}).get("server_tool_use_details") or {}).get("tool_calls_executed"):
-        raise ValueError("The model answered without using its tool")
-    return text, usage_of(data, system)
+    return data
 
 
 def decide(*, state: str, questions: dict, timeout_s: float) -> tuple[dict, Usage]:

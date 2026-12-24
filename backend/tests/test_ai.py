@@ -113,8 +113,11 @@ def test_an_answer_that_never_used_its_tool_is_refused(upstream):
     replies, sent = upstream
     used = ok("[]").json()
     used["usage"]["server_tool_use_details"] = {"tool_calls_requested": 1, "tool_calls_executed": 1}
-    replies += [ok("[]"), httpx.Response(200, json=used)]
+    used["choices"][0]["message"]["annotations"] = [{"type": "url_citation", "url_citation": {"url": "https://a.dev", "title": "A"}}, {"type": "other"}]
+    replies += [ok("[]")] * 4 + [httpx.Response(200, json=used)]
     call = {"system": "s", "contents": "c", "schema": {}, "max_tokens": 9, "timeout_s": 1, "tools": [{"type": "openrouter:web_fetch"}]}
     with pytest.raises(ValueError):
         ai.generate_json(**call)
-    assert ai.generate_json(**call)[0] == "[]"
+    text, usage, pages = ai.generate(**call)
+    assert (text, pages) == ("[]", [{"url": "https://a.dev", "title": "A"}]) and len(sent) == 5
+    assert usage.input_tokens == 2 * ai.usage_of(used, "s").input_tokens

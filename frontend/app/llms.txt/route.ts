@@ -13,7 +13,7 @@ const server = `${process.env.NEXT_PUBLIC_API_URL}/mcp`;
 const link = (title: string, path: string, about: string) => `- [${title}](${site}${path}): ${about}`;
 
 export async function GET() {
-  const pricing = (await plansOnSale()) ? "every feature free, with 10 AI-tailored resumes a month; Plus and Pro tailor more, paid once by the month, with no subscription" : "free today; what the paid plans will cost, by the month, with no subscription";
+  const pricing = (await plansOnSale()) ? "every feature free, with 10 AI-tailored resumes and 50 chat messages a month; Plus and Pro give more of both, paid once by the month, with no subscription" : "free today; what the paid plans will cost, by the month, with no subscription";
   const body = `# Rayume
 
 > Rayume writes ATS-friendly LaTeX resumes for tech students and early-career developers. AI writes and tailors the content to each job; the user never touches LaTeX. Available in English and Brazilian Portuguese.

@@ -21,10 +21,10 @@ from .dependencies import lock_user
 from .models import AiCall, User
 from .rate_limits import refuse
 
-Purpose = Literal["tailor", "change", "translate", "refine", "import", "keywords", "rescore", "chat", "fit", "fit_preview", "keywords_preview", "skills_preview", "skills", "faq", "prep", "page"]
+Purpose = Literal["tailor", "change", "translate", "refine", "import", "keywords", "rescore", "chat", "chat_search", "fit", "fit_preview", "keywords_preview", "skills_preview", "skills", "faq", "prep", "page", "search"]
 # what a user asks for, one at a time; a score made with a save, the extension's previews, the home page's skill check, the FAQ and
-# the links read before a chat's answer (several at once, with a limit of their own) aren't in it
-ASKED = ("tailor", "change", "translate", "refine", "import", "keywords", "rescore", "chat", "prep")
+# the links and searches read before a chat's answer (several at once, with a limit of their own) aren't in it
+ASKED = ("tailor", "change", "translate", "refine", "import", "keywords", "rescore", "chat", "chat_search", "prep")
 PER_MINUTE = 10
 # a call still running after this died with its process, and no longer keeps the user from asking again
 LEASE = timedelta(minutes=2)
@@ -45,19 +45,26 @@ def tailored(db: Session, user: User) -> int:
         or_(AiCall.entity_id.is_not(None), AiCall.started_at > now - LEASE)))
 
 
-def check_plan(db: Session, user: User) -> None:
-    """429 `plan_limit` when the month's tailored resumes are used up, with the seconds until the next month. Never
-    while the plans aren't on sale."""
+def chatted(db: Session, user: User) -> int:
+    return db.scalar(select(func.count()).select_from(AiCall).where(
+        AiCall.user_id == user.id, AiCall.purpose == "chat", AiCall.status != "failed",
+        AiCall.started_at >= billing.month(datetime.now(timezone.utc))[0]))
+
+
+def check_plan(db: Session, user: User, purpose: Purpose) -> None:
+    """429 `plan_limit` when the month's tailored resumes are used up, or `chat_limit` when its chat messages are, with
+    the seconds until the next month. Never while the plans aren't on sale."""
     if not settings.plans_on_sale:
         return
     running = billing.periods(db, user)
-    if tailored(db, user) >= billing.PLANS[running[0][0] if running else "free"].tailored:
+    plan = billing.PLANS[running[0][0] if running else "free"]
+    if (chatted(db, user) >= plan.chat) if purpose == "chat" else (tailored(db, user) >= plan.tailored):
         now = datetime.now(timezone.utc)
-        raise refuse("plan_limit", int((billing.month(now)[1] - now).total_seconds()) + 1)
+        raise refuse("chat_limit" if purpose == "chat" else "plan_limit", int((billing.month(now)[1] - now).total_seconds()) + 1)
 
 
 def check_limits(db: Session, user: User, purpose: Purpose) -> None:
-    """429 before the model is asked: `rate_limited` (one at a time, 10 a minute), `plan_limit` or `daily_limit`. The daily
+    """429 before the model is asked: `rate_limited` (one at a time, 10 a minute), `plan_limit`, `chat_limit` or `daily_limit`. The daily
     ones cap what we spend, so they hold even with RATE_LIMITS_ENABLED off."""
     if purpose in ASKED:
         lock_user(user, db)  # two requests at once can't both find the turn free
@@ -66,8 +73,8 @@ def check_limits(db: Session, user: User, purpose: Purpose) -> None:
             raise refuse("rate_limited", 60)
         if settings.rate_limits_enabled and count(db, timedelta(minutes=1), *asked) >= PER_MINUTE:
             raise refuse("rate_limited", 60)
-        if purpose == "tailor":
-            check_plan(db, user)  # under the lock: two requests can't both take the last one
+        if purpose in ("tailor", "chat"):
+            check_plan(db, user, purpose)  # under the lock: two requests can't both take the last one
         if count(db, timedelta(days=1), *asked) >= settings.ai_calls_per_day:
             raise refuse("daily_limit", 3600)
     # the FAQ is left out: it has its own hourly cap, and visitors must not be able to use up the users' day

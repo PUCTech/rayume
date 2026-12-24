@@ -77,7 +77,7 @@ export function StaggerItem({ children, as = "div", className = "" }: { children
 }
 
 // A number that counts to its value when it first scrolls into view (and again when the value changes).
-export function Counter({ to, from = 0, decimals = 0, suffix = "", prefix = "", className = "" }: { to: number; from?: number; decimals?: number; suffix?: string; prefix?: string; className?: string }) {
+export function Counter({ to, from = 0, decimals = 0, suffix = "", prefix = "", lang, className = "" }: { to: number; from?: number; decimals?: number; suffix?: string; prefix?: string; lang?: string; className?: string }) {
   const ref = useRef<HTMLSpanElement>(null);
   const seen = useInView(ref, { once: true, amount: 0.6 });
   const still = useStill();
@@ -101,7 +101,7 @@ export function Counter({ to, from = 0, decimals = 0, suffix = "", prefix = "", 
   return (
     <span ref={ref} className={`tabular-nums ${className}`}>
       {prefix}
-      {n.toFixed(decimals)}
+      {lang ? Number(n.toFixed(decimals)).toLocaleString(lang) : n.toFixed(decimals)}
       {suffix}
     </span>
   );

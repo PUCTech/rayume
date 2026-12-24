@@ -72,6 +72,13 @@ MANY = ("Python", "Kubernetes", "Arquitetura orientada a eventos", "Terraform", 
         "Desenvolvimento orientado a testes, TDD", "Segurança de aplicações web")
 
 
+FOUND = [
+    ("https://building.nubank.com/hiring", "How Nubank hires engineers", "Three steps: a take-home exercise, pair programming and a talk about culture."),
+    ("https://entrevia.app/nubank", "Nubank interview: steps, exercise and how to prepare", "The exercise takes about ten days."),
+    ("https://www.glassdoor.com/Interview/nubank", "Nubank interview questions", "Expect questions about your own code."),
+]
+
+
 def translate(prompt: str) -> object:
     items = json.loads(html.unescape(prompt.split("<items>")[1].split("</items>")[0]))
     return {"items": [{"id": i["id"], "texts": [PT.get(t, t) for t in i["texts"]]} for i in items]}
@@ -91,9 +98,21 @@ def answer(schema: dict, gaps: bool = False, nothing: bool = False, messages: li
         if "gone" in url:
             return {"opened": False, "title": "", "text": ""}
         return {"opened": True, "title": "Ana Souza, developer", "text": "I built a queue app for the university cafeteria, used by 600 students."}
+    if set(props) == {"results"}:
+        time.sleep(1)
+        return {"results": [] if "empty" in messages[-1]["content"] else [{"url": u, "says": says} for u, _, says in FOUND]}
     said = messages[-1]["content"]
     pictures = not isinstance(said, str)
     said = said[0]["text"] if pictures else said
+    if "search" in props and not pictures and "nubank" in said.lower():
+        done = said.count("&quot;kind&quot;: &quot;search&quot;")
+        if done < (2 if "salary" in said else 1):
+            return {"reply": "Let me look.", "search": "empty" if "empty" in said else ["Nubank junior engineer hiring steps", "Nubank junior engineer salary"][done]}
+    if "draft" in props and "nubank" in said.lower() and "<attached>" in said:
+        time.sleep(0.5)
+        return {"reply": "I found nothing about it. From memory, it starts with an exercise." if "could_not_open" in said else
+                "Nubank's own blog says there are three steps: a take-home exercise, pair programming and a talk about culture. Entrevia says the exercise takes about ten days. "
+                "Which of your projects could you explain line by line?", "title": "Interview at Nubank"}
     if "draft" in props and (pictures or "<attached>" in said):
         time.sleep(0.8)
         ours = "queue app" in said
@@ -195,7 +214,8 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError as e:
                 # 400, not 5xx: the API retries a 5xx, and a missing canned answer should fail at once
                 return self.send(400, json.dumps({"error": {"code": 400, "message": str(e)}}).encode(), "application/json")
-            out = {"choices": [{"message": {"role": "assistant", "content": text}, "finish_reason": "stop"}],
+            cited = [{"type": "url_citation", "url_citation": {"url": u, "title": t}} for u, t, _ in FOUND] if "results" in schema.get("properties", {}) else []
+            out = {"choices": [{"message": {"role": "assistant", "content": text, "annotations": cited}, "finish_reason": "stop"}],
                    "usage": {"total_tokens": 42, "server_tool_use_details": {"tool_calls_executed": len(body.get("tools", []))}}}
             return self.send(200, json.dumps(out).encode(), "application/json")
         self.send(404, b"{}", "application/json")

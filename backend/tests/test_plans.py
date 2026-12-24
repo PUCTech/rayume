@@ -99,7 +99,7 @@ def wrote(db, user, n, **over):
 def test_the_site_shows_the_prices_the_server_charges():
     source = PLANS_TS.read_text()
     shown = {name: billing.Plan(*map(int, numbers)) for name, *numbers in
-             re.findall(r"(\w+): \{ resumes: (\d+), base: (\d+), less: (\d+) \}", source)}
+             re.findall(r"(\w+): \{ resumes: (\d+), chat: (\d+), base: (\d+), less: (\d+) \}", source)}
     assert shown == billing.PLANS
     assert json.loads(re.search(r"MONTHS = (\[.*?\])", source)[1]) == list(range(1, billing.MONTHS + 1))
 
@@ -141,7 +141,7 @@ def test_checkout_sends_our_price_and_gives_nothing_yet(client, db, stripe):
     [sent] = stripe
     assert sent["line_items[0][price_data][unit_amount]"] == str(3 * 4590) == str(payment.amount)
     assert sent["line_items[0][price_data][product_data][name]"] == "Rayume Pro, 3 meses" and sent["locale"] == "pt-BR"
-    assert sent["line_items[0][price_data][product_data][description]"].startswith("300 currículos adaptados por mês. ")
+    assert sent["line_items[0][price_data][product_data][description]"].startswith("300 currículos adaptados e 1.000 mensagens no chat por mês. ")
     assert sent["line_items[0][price_data][product_data][images][0]"].endswith("/pricing/play.webp")
     assert sent["metadata[payment]"] == sent["payment_intent_data[metadata][payment]"] == payment.public_id
     assert not any(k.startswith("payment_method_types") for k in sent)
@@ -164,7 +164,7 @@ def test_checkout_describes_the_plan_in_english_too(client, db, stripe):
     buy(client, db, user, "plus")
     [sent] = stripe
     assert sent["line_items[0][price_data][product_data][name]"] == "Rayume Plus, 1 month"
-    assert sent["line_items[0][price_data][product_data][description]"].startswith("100 tailored resumes a month. ")
+    assert sent["line_items[0][price_data][product_data][description]"].startswith("100 tailored resumes and 400 chat messages a month. ")
     assert sent["line_items[0][price_data][product_data][images][0]"].endswith("/pricing/play.webp")
 
 
@@ -352,6 +352,38 @@ def test_what_counts(client, db, world, generate, on_sale):
     client.post(f"{path}/duplicate", headers=auth(alice))
     assert client.delete(path, headers=auth(alice)).status_code == 204
     assert used() == 2
+
+
+def test_the_chat_has_its_own_month(client, db, world, fake_ai, stripe):
+    alice = world["alice"]
+    left = lambda: plan(client, alice)["chat"]  # noqa: E731
+    send = lambda: client.post("/chat", json={"message": "hi"}, headers=auth(alice))  # noqa: E731
+    before = billing.month(datetime.now(timezone.utc))[0] - timedelta(seconds=1)
+    wrote(db, alice, 48, purpose="chat", entity_id=None)
+    wrote(db, alice, 1, purpose="chat", started_at=before)
+    for other in ("chat_search", "search", "page", "change", "tailor"):
+        wrote(db, alice, 1, purpose=other)
+    fake_ai.side_effect = httpx.ReadTimeout("x")
+    assert send().status_code == 502
+    assert left() == {"limit": 50, "used": 48, "left": 2}
+    fake_ai.side_effect = None
+    fake_ai.return_value.text = json.dumps({"reply": "Let me look.", "search": "junior salary"})
+    assert send().json()["search"] == "junior salary" and left()["left"] == 2
+    fake_ai.return_value.text = json.dumps({"reply": "Hi."})
+    assert [send().status_code for _ in range(3)] == [201, 201, 429]
+    res = send()
+    assert res.json() == {"detail": "chat_limit"} and int(res.headers["Retry-After"]) > 0
+    assert left() == {"limit": 50, "used": 50, "left": 0} and plan(client, alice)["left"] == 9
+    pay(client, db, alice)
+    assert left()["left"] == 350 and send().status_code == 201
+
+
+def test_the_chat_is_not_limited_before_the_plans_are_on_sale(client, db, world, fake_ai):
+    alice = world["alice"]
+    wrote(db, alice, 60, purpose="chat")
+    fake_ai.return_value.text = json.dumps({"reply": "Hi."})
+    assert client.post("/chat", json={"message": "hi"}, headers=auth(alice)).status_code == 201
+    assert plan(client, alice)["chat"] == {"limit": None, "used": 61, "left": None}
 
 
 def test_two_requests_cannot_both_take_the_last_one(on_sale):
