@@ -38,6 +38,7 @@ LOOK="/ /pricing" npx playwright test -c playwright.look.config.ts
 | Spec | Flow |
 |------|------|
 | `auth` | Sign-up, a reload on the refresh cookie, sign-out, sign-in; a wrong password is refused |
+| `header` | On a reload the public header shows a signed-in visitor their place, never the sign-in links, from the first paint; signed out, or once the session has ended, it shows the links |
 | `password-reset` | The emailed link sets a new password; the old one stops working; a spent link fails |
 | `onboarding` | A CV (typed, picked, or pasted as a copied file) in Rayume's chat → the resume, where answers and files update an entry and the city, the templates switch by keyboard, a reload doesn't import twice, an empty CV asks for a few lines and an image is turned away → a saved resume, downloadable and listed in `/resumes` |
 | `editor` | An edit saves a new version and gets a live preview; Code mode shows it; it survives a reload, in advanced mode. The simple editor reaches the form and the versions from its menu, and Compare shows an edit against the master. A chat message makes a new version through the AI (`/changes`) and keeps the exchange; a `502` says nothing changed |

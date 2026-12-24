@@ -40,6 +40,7 @@ export type Preferences = { template: string; tailor_action: "ask" | "tailor" | 
 export type CareerStage = "student" | "graduating" | "junior" | "experienced";
 type Session = { access_token: string; expires_in: number; user: User; restored?: boolean };
 export const restoredKey = "rayume:restored";
+export const signedInKey = "rayume:signed-in";
 
 // detail is the API's code ("invalid_credentials", "email_taken", ...); status 0 means the API wasn't reached;
 // body is the whole error body, for the routes that say more than a code (POST /renders/live's lines)
@@ -78,10 +79,19 @@ async function send<T>(method: string, path: string, body?: object, headers?: Re
   return read(res);
 }
 
+function remember(on: boolean) {
+  document.documentElement.toggleAttribute("data-signed-in", on);
+  try {
+    if (on) localStorage.setItem(signedInKey, "1");
+    else localStorage.removeItem(signedInKey);
+  } catch {}
+}
+
 // a minute early, so a token never expires between the check and the request
 function keep(s: Session) {
   token = { value: s.access_token, until: Date.now() + (s.expires_in - 60) * 1000, user: s.user };
   if (s.restored) sessionStorage.setItem(restoredKey, "1");
+  remember(true);
   return s.user;
 }
 
@@ -142,6 +152,7 @@ export function refresh(): Promise<User | null> {
     post<Session>("/auth/refresh").then((s) => settle(keep(s)), (e) => {
       if (!(e instanceof ApiError && e.status === 401)) throw e;
       token = null;
+      remember(false);
       return null;
     });
   // request() resolves to what the callback's promise resolves to; its types nest the promise instead
@@ -193,6 +204,7 @@ export async function uploadPicture(file: File): Promise<User> {
 // Always clears the session here, even if the API can't be reached: the cookie then expires on its own.
 export async function logout() {
   token = null;
+  remember(false);
   await post("/auth/logout").catch(() => {});
 }
 
