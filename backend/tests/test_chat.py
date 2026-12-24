@@ -53,19 +53,6 @@ def test_draft_from_what_was_said(client, db, fake_ai):
     assert logs == [] and [c.purpose for c in calls(db, user)] == ["chat", "chat"]
 
 
-def test_the_chat_answers_in_the_language_they_type(client, db, fake_ai):
-    user = make_user(db)
-    user.language = "en"
-    ask = lambda message, history=(): client.post("/chat", json={"message": message, "history": list(history)}, headers=auth(user)).json()  # noqa: E731
-    context = lambda: str(fake_ai.call_args.kwargs["turns"][0])  # noqa: E731
-    fake_ai.return_value.text = json.dumps({"language": "pt-BR", "reply": "Boa.", "draft": draft(bullet="Cortei 40% das falhas")})
-    assert ask("fiz um bot")["reply"].startswith("Me conte com números") and "<usual_language>en<" in context()
-    assert next(iter(fake_ai.call_args.kwargs["schema"]["properties"])) == "language"
-    says(fake_ai)
-    assert "language" not in ask("ok", [{"role": "user", "text": "fiz um bot para o grêmio"}, {"role": "assistant", "text": "Quem usava?"}])
-    assert "<usual_language>pt-BR<" in context()
-
-
 def test_what_the_user_never_said_is_dropped(client, db, fake_ai):
     user, other = make_user(db), make_user(db)
     theirs = entry(db, other)

@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 
 from . import ai
 from .experience_refine import remove_new_contacts
-from .languages import VOICE, supported
+from .languages import VOICE
 from .models import CalendarEvent, ChatRole, Experience, JobPosting, Resume, User
 from .schemas import ChatDraft, ChatJob, ChatSource, ChatStep, ChatTurn
 from .translate import has, numbers
@@ -75,9 +75,7 @@ INSTRUCTION = (
     "- seen: when pictures are attached, what each shows, with its text copied, under 4000 characters: you won't see them again. Else null.\n"
     "When topic is given, they were asked about that skill. When they say the resume already shows it, look at experiences: a skill counts in any language and under any "
     "name, and a degree shows its own field. If it's shown, say so and leave it.\n"
-    "\nlanguage comes first: the tag (en, pt-BR, es) of the language the user typed their last message in, even two words of it ('300 people' is en, 'foram 300' is pt-BR), "
-    "whatever the context and the messages before are in. When it has no words of their own (a pasted job posting, a link, a picture, 'ok'), usual_language: "
-    "a posting's words are the company's, so one in English pasted by someone whose usual_language is pt-BR gets pt-BR. Write reply and title in it; in Portuguese, Brazilian and "
+    "\nWrite reply and title in the language of the user's last message (for a pasted job, interface_language); in Portuguese, Brazilian and "
     "informal (você). draft.bullet and draft.skills are always in resume_language: when it differs, translate, exactly as strong as they said it."
 )
 RETRY = "Your draft states numbers the user never said: {}. Write the whole answer again without them."
@@ -89,7 +87,6 @@ JOBS, POSTING = 40, 6000  # how much of the job hunt the model reads: jobs, and 
 
 
 class HomeReply(BaseModel):
-    language: str = Field("", max_length=20)
     reply: str = Field(min_length=1, max_length=1500)
     draft: ChatDraft | None = None
     job: ChatJob | None = None
@@ -107,7 +104,7 @@ def _filled(**fields) -> dict:
 
 
 def context(user: User, experiences: list[Experience], jobs: list[JobPosting], resumes: list[Resume], events: list[CalendarEvent],
-            said: str, resume_language: str, usual_language: str) -> str:
+            said: str, resume_language: str) -> str:
     """What the model knows before the first word: the person, their experience, and their job hunt. `said` is the conversation:
     a job whose company it names comes with its posting. The user's notes on a job are never sent."""
     tailored = {r.job_posting_id for r in resumes}
@@ -122,7 +119,7 @@ def context(user: User, experiences: list[Experience], jobs: list[JobPosting], r
     low = said.lower()
     # the last one named is the one being talked about
     named = max((j for j in jobs if has(said, j.company)), key=lambda j: low.rfind(j.company.lower()), default=None)
-    parts = {"today": f"{date.today():%A} {date.today()}", "usual_language": usual_language, "resume_language": resume_language,
+    parts = {"today": f"{date.today():%A} {date.today()}", "interface_language": user.language, "resume_language": resume_language,
              "person": person, "experiences": listed, "saved_jobs": hunt, "calendar": dates,
              "posting": {"job_id": named.public_id, "text": named.description[:POSTING]} if named else None}
     return "<context>" + "".join(f"<{k}>{escape(v if isinstance(v, str) else json.dumps(v, ensure_ascii=False))}</{k}>"
@@ -199,7 +196,7 @@ def answer(message: str, topic: str | None, language: str, about: str, experienc
         out, more, invented = ask(again, RETRY.format(", ".join(sorted(invented))))
         usage = usage.plus(more)
     if invented:
-        out.draft, out.reply = None, UNSURE[supported(out.language) or language]
+        out.draft, out.reply = None, UNSURE[language]
     if out.search:
         return out, usage, False
     if out.step and out.step.job_id not in {j.public_id for j in jobs}:
