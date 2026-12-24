@@ -33,12 +33,12 @@ const text = copy({
     note: ["Ask how they test gRPC changes.", "Have the Kafka numbers ready."],
     says: [
       ["Interview at 14:00 on Thursday", "Nubank, with the payments team. The resume you sent is already open."],
-      ["Practice before Thursday", "Five questions written from Nubank’s own posting. Start with the one on Kafka."],
+      ["Practice before Thursday", "Eight questions written from Nubank’s own posting. Start with the one on Kafka."],
       ["VTEX closes on Wednesday", "Your resume for it is ready. You haven’t sent it yet."],
       ["Stripe has been quiet for two weeks", "Worth a short message. You applied on November 9."],
       ["iFood booked December 2", "Same week as the Vercel deadline. Practice is on Monday."],
       ["The VTEX test is due on the 8th", "It takes about three hours. Tuesday is the last day."],
-      ["Nubank hasn’t written back", "It’s been a week since the interview. Time to ask."],
+      ["Write to Nubank today", "You asked for this reminder after the interview."],
     ],
   },
   "pt-BR": {
@@ -54,12 +54,12 @@ const text = copy({
     note: ["Perguntar como testam mudanças em gRPC.", "Levar os números do Kafka."],
     says: [
       ["Entrevista quinta, às 14h", "Nubank, com o time de pagamentos. O currículo que você enviou já está aberto."],
-      ["Treine antes de quinta", "Cinco perguntas escritas a partir do anúncio do Nubank. Comece pela do Kafka."],
+      ["Treine antes de quinta", "Oito perguntas escritas a partir do anúncio do Nubank. Comece pela do Kafka."],
       ["A vaga da VTEX fecha na quarta", "O seu currículo para ela está pronto. Falta enviar."],
       ["A Stripe não responde há duas semanas", "Vale uma mensagem curta. Você se candidatou em 9 de novembro."],
       ["iFood marcou para 2 de dezembro", "Na mesma semana do prazo da Vercel. O treino é na segunda."],
       ["O teste da VTEX é para o dia 8", "Leva umas três horas. Terça é o último dia."],
-      ["O Nubank não respondeu ainda", "Faz uma semana da entrevista. Hora de perguntar."],
+      ["Escreva para o Nubank hoje", "Você anotou este retorno depois da entrevista."],
     ],
   },
 });

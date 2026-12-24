@@ -15,7 +15,7 @@ export const faq = copy({
     items: [
       ["Is Rayume free?", "Yes. Rayume is in beta and free. Paid plans will come later. The free one keeps every feature, with a monthly limit on tailoring."],
       ["Do I need to know LaTeX?", "No. You edit the text right on the page or ask for changes in plain words, and Rayume handles the LaTeX. If you like LaTeX, Code mode lets you edit it directly."],
-      ["Will my resume get through an ATS?", "Rayume typesets one clean column of real, selectable text, so an applicant tracking system reads it the way a recruiter does. No tool can promise an interview, but a page the parser can read is where it starts."],
+      ["Will my resume get through an ATS?", "An ATS will be able to read it. We extract the text of every template Rayume fills and check that names, dates, sections and bullets come out whole. All are one column except AltaCV, and the gallery marks the ones that suit an ATS. No tool can promise an interview."],
       ["I don't have work experience. What goes on it?", "Class projects, hackathons, research, volunteering, a teaching assistant job, a side project people use. Describe them the way you'd tell a friend, and Rayume pulls out the facts and asks when a number is missing."],
       ["Does the AI make things up?", "No. Employers, dates and links are copied from your own profile, never written by the AI, and a skill you don't have never appears. When a number is missing, it asks instead of guessing."],
       ["How does tailoring to a job work?", "Paste a job post, or save it from its page with the Chrome extension. Rayume writes a new version that leads with the post's own terms. The facts stay the same, and your Master Resume never changes."],
@@ -30,7 +30,7 @@ export const faq = copy({
     items: [
       ["O Rayume é gratuito?", "Sim. O Rayume está em beta e é gratuito. Os planos pagos vêm depois. O grátis mantém todas as funções, com um limite mensal de adaptações."],
       ["Preciso saber LaTeX?", "Não. Você edita o texto direto na página ou pede mudanças em palavras simples, e o Rayume cuida do LaTeX. Se você gosta de LaTeX, o modo Código deixa editar direto."],
-      ["Meu currículo passa pelo ATS?", "O Rayume monta uma coluna limpa de texto de verdade, que dá para selecionar, então o sistema de triagem lê do jeito que o recrutador lê. Nenhuma ferramenta garante entrevista, mas uma página que o sistema consegue ler é o começo."],
+      ["Meu currículo passa pelo ATS?", "O sistema vai conseguir ler. A gente extrai o texto de cada modelo que o Rayume preenche e confere se nomes, datas, seções e tópicos saem inteiros. Todos têm uma coluna, menos o AltaCV, e a galeria marca os que são bons para ATS. Nenhuma ferramenta garante entrevista."],
       ["Não tenho experiência de trabalho. O\u00a0que coloco?", "Projetos da faculdade, hackathons, iniciação científica, voluntariado, monitoria, um projeto pessoal que as pessoas usam. Conte como contaria a um amigo, e o Rayume separa os fatos e pergunta quando falta um número."],
       ["A IA inventa coisas?", "Não. Empresas, datas e links são copiados do seu perfil, nunca escritos pela IA, e uma habilidade que você não tem nunca aparece. Quando falta um número, ela pergunta em vez de chutar."],
       ["Como funciona a adaptação para uma vaga?", "Cole a vaga, ou salve direto da página dela com a extensão do Chrome. O Rayume escreve uma versão nova que começa pelos termos da própria vaga. Os fatos continuam os mesmos, e o seu currículo mestre não muda."],

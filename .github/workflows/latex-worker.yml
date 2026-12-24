@@ -2,10 +2,10 @@ name: LaTeX worker
 
 on:
   pull_request:
-    paths: ["latex-worker/**", "frontend/resumes/**", ".github/workflows/latex-worker.yml"]
+    paths: ["latex-worker/**", "frontend/resumes/**", "backend/src/backend/latex.py", "backend/tests/test_ats.py", ".github/workflows/latex-worker.yml"]
   push:
     branches: [main]
-    paths: ["latex-worker/**", "frontend/resumes/**", ".github/workflows/latex-worker.yml"]
+    paths: ["latex-worker/**", "frontend/resumes/**", "backend/src/backend/latex.py", "backend/tests/test_ats.py", ".github/workflows/latex-worker.yml"]
 
 # a new push to a PR cancels the run it replaces. On main a run finishes: the next merge's run only deploys its own
 # files, so cancelling this one would lose its deploy
@@ -112,6 +112,22 @@ jobs:
             -e LATEX_WORKER_URL=unix:/run/latex-worker/worker.sock -e LATEX_WORKER_TOKEN="$LW_TOKEN" \
             -e LATEX_WORKER_WORK=/tmp/latex-worker-work \
             "$CONTAINER" python3 -m pytest -q -p no:cacheprovider /srv/latex-worker/tests
+
+      # every template Rayume fills, typeset here and read back as a hiring system does
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - name: A hiring system can read every template
+        working-directory: backend
+        env:
+          LATEX_WORKER_URL: unix:${{ env.LW_RUN }}/worker.sock
+          DATABASE_URL: postgresql+psycopg://unused:unused@localhost/unused
+          JWT_SECRET: ci-only-not-a-secret-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+          FILE_URL_SECRET: ci-only-not-a-secret-yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
+        run: LATEX_WORKER_TOKEN="$LW_TOKEN" uv run --locked pytest -q tests/test_ats.py
 
       # every compile above leaves bwrap orphans; PID 1 (--init) must reap them, or as zombies they fill each
       # compile's --nproc and the worker stops compiling (production, 2026-12-13)

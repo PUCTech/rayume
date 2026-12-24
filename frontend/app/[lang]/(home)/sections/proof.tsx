@@ -16,9 +16,9 @@ const text = copy({
     two: "Two columns",
     one: "One column, from Rayume",
     reads: "What it reads",
-    verdicts: ["Rejected", "Every line read"],
+    verdicts: ["Shuffled", "Every line read"],
     why: ["Worked at “PostgreSQL, Redis Trilha”?", "Worked at Lumen Labs, then Trilha."],
-    alt: "An eye reads the same resume in two columns and in one. The first comes out shuffled and is rejected, the second is read in order",
+    alt: "An eye reads the same resume in two columns and in one. The first comes out shuffled, the second is read in order",
     contact: "São Paulo, Brazil | lucas@lucasmendes.dev",
   },
   "pt-BR": {
@@ -27,9 +27,9 @@ const text = copy({
     two: "Duas colunas",
     one: "Uma coluna, do Rayume",
     reads: "O que ela lê",
-    verdicts: ["Recusado", "Leu todas as linhas"],
+    verdicts: ["Embaralhado", "Leu todas as linhas"],
     why: ["Trabalhou na “PostgreSQL, Redis Trilha”?", "Trabalhou na Lumen Labs, depois na Trilha."],
-    alt: "Um olho lê o mesmo currículo em duas colunas e em uma. O primeiro sai embaralhado e é recusado, o segundo é lido na ordem",
+    alt: "Um olho lê o mesmo currículo em duas colunas e em uma. O primeiro sai embaralhado, o segundo é lido na ordem",
     contact: "São Paulo, Brazil | lucas@lucasmendes.dev",
   },
 });

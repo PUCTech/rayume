@@ -26,8 +26,9 @@ can be restored. Font, size and margins can be changed.
 Templates: a gallery of LaTeX resume templates. Dozens of them take the user's own resume in one click, and switching
 between those keeps the content. The rest open as LaTeX source, for people who want to fill them in themselves.
 
-Why LaTeX: LaTeX typesets one clean column of real, selectable text, so an applicant tracking system (ATS) reads the
-page the way a recruiter does. Rayume does not give an ATS score.
+Why LaTeX: LaTeX typesets real, selectable text that an applicant tracking system (ATS) can read. Rayume checks the text
+of every template it fills: names, dates, sections and bullets come out whole. All are one column except AltaCV, which
+has two; for a job behind an ATS, pick one the gallery marks ATS-friendly. Rayume does not give an ATS score.
 
 Export: the resume downloads as a PDF. There is no Word or Google Docs export; the LaTeX source is visible and
 editable in Code mode. There is no public link to a resume: you download the PDF and send it yourself. Nobody else,
