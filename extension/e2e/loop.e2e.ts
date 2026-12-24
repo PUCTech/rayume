@@ -149,7 +149,7 @@ for (const pt of [false, true])
     const bullets = async (): Promise<string[]> => (await call(`/resumes/${id}`)).content.entries[0].bullets;
     const [line] = await bullets();
     const { rewrites } = (await call(`/resumes/${id}`)).content;
-    const was = rewrites.find((r: { text: string }) => r.text === line).was;
+    const was = rewrites.find((r: { now: string[] }) => r.now[0] === line).was;
     const undo = page.getByRole("button", { name: `${pt ? "Desfazer" : "Undo"}: ${line}` });
     await undo.click();
     const redo = page.getByRole("button", { name: `${pt ? "Refazer" : "Redo"}: ${was[0]}` });
@@ -170,7 +170,7 @@ for (const pt of [false, true])
       content: {
         ...content,
         entries: [{ ...first, bullets: [text.now, text.kept] }],
-        rewrites: [{ text: text.now, was: text.was, why: text.why }, ...content.rewrites.filter((r: { text: string }) => r.text === content.profile.summary)],
+        rewrites: [{ now: [text.now], was: text.was, why: text.why }, ...content.rewrites.filter((r: { now: string[] }) => r.now[0] === content.profile.summary)],
         left_out: [{ ...first, bullets: [text.gone] }, { ...first, type: "volunteering", title: text.club, organization: null, bullets: ["Ran it"] }],
       },
     });

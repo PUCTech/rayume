@@ -8,9 +8,9 @@ const content = (more: Partial<Content> = {}): Content => ({
   profile: { profession: "Developer", summary: "New summary" },
   entries: [{ ...job, bullets: ["Built REST APIs in Go", "Kept as is"] }],
   rewrites: [
-    { text: "Built REST APIs in Go", was: ["Did APIs", "Used Go"], why: "REST APIs" },
-    { text: "New summary", was: ["Old summary"] },
-    { text: "Edited since", was: ["Gone"] },
+    { now: ["Built REST APIs in Go"], was: ["Did APIs", "Used Go"], why: "REST APIs" },
+    { now: ["New summary"], was: ["Old summary"] },
+    { now: ["Edited since"], was: ["Gone"] },
   ],
   left_out: [{ ...job, bullets: ["Made coffee", "Kept as is"] }, club],
   ...more,
@@ -18,11 +18,11 @@ const content = (more: Partial<Content> = {}): Content => ({
 
 describe("editsOf", () => {
   it("lists what is still on the resume with its reason, then what was left out", () => {
-    expect(editsOf(content(), names).map((e) => [e.title, e.text, e.was, e.why, !!e.whole])).toEqual([
-      ["Summary", "New summary", ["Old summary"], undefined, false],
-      ["Backend Intern, Lumen", "Built REST APIs in Go", ["Did APIs", "Used Go"], "REST APIs", false],
-      ["Backend Intern, Lumen", null, ["Made coffee"], undefined, false],
-      ["Chess club", null, ["Ran a tournament"], undefined, true],
+    expect(editsOf(content(), names).map((e) => [e.title, e.now, e.was, e.why, !!e.whole])).toEqual([
+      ["Summary", ["New summary"], ["Old summary"], undefined, false],
+      ["Backend Intern, Lumen", ["Built REST APIs in Go"], ["Did APIs", "Used Go"], "REST APIs", false],
+      ["Backend Intern, Lumen", [], ["Made coffee"], undefined, false],
+      ["Chess club", [], ["Ran a tournament"], undefined, true],
     ]);
   });
 
@@ -46,6 +46,16 @@ describe("swap", () => {
     expect(swap(content(), edit, true)!.entries[0].bullets).toEqual(["Did APIs", "Used Go", "Kept as is"]);
   });
 
+  it("moves both halves of a split line together, and not when one was edited", () => {
+    const split = (bullets: string[], out: string[] = []) => content({ entries: [{ ...job, bullets }], rewrites: [{ now: ["One", "Two"], was: ["One and two"] }], left_out: out.length ? [{ ...job, bullets: out }] : [] });
+    const [edit] = editsOf(split(["One", "Two", "Last"]), names);
+    const undone = swap(split(["One", "Two", "Last"]), edit, true)!;
+    expect(undone.entries[0].bullets).toEqual(["One and two", "Last"]);
+    expect(swap(undone, edit, false)!.entries[0].bullets).toEqual(["One", "Two", "Last"]);
+    expect(editsOf(split(["One", "Mine now"]), names)).toEqual([]);
+    expect(editsOf(split(["One"], ["Two"]), names)[0].now).toEqual(["One"]);
+  });
+
   it("touches nothing when the line was edited since, the LaTeX is hand-written, or the entry is full", () => {
     const [, edit, coffee] = editsOf(content(), names);
     expect(swap(content({ entries: [{ ...job, bullets: ["Mine now"] }] }), edit, true)).toBeNull();
@@ -59,11 +69,11 @@ describe("diffEdits", () => {
     const before = content({ entries: [{ ...job, bullets: ["A", "B"] }, club] });
     const after = content({ profile: { profession: "Developer", summary: null }, entries: [{ ...job, bullets: ["A2", "B", "C"] }] });
     const edits = diffEdits(before, after, names);
-    expect(edits.map((e) => [e.title, e.text, e.was])).toEqual([
-      ["Summary", null, ["New summary"]],
-      ["Backend Intern, Lumen", "A2", ["A"]],
-      ["Backend Intern, Lumen", "C", []],
-      ["Chess club", null, ["Ran a tournament"]],
+    expect(edits.map((e) => [e.title, e.now, e.was])).toEqual([
+      ["Summary", [], ["New summary"]],
+      ["Backend Intern, Lumen", ["A2"], ["A"]],
+      ["Backend Intern, Lumen", ["C"], []],
+      ["Chess club", [], ["Ran a tournament"]],
     ]);
     expect(edits.reduce((c, e) => swap(c, e, true)!, after)).toEqual(before);
   });

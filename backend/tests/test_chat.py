@@ -1,9 +1,10 @@
 import json
+from datetime import date
 
 import httpx
 from sqlalchemy import select
 
-from backend.models import Chat, Experience, ExperienceType, Log
+from backend.models import CalendarEvent, Chat, Experience, ExperienceType, JobPosting, Log
 from conftest import calls
 from test_renders import auth, client, db, make_user, world
 
@@ -17,13 +18,17 @@ def entry(db, user):
     return e
 
 
-def says(fake_ai, reply="About how many fewer?", draft=None, job=None, title=None):
-    fake_ai.return_value.text = json.dumps({"reply": reply, "draft": draft, "job": job, "title": title})
+def said_by_ai(reply="About how many fewer?", draft=None, job=None, title=None, step=None):
+    return json.dumps({"reply": reply, "draft": draft, "job": job, "title": title, "step": step})
+
+
+def says(fake_ai, *args, **kw):
+    fake_ai.return_value.text = said_by_ai(*args, **kw)
     fake_ai.tokens = 9
 
 
 def draft(**kw):
-    return {"experience_id": None, "type": "professional", "bullet": "Built a Kafka consumer", "skills": ["Kafka"], **kw}
+    return {"experience_id": None, "type": "professional", "bullet": "Built a Kafka consumer", "skills": ["Kafka"], "replaces": None, "revises": False, **kw}
 
 
 def test_draft_from_what_was_said(client, db, fake_ai):
@@ -32,13 +37,13 @@ def test_draft_from_what_was_said(client, db, fake_ai):
     says(fake_ai, draft=draft(experience_id=e.public_id), title="Kafka consumer at Nimbus")
     first = client.post("/chat", json={"message": "a kafka consumer at nimbus", "topic": "Kafka"}, headers=auth(user))
     assert first.status_code == 201
-    assert first.json() | {"suggestion": None} == {"suggestion": None, "reply": "About how many fewer?", "draft": draft(experience_id=e.public_id), "job": None, "title": "Kafka consumer at Nimbus"}
+    assert first.json() | {"suggestion": None} == {"suggestion": None, "reply": "About how many fewer?", "draft": draft(experience_id=e.public_id), "job": None, "step": None, "title": "Kafka consumer at Nimbus"}
     # the number comes from the next answer, and what was said before it is in what the model reads
     said = [{"role": "user", "text": "a kafka consumer at nimbus"}, {"role": "assistant", "text": "About how many fewer?"}]
     says(fake_ai, "That's the line.", draft(bullet="Built a Kafka consumer, cutting failed syncs by 40%"))
     second = client.post("/chat", json={"message": "like 40% <b>", "history": said}, headers=auth(user)).json()
     assert second["draft"]["bullet"].endswith("40%")
-    sent = fake_ai.call_args.kwargs["contents"]
+    sent = str([*fake_ai.call_args.kwargs["turns"], fake_ai.call_args.kwargs["contents"]])
     assert "a kafka consumer at nimbus" in sent and "About how many fewer?" in sent and "&lt;b&gt;" in sent
     # nothing is saved, and what was said is never logged
     db.refresh(e)
@@ -71,9 +76,73 @@ def test_failures(client, db, fake_ai):
     res = client.post("/chat", json={"message": "hi"}, headers=auth(user))
     assert (res.status_code, res.json()["detail"]) == (502, "chat_failed")
     for bad in ({"message": ""}, {"message": "x" * 20001}, {"message": "hi", "topic": "x" * 41}, {"message": "hi", "x": 1},
-                {"message": "hi", "history": [{"role": "user", "text": "x"}] * 11}, {"message": "hi", "history": [{"role": "system", "text": "x"}]}):
+                {"message": "hi", "history": [{"role": "user", "text": "x"}] * 31}, {"message": "hi", "history": [{"role": "system", "text": "x"}]}):
         assert client.post("/chat", json=bad, headers=auth(user)).status_code == 422
     assert client.post("/chat", json={"message": "hi"}).status_code == 401
+
+
+def job(db, user, company="Acme", **kw):
+    j = JobPosting(user_id=user.id, **{"title": "Backend Intern", "company": company, "description": f"{company} wants Go", "keywords": [], "notes": "my secret note"} | kw)
+    db.add(j)
+    db.commit()
+    return j
+
+
+def test_what_the_model_knows(client, db, fake_ai):
+    """The person, their job hunt and what the cards became; never a note, another user's job, or the posting nobody named."""
+    user, other = make_user(db), make_user(db)
+    entry(db, user)
+    acme, _, _ = job(db, user, stage="applied", applied_on=date(2026, 12, 1)), job(db, user, "Meta", description="Meta wants Hack"), job(db, other, "Theirs")
+    db.add(CalendarEvent(user_id=user.id, job_posting_id=acme.id, kind="interview", day=date(2099, 1, 5)))
+    db.commit()
+    says(fake_ai, "Ok.")
+    card = {"kind": "draft", "words": "", "draft": draft(), "done": {"to": "Nimbus"}}
+    sent = {"message": "acme me chamou, estou na metade", "history": [{"role": "assistant", "text": "Here.", "card": card},
+            {"role": "assistant", "text": "", "card": {"kind": "draft", "words": "", "draft": draft(bullet="Wrote <docs>")}}]}
+    assert client.post("/chat", json=sent, headers=auth(user)).status_code == 201
+    about, added, ignored = [t["content"] for t in fake_ai.call_args.kwargs["turns"]]
+    assert acme.public_id in about and "applied" in about and "2099-01-05" in about and "Acme wants Go" in about
+    assert "secret" not in about and "Theirs" not in about and "wants Hack" not in about
+    assert added == 'Here.\n[note] proposed the line "Built a Kafka consumer": the user added it to Nimbus'.replace('"', "&quot;")
+    assert "Wrote &lt;docs&gt;" in ignored and "not added" in ignored
+
+
+def test_a_step_for_a_saved_job(client, db, fake_ai):
+    user, other = make_user(db), make_user(db)
+    mine, theirs = job(db, user), job(db, other)
+
+    def step(**kw):
+        says(fake_ai, "Confirm it below.", step={"job_id": mine.public_id, "do": "interviewing", "day": "2026-12-29", "time": "14:30"} | kw)
+        return client.post("/chat", json={"message": "acme called"}, headers=auth(user)).json()["step"]
+    assert step() == {"job_id": mine.public_id, "do": "interviewing", "day": "2026-12-29", "time": "14:30"}
+    assert step(day="2026-02-31", time="2pm") | {"day": None, "time": None} == step(day=None, time=None)
+    assert step(job_id=theirs.public_id) is None
+    db.refresh(mine)
+    assert mine.stage == "saved"  # proposed, never done
+
+
+def test_a_better_version_of_a_line(client, db, fake_ai):
+    user = make_user(db)
+    e = entry(db, user)
+    e.data = DATA | {"bullets": ["Fixed 12 bugs"]}
+    db.commit()
+    better = draft(experience_id=e.public_id, bullet="Fixed 12 bugs in the checkout", replaces="Fixed 12 bugs")
+    says(fake_ai, "Better.", better)  # the 12 is the line's own
+    assert client.post("/chat", json={"message": "they were in the checkout"}, headers=auth(user)).json()["draft"] == better
+    says(fake_ai, "Better.", better | {"replaces": "A line it never had", "bullet": "Fixed bugs in the checkout"})
+    assert client.post("/chat", json={"message": "they were in the checkout"}, headers=auth(user)).json()["draft"]["replaces"] is None
+
+
+def test_an_invented_number_is_written_again(client, db, fake_ai):
+    from unittest.mock import MagicMock
+    user = make_user(db)
+    fake_ai.side_effect = [MagicMock(text=said_by_ai("Here.", draft(bullet="Built a consumer, 40% faster"))), MagicMock(text=said_by_ai("Here.", draft()))]
+    fake_ai.tokens = 9
+    res = client.post("/chat", json={"message": "a kafka consumer"}, headers=auth(user)).json()
+    assert (res["reply"], res["draft"]["bullet"]) == ("Here.", "Built a Kafka consumer")
+    assert "40" in fake_ai.call_args.kwargs["contents"]
+    [call] = calls(db, user)
+    assert call.input_tokens == 18  # both are paid for
 
 
 ID = "abcdefghijkl"
@@ -143,4 +212,4 @@ def test_the_draft_is_in_the_masters_language(client, db, fake_ai):
     out = client.post("/chat", json={"message": "fiz uma API para 3.000 lojas"}, headers=auth(user)).json()
     assert out["draft"]["bullet"] == "Built an API for 3,000 stores"
     sent = fake_ai.call_args.kwargs
-    assert "English" in sent["system"] + sent["contents"]
+    assert "<resume_language>en</resume_language>" in sent["turns"][0]["content"]

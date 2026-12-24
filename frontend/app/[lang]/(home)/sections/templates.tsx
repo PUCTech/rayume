@@ -11,14 +11,14 @@ import { Chapter, Statement, useSteps } from "../kit";
 const text = copy({
   en: {
     title: "Change the template. Keep every word.",
-    rest: "Hundreds of LaTeX designs, and switching takes one click. Your resume moves into the new one, line by line.",
+    rest: "Dozens of LaTeX designs take your resume in one click. It moves into the new one, line by line.",
     see: "See all the templates",
     pick: "Try a template on Lucas's resume",
     show: (n: string) => `Show ${n}`,
   },
   "pt-BR": {
     title: "Troque o modelo. Fique com cada palavra.",
-    rest: "São centenas de designs em LaTeX, e trocar leva um clique. O seu currículo passa para o novo, linha por linha.",
+    rest: "Dezenas de designs em LaTeX recebem o seu currículo em um clique. Ele passa para o novo, linha por linha.",
     see: "Ver todos os modelos",
     pick: "Experimentar um modelo no currículo do Lucas",
     show: (n: string) => `Mostrar ${n}`,

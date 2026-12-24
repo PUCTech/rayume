@@ -3,7 +3,7 @@
 from datetime import date, datetime, timezone
 from typing import Annotated, Literal, TypedDict
 
-from pydantic import AliasChoices, AliasPath, AwareDatetime, BaseModel, ConfigDict, Field, HttpUrl, EmailStr, field_validator, model_validator, with_config
+from pydantic import AliasChoices, AliasPath, AwareDatetime, BaseModel, ConfigDict, Field, HttpUrl, EmailStr, ValidationInfo, field_validator, model_validator, with_config
 
 from .models import ChatRole, ExperienceType, RenderKind, RenderStatus
 
@@ -211,9 +211,10 @@ MAX_TEX = 100_000
 
 
 class LineRewrite(BaseModel):
-    """A line the tailoring reworded: what it says now, the user's own lines it replaced, and what in the job it answers."""
+    """What the tailoring reworded: the line it is now (or the lines a long one became), the user's own lines it replaced, and
+    what in the job it answers."""
 
-    text: str = Field(min_length=1, max_length=2000)
+    now: list[Annotated[str, Field(min_length=1, max_length=2000)]] = Field(min_length=1, max_length=8)
     was: list[Annotated[str, Field(min_length=1, max_length=2000)]] = Field([], max_length=8)
     why: str | None = Field(None, max_length=120)
 
@@ -331,25 +332,6 @@ class ChatMessageOut(BaseModel):
     created_at: datetime
 
 
-class ChatTurn(BaseModel):
-    """Something already said, for the model to read."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    role: ChatRole
-    text: str = Field(max_length=2000)
-
-
-class ChatMessageCreate(BaseModel):
-    """POST /chat: what the user typed on the home page, what was said before it, and the skill Rayume had asked about."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    message: str = Field(min_length=1, max_length=20000)  # a whole job posting fits
-    topic: str | None = Field(None, max_length=40)
-    history: list[ChatTurn] = Field([], max_length=10)
-
-
 class ChatDraft(BaseModel):
     """A resume line written from the user's words. The model's output, so capped like experiences.data."""
 
@@ -357,6 +339,27 @@ class ChatDraft(BaseModel):
     type: ExperienceType  # for a new entry
     bullet: str = Field(min_length=1, max_length=300)
     skills: list[Annotated[str, Field(min_length=1, max_length=40)]] = Field([], max_length=5)
+    replaces: str | None = Field(None, max_length=1000)  # the entry's line this is a better version of, as it stands
+    revises: bool = False  # a new version of the line proposed just before, which it takes the place of
+
+
+class ChatStep(BaseModel):
+    """Something to do with a saved job: tailor a resume to it, or move it to where the user says it stands."""
+
+    job_id: str = Field(max_length=20)
+    do: Literal["tailor", "applied", "interviewing", "offer", "rejected", "withdrawn"]
+    day: str | None = None  # the interview's, YYYY-MM-DD
+    time: str | None = None  # HH:MM, in the user's own time zone
+
+    @field_validator("day", "time")
+    @classmethod
+    def real(cls, value: str | None, info: ValidationInfo) -> str | None:
+        """One that isn't a real day or time (February 31) is left out: the user still confirms the rest."""
+        try:
+            form = "%Y-%m-%d" if info.field_name == "day" else "%H:%M"
+            return value and datetime.strptime(value, form).strftime(form)
+        except ValueError:
+            return None
 
 
 class ChatJob(BaseModel):
@@ -370,6 +373,7 @@ class ChatReplyOut(BaseModel):
     reply: str
     draft: ChatDraft | None
     job: ChatJob | None
+    step: ChatStep | None
     title: str | None  # the conversation's name for the list of chats; null while there's nothing to name
     suggestion: str | None  # the draft's id, for POST /events when it's added; null without a draft
 
@@ -385,6 +389,8 @@ class CardLine(_Card):
     type: ExperienceType
     bullet: str = Field(max_length=300)
     skills: list[Annotated[str, Field(max_length=200)]] = Field(max_length=6)
+    replaces: str | None = Field(None, max_length=1000)
+    revises: bool = False
 
 
 class CardAdded(_Card):
@@ -417,6 +423,13 @@ class JobCard(_Card):
     done: str | None = Field(None, max_length=200)
 
 
+class StepCard(_Card):
+    kind: Literal["step"]
+    step: ChatStep
+    company: str = Field(max_length=200)
+    done: bool | None = None
+
+
 class FileCard(_Card):
     kind: Literal["file"]
     name: str = Field(max_length=300)
@@ -427,13 +440,36 @@ class NewsCard(_Card):
     done: Literal[True]
 
 
+HomeCard = AskCard | DraftCard | JobCard | StepCard | FileCard | NewsCard
+
+
 class HomeMessage(_Card):
     """One message of chats.messages, as the home page draws it (frontend/app/[lang]/home/cards.tsx, Card)."""
 
     id: str = Field(min_length=1, max_length=300)
     role: ChatRole
     text: str = Field(max_length=20000)
-    card: Annotated[AskCard | DraftCard | JobCard | FileCard | NewsCard, Field(discriminator="kind")] | None = None
+    card: Annotated[HomeCard, Field(discriminator="kind")] | None = None
+
+
+class ChatTurn(BaseModel):
+    """Something already said, and its card as it is now, for the model to read."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    role: ChatRole
+    text: str = Field(max_length=2000)
+    card: Annotated[HomeCard, Field(discriminator="kind")] | None = None
+
+
+class ChatMessageCreate(BaseModel):
+    """POST /chat: what the user typed on the home page, what was said before it, and the skill Rayume had asked about."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    message: str = Field(min_length=1, max_length=20000)  # a whole job posting fits
+    topic: str | None = Field(None, max_length=40)
+    history: list[ChatTurn] = Field([], max_length=30)
 
 
 class ChatSave(BaseModel):

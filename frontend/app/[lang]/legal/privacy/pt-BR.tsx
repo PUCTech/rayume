@@ -185,6 +185,11 @@ export const sections: Section[] = [
           dessas coisas, mandamos o texto necessário para aquele pedido (por exemplo um item da sua experiência, ou seus itens mais a descrição de uma vaga) ao OpenRouter, que o
           repassa à empresa que roda o modelo, como a Anthropic. O resultado volta estruturado, e nós o validamos antes de guardar na sua conta.
         </p>
+        <p>
+          Para o chat da página inicial responder sobre o seu caso, cada mensagem vai com as últimas 30 mensagens daquela conversa, seu primeiro nome, perfil e experiência, e
+          suas vagas salvas: título, empresa, etapa, o quanto seu currículo combina, as habilidades que ele ainda não mostra, as datas do seu calendário e o anúncio da vaga de
+          que vocês estão falando. Nunca suas anotações, nem o e-mail e o telefone do seu perfil.
+        </p>
         <ul>
           <li>
             O OpenRouter e os provedores dos modelos atuam como nossos <strong>operadores</strong> nesses pedidos. Todo pedido exige que o OpenRouter use só provedores que não

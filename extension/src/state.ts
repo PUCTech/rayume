@@ -10,13 +10,13 @@ export type Content = {
   profile: { profession?: string | null; summary?: string | null; [more: string]: unknown };
   entries: ResumeEntry[];
   tex?: string | null;
-  rewrites?: { text: string; was: string[]; why?: string | null }[];
+  rewrites?: { now: string[]; was: string[]; why?: string | null }[];
   left_out?: ResumeEntry[];
   [more: string]: unknown;
 };
-// One line a tailoring or a change touched. text: what it says now (null: it was left out); was: the lines it replaced
+// One line a tailoring or a change touched. now: what it says, two lines for a long one that was split (none: it was left out); was: the lines it replaced
 // (none: it's new); why: what in the job it answers. entry: where it goes back to, for a line of an entry.
-export type Edit = { title: string; field?: "profession" | "summary"; entry?: ResumeEntry; whole?: boolean; text: string | null; was: string[]; why?: string; undone?: boolean };
+export type Edit = { title: string; field?: "profession" | "summary"; entry?: ResumeEntry; whole?: boolean; now: string[]; was: string[]; why?: string; undone?: boolean };
 export type Message = { from: "you" | "rayume"; text: string; edits?: Edit[] };
 type Names = { summary: string; headline: string };
 
@@ -26,17 +26,20 @@ const nameOf = (e: ResumeEntry) => [e.title, e.organization].filter(Boolean).joi
 export function editsOf(content: Content, names: Names): Edit[] {
   const { profession, summary } = content.profile;
   const edits = (content.rewrites ?? []).flatMap((r): Edit[] => {
-    const line = { text: r.text, was: r.was, why: r.why ?? undefined };
-    if (r.text === profession) return [{ title: names.headline, field: "profession", ...line }];
-    if (r.text === summary) return [{ title: names.summary, field: "summary", ...line }];
-    const entry = content.entries.find((e) => e.bullets.includes(r.text));
-    return entry ? [{ title: nameOf(entry), entry, ...line }] : [];
+    const line = { now: r.now, was: r.was, why: r.why ?? undefined };
+    if (r.now[0] === profession) return [{ title: names.headline, field: "profession", ...line }];
+    if (r.now[0] === summary) return [{ title: names.summary, field: "summary", ...line }];
+    const entry = content.entries.find((e) => e.bullets.some((b) => r.now.includes(b)));
+    // one half of a split line may have been cut to fit the page; one that was edited leaves nothing safe to undo
+    const cut = (content.left_out ?? []).flatMap((e) => e.bullets);
+    const now = r.now.filter((l) => entry?.bullets.includes(l));
+    return entry && r.now.every((l) => now.includes(l) || cut.includes(l)) ? [{ title: nameOf(entry), entry, ...line, now }] : [];
   });
   const place = (e: Edit) => (e.field ? -1 : content.entries.indexOf(e.entry!));
   const left = (content.left_out ?? []).flatMap((e): Edit[] => {
     const now = content.entries.find((x) => same(x, e));
-    if (!now) return [{ title: nameOf(e), entry: e, whole: true, text: null, was: e.bullets }];
-    return e.bullets.filter((b) => !now.bullets.includes(b)).map((b) => ({ title: nameOf(e), entry: e, text: null, was: [b] }));
+    if (!now) return [{ title: nameOf(e), entry: e, whole: true, now: [], was: e.bullets }];
+    return e.bullets.filter((b) => !now.bullets.includes(b)).map((b) => ({ title: nameOf(e), entry: e, now: [], was: [b] }));
   });
   return [...edits.sort((a, b) => place(a) - place(b)), ...left];
 }
@@ -45,23 +48,22 @@ export function diffEdits(before: Content, after: Content, names: Names): Edit[]
   const edits: Edit[] = [];
   for (const field of ["profession", "summary"] as const) {
     const [old, now] = [before.profile[field], after.profile[field]];
-    if ((old ?? "") !== (now ?? "")) edits.push({ title: field === "summary" ? names.summary : names.headline, field, text: now || null, was: old ? [old] : [] });
+    if ((old ?? "") !== (now ?? "")) edits.push({ title: field === "summary" ? names.summary : names.headline, field, now: now ? [now] : [], was: old ? [old] : [] });
   }
   for (const entry of after.entries) {
     const old = before.entries.find((e) => same(e, entry));
     const removed = old?.bullets.filter((b) => !entry.bullets.includes(b)) ?? [];
     const added = entry.bullets.filter((b) => !old?.bullets.includes(b));
-    for (let i = 0; i < Math.max(removed.length, added.length); i++) edits.push({ title: nameOf(entry), entry, text: added[i] ?? null, was: removed.slice(i, i + 1) });
+    for (let i = 0; i < Math.max(removed.length, added.length); i++) edits.push({ title: nameOf(entry), entry, now: added.slice(i, i + 1), was: removed.slice(i, i + 1) });
   }
-  for (const e of before.entries) if (!after.entries.some((x) => same(x, e))) edits.push({ title: nameOf(e), entry: e, whole: true, text: null, was: e.bullets });
+  for (const e of before.entries) if (!after.entries.some((x) => same(x, e))) edits.push({ title: nameOf(e), entry: e, whole: true, now: [], was: e.bullets });
   return edits;
 }
 
 // The content with one edit undone (or done again), or null when what it touched isn't there anymore: edited on the site.
 export function swap(content: Content, edit: Edit, undo: boolean): Content | null {
   if (content.tex) return null;
-  const now = edit.text === null ? [] : [edit.text];
-  const [from, to] = undo ? [now, edit.was] : [edit.was, now];
+  const [from, to] = undo ? [edit.now, edit.was] : [edit.was, edit.now];
   if (edit.field) {
     if ((content.profile[edit.field] ?? "") !== (from[0] ?? "")) return null;
     return { ...content, profile: { ...content.profile, [edit.field]: to[0] ?? null } };

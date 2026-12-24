@@ -24,7 +24,7 @@ export type ResumeSetup = { font: string | null; size: string | null; margin: st
 // tex: the whole document written by hand (an assistant over MCP), typeset instead of the template with the body
 // one line of Technical Skills, "Languages: TypeScript, Python"; a resume without any lists every entry's hard skills
 export type SkillGroup = { label: string; items: string[] };
-export type LineRewrite = { text: string; was: string[]; why?: string | null };
+export type LineRewrite = { now: string[]; was: string[]; why?: string | null };
 export type ResumeContent = { profile: ResumeProfile; entries: ResumeEntry[]; skills?: SkillGroup[]; education_first?: boolean; setup?: ResumeSetup | null; tex?: string | null; language?: string | null; rewrites?: LineRewrite[]; left_out?: ResumeEntry[] }; // any BCP 47 tag: the resume text's, not the app's
 export type ResumeItem = { public_id: string; version: number; title: string; template: string; job_posting_id: string | null; created_at: string; updated_at: string };
 export type DeletedResume = ResumeItem & { deleted_at: string };
@@ -76,10 +76,13 @@ export type Skill = {
 };
 // POST /chat: Rayume's answer on the home page, with a resume line written from what was said, or the job a pasted
 // posting is for
-export type ChatDraft = { experience_id: string | null; type: ExperienceType; bullet: string; skills: string[] };
+// replaces: the entry's line it's a better version of; revises: it takes the place of the line proposed just before
+export type ChatDraft = { experience_id: string | null; type: ExperienceType; bullet: string; skills: string[]; replaces?: string | null; revises?: boolean };
+// something to do with a saved job: a resume for it, or where it stands now, with an interview's day and time
+export type ChatStep = { job_id: string; do: "tailor" | Exclude<JobStage, "saved">; day: string | null; time: string | null };
 // a past conversation on the home page (GET /chats), without its messages
 export type ChatItem = { public_id: string; title: string; updated_at: string; match?: string | null };
-export type ChatReply = { reply: string; draft: ChatDraft | null; job: { title: string; company: string } | null; title: string | null; suggestion: string | null };
+export type ChatReply = { reply: string; draft: ChatDraft | null; job: { title: string; company: string } | null; step: ChatStep | null; title: string | null; suggestion: string | null };
 export type Render = { kind: "pdf" | "preview"; version: number; template: string; status: "queued" | "running" | "ok" | "failed"; url: string | null; error: string | null };
 
 // replace: Back from sign-in skips the page that sent you there

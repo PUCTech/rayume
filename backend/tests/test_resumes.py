@@ -679,6 +679,40 @@ def test_a_rewrite_needs_the_code_and_the_checker_to_agree(client, world, genera
     assert res.json()["content"]["entries"][0]["bullets"] == ([GOOD] if kept else DATA["bullets"])
 
 
+LONG = ("Built a stock page for a bakery with barcode reading, minimum levels by product and a weekly shopping list, and a "
+        "delivery map that groups orders by neighbourhood, picks the shortest route and shows drivers the next address")
+HALVES = ["Built a stock page for a bakery with barcode reading, minimum levels by product and a weekly shopping list",
+          "Built a delivery map that groups orders by neighbourhood, picks the shortest route and shows drivers the next address"]
+
+
+@pytest.mark.parametrize(("lines", "kept"), [
+    (HALVES, True),
+    (HALVES[:1], False),  # half of what it said is gone
+    ([HALVES[0], HALVES[1] + " in Django"], False),  # one bad half takes the other with it
+])
+def test_a_long_bullet_may_be_split_whole(client, db, world, generate, lines, kept):
+    world["first"].data = world["first"].data | {"bullets": [LONG]}
+    db.flush()
+    staged(generate, [{"experience_id": world["first"].public_id, "bullets": [0]}], rewrites=[([0], line) for line in lines])
+    res = create(client, world, job_posting_id=world["job"].public_id, experience_ids=[world["first"].public_id])
+    content = res.json()["content"]
+    assert content["entries"][0]["bullets"] == (lines if kept else [LONG])
+    assert content["rewrites"] == ([{"now": lines, "was": [LONG], "why": None}] if kept else [])
+
+
+@pytest.mark.parametrize(("bullets", "kept"), [
+    (["Built the pages of a bakery's stock system", "Wrote the reports"], False),  # which of the two used Django, or served 12 shops, isn't said
+    (["Built the pages of a bakery's stock system"], True),  # the entry's only work
+])
+def test_a_tool_stays_with_the_work_it_was_told_with(client, db, world, generate, bullets, kept):
+    world["first"].data = world["first"].data | {"bullets": bullets, "hard_skills": ["Django"]}
+    db.flush()
+    line = "Built the pages of a bakery's stock system in Django"
+    staged(generate, [{"experience_id": world["first"].public_id, "bullets": [0]}], rewrites=[([0], line)])
+    res = create(client, world, job_posting_id=world["job"].public_id, experience_ids=[world["first"].public_id])
+    assert res.json()["content"]["entries"][0]["bullets"][0] == (line if kept else bullets[0])
+
+
 def test_a_rewriter_that_fails_leaves_the_users_words(client, world, generate):
     staged(generate, [{"experience_id": world["first"].public_id, "bullets": [0]}], summary="Payments developer.")
     answer = generate.side_effect
@@ -696,8 +730,8 @@ def test_a_rewriter_that_fails_leaves_the_users_words(client, world, generate):
 def test_a_tailored_resume_says_what_it_did(client, world, generate):
     staged(generate, [{"experience_id": world["first"].public_id, "bullets": [0]}], rewrites=[([0], GOOD)], summary="Payments developer.")
     content = create(client, world, job_posting_id=world["job"].public_id, experience_ids=[world["first"].public_id]).json()["content"]
-    assert content["rewrites"][0] == {"text": GOOD, "was": DATA["bullets"], "why": None}
-    assert {"text": content["profile"]["summary"], "was": [world["alice"].summary], "why": None} in content["rewrites"]
+    assert content["rewrites"][0] == {"now": [GOOD], "was": DATA["bullets"], "why": None}
+    assert {"now": [content["profile"]["summary"]], "was": [world["alice"].summary], "why": None} in content["rewrites"]
     assert content["left_out"] == []
 
 
@@ -706,14 +740,14 @@ def test_a_rewrite_carries_the_need_it_answers(monkeypatch, need, why):
     from backend import ai, rewrite
     answers = iter([{"bullets": [{"from": [0], "text": GOOD, "need": need}]}, {"verdicts": [{"i": 0, "honest": True, "better": True}]}])
     monkeypatch.setattr(ai, "generate_json", lambda **kw: (json.dumps(next(answers)), ai.Usage()))
-    found, _ = rewrite.rewrite({"bullets": ["Payments API"]}, ["Python APIs"], lambda text, _: text)
-    assert found == [([0], GOOD, why)]
+    found, _ = rewrite.rewrite({"bullets": ["Payments API"]}, ["Python APIs"], lambda texts, _: texts)
+    assert found == [([0], [GOOD], why)]
 
 
 def test_what_was_left_out_and_then_cut_to_fit():
     from backend.resume_tailor import left_out, shortened
     job, project = ({"title": t, "organization": None, "start": None, "bullets": b} for t, b in (("Job", ["a", "b", "c"]), ("Project", ["d"])))
-    rewrites = [{"text": "A", "was": ["a"]}]
+    rewrites = [{"now": ["A"], "was": ["a"]}]
     kept = [job | {"bullets": ["A", "b"]}]
     gone = left_out([job, project], kept, rewrites)
     assert gone == [job | {"bullets": ["c"]}, project]
@@ -734,5 +768,7 @@ def test_the_plans_order_and_a_merged_rewrite():
     from backend.resume_tailor import _in_order
     mine = ["a", "b", "c", "d"]
     assert _in_order(mine, [2, 0, 9], [], all_of_it=False) == ["c", "a"]
-    assert _in_order(mine, [2, 0], [([0, 1], "ab", None)], all_of_it=True) == ["c", "ab", "d"]
+    assert _in_order(mine, [2, 0], [([0, 1], ["ab"], None)], all_of_it=True) == ["c", "ab", "d"]
+    assert _in_order(mine, [1], [([1], ["b1", "b2"], None)], all_of_it=False) == ["b1", "b2"]
+    assert _in_order(mine * 2, [], [([1], ["b1", "b2"], None)], all_of_it=True) == mine * 2  # more than an entry holds
     assert _in_order(mine, [], [], all_of_it=False) == mine

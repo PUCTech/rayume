@@ -740,8 +740,8 @@ function Edits({ edits, busy, onUndo }: { edits: Edit[]; busy: boolean; onUndo: 
   const t = useT();
   const [open, setOpen] = useState(false);
   const all = edits.map((edit, i) => ({ edit, i }));
-  const changed = all.filter(({ edit }) => edit.text !== null);
-  const left = all.filter(({ edit }) => edit.text === null);
+  const changed = all.filter(({ edit }) => edit.now.length > 0);
+  const left = all.filter(({ edit }) => !edit.now.length);
   const row = ({ edit, i }: (typeof all)[number], titled: boolean) => <Line key={i} edit={edit} titled={titled} busy={busy} onUndo={(on) => onUndo(i, on)} />;
   return (
     <div className="overflow-hidden rounded-2xl bg-surface shadow-card">
@@ -762,9 +762,9 @@ function Edits({ edits, busy, onUndo }: { edits: Edit[]; busy: boolean; onUndo: 
 function Line({ edit, titled, busy, onUndo }: { edit: Edit; titled: boolean; busy: boolean; onUndo: (on: boolean) => void }) {
   const t = useT();
   const [open, setOpen] = useState(false);
-  const out = edit.text === null;
+  const out = !edit.now.length;
   const undone = !!edit.undone;
-  const line = edit.whole ? edit.title : undone || out ? edit.was.join(" ") : edit.text!;
+  const line = edit.whole ? edit.title : undone || out ? edit.was.join(" ") : edit.now.join(" ");
   const [label, name] = out ? (undone ? [t.takeOut, t.takeOutLine] : [t.putBack, t.putBackLine]) : undone ? [t.redo, t.redoLine] : [t.undo, t.undoLine];
   const original = !out && !undone && edit.was.length > 0;
   return (
@@ -773,10 +773,14 @@ function Line({ edit, titled, busy, onUndo }: { edit: Edit; titled: boolean; bus
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1 text-[13px] leading-snug">
           <button type="button" disabled={!original} aria-expanded={original ? open : undefined} title={original ? t.before : undefined} onClick={() => setOpen(!open)} className={`block w-full rounded text-left transition-colors duration-200 ${(out && !undone) || (undone && !out) ? "text-ink/60" : "text-ink"} ${edit.whole ? "font-medium" : ""}`}>
-            {out || undone ? line : lit(line, edit.was).map((r, i) => (
-              <span key={i}>
-                {i > 0 && " "}
-                {r.hit ? <mark className="rounded-[3px] bg-success/20 box-decoration-clone px-0.5 text-ink">{r.text}</mark> : r.text}
+            {out || undone ? line : edit.now.map((l, n) => (
+              <span key={n} className={n ? "mt-1.5 block" : "block"}>
+                {lit(l, edit.was).map((r, i) => (
+                  <span key={i}>
+                    {i > 0 && " "}
+                    {r.hit ? <mark className="rounded-[3px] bg-success/20 box-decoration-clone px-0.5 text-ink">{r.text}</mark> : r.text}
+                  </span>
+                ))}
               </span>
             ))}
           </button>
