@@ -180,6 +180,30 @@ def sections(content: ResumeContent) -> list:
     return sorted(_SECTIONS, key=lambda s: s[0] != "education") if content.education_first else _SECTIONS
 
 
+def _named(entry, lang: str | None = None) -> str:
+    """An entry under a heading of its own: a role as a job prints, anything else as its title, who gave it and when."""
+    if entry.type in ("professional", "volunteering"):
+        return _role(entry, lang)
+    if entry.type == "certification":
+        return f"{_certification(entry, lang)}{_bullets(entry.bullets)}"
+    return _education(entry, lang)
+
+
+def grouped(content: ResumeContent) -> list[tuple[str, list, object]]:
+    """(heading, its entries, how one is written) in the order they print. Sections with a name of their own come after
+    Projects, in the order they first appear (model.ts's groupsOf)."""
+    named: dict[str, list] = {}
+    for e in content.entries:
+        if e.section:
+            named.setdefault(e.section.casefold(), []).append(e)
+    out = []
+    for kind, title, write in sections(content):
+        out.append((words_for(content.language)[title], [e for e in content.entries if e.type == kind and not e.section], write))
+        if kind == "project":
+            out.extend((entries[0].section, entries, _named) for entries in named.values())
+    return [g for g in out if g[1]]
+
+
 def _unique(items: list[str]) -> list[str]:
     seen: dict[str, None] = {}
     for item in items:
@@ -203,11 +227,8 @@ def build_body(content: ResumeContent) -> str:
     lines = [f"\\resheader{{{tex_text(profile.name)}}}{{{_contact(content)}}}"]
     if profile.summary:
         lines.append(f"\\par {tex_text(profile.summary)}")
-    for kind, title, write in sections(content):
-        entries = [e for e in content.entries if e.type == kind]
-        if not entries:
-            continue
-        lines.append(f"\\ressection{{{words[title]}}}")
+    for title, entries, write in grouped(content):
+        lines.append(f"\\ressection{{{tex_text(title)}}}")
         lines.extend(f"{write(e, content.language)}\n\\vspace{{3pt}}" for e in entries)
     if groups := skill_groups(content):
         lines.append(f"\\ressection{{{words['Technical Skills']}}}")

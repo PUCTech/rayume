@@ -309,3 +309,15 @@ def test_a_certification_ends_its_line_without_an_empty_one():
     content = payload_content()
     line = next(l for l in build_body(content).splitlines() if r"\hspace*{\fill}\mbox{May 2024}" in l)
     assert not line.endswith("\\\\")
+
+
+def test_a_section_can_have_any_name():
+    content = payload_content().model_dump()
+    award = content["entries"][1] | {"title": "2nd place", "organization": "HackPUC", "start": "2023-08", "end": "2023-08", "section": "Hackathons & prizes"}
+    lead = content["entries"][0] | {"title": "President", "section": "Leadership"}
+    body = build_body(ResumeContent.model_validate(content | {"entries": [award, *content["entries"], lead, award | {"title": "Finalist", "section": "hackathons & prizes"}]}))
+    heads = re.findall(r"\\ressection\{(.*)\}", body)
+    assert heads == ["Experience", "Projects", r"Hackathons \& prizes", "Leadership", "Education", "Certifications", "Technical Skills"]
+    # an award says who gave it and when, and keeps its bullets; a role prints as a job does
+    assert r"\textbf{2nd place} -- HackPUC\hfill" in body and "{August 2023}" in body and r"\textbf{Finalist}" in body
+    assert re.search(r"\\ressection\{Leadership\}\n\\role\{", body)

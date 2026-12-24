@@ -371,7 +371,7 @@ def tailor_resume(user: User, experiences: list[Experience], job: JobPosting | N
     # the user's own bullets, in the first person: they print as they are where a rewrite isn't worth it
     pt = language_of(" ".join(b for e in experiences for b in e.data.get("bullets", []))) == "pt-BR"
     facts = {e.public_id: e.data | {"bullets": [first_person(b) if pt else b for b in e.data.get("bullets", [])]} for e in experiences}
-    master = [{"id": e.public_id, "type": e.type.value, **{k: v for k, v in facts[e.public_id].items() if k != "soft_skills"}}
+    master = [{"id": e.public_id, "type": e.type.value, **{k: v for k, v in facts[e.public_id].items() if k != "soft_skills" and (k != "section" or v)}}
               for e in experiences]
     plan = job is not None and change is None  # a new resume for a job: choose first, then word each entry on its own
     offered = [e | {"bullets": dict(enumerate(e.get("bullets", [])))} for e in master] if plan else master

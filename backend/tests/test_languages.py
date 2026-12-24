@@ -243,3 +243,16 @@ def test_a_spoken_language_reads_in_the_resumes_language(skill, language, out):
 ])
 def test_a_portuguese_bullet_is_in_the_first_person(bullet, out):
     assert first_person(bullet) == out
+
+
+def test_a_sections_name_is_translated_once_and_a_correction_keeps_it(client, db, world, model):
+    model.words = WORDS | {"Awards": "Prêmios", "2nd place": "2º lugar", "Finalist": "Finalista"}
+    headers = auth(world["alice"])
+    ids = [client.post("/experiences", json={"type": "project", "data": {"title": t, "section": "Awards", "bullets": ["Built the payments API"]}},
+                       headers=headers).json()["public_id"] for t in ("2nd place", "Finalist")]
+    texts = client.post("/master-texts/pt-BR", headers=headers).json()["experiences"]
+    assert {x["data"]["section"] for x in texts if x["experience_id"] in ids} == {"Prêmios"}
+    # the page sends the words it lets you change, not the section
+    fixed = {"title": "Segundo lugar", "location": None, "bullets": ["Desenvolvi a API de pagamentos"], "hard_skills": [], "soft_skills": []}
+    res = client.put(f"/master-texts/pt-BR/experiences/{ids[0]}", json=fixed, headers=headers)
+    assert next(x["data"] for x in res.json()["experiences"] if x["experience_id"] == ids[0]) == fixed | {"section": "Prêmios"}

@@ -965,7 +965,8 @@ export function Editor({
     bullets: j.bullets.map((text, i) => ({ id: `${j.id}-${i}`, text })),
   }));
   const { entries } = frame(d);
-  const own = entries.filter((e) => e.type !== "professional" || !d.hidden?.includes(`exp-${entries.filter((x) => x.type === "professional").indexOf(e)}`));
+  const listed = entries.filter((e) => e.type === "professional" && !e.section);
+  const own = entries.filter((e) => !d.hidden?.includes(`exp-${listed.indexOf(e)}`));
   return [...added, ...jobs, ...own].map((e) => ({
     ...e,
     bullets: e.bullets.flatMap((b) => {

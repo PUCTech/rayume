@@ -34,6 +34,11 @@ INSTRUCTION = (
     "text says it is ongoing. "
     "bullets: at most 8, each under 300 characters, starting with a verb in the past tense (present tense only for an "
     "entry that is current), keeping the text's results and its numbers exactly. " + VOICE +
+    "section: the CV's own heading for the entry when it isn't one of experience, projects, education, certifications or "
+    "volunteering, as the CV writes it and under 40 characters, like 'Hackathons', 'Leadership' or 'Prêmios'; a hackathon, an award, a "
+    "competition or a publication the CV lists among other things gets the heading that names it, in the CV's language; else null. "
+    "An entry with a section still has a type: professional for a role someone held, project for anything else (an award, a "
+    "hackathon, a talk, a publication). "
     "hard_skills and soft_skills: at most 30 each, each under 40 characters. hard_skills: every tool, language and "
     "library the entry's own lines name, with any level the CV gives, like 'Docker (basic)'. A skill from a skills "
     "section goes on an entry only when its lines name it. "
@@ -78,7 +83,7 @@ def response_schema() -> dict:
     nullable = {"type": "string", "nullable": True}
     entry = {"type": "object", "required": ["type", "title", "source", "bullets"], "properties": {
         "type": {"type": "string", "enum": TYPES}, "source": text, "title": text,
-        "organization": nullable, "start": nullable, "end": nullable, "location": nullable,
+        "organization": nullable, "start": nullable, "end": nullable, "location": nullable, "section": nullable,
         "bullets": texts, "hard_skills": texts, "soft_skills": texts,
     }}
     link = {"type": "object", "required": ["label", "url"], "properties": {"label": text, "url": text}}

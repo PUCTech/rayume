@@ -15,6 +15,7 @@ export type ExperienceData = {
   bullets: string[];
   hard_skills: string[];
   soft_skills: string[];
+  section?: string | null; // the heading it prints under, when not its type's own (Hackathons, Awards)
 };
 export type Experience = { public_id: string; type: ExperienceType; raw_text: string; data: ExperienceData; position: number; created_at: string; updated_at: string };
 export type ResumeEntry = ExperienceData & { type: ExperienceType };

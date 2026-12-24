@@ -150,6 +150,14 @@ def sb2nov(font, name, contact, section="\\large\\scshape", first="dates", extra
                 + role("\\bfseries", "", "\\small\\itshape", "\\small\\itshape", first=first) + items("0.45in", "before=\\small", DOT))
 
 
+BASKERVILLE = r"""\usepackage{baskervillef}
+% an 8-bit font: outside the accented letters, its slots aren't Unicode's
+\newcommand{\letter}[2]{\catcode`#1=\active\begingroup\lccode`~=`#1\lowercase{\endgroup\protected\def~}{#2}}
+\letter{ª}{\textsuperscript{a}}\letter{º}{\textsuperscript{o}}\letter{°}{\textdegree}
+\letter{«}{\guillemotleft}\letter{»}{\guillemotright}\letter{¿}{\textquestiondown}\letter{¡}{\textexclamdown}
+\letter{ß}{\ss}\letter{œ}{\oe}\letter{Œ}{\OE}\letter{ł}{\l}\letter{Ł}{\L}"""
+
+
 def complexity(name):
     """Complexity Explorer's CV: the address and the links at either side under a centred name, light italic titles."""
     return (PLAIN + f"\\newcommand{{\\resheader}}[2]{{\\readcontact{{#2}}{{\\centering{name} #1\\par}}\\vspace{{8pt}}{{\\large"
@@ -264,7 +272,7 @@ TEMPLATES = {
         + role("\\large\\fontseries{sb}\\selectfont", "\\large\\fontseries{sb}\\selectfont", "\\large\\fontseries{medium}\\selectfont", "\\large\\fontseries{medium}\\selectfont")
         + items("1.5em", "itemsep=0pt")),
     "sfiucr-template-cv-slash-resume": dict(
-        options="letterpaper,11pt", page="letterpaper,left=1in,right=1in,top=1.2in,bottom=1in", font="\\usepackage{baskervillef}", macros=complexity("\\LARGE")),
+        options="letterpaper,11pt", page="letterpaper,left=1in,right=1in,top=1.2in,bottom=1in", font=BASKERVILLE, macros=complexity("\\LARGE")),
     "swe-resume-template": sb2nov("\\usepackage[default]{lato}", "\\Huge\\bfseries", "\\contactall{\\quad}", "\\large", extra=ICONED),
     "tech-resume": jake(first="place", gap="\\vspace{2pt}"),
 }

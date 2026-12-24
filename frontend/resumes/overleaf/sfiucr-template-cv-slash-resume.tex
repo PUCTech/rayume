@@ -3,6 +3,11 @@
 \documentclass[letterpaper,11pt]{article}
 \usepackage[letterpaper,left=1in,right=1in,top=1.2in,bottom=1in]{geometry}
 \usepackage{baskervillef}
+% an 8-bit font: outside the accented letters, its slots aren't Unicode's
+\newcommand{\letter}[2]{\catcode`#1=\active\begingroup\lccode`~=`#1\lowercase{\endgroup\protected\def~}{#2}}
+\letter{ª}{\textsuperscript{a}}\letter{º}{\textsuperscript{o}}\letter{°}{\textdegree}
+\letter{«}{\guillemotleft}\letter{»}{\guillemotright}\letter{¿}{\textquestiondown}\letter{¡}{\textexclamdown}
+\letter{ß}{\ss}\letter{œ}{\oe}\letter{Œ}{\OE}\letter{ł}{\l}\letter{Ł}{\L}
 \usepackage{enumitem}
 \usepackage{xcolor}
 \usepackage[hidelinks]{hyperref}
