@@ -1,12 +1,12 @@
 import Link from "next/link";
 import type { Article } from "../content";
-import { Cite, Example, Note } from "../parts";
+import { Checklist, Cite, Example, Note } from "../parts";
 
 export const article: Article = {
   slug: "resume-guide",
   title: "How to write your first tech resume",
   description: "One page, the right order, bullets with numbers in them, and what to leave out in Brazil and the US. Everything sourced.",
-  updated: "2026-11-17",
+  updated: "2026-12-24",
   minutes: 10,
   author: "The Rayume team",
   sections: [
@@ -368,6 +368,29 @@ export const article: Article = {
             cluttered pages, multiple columns and long sentences did worst.
             <Cite n={14} /> So take 7.4 seconds to mean “the first look is short”, not a stopwatch. Everything above is about making that first look count. Then run the page
             through the <Link href="/resources/ats-checklist">ATS checklist</Link>.
+          </p>
+        </>
+      ),
+    },
+    {
+      id: "checklist",
+      title: "Before you call it done",
+      body: (
+        <>
+          <Checklist
+            id="resume-before-send"
+            items={[
+              { label: "One page", detail: "If it runs over, cut the weakest bullet, not the font size." },
+              { label: "Education first, if you’re still studying", detail: "University, degree and expected graduation month and year." },
+              { label: "Every bullet says what you built and what changed", detail: "With a number where you have a true one." },
+              { label: "Every skill listed is one you can talk about", detail: "Someone will ask about it." },
+              { label: "Every link opens", detail: "Click each one from the PDF itself." },
+              { label: "The text copies out in order", detail: "Select all, copy, and paste into a plain-text editor." },
+              { label: "The file name has your name in it", detail: "Firstname-Lastname-Resume.pdf." },
+            ]}
+          />
+          <p>
+            Next, make sure the links on it hold up: the <Link href="/resources/github-profile">GitHub guide</Link> is about what people find when they click.
           </p>
         </>
       ),

@@ -17,7 +17,9 @@ A guide or a post is **data**: an `Article` object whose sections are JSX in pla
 | `guide.tsx` | Builds a guide's page and metadata from its slug, links its neighbours |
 | `posts/<slug>.tsx`, `posts/pt-BR/<slug>.tsx`, `posts/index.ts` | One file per post and its Portuguese version; `posts`, per language, newest first |
 | `blog/[slug]/page.tsx` | One dynamic route for every post (static params from `posts`) |
-| `page.tsx`, `shelf.tsx` | The index. `Shelf`: the first guide large, the rest as cells of the same sheet. Then the five newest posts and the closing call |
+| `page.tsx`, `path.tsx` | The index. `Path`: every guide as one numbered row, with what the reader has at the end, how much of its checklist is ticked, and one scene beside the list. Then `Phrases`, the five newest posts and the closing call |
+| `phrases.tsx` | Messages to copy, with blanks in `[brackets]`. Each comes from a guide's section and links to it: change both together |
+| `checks.ts` | Finds each guide's `Checklist`s, for the index. Every guide has at least one, the same in both languages (`checks.test.ts`) |
 | `blog/page.tsx` | The blog: words only, every post by date with its line (`List`) |
 | `cover.tsx` | The covers of the guides and the blog: its colour and its scene (`docs/design/SYSTEM.md`). Posts have none |
 | `scenes.tsx` | The small loop on each cover, per language. Its figures come from the guide, so they change together |
@@ -35,7 +37,7 @@ A guide or a post is **data**: an `Article` object whose sections are JSX in pla
 
 Guides are read in order. `guides` in `articles/index.ts` is that order: the index lists them in it, and each guide's "Next guide" link follows it; the last one hands over to the blog. Put a new guide where it falls in the job hunt (write, send, land).
 
-The shelf opens on **`guides[0]`**. If you change the first guide, its title and description have to say alone why to start there.
+A guide also needs its line in `path.tsx` (`ends`, both languages): what the reader has when they finish, not a summary.
 
 ## Add a guide
 

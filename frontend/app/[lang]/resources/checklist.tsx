@@ -1,7 +1,14 @@
 "use client";
 
 import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { copy } from "@/lib/i18n";
+import { useLang } from "../lang";
 import { Sparks } from "./motion-article/sparks";
+
+const words = copy({
+  en: { all: (n: number) => `All ${n} done`, some: (n: number, all: number) => `${n} of ${all} done`, again: "Start over" },
+  "pt-BR": { all: (n: number) => `Todos os ${n} prontos`, some: (n: number, all: number) => `${n} de ${all} prontos`, again: "Recomeçar" },
+});
 
 // Ticks live in localStorage as the ticked indices ("0,3,4"), one key per checklist id. Storage can be
 // missing or throw (private mode, blocked cookies), so a copy in memory keeps ticking working for the visit.
@@ -25,7 +32,9 @@ function write(id: string, value: string) {
   listeners.forEach((l) => l());
 }
 
-function subscribe(cb: () => void) {
+export const ticked = (id: string, items: number) => new Set(read(id).split(",").filter((i) => i && Number(i) < items)).size;
+
+export function subscribe(cb: () => void) {
   listeners.add(cb);
   window.addEventListener("storage", cb); // another tab ticked something
   return () => {
@@ -35,6 +44,7 @@ function subscribe(cb: () => void) {
 }
 
 export function Ticks({ id, items }: { id: string; items: { label: ReactNode; detail?: ReactNode }[] }) {
+  const t = words[useLang()];
   // the server and the first client render show nothing ticked; the stored ticks arrive right after hydration
   const raw = useSyncExternalStore(subscribe, () => read(id), () => "");
   const done = new Set(raw.split(",").filter(Boolean).map(Number));
@@ -57,14 +67,14 @@ export function Ticks({ id, items }: { id: string; items: { label: ReactNode; de
     <div className="mt-6">
       <div className="flex min-h-11 items-center gap-4 text-sm">
         {/* words carry the state; the bar only shows it at a glance */}
-        <p aria-live="polite" className={`relative mt-0! flex shrink-0 items-center gap-1.5 tabular-nums ${all ? "font-medium text-success-text" : "text-ink/65"}`}>
+        <p aria-live="polite" className={`relative my-0! flex shrink-0 items-center gap-1.5 tabular-nums ${all ? "font-medium text-success-text" : "text-ink/65"}`}>
           {burst > 0 && all && <Sparks key={burst} />}
           {all && (
             <svg viewBox="0 0 16 16" aria-hidden className="size-3.5 text-success" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
             </svg>
           )}
-          {all ? `All ${items.length} done` : `${count} of ${items.length} done`}
+          {all ? t.all(items.length) : t.some(count, items.length)}
         </p>
         <div aria-hidden className="h-1 min-w-8 flex-1 overflow-hidden rounded-full bg-ink/10">
           <div
@@ -79,7 +89,7 @@ export function Ticks({ id, items }: { id: string; items: { label: ReactNode; de
           // kept in the layout when there's nothing to clear, so the bar doesn't jump when the first tick lands
           className={`-mr-4 shrink-0 rounded-full px-4 py-2 font-medium text-ink/70 transition hover:bg-mist hover:text-ink pointer-coarse:min-h-11 ${count ? "" : "invisible"}`}
         >
-          Start over
+          {t.again}
         </button>
       </div>
       <ul className="mt-2! list-none! divide-y divide-ink/10 border-y border-ink/10 pl-0!">

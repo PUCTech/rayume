@@ -191,7 +191,7 @@ export async function ArticlePage({ article: a, trail, prev, next, art = false }
             )}
           </nav>
         )}
-        <TryRayume className="mt-16" />
+        {!next?.cover && <TryRayume className="mt-16" />}
       </div>
       </div>
 
@@ -204,6 +204,7 @@ export async function ArticlePage({ article: a, trail, prev, next, art = false }
               <span className="draw-line">{next.title}</span>
             </span>
           </Link>
+          <TryRayume className="mt-6" />
         </Container>
       )}
     </article>

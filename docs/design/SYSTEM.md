@@ -159,6 +159,7 @@ Measured on Stripe, Linear, Vercel, Ramp, Mercury, Attio, Notion and Cursor (Dec
 
 ### Resources covers
 - Each guide has its own colour (`tones` in `resources/cover.tsx`), the same on the index, its header and the link to it from the guide before. The blog has one too. Posts are words only.
+- The index is one numbered path, not a grid of cards. No filters, search or newsletter while there are this few pieces.
 - A cover shows a scene (`resources/scenes.tsx`): a small loop of what the guide teaches, with figures that are in the guide. A new guide ships with its own, in both languages.
 - Nothing on these pages is pinned or drifts as you scroll, except a guide's contents.
 
