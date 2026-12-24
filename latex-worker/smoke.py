@@ -62,7 +62,7 @@ def check(name, ok, detail=""):
 
 
 def compiles(base, token, name, template, tex, body):
-    # 429 is the worker's "both slots are busy, try again": a deploy of the site and the API at once runs two of these
+    # 429 is the worker's "every slot is busy, try again": a deploy of the site and the API at once runs two of these
     # suites side by side. 502 is the tunnel while the VM restarts the worker on a new image. Only a compile that keeps
     # failing, or answers anything else, is a failure.
     for wait in (2, 4, 8, 16, 0):

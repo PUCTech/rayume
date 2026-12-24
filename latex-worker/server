@@ -39,6 +39,7 @@ MAX_CONNECTIONS = 32                  # open connections (and so threads) the se
 MAX_SESSIONS = 256                    # warm session entries kept in memory; more is refused with 429
 HEADER_TIMEOUT = 10                   # seconds a client may take to send its request, each read
 WAIT_LIMIT = 40                       # seconds a request waits behind its session's compile
+SLOT_WAIT = 4                         # seconds a request waits for a compile slot; with WALL, under the API's 30
 CACHE_BYTES = 64 * 1024 * 1024
 WALL, CPU, AS_BYTES, FSIZE = 25, 20, 512 * 1024 * 1024, 10 * 1024 * 1024
 NPROC = 64                            # set from --nproc in main(); every thread of the uid counts
@@ -281,7 +282,7 @@ class Sandbox:
 
     def check_compile(self):
         """A real, uncached compile for /health, from the background loop only, so callers can't trigger compiles.
-        Both slots busy counts as working."""
+        Every slot busy counts as working."""
         try:
             outcome = self._slot(lambda: _fresh_job(HEALTH_TEX, None))
         except Exception as e:
@@ -327,7 +328,7 @@ class Sandbox:
                     shutil.rmtree(WORK / "sessions" / sid, ignore_errors=True)
 
     def _slot(self, work):
-        if not self.slots.acquire(blocking=False):
+        if not self.slots.acquire(timeout=SLOT_WAIT):
             return BUSY
         try:
             return work()

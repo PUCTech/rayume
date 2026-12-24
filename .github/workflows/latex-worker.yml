@@ -86,9 +86,9 @@ jobs:
             --cap-drop ALL --security-opt no-new-privileges \
             --security-opt apparmor=latex-worker \
             --security-opt seccomp=latex-worker/seccomp.json \
-            --memory 2g --memory-swap 2g --cpus 1.5 --pids-limit 128 \
+            --memory 3g --memory-swap 3g --cpus 3 --pids-limit 128 \
             --network none -v "$LW_RUN:/run/latex-worker" \
-            -e COMPILE_TOKEN="$token" \
+            -e COMPILE_TOKEN="$token" -e COMPILE_SLOTS=4 \
             "$TEST_IMAGE" /srv/latex-worker/server --socket /run/latex-worker/worker.sock
 
       - name: Wait for /health
