@@ -193,4 +193,14 @@ test("on the site: the app shows as connected, and its news on the job can be ta
   expect(made.status).toBe(201);
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   await expect(page.getByRole("heading", { name: "ChatGPT is connected" })).toBeVisible();
+
+  // a revoked connection folds away, and the app is no longer connected
+  await page.getByRole("button", { name: "Revoke ChatGPT" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Revoke" }).click();
+  await expect(page.getByRole("heading", { name: "Connect ChatGPT" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Revoke ChatGPT" })).toBeHidden();
+  const fold = page.getByRole("button", { name: "1 revoked" });
+  await expect(fold).toHaveAttribute("aria-expanded", "false");
+  await fold.click();
+  await expect(page.getByText(/^Revoked /)).toBeVisible();
 });
