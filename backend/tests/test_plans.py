@@ -367,9 +367,9 @@ def test_the_chat_has_its_own_month(client, db, world, fake_ai, stripe):
     assert send().status_code == 502
     assert left() == {"limit": 50, "used": 48, "left": 2}
     fake_ai.side_effect = None
-    fake_ai.return_value.text = json.dumps({"reply": "Let me look.", "search": "junior salary"})
+    fake_ai.return_value.text = json.dumps({"posting": False, "language": "English", "reply": "Let me look.", "search": "junior salary"})
     assert send().json()["search"] == "junior salary" and left()["left"] == 2
-    fake_ai.return_value.text = json.dumps({"reply": "Hi."})
+    fake_ai.return_value.text = json.dumps({"posting": False, "language": "English", "reply": "Hi."})
     assert [send().status_code for _ in range(3)] == [201, 201, 429]
     res = send()
     assert res.json() == {"detail": "chat_limit"} and int(res.headers["Retry-After"]) > 0
@@ -381,7 +381,7 @@ def test_the_chat_has_its_own_month(client, db, world, fake_ai, stripe):
 def test_the_chat_is_not_limited_before_the_plans_are_on_sale(client, db, world, fake_ai):
     alice = world["alice"]
     wrote(db, alice, 60, purpose="chat")
-    fake_ai.return_value.text = json.dumps({"reply": "Hi."})
+    fake_ai.return_value.text = json.dumps({"posting": False, "language": "English", "reply": "Hi."})
     assert client.post("/chat", json={"message": "hi"}, headers=auth(alice)).status_code == 201
     assert plan(client, alice)["chat"] == {"limit": None, "used": 61, "left": None}
 
