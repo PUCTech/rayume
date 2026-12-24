@@ -107,3 +107,14 @@ def test_year_month_refuses_what_it_cant_read(written):
 ])
 def test_dates_in_reads_the_one_range_an_entrys_lines_give(lines, found):
     assert ai.dates_in(lines) == found
+
+
+def test_an_answer_that_never_used_its_tool_is_refused(upstream):
+    replies, sent = upstream
+    used = ok("[]").json()
+    used["usage"]["server_tool_use_details"] = {"tool_calls_requested": 1, "tool_calls_executed": 1}
+    replies += [ok("[]"), httpx.Response(200, json=used)]
+    call = {"system": "s", "contents": "c", "schema": {}, "max_tokens": 9, "timeout_s": 1, "tools": [{"type": "openrouter:web_fetch"}]}
+    with pytest.raises(ValueError):
+        ai.generate_json(**call)
+    assert ai.generate_json(**call)[0] == "[]"

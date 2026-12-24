@@ -196,6 +196,12 @@ export const sections: Section[] = [
           que vocês estão falando. Nunca suas anotações, nem o e-mail e o telefone do seu perfil.
         </p>
         <p>
+          Quando você coloca um link em uma mensagem ali, mandamos o endereço dele, e nada sobre você, ao OpenRouter, que abre a página para o modelo copiar o que ela diz. O
+          site recebe essa visita do OpenRouter, não de você. Um link do GitHub é lido no próprio GitHub, como explicado abaixo, e o LinkedIn nunca é aberto. Quando você anexa um PDF, seu
+          navegador lê o arquivo e nos manda o texto; uma imagem, ou um PDF que é só imagem, vai como imagem. O modelo recebe tudo isso junto com a sua mensagem. Não guardamos os arquivos: o
+          que eles dizem, e o que a página dizia, fica na sua conversa até você apagá-la.
+        </p>
+        <p>
           Quando você dita pelo microfone, é o navegador que transforma sua voz em texto, e alguns mandam o áudio para a empresa que os faz (o Chrome manda para o Google).
           Nós recebemos só o texto, quando você envia, e nunca o áudio.
         </p>
@@ -231,8 +237,8 @@ export const sections: Section[] = [
             <a href="https://stripe.com/br/privacy">Política de Privacidade da Stripe</a>.
           </li>
           <li>
-            <strong>Com GitHub, Google ou LinkedIn</strong>, só no necessário para te conectar, quando você escolhe entrar por eles. Quando você importa seus projetos do GitHub, pedimos ao
-            GitHub os do usuário que você digita, sem dizer quem está pedindo.
+            <strong>Com GitHub, Google ou LinkedIn</strong>, só no necessário para te conectar, quando você escolhe entrar por eles. Quando você importa seus projetos do GitHub, ou
+            coloca um link do GitHub no chat, pedimos ao GitHub os do usuário ou repositório indicado, sem dizer quem está pedindo.
           </li>
           <li>
             <strong>Com apps de IA que você conecta</strong>, como Claude ou ChatGPT: os dados que você pede para eles lerem ou mudarem pelo Rayume, sob as políticas de

@@ -91,7 +91,7 @@ def import_experiences(body: ExperienceImport, user: CurrentUser, db: Session = 
     502: {"description": "github_failed (GitHub didn't answer) or import_failed (the AI didn't)"},
 })
 def read_github(body: GitHubImport, user: CurrentUser, db: Session = Depends(get_db)):
-    """Read someone's public repositories and write the ones worth showing as project entries. Saves nothing: the user
+    """Read someone's public repositories, or one of them (`repository`), and write the ones worth showing as project entries. Saves nothing: the user
     sees them first, and each one they want goes to `POST /experiences`. One that's already an entry isn't proposed
     again. No AI call when there is nothing new to write."""
     count_try(db, f"github:user:{user.id}", (10, timedelta(minutes=10)))
@@ -100,7 +100,7 @@ def read_github(body: GitHubImport, user: CurrentUser, db: Session = Depends(get
     language = body.language or master_language(user, mine_now)
     db.commit()  # lets go of the connection while GitHub answers
     try:
-        found = github_import.read(body.username, entries)
+        found = github_import.read(body.username, entries, repository=body.repository)
     except httpx.HTTPError:
         raise HTTPException(502, "github_failed") from None
     if found is None:

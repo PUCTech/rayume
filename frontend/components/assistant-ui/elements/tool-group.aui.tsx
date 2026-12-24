@@ -94,15 +94,15 @@ function ToolGroupRoot({
 
 function ToolGroupTrigger({
   count,
+  label = `${count} tool ${count === 1 ? "call" : "calls"}`,
   active = false,
   className,
   ...props
 }: React.ComponentProps<typeof CollapsibleTrigger> & {
-  count: number;
+  count?: number;
+  label?: string;
   active?: boolean;
 }) {
-  const label = `${count} tool ${count === 1 ? "call" : "calls"}`;
-
   return (
     <CollapsibleTrigger
       data-slot="tool-group-trigger"
@@ -131,7 +131,7 @@ function ToolGroupTrigger({
           active && "shimmer motion-reduce:animate-none",
         )}
       >
-        {label}
+        <span key={label} className="block animate-in fade-in slide-in-from-bottom-1 duration-300 motion-reduce:animate-none">{label}</span>
       </span>
       <ChevronDownIcon
         data-slot="tool-group-trigger-chevron"

@@ -83,7 +83,7 @@ export type ChatDraft = { experience_id: string | null; type: ExperienceType; bu
 export type ChatStep = { job_id: string; do: "tailor" | Exclude<JobStage, "saved">; day: string | null; time: string | null };
 // a past conversation on the home page (GET /chats), without its messages
 export type ChatItem = { public_id: string; title: string; updated_at: string; match?: string | null };
-export type ChatReply = { reply: string; draft: ChatDraft | null; job: { title: string; company: string } | null; step: ChatStep | null; title: string | null; suggestion: string | null };
+export type ChatReply = { reply: string; draft: ChatDraft | null; job: { title: string; company: string } | null; step: ChatStep | null; title: string | null; suggestion: string | null; seen: string | null };
 export type Render = { kind: "pdf" | "preview"; version: number; template: string; status: "queued" | "running" | "ok" | "failed"; url: string | null; error: string | null };
 
 // replace: Back from sign-in skips the page that sent you there

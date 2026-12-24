@@ -1,7 +1,7 @@
 """The app's chats, docs/backend/api.md: a resume's (GET /chat), and the home page's (POST /chat answers,
 /chats keeps the conversations)."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
@@ -9,14 +9,15 @@ from sqlalchemy import and_, case, column, delete, func, or_, select
 from sqlalchemy.dialects.postgresql import JSONB, insert
 from sqlalchemy.orm import Session, load_only
 
-from .. import home_chat
+from .. import home_chat, page_read
 from ..ai_calls import ai_call
 from ..db import get_db
 from ..dependencies import CurrentUser
 from ..events import record
 from ..languages import master_language
 from ..models import LIVE, Chat, ChatMessage, Experience, JobPosting, Resume, new_public_id
-from ..schemas import ChatFound, ChatItem, ChatMessageCreate, ChatMessageOut, ChatOut, ChatReplyOut, ChatSave
+from ..rate_limits import count_try
+from ..schemas import ChatFound, ChatItem, ChatMessageCreate, ChatMessageOut, ChatOut, ChatReplyOut, ChatSave, PageOut, PageRead
 from .calendar import events_of
 from .experiences import mine
 
@@ -62,16 +63,35 @@ def send_message(body: ChatMessageCreate, user: CurrentUser, db: Annotated[Sessi
     resumes = db.scalars(select(Resume).options(load_only(Resume.job_posting_id)).where(Resume.user_id == user.id, LIVE)).all()
     today = datetime.now(timezone.utc)
     events = [e for e in events_of(db, user) if (e.day or e.starts_at.date()) >= today.date()][:20]
-    said = "\n".join([*(turn.text for turn in body.history), body.message])
+    said = "\n".join([*(turn.text for turn in body.history), body.message, *(s.text for s in body.sources if s.text)])
     about = home_chat.context(user, experiences, jobs, resumes, events, said, written_in)
     with ai_call(db, user, "chat", "chat_failed") as call:
-        out, usage, removed = home_chat.answer(body.message, body.topic, user.language, about, experiences, jobs, body.history)
+        out, usage, removed = home_chat.answer(body.message, body.topic, user.language, about, experiences, jobs, body.history, body.sources, body.images)
         call.used(usage, removed)
     suggestion = new_public_id() if out.draft else None
     if suggestion:
         record(db, user, "suggestion.shown", call=call, suggestion=suggestion)
         db.commit()
     return out.model_dump() | {"suggestion": suggestion}
+
+
+@router.post("/pages", summary="Read a link", response_model=PageOut, responses={
+    401: {"description": "invalid_token"}, 404: {"description": "page_not_opened"}, 429: {"description": "rate_limited"}, 502: {"description": "page_failed"},
+    422: {"description": "not a public web address, or LinkedIn's"},
+})
+def read_page(body: PageRead, user: CurrentUser, db: Db):
+    """What a link sent in the home page's chat says, to go with the message (`sources` of POST /chat). OpenRouter opens it, with
+    up to three more pages of the same site. LinkedIn is never read."""
+    host = page_read.host_of(body.url)
+    if host.endswith(("linkedin.com", "lnkd.in")):
+        raise HTTPException(422, "page_not_allowed")
+    count_try(db, f"page:user:{user.id}", (40, timedelta(hours=1)))
+    with ai_call(db, user, "page", "page_failed") as call:
+        page, usage = page_read.read(body.url)
+        call.used(usage)
+    if page is None:
+        raise HTTPException(404, "page_not_opened")
+    return page
 
 
 def fold(column):
@@ -118,7 +138,7 @@ def save_chat(public_id: ChatId, body: ChatSave, user: CurrentUser, db: Db):
     """Keep a chat as the page has it now: created the first time, replaced after. The page picks the id. `title` is
     the name `POST /chat` gave it; without one, the first thing the user said."""
     first = next((m for m in body.messages if m.role == "user"), body.messages[0])
-    title = body.title or " ".join((first.text or getattr(first.card, "name", "")).split())[:80]
+    title = body.title or " ".join((first.text or getattr(first.card, "name", "") or (first.sources[0].name if first.sources else "")).split())[:80]
     messages = [m.model_dump(mode="json", exclude_none=True) for m in body.messages]
     # one statement, so two saves at once can't both insert
     row = db.execute(insert(Chat).values(public_id=public_id, user_id=user.id, title=title, messages=messages, updated_at=func.clock_timestamp())

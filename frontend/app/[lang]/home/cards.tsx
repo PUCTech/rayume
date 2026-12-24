@@ -4,6 +4,7 @@ import { createContext, useContext, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Menu } from "@base-ui/react/menu";
 import { CaretDown, Check, CheckCircle, CircleNotch, FileText, X } from "@/components/icons";
+import { createExperience } from "@/lib/experiences";
 import { say, type ChatDraft, type ChatStep, type Experience } from "@/lib/api";
 import type { Posting } from "../app/data";
 import { sayWhen } from "../calendar/parts";
@@ -11,9 +12,11 @@ import { fromToday, latest, tailored } from "../jobs/sent";
 import { useLang } from "../lang";
 import type { Saved } from "../resumes/data";
 import { menuItem, menuPopup, primary, secondary, useTailor } from "../resumes/shared";
-import { addEvent, addExperience, applied, deleteEvent, saveExperience, saveJob, updateJob } from "../resumes/store";
+import { addEvent, addExperience, applied, deleteEvent, reloadExperiences, saveExperience, saveJob, updateJob } from "../resumes/store";
+import { Projects } from "../settings/experience/projects";
 import { toast } from "../toast";
 import { report } from "../usage";
+import type { Proposals } from "./sources";
 import { text } from "./text";
 
 // where a line went, and what Undo takes back out (a new entry has none: Experience deletes it)
@@ -28,7 +31,8 @@ export type Card =
   | { kind: "job"; title: string; company: string; description: string; done?: string }
   | { kind: "step"; step: ChatStep; company: string; done?: boolean }
   | { kind: "file"; name: string }
-  | { kind: "news"; done: true };
+  | { kind: "news"; done: true }
+  | { kind: "projects"; proposals: Proposals; off: string[]; done?: number };
 
 type Talk = {
   experiences: Experience[];
@@ -223,6 +227,60 @@ export function Draft({ id, card }: { id: string; card: Extract<Card, { kind: "d
             </button>
           </>
         )}
+      </div>
+    </section>
+  );
+}
+
+const FIRST = 3;
+export function ProjectsCard({ id, card }: { id: string; card: Extract<Card, { kind: "projects" }> }) {
+  const t = text[useLang()];
+  const { set, show } = useTalk();
+  const [busy, setBusy] = useState(false);
+  const [all, setAll] = useState(false);
+  const { proposals, off, done } = card;
+  const chosen = proposals.filter((p) => !off.includes(p.url));
+  const add = async () => {
+    setBusy(true);
+    let left = proposals;
+    let added = done ?? 0;
+    try {
+      for (const p of chosen) {
+        await createExperience("project", { data: p.data, raw_text: p.raw_text });
+        left = left.filter((x) => x !== p);
+        added++;
+      }
+      left = [];
+    } catch (e) {
+      toast(say(e), { tone: "error" });
+    }
+    if (added) {
+      reloadExperiences();
+      show();
+    }
+    set(id, { ...card, proposals: left.length ? left : proposals, done: left.length ? undefined : added });
+    setBusy(false);
+  };
+  if (done !== undefined)
+    return (
+      <p role="status" className="mt-3 flex items-center gap-1.5 text-[14px] text-ink/80">
+        <CheckCircle aria-hidden weight="fill" className="size-4 shrink-0 text-success" />
+        {t.addedProjects(done)}
+      </p>
+    );
+  return (
+    <section aria-label={t.projects} className="mt-3">
+      <Projects proposals={all ? proposals : proposals.slice(0, FIRST)} off={off} disabled={busy} onOff={(o) => set(id, { ...card, off: o })} />
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {!all && proposals.length > FIRST && (
+          <button type="button" onClick={() => setAll(true)} className={quiet}>
+            {t.showMore(proposals.length - FIRST)}
+          </button>
+        )}
+        <button type="button" disabled={busy || !chosen.length} onClick={add} className={`${primary} ml-auto pointer-coarse:h-11 disabled:opacity-50`}>
+          {busy && <CircleNotch aria-hidden className="size-4 animate-spin motion-reduce:animate-none" />}
+          {busy ? t.adding : t.addProjects(chosen.length)}
+        </button>
       </div>
     </section>
   );
