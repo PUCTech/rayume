@@ -1,8 +1,8 @@
 $kind: http-request
 description: |-
-  Read a GitHub user's public repositories (a username or a github.com link) and write the ones worth showing as project entries, with at most one AI call. Saves nothing: send each entry you want to Create experience, `raw_text` included, which is how the next import knows it. `known`, `skipped`, `bare` and `unread` name the repositories that aren't proposed: already an entry, not worth showing, too little written about them, and past the 12 read at a time.
+  Read a GitHub user's public repositories (a username or a github.com link), or only the one named in `repository` (optional), and write the ones worth showing as project entries, with at most one AI call. Saves nothing: send each entry you want to Create experience, `raw_text` included, which is how the next import knows it. `known`, `skipped`, `bare` and `unread` name the repositories that aren't proposed: already an entry, not worth showing, too little written about them, and past the 12 read at a time.
 
-  404 `github_user_not_found`. 429 `rate_limited` after 10 reads in 10 minutes, and the same AI limits as Import a CV. 502 `github_failed` when GitHub doesn't answer, `import_failed` when the AI doesn't.
+  404 `github_user_not_found`, also when the repository isn't there. 429 `rate_limited` after 10 reads in 10 minutes, and the same AI limits as Import a CV. 502 `github_failed` when GitHub doesn't answer, `import_failed` when the AI doesn't.
 url: "{{baseUrl}}/experiences/github"
 method: POST
 headers:

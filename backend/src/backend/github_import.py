@@ -87,20 +87,21 @@ def _prose(readme: str) -> str:
     return re.sub(r"\n\s*\n+", "\n", re.sub(r"[ \t]+", " ", text)).strip()[:README]
 
 
-def read(username: str, entries: list[tuple[str, dict]], transport: httpx.BaseTransport | None = None) -> Found | None:
-    """The user's own public repositories, None when GitHub has no such user. Raises httpx.HTTPError when it doesn't answer.
+def read(username: str, entries: list[tuple[str, dict]], transport: httpx.BaseTransport | None = None, repository: str | None = None) -> Found | None:
+    """The user's own public repositories, or the one named; None when GitHub has no such user or repository. Raises httpx.HTTPError when it doesn't answer.
     Forks, empty ones and the profile's own page are left out."""
     # with the app's own credentials GitHub allows 5,000 requests an hour, else 60 for the whole server
     auth = (settings.github_client_id, settings.github_client_secret) if settings.github_client_secret else None
     with httpx.Client(base_url=settings.github_api_url, auth=auth, timeout=10, transport=transport, follow_redirects=True, headers={
         "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "Rayume",
     }) as client:
-        res = client.get(f"/users/{username}/repos", params={"type": "owner", "sort": "pushed", "per_page": 100})
+        res = client.get(f"/repos/{username}/{repository}") if repository else client.get(
+            f"/users/{username}/repos", params={"type": "owner", "sort": "pushed", "per_page": 100})
         if res.status_code == 404:
             return None
         res.raise_for_status()
         found, new = Found(), []
-        for r in res.json():
+        for r in [res.json()] if repository else res.json():
             if r["fork"] or r["private"] or not r["size"] or r["name"].lower() in (username.lower(), ".github"):
                 continue
             if _known(r["name"], r["html_url"], entries):

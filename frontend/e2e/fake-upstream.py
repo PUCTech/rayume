@@ -85,7 +85,21 @@ def answer(schema: dict, gaps: bool = False, nothing: bool = False, messages: li
             raise ValueError("no skills")
         names = MANY if "[many]" in said else ("Python", "React", "PostgreSQL", "Docker")
         return {"skills": [{"label": s, "key": s.lower(), "kind": "tool", "en": s, "pt": s} for s in names]}
-    if "draft" in props and "interview" in messages[-1]["content"]:  # a step for the first saved job, in the context
+    if set(props) == {"opened", "title", "text"}:
+        url = messages[-1]["content"]
+        time.sleep(1.5 if "slow" in url else 0.2)
+        if "gone" in url:
+            return {"opened": False, "title": "", "text": ""}
+        return {"opened": True, "title": "Ana Souza, developer", "text": "I built a queue app for the university cafeteria, used by 600 students."}
+    said = messages[-1]["content"]
+    pictures = not isinstance(said, str)
+    said = said[0]["text"] if pictures else said
+    if "draft" in props and (pictures or "<attached>" in said):
+        time.sleep(0.8)
+        ours = "queue app" in said
+        return {"reply": "On https://ana.dev your queue app stands out: 600 students used it. Which part did you write yourself?" if ours else "I read it. What did you do there?",
+                "job": None, "step": None, "title": "What Ana sent", "draft": None, "seen": "A certificate: Docker course, 40 hours" if pictures else None}
+    if "draft" in props and "interview" in said:  # a step for the first saved job, in the context
         job = json.loads(html.unescape(messages[1]["content"].split("<saved_jobs>")[1].split("</saved_jobs>")[0]))[0]["id"]
         return {"reply": "Confirm it below.", "draft": None, "job": None, "title": "Interview",
                 "step": {"job_id": job, "do": "interviewing", "day": "2099-01-05", "time": "14:30"}}
@@ -182,7 +196,7 @@ class Handler(BaseHTTPRequestHandler):
                 # 400, not 5xx: the API retries a 5xx, and a missing canned answer should fail at once
                 return self.send(400, json.dumps({"error": {"code": 400, "message": str(e)}}).encode(), "application/json")
             out = {"choices": [{"message": {"role": "assistant", "content": text}, "finish_reason": "stop"}],
-                   "usage": {"total_tokens": 42}}
+                   "usage": {"total_tokens": 42, "server_tool_use_details": {"tool_calls_executed": len(body.get("tools", []))}}}
             return self.send(200, json.dumps(out).encode(), "application/json")
         self.send(404, b"{}", "application/json")
 

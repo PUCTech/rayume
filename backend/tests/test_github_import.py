@@ -38,7 +38,9 @@ def github(monkeypatch):
             self.asked.append(request.url.path)
             if request.url.path.startswith("/users/"):
                 return httpx.Response(self.status, json=self.repos if self.status == 200 else {})
-            name, what = request.url.path.split("/")[3:5]
+            name, what = (request.url.path.split("/") + [""])[3:5]
+            if not what:
+                return next((httpx.Response(200, json=r) for r in self.repos if r["name"] == name), httpx.Response(404))
             if what == "languages":
                 return httpx.Response(200, json={"TypeScript": 900, "Python": 100})
             return httpx.Response(200, text=self.readmes[name]) if name in self.readmes else httpx.Response(404)
@@ -46,7 +48,7 @@ def github(monkeypatch):
     fake = Fake()
     fake.asked = []
     real = github_import.read
-    monkeypatch.setattr(github_import, "read", lambda username, entries: real(username, entries, httpx.MockTransport(fake)))
+    monkeypatch.setattr(github_import, "read", lambda username, entries, repository=None: real(username, entries, httpx.MockTransport(fake), repository))
     return fake
 
 
@@ -132,3 +134,12 @@ def test_the_ai_failing_is_502_and_signed_out_is_401(client, github, written, an
     written.return_value.text = "nonsense"
     assert client.post(PATH, json={"username": "ana"}, headers=auth(ana)).json() == {"detail": "import_failed"}
     assert client.post(PATH, json={"username": "ana"}).status_code == 401
+
+
+def test_one_repository(client, github, written, ana):
+    written.return_value.text = json.dumps({"projects": [project(0)]})
+    body = client.post(PATH, json={"username": "ana", "repository": "fila-bandejao"}, headers=auth(ana)).json()
+    assert [p["repository"] for p in body["proposals"]] == ["fila-bandejao"] and "/users/ana/repos" not in github.asked
+    assert client.post(PATH, json={"username": "ana", "repository": "gone"}, headers=auth(ana)).status_code == 404
+    for bad in ("..", ".", "a/b", "a b", ""):
+        assert client.post(PATH, json={"username": "ana", "repository": bad}, headers=auth(ana)).status_code == 422

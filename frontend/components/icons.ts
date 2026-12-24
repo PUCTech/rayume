@@ -47,6 +47,7 @@ export {
   GridFour,
   HandHeart,
   House,
+  ImageSquare as Picture,
   Key,
   Keyboard,
   Laptop,

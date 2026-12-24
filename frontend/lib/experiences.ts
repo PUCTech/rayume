@@ -59,7 +59,7 @@ export type GitHubRead = {
   bare: string[];
   unread: string[];
 };
-export const readGitHub = (username: string) => authed<GitHubRead>("POST", "/experiences/github", { username });
+export const readGitHub = (username: string, repository?: string) => authed<GitHubRead>("POST", "/experiences/github", repository ? { username, repository } : { username });
 
 // The Master Resume's words in one language (docs/backend/api.md): the user's own where they wrote in
 // it, else a translation they can correct. data is null until it's translated, and again once its original changes.

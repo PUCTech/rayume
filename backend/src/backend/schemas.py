@@ -182,6 +182,7 @@ class GitHubImport(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     username: Annotated[str, BeforeValidator(_github_username), Field(pattern=r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$")]
+    repository: Annotated[str, Field(max_length=100, pattern=r"^[A-Za-z0-9._-]*[A-Za-z0-9_-][A-Za-z0-9._-]*$")] | None = None
     language: ResumeLanguage | None = None  # absent: the one the Master Resume is written in
 
 
@@ -419,6 +420,7 @@ class ChatReplyOut(BaseModel):
     step: ChatStep | None
     title: str | None  # the conversation's name for the list of chats; null while there's nothing to name
     suggestion: str | None  # the draft's id, for POST /events when it's added; null without a draft
+    seen: str | None
 
 
 class _Card(BaseModel):
@@ -483,7 +485,35 @@ class NewsCard(_Card):
     done: Literal[True]
 
 
-HomeCard = AskCard | DraftCard | JobCard | StepCard | FileCard | NewsCard
+class GitHubProposal(BaseModel):
+    """A repository written as a project entry, to send to POST /experiences as it is if the user wants it."""
+
+    repository: str
+    url: str
+    raw_text: str
+    data: ExperienceData
+
+
+class ProjectsCard(_Card):
+    kind: Literal["projects"]
+    proposals: list[GitHubProposal] = Field(max_length=36)
+    off: list[Annotated[str, Field(max_length=500)]] = Field([], max_length=36)
+    done: int | None = None
+
+
+HomeCard = AskCard | DraftCard | JobCard | StepCard | FileCard | NewsCard | ProjectsCard
+
+
+class ChatSource(_Card):
+    kind: Literal["page", "github", "pdf", "image"]
+    name: str = Field(max_length=300)
+    url: str | None = Field(None, max_length=500)
+    title: str | None = Field(None, max_length=300)
+    text: str | None = Field(None, max_length=20000)
+    state: Literal["failed"] | None = None
+
+
+Sources = Annotated[list[ChatSource], Field(max_length=8)]
 
 
 class HomeMessage(_Card):
@@ -492,6 +522,7 @@ class HomeMessage(_Card):
     id: str = Field(min_length=1, max_length=300)
     role: ChatRole
     text: str = Field(max_length=20000)
+    sources: Sources | None = None
     card: Annotated[HomeCard, Field(discriminator="kind")] | None = None
 
 
@@ -502,6 +533,7 @@ class ChatTurn(BaseModel):
 
     role: ChatRole
     text: str = Field(max_length=2000)
+    sources: Sources | None = None
     card: Annotated[HomeCard, Field(discriminator="kind")] | None = None
 
 
@@ -510,9 +542,28 @@ class ChatMessageCreate(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    message: str = Field(min_length=1, max_length=20000)  # a whole job posting fits
+    message: str = Field("", max_length=20000)  # a whole job posting fits
     topic: str | None = Field(None, max_length=40)
     history: list[ChatTurn] = Field([], max_length=30)
+    sources: Sources = []
+    images: list[Annotated[str, Field(max_length=1_500_000, pattern=r"^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$")]] = Field([], max_length=3)
+
+    @model_validator(mode="after")
+    def says_something(self):
+        if not (self.message or self.sources or self.images):
+            raise ValueError("empty message")
+        return self
+
+
+class PageRead(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    url: Annotated[str, Field(max_length=500, pattern=r"^https?://([A-Za-z0-9-]+\.)+[A-Za-z][A-Za-z0-9-]+([/?#][^\s<>\"]*)?$")]
+
+
+class PageOut(BaseModel):
+    title: str
+    text: str
 
 
 class ChatSave(BaseModel):
@@ -1099,15 +1150,6 @@ class ExperienceImportOut(BaseModel):
 
     experiences: list[ExperienceOut]
     profile: list[str]
-
-
-class GitHubProposal(BaseModel):
-    """A repository written as a project entry, to send to POST /experiences as it is if the user wants it."""
-
-    repository: str
-    url: str
-    raw_text: str
-    data: ExperienceData
 
 
 class GitHubImportOut(BaseModel):

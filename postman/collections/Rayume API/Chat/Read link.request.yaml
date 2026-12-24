@@ -1,0 +1,21 @@
+$kind: http-request
+description: |-
+  What a link sent in the home page's chat says, to go in the `sources` of Send chat message: one AI call (synchronous), in which OpenRouter opens the page and up to three more of the same site. `url` is an http or https address with a public host name: no IP address, port or sign-in in it. The call is given the address and nothing about the user, and nothing is saved.
+
+  404 `page_not_opened` when the page didn't open or says nothing. 422 `page_not_allowed` for LinkedIn, which is never read. 429 `rate_limited` after 40 links in an hour (only with RATE_LIMITS_ENABLED=true), `daily_limit` when everyone together used up the day. 502 `page_failed` when the model fails.
+url: "{{baseUrl}}/chat/pages"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "url": "https://example.com"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 200', () => pm.response.to.have.status(200));
+      pm.test('page shape', () => pm.expect(pm.response.json()).to.have.all.keys('title', 'text'));
+order: 2050

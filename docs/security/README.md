@@ -153,7 +153,7 @@ The text can be invisible to the user: white-on-white, `display:none`, zero-widt
 
 Our calls are deliberately narrow, which caps the damage:
 
-- **No tools.** The model can't fetch URLs, call APIs or query the DB. It only returns text.
+- **No tools, but one.** The model can't call APIs or query the DB; it only returns text. The exception is a link sent in the home chat (`page_read.py`): OpenRouter's `web_fetch` opens it for the model, on that link's own host only, in a call that holds the address and no user data. What the page says then reaches the chat's call as text inside `<attached>`, like a posting.
 - **No secrets and one user.** A prompt holds one user's experiences and one posting. Keys and other users' data are never in it.
 - **Output goes back to the same user.** It only reaches anyone else if that user exports it.
 
@@ -189,7 +189,7 @@ Most of these are already specified in [`database/README.md`](../database/README
 | Forged OAuth callback | `oauth_state` is a signed, HttpOnly, Secure, `SameSite=Lax` cookie scoped to `/auth/<provider>/callback`, valid 10 min, holding the state and the PKCE verifier (S256); the callback compares state in constant time, and `redirect_to` is a normalized path on our frontend | backend/endpoints/auth |
 | XSS through resume text or AI output | React escapes by default; never `dangerouslySetInnerHTML` with user or model text, except the editor's field behind `safe` (see [What exists today](#what-exists-today)) | frontend |
 | Malicious upload | Type checked from bytes with Pillow (JPEG, PNG, WebP), 2 MB and pixel caps; stored outside the DB and served by signed URL once picture storage exists | `routers/users.py` |
-| SSRF (server-side request forgery) | The backend never fetches job `url`s or other user-supplied URLs. Its only outbound calls are the fixed OAuth provider endpoints, the compile worker, R2 (fixed bucket, validated keys) and one exception: a job's `logo_source`, fetched only from `https://media.licdn.com` (exact host, port 443, no redirects, 5 s, 512 KB, re-encoded as WebP; `backend/src/backend/logos.py`). The worker has no network | this doc |
+| SSRF (server-side request forgery) | The backend never fetches job `url`s or other user-supplied URLs. A link sent in the home chat is opened by OpenRouter, never by us, and only a public host name is accepted (no IP address, port or sign-in). Its only outbound calls are the fixed OAuth provider endpoints, the compile worker, R2 (fixed bucket, validated keys) and one exception: a job's `logo_source`, fetched only from `https://media.licdn.com` (exact host, port 443, no redirects, 5 s, 512 KB, re-encoded as WebP; `backend/src/backend/logos.py`). The worker has no network | this doc |
 | Filling the database | Caps on what an account keeps and on versions a day (`caps.py`), and on a request's body (`guards.py`) | backend |
 | AI cost abuse | Rate limits on AI routes; one AI call in flight per user, a second gets `429`; daily caps per user and overall; input caps (5,000 and 20,000 characters), output token cap | backend/endpoints |
 | Compile abuse (the live preview as free LaTeX hosting, or a way to tie up the sandbox) | Bearer token required; 10 compiles a second per user, burst 20 (`429`), 3 at the same time (`429 preview_busy`), so one person never holds all 4 slots; 100,000 characters; the sandbox's own slots (`429 preview_busy`), connection cap and per-compile limits | `routers/renders.py` |

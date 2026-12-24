@@ -13,6 +13,7 @@ import {
   ThreadPrimitive,
   WebSpeechDictationAdapter,
   WebSpeechSynthesisAdapter,
+  useAui,
   useAuiState,
   useExternalStoreRuntime,
   type AppendMessage,
@@ -20,7 +21,8 @@ import {
   type TextMessagePartComponent,
   type ThreadMessageLike,
 } from "@assistant-ui/react";
-import { ArrowClockwise, ArrowDown, ArrowUp, Briefcase, Check, CheckCircle, Copy, EnvelopeSimple, FileArrowUp, FileText, Microphone, NotePencil, PencilSimple, Plus, SidebarSimple, SpeakerHigh, Stop } from "@/components/icons";
+import { ComposerAttachments, UserMessageAttachments } from "@/components/assistant-ui/elements/attachment.aui";
+import { ArrowClockwise, ArrowDown, ArrowUp, Briefcase, Check, CheckCircle, Copy, EnvelopeSimple, FileArrowUp, FileText, Microphone, NotePencil, Paperclip, PencilSimple, Plus, SidebarSimple, SpeakerHigh, Stop } from "@/components/icons";
 import { api, say, type Calendar, type ChatReply, type Experience, type Skill } from "@/lib/api";
 import { ApiError, resendVerification, type User } from "@/lib/auth";
 import { importCv } from "@/lib/experiences";
@@ -35,15 +37,18 @@ import { checkSkills, getChat, hideSkill, reloadExperiences, useCalendar, useExp
 import { HomeSkeleton } from "../skeletons";
 import { toast } from "../toast";
 import { icon, IconButton } from "./button";
-import { Ask, Draft, FileCard, Job, quiet, Step, TalkContext, useTalk, type Card } from "./cards";
+import { Ask, Draft, FileCard, Job, ProjectsCard, quiet, Step, TalkContext, useTalk, type Card } from "./cards";
 import { Chats, flush, keep } from "./chats";
 import { asksFor, gaps, wordsOf, type Gap } from "./gaps";
 import { Today } from "./list";
 import { Panel } from "./panel";
+import { ACCEPT, Files, PICTURES, pictureOf, readPdf } from "./files";
+import { Linked, linksIn } from "./links";
+import { readLink, sourceOf, Steps, Thinking, type Proposals, type Read, type Source } from "./sources";
 import { text } from "./text";
 import { todos } from "./today";
 
-type Message = { id: string; role: "user" | "assistant"; text: string; card?: Card };
+type Message = { id: string; role: "user" | "assistant"; text: string; card?: Card; sources?: Source[] };
 // job: the saved job a tailored resume sent you here from, to tailor again once the line is in
 type Chat = { id: string; title?: string; messages: Message[]; job?: string };
 
@@ -61,7 +66,7 @@ const listKey = "rayume-chats";
 // what the API calls a chat nobody named: the first thing said in it
 const opening = (messages: Message[]) => {
   const m = messages.find((m) => m.role === "user");
-  return m && (m.text || (m.card?.kind === "file" ? m.card.name : "")).split(/\s+/).join(" ").trim().slice(0, 80);
+  return m && (m.text || (m.card?.kind === "file" ? m.card.name : m.sources?.[0]?.name) || "").split(/\s+/).join(" ").trim().slice(0, 80);
 };
 
 // Where you land signed in: what your job hunt needs next, and under it a chat. You say what you did and Rayume writes the line, or you paste a job posting and it
@@ -99,16 +104,36 @@ function rewritten(thread: Message[]) {
 }
 
 // what the model reads of the conversation: the words, and what each card proposed and became, without the long texts a card keeps
-const turns = (messages: Message[]) =>
-  messages
-    .filter((x) => x.text || x.card)
+const READ_AGAIN = 16000;
+const turns = (messages: Message[]) => {
+  let left = READ_AGAIN;
+  const trimmed = (sources: Source[]) =>
+    sources.map((s) => {
+      const text = s.text?.slice(0, Math.min(4000, left));
+      left -= text?.length ?? 0;
+      return { ...s, text: text || undefined };
+    });
+  return messages
+    .filter((x) => x.text || x.card || x.sources)
     .slice(-30)
-    .map(({ role, text, card }) => ({ role, text: text.slice(0, 2000), card: card?.kind === "draft" ? { ...card, words: "" } : card?.kind === "job" ? { ...card, description: "" } : card }));
+    .reverse()
+    .map(({ role, text, card, sources }) => ({ role, text: text.slice(0, 2000), sources: sources && trimmed(sources), card: card?.kind === "draft" ? { ...card, words: "" } : card?.kind === "job" ? { ...card, description: "" } : card?.kind === "projects" ? { ...card, proposals: card.proposals.map((p) => ({ ...p, raw_text: "" })) } : card }))
+    .reverse();
+};
 
-const toMessage = (m: Message): ThreadMessageLike => ({
+const pictures = new Map<string, string>();
+const filesOf = (m: Message) => m.sources?.filter((s) => !s.url) ?? [];
+const toMessage = (m: Message & { steps?: Source[] }): ThreadMessageLike => ({
   id: m.id,
   role: m.role,
-  content: [...(m.text ? [{ type: "text" as const, text: m.text }] : []), ...(m.card ? [{ type: "data-card" as const, data: { id: m.id, card: m.card } }] : [])],
+  attachments:
+    m.role === "user"
+      ? filesOf(m).map((s, i) => {
+          const picture = pictures.get(`${m.id}/${i}`);
+          return { id: `${m.id}/${i}`, type: picture ? "image" : "document", name: s.name, contentType: "", status: { type: "complete" }, content: picture ? [{ type: "image", image: picture }] : [] };
+        })
+      : undefined,
+  content: [...(m.steps ? [{ type: "data-steps" as const, data: { steps: m.steps } }] : []), ...(m.text ? [{ type: "text" as const, text: m.text }] : []), ...(m.card ? [{ type: "data-card" as const, data: { id: m.id, card: m.card } }] : [])],
 });
 
 function Talk({ me, list, jobs, experiences, skills, calendar }: { me: User; list: Saved[]; jobs: Posting[]; experiences: Experience[]; skills: Skill[]; calendar?: Calendar }) {
@@ -124,6 +149,7 @@ function Talk({ me, list, jobs, experiences, skills, calendar }: { me: User; lis
   });
   const [pick, setPick] = useState(sent?.gap.skill);
   const [busy, setBusy] = useState(false);
+  const [coming, setComing] = useState("");
   const [problem, setProblem] = useState<string>();
   const run = useRef(0);
   // the chats on the left: open or not as you left them on this device, on a screen with room for them
@@ -144,7 +170,7 @@ function Talk({ me, list, jobs, experiences, skills, calendar }: { me: User; lis
   const [chat, setChat] = useState<Chat>(() => sent ? { ...newChat(), job: sent.job.id } : JSON.parse(sessionStorage.getItem(key) ?? "null") ?? newChat());
   const { messages } = chat;
   const setMessages = (f: (m: Message[]) => Message[]) => setChat((c) => ({ ...c, messages: f(c.messages) }));
-  useEffect(() => sessionStorage.setItem(key, JSON.stringify(chat)), [key, chat]);
+  useEffect(() => sessionStorage.setItem(key, JSON.stringify(chat, (k, v) => (k === "state" && v === "reading" ? "failed" : v))), [key, chat]);
   const [shown, setShown] = useState(() => ids(messages));
   const [unsaved, setUnsaved] = useState(false);
   // what the account already has: opening a chat isn't a change to it
@@ -192,10 +218,12 @@ function Talk({ me, list, jobs, experiences, skills, calendar }: { me: User; lis
   const due = empty && next.length > 0;
 
   // what's said goes on top of `before`; a failure or a stop puts the conversation back as it was
-  const work = async (before: Message[], mine: Message, reply: (open: Message[]) => Promise<Message & { title?: string | null }>, undo?: () => void) => {
+  const work = async (before: Message[], mine: Message, reply: (open: Message[], sources: (now: Source[]) => void) => Promise<Omit<Message, "id"> & { title?: string | null }>, undo?: () => void) => {
     const id = ++run.current;
     const open = [...before, mine];
+    const next = newId();
     setMessages(() => open);
+    setComing(next);
     setBusy(true);
     setProblem(undefined);
     back.current = () => {
@@ -203,10 +231,12 @@ function Talk({ me, list, jobs, experiences, skills, calendar }: { me: User; lis
       undo?.();
     };
     try {
-      const { title, ...answer } = await reply(open);
+      const { title, ...answer } = await reply(open, (sources) => {
+        if (id === run.current) setMessages((x) => x.map((m) => (m.id === mine.id ? { ...m, sources } : m)));
+      });
       if (id !== run.current) return;
       // named once, by the first answer that can
-      setChat((c) => ({ ...c, title: c.title ?? title ?? undefined, messages: [...c.messages, answer] }));
+      setChat((c) => ({ ...c, title: c.title ?? title ?? undefined, messages: [...c.messages, { ...answer, id: next }] }));
     } catch (e) {
       if (id !== run.current) return;
       back.current();
@@ -215,27 +245,83 @@ function Talk({ me, list, jobs, experiences, skills, calendar }: { me: User; lis
     setBusy(false);
   };
   const back = useRef(() => {});
-  const send = async (before: Message[], said: string) => {
-    if (!said || busy) return;
+  const seen = useRef(new Map<string, Read>());
+  const send = async (before: Message[], said: string, files: { name: string; file?: File; type: string }[] = [], was?: Message) => {
+    const kept = was?.sources ?? [];
+    const old = kept.filter((s) => !s.url);
+    if ((!said && !files.length && !old.length) || busy) return;
+    const mine = newId();
+    old.forEach((_, i) => {
+      const picture = pictures.get(`${was!.id}/${i}`);
+      if (picture) pictures.set(`${mine}/${i}`, picture);
+    });
+    const links = linksIn(said).map((url) => seen.current.get(url)?.source ?? kept.find((s) => s.url === url && s.kind === "page" && !s.state) ?? sourceOf(url));
+    const sources: Source[] = [...old, ...files.map((f): Source => ({ kind: f.type === "image" ? "image" : "pdf", name: f.name, state: "reading" })), ...links];
     const asked = before.findLast((x) => x.card?.kind === "ask")?.card;
     const topic = asked?.kind === "ask" ? asked.skill : undefined;
     await work(
       before,
-      { id: newId(), role: "user", text: said },
-      async (open) => {
-        const { reply, draft, job, step, title, suggestion } = await api<ChatReply>("/chat", { method: "POST", body: { message: said, topic: topic?.slice(0, 40) ?? null, history: turns(before) } });
+      { id: mine, role: "user", text: said, ...(sources.length ? { sources } : {}) },
+      async (open, tell) => {
+        const now = [...sources];
+        const settle = (i: number, s: Source) => {
+          now[i] = s;
+          tell([...now]);
+        };
+        const images: string[][] = old.map((_, i) => [pictures.get(`${mine}/${i}`)].filter((p) => p !== undefined));
+        const proposals: Proposals = [];
+        const readFile = async (f: (typeof files)[number], i: number) => {
+          try {
+            const read = f.type === "image" ? { pictures: [await pictureOf(f.file!)] } : await readPdf(f.file!);
+            if ("text" in read) return settle(i, { ...now[i], state: undefined, text: read.text });
+            images[i] = read.pictures;
+            if (f.type === "image") pictures.set(`${mine}/${i}`, read.pictures[0]);
+            settle(i, { ...now[i], state: undefined });
+          } catch {
+            settle(i, { ...now[i], state: "failed" });
+          }
+        };
+        const readUrl = async (i: number) => {
+          const url = now[i].url!;
+          const read = seen.current.get(url) ?? (now[i].state ? await readLink(now[i]) : { source: now[i] });
+          if (!read.source.state) seen.current.set(url, read);
+          proposals.push(...(read.proposals ?? []));
+          settle(i, read.source);
+        };
+        const urls = now.flatMap((s, i) => (s.url ? [i] : []));
+        await Promise.all([
+          ...files.map((f, i) => readFile(f, old.length + i)),
+          ...urls.filter((i) => now[i].kind === "page").map(readUrl),
+          (async () => {
+            for (const i of urls.filter((i) => now[i].kind === "github")) await readUrl(i);
+          })(),
+        ]);
+        const sent = images.flat().slice(0, PICTURES);
+        const answer = await api<ChatReply>("/chat", {
+          method: "POST",
+          body: { message: said, topic: topic?.slice(0, 40) ?? null, history: turns(before), ...(now.length ? { sources: now } : {}), ...(sent.length ? { images: sent } : {}) },
+        });
+        const { reply, draft, job, step, title, suggestion } = answer;
+        const pictured = now.findIndex((_, i) => images[i]?.length);
+        if (pictured >= 0 && answer.seen) settle(pictured, { ...now[pictured], text: answer.seen });
+        const texts = now.flatMap((s) => s.text ?? []);
         // everything said since the question, or the last thing settled: what a new entry is written from
         const since = open.slice(open.findLastIndex((x) => x.card?.kind === "ask" || (!!x.card && "done" in x.card && !!x.card.done)) + 1).filter((x) => x.role === "user");
-        const card: Card | undefined = job
-          ? { kind: "job", ...job, description: said }
+        const card: Card | undefined = proposals.length
+          ? { kind: "projects", proposals, off: [] }
+          : job
+          ? { kind: "job", ...job, description: [said, ...texts].filter(Boolean).join("\n\n").slice(0, 20000) }
           : draft
-            ? { kind: "draft", suggestion: suggestion ?? undefined, words: since.map((x) => x.text).join("\n").slice(-5000), draft: { ...draft, skills: topic && !draft.skills.some((s) => s.toLowerCase() === topic.toLowerCase()) ? [topic, ...draft.skills] : draft.skills } }
+            ? { kind: "draft", suggestion: suggestion ?? undefined, words: since.flatMap((x) => [...(x.id === mine ? now : x.sources ?? []).flatMap((s) => s.text?.slice(0, 2500) ?? []), x.text]).join("\n").slice(-5000), draft: { ...draft, skills: topic && !draft.skills.some((s) => s.toLowerCase() === topic.toLowerCase()) ? [topic, ...draft.skills] : draft.skills } }
             : step
               ? { kind: "step", step, company: jobs.find((j) => j.id === step.job_id)?.company ?? "" }
               : undefined;
-        return { id: newId(), role: "assistant", text: reply, card, title };
+        return { role: "assistant", text: reply, card, title };
       },
-      () => runtime.thread.composer.setText(said),
+      () => {
+        runtime.thread.composer.setText(said);
+        for (const f of files) if (f.file) runtime.thread.composer.addAttachment(f.file).catch(() => {});
+      },
     );
   };
   // a CV's entries, read from the PDF in the browser (onboarding's reader) and added to the ones there
@@ -247,27 +333,34 @@ function Talk({ me, list, jobs, experiences, skills, calendar }: { me: User; lis
       if (wide()) setPanel(true);
       // it read the CV: it says what's missing from it. The entries are in, whether it answers or not
       const said = await api<ChatReply>("/chat", { method: "POST", body: { message: t.sentCv(added.length), history: turns(thread) } }).catch(() => undefined);
-      return { id: newId(), role: "assistant", text: [t.imported(added.length), said?.reply].filter(Boolean).join(" "), title: said?.title, card: { kind: "news", done: true } };
+      return { role: "assistant", text: [t.imported(added.length), said?.reply].filter(Boolean).join(" "), title: said?.title, card: { kind: "news", done: true } };
     });
   };
 
   const [adapters] = useState(() => ({
+    attachments: new Files(),
     speech: new WebSpeechSynthesisAdapter(),
     dictation: WebSpeechDictationAdapter.isSupported() ? new WebSpeechDictationAdapter({ language: lang }) : undefined,
   }));
   const upTo = (id: string | null) => thread.slice(0, thread.findIndex((m) => m.id === id) + 1);
   const said = (m: AppendMessage) => m.content.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("\n").trim();
+  const files = (m: AppendMessage) => (m.attachments ?? []).map((a) => ({ name: a.name, type: a.type, file: a.file })).filter((f) => f.file);
+  const rows: (Message & { steps?: Source[] })[] = thread.map((m, i) => (m.role === "assistant" && thread[i - 1]?.sources ? { ...m, steps: thread[i - 1].sources } : m));
+  if (busy && coming) rows.push({ id: coming, role: "assistant", text: "", steps: thread.at(-1)?.sources });
   const runtime = useExternalStoreRuntime({
-    messages: thread,
+    messages: rows,
     convertMessage: toMessage,
     isRunning: busy,
     adapters,
-    onNew: (m) => send(thread, said(m)),
-    onEdit: (m) => send(upTo(m.parentId), said(m)),
+    onNew: (m) => send(thread, said(m), files(m)),
+    onEdit: (m) => {
+      const before = upTo(m.parentId);
+      return send(before, said(m), [], thread[before.length]);
+    },
     onReload: async (parent) => {
       const asked = upTo(parent);
       const mine = asked.pop();
-      if (mine?.text) await send(asked, mine.text);
+      if (mine?.text || mine?.sources) await send(asked, mine.text, [], mine);
     },
     onCancel: async () => {
       run.current++;
@@ -275,6 +368,10 @@ function Talk({ me, list, jobs, experiences, skills, calendar }: { me: User; lis
       setBusy(false);
     },
   });
+
+  useEffect(() => {
+    adapters.attachments.follow(() => runtime.thread.composer.getState().attachments);
+  }, [adapters, runtime]);
 
   const talk = {
     experiences,
@@ -450,8 +547,14 @@ function Composer({ placeholder, onCv }: { placeholder: string; onCv: (f: File) 
   const t = text[useLang()];
   const router = useRouter();
   const file = useRef<HTMLInputElement>(null);
+  const attach = useRef<HTMLInputElement>(null);
+  const aui = useAui();
   return (
-    <ComposerPrimitive.Root className="flex items-end gap-0.5 rounded-2xl border border-ink/15 bg-ink/[0.03] p-1.5 transition-colors duration-200 focus-within:border-ink/45">
+    <ComposerPrimitive.Root className="rounded-2xl border border-ink/15 bg-ink/[0.03] transition-colors duration-200 [--composer-padding:6px] [--composer-radius:1rem] focus-within:border-ink/45 has-data-[dragging=true]:border-dashed has-data-[dragging=true]:border-accent-text has-data-[dragging=true]:bg-tint">
+      <ComposerPrimitive.AttachmentDropzone className="flex flex-wrap items-end gap-0.5 p-1.5">
+      <div className="hidden w-full pb-1.5 has-[.aui-attachment-root]:block">
+        <ComposerAttachments />
+      </div>
       <Menu.Root>
         <Menu.Trigger aria-label={t.more} title={t.more} className={icon}>
           <Plus aria-hidden className="size-[18px]" />
@@ -459,6 +562,10 @@ function Composer({ placeholder, onCv }: { placeholder: string; onCv: (f: File) 
         <Menu.Portal>
           <Menu.Positioner side="top" align="start" sideOffset={10} className="z-60 outline-none">
             <Menu.Popup className={menuPopup}>
+              <Menu.Item onClick={() => attach.current?.click()} className={menuItem}>
+                <Paperclip aria-hidden className="size-4" />
+                {t.attach}
+              </Menu.Item>
               <Menu.Item onClick={() => file.current?.click()} className={menuItem}>
                 <FileArrowUp aria-hidden className="size-4" />
                 {t.importCv}
@@ -488,7 +595,21 @@ function Composer({ placeholder, onCv }: { placeholder: string; onCv: (f: File) 
           if (f) onCv(f);
         }}
       />
-      <ComposerPrimitive.Input rows={1} maxLength={20000} aria-label={placeholder} placeholder={placeholder} className="max-h-48 min-h-9 w-full min-w-0 resize-none bg-transparent px-1.5 py-1.5 text-base leading-6 outline-none placeholder:text-ink/60 pointer-coarse:min-h-11 pointer-coarse:py-2.5" />
+      <input
+        ref={attach}
+        type="file"
+        multiple
+        accept={ACCEPT}
+        aria-label={t.attach}
+        tabIndex={-1}
+        className="hidden"
+        onChange={async (e: ChangeEvent<HTMLInputElement>) => {
+          const chosen = [...(e.target.files ?? [])];
+          e.target.value = "";
+          for (const f of chosen) await aui.composer.addAttachment(f).catch(() => {});
+        }}
+      />
+      <ComposerPrimitive.Input rows={1} maxLength={20000} aria-label={placeholder} placeholder={placeholder} className="max-h-48 min-h-9 w-0 min-w-0 flex-1 resize-none bg-transparent px-1.5 py-1.5 text-base leading-6 outline-none placeholder:text-ink/60 pointer-coarse:min-h-11 pointer-coarse:py-2.5" />
       <AuiIf condition={(s) => s.thread.capabilities.dictation && s.composer.dictation == null}>
         <ComposerPrimitive.Dictate aria-label={t.dictate} title={t.dictate} className={icon}>
           <Microphone aria-hidden className="size-[18px]" />
@@ -509,6 +630,7 @@ function Composer({ placeholder, onCv }: { placeholder: string; onCv: (f: File) 
           <Stop aria-hidden weight="fill" className="size-3.5" />
         </ComposerPrimitive.Cancel>
       </AuiIf>
+      </ComposerPrimitive.AttachmentDropzone>
     </ComposerPrimitive.Root>
   );
 }
@@ -521,26 +643,26 @@ const Words: TextMessagePartComponent = ({ text: said }) => {
   return (
     <p className="whitespace-pre-line text-pretty text-[15px] leading-relaxed [overflow-wrap:anywhere]">
       {shown.has(id)
-        ? said
+        ? <Linked>{said}</Linked>
         : said.split(/(?<= )/).map((w, i, all) => (
             <span key={i} className="animate-in fade-in fill-mode-both duration-200 motion-reduce:animate-none" style={{ animationDelay: `${i * Math.min(22, 1500 / all.length)}ms` }}>
-              {w}
+              <Linked>{w}</Linked>
             </span>
           ))}
     </p>
   );
 };
-const Said: TextMessagePartComponent = ({ text: said }) => <p className="max-h-60 overflow-y-auto whitespace-pre-wrap text-[15px] leading-relaxed [overflow-wrap:anywhere]">{said}</p>;
+const Said: TextMessagePartComponent = ({ text: said }) => <p className="max-h-60 overflow-y-auto whitespace-pre-wrap text-[15px] leading-relaxed [overflow-wrap:anywhere]"><Linked>{said}</Linked></p>;
 function CardPart({ data: { id, card } }: DataMessagePartProps<{ id: string; card: Card }>) {
   if (card.kind === "news") return null;
   if (card.kind === "file") return <FileCard name={card.name} />;
   return (
     <div className="animate-in fade-in fill-mode-both duration-500 [animation-delay:150ms] motion-reduce:animate-none">
-      {card.kind === "ask" ? <Ask id={id} skill={card.skill} /> : card.kind === "draft" ? <Draft id={id} card={card} /> : card.kind === "step" ? <Step id={id} card={card} /> : <Job id={id} card={card} />}
+      {card.kind === "ask" ? <Ask id={id} skill={card.skill} /> : card.kind === "draft" ? <Draft id={id} card={card} /> : card.kind === "step" ? <Step id={id} card={card} /> : card.kind === "projects" ? <ProjectsCard id={id} card={card} /> : <Job id={id} card={card} />}
     </div>
   );
 }
-const card = { by_name: { card: CardPart } };
+const card = { by_name: { card: CardPart, steps: Steps } };
 const parts = { Text: Words, data: card };
 const saidParts = { Text: Said, data: card };
 
@@ -566,11 +688,14 @@ function Bubble() {
   const t = text[useLang()];
   const role = useAuiState((s) => s.message.role);
   const none = useAuiState((s) => s.message.content.length === 0);
+  const attached = useAuiState((s) => (s.message.role === "user" ? s.message.attachments.length : 0) > 0);
+  const waiting = useAuiState((s) => s.message.role === "assistant" && !s.message.content.some((p) => p.type === "text" || (p.type === "data" && p.name === "card")));
+  const reading = useAuiState((s) => s.message.content.some((p) => p.type === "data" && p.name === "steps" && (p.data as { steps: Source[] }).steps.some((x) => x.state === "reading")));
   const editing = useAuiState((s) => s.message.composer.isEditing);
   const typed = useAuiState((s) => s.message.content.some((p) => p.type === "text"));
   // an answer to words, not settled yet, can be asked for again (an offer of Rayume's own answers none)
   const again = useAuiState((s) => {
-    const p = s.message.content.find((p) => p.type === "data") as { data: { card: Card } } | undefined;
+    const p = s.message.content.find((p) => p.type === "data" && p.name === "card") as { data: { card: Card } } | undefined;
     const c = p?.data.card;
     return s.message.isLast && !s.message.id.startsWith("offer-") && (!c || ((c.kind === "draft" || c.kind === "job" || c.kind === "step") && !c.done));
   });
@@ -587,9 +712,16 @@ function Bubble() {
   if (role === "user")
     return (
       <MessagePrimitive.Root className="ml-auto flex max-w-[85%] flex-col items-end">
-        <div className="max-w-full animate-in fade-in slide-in-from-bottom-2 rounded-2xl bg-ink/[0.06] px-4 py-2.5 duration-300 motion-reduce:animate-none">
-          <MessagePrimitive.Parts components={saidParts} />
-        </div>
+        {attached && (
+          <div className="mb-1.5 max-w-full animate-in fade-in slide-in-from-bottom-2 duration-300 [--composer-padding:4px] [--composer-radius:1rem] motion-reduce:animate-none">
+            <UserMessageAttachments />
+          </div>
+        )}
+        {!none && (
+          <div className="max-w-full animate-in fade-in slide-in-from-bottom-2 rounded-2xl bg-ink/[0.06] px-4 py-2.5 duration-300 motion-reduce:animate-none">
+            <MessagePrimitive.Parts components={saidParts} />
+          </div>
+        )}
         {typed && (
           <Bar className="-mb-6">
             <CopyButton />
@@ -602,13 +734,11 @@ function Bubble() {
     );
   return (
     <MessagePrimitive.Root className="min-w-0">
-      {none ? (
-        <p role="status" className="flex h-7 items-center gap-1.5">
-          <span className="sr-only">{t.thinking}</span>
-          {[0, 1, 2].map((i) => (
-            <span key={i} aria-hidden className="size-1.5 animate-pulse rounded-full bg-ink/45 motion-reduce:animate-none" style={{ animationDelay: `${i * 160}ms` }} />
-          ))}
-        </p>
+      {waiting ? (
+        <>
+          <MessagePrimitive.Parts components={parts} />
+          {!reading && <Thinking />}
+        </>
       ) : (
         <>
           <MessagePrimitive.Parts components={parts} />
