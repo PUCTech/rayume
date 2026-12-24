@@ -1,6 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { open, signUp } from "./helpers";
 
+test.use({ contextOptions: { reducedMotion: "reduce" } });
+
 const header = (page: Page) => page.getByRole("banner");
 const signIn = (page: Page) => header(page).getByRole("link", { name: "Sign in" });
 const start = (page: Page) => header(page).getByRole("link", { name: "Start free" });
@@ -11,7 +13,7 @@ const scripts = /\/_next\/.*\.js(\?|$)/;
 // the page as the server sent it: none of its script files arrive, so React never runs
 async function firstPaint(page: Page) {
   await page.route(scripts, (r) => r.abort());
-  await page.goto("/?lang=en");
+  await page.goto("/?lang=en", { waitUntil: "domcontentloaded" });
   await page.unroute(scripts);
 }
 
@@ -32,7 +34,7 @@ test("signed in, a reload never shows the sign-in links, even when the session h
     await r.continue();
   });
   const asked = page.waitForRequest("**/auth/refresh");
-  await page.goto("/?lang=en");
+  await page.goto("/?lang=en", { waitUntil: "domcontentloaded" });
   await asked;
   await expect(yours(page)).toBeVisible();
   await expect(start(page)).toBeHidden();
@@ -43,13 +45,15 @@ test("signed in, a reload never shows the sign-in links, even when the session h
   await page.unroute("**/auth/refresh");
 
   await page.route("**/auth/refresh", (r) => r.abort());
-  await open(page, "/?lang=en");
+  const failed = page.waitForEvent("requestfailed", (r) => r.url().endsWith("/auth/refresh"));
+  await page.goto("/?lang=en", { waitUntil: "domcontentloaded" });
+  await failed;
   await expect(yours(page)).toBeVisible();
   await expect(start(page)).toBeHidden();
   await page.unroute("**/auth/refresh");
 
   await page.context().clearCookies();
-  await open(page, "/?lang=en");
+  await page.goto("/?lang=en", { waitUntil: "domcontentloaded" });
   await expect(signIn(page)).toBeVisible();
   await expect(start(page)).toBeVisible();
   await expect(yours(page)).toBeHidden();
