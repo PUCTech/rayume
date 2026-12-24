@@ -82,7 +82,11 @@ def start_checkout(payment: Payment, user: User) -> str:
     """The address of Stripe's page for this payment. Needs no database connection. httpx.HTTPError when Stripe fails."""
     pt, name = user.language == "pt-BR", payment.plan.capitalize()
     unit = ("mês" if pt else "month") if payment.months == 1 else ("meses" if pt else "months")
-    back = f"{settings.frontend_url.rstrip('/')}/pricing/payment?id={payment.public_id}"
+    limit, manta = PLANS[payment.plan].tailored, {"plus": "nina", "pro": "zeca"}[payment.plan]
+    about = (f"{limit} currículos adaptados por mês. Um pagamento só, nada renova sozinho. Reembolso total em até 7 dias." if pt
+             else f"{limit} tailored resumes a month. One payment, nothing renews by itself. Full refund within 7 days.")
+    site = settings.frontend_url.rstrip("/")
+    back = f"{site}/pricing/payment?id={payment.public_id}"
     # payment_method_types is left out on purpose: which methods show (cards, Pix) is set in Stripe's Dashboard
     res = httpx.post(f"{settings.stripe_api_url}/v1/checkout/sessions", timeout=15, headers={
         "Authorization": f"Bearer {settings.stripe_secret_key}",
@@ -93,6 +97,8 @@ def start_checkout(payment: Payment, user: User) -> str:
         "line_items[0][price_data][currency]": "brl",
         "line_items[0][price_data][unit_amount]": payment.amount,
         "line_items[0][price_data][product_data][name]": f"Rayume {name}, {payment.months} {unit}",
+        "line_items[0][price_data][product_data][description]": about,
+        "line_items[0][price_data][product_data][images][0]": f"{site}/pricing/{manta}.png",
         "adaptive_pricing[enabled]": "false",  # always in reais, or the amount wouldn't match ours
         "customer_email": user.email,
         "locale": user.language,
