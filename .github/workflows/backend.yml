@@ -55,7 +55,7 @@ jobs:
     services:
       # same as the db service in compose.yaml
       db:
-        image: public.ecr.aws/docker/library/postgres:18 # the official image, mirrored: Docker Hub refused anonymous pulls (2026-12-16)
+        image: mirror.gcr.io/library/postgres:18 # the official image, from Google's mirror: Docker Hub and then Amazon's refused GitHub's shared runners
         env:
           POSTGRES_USER: rayume
           POSTGRES_PASSWORD: rayume
