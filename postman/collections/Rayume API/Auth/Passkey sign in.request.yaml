@@ -1,0 +1,19 @@
+$kind: http-request
+description: "Sign in with what the browser signed, as JSON.stringify(credential). Only a browser can sign, so this sample answers 401 invalid_passkey."
+url: "{{baseUrl}}/auth/passkeys/login"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "credential": "{}"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('a made-up passkey is refused', () => pm.response.to.have.status(401));
+settings:
+  disableCookies: true
+order: 8764

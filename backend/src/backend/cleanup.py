@@ -10,7 +10,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from .db import engine
-from .models import (SENT, AiCall, ChatMessage, Event, JobPosting, Log, OAuthCode, PasswordResetToken, Payment, RateLimit, RefreshToken,
+from .models import (SENT, AiCall, ChatMessage, Event, JobPosting, Log, OAuthCode, PasskeyChallenge, PasswordResetToken, Payment, RateLimit, RefreshToken,
                      Resume, ResumeDocument, ResumeRender, SignInCode, User, UserSession)
 from .storage import get_storage, render_key
 
@@ -36,6 +36,7 @@ def clean(db: Session) -> dict[str, int]:
         (UserSession, older(UserSession.expires_at)),  # an ended one stays until its deadline
         (PasswordResetToken, older(PasswordResetToken.expires_at, SPENT)),
         (SignInCode, older(SignInCode.expires_at, SPENT)),
+        (PasskeyChallenge, older(PasskeyChallenge.expires_at)),
         (OAuthCode, older(OAuthCode.expires_at, SPENT)),
         (RateLimit, older(RateLimit.window_start, 2 * SPENT)),
         (Payment, older(Payment.created_at, BOOKS)

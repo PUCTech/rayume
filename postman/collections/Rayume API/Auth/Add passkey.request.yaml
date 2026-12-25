@@ -1,0 +1,20 @@
+$kind: http-request
+description: "Save what the browser made from New passkey options, as JSON.stringify(credential). Only a browser can make one, so this sample answers 400 invalid_passkey."
+url: "{{baseUrl}}/auth/passkeys"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: "Bearer {{accessToken}}"
+body:
+  type: text
+  content: |-
+    {
+      "credential": "{}"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('a made-up passkey is refused', () => pm.response.to.have.status(400));
+settings:
+  disableCookies: true
+order: 8762

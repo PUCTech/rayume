@@ -117,7 +117,7 @@ async function settle(user: User) {
   if (readCookie(LOCALE_COOKIE) !== user.language) setLocaleCookie(user.language);
   // only once the cookie took (a browser that refuses it would reload forever), and not on the sign-in pages,
   // which go on to the app by themselves, and the app reads the cookie
-  const auth = /^\/(?:login|signup|forgot-password|reset-password|verify-email)\b/.test(window.location.pathname);
+  const auth = /^\/(?:login|signup|forgot-password|reset-password|verify-email|passkey)\b/.test(window.location.pathname);
   if (user.language !== page && !auth && readCookie(LOCALE_COOKIE) === user.language) showIn(user.language);
   return user;
 }
@@ -133,6 +133,13 @@ export function showIn(lang: Lang) {
 // two-step sign-in answers a right password with 403 code_needed and an email; the same call with its code signs in
 export const login = (email: string, password: string, code?: string) => post<Session>("/auth/login", { email, password, code }).then(keep).then(settle);
 export const needsCode = (e: unknown) => e instanceof ApiError && e.detail === "code_needed";
+
+// A passkey instead: the browser shows the ones it has for Rayume, checks the person and signs our challenge
+export async function signInWithPasskey() {
+  const options = await post<PublicKeyCredentialRequestOptionsJSON>("/auth/passkeys/login/options");
+  const credential = await navigator.credentials.get({ publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(options) });
+  return post<Session>("/auth/passkeys/login", { credential: JSON.stringify(credential) }).then(keep).then(settle);
+}
 
 // the site this visit came from, by its host alone; undefined for our own pages, a typed address or a site that hides it
 export function cameFrom() {

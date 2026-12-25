@@ -58,6 +58,7 @@ export const sections: Section[] = [
           head={["Categoria", "O que inclui", "De onde vem"]}
           rows={[
             ["Conta", "Nome, email, nome de usuário, senha (guardada só como hash irreversível), idioma preferido", "Você"],
+            ["Chaves de acesso (passkeys), se você criar uma", "A chave pública, que confere uma entrada mas não consegue fazer uma, o navegador em que ela foi criada e quando foi usada pela última vez. Nunca recebemos sua digital, seu rosto ou seu bloqueio de tela", "Seu dispositivo, quando você cria a chave"],
             [
               "Login com GitHub, Google ou LinkedIn",
               "O identificador da sua conta nesse provedor, e o nome, email e foto que ele compartilha com a gente",
@@ -348,6 +349,7 @@ export const sections: Section[] = [
     body: (
       <>
         <ul>
+          <li>Você pode entrar com uma chave de acesso (passkey) em vez de senha. Ela só funciona em rayume.com, então um site falso não consegue roubar, e guardamos só a chave pública, então não há segredo seu para um vazamento expor.</li>
           <li>As senhas passam por um algoritmo moderno de hash de senhas; nunca guardamos nem vemos a senha em texto.</li>
           <li>Os tokens de sessão são guardados só como hash, mudam a cada uso, e um token roubado reutilizado encerra a sessão inteira.</li>
           <li>Todo o tráfego é criptografado em trânsito (HTTPS). Seus PDFs ficam num armazenamento privado e são entregues por links de curta duração.</li>

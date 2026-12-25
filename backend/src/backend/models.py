@@ -6,7 +6,7 @@ import uuid
 from datetime import date, datetime, timezone
 from decimal import Decimal
 
-from sqlalchemy import CheckConstraint, Enum, FetchedValue, ForeignKey, Index, Numeric, String, Text, UniqueConstraint, func, select, text
+from sqlalchemy import BigInteger, CheckConstraint, Enum, FetchedValue, ForeignKey, Index, Numeric, String, Text, UniqueConstraint, func, select, text
 from sqlalchemy.dialects.postgresql import ARRAY, INET, JSONB
 from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
 
@@ -488,6 +488,29 @@ class SignInCode(Created, Base):
     code_hash: Mapped[str]
     expires_at: Mapped[datetime]
     used_at: Mapped[datetime | None]
+
+
+# A passkey's public half: useless to whoever reads this table. The private half never leaves the person's device
+class Passkey(Created, Base):
+    __tablename__ = "passkeys"
+
+    public_id: Mapped[str] = mapped_column(unique=True, default=new_public_id)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    credential_id: Mapped[bytes] = mapped_column(unique=True)
+    public_key: Mapped[bytes]
+    # goes up on every use of a security key, so a copied one shows; synced passkeys always say 0
+    sign_count: Mapped[int] = mapped_column(BigInteger)
+    user_agent: Mapped[str | None]  # the browser it was made in, for the list in Settings
+    last_used_at: Mapped[datetime | None]
+
+
+# What a browser is asked to sign, deleted when it answers. user_id: who is adding a passkey; null on a sign-in
+class PasskeyChallenge(Created, Base):
+    __tablename__ = "passkey_challenges"
+
+    challenge: Mapped[bytes] = mapped_column(unique=True)
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    expires_at: Mapped[datetime]
 
 
 # A personal API token for the MCP server (docs/backend/mcp.md): like refresh_tokens, only the SHA-256 of

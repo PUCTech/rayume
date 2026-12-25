@@ -47,7 +47,7 @@ LanguageParam = Annotated[
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
 # the later of termsUpdated and privacyUpdated in frontend/app/[lang]/legal/info.ts (legal.test.ts there checks it)
-LEGAL_VERSION = date(2026, 12, 24)
+LEGAL_VERSION = date(2026, 12, 25)
 OAUTH_STATE_TTL_SECONDS = 600
 OAUTH_STATE_AUDIENCE = "rayume-oauth-state"
 EMAIL_VERIFY_AUDIENCE = "rayume-email-verify"

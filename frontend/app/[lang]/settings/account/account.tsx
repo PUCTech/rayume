@@ -6,6 +6,7 @@ import { link, resendVerification, setTwoStep, type Provider, type User } from "
 import { ChartBar, CheckCircle, DeviceMobile, DownloadSimple, EnvelopeSimple, Key, Laptop, PuzzlePiece, SignIn as SignIn_, Trash } from "@/components/icons";
 import { GitHub, Google, LinkedIn, input } from "../../(auth)/form";
 import { setMe, updateMe, useMe } from "../../resumes/store";
+import { Passkeys } from "./passkeys";
 import { DataPage, DeletePage, Failed, PasswordPage } from "./pages";
 import { RowsSkeleton, SettingsRow, SettingsHeader, SwitchRow, group, settingsMain } from "../frame";
 import { toast } from "../../toast";
@@ -17,7 +18,7 @@ const text = copy({
   en: {
     title: "Account and data",
     lead: "How you sign in and where, a copy of your data, or closing your account.",
-    methodsHint: "Your email and password, GitHub, Google or LinkedIn.",
+    methodsHint: "Passkeys, your password, two-step sign-in, GitHub, Google or LinkedIn.",
     devicesHint: "Where you're signed in, and signing the others out.",
     closeHint: "Close your account and erase your data.",
     changeHint: "Change it any time, with your current one.",
@@ -30,7 +31,7 @@ const text = copy({
     noPassword: "No password set",
     connected: "Connected",
     twoStep: "Two-step sign-in",
-    twoStepHint: "Signing in with your password also asks for a 6-digit code we email you. GitHub, Google and LinkedIn don't ask for it.",
+    twoStepHint: "Signing in with your password also asks for a 6-digit code we email you. Passkeys, GitHub, Google and LinkedIn don't ask for it.",
     confirmFirst: (email: string) => `Two-step sign-in sends codes to ${email}, so confirm it's yours first.`,
     emailLink: "Email me the link",
     linkSent: "Link sent. Open it, then reload this page.",
@@ -67,7 +68,7 @@ const text = copy({
   "pt-BR": {
     title: "Conta e dados",
     lead: "Como e onde você entra, uma cópia dos seus dados, ou fechar sua conta.",
-    methodsHint: "Seu email e senha, GitHub, Google ou LinkedIn.",
+    methodsHint: "Chaves de acesso, sua senha, entrada em duas etapas, GitHub, Google ou LinkedIn.",
     devicesHint: "Onde você está conectado, e sair dos outros.",
     closeHint: "Fechar sua conta e apagar seus dados.",
     changeHint: "Mude quando quiser, com a senha atual.",
@@ -80,7 +81,7 @@ const text = copy({
     noPassword: "Sem senha definida",
     connected: "Conectado",
     twoStep: "Entrada em duas etapas",
-    twoStepHint: "Ao entrar com sua senha, também pedimos um código de 6 dígitos que mandamos por email. GitHub, Google e LinkedIn não pedem.",
+    twoStepHint: "Ao entrar com sua senha, também pedimos um código de 6 dígitos que mandamos por email. Chaves de acesso, GitHub, Google e LinkedIn não pedem.",
     confirmFirst: (email: string) => `A entrada em duas etapas manda códigos para ${email}, então confirme antes que ele é seu.`,
     emailLink: "Me mande o link",
     linkSent: "Link enviado. Abra e depois recarregue esta página.",
@@ -235,6 +236,7 @@ function SignIn({ me }: { me: User }) {
           </li>
         ))}
       </ul>
+      <Passkeys button={secondary} />
       {me.has_password && <TwoStep me={me} />}
     </section>
   );
