@@ -37,3 +37,14 @@ for (const [width, height] of [[375, 600], [390, 664], [768, 1024], [1366, 650],
     }
   });
 }
+
+// Safari's Adaptive Dark Mode darkens a page that doesn't say "only light", and leaves dark text on it
+for (const [theme, scheme, bar] of [["light", /only/, "#ffffff"], ["dark", /^dark$/, "#15161b"]] as const) {
+  test(`the ${theme} theme says so to a browser in dark mode`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.addInitScript((t) => localStorage.setItem("rayume:theme", t), theme);
+    await open(page, "/legal");
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toMatch(scheme);
+    await expect(page.locator("meta[name=theme-color]").first()).toHaveAttribute("content", bar);
+  });
+}
