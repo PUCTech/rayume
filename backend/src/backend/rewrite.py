@@ -53,7 +53,7 @@ CHECK = (
 
 
 class Needs(BaseModel):
-    needs: list[str] = Field(min_length=1, max_length=10)
+    needs: list[str] = Field(min_length=1)  # needs_of keeps the first 10: one too many must not cost every rewrite
 
 
 class Rewrite(BaseModel):
@@ -105,7 +105,7 @@ def _ask[T: BaseModel](model: type[T], system: str, schema: dict, *, timeout_s: 
 def needs_of(title: str, description: str) -> tuple[list[str], ai.Usage]:
     """What the job wants most, in a few words each; [] when the model can't say."""
     out, usage = _ask(Needs, NEEDS, NEEDS_SCHEMA, timeout_s=15, job=f"{title}\n{description}")
-    return [n[:120] for n in out.needs] if out else [], usage
+    return [n[:120] for n in out.needs[:10]] if out else [], usage
 
 
 def approved(pairs: list[tuple[str, str]], facts: dict, needs: list[str]) -> tuple[list[bool], ai.Usage]:
