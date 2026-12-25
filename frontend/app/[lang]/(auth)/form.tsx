@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ChangeEvent, type ComponentProps, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ApiError, cameFrom, currentUser, link, login, logout, needsCode, register, resetPassword, signInUrl, signInWithPasskey, verifyEmail, type Provider, type User } from "@/lib/auth";
+import { ApiError, cameFrom, currentUser, lastWay, leftFor, link, login, logout, needsCode, register, resetPassword, signInUrl, signInWithPasskey, verifyEmail, type Provider, type User } from "@/lib/auth";
 import { afterSignIn, cancelled, passkeysWork } from "@/lib/passkeys";
 import { saveOnboarding } from "../onboarding/store";
 import { loadedMe, setMe } from "../resumes/store";
@@ -45,6 +45,7 @@ const text = copy({
     forgot: "Forgot password?",
     signingIn: "Signing in…",
     signIn: "Sign in",
+    lastUsed: "Last used",
     passkey: "Sign in with a passkey",
     passkeyCancelled: "No passkey was used. Try again, or sign in another way.",
     passkeyUnknown: "That passkey doesn't open any Rayume account. Sign in another way, then add a new one in Settings.",
@@ -113,6 +114,7 @@ const text = copy({
     forgot: "Esqueceu a senha?",
     signingIn: "Entrando…",
     signIn: "Entrar",
+    lastUsed: "Último uso",
     passkey: "Entrar com chave de acesso",
     passkeyCancelled: "Nenhuma chave de acesso foi usada. Tente de novo, ou entre de outro jeito.",
     passkeyUnknown: "Essa chave não abre nenhuma conta do Rayume. Entre de outro jeito e adicione uma nova nas Configurações.",
@@ -267,9 +269,18 @@ const provider = buttonClass({ variant: "secondary", size: "lg", className: "w-f
 export const submit = buttonClass({ size: "lg", className: "w-full" });
 
 
+// on the button of the way this browser last signed in. Beside it, not in it, so the button keeps its name
+function LastUsed({ id, className = "" }: { id: string; className?: string }) {
+  return (
+    <span id={id} className={`pointer-events-none absolute -top-2 right-3 z-10 whitespace-nowrap rounded-full bg-surface px-2 py-1 text-[11px] font-medium leading-none text-accent-text shadow-card transition duration-300 ease-out motion-reduce:transition-none starting:translate-y-1 starting:opacity-0 ${className}`}>
+      {text[useLang()].lastUsed}
+    </span>
+  );
+}
+
 // plain links: the API redirects to the provider and back, then sets the refresh cookie (docs/backend/api.md)
 // `offer`: they come back by the page that offers a passkey. Only the browser knows if it should, so it's added on the click
-function Providers({ redirectTo = "/home", offer }: { redirectTo?: string; offer?: boolean }) {
+function Providers({ redirectTo = "/home", offer, last }: { redirectTo?: string; offer?: boolean; last?: string | null }) {
   const lang = useLang();
   const t = text[lang];
   return (
@@ -281,11 +292,14 @@ function Providers({ redirectTo = "/home", offer }: { redirectTo?: string; offer
           ["google", <Google key="i" />, t.google, "Google"],
           ["linkedin", <LinkedIn key="i" />, t.linkedin, "LinkedIn"],
         ] as const).map(([p, icon, label, short]) => (
-          <a key={p} href={signInUrl(p, redirectTo, lang)} onClick={(e) => (e.currentTarget.href = signInUrl(p, offer ? afterSignIn(redirectTo) : redirectTo, lang, cameFrom()))} aria-label={label} className={`${provider} max-sm:gap-1.5 max-sm:px-2 max-sm:text-[14px]`}>
-            {icon}
-            <span className="max-sm:hidden">{label}</span>
-            <span className="sm:hidden">{short}</span>
-          </a>
+          <div key={p} className="relative">
+            <a href={signInUrl(p, redirectTo, lang)} onClick={(e) => (leftFor(p), (e.currentTarget.href = signInUrl(p, offer ? afterSignIn(redirectTo) : redirectTo, lang, cameFrom())))} aria-label={label} aria-describedby={last === p ? "last-used" : undefined} className={`${provider} max-sm:gap-1.5 max-sm:px-2 max-sm:text-[14px]`}>
+              {icon}
+              <span className="max-sm:hidden">{label}</span>
+              <span className="sm:hidden">{short}</span>
+            </a>
+            {last === p && <LastUsed id="last-used" className="max-sm:-top-3 max-sm:right-1/2 max-sm:translate-x-1/2" />}
+          </div>
         ))}
       </div>
       <div className="mt-5 flex items-center gap-4 text-[13px] text-ink/70 sm:mt-7">
@@ -361,6 +375,7 @@ export function LoginForm({ oauthFailed, reason, provider: failed, linking, redi
   const [password, setPassword] = useState("");
   useEffect(() => () => setPassword(""), []);
   const email = useSharedEmail();
+  const last = useSyncExternalStore(() => () => {}, lastWay, () => null);
   const canPasskey = useSyncExternalStore(() => () => {}, passkeysWork, () => true);
   const back = linking && `${"/login"}?${new URLSearchParams({ error: "account_link_required", provider: linking, redirect_to: redirectTo })}`;
 
@@ -466,7 +481,7 @@ export function LoginForm({ oauthFailed, reason, provider: failed, linking, redi
           {t.linkFirst(names[linking])}
         </p>
       )}
-      <Providers redirectTo={back ?? redirectTo} offer={!back} />
+      <Providers redirectTo={back ?? redirectTo} offer={!back} last={last} />
       {/* preventDefault keeps the browser from submitting by GET, which would put the password in the URL; method="post"
           covers a submit before React has loaded, when there's no handler yet */}
       <form
@@ -488,15 +503,21 @@ export function LoginForm({ oauthFailed, reason, provider: failed, linking, redi
             {t.forgot}
           </Link>
         </div>
-        <button type="submit" disabled={busy} className={`${submit} mt-2`}>
-          {busy && <Spin />}
-          {busy ? t.signingIn : t.signIn}
-        </button>
-        {canPasskey && (
-          <button type="button" disabled={busy} onClick={usePasskey} className={`${provider} -mt-2`}>
-            <Fingerprint aria-hidden className="size-5!" />
-            {t.passkey}
+        <div className="relative mt-2">
+          <button type="submit" disabled={busy} aria-describedby={last === "password" ? "last-used" : undefined} className={submit}>
+            {busy && <Spin />}
+            {busy ? t.signingIn : t.signIn}
           </button>
+          {last === "password" && <LastUsed id="last-used" />}
+        </div>
+        {canPasskey && (
+          <div className="relative -mt-2">
+            <button type="button" disabled={busy} onClick={usePasskey} aria-describedby={last === "passkey" ? "last-used" : undefined} className={provider}>
+              <Fingerprint aria-hidden className="size-5!" />
+              {t.passkey}
+            </button>
+            {last === "passkey" && <LastUsed id="last-used" />}
+          </div>
         )}
       </form>
       <p className="mt-8 text-[14px] text-ink/70">
