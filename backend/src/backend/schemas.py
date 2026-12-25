@@ -651,6 +651,8 @@ class TemplateDetail(TemplateOut):
 class LoginRequest(BaseModel):
     email: EmailStr = Field(examples=["ana@example.com"])
     password: str = Field(max_length=128, examples=["correct-horse-battery"])
+    # the emailed code, sent again with the same email and password after a 403 code_needed
+    code: str | None = Field(default=None, pattern=r"^[0-9]{6}$", examples=["482913"])
 
 # Class for a non-existing user to register
 # the site a visitor came from: the host of the page's referrer, never its path
@@ -714,6 +716,14 @@ class ChangePasswordRequest(BaseModel):
 
     current_password: str = Field(min_length=1, max_length=128)
     new_password: str = Field(min_length=8, max_length=128)
+
+
+class TwoStepRequest(BaseModel):
+    """PUT /auth/two-step: on or off, with the current password."""
+    model_config = ConfigDict(extra="forbid")
+
+    on: bool
+    current_password: str = Field(min_length=1, max_length=128)
 
 
 class VerifyResetCodeRequest(BaseModel):
@@ -788,6 +798,7 @@ class UserOut(BaseModel):
     onboarded: bool
     email_verified: bool
     has_password: bool
+    two_step: bool
     github_connected: bool
     google_connected: bool
     linkedin_connected: bool

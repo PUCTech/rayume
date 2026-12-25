@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { api, say } from "@/lib/api";
-import { link, type Provider, type User } from "@/lib/auth";
+import { useEffect, useState, type FormEvent } from "react";
+import { api, ApiError, say } from "@/lib/api";
+import { link, resendVerification, setTwoStep, type Provider, type User } from "@/lib/auth";
 import { ChartBar, CheckCircle, DeviceMobile, DownloadSimple, EnvelopeSimple, Key, Laptop, PuzzlePiece, SignIn as SignIn_, Trash } from "@/components/icons";
-import { GitHub, Google, LinkedIn } from "../../(auth)/form";
-import { updateMe, useMe } from "../../resumes/store";
-import { DataPage, DeletePage, PasswordPage } from "./pages";
+import { GitHub, Google, LinkedIn, input } from "../../(auth)/form";
+import { setMe, updateMe, useMe } from "../../resumes/store";
+import { DataPage, DeletePage, Failed, PasswordPage } from "./pages";
 import { RowsSkeleton, SettingsRow, SettingsHeader, SwitchRow, group, settingsMain } from "../frame";
 import { toast } from "../../toast";
 import { copy, intl, type Lang } from "@/lib/i18n";
@@ -29,6 +29,20 @@ const text = copy({
     on: "On",
     noPassword: "No password set",
     connected: "Connected",
+    twoStep: "Two-step sign-in",
+    twoStepHint: "Signing in with your password also asks for a 6-digit code we email you. GitHub, Google and LinkedIn don't ask for it.",
+    confirmFirst: (email: string) => `Two-step sign-in sends codes to ${email}, so confirm it's yours first.`,
+    emailLink: "Email me the link",
+    linkSent: "Link sent. Open it, then reload this page.",
+    toTurnOn: "Enter your password to turn it on",
+    toTurnOff: "Enter your password to turn it off",
+    turnOn: "Turn on",
+    turnOff: "Turn off",
+    saving: "Saving…",
+    cancel: "Cancel",
+    wrong: "That's not your password.",
+    isOn: "Two-step sign-in is on",
+    isOff: "Two-step sign-in is off",
     opening: "Opening…",
     connect: (name: string) => `Connect ${name}`,
     activeNow: "Active now",
@@ -65,6 +79,20 @@ const text = copy({
     on: "Ativo",
     noPassword: "Sem senha definida",
     connected: "Conectado",
+    twoStep: "Entrada em duas etapas",
+    twoStepHint: "Ao entrar com sua senha, também pedimos um código de 6 dígitos que mandamos por email. GitHub, Google e LinkedIn não pedem.",
+    confirmFirst: (email: string) => `A entrada em duas etapas manda códigos para ${email}, então confirme antes que ele é seu.`,
+    emailLink: "Me mande o link",
+    linkSent: "Link enviado. Abra e depois recarregue esta página.",
+    toTurnOn: "Digite sua senha para ligar",
+    toTurnOff: "Digite sua senha para desligar",
+    turnOn: "Ligar",
+    turnOff: "Desligar",
+    saving: "Salvando…",
+    cancel: "Cancelar",
+    wrong: "Essa não é sua senha.",
+    isOn: "Entrada em duas etapas ligada",
+    isOff: "Entrada em duas etapas desligada",
     opening: "Abrindo…",
     connect: (name: string) => `Conectar ${name}`,
     activeNow: "Ativo agora",
@@ -207,7 +235,68 @@ function SignIn({ me }: { me: User }) {
           </li>
         ))}
       </ul>
+      {me.has_password && <TwoStep me={me} />}
     </section>
+  );
+}
+
+// The switch moves at once, and the password under it saves the change (PUT /auth/two-step)
+function TwoStep({ me }: { me: User }) {
+  const t = text[useLang()];
+  const [asking, setAsking] = useState(false);
+  const [password, setPassword] = useState("");
+  const [failed, setFailed] = useState("");
+  const [busy, setBusy] = useState(false);
+  const on = me.two_step !== asking;
+  const ask = (open: boolean) => (setAsking(open), setPassword(""), setFailed(""));
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setFailed("");
+    setTwoStep(on, password)
+      .then((user) => (setMe(user), ask(false), toast(user.two_step ? t.isOn : t.isOff)))
+      .catch((err) => setFailed(err instanceof ApiError && err.detail === "wrong_password" ? t.wrong : say(err)))
+      .finally(() => setBusy(false));
+  };
+  const sendLink = () => {
+    setBusy(true);
+    resendVerification()
+      .then(() => toast(t.linkSent), (err) => toast(say(err), { tone: "error" }))
+      .finally(() => setBusy(false));
+  };
+  if (!me.email_verified && !me.two_step)
+    return (
+      <div className={row}>
+        <div className="min-w-0 flex-1 basis-60">
+          <p className="text-[15px] font-medium">{t.twoStep}</p>
+          <p className="mt-0.5 text-[13px] leading-snug text-ink/70 wrap-anywhere">{t.confirmFirst(me.email)}</p>
+        </div>
+        <button type="button" disabled={busy} onClick={sendLink} className={secondary}>
+          {t.emailLink}
+        </button>
+      </div>
+    );
+  return (
+    <div className="rounded-2xl bg-surface shadow-card">
+      <SwitchRow id="two-step" Icon={Key} title={t.twoStep} hint={t.twoStepHint} on={on} onChange={(next) => ask(next !== me.two_step)} />
+      {asking && (
+        <form onSubmit={save} className="grid gap-3 px-4 pb-4 transition duration-300 ease-out motion-reduce:transition-none starting:-translate-y-1 starting:opacity-0">
+          <label className="block text-sm font-medium">
+            {on ? t.toTurnOn : t.toTurnOff}
+            <input type="password" autoFocus required maxLength={128} autoComplete="current-password" value={password} onChange={(e) => (setPassword(e.target.value), setFailed(""))} aria-invalid={!!failed} className={`${input} font-normal`} />
+          </label>
+          <Failed message={failed} />
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => ask(false)} className={secondary}>
+              {t.cancel}
+            </button>
+            <button type="submit" disabled={busy || !password} className={secondary}>
+              {busy ? t.saving : on ? t.turnOn : t.turnOff}
+            </button>
+          </div>
+        </form>
+      )}
+    </div>
   );
 }
 

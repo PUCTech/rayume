@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from .db import engine
 from .models import (SENT, AiCall, ChatMessage, Event, JobPosting, Log, OAuthCode, PasswordResetToken, Payment, RateLimit, RefreshToken,
-                     Resume, ResumeDocument, ResumeRender, User, UserSession)
+                     Resume, ResumeDocument, ResumeRender, SignInCode, User, UserSession)
 from .storage import get_storage, render_key
 
 log = logging.getLogger("backend.cleanup")
@@ -35,6 +35,7 @@ def clean(db: Session) -> dict[str, int]:
         (RefreshToken, older(RefreshToken.expires_at)),
         (UserSession, older(UserSession.expires_at)),  # an ended one stays until its deadline
         (PasswordResetToken, older(PasswordResetToken.expires_at, SPENT)),
+        (SignInCode, older(SignInCode.expires_at, SPENT)),
         (OAuthCode, older(OAuthCode.expires_at, SPENT)),
         (RateLimit, older(RateLimit.window_start, 2 * SPENT)),
         (Payment, older(Payment.created_at, BOOKS)

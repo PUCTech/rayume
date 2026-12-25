@@ -17,7 +17,7 @@
 - It is `unique` on `users`, `experiences`, `job_postings`, `calendar_events` and `job_news`. On `resumes` it is shared by all versions of one resume, so the unique key there is `(public_id, version)` (see `resumes`).
 - `users` also have a `username` for readable profile URLs (`/u/raulkolaric`). `public_id` stays the stable id (JWT `sub`, API payloads), because a username can change.
 - `templates` don't need one: `slug` already is their stable public identifier.
-- `resume_renders`, `sessions`, `rate_limits`, `refresh_tokens`, `password_reset_tokens`, `ai_calls`, `events` and `logs` are never addressed directly by the API.
+- `resume_renders`, `sessions`, `rate_limits`, `refresh_tokens`, `password_reset_tokens`, `sign_in_codes`, `ai_calls`, `events` and `logs` are never addressed directly by the API.
 
 ## Auth: in-house JWT
 
@@ -67,6 +67,7 @@ The Master Resume owner. One row per person.
 - No `age` column, on purpose (risk of age discrimination).
 - **`onboarded_at`** (`timestamptz`, null): when the user finished onboarding, set once by `PATCH /me {"onboarded": true}` and never cleared; the API returns it as the bool `onboarded`. A timestamp rather than a bool, like `disabled_at`, so we know when. Accounts from before the column were filled from their first resume (migration `d869d0c55d44`); closing onboarding early leaves it null, so `/onboarding` stays open to them.
 - **`email_verified_at`** (`timestamptz`, null): when the user proved they own `email` (the link [`POST /auth/register`](../backend/api.md) sends, a provider's verified email, or a password reset). Null means unconfirmed, which blocks nothing. Accounts from before the column were set to their `created_at` (migration `b4d1e28b668b`).
+- **`two_step_at`** (`timestamptz`, null): when the user turned on [two-step sign-in](../security/README.md#two-step-sign-in). Null means it's off; the API returns it as the bool `two_step`.
 - **`legal_version`** (`date`, null): the Terms and Privacy Policy the person agreed to by signing up, at `created_at`: the later of their two dates (`LEGAL_VERSION` in `auth.py`, moved with `info.ts`). Null on accounts from before 2026-12-24.
 - **`disabled_at` (soft delete)**: null means active. Disabling a user sets it to `now()` and ends all their sessions in the same transaction. Their rows stay in place (nothing is cascaded or deleted), JWT validation rejects them, and reactivating means setting it back to null. A timestamp instead of a boolean, so we also know *when* it happened.
   - `email`, `github_id`, `google_id` and `linkedin_id` stay unique while disabled, so a disabled user can't sign up again with the same email; signing in brings the account back instead.
@@ -212,6 +213,11 @@ Apps registered for Connect Rayume ([`mcp.md`](../backend/mcp.md#connect-rayume-
 - `client_id` is `rc_` + 24 url-safe chars, unique; `name` is what the consent page and Connected apps show; `redirect_uris` is jsonb, 1 to 5 checked URIs.
 - No `user_id`: an app is registered once and used by anyone who allows it. No `updated_at`: never changed.
 
+### sign_in_codes
+One row per code emailed for a [two-step sign-in](../security/README.md#two-step-sign-in).
+- `code_hash` is the code's HMAC, not unique: an account can draw the same six digits twice. `expires_at` is 15 minutes after `created_at`. Signing in sets `used_at` on all of the user's unused rows.
+- `user_id` FK, `on delete cascade`, indexed. No `updated_at`: the only change is setting `used_at`.
+
 ### oauth_codes
 One row per Allow on the consent page.
 - Only the SHA-256 of the code is stored (`code_hash`, unique). `expires_at` is 60 s after `created_at`; `used_at` is set on the first swap, good or bad.
@@ -297,7 +303,7 @@ An append-only record of what happened in the app: security events and user acti
 |------|----|
 | `logs` | after 90 days |
 | `sessions`, `refresh_tokens` | at `expires_at`, ended ones too |
-| `password_reset_tokens`, `oauth_codes` | a day after they expire (the hourly email cap still counts them) |
+| `password_reset_tokens`, `sign_in_codes`, `oauth_codes` | a day after they expire (the hourly email cap still counts them) |
 | `rate_limits` | 2 days after the window started |
 | `events` | after 25 months (two years to compare, and a month to do it in), or when the user turns usage off |
 | `resume_documents` | 30 days after they're deleted, with their versions, renders, PDFs and chat. A version a job was sent stays, without its chat, until the job goes |
@@ -338,7 +344,7 @@ A view added later needs the second `GRANT` again.
 Beyond PKs and the `UK` columns in the diagram:
 - **Row level security is on for every table, with no policy.** Supabase serves `public` over its own API; this closes it. The backend connects as the owner, which it doesn't apply to. A migration that creates a table ends with `ALTER TABLE ... ENABLE ROW LEVEL SECURITY`.
 - `unique (lower(username))` on `users`, instead of a plain unique on `username`.
-- Index every FK: `experiences.user_id`, `master_texts.experience_id` (`user_id` is covered by its unique), `job_postings.user_id`, `calendar_events.user_id`, `calendar_events.job_posting_id`, `job_news.user_id`, `job_news.job_posting_id`, `resume_documents.user_id`, `resume_documents.job_posting_id`, `resumes.document_id`, `resumes.user_id`, `resumes.template_id`, `resumes.job_posting_id`, `job_postings.sent_resume_id`, `resume_renders.resume_id`, `resume_renders.template_id`, `sessions.user_id`, `refresh_tokens.user_id`, `refresh_tokens.family_id`, `password_reset_tokens.user_id`, `api_tokens.user_id`, `oauth_codes.client_id`, `oauth_codes.user_id`, `oauth_codes.token_id`, `resumes.ai_call_id`, `events.ai_call_id`.
+- Index every FK: `experiences.user_id`, `master_texts.experience_id` (`user_id` is covered by its unique), `job_postings.user_id`, `calendar_events.user_id`, `calendar_events.job_posting_id`, `job_news.user_id`, `job_news.job_posting_id`, `resume_documents.user_id`, `resume_documents.job_posting_id`, `resumes.document_id`, `resumes.user_id`, `resumes.template_id`, `resumes.job_posting_id`, `job_postings.sent_resume_id`, `resume_renders.resume_id`, `resume_renders.template_id`, `sessions.user_id`, `refresh_tokens.user_id`, `refresh_tokens.family_id`, `password_reset_tokens.user_id`, `sign_in_codes.user_id`, `api_tokens.user_id`, `oauth_codes.client_id`, `oauth_codes.user_id`, `oauth_codes.token_id`, `resumes.ai_call_id`, `events.ai_call_id`.
 - `events (user_id, created_at)`, `events (name, created_at)` and `events (created_at)`: a person's history, one event over time, the cleanup.
 - `unique (public_id, version)` on `resumes` (also serves "latest version" lookups).
 - `unique (resume_id, kind, template_id, content_hash)` on `resume_renders`.

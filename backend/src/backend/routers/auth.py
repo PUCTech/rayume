@@ -30,11 +30,11 @@ from pydantic import BaseModel, EmailStr, HttpUrl
 from ..config import settings
 from ..dependencies import client_ip, get_current_user
 from ..db import get_db
-from ..mail import frontend_page, send_email_verification, send_password_reset
-from ..models import User, PasswordResetToken, Log, LogLevel
+from ..mail import frontend_page, send_email_verification, send_password_reset, send_sign_in_code
+from ..models import User, PasswordResetToken, SignInCode, Log, LogLevel
 from ..rate_limits import by_ip, count_try, give_back, seconds_to_wait
 from ..events import record
-from ..schemas import CameFrom, ChangePasswordRequest, ForgotPasswordRequest, ResetCodeOut, VerifyResetCodeRequest, ResetPasswordRequest, VerifyEmailRequest, LoginRequest, SessionOut, SessionsOut, TokenResponse, UserOut, RegisterRequest, RESERVED_USERNAMES
+from ..schemas import CameFrom, ChangePasswordRequest, ForgotPasswordRequest, ResetCodeOut, VerifyResetCodeRequest, ResetPasswordRequest, VerifyEmailRequest, LoginRequest, SessionOut, SessionsOut, TokenResponse, TwoStepRequest, UserOut, RegisterRequest, RESERVED_USERNAMES
 from ..security import hash_password, verify_password
 from ..auth_session import current_session, describe_device, end_sessions, live_sessions, refresh_session, start_session
 
@@ -75,6 +75,8 @@ PASSWORD_RESET_TTL = timedelta(minutes=30)
 PASSWORD_CODE_TTL = timedelta(minutes=15)
 CODE_FAILURES_PER_ACCOUNT = 5, timedelta(minutes=15)
 CODE_FAILURES_PER_IP = 20, timedelta(hours=1)
+# sign-in codes one account gets per hour. Only someone with the password can ask for one
+SIGN_IN_EMAILS_PER_ACCOUNT = 12, timedelta(hours=1)
 # after the right code, how long the page has to save the new password
 PASSWORD_CODE_VERIFIED_TTL = timedelta(minutes=10)
 # verification emails one account gets per hour, the sign-up's included
@@ -84,9 +86,10 @@ PASSWORD_CHANGES_LIMIT = 3, timedelta(days=1)
 PASSWORD_CHANGE_FAILURES_LIMIT = 5, timedelta(minutes=15)  # wrong current passwords, per user
 
 
-@router.post("/login", summary="Login", response_model=TokenResponse, responses={401: {"description": "invalid_credentials"}, 429: {"description": "rate_limited"}})
-def login(body: LoginRequest, https_response: Response, request: Request, db: Session = Depends(get_db)):
-    """Log in with email and password. Returns an access token and sets the refresh cookie."""
+@router.post("/login", summary="Login", response_model=TokenResponse, responses={400: {"description": "invalid_code"}, 401: {"description": "invalid_credentials"}, 403: {"description": "code_needed"}, 429: {"description": "rate_limited"}})
+def login(body: LoginRequest, https_response: Response, request: Request, background: BackgroundTasks, db: Session = Depends(get_db)):
+    """Log in with email and password. Returns an access token and sets the refresh cookie. With two-step sign-in on,
+    the right password alone emails a 6-digit code and answers 403 code_needed: send the same body again with `code`."""
     email = body.email.lower()
     from_ip, to_account = by_ip("login", request), f"login:email:{sha256(email.encode()).hexdigest()}"
     count_try(db, from_ip, LOGIN_FAILURES_LIMIT)
@@ -119,10 +122,64 @@ def login(body: LoginRequest, https_response: Response, request: Request, db: Se
 
     give_back(db, from_ip)
     give_back(db, to_account)
+    if user.two_step:
+        db.commit()  # the password was right: a refused code doesn't count as a failed login
+        if body.code is None:
+            queue_sign_in_code(db, user, background)
+            # returned, not raised: an exception would drop the email with the other background tasks
+            return JSONResponse({"detail": "code_needed"}, status_code=403)
+        spend_sign_in_code(db, user, body.code, request)
     tokens_response = start_session(db, user, https_response, request)
     db.add(Log(user_id=user.id, level=LogLevel.info, event="auth.login"))
     db.commit()
     return tokens_response
+
+
+def queue_sign_in_code(db: Session, user: User, background: BackgroundTasks) -> None:
+    count_try(db, f"sign-in-email:user:{user.id}", SIGN_IN_EMAILS_PER_ACCOUNT)
+    code = f"{secrets.randbelow(10**6):06d}"
+    row = SignInCode(user_id=user.id, code_hash=code_hash(user, code, "sign-in"), expires_at=datetime.now(timezone.utc) + PASSWORD_CODE_TTL)
+    db.add(row)
+    db.flush()
+    background.add_task(send_sign_in_code, user.email, code, f"sign-in/{row.id}", user.language)
+    db.add(Log(user_id=user.id, level=LogLevel.info, event="auth.sign_in_code_sent"))
+    db.commit()
+
+
+def spend_sign_in_code(db: Session, user: User, code: str, request: Request) -> None:
+    """400 unless `code` is one of the account's newest, unused and in time; then none of its codes work again. The caller
+    commits. Counted apart from reset codes, which anyone can guess at, so only someone with the password can lock this."""
+    tries = [by_ip("code", request), f"sign-in-code:user:{user.id}"]
+    count_try(db, tries[0], CODE_FAILURES_PER_IP)
+    count_try(db, tries[1], CODE_FAILURES_PER_ACCOUNT)
+    newest = select(SignInCode.id).where(SignInCode.user_id == user.id).order_by(SignInCode.created_at.desc()).limit(CODES_THAT_WORK)
+    row = db.scalar(select(SignInCode).where(
+        SignInCode.id.in_(newest), SignInCode.code_hash == code_hash(user, code, "sign-in"),
+        SignInCode.used_at.is_(None), SignInCode.expires_at > func.now()).with_for_update())
+    if row is None:
+        db.add(Log(user_id=user.id, level=LogLevel.warning, event="auth.sign_in_code_failed", ip=client_ip(request)))
+        db.commit()
+        raise HTTPException(status_code=400, detail="invalid_code")
+    for key in tries:
+        give_back(db, key)
+    db.execute(update(SignInCode).where(SignInCode.user_id == user.id, SignInCode.used_at.is_(None)).values(used_at=func.now()))
+
+
+@router.put("/two-step", summary="Two-step sign-in", response_model=UserOut,
+            responses={400: {"description": "wrong_password, no_password or email_unverified"}, 401: {"description": "invalid_token"},
+                       429: {"description": "rate_limited"}})
+def set_two_step(body: TwoStepRequest, user: Annotated[User, Depends(get_current_user)], db: Session = Depends(get_db)) -> User:
+    """Turn two-step sign-in on or off with the current password, so a stolen session can't turn it off. Turning it on
+    needs a confirmed email, or a typo in it would lock the owner out."""
+    user = db.get(User, user.id, with_for_update=True)
+    check_current_password(db, user, body.current_password, "auth.two_step_change_failed")
+    if body.on and not user.email_verified:
+        raise HTTPException(status_code=400, detail="email_unverified")
+    if body.on != user.two_step:
+        user.two_step_at = datetime.now(timezone.utc) if body.on else None
+        db.add(Log(user_id=user.id, level=LogLevel.info, event=f"auth.two_step_{'on' if body.on else 'off'}"))
+    db.commit()
+    return user
 
 
 @router.post("/register", summary="Register", status_code=201, response_model=TokenResponse, responses={409: {"description": "email_taken or username_taken"}, 429: {"description": "rate_limited"}})
@@ -280,10 +337,10 @@ def forgot_password(body: ForgotPasswordRequest, request: Request, background: B
     return Response(status_code=202)
 
 
-def code_hash(user: User, code: str) -> str:
-    """A reset code as stored: keyed and tied to its account, so a code is worthless without the secret and the
+def code_hash(user: User, code: str, kind: Literal["reset", "sign-in"] = "reset") -> str:
+    """An emailed code as stored: keyed and tied to its account, so a code is worthless without the secret and the
     email it went to, and it can't be sent to /password/reset as a token (those are plain SHA-256)."""
-    return hmac.new(settings.jwt_secret.encode(), f"reset-code:{user.public_id}:{code}".encode(), sha256).hexdigest()
+    return hmac.new(settings.jwt_secret.encode(), f"{kind}-code:{user.public_id}:{code}".encode(), sha256).hexdigest()
 
 
 @router.post("/password/verify", summary="Verify reset code", response_model=ResetCodeOut,
@@ -360,6 +417,19 @@ def count_password_change(db: Session, user: User) -> None:
     count_try(db, f"password-change:user:{user.id}", PASSWORD_CHANGES_LIMIT, "too_many_password_changes")
 
 
+def check_current_password(db: Session, user: User, password: str, failed: str) -> None:
+    """400 unless it's the account's password; 429 after 5 wrong ones, whichever setting asked. `failed` names the log row."""
+    if not user.password_hash:
+        raise HTTPException(status_code=400, detail="no_password")
+    failures = f"password-check:user:{user.id}"
+    count_try(db, failures, PASSWORD_CHANGE_FAILURES_LIMIT)
+    if not verify_password(password, user.password_hash):
+        db.add(Log(user_id=user.id, level=LogLevel.warning, event=failed))
+        db.commit()
+        raise HTTPException(status_code=400, detail="wrong_password")
+    give_back(db, failures)
+
+
 @router.post("/password/change", summary="Change password", response_model=TokenResponse,
              responses={400: {"description": "wrong_password or no_password"}, 401: {"description": "invalid_token"},
                         429: {"description": "rate_limited or too_many_password_changes"}})
@@ -369,15 +439,7 @@ def change_password(body: ChangePasswordRequest, https_response: Response, reque
     (/auth/password/forgot), so a session alone never sets a password. Signs out every other session and starts a
     new one here; counts toward the 3 changes a day."""
     user = db.get(User, user.id, with_for_update=True)
-    if not user.password_hash:
-        raise HTTPException(status_code=400, detail="no_password")
-    failures = f"password-check:user:{user.id}"
-    count_try(db, failures, PASSWORD_CHANGE_FAILURES_LIMIT)
-    if not verify_password(body.current_password, user.password_hash):
-        db.add(Log(user_id=user.id, level=LogLevel.warning, event="auth.password_change_failed"))
-        db.commit()
-        raise HTTPException(status_code=400, detail="wrong_password")
-    give_back(db, failures)
+    check_current_password(db, user, body.current_password, "auth.password_change_failed")
     count_password_change(db, user)
     now = datetime.now(timezone.utc)
     user.password_hash = hash_password(body.new_password)

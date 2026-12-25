@@ -9,7 +9,7 @@ from sqlalchemy import func, inspect, select
 from backend import cleanup, dispatcher
 from backend.config import settings
 from backend.models import (AiCall, ChatMessage, Event, Experience, JobPosting, Log, OAuthClient, OAuthCode, PasswordResetToken, RateLimit,
-                            RefreshToken, Resume, ResumeRender, Template, User, UserSession)
+                            RefreshToken, Resume, ResumeRender, SignInCode, Template, User, UserSession)
 from backend.storage import get_storage, render_key
 from test_auth import EMAIL, client, db, register  # noqa: F401 (fixtures)
 from test_renders import make_resume, make_user, new_slug
@@ -32,6 +32,7 @@ def test_only_what_is_past_its_time_goes(client, db):  # noqa: F811
             RefreshToken(user_id=user.id, family_id=uuid4(), token_hash=mark, expires_at=then),
             UserSession(user_id=user.id, secret_hash=mark, rotated_at=now, last_seen_at=now, client="web", expires_at=then, **ended),
             PasswordResetToken(user_id=user.id, token_hash=mark, expires_at=then - timedelta(days=1)),
+            SignInCode(user_id=user.id, code_hash=mark, expires_at=then - timedelta(days=1)),
             OAuthCode(code_hash=mark, client_id=app.id, user_id=user.id, redirect_uri="x", code_challenge="x", expires_at=then - timedelta(days=1)),
             Event(user_id=user.id, name="visit", source="web", props={}, created_at=then - timedelta(days=761)),
             RateLimit(key=mark, count=1, window_start=then - timedelta(days=2)),
@@ -46,7 +47,7 @@ def test_only_what_is_past_its_time_goes(client, db):  # noqa: F811
     cleanup.clean(db)
     db.expunge_all()
     left = [db.get(model, key) for model, key in keys]
-    assert [row is not None for row in left] == [False] * 7 + [True] * 9
+    assert [row is not None for row in left] == [False] * 8 + [True] * 10
     calls = left[-2:]
     # the call's cost stays, whose it was goes
     assert (calls[0].user_id, calls[0].entity_id, calls[0].cost_usd) == (None, None, 1)
