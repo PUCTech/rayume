@@ -10,6 +10,7 @@ import { toast } from "../../toast";
 import { extensionUrl } from "@/lib/extension";
 import { updateMe, useMe } from "../../resumes/store";
 import { templates } from "../../templates/data";
+import { label } from "../../templates/labels";
 import { radio, RowsSkeleton, SettingsHeader, SwitchRow, group, settingsMain } from "../frame";
 
 const text = copy({
@@ -61,7 +62,8 @@ const row = "flex min-h-16 cursor-pointer items-center gap-3 px-4 py-3 transitio
 
 // /settings/extension: each pick saves to the account at once (PATCH /me preferences), like Display language
 export function Extension() {
-  const t = text[useLang()];
+  const lang = useLang();
+  const t = text[lang];
   const me = useMe();
   const [saving, setSaving] = useState<string | null>(null);
   const pick = <K extends keyof Preferences>(key: K, value: Preferences[K]) => {
@@ -100,7 +102,7 @@ export function Extension() {
                   key={tpl.file}
                   name="template"
                   title={tpl.name}
-                  hint={`${tpl.layout} · ${tpl.color}`}
+                  hint={`${label(lang, tpl.layout)} · ${label(lang, tpl.color)}`}
                   thumb={`/resumes/${tpl.file}.png`}
                   checked={picked("template", tpl.file)}
                   busy={saving === `template:${tpl.file}`}
