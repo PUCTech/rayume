@@ -517,7 +517,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <aside className="fixed inset-y-0 left-0 w-64 max-lg:hidden">
             <Sidebar current={current} onShortcuts={() => setKeys(true)} />
           </aside>
-          <div className="sticky top-0 z-30 flex h-14 items-center border-b border-ink/10 bg-paper/90 pl-5 pr-2 backdrop-blur-md sm:pl-8 sm:pr-5 lg:hidden">
+          <div className="sticky top-0 z-30 flex h-14 items-center border-b border-ink/10 bg-paper pl-5 pr-2 sm:bg-paper/90 sm:pl-8 sm:pr-5 sm:backdrop-blur-md lg:hidden">
             <Link href="/" className="mr-auto inline-flex h-11 items-center gap-2" aria-label={t.home}>
               <Mark className="h-6 w-auto" />
               <span className={`${serif} text-[22px] leading-none`}>Rayume</span>
