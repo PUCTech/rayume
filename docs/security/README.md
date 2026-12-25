@@ -215,6 +215,14 @@ The reset is the one place where a stranger can send a secret to an address they
 - **Email.** Sent through Resend with a sending-only key (`RESEND_API_KEY`, a secret). Each token row sends its own `Idempotency-Key`. Click and open tracking are off for the sending domain, because tracking redirects would rewrite the verification link (a Resend dashboard setting, not in the code).
 - **Logs.** `auth.password_reset_requested` (client IP, and the user id when the account exists) and `auth.password_reset`. Tokens and email addresses stay out of logs, except that the link is logged when `RESEND_API_KEY` is unset and `FRONTEND_URL` is localhost. Unset anywhere else, the API logs an error without the link and sends nothing.
 
+### Two-step sign-in
+
+Optional, and by email, which shares its weakness with the reset: whoever holds the inbox gets in. It stops a password that leaked elsewhere, not a stolen inbox. Passkeys would.
+
+- **The code** is made, stored and limited like a reset code, with its own HMAC prefix (`sign-in-code:`), so neither works as the other. It's only looked at after the right password, and using one spends the account's others.
+- **Its wrong guesses are counted apart from the reset's** (`sign-in-code:user:<id>`): anyone can guess at reset codes, so a shared count would let a stranger lock the owner out of signing in.
+- **Turning it on or off needs the current password**, so a stolen session can't turn it off. Turning it on needs a confirmed email, or a typo would lock the owner out.
+
 ## 4b. The MCP server (AI apps)
 
 [`/mcp`](../backend/mcp.md) lets an outside AI app act as the user, so it gets the same guards as the site and a few of its own:

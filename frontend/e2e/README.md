@@ -39,6 +39,7 @@ LOOK="/ /pricing" npx playwright test -c playwright.look.config.ts
 |------|------|
 | `auth` | Sign-up, a reload on the refresh cookie, sign-out, sign-in; a wrong password is refused |
 | `header` | On a reload the public header shows a signed-in visitor their place, never the sign-in links, from the first paint; signed out, or once the session has ended, it shows the links |
+| `two-step` | Turned on in Settings with the password (never before the email is confirmed), a password sign-in then asks for the emailed code, in both languages; a wrong code is refused, the right one goes on to the page asked for |
 | `password-reset` | The emailed link sets a new password; the old one stops working; a spent link fails |
 | `onboarding` | A CV (pasted, picked, or pasted as a copied file), GitHub projects or no CV at all → the resume, at 390 and 1440 px: taps for dates and what you did, going back, a line said out loud, a file as an answer, an answer that fails and goes in on the second try, the templates by keyboard, a reload that doesn't import twice, an empty CV → a saved resume, downloadable as a PDF |
 | `editor` | An edit saves a new version and gets a live preview; Code mode shows it; it survives a reload, in advanced mode. The simple editor reaches the form and the versions from its menu, and Compare shows an edit against the master. A chat message makes a new version through the AI (`/changes`) and keeps the exchange; a `502` says nothing changed |

@@ -106,6 +106,8 @@ class User(Timestamps, Base):
     target_role: Mapped[str | None]
     # when the user proved they own `email` (the link from POST /auth/register, a provider's verified email, or a reset link)
     email_verified_at: Mapped[datetime | None]
+    # when they turned on two-step sign-in: a password alone then only gets a code emailed (auth.login). Null while it's off
+    two_step_at: Mapped[datetime | None]
     # the Terms and Privacy Policy they agreed to by signing up (auth.LEGAL_VERSION), at created_at. Null: before 2026-12-24
     legal_version: Mapped[date | None]
     # SHA-256 of the secret in their private calendar address (routers/calendar.py); null while it's off
@@ -128,6 +130,10 @@ class User(Timestamps, Base):
     @property
     def has_password(self) -> bool:
         return self.password_hash is not None
+
+    @property
+    def two_step(self) -> bool:
+        return self.two_step_at is not None
 
     @property
     def github_connected(self) -> bool:
@@ -470,6 +476,16 @@ class PasswordResetToken(Created, Base):
 
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     token_hash: Mapped[str] = mapped_column(unique=True)
+    expires_at: Mapped[datetime]
+    used_at: Mapped[datetime | None]
+
+
+# A two-step sign-in's emailed code, stored as its HMAC (auth.code_hash)
+class SignInCode(Created, Base):
+    __tablename__ = "sign_in_codes"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    code_hash: Mapped[str]
     expires_at: Mapped[datetime]
     used_at: Mapped[datetime | None]
 

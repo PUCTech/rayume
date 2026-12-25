@@ -779,6 +779,117 @@ def test_password_reset_validates_its_bodies(client, sent):
     assert sent == []
 
 
+# Two-step sign-in
+
+@pytest.fixture
+def codes(client, db, monkeypatch):
+    """An account with two-step sign-in on, and the sign-in emails the API would send."""
+    mails = []
+    monkeypatch.setattr(auth, "send_sign_in_code", lambda *a: mails.append(a))
+    token = register(client).json()["access_token"]
+    db.execute(update(auth.User).where(auth.User.email == EMAIL).values(email_verified_at=datetime.now(timezone.utc)))
+    assert two_step(client, token, True).json()["two_step"] is True
+    client.cookies.clear()
+    return mails
+
+
+def two_step(client, token, on, password=PASSWORD):
+    return client.put("/auth/two-step", json={"on": on, "current_password": password}, headers={"Authorization": f"Bearer {token}"})
+
+
+def with_code(client, code, password=PASSWORD):
+    return client.post("/auth/login", json={"email": EMAIL, "password": password, "code": code})
+
+
+def test_two_step_asks_for_the_emailed_code(client, codes):
+    res = login(client)
+    assert res.status_code == 403 and res.json() == {"detail": "code_needed"}
+    assert "set-cookie" not in res.headers
+    [(to, code, key, language)] = codes
+    assert to == EMAIL and len(code) == 6 and key.startswith("sign-in/") and language == "en"
+    assert with_code(client, f"{(int(code) + 1) % 10**6:06d}").json() == {"detail": "invalid_code"}
+    # the code is nothing without the password, and says nothing about it
+    assert with_code(client, code, "wrong-password").json() == {"detail": "invalid_credentials"}
+    res = with_code(client, code)
+    assert res.status_code == 200 and client.cookies["refresh_token"]
+    assert with_code(client, code).status_code == 400  # works once
+
+
+def test_a_wrong_password_sends_no_sign_in_code(client, codes):
+    assert login(client, password="wrong-password").status_code == 401
+    assert codes == []
+
+
+def test_a_used_sign_in_code_spends_the_others(client, codes):
+    login(client)
+    login(client)
+    first, second = codes[0][1], codes[1][1]
+    assert with_code(client, second).status_code == 200
+    if first != second:
+        assert with_code(client, first).status_code == 400
+
+
+def test_a_sign_in_code_expires(client, db, codes):
+    login(client)
+    db.execute(update(auth.SignInCode).values(expires_at=datetime.now(timezone.utc) - timedelta(minutes=1)))
+    assert with_code(client, codes[0][1]).status_code == 400
+
+
+def test_reset_and_sign_in_codes_dont_work_as_each_other(client, codes, sent):
+    login(client)
+    forgot(client)
+    if codes[0][1] != sent[0][1]:
+        assert with_code(client, sent[0][1]).status_code == 400
+    assert verify_code(client, codes[0][1]).status_code == (200 if codes[0][1] == sent[0][1] else 400)
+    # the reset went through the inbox already, so it signs in by itself
+    res = client.post("/auth/password/reset", json={"token": token_of(client, sent[0]), "password": "new-password-1"})
+    assert res.status_code == 200 and res.json()["user"]["two_step"] is True
+
+
+def test_wrong_sign_in_codes_lock_only_the_sign_in(client, db, codes, sent, monkeypatch):
+    monkeypatch.setattr(auth.settings, "rate_limits_enabled", True)
+    login(client)
+    wrong = f"{(int(codes[0][1]) + 1) % 10**6:06d}"
+    assert [with_code(client, wrong).status_code for _ in range(5)] == [400] * 5
+    assert with_code(client, codes[0][1]).status_code == 429  # the right one too
+    # a stranger's wrong reset codes are another count, and the password stays right
+    assert verify_code(client, wrong).status_code == 400
+    assert db.scalar(select(RateLimit.count).where(RateLimit.key.like("login:email:%"))) == 0
+
+
+def test_an_account_gets_twelve_sign_in_codes_an_hour(client, codes, monkeypatch):
+    monkeypatch.setattr(auth.settings, "rate_limits_enabled", True)
+    assert [login(client).status_code for _ in range(13)] == [403] * 12 + [429]
+    assert len(codes) == 12
+
+
+def test_two_step_needs_the_password_and_a_confirmed_email(client, db, monkeypatch):
+    token = register(client).json()["access_token"]
+    assert client.put("/auth/two-step", json={"on": True, "current_password": PASSWORD}).status_code == 401
+    assert two_step(client, token, True, "wrong-password").json() == {"detail": "wrong_password"}
+    assert two_step(client, token, True).json() == {"detail": "email_unverified"}
+    assert login(client).status_code == 200
+    user = db.scalar(select(auth.User).where(auth.User.email == EMAIL))
+    user.email_verified_at, user.password_hash = datetime.now(timezone.utc), None
+    db.flush()
+    assert two_step(client, token, True).json() == {"detail": "no_password"}
+
+
+def test_two_step_turns_off_with_the_password(client, codes):
+    login(client)
+    token = with_code(client, codes[0][1]).json()["access_token"]
+    assert two_step(client, token, False, "wrong-password").status_code == 400
+    assert two_step(client, token, False).json()["two_step"] is False
+    assert login(client).status_code == 200
+
+
+def test_a_provider_sign_in_skips_the_code(client, db, linkedin_login):
+    res = linkedin_login({"sub": "zz-two-step", "name": "Zz", "email": "zz-two@example.com", "email_verified": True})
+    db.execute(update(auth.User).where(auth.User.email == "zz-two@example.com").values(two_step_at=datetime.now(timezone.utc)))
+    res = linkedin_login({"sub": "zz-two-step", "name": "Zz", "email": "zz-two@example.com", "email_verified": True})
+    assert "refresh_token" in res.headers["set-cookie"] and "error" not in res.headers["location"]
+
+
 def test_disabled_account_gets_no_email_and_cannot_reset(client, db, sent):
     assert register(client).status_code == 201
     forgot(client)

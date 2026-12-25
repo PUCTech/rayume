@@ -1,0 +1,22 @@
+$kind: http-request
+description: "Settings → Two-step sign-in, on or off. Needs accessToken and the current password: 400 wrong_password, 400 no_password, 400 email_unverified when turning it on before the email is confirmed, 429 after 5 wrong guesses. While it's on, Login answers 403 code_needed and emails a 6-digit code (printed in the API's console locally): send Login again with it as `code`."
+url: "{{baseUrl}}/auth/two-step"
+method: PUT
+headers:
+  Content-Type: application/json
+  Authorization: "Bearer {{accessToken}}"
+body:
+  type: text
+  content: |-
+    {
+      "on": false,
+      "current_password": "{{password}}"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 200', () => pm.response.to.have.status(200));
+      pm.test('it is off', () => pm.expect(pm.response.json().two_step).to.eql(false));
+settings:
+  disableCookies: true
+order: 8750

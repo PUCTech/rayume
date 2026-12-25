@@ -15,6 +15,7 @@
 |---|---|
 | 400 | Well formed but not allowed |
 | 401 | No valid access token, a failed sign-in, or a bad refresh cookie |
+| 403 | Only `code_needed`: the password was right, and two-step sign-in wants the emailed code |
 | 404 | Doesn't exist, or isn't yours |
 | 409 | Taken (email, username), changed since you read it, or the account keeps no more (`too_many_…`, `caps.py`) |
 | 413 | A body over 1 MB, an upload or a live preview too large |
@@ -54,7 +55,8 @@ Plus and Pro are on sale, and Free has its limits, only when both `STRIPE_SECRET
 - **The site and the API must be on the same site** (`rayume.com`, `api.rayume.com`), or the `SameSite=Lax` cookie is never sent.
 - **LinkedIn gets no PKCE.** Its web flow answers `401 invalid_client` when PKCE fields are added. GitHub and Google keep it; `state` protects all three.
 - **A provider's email that already has an account** never signs in to it silently. The user signs in the old way and links the provider.
-- An unconfirmed email blocks nothing.
+- **Two-step sign-in** is off until turned on in Settings (`PUT /auth/two-step`). While it's on, `POST /auth/login` answers a right password with `403 code_needed` and emails a code; the same body with `code` signs in. Only a password sign-in asks: a provider has its own second step, and a password reset already went through the inbox.
+- An unconfirmed email blocks nothing but turning two-step sign-in on.
 - Deleting an account disables it, and signing in within 30 days brings it back. Then it's erased.
 
 ## Resumes

@@ -6,7 +6,8 @@ Price: Rayume is in beta and currently free. There is no paid plan.
 Who makes it: Raul Kolaric, in Brazil. It began as a PUCTech university project with Lorenzo Cunha and Thierry Nadjarian.
 
 Signing up: with an email and password, or with GitHub, Google or LinkedIn. Forgotten passwords are reset with a
-6-digit code sent by email.
+6-digit code sent by email. Two-step sign-in is optional, in Settings, Account and data, Sign-in methods: signing in with
+a password then also asks for a 6-digit code sent by email. Signing in with GitHub, Google or LinkedIn doesn't ask for it.
 
 The Master Resume: the user describes their experience (jobs, internships, class projects, hackathons, volunteering,
 education, certifications) in plain words, the way they'd tell a friend. Rayume pulls out the facts and writes the

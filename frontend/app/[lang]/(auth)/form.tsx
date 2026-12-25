@@ -3,9 +3,10 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ChangeEvent, type ComponentProps, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ApiError, cameFrom, currentUser, link, login, logout, register, resetPassword, signInUrl, verifyEmail, type Provider, type User } from "@/lib/auth";
+import { ApiError, cameFrom, currentUser, link, login, logout, needsCode, register, resetPassword, signInUrl, verifyEmail, type Provider, type User } from "@/lib/auth";
 import { saveOnboarding } from "../onboarding/store";
 import { loadedMe, setMe } from "../resumes/store";
+import { CodeStep } from "./code-step";
 import { badField, failure } from "./messages";
 import { brandInk } from "../(home)/brand-logo";
 import { legal } from "../legal/info";
@@ -336,7 +337,7 @@ function oauthMessage(t: Text, reason?: string, p?: Provider) {
 // A signed-in visitor otherwise goes straight on, and so does one back from an expired callback: LinkedIn
 // can call back twice, and the first call signed them in. `idle` is the page's fallback before the query is
 // read, which mustn't move anyone on.
-export function LoginForm({ oauthFailed, reason, provider: failed, linking, redirectTo, idle }: { oauthFailed?: boolean; reason?: string; provider?: Provider; linking?: Provider; redirectTo: string; idle?: boolean }) {
+export function LoginForm({ oauthFailed, reason, provider: failed, linking, redirectTo, idle, heading }: { heading: ReactNode; oauthFailed?: boolean; reason?: string; provider?: Provider; linking?: Provider; redirectTo: string; idle?: boolean }) {
   const { errors, setErrors, check, clear } = useErrors();
   const router = useRouter();
   const lang = useLang();
@@ -346,6 +347,9 @@ export function LoginForm({ oauthFailed, reason, provider: failed, linking, redi
   const [notice, setNotice] = useState(oauthFailed ? oauthMessage(t, reason, failed) : "");
   const [error, setError] = useState("");
   const [session, setSession] = useState<User | null>(null);
+  // two-step sign-in: the right password, held while the code from the email is typed. Dropped when the page goes
+  const [password, setPassword] = useState("");
+  useEffect(() => () => setPassword(""), []);
   const email = useSharedEmail();
   const back = linking && `${"/login"}?${new URLSearchParams({ error: "account_link_required", provider: linking, redirect_to: redirectTo })}`;
 
@@ -364,17 +368,22 @@ export function LoginForm({ oauthFailed, reason, provider: failed, linking, redi
     }
   };
 
+  const goOn = async () => {
+    if (linking) await link(linking, redirectTo);
+    else router.push(redirectTo);
+  };
+
   const signIn = async (form: HTMLFormElement) => {
-    const { password } = form.elements as unknown as Record<string, HTMLInputElement>;
+    const field = form.elements.namedItem("password") as HTMLInputElement;
     setBusy(true);
     setError("");
     setNotice("");
     try {
-      await login(email, password.value);
-      if (linking) await link(linking, redirectTo);
-      else router.push(redirectTo);
+      await login(email, field.value);
+      await goOn();
     } catch (e) {
       setBusy(false);
+      if (needsCode(e)) return setPassword(field.value);
       const bad = badField(e, lang);
       if (bad) {
         setErrors({ [bad[0]]: bad[1] });
@@ -382,15 +391,31 @@ export function LoginForm({ oauthFailed, reason, provider: failed, linking, redi
       } else if (e instanceof ApiError && e.status === 401) {
         // as Google and GitHub do: the wrong password goes, and the cursor waits for the next one
         setError(t.wrongPassword);
-        password.value = "";
-        password.focus();
+        field.value = "";
+        field.focus();
       } else setError(failure(e, lang));
     }
   };
 
+  if (password)
+    return (
+      <div className="transition duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none starting:translate-x-6 starting:opacity-0">
+        <CodeStep
+          email={email}
+          titleClass={title}
+          leadClass={lead}
+          verify={(code) => login(email, password, code)}
+          send={() => login(email, password).then(goOn, (e) => { if (!needsCode(e)) throw e; })}
+          onBack={() => setPassword("")}
+          onVerified={() => void goOn().catch((e) => (setPassword(""), setError(failure(e, lang))))}
+        />
+      </div>
+    );
+
   if (linking && session)
     return (
       <>
+        {heading}
         <p role="status" className="mt-8 rounded-xl bg-accent/[0.06] px-4 py-3 text-[14px] leading-snug text-accent-text shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--color-accent)_20%,transparent)]">
           {t.signedInAs(session.email, names[linking])}
         </p>
@@ -409,6 +434,7 @@ export function LoginForm({ oauthFailed, reason, provider: failed, linking, redi
 
   return (
     <>
+      {heading}
       {notice && <Notice>{notice}</Notice>}
       {linking && (
         <p role="status" className="mt-8 rounded-xl bg-accent/[0.06] px-4 py-3 text-[14px] leading-snug text-accent-text shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--color-accent)_20%,transparent)]">

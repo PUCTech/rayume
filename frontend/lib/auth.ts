@@ -33,6 +33,8 @@ export type User = {
   email_verified: boolean;
   // how the account signs in
   has_password: boolean;
+  // a password sign-in also asks for a code emailed to them
+  two_step: boolean;
   github_connected: boolean;
   google_connected: boolean;
   linkedin_connected: boolean;
@@ -128,7 +130,9 @@ export function showIn(lang: Lang) {
   window.location.assign(url);
 }
 
-export const login = (email: string, password: string) => post<Session>("/auth/login", { email, password }).then(keep).then(settle);
+// two-step sign-in answers a right password with 403 code_needed and an email; the same call with its code signs in
+export const login = (email: string, password: string, code?: string) => post<Session>("/auth/login", { email, password, code }).then(keep).then(settle);
+export const needsCode = (e: unknown) => e instanceof ApiError && e.detail === "code_needed";
 
 // the site this visit came from, by its host alone; undefined for our own pages, a typed address or a site that hides it
 export function cameFrom() {
@@ -231,6 +235,13 @@ export async function changePassword(current_password: string, new_password: str
   if (!fresh()) await refresh();
   if (!token) throw new ApiError(401);
   return post<Session>("/auth/password/change", { current_password, new_password }, { Authorization: `Bearer ${token.value}` }).then(keep);
+}
+
+// Settings → Two-step sign-in, on or off with the current password
+export async function setTwoStep(on: boolean, current_password: string) {
+  if (!fresh()) await refresh();
+  if (!token) throw new ApiError(401);
+  return send<User>("PUT", "/auth/two-step", { on, current_password }, { Authorization: `Bearer ${token.value}` });
 }
 
 // Connects a provider to the signed-in account. The API answers with the provider's URL instead of a

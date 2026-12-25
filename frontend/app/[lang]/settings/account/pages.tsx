@@ -116,7 +116,7 @@ const label = "block text-sm font-medium";
 const secondary = "inline-flex h-10 w-fit shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-surface px-4 text-[14px] font-medium text-ink shadow-card transition duration-200 hover:-translate-y-px active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60 pointer-coarse:h-11";
 const link = "font-medium text-accent-text underline underline-offset-2";
 
-function Failed({ message }: { message: string }) {
+export function Failed({ message }: { message: string }) {
   return message ? (
     <p role="alert" className="flex items-start gap-1.5 text-sm text-error-text">
       <WarningCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-error" />

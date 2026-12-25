@@ -14,6 +14,7 @@ EMAILS = Path(__file__).parent / "emails"
 LANGUAGES = ("en", "pt-BR")
 RESET_HTML = {lang: (EMAILS / f"password_reset{'' if lang == 'en' else '.' + lang}.html").read_text() for lang in LANGUAGES}
 VERIFY_HTML = {lang: (EMAILS / f"verify_email{'' if lang == 'en' else '.' + lang}.html").read_text() for lang in LANGUAGES}
+SIGN_IN_HTML = {lang: (EMAILS / f"sign_in_code{'' if lang == 'en' else '.' + lang}.html").read_text() for lang in LANGUAGES}
 
 RESET = {
     "en": (
@@ -27,6 +28,20 @@ RESET = {
         "Digite este código no Rayume para escolher uma nova senha:\n\n{code}\n\n"
         "Ele expira em 15 minutos. Uma senha nova encerra a sessão em todos os seus dispositivos.\n\n"
         "Não foi você? Ignore este email. Sua senha não muda.",
+    ),
+}
+SIGN_IN = {
+    "en": (
+        "Your Rayume sign-in code",
+        "Enter this code on Rayume to finish signing in:\n\n{code}\n\n"
+        "It expires in 15 minutes. Never give it to anyone: we don't ask for it by message or phone.\n\n"
+        "Wasn't you? Someone knows your password. Change it at https://rayume.com/forgot-password",
+    ),
+    "pt-BR": (
+        "Seu código para entrar no Rayume",
+        "Digite este código no Rayume para terminar de entrar:\n\n{code}\n\n"
+        "Ele expira em 15 minutos. Não passe o código para ninguém: nunca pedimos por mensagem ou telefone.\n\n"
+        "Não foi você? Alguém sabe sua senha. Troque em https://rayume.com/forgot-password?lang=pt-br",
     ),
 }
 VERIFY = {
@@ -82,6 +97,12 @@ def send_password_reset(to: str, code: str, idempotency_key: str, language: str 
     lang = _lang(language)
     subject, text = RESET[lang]
     send(to, subject, RESET_HTML[lang], text.format(code=code), code, idempotency_key)
+
+
+def send_sign_in_code(to: str, code: str, idempotency_key: str, language: str | None = "en") -> None:
+    lang = _lang(language)
+    subject, text = SIGN_IN[lang]
+    send(to, subject, SIGN_IN_HTML[lang], text.format(code=code), code, idempotency_key)
 
 
 def send_email_verification(to: str, link: str, idempotency_key: str, language: str | None = "en") -> None:
