@@ -47,6 +47,11 @@ const nextConfig: NextConfig = {
       ],
     }, ...assets];
   },
+  // The proxy leaves paths with a dot alone, for files. One that is no file (/wp-login.php) would match app/[lang] and
+  // answer the home page with a 200, a duplicate to search engines: once files are checked, send it to a page that isn't there.
+  async rewrites() {
+    return { beforeFiles: [], afterFiles: [{ source: "/:file([^/]*\\.[^/]*)/:rest*", destination: "/en/not-a-page" }], fallback: [] };
+  },
   // the docs read their Markdown from disk (app/[lang]/docs/pages.ts): ship it with any function that renders them
   outputFileTracingIncludes: { "/**": ["./app/[[]lang]/docs/content/**/*.md"] },
   // optimized images keep a month in Vercel's cache (the default follows the source's max-age, a day above)
