@@ -10,6 +10,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   # "Lint and build" is a required check, so the workflow can't use a paths filter (the check would never report).
   # A job skipped by its `if` reports success instead, so the build is skipped when nothing under frontend/ changed.

@@ -11,6 +11,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+permissions:
+  contents: read
+
 jobs:
   # Test is a required check, so the workflow can't use a paths filter (the check would never report).
   # A job skipped by its `if` reports success instead, so Test is skipped when nothing under backend/ changed.
