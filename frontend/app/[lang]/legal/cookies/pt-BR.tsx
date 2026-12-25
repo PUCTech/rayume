@@ -70,6 +70,7 @@ export const sections: Section[] = [
           <li>Escolhas de exibição (lista ou quadro, tema) e os itens que você marca nos nossos guias ficam no armazenamento local do seu navegador.</li>
           <li>Enquanto você está com a conta aberta, o armazenamento local também guarda um aviso que diz só isso, para as páginas não mostrarem os links de login enquanto carregam. Sair da conta apaga esse aviso.</li>
           <li>Quando você adiciona uma chave de acesso ou responde à nossa oferta de criar uma, o armazenamento local guarda a data, para a gente não perguntar de novo por 90 dias.</li>
+          <li>O armazenamento local também guarda como você entrou da última vez neste navegador (chave de acesso, senha, GitHub, Google ou LinkedIn), para marcar na página de login. Ele não diz qual conta, não é enviado para a gente e continua lá depois que você sai.</li>
           <li>
             A galeria de modelos guarda o seu currículo em cada modelo que você já viu (o PDF e uma imagem da primeira página) no banco de dados do navegador (IndexedDB), e
             no armazenamento local de qual conta eles são, para aparecerem na hora na próxima visita. Uma página é trocada quando o seu currículo ou o modelo muda, e depois de

@@ -8,7 +8,7 @@ export const legal = {
   // 30 days later, as the Terms' own Changes section promises
   termsUpdated: "December 24, 2026",
   termsEffective: "January 23, 2027",
-  // the Cookie Policy: the signed-in note in local storage, the gallery's pages of your resume, and when we offered a passkey
+  // the Cookie Policy: the signed-in note in local storage, the gallery's pages of your resume, when we offered a passkey, and how you last signed in
   cookiesUpdated: "December 25, 2026",
   accessibilityUpdated: "December 25, 2026",
   // the Privacy Policy: the home page's chats, kept until deleted, and what they send the AI; how long sessions last; feature usage; payments; dictation;

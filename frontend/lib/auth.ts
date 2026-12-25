@@ -95,8 +95,31 @@ function remember(on: boolean) {
   } catch {}
 }
 
+// How this browser last signed in, tagged on the login page; it outlives signing out. A provider's is only a mark in the
+// tab when they leave for it (leftFor), kept once they're back and signed in
+export type Way = Provider | "password" | "passkey";
+const lastWayKey = "rayume:last-way";
+const leftForKey = "rayume:left-for";
+export const leftFor = (p: Provider) => {
+  try {
+    sessionStorage.setItem(leftForKey, p);
+  } catch {}
+};
+export const lastWay = () => {
+  try {
+    return localStorage.getItem(lastWayKey);
+  } catch {
+    return null;
+  }
+};
+
 // a minute early, so a token never expires between the check and the request
-function keep(s: Session) {
+function keep(s: Session, way?: Way) {
+  try {
+    const used = way ?? sessionStorage.getItem(leftForKey);
+    if (used) localStorage.setItem(lastWayKey, used);
+    sessionStorage.removeItem(leftForKey);
+  } catch {}
   token = { value: s.access_token, until: Date.now() + (s.expires_in - 60) * 1000, user: s.user };
   if (s.restored) sessionStorage.setItem(restoredKey, "1");
   remember(true);
@@ -131,14 +154,14 @@ export function showIn(lang: Lang) {
 }
 
 // two-step sign-in answers a right password with 403 code_needed and an email; the same call with its code signs in
-export const login = (email: string, password: string, code?: string) => post<Session>("/auth/login", { email, password, code }).then(keep).then(settle);
+export const login = (email: string, password: string, code?: string) => post<Session>("/auth/login", { email, password, code }).then((s) => keep(s, "password")).then(settle);
 export const needsCode = (e: unknown) => e instanceof ApiError && e.detail === "code_needed";
 
 // A passkey instead: the browser shows the ones it has for Rayume, checks the person and signs our challenge
 export async function signInWithPasskey() {
   const options = await post<PublicKeyCredentialRequestOptionsJSON>("/auth/passkeys/login/options");
   const credential = await navigator.credentials.get({ publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(options) });
-  return post<Session>("/auth/passkeys/login", { credential: JSON.stringify(credential) }).then(keep).then(settle);
+  return post<Session>("/auth/passkeys/login", { credential: JSON.stringify(credential) }).then((s) => keep(s, "passkey")).then(settle);
 }
 
 // the site this visit came from, by its host alone; undefined for our own pages, a typed address or a site that hides it
@@ -150,7 +173,7 @@ export function cameFrom() {
 }
 
 export const register = (body: { email: string; password: string; username: string; name: string; language: Lang }) =>
-  post<Session>("/auth/register", { ...body, came_from: cameFrom() }).then(keep).then(settle);
+  post<Session>("/auth/register", { ...body, came_from: cameFrom() }).then((s) => keep(s, "password")).then(settle);
 
 // 202 whether or not the email has an account; the link lands on /reset-password#token=...
 export const forgotPassword = (email: string) => post<void>("/auth/password/forgot", { email });
@@ -162,7 +185,7 @@ export const verifyEmail = (token: string) => post<void>("/auth/email/verify", {
 export const resendVerification = () => authed<void>("POST", "/auth/email/resend");
 
 // signs every other session out and this one in
-export const resetPassword = (token: string, password: string) => post<Session>("/auth/password/reset", { token, password }).then(keep).then(settle);
+export const resetPassword = (token: string, password: string) => post<Session>("/auth/password/reset", { token, password }).then((s) => keep(s, "password")).then(settle);
 
 // One refresh at a time. Every refresh changes the cookie, and one that is two changes old looks stolen and ends the
 // session, so tabs share one promise and the Web Lock queues other tabs behind it; the

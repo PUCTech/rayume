@@ -38,6 +38,7 @@ test("signing in offers a passkey, which then signs in by itself until it's remo
   // no email typed, and where they were going survives
   await page.context().clearCookies();
   await open(page, "/login?redirect_to=/settings/account/sign-in");
+  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toHaveAccessibleDescription("Last used");
   await page.getByRole("button", { name: "Sign in with a passkey" }).click();
   await expect(page).toHaveURL(/\/settings\/account\/sign-in/);
   await expect(page.getByText(/last used/)).toBeVisible();
@@ -49,6 +50,7 @@ test("signing in offers a passkey, which then signs in by itself until it's remo
 
   await page.context().clearCookies();
   await open(page, "/login");
+  await expect(page.getByRole("button", { name: "Sign in with a passkey" })).toHaveAccessibleDescription("Last used");
   await page.getByRole("button", { name: "Sign in with a passkey" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "doesn't open any Rayume account" })).toBeVisible();
 });
@@ -73,4 +75,25 @@ test("the offer in pt-BR, turned down once", async ({ page }) => {
   await signIn();
   await expect(page).toHaveURL(/\/settings\/apps/);
   expect(asked.filter((u) => u.includes("/passkey"))).toEqual([]);
+});
+
+test("a provider is tagged as last used once it signed them in, not when they only left for it", async ({ page }) => {
+  await page.route("**/auth/google?**", (r) => r.fulfill({ contentType: "text/html", body: "Google" }));
+  const user = await signUp(page);
+  const cookies = await page.context().cookies();
+  await page.context().clearCookies();
+  await open(page, "/login");
+  await page.getByRole("link", { name: "Continue with Google" }).click();
+  await expect(page.getByText("Google", { exact: true })).toBeVisible();
+  await open(page, "/login");
+  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toHaveAccessibleDescription("Last used");
+  await expect(page.getByText("Last used")).toHaveCount(1);
+  // back from Google with a session
+  await page.context().addCookies(cookies);
+  await open(page, "/settings/account/sign-in");
+  await expect(page.getByText(user.email).first()).toBeVisible();
+  await page.context().clearCookies();
+  await open(page, "/login");
+  await expect(page.getByRole("link", { name: "Continue with Google" })).toHaveAccessibleDescription("Last used");
+  await expect(page.getByText("Last used")).toHaveCount(1);
 });

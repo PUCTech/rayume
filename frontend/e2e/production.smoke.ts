@@ -15,7 +15,7 @@ test("the smoke account signs in and sees its resumes", async ({ page }) => {
   await page.goto("/login", { waitUntil: "networkidle" });
   await page.getByRole("textbox", { name: "Email" }).fill(email);
   await page.getByRole("textbox", { name: "Password" }).fill(password);
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).not.toHaveURL(/\/login/);
   await page.goto("/resumes", { waitUntil: "networkidle" });
   // the home greets by name ("Good afternoon, …"), so any h1 means the signed-in page rendered
