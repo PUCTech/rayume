@@ -18,6 +18,7 @@ jobs:
     timeout-minutes: 2
     outputs:
       environment: ${{ steps.record.outputs.environment }}
+      sha: ${{ steps.record.outputs.sha }}
 
     steps:
       - name: Create the GitHub deployment and mark it successful
@@ -42,7 +43,7 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" \
             -f state=success -f environment_url="$url" -F auto_inactive=true --jq .state
           echo "deployment $id: $env at $url (${sha:0:7})"
-          echo "environment=$env" >> "$GITHUB_OUTPUT"
+          { echo "environment=$env"; echo "sha=$sha"; } >> "$GITHUB_OUTPUT"
 
   # a new production site: the production check, without the Gemini call (the API didn't change)
   # (docs/backend/smoke-tests.md)
@@ -61,3 +62,13 @@ jobs:
       issues: write
       actions: read
       deployments: read
+
+  indexnow:
+    name: Tell Bing what changed
+    needs: record
+    if: needs.record.outputs.environment == 'Production'
+    uses: ./.github/workflows/indexnow.yml
+    with:
+      sha: ${{ needs.record.outputs.sha }}
+    permissions:
+      contents: read

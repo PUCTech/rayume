@@ -2,7 +2,7 @@ import { ImageResponse } from "next/og";
 import { Frame, Mark, Sheet, accent, fonts, render } from "./banner";
 
 export { size, contentType } from "./banner";
-export const alt = "Rayume: your day to day tool to jobhunt. Turn class projects, hackathons and internships into LaTeX resumes tailored to every job.";
+export const alt = "Rayume: your resume, rewritten for every job. Turn class projects, hackathons and internships into LaTeX resumes.";
 
 // read at module scope, once, so the image is built with the site rather than on every crawler's visit
 const [classic, faces] = await Promise.all([render("classic"), fonts()]);
@@ -44,9 +44,9 @@ export default function Image() {
           </div>
         }
       >
-        <div style={{ display: "flex", fontFamily: "Geist Serif", fontSize: 82, lineHeight: 1.03, letterSpacing: -2.6 }}>Your day to day tool to jobhunt.</div>
+        <div style={{ display: "flex", fontFamily: "Geist Serif", fontSize: 82, lineHeight: 1.03, letterSpacing: -2.6 }}>Your resume, rewritten for every job.</div>
         <div style={{ display: "flex", marginTop: 26, fontSize: 27, lineHeight: 1.45, color: "rgba(22, 27, 34, 0.7)" }}>
-          Turn class projects, hackathons and internships into LaTeX resumes tailored to every job.
+          Turn class projects, hackathons and internships into LaTeX resumes.
         </div>
       </Frame>
     ),

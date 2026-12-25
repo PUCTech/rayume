@@ -9,15 +9,15 @@ export const site = "Rayume";
 
 // the site's own title and description: the layout's metadata, and the landing's structured data (json-ld.tsx)
 export const siteText = copy({
-  en: { description: "Turn class projects, hackathons and internships into LaTeX resumes tailored to every job.", title: "Rayume: your day to day tool to jobhunt" },
-  "pt-BR": { description: "Transforme projetos da faculdade, hackathons e estágios em currículos LaTeX feitos para cada vaga.", title: "Rayume: sua ferramenta do dia a dia para buscar emprego" },
+  en: { description: "Paste a job posting and Rayume tailors your resume to it, sets it in LaTeX and remembers which one you sent. For students and junior developers.", title: "Rayume: AI resumes tailored to each job" },
+  "pt-BR": { description: "Cole a vaga e o Rayume adapta o seu currículo a ela, monta em LaTeX e lembra qual você mandou. Para estudantes e devs em começo de carreira.", title: "Rayume: currículo com IA adaptado a cada vaga" },
 });
 
 // The image goes along too: openGraph set here replaces the layout's, image included, and wins over an
 // opengraph-image file in the page's own segment. image is a page's own (a template's), the site's banner
 // otherwise: the opengraph-image route and its twitter-image twin.
 type Image = { og: string; x: string; alt: string };
-const banner: Image = { og: "/opengraph-image", x: "/twitter-image", alt: "Rayume: your day to day tool to jobhunt" };
+const banner: Image = { og: "/opengraph-image", x: "/twitter-image", alt: "Rayume: your resume, rewritten for every job" };
 export const share = (title: string, description: string, image = banner, lang: Lang = "en"): Metadata => ({
   title,
   description,

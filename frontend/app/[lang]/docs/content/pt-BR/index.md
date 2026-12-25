@@ -5,6 +5,7 @@ Use o Rayume pelo app de IA que você já deixa aberto. Conecte ao Claude, ChatG
 ## Comece aqui
 
 - [Conectar um app de IA](/docs/connect): o passo a passo de cada app, o que pedir primeiro e como desconectar.
+- [Como funciona a adaptação](/docs/tailoring): o que o Rayume muda para cada vaga, no que ele nunca mexe, e um antes e depois de verdade.
 - [O Rayume no chat](/docs/chat): leia, mude e troque o visual do seu currículo sem sair da conversa, e veja toda a sua busca por emprego.
 - [Notícias pelo seu e-mail](/docs/email): o seu app de IA lê a caixa de entrada, e o Rayume avança a candidatura e põe a entrevista no seu calendário.
 - [O que a sua IA pode fazer](/docs/tools): cada ferramenta que o Rayume dá a um app conectado, e o que cada uma muda.

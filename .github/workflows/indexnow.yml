@@ -1,0 +1,34 @@
+name: IndexNow
+
+# Tells Bing which pages a production deploy changed (frontend/scripts/indexnow.mjs). Run by hand, it sends every page
+# but the single templates: for the first time, or after a change to all of them.
+on:
+  workflow_call:
+    inputs:
+      sha:
+        type: string
+        required: true
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  submit:
+    name: Tell Bing what changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.sha || github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Send the addresses
+        working-directory: frontend
+        env:
+          SHA: ${{ inputs.sha }}
+        run: |
+          if [ -z "$SHA" ]; then node scripts/indexnow.mjs --all; exit; fi
+          sleep 60  # rayume.com moves to the new deploy, so its sitemap has the new pages
+          git -c core.quotePath=false diff --name-only HEAD^ HEAD | node scripts/indexnow.mjs

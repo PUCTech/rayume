@@ -6,7 +6,7 @@ import type { Lang } from "@/lib/i18n";
 // sidebar order. The same files are the pages, /llms.txt's links and /llms-full.txt, so people and AI tools read
 // the same words. "" is the overview at /docs. A page's title is its file's first "# " line.
 export const groups: { title: Record<Lang, string>; slugs: string[] }[] = [
-  { title: { en: "Get started", "pt-BR": "Comece aqui" }, slugs: [""] },
+  { title: { en: "Get started", "pt-BR": "Comece aqui" }, slugs: ["", "tailoring"] },
   { title: { en: "AI apps", "pt-BR": "Apps de IA" }, slugs: ["connect", "chat", "email", "tools"] },
   { title: { en: "Developers", "pt-BR": "Para devs" }, slugs: ["mcp"] },
 ];

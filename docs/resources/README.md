@@ -209,7 +209,7 @@ From [`SYSTEM.md`](../design/SYSTEM.md), applied to long form:
   ```
 
   In JSX text, write `{" "}` between the words. Check the result at both 1440 and 375.
-- **Rayume only as it is.** Try the feature before writing a sentence about it. What is shipped is fact; anything else is never written as something the reader can use today. One mention of Rayume per piece, where it's relevant; every page already ends with the call to try it.
+- **Rayume only as it is.** Try the feature before writing a sentence about it. What is shipped is fact; anything else is never written as something the reader can use today. One mention of Rayume per piece, where it's relevant (a comparison of tools has more); every page already ends with the call to try it.
 
 ## Both languages
 
@@ -233,7 +233,7 @@ Rayume is candidate-only (see [`direction.md`](../direction.md#decisions)). A pi
 - no job board or job listings, no "jobs we found for you";
 - no ATS scoring or "your resume scores 87%", ours or anyone's offered as a product;
 - no auto-apply, no scrapers or job alerts;
-- no pricing, plans or "free for now";
+- no pricing, plans or "free for now". The one exception is a comparison of tools (`resume-tailoring-tools`): other companies' prices come from their own pages, opened that day and dated in the text, Rayume's own price is only a link to `/pricing`, and the piece says we make Rayume and when to pick something else;
 - no recruiter-side tools.
 
 If a topic heads there, flag it to the team instead of writing it.

@@ -16,7 +16,7 @@ export async function GET() {
   const pricing = (await plansOnSale()) ? "every feature free, with 10 AI-tailored resumes and 50 chat messages a month; Plus and Pro give more of both, paid once by the month, with no subscription" : "free today; what the paid plans will cost, by the month, with no subscription";
   const body = `# Rayume
 
-> Rayume writes ATS-friendly LaTeX resumes for tech students and early-career developers. AI writes and tailors the content to each job; the user never touches LaTeX. Available in English and Brazilian Portuguese.
+> Rayume is an AI resume builder and job tracker that tailors a LaTeX resume to each job posting, for tech students and early-career developers. It never adds facts the user did not give, shows every change, and remembers which resume went to which company; the user never touches LaTeX. Available in English and Brazilian Portuguese.
 
 What a user can do on rayume.com: keep a Master Resume (profile and experiences), save job postings (on the site or with the browser extension), have a resume written and tailored to a saved job, edit it on the typeset PDF or by asking in a chat, pick from the template gallery, and download the PDF. Every change is a new version that can be restored.
 
