@@ -14,7 +14,7 @@ test("the open job's fit on the pill and its card, cached", async ({ context }) 
   await login.goto(`${site}/login`, { waitUntil: "networkidle" });
   await login.getByRole("textbox", { name: "Email" }).fill(user.email);
   await login.getByRole("textbox", { name: "Password" }).fill(user.password);
-  await login.getByRole("button", { name: "Sign in" }).click();
+  await login.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(login).not.toHaveURL(/\/login/);
 
   // count the worker's preview calls (its requests aren't the pages')
