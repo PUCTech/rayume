@@ -242,6 +242,8 @@ Everything below runs on its own; the repo settings are on Settings → Code sec
 | Trivy on the images: the worker's on every PR, the backend's before it's pushed to GHCR | `latex-worker.yml`, `backend.yml` | a critical CVE that has a fix |
 | Every action pinned by commit SHA, tag in a comment; Dependabot bumps both | `.github/workflows/` | — |
 
+**Reports from outside** arrive as private reports on GitHub (Security → Advisories) or at `hello@rayume.com`; `frontend/public/.well-known/security.txt` points to both. Move its `Expires` forward every November: past that date the file no longer counts.
+
 **Triage.** Whoever opens or reviews the next PR in that folder handles a red audit step; it's never skipped or silenced without a comment saying why and until when. Dependabot PRs are reviewed like any other (one approval) and merged within a week; a security update or a critical alert within two days. A CodeQL finding is fixed, or dismissed in the Security tab with the reason.
 
 ## 6. If personal data leaks
