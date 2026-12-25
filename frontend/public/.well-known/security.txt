@@ -1,0 +1,5 @@
+Contact: https://github.com/PUCTech/rayume/security/advisories/new
+Contact: mailto:hello@rayume.com
+Expires: 2027-12-01T00:00:00Z
+Preferred-Languages: en, pt
+Canonical: https://rayume.com/.well-known/security.txt
