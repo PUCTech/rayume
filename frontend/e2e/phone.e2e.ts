@@ -87,3 +87,15 @@ test("the landing's two resumes are compared on one screen", async ({ page }) =>
   const cards = await page.getByRole("img", { name: /An eye reads the same resume/ }).boundingBox();
   expect(cards!.height).toBeLessThanOrEqual(page.viewportSize()!.height - 80); // the header
 });
+
+// Safari continues a pinned bar behind the clock of a dark phone only when the bar is opaque and dark
+for (const [scheme, bar] of [["dark", "rgb(21, 22, 27)"], ["light", "rgb(255, 255, 255)"]] as const) {
+  test(`the phone's bar joins the status bar of a ${scheme} phone`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await open(page, "/legal");
+    await page.evaluate(() => scrollTo(0, 400));
+    await expect(page.getByRole("banner").first()).toHaveCSS("background-color", bar);
+    // the strip that hides the page between the two on a flick keeps up with the scroll
+    await expect.poll(() => page.evaluate(() => new DOMMatrix(getComputedStyle(document.body, "::before").transform).m42 - scrollY)).toBeCloseTo(0, 0);
+  });
+}

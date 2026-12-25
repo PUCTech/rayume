@@ -231,6 +231,52 @@
   --glass-sat: initial;
 }
 
+/* On a flick Safari draws a pinned bar a hair late, and the page shows in a line between it and the status bar. A strip
+   of the bar's colour follows the scroll, just above the screen and 3px into it, under the bar */
+@media (width < 40rem) {
+  @supports (animation-timeline: scroll()) {
+    body:has(.phone-bar)::before {
+      content: "";
+      position: absolute;
+      inset-inline: 0;
+      top: -12rem;
+      z-index: 45; /* over the page, under the bars and every dialog */
+      height: calc(12rem + 3px);
+      background: var(--phone-bar, var(--color-paper));
+      pointer-events: none;
+      animation: phone-bar linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 100000px;
+    }
+  }
+}
+
+/* a pixel for each pixel scrolled */
+@keyframes phone-bar {
+  to {
+    transform: translateY(100000px);
+  }
+}
+
+/* The bar at the top of a phone. With the phone in dark mode Safari continues a pinned bar behind the clock only when
+   it's dark: a light one gets a grey band there, with the page showing through. The dark theme's colours, always opaque */
+@media (prefers-color-scheme: dark) and (width < 40rem) {
+  :root {
+    --phone-bar: #15161b;
+  }
+
+  .phone-bar {
+    --color-paper: var(--phone-bar);
+    --color-ink: #eceef5;
+    --color-surface: #272931;
+    --color-on-ink: #15161b;
+    --brand-mark: 35%;
+    --brand-text: 42%;
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+  }
+}
+
 html,
 body {
   background: var(--background);
