@@ -52,6 +52,6 @@ LOOK="/ /pricing" npx playwright test -c playwright.look.config.ts
 | `plans` | Without Stripe's keys nothing is on sale or limited. The rest only with `E2E_PLANS=1`, which puts Plus and Pro on sale against a fake Stripe: Free runs out, leaving Stripe charges nothing, Plus starts when the signed webhook arrives; the limit says when it starts again |
 | `templates` | The gallery lists only templates Rayume fills, and the others' own pages still open; each card and the viewer show the user's resume, typeset four at a time, kept for the next visit, typeset again when the resume or the template changes, and erased with the session |
 | `phone` | No sideways scroll on the public pages; the landing hero fits the first screen |
-| `a11y` | axe (WCAG 2.1 A and AA) on the public and signed-in pages, minus two rules still failing |
+| `a11y` | axe (WCAG 2.1 A and AA) on the public and signed-in pages |
 
 OAuth sign-in stays manual: it needs the real providers.
