@@ -238,3 +238,17 @@ test("a browser that can't keep pages typesets them on each visit", async ({ pag
   }
   expect(errors).toEqual([]);
 });
+
+// Google asked for 409 of these in production and got a 500 for each: `next dev` draws them, only the built site refused
+test("a shared template link has its picture", async ({ request }) => {
+  for (const slug of ["jake", "classic", "not-a-template"]) {
+    for (const twin of ["opengraph-image", "twitter-image"]) {
+      const res = await request.get(`/templates/${slug}/${twin}/card`);
+      if (slug === "not-a-template") expect(res.status(), `${slug} ${twin}`).toBeLessThan(500);
+      else {
+        expect(res.status(), `${slug} ${twin}`).toBe(200);
+        expect(res.headers()["content-type"]).toBe("image/png");
+      }
+    }
+  }
+});

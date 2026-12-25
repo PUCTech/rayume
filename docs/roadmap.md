@@ -72,7 +72,7 @@ The claims were checked against the code. Left: the demos show real output from 
 16. **The application queue:** many jobs prepared at once, each approved by the user.
 17. **Be the answer** when someone asks an AI app or a search engine for a tool that tailors a resume to a job. On 2026-12-25 neither ChatGPT nor Claude named Rayume to someone who didn't have it connected.
     - Raul posts, once step 3 is done: TabNews, Product Hunt, the MCP registry, and the authors of "best tools" lists.
-    - Decide from Search Console whether the templates Rayume can't fill (most of the sitemap) stay indexed. Not without its data.
+    - Every template stays indexed: 7 of the first 11 clicks from Google landed on one (Search Console, 2026-12-25). Look again once there are a few hundred.
     - Once a month, logged out, ask ChatGPT, Claude, Gemini and Perplexity the same ten questions, in both languages, and count who names Rayume.
 
     **Done when:** two of the four name Rayume for "adaptar currículo para vaga de dev júnior".
