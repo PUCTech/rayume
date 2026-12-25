@@ -1,6 +1,7 @@
 import { Section, SectionHead } from "@/components/site";
 import { copy } from "@/lib/i18n";
 import { plansOnSale } from "@/lib/on-sale";
+import { legal } from "../legal/info";
 import { shareIn } from "../share";
 import { getLang } from "../server-lang";
 import { Questions } from "../(home)/sections/questions";
@@ -56,7 +57,7 @@ export default async function Page() {
   const onSale = await plansOnSale();
   return (
     <>
-      <Pricing onSale={onSale} seller={process.env.SELLER} />
+      <Pricing onSale={onSale} seller={legal.owner} />
 
       <OwnAi />
 

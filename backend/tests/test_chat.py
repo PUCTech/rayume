@@ -164,6 +164,9 @@ def test_past_chats(client, db):
     assert [c["title"] for c in listed] == ["a kafka consumer at nimbus", "cv.pdf"] and "messages" not in listed[0]
     got = client.get(f"/chats/{ID}", headers=auth(user)).json()["messages"]
     assert got[0]["card"]["skill"] == "Kafka" and got[2]["card"]["done"]["to"] == "Nimbus" and got[2]["card"]["draft"]["bullet"] == ""
+    exported = client.get("/chats/export", headers=auth(user)).json()
+    assert [(c["title"], len(c["messages"])) for c in exported] == [("a kafka consumer at nimbus", 3), ("cv.pdf", 1)]
+    assert client.get("/chats/export", headers=auth(other)).json() == []
     # someone else's id is theirs alone: not read, not deleted, and free to use
     assert client.get("/chats", headers=auth(other)).json() == []
     assert client.get(f"/chats/{ID}", headers=auth(other)).json() == {"detail": "chat_not_found"}

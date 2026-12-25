@@ -1,0 +1,10 @@
+$kind: http-request
+description: Every past chat with its messages, for the download of the user's data in Settings.
+url: "{{baseUrl}}/chats/export"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 200', () => pm.response.to.have.status(200));
+      pm.test('chats with their messages', () => pm.response.json().forEach(c => pm.expect(c.messages).to.be.an('array')));
+order: 4500

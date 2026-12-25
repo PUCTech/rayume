@@ -8,6 +8,7 @@ import { saveOnboarding } from "../onboarding/store";
 import { loadedMe, setMe } from "../resumes/store";
 import { badField, failure } from "./messages";
 import { brandInk } from "../(home)/brand-logo";
+import { legal } from "../legal/info";
 import { templateOf } from "../templates/data";
 import { copy, } from "@/lib/i18n";
 import { useLang } from "../lang";
@@ -65,7 +66,7 @@ const text = copy({
     creating: "Creating your account…",
     createAccount: "Create account",
     haveOne: "Already have an account?",
-    agree: ["By creating an account you agree to our ", "Terms", " and ", "Privacy Policy", "."],
+    agree: [`By creating an account you confirm you're ${legal.minimumAge} or older and agree to our `, "Terms", " and ", "Privacy Policy", "."],
     tooManyChanges: "You've changed your password 3 times today. Try again tomorrow.",
     askNew: "Ask for a new one",
     linkExpired: "That link has expired or was already used.",
@@ -129,7 +130,7 @@ const text = copy({
     creating: "Criando sua conta…",
     createAccount: "Criar conta",
     haveOne: "Já tem uma conta?",
-    agree: ["Ao criar uma conta você concorda com nossos ", "Termos", " e com a ", "Política de Privacidade", "."],
+    agree: [`Ao criar uma conta você confirma que tem ${legal.minimumAge} anos ou mais e concorda com nossos `, "Termos", " e com a ", "Política de Privacidade", "."],
     tooManyChanges: "Você já trocou a senha 3 vezes hoje. Tente de novo amanhã.",
     askNew: "Peça um novo",
     linkExpired: "Esse link expirou ou já foi usado.",
@@ -447,7 +448,26 @@ export function LoginForm({ oauthFailed, reason, provider: failed, linking, redi
           {t.create}
         </Link>
       </p>
+      <Agree />
     </>
+  );
+}
+
+// What an account agrees to; the API saves which version (LEGAL_VERSION). On login too: a provider's button there can create one.
+function Agree() {
+  const t = text[useLang()];
+  return (
+    <p className="mt-4 max-w-[44ch] text-[13px] leading-relaxed text-ink/70">
+      {t.agree[0]}
+      <Link href={"/legal/terms"} className="underline underline-offset-2 hover:text-ink">
+        {t.agree[1]}
+      </Link>
+      {t.agree[2]}
+      <Link href={"/legal/privacy"} className="underline underline-offset-2 hover:text-ink">
+        {t.agree[3]}
+      </Link>
+      {t.agree[4]}
+    </p>
   );
 }
 
@@ -652,17 +672,7 @@ export function SignupForm() {
         </Link>
       </p>
 
-      <p className="mt-4 max-w-[44ch] text-[13px] leading-relaxed text-ink/70">
-        {t.agree[0]}
-        <Link href={"/legal/terms"} className="underline underline-offset-2 hover:text-ink">
-          {t.agree[1]}
-        </Link>
-        {t.agree[2]}
-        <Link href={"/legal/privacy"} className="underline underline-offset-2 hover:text-ink">
-          {t.agree[3]}
-        </Link>
-        {t.agree[4]}
-      </p>
+      <Agree />
     </>
   );
 }

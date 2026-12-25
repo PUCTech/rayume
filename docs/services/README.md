@@ -33,7 +33,7 @@ Shared logins and the team inbox are `rayume.app@gmail.com` unless a row says ot
 
 Before selling:
 
-1. The seller's name, CPF or CNPJ, and address must be on the site, and the terms read by a lawyer ([Decreto 7.962/2013](https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2013/decreto/d7962.htm), art. 2). An individual would publish their own. Put them in one line in `SELLER` on Vercel, never in git, and redeploy: `/pricing` and the terms show it while plans are on sale.
+1. `/pricing` and the terms name the seller, Raul, by name only (`owner` in [`info.ts`](../../frontend/app/[lang]/legal/info.ts)). Have a lawyer read the terms, and say what else [Decreto 7.962/2013](https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2013/decreto/d7962.htm), art. 2, needs on the page.
 2. Ask an accountant how the income is taxed, and whether each sale needs a nota fiscal.
 
 Try it in a [sandbox](https://docs.stripe.com/sandboxes), with a local API. A sandbox has its own keys, and no money moves.
@@ -51,7 +51,7 @@ Then for real:
 3. In the business settings, set the public name, the support email and the statement descriptor, and turn on receipts by email.
 4. Put both settings on Render together and deploy: the API won't start with only one. The site follows within an hour; redeploy it on Vercel to have it at once.
 5. Buy one month yourself, see the plan start, and refund it.
-6. The terms get their Paid plans section by themselves. Move `termsUpdated` and `termsEffective` in [`info.ts`](../../frontend/app/[lang]/legal/info.ts), on the day plans go on sale. That first time needs no notice: the accounts are the team's and friends' (Raul, 2026-12-24). Later material changes do, 30 days before, as the terms promise.
+6. The terms get their Paid plans section by themselves. Move `termsUpdated` and `termsEffective` in [`info.ts`](../../frontend/app/[lang]/legal/info.ts), and `LEGAL_VERSION` in `auth.py`, on the day plans go on sale. That first time needs no notice: the accounts are the team's and friends' (Raul, 2026-12-24). Later material changes do, 30 days before, as the terms promise.
 
 **To stop selling,** remove both settings: every limit goes too, payments stay, and the API refuses new ones at once, before the site's buttons go. Refund anyone with months left first.
 

@@ -7,7 +7,7 @@ import httpx
 
 from hashlib import sha256
 
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from typing import Annotated, Literal, NamedTuple
 
@@ -46,6 +46,8 @@ LanguageParam = Annotated[
 ]
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
+# the later of termsUpdated and privacyUpdated in frontend/app/[lang]/legal/info.ts (legal.test.ts there checks it)
+LEGAL_VERSION = date(2026, 12, 24)
 OAUTH_STATE_TTL_SECONDS = 600
 OAUTH_STATE_AUDIENCE = "rayume-oauth-state"
 EMAIL_VERIFY_AUDIENCE = "rayume-email-verify"
@@ -149,6 +151,7 @@ def register(body: RegisterRequest, https_response: Response, request: Request, 
         language=body.language,
         preferences={"usage_events": True},  # the policy they sign up under says so
         password_hash=hash_password(body.password),
+        legal_version=LEGAL_VERSION,
     )
 
     try:
@@ -733,6 +736,7 @@ def resolve_oauth_user(db: Session, client: httpx.Client, provider: str, link_us
                 name=(name or login)[:100],
                 picture_url=str(picture) if picture else None,
                 password_hash=None,
+                legal_version=LEGAL_VERSION,
                 email_verified_at=func.now(),  # every provider path above requires a verified email
             )
             .on_conflict_do_nothing()

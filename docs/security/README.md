@@ -244,6 +244,17 @@ Everything below runs on its own; the repo settings are on Settings → Code sec
 
 **Triage.** Whoever opens or reviews the next PR in that folder handles a red audit step; it's never skipped or silenced without a comment saying why and until when. Dependabot PRs are reviewed like any other (one approval) and merged within a week; a security update or a critical alert within two days. A CodeQL finding is fixed, or dismissed in the Security tab with the reason.
 
+## 6. If personal data leaks
+
+Brazil's rule ([Resolução CD/ANPD nº 15/2024](https://www.in.gov.br/en/web/dou/-/resolucao-cd/anpd-n-15-de-24-de-abril-de-2024-556243024)): when a leak can cause people relevant risk or harm, the ANPD (Brazil's data protection authority) and the people affected hear about it within **three business days** of us knowing it touched personal data. Raul decides and sends both.
+
+1. **Stop it.** Rotate the leaked secret or turn off what leaks. Keep the logs: ours are deleted after 90 days, some providers' sooner.
+2. **Write down** when it happened, when we knew, what data, how many people (and how many under 18), and what was done.
+3. **Decide.** Passwords, sign-in tokens, resumes, contacts or many people at once: treat it as relevant and tell. If not, write why.
+4. **Tell the ANPD** through the incident form on [gov.br/anpd](https://www.gov.br/anpd). What isn't known yet can follow, so don't wait for it.
+5. **Email each person affected,** in their language: what happened, which data, the risk to them, what we did, what they should do, the day we found out, and `privacy@rayume.com`.
+6. **Keep the record for five years,** also when nobody was told. It holds personal data, so never in this public repository.
+
 ## Review checklists
 
 **PR that adds the render worker**

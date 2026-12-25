@@ -131,7 +131,7 @@ const text = copy({
 
 type T = (typeof text)["en"];
 
-export function Pricing({ onSale, seller }: { onSale: boolean; seller?: string }) {
+export function Pricing({ onSale, seller }: { onSale: boolean; seller: string }) {
   const t = text[useLang()];
   const [months, setMonths] = useState(3);
   const [left, setLeft] = useState(false);
@@ -182,7 +182,7 @@ export function Pricing({ onSale, seller }: { onSale: boolean; seller?: string }
               <Link href="/legal/terms#plans" className="text-accent-text underline underline-offset-2">
                 {t.terms}
               </Link>
-              {seller && <span className="mt-1 block">{t.seller} {seller}</span>}
+              <span className="mt-1 block">{t.seller} {seller}</span>
             </p>
           )}
           <Campus t={t.campus} />

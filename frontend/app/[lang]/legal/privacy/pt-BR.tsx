@@ -20,7 +20,7 @@ export const summary = [
   "Coletamos seus dados de conta, o conteúdo de carreira que você escreve, as vagas que você salva e os currículos que fazemos a partir deles.",
   "Modelos de IA, acessados pelo OpenRouter, processam seu texto para escrever e adaptar currículos, e não podem treinar com ele.",
   "Não vendemos seus dados, não mostramos anúncios e não usamos cookies de rastreamento.",
-  "Seus dados são guardados em servidores fora do Brasil, principalmente nos EUA, por fornecedores obrigados por contrato a protegê-los.",
+  "Seus dados são guardados fora do Brasil, principalmente nos EUA. A política lista cada fornecedor, o que ele faz e em que país.",
   `Registramos quais recursos você usa, nunca o que você escreve, por ${legal.usageRetentionMonths} meses. Um botão em Configurações desliga e apaga.`,
   `Os registros de segurança são apagados depois de ${legal.logRetentionDays} dias. Exclua sua conta e tudo nela é apagado depois de ${legal.eraseDays} dias.`,
   `Escreva para ${legal.email} para exercer qualquer direito da LGPD: acesso, correção, portabilidade, eliminação e outros.`,
@@ -37,8 +37,8 @@ export const sections: Section[] = [
           por que e como eles são tratados.
         </p>
         <p>
-          O <strong>encarregado</strong> pelo tratamento de dados pessoais (art. 41 da LGPD) é {legal.controllerShortPt}, que você contata pelo email {mail}. É por esse canal que
-          você exerce seus direitos e tira dúvidas sobre esta política.
+          <strong>Contato de privacidade.</strong> Para saber o que guardamos sobre você, corrigir, receber uma cópia, apagar ou reclamar, escreva para {mail}. Quem lê e responde
+          é {legal.owner}. É por esse canal que você exerce os direitos que a LGPD te dá, e é por ele que a ANPD, a autoridade brasileira de proteção de dados, fala com a gente.
         </p>
         <p>
           Esta política vale para o site, o app, a API e a extensão de navegador do Rayume (o &ldquo;Serviço&rdquo;). Ela não vale para sites de terceiros que você visita,
@@ -237,8 +237,8 @@ export const sections: Section[] = [
         <p>Não vendemos seus dados pessoais. Compartilhamos só:</p>
         <ul>
           <li>
-            <strong>Com operadores</strong> que executam partes do Serviço por nós e só podem usar seus dados para isso: Vercel e Render (hospedagem), Supabase (banco de
-            dados), Cloudflare (armazenamento dos seus PDFs e fotos, e o nosso domínio), Resend (emails de login) e o OpenRouter com os provedores de modelos para onde ele
+            <strong>Com operadores</strong> que executam partes do Serviço por nós e só podem usar seus dados para isso: Vercel e Render (hospedagem), Microsoft Azure (o servidor que transforma seu currículo em PDF), Supabase (banco de
+            dados), Cloudflare (armazenamento dos seus PDFs e fotos, e o nosso domínio), Resend (emails de login), Google (a caixa de entrada que recebe o que você nos escreve) e o OpenRouter com os provedores de modelos para onde ele
             encaminha os pedidos (IA) e a Exa (buscas na web no chat). Eles são obrigados por contrato a proteger os dados.
           </li>
           <li>
@@ -286,11 +286,30 @@ export const sections: Section[] = [
     body: (
       <>
         <p>
-          Nossos operadores guardam e processam seus dados fora do Brasil, principalmente nos Estados Unidos (banco de dados, hospedagem, armazenamento de arquivos, envio de
-          emails, pagamentos e IA). Essa transferência é necessária para executar o serviço que você pediu (art. 33, IX da LGPD) e acontece com operadores obrigados por
-          contrato a proteger os dados como esta política descreve.
+          O Rayume é operado do Brasil, mas quase tudo o que você guarda nele fica nos Estados Unidos, porque é lá que estão os fornecedores que usamos. Essa transferência é
+          necessária para executar o serviço que você pediu (art. 33, IX da LGPD). Os dados vão criptografados, cada vez que você usa a parte do Serviço que precisa deles, e
+          ficam lá pelos prazos de <a href="#retention">Por quanto tempo guardamos</a>.
         </p>
-        <p>Se você quiser saber quais são os fornecedores e onde cada um guarda os dados, escreva para {mail}.</p>
+        <Table
+          head={["Fornecedor", "O que faz com seus dados", "Onde"]}
+          rows={[
+            ["Supabase", "Guarda o banco de dados: conta, conteúdo de carreira, vagas e currículos", "Estados Unidos (Oregon)"],
+            ["Render", "Roda a nossa API, por onde passa cada pedido", "Estados Unidos (Oregon)"],
+            ["Microsoft Azure", "Roda o servidor que transforma seu currículo em PDF", "Estados Unidos (Virgínia)"],
+            ["Cloudflare", "Guarda seus PDFs e fotos, e transporta o nosso tráfego", "Estados Unidos e a rede global dela"],
+            ["Vercel", "Entrega o site e conta as visitas", "Estados Unidos e a rede global dela"],
+            ["OpenRouter e os provedores de modelos que ele usa", "Processam o texto de cada pedido à IA", "Estados Unidos e outros países onde esses provedores operam"],
+            ["Exa", "Faz as buscas na web do chat", "Estados Unidos"],
+            ["Resend", "Envia os emails de login", "Brasil (São Paulo) e Estados Unidos"],
+            ["Google", "Guarda a caixa de entrada que recebe o que você nos escreve", "Estados Unidos e outros países onde o Google opera"],
+            ["Stripe", "Recebe o pagamento, se você comprar um plano", "Estados Unidos e outros países onde a Stripe opera"],
+          ]}
+        />
+        <p>
+          Nós respondemos a você pelo que é feito com seus dados, e cada fornecedor precisa protegê-los como esta política descreve. As medidas estão em{" "}
+          <a href="#security">Segurança</a>. Seus direitos valem do mesmo jeito para os dados que estão fora do Brasil: escreva para {mail} ou reclame à ANPD, como explicado em{" "}
+          <a href="#rights">Seus direitos</a>.
+        </p>
       </>
     ),
   },
@@ -336,7 +355,8 @@ export const sections: Section[] = [
         </ul>
         <p>
           Nenhum sistema é perfeitamente seguro. Se um incidente de segurança puder causar risco ou dano relevante a você, vamos avisar você e a Autoridade Nacional de
-          Proteção de Dados (ANPD), como exige o art. 48 da LGPD.
+          Proteção de Dados (ANPD) em até três dias úteis depois de saber, como exigem o art. 48 da LGPD e a Resolução CD/ANPD nº 15/2024. O aviso diz o que aconteceu, quais dados
+          foram afetados, os riscos para você, o que estamos fazendo e com quem falar.
         </p>
       </>
     ),
@@ -397,7 +417,7 @@ export const sections: Section[] = [
     title: "Contato",
     body: (
       <>
-        <p>Para qualquer dúvida ou pedido sobre privacidade, escreva para o encarregado em {mail}.</p>
+        <p>Para qualquer dúvida ou pedido sobre privacidade, escreva para {mail}.</p>
         <p>
           Veja também nossos <Link href="/legal/terms">Termos de Uso</Link> e nossa <Link href="/legal/cookies">Política de Cookies</Link>.
         </p>

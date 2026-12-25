@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { logIn, logSize, open, resetCode, signUp } from "./helpers";
 import { api } from "./stack";
@@ -120,4 +121,24 @@ test("usage: an account from before it is asked once, and the switch turns it of
   await open(page, "/settings/account");
   await expect(ask).toHaveCount(0);
   await expect(usage).not.toBeChecked();
+});
+
+test("the download of your data has every version of a resume, and the chats", async ({ page }) => {
+  await signUp(page);
+  const token = page.waitForRequest((r) => r.url() === `${api}/me` && !!r.headers().authorization);
+  await open(page, "/settings/account/data");
+  const headers = { Authorization: (await token).headers().authorization };
+  await page.request.post(`${api}/experiences`, { headers, data: { type: "professional", data: { title: "Intern", organization: "Acme", bullets: ["Built a dashboard"] } } });
+  const made = await (await page.request.post(`${api}/resumes`, { headers, data: { title: "My resume", template: "classic" } })).json();
+  const saved = await page.request.post(`${api}/resumes/${made.public_id}/versions`, { headers, data: { base_version: 1, content: { ...made.content, profile: { ...made.content.profile, summary: "A second version" } } } });
+  expect(saved.status()).toBe(201);
+  await page.request.put(`${api}/chats/aaaaaaaaaaaa`, { headers, data: { messages: [{ id: "m1", role: "user", text: "I ran the robotics club" }] } });
+
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download", exact: true }).click();
+  const data = JSON.parse(await readFile(await (await download).path(), "utf8"));
+  expect(data.resumes[0].versions.map((v: { version: number }) => v.version)).toEqual([2, 1]);
+  expect(data.resumes[0].versions[0].content.profile.summary).toBe("A second version");
+  expect(data.chats[0].messages[0].text).toBe("I ran the robotics club");
+  expect(data.devices).toHaveLength(1);
 });

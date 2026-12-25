@@ -71,7 +71,7 @@ def test_register_logs_in_and_lowercases(client, db):
     assert body["token_type"] == "bearer"
     assert body["user"]["username"] == "zz_auth"
     assert decode_access_token(body["access_token"])["sub"] == body["user"]["public_id"]
-    assert db.scalar(select(User.email).where(User.username == "zz_auth")) == EMAIL
+    assert db.execute(select(User.email, User.legal_version).where(User.username == "zz_auth")).one() == (EMAIL, auth.LEGAL_VERSION)
     assert res.cookies["refresh_token"]
     assert len(events(db, "auth.login")) == 1
 
@@ -398,7 +398,7 @@ def test_register_is_limited_after_five_accounts(limited, db):
 
 
 @pytest.mark.parametrize("provider", ["github", "google", "linkedin"])
-def test_oauth_callback_creates_rayume_session(client, monkeypatch, provider):
+def test_oauth_callback_creates_rayume_session(client, db, monkeypatch, provider):
     monkeypatch.setattr(auth.settings, f"{provider}_client_id", "test-client")
     monkeypatch.setattr(auth.settings, f"{provider}_client_secret", "test-secret")
     monkeypatch.setattr(auth.settings, "frontend_url", "http://localhost:3000")
@@ -455,6 +455,7 @@ def test_oauth_callback_creates_rayume_session(client, monkeypatch, provider):
     refresh = client.post("/auth/refresh")
     assert refresh.status_code == 200
     assert refresh.json()["user"][f"{provider}_connected"]
+    assert db.scalar(select(User.legal_version).where(User.public_id == refresh.json()["user"]["public_id"])) == auth.LEGAL_VERSION
 
 
 @pytest.fixture
