@@ -35,7 +35,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     metadataBase: new URL(`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL ?? "rayume.com"}`),
     applicationName: site,
-    ...share("Rayume", description, undefined, lang),
+    ...share(title, description, undefined, lang),
     openGraph: { type: "website", siteName: site, locale: lang === "en" ? "en_US" : "pt_BR", url: "/", title, description },
     twitter: { card: "summary_large_image", title, description },
   };

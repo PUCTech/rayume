@@ -74,6 +74,8 @@ Then for real:
 | **healthchecks.io** | The dead-man's switch for the production checks: emails when no passing scheduled run pings it for 15 minutes ([smoke tests](../backend/smoke-tests.md)) | Check "rayume production health": 5-minute period, 10-minute grace, alerting the account's email | Repo secret `HEARTBEAT_URL` (its ping URL) |
 | **Resend's test inbox** | The smoke account's address, `delivered+rayume-smoke@resend.dev`, so its reset emails go nowhere real | Nothing to set up | `SMOKE_EMAIL`, `SMOKE_PASSWORD` |
 | **Postman** | The API's request collection, kept in `postman/` in the repo ([rules](../backend/rules.md)) | The repo is the source; the generated `FastAPI` collection comes from the API's OpenAPI | none |
+| **IndexNow** | Tells Bing which public pages a production deploy changed ([`indexnow.mjs`](../../frontend/scripts/indexnow.mjs), run by `indexnow.yml`). Free, with no account and no Bing API key. To send every page but the single templates: `gh workflow run indexnow.yml` | Nothing to set up | The key is public: `frontend/public/<key>.txt`, the same as in the script |
+| **Bing Webmaster Tools, Google Search Console** | What the search engines index, and for which searches the site shows | `rayume.com` verified in both, with the team inbox's Google account; Google's proof is `frontend/public/google*.html`, so don't delete it | none |
 
 ## Not a service, but easy to forget
 

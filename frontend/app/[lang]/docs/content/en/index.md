@@ -5,6 +5,7 @@ Use Rayume from the AI app you already have open. Connect it to Claude, ChatGPT,
 ## Start here
 
 - [Connect an AI app](/docs/connect): the steps for each app, what to ask first, and how to disconnect one.
+- [How tailoring works](/docs/tailoring): what Rayume changes for each job, what it never touches, and a real before and after.
 - [Rayume in the chat](/docs/chat): read, change and restyle your resume without leaving the conversation, and see your whole job search.
 - [Check your email for news](/docs/email): your AI app reads your inbox, Rayume moves the application and puts the interview on your calendar.
 - [What your AI can do](/docs/tools): every tool Rayume gives a connected app, and what each one changes.
