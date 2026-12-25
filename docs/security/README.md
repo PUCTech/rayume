@@ -217,11 +217,22 @@ The reset is the one place where a stranger can send a secret to an address they
 
 ### Two-step sign-in
 
-Optional, and by email, which shares its weakness with the reset: whoever holds the inbox gets in. It stops a password that leaked elsewhere, not a stolen inbox. Passkeys would.
+Optional, and by email, which shares its weakness with the reset: whoever holds the inbox gets in. It stops a password that leaked elsewhere, not a stolen inbox. [Passkeys](#passkeys) do.
 
 - **The code** is made, stored and limited like a reset code, with its own HMAC prefix (`sign-in-code:`), so neither works as the other. It's only looked at after the right password, and using one spends the account's others.
 - **Its wrong guesses are counted apart from the reset's** (`sign-in-code:user:<id>`): anyone can guess at reset codes, so a shared count would let a stranger lock the owner out of signing in.
 - **Turning it on or off needs the current password**, so a stolen session can't turn it off. Turning it on needs a confirmed email, or a typo would lock the owner out.
+
+### Passkeys
+
+[`routers/passkeys.py`](../../backend/src/backend/routers/passkeys.py) checks them with `webauthn` (Duo's py_webauthn): the one library in sign-in, because parsing keys and signatures by hand is how these go wrong.
+
+- **They belong to `FRONTEND_URL`'s host** (`rayume.com`), and the browser enforces it. Changing the domain kills every passkey, and they don't work on Vercel previews.
+- **A challenge is a row** (`passkey_challenges`), good for 5 minutes and deleted by the first answer. One made to sign in can't add a passkey, nor another account's.
+- **The device must check the person** (user verification), so a passkey is two factors by itself and skips the two-step code.
+- **Adding one takes a sign-in from the last 15 minutes, or the password:** a passkey outlives the session that adds it, so a stolen session mustn't be able to. The owner gets an email each time.
+- **A password reset leaves passkeys alone.** That email, and the list in Settings, are how an owner finds one that isn't theirs.
+- **Wrong passkeys count as failed logins**, per IP. The answer is `invalid_passkey` whatever was wrong.
 
 ## 4b. The MCP server (AI apps)
 

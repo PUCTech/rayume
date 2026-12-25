@@ -7,7 +7,9 @@ Who makes it: Raul Kolaric, in Brazil. It began as a PUCTech university project 
 
 Signing up: with an email and password, or with GitHub, Google or LinkedIn. Forgotten passwords are reset with a
 6-digit code sent by email. Two-step sign-in is optional, in Settings, Account and data, Sign-in methods: signing in with
-a password then also asks for a 6-digit code sent by email. Signing in with GitHub, Google or LinkedIn doesn't ask for it.
+a password then also asks for a 6-digit code sent by email. Signing in with a passkey, GitHub, Google or LinkedIn doesn't ask for it.
+Passkeys ("chaves de acesso" in Portuguese): sign in with a fingerprint, face or screen lock instead of a password. Rayume offers one after
+signing in, and they're added and removed in the same Sign-in methods page. Rayume never receives the fingerprint or face.
 
 The Master Resume: the user describes their experience (jobs, internships, class projects, hackathons, volunteering,
 education, certifications) in plain words, the way they'd tell a friend. Rayume pulls out the facts and writes the

@@ -726,6 +726,30 @@ class TwoStepRequest(BaseModel):
     current_password: str = Field(min_length=1, max_length=128)
 
 
+class PasskeyOptionsRequest(BaseModel):
+    """POST /auth/passkeys/options: the password, when the sign-in isn't recent."""
+    model_config = ConfigDict(extra="forbid")
+
+    current_password: str | None = Field(default=None, min_length=1, max_length=128)
+
+
+class PasskeyCredential(BaseModel):
+    """What the browser made, as `JSON.stringify(credential)`."""
+    model_config = ConfigDict(extra="forbid")
+
+    credential: str = Field(min_length=2, max_length=20_000)
+
+
+class PasskeyOut(BaseModel):
+    """One passkey, named by the browser it was made in."""
+    id: str
+    os: str | None
+    browser: str | None
+    mobile: bool
+    created_at: datetime
+    last_used_at: datetime | None
+
+
 class VerifyResetCodeRequest(BaseModel):
     email: EmailStr = Field(examples=["ana@example.com"])
     code: str = Field(pattern=r"^\d{6}$", examples=["482913"])

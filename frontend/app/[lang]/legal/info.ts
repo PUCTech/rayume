@@ -8,12 +8,12 @@ export const legal = {
   // 30 days later, as the Terms' own Changes section promises
   termsUpdated: "December 24, 2026",
   termsEffective: "January 23, 2027",
-  // the Cookie Policy: the signed-in note in local storage, and the gallery's pages of your resume
-  cookiesUpdated: "December 24, 2026",
+  // the Cookie Policy: the signed-in note in local storage, the gallery's pages of your resume, and when we offered a passkey
+  cookiesUpdated: "December 25, 2026",
   accessibilityUpdated: "December 25, 2026",
   // the Privacy Policy: the home page's chats, kept until deleted, and what they send the AI; how long sessions last; feature usage; payments; dictation;
-  // links and files sent in the chat; its web searches; where each provider keeps data
-  privacyUpdated: "December 24, 2026",
+  // links and files sent in the chat; its web searches; where each provider keeps data; passkeys
+  privacyUpdated: "December 25, 2026",
   // confirm: the governing law. No US entity yet, so a neutral state; the consumer's own state laws still apply.
   governingState: "Delaware",
   // who is legally responsible for the Service, and who sells its plans: Raul, by name only (Raul, 2026-12-24)

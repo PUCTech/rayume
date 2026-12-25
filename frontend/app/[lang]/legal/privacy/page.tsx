@@ -44,6 +44,7 @@ const sections: Section[] = [
           head={["Category", "What it includes", "Where it comes from"]}
           rows={[
             ["Account", "Name, email address, username, password (stored only as a one-way hash), language preference", "You"],
+            ["Passkeys, if you create one", "Its public key, which can check a sign-in but can't make one, the browser it was created in and when it was last used. We never receive your fingerprint, your face or your screen lock", "Your device, when you create it"],
             [
               "Sign-in with GitHub, Google or LinkedIn",
               "Your account ID at that provider, and the name, email and profile picture it shares with us",
@@ -328,6 +329,7 @@ const sections: Section[] = [
     body: (
       <>
         <ul>
+          <li>You can sign in with a passkey instead of a password. It works only on rayume.com, so a fake site can&apos;t steal it, and we hold only its public key, so there is no secret of yours for a leak to expose.</li>
           <li>Passwords are hashed with a modern password hashing algorithm; we never store or see them in plain text.</li>
           <li>Session tokens are stored only as hashes, change on every use, and a stolen one that is used again ends the whole session.</li>
           <li>All traffic is encrypted in transit (HTTPS). Your PDFs live in private storage and are served through short-lived links.</li>

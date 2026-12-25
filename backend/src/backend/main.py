@@ -6,7 +6,7 @@ from fastapi.responses import RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
-from .routers import templates, auth, renders, resumes, files, users, job_postings, experiences, live, chat, tokens, oauth, faq, events, skills, master_texts, calendar, plans, news
+from .routers import templates, auth, renders, resumes, files, users, job_postings, experiences, live, passkeys, chat, tokens, oauth, faq, events, skills, master_texts, calendar, plans, news
 from . import mcp_server
 from .guards import BodyLimit, ReadableCrash
 
@@ -80,6 +80,7 @@ app.include_router(templates.router)
 app.include_router(faq.router)
 app.include_router(plans.router)
 
+app.include_router(passkeys.router)  # before auth, whose /auth/{provider} would take /auth/passkeys
 app.include_router(auth.router)
 app.include_router(oauth.router)
 

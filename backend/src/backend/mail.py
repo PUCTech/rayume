@@ -68,6 +68,20 @@ VERIFY: dict[str, Email] = {
         "Você recebeu isto porque este endereço foi usado para criar uma conta no Rayume.",
     ),
 }
+PASSKEY: dict[str, Email] = {
+    "en": (
+        "A passkey was added to your Rayume account", "You have a new passkey", "Your fingerprint, face or screen lock now signs you in to Rayume, on that device or wherever you sync it.",
+        "If it wasn't you, remove it in Settings.", "See your passkeys",
+        ("Wasn't you? Remove it there, then change your password.",),
+        "You're getting this because a passkey can open your Rayume account.",
+    ),
+    "pt-BR": (
+        "Uma chave de acesso foi adicionada à sua conta no Rayume", "Você tem uma nova chave de acesso", "Sua digital, seu rosto ou o bloqueio de tela agora abrem sua conta no Rayume, naquele dispositivo ou onde você sincroniza.",
+        "Se não foi você, remova nas Configurações.", "Ver suas chaves",
+        ("Não foi você? Remova por lá e depois mude sua senha.",),
+        "Você recebeu isto porque uma chave de acesso (passkey) pode abrir sua conta no Rayume.",
+    ),
+}
 FOOT = {"en": {"privacy": "Privacy", "terms": "Terms"}, "pt-BR": {"privacy": "Privacidade", "terms": "Termos"}}
 
 
@@ -131,6 +145,11 @@ def send_password_reset(to: str, code: str, idempotency_key: str, language: str 
 def send_sign_in_code(to: str, code: str, idempotency_key: str, language: str | None = "en") -> None:
     lang = _lang(language)
     send(to, SIGN_IN[lang], lang, code, idempotency_key)
+
+
+def send_passkey_added(to: str, link: str, idempotency_key: str, language: str | None = "en") -> None:
+    lang = _lang(language)
+    send(to, PASSKEY[lang], lang, link, idempotency_key)
 
 
 def send_email_verification(to: str, link: str, idempotency_key: str, language: str | None = "en") -> None:

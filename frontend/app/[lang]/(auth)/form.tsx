@@ -3,7 +3,8 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ChangeEvent, type ComponentProps, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ApiError, cameFrom, currentUser, link, login, logout, needsCode, register, resetPassword, signInUrl, verifyEmail, type Provider, type User } from "@/lib/auth";
+import { ApiError, cameFrom, currentUser, link, login, logout, needsCode, register, resetPassword, signInUrl, signInWithPasskey, verifyEmail, type Provider, type User } from "@/lib/auth";
+import { afterSignIn, cancelled, passkeysWork } from "@/lib/passkeys";
 import { saveOnboarding } from "../onboarding/store";
 import { loadedMe, setMe } from "../resumes/store";
 import { CodeStep } from "./code-step";
@@ -13,7 +14,7 @@ import { legal } from "../legal/info";
 import { templateOf } from "../templates/data";
 import { copy, } from "@/lib/i18n";
 import { useLang } from "../lang";
-import { CheckCircle, CircleNotch, WarningCircle } from "@/components/icons";
+import { CheckCircle, CircleNotch, Fingerprint, WarningCircle } from "@/components/icons";
 import { buttonClass } from "@/components/site";
 
 const text = copy({
@@ -44,6 +45,10 @@ const text = copy({
     forgot: "Forgot password?",
     signingIn: "Signing in…",
     signIn: "Sign in",
+    passkey: "Sign in with a passkey",
+    passkeyCancelled: "No passkey was used. Try again, or sign in another way.",
+    passkeyUnknown: "That passkey doesn't open any Rayume account. Sign in another way, then add a new one in Settings.",
+    passkeyFailed: "This browser couldn't use a passkey here. Sign in another way.",
     newHere: "New to Rayume?",
     create: "Create an account",
     steps: ["Account", "Password", "Name"],
@@ -108,6 +113,10 @@ const text = copy({
     forgot: "Esqueceu a senha?",
     signingIn: "Entrando…",
     signIn: "Entrar",
+    passkey: "Entrar com chave de acesso",
+    passkeyCancelled: "Nenhuma chave de acesso foi usada. Tente de novo, ou entre de outro jeito.",
+    passkeyUnknown: "Essa chave não abre nenhuma conta do Rayume. Entre de outro jeito e adicione uma nova nas Configurações.",
+    passkeyFailed: "Este navegador não conseguiu usar uma chave de acesso aqui. Entre de outro jeito.",
     newHere: "Novo no Rayume?",
     create: "Criar uma conta",
     steps: ["Conta", "Senha", "Nome"],
@@ -259,7 +268,8 @@ export const submit = buttonClass({ size: "lg", className: "w-full" });
 
 
 // plain links: the API redirects to the provider and back, then sets the refresh cookie (docs/backend/api.md)
-function Providers({ redirectTo = "/home" }: { redirectTo?: string }) {
+// `offer`: they come back by the page that offers a passkey. Only the browser knows if it should, so it's added on the click
+function Providers({ redirectTo = "/home", offer }: { redirectTo?: string; offer?: boolean }) {
   const lang = useLang();
   const t = text[lang];
   return (
@@ -271,7 +281,7 @@ function Providers({ redirectTo = "/home" }: { redirectTo?: string }) {
           ["google", <Google key="i" />, t.google, "Google"],
           ["linkedin", <LinkedIn key="i" />, t.linkedin, "LinkedIn"],
         ] as const).map(([p, icon, label, short]) => (
-          <a key={p} href={signInUrl(p, redirectTo, lang)} onClick={(e) => (e.currentTarget.href = signInUrl(p, redirectTo, lang, cameFrom()))} aria-label={label} className={`${provider} max-sm:gap-1.5 max-sm:px-2 max-sm:text-[14px]`}>
+          <a key={p} href={signInUrl(p, redirectTo, lang)} onClick={(e) => (e.currentTarget.href = signInUrl(p, offer ? afterSignIn(redirectTo) : redirectTo, lang, cameFrom()))} aria-label={label} className={`${provider} max-sm:gap-1.5 max-sm:px-2 max-sm:text-[14px]`}>
             {icon}
             <span className="max-sm:hidden">{label}</span>
             <span className="sm:hidden">{short}</span>
@@ -351,6 +361,7 @@ export function LoginForm({ oauthFailed, reason, provider: failed, linking, redi
   const [password, setPassword] = useState("");
   useEffect(() => () => setPassword(""), []);
   const email = useSharedEmail();
+  const canPasskey = useSyncExternalStore(() => () => {}, passkeysWork, () => true);
   const back = linking && `${"/login"}?${new URLSearchParams({ error: "account_link_required", provider: linking, redirect_to: redirectTo })}`;
 
   useSignedInAway(redirectTo, idle || !!linking || (oauthFailed && reason !== "expired"));
@@ -370,7 +381,7 @@ export function LoginForm({ oauthFailed, reason, provider: failed, linking, redi
 
   const goOn = async () => {
     if (linking) await link(linking, redirectTo);
-    else router.push(redirectTo);
+    else router.push(afterSignIn(redirectTo));
   };
 
   const signIn = async (form: HTMLFormElement) => {
@@ -394,6 +405,20 @@ export function LoginForm({ oauthFailed, reason, provider: failed, linking, redi
         field.value = "";
         field.focus();
       } else setError(failure(e, lang));
+    }
+  };
+
+  const usePasskey = async () => {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await signInWithPasskey();
+      if (linking) await link(linking, redirectTo);
+      else router.push(redirectTo);
+    } catch (e) {
+      setBusy(false);
+      setError(cancelled(e) ? t.passkeyCancelled : e instanceof ApiError && e.status === 401 ? t.passkeyUnknown : e instanceof DOMException ? t.passkeyFailed : failure(e, lang));
     }
   };
 
@@ -441,7 +466,7 @@ export function LoginForm({ oauthFailed, reason, provider: failed, linking, redi
           {t.linkFirst(names[linking])}
         </p>
       )}
-      <Providers redirectTo={back} />
+      <Providers redirectTo={back ?? redirectTo} offer={!back} />
       {/* preventDefault keeps the browser from submitting by GET, which would put the password in the URL; method="post"
           covers a submit before React has loaded, when there's no handler yet */}
       <form
@@ -467,6 +492,12 @@ export function LoginForm({ oauthFailed, reason, provider: failed, linking, redi
           {busy && <Spin />}
           {busy ? t.signingIn : t.signIn}
         </button>
+        {canPasskey && (
+          <button type="button" disabled={busy} onClick={usePasskey} className={`${provider} -mt-2`}>
+            <Fingerprint aria-hidden className="size-5!" />
+            {t.passkey}
+          </button>
+        )}
       </form>
       <p className="mt-8 text-[14px] text-ink/70">
         {t.newHere}{" "}

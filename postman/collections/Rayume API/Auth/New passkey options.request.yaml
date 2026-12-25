@@ -1,0 +1,20 @@
+$kind: http-request
+description: "What navigator.credentials.create needs. Needs accessToken, and the password unless the refresh cookie is from a sign-in in the last 15 minutes (403 password_needed, or sign_in_again on an account without one)."
+url: "{{baseUrl}}/auth/passkeys/options"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: "Bearer {{accessToken}}"
+body:
+  type: text
+  content: |-
+    {
+      "current_password": "{{password}}"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 200', () => pm.response.to.have.status(200));
+settings:
+  disableCookies: true
+order: 8761

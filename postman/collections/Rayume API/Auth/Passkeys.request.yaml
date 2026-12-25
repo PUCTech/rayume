@@ -1,0 +1,13 @@
+$kind: http-request
+description: "The account's passkeys, newest first. Needs accessToken."
+url: "{{baseUrl}}/auth/passkeys"
+method: GET
+headers:
+  Authorization: "Bearer {{accessToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 200', () => pm.response.to.have.status(200));
+settings:
+  disableCookies: true
+order: 8760

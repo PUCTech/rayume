@@ -218,6 +218,16 @@ One row per code emailed for a [two-step sign-in](../security/README.md#two-step
 - `code_hash` is the code's HMAC, not unique: an account can draw the same six digits twice. `expires_at` is 15 minutes after `created_at`. Signing in sets `used_at` on all of the user's unused rows.
 - `user_id` FK, `on delete cascade`, indexed. No `updated_at`: the only change is setting `used_at`.
 
+### passkeys
+One row per [passkey](../security/README.md#passkeys).
+- `credential_id` (unique) and `public_key` are bytes, as the device gave them. The private key never leaves it.
+- `sign_count` rises on every use of a security key, and one that doesn't is refused as a copy. Synced passkeys always say 0.
+- `user_agent` names it in Settings. `user_id` FK, `on delete cascade`, indexed. At most 20 per user.
+
+### passkey_challenges
+What a browser was asked to sign, deleted by its answer or, 5 minutes later, by the [cleanup](#cleanup).
+- `user_id` is who is adding a passkey; null on a sign-in, where nobody is known yet.
+
 ### oauth_codes
 One row per Allow on the consent page.
 - Only the SHA-256 of the code is stored (`code_hash`, unique). `expires_at` is 60 s after `created_at`; `used_at` is set on the first swap, good or bad.

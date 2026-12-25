@@ -38,6 +38,7 @@ export {
   EnvelopeSimple,
   FileArrowUp,
   FileText,
+  Fingerprint,
   Flag,
   Gear,
   GitlabLogo,

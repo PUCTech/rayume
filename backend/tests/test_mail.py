@@ -61,7 +61,9 @@ def test_emails_go_out_in_the_accounts_language(monkeypatch):
     mail.send_password_reset("ana@example.com", "482913", "k1", "pt-BR")
     mail.send_email_verification("ana@example.com", "https://rayume.com/verify-email?lang=pt-br#token=t", "k2", "pt-BR")
     mail.send_sign_in_code("ana@example.com", "482913", "k3", "pt-BR")
-    reset, verify, sign_in = calls
+    mail.send_passkey_added("ana@example.com", "https://rayume.com/settings/account/sign-in?lang=pt-br", "k5", "pt-BR")
+    reset, verify, sign_in, passkey = calls
+    assert "Não foi você?" in passkey["text"] and 'href="https://rayume.com/settings/account/sign-in?lang=pt-br"' in passkey["html"]
     assert sign_in["subject"] == "Seu código para entrar no Rayume" and "482913" in sign_in["text"]
     assert 'href="https://rayume.com/forgot-password?lang=pt-br"' in sign_in["html"]
     assert reset["subject"] == "Redefina sua senha do Rayume"
