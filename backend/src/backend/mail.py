@@ -1,4 +1,5 @@
 import logging
+import re
 from html import escape
 from pathlib import Path
 
@@ -8,65 +9,93 @@ from .config import settings
 
 log = logging.getLogger(__name__)
 
-# the designed versions, one per language (users.language: "en" or "pt-BR"); `text` below is the plain one for
-# clients that don't show HTML. A language we don't have falls back to English.
-EMAILS = Path(__file__).parent / "emails"
+# users.language: "en" or "pt-BR". A language we don't have falls back to English
 LANGUAGES = ("en", "pt-BR")
-RESET_HTML = {lang: (EMAILS / f"password_reset{'' if lang == 'en' else '.' + lang}.html").read_text() for lang in LANGUAGES}
-VERIFY_HTML = {lang: (EMAILS / f"verify_email{'' if lang == 'en' else '.' + lang}.html").read_text() for lang in LANGUAGES}
-SIGN_IN_HTML = {lang: (EMAILS / f"sign_in_code{'' if lang == 'en' else '.' + lang}.html").read_text() for lang in LANGUAGES}
+LAYOUT = (Path(__file__).parent / "emails" / "layout.html").read_text()
 
-RESET = {
+# A box for the code (one cell, so it copies as one string) and a pill for the link
+CODE = """<div style="padding: 20px 12px; background-color: #ffffff; border: 2px solid #4338f5; border-radius: 12px; font-size: 36px; font-weight: 500; line-height: 1; letter-spacing: 0.22em; text-indent: 0.22em; text-align: center; color: #0c0e14">{secret}</div>"""
+BUTTON = """<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#271bf4" style="background-color: #271bf4; border-radius: 999px"><a href="{secret}" style="display: inline-block; padding: 16px 28px; font-size: 16px; font-weight: 500; line-height: 1; color: #ffffff; text-decoration: none; border-radius: 999px">{button}</a></td></tr></table>"""
+NOTE = """<p style="margin: {top}px 0 0; font-size: 14px; line-height: 1.55; color: #55565b">{note}</p>"""
+
+# subject, title, lead, the inbox preview, the button (None: the secret is a code), the notes under it, why it came
+Email = tuple[str, str, str, str, str | None, tuple[str, ...], str]
+RESET: dict[str, Email] = {
     "en": (
-        "Reset your Rayume password",
-        "Enter this code on Rayume to choose a new password:\n\n{code}\n\n"
-        "It expires in 15 minutes. A new password signs you out on all your devices.\n\n"
-        "Didn't ask for this? Ignore this email. Your password won't change.",
+        "Reset your Rayume password", "Reset your password", "Enter this code on Rayume to choose a new password.",
+        "Your code is {secret}. It expires in 15 minutes.", None,
+        ("It expires in 15 minutes. A new password signs you out on all your devices.",
+         "Didn't ask for this? Ignore this email. Your password won't change."),
+        "You're getting this because someone asked to reset the password of your Rayume account.",
     ),
     "pt-BR": (
-        "Redefina sua senha do Rayume",
-        "Digite este código no Rayume para escolher uma nova senha:\n\n{code}\n\n"
-        "Ele expira em 15 minutos. Uma senha nova encerra a sessão em todos os seus dispositivos.\n\n"
-        "Não foi você? Ignore este email. Sua senha não muda.",
+        "Redefina sua senha do Rayume", "Redefina sua senha", "Digite este código no Rayume para escolher uma nova senha.",
+        "Seu código é {secret}. Ele expira em 15 minutos.", None,
+        ("Ele expira em 15 minutos. Uma senha nova encerra a sessão em todos os seus dispositivos.",
+         "Não foi você? Ignore este email. Sua senha não muda."),
+        "Você recebeu isto porque pediram para redefinir a senha da sua conta no Rayume.",
     ),
 }
-SIGN_IN = {
+SIGN_IN: dict[str, Email] = {
     "en": (
-        "Your Rayume sign-in code",
-        "Enter this code on Rayume to finish signing in:\n\n{code}\n\n"
-        "It expires in 15 minutes. Never give it to anyone: we don't ask for it by message or phone.\n\n"
-        "Wasn't you? Someone knows your password. Change it at https://rayume.com/forgot-password",
+        "Your Rayume sign-in code", "Your sign-in code", "Enter this code on Rayume to finish signing in.",
+        "Your code is {secret}. It expires in 15 minutes.", None,
+        ("It expires in 15 minutes. Never give it to anyone: we don't ask for it by message or phone.",
+         "Wasn't you? Someone knows your password. Change it at https://rayume.com/forgot-password"),
+        "You're getting this because two-step sign-in is on for your Rayume account.",
     ),
     "pt-BR": (
-        "Seu código para entrar no Rayume",
-        "Digite este código no Rayume para terminar de entrar:\n\n{code}\n\n"
-        "Ele expira em 15 minutos. Não passe o código para ninguém: nunca pedimos por mensagem ou telefone.\n\n"
-        "Não foi você? Alguém sabe sua senha. Troque em https://rayume.com/forgot-password?lang=pt-br",
+        "Seu código para entrar no Rayume", "Seu código para entrar", "Digite este código no Rayume para terminar de entrar.",
+        "Seu código é {secret}. Ele expira em 15 minutos.", None,
+        ("Ele expira em 15 minutos. Não passe o código para ninguém: nunca pedimos por mensagem ou telefone.",
+         "Não foi você? Alguém sabe sua senha. Troque em https://rayume.com/forgot-password?lang=pt-br"),
+        "Você recebeu isto porque a entrada em duas etapas está ligada na sua conta no Rayume.",
     ),
 }
-VERIFY = {
+VERIFY: dict[str, Email] = {
     "en": (
-        "Confirm your Rayume email",
-        "Confirm this is your email to finish setting up your Rayume account.\n\n"
-        "Confirm it here (the link works for 24 hours):\n{link}\n\n"
-        "If you didn't sign up for Rayume, ignore this email.",
+        "Confirm your Rayume email", "Confirm your email", "Once we know this address is yours, you can always get back in if you forget your password.",
+        "The link works for 24 hours.", "Confirm my email",
+        ("The link works for 24 hours.", "If the button doesn't work, use this link: {secret}",
+         "Didn't sign up for Rayume? Ignore this email."),
+        "You're getting this because this address was used to sign up for Rayume.",
     ),
     "pt-BR": (
-        "Confirme seu email do Rayume",
-        "Confirme que este é o seu email para terminar de criar sua conta no Rayume.\n\n"
-        "Confirme aqui (o link funciona por 24 horas):\n{link}\n\n"
-        "Se você não criou uma conta no Rayume, ignore este email.",
+        "Confirme seu email do Rayume", "Confirme seu email", "Sabendo que este endereço é seu, você sempre consegue voltar se esquecer a senha.",
+        "O link funciona por 24 horas.", "Confirmar meu email",
+        ("O link funciona por 24 horas.", "Se o botão não funcionar, use este link: {secret}",
+         "Não criou uma conta no Rayume? Ignore este email."),
+        "Você recebeu isto porque este endereço foi usado para criar uma conta no Rayume.",
     ),
 }
+FOOT = {"en": {"privacy": "Privacy", "terms": "Terms"}, "pt-BR": {"privacy": "Privacidade", "terms": "Termos"}}
 
 
 def _lang(language: str | None) -> str:
     return language if language in LANGUAGES else "en"
 
 
-def send(to: str, subject: str, html: str, text: str, secret: str, idempotency_key: str) -> None:
-    """Email `secret` (a link, or a reset code) through Resend; the HTML takes it as {{link}} or {{code}}. Runs as a
-    background task, so it logs a failure instead of raising."""
+def _links(text: str) -> str:
+    """Escaped for HTML, with its addresses as links that show only the site and page, not a token."""
+    return re.sub(r"https?://([^\s?#]+)\S*", r'<a href="\g<0>" style="color: #180bea; text-decoration: underline">\1</a>', escape(text))
+
+
+def draw(email: Email, lang: str, secret: str) -> tuple[str, str]:
+    """An email as HTML and as plain text, from the same words."""
+    _, title, lead, preview, button, notes, why = email
+    slots = {
+        "lang": lang, "query": "?lang=pt-br" if lang == "pt-BR" else "", **FOOT[lang],
+        "title": escape(title), "lead": escape(lead), "preview": escape(preview.format(secret=secret)), "why": escape(why),
+        "action": (BUTTON if button else CODE).format(secret=escape(secret), button=button),
+        "notes": "".join(NOTE.format(top=12 if n else 24, note=_links(note.format(secret=secret))) for n, note in enumerate(notes)),
+    }
+    html = re.sub(r"\{\{(\w+)\}\}", lambda slot: slots[slot[1]], LAYOUT)
+    return html, "\n\n".join((lead, f"{button}: {secret}" if button else secret, *(n for n in notes if "{secret}" not in n)))
+
+
+def send(to: str, email: Email, lang: str, secret: str, idempotency_key: str) -> None:
+    """Email `secret` (a link or a code) through Resend. Runs as a background task, so it logs a failure instead of raising."""
+    subject = email[0]
     if not settings.resend_api_key:
         # only on a local run: anywhere else it's a live secret in the host's logs
         if settings.frontend_url.startswith(("http://localhost", "http://127.0.0.1")):
@@ -74,6 +103,7 @@ def send(to: str, subject: str, html: str, text: str, secret: str, idempotency_k
         else:
             log.error("RESEND_API_KEY is unset: %r email not sent", subject)
         return
+    html, text = draw(email, lang, secret)
     try:
         res = httpx.post(
             "https://api.resend.com/emails",
@@ -82,7 +112,7 @@ def send(to: str, subject: str, html: str, text: str, secret: str, idempotency_k
                 "from": settings.email_from,
                 "to": [to],
                 "subject": subject,
-                "html": html.replace("{{link}}", escape(secret)).replace("{{code}}", escape(secret)),
+                "html": html,
                 "text": text,
             },
             timeout=10,
@@ -95,20 +125,17 @@ def send(to: str, subject: str, html: str, text: str, secret: str, idempotency_k
 
 def send_password_reset(to: str, code: str, idempotency_key: str, language: str | None = "en") -> None:
     lang = _lang(language)
-    subject, text = RESET[lang]
-    send(to, subject, RESET_HTML[lang], text.format(code=code), code, idempotency_key)
+    send(to, RESET[lang], lang, code, idempotency_key)
 
 
 def send_sign_in_code(to: str, code: str, idempotency_key: str, language: str | None = "en") -> None:
     lang = _lang(language)
-    subject, text = SIGN_IN[lang]
-    send(to, subject, SIGN_IN_HTML[lang], text.format(code=code), code, idempotency_key)
+    send(to, SIGN_IN[lang], lang, code, idempotency_key)
 
 
 def send_email_verification(to: str, link: str, idempotency_key: str, language: str | None = "en") -> None:
     lang = _lang(language)
-    subject, text = VERIFY[lang]
-    send(to, subject, VERIFY_HTML[lang], text.format(link=link), link, idempotency_key)
+    send(to, VERIFY[lang], lang, link, idempotency_key)
 
 
 def frontend_page(path: str, language: str | None) -> str:
