@@ -93,3 +93,8 @@ test("each language names one address for search engines, English the bare one",
   expect(en).toContain('/templates?lang=pt-br>; rel="alternate"; hreflang="pt-BR"');
   expect(await link("/templates?lang=pt-br")).toContain('/templates?lang=pt-br>; rel="canonical"');
 });
+
+test("a path with a dot that is no file is a 404, not the home page", async ({ request }) => {
+  for (const path of ["/wp-login.php", "/nope.txt", "/nope.txt/about", "/.env"]) expect((await request.get(path)).status(), path).toBe(404);
+  for (const path of ["/robots.txt", "/sitemap.xml", "/llms.txt", "/llms-full.txt", "/googlecd2f2b273f1b7812.html", "/", "/about"]) expect((await request.get(path)).status(), path).toBe(200);
+});
