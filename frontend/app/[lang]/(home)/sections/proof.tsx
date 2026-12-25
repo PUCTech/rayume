@@ -61,16 +61,17 @@ export function Proof() {
         <Statement id="proof-title" rest={t.rest}>
           {t.title}
         </Statement>
-        <div ref={ref} role="img" aria-label={t.alt} className="mt-12 grid grid-cols-1 gap-12 md:mt-20 xl:grid-cols-2 xl:gap-8">
+        <div ref={ref} role="img" aria-label={t.alt} className="mt-10 grid grid-cols-2 gap-3 sm:mt-12 sm:grid-cols-1 sm:gap-12 md:mt-20 xl:grid-cols-2 xl:gap-8">
+          {/* on a phone both sheets stay side by side, drawn at half size, so the two results are on one screen */}
           {sheets.map((s, k) => (
-            <div key={s.name} aria-hidden className="flex flex-col">
-              <p className="text-[15px] font-medium leading-6">{s.name}</p>
-              <div className="mt-4 grid flex-1 grid-cols-1 overflow-hidden rounded-2xl border border-ink/10 bg-paper grid-rows-[auto_1fr] sm:grid-cols-[1.28fr_1fr]">
-                <div className="grid justify-items-center border-b border-ink/10 px-6 pb-6 pt-7 sm:col-span-2">
+            <div key={s.name} aria-hidden className="flex min-w-0 flex-col">
+              <p className="whitespace-nowrap text-[13px] font-medium leading-6 tracking-tight sm:text-[15px] sm:tracking-normal">{s.name}</p>
+              <div className="mt-2 grid flex-1 grid-cols-1 overflow-hidden sm:mt-4 rounded-2xl border border-ink/10 bg-paper grid-rows-[auto_1fr] sm:grid-cols-[1.28fr_1fr]">
+                <div className="grid justify-items-center border-b border-ink/10 px-3 pb-3 pt-4 sm:col-span-2 sm:px-6 sm:pb-6 sm:pt-7">
                   <AsciiEye mood={over ? (k ? "passes" : "rejects") : !k && step > 3 ? "lost" : "reading"} line={at / LINES} moving={running} />
                 </div>
-                <div className="relative bg-ink/[0.05] p-4 sm:p-5">
-                  <div data-theme="light" className="relative overflow-hidden rounded-[4px] bg-white px-4 pb-5 pt-4 font-['Times_New_Roman',Times,serif] text-ink">
+                <div className="relative bg-ink/[0.05] p-2 sm:p-5">
+                  <div data-theme="light" className="relative overflow-hidden rounded-[4px] bg-white px-4 pb-5 pt-4 max-sm:[zoom:0.5] font-['Times_New_Roman',Times,serif] text-ink">
                     <p className="text-center text-[18px] font-bold leading-none">{person.name}</p>
                     <p className="mt-1 text-center text-[9px]">{t.contact}</p>
                     <div className="relative mt-3">
@@ -92,13 +93,13 @@ export function Proof() {
                       initial={false}
                       animate={{ opacity: over ? 1 : 0, scale: over ? 1 : 1.7, rotate: k ? -4 : -11 }}
                       transition={still ? { duration: 0 } : { duration: over ? 0.26 : 0.12, delay: over ? 0.25 : 0, ease: "easeOut" }}
-                      className={`absolute left-1/2 top-[45%] -translate-x-1/2 whitespace-nowrap rounded-lg border-[3px] bg-white/85 px-4 py-1.5 font-sans font-semibold tracking-[-0.03em] ${k ? "border-success text-[22px] text-success-text" : "border-error text-[34px] text-error-text"}`}
+                      className={`absolute left-1/2 top-[45%] -translate-x-1/2 whitespace-nowrap rounded-lg border-[3px] bg-white/85 px-4 py-1.5 font-sans font-semibold tracking-[-0.03em] ${k ? "border-success text-[22px] text-success-text max-sm:text-[26px]" : "border-error text-[34px] text-error-text"}`}
                     >
                       {t.verdicts[k]}
                     </motion.p>
                   </div>
                 </div>
-                <div className="flex flex-col border-ink/10 p-5 max-sm:border-t sm:border-l">
+                <div className="grid border-ink/10 p-3 max-sm:border-t sm:flex sm:flex-col sm:border-l sm:p-5">
                   <p className="text-[13px] leading-5 text-ink/65 max-sm:hidden">{t.reads}</p>
                   <div className="mt-2 min-h-[25rem] max-sm:hidden font-mono text-[11.5px] leading-[1.4]">
                     {s.rows.map((r, i) => (
@@ -111,7 +112,15 @@ export function Proof() {
                       </motion.p>
                     ))}
                   </div>
-                  <motion.p initial={false} animate={{ opacity: over ? 1 : 0, y: over ? 0 : 6 }} transition={{ ...quick, delay: over && !still ? 0.4 : 0 }} className={`mt-auto min-h-10 text-[14px] sm:pt-3 font-medium leading-5 ${k ? "text-success-text" : "text-error-text"}`}>
+                  {/* the line just read, where the verdict's reason lands */}
+                  <motion.p initial={false} animate={{ opacity: over ? 0 : 1 }} transition={quick} className="min-h-[3.75rem] max-[374px]:min-h-[4.7rem] font-mono text-[11px] leading-[1.35] text-ink/85 [grid-area:1/1] sm:hidden">
+                    {s.rows[at].map((c, j) => (
+                      <span key={c} className={!k && j === 0 ? "text-warning-text" : ""}>
+                        {bare(c).replace("• ", "")}{" "}
+                      </span>
+                    ))}
+                  </motion.p>
+                  <motion.p initial={false} animate={{ opacity: over ? 1 : 0, y: over ? 0 : 6 }} transition={{ ...quick, delay: over && !still ? 0.4 : 0 }} className={`min-h-10 text-[13px] font-medium leading-[1.35] [grid-area:1/1] sm:mt-auto sm:pt-3 sm:text-[14px] sm:leading-5 ${k ? "text-success-text" : "text-error-text"}`}>
                     {t.why[k]}
                   </motion.p>
                 </div>
