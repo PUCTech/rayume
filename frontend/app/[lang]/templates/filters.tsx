@@ -143,7 +143,8 @@ export function Sheet({ onClose, footer, children }: { onClose: () => void; foot
 
   return (
     <div ref={root} className="group fixed inset-0 z-50 lg:hidden">
-      <div aria-hidden onClick={close} className="absolute inset-0 bg-scrim transition duration-300 group-data-closing:opacity-0 group-data-closing:duration-200 starting:opacity-0" />
+      {/* fixed itself: Safari takes the status bar's colour from the pinned element at the top, and the root has none */}
+      <div aria-hidden onClick={close} className="fixed inset-0 bg-scrim transition duration-300 group-data-closing:opacity-0 group-data-closing:duration-200 starting:opacity-0" />
       <div
         ref={panel}
         role="dialog"

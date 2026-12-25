@@ -68,3 +68,16 @@ test("the menu's links open their page in Safari, and the X closes it", async ({
   await expect(page).toHaveURL(/\/pricing/);
   await expect(menu).toHaveCount(0);
 });
+
+// Safari paints the status bar with the pinned element at the top: the dim itself, not an empty layer around it
+test("the filters' dim is what Safari finds at the top of the screen", async ({ page }) => {
+  await open(page, "/templates");
+  await page.getByRole("button", { name: "Filters" }).tap();
+  await expect(page.getByRole("dialog", { name: "Filters" })).toBeVisible();
+  const top = await page.evaluate(() => {
+    const { position, backgroundColor } = getComputedStyle(document.elementFromPoint(innerWidth / 2, 4)!);
+    return { position, backgroundColor };
+  });
+  expect(top.position).toBe("fixed");
+  expect(top.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+});
