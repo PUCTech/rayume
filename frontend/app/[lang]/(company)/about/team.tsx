@@ -95,9 +95,9 @@ export async function Team() {
                   <div className="min-w-0 flex-1">
                     <p className="flex items-baseline justify-between gap-3 text-[15px]">
                       <span className="truncate font-medium">{s.place}</span>
-                      <span className="shrink-0 text-[13px] tabular-nums text-ink/70">{s.years}</span>
+                      <span className="shrink-0 text-[13px] tabular-nums text-ink/70">{lang === "en" ? s.years : s.years.replace("now", "hoje")}</span>
                     </p>
-                    <p className="truncate text-[14px] text-ink/70">{role(s.role)}</p>
+                    <p className="text-[14px] text-ink/70">{role(s.role)}</p>
                   </div>
                 </li>
               ))}
