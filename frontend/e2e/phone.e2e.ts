@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { open } from "./helpers";
 
 // design rule: never scroll sideways; on phones the hero fits the first screen
@@ -37,3 +37,34 @@ for (const [width, height] of [[375, 600], [390, 664], [768, 1024], [1366, 650],
     }
   });
 }
+
+// Safari's Adaptive Dark Mode darkens a page that doesn't say "only light", and leaves dark text on it
+for (const [theme, scheme, bar] of [["light", /only/, "#ffffff"], ["dark", /^dark$/, "#15161b"]] as const) {
+  test(`the ${theme} theme says so to a browser in dark mode`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.addInitScript((t) => localStorage.setItem("rayume:theme", t), theme);
+    await open(page, "/legal");
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toMatch(scheme);
+    await expect(page.locator("meta[name=theme-color]").first()).toHaveAttribute("content", bar);
+  });
+}
+
+// Safari never focuses the link or button you tap: the menu's focused link blurs to nothing just before the click
+const safariTap = async (page: Page, to: Locator) => {
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await page.waitForTimeout(400); // the menu's way out, had it closed
+  await to.tap({ timeout: 3000 });
+};
+
+test("the menu's links open their page in Safari, and the X closes it", async ({ page }) => {
+  await open(page, "/legal");
+  const toggle = page.getByRole("banner").getByRole("button", { name: "Menu" });
+  const menu = page.locator("#site-menu");
+  await toggle.tap();
+  await safariTap(page, toggle);
+  await expect(menu).toHaveCount(0);
+  await toggle.tap();
+  await safariTap(page, menu.getByRole("link", { name: "Pricing" }));
+  await expect(page).toHaveURL(/\/pricing/);
+  await expect(menu).toHaveCount(0);
+});
