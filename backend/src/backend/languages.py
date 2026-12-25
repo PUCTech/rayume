@@ -39,7 +39,9 @@ CHAT = {language: WORDS[language] | set(words.split()) for language, words in CH
 
 
 def typed_in(text: str) -> str | None:
-    words = re.findall(r"[^\W\d_]+", re.sub(r"\S+[.:/@]\S+", " ", text.lower()))
+    # a link or an address has one of these inside it; one regex over the whole text takes minutes on a long unbroken string
+    prose = " ".join(w for w in text.lower().split() if not re.search(r"[.:/@]", w[1:-1]))
+    words = re.findall(r"[^\W\d_]+", prose)
     en = sum(w in CHAT["en"] for w in words)
     pt = sum(w in CHAT["pt-BR"] or bool(re.search("ã|õ|ç", w)) for w in words)
     return None if en == pt else "en" if en > pt else "pt-BR"
