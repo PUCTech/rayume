@@ -49,6 +49,7 @@ def test_language_of(text, language):
     ("https://ana.dev/o-que-eu-fiz", None),
     ("ana.com", None),
     ("", None),
+    ("a" * 200_000, None),  # hung when one regex looked for the links
 ])
 def test_typed_in(text, language):
     assert typed_in(text) == language
