@@ -1,8 +1,17 @@
+import { cacheLife } from "next/cache";
 import { ImageResponse } from "next/og";
 import { Frame, Sheet, contentType, fonts, picture, size } from "@/app/banner";
 import { findTemplate as fetchTemplate } from "../api";
 
 const faces = await fonts();
+
+// Cached, because the built site answers 500 to an image that reads a file uncached (next dev doesn't).
+// A file under public/ only changes with a deploy.
+async function preview(path: string) {
+  "use cache";
+  cacheLife("max");
+  return picture(path).catch(() => null);
+}
 
 // The image route is evaluated during build (to collect its metadata), when the API may not be
 // reachable; findTemplate answers null then, so that never fails the build.
@@ -30,7 +39,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
     ? `By Rayume${license ? ` · ${license}` : ""}`
     : [t.author ? `By ${t.author}` : "", t.source ? `on ${t.source}` : "", license].filter(Boolean).join(" · ");
   // only a same-origin path is a file under public/; anything else gets no picture
-  const src = t.preview_url?.startsWith("/") ? await picture(t.preview_url).catch(() => null) : null;
+  const src = t.preview_url?.startsWith("/") ? await preview(t.preview_url) : null;
 
   return new ImageResponse(
     (
