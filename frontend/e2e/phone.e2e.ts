@@ -81,3 +81,9 @@ test("the filters' dim is what Safari finds at the top of the screen", async ({ 
   expect(top.position).toBe("fixed");
   expect(top.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
 });
+
+test("the landing's two resumes are compared on one screen", async ({ page }) => {
+  await open(page, "/");
+  const cards = await page.getByRole("img", { name: /An eye reads the same resume/ }).boundingBox();
+  expect(cards!.height).toBeLessThanOrEqual(page.viewportSize()!.height - 80); // the header
+});
