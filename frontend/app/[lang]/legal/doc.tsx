@@ -99,31 +99,34 @@ export async function LegalDoc({
   );
 }
 
-// A table for data inventories: prose rules its lines; it scrolls sideways on its own on a phone. The first
-// column names the row.
+// A table for data inventories: prose rules its lines. The first column names the row. On a phone each row is a stack,
+// every cell under its column's name; the roles are written out because Safari drops a table's when it isn't laid out as one.
 export function Table({ head, rows }: { head: string[]; rows: ReactNode[][] }) {
   return (
-    <div className="overflow-x-auto">
-      <table className="min-w-[36rem]">
-        <thead>
-          <tr>
+    <div className="sm:overflow-x-auto">
+      <table role="table" className="max-sm:block sm:min-w-[36rem]">
+        <thead role="rowgroup" className="max-sm:sr-only">
+          <tr role="row">
             {head.map((h) => (
-              <th key={h} scope="col">
+              <th key={h} role="columnheader" scope="col">
                 {h}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup" className="max-sm:block">
           {rows.map((r, i) => (
-            <tr key={i}>
+            <tr key={i} role="row" className="max-sm:block max-sm:py-4">
               {r.map((c, j) =>
                 j === 0 ? (
-                  <th key={j} scope="row" className="text-left font-medium text-ink">
+                  <th key={j} role="rowheader" scope="row" className="text-left font-medium text-ink max-sm:block max-sm:p-0">
                     {c}
                   </th>
                 ) : (
-                  <td key={j}>{c}</td>
+                  <td key={j} role="cell" className="max-sm:mt-2 max-sm:block max-sm:p-0">
+                    <span aria-hidden className="block text-[13px] text-ink/65 sm:hidden">{head[j]}</span>
+                    {c}
+                  </td>
                 ),
               )}
             </tr>
