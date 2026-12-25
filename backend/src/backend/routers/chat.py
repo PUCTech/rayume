@@ -142,6 +142,12 @@ def list_chats(user: CurrentUser, db: Db,
     return [{**row._mapping, "match": row.match and " ".join(row.match.split())} for row in db.execute(found.add_columns(around.label("match")))]
 
 
+@chats.get("/export", summary="Export chats", response_model=list[ChatOut])
+def export_chats(user: CurrentUser, db: Db):
+    """Every past chat with its messages, for the download of the user's data."""
+    return db.scalars(select(Chat).where(Chat.user_id == user.id).order_by(Chat.updated_at.desc(), Chat.id)).all()
+
+
 @chats.get("/{public_id}", summary="Get chat", response_model=ChatOut, responses={404: {"description": "chat_not_found"}})
 def get_chat(public_id: ChatId, user: CurrentUser, db: Db):
     """One past chat with its messages, as the page left it."""

@@ -3,24 +3,23 @@
 // a new one here needs its own routing rule. Settle anything marked "confirm" before launch.
 export const legal = {
   updated: "December 22, 2026",
-  // the Terms changed on their own (arbitration added); accounts made before termsUpdated move over on termsEffective,
+  // termsUpdated and privacyUpdated: LEGAL_VERSION in the backend's auth.py is the later of the two, saved with each new account.
+  // the Terms changed on their own (arbitration added, then who runs Rayume); accounts made before termsUpdated move over on termsEffective,
   // 30 days later, as the Terms' own Changes section promises
-  termsUpdated: "December 14, 2026",
-  termsEffective: "January 13, 2027",
+  termsUpdated: "December 24, 2026",
+  termsEffective: "January 23, 2027",
   // the Cookie Policy: the signed-in note in local storage, and the gallery's pages of your resume
   cookiesUpdated: "December 24, 2026",
   // the Privacy Policy: the home page's chats, kept until deleted, and what they send the AI; how long sessions last; feature usage; payments; dictation;
-  // links and files sent in the chat; its web searches
+  // links and files sent in the chat; its web searches; where each provider keeps data
   privacyUpdated: "December 24, 2026",
   // confirm: the governing law. No US entity yet, so a neutral state; the consumer's own state laws still apply.
   governingState: "Delaware",
-  // confirm: who is legally responsible for the Service. Today it is the project team.
-  controller:
-    "the Rayume team (Raul Kolaric, Lorenzo Cunha and Thierry Nadjarian), a student project developed at PUCTech",
-  controllerShort: "the Rayume team",
-  // the same two, for the Brazilian documents (each file's pt-BR.tsx)
-  controllerPt: "o time do Rayume (Raul Kolaric, Lorenzo Cunha e Thierry Nadjarian), um projeto estudantil desenvolvido na PUCTech",
-  controllerShortPt: "o time do Rayume",
+  // who is legally responsible for the Service, and who sells its plans: Raul, by name only (Raul, 2026-12-24)
+  controller: "Raul Kolaric, an individual in Brazil",
+  // the same, for the Brazilian documents (each file's pt-BR.tsx)
+  controllerPt: "Raul Kolaric, pessoa física, no Brasil",
+  owner: "Raul Kolaric",
   email: "privacy@rayume.com",
   // general questions, press and partnerships (the About and Contact pages)
   contact: "hello@rayume.com",

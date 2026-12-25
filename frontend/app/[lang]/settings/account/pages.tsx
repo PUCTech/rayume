@@ -10,7 +10,7 @@ import { copy, langs } from "@/lib/i18n";
 import { useLang } from "../../lang";
 import { primary } from "../../resumes/shared";
 import { UserPhoto } from "../../user-photo";
-import { setMe, usePlan } from "../../resumes/store";
+import { chatLog, listVersions, setMe, usePlan } from "../../resumes/store";
 import { toast } from "../../toast";
 import { input } from "../../(auth)/form";
 import { legal } from "../../legal/info";
@@ -41,9 +41,9 @@ const text = copy({
     codeShape: "The code is the 6 digits in the email.",
     badCode: "That code isn't right, or it expired. Send a new one.",
     useCurrent: "Use my current password",
-    dataLead: "A copy of everything Rayume keeps for your account.",
+    dataLead: "A copy of what you have in Rayume.",
     dataLabel: "Rayume data",
-    dataBody: "Your profile, experience, saved jobs, calendar, every resume with all its versions and which features you used, as one JSON file. It downloads right away, no waiting for an email.",
+    dataBody: "Your profile, experience, saved jobs and what they ask for, calendar, every resume with all its versions, your chats, connected apps, signed-in devices, payments and which features you used, as one JSON file. It downloads right away, no waiting for an email.",
     rayume: "Rayume",
     download: "Download",
     preparing: "Preparing…",
@@ -88,9 +88,9 @@ const text = copy({
     codeShape: "O código são os 6 dígitos do email.",
     badCode: "Esse código não está certo, ou expirou. Peça um novo.",
     useCurrent: "Usar minha senha atual",
-    dataLead: "Uma cópia de tudo o que o Rayume guarda da sua conta.",
+    dataLead: "Uma cópia do que você tem no Rayume.",
     dataLabel: "Dados do Rayume",
-    dataBody: "Seu perfil, experiência, vagas salvas, calendário, todos os currículos com todas as versões e quais recursos você usou, em um arquivo JSON. Baixa na hora, sem esperar um email.",
+    dataBody: "Seu perfil, experiência, vagas salvas e o que elas pedem, calendário, todos os currículos com todas as versões, suas conversas, apps conectados, dispositivos conectados, pagamentos e quais recursos você usou, em um arquivo JSON. Baixa na hora, sem esperar um email.",
     rayume: "Rayume",
     download: "Baixar",
     preparing: "Preparando…",
@@ -277,10 +277,16 @@ export function DataPage({ username }: { username: string }) {
     try {
       const [me, experiences, ...translated] = await Promise.all([api("/me"), api<Experience[]>("/experiences"), ...langs.map(masterTexts)]);
       const [jobs, items, usage, calendar, plan] = await Promise.all([api<JobPosting[]>("/job-postings"), api<ResumeItem[]>("/resumes"), api<object[]>("/events"), api<Calendar>("/calendar"), api<MyPlan>("/me/plan")]);
-      const resumes = await Promise.all(items.map((r) => api<Resume>(`/resumes/${r.public_id}`)));
+      const [chats, skills, apps, devices] = await Promise.all([api<object[]>("/chats/export"), api<object[]>("/skills"), api<object[]>("/me/tokens"), api<{ sessions: object[] }>("/auth/sessions")]);
+      // one resume at a time: each asks for all its versions at once
+      const resumes = [];
+      for (const { public_id: id, title } of items) {
+        const [versions, chat] = await Promise.all([listVersions(id), chatLog(id)]);
+        resumes.push({ public_id: id, title, versions: await Promise.all(versions.map((v) => api<Resume>(`/resumes/${id}/versions/${v.version}`))), chat });
+      }
       const full = await Promise.all(jobs.map((j) => api<JobPosting>(`/job-postings/${j.public_id}`)));
       const sent = await Promise.all(jobs.flatMap((j) => (j.sent_resume ? [api<Resume>(`/resumes/${j.sent_resume.public_id}/versions/${j.sent_resume.version}`)] : [])));
-      const blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), me, experiences, translations: translated, jobs: full, calendar_events: calendar.events, resumes, sent_resumes: sent, usage, payments: plan.payments }, null, 2)], { type: "application/json" });
+      const blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), me, experiences, translations: translated, jobs: full, calendar_events: calendar.events, resumes, sent_resumes: sent, chats, job_skills: skills, connected_apps: apps, devices: devices.sessions, usage, payments: plan.payments }, null, 2)], { type: "application/json" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = `rayume-${username}.json`;

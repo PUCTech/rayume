@@ -106,6 +106,8 @@ class User(Timestamps, Base):
     target_role: Mapped[str | None]
     # when the user proved they own `email` (the link from POST /auth/register, a provider's verified email, or a reset link)
     email_verified_at: Mapped[datetime | None]
+    # the Terms and Privacy Policy they agreed to by signing up (auth.LEGAL_VERSION), at created_at. Null: before 2026-12-24
+    legal_version: Mapped[date | None]
     # SHA-256 of the secret in their private calendar address (routers/calendar.py); null while it's off
     calendar_feed_hash: Mapped[str | None] = mapped_column(unique=True)
     # when their own AI app last read their email for news (job_news.py), so the next look starts there

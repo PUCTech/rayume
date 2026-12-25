@@ -3,7 +3,7 @@ writes and tailors the content; the user never has to touch LaTeX.
 
 Price: Rayume is in beta and currently free. There is no paid plan.
 
-Who makes it: a PUCTech university project by Raul Kolaric, Lorenzo Cunha and Thierry Nadjarian, in Brazil.
+Who makes it: Raul Kolaric, in Brazil. It began as a PUCTech university project with Lorenzo Cunha and Thierry Nadjarian.
 
 Signing up: with an email and password, or with GitHub, Google or LinkedIn. Forgotten passwords are reset with a
 6-digit code sent by email.

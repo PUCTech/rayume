@@ -23,6 +23,10 @@ const sections: Section[] = [
           the personal information described here: we decide why and how it is processed.
         </p>
         <p>
+          <strong>Privacy contact.</strong> To ask what we hold about you, correct it, get a copy, have it erased or complain, write to {mail}. {legal.owner} reads and
+          answers it.
+        </p>
+        <p>
           This policy covers the Rayume website, web app, API and browser extension (the &ldquo;Service&rdquo;). It does not cover
           third-party sites you visit, including job boards you use the extension on, GitHub, Google or LinkedIn when you use them to sign in, or
           AI apps you connect to Rayume.
@@ -218,8 +222,8 @@ const sections: Section[] = [
         <ul>
           <li>
             <strong>With service providers</strong> that run parts of the Service on our behalf and may only use your data to provide it to
-            us: Vercel and Render (hosting), Supabase (database), Cloudflare (file storage for your PDFs and pictures, and our domain),
-            Resend (sign-in emails), and OpenRouter with the model providers it routes to (AI) and Exa (web searches in the chat). They are bound by contract to protect it.
+            us: Vercel and Render (hosting), Microsoft Azure (the server that turns your resume into a PDF), Supabase (database), Cloudflare (file storage for your PDFs and pictures, and our domain),
+            Resend (sign-in emails), Google (the inbox that gets what you write to us), and OpenRouter with the model providers it routes to (AI) and Exa (web searches in the chat). They are bound by contract to protect it.
           </li>
           <li>
             <strong>With Stripe</strong>, when you buy a paid plan: your email address and what you are buying. Stripe also collects your payment details itself, to take the
@@ -264,10 +268,28 @@ const sections: Section[] = [
     id: "transfers",
     title: "Where your data is stored",
     body: (
-      <p>
-        Our providers may store and process your information in the United States and in other countries where they operate. Wherever
-        that happens, they are bound by contract to protect it as this policy describes.
-      </p>
+      <>
+        <p>
+          Rayume is run from Brazil, and most of your information is stored in the United States. It is sent encrypted, each time you use the part of the Service that
+          needs it, and kept for the times in <a href="#retention">How long we keep it</a>.
+        </p>
+        <Table
+          head={["Provider", "What it does with your data", "Where"]}
+          rows={[
+            ["Supabase", "Stores the database: your account, career content, jobs and resumes", "United States (Oregon)"],
+            ["Render", "Runs our API, which every request goes through", "United States (Oregon)"],
+            ["Microsoft Azure", "Runs the server that turns your resume into a PDF", "United States (Virginia)"],
+            ["Cloudflare", "Stores your PDFs and pictures, and carries our traffic", "United States and its global network"],
+            ["Vercel", "Serves the site and counts visits", "United States and its global network"],
+            ["OpenRouter, and the model providers it uses", "Process the text of each AI request", "United States and other countries where those providers operate"],
+            ["Exa", "Runs the chat's web searches", "United States"],
+            ["Resend", "Sends sign-in emails", "Brazil (São Paulo) and the United States"],
+            ["Google", "Holds the inbox that gets what you write to us", "United States and other countries where Google operates"],
+            ["Stripe", "Takes the payment, if you buy a plan", "United States and other countries where Stripe operates"],
+          ]}
+        />
+        <p>Each of them must protect your information as this policy describes.</p>
+      </>
     ),
   },
   {
