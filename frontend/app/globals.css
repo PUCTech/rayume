@@ -5,6 +5,8 @@
 
 /* macOS rubber-band overscroll shows this color */
 :root {
+  /* only: without it Safari's Adaptive Dark Mode (iOS 27.3) darkens the page but not all of its text */
+  color-scheme: only light;
   --background: #ffffff;
   --foreground: #0c0e14;
 }
@@ -198,7 +200,7 @@
 
 /* a part that keeps its light look in dark mode (an ink panel): light tokens back */
 [data-theme="light"] {
-  color-scheme: light;
+  color-scheme: only light;
   --background: #ffffff;
   --foreground: #0c0e14;
   --color-paper: #ffffff;
