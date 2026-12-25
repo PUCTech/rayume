@@ -55,7 +55,7 @@ export function ShellSkeleton({ children }: { children: ReactNode }) {
           <Line className="h-3 w-24" />
         </div>
       </aside>
-      <div aria-hidden className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-ink/10 bg-paper/90 pl-5 pr-3.5 sm:pl-8 sm:pr-6.5 lg:hidden">
+      <div aria-hidden className="phone-bar sticky top-0 z-[46] flex h-14 items-center justify-between border-b border-ink/10 bg-paper sm:bg-paper/90 pl-5 pr-3.5 sm:pl-8 sm:pr-6.5 lg:hidden">
         {brand}
         <Skeleton className="size-8 rounded-full" />
       </div>

@@ -80,9 +80,10 @@ export function Nav({ overlay = false }: { overlay?: boolean }) {
       // focus moving on closes the menu; focus going nowhere doesn't: Safari never focuses a tapped link or button, and
       // closing then would take the menu away before the tap counts
       onBlur={(e) => e.relatedTarget && !header.current?.contains(e.relatedTarget) && setOpen(false)}
-      // opaque on phones: Safari paints the status bar in the header's colour, and see-through ones don't match it
+      // opaque on phones, from the top of the page (a flick outruns the fade): Safari paints the status bar in the
+      // header's colour, and a see-through one doesn't match it. phone-bar (globals.css) turns it dark when the phone is
       // sticky, not fixed, so a banner above it (the language suggestion) pushes it down instead of hiding under it
-      className={`sticky top-0 z-50 border-b px-5 transition-colors duration-300 sm:px-8 ${scrolled || open ? "border-ink/10 bg-paper sm:bg-paper/90 sm:backdrop-blur-md" : "border-transparent bg-paper/0"} ${overlay ? "-mb-16" : "mb-4 sm:mb-8"}`}
+      className={`phone-bar sticky top-0 z-50 border-b px-5 transition-colors duration-300 sm:px-8 ${scrolled || open ? "border-ink/10 bg-paper sm:bg-paper/90 sm:backdrop-blur-md" : "border-transparent bg-paper sm:bg-paper/0"} ${overlay ? "-mb-16" : "mb-4 sm:mb-8"}`}
     >
       <nav
         aria-label={t.main}

@@ -26,7 +26,7 @@ export function Suggest() {
   };
   // a full-width bar above the nav (Apple's and Shopify's pattern): first thing on the page, pushes it down, covers nothing
   return (
-    <div role="region" aria-label="Idioma" lang="pt-BR" className="grid grid-rows-[1fr] bg-ink text-on-ink transition-[grid-template-rows] duration-500 ease-out motion-reduce:transition-none starting:grid-rows-[0fr]">
+    <div role="region" aria-label="Idioma" lang="pt-BR" className="relative z-[46] grid grid-rows-[1fr] bg-ink text-on-ink transition-[grid-template-rows] duration-500 ease-out motion-reduce:transition-none starting:grid-rows-[0fr]">
       <div className="overflow-hidden">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-6 lg:flex-nowrap">
           <FlagBR aria-hidden className="shrink-0 text-[20px]" />

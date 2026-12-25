@@ -20,10 +20,11 @@ import { getLang } from "../server-lang";
 export default async function Landing() {
   const lang = await getLang();
   return (
-    <div className="relative isolate min-h-screen overflow-x-clip bg-paper font-sans text-ink antialiased">
+    <div className="relative min-h-screen overflow-x-clip bg-paper font-sans text-ink antialiased">
       <JsonLd data={landingLd(lang, siteText[lang].description)} />
       <Nav />
-      <main>
+      {/* isolated here, not around the bar, which has to stay above globals.css's phone-bar strip */}
+      <main className="relative isolate">
         <Hero onSale={await plansOnSale()} />
         <Tailor />
         <Notes />
