@@ -12,7 +12,7 @@ const axe = (page: Page) =>
     .analyze();
 
 const dark = (page: Page) => page.addInitScript(() => localStorage.setItem("rayume:theme", "dark"));
-const publicPages = ["/", "/templates", "/pricing", "/legal", "/login", "/signup", "/forgot-password"];
+const publicPages = ["/", "/templates", "/pricing", "/legal", "/legal/accessibility", "/login", "/signup", "/forgot-password"];
 
 for (const path of [...publicPages, "/about", "/nowhere"]) {
   test(`${path} has no axe violations in dark mode`, async ({ page }) => {
