@@ -15,7 +15,7 @@ test("signed out, sign in on the site, then save, tailor and download", async ({
   await login.waitForLoadState("networkidle");
   await login.getByRole("textbox", { name: "Email" }).fill(user.email);
   await login.getByRole("textbox", { name: "Password" }).fill(user.password);
-  await login.getByRole("button", { name: "Sign in" }).click();
+  await login.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(login).not.toHaveURL(/\/login/);
 
   // the extension signs in with the site's refresh cookie
@@ -54,7 +54,7 @@ test("a lost session signs out cleanly, and sign-out forgets local jobs", async 
   await login.goto(`${site}/login`, { waitUntil: "networkidle" });
   await login.getByRole("textbox", { name: "Email" }).fill(user.email);
   await login.getByRole("textbox", { name: "Password" }).fill(user.password);
-  await login.getByRole("button", { name: "Sign in" }).click();
+  await login.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(login).not.toHaveURL(/\/login/);
 
   const page = await popup();
@@ -71,7 +71,7 @@ test("a lost session signs out cleanly, and sign-out forgets local jobs", async 
   await login.goto(`${site}/login`, { waitUntil: "networkidle" });
   await login.getByRole("textbox", { name: "Email" }).fill(user.email);
   await login.getByRole("textbox", { name: "Password" }).fill(user.password);
-  await login.getByRole("button", { name: "Sign in" }).click();
+  await login.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(login).not.toHaveURL(/\/login/);
   await page.reload();
   await page.getByRole("button", { name: `Your account, ${user.name}` }).click();
