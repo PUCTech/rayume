@@ -75,6 +75,8 @@ The claims were checked against the code. Left: the demos show real output from 
 
 ORCID and Google Scholar, a CLI, openings from companies' public job boards, cover letters, filling in application forms, spoken interview practice.
 
+More templates: rewrite as many of the hidden Overleaf imports as we can so Rayume fills them ([how](../scripts/overleaf/README.md#filling-an-import)). Start with the plain layouts under a clear license; the 62 marked "Other (as stated in the work)" need their terms read first.
+
 Of what `/pricing` lists as planned, the two for Plus come first: a reminder to follow up, and which resumes got interviews (step 15). Pro's three come after.
 
 ## Not doing
