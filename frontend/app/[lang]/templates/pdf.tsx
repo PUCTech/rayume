@@ -426,7 +426,7 @@ export function Pdf({ src, title, overlay, poster, developing, start: at }: { sr
             <path d="M5 10h10" />
           </svg>
         </button>
-        <button type="button" aria-label={vector ? t.fit : t.reset} title={vector ? t.fit : undefined} onClick={() => (vector ? refit() : zoomTo(at ?? (box.current ? startIn(box.current) : start)))} className="w-14 rounded-full py-1.5 font-medium tabular-nums text-ink/70 transition hover:bg-ink/5 hover:text-ink">
+        <button type="button" aria-label={`${Math.round(shown * 100)}%, ${vector ? t.fit : t.reset}`} title={vector ? t.fit : undefined} onClick={() => (vector ? refit() : zoomTo(at ?? (box.current ? startIn(box.current) : start)))} className="w-14 rounded-full py-1.5 font-medium tabular-nums text-ink/70 transition hover:bg-ink/5 hover:text-ink">
           {Math.round(shown * 100)}%
         </button>
         <button type="button" aria-label={t.in} disabled={shown >= max} onClick={() => zoomTo(steps.find((z) => z > shown + 0.01) ?? max)} className={zoomButton}>

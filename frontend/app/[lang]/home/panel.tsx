@@ -51,7 +51,7 @@ export function Panel({ me, experiences, onClose }: { me: User; experiences: Exp
           <X aria-hidden className="size-[18px]" />
         </IconButton>
       </div>
-      <div className="min-h-0 flex-1 bg-ink/[0.035]">
+      <div className="flex min-h-0 flex-1 flex-col bg-ink/[0.035]">
         {!content ? (
           <p className="mx-auto max-w-[30ch] pt-24 text-center text-[14px] text-ink/70">{t.empty}</p>
         ) : pdf.url ? (
