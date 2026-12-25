@@ -51,7 +51,7 @@ Then for real:
 3. In the business settings, set the public name, the support email and the statement descriptor, and turn on receipts by email.
 4. Put both settings on Render together and deploy: the API won't start with only one. The site follows within an hour; redeploy it on Vercel to have it at once.
 5. Buy one month yourself, see the plan start, and refund it.
-6. The terms get their Paid plans section by themselves. Move `termsUpdated` and `termsEffective` in [`info.ts`](../../frontend/app/[lang]/legal/info.ts), and tell people 30 days before, as the terms promise.
+6. The terms get their Paid plans section by themselves. Move `termsUpdated` and `termsEffective` in [`info.ts`](../../frontend/app/[lang]/legal/info.ts), on the day plans go on sale. That first time needs no notice: the accounts are the team's and friends' (Raul, 2026-12-24). Later material changes do, 30 days before, as the terms promise.
 
 **To stop selling,** remove both settings: every limit goes too, payments stay, and the API refuses new ones at once, before the site's buttons go. Refund anyone with months left first.
 

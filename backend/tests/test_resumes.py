@@ -668,6 +668,7 @@ GOOD = "Python API that takes payments, built for the job"
     ({"honest": False}, False),
     ({"better": False}, False),
     ({"needs": ()}, False),  # the model couldn't say what the job wants: nothing is reworded
+    ({"needs": ["Python APIs"] * 12}, True),  # more than asked for: the first ones are used
     ({"rewrites": [([0], GOOD + " in Django")]}, False),  # a tool the entry doesn't have
     ({"rewrites": [([0], "Python work for the job")]}, False),  # what the bullet said is gone
     ({"rewrites": [([0], GOOD), ([0], "Payments API built in Python too")]}, False),  # one bullet split in two
