@@ -51,7 +51,7 @@ def test_verification_email_fills_its_link(monkeypatch):
     sent = calls[0]["json"]
     assert sent["subject"] == "Confirm your Rayume email"
     assert 'href="https://rayume.com/verify-email#token=t"' in sent["html"]
-    assert "{{" not in sent["html"]
+    assert "{{" not in sent["html"] and sent["text"].count("https://rayume.com/verify-email#token=t") == 1
 
 
 def test_emails_go_out_in_the_accounts_language(monkeypatch):
@@ -60,7 +60,10 @@ def test_emails_go_out_in_the_accounts_language(monkeypatch):
     monkeypatch.setattr(mail.httpx, "post", lambda url, **kw: calls.append(kw["json"]) or httpx.Response(200, request=httpx.Request("POST", url)))
     mail.send_password_reset("ana@example.com", "482913", "k1", "pt-BR")
     mail.send_email_verification("ana@example.com", "https://rayume.com/verify-email?lang=pt-br#token=t", "k2", "pt-BR")
-    reset, verify = calls
+    mail.send_sign_in_code("ana@example.com", "482913", "k3", "pt-BR")
+    reset, verify, sign_in = calls
+    assert sign_in["subject"] == "Seu código para entrar no Rayume" and "482913" in sign_in["text"]
+    assert 'href="https://rayume.com/forgot-password?lang=pt-br"' in sign_in["html"]
     assert reset["subject"] == "Redefina sua senha do Rayume"
     assert "482913" in reset["text"] and "Digite este código" in reset["text"]
     assert '<html lang="pt-BR">' in reset["html"] and "Redefina sua senha" in reset["html"] and "482913" in reset["html"]
@@ -70,7 +73,7 @@ def test_emails_go_out_in_the_accounts_language(monkeypatch):
         assert "{{" not in sent["html"]
     assert '?lang=pt-br"' in verify["html"]
     # a language we don't have is English
-    mail.send_password_reset("ana@example.com", "link", "k3", "fr")
+    mail.send_password_reset("ana@example.com", "link", "k4", "fr")
     assert calls[-1]["subject"] == "Reset your Rayume password"
 
 

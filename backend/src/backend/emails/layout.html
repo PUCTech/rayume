@@ -1,0 +1,62 @@
+<!doctype html>
+<!-- Every email, filled in by mail.py: the sign-in card under the site's sky. Tables and inline styles, since Gmail drops
+     web fonts and SVG. The header is one picture (frontend/public/email/sky.jpg, logo included), so its alt is the name
+     where images are blocked. Colours are the site's tokens; the greys are ink at 70%, as email can't do opacity. -->
+<html lang="{{lang}}">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light only" />
+    <meta name="supported-color-schemes" content="light only" />
+    <title>{{title}}</title>
+    <style>
+      @media (max-width: 480px) {
+        .in { padding-left: 24px !important; padding-right: 24px !important; }
+        h1 { font-size: 27px !important; }
+      }
+    </style>
+  </head>
+  <body style="margin: 0; padding: 0; background-color: #f4f5f8; -webkit-text-size-adjust: 100%">
+    <!-- the inbox preview; the filler keeps the mail client from adding the text below to it -->
+    <div style="display: none; max-height: 0; overflow: hidden; mso-hide: all">
+      {{preview}}&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;
+    </div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f4f5f8" style="background-color: #f4f5f8; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+      <tr>
+        <td align="center" style="padding: 32px 12px 40px">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 560px">
+            <tr>
+              <td bgcolor="#ffffff" style="background-color: #ffffff; border: 1px solid #e4e5ea; border-radius: 16px; overflow: hidden">
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                  <tr>
+                    <td bgcolor="#e3e0fd" style="background-color: #e3e0fd; border-radius: 15px 15px 0 0; font-family: Georgia, 'Times New Roman', serif; font-size: 22px; color: #0c0e14">
+                      <a href="https://rayume.com{{query}}" style="color: #0c0e14; text-decoration: none"><img src="https://rayume.com/email/sky.jpg" width="560" alt="Rayume" style="display: block; width: 100%; height: auto; border: 0; border-radius: 15px 15px 0 0" /></a>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="in" style="padding: 36px 36px 40px; font-size: 16px; line-height: 1.55; color: #0c0e14">
+                      <h1 style="margin: 0; font-size: 32px; font-weight: 500; line-height: 1.12; letter-spacing: -0.03em; color: #0c0e14">{{title}}</h1>
+                      <p style="margin: 12px 0 24px">{{lead}}</p>
+                      {{action}}
+                      {{notes}}
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            <tr>
+              <td class="in" style="padding: 24px 36px 0; font-size: 13px; line-height: 1.6; color: #55565b">
+                <p style="margin: 0">{{why}}</p>
+                <p style="margin: 12px 0 0">
+                  <a href="https://rayume.com/legal/privacy{{query}}" style="color: #55565b; text-decoration: underline">{{privacy}}</a>&nbsp;&nbsp;&nbsp;
+                  <a href="https://rayume.com/legal/terms{{query}}" style="color: #55565b; text-decoration: underline">{{terms}}</a>&nbsp;&nbsp;&nbsp;
+                  <a href="mailto:hello@rayume.com" style="color: #55565b; text-decoration: underline">hello@rayume.com</a>
+                </p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>
