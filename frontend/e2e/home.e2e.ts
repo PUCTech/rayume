@@ -21,7 +21,13 @@ test("what you tell Rayume on /home becomes a line on your resume", async ({ pag
   await expect(line.getByRole("status")).toContainText("Added to");
   // saved, not only drawn: a reload reads it from the API, and Undo takes it back out
   await Promise.all([typeset(true), open(page, "/home")]);
-  await expect(page.getByRole("complementary", { name: "Your master resume" }).locator("canvas").first()).toBeVisible();
+  const beside = page.getByRole("complementary", { name: "Your master resume" });
+  await expect(beside.locator("canvas").first()).toBeVisible();
+  // a page taller than the panel scrolls inside it
+  await beside.hover();
+  await page.mouse.wheel(0, 200);
+  await expect.poll(() => beside.getByRole("document").evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  await expect(beside.getByRole("group", { name: "Zoom" })).toBeInViewport();
   await Promise.all([typeset(false), line.getByRole("button", { name: "Undo" }).click()]);
   await expect(line.getByRole("button", { name: "Add to resume" })).toBeVisible();
 });
