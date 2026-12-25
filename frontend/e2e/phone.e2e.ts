@@ -99,3 +99,10 @@ for (const [scheme, bar] of [["dark", "rgb(21, 22, 27)"], ["light", "rgb(255, 25
     await expect.poll(() => page.evaluate(() => new DOMMatrix(getComputedStyle(document.body, "::before").transform).m42 - scrollY)).toBeCloseTo(0, 0);
   });
 }
+
+test("the privacy policy's tables are read without scrolling sideways", async ({ page }) => {
+  await open(page, "/legal/privacy");
+  const tables = page.getByRole("table");
+  await expect(tables).not.toHaveCount(0);
+  expect(await tables.evaluateAll((all) => all.filter((t) => t.parentElement!.scrollWidth > t.parentElement!.clientWidth).length)).toBe(0);
+});
