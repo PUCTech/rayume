@@ -9,8 +9,8 @@ import { PageSky } from "../page-sky";
 
 
 export const generateMetadata = shareIn({
-  en: ["Legal · Rayume", "Rayume's privacy policy, terms of service and cookie policy."],
-  "pt-BR": ["Legal · Rayume", "A política de privacidade, os termos de uso e a política de cookies do Rayume."],
+  en: ["Legal · Rayume", "Rayume's privacy policy, terms of service, cookie policy and accessibility."],
+  "pt-BR": ["Legal · Rayume", "A política de privacidade, os termos de uso, a política de cookies e a acessibilidade do Rayume."],
 });
 
 // the parts people come here for (facts), each a line from the policies themselves; change them there first
@@ -20,6 +20,7 @@ const text = copy({
       { href: "/legal/privacy", title: "Privacy Policy", body: "What we collect, who processes it with us, how long we keep it, and your rights under US state privacy laws." },
       { href: "/legal/terms", title: "Terms of Service", body: "Your account, your content, text the AI writes, what we can and can't promise, and how disputes are settled." },
       { href: "/legal/cookies", title: "Cookie Policy", body: "The cookies that keep you signed in and remember your language, and why there's no banner." },
+      { href: "/legal/accessibility", title: "Accessibility", body: "The standard we aim for, the display options you can turn on, and what doesn't work well yet." },
     ],
     facts: [
       "We don't sell your data, show ads or use tracking cookies.",
@@ -36,6 +37,7 @@ const text = copy({
       { href: "/legal/privacy", title: "Política de Privacidade", body: "O que coletamos, com base em quê, quem processa os dados com a gente, por quanto tempo guardamos e seus direitos pela LGPD." },
       { href: "/legal/terms", title: "Termos de Uso", body: "Sua conta, seu conteúdo, o texto que a IA escreve, o que podemos e não podemos prometer, e a lei e o foro que valem." },
       { href: "/legal/cookies", title: "Política de Cookies", body: "Os cookies que mantêm você conectado e lembram seu idioma, e por que não tem banner." },
+      { href: "/legal/accessibility", title: "Acessibilidade", body: "O padrão que buscamos, as opções de exibição que você pode ligar e o que ainda não funciona bem." },
     ],
     facts: [
       "Não vendemos seus dados, não mostramos anúncios e não usamos cookies de rastreamento.",
@@ -49,7 +51,7 @@ const text = copy({
   },
 });
 
-// The legal index: the three documents, the few facts most people want, and who to write to. No pitch.
+// The legal index: the documents, the few facts most people want, and who to write to. No pitch.
 export default async function LegalIndex() {
   const lang = await getLang();
   const t = text[lang];
