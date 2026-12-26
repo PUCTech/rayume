@@ -79,6 +79,8 @@ const text = copy({
     ownWords: "In your own words",
     ownWordsLabel: "In your own words, for Rewrite with Rayume (optional)",
     addBullet: "Add bullet",
+    link: "Verification link (optional)",
+    badLink: "That link doesn't open a page. Copy it from the browser's address bar.",
     section: "Section (optional)",
     sectionPlaceholder: (usual: string) => `${usual}, or a name like Hackathons`,
     sectionName: "Section name",
@@ -120,6 +122,8 @@ const text = copy({
     daily: "Você usou a IA de hoje. Ela volta aos poucos nas próximas 24 horas; editar à mão continua funcionando.",
     changed: "Este item mudou enquanto a IA escrevia, então a sua versão ficou. Tente de novo.",
     ai: "O Rayume não conseguiu escrever isso agora. Nada foi salvo; tente de novo daqui a pouco.",
+    link: "Link de verificação (opcional)",
+    badLink: "Esse link não abre uma página. Copie da barra de endereço do navegador.",
     tooLong: (title: number, bullet: number, skill: number) => `Algo está longo demais: títulos aceitam ${title} caracteres, tópicos ${bullet} e habilidades ${skill}.`,
     failed: "Não deu para salvar essa mudança. Tente de novo.",
     title: "Sua experiência",
@@ -188,7 +192,7 @@ const text = copy({
 });
 type Text = (typeof text)["en"];
 // a new entry's form before anything is typed; skills stay text until it's sent
-const empty = { title: "", organization: "", location: "", start: null as string | null, end: null as string | null, bullets: [""], hard: "", soft: "" };
+const empty = { title: "", organization: "", url: "", location: "", start: null as string | null, end: null as string | null, bullets: [""], hard: "", soft: "" };
 
 // The page's sections: one per type, and one per name its entries carry (Hackathons, Awards), after Projects as the
 // resume prints them. A named one's new entries are written as its first.
@@ -221,6 +225,7 @@ function say(e: unknown) {
   if (status === 409) return e instanceof ApiError && String(e.detail).startsWith("too_many_") ? sayAny(e) : t.changed;
   // 502 is any failed AI call (unreachable, timed out, or an answer past the caps), never the text's fault
   if (status === 502) return t.ai;
+  if (status === 422 && JSON.stringify((e as ApiError).detail).includes('"url"')) return t.badLink;
   if (status === 422) return t.tooLong(caps.title, caps.bullet, caps.skill);
   return t.failed;
 }
@@ -712,6 +717,9 @@ function Card({
               <Text value={d.location ?? ""} label={t.location} placeholder={t.locationPlaceholder} maxLength={caps.location} empty onSave={(v) => edit((x) => ({ ...x, location: tidy(v) || null }))} />
             </Labeled>
           </div>
+          {own && entry.type === "certification" && <Labeled label={t.link}>
+            <Text value={d.url ?? ""} label={t.link} placeholder="https://www.credly.com/badges/" maxLength={caps.url} late empty onSave={(v) => edit((x) => ((v.trim() || null) === (x.url ?? null) ? x : { ...x, url: v.trim() || null }))} />
+          </Labeled>}
           {own && <div>
             <span className="mb-1 block text-[12px] font-medium text-ink/70">{t.dates}</span>
             <Dates start={d.start} end={d.end} onChange={(start, end) => edit((x) => ({ ...x, start, end }))} />
@@ -899,6 +907,7 @@ function New({ kind, section, add, onClose }: { kind: Kind; section?: string; ad
           hard_skills: skills(f.hard),
           soft_skills: skills(f.soft),
           section: tidy(f.section) || null,
+          url: f.url.trim() || null,
         })
           .then(onClose)
           .catch((err) => setError(say(err)))
@@ -920,6 +929,11 @@ function New({ kind, section, add, onClose }: { kind: Kind; section?: string; ad
             <input value={f.location} maxLength={caps.location} onChange={(e) => set({ location: e.target.value })} placeholder={t.locationPlaceholder} className={input} />
           </Labeled>
         </div>
+        {kind === "certification" && (
+          <Labeled label={t.link}>
+            <input value={f.url} inputMode="url" maxLength={caps.url} onChange={(e) => set({ url: e.target.value })} placeholder="https://www.credly.com/badges/" className={input} />
+          </Labeled>
+        )}
         <div>
           <span className="mb-1 block text-[12px] font-medium text-ink/70">{t.datesOptional}</span>
           <Dates start={f.start} end={f.end} onChange={(start, end) => set({ start, end })} />

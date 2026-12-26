@@ -3,7 +3,7 @@ from types import SimpleNamespace as Row
 import pytest
 
 from backend.latex import build_body
-from backend.resume_tailor import _in_order, closest, fits_one_page, for_internship, grounded, lost, new_field, newest_first, stems, with_facts, without_praise, worth_it
+from backend.resume_tailor import _in_order, bolded, closest, fits_one_page, for_internship, grounded, lost, new_field, newest_first, stems, tidied, with_facts, without_praise, worth_it
 from backend.schemas import ResumeContent
 
 
@@ -94,6 +94,8 @@ def test_a_buzzword_or_i_is_no_tool_the_summary_has_to_keep():
 @pytest.mark.parametrize("bullet,short", [
     ("Completed the full site build, from planning to deployment, demonstrating end-to-end web development capability", "Completed the full site build, from planning to deployment"),
     ("Organizei a feira de ciências da escola, demonstrando capacidade de liderança.", "Organizei a feira de ciências da escola."),
+    ("Built a visitor counter using AWS Lambda and DynamoDB, demonstrating serverless compute and NoSQL integration end-to-end.", "Built a visitor counter using AWS Lambda and DynamoDB."),
+    ("Presented to clients every week, demonstrating the end-to-end flow of the checkout", None),
     ("Presented to clients every week, demonstrating the new checkout", None),  # that's work
     ("Built a visitor counter on AWS Lambda, demonstrating NoSQL knowledge", None),  # a tool said nowhere else
     ("Sold phones in a shop, demonstrating the ability to serve 40 people a day", None),
@@ -151,3 +153,17 @@ def test_unsupported_names_what_the_source_does_not_say(text, new):
 def test_a_name_may_come_from_what_a_tool_is_and_nothing_looser(text, source, new):
     from backend.resume_tailor import unsupported
     assert unsupported(text, source) == new
+
+
+def test_a_grammar_fix_or_a_cut_reaches_the_checker():
+    was = "Deployed the app on AWS Lambda with DynamoDB in a quarterly basis, demonstrating serverless integration end-to-end"
+    assert tidied("Deployed the app on AWS Lambda with DynamoDB on a quarterly basis", was)
+    assert not tidied(was + ".", was) and not tidied("Deployed the scalable app on AWS Lambda with DynamoDB", was)
+
+
+def test_bold_lands_on_numbers_and_tools_only():
+    lines = ["Cut report time by 40% with Redis for 1,200 clinics in the north", "Used Redis to queue jobs", "Kept <i>every</i> report under 40 pages"]
+    said = ["40%", "Redis", "1,200 clinics", "in the north", "200", "40"]
+    assert bolded(lines, said, ["Redis"]) == [
+        "Cut report time by <b>40%</b> with <b>Redis</b> for 1,200 clinics in the north", lines[1], lines[2]]
+    assert bolded(["Cut costs by 40%"], ["Cut costs by 40%"], []) == ["Cut costs by 40%"]  # the whole line isn't an emphasis

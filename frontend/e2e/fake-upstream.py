@@ -154,7 +154,7 @@ def answer(schema: dict, gaps: bool = False, nothing: bool = False, messages: li
     if "type" in item and nothing:
         return {"profile": {}, "entries": []}
     if "type" in item:
-        return {"profile": {"profession": "Software engineer", "summary": "Student who builds web apps."},
+        return {"profile": {"profession": "Software engineer", "summary": "Student who builds web apps.", "summary_source": "Student who builds web apps."},
                 "entries": [ENTRY | {"type": item["type"]["enum"][0], "source": "Software engineering intern, Acme"}
                             # a CV holding "[gaps]": no dates and no bullets, for onboarding's questions to ask about
                             | ({"start": None, "end": None, "bullets": []} if gaps else {})]}

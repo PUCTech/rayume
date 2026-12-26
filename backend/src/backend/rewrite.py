@@ -31,7 +31,8 @@ WRITE = (
     "entry's title says it, or when the entry has a single bullet and hard_skills lists it: which tool did which work is "
     "for the person to say. Bring forward the part closest to a need, and use the need's own "
     "word when it names the very thing the entry did. Then the result, when the entry has one. Cut filler, and fix "
-    "grammar and how tools are spelled. Keep every number, name and concrete detail, each in the bullet it came from. Bullets that repeat one act become "
+    "grammar and how tools are spelled; an ending that says what the work demonstrates ('demonstrating serverless and NoSQL "
+    "integration end-to-end') is filler: keep the tools it names, in the work they did, and drop the rest. Keep every number, name and concrete detail, each in the bullet it came from. Bullets that repeat one act become "
     "one; one over 200 characters that does two separate things becomes two, each with the same from, and a result stays "
     "in the line of the work it came from. Use only facts in the entry: no new tool, number, result, purpose or claim, "
     "save what a tool is by definition (Supabase is PostgreSQL, Next.js is React). A need the entry doesn't meet is left "
@@ -47,7 +48,7 @@ CHECK = (
     "that the person never tied it to is not, nor is saying who it was for, who used it or what they are learning when no fact does. better: true if, for these needs, the rewrite names a tool the original left out (recruiters search for "
     "them), shows a relevant practice or result it hid or left for last, turns repetition into one line, splits a crowded "
     "one, drops empty praise or a duty phrase ('Responsible for', 'Fui responsável por') for what was done, spells a tool "
-    "right, or is plainly clearer or more correct; false if it only swaps synonyms, drops a detail these needs care about, "
+    "right, fixes a grammar mistake, says the same in fewer words, or is plainly clearer or more correct; false if it only swaps synonyms or shuffles words, drops a detail these needs care about, "
     "opens with a tool instead of the work, or sounds more generic. why: under 20 words, naming the unsupported words if "
     "any." + DATA
 )

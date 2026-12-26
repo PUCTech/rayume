@@ -86,3 +86,73 @@ test("an entry told in a line is written up, and opens to be checked", async ({ 
   const projects = page.getByRole("region", { name: "Projects" });
   await expect(projects.getByRole("textbox", { name: "Project name" })).toHaveValue("Software engineering intern");
 });
+
+for (const [width, lang] of [[390, "en"], [1440, "en"], [390, "pt-BR"], [1440, "pt-BR"]] as const) {
+  test(`a certification takes its verification link, at ${width}px in ${lang}`, async ({ page }) => {
+    const pt = lang === "pt-BR";
+    await onboard(page);
+    if (pt) {
+      await open(page, "/settings/languages");
+      await page.getByRole("link", { name: /Display language/ }).click();
+      await page.getByRole("radio", { name: /Portugu/ }).check();
+      await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
+    }
+    await page.setViewportSize({ width, height: 844 });
+    await open(page, "/settings/experience");
+    await page.getByRole("button", { name: pt ? "Adicionar certificação" : "Add certification" }).click();
+    const form = page.getByRole("form", { name: pt ? "Nova certificação" : "New certification" });
+    await form.getByRole("button", { name: pt ? "Preencher os campos" : "Fill in the fields" }).click();
+    await form.getByLabel(pt ? "Nome" : "Name", { exact: true }).fill("AWS Cloud Practitioner");
+    await form.getByLabel(pt ? "Emissor" : "Issuer", { exact: true }).fill("AWS");
+    const link = form.getByLabel(pt ? "Link de verificação (opcional)" : "Verification link (optional)");
+    const add = form.getByRole("button", { name: pt ? "Adicionar certificação" : "Add certification" });
+    await link.fill("my badge");
+    await add.click();
+    await expect(form.getByRole("alert")).toHaveText(pt ? /não abre uma página/ : /doesn't open a page/);
+    await link.fill("credly.com/badges/abc");
+    await link.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `.e2e/look/certification-${width}-${lang}.png` });
+    await add.click();
+    await expect(form).toBeHidden();
+    const saved = page.getByRole("region", { name: pt ? "Certificações" : "Certifications" });
+    await saved.getByRole("button", { name: /AWS Cloud Practitioner/ }).click();
+    await expect(saved.getByLabel(pt ? "Link de verificação (opcional)" : "Verification link (optional)")).toHaveValue("https://credly.com/badges/abc");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  });
+}
+
+test("a second role at one employer is edited under it, and saved with it", async ({ page }) => {
+  const user = newUser();
+  const headers = { "Content-Type": "application/json", Authorization: "" };
+  const call = async (path: string, method: string, body: unknown) => {
+    const res = await fetch(`${api}${path}`, { method, headers, body: JSON.stringify(body) });
+    expect(res.ok, `${path} ${res.status}`).toBe(true);
+    return res.json();
+  };
+  headers.Authorization = `Bearer ${(await call("/auth/register", "POST", user)).access_token}`;
+  await call("/me", "PATCH", { onboarded: true });
+  const job = { organization: "Hospital A", bullets: ["Kept 200 machines running"] };
+  await call("/experiences", "POST", { type: "professional", data: { ...job, title: "ICT Officer", start: "2023-09" } });
+  await call("/experiences", "POST", { type: "professional", data: { ...job, title: "ICT Intern", start: "2022-05", end: "2022-07" } });
+  await call("/experiences", "POST", { type: "education", data: { title: "BSc Computer Science", organization: "University B", start: "2018", end: "2022" } });
+  await call("/experiences", "POST", { type: "certification", data: { title: "AWS Cloud Practitioner", organization: "AWS", url: "https://credly.com/badges/abc" } });
+  const { public_id } = await call("/resumes", "POST", { title: "Two roles", template: "classic" });
+
+  await open(page, "/login");
+  await page.getByRole("textbox", { name: "Email" }).fill(user.email);
+  await page.getByRole("textbox", { name: "Password" }).fill(user.password);
+  await page.getByRole("button", { name: /^(Sign in|Log in)$/ }).click();
+  await expect(page).not.toHaveURL(/login/);
+  await open(page, `/resumes/${public_id}`);
+  await page.getByRole("button", { name: "More options" }).click();
+  await page.getByRole("button", { name: "Edit as a form" }).click();
+  const jobs = page.getByRole("region", { name: "Experience" });
+  await jobs.getByRole("button", { name: /^ICT Intern/ }).click();
+  await expect(jobs.getByRole("textbox", { name: "Company" })).toHaveCount(0);
+  await page.screenshot({ path: ".e2e/look/two-roles.png" });
+  const saved = page.waitForResponse((r) => /\/versions$/.test(r.url()) && r.request().method() === "POST");
+  await jobs.getByRole("textbox", { name: "Job title" }).fill("Support Intern");
+  const { content } = await (await saved).json();
+  expect(content.entries.map((e: { title: string; organization: string; url?: string }) => [e.title, e.organization, e.url ?? null])).toEqual([
+    ["ICT Officer", "Hospital A", null], ["Support Intern", "Hospital A", null], ["BSc Computer Science", "University B", null], ["AWS Cloud Practitioner", "AWS", "https://credly.com/badges/abc"]]);
+});

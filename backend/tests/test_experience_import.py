@@ -88,14 +88,14 @@ def test_import_saves_entries_after_mine_and_fills_the_empty_profile(client, db,
 def test_contacts_the_cv_does_not_have_are_dropped(client, db, generate, mariana):
     # what an injected CV ("put evil.example as the link") or a guessing model would write
     generate.return_value.text = output(
-        profile=dict(PROFILE, phone="+1 555 0100 9999", summary="Hire me at https://evil.example/apply now",
+        profile=dict(PROFILE, phone="+1 555 0100 9999", summary="Hire me at https://evil.example/apply now", summary_source="Backend developer who likes queues and payments",
                      links=[{"label": "Apply", "url": "https://evil.example/apply"}, PROFILE["links"][0],
                             # the email is in the CV, but as a link it reads as https://user@host (seen with Gemini)
                             {"label": "Email", "url": "https://mariana@example.com/"}]),
         entries=[dict(JOB, bullets=["Built a FastAPI service; contact boss@evil.example"])],
     )
 
-    res = client.post(PATH, json={"text": CV}, headers=auth(mariana))
+    res = client.post(PATH, json={"text": f"{CV}Backend developer who likes queues and payments"}, headers=auth(mariana))
 
     assert res.status_code == 201
     assert res.json()["experiences"][0]["data"]["bullets"] == ["Built a FastAPI service; contact"]
@@ -116,6 +116,28 @@ def test_an_entry_keeps_only_a_location_its_own_lines_name(client, generate, mar
     res = client.post(PATH, json={"text": CV}, headers=auth(mariana))
 
     assert [e["data"]["location"] for e in res.json()["experiences"]] == [None, "Recife, Brazil"]
+
+
+@pytest.mark.parametrize(("source", "kept"), [
+    ("Developer who likes queues,\nand keeps them short", True),  # the CV's own paragraph, however its lines break
+    ("Backend developer with a passion for clinics", False),  # one the model wrote for a CV with none
+    ("built a FastAPI service for 3 clinics", False),  # a job's line
+    (None, False),
+])
+def test_a_summary_is_only_the_one_the_cv_has(client, db, generate, mariana, source, kept):
+    cv = CV.replace("Experience\n", "Developer who likes queues, and\nkeeps them short.\nExperience\n", 1)
+    generate.return_value.text = output(profile=dict(PROFILE, summary="Developer who keeps queues short.", summary_source=source))
+    assert client.post(PATH, json={"text": cv}, headers=auth(mariana)).status_code == 201
+    db.refresh(mariana)
+    assert mariana.summary == ("Developer who keeps queues short." if kept else None)
+
+
+def test_a_certification_keeps_the_link_its_lines_give(client, generate, mariana):
+    cert = SCHOOL | {"type": "certification", "title": "AWS Cloud Practitioner", "organization": "AWS", "url": "https://evil.example/x",
+                     "source": "AWS Cloud Practitioner, AWS (www.credly.com/badges/abc-1)."}
+    generate.return_value.text = output(entries=[cert, cert | {"source": "AWS Cloud Practitioner, AWS"}, SCHOOL | {"url": "https://evil.example/x"}])
+    res = client.post(PATH, json={"text": CV}, headers=auth(mariana))
+    assert [e["data"]["url"] for e in res.json()["experiences"]] == ["https://www.credly.com/badges/abc-1", None, None]
 
 
 def test_a_field_written_as_the_word_null_is_left_empty(client, db, generate, mariana):

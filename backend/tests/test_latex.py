@@ -334,3 +334,22 @@ def test_a_section_can_have_any_name():
     # an award says who gave it and when, and keeps its bullets; a role prints as a job does
     assert r"\textbf{2nd place} -- HackPUC\hfill" in body and "{August 2023}" in body and r"\textbf{Finalist}" in body
     assert re.search(r"\\ressection\{Leadership\}\n\\role\{", body)
+
+
+def test_roles_at_one_employer_name_it_once():
+    content = payload_content().model_dump()
+    job = content["entries"][0] | {"type": "professional", "organization": "Hospital A", "location": "Recife", "title": "ICT Officer"}
+    entries = [job, job | {"organization": "hospital a", "location": None, "title": "ICT Intern"}, job | {"location": "Natal", "title": "Trainee"},
+               job | {"type": "education", "title": "B.Sc.", "organization": "UFPE"}]
+    body = build_body(ResumeContent.model_validate(content | {"entries": entries}))
+    heads = re.findall(r"\\role\{(.*?)\}\{(.*?)\}\{(.*?)\}", body)
+    assert heads == [("Hospital A", "Recife", "ICT Officer"), ("", "", "ICT Intern"), ("Hospital A", "Natal", "Trainee"), ("UFPE", "Recife", "B.Sc.")]
+
+
+def test_a_certification_links_its_verification_page():
+    content = payload_content().model_dump()
+    cert = next(e for e in content["entries"] if e["type"] == "certification") | {"title": "AWS & Co", "url": "credly.com/badges/a_1%2"}
+    body = build_body(ResumeContent.model_validate(content | {"entries": [cert]}))
+    assert r"\textbf{\href{" + href("https://credly.com/badges/a_1%2") + r"}{\underline{AWS \& Co}}}" in body
+    with pytest.raises(ValueError):
+        ResumeContent.model_validate(content | {"entries": [cert | {"url": "javascript:alert(1)"}]})

@@ -37,8 +37,9 @@ export function groupsOf(c: ResumeContent) {
     ...(type === "project" ? named.values() : []),
   ]);
 }
-// how an entry's lines are written: under a name of its own, a project says who and when instead of its stack
-const shape = (e: ResumeEntry): ExperienceType => (e.section && e.type === "project" ? "education" : e.type);
+// how an entry's lines are written: under a name of its own, a project (an award, a talk) says who and when instead of its stack
+type Shape = ExperienceType | "award";
+const shape = (e: ResumeEntry): Shape => (e.section && e.type === "project" ? "award" : e.type);
 const t = toTex;
 const month = (ym: string | null, lang?: ResumeLang) => (ym ? monthOf(ym, lang) : "");
 const datesOf = (e: { start: string | null; end: string | null }, lang?: ResumeLang) => (e.start ? dates(e.start, e.end, lang) : "");
@@ -61,12 +62,15 @@ const bulletLines = (b: string[]) => (b.length ? ["\\begin{itemize}", ...b.map((
 // the dates at the line's right edge; when the line has no room left for them, whole on a line of their own
 const atRight = (when: string) => (when ? `\\hfill\\allowbreak\\hspace*{\\fill}\\mbox{${t(when)}}` : "");
 const role = (e: ResumeEntry, lang?: ResumeLang) => `\\role{${t(e.organization ?? "")}}{${t(e.location ?? "")}}{${t(e.title)}}{${t(datesOf(e, lang))}}`;
-const heads: Record<ExperienceType, (e: ResumeEntry, lang?: ResumeLang) => string> = {
+// a title with a page of its own (a certification's verification) is underlined, as the header's links are, and withDoc links it
+const linked = (e: ResumeEntry) => (e.url ? `\\underline{${t(e.title)}}` : t(e.title));
+const heads: Record<Shape, (e: ResumeEntry, lang?: ResumeLang) => string> = {
   professional: role,
   volunteering: role,
   project: (e) => `\\textbf{${t(e.title)}}${e.hard_skills.length ? ` $\\bullet$ ${t(e.hard_skills.join(", "))}` : ""}`,
-  education: (e, lang) => `\\textbf{${t(e.title)}}${e.organization ? ` -- ${t(e.organization)}` : ""}${atRight(datesOf(e, lang))}`,
-  certification: (e, lang) => `\\textbf{${t(e.title)}}${e.organization ? ` -- ${t(e.organization)}` : ""}${atRight(month(e.start, lang))}`,
+  education: role,
+  award: (e, lang) => `\\textbf{${t(e.title)}}${e.organization ? ` -- ${t(e.organization)}` : ""}${atRight(datesOf(e, lang))}`,
+  certification: (e, lang) => `\\textbf{${linked(e)}}${e.organization ? ` -- ${t(e.organization)}` : ""}${atRight(month(e.start, lang))}`,
 };
 
 // The body.tex the classic and modern templates \input. Header links are plain underlined texts: their URLs go
@@ -111,7 +115,7 @@ export const startDoc = (c: ResumeContent): Doc => ({
   runs: {},
   added: [],
   projects: [],
-  links: Object.fromEntries([[linkKey(c.profile.email), `mailto:${c.profile.email}`], ...c.profile.links.map((l) => [linkKey(l.label), l.url])]),
+  links: Object.fromEntries([[linkKey(c.profile.email), `mailto:${c.profile.email}`], ...c.entries.flatMap((e) => (e.type === "certification" && e.url ? [[linkKey(e.title), e.url]] : [])), ...c.profile.links.map((l) => [linkKey(l.label), l.url])]),
   // the saved font, size and margins; the toolbar's "" (the template's own) is the API's null
   setup: Object.fromEntries(Object.entries(c.setup ?? {}).filter(([, v]) => v)),
   lang: c.language ?? undefined,
@@ -137,16 +141,19 @@ function loose(s: string): { start: string | null; end: string | null } | null {
 }
 const split = (s: string) => [...new Set(s.split(",").map((x) => x.trim()).filter(Boolean))];
 
-const fieldsOf: Record<ExperienceType, (e: ResumeEntry) => [string, string][]> = {
+const fieldsOf: Record<Shape, (e: ResumeEntry) => [string, string][]> = {
   professional: (e) => [["organization", e.organization ?? ""], ["location", e.location ?? ""], ["title", e.title], ["dates", datesOf(e)]],
   volunteering: (e) => fieldsOf.professional(e),
   project: (e) => [["title", e.title], ["stack", e.hard_skills.join(", ")]],
-  education: (e) => [["title", e.title], ["organization", e.organization ?? ""], ["dates", datesOf(e)]],
+  education: (e) => fieldsOf.professional(e),
+  award: (e) => [["title", e.title], ["organization", e.organization ?? ""], ["dates", datesOf(e)]],
   certification: (e) => [["title", e.title], ["organization", e.organization ?? ""], ["date", month(e.start)]],
 };
 // an entry with its texts as the page now has them: the form's fields in the order the body writes them,
 // the empty ones left out (outline skips them too); a text that doesn't read back leaves its field as it was
-function written(e: ResumeEntry, fields: string[]): ResumeEntry {
+// under: it's printed under the employer of the entry before it, whose name it takes (tex.ts's underOne)
+function written(e: ResumeEntry, fields: string[], under?: ResumeEntry): ResumeEntry {
+  if (under) return { ...written({ ...e, organization: null, location: null }, fields), organization: under.organization, location: e.location && under.location };
   const names = fieldsOf[shape(e)](e).filter(([, v]) => fromTex(t(v)));
   if (names.length !== fields.length) return e;
   const next = { ...e };
@@ -192,12 +199,16 @@ export function fold(base: ResumeContent, body: string, doc: Doc): Folded {
   const groups = groupsOf(base);
   const entries: ResumeEntry[] = [];
   const keys: string[] = [];
+  // the entry before, when g has its title and dates only though it has an employer
+  const above = (g: Group, org?: string | null) => (org && ["Title", "Degree"].includes(g.fields[0]?.hint ?? "") ? entries.at(-1) : undefined);
   const push = (e: ResumeEntry, key: string) => (entries.push(e), keys.push(key));
   // an entry of the base, by its place in its section: its fields and its bullets as the page has them
   const own = (section: (typeof groups)[number], n: number, g: Group) => {
     const at = section.list[n];
     if (!at) return;
-    push(withBullets(written(at.e, g.fields.map(run)), at.e.bullets.map((_, j) => bulletId(at.i, j))), `e${at.i}`);
+    const e = written(at.e, g.fields.map(run), above(g, at.e.organization));
+    const link = e.type === "certification" && g.fields[0]?.link ? { url: doc.links?.[g.fields[0].was] || null } : {};
+    push(withBullets({ ...e, ...link }, at.e.bullets.map((_, j) => bulletId(at.i, j))), `e${at.i}`);
   };
   const ids = (id: string, n: number) => Array.from({ length: n }, (_, k) => `${id}-${k}`);
 
@@ -220,16 +231,18 @@ export function fold(base: ResumeContent, body: string, doc: Doc): Folded {
       const line = doc.lines?.find((l) => l.id === id);
       if (job) {
         const e = { ...empty("professional", job.title), organization: job.organization || null, location: job.location || null, start: job.start, end: job.end };
-        return push(withBullets(written(e, g.fields.map(run)), ids(job.id, job.bullets.length)), job.id);
+        return push(withBullets(written(e, g.fields.map(run), above(g, job.organization)), ids(job.id, job.bullets.length)), job.id);
       }
       if (project) {
         const e = { ...empty("project", project.title), hard_skills: split(project.stack ?? "") };
         return push(withBullets(written(e, g.fields.map(run)), ids(project.id, project.bullets.length)), project.id);
       }
       if (line) {
-        const [title, organization, when] = g.fields.map(run);
+        const at = (hint: string, k: number) => (section.type === "education" ? g.fields.find((f) => f.hint === hint) : g.fields[k]);
+        const [title, organization, when] = [at("Degree", 0), at("School", 1), at("Dates", 2)].map((f) => f && run(f));
+        const school = above(g, line.fields[1]);
         const d = loose(when ?? "");
-        return push({ ...empty(section.type!, (title ?? "").replace(/^[–-]\s*/, "") || "Untitled"), organization: organization?.replace(/^[–-]\s*/, "") || null, start: d?.start ?? null, end: section.type === "certification" ? null : (d?.end ?? null) }, line.id);
+        return push({ ...empty(section.type!, (title ?? "").replace(/^[–-]\s*/, "") || "Untitled"), organization: school?.organization ?? (organization?.replace(/^[–-]\s*/, "") || null), start: d?.start ?? null, end: section.type === "certification" ? null : (d?.end ?? null) }, line.id);
       }
       // the body's own: Experience's are "exp-<n>", the others "<section>/<n>"
       const n = id?.startsWith("exp-") ? Number(id.slice(4)) : id?.includes("/") ? Number(id.slice(id.lastIndexOf("/") + 1)) : k;

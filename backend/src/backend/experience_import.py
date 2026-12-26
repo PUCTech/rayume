@@ -12,7 +12,7 @@ from html import escape
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
 from . import ai
-from .experience_refine import remove_new_contacts, strip_new_contacts
+from .experience_refine import link_in, remove_new_contacts, strip_new_contacts
 from .models import ExperienceType
 from .languages import VOICE, first_person
 from .schemas import ProfileSkills, ExperienceData, Link, ResumeLanguage
@@ -43,8 +43,8 @@ INSTRUCTION = (
     "library the entry's own lines name, with any level the CV gives, like 'Docker (basic)'. A skill from a skills "
     "section goes on an entry only when its lines name it. "
     "soft_skills: only ones that entry's own lines show; a soft skill listed in no entry is left out. "
-    "profile: profession (a short title like Backend Developer), summary (only if the CV has one, under 600 "
-    "characters), phone, address (city and country only) and links, each exactly as the CV writes it, or null. "
+    "profile: profession (a short title like Backend Developer), summary (only if the CV has a paragraph about the person, under 600 "
+    "characters; most CVs don't, and then it is null: never write one), summary_source (the first line of that paragraph, exactly as the CV has it, or null), phone, address (city and country only) and links, each exactly as the CV writes it, or null. "
     "profile.skills: everything the CV's skills and languages sections list, one item each, as the CV writes it: tools, "
     "languages, libraries, methods, and every spoken language with its level, like 'English (fluent)'; 'AWS (EC2, S3)' is "
     "AWS, EC2 and S3. Never a soft skill, a heading or a certification. "
@@ -64,6 +64,7 @@ class ImportedEntry(ExperienceData):
 class ImportedProfile(BaseModel):
     profession: str | None = Field(None, max_length=100)
     summary: str | None = Field(None, max_length=2000)
+    summary_source: str | None = Field(None, max_length=2000)
     phone: str | None = Field(None, max_length=30)
     address: str | None = Field(None, max_length=200)
     links: list[dict] = Field([], max_length=10)
@@ -88,7 +89,7 @@ def response_schema() -> dict:
     }}
     link = {"type": "object", "required": ["label", "url"], "properties": {"label": text, "url": text}}
     profile = {"type": "object", "properties": {
-        "profession": nullable, "summary": nullable, "phone": nullable, "address": nullable,
+        "profession": nullable, "summary": nullable, "summary_source": nullable, "phone": nullable, "address": nullable,
         "links": {"type": "array", "items": link}, "skills": texts,
     }}
     return {"type": "object", "required": ["entries", "language"], "properties": {
@@ -154,6 +155,15 @@ def _placed(location: str, source: str) -> bool:
     return any(part.strip().casefold() in lines for part in location.split(",") if part.strip())
 
 
+def _has_summary(line: str | None, cv: str, entries: list[ImportedEntry]) -> bool:
+    """Whether the CV has the paragraph the model says its summary is from: the model likes to write one for a CV with
+    none, which then opens every resume of someone who left it out on purpose. A line of an entry isn't one."""
+    flat = lambda s: "".join(re.findall(r"\w+", s.casefold()))  # noqa: E731
+    said = flat(line or "")[:60]
+    theirs = [flat(one) for e in entries for one in [e.source, *e.source.splitlines()]]
+    return len(said) >= 20 and said in flat(cv) and not any(said in t or len(t) >= 20 and t in said for t in theirs)
+
+
 def _instruction(language: str | None) -> str:
     if not language:
         return INSTRUCTION
@@ -213,10 +223,13 @@ def import_cv(cv: str, language: str | None = None) -> tuple[list[tuple[Experien
         # the model likes to copy the CV header's city onto every entry: a place the entry's own lines don't name goes
         if data.location and not _placed(data.location, entry.source):
             data = data.model_copy(update={"location": None})
+        data = data.model_copy(update={"url": link_in(entry.type, entry.source)})
         data = ai.fill_dates(data, entry.source)  # the model sometimes drops dates its lines plainly give
         # the CV's lines become raw_text, so /refine can run on the entry later; "" when the model gave none
         entries.append((entry.type, entry.source.strip(), data.model_dump(mode="json")))
 
+    if not _has_summary(out.profile.summary_source, cv, out.entries):
+        out.profile.summary = None
     profile: dict = {}
     for name in ("profession", "summary", "address"):
         value = getattr(out.profile, name)
