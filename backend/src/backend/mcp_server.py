@@ -592,8 +592,8 @@ class GitHubProjects(BaseModel):
 # not read-only: it spends one of the user's Rayume AI calls. openWorld: it reads github.com
 @mcp.tool(title="Read GitHub projects", annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=True))
 async def read_github_projects(username: Annotated[str, Field(min_length=1, max_length=39, description="The user's own GitHub username")]) -> GitHubProjects:
-    """Find projects the user forgot to mention: Rayume reads their public repositories, and its AI writes the ones worth
-    showing as Master Resume entries. It saves none of them. Takes up to a minute."""
+    """Find projects the user forgot to mention: Rayume reads their public repositories and their commits, in
+    other people's repositories too, and its AI writes what they built as Master Resume entries. It saves none of them. Takes up to a minute."""
 
     def work(u: User, db: Session):
         out = experiences.read_github(GitHubImport(username=username), u, db)

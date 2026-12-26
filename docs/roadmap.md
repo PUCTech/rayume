@@ -38,8 +38,8 @@ What the landing page promises. Ask about what is **not** on the CV: class proje
 **Done when:** a student with a nearly empty CV ends with at least three true entries they hadn't listed.
 
 ### 7. GitHub import
-Built: a username's public repositories, written as project entries the user sees before adding. One already there isn't proposed again.
-- Left: run it on real accounts with the production model.
+Built: a username's public repositories, and others' they committed to, written from their own commits as project entries the user sees before adding. One already there isn't proposed again.
+- Left: the same people reading what it wrote about them, and saying which entries they'd keep.
 
 **Done when:** connecting an account with real projects gives entries Raul would keep, and importing twice changes nothing.
 
@@ -79,7 +79,7 @@ The claims were checked against the code. Left: the demos show real output from 
 
 ## Later
 
-ORCID and Google Scholar, a CLI, openings from companies' public job boards, cover letters, filling in application forms, spoken interview practice.
+a Lattes CV from the XML its owner exports, ORCID, GitLab, a certificate from its public page, Google Scholar, a CLI, openings from companies' public job boards, cover letters, filling in application forms, spoken interview practice.
 
 More templates: rewrite as many of the hidden Overleaf imports as we can so Rayume fills them ([how](../scripts/overleaf/README.md#filling-an-import)). Start with the plain layouts under a clear license; the 62 marked "Other (as stated in the work)" need their terms read first.
 

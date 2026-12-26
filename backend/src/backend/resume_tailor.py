@@ -162,7 +162,7 @@ IMPLIED = {
     "fastapi": "python api", "django": "python", "flask": "python", "sqlalchemy": "python sql", "pytest": "python",
     "numpy": "python", "pandas": "python", "laravel": "php", "github": "git", "gitlab": "git",
     "dynamodb": "nosql aws", "mongodb": "nosql", "aws lambda": "serverless", "ec2": "aws", "aws rds": "sql", "gemini": "ai ia llm", "llm": "ai ia", "rag": "ai ia llm", "machine learning": "ai ia",
-    "continuous integration": "ci", "integração contínua": "ci",
+    "continuous integration": "ci", "integração contínua": "ci", "ai": "ia",
 }
 # How people misspell a tool: one name, so spelling it right adds nothing. Never two tools that only look alike.
 MISSPELLED = {
