@@ -79,7 +79,7 @@ The claims were checked against the code. Left: the demos show real output from 
 
 ## Later
 
-a Lattes CV from the XML its owner exports, ORCID, GitLab, a certificate from its public page, Google Scholar, a CLI, openings from companies' public job boards, cover letters, filling in application forms, spoken interview practice.
+ORCID, GitLab, a certificate from its public page, Google Scholar, a CLI, openings from companies' public job boards, cover letters, filling in application forms, spoken interview practice.
 
 More templates: rewrite as many of the hidden Overleaf imports as we can so Rayume fills them ([how](../scripts/overleaf/README.md#filling-an-import)). Start with the plain layouts under a clear license; the 62 marked "Other (as stated in the work)" need their terms read first.
 

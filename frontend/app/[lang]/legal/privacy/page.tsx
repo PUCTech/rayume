@@ -57,7 +57,7 @@ const sections: Section[] = [
             ],
             [
               "Career content",
-              "What you write about your experience, education, projects and skills; the text of a CV you import (the PDF is read in your browser, and only its text is sent); the structured version our AI produces from it; your resumes and every saved version of them; your chats with Rayume's AI, on the home page and in the editor (you can delete the home page's ones); the PDFs and previews we compile",
+              "What you write about your experience, education, projects and skills; the text of a CV or Lattes you import (the file is read in your browser, and only its text is sent; a Lattes file's CPF, parents' names and lists of teammates stay on your device); the structured version our AI produces from it; your resumes and every saved version of them; your chats with Rayume's AI, on the home page and in the editor (you can delete the home page's ones); the PDFs and previews we compile",
               "You, and our processing of what you provide",
             ],
             [

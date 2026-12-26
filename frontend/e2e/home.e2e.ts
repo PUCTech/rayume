@@ -37,7 +37,7 @@ test("a CV sent to the chat adds its entries to the resume", async ({ page }) =>
   await open(page, "/home");
   const count = () => page.getByRole("link", { name: /^Experience/ }).first().textContent();
   const before = await count();
-  await page.getByLabel("Import a CV (PDF)").setInputFiles("public/resumes/jake.pdf");
+  await page.getByLabel("Import a CV or Lattes").setInputFiles("public/resumes/jake.pdf");
   await page.getByRole("button", { name: "Import", exact: true }).click();
   await expect(page.getByText(/^Done\. I added \d+ entr/)).toBeVisible({ timeout: 15_000 });
   await expect.poll(count).not.toBe(before);

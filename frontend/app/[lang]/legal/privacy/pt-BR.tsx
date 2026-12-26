@@ -71,7 +71,7 @@ export const sections: Section[] = [
             ],
             [
               "Conteúdo de carreira",
-              "O que você escreve sobre sua experiência, formação, projetos e habilidades; o texto de um currículo que você importa (o PDF é lido no seu navegador, e só o texto é enviado); a versão estruturada que nossa IA produz a partir disso; seus currículos e cada versão salva; suas conversas com a IA do Rayume, na página inicial e no editor (as da página inicial você pode apagar); os PDFs e prévias que compilamos",
+              "O que você escreve sobre sua experiência, formação, projetos e habilidades; o texto de um currículo ou Lattes que você importa (o arquivo é lido no seu navegador, e só o texto é enviado; o CPF, o nome dos pais e as listas de colegas de um arquivo do Lattes ficam no seu aparelho); a versão estruturada que nossa IA produz a partir disso; seus currículos e cada versão salva; suas conversas com a IA do Rayume, na página inicial e no editor (as da página inicial você pode apagar); os PDFs e prévias que compilamos",
               "Você, e o nosso tratamento do que você fornece",
             ],
             [
