@@ -47,7 +47,7 @@ Try it in a [sandbox](https://docs.stripe.com/sandboxes), with a local API. A sa
 Then for real:
 
 1. Leave the sandbox. Repeat steps 2 and 3 there: nothing carries over.
-2. In [Webhooks](https://dashboard.stripe.com/webhooks), add the endpoint `https://api.rayume.com/stripe/webhook`, on API version `2026-09-30.endive` (`STRIPE_VERSION` in `billing.py`; change both together), with these events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `charge.refunded`, `charge.dispute.funds_withdrawn`, `charge.dispute.funds_reinstated`. Its signing secret is `STRIPE_WEBHOOK_SECRET`.
+2. In [Webhooks](https://dashboard.stripe.com/webhooks), add the endpoint `https://api.rayume.com/stripe/webhook`, on API version `2026-12-16.endive` (`STRIPE_VERSION` in `billing.py`; change both together), with these events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `charge.refunded`, `charge.dispute.funds_withdrawn`, `charge.dispute.funds_reinstated`. Its signing secret is `STRIPE_WEBHOOK_SECRET`.
 3. In the business settings, set the public name, the support email, the statement descriptor and the branding (icon, logo, colours: Checkout shows a grey shop without them), and turn on receipts by email.
 4. Put both settings on Render together and deploy: the API won't start with only one. The site follows within an hour; redeploy it on Vercel to have it at once.
 5. Buy one month yourself, see the plan start, and refund it.
