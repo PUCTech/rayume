@@ -29,7 +29,7 @@ RUN mkdir -p /opt/tectonic/bin /opt/tectonic/cache /opt/tectonic/templates \
 ENV TECTONIC_CACHE_DIR=/opt/tectonic/cache
 
 # The templates Rayume fills and their support files (the worker copies the support files into every job)
-COPY frontend/resumes/*.tex frontend/resumes/*.cls /opt/tectonic/templates/
+COPY frontend/resumes/*.tex frontend/resumes/*.cls frontend/resumes/*.sty /opt/tectonic/templates/
 COPY frontend/resumes/overleaf /opt/tectonic/templates/overleaf/
 
 # Fill the bundle and format caches now: the worker runs Tectonic with -C (cached files only), so a missing

@@ -1,0 +1,80 @@
+% Letters the resume's own font lacks: Greek, Cyrillic, Chinese, Japanese and Korean. XeTeX drops a missing letter with
+% only a line in its log, so each alphabet gets a class of characters, and entering it switches to a font that has them.
+% latex.py and tex.ts load this when a resume has such letters, with [japanese] when it has kana: the Chinese font lacks
+% some Japanese characters, and draws others the Chinese way. Its fonts must be in the worker's offline cache:
+% latex-worker/warm/variants.py compiles this file with every one of them.
+\ProvidesPackage{rayume-alphabets}
+\RequirePackage{fontspec}
+\newif\ifrs@japanese
+\DeclareOption{japanese}{\rs@japanesetrue}
+\ProcessOptions\relax
+
+\newXeTeXintercharclass\rs@greek
+\newXeTeXintercharclass\rs@cyrillic
+\newXeTeXintercharclass\rs@han
+\newXeTeXintercharclass\rs@open
+\newXeTeXintercharclass\rs@close
+\newXeTeXintercharclass\rs@hangul
+\newcommand\rs@range[3]{\@tempcnta="#2\relax
+  \loop\XeTeXcharclass\@tempcnta=#1\ifnum\@tempcnta<"#3\relax\advance\@tempcnta\@ne\repeat}
+\rs@range\rs@greek{0370}{03FF}\rs@range\rs@greek{1F00}{1FFF}
+\rs@range\rs@cyrillic{0400}{052F}
+\rs@range\rs@han{2E80}{30FF}\rs@range\rs@han{31F0}{9FFF}\rs@range\rs@han{F900}{FAFF}\rs@range\rs@han{FF00}{FFEF}
+\rs@range\rs@hangul{1100}{11FF}\rs@range\rs@hangul{3130}{318F}\rs@range\rs@hangul{AC00}{D7AF}
+% a line never ends on an opening bracket nor starts with a closing one, a full stop or a small kana
+\@for\rs@c:=3008,300A,300C,300E,3010,3014,FF08,FF3B,FF5B\do{\XeTeXcharclass"\rs@c=\rs@open}
+\@for\rs@c:=3001,3002,3005,3009,300B,300D,300F,3011,3015,3041,3043,3045,3047,3049,3063,3083,3085,3087,30A1,30A3,30A5,30A7,30A9,30C3,30E3,30E5,30E7,30FB,30FC,FF01,FF09,FF0C,FF0E,FF1A,FF1B,FF1F,FF3D,FF5D\do{\XeTeXcharclass"\rs@c=\rs@close}
+
+% a font that has the alphabet already (Charter has Cyrillic) keeps its own letters. Not Greek: Source Sans
+% shares glyphs between Greek and phonetic letters, so its α is read back from the PDF as ɑ
+\newcommand\rs@enter[2]{\bgroup\iffontchar\font"#1\else#2\fi}
+\newcommand\rs@class[2]{%
+  \XeTeXinterchartoks 0 #1={#2}\XeTeXinterchartoks 4095 #1={#2}%
+  \XeTeXinterchartoks #1 0={\egroup}\XeTeXinterchartoks #1 4095={\egroup}%
+  \@for\rs@d:=\rs@greek,\rs@cyrillic,\rs@han,\rs@open,\rs@close,\rs@hangul\do{%
+    \ifnum\rs@d=#1\else\XeTeXinterchartoks #1 \rs@d={\egroup#2}\fi}}
+\rs@class\rs@greek{\bgroup\rs@western}
+\rs@class\rs@cyrillic{\rs@enter{0430}\rs@western}
+\rs@class\rs@hangul{\rs@enter{AC00}\rs@korean}
+\rs@class\rs@han{\rs@enter{4E00}\rs@chinese}
+\rs@class\rs@open{\rs@enter{4E00}\rs@chinese}
+\rs@class\rs@close{\rs@enter{4E00}\rs@chinese}
+% Chinese and Japanese have no spaces, so a line may break between any two characters but those above
+\newcommand\rs@break{\hskip\z@\@plus.06em\relax}
+\XeTeXinterchartoks\rs@han\rs@han={\rs@break}
+\XeTeXinterchartoks\rs@han\rs@open={\rs@break}
+\XeTeXinterchartoks\rs@close\rs@han={\rs@break}
+\XeTeXinterchartoks\rs@close\rs@open={\rs@break}
+\XeTeXinterchartoks\rs@han\rs@close={}
+\XeTeXinterchartoks\rs@open\rs@han={}
+\XeTeXinterchartoks\rs@open\rs@close={}
+
+\newcommand\rs@family[3]{\newfontfamily#1{#2}[UprightFont=*-Regular,BoldFont=*-Bold,#3]}
+\newcommand\rs@slanted[4]{\newfontfamily#1{#2}[UprightFont=#2,BoldFont=#3,ItalicFont=#2,BoldItalicFont=#3,
+  ItalicFeatures={FakeSlant=0.2},BoldItalicFeatures={FakeSlant=0.2},Extension=#4]}
+\ExplSyntaxOn
+\cs_generate_variant:Nn \regex_match:nnTF { nV }
+\AtBeginDocument{
+  \group_begin: \normalfont \tl_gset:Nx \g_tmpa_tl { \fontname\font } \group_end:
+  \regex_match:nVTF { (?i) heros|sans|roboto|lato|biolinum|arimo } \g_tmpa_tl
+    {
+      \rs@family\rs@western{Arimo}{Extension=.ttf,ItalicFont=*-Italic,BoldItalicFont=*-BoldItalic}
+      \ifrs@japanese
+        \rs@slanted\rs@chinese{HaranoAjiGothic-Regular}{HaranoAjiGothic-Bold}{.otf}
+      \else
+        \rs@slanted\rs@chinese{FandolHei-Regular}{FandolHei-Bold}{.otf}
+      \fi
+      \rs@slanted\rs@korean{UnDotum}{UnDotumBold}{.ttf}
+    }
+    {
+      \rs@family\rs@western{Tinos}{Extension=.ttf,ItalicFont=*-Italic,BoldItalicFont=*-BoldItalic}
+      \ifrs@japanese
+        \rs@slanted\rs@chinese{HaranoAjiMincho-Regular}{HaranoAjiMincho-Bold}{.otf}
+      \else
+        \rs@slanted\rs@chinese{FandolSong-Regular}{FandolSong-Bold}{.otf}
+      \fi
+      \rs@slanted\rs@korean{UnBatang}{UnBatangBold}{.ttf}
+    }
+  \XeTeXinterchartokenstate=1\relax
+}
+\ExplSyntaxOff
