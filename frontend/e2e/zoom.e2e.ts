@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { onboard, open, signUp } from "./helpers";
+import { inPortuguese, onboard, open, signUp } from "./helpers";
 
 // The accessibility page says the site reads at 200% and 400% zoom (WCAG 1.4.4 and 1.4.10). A 1280x1024 window zoomed that
 // far lays the page out in this many CSS pixels
@@ -57,12 +57,6 @@ async function check(page: Page, name: string, lang: string) {
     problems.push(...(await cut(page)).map((p) => `${name} ${lang} at ${zoom}%: ${p}`));
   }
   await page.evaluate(() => scrollTo(0, 0));
-}
-
-async function inPortuguese(page: Page) {
-  await open(page, "/settings/languages/display");
-  await page.getByRole("radio", { name: /Portugu/ }).check();
-  await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
 }
 
 for (const lang of ["en", "pt-BR"]) {

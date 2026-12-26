@@ -15,7 +15,7 @@ export default async function DocsLayout({ children }: LayoutProps<"/[lang]/docs
       <Nav />
       <div className="mx-auto grid max-w-7xl grid-cols-1 gap-10 px-5 pb-20 pt-8 sm:px-8 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-16 lg:pt-12">
         <Sidebar groups={nav} label={lang === "en" ? "Docs" : "Documentação"} mcp={mcp} address={lang === "en" ? "MCP address" : "Endereço MCP"} />
-        <main className="min-w-0">{children}</main>
+        <main id="content" tabIndex={-1} className="min-w-0 scroll-mt-20 outline-none">{children}</main>
       </div>
       <Footer />
     </div>

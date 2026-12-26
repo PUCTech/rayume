@@ -38,7 +38,7 @@ const sections: Section[] = [
       <ul>
         <li><strong>Zoom in.</strong> Go to 200%, or 400% on a computer, and read our pages without scrolling sideways. A resume keeps the shape of its printed page and has a zoom of its own.</li>
         <li><strong>Talk instead of typing.</strong> Tell Rayume about your experience out loud, in the chat, when you start and on your experience page, in browsers that support dictation.</li>
-        <li><strong>Use the keyboard.</strong> Press ⌘K or Ctrl+K to go anywhere in your account. An outline shows where you are, and Help lists the shortcuts.</li>
+        <li><strong>Use the keyboard.</strong> At the top of a page, Tab brings up a link that skips the menu. Press ⌘K or Ctrl+K to go anywhere in your account. An outline shows where you are, and Help lists the shortcuts.</li>
         <li><strong>Skip the dragging.</strong> A menu on each job moves it to another stage, and in the editor Alt or ⌥ with the arrow keys moves a line up or down.</li>
       </ul>
     ),
@@ -68,7 +68,6 @@ const sections: Section[] = [
         <p>You should know these before you count on Rayume:</p>
         <ul>
           <li><strong>Resume PDFs have no accessibility tags.</strong> A screen reader can read the text, but isn&apos;t told what is a heading or a list.</li>
-          <li><strong>There is no link to skip the menu.</strong> With a keyboard, you go through the menu at the top of each page first.</li>
           <li><strong>We haven&apos;t tested the whole site with a screen reader.</strong> If you use one, we want to hear how it goes.</li>
         </ul>
       </>

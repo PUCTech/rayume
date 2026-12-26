@@ -21,6 +21,7 @@ import { useExperiences, useJobs, useMe, usePast, usePlan, useResumes } from "./
 import { UserPhoto } from "../user-photo";
 import { logout } from "@/lib/auth";
 import { copy, intl, pageLang } from "@/lib/i18n";
+import { SkipLink } from "../skip";
 import { useLang } from "../lang";
 
 const text = copy({
@@ -514,6 +515,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className={`min-h-dvh bg-paper font-sans text-ink antialiased ${shell ? "max-lg:[--tabbar:calc(3.75rem+env(safe-area-inset-bottom))] lg:pl-64" : ""}`}>
       {shell && (
         <>
+          <SkipLink />
           <aside className="fixed inset-y-0 left-0 w-64 max-lg:hidden">
             <Sidebar current={current} onShortcuts={() => setKeys(true)} />
           </aside>
@@ -532,7 +534,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {shell ? (
         // the page on its panel; on a phone the panel is the screen, down to the tabs
         <div className="pb-(--tabbar) lg:py-2 lg:pr-2">
-          <div className="min-h-[calc(100dvh-3.5rem-var(--tabbar))] bg-surface pb-px lg:min-h-[calc(100dvh-1rem)] lg:rounded-2xl lg:shadow-card">
+          <div id="content" tabIndex={-1} className="min-h-[calc(100dvh-3.5rem-var(--tabbar))] scroll-mt-14 bg-surface pb-px outline-none lg:scroll-mt-2 lg:min-h-[calc(100dvh-1rem)] lg:rounded-2xl lg:shadow-card">
             {/* a phone has no sidebar to ask in; the home page is one full-height screen, so not there */}
             {current !== "/home" && (
               <div className="px-5 pt-5 empty:hidden sm:px-8 lg:hidden">
