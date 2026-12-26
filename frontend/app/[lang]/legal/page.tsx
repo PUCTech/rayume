@@ -20,7 +20,7 @@ const text = copy({
       { href: "/legal/privacy", title: "Privacy Policy", body: "What we collect, who processes it with us, how long we keep it, and your rights under US state privacy laws." },
       { href: "/legal/terms", title: "Terms of Service", body: "Your account, your content, text the AI writes, what we can and can't promise, and how disputes are settled." },
       { href: "/legal/cookies", title: "Cookie Policy", body: "The cookies that keep you signed in and remember your language, and why there's no banner." },
-      { href: "/legal/accessibility", title: "Accessibility", body: "The standard we aim for, the display options you can turn on, and what doesn't work well yet." },
+      { href: "/legal/accessibility", title: "Accessibility", body: "How to make Rayume fit you: contrast, colors, zoom, voice and keyboard, and what's still missing." },
     ],
     facts: [
       "We don't sell your data, show ads or use tracking cookies.",
@@ -37,7 +37,7 @@ const text = copy({
       { href: "/legal/privacy", title: "Política de Privacidade", body: "O que coletamos, com base em quê, quem processa os dados com a gente, por quanto tempo guardamos e seus direitos pela LGPD." },
       { href: "/legal/terms", title: "Termos de Uso", body: "Sua conta, seu conteúdo, o texto que a IA escreve, o que podemos e não podemos prometer, e a lei e o foro que valem." },
       { href: "/legal/cookies", title: "Política de Cookies", body: "Os cookies que mantêm você conectado e lembram seu idioma, e por que não tem banner." },
-      { href: "/legal/accessibility", title: "Acessibilidade", body: "O padrão que buscamos, as opções de exibição que você pode ligar e o que ainda não funciona bem." },
+      { href: "/legal/accessibility", title: "Acessibilidade", body: "Como deixar o Rayume do seu jeito: contraste, cores, zoom, voz e teclado, e o que ainda falta." },
     ],
     facts: [
       "Não vendemos seus dados, não mostramos anúncios e não usamos cookies de rastreamento.",
