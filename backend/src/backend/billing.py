@@ -105,7 +105,7 @@ def start_checkout(payment: Payment, user: User) -> str:
         "client_reference_id": payment.public_id,
         "metadata[payment]": payment.public_id,
         "payment_intent_data[metadata][payment]": payment.public_id,  # Stripe copies it to the charge: refunds name it too
-        "expires_at": int(time.time()) + 3600,
+        "expires_at": int(time.time()) + 5 * 3600,  # when it ends, so does its Pix code, which Stripe says lasts 4 hours
         "success_url": f"{site}/pricing/payment?id={payment.public_id}",
         "cancel_url": f"{site}/pricing?months={payment.months}&left=1",
         "integration_identifier": "rayume_plans_kqzvwmtb",

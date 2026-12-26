@@ -48,7 +48,7 @@ Then for real:
 
 1. Leave the sandbox. Repeat steps 2 and 3 there: nothing carries over.
 2. In [Webhooks](https://dashboard.stripe.com/webhooks), add the endpoint `https://api.rayume.com/stripe/webhook`, on API version `2026-09-30.endive` (`STRIPE_VERSION` in `billing.py`; change both together), with these events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `charge.refunded`, `charge.dispute.funds_withdrawn`, `charge.dispute.funds_reinstated`. Its signing secret is `STRIPE_WEBHOOK_SECRET`.
-3. In the business settings, set the public name, the support email and the statement descriptor, and turn on receipts by email.
+3. In the business settings, set the public name, the support email, the statement descriptor and the branding (icon, logo, colours: Checkout shows a grey shop without them), and turn on receipts by email.
 4. Put both settings on Render together and deploy: the API won't start with only one. The site follows within an hour; redeploy it on Vercel to have it at once.
 5. Buy one month yourself, see the plan start, and refund it.
 6. The terms get their Paid plans section by themselves. Move `termsUpdated` and `termsEffective` in [`info.ts`](../../frontend/app/[lang]/legal/info.ts), and `LEGAL_VERSION` in `auth.py`, on the day plans go on sale. That first time needs no notice: the accounts are the team's and friends' (Raul, 2026-12-24). Later material changes do, 30 days before, as the terms promise.
