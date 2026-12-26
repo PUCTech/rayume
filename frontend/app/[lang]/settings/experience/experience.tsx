@@ -12,6 +12,7 @@ import { GitHub } from "../../(auth)/form";
 import { Dates, input, Labeled, quiet, Text } from "../../resumes/content";
 import { master } from "../../resumes/data";
 import { PageHeader, secondary } from "../../resumes/shared";
+import { reloadExperiences } from "../../resumes/store";
 import { ExperienceSkeleton } from "../../skeletons";
 import { tidy } from "../../resumes/tex";
 import { copy, isLang, langs, pageLang, tongue, type Lang } from "@/lib/i18n";
@@ -56,7 +57,9 @@ const text = copy({
     saving: "Saving",
     saved: "Saved",
     hint: "Changes save as you type",
-    empty: "Add your jobs, schools and projects; every resume you make starts from them",
+    startTitle: "Start from your CV",
+    startBody: "Every resume starts from what's here. Bring your CV, or tell Rayume in a few taps, and these sections fill in.",
+    start: "Add your experience",
     now: "now",
     location: "Location",
     locationOptional: "Location (optional)",
@@ -139,7 +142,9 @@ const text = copy({
     saving: "Salvando",
     saved: "Salvo",
     hint: "As mudanças salvam enquanto você digita",
-    empty: "Adicione seus empregos, estudos e projetos; todo currículo que você fizer começa deles",
+    startTitle: "Comece pelo seu CV",
+    startBody: "Todo currículo começa daqui. Traga seu CV ou conte em poucos toques, e estas seções se preenchem.",
+    start: "Adicionar sua experiência",
     now: "atual",
     location: "Local",
     locationOptional: "Local (opcional)",
@@ -282,6 +287,8 @@ export function Experience() {
       live = false;
     };
   }, [router, attempt, other, settled]);
+  // the other pages keep their own copy of the list: read it again on the way out
+  useEffect(() => () => void settled().then(reloadExperiences), [settled]);
   const show = (tag: string) => {
     setEntries(null);
     setFailed(false);
@@ -598,7 +605,18 @@ function Editor({ initial, saves }: { initial: Entry[]; saves: Saves }) {
 
   return (
     <div>
-      <SaveStatus status={saves.status} hint={entries.length ? t.hint : t.empty} />
+      <SaveStatus status={saves.status} hint={entries.length ? t.hint : ""} />
+      {!entries.length && (
+        <div className="mb-6 flex animate-in flex-col items-start gap-5 rounded-2xl bg-ink/[0.035] p-6 fade-in slide-in-from-bottom-2 duration-500 motion-reduce:animate-none sm:flex-row sm:items-center sm:p-8">
+          <div className="min-w-0 flex-1">
+            <h2 className="font-heading text-[22px] leading-tight tracking-[-0.01em]">{t.startTitle}</h2>
+            <p className="mt-2 max-w-[52ch] text-[14px] leading-relaxed text-ink/70">{t.startBody}</p>
+          </div>
+          <Link href="/onboarding" className={secondary}>
+            {t.start}
+          </Link>
+        </div>
+      )}
       {groupsOf(entries).map(({ key, kind, name, mine }) => {
         return (
           <Kindred key={key} id={key} kind={kind} name={name} add={add} rename={(to) => mine.forEach((e) => edit(e.public_id, (d) => ({ ...d, section: to })))} count={mine.length}>

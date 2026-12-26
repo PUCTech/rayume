@@ -22,13 +22,14 @@ const capture = ts
 
 export type Job = { title: string; company: string; url: string; description: string; html?: string };
 
-// an account with one experience, made through the API, so the popup can tailor
-export async function account() {
+// an account with one experience, made through the API, so the popup can tailor (empty: with none, so it can't)
+export async function account({ empty = false } = {}) {
   const id = crypto.randomUUID().replaceAll("-", "").slice(0, 12);
   const user = { email: `ext-${id}@example.com`, username: `ext${id}`, password: "correct-horse-battery", name: "Ext User" };
   const res = await fetch(`${api}/auth/register`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(user) });
   if (!res.ok) throw new Error(`register: ${res.status}`);
   const { access_token } = await res.json();
+  if (empty) return { ...user, token: access_token as string };
   const imported = await fetch(`${api}/experiences/import`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${access_token}` },

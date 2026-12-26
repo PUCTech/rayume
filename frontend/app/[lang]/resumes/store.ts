@@ -393,6 +393,7 @@ export const masterOf = (u: User, list: Experience[]): Master => ({
 });
 export async function loadMaster(): Promise<Master> {
   const [u, list] = await Promise.all([api<User>("/me"), api<Experience[]>("/experiences")]);
+  experiences.set(list); // onboarding reads through here: the pages after it don't think the account is still empty
   me.set(u);
   experiences.set(list);
   return masterOf(u, list);

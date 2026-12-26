@@ -35,8 +35,8 @@ const text = copy({
     ask: "Ask them",
     job: "The job",
     changed: "You recorded a different resume since this was written. Write it again to match.",
-    noExperience: "Add your experience first, so there's something to answer with.",
-    addExperience: "Add experience",
+    noExperience: "Your answers come from what you've done, and there's nothing here yet. Bring your CV, or tell Rayume in a few taps.",
+    addExperience: "Add your experience",
     missing: "This job isn't here.",
     back: "Back to your jobs",
   },
@@ -57,8 +57,8 @@ const text = copy({
     ask: "Pergunte a eles",
     job: "A vaga",
     changed: "Você registrou outro currículo depois que isto foi escrito. Escreva de novo para combinar.",
-    noExperience: "Adicione sua experiência primeiro, para ter com o que responder.",
-    addExperience: "Adicionar experiência",
+    noExperience: "Suas respostas saem do que você já fez, e ainda não tem nada aqui. Traga seu CV ou conte em poucos toques.",
+    addExperience: "Adicionar sua experiência",
     missing: "Esta vaga não está aqui.",
     back: "Voltar para suas vagas",
   },
@@ -149,7 +149,7 @@ function Page({ j }: { j: Posting }) {
                 <h2 className={`${heading} mt-4 max-w-[24ch]`}>{t.start}</h2>
                 <p className="mt-2 max-w-[56ch] text-[15px] leading-relaxed text-ink/70">{empty ? t.noExperience : t.startBody}</p>
                 {empty ? (
-                  <Link href="/settings/experience" className={`${primary} mt-6`}>
+                  <Link href="/onboarding" className={`${primary} mt-6`}>
                     {t.addExperience}
                   </Link>
                 ) : (

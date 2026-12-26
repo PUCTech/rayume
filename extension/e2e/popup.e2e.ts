@@ -80,3 +80,18 @@ test("a lost session signs out cleanly, and sign-out forgets local jobs", async 
   const left = await page.evaluate(() => chrome.storage.local.get(null).then((all) => Object.keys(all).filter((k) => k.startsWith("job:")).length));
   expect(left).toBe(0);
 });
+
+test("with no experience, the popup says why it can't tailor and opens onboarding", async ({ context, popup }) => {
+  const user = await account({ empty: true });
+  const login = await context.newPage();
+  await login.goto(`${site}/login`, { waitUntil: "networkidle" });
+  await login.getByRole("textbox", { name: "Email" }).fill(user.email);
+  await login.getByRole("textbox", { name: "Password" }).fill(user.password);
+  await login.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(login).not.toHaveURL(/\/login/);
+
+  const page = await popup();
+  await expect(page.getByRole("button", { name: /Tailor/ })).toHaveCount(0);
+  const [opened] = await Promise.all([context.waitForEvent("page"), page.getByRole("button", { name: "Add your experience" }).click()]);
+  await expect(opened).toHaveURL(`${site}/onboarding`);
+});
