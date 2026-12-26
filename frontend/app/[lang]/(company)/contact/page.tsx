@@ -49,7 +49,7 @@ export default async function Contact() {
     <div className="relative isolate">
     <PageSky />
     <section className="mx-auto max-w-7xl px-5 pb-20 pt-8 sm:px-8 lg:pt-12">
-      <div className="flex items-start justify-between gap-8">
+      <div className="flex items-start justify-between gap-28">
         <div>
           <h1 className={`${pageTitle} max-w-[16ch]`}>{t.title}</h1>
           <p className="mt-5 max-w-[44ch] text-[17px] leading-[1.6] text-ink/70 sm:text-[18px]">{t.lead}</p>

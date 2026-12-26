@@ -266,7 +266,7 @@ function Campus({ t }: { t: T["campus"] }) {
 function Rolling({ value, small = false }: { value: string; small?: boolean }) {
   const still = useStill();
   return (
-    <span className={`font-heading leading-none tracking-[-0.03em] tabular-nums ${small ? "text-[22px]" : "text-[clamp(2.6rem,4vw,3.5rem)]"}`}>
+    <span className={`font-heading leading-none tracking-[-0.03em] tabular-nums ${small ? "text-[22px] max-[359px]:text-[17px]" : "text-[clamp(2.6rem,4vw,3.5rem)]"}`}>
       <span className="sr-only" aria-live={small ? undefined : "polite"}>
         {value}
       </span>

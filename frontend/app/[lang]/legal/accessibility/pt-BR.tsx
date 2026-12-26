@@ -27,6 +27,10 @@ export const sections: Section[] = [
           Um verificador automático (axe) passa pelas páginas principais, com e sem a conta aberta, no modo claro e no escuro, quando mudamos o site. Ele encontra problemas como
           contraste baixo e botões sem nome, mas só uma parte do que pode atrapalhar alguém.
         </p>
+        <p>
+          Você pode usar zoom de 200%, ou de 400% no computador, e ler nossas páginas sem rolar para o lado. O currículo é a exceção: ele mantém a forma da página impressa e tem um
+          zoom próprio. Conferimos isso no Chrome, nos dois idiomas, quando mudamos o site.
+        </p>
       </>
     ),
   },
@@ -55,7 +59,7 @@ export const sections: Section[] = [
       <ul>
         <li><strong>Os PDFs dos currículos não têm marcação de acessibilidade.</strong> O texto é texto de verdade, mas o leitor de tela não recebe o que é título ou lista.</li>
         <li><strong>Não há um link para pular o menu.</strong> Com o teclado, você passa primeiro pelo menu no topo de cada página.</li>
-        <li><strong>Não testamos o site inteiro com um leitor de tela,</strong> nem com zoom de 200%.</li>
+        <li><strong>Não testamos o site inteiro com um leitor de tela.</strong></li>
       </ul>
     ),
   },
