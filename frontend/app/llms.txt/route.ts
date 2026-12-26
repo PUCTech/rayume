@@ -1,3 +1,4 @@
+import { markdownOf } from "@/lib/i18n";
 import { plansOnSale } from "@/lib/on-sale";
 import { guides } from "../[lang]/resources/articles";
 import { posts } from "../[lang]/resources/posts";
@@ -10,7 +11,7 @@ import { doc, href, slugs } from "../[lang]/docs/pages";
 const site = `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL ?? "rayume.com"}`;
 const server = `${process.env.NEXT_PUBLIC_API_URL}/mcp`;
 
-const link = (title: string, path: string, about: string) => `- [${title}](${site}${path}): ${about}`;
+const link = (title: string, path: string, about: string) => `- [${title}](${site}${markdownOf(path, "en") ?? path}): ${about}`;
 
 export async function GET() {
   const pricing = (await plansOnSale()) ? "every feature free, with 10 AI-tailored resumes and 50 chat messages a month; Plus and Pro give more of both, paid once by the month, with no subscription" : "free today; what the paid plans will cost, by the month, with no subscription";
@@ -27,6 +28,8 @@ Rayume does not list jobs, give an ATS score, apply to jobs or offer recruiter t
 Rayume is an MCP server: ${server} (streamable HTTP). Apps that connect by address (Claude, ChatGPT, Grok) sign in with OAuth 2.1 and dynamic client registration, starting from the 401's \`resource_metadata\`. Other clients (Claude Code, Codex, Cursor, any MCP client) send \`Authorization: Bearer <token>\`, with a token the user makes in Settings, Connected apps.
 
 Once connected, an assistant can read and correct the user's profile and experience; save jobs, check the fit and track each application; write, edit, translate and restyle resumes, with every change a new version; keep interviews, deadlines and follow-ups on the calendar; and record what companies answered, found in the user's email with the assistant's own access (Rayume never reads email). In Claude and ChatGPT the typeset resume and the whole job search open as interactive views in the chat. No tool deletes a resume, a job, an experience or the account, applies to a job or contacts anyone.
+
+The docs, guides and posts below link to their Markdown copies: a page's address plus \`.md\`, and \`?lang=pt-br\` after it for Portuguese.
 
 ## Docs
 

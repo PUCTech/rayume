@@ -5,7 +5,7 @@ import { copy } from "@/lib/i18n";
 import { getLang } from "../server-lang";
 
 // the parts' own labels; a guide can still rename them through their props
-const labels = copy({
+export const labels = copy({
   en: { before: "Before", after: "After", warning: "Watch out", tip: "Tip", short: "In short", do: "Do", dont: "Don’t", source: (n: number) => `Source ${n}` },
   "pt-BR": { before: "Antes", after: "Depois", warning: "Atenção", tip: "Dica", short: "Em resumo", do: "Faça", dont: "Evite", source: (n: number) => `Fonte ${n}` },
 });

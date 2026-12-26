@@ -21,4 +21,4 @@ Use o Rayume pelo app de IA que você já deixa aberto. Conecte ao Claude, ChatG
 
 ## Para ferramentas de IA
 
-Por baixo, estas páginas são Markdown simples. O [/llms.txt](/llms.txt) lista todas, e o [/llms-full.txt](/llms-full.txt) tem todas num arquivo só, em inglês.
+Por baixo, estas páginas são Markdown simples: acrescente `.md` ao endereço de qualquer uma para ler assim. O [/llms.txt](/llms.txt) lista todas, e o [/llms-full.txt](/llms-full.txt) tem todas num arquivo só, em inglês.
