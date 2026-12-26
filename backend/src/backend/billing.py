@@ -43,7 +43,7 @@ TOLERANCE = 300  # seconds a signed webhook stays good for, Stripe's own default
 def price(plan: Paid, months: int, had: int = 0) -> int:
     """Months added to the `had` a person already has cost what they would have if all were bought together. Past
     MONTHS, a month costs what it does at MONTHS."""
-    # shortcut: refunding the first months leaves the added ones at this price, take it off the refund if it gets abused
+    # shortcut: refunding the first months leaves the added ones at this price. The Terms let us stop selling to who abuses it; add a block when someone does
     def whole(n: int) -> int:
         return (PLANS[plan].monthly - PLANS[plan].less * (min(n, MONTHS) - 1)) * n
     return whole(had + months) - whole(had)

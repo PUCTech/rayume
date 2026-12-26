@@ -4,7 +4,7 @@
 export const legal = {
   updated: "December 22, 2026",
   // termsUpdated and privacyUpdated: LEGAL_VERSION in the backend's auth.py is the later of the two, saved with each new account.
-  // the Terms: what's left of Plus comes off a Pro. Accounts made before termsUpdated move over on termsEffective, 30 days later, as the
+  // the Terms: what's left of Plus comes off a Pro; no more sales to who abuses refunds. Accounts made before termsUpdated move over on termsEffective, 30 days later, as the
   // Terms' own Changes section promises
   termsUpdated: "December 26, 2026",
   termsEffective: "January 25, 2027",
