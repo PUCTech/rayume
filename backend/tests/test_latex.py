@@ -262,6 +262,19 @@ def test_document_is_the_hand_written_tex_when_there_is_one():
     assert "\\resheader{Zz}" in inline(tex, body) and "\\input{body}" not in inline(tex, body)
 
 
+@pytest.mark.parametrize("text, option", [
+    # the same cases as tex.test.ts
+    ("Ação, Zażółć, Nguyễn, €5 → “ok” 🚀", None), ("Москва", ""), ("Αθήνα", ""), ("北京", ""), ("서울", ""),
+    ("東京のチーム", "[japanese]"),
+])
+def test_letters_the_fonts_lack_bring_the_fonts_that_have_them(text, option):
+    from backend.latex import document
+    content = ResumeContent.model_validate({"profile": {"name": text, "email": "zz@example.com"}, "entries": []})
+    tex, _ = document("\\begin{document}\\input{body}", content)
+    load = "" if option is None else f"\\IfFileExists{{rayume-alphabets.sty}}{{\\usepackage{option}{{rayume-alphabets}}}}{{}}\n"
+    assert tex == load + "\\begin{document}\\input{body}"
+
+
 def test_words_match_the_frontend_table():
     # one table, two copies: the API's image holds only backend/, the browser only frontend/
     assert json.loads((RESUMES / "words.json").read_text()) == json.loads(

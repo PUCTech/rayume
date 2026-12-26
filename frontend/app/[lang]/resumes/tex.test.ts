@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { templates } from "../templates/data";
 import { readFileSync } from "node:fs";
-import { dates, esc, fromTex, href, safe, styled, toTex, undates, withDoc, wordsFor, type Doc } from "./tex";
+import { dates, esc, fromTex, href, inline, safe, styled, toTex, undates, withDoc, wordsFor, type Doc } from "./tex";
 import { plain } from "./regions";
 
 // The escaper is the LaTeX-injection boundary (docs/security/README.md): typed text must never run a command.
@@ -110,5 +110,20 @@ describe("a resume's words in its own language", () => {
   it("reads dates back in any language it prints", () => {
     expect(undates(dates("2024-09", "2025-02", "de"))).toEqual({ start: "2024-09", end: "2025-02" });
     expect(undates(dates("2024-09", null, "fr"))).toEqual({ start: "2024-09", end: null });
+  });
+});
+
+// the same cases as latex.py's with_alphabets (backend/tests/test_latex.py)
+describe("alphabets", () => {
+  const load = (option = "") => `\\IfFileExists{rayume-alphabets.sty}{\\usepackage${option}{rayume-alphabets}}{}\n\\begin{document}`;
+  it.each([
+    ["Ação, Zażółć, Nguyễn, €5 → “ok” 🚀", "\\begin{document}"],
+    ["Москва", load()],
+    ["Αθήνα", load()],
+    ["北京", load()],
+    ["서울", load()],
+    ["東京のチーム", load("[japanese]")],
+  ])("%s", (text, begin) => {
+    expect(inline("\\begin{document}\n\\input{body}", text)).toBe(`${begin}\n${text}`);
   });
 });

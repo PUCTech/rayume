@@ -457,7 +457,16 @@ export function withDoc(body: string, doc: Doc, bullets: { id: string; text: str
 }
 
 // The template with its body written in, so Code shows the whole resume and compiles on its own.
-export const inline = (template: string, body: string) => template.replace("\\input{body}", () => body);
+export const inline = (template: string, body: string) => withAlphabets(template, body).replace("\\input{body}", () => body);
+
+// Greek, Cyrillic, Chinese, Japanese and Korean, which the resume's fonts don't have: XeTeX drops a missing letter without
+// an error, so the worker's rayume-alphabets.sty brings fonts that have them (latex.py's with_alphabets, the same two lists)
+const alphabets = /[\u0370-\u052f\u1100-\u11ff\u1f00-\u1fff\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]/;
+const kana = /[\u3040-\u30ff]/;
+const withAlphabets = (template: string, body: string) =>
+  alphabets.test(body)
+    ? template.replace("\\begin{document}", (begin) => `\\IfFileExists{rayume-alphabets.sty}{\\usepackage${kana.test(body) ? "[japanese]" : ""}{rayume-alphabets}}{}\n${begin}`)
+    : template;
 
 // The body as a form sees it (content.tsx): its sections, each a list of groups, a group being a line of
 // texts (a job's company, place, title and dates; a skill line's label and values) and the bullets under

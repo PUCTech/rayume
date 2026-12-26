@@ -38,7 +38,7 @@ from .config import settings
 from .db import engine
 from .dependencies import lock_user
 from .languages import LANGUAGES, master_language
-from .latex import document, inline, styled
+from .latex import document, inline, styled, with_alphabets
 from .caps import check_room
 from .models import LIVE, ApiToken, CalendarEvent, Experience, JobNews, JobPosting, Log, LogLevel, RenderKind, Resume, ResumeDocument, Template, User
 from .own_model import DraftEntry, EntryEdit
@@ -1622,7 +1622,7 @@ def _compared(u: User, db: Session, resume_id: str, data: "ResumePdf", stored: b
     if tpl is None:
         return meta, stored, None
     master_body, resume_body = marked_bodies(master, content)
-    tex = with_marks(styled(tpl.tex_source, content.setup))
+    tex = with_marks(with_alphabets(styled(tpl.tex_source, content.setup), master_body + resume_body))
     db.commit()  # the compiles take seconds: give the connection back meanwhile
     master_pdf = _compile(slug, tex, master_body)
     resume_pdf = (_compile(slug, tex, resume_body) or stored) if writes else stored

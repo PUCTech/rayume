@@ -31,7 +31,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 RESUMES = HERE.parent / "frontend" / "resumes"
 sys.path.insert(0, str(HERE / "warm"))
-from variants import adapted, font_tex, margin_tex, preamble, sized, templates  # noqa: E402
+from variants import adapted, alphabets, font_tex, margin_tex, preamble, sized, templates  # noqa: E402
 
 # a TeX error names the file and line; a bare "error: compile failed" means the jail itself failed
 ERROR_LINE = re.compile(r"^error: [\w./-]+\.tex:\d+: .*$")
@@ -96,6 +96,8 @@ def main(base, token):
         settings |= {f"margins {k}": preamble(source, margin_tex(m)) for k, m in setup["margins"].items()}
         for name, tex in settings.items():
             compiles(base, token, f"{t}, {name}", t, tex, sample)
+    for name, tex in alphabets(RESUMES).items():
+        compiles(base, token, f"{name} compiles", name.split("--")[0], tex, sample)
     for f in adapted(RESUMES):
         compiles(base, token, f"{f.stem} compiles", f.stem, f.read_text(), sample)
 
