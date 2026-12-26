@@ -50,7 +50,7 @@ def get_my_plan(user: CurrentUser, db: Db):
         on_sale=settings.plans_on_sale, plan=plan, periods=[PlanPeriod(plan=p, until=until) for p, until in running],
         limit=limit, used=used, left=None if limit is None else max(0, limit - used),
         chat=ChatLeft(limit=most, used=said, left=None if most is None else max(0, most - said)),
-        resets_at=billing.month(datetime.now(timezone.utc))[1],
+        credit=billing.credit(db, user), resets_at=billing.month(datetime.now(timezone.utc))[1],
         payments=[PaymentOut.model_validate(p) for p in db.scalars(
             select(Payment).where(Payment.user_id == user.id, Payment.status.in_(SHOWN)).order_by(Payment.created_at.desc()))],
     )
@@ -61,10 +61,12 @@ def get_my_plan(user: CurrentUser, db: Db):
     503: {"description": "plans_not_on_sale"},
 })
 def start_checkout(body: CheckoutCreate, user: CurrentUser, db: Db):
-    """Start one payment for 1 to 6 months of a plan, at our price, and get the address of Stripe's page for it. Nothing
-    is given until Stripe's webhook says it was paid."""
+    """Start one payment for 1 to 6 months of a plan, at our price, and get the address of Stripe's page for it. What's
+    left of Plus comes off a Pro. Nothing is given until Stripe's webhook says it was paid."""
     count_try(db, f"checkout:user:{user.id}", CHECKOUTS)
-    payment = Payment(user_id=user.id, plan=body.plan, months=body.months, amount=billing.price(body.plan, body.months))
+    price = billing.price(body.plan, body.months)
+    credit = min(billing.credit(db, user), price - billing.LEAST) if body.plan == "pro" else 0
+    payment = Payment(user_id=user.id, plan=body.plan, months=body.months, amount=price - credit, credit=credit)
     db.add(payment)
     db.flush()
     db.refresh(payment)

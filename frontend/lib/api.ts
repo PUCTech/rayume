@@ -143,10 +143,10 @@ export const typesetPdf = (template: string, tex: string) =>
   api<Blob>("/renders/live", { method: "POST", body: { template, tex }, read: (res) => res.blob() });
 export const toPdf = (template: string, tex: string) => typesetPdf(template, tex).then((blob) => URL.createObjectURL(blob));
 
-// The user's plan (GET /me/plan). limit and left are null while the plans aren't on sale: nothing is limited then.
+// The user's plan (GET /me/plan). credit is what the days left of Plus take off a Pro, in centavos. limit and left are null while the plans aren't on sale: nothing is limited then.
 export type PaidPlan = "plus" | "pro";
 export type Payment = { public_id: string; plan: PaidPlan; months: number; amount: number; status: "pending" | "processing" | "paid" | "failed" | "expired" | "refunded" | "disputed"; created_at: string; paid_at: string | null };
-export type MyPlan = { on_sale: boolean; plan: "free" | PaidPlan; periods: { plan: PaidPlan; until: string }[]; limit: number | null; used: number; left: number | null; chat: { limit: number | null; used: number; left: number | null }; resets_at: string; payments: Payment[] };
+export type MyPlan = { on_sale: boolean; plan: "free" | PaidPlan; periods: { plan: PaidPlan; until: string }[]; limit: number | null; used: number; left: number | null; chat: { limit: number | null; used: number; left: number | null }; credit?: number; resets_at: string; payments: Payment[] };
 
 // "January 1": a day of a plan, where its months are counted
 export const planDay = (at: string | number, lang: Lang, year = false) =>

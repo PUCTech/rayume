@@ -85,7 +85,8 @@ export const sections = (onSale: boolean): Section[] => [
                   </li>
                   <li>
                     <strong>Quando começa.</strong> Quando a Stripe, que recebe o pagamento, o confirma. Mais meses de um plano entram depois dos que você já tem. Se você comprar
-                    o Pro durante o Plus, o Pro começa na hora e o resto do seu Plus espera ele acabar.
+                    o Pro durante o Plus, o Pro começa na hora. Os dias inteiros que restam do seu Plus viram desconto no preço, pelo valor que você pagou por eles, e deixam de valer. Você
+                    sempre paga pelo menos R$ 1, e o Plus que valer mais do que isso espera o Pro acabar. Se esse Plus for devolvido depois, a parte do Pro que ele pagou termina junto.
                   </li>
                   <li>
                     <strong>Os limites.</strong> Contam por mês do calendário, no horário de Brasília. Um currículo conta quando a IA o termina, inclusive quando você pede para ela

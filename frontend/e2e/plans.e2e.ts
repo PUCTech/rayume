@@ -101,6 +101,25 @@ test.describe("on sale", () => {
     await tailor(page, 1);
     await page.reload();
     await expect(page.getByText("11 of 100")).toBeVisible();
+
+    // the pricing page knows it, and what's left of Plus comes off a Pro
+    await page.getByRole("link", { name: "Add months" }).click();
+    const tier = (name: string) => page.getByRole("region", { name });
+    await expect(tier("Plus")).toContainText("Your plan");
+    await expect(tier("Plus").getByRole("button", { name: "Add 3 months for R$\u00a068,70" })).toBeVisible();
+    await expect(tier("Free")).toContainText("Included in your Plus");
+    await expect(tier("Free").getByRole("link")).toHaveCount(0);
+    const off = Math.floor((6870 * 92) / 93);
+    await expect(tier("Pro")).toContainText("off for what's left of your Plus");
+    await tier("Pro").getByRole("button", { name: /^Upgrade to Pro for/ }).click();
+    await page.getByRole("link", { name: "Pay" }).click();
+    await paid(page, new URL(page.url()).searchParams.get("id")!, 13770 - off);
+    await expect(page).toHaveURL(/\/home$/, { timeout: 20_000 });
+    await expect(page.getByText("Test · Pro")).toBeVisible();
+    await open(page, "/pricing");
+    await expect(tier("Pro")).toContainText("Your plan");
+    await expect(tier("Plus")).toContainText("Included in your Pro");
+    await expect(page.getByRole("button", { name: /^(Get|Upgrade)/ })).toHaveCount(0);
   });
 
   test("the address alone gives no plan and no banner", async ({ page }) => {

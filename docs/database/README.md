@@ -263,7 +263,7 @@ One row per call to a model: what each feature costs, how long it takes and how 
 
 ### payments
 One row per payment started for Plus or Pro. The user's plan is worked out from these rows ([the rules](../backend/api.md#plans)), and stored nowhere.
-- `plan`, `months` and `amount` (centavos of a real) are what was agreed when it started. A later price change doesn't touch them.
+- `plan`, `months` and `amount` (centavos of a real) are what was agreed when it started. A later price change doesn't touch them. `credit` is what unused Plus days took off a Pro, already out of `amount`.
 - `status`: `pending` (on Stripe's page), `processing` (the bank hasn't confirmed), `paid`, `failed`, `expired`, `refunded`, `disputed` (a `CHECK`). Only `paid` gives a plan, from `paid_at`.
 - `stripe_payment_intent` (unique) and `stripe_dispute` are Stripe's ids. **Never** a card, a bank detail, a tax number or a name.
 - `user_id` FK, `on delete set null`: tax records outlive the account, without saying whose they were.
