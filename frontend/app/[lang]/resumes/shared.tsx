@@ -16,6 +16,7 @@ import { Toaster } from "../toast";
 import { Restored } from "../restored";
 import { UsageNotice } from "../usage";
 import { Mark } from "../logo";
+import { PlanRing } from "../plan-ring";
 import type { Posting } from "../app/data";
 import { useExperiences, useJobs, useMe, usePast, usePlan, useResumes } from "./store";
 import { UserPhoto } from "../user-photo";
@@ -238,7 +239,7 @@ function Account({ compact }: { compact?: boolean }) {
         className={
           compact
             ? "grid size-11 place-items-center rounded-full transition active:scale-95 data-popup-open:bg-ink/[0.05]"
-            : "flex w-full items-center gap-2.5 rounded-xl p-1.5 pr-2 text-left transition duration-200 hover:bg-ink/[0.05] data-popup-open:bg-ink/[0.05] pointer-coarse:py-2"
+            : "flex min-w-0 flex-1 items-center gap-2.5 rounded-xl p-1.5 pr-2 text-left transition duration-200 hover:bg-ink/[0.05] data-popup-open:bg-ink/[0.05] pointer-coarse:py-2"
         }
       >
         {photo}
@@ -470,8 +471,9 @@ function Sidebar({ current, onShortcuts }: { current: string; onShortcuts: () =>
           </li>
         </ul>
       </nav>
-      <div className="border-t border-ink/10 pt-2">
+      <div className="flex items-center gap-1 border-t border-ink/10 pt-2">
         <Account />
+        <PlanRing />
       </div>
     </div>
   );
