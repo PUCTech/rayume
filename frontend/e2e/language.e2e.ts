@@ -101,6 +101,8 @@ test("pricing, the templates, docs, guides and posts have a Markdown copy in eac
   expect(urls).toEqual(expect.arrayContaining(["/docs.md", "/docs/connect.md", "/resources/resume-guide.md", "/resources/blog/resume-tailoring-tools.md"]));
   expect(urls).toEqual(expect.arrayContaining(["/pricing.md", "/templates.md"]));
   expect(await (await request.get("/templates.md")).text()).toContain("](https://rayume.com/templates/jake)");
+  // one Rayume can't fill says so, and doesn't point at the LaTeX its page shows
+  expect(await (await request.get("/templates/sample-only-cv.md")).text()).toMatch(/can’t fill this one in yet\.\n/);
   for (const url of [...urls, "/templates/jake.md"])
     for (const [query, lang] of [["", "en"], ["?lang=pt-br", "pt-BR"]]) {
       const res = await request.get(url + query);

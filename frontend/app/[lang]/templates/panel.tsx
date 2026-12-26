@@ -63,7 +63,7 @@ export function Detail({ t, tex, lang }: { t: Template; tex: string; lang: Lang 
               <UseTemplate slug={t.slug} name={t.name} edition={t.updated_at} onPreview={setMine} onBusy={setBusy} />
             ) : (
               <>
-                <p className="text-[14px] leading-relaxed text-ink/75">{w.imported}</p>
+                <p className="text-[14px] leading-relaxed text-ink/75">{`${w.imported} ${w.importedTex}`}</p>
                 <a
                   href={tex ? `data:text/plain;charset=utf-8,${encodeURIComponent(tex)}` : undefined}
                   aria-disabled={!tex}
