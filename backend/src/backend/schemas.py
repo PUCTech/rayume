@@ -1309,6 +1309,7 @@ class PaymentOut(BaseModel):
 class PlanPeriod(BaseModel):
     plan: Literal["plus", "pro"]
     until: datetime
+    months: int  # bought in a row: what the price of more months goes by
 
 
 class ChatLeft(BaseModel):

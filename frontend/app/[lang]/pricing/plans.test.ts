@@ -10,4 +10,6 @@ test("more months cost less each, more in total, and never a loss", () => {
     }
   expect([monthly("plus", 6), total("plus", 6), saved("plus", 6)]).toEqual([1990, 11940, 3000]);
   expect(total("free", 6)).toBe(0);
+  // 1 and then 1 is 2 bought together; past 6, a month costs what it does at 6
+  expect([total("plus", 1, 1), saved("plus", 1, 1), total("plus", 1, 6), total("pro", 2, 5)]).toEqual([2290, 200, 1990, 3990 * 7 - 4190 * 5]);
 });

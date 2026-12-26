@@ -14,7 +14,7 @@ from uuid import uuid4
 import httpx
 import pytest
 from fastapi import HTTPException
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from backend import ai_calls, billing, cleanup
@@ -108,6 +108,11 @@ def test_the_site_shows_the_prices_the_server_charges():
 @pytest.mark.parametrize("plan, months, cents", [("plus", 1, 2490), ("plus", 3, 3 * 2290), ("plus", 6, 6 * 1990), ("pro", 1, 4990), ("pro", 6, 6 * 3990)])
 def test_each_month_more_is_cheaper(plan, months, cents):
     assert billing.price(plan, months) == cents
+
+
+@pytest.mark.parametrize("had, months, cents", [(1, 1, 2290), (1, 5, 11940 - 2490), (5, 1, 1490), (6, 1, 1990), (12, 6, 11940)])
+def test_added_months_cost_what_they_would_bought_together(had, months, cents):
+    assert billing.price("plus", months, had) == cents
 
 
 def test_the_month_is_sao_paulos():
@@ -314,7 +319,7 @@ def test_what_is_left_of_plus_comes_off_pro(client, db, stripe):
     db.commit()
     off = plan(client, user)["credit"]
     assert off == int(2490 * 20 / 31)
-    assert buy(client, db, user, "plus").amount == 2490  # only a Pro
+    assert buy(client, db, user, "plus").amount == 2290  # only a Pro: a second month of Plus is priced as one of two
     db.execute(delete(Payment).where(Payment.status == "pending"))
     db.commit()
 
@@ -328,6 +333,16 @@ def test_what_is_left_of_plus_comes_off_pro(client, db, stripe):
     assert hook(client, "charge.refunded", {"metadata": {"payment": pro.public_id}, "refunded": True}).status_code == 204
     body = plan(client, user)
     assert ([p["plan"] for p in body["periods"]], body["credit"]) == (["plus"], off)
+
+
+def test_added_months_are_priced_with_the_running_ones_only(client, db, stripe):
+    user = make_user(db)
+    first = pay(client, db, user)
+    assert pay(client, db, user).amount == 2290
+    assert plan(client, user)["periods"][0]["months"] == 2
+    db.execute(update(Payment).where(Payment.id == first.id).values(paid_at=first.paid_at - timedelta(days=40)))
+    db.commit()
+    assert plan(client, user)["periods"][0]["months"] == 1  # the first one ran out before the second was bought
 
 
 def days(client, user):

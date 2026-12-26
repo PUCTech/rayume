@@ -12,8 +12,10 @@ export const LEAST = 100;
 export type Plan = keyof typeof plans;
 
 export const monthly = (plan: Plan, months: number) => plans[plan].base - plans[plan].less * (months - 1);
-export const total = (plan: Plan, months: number) => monthly(plan, months) * months;
-export const saved = (plan: Plan, months: number) => plans[plan].base * months - total(plan, months);
+// months added to the `had` someone already has cost what they would have if all were bought together
+const whole = (plan: Plan, n: number) => monthly(plan, Math.min(n, MONTHS.length)) * n;
+export const total = (plan: Plan, months: number, had = 0) => whole(plan, had + months) - whole(plan, had);
+export const saved = (plan: Plan, months: number, had = 0) => plans[plan].base * months - total(plan, months, had);
 
 // reais in both languages: the plans are priced in Brazil
 export const brl = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: cents % 100 ? 2 : 0 }).format(cents / 100);
