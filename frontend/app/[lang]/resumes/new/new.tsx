@@ -9,9 +9,10 @@ import { buttonClass, useStill } from "@/components/site";
 import { ApiError, say, type Resume } from "@/lib/api";
 import type { Posting } from "../../app/data";
 import { PlanLeft } from "../../plan-left";
-import { createResume, justTailored, saveJob, useJobs, useMe, usePast } from "../store";
+import { createResume, justTailored, saveJob, useExperiences, useJobs, useMasterFailed, useMe, usePast } from "../store";
 import { Logo } from "../shared";
 import { SheetBones } from "../[id]/skeleton";
+import { NewSkeleton } from "./skeleton";
 import { copy } from "@/lib/i18n";
 import { templateName, templateOf } from "../../templates/data";
 import { useLang } from "../../lang";
@@ -22,7 +23,8 @@ const text = copy({
     tailorSteps: ["Reading the posting", "Picking your most relevant experience", "Rewriting bullets around what they ask for", "Laying it out"],
     gone: "That job isn't saved anymore.",
     untitled: "Untitled resume",
-    noExperience: "Add your experience first: a resume is written from it.",
+    emptyTitle: "First, tell Rayume what you've done",
+    noExperience: "Every resume is written from your experience, and there's none here yet. Bring your CV, or tell Rayume in a few taps.",
     back: "Back",
     newResume: "New resume",
     newIn: (name: string) => `New resume in ${name}`,
@@ -54,7 +56,8 @@ const text = copy({
     tailorSteps: ["Lendo a vaga", "Escolhendo sua experiência mais relevante", "Reescrevendo os tópicos em torno do que a vaga pede", "Diagramando"],
     gone: "Essa vaga não está mais salva.",
     untitled: "Currículo sem título",
-    noExperience: "Adicione sua experiência primeiro: o currículo é escrito a partir dela.",
+    emptyTitle: "Primeiro, conte o que você já fez",
+    noExperience: "Todo currículo é escrito a partir da sua experiência, e ainda não tem nenhuma aqui. Traga seu CV ou conte em poucos toques.",
     back: "Voltar",
     newResume: "Novo currículo",
     newIn: (name: string) => `Novo currículo em ${name}`,
@@ -115,7 +118,47 @@ export function New() {
   const params = useSearchParams();
   const asked = params.get("template");
   const template = asked && templateOf(asked) ? asked : undefined;
+  const experiences = useExperiences();
+  const failed = useMasterFailed();
+  if (!experiences && !failed) return <NewSkeleton />;
+  if (experiences?.length === 0) return <Empty />;
   return params.has("choose") ? <Choose template={template} /> : <Write jobId={params.get("job")} template={template} />;
+}
+
+// no experience yet: said before a job is picked or pasted, with onboarding as the way to add it
+function Empty() {
+  const t = text[useLang()];
+  return (
+    <div className="flex min-h-dvh flex-col bg-paper">
+      <Bar back="/resumes">
+        <p className="truncate text-[14px] font-medium">{t.newResume}</p>
+      </Bar>
+      <Stopped title={t.emptyTitle} body={t.noExperience}>
+        <Link href="/onboarding" className={buttonClass({})}>
+          {t.addExperience}
+        </Link>
+      </Stopped>
+    </div>
+  );
+}
+
+// why there's no resume, what to do about it, and the way back
+function Stopped({ title, body, children }: { title: string; body: string; children: ReactNode }) {
+  const t = text[useLang()];
+  return (
+    <main className="grid flex-1 place-items-center px-5">
+      <div className="w-full max-w-md animate-in fade-in slide-in-from-bottom-2 fill-mode-both duration-500 motion-reduce:animate-none">
+        <h1 className="font-heading max-w-[18ch] text-[30px] leading-tight tracking-[-0.01em]">{title}</h1>
+        <p className="mt-3 max-w-[44ch] text-[15px] leading-relaxed text-ink/70">{body}</p>
+        <div className="mt-7 flex flex-wrap gap-3">
+          {children}
+          <Link href="/resumes" className={buttonClass({ variant: "secondary" })}>
+            {t.toResumes}
+          </Link>
+        </div>
+      </div>
+    </main>
+  );
 }
 
 function Choose({ template }: { template?: string }) {
@@ -270,7 +313,10 @@ function Write({ jobId, template }: { jobId: string | null; template?: string })
         justTailored.add(r.public_id);
         router.replace(`/resumes/${r.public_id}`);
       })
-      .catch((e) => !gone && setError(e instanceof ApiError && e.detail === "no_experiences" ? { text: t.noExperience, empty: true } : { text: say(e), month: e instanceof ApiError && e.detail === "plan_limit" }));
+      .catch((e) => {
+        asked.delete(key); // coming back later asks again, instead of repeating this failure
+        if (!gone) setError(e instanceof ApiError && e.detail === "no_experiences" ? { text: t.noExperience, empty: true } : { text: say(e), month: e instanceof ApiError && e.detail === "plan_limit" });
+      });
     return () => {
       gone = true;
     };
@@ -282,6 +328,8 @@ function Write({ jobId, template }: { jobId: string | null; template?: string })
     return () => clearTimeout(timer);
   }, [step, error, list.length]);
 
+  // the last entry was deleted since this tab read them
+  if (failure?.empty) return <Empty />;
   return (
     <div className="flex min-h-dvh flex-col bg-paper">
       <Bar back={jobId ? "/jobs" : "/resumes"}>
@@ -292,40 +340,25 @@ function Write({ jobId, template }: { jobId: string | null; template?: string })
         </div>
       </Bar>
       {error ? (
-        <main className="grid flex-1 place-items-center px-5">
-          <div className="w-full max-w-md animate-in fade-in slide-in-from-bottom-2 fill-mode-both duration-500">
-            <h1 className="font-heading max-w-[18ch] text-[30px] leading-tight tracking-[-0.01em]">{t.failed}</h1>
-            <p className="mt-3 max-w-[44ch] text-[15px] leading-relaxed text-ink/70">
-              {error.text} {t.nothingSaved}
-            </p>
-            <div className="mt-7 flex flex-wrap gap-3">
-              {error.empty ? (
-                <Link href="/settings/experience" className={buttonClass({})}>
-                  {t.addExperience}
-                </Link>
-              ) : error.month ? (
-                <Link href="/pricing" className={buttonClass({})}>
-                  {t.plans}
-                </Link>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setError(null);
-                    setStep(0);
-                    setAttempt((a) => a + 1);
-                  }}
-                  className={buttonClass({})}
-                >
-                  {t.retry}
-                </button>
-              )}
-              <Link href="/resumes" className={buttonClass({ variant: "secondary" })}>
-                {t.toResumes}
-              </Link>
-            </div>
-          </div>
-        </main>
+        <Stopped title={t.failed} body={`${error.text} ${t.nothingSaved}`}>
+          {error.month ? (
+            <Link href="/pricing" className={buttonClass({})}>
+              {t.plans}
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setError(null);
+                setStep(0);
+                setAttempt((a) => a + 1);
+              }}
+              className={buttonClass({})}
+            >
+              {t.retry}
+            </button>
+          )}
+        </Stopped>
       ) : (
         <Steps title={job ? t.tailoring(job.company) : t.writing} list={list} step={step} logo={job} t={t} />
       )}

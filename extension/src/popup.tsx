@@ -299,7 +299,7 @@ function Problem({ error }: { error?: string }) {
       {error === "no_experiences" ? (
         <>
           {t.noExperience}{" "}
-          <button type="button" onClick={() => tab(`${SITE}/settings/experience`)} className="rounded-full font-medium underline underline-offset-2">
+          <button type="button" onClick={() => tab(`${SITE}/onboarding`)} className="rounded-full font-medium underline underline-offset-2">
             {t.addExperience}
           </button>
         </>

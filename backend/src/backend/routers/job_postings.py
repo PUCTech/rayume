@@ -36,13 +36,18 @@ def master(db: Session, user: User) -> list[Experience]:
 
 
 def scored(db: Session, user: User, title: str, company: str, description: str, names: dict[str, str],
-           asked: bool = False) -> tuple[dict | None, AiCall, skills.Checked | None]:
+           asked: bool = False) -> tuple[dict | None, AiCall | None, skills.Checked | None]:
     """The job's `fit` from the user's live Master Resume, the call, and which of `names` the resume shows (None when
     that part failed). `asked` is the rescore route's: it takes the
     user's AI turn and answers 502 when the model fails. Made with a save, it does neither, and a failure is None: a
-    score is never worth failing a save for."""
+    score is never worth failing a save for. With no experience there's nothing to score, so no call is made (None):
+    the rescore route answers 400."""
     at = skills.now(db)
     experiences, fit, checked = master(db, user), None, None
+    if not experiences:
+        if asked:
+            raise HTTPException(400, "no_experiences")
+        return None, None, None
     with ai_call(db, user, "rescore" if asked else "fit", "fit_failed" if asked else None, settings.decision_model) as call:
         result, usage = score_fit(user, experiences, title, company, description)
         try:
@@ -126,7 +131,7 @@ def preview_skills(body: JobFitRequest, user: CurrentUser, db: Session = Depends
 })
 def create_job_posting(body: JobPostingCreate, user: CurrentUser, db: Session = Depends(get_db)):
     """Save a job, extract its keywords and score its fit (synchronous). On 502 nothing is saved; a failed
-    score only leaves `fit` null."""
+    score only leaves `fit` null, and so does having no experience."""
     check_room(db, user, JobPosting)
     known = skills.known(db, user)
     with ai_call(db, user, "keywords", "keyword_extraction_failed") as call:
@@ -140,7 +145,9 @@ def create_job_posting(body: JobPostingCreate, user: CurrentUser, db: Session = 
     db.add(job)
     db.flush()
     skills.attach(db, user, job, asked, checked)
-    call.entity_id = score.entity_id = job.id
+    call.entity_id = job.id
+    if score:
+        score.entity_id = job.id
     db.add(Log(user_id=user.id, level=LogLevel.info, event="job_posting.created",
                entity_type="job_posting", entity_id=job.id))
     record(db, user, "job.saved", job, call)
@@ -201,7 +208,9 @@ def update_job_posting(public_id: str, body: JobPostingUpdate, user: CurrentUser
         raise HTTPException(404, "job_posting_not_found")
     application = application_changes(body, job, user, db)
     if asked is not None:
-        call.entity_id = score.entity_id = job.id
+        call.entity_id = job.id
+        if score:
+            score.entity_id = job.id
         job.fit = fit or job.fit  # on a failure the old one stays
         job.language = supported(language_of(body["description"]))
         skills.attach(db, user, job, asked, checked)
@@ -219,6 +228,7 @@ def update_job_posting(public_id: str, body: JobPostingUpdate, user: CurrentUser
 
 
 @router.post("/{public_id}/fit", summary="Rescore job posting", response_model=JobPostingOut, responses={
+    400: {"description": "no_experiences"},
     401: {"description": "invalid_token"}, 404: {"description": "job_posting_not_found"},
     429: {"description": "rate_limited"}, 502: {"description": "fit_failed"},
 })

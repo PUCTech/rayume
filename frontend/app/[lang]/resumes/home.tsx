@@ -92,9 +92,9 @@ const text = copy({
     masterTitle: "Master resume",
     fresh: "New",
     nextExperience:
-      "Every resume is written from your jobs, projects and school. Add them once.",
+      "Every resume is written from your jobs, projects and school. Bring your CV, or tell Rayume in a few taps.",
     nextJob: "Save a job you want and Rayume rewrites your master for it.",
-    addExperienceButton: "Add experience",
+    addExperienceButton: "Add your experience",
     saveJob: "Save a job",
     restored: (n: number) => `Version ${n} is the current one again`,
     close: "Close",
@@ -141,10 +141,10 @@ const text = copy({
     masterTitle: "Currículo mestre",
     fresh: "Novo",
     nextExperience:
-      "Todo currículo é escrito a partir dos seus empregos, projetos e estudos. Adicione uma vez só.",
+      "Todo currículo é escrito a partir dos seus empregos, projetos e estudos. Traga seu CV ou conte em poucos toques.",
     nextJob:
       "Salve uma vaga que você quer e o Rayume reescreve seu currículo mestre para ela.",
-    addExperienceButton: "Adicionar experiência",
+    addExperienceButton: "Adicionar sua experiência",
     saveJob: "Salvar uma vaga",
     restored: (n: number) => `A versão ${n} voltou a ser a atual`,
     close: "Fechar",
@@ -500,7 +500,7 @@ export function Resumes() {
                   <Link
                     href={
                       next === "experience"
-                        ? "/settings/experience"
+                        ? "/onboarding"
                         : "/jobs?save=1"
                     }
                     className={secondary}

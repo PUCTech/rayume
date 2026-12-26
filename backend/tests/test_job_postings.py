@@ -28,7 +28,7 @@ def generate(fake_ai):
 
 @pytest.mark.parametrize("url", [None, "https://jobs.example.com/backend"])
 def test_create(client, db, generate, url):
-    user = make_user(db)
+    user = experienced(db)
     body = dict(BODY, url=url)
     ids = set()
     for asked in (2, 1):  # the score and the skill, then only the score: the skill is known
@@ -147,9 +147,18 @@ def test_list_requires_auth(client):
     assert client.get(PATH).status_code == 401
 
 
+def experienced(db):
+    """A user with one experience: without any, a job isn't scored."""
+    user = make_user(db)
+    db.add(Experience(user_id=user.id, type=ExperienceType.professional, raw_text="raw", position=0,
+                      data={"title": "Backend intern", "organization": "Acme", "bullets": ["Built an API"]}))
+    db.flush()
+    return user
+
+
 @pytest.fixture
 def owned_job(db):
-    owner = make_user(db)
+    owner = experienced(db)
     job = JobPosting(user_id=owner.id, **BODY, url="https://example.com/jobs/1", keywords=["Python"])
     db.add(job)
     db.flush()
@@ -517,11 +526,22 @@ def test_create_scores_the_fit_from_the_master_without_contacts(client, db, gene
 
 def test_a_failed_score_still_saves_the_job(client, db, generate, fake_decide):
     fake_decide.side_effect = httpx.ReadTimeout("upstream")
-    user = make_user(db)
+    user = experienced(db)
     res = client.post(PATH, json=BODY, headers=auth(user))
     assert res.status_code == 201 and res.json()["fit"] is None
     [call] = calls(db, user, "fit")
     assert (call.model, call.status, call.error) == (settings.decision_model, "failed", "ReadTimeout")
+
+
+def test_with_no_experience_a_job_is_saved_without_a_score(client, db, generate, fake_decide):
+    user = make_user(db)
+    res = client.post(PATH, json=BODY, headers=auth(user))
+    assert res.status_code == 201 and res.json()["fit"] is None and res.json()["keywords"]
+    path = f"{PATH}/{res.json()['public_id']}"
+    assert client.patch(path, json={"description": "Now with Go"}, headers=auth(user)).json()["fit"] is None
+    again = client.post(f"{path}/fit", headers=auth(user))
+    assert (again.status_code, again.json()) == (400, {"detail": "no_experiences"})
+    assert fake_decide.call_count == 0 and not calls(db, user, "fit") and not calls(db, user, "rescore")
 
 
 def test_only_a_new_description_rescores_on_patch(client, db, owned_job, generate, fake_decide):
@@ -575,11 +595,7 @@ FIT_PATH = f"{PATH}/fit"
 
 @pytest.fixture
 def master(db):
-    user = make_user(db)
-    db.add(Experience(user_id=user.id, type=ExperienceType.professional, raw_text="raw", position=0,
-                      data={"title": "Backend intern", "organization": "Acme", "bullets": ["Built an API"]}))
-    db.flush()
-    return user
+    return experienced(db)
 
 
 def preview(user, minutes_ago, purpose="fit_preview"):

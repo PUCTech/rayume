@@ -511,6 +511,13 @@ function Talk({ me, list, jobs, experiences, skills, calendar }: { me: User; lis
             <div className={`overflow-hidden px-4 transition-[flex-grow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${due ? "shrink-0 grow" : empty ? "basis-0 grow-[1.15]" : "basis-0 grow-0"}`}>
               {empty && (
                 <ul className="flex flex-wrap justify-center gap-2 pt-4">
+                  {!experiences.length && (
+                    <li>
+                      <Link href="/onboarding" className={`${quiet} h-auto! min-h-8 py-1`}>
+                        {t.starters.cv}
+                      </Link>
+                    </li>
+                  )}
                   {[experiences.length ? t.starters.more : t.starters.thin, ...(experiences.length && current.length > 1 ? [t.starters.jobs] : [])].map((s) => (
                     <li key={s}>
                       <button type="button" onClick={() => send(thread, s)} className={`${quiet} h-auto! min-h-8 whitespace-normal! py-1 text-left`}>

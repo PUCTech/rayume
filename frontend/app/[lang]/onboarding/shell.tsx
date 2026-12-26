@@ -61,7 +61,8 @@ export function Signed({ children }: { children: ReactNode }) {
   return use(SignedIn) ? children : null;
 }
 
-// Signed out, onboarding sends you to sign in and back here; already onboarded, on to your resumes.
+// Signed out, onboarding sends you to sign in and back here; already onboarded, on to your resumes, unless there's no
+// experience left to write one from: then it's open again.
 export function Shell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
@@ -72,8 +73,8 @@ export function Shell({ children }: { children: ReactNode }) {
   // effect below's to handle.
   // shortcut: the /resumes check covers the minute a new site can run before the API's migration; drop it later
   useEffect(() => {
-    Promise.all([authed<User>("GET", "/me"), authed<unknown[]>("GET", "/resumes")]).then(
-      ([me, resumes]) => (me.onboarded || resumes.length > 0) && router.replace("/home"),
+    Promise.all([authed<User>("GET", "/me"), authed<unknown[]>("GET", "/resumes"), authed<unknown[]>("GET", "/experiences")]).then(
+      ([me, resumes, experiences]) => (me.onboarded || resumes.length > 0) && experiences.length > 0 && router.replace("/home"),
       () => {},
     );
   }, [router]);
