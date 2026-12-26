@@ -101,6 +101,7 @@ def test_the_site_shows_the_prices_the_server_charges():
     shown = {name: billing.Plan(*map(int, numbers)) for name, *numbers in
              re.findall(r"(\w+): \{ resumes: (\d+), chat: (\d+), base: (\d+), less: (\d+) \}", source)}
     assert shown == billing.PLANS
+    assert int(re.search(r"LEAST = (\d+)", source)[1]) == billing.LEAST
     assert json.loads(re.search(r"MONTHS = (\[.*?\])", source)[1]) == list(range(1, billing.MONTHS + 1))
 
 
@@ -284,8 +285,8 @@ def test_other_events_are_a_204(client, on_sale):
 
 # --- time --------------------------------------------------------------------------
 
-def paid(plan, months, days_ago, now=datetime(2027, 3, 1, tzinfo=timezone.utc)):
-    return Payment(plan=plan, months=months, paid_at=now - timedelta(days=days_ago), status="paid")
+def paid(plan, months, days_ago, credit=0, now=datetime(2027, 3, 1, tzinfo=timezone.utc)):
+    return Payment(plan=plan, months=months, amount=billing.price(plan, months) - credit, credit=credit, paid_at=now - timedelta(days=days_ago), status="paid")
 
 
 @pytest.mark.parametrize("payments, plus, pro", [
@@ -297,10 +298,71 @@ def paid(plan, months, days_ago, now=datetime(2027, 3, 1, tzinfo=timezone.utc)):
     ([("plus", 1, 10), ("pro", 1, 4)], 25, 27),  # Pro from the day it's bought, and Plus waits
     ([("plus", 1, 50), ("pro", 1, 40)], 12, 0),  # Pro ended 9 days ago, and Plus went on
     ([("pro", 1, 10), ("plus", 1, 5)], 31, 21),  # Plus bought during Pro waits too
+    ([("plus", 1, 10), ("pro", 1, 0, 1600)], 0, 31),  # 20 of 21 days came off the price, and the part day goes
+    ([("plus", 6, 0), ("pro", 1, 0, 4890)], 186 * (1 - 4890 / 11940), 31),  # worth more than the Pro: the rest waits
 ])
 def test_time_left(payments, plus, pro):
     left = billing.time_left([paid(*p) for p in payments], datetime(2027, 3, 1, tzinfo=timezone.utc))
-    assert left == {"pro": timedelta(days=pro), "plus": timedelta(days=plus)}
+    assert {name: pytest.approx(time / timedelta(days=1)) for name, time in left[0].items()} == {"pro": pro, "plus": plus}
+
+
+def test_what_is_left_of_plus_comes_off_pro(client, db, stripe):
+    user = make_user(db)
+    assert plan(client, user)["credit"] == 0
+    plus = pay(client, db, user)
+    plus.paid_at -= timedelta(days=10)
+    db.commit()
+    off = plan(client, user)["credit"]
+    assert off == int(2490 * 20 / 31)
+    assert buy(client, db, user, "plus").amount == 2490  # only a Pro
+    db.execute(delete(Payment).where(Payment.status == "pending"))
+    db.commit()
+
+    pro = pay(client, db, user, "pro")
+    assert (pro.amount, pro.credit) == (4990 - off, off)
+    assert stripe[-1]["line_items[0][price_data][unit_amount]"] == str(4990 - off)
+    body = plan(client, user)
+    assert ([p["plan"] for p in body["periods"]], body["credit"]) == (["pro"], 0)
+
+    # the Pro given back gives the Plus back
+    assert hook(client, "charge.refunded", {"metadata": {"payment": pro.public_id}, "refunded": True}).status_code == 204
+    body = plan(client, user)
+    assert ([p["plan"] for p in body["periods"]], body["credit"]) == (["plus"], off)
+
+
+def days(client, user):
+    [now] = plan(client, user)["periods"]
+    return (datetime.fromisoformat(now["until"]) - datetime.now(timezone.utc)) / timedelta(days=1)
+
+
+def test_the_same_plus_days_are_never_taken_off_twice(client, db, stripe):
+    user = make_user(db)
+    pay(client, db, user)
+    first = buy(client, db, user, "pro")
+    off = first.credit
+    assert hook(client, "checkout.session.expired", session(first)).status_code == 204  # so buy() finds the second one
+    second = buy(client, db, user, "pro")
+    assert second.credit == off
+    for payment in (first, second):  # both pages were open, and both get paid
+        assert hook(client, "checkout.session.completed", session(payment)).status_code == 204
+    assert days(client, user) == pytest.approx(31 + 31 * second.amount / 4990, abs=0.01)
+
+
+def test_a_refunded_plus_takes_back_its_part_of_the_pro(client, db, stripe):
+    user = make_user(db)
+    plus = pay(client, db, user)
+    pro = pay(client, db, user, "pro")
+    assert days(client, user) == pytest.approx(31, abs=0.01)
+    assert hook(client, "charge.refunded", {"metadata": {"payment": plus.public_id}, "refunded": True}).status_code == 204
+    assert days(client, user) == pytest.approx(31 * pro.amount / 4990, abs=0.01)
+
+
+def test_plus_worth_more_than_the_pro_leaves_one_real_to_pay(client, db, stripe):
+    user = make_user(db)
+    pay(client, db, user, "plus", 6)
+    pro = pay(client, db, user, "pro")
+    assert (pro.amount, pro.credit) == (billing.LEAST, 4990 - billing.LEAST)
+    assert [p["plan"] for p in plan(client, user)["periods"]] == ["pro", "plus"]
 
 
 # --- the limit ---------------------------------------------------------------------

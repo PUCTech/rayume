@@ -5,11 +5,11 @@ import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Button, ButtonLink, Container, Reveal, ease, pageTitle, useStill } from "@/components/site";
 import { Bell, Briefcase, ChartBar, Check, CheckCircle, CircleNotch, EnvelopeSimple, FileText, Microphone, PencilSimple, Plugs, Sparkle, Stack } from "@/components/icons";
-import { api, say } from "@/lib/api";
+import { api, planDay, say, type MyPlan } from "@/lib/api";
 import { ApiError, currentUser } from "@/lib/auth";
 import { useLang } from "../lang";
 import { legal } from "../legal/info";
-import { MONTHS, brl, monthly, plans, saved, total, type Plan } from "./plans";
+import { LEAST, MONTHS, brl, monthly, plans, saved, total, type Plan } from "./plans";
 import { Ladder } from "./ladder";
 import { Months } from "./months";
 import { PageSky } from "../page-sky";
@@ -18,10 +18,28 @@ import { pricing as text } from "./words";
 
 type T = (typeof text)["en"];
 
+// The plan of whoever is signed in: undefined while it's read, null for a visitor or when it can't be read
+function useMine(onSale: boolean) {
+  const [mine, setMine] = useState<MyPlan | null>();
+  useEffect(() => {
+    if (!onSale) return;
+    let gone = false;
+    currentUser()
+      .then((user) => (user ? api<MyPlan>("/me/plan") : null))
+      .catch(() => null)
+      .then((plan) => !gone && setMine(plan));
+    return () => {
+      gone = true;
+    };
+  }, [onSale]);
+  return mine;
+}
+
 export function Pricing({ onSale, seller }: { onSale: boolean; seller: string }) {
   const t = text[useLang()];
   const [months, setMonths] = useState(3);
   const [left, setLeft] = useState(false);
+  const mine = useMine(onSale);
   // back from signing in on the way to a payment, or from Stripe without paying
   useEffect(() => {
     const url = new URL(location.href);
@@ -59,7 +77,7 @@ export function Pricing({ onSale, seller }: { onSale: boolean; seller: string })
             </div>
             <div className="grid grid-cols-1 divide-y divide-ink/10 lg:grid-cols-3 lg:divide-x lg:divide-y-0">
               {(Object.keys(plans) as Plan[]).map((plan) => (
-                <Tier key={plan} plan={plan} months={months} t={t} onSale={onSale} />
+                <Tier key={plan} plan={plan} months={months} t={t} onSale={onSale} mine={mine} />
               ))}
             </div>
           </div>
@@ -104,14 +122,22 @@ const looks = {
   pro: [Stack, Microphone, EnvelopeSimple],
 } as const;
 
+// where a button would be, when there is nothing to press
+const still = "grid h-12 w-full place-items-center rounded-full border border-ink/10 bg-ink/5 text-[14px] text-ink/70";
+
 // One column of the ruled sheet the three plans share: the price and its button, then what you get,
 // led by the two numbers that differ between plans.
-function Tier({ plan, months, t, onSale }: { plan: Plan; months: number; t: T; onSale: boolean }) {
+function Tier({ plan, months, t, onSale, mine }: { plan: Plan; months: number; t: T; onSale: boolean; mine?: MyPlan | null }) {
   const lang = useLang();
   const c = t.cards[plan];
   const free = plan === "free";
   const ours = plan === "plus";
   const off = saved(plan, months);
+  const order = Object.keys(plans);
+  const current = mine?.plan === plan;
+  const included = !!mine && order.indexOf(plan) < order.indexOf(mine.plan);
+  const credit = plan === "pro" ? Math.min(mine?.credit ?? 0, total(plan, months) - LEAST) : 0;
+  const sum = brl(total(plan, months) - credit);
   const list = (lines: string[], from: number, planned = false) => (
     <ul className={`${free ? "mt-6" : "mt-3"} ${planned ? "text-ink/80" : ""} space-y-3 text-[15px] leading-snug`}>
       {lines.map((line, i) => {
@@ -130,9 +156,13 @@ function Tier({ plan, months, t, onSale }: { plan: Plan; months: number; t: T; o
       <div className="p-6 sm:p-8 sm:pb-7">
         <h2 id={`plan-${plan}`} className="flex items-center gap-2.5 font-heading text-[26px] leading-tight tracking-[-0.01em]">
           {c.name}
-          {ours && <span className="rounded-full bg-accent-deep px-2.5 py-1 font-sans text-[12px] font-medium leading-none tracking-normal text-white">{t.pick}</span>}
+          {current ? (
+            <span className="rounded-full bg-success/15 px-2.5 py-1 font-sans text-[12px] font-medium leading-none tracking-normal text-success-text">{t.yours}</span>
+          ) : (
+            ours && !included && <span className="rounded-full bg-accent-deep px-2.5 py-1 font-sans text-[12px] font-medium leading-none tracking-normal text-white">{t.pick}</span>
+          )}
         </h2>
-        <p className="mt-1 text-[15px] text-ink/70">{c.who}</p>
+        <p className="mt-1 text-[15px] text-ink/70">{current && !free ? t.until(planDay(mine.periods[0].until, lang, true)) : c.who}</p>
 
         <div className="mt-3 flex h-16 items-center gap-2.5">
           <Rolling value={brl(monthly(plan, months))} />
@@ -148,12 +178,14 @@ function Tier({ plan, months, t, onSale }: { plan: Plan; months: number; t: T; o
             </p>
           )}
         </div>
-        <p className="mt-2 text-[14px] text-ink/70">{free ? t.zero : `${months} ${t.month(months)}: ${t.once(brl(total(plan, months)))}`}</p>
+        <p className="mt-2 text-[14px] text-ink/70">{free ? t.zero : `${months} ${t.month(months)}: ${t.once(sum)}`}</p>
         {/* the line stays when there's nothing to save, so the buttons keep still and level */}
-        <p className="mt-1 min-h-5 text-[14px] font-medium text-success-text max-lg:empty:hidden">{off > 0 && t.save(brl(off))}</p>
+        <p className="mt-1 min-h-5 text-[14px] font-medium text-success-text max-lg:empty:hidden">{credit > 0 ? t.credit(brl(credit)) : off > 0 && t.save(brl(off))}</p>
 
         <div className="mt-5">
-          {free ? (
+          {included || (free && current) ? (
+            <p className={still}>{included ? t.included(t.cards[mine.plan].name) : t.yours}</p>
+          ) : free ? (
             <>
               <div className="in-data-signed-in:hidden">
                 <ButtonLink href="/signup" size="lg" className="w-full">
@@ -167,9 +199,21 @@ function Tier({ plan, months, t, onSale }: { plan: Plan; months: number; t: T; o
               </div>
             </>
           ) : onSale ? (
-            <Buy plan={plan} months={months} t={t} />
+            <>
+              {/* signed in, what the button says waits for the plan */}
+              {mine === undefined && <span aria-hidden className="hidden h-12 animate-pulse rounded-full bg-mist in-data-signed-in:block motion-reduce:animate-none" />}
+              <div className={mine === undefined ? "in-data-signed-in:hidden" : ""}>
+                <Buy
+                  plan={plan}
+                  months={months}
+                  label={current ? t.add(months, sum) : credit > 0 || mine?.plan === "plus" ? t.upgrade(sum) : t.get(c.name, sum)}
+                  variant={current ? "secondary" : ours || mine?.plan === "plus" ? "primary" : "ink"}
+                  t={t}
+                />
+              </div>
+            </>
           ) : (
-            <p className="grid h-12 w-full place-items-center rounded-full border border-ink/10 text-[14px] text-ink/70">{t.soon}</p>
+            <p className={still}>{t.soon}</p>
           )}
         </div>
       </div>
@@ -205,7 +249,7 @@ function Tier({ plan, months, t, onSale }: { plan: Plan; months: number; t: T; o
 }
 
 // To Stripe's page, by way of signing in for a visitor. The API sets the price: only the plan and the months are sent.
-function Buy({ plan, months, t }: { plan: Plan; months: number; t: T }) {
+function Buy({ plan, months, label, variant, t }: { plan: Plan; months: number; label: string; variant: "primary" | "secondary" | "ink"; t: T }) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState("");
   // back from Stripe with the browser's own button, the page can come as it was left
@@ -230,9 +274,9 @@ function Buy({ plan, months, t }: { plan: Plan; months: number; t: T }) {
   };
   return (
     <>
-      <Button size="lg" variant={plan === "plus" ? "primary" : "ink"} disabled={busy} onClick={buy} className="w-full">
+      <Button size="lg" variant={variant} disabled={busy} onClick={buy} className="w-full">
         {busy && <CircleNotch aria-hidden className="animate-spin motion-reduce:animate-none" />}
-        {busy ? t.opening : t.get(t.cards[plan].name, brl(total(plan, months)))}
+        {busy ? t.opening : label}
       </Button>
       {failed && (
         <p role="alert" className="mt-3 text-[14px] leading-snug text-error-text">

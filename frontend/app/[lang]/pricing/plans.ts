@@ -7,6 +7,8 @@ export const plans = {
   plus: { resumes: 100, chat: 400, base: 2490, less: 100 },
   pro: { resumes: 300, chat: 1000, base: 4990, less: 200 },
 } as const;
+// what a Pro costs at the least, however much Plus is left to take off it
+export const LEAST = 100;
 export type Plan = keyof typeof plans;
 
 export const monthly = (plan: Plan, months: number) => plans[plan].base - plans[plan].less * (months - 1);

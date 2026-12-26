@@ -613,6 +613,7 @@ class Payment(Created, Base):
         CheckConstraint("plan IN ('plus', 'pro')", name="ck_payments_plan"),
         CheckConstraint("months BETWEEN 1 AND 6", name="ck_payments_months"),
         CheckConstraint("amount > 0", name="ck_payments_amount"),
+        CheckConstraint("credit >= 0", name="ck_payments_credit"),
         CheckConstraint("status IN ('pending', 'processing', 'paid', 'failed', 'expired', 'refunded', 'disputed')", name="ck_payments_status"),
         CheckConstraint("status <> 'paid' OR paid_at IS NOT NULL", name="ck_payments_paid_at"),
     )
@@ -622,7 +623,8 @@ class Payment(Created, Base):
     user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
     plan: Mapped[str]
     months: Mapped[int]
-    amount: Mapped[int]  # centavos of a real, as billing.price said when it started
+    amount: Mapped[int]  # centavos of a real, as billing.price said when it started, less the credit
+    credit: Mapped[int] = mapped_column(default=0, server_default="0")  # what unused Plus days took off a Pro (billing.credit)
     status: Mapped[str] = mapped_column(default="pending")
     paid_at: Mapped[datetime | None]
     stripe_payment_intent: Mapped[str | None] = mapped_column(unique=True)
