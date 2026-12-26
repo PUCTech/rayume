@@ -37,7 +37,7 @@ export const words = copy({
   },
   "pt-BR": {
     resources: "Conteúdos",
-    title: "Da página em branco à proposta assinada.",
+    title: "Da página em branco à proposta assinada.",
     lead: "Guias para o primeiro emprego em tecnologia, na ordem em que você vai precisar deles. Cada um tem um checklist que lembra o que você já marcou.",
     now: "Comece de onde você está",
     starts: [

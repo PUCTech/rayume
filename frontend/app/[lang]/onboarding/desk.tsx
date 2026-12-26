@@ -629,7 +629,7 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
             <span className={`${GeistSerifRegular.className} text-[21px] leading-none max-sm:hidden`}>Rayume</span>
           </span>
           <div className="flex items-center gap-1 sm:gap-2">
-            {flow.view === "start" && <LangSwitch className="text-[13px] text-ink/70" />}
+            {flow.view === "start" && <LangSwitch className="text-[13px] text-ink/70 max-[359px]:[&_svg]:hidden" />}
             <Link href="/resumes" className="grid h-11 place-items-center whitespace-nowrap rounded-full px-3 text-[14px] font-medium text-ink/70 transition hover:bg-ink/[0.05] hover:text-ink">
               {t.later}
             </Link>

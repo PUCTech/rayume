@@ -483,9 +483,9 @@ function TabBar({ current }: { current: string }) {
           const on = href === current;
           return (
             <li key={href}>
-              <Link href={href} aria-current={on ? "page" : undefined} className={`flex h-full flex-col items-center justify-center gap-1 text-[12px] leading-none transition duration-200 active:scale-95 ${on ? "font-medium text-accent-text" : "text-ink/70"}`}>
+              <Link href={href} aria-current={on ? "page" : undefined} className={`flex h-full flex-col items-center justify-center gap-1 text-[12px] leading-none max-[359px]:text-[11px] transition duration-200 active:scale-95 ${on ? "font-medium text-accent-text" : "text-ink/70"}`}>
                 <Icon aria-hidden weight={on ? "fill" : "regular"} className="size-[22px]" />
-                <span className="max-w-full truncate px-1">{t[name]}</span>
+                <span className="max-w-full truncate px-1 max-[359px]:px-0">{t[name]}</span>
               </Link>
             </li>
           );
