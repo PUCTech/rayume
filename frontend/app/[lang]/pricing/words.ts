@@ -1,0 +1,178 @@
+import { copy } from "@/lib/i18n";
+import type { Plan } from "./plans";
+
+// The pricing page's words, read by the page and by its Markdown copy (markdown.ts)
+type Card = { name: string; who: string; base?: string; has: string[]; planned: string[] };
+export const pricing = copy({
+  en: {
+    title: "Pay for the months you're\u00a0looking.",
+    lead: "Then stop, because you got the job. Rayume is free today and the paid plans aren't on sale yet. This is what we plan to charge.",
+    leadOnSale: "Then stop, because you got the job. You pay once, and nothing renews by itself.",
+    left: "Payment cancelled. You haven't been charged.",
+    legend: "How many months will you be looking?",
+    month: (n: number): string => (n === 1 ? "month" : "months"),
+    perMonth: "a month",
+    zero: "Free, for as long as you need",
+    once: (sum: string) => `${sum}, paid once`,
+    save: (sum: string) => `You save ${sum}`,
+    resumes: "resumes tailored by Rayume every month",
+    chat: "chat messages every month, with web search",
+    pace: { free: "Two or three a week", plus: "About three a day", pro: "About ten a day" },
+    pick: "Our pick",
+    was: "Price for one month:",
+    planned: "Planned",
+    start: "Start free",
+    soon: "Not on sale yet",
+    get: (name: string, sum: string) => `Get ${name} for ${sum}`,
+    opening: "Opening Stripe",
+    fine: "One payment in reais, on Stripe's page. Cancel within 7 days and get all of it back.",
+    terms: "Terms",
+    seller: "Sold by",
+    failed: "Couldn't open the payment page, and nothing was charged. Try again.",
+    cards: {
+      free: {
+        name: "Free",
+        who: "Everything Rayume does today.",
+        has: ["Your Master Resume, and every version you sent", "The job notebook and the browser extension", "Every template, the editor and Code mode", "Your own AI: Claude, ChatGPT, Cursor and more"],
+        planned: [],
+      },
+      plus: {
+        name: "Plus",
+        who: "For a search you're serious about.",
+        has: [], base: "Everything in Free",
+        planned: ["A reminder when it's time to follow up", "Which of your resumes got interviews"],
+      },
+      pro: {
+        name: "Pro",
+        who: "For applying every single day.",
+        has: [], base: "Everything in Plus",
+        planned: ["Several jobs prepared at once, each for you to approve", "Interview practice from the resume you sent", "Cover letters from the same facts"],
+      },
+    } as Record<Plan, Card>,
+    campus: {
+      name: "Campus",
+      who: "Rayume for a whole class, for universities, bootcamps and student groups.",
+      has: ["Pro for every student", "One payment for the group, for the months it needs", "Each resume belongs to the student, not to the school"],
+      price: "Priced by group size",
+      cta: "Talk to us",
+      note: "Tell us how many students you have:",
+      subject: "Rayume for our students",
+    },
+  },
+  "pt-BR": {
+    title: "Pague só pelos meses de\u00a0procura.",
+    lead: "Depois pare, porque a vaga é sua. O Rayume é grátis hoje e os planos pagos ainda não estão à venda. Isto é o que planejamos cobrar.",
+    leadOnSale: "Depois pare, porque a vaga é sua. Você paga uma vez, e nada renova sozinho.",
+    left: "Pagamento cancelado. Nenhum valor foi cobrado.",
+    legend: "Por quantos meses você vai procurar?",
+    month: (n: number): string => (n === 1 ? "mês" : "meses"),
+    perMonth: "por mês",
+    zero: "Grátis, pelo tempo que precisar",
+    once: (sum: string) => `${sum}, pago uma vez`,
+    save: (sum: string) => `Você economiza ${sum}`,
+    resumes: "currículos adaptados pelo Rayume por mês",
+    chat: "mensagens no chat por mês, com busca na web",
+    pace: { free: "Dois ou três por semana", plus: "Uns três por dia", pro: "Uns dez por dia" },
+    pick: "Nossa sugestão",
+    was: "Preço de um mês só:",
+    planned: "Planejado",
+    start: "Começar grátis",
+    soon: "Ainda não está à venda",
+    get: (name: string, sum: string) => `Comprar o ${name} por ${sum}`,
+    opening: "Abrindo a Stripe",
+    fine: "Um pagamento só, em reais, na página da Stripe. Cancele em até 7 dias e receba tudo de volta.",
+    terms: "Termos",
+    seller: "Vendido por",
+    failed: "Não deu para abrir a página de pagamento, e nada foi cobrado. Tente de novo.",
+    cards: {
+      free: {
+        name: "Grátis",
+        who: "Tudo o que o Rayume faz hoje.",
+        has: ["Seu currículo mestre e cada versão que você enviou", "O caderno de vagas e a extensão do navegador", "Todos os modelos, o editor e o modo Código", "A sua própria IA: Claude, ChatGPT, Cursor e outras"],
+        planned: [],
+      },
+      plus: {
+        name: "Plus",
+        who: "Para uma busca pra valer.",
+        has: [], base: "Tudo do Grátis",
+        planned: ["Um lembrete na hora de cobrar resposta", "Quais dos seus currículos renderam entrevista"],
+      },
+      pro: {
+        name: "Pro",
+        who: "Para quem se candidata todo dia.",
+        has: [], base: "Tudo do Plus",
+        planned: ["Várias vagas preparadas de uma vez, cada uma para você aprovar", "Treino de entrevista a partir do currículo enviado", "Cartas de apresentação com os mesmos fatos"],
+      },
+    } as Record<Plan, Card>,
+    campus: {
+      name: "Campus",
+      who: "O Rayume para a turma inteira, em universidades, bootcamps e grupos de estudantes.",
+      has: ["Pro para cada estudante", "Um só pagamento para o grupo, pelos meses que precisar", "Cada currículo é do estudante, não da instituição"],
+      price: "Preço pelo tamanho do grupo",
+      cta: "Fale com a gente",
+      note: "Conte quantos estudantes vocês têm:",
+      subject: "Rayume para os nossos estudantes",
+    },
+  },
+});
+
+export const ownAi = copy({
+  en: {
+    title: "Already pay for an AI? Bring it.",
+    lead: "Connect Claude, ChatGPT, Cursor or another app on any plan, Free included. A resume your own AI writes doesn't count toward your month.",
+    cta: "Connect an app",
+    alt: "A month on Free: a resume tailored by Rayume counts, and the ones written by Claude, ChatGPT and Cursor don't",
+    month: "A month on Free",
+    of: (n: number) => `${n} of 10`,
+    by: (who: string) => `Written by ${who}`,
+    counts: "Counts as 1",
+    free: "Doesn't count",
+    resume: (job: string) => `Resume for ${job}`,
+  },
+  "pt-BR": {
+    title: "Já assina uma IA? Traga a sua.",
+    lead: "Conecte o Claude, o ChatGPT, o Cursor ou outro app em qualquer plano, até no Grátis. Um currículo que a sua própria IA escreve não conta no seu mês.",
+    cta: "Conectar um app",
+    alt: "Um mês no Grátis: um currículo adaptado pelo Rayume conta, e os escritos por Claude, ChatGPT e Cursor não",
+    month: "Um mês no Grátis",
+    of: (n: number) => `${n} de 10`,
+    by: (who: string) => `Escrito ${who === "Rayume" ? "pelo" : "por"} ${who}`,
+    counts: "Conta 1",
+    free: "Não conta",
+    resume: (job: string) => `Currículo: ${job}`,
+  },
+});
+
+export const questions = copy({
+  en: {
+    qTitle: "No subscription to forget about.",
+    qRest: "What people ask before they pay.",
+    qs: [
+      ["Does it renew by itself?", "No. You pay once for the months you chose. When they end you're back on Free, with everything you made still there."],
+      ["What do I lose on Free?", "No feature goes away. When the paid plans open, two things get a monthly limit: resumes tailored by Rayume's AI and messages in the home chat. Saving jobs, editing and downloading don't count."],
+      ["When can I buy Plus or Pro?", "There's no date yet. Prices and limits can still change before then, and you'll see the final ones before paying anything."],
+    ],
+    // in place of the last two, once they can be bought
+    onSale: [
+      ["What do I lose on Free?", "No feature goes away. Two things have a monthly limit: resumes tailored by Rayume's AI and messages in the home chat. Saving jobs, editing and downloading don't count."],
+      ["When does the month start again?", "On the 1st, Brasília time. What you didn't use doesn't carry over, and a resume you delete doesn't come back to the count."],
+      ["Can I add months, or move from Plus to Pro?", "Yes, at any time. More months go after the ones you have. Pro starts the moment you pay, and your Plus days wait until it ends."],
+      ["Can I cancel?", "Within 7 days of paying, yes, and you get all of it back. The Plan page in Settings says how."],
+    ],
+  },
+  "pt-BR": {
+    qTitle: "Nenhuma assinatura para esquecer.",
+    qRest: "O que perguntam antes de pagar.",
+    qs: [
+      ["Renova sozinho?", "Não. Você paga uma vez pelos meses que escolheu. Quando acabam, você volta para o Grátis, com tudo o que fez ainda lá."],
+      ["O que eu perco no Grátis?", "Nenhuma função sai. Quando os planos pagos abrirem, duas coisas passam a ter limite mensal: os currículos adaptados pela IA do Rayume e as mensagens no chat da página inicial. Salvar vagas, editar e baixar não contam."],
+      ["Quando posso comprar o Plus ou o Pro?", "Ainda não há data. Preços e limites podem mudar até lá, e você verá os definitivos antes de pagar qualquer coisa."],
+    ],
+    onSale: [
+      ["O que eu perco no Grátis?", "Nenhuma função sai. Duas coisas têm limite mensal: os currículos adaptados pela IA do Rayume e as mensagens no chat da página inicial. Salvar vagas, editar e baixar não contam."],
+      ["Quando o mês recomeça?", "No dia 1º, no horário de Brasília. O que você não usou não acumula, e um currículo que você exclui não volta para a conta."],
+      ["Posso somar meses ou passar do Plus para o Pro?", "Sim, quando quiser. Os meses novos entram depois dos que você já tem. O Pro começa na hora do pagamento, e os seus dias de Plus esperam ele acabar."],
+      ["Posso cancelar?", "Até 7 dias depois de pagar, sim, e você recebe tudo de volta. A página Plano, em Configurações, diz como."],
+    ],
+  },
+});

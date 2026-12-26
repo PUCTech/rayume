@@ -94,12 +94,14 @@ test("each language names one address for search engines, English the bare one",
   expect(await link("/templates?lang=pt-br")).toContain('/templates?lang=pt-br>; rel="canonical"');
 });
 
-test("the docs, guides and posts have a Markdown copy in each language, named by the page and by llms.txt", async ({ request }) => {
+test("pricing, the templates, docs, guides and posts have a Markdown copy in each language, named by the page and by llms.txt", async ({ request }) => {
   const page = await request.get("/docs/connect", { headers: { "accept-language": "en" } });
   expect(page.headers().link).toContain('/docs/connect.md>; rel="alternate"; type="text/markdown"');
   const urls = [...(await (await request.get("/llms.txt")).text()).matchAll(/\((https:[^)]+\.md)\)/g)].map((m) => new URL(m[1]).pathname);
   expect(urls).toEqual(expect.arrayContaining(["/docs.md", "/docs/connect.md", "/resources/resume-guide.md", "/resources/blog/resume-tailoring-tools.md"]));
-  for (const url of urls)
+  expect(urls).toEqual(expect.arrayContaining(["/pricing.md", "/templates.md"]));
+  expect(await (await request.get("/templates.md")).text()).toContain("](https://rayume.com/templates/jake)");
+  for (const url of [...urls, "/templates/jake.md"])
     for (const [query, lang] of [["", "en"], ["?lang=pt-br", "pt-BR"]]) {
       const res = await request.get(url + query);
       expect(res.status(), url + query).toBe(200);
@@ -112,7 +114,7 @@ test("the docs, guides and posts have a Markdown copy in each language, named by
       if (url.startsWith("/resources")) expect(text, url + query).not.toMatch(/^ {4}/m);
       expect(text, url + query).not.toMatch(/\[object |undefined|\]\(\//);
     }
-  for (const path of ["/nope.md", "/docs/nope.md", "/resources/blog.md", "/home.md"]) expect((await request.get(path)).status(), path).toBe(404);
+  for (const path of ["/nope.md", "/docs/nope.md", "/templates/nope.md", "/resources/blog.md", "/home.md"]) expect((await request.get(path)).status(), path).toBe(404);
 });
 
 test("a path with a dot that is no file is a 404, not the home page", async ({ request }) => {

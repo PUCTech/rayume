@@ -29,7 +29,7 @@ Rayume is an MCP server: ${server} (streamable HTTP). Apps that connect by addre
 
 Once connected, an assistant can read and correct the user's profile and experience; save jobs, check the fit and track each application; write, edit, translate and restyle resumes, with every change a new version; keep interviews, deadlines and follow-ups on the calendar; and record what companies answered, found in the user's email with the assistant's own access (Rayume never reads email). In Claude and ChatGPT the typeset resume and the whole job search open as interactive views in the chat. No tool deletes a resume, a job, an experience or the account, applies to a job or contacts anyone.
 
-The docs, guides and posts below link to their Markdown copies: a page's address plus \`.md\`, and \`?lang=pt-br\` after it for Portuguese.
+Every page below but the home page and the policies links to its Markdown copy: the page's address plus \`.md\`, and \`?lang=pt-br\` after it for Portuguese.
 
 ## Docs
 
@@ -38,7 +38,7 @@ ${slugs.map((s) => doc(s, "en")).map((d) => link(d.title, href(d.slug), d.descri
 
 ## Product
 
-${link("Templates", "/templates", "the resume template gallery, with ATS-friendly ones marked, each with a real PDF")}
+${link("Templates", "/templates", "the resume template gallery, with ATS-friendly ones marked, each with a real PDF; every template's page has a Markdown copy too")}
 ${link("Pricing", "/pricing", pricing)}
 ${link("Home", "/", "what Rayume does and how it compares")}
 
