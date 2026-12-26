@@ -35,7 +35,7 @@ WRITE = (
     "one; one over 200 characters that does two separate things becomes two, each with the same from, and a result stays "
     "in the line of the work it came from. Use only facts in the entry: no new tool, number, result, purpose or claim, "
     "save what a tool is by definition (Supabase is PostgreSQL, Next.js is React). A need the entry doesn't meet is left "
-    "alone, never hinted at. Write in the entry's language and tense, first person without a pronoun ('Pesquiso', never "
+    "alone, never hinted at. What a team did stays the team's, and helping stays helping. Write in the entry's language and tense, first person without a pronoun ('Pesquiso', never "
     "'Pesquisa'), under 200 characters each. from: the indexes of the bullets each one is based on. need: the index of the "
     "need it answers, or -1 for none. A bullet comes back unchanged only when none of this improves it." + DATA
 )
@@ -46,7 +46,8 @@ CHECK = (
     "what a tool is by definition (Supabase is PostgreSQL). Saying a tool did a piece of work "
     "that the person never tied it to is not. better: true if, for these needs, the rewrite names a tool the original left out (recruiters search for "
     "them), shows a relevant practice or result it hid or left for last, turns repetition into one line, splits a crowded "
-    "one, or is plainly clearer or more correct; false if it only swaps synonyms, drops a detail these needs care about, "
+    "one, drops empty praise or a duty phrase ('Responsible for', 'Fui responsável por') for what was done, spells a tool "
+    "right, or is plainly clearer or more correct; false if it only swaps synonyms, drops a detail these needs care about, "
     "opens with a tool instead of the work, or sounds more generic. why: under 20 words, naming the unsupported words if "
     "any." + DATA
 )

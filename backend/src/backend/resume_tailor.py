@@ -18,14 +18,14 @@ from .config import settings
 from . import ai
 from .experience_refine import remove_new_contacts
 from .languages import VOICE, WORDS, first_person, language_of
-from .models import Experience, JobPosting, User
+from .models import Experience, ExperienceType, JobPosting, User
 from .rewrite import approved, needs_of, rewrite
 from .schemas import ResumeContent, ResumeLanguage
 
 HEADLINE = (
     "headline: the user's profession aimed at this job's field (like 'Frontend Developer' for a frontend "
     "job), at most 5 words, describing the user, never the job's own title or a role or seniority the entries "
-    "don't show. A profile.profession that says the user is a student stays as it is.\n"
+    "don't show. A profile.profession that says the user is a student, or already names a field ('Infrastructure Engineer'), stays as it is.\n"
 )
 SKILLS = (
     "hard_skills, per entry: the tools of that entry's own hard_skills that matter most here, most relevant first, "
@@ -108,8 +108,11 @@ PLAN = (
     + HEADLINE + SKILLS + SUMMARY + VOICE + LANGUAGE
 )
 PLAN_FITS = (
-    " This master_resume fits one page whole, so cut nothing: include every entry with every bullet, and put every skill "
-    "of the entries and of profile.skills in the skills groups."
+    " This master_resume fits one page whole, so include every entry with every bullet, save what a recruiter for this job "
+    "would call padding: high school when a later course is there, a project or certificate from an unrelated field (one "
+    "entry in five at most), and in an entry of 3 or more bullets the one that states no fact ('Ensured programs handled "
+    "errors smoothly') or whose task has nothing to do with this work ('Unboxed laminators'). A result, a promotion, a thin match and a project told too vaguely stay. Put every "
+    "skill of the entries and of profile.skills in the skills groups."
 )
 
 # added when the whole Master Resume fits on the page: half an empty page helps nobody
@@ -154,6 +157,29 @@ IMPLIED = {
     "ec2": "aws", "aws rds": "sql", "gemini": "ai ia llm", "llm": "ai ia", "rag": "ai ia llm", "machine learning": "ai ia",
     "continuous integration": "ci", "integração contínua": "ci",
 }
+# How people misspell a tool: one name, so spelling it right adds nothing. Never two tools that only look alike.
+MISSPELLED = {
+    "javascrip": "javascript", "java script": "javascript", "typescrip": "typescript", "type script": "typescript",
+    "nodejs": "node.js", "node js": "node.js", "nextjs": "next.js", "vuejs": "vue.js", "reactjs": "react", "react.js": "react",
+    "postgre": "postgresql", "postgres": "postgresql", "postgree": "postgresql", "mongo db": "mongodb", "my sql": "mysql",
+    "pyton": "python", "phyton": "python", "git hub": "github",
+}
+# Words that praise without saying anything, in both languages: a line is better without them, and nothing is lost.
+FILLER = re.compile(
+    r"\b(dynamic|proactive|passionate|passion|motivated|results?[- ](?:driven|oriented)|team player|hard[- ]?working|always|going above and beyond|"
+    r"excellence|innovative|thoughtful|successfully|cutting[- ]edge|dinâmic[oa]|proativ[oa]s?|apaixonad[oa]|motivad[oa]|"
+    r"focad[oa] em resultados|sempre|excelência|inovador[ae]?s?|com sucesso|dedicad[oa]|comprometid[oa])\b", re.IGNORECASE)
+# A line that opens by saying whose duty it was, not what was done. Not "helped" or "ajudei": dropping those claims more.
+DUTY = re.compile(r"(i was |i am )?(responsible for|in charge of|tasked with|duties included)\b|(fui |era |sou )?(o |a )?(responsável|encarregad[oa]) (por|pel[oa]s?|de|d[oa]s?)\b", re.IGNORECASE)
+# An ending that grades the person instead of saying what was done. It has to name an ability: "demonstrating the new
+# checkout to clients" is work.
+PRAISE = re.compile(
+    r"\s*[,;–—-]\s*(demonstrating|showcasing|demonstrando|evidenciando)\b[^.;]*\b(abilit(y|ies)|capabilit(y|ies)|skills?|proficiency|expertise|"
+    r"knowledge|understanding|commitment|habilidades?|capacidades?|competências?|domínio|conhecimentos?|comprometimento)\b[^.;]*(?=\.?\s*$)", re.IGNORECASE)
+# The words of a profession that name no field: "Software Developer" can be aimed at a job, "Infrastructure Engineer" already is
+ANY_FIELD = {w[:5] for w in (
+    "software developer development engineer engineering programmer analyst specialist intern junior full stack fullstack full-stack web tech "
+    "technology desenvolvedor desenvolvimento engenheiro engenharia programador analista especialista estagiário júnior tecnologia").split()}
 NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 WORD = re.compile(r"[\w][\w.#+/-]*[\w#+]|\w", re.UNICODE)
 
@@ -177,6 +203,7 @@ def unsupported(text: str, source: str, by_definition: bool = True) -> list[str]
     from the job posting, the change request or another entry can't reach the bullet. by_definition off, what a tool is
     (IMPLIED) counts as unsupported too."""
     lower, numbers = source.lower(), set(NUMBER.findall(source))
+    lower = " ".join([lower, *(right for wrong, right in MISSPELLED.items() if says(lower, wrong))])
     if by_definition:
         lower = " ".join([lower, *(names for tool, names in IMPLIED.items() if says(lower, tool))])
     found = [n for n in NUMBER.findall(text) if n not in numbers]
@@ -199,6 +226,21 @@ def stems(text: str) -> set[str]:
     return {w[:5] for w in WORD.findall(text.lower()) if (len(w) > 3 or not w.isalpha()) and w not in SMALL}
 
 
+def new_field(headline: str, profession: str | None, titles: list[str]) -> list[str]:
+    """The headline's words that move a profession which already names its field to another one: what someone is called is
+    theirs to say, so they come from the profession or a title they held."""
+    def field(text: str) -> dict[str, str]:
+        return {w[:5].lower(): w for w in WORD.findall(text) if w.lower() not in SMALL and w[:5].lower() not in ANY_FIELD}
+    said = field(profession or "")
+    return [w for k, w in field(headline).items() if k not in said | field(" ".join(titles))] if said else []
+
+
+def without_praise(bullet: str) -> str:
+    """The bullet without an ending that only grades the person, unless a number or a tool is said there."""
+    short = PRAISE.sub("", bullet)
+    return bullet if len(short) < 30 or any(w.lower() not in INFLATION for w in unsupported(bullet, short)) else short
+
+
 def closest(bullet: str, own: list[str]) -> tuple[str | None, float]:
     """The entry's own bullet this one was written from, and how alike they are (0 to 1, word by word)."""
     words = [w[:5] for w in WORD.findall(bullet.lower())]
@@ -209,15 +251,20 @@ def closest(bullet: str, own: list[str]) -> tuple[str | None, float]:
 
 def worth_it(bullet: str, original: str, ratio: float, asked: set[str]) -> bool:
     """Whether a rewrite earns its place: it reads differently, brings in a word the job uses, names a tool the
-    original left out, or spells one right ("Php")."""
+    original left out, spells one right ("Php", "Postgre"), or drops filler or a duty for what was done."""
+    if DUTY.match(original) and not DUTY.match(bullet) or len(FILLER.findall(bullet)) < len(FILLER.findall(original)):
+        return True
+    if any(says(original.lower(), wrong) and not says(bullet.lower(), wrong) for wrong in MISSPELLED):
+        return True
     was = set(WORD.findall(original))
     spelled = any(w not in was and w.lower() in map(str.lower, was) and any(map(str.isupper, w[1:])) for w in WORD.findall(bullet))
     return ratio < 0.75 or spelled or bool((stems(bullet) - stems(original)) & asked) or bool(unsupported(bullet, original))
 
 
 def lost(original: str, bullets: list[str]) -> bool:
-    """Whether the bullets no longer say what this one did: a number is gone, or two in five of its words are."""
-    said, words = " ".join(bullets), stems(original)
+    """Whether the bullets no longer say what this one did: a number is gone, or two in five of its words are. Filler isn't
+    something it said."""
+    said, words = " ".join(bullets), stems(FILLER.sub(" ", DUTY.sub(" ", original, count=1)))
     return any(n not in said for n in NUMBER.findall(original)) or len(words & stems(said)) < 0.6 * len(words)
 
 
@@ -321,10 +368,13 @@ def _written(contents: str, ids: list[str], job: JobPosting | None, change: tupl
 
 def _in_order(mine: list[str], chosen: list[int], rewrites: list[tuple[list[int], list[str], str | None]], all_of_it: bool) -> list[str]:
     """The entry's bullets in the plan's order, each rewrite in the place of the first bullet it replaces. An empty plan
-    shows them all."""
+    shows them all; with room for all of it, only one can go, from 3 or more, and never one with a
+    number or a name in it: that is evidence, whatever the job."""
     chosen = [i for i in chosen if 0 <= i < len(mine)]
-    if all_of_it or not chosen:
-        chosen += range(len(mine))
+    cut = [i for i in range(len(mine)) if i not in chosen]
+    padding = len(mine) >= 3 and len(cut) == 1 and not unsupported(mine[cut[0]], "")
+    if not chosen or all_of_it and not padding:
+        chosen += cut
     bullets, done = [], set()
     for i in chosen:
         if i not in done:
@@ -413,7 +463,9 @@ def tailor_resume(user: User, experiences: list[Experience], job: JobPosting | N
                   and not any(lost(o, texts) for o in originals)
                   and (len(texts) > 1 or original is None or worth_it(said, original, ratio, asked)))
             return texts if ok else None
-        return rewrite(data, needs, allowed)
+        kept, used = rewrite(data, needs, allowed)
+        done = {i for r in kept for i in r[0]}
+        return kept + [([i], [short], None) for i, b in enumerate(data["bullets"]) if i not in done and (short := without_praise(b)) != b], used
 
     pool = ThreadPoolExecutor(8)
     try:
@@ -432,9 +484,17 @@ def tailor_resume(user: User, experiences: list[Experience], job: JobPosting | N
     if any(i not in by_id for i in ids) or len(set(ids)) != len(ids):
         raise ValueError("Unknown or repeated experience id")
     if change is None:
-        # the model cuts far more than asked; a tailored resume drops at most a third, and one that fits the page nothing
+        # the model cuts far more than asked; a tailored resume drops at most a third, and one that fits the page a fifth,
+        # never a paid role, the only course, or a project or volunteering with a number to show
         missing = [e.public_id for e in experiences if e.public_id not in ids]
-        back = missing[:max(0, len(missing) - (0 if fits or job is None else len(experiences) // 3))]
+        may_go = 0 if job is None else len(experiences) // (5 if fits else 3)
+        if fits:
+            studies = any(by_id[i].type == ExperienceType.education for i in ids)
+            stay = [i for i in missing if by_id[i].type == ExperienceType.professional or (
+                not studies if by_id[i].type == ExperienceType.education else NUMBER.search(" ".join(facts[i]["bullets"])))]
+            missing = stay + [i for i in missing if i not in stay]
+            may_go = min(may_go, len(missing) - len(stay))
+        back = missing[:max(0, len(missing) - may_go)]
         tailored.entries += [(PlannedEntry if plan else TailoredEntry)(experience_id=i, bullets=[]) for i in back]
         order = newest_first(experiences)
         tailored.entries.sort(key=lambda e: order.index(e.experience_id))
@@ -495,7 +555,8 @@ def tailor_resume(user: User, experiences: list[Experience], job: JobPosting | N
     # the headline may borrow the job title's words, but a seniority claim must come from the user's own data
     headline = clean(tailored.headline or "") if job is not None else ""
     claims = {w.lower() for w in WORD.findall(headline)} & INFLATION - set(WORD.findall(everything.lower()))
-    if headline and (claims or not grounded(headline, f"{everything} {job.title}")):
+    if headline and (claims or not grounded(headline, f"{everything} {job.title}")
+                     or new_field(headline, profile["profession"], [e.data.get("title") or "" for e in experiences])):
         headline = ""
 
     # the skills groups: only skills the Master lists, spelled as it does, each once; labels are the model's words

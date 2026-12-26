@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .experience_refine import remove_new_contacts
 from .languages import VOICE, first_person
 from .models import JobPosting, User
-from .resume_tailor import (BULLETS, HEADLINE, INFLATION, SKILLS, SUMMARY, TRUTH, WORD, Bullet, closest, for_internship, newest_first,
+from .resume_tailor import (BULLETS, HEADLINE, INFLATION, SKILLS, SUMMARY, TRUTH, WORD, Bullet, closest, for_internship, new_field, newest_first,
                             recency, stems, unsupported, worth_it)
 from .schemas import ResumeContent, SkillGroup
 from .translate import Entry, Master
@@ -122,6 +122,11 @@ class Checked:
         claims = {w.lower() for w in WORD.findall(text)} & INFLATION - set(WORD.findall(self.everything.lower()))
         if claims:
             self.problems.append(f"headline: {', '.join(map(json.dumps, sorted(claims)))} claims more than the user's data shows. Take it out")
+            return text
+        # an edit stands as the user asked for it
+        if self.asked is not None and (new := new_field(text, self.profile["profession"], [e.data.get("title") or "" for e in self.entries.values()])):
+            self.problems.append(f"headline: {', '.join(map(json.dumps, new))} names a field the user's profession and titles don't. Keep theirs: "
+                                 f"{json.dumps(self.profile['profession'], ensure_ascii=False)}")
             return text
         return self.text("headline", text, f"{self.everything} {job.title if job else ''}", "the user's data")
 
