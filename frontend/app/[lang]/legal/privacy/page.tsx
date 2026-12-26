@@ -62,7 +62,7 @@ const sections: Section[] = [
             ],
             [
               "GitHub projects",
-              "When you ask us to import them: the public repositories of the username you type and others' public ones with that username's commits (name, description, dates, languages, README), those commits (messages, dates and the names of the files changed) and how many commits each contributor made. We read them to write the entries we show you, and keep only the ones you add",
+              "When you ask us to import them: the public repositories of the username you type and others' public ones with that username's commits (name, description, dates, languages, README), those commits (messages, dates and the lines they changed), some of the code files and how many commits each contributor made. We read them to write the entries we show you, and keep only the ones you add",
               "GitHub",
             ],
             [

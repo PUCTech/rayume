@@ -38,7 +38,7 @@ What the landing page promises. Ask about what is **not** on the CV: class proje
 **Done when:** a student with a nearly empty CV ends with at least three true entries they hadn't listed.
 
 ### 7. GitHub import
-Built: a username's public repositories, and others' they committed to, written from their own commits as project entries the user sees before adding. One already there isn't proposed again.
+Built: a username's public repositories, and others' they committed to, written from the code and their own commits as project entries the user sees before adding. One already there isn't proposed again.
 - Left: the same people reading what it wrote about them, and saying which entries they'd keep.
 
 **Done when:** connecting an account with real projects gives entries Raul would keep, and importing twice changes nothing.

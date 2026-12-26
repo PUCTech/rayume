@@ -17,7 +17,7 @@ import { toast } from "../../toast";
 const text = copy({
   en: {
     title: "Import from GitHub",
-    lead: "Rayume reads your public repositories and your commits, in group projects too, and writes what you built. You see each line before anything is saved.",
+    lead: "Rayume reads the code and commits in your public repositories, and your part of group projects, and writes what you built. You see each line before anything is saved.",
     username: "GitHub username or profile link",
     read: "Read my repositories",
     reading: "Reading your repositories. This takes up to a minute.",
@@ -37,7 +37,7 @@ const text = copy({
   },
   "pt-BR": {
     title: "Importar do GitHub",
-    lead: "O Rayume lê seus repositórios públicos e seus commits, também em projetos em grupo, e escreve o que você fez. Você vê cada linha antes de salvar qualquer coisa.",
+    lead: "O Rayume lê o código e os commits dos seus repositórios públicos, e a sua parte nos projetos em grupo, e escreve o que você fez. Você vê cada linha antes de salvar qualquer coisa.",
     username: "Usuário do GitHub ou link do perfil",
     read: "Ler meus repositórios",
     reading: "Lendo seus repositórios. Isso leva até um minuto.",
