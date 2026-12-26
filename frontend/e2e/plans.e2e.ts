@@ -14,6 +14,9 @@ test("without Stripe's keys nothing is on sale or limited", async ({ page }) => 
   await open(page, "/pricing");
   await expect(page.getByText("Not on sale yet").first()).toBeVisible();
   await expect(page.getByRole("button", { name: /^Get / })).toHaveCount(0);
+  const free = page.getByRole("region", { name: "Free" });
+  await expect(free.getByRole("link", { name: "Start free" })).toBeHidden();
+  await expect(free.getByRole("link", { name: "Open Rayume" })).toHaveAttribute("href", "/home");
   await open(page, "/settings/profile");
   await expect(page.getByRole("link", { name: "Connected apps" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Plan", exact: true })).toHaveCount(0);

@@ -279,12 +279,28 @@ def styled(template: str, setup) -> str:
     return template
 
 
+# Greek, Cyrillic, Chinese, Japanese and Korean, which the resume's fonts don't have; tex.ts has the same two lists
+_ALPHABETS = re.compile("[\u0370-\u052f\u1100-\u11ff\u1f00-\u1fff\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]")
+_KANA = re.compile("[\u3040-\u30ff]")
+
+
+def with_alphabets(tex: str, text: str) -> str:
+    """The template, loading rayume-alphabets.sty (the worker has it) when the text has letters its font lacks. XeTeX
+    drops a missing letter without an error. A .tex taken elsewhere, without that file, still compiles."""
+    if not _ALPHABETS.search(text):
+        return tex
+    option = "[japanese]" if _KANA.search(text) else ""
+    load = f"\\IfFileExists{{rayume-alphabets.sty}}{{\\usepackage{option}{{rayume-alphabets}}}}{{}}"
+    return tex.replace("\\begin{document}", f"{load}\n\\begin{{document}}", 1)
+
+
 def document(template_tex: str, content: ResumeContent) -> tuple[str, str | None]:
     """What the worker compiles for a resume: (tex, body). Hand-written LaTeX goes as it is, with no body; otherwise
     the styled template and its body, for a template that sets one (Template.fills)."""
     if content.tex:
         return content.tex, None
-    return styled(template_tex, content.setup), build_body(content)
+    body = build_body(content)
+    return with_alphabets(styled(template_tex, content.setup), body), body
 
 
 def inline(tex: str, body: str | None) -> str:

@@ -143,9 +143,18 @@ function Tier({ plan, months, t, onSale }: { plan: Plan; months: number; t: T; o
 
         <div className="mt-5">
           {free ? (
-            <ButtonLink href="/signup" size="lg" className="w-full">
-              {t.start}
-            </ButtonLink>
+            <>
+              <div className="in-data-signed-in:hidden">
+                <ButtonLink href="/signup" size="lg" className="w-full">
+                  {t.start}
+                </ButtonLink>
+              </div>
+              <div className="hidden in-data-signed-in:block">
+                <ButtonLink href="/home" size="lg" variant="secondary" className="w-full">
+                  {t.open}
+                </ButtonLink>
+              </div>
+            </>
           ) : onSale ? (
             <Buy plan={plan} months={months} t={t} />
           ) : (

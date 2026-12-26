@@ -46,6 +46,15 @@ def preamble(template, extra):
     return template.replace("\\begin{document}", f"{extra}\n\\begin{{document}}", 1)
 
 
+def alphabets(folder):
+    """{name: tex} loading every font of rayume-alphabets.sty: a serif and a sans template, each with and without [japanese]."""
+    words = "Опыт άνοιξη 软件 소프트"
+    faces = f"{words} \\textbf{{{words}}} \\textit{{{words}}} \\textbf{{\\textit{{{words}}}}}"
+    return {f"{t}--alphabets{option.strip('[]')}": preamble((Path(folder) / f"{t}.tex").read_text(),
+            f"\\usepackage{option}{{rayume-alphabets}}").replace("\\input{body}", f"\\input{{body}}\n{faces}")
+            for t in ("classic", "modern") for option in ("", "[japanese]")}
+
+
 def main(folder):
     folder = Path(folder)
     setup = json.loads((folder / "setup.json").read_text())
@@ -58,6 +67,9 @@ def main(folder):
         for name, tex in variants.items():
             (folder / f"{t}--{name}.tex").write_text(tex)
             print(f"{t}--{name}")
+    for name, tex in alphabets(folder).items():
+        (folder / f"{name}.tex").write_text(tex)
+        print(name)
     for source in adapted(folder):
         own = source.read_text()
         variants = {f"size-{s}": sized(own, s) for s in setup["sizes"]}

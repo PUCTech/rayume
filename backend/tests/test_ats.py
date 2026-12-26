@@ -11,11 +11,12 @@ import re
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 
+import pypdfium2
 import pytest
 from pypdf import PdfReader
 
 from backend.compile_client import compile_pdf
-from backend.latex import build_body, words_for
+from backend.latex import build_body, document, words_for
 from backend.schemas import ResumeContent
 from backend.seed import RESUMES, TEMPLATES
 
@@ -125,6 +126,10 @@ def plain(resume: dict, language: str) -> list[str]:
     return [*lines, words["Technical Skills"], "Python, PostgreSQL, React"]
 
 
+def source(slug: str) -> str:
+    return next(p for p in (RESUMES / f"{slug}.tex", RESUMES / "overleaf" / f"{slug}.tex") if p.exists()).read_text()
+
+
 @pytest.mark.parametrize("language", RESUME)
 def test_the_check_sees_what_breaks(language):
     resume = RESUME[language]
@@ -144,12 +149,42 @@ def test_a_hiring_system_reads_every_template(language):
     body = build_body(ResumeContent.model_validate({**resume, "language": language}))
 
     def read(slug: str) -> list[str]:
-        source = next(p for p in (RESUMES / f"{slug}.tex", RESUMES / "overleaf" / f"{slug}.tex") if p.exists())
-        out = compile_pdf(url=URL, token=TOKEN, template=slug, tex=source.read_text(), body=body, timeout=60)
+        out = compile_pdf(url=URL, token=TOKEN, template=slug, tex=source(slug), body=body, timeout=60)
         if not out.pdf:
             return [f"doesn't compile: {out.error_lines[:2]}"]
         text = "\n".join(page.extract_text() for page in PdfReader(io.BytesIO(out.pdf)).pages)
         return problems(text, resume, language)
+
+    with ThreadPoolExecutor(2) as pool:
+        found = dict(zip(templates(), pool.map(read, templates())))
+    failed = [f"{slug}: {w}" for slug, wrong in found.items() for w in wrong]
+    assert not failed, "\n" + "\n".join(failed)
+
+
+# rayume-alphabets.sty: a letter without a font drops out of the PDF, and nothing else says so
+ALPHABETS = {
+    "no kana": ["Разработала <b>сервис</b> на <i>Python</i>, їжак и ґанок", "Μηχανικός λογισμικού στην <i>Αθήνα</i>",
+                "负责开发公司的<b>核心支付系统</b>（使用Python和Go），将处理时间缩短了百分之五十", "서울에서 <b>소프트웨어</b> 엔지니어로 일했습니다"],
+    "kana": ["東京のスタートアップで「決済サービス」を開発し、<b>処理時間</b>を半分にしました"],
+}
+
+
+@pytest.mark.skipif(not URL, reason="LATEX_WORKER_URL isn't set")
+@pytest.mark.parametrize("letters", ALPHABETS)
+def test_every_template_prints_every_alphabet(letters):
+    bullets = ALPHABETS[letters]
+    content = ResumeContent.model_validate({
+        "profile": {"name": "Анна 田中", "email": "anna@example.com", "links": []},
+        "entries": [entry("professional", "Инженер", "Яндекс", "2025-02", None, bullets)]})
+
+    def read(slug: str) -> list[str]:
+        tex, body = document(source(slug), content)
+        out = compile_pdf(url=URL, token=TOKEN, template=slug, tex=tex, body=body, timeout=60)
+        if not out.pdf:
+            return [f"doesn't compile: {out.error_lines[:2]}"]
+        # PDFium (Chrome's reader): the Chinese and Japanese fonts use Adobe's standard character tables, which pypdf lacks
+        said = flat("".join(page.get_textpage().get_text_range() for page in pypdfium2.PdfDocument(out.pdf)))
+        return [f"missing: {v}" for v in ("Анна", "田中", "Инженер", "Яндекс", *bullets) if flat(re.sub("</?[bi]>", "", v)) not in said]
 
     with ThreadPoolExecutor(2) as pool:
         found = dict(zip(templates(), pool.map(read, templates())))
