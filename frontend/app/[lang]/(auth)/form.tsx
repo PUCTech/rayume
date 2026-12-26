@@ -294,7 +294,7 @@ function Providers({ redirectTo = "/home", offer, last, row }: { redirectTo?: st
           ["linkedin", <LinkedIn key="i" />, t.linkedin, "LinkedIn"],
         ] as const).map(([p, icon, label, short]) => (
           <div key={p} className="relative">
-            <a href={signInUrl(p, redirectTo, lang)} onClick={(e) => (leftFor(p), (e.currentTarget.href = signInUrl(p, offer ? afterSignIn(redirectTo) : redirectTo, lang, cameFrom())))} aria-label={label} aria-describedby={last === p ? "last-used" : undefined} className={`${provider} ${row ? "gap-1.5! px-2! text-[14px]!" : "max-sm:gap-1.5 max-sm:px-2 max-sm:text-[14px]"}`}>
+            <a href={signInUrl(p, redirectTo, lang)} onClick={(e) => (leftFor(p), (e.currentTarget.href = signInUrl(p, offer ? afterSignIn(redirectTo) : redirectTo, lang, cameFrom())))} aria-label={label} aria-describedby={last === p ? "last-used" : undefined} className={`${provider} ${row ? "gap-1.5! px-2! text-[14px]!" : "max-sm:gap-1.5 max-sm:px-2 max-sm:text-[14px]"} max-[359px]:gap-1! max-[359px]:px-1! max-[359px]:text-[12px]!`}>
               {icon}
               {!row && <span className="max-sm:hidden">{label}</span>}
               <span className={row ? "" : "sm:hidden"}>{short}</span>
@@ -513,7 +513,7 @@ export function LoginForm({ oauthFailed, reason, provider: failed, linking, redi
         </div>
         {canPasskey && (
           <div className="relative -mt-1.5">
-            <button type="button" disabled={busy} onClick={usePasskey} aria-describedby={last === "passkey" ? "last-used" : undefined} className={provider}>
+            <button type="button" disabled={busy} onClick={usePasskey} aria-describedby={last === "passkey" ? "last-used" : undefined} className={`${provider} max-[359px]:gap-1.5! max-[359px]:px-2! max-[359px]:text-[14px]!`}>
               <Fingerprint aria-hidden className="size-5!" />
               {t.passkey}
             </button>
