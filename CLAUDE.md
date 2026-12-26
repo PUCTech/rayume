@@ -50,7 +50,7 @@ Read only what the task touches. If the code and a doc disagree, say so and fix 
 - Copy is plain and useful, with no exclamation marks.
 
 **Extension**
-- A PR that changes how it behaves bumps the version in `manifest.json`. Its tokens are copied from `frontend/app/globals.css`: change both.
+- A PR that changes how it behaves bumps the version in `manifest.json`. Merging it is the whole release: CI sends the zip to the Chrome Web Store, and it goes live once Google approves it. Its tokens are copied from `frontend/app/globals.css`: change both.
 
 **Docs**
 - Write in a doc only a rule, a contract or a decision the code can't show. Never what a page looks like, never history: git has both.

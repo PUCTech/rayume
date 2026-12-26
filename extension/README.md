@@ -10,4 +10,4 @@ npm run dev     # http://localhost:5173/popup.html?state=job (or none, signed-ou
 npm run build   # then load dist/ unpacked: chrome://extensions → Developer mode → Load unpacked
 ```
 
-Release: bump `version` in `public/manifest.json` in your PR. Merging it publishes `extension-v<version>` as a GitHub Release.
+Release: bump `version` in `public/manifest.json` in your PR. Merging it publishes `extension-v<version>` as a GitHub Release and sends it to the Chrome Web Store, where it goes live once Google approves it.
