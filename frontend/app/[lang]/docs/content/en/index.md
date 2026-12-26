@@ -21,4 +21,4 @@ Use Rayume from the AI app you already have open. Connect it to Claude, ChatGPT,
 
 ## For AI tools
 
-These pages are plain Markdown underneath. [/llms.txt](/llms.txt) lists them, and [/llms-full.txt](/llms-full.txt) has every page in one file.
+These pages are plain Markdown underneath: add `.md` to the address of any of them to read it that way. [/llms.txt](/llms.txt) lists them, and [/llms-full.txt](/llms-full.txt) has every page in one file.

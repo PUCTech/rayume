@@ -23,6 +23,9 @@ export const langParam = { en: "en", "pt-BR": "pt-br" } as const satisfies Recor
 // The address search engines should index for a page in a language (canonical, hreflang, sitemap, JSON-LD). English is
 // the bare one: it's what every link points to and what a crawler, which sends no language, gets there.
 export const indexed = (page: string, lang: Lang) => (lang === "en" ? page : `${page}?lang=${langParam[lang]}`);
+// The Markdown copy of a page that has one (app/md): the docs, the guides and the posts, not the indexes of the last two
+export const markdownOf = (page: string, lang: Lang) =>
+  /^(?:https?:\/\/[^/]+)?\/(?:docs(?:\/[^/]+)?|resources\/(?!blog$)[^/]+|resources\/blog\/[^/]+)$/.test(page) ? indexed(`${page}.md`, lang) : null;
 export const toLang = (s: string | null): Lang | null => {
   const l = s?.toLowerCase();
   return l === "en" ? "en" : l === "pt-br" || l === "pt" ? "pt-BR" : null;

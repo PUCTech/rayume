@@ -10,7 +10,8 @@ A guide or a post is **data**: an `Article` object whose sections are JSX in pla
 | File | What it holds |
 |------|---------------|
 | `content.ts` | The `Article` and `Section` types: the contract |
-| `parts.tsx` | `Example`, `Note`, `Takeaways`, `Steps`, `DoDont`, `Checklist`, `Cite` |
+| `parts.tsx` | `Example`, `Note`, `Takeaways`, `Steps`, `DoDont`, `Checklist`, `Cite`. Each has its case in `markdown.ts` |
+| `markdown.ts` | A guide or post as Markdown, for AI tools (`/resources/<slug>.md`). An element it doesn't know fails the build |
 | `checklist.tsx` | How a `Checklist` ticks and remembers (localStorage) |
 | `articles/<slug>.tsx`, `articles/pt-BR/<slug>.tsx`, `articles/index.ts` | One file per guide and its Portuguese version; `guides`, per language, in job-hunt order |
 | `<slug>/page.tsx` | One static route folder per guide |

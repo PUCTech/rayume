@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { HINT_COOKIE, LOCALE_COOKIE, fromAcceptLanguage, indexed, isLang, isPublic, langParam, langs, toLang, type Lang } from "./lib/i18n";
+import { HINT_COOKIE, LOCALE_COOKIE, fromAcceptLanguage, indexed, isLang, isPublic, langParam, langs, markdownOf, toLang, type Lang } from "./lib/i18n";
 
 // Which language a page renders in. Every page lives under app/[lang]; each address has one page, in the language
 // of (first that says one): ?lang= (en, pt-br: links shared on purpose, and the Portuguese pages search engines index; it also
@@ -35,9 +35,9 @@ export function proxy(req: NextRequest) {
 const join = (a: string, b: string) => (b === "/" ? a : a + b);
 
 // each language's address for search engines (hreflang, as a header so no page needs it); the bare one picks itself.
-// The canonical is the indexed address of the language rendered, so it matches one of the hreflang set (no page sets one in HTML).
+// A page with a Markdown copy names it too, for AI tools. The canonical is the indexed address of the language rendered, so it matches one of the hreflang set (no page sets one in HTML).
 const alternates = (page: string, lang: Lang) =>
-  [`<${indexed(page, lang)}>; rel="canonical"`, ...langs.map((l) => `<${indexed(page, l)}>; rel="alternate"; hreflang="${l}"`), `<${page}>; rel="alternate"; hreflang="x-default"`].join(", ");
+  [`<${indexed(page, lang)}>; rel="canonical"`, ...langs.map((l) => `<${indexed(page, l)}>; rel="alternate"; hreflang="${l}"`), `<${page}>; rel="alternate"; hreflang="x-default"`, ...(markdownOf(page, lang) ? [`<${markdownOf(page, lang)}>; rel="alternate"; type="text/markdown"`] : [])].join(", ");
 
 export const config = {
   // everything but Next's files, the dev render route, files with an extension and the site's own images
