@@ -6,69 +6,82 @@ import * as pt from "./pt-BR";
 import { legal } from "../info";
 
 export const generateMetadata = shareIn({
-  en: ["Accessibility · Rayume", "The standard Rayume aims for, the display options you can turn on, what doesn't work well yet, and how to report a barrier."],
-  "pt-BR": ["Acessibilidade · Rayume", "O padrão que o Rayume busca, as opções de exibição que você pode ligar, o que ainda não funciona bem e como avisar de uma barreira."],
+  en: ["Accessibility · Rayume", "Contrast, color-blind friendly colors, zoom, voice and keyboard: how to make Rayume fit you, what's still missing, and how to reach us."],
+  "pt-BR": ["Acessibilidade · Rayume", "Contraste, cores para daltonismo, zoom, voz e teclado: como deixar o Rayume do seu jeito, o que ainda falta e como falar com a gente."],
 });
 
-// Say here only what was checked: a gap that gets fixed leaves "What doesn't work well yet", in both languages
+// Say here only what was checked: a gap that gets fixed leaves "What's still missing", in both languages
 const sections: Section[] = [
   {
-    id: "standard",
-    title: "The standard we aim for",
+    id: "options",
+    title: "Make Rayume fit you",
     body: (
       <>
         <p>
-          We build Rayume to meet level AA of the <a href="https://www.w3.org/TR/WCAG21/">Web Content Accessibility Guidelines (WCAG) 2.1</a>.
-          We don&apos;t claim to meet all of it: nobody outside Rayume has audited the site.
+          Turn these on in your account, under <Link href="/settings/appearance/accessibility">Settings, Appearance, Accessibility</Link>. Each
+          device keeps its own choices.
         </p>
-        <p>
-          An automated checker (axe) goes through the main pages, signed in and signed out, in light and dark mode, when we change the site. It
-          catches things like low contrast and buttons without a name, but only part of what can get in someone&apos;s way.
-        </p>
-        <p>
-          You can zoom to 200%, or 400% on a computer, and read our pages without scrolling sideways. A resume is the exception: it keeps the
-          shape of its printed page, with a zoom of its own. We check this in Chrome, in both languages, when we change the site.
-        </p>
+        <ul>
+          <li><strong>Increase contrast:</strong> black and white backgrounds, darker text and sharper lines. If your device asks for more contrast, it&apos;s already on.</li>
+          <li><strong>Color-blind friendly colors:</strong> errors, warnings and successes in colors that red-green color blindness tells apart. They always come with an icon or words too.</li>
+          <li><strong>Underline links:</strong> every link in text, not only the ones in paragraphs.</li>
+          <li><strong>Reduce motion:</strong> no slides, fades or moving backgrounds. If your device asks for less motion, it&apos;s already on.</li>
+          <li><strong>Dark mode:</strong> one step up, under Appearance.</li>
+        </ul>
       </>
     ),
   },
   {
-    id: "options",
-    title: "Options you can turn on",
+    id: "ways",
+    title: "Use it your way",
+    body: (
+      <ul>
+        <li><strong>Zoom in.</strong> Go to 200%, or 400% on a computer, and read our pages without scrolling sideways. A resume keeps the shape of its printed page and has a zoom of its own.</li>
+        <li><strong>Talk instead of typing.</strong> Tell Rayume about your experience out loud, in the chat, when you start and on your experience page, in browsers that support dictation.</li>
+        <li><strong>Use the keyboard.</strong> Press ⌘K or Ctrl+K to go anywhere in your account. An outline shows where you are, and Help lists the shortcuts.</li>
+        <li><strong>Skip the dragging.</strong> A menu on each job moves it to another stage, and in the editor Alt or ⌥ with the arrow keys moves a line up or down.</li>
+      </ul>
+    ),
+  },
+  {
+    id: "standard",
+    title: "What we hold ourselves to",
     body: (
       <>
         <p>
-          In your account, under <Link href="/settings/appearance/accessibility">Settings, Appearance, Accessibility</Link>. They apply to the
-          device you turn them on in.
+          We build to level AA of the <a href="https://www.w3.org/TR/WCAG21/">Web Content Accessibility Guidelines (WCAG) 2.1</a>, the
+          international reference for accessibility on the web.
         </p>
-        <ul>
-          <li><strong>Increase contrast:</strong> black and white backgrounds, darker text and sharper lines.</li>
-          <li><strong>Color-blind friendly colors:</strong> errors, warnings and successes in colors that red-green color blindness tells apart.</li>
-          <li><strong>Underline links:</strong> every link in text, not only the ones in paragraphs.</li>
-          <li><strong>Reduce motion:</strong> no slides, fades or moving backgrounds. If your device already asks for less motion, Rayume follows it.</li>
-        </ul>
-        <p>Dark mode is one step up, under Appearance. On the job board, each job&apos;s menu moves it to another stage, so you never have to drag.</p>
+        <p>
+          When we change the site, automated tests check the main pages for problems like low contrast and buttons without a name, in light and
+          dark mode, and check in Chrome that text still reads at 200% and 400% zoom. Tests don&apos;t catch everything, and nobody outside Rayume
+          has audited the site yet, so what you tell us counts.
+        </p>
       </>
     ),
   },
   {
     id: "limits",
-    title: "What doesn’t work well yet",
+    title: "What’s still missing",
     body: (
-      <ul>
-        <li><strong>Resume PDFs have no accessibility tags.</strong> The text is real text, but a screen reader isn&apos;t told what is a heading or a list.</li>
-        <li><strong>There is no link to skip the menu.</strong> With a keyboard, you go through the menu at the top of each page first.</li>
-        <li><strong>We haven&apos;t tested the whole site with a screen reader.</strong></li>
-      </ul>
+      <>
+        <p>You should know these before you count on Rayume:</p>
+        <ul>
+          <li><strong>Resume PDFs have no accessibility tags.</strong> A screen reader can read the text, but isn&apos;t told what is a heading or a list.</li>
+          <li><strong>There is no link to skip the menu.</strong> With a keyboard, you go through the menu at the top of each page first.</li>
+          <li><strong>We haven&apos;t tested the whole site with a screen reader.</strong> If you use one, we want to hear how it goes.</li>
+        </ul>
+      </>
     ),
   },
   {
     id: "report",
-    title: "Tell us what got in your way",
+    title: "If something gets in your way, tell us",
     body: (
       <p>
-        Write to <a href={`mailto:${legal.contact}`}>{legal.contact}</a> with the page, what you were trying to do, and the browser or assistive
-        technology you use. If something stops you from using Rayume, say so, and we&apos;ll look for another way to get it done with you.
+        If Rayume doesn&apos;t work for you, that&apos;s ours to fix. Write to <a href={`mailto:${legal.contact}`}>{legal.contact}</a> with the page,
+        what you were trying to do, and the browser or assistive technology you use. If it&apos;s keeping you from applying to a job, say so, and
+        we&apos;ll look for another way to get it done with you.
       </p>
     ),
   },
@@ -80,11 +93,11 @@ export default async function AccessibilityStatement() {
     <LegalDoc
       title="Accessibility"
       updated={legal.accessibilityUpdated}
-      intro={<p>Everyone looking for a job should be able to use Rayume. This is where it stands today, including what isn&apos;t good enough yet.</p>}
+      intro={<p>Looking for a job is hard enough. The tool you use for it shouldn&apos;t shut you out. If you see, hear, move or read differently, Rayume is for you too, and we build it that way.</p>}
       summary={[
-        "We aim for WCAG 2.1, level AA, and don't claim to meet all of it.",
-        "You can turn on more contrast, color-blind friendly colors, underlined links and less motion.",
-        "Resume PDFs aren't tagged for screen readers yet.",
+        "Turn on more contrast, color-blind friendly colors, underlined links, less motion or dark mode.",
+        "Zoom to 200%, talk instead of typing, and move things without dragging.",
+        "We build to WCAG 2.1, level AA. Resume PDFs aren't tagged for screen readers yet.",
         `If something gets in your way, write to ${legal.contact}.`,
       ]}
       sections={sections}
