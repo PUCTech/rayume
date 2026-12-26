@@ -25,20 +25,44 @@ def repo(name, **changes):
             "created_at": "2024-03-02T10:00:00Z", "pushed_at": "2024-11-20T10:00:00Z", "stargazers_count": 0, "topics": []} | changes
 
 
+def commit(sha, message, date="2024-05-01T10:00:00Z", parents=1, name="Ana"):
+    return {"sha": sha, "parents": [{}] * parents, "commit": {"message": message, "author": {"date": date, "name": name}}}
+
+
+def person(login, contributions, type="User"):
+    return {"login": login, "contributions": contributions, "type": type}
+
+
 @pytest.fixture
 def github(monkeypatch):
-    """GitHub's API as its docs describe it: `repos` is the list, `readmes` by repository name."""
+    """GitHub's API as its docs describe it: `repos` is the list, `readmes`, `people` and `commits` (by author) by repository name,
+    `files` by commit, `elsewhere` what the commit search finds."""
     class Fake:
         repos = [repo("fila-bandejao"), repo("notas", description="My notes from the algorithms course, week by week"), repo("vazio"),
                  repo("react", fork=True), repo("ana"), repo("nada", size=0)]
         readmes = {"fila-bandejao": README}
+        people, commits, files, elsewhere, login = {}, {}, {}, [], "ana"
         status, asked = 200, []
 
         def __call__(self, request):
             self.asked.append(request.url.path)
             if request.url.path.startswith("/users/"):
                 return httpx.Response(self.status, json=self.repos if self.status == 200 else {})
-            name, what = (request.url.path.split("/") + [""])[3:5]
+            if request.url.path.startswith("/user/"):
+                return httpx.Response(200, json={"login": self.login})
+            if request.url.path == "/search/commits":
+                skip = request.url.params["q"].split()
+                return httpx.Response(200, json={"items": [i for i in self.elsewhere if f"-repo:{i['repository']['full_name']}" not in skip]})
+            name, what, sha = (request.url.path.split("/") + ["", ""])[3:6]
+            if what == "contributors":
+                return httpx.Response(200, json=self.people.get(name, []))
+            if what == "commits" and sha:
+                one = next(c for by in self.commits[name].values() for c in by if c["sha"] == sha)
+                return httpx.Response(200, json=one | {"files": [{"filename": f, "changes": 9 - n} for n, f in enumerate(self.files.get(sha, []))]})
+            if what == "commits":
+                theirs = self.commits.get(name, {})
+                author = request.url.params.get("author")
+                return httpx.Response(200, json=theirs.get(author, []) if author else [c for by in theirs.values() for c in by])
             if not what:
                 return next((httpx.Response(200, json=r) for r in self.repos if r["name"] == name), httpx.Response(404))
             if what == "languages":
@@ -48,7 +72,7 @@ def github(monkeypatch):
     fake = Fake()
     fake.asked = []
     real = github_import.read
-    monkeypatch.setattr(github_import, "read", lambda username, entries, repository=None: real(username, entries, httpx.MockTransport(fake), repository))
+    monkeypatch.setattr(github_import, "read", lambda username, entries, repository=None, github_id=None: real(username, entries, httpx.MockTransport(fake), repository, github_id))
     return fake
 
 
@@ -143,3 +167,65 @@ def test_one_repository(client, github, written, ana):
     assert client.post(PATH, json={"username": "ana", "repository": "gone"}, headers=auth(ana)).status_code == 404
     for bad in ("..", ".", "a/b", "a b", ""):
         assert client.post(PATH, json={"username": "ana", "repository": bad}, headers=auth(ana)).status_code == 422
+
+
+def sent(written):
+    return json.loads(unescape(written.call_args.kwargs["contents"].split("<repositories>")[1].removesuffix("</repositories>")))
+
+
+def test_a_group_project_is_found_by_their_commits_and_says_only_what_they_did(client, github, written, ana):
+    github.repos = []
+    team = {"name": "horta", "full_name": "liga/horta", "html_url": "https://github.com/liga/horta", "description": None, "fork": False, "private": False}
+    mine = [commit("c3", "Add watering alerts by e-mail (#12)\n\nCo-authored-by: Bia <bia@example.com>", "2024-06-02T10:00:00Z"),
+            commit("c2", "Merge branch 'main'", parents=2), commit("c1", "Read the soil sensor over MQTT", "2024-04-02T10:00:00Z")]
+    github.elsewhere = [c | {"repository": team} for c in mine] + [mine[0] | {"repository": team | {"name": "x", "full_name": "bia/x", "fork": True}}]
+    github.commits = {"horta": {"ana": mine, "bia": [commit("b1", "Add the Django admin")]}}
+    github.people = {"horta": [person("bia", 60), person("Ana", 40), person("dependabot[bot]", 900, "Bot")]}
+    github.files = {"c3": ["alerts/mail.py", "uv.lock", "node_modules/a.js"]}
+    written.return_value.text = json.dumps({"projects": [project(0, title="horta", hard_skills=["MQTT", "Django"], bullets=[
+        "Built the watering alerts of horta, sent by e-mail", "Read the soil sensor over MQTT", "Built the Django admin"])]})
+    [found] = client.post(PATH, json={"username": "ana"}, headers=auth(ana)).json()["proposals"]
+    assert (found["data"]["start"], found["data"]["end"]) == ("2024-04", "2024-06")  # theirs, not the project's
+    assert found["data"]["bullets"] == ["Built the watering alerts of horta, sent by e-mail", "Read the soil sensor over MQTT"]
+    assert found["data"]["hard_skills"] == ["MQTT"]
+    assert "Read the soil sensor over MQTT" in found["raw_text"]
+    [shown] = sent(written)
+    assert (shown["owned"], shown["whole"], shown["commits"]) == (False, False, ["Add watering alerts by e-mail", "Read the soil sensor over MQTT"])
+    assert shown["changes"][0] == {"message": "Add watering alerts by e-mail", "files": ["alerts/mail.py"]}
+    assert "bia@example.com" not in written.call_args.kwargs["contents"]
+
+
+@pytest.mark.parametrize(("people", "whole"), [([], True), ([("ana", 5)], True), ([("ana", 70), ("bia", 30)], True), ([("ana", 69), ("bia", 31)], False), ([("bia", 3)], False)])
+def test_who_built_it_is_githubs_to_say(client, github, written, ana, people, whole):
+    github.repos, github.people = [repo("fila-bandejao")], {"fila-bandejao": [person(*p) for p in people]}
+    client.post(PATH, json={"username": "ana"}, headers=auth(ana))
+    assert sent(written)[0]["whole"] is whole
+
+
+def test_commits_make_up_for_a_missing_readme_even_with_an_email_github_does_not_know(client, github, written, ana):
+    github.repos = [repo("vazio")]
+    github.commits = {"vazio": {"": [commit("a", "Add the schedule parser for university timetables"), commit("b", "wip")]}}
+    client.post(PATH, json={"username": "ana"}, headers=auth(ana))
+    assert sent(written)[0]["commits"] == ["Add the schedule parser for university timetables"]
+    # two names and no way to tell which is theirs
+    github.commits["vazio"][""].append(commit("c", "Add the calendar export for all timetables", name="Bia"))
+    assert client.post(PATH, json={"username": "ana"}, headers=auth(ana)).json()["bare"] == ["vazio"]
+
+
+def test_an_organizations_repository_is_read_for_the_connected_account(client, db, github, written, ana):
+    ana.github_id = "42"
+    db.flush()
+    github.commits = {"fila-bandejao": {"ana": [commit("a", "Add the queue estimate")], "liga": [commit("b", "Not hers")]}}
+    client.post(PATH, json={"username": "liga", "repository": "fila-bandejao"}, headers=auth(ana))
+    assert (sent(written)[0]["commits"], sent(written)[0]["owned"]) == (["Add the queue estimate"], False)
+
+
+def test_more_than_half_a_dozen_are_written_in_two_calls_counted_as_one(client, db, github, written, ana):
+    github.repos = [repo(f"app-{i}", description="Shows the menu at the university cafeteria") for i in range(8)]
+    client.post(PATH, json={"username": "ana"}, headers=auth(ana))
+    assert written.call_count == 2 and len(db.scalars(select(AiCall).where(AiCall.user_id == ana.id)).all()) == 1
+
+
+def test_a_sample_keeps_both_ends():
+    assert github_import._spread(list(range(100)), 6) == [0, 20, 40, 59, 79, 99]
+    assert github_import._spread([1, 2], 6) == [1, 2]

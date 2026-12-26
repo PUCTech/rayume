@@ -179,7 +179,11 @@ class Handler(BaseHTTPRequestHandler):
             repos = [{"name": n, "html_url": f"https://github.com/{parts[2]}/{n}", "description": d, "fork": False, "private": False, "size": 9, "topics": [],
                       "created_at": "2024-03-02T10:00:00Z", "pushed_at": "2024-11-20T10:00:00Z", "stargazers_count": 0} for n, (d, _) in REPOS.items()]
             return self.send(200, json.dumps(repos).encode(), "application/json")
+        if parts[1] == "search":
+            return self.send(200, b'{"items": []}', "application/json")
         if parts[1] == "repos":
+            if parts[4] in ("commits", "contributors"):
+                return self.send(200, b"[]", "application/json")
             if parts[4] == "languages":
                 return self.send(200, b'{"TypeScript": 9}', "application/json")
             return self.send(200, REPOS[parts[3]][1].encode(), "text/plain")

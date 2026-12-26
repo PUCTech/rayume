@@ -62,7 +62,7 @@ const sections: Section[] = [
             ],
             [
               "GitHub projects",
-              "When you ask us to import them: the public repositories of the username you type (name, description, dates, languages, README). We read them to write the entries we show you, and keep only the ones you add",
+              "When you ask us to import them: the public repositories of the username you type and others' public ones with that username's commits (name, description, dates, languages, README), those commits (messages, dates and the names of the files changed) and how many commits each contributor made. We read them to write the entries we show you, and keep only the ones you add",
               "GitHub",
             ],
             [
@@ -233,7 +233,7 @@ const sections: Section[] = [
           </li>
           <li>
             <strong>With GitHub, Google or LinkedIn</strong>, only to the extent needed to sign you in, when you choose to use them. When you import your GitHub projects, or
-            put a GitHub link in the chat, we ask GitHub for the username or repository in it, and don&apos;t tell it who is asking.
+            put a GitHub link in the chat, we ask GitHub for the username or repository in it, and don&apos;t tell it who is asking. If the link is to a repository of someone else&apos;s and you connected your GitHub account, we ask for that account&apos;s commits in it.
           </li>
           <li>
             <strong>With AI apps you connect</strong>, such as Claude or ChatGPT: the data you ask them to read or change through Rayume,

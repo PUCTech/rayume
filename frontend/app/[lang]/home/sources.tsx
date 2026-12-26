@@ -25,7 +25,7 @@ const summary = (g: GitHubRead) =>
     g.proposals.map((p) => `${p.data.title} (${p.data.hard_skills.join(", ")}): ${p.data.bullets.join(" ")}`).join("\n"),
     listed("Already on their resume", g.known),
     listed("Left out as exercises, notes or templates", g.skipped),
-    listed("Too little written in the README to say anything", g.bare),
+    listed("Too little written in the README and commits to say anything", g.bare),
     listed("Not read yet", g.unread),
   ]
     .filter(Boolean)
