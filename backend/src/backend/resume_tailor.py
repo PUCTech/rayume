@@ -19,7 +19,7 @@ from . import ai
 from .experience_refine import remove_new_contacts
 from .languages import VOICE, WORDS, first_person, language_of
 from .models import Experience, ExperienceType, JobPosting, User
-from .rewrite import approved, needs_of, rewrite
+from .rewrite import judged, needs_of, rewrite
 from .schemas import ResumeContent, ResumeLanguage
 
 HEADLINE = (
@@ -47,7 +47,11 @@ SUMMARY = (
     "summary: null when profile.summary is null; otherwise 2 or 3 sentences under 450 characters, in the same voice "
     "as the bullets, with no 'I' or 'my', never a copied bullet, opening with who the user is (their "
     "studies or profession, as the profile says it), then their strongest evidence for this job (a concrete project, "
-    "result or tool from the entries) and nothing the entries don't show. Never name the "
+    "result or tool from the entries). Carry over what profile.summary states as fact: the years of experience with their "
+    "number, the kind of place or systems they worked with, the main tools this job wants, and a field they say they are moving "
+    "into. Praise and wishes ('motivated', 'seeking an opportunity to grow') are not facts: replace them, the whole summary "
+    "when it has nothing else. Take each other claim from one entry, as it says it: never add who it was for, who used it, or "
+    "a skill being learnt. Never name the "
     "hiring company, never write 'applying for', no empty praise like passionate, eager or hard-working, and no "
     "strength the entries don't prove ('strong', 'extensive'): one project is a project, not experience.\n"
 )
@@ -180,6 +184,7 @@ PRAISE = re.compile(
 ANY_FIELD = {w[:5] for w in (
     "software developer development engineer engineering programmer analyst specialist intern junior full stack fullstack full-stack web tech "
     "technology desenvolvedor desenvolvimento engenheiro engenharia programador analista especialista estagiário júnior tecnologia").split()}
+YEARS = re.compile(r"(\d+)\s*\+?[\s-]*(?:years?|yrs?|anos?|años?)\b", re.IGNORECASE)
 NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 WORD = re.compile(r"[\w][\w.#+/-]*[\w#+]|\w", re.UNICODE)
 
@@ -239,6 +244,22 @@ def without_praise(bullet: str) -> str:
     """The bullet without an ending that only grades the person, unless a number or a tool is said there."""
     short = PRAISE.sub("", bullet)
     return bullet if len(short) < 30 or any(w.lower() not in INFLATION for w in unsupported(bullet, short)) else short
+
+
+def with_facts(summary: list[str], own: str, resume: str) -> str:
+    """The rewritten summary's sentences, with the person's own put back where it holds a fact the resume would lose: how
+    many years they have, which has to be said here, or a name `resume` says nowhere. Their opening takes the new one's place."""
+    mine, new = re.split(r"(?<=[.!?])\s+", own.strip()), " ".join(summary)
+    years, said = set(YEARS.findall(new)), f"{resume} {new}".lower()
+    back = [s for s in mine if set(YEARS.findall(s)) - years
+            or any(w.lower() not in INFLATION | {"i"} and not NUMBER.fullmatch(w) and not says(said, w.split("-")[0].lower())  # "AI-powered"
+                   for w in unsupported(s, said, by_definition=False))]
+    if mine[0] in back:
+        summary = summary[1:]
+    if not summary or len(back) == len(mine):
+        return own
+    whole = " ".join([*back[:1], *summary, *back[1:]] if mine[0] in back else [*summary, *back])
+    return whole if len(whole) <= max(650, len(own)) else own
 
 
 def closest(bullet: str, own: list[str]) -> tuple[str | None, float]:
@@ -544,14 +565,11 @@ def tailor_resume(user: User, experiences: list[Experience], job: JobPosting | N
         entries.append({**experience.data, "type": experience.type.value, "bullets": bullets or mine,
                         "hard_skills": picked or experience.data.get("hard_skills", [])})
     everything = json.dumps([master, profile], ensure_ascii=False)
-    sentences = re.split(r"(?<=[.!?])\s+", clean(tailored.summary or ""))
+    sentences = [s for s in re.split(r"(?<=[.!?])\s+", clean(tailored.summary or "")) if s and grounded(s, everything)]
     # no summary on the Master Resume means none on the resume: the user didn't want one
-    summary = (" ".join(s for s in sentences if s and grounded(s, everything)) or profile["summary"]) if profile["summary"] else None
+    summary = (" ".join(sentences) or profile["summary"]) if profile["summary"] else None
     if barely:
         summary = profile["summary"]
-    elif plan and summary and summary != profile["summary"]:
-        ok, used = approved([(profile["summary"], summary)], {"profile": profile, "entries": master}, needs) if needs else ([False], ai.Usage())
-        usage, summary = usage.plus(used), summary if ok[0] else profile["summary"]
     # the headline may borrow the job title's words, but a seniority claim must come from the user's own data
     headline = clean(tailored.headline or "") if job is not None else ""
     claims = {w.lower() for w in WORD.findall(headline)} & INFLATION - set(WORD.findall(everything.lower()))
@@ -570,6 +588,18 @@ def tailor_resume(user: User, experiences: list[Experience], job: JobPosting | N
         label = clean(group.label).strip().rstrip(":")
         if items and label:
             skills.append({"label": label, "items": items})
+
+    if plan and summary and summary != profile["summary"]:
+        # sentence by sentence, so one claim nobody made costs its sentence and not the summary
+        ok, used = judged([(profile["summary"], s) for s in (summary, *sentences)], {"profile": profile, "entries": master}, needs) if needs else ([], ai.Usage())
+        usage = usage.plus(used)
+        true = [s for s, (honest, _) in zip(sentences, ok[1:]) if honest]
+        # untrue only as a whole: two sentences together say what neither does
+        if ok and ok[0][1] and true[:1] == sentences[:1] and (ok[0][0] or len(true) < len(sentences)):
+            printed = json.dumps([entries, skills, headline or profile["profession"]], ensure_ascii=False)
+            summary = with_facts(true, profile["summary"], printed)
+        else:
+            summary = profile["summary"]
 
     lines, gone = [], []
     if plan:

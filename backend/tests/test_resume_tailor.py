@@ -3,7 +3,7 @@ from types import SimpleNamespace as Row
 import pytest
 
 from backend.latex import build_body
-from backend.resume_tailor import _in_order, closest, fits_one_page, for_internship, grounded, lost, new_field, newest_first, stems, without_praise, worth_it
+from backend.resume_tailor import _in_order, closest, fits_one_page, for_internship, grounded, lost, new_field, newest_first, stems, with_facts, without_praise, worth_it
 from backend.schemas import ResumeContent
 
 
@@ -68,6 +68,27 @@ def test_a_fact_is_lost_when_its_number_or_its_words_are_gone():
     assert lost("Levantei dados com 52 estudantes", ["Levantei dados com estudantes"])
     praise = "Dynamic, proactive and results-driven team player who trained 6 new cashiers on the register system with a passion for excellence."
     assert not lost(praise, ["Trained 6 new cashiers on the register system."]) and lost(praise, ["Trained new cashiers."])
+
+
+OWN = "Infrastructure Engineer with 3+ years in hospitals. Hands-on with Linux and Veeam. Passionate about systems."
+
+
+@pytest.mark.parametrize("new,resume,out", [
+    (["Infrastructure Engineer with 3 years in hospitals.", "Moved 2 servers."], "Linux, Veeam", None),
+    # the years are gone: their opening is back, and "3 clinics" elsewhere is no substitute
+    (["Infrastructure Engineer.", "Moved 2 servers."], "Linux, Veeam, 3 clinics", "Infrastructure Engineer with 3+ years in hospitals. Moved 2 servers."),
+    # a tool said nowhere else on the resume
+    (["Infrastructure Engineer with 3+ years."], "Linux", "Infrastructure Engineer with 3+ years. Hands-on with Linux and Veeam."),
+    (["Infrastructure Engineer."], "Linux, Veeam", OWN),  # nothing new would be left
+])
+def test_a_summary_keeps_the_years_and_tools_the_person_wrote(new, resume, out):
+    assert with_facts(new, OWN, resume) == (out or " ".join(new))
+    assert with_facts(["Engineer.", "x" * 600], OWN, resume) == OWN  # too long with it put back
+
+
+def test_a_buzzword_or_i_is_no_tool_the_summary_has_to_keep():
+    assert with_facts(["Developer."], "Moving into software. I got into code at the store where I worked.", "") == "Developer."
+    assert with_facts(["AI developer."], "Helping businesses with AI-powered tooling. Passionate.", "AI ad generator") == "AI developer."
 
 
 @pytest.mark.parametrize("bullet,short", [

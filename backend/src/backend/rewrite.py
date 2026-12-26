@@ -44,7 +44,7 @@ CHECK = (
     "false only if the rewrite states something the facts don't support, joins two facts with a cause or link nobody "
     "stated, or makes a claim stronger. Leaving a detail out, shortening or translating is honest, and so is naming "
     "what a tool is by definition (Supabase is PostgreSQL). Saying a tool did a piece of work "
-    "that the person never tied it to is not. better: true if, for these needs, the rewrite names a tool the original left out (recruiters search for "
+    "that the person never tied it to is not, nor is saying who it was for, who used it or what they are learning when no fact does. better: true if, for these needs, the rewrite names a tool the original left out (recruiters search for "
     "them), shows a relevant practice or result it hid or left for last, turns repetition into one line, splits a crowded "
     "one, drops empty praise or a duty phrase ('Responsible for', 'Fui responsável por') for what was done, spells a tool "
     "right, or is plainly clearer or more correct; false if it only swaps synonyms, drops a detail these needs care about, "
@@ -109,12 +109,18 @@ def needs_of(title: str, description: str) -> tuple[list[str], ai.Usage]:
     return [n[:120] for n in out.needs[:10]] if out else [], usage
 
 
-def approved(pairs: list[tuple[str, str]], facts: dict, needs: list[str]) -> tuple[list[bool], ai.Usage]:
-    """For each (original, rewrite), whether the checker calls the rewrite honest and better. No answer is a no."""
+def judged(pairs: list[tuple[str, str]], facts: dict, needs: list[str]) -> tuple[list[tuple[bool, bool]], ai.Usage]:
+    """For each (original, rewrite), whether the checker calls the rewrite honest, and better. No answer is a no."""
     out, usage = _ask(Verdicts, CHECK, CHECK_SCHEMA, timeout_s=30, effort="high", needs=needs, facts=facts,
                       pairs=[{"i": i, "original": o, "rewrite": r} for i, (o, r) in enumerate(pairs)])
     said = [[v for v in (out.verdicts if out else []) if v.i == i] for i in range(len(pairs))]
-    return [bool(vs) and all(v.honest and v.better for v in vs) for vs in said], usage
+    return [(bool(vs) and all(v.honest for v in vs), bool(vs) and all(v.better for v in vs)) for vs in said], usage
+
+
+def approved(pairs: list[tuple[str, str]], facts: dict, needs: list[str]) -> tuple[list[bool], ai.Usage]:
+    """For each (original, rewrite), whether the rewrite is both honest and better."""
+    said, usage = judged(pairs, facts, needs)
+    return [honest and better for honest, better in said], usage
 
 
 def rewrite(data: dict, needs: list[str], allowed: Callable[[list[str], list[str]], list[str] | None]) -> tuple[list[tuple[list[int], list[str], str | None]], ai.Usage]:

@@ -647,6 +647,24 @@ def test_a_page_with_room_drops_one_entry_in_five(client, db, world, generate, s
     assert {e["title"] for e in content["left_out"]} == gone  # and the person is told
 
 
+@pytest.mark.parametrize("untrue,said", [
+    ({0, 2}, "Backend developer in Python."),  # the claim's sentence goes, the rest stays
+    ({0, 1}, None),  # no opening left
+    ({0}, None),  # each is true, but not together
+])
+def test_a_claim_nobody_made_costs_its_sentence(client, world, generate, untrue, said):
+    staged(generate, [{"experience_id": world["first"].public_id, "bullets": [0]}], summary="Backend developer in Python. Built the payments API for a bank.")
+    answer = generate.side_effect
+
+    def checked(**kw):
+        if "verdicts" not in kw["schema"]["properties"]:
+            return answer(**kw)
+        return SimpleNamespace(text=json.dumps({"verdicts": [{"i": i, "honest": i not in untrue, "better": True} for i in range(3)]}))
+    generate.side_effect = checked
+    content = create(client, world, job_posting_id=world["job"].public_id).json()["content"]
+    assert content["profile"]["summary"] == (said or world["alice"].summary)
+
+
 def test_no_summary_on_the_master_resume_means_none_on_the_resume(client, db, world, generate):
     world["alice"].summary = None
     db.flush()
