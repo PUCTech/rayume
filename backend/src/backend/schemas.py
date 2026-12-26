@@ -1309,6 +1309,7 @@ class PaymentOut(BaseModel):
 class PlanPeriod(BaseModel):
     plan: Literal["plus", "pro"]
     until: datetime
+    months: int  # bought in a row: what the price of more months goes by
 
 
 class ChatLeft(BaseModel):
@@ -1327,6 +1328,7 @@ class PlanOut(BaseModel):
     used: int
     left: int | None
     chat: ChatLeft
+    credit: int  # centavos: what's left of Plus, off the price of a Pro
     resets_at: datetime
     payments: list[PaymentOut]  # newest first, without the ones never paid
 

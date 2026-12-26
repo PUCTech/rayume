@@ -33,13 +33,20 @@ PLANS = {"free": Plan(10, 50, 0, 0), "plus": Plan(100, 400, 2490, 100), "pro": P
 MONTHS = 6
 # what one paid month lasts: the longest a month can be, so nobody gets less than the calendar would give them
 MONTH = timedelta(days=31)
+DAY = timedelta(days=1)
+LEAST = 100  # centavos: Stripe takes no payment of zero. plans.ts has it too
 SAO_PAULO = ZoneInfo("America/Sao_Paulo")
 STRIPE_VERSION = "2026-12-16.endive"
 TOLERANCE = 300  # seconds a signed webhook stays good for, Stripe's own default
 
 
-def price(plan: Paid, months: int) -> int:
-    return (PLANS[plan].monthly - PLANS[plan].less * (months - 1)) * months
+def price(plan: Paid, months: int, had: int = 0) -> int:
+    """Months added to the `had` a person already has cost what they would have if all were bought together. Past
+    MONTHS, a month costs what it does at MONTHS."""
+    # shortcut: refunding the first months leaves the added ones at this price, take it off the refund if it gets abused
+    def whole(n: int) -> int:
+        return (PLANS[plan].monthly - PLANS[plan].less * (min(n, MONTHS) - 1)) * n
+    return whole(had + months) - whole(had)
 
 
 def month(now: datetime) -> tuple[datetime, datetime]:
@@ -48,34 +55,70 @@ def month(now: datetime) -> tuple[datetime, datetime]:
     return start, (start + timedelta(days=32)).replace(day=1)
 
 
-def time_left(payments: Iterable[Payment], now: datetime) -> dict[Paid, timedelta]:
-    """What's left of each plan. Pro runs first and Plus waits for it, so moving up starts at once and loses nothing."""
+def time_left(payments: Iterable[Payment], now: datetime) -> tuple[dict[Paid, timedelta], float, dict[Paid, int]]:
+    """What's left of each plan, what the Plus in it cost, in centavos, and the months of each bought since it last ran
+    out. Pro runs first and Plus waits for it.
+
+    A Pro bought with credit uses up the Plus that paid for it. When that Plus is no longer there (refunded, or already
+    used by another Pro), the Pro is shorter by its share: nobody gets the same days twice."""
     left: dict[Paid, timedelta] = {"pro": timedelta(0), "plus": timedelta(0)}
+    had: dict[Paid, int] = {"pro": 0, "plus": 0}
+    worth = 0.0
 
     def spend(gone: timedelta) -> None:
+        nonlocal worth
         for plan in left:
             used = min(left[plan], gone)
+            if plan == "plus" and used:
+                worth *= 1 - used / left[plan]
             left[plan] -= used
             gone -= used
+            if not left[plan]:
+                had[plan] = 0
 
     at = datetime.min.replace(tzinfo=timezone.utc)
     for p in sorted(payments, key=lambda p: p.paid_at):
         spend(p.paid_at - at)
-        left[p.plan] += MONTH * p.months
+        share = 1.0
+        if p.plan == "plus":
+            worth += p.amount
+        elif p.credit:
+            took = min(p.credit, worth)
+            share = (p.amount + took) / (p.amount + p.credit)
+            if worth:
+                left["plus"] *= 1 - took / worth
+            worth -= took
+            if left["plus"] < 2 * DAY:  # the part days credit() left out
+                left["plus"], worth, had["plus"] = timedelta(0), 0.0, 0
+        left[p.plan] += MONTH * p.months * share
+        had[p.plan] += p.months
         at = p.paid_at
     spend(now - at)
-    return left
+    return left, worth, had
 
 
-def periods(db: Session, user: User) -> list[tuple[Paid, datetime]]:
-    """The paid plans still to run, each with when it ends, the current one first. Empty on Free."""
+def paid(db: Session, user: User) -> list[Payment]:
+    return list(db.scalars(select(Payment).where(Payment.user_id == user.id, Payment.status == "paid")))
+
+
+def credit(db: Session, user: User) -> int:
+    """What the whole days left of Plus take off a Pro, at what was paid for them, in centavos. Six hours are left out:
+    Stripe's page is open for five, and the days have to be there when the payment lands."""
+    left, worth, _ = time_left(paid(db, user), datetime.now(timezone.utc))
+    days = max(0, (left["plus"] - timedelta(hours=6)) // DAY)
+    return int(worth * (days * DAY / left["plus"])) if days else 0
+
+
+def periods(db: Session, user: User) -> list[tuple[Paid, datetime, int]]:
+    """The paid plans still to run, each with when it ends and its months bought in a row, the current one first. Empty
+    on Free."""
     now = datetime.now(timezone.utc)
-    paid = db.scalars(select(Payment).where(Payment.user_id == user.id, Payment.status == "paid"))
     ends, out = now, []
-    for plan, left in time_left(paid, now).items():
-        if left:
-            ends += left
-            out.append((plan, ends))
+    left, _, had = time_left(paid(db, user), now)
+    for plan in left:
+        if left[plan]:
+            ends += left[plan]
+            out.append((plan, ends, had[plan]))
     return out
 
 
@@ -86,6 +129,8 @@ def start_checkout(payment: Payment, user: User) -> str:
     limit, chat = PLANS[payment.plan].tailored, f"{PLANS[payment.plan].chat:,}"
     about = (f"{limit} currículos adaptados e {chat.replace(',', '.')} mensagens no chat por mês. Nada renova sozinho. Reembolso em até 7 dias." if pt
              else f"{limit} tailored resumes and {chat} chat messages a month. Nothing renews by itself. Refund within 7 days.")
+    if payment.credit:
+        about = ("O que resta do seu Plus virou desconto. " if pt else "What's left of your Plus is taken off the price. ") + about
     site = settings.frontend_url.rstrip("/")
     # payment_method_types is left out on purpose: which methods show (cards, Pix) is set in Stripe's Dashboard
     res = httpx.post(f"{settings.stripe_api_url}/v1/checkout/sessions", timeout=15, headers={

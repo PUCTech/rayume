@@ -87,7 +87,8 @@ const sections = (onSale: boolean): Section[] => [
                   </li>
                   <li>
                     <strong>When it starts.</strong> When Stripe, who takes the payment, confirms it. More months of a plan are added after the ones you have. If you buy Pro
-                    during Plus, Pro starts right away and the rest of your Plus waits until it ends.
+                    during Plus, Pro starts right away. The whole days left of your Plus come off its price, at what you paid for them, and are used up. You always pay at least R$ 1, and
+                    Plus worth more than that waits until Pro ends. If that Plus is refunded later, the part of Pro it paid for ends with it.
                   </li>
                   <li>
                     <strong>The limits.</strong> They count by calendar month, Brasília time. A resume counts when the AI finishes it, including when you ask it to write one

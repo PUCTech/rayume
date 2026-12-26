@@ -5,11 +5,11 @@ import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Button, ButtonLink, Container, Reveal, ease, pageTitle, useStill } from "@/components/site";
 import { Bell, Briefcase, ChartBar, Check, CheckCircle, CircleNotch, EnvelopeSimple, FileText, Microphone, PencilSimple, Plugs, Sparkle, Stack } from "@/components/icons";
-import { api, say } from "@/lib/api";
+import { api, planDay, say, type MyPlan } from "@/lib/api";
 import { ApiError, currentUser } from "@/lib/auth";
 import { useLang } from "../lang";
 import { legal } from "../legal/info";
-import { MONTHS, brl, monthly, plans, saved, total, type Plan } from "./plans";
+import { LEAST, MONTHS, brl, plans, saved, total, type Plan } from "./plans";
 import { Ladder } from "./ladder";
 import { Months } from "./months";
 import { PageSky } from "../page-sky";
@@ -18,10 +18,36 @@ import { pricing as text } from "./words";
 
 type T = (typeof text)["en"];
 
+// The plan of whoever is signed in: undefined while it's read, null for a visitor or when it can't be read
+function useMine(onSale: boolean) {
+  const [mine, setMine] = useState<MyPlan | null>();
+  useEffect(() => {
+    if (!onSale) return;
+    let gone = false;
+    currentUser()
+      .then((user) => (user ? api<MyPlan>("/me/plan") : null))
+      .catch(() => null)
+      .then((plan) => !gone && setMine(plan));
+    return () => {
+      gone = true;
+    };
+  }, [onSale]);
+  return mine;
+}
+
+// What someone pays for these months: added ones are priced with those they have, and what's left of Plus comes off Pro
+function offer(plan: Plan, months: number, mine?: MyPlan | null) {
+  const had = mine?.periods.find((p) => p.plan === plan)?.months ?? 0;
+  const full = total(plan, months, had);
+  const credit = plan === "pro" ? Math.min(mine?.credit ?? 0, full - LEAST) : 0;
+  return { sum: full - credit, each: Math.round((full - credit) / months), credit, off: saved(plan, months, had) };
+}
+
 export function Pricing({ onSale, seller }: { onSale: boolean; seller: string }) {
   const t = text[useLang()];
   const [months, setMonths] = useState(3);
   const [left, setLeft] = useState(false);
+  const mine = useMine(onSale);
   // back from signing in on the way to a payment, or from Stripe without paying
   useEffect(() => {
     const url = new URL(location.href);
@@ -55,11 +81,11 @@ export function Pricing({ onSale, seller }: { onSale: boolean; seller: string })
           <div className="overflow-hidden rounded-2xl bg-surface shadow-float">
             <div className="border-b border-ink/10 p-4 sm:px-8 sm:py-5 lg:pr-5">
               <Months legend={t.legend} label={(n) => `${n} ${t.month(n)}`} months={months} pick={setMonths} />
-              <Prices t={t} months={months} />
+              <Prices t={t} months={months} mine={mine} />
             </div>
             <div className="grid grid-cols-1 divide-y divide-ink/10 lg:grid-cols-3 lg:divide-x lg:divide-y-0">
               {(Object.keys(plans) as Plan[]).map((plan) => (
-                <Tier key={plan} plan={plan} months={months} t={t} onSale={onSale} />
+                <Tier key={plan} plan={plan} months={months} t={t} onSale={onSale} mine={mine} />
               ))}
             </div>
           </div>
@@ -81,18 +107,21 @@ export function Pricing({ onSale, seller }: { onSale: boolean; seller: string })
 }
 
 // Where the plans stack, a row of the three prices sits under the lengths, so all of them are on the first screen.
-function Prices({ t, months }: { t: T; months: number }) {
+function Prices({ t, months, mine }: { t: T; months: number; mine?: MyPlan | null }) {
   return (
     <ul className="mt-4 grid grid-cols-3 divide-x divide-ink/10 text-center lg:hidden">
-      {(Object.keys(plans) as Plan[]).map((plan) => (
-        <li key={plan}>
-          <a href={`#${plan}`} className="block rounded-xl outline-accent focus-visible:outline-2">
-            <span className="block text-[13px] text-ink/70">{t.cards[plan].name}</span>
-            <Rolling value={brl(monthly(plan, months))} small />
-            <span className="block text-[12px] text-ink/70">{plan === "free" ? "\u00a0" : t.perMonth}</span>
-          </a>
-        </li>
-      ))}
+      {(Object.keys(plans) as Plan[]).map((plan) => {
+        const { each, credit } = offer(plan, months, mine);
+        return (
+          <li key={plan}>
+            <a href={`#${plan}`} className="block rounded-xl outline-accent focus-visible:outline-2">
+              <span className="block text-[13px] text-ink/70">{t.cards[plan].name}</span>
+              <Rolling value={brl(each)} small tone={credit > 0 ? "text-success-text" : ""} />
+              <span className="block text-[12px] text-ink/70">{plan === "free" ? "\u00a0" : t.perMonth}</span>
+            </a>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -104,14 +133,22 @@ const looks = {
   pro: [Stack, Microphone, EnvelopeSimple],
 } as const;
 
+// where a button would be, when there is nothing to press
+const still = "grid h-12 w-full place-items-center rounded-full border border-ink/10 bg-ink/5 text-[14px] text-ink/70";
+
 // One column of the ruled sheet the three plans share: the price and its button, then what you get,
 // led by the two numbers that differ between plans.
-function Tier({ plan, months, t, onSale }: { plan: Plan; months: number; t: T; onSale: boolean }) {
+function Tier({ plan, months, t, onSale, mine }: { plan: Plan; months: number; t: T; onSale: boolean; mine?: MyPlan | null }) {
   const lang = useLang();
   const c = t.cards[plan];
   const free = plan === "free";
-  const ours = plan === "plus";
-  const off = saved(plan, months);
+  // whoever has Plus is pointed at Pro
+  const ours = plan === (mine && mine.plan !== "free" ? "pro" : "plus");
+  const order = Object.keys(plans);
+  const current = mine?.plan === plan;
+  const included = !!mine && order.indexOf(plan) < order.indexOf(mine.plan);
+  const { each, credit, off, ...paid } = offer(plan, months, mine);
+  const sum = brl(paid.sum);
   const list = (lines: string[], from: number, planned = false) => (
     <ul className={`${free ? "mt-6" : "mt-3"} ${planned ? "text-ink/80" : ""} space-y-3 text-[15px] leading-snug`}>
       {lines.map((line, i) => {
@@ -126,20 +163,24 @@ function Tier({ plan, months, t, onSale }: { plan: Plan; months: number; t: T; o
     </ul>
   );
   return (
-    <section id={plan} aria-labelledby={`plan-${plan}`} className={`relative flex scroll-mt-28 flex-col ${ours ? "bg-tint" : ""}`}>
+    <section id={plan} aria-labelledby={`plan-${plan}`} className={`relative flex scroll-mt-28 flex-col transition-colors duration-300 ${ours ? "bg-tint" : ""}`}>
       <div className="p-6 sm:p-8 sm:pb-7">
         <h2 id={`plan-${plan}`} className="flex items-center gap-2.5 font-heading text-[26px] leading-tight tracking-[-0.01em]">
           {c.name}
-          {ours && <span className="rounded-full bg-accent-deep px-2.5 py-1 font-sans text-[12px] font-medium leading-none tracking-normal text-white">{t.pick}</span>}
+          {current ? (
+            <span className="rounded-full bg-success/15 px-2.5 py-1 font-sans text-[12px] font-medium leading-none tracking-normal text-success-text">{t.yours}</span>
+          ) : (
+            ours && !included && <span className="rounded-full bg-accent-deep px-2.5 py-1 font-sans text-[12px] font-medium leading-none tracking-normal text-white">{t.pick}</span>
+          )}
         </h2>
-        <p className="mt-1 text-[15px] text-ink/70">{c.who}</p>
+        <p className="mt-1 text-[15px] text-ink/70">{current && !free ? t.until(planDay(mine.periods[0].until, lang, true)) : plan === "pro" && mine?.plan === "plus" ? t.more(plans.pro.resumes / plans.plus.resumes) : c.who}</p>
 
         <div className="mt-3 flex h-16 items-center gap-2.5">
-          <Rolling value={brl(monthly(plan, months))} />
+          <Rolling value={brl(each)} tone={credit > 0 ? "text-success-text" : ""} />
           {!free && (
             <p className="text-[14px] leading-tight text-ink/70">
-              {off > 0 && (
-                <span className="block">
+              {each < plans[plan].base && (
+                <span className={`block ${credit > 0 ? "text-[18px]" : ""}`}>
                   <span className="sr-only">{t.was} </span>
                   <s>{brl(plans[plan].base)}</s>
                 </span>
@@ -148,12 +189,16 @@ function Tier({ plan, months, t, onSale }: { plan: Plan; months: number; t: T; o
             </p>
           )}
         </div>
-        <p className="mt-2 text-[14px] text-ink/70">{free ? t.zero : `${months} ${t.month(months)}: ${t.once(brl(total(plan, months)))}`}</p>
+        <p className="mt-2 text-[14px] text-ink/70">{free ? t.zero : `${months} ${t.month(months)}: ${t.once(sum)}`}</p>
         {/* the line stays when there's nothing to save, so the buttons keep still and level */}
-        <p className="mt-1 min-h-5 text-[14px] font-medium text-success-text max-lg:empty:hidden">{off > 0 && t.save(brl(off))}</p>
+        <p className="mt-1 flex min-h-7 items-center text-[14px] font-medium text-success-text max-lg:empty:hidden">
+          {credit > 0 ? <span className="rounded-full bg-success/15 px-3 py-1 leading-5">{t.credit(brl(credit))}</span> : off > 0 && t.save(brl(off))}
+        </p>
 
         <div className="mt-5">
-          {free ? (
+          {included || (free && current) ? (
+            <p className={still}>{included ? t.included(t.cards[mine.plan].name) : t.yours}</p>
+          ) : free ? (
             <>
               <div className="in-data-signed-in:hidden">
                 <ButtonLink href="/signup" size="lg" className="w-full">
@@ -167,9 +212,21 @@ function Tier({ plan, months, t, onSale }: { plan: Plan; months: number; t: T; o
               </div>
             </>
           ) : onSale ? (
-            <Buy plan={plan} months={months} t={t} />
+            <>
+              {/* signed in, what the button says waits for the plan */}
+              {mine === undefined && <span aria-hidden className="hidden h-12 animate-pulse rounded-full bg-mist in-data-signed-in:block motion-reduce:animate-none" />}
+              <div className={mine === undefined ? "in-data-signed-in:hidden" : ""}>
+                <Buy
+                  plan={plan}
+                  months={months}
+                  label={current ? t.add(months, sum) : credit > 0 || mine?.plan === "plus" ? t.upgrade(sum) : t.get(c.name, sum)}
+                  variant={current ? "secondary" : ours ? "primary" : "ink"}
+                  t={t}
+                />
+              </div>
+            </>
           ) : (
-            <p className="grid h-12 w-full place-items-center rounded-full border border-ink/10 text-[14px] text-ink/70">{t.soon}</p>
+            <p className={still}>{t.soon}</p>
           )}
         </div>
       </div>
@@ -205,7 +262,7 @@ function Tier({ plan, months, t, onSale }: { plan: Plan; months: number; t: T; o
 }
 
 // To Stripe's page, by way of signing in for a visitor. The API sets the price: only the plan and the months are sent.
-function Buy({ plan, months, t }: { plan: Plan; months: number; t: T }) {
+function Buy({ plan, months, label, variant, t }: { plan: Plan; months: number; label: string; variant: "primary" | "secondary" | "ink"; t: T }) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState("");
   // back from Stripe with the browser's own button, the page can come as it was left
@@ -230,9 +287,9 @@ function Buy({ plan, months, t }: { plan: Plan; months: number; t: T }) {
   };
   return (
     <>
-      <Button size="lg" variant={plan === "plus" ? "primary" : "ink"} disabled={busy} onClick={buy} className="w-full">
+      <Button size="lg" variant={variant} disabled={busy} onClick={buy} className="w-full">
         {busy && <CircleNotch aria-hidden className="animate-spin motion-reduce:animate-none" />}
-        {busy ? t.opening : t.get(t.cards[plan].name, brl(total(plan, months)))}
+        {busy ? t.opening : label}
       </Button>
       {failed && (
         <p role="alert" className="mt-3 text-[14px] leading-snug text-error-text">
@@ -276,10 +333,10 @@ function Campus({ t }: { t: T["campus"] }) {
 }
 
 // A price whose changed figures roll, like a meter; read out whole (once: the small copy stays quiet)
-function Rolling({ value, small = false }: { value: string; small?: boolean }) {
+function Rolling({ value, small = false, tone = "" }: { value: string; small?: boolean; tone?: string }) {
   const still = useStill();
   return (
-    <span className={`font-heading leading-none tracking-[-0.03em] tabular-nums ${small ? "text-[22px] max-[359px]:text-[17px]" : "text-[clamp(2.6rem,4vw,3.5rem)]"}`}>
+    <span className={`font-heading leading-none tracking-[-0.03em] tabular-nums ${small ? "text-[22px] max-[359px]:text-[17px]" : "text-[clamp(2.6rem,4vw,3.5rem)]"} ${tone}`}>
       <span className="sr-only" aria-live={small ? undefined : "polite"}>
         {value}
       </span>
