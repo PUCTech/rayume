@@ -7,7 +7,12 @@ export type Passkey = { id: string; os: string | null; browser: string | null; m
 export const passkeysWork = () => typeof PublicKeyCredential !== "undefined" && "parseCreationOptionsFromJSON" in PublicKeyCredential;
 
 export const listPasskeys = () => authed<Passkey[]>("GET", "/auth/passkeys");
-export const removePasskey = (id: string) => authed<void>("DELETE", `/auth/passkeys/${id}`);
+export const removePasskey = (id: string) =>
+  authed<void>("DELETE", `/auth/passkeys/${id}`).then(() => {
+    try {
+      localStorage.removeItem(askedKey); // the 90 days counted from having one
+    } catch {}
+  });
 
 // 403 password_needed once the sign-in is over 15 minutes old: call again with the password
 export async function addPasskey(current_password?: string) {

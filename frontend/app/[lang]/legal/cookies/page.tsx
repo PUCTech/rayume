@@ -64,7 +64,7 @@ const sections: Section[] = [
         <ul>
           <li>Display choices (list or board view, theme) and the boxes you tick in our guides stay in your browser&apos;s local storage.</li>
           <li>While you&apos;re signed in, local storage also holds a note that says only that, so our pages don&apos;t show you the sign-in links while they load. Signing out removes it.</li>
-          <li>When you add a passkey or answer our offer of one, local storage keeps the date, so we don&apos;t ask again for 90 days.</li>
+          <li>When you add a passkey or answer our offer of one, local storage keeps the date, so we don&apos;t ask again for 90 days. Removing a passkey in Settings erases it.</li>
           <li>Local storage also keeps how you last signed in on this browser (a passkey, your password, GitHub, Google or LinkedIn), to mark it on the login page. It doesn&apos;t say which account, it isn&apos;t sent to us, and it stays after you sign out.</li>
           <li>
             The template gallery keeps your own resume in each template you&apos;ve seen (its PDF and a picture of its first page) in your
