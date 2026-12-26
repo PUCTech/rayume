@@ -55,6 +55,20 @@ test("signing in offers a passkey, which then signs in by itself until it's remo
   await expect(page.getByRole("alert").filter({ hasText: "doesn't open any Rayume account" })).toBeVisible();
 });
 
+test("removing the passkey brings the offer back", async ({ page }) => {
+  await fingerprintReader(page);
+  const user = await signUp(page);
+  await patchMe(user, { onboarded: true });
+  await open(page, "/settings/account/sign-in");
+  await page.evaluate(() => localStorage.setItem("rayume:passkey-asked", String(Date.now()))); // as the offer leaves it
+  await page.getByRole("button", { name: "Add a passkey" }).click();
+  await page.getByRole("button", { name: /^Remove the passkey/ }).click();
+  await expect(page.getByText(/Passkey removed/)).toBeVisible();
+  await page.context().clearCookies();
+  await logIn(page, user);
+  await expect(page.getByRole("heading", { level: 1, name: "Skip the password next time" })).toBeVisible();
+});
+
 test("the offer in pt-BR, turned down once", async ({ page }) => {
   await fingerprintReader(page);
   const user = await signUp(page);
