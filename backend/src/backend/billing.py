@@ -34,7 +34,7 @@ MONTHS = 6
 # what one paid month lasts: the longest a month can be, so nobody gets less than the calendar would give them
 MONTH = timedelta(days=31)
 SAO_PAULO = ZoneInfo("America/Sao_Paulo")
-STRIPE_VERSION = "2026-09-30.endive"
+STRIPE_VERSION = "2026-12-16.endive"
 TOLERANCE = 300  # seconds a signed webhook stays good for, Stripe's own default
 
 
