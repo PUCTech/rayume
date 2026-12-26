@@ -177,16 +177,19 @@ def test_every_template_prints_every_alphabet(letters):
         "profile": {"name": "Анна 田中", "email": "anna@example.com", "links": []},
         "entries": [entry("professional", "Инженер", "Яндекс", "2025-02", None, bullets)]})
 
-    def read(slug: str) -> list[str]:
+    def typeset(slug: str):
         tex, body = document(source(slug), content)
-        out = compile_pdf(url=URL, token=TOKEN, template=slug, tex=tex, body=body, timeout=60)
+        return compile_pdf(url=URL, token=TOKEN, template=slug, tex=tex, body=body, timeout=60)
+
+    def read(out) -> list[str]:
         if not out.pdf:
             return [f"doesn't compile: {out.error_lines[:2]}"]
-        # PDFium (Chrome's reader): the Chinese and Japanese fonts use Adobe's standard character tables, which pypdf lacks
+        # PDFium (Chrome's reader): the Chinese and Japanese fonts use Adobe's standard character tables, which pypdf lacks.
+        # It isn't thread-safe, so only the compiling runs in the pool
         said = flat("".join(page.get_textpage().get_text_range() for page in pypdfium2.PdfDocument(out.pdf)))
         return [f"missing: {v}" for v in ("Анна", "田中", "Инженер", "Яндекс", *bullets) if flat(re.sub("</?[bi]>", "", v)) not in said]
 
     with ThreadPoolExecutor(2) as pool:
-        found = dict(zip(templates(), pool.map(read, templates())))
+        found = {slug: read(out) for slug, out in zip(templates(), pool.map(typeset, templates()))}
     failed = [f"{slug}: {w}" for slug, wrong in found.items() for w in wrong]
     assert not failed, "\n" + "\n".join(failed)
