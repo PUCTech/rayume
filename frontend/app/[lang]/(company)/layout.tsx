@@ -8,7 +8,7 @@ export default function CompanyLayout({ children }: { children: React.ReactNode 
     <div className="min-h-screen overflow-x-clip bg-paper font-sans text-ink antialiased">
       <Refraction />
       <Nav />
-      <main>{children}</main>
+      <main id="content" tabIndex={-1} className="scroll-mt-20 outline-none">{children}</main>
       <Footer />
     </div>
   );

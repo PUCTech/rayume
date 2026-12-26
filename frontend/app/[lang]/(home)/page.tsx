@@ -24,7 +24,7 @@ export default async function Landing() {
       <JsonLd data={landingLd(lang, siteText[lang].description)} />
       <Nav />
       {/* isolated here, not around the bar, which has to stay above globals.css's phone-bar strip */}
-      <main className="relative isolate">
+      <main id="content" tabIndex={-1} className="relative isolate scroll-mt-20 outline-none">
         <Hero onSale={await plansOnSale()} />
         <Tailor />
         <Notes />

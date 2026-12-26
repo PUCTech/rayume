@@ -85,3 +85,9 @@ export async function resetCode(after: number, email: string): Promise<string> {
 }
 
 export const logSize = async () => (await readFile(".e2e/api.log", "utf8")).length;
+
+export async function inPortuguese(page: Page) {
+  await open(page, "/settings/languages/display");
+  await page.getByRole("radio", { name: /Portugu/ }).check();
+  await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
+}

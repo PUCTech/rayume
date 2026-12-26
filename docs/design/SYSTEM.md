@@ -208,6 +208,7 @@ Errors, warnings and successes get two shades each, the same split the accent ha
 - Focus: a global `:focus-visible` ring, 2 px `accent-text`, offset 3 px (`globals.css`, `@layer base`).
 - Motion: everything animated checks reduced motion: `motion-safe:` / `motion-reduce:` in classes, `reducedMotion()` (`lib/motion.ts`) in JS, never `matchMedia` directly, so Settings' Reduce motion reaches it.
 - Semantics: landmarks (`header`, `nav`, `section` with `aria-labelledby`, `footer`), table headers with `scope`, decorative SVGs `aria-hidden`.
+- Skip link: `Nav` and `AppShell` open with one (`skip.tsx`). A new layout with `Nav` puts `id="content" tabIndex={-1}` on its `main`.
 - Overscroll: `html` and `body` are `paper`, so macOS rubber-banding never flashes black.
 - A resume sheet is paper in every mode: `ResumeSheet` (and the Master pill on it) carry `data-theme="light"`, so dark mode and Increase contrast never turn its ink white on white.
 
