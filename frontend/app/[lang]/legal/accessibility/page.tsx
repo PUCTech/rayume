@@ -25,6 +25,10 @@ const sections: Section[] = [
           An automated checker (axe) goes through the main pages, signed in and signed out, in light and dark mode, when we change the site. It
           catches things like low contrast and buttons without a name, but only part of what can get in someone&apos;s way.
         </p>
+        <p>
+          You can zoom to 200%, or 400% on a computer, and read our pages without scrolling sideways. A resume is the exception: it keeps the
+          shape of its printed page, with a zoom of its own. We check this in Chrome, in both languages, when we change the site.
+        </p>
       </>
     ),
   },
@@ -54,7 +58,7 @@ const sections: Section[] = [
       <ul>
         <li><strong>Resume PDFs have no accessibility tags.</strong> The text is real text, but a screen reader isn&apos;t told what is a heading or a list.</li>
         <li><strong>There is no link to skip the menu.</strong> With a keyboard, you go through the menu at the top of each page first.</li>
-        <li><strong>We haven&apos;t tested the whole site with a screen reader,</strong> or at 200% zoom.</li>
+        <li><strong>We haven&apos;t tested the whole site with a screen reader.</strong></li>
       </ul>
     ),
   },

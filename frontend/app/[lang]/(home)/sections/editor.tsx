@@ -109,7 +109,7 @@ export function Editor() {
         <div className="flex items-center gap-2.5 px-3 py-2.5 text-[14px] font-medium md:px-5">
           <Mark className="h-4 w-auto shrink-0 max-md:hidden" />
           <span className="truncate max-md:hidden">{t.file}</span>
-          <div role="group" aria-label={t.how} className="flex flex-1 items-center gap-0.5 md:ml-auto md:flex-none">
+          <div role="group" aria-label={t.how} className="flex flex-1 items-center gap-0.5 max-[359px]:flex-wrap md:ml-auto md:flex-none">
             {t.tools.map((tool, i) => (
               <button key={tool} type="button" aria-pressed={i === at} onClick={() => pick(i * 2 + 1)} className="relative h-11 whitespace-nowrap rounded-full px-2.5 outline-none focus-visible:ring-2 focus-visible:ring-accent-text max-md:flex-1 max-sm:text-[13px] md:px-4">
                 {i === at && <motion.span layoutId="editor-tool" transition={quick} className="absolute inset-0 rounded-full bg-accent-deep" />}
