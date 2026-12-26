@@ -98,7 +98,7 @@ async function render() {
   if (!host.big) return q.data || q.card ? inline() : waiting0();
   if (!q.data) {
     app.replaceChildren(el("div.page", {}, piles({ to_tailor: 4, ready_to_send: 2, applied: 7, interviewing: 2, offer: 1, closed: 3 }, { drop: true, wait: true })));
-    try { await refresh(); } catch (e) { return app.replaceChildren(el("div.note", { role: "alert" }, el("p", {}, why(e)), el("button.btn.quiet", { onclick: render }, t.retry))); }
+    try { await refresh(); await lifted; } catch (e) { return app.replaceChildren(el("div.note", { role: "alert" }, el("p", {}, why(e)), el("button.btn.quiet", { onclick: render }, t.retry))); }
   }
   build();
 }
@@ -170,7 +170,7 @@ async function jobPane() {
   if (!q.shown.has(id)) {
     const j = jobOf(id);
     pane.replaceChildren(...[first, j && jobHead(j, j.logo), el("div.bones", {}, [60, 88, 72, 40].map((w) => el("i.bone", { style: `width:${w}%` })))].filter(Boolean));
-    try { await know(id); } catch (e) { if (q.job === id) pane.append(el("p.fails", { role: "alert" }, why(e))); return; }
+    try { await know(id); await lifted; } catch (e) { if (q.job === id) pane.append(el("p.fails", { role: "alert" }, why(e))); return; }
     if (q.job !== id || d.pane !== pane) return;
   }
   const { job: j, logo: src } = q.shown.get(id), x = stepOf(j);

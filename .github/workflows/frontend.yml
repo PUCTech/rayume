@@ -5,10 +5,10 @@ on:
   push:
     branches: [main]
 
-# a new push to the same branch cancels the run it replaces
+# a new push to a PR cancels the run it replaces; on main every merge gets its own run, so a red one names its commit
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -19,6 +19,7 @@ jobs:
   changes:
     name: Changes
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       frontend: ${{ steps.diff.outputs.hit }}
       e2e: ${{ steps.diff.outputs.e2e }}
@@ -35,7 +36,7 @@ jobs:
           if grep -qE '^(\*|frontend/|\.github/workflows/frontend\.yml)' <<<"$files"; then hit=true; else hit=false; fi
           echo "hit=$hit" | tee -a "$GITHUB_OUTPUT"
           # the end-to-end tests run the API too, so a backend change reruns them
-          if grep -qE '^(\*|frontend/|backend/|\.github/workflows/frontend\.yml)' <<<"$files"; then e2e=true; else e2e=false; fi
+          if grep -qE '^(\*|frontend/|backend/|\.github/(workflows/frontend\.yml|actions/))' <<<"$files"; then e2e=true; else e2e=false; fi
           echo "e2e=$e2e" | tee -a "$GITHUB_OUTPUT"
 
   build:
@@ -92,18 +93,19 @@ jobs:
 
   # The built site against the real API and Postgres, with Gemini and the LaTeX worker faked (frontend/e2e/README.md).
   # Playwright starts the fake, the API (plus the dispatcher) and next start itself (playwright.config.ts).
-  # Not a required check yet.
+  # One browser per runner (`workers` in playwright.config.ts): the site, the API and Postgres share its 4 cores, and a
+  # second one starved them until pages missed their timeouts. For more speed add shards, never workers.
   e2e:
-    name: End-to-end (${{ matrix.shard }}/2)
+    name: End-to-end (${{ matrix.shard }})
     needs: changes
     if: needs.changes.outputs.e2e == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # two runners at two workers each: twice the speed without more load (and flakes) on one 4-core runner
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        # plans: the API is on sale or not from the moment it starts, so those tests need a run of their own
+        shard: [1, 2, 3, 4, 5, 6, plans]
     permissions:
       contents: read
 
@@ -155,19 +157,20 @@ jobs:
           (cd ../backend && uv sync --locked)
 
       - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+        uses: ./.github/actions/chromium
+        with:
+          directory: frontend
 
       - name: Run the end-to-end tests
-        run: npx playwright test --shard=${{ matrix.shard }}/2
+        env:
+          E2E_PLANS: ${{ matrix.shard == 'plans' && '1' || '' }}
+          TESTS: ${{ matrix.shard == 'plans' && 'plans' || format('--shard={0}/6', matrix.shard) }}
+        run: npx playwright test "$TESTS"
 
-      # the API is on sale or not from the moment it starts, so these need a run of their own
-      - name: Run the tests with the plans on sale
-        if: matrix.shard == 1
-        run: E2E_PLANS=1 npx playwright test plans
-
-      # the HTML report holds a trace (DOM, network, console) of every failed test
+      # The HTML report holds a trace (DOM, network, console) of every failed try. Kept on green runs too: a test that
+      # passed on its second try is a flake, and its trace is the only way to find out why
       - name: Upload the report
-        if: failure()
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report-${{ matrix.shard }}
@@ -175,3 +178,21 @@ jobs:
             frontend/playwright-report
             frontend/.e2e/api.log
           retention-days: 7
+
+  # One name to require in the branch's rules, however the jobs above are split. always(): a skipped job counts as
+  # passed, so a cancelled run must still report. A job may skip only when `changes` said it isn't needed.
+  check:
+    name: Check
+    needs: [changes, build, e2e]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every job to pass
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$RESULTS"
+          jq -e '.changes.outputs as $needed | {build: "frontend", e2e: "e2e"} as $gate
+            | all(to_entries[]; .value.result == "success"
+                or (.value.result == "skipped" and $needed[$gate[.key] // ""] == "false"))' <<<"$RESULTS"

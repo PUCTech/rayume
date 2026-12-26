@@ -366,7 +366,8 @@ export function Desk({ tex }: { tex: Record<string, string> }) {
         setContent(m.content);
         setList(all);
         setRev((r) => r + 1);
-        if (all.length) showFound(m.content, all);
+        // a CV handed over before this answer came back is already being asked about: don't jump past its questions
+        if (all.length && now.current.view === "start") showFound(m.content, all);
       },
       (e) => {
         if (gone) return;
