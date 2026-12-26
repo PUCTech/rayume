@@ -76,7 +76,7 @@ export const sections: Section[] = [
             ],
             [
               "Projetos do GitHub",
-              "Quando você pede para importar: os repositórios públicos do usuário que você digita e os de outras pessoas que têm commits dele (nome, descrição, datas, linguagens, README), esses commits (mensagens, datas e nomes dos arquivos alterados) e quantos commits cada pessoa fez. Lemos para escrever os itens que mostramos a você, e só guardamos os que você adiciona",
+              "Quando você pede para importar: os repositórios públicos do usuário que você digita e os de outras pessoas que têm commits dele (nome, descrição, datas, linguagens, README), esses commits (mensagens, datas e as linhas alteradas), alguns dos arquivos de código e quantos commits cada pessoa fez. Lemos para escrever os itens que mostramos a você, e só guardamos os que você adiciona",
               "GitHub",
             ],
             [

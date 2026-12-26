@@ -23,7 +23,7 @@ Your app's own AI writes your resumes, and Rayume checks what it wrote. Tools ma
 | Update experience | Corrects one or adds to it |
 | Reorder experiences | Puts them in a new order |
 | Import CV | Turns the text of a CV into entries. **Rayume AI** |
-| Read GitHub projects | Finds projects worth adding in your public repositories and commits, group projects included. **Rayume AI** |
+| Read GitHub projects | Finds projects worth adding in the code and commits of your public repositories, group projects included. **Rayume AI** |
 | Get translation, Correct translation | How your Master Resume reads in its other language, and a better way to say a line |
 
 ## Jobs
