@@ -29,7 +29,7 @@ async function Form({ searchParams, heading }: { searchParams: PageProps<"/[lang
 export default async function Login({ searchParams }: PageProps<"/[lang]/login">) {
   const t = text[await getLang()];
   // the form shows it, since the code step has a heading of its own
-  const heading = <h1 className="font-heading text-[28px] leading-[1.05] tracking-[-0.02em] sm:text-[32px]">{t.title}</h1>;
+  const heading = <h1 className="font-heading text-[28px] leading-[1.05] tracking-[-0.02em]">{t.title}</h1>;
   return (
     <Suspense fallback={<LoginForm heading={heading} redirectTo="/home" idle />}>
       <Form searchParams={searchParams} heading={heading} />
