@@ -98,6 +98,11 @@ export const sections = (onSale: boolean): Section[] => [
                     Serviço não funcionar como prometido.
                   </li>
                   <li>
+                    <strong>Abuso de reembolsos.</strong> Pedir o dinheiro de volta é um direito seu e, sozinho, nunca conta contra você. Se alguém comprar e pedir reembolso várias vezes
+                    para pagar menos do que os preços mostrados ou usar um plano pago de graça, podemos deixar de vender planos a essa pessoa. Explicamos o motivo, e os meses que ela pagou
+                    e manteve continuam até acabar.
+                  </li>
+                  <li>
                     <strong>Pagamento contestado.</strong> Se você contestar um pagamento no seu banco, os meses que ele pagou param até o banco decidir. Se o pagamento for mantido, eles voltam,
                     menos os dias que passaram.
                   </li>
