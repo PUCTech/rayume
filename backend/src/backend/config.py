@@ -101,13 +101,15 @@ class Settings(BaseSettings):
     stripe_secret_key: str = ""
     stripe_webhook_secret: str = ""
     stripe_api_url: str = "https://api.stripe.com"  # the browser tests point it at their own
+    # what OpenAI's plugin page gives to prove api.rayume.com is ours (routers/oauth.py); not a secret
+    openai_apps_challenge: str = ""
     # the API's public base URL, for the absolute signed URLs in responses
     api_public_url: str = "http://localhost:8000"
 
     # Values that go into HTTP headers or URLs: a newline pasted into a dashboard with the value makes httpx refuse
     # the header ("Illegal header value"), so every live preview fails before it leaves the API.
     @field_validator("compile_token", "render_worker_url", "resend_api_key", "dispatcher_heartbeat_url", "render_logs_url", "render_logs_token",
-                     "stripe_secret_key", "stripe_webhook_secret")
+                     "stripe_secret_key", "stripe_webhook_secret", "openai_apps_challenge")
     @classmethod
     def strip_pasted_whitespace(cls, v: str) -> str:
         return v.strip()

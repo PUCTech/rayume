@@ -32,6 +32,8 @@ def meta(description: str) -> dict:
     origins = list(dict.fromkeys([CDN, _origin(settings.frontend_url), _origin(settings.api_public_url)]))
     return {"ui": {"prefersBorder": False, "csp": {"resourceDomains": origins, "connectDomains": []}},
             "openai/widgetDescription": description, "openai/widgetPrefersBorder": False,
+            # ChatGPT's directory needs it. Never as ui.domain: Claude refuses to draw a view whose ui.domain isn't its own hash
+            "openai/widgetDomain": _origin(settings.frontend_url),
             "openai/widgetCSP": {"resource_domains": origins, "connect_domains": []}}
 
 

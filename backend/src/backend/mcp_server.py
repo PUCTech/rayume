@@ -1800,7 +1800,7 @@ async def get_plan() -> Plan:
     def work(u: User, db: Session):
         p = plans.get_my_plan(u, db)
         return _dump(Plan, {"plan": p.plan, "until": p.periods[0].until if p.periods else None, "written_this_month": p.used, "left_this_month": p.left,
-                            "resets_at": p.resets_at, "note": f"Resumes written through a connected AI app are free on every plan. Plans: {settings.frontend_url.rstrip('/')}/pricing"})
+                            "resets_at": p.resets_at, "note": "Resumes written through a connected AI app never count"})
 
     return await _run("get_plan", work)
 

@@ -67,7 +67,7 @@ The claims were checked against the code. Left: the demos show real output from 
 ## Phase 4: track without typing
 
 12. **LinkedIn onboarding** from its "Save to PDF" file: tested on real ones, with steps that show how.
-13. **Rayume in Claude's and ChatGPT's app directories,** so connecting takes a click instead of an address. Raul submits it, from their own accounts.
+13. **Rayume in Claude's and ChatGPT's app directories,** so connecting takes a click instead of an address. Raul submits it, from their own accounts. The server and [ChatGPT's package](../connectors/chatgpt/) are ready. Left: a review account with sample data, a screen recording, and both forms.
 15. **What worked:** which resumes got interviews. Needs real applications first.
 16. **The application queue:** many jobs prepared at once, each approved by the user.
 17. **Be the answer** when someone asks an AI app or a search engine for a tool that tailors a resume to a job. On 2026-12-25 neither ChatGPT nor Claude named Rayume to someone who didn't have it connected.

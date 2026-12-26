@@ -5,6 +5,7 @@ import re
 from contextlib import nullcontext
 from datetime import UTC, date, datetime, timedelta, timezone
 from functools import cache
+from pathlib import Path
 from types import SimpleNamespace
 
 import anyio
@@ -479,6 +480,18 @@ def test_resume_versions_rename_and_duplicate(client, db, world):
     assert db.query(Resume).filter(Resume.public_id == copy["resume_id"]).count() == 1
 
 
+def test_the_chatgpt_package_fits_openais_limits_and_names_real_tools(client, db):
+    root = Path(__file__).parents[2] / "connectors" / "chatgpt"
+    plugin = json.loads((root / "plugin.json").read_text())["extensions"]["com.openai"]
+    listing, cases = plugin["interface"], plugin["review"]["test_cases"]
+    subtitles = [listing["shortDescription"], *(t["subtitle"] for t in plugin["publication"]["translations"].values())]
+    assert all(len(s) <= 30 for s in subtitles) and all(len(p) <= 128 for p in listing["defaultPrompt"])
+    assert len(cases["positive"]) == 5 and len(cases["negative"]) == 3
+    assert (root / listing["logo"]).is_file() and (root / plugin["onboardingSkill"]).is_file()
+    tools = {t["name"] for t in rpc(client, new_token(client, make_user(db))["token"], "tools/list").json()["result"]["tools"]}
+    assert {t for c in cases["positive"] for t in c["tools_triggered"].split(", ")} <= tools
+
+
 # ---- the look: template, style, text and LaTeX, written by the client's own model --------------------------------
 
 def test_the_views_are_whole_pages_that_load_only_what_they_declare(client, db):
@@ -493,6 +506,7 @@ def test_the_views_are_whole_pages_that_load_only_what_they_declare(client, db):
         [content] = rpc(client, token, "resources/read", {"uri": uri}).json()["result"]["contents"]
         html, allowed = content["text"], content["_meta"]["ui"]["csp"]["resourceDomains"]
         assert allowed[0] == mcp_server.mcp_views.CDN and content["_meta"]["ui"]["csp"]["connectDomains"] == []
+        assert content["_meta"]["openai/widgetDomain"] == settings.frontend_url and "domain" not in content["_meta"]["ui"]
         loaded = set(re.findall(r"https?://[^/\"'`\s)]+", html)) - {"http://www.w3.org"}
         assert loaded <= set(allowed), loaded
         assert "ui/initialize" in html and "/*SCRIPT*/" not in html and "/*STYLE*/" not in html and "{VIEW}" not in html
