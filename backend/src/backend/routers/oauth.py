@@ -15,7 +15,7 @@ from typing import Annotated
 from urllib.parse import urlencode, urlparse
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -69,6 +69,14 @@ def authorization_server():
         "token_endpoint_auth_methods_supported": ["none"],
         "authorization_response_iss_parameter_supported": True,
     }
+
+
+@router.get("/.well-known/openai-apps-challenge", include_in_schema=False)
+def openai_challenge():
+    """OpenAI reads its token here to check that the MCP server's domain is ours (connectors/chatgpt)."""
+    if not settings.openai_apps_challenge:
+        raise HTTPException(status_code=404, detail="Not Found")
+    return PlainTextResponse(settings.openai_apps_challenge)
 
 
 # ---- registration ----------------------------------------------------------------------------------------------------

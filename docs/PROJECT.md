@@ -23,6 +23,7 @@
 | `backend/` | The API: Python 3.14, FastAPI, SQLAlchemy 2, Alembic, Postgres. Also the MCP server (`/mcp`) and the render dispatcher |
 | `latex-worker/` | The sandbox that compiles LaTeX. Holds no secrets |
 | `extension/` | The Chrome extension: Vite, React, Manifest V3 |
+| `connectors/` | What we upload to the AI apps' directories ([mcp.md](backend/mcp.md#the-app-directories)) |
 | `postman/` | One request per API route |
 
 The AI goes through OpenRouter (`backend/src/backend/ai.py`), always with structured outputs: `AI_MODEL` writes, `DECISION_MODEL` scores. Where everything runs, and where its secrets live: [`services/`](services/README.md).

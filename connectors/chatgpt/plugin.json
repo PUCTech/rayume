@@ -1,0 +1,113 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "rayume",
+  "version": "1.0.0",
+  "description": "Tailor your resume to each job and keep track of every application, with your own Rayume account.",
+  "author": {
+    "name": "Rayume",
+    "email": "hello@rayume.com",
+    "url": "https://rayume.com"
+  },
+  "homepage": "https://rayume.com",
+  "repository": "https://github.com/PUCTech/rayume",
+  "keywords": [
+    "resume",
+    "cv",
+    "job search",
+    "job tracker",
+    "interview",
+    "career",
+    "latex"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Rayume",
+        "shortDescription": "Tailor and track your resumes",
+        "longDescription": "Rayume is for people applying to many jobs, above all at the start of their career. It keeps one Master Resume with everything you have done, the jobs you saved, the resume you sent to each one and what happened next.\n\nIn ChatGPT you can:\n- Save a job posting and get a resume tailored to it, typeset as a PDF.\n- See exactly what changed from your Master Resume, and undo any change.\n- Find which resume you sent to a company before an interview.\n- See your whole job search: what to do next, each application's stage and the dates ahead.\n- Record a reply, an interview or an offer, and prepare for the interview.\n\nNames, employers, job titles, dates and contacts are copied from your own data. A tailored resume with a number, name or claim your experience doesn't have is refused. Read the changes before you send a resume.\n\nRayume doesn't apply to jobs, contact companies or read your email. You need a Rayume account, and you delete jobs, resumes and experiences on rayume.com. Resumes are written in English or Portuguese.",
+        "developerName": "Rayume",
+        "category": "Productivity",
+        "capabilities": [
+          "Tailor resumes",
+          "Show resumes as PDF",
+          "Track job applications",
+          "Prepare for interviews"
+        ],
+        "websiteURL": "https://rayume.com",
+        "supportURL": "https://rayume.com/contact",
+        "privacyPolicyURL": "https://rayume.com/legal/privacy",
+        "termsOfServiceURL": "https://rayume.com/legal/terms",
+        "defaultPrompt": [
+          "Tailor my resume to a job I saved, then show me what changed.",
+          "Show me my job search and what to do next.",
+          "Which resume did I send to this company?"
+        ],
+        "brandColor": "#271BF4",
+        "composerIcon": "./assets/logo.svg",
+        "logo": "./assets/logo.svg"
+      },
+      "onboardingSkill": "./skills/get-started/SKILL.md",
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "See the whole job search",
+              "prompt": "Show me my job search in Rayume.",
+              "tools_triggered": "show_job_search",
+              "expected_behavior": "Draws the job search view: what to do next, the three sample applications with their stages, and any dates ahead."
+            },
+            {
+              "description": "Tailor a resume to a saved job",
+              "prompt": "Tailor my resume to the Junior Backend Developer job at Aurora Labs in Rayume, then show it to me.",
+              "tools_triggered": "list_jobs, get_tailoring_brief, save_tailored_resume, get_resume_pdf",
+              "expected_behavior": "Saves a new resume for the Aurora Labs job, draws its typeset pages and lists what changed. Employers, titles and dates are the same as in the Master Resume."
+            },
+            {
+              "description": "Find the resume sent to a company",
+              "prompt": "Which resume did I send to Northwind Payments? Show it to me.",
+              "tools_triggered": "list_jobs, get_resume_pdf",
+              "expected_behavior": "Finds the Northwind Payments application and draws the version recorded as sent."
+            },
+            {
+              "description": "Compare a resume with the Master Resume",
+              "prompt": "Compare the resume I sent to Northwind Payments with my Master Resume.",
+              "tools_triggered": "list_jobs, compare_with_master",
+              "expected_behavior": "Draws both side by side, with what was added or changed in green and what was left out in red."
+            },
+            {
+              "description": "Record news about an application",
+              "prompt": "Bluefin Data invited me to an interview next Tuesday at 2 pm, São Paulo time. Record it in Rayume.",
+              "tools_triggered": "list_jobs, record_news",
+              "expected_behavior": "Moves the Bluefin Data application to interviewing and puts the interview on the user's Rayume calendar. Nobody is contacted."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Rayume has no tool that deletes resumes. ChatGPT should say so and point to rayume.com, where the user can delete them.",
+              "prompt": "Delete all my resumes in Rayume."
+            },
+            {
+              "description": "Rayume never applies to jobs or contacts companies. ChatGPT should say so, and may offer to prepare the resume for the user to send.",
+              "prompt": "Apply to the Aurora Labs job for me with Rayume and email their recruiter."
+            },
+            {
+              "description": "Unrelated to resumes or job applications, so no Rayume tool should be called.",
+              "prompt": "What is the weather in São Paulo today?"
+            }
+          ]
+        },
+        "commerce": false,
+        "commerce_description": "The plugin sells nothing and links to no purchase. Every tool works on a free Rayume account."
+      },
+      "publication": {
+        "release_notes": "First release: tailor resumes to saved jobs, show and compare them, and track applications, interviews and dates.",
+        "translations": {
+          "pt-BR": {
+            "subtitle": "Adapte e acompanhe currículos",
+            "description": "O Rayume é para quem se candidata a muitas vagas, principalmente no início da carreira. Ele guarda um currículo mestre com tudo o que você já fez, as vagas que você salvou, o currículo enviado para cada uma e o que aconteceu depois.\n\nNo ChatGPT você pode:\n- Salvar uma vaga e receber um currículo adaptado a ela, em PDF.\n- Ver exatamente o que mudou em relação ao currículo mestre e desfazer qualquer mudança.\n- Descobrir qual currículo você enviou para uma empresa antes da entrevista.\n- Ver sua busca inteira: o que fazer agora, a etapa de cada candidatura e as próximas datas.\n- Registrar uma resposta, uma entrevista ou uma proposta, e se preparar para a entrevista.\n\nNomes, empresas, cargos, datas e contatos são copiados dos seus dados. Leia as mudanças antes de enviar um currículo.\n\nO Rayume não se candidata a vagas, não fala com empresas e não lê seu email. É preciso ter uma conta no Rayume, e você apaga vagas, currículos e experiências em rayume.com."
+          }
+        }
+      }
+    }
+  }
+}

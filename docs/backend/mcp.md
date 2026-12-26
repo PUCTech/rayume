@@ -113,6 +113,13 @@ Rayume never reads anyone's email and holds no access to it. The user's own AI a
 - **Each piece remembers what it changed,** so Undo (`undo_news`, `POST /job-postings/news/{id}/undo`) puts back the stage and the dates, except what the user changed since. One taken back stays known, so the same email doesn't bring it back.
 - **There is no schedule of ours.** The user asks, or sets the task in their app (`/docs/email`). `users.news_checked_at` is when an app last finished a look, and the next one starts a day before it, at most 90 days back.
 
+## The app directories
+
+- **ChatGPT** takes a ZIP: [`connectors/chatgpt/`](../../connectors/chatgpt/), zipped from inside. It holds the listing and the review cases, so a change there needs a new `version` and a new upload. `OPENAI_APPS_CHALLENGE` on Render is the domain token its page gives.
+- **Claude** takes a form, at `claude.ai/directory/manage`.
+- **No tool or view sells.** OpenAI refuses plans, prices, upgrades and links to a page that sells. `get_plan` says what the user has, nothing more.
+- **A changed tool is scanned again** by both, and ChatGPT keeps serving the old definition while it is held.
+
 ## Logs
 
 Every tool call writes one `mcp.call` log: `{"tool", "client" (the token's public_id), "status" ("ok", or the route's status code, or "422")}`. Never arguments, results or the token. The routes it calls write their own logs, `ai_calls` rows and [events](api.md) (`source` `mcp`) as usual; `get_resume_pdf` counts as `resume.downloaded`.

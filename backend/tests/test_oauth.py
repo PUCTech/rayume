@@ -52,6 +52,13 @@ def test_discovery_documents(client):
     assert f'resource_metadata="{api}/.well-known/oauth-protected-resource/mcp"' in res.headers["www-authenticate"]
 
 
+def test_openai_reads_its_domain_token(client, monkeypatch):
+    assert client.get("/.well-known/openai-apps-challenge").status_code == 404
+    monkeypatch.setattr(settings, "openai_apps_challenge", "abc-123")
+    res = client.get("/.well-known/openai-apps-challenge")
+    assert res.text == "abc-123" and res.headers["content-type"].startswith("text/plain")
+
+
 def test_the_whole_flow_gives_a_token_that_opens_mcp_and_shows_in_settings(client, db):
     user = make_user(db)
     client_id = register(client)
