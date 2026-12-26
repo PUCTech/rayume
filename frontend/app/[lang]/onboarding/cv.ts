@@ -1,15 +1,18 @@
 import { copy, pageLang } from "@/lib/i18n";
+import { readLattes } from "./lattes";
 
 const text = copy({
   en: {
     tooBig: "That file is over 5 MB. Try a smaller PDF, or paste the text.",
     notPdf: "That isn't a PDF or a text file. Export it as a PDF, or paste the text.",
+    notLattes: "That isn't a Lattes file. Use the .zip or .xml that Lattes gives you.",
     noText: "There's no text in that PDF (a scan, maybe). Paste the text instead.",
     unreadable: "That PDF couldn't be read. Paste the text instead.",
   },
   "pt-BR": {
     tooBig: "Esse arquivo tem mais de 5 MB. Tente um PDF menor, ou cole o texto.",
     notPdf: "Isso não é um PDF nem um arquivo de texto. Exporte como PDF, ou cole o texto.",
+    notLattes: "Esse arquivo não é do Lattes. Use o .zip ou .xml que o Lattes gera.",
     noText: "Não há texto nesse PDF (talvez seja uma digitalização). Cole o texto.",
     unreadable: "Não deu para ler esse PDF. Cole o texto.",
   },
@@ -77,13 +80,18 @@ export async function pdfText(file: File) {
   }
 }
 
-// a PDF goes through pdf.js, a text or Markdown file is read as it is
+// a PDF goes through pdf.js, a Lattes export through lattes.ts, a text or Markdown file is read as it is
 export async function readFile(file: File) {
   const t = text[pageLang()];
   if (file.size > MAX_BYTES) throw new Error(t.tooBig);
   if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) return pdfText(file);
+  if (/\.(zip|xml)$/i.test(file.name)) {
+    const found = await readLattes(file);
+    if (!found) throw new Error(t.notLattes);
+    return found.slice(0, MAX_CHARS);
+  }
   if (file.type.startsWith("text/") || /\.(txt|md)$/i.test(file.name)) return (await file.text()).trim().slice(0, MAX_CHARS);
   throw new Error(t.notPdf);
 }
 
-export const ACCEPT = "application/pdf,.pdf,text/plain,.txt,text/markdown,.md";
+export const ACCEPT = "application/pdf,.pdf,text/plain,.txt,text/markdown,.md,.zip,.xml";

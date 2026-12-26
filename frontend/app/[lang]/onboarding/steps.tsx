@@ -22,13 +22,16 @@ const text = copy({
     lead: "Rayume turns it into a resume and asks only about what's missing.",
     drop: "Drop your CV here",
     dropping: "Let go to read it",
-    choose: "or choose a PDF or text file",
+    choose: "or choose a PDF, Lattes or text file",
     add: "Add your CV",
-    kinds: "PDF or text file",
+    kinds: "PDF, Lattes or text file",
     opening: "Opening your file",
     linkedin: "I have LinkedIn",
     linkedinHow: ["Open your profile on a computer", "Under your name, open More or Resources", "Pick Save to PDF, then drop the file above"],
     linkedinOpen: "Open my profile",
+    lattes: "I have a Lattes",
+    lattesHow: ["Open your Lattes on a computer", "At the top right, click XML to download it", "Drop the .zip file above, without unzipping it"],
+    lattesOpen: "Find my Lattes",
     github: "I have projects on GitHub",
     paste: "Paste it or say it",
     pasteHint: "Your old CV, or a few lines: where you study, what you built, any job",
@@ -72,13 +75,16 @@ const text = copy({
     lead: "O Rayume transforma em currículo e só pergunta o que estiver faltando.",
     drop: "Solte seu CV aqui",
     dropping: "Pode soltar para eu ler",
-    choose: "ou escolha um PDF ou arquivo de texto",
+    choose: "ou escolha um PDF, Lattes ou arquivo de texto",
     add: "Adicionar meu CV",
-    kinds: "PDF ou arquivo de texto",
+    kinds: "PDF, Lattes ou arquivo de texto",
     opening: "Abrindo seu arquivo",
     linkedin: "Tenho LinkedIn",
     linkedinHow: ["Abra seu perfil num computador", "Embaixo do seu nome, abra Mais ou Recursos", "Escolha Salvar como PDF e solte o arquivo ali em cima"],
     linkedinOpen: "Abrir meu perfil",
+    lattes: "Tenho Lattes",
+    lattesHow: ["Abra seu Lattes num computador", "No canto superior direito, clique em XML para baixar", "Solte o arquivo .zip ali em cima, sem descompactar"],
+    lattesOpen: "Achar meu Lattes",
     github: "Tenho projetos no GitHub",
     paste: "Quero colar ou falar",
     pasteHint: "Seu CV antigo, ou algumas linhas: onde você estuda, o que construiu, algum emprego",
@@ -202,7 +208,7 @@ export function Start({ over, kept, onText, onGitHub, onNothing, problem }: { ov
   const file = useRef<HTMLInputElement>(null);
   const [opening, setOpening] = useState(false);
   const [bad, setBad] = useState("");
-  const [open, setOpen] = useState<"" | "linkedin" | "paste">(kept ? "paste" : "");
+  const [open, setOpen] = useState<"" | "linkedin" | "lattes" | "paste">(kept ? "paste" : "");
   const [words, setWords] = useState(kept);
   const panel = useId();
   const take = (f?: File) => {
@@ -268,27 +274,34 @@ export function Start({ over, kept, onText, onGitHub, onNothing, problem }: { ov
         </p>
       )}
       <ul className="mt-4 divide-y divide-ink/10 overflow-hidden rounded-card bg-surface shadow-card">
-        <li className="ob-tap" style={{ "--d": "60ms" } as CSSProperties}>
-          <button type="button" aria-expanded={open === "linkedin"} aria-controls={`${panel}-l`} onClick={() => setOpen((o) => (o === "linkedin" ? "" : "linkedin"))} className={item}>
-            <LinkSimple aria-hidden className="size-5 shrink-0 text-ink/65" />
-            <span className="flex-1">{t.linkedin}</span>
-            <Plus aria-hidden className={`size-4 shrink-0 text-ink/50 transition-transform duration-200 motion-reduce:transition-none ${open === "linkedin" ? "rotate-45" : ""}`} />
-          </button>
-          <Fold id={`${panel}-l`} open={open === "linkedin"}>
-            <ol className="grid gap-2 px-4 pb-3 pl-12 text-[14px] leading-snug text-ink/75">
-              {t.linkedinHow.map((s, i) => (
-                <li key={s} className="flex gap-2.5">
-                  <span aria-hidden className="grid size-5 shrink-0 place-items-center rounded-full bg-tint text-[12px] font-medium text-accent-text">{i + 1}</span>
-                  {s}
-                </li>
-              ))}
-            </ol>
-            <a href="https://www.linkedin.com/in/me/" target="_blank" rel="noreferrer noopener" className="mb-3 ml-12 inline-flex min-h-9 items-center gap-1.5 text-[14px] font-medium text-accent-text underline-offset-4 hover:underline pointer-coarse:min-h-11">
-              {t.linkedinOpen}
-              <ArrowSquareOut aria-hidden className="size-4" />
-            </a>
-          </Fold>
-        </li>
+        {(
+          [
+            ["linkedin", t.linkedin, t.linkedinHow, t.linkedinOpen, "https://www.linkedin.com/in/me/"],
+            ["lattes", t.lattes, t.lattesHow, t.lattesOpen, "https://buscatextual.cnpq.br/buscatextual/busca.do"],
+          ] as const
+        ).map(([from, label, how, go, href], i) => (
+          <li key={from} className="ob-tap" style={{ "--d": `${60 + 20 * i}ms` } as CSSProperties}>
+            <button type="button" aria-expanded={open === from} aria-controls={`${panel}-${from}`} onClick={() => setOpen((o) => (o === from ? "" : from))} className={item}>
+              <LinkSimple aria-hidden className="size-5 shrink-0 text-ink/65" />
+              <span className="flex-1">{label}</span>
+              <Plus aria-hidden className={`size-4 shrink-0 text-ink/50 transition-transform duration-200 motion-reduce:transition-none ${open === from ? "rotate-45" : ""}`} />
+            </button>
+            <Fold id={`${panel}-${from}`} open={open === from}>
+              <ol className="grid gap-2 px-4 pb-3 pl-12 text-[14px] leading-snug text-ink/75">
+                {how.map((s, n) => (
+                  <li key={s} className="flex gap-2.5">
+                    <span aria-hidden className="grid size-5 shrink-0 place-items-center rounded-full bg-tint text-[12px] font-medium text-accent-text">{n + 1}</span>
+                    {s}
+                  </li>
+                ))}
+              </ol>
+              <a href={href} target="_blank" rel="noreferrer noopener" className="mb-3 ml-12 inline-flex min-h-9 items-center gap-1.5 text-[14px] font-medium text-accent-text underline-offset-4 hover:underline pointer-coarse:min-h-11">
+                {go}
+                <ArrowSquareOut aria-hidden className="size-4" />
+              </a>
+            </Fold>
+          </li>
+        ))}
         <li className="ob-tap" style={{ "--d": "100ms" } as CSSProperties}>
           <button type="button" onClick={onGitHub} className={item}>
             <span className="text-ink/65">

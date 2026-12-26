@@ -30,7 +30,7 @@ import type { Lang } from "@/lib/i18n";
 import type { Posting } from "../app/data";
 import { ask } from "../confirm";
 import { useLang } from "../lang";
-import { pdfText } from "../onboarding/cv";
+import { ACCEPT as CV_FILES, readFile } from "../onboarding/cv";
 import type { Saved } from "../resumes/data";
 import { PlanLeft } from "../plan-left";
 import { menuItem, menuPopup, secondary } from "../resumes/shared";
@@ -341,11 +341,11 @@ function Talk({ me, list, jobs, experiences, skills, calendar }: { me: User; lis
       },
     );
   };
-  // a CV's entries, read from the PDF in the browser (onboarding's reader) and added to the ones there
+  // a CV's entries, read from the file in the browser (onboarding's reader) and added to the ones there
   const readCv = async (file: File) => {
     if (busy || (experiences.length && !(await ask(t.again)))) return;
     await work(thread, { id: newId(), role: "user", text: "", card: { kind: "file", name: file.name.slice(0, 300) } }, async (_, tell, stopped) => {
-      const { experiences: added } = await importCv(await pdfText(file));
+      const { experiences: added } = await importCv(await readFile(file));
       reloadExperiences();
       if (wide()) setPanel(true);
       // it read the CV: it says what's missing from it. The entries are in, whether it answers or not
@@ -610,7 +610,7 @@ function Composer({ placeholder, onCv }: { placeholder: string; onCv: (f: File) 
       <input
         ref={file}
         type="file"
-        accept="application/pdf,.pdf"
+        accept={CV_FILES}
         aria-label={t.importCv}
         tabIndex={-1}
         className="hidden"

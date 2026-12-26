@@ -247,6 +247,34 @@ test("a CV comes in from the file picker or pasted as a copied file, read on the
   await h(page, /already a resume/);
 });
 
+test("a Lattes comes in from the zip it downloads as, without what a resume doesn't need", async ({ page }) => {
+  await signUp(page);
+  await h(page, start);
+  await page.getByRole("button", { name: "I have a Lattes" }).click();
+  await expect(page.getByRole("link", { name: "Find my Lattes" })).toBeVisible();
+  const pick = page.locator('input[type="file"]').first();
+  await pick.setInputFiles({ name: "other.zip", mimeType: "application/zip", buffer: Buffer.from("PK not really") });
+  await expect(page.getByRole("alert").filter({ hasText: "That isn't a Lattes file." })).toBeVisible();
+
+  const sent = page.waitForRequest((r) => r.url().endsWith("/experiences/import") && r.method() === "POST");
+  await pick.setInputFiles("e2e/lattes.zip");
+  const { text } = (await sent).postDataJSON();
+  for (const kept of [
+    "Rio de Janeiro, RJ, Brasil",
+    "Graduação em Ciência da Computação, Universidade Exemplo, 2022 - atual",
+    "Monitora de Programação I, Universidade Exemplo, 03/2024 - 12/2024",
+    "Aluna de iniciação científica, Universidade Exemplo, 08/2025 - atual",
+    "Papel: integrante de uma equipe de 3 pessoas",
+    "Link: https://github.com/exemplo/bandejao",
+    "Banco de Dados com SQL, Fundação Exemplo, 2023, 40 horas",
+    "Inglês (fala razoavelmente)",
+  ])
+    expect(text).toContain(kept);
+  expect(text).not.toMatch(/00000000191|Carlos|Marta|Pedro|Ana Orientadora|Joana|35270000|Rua do Campus|gerado automaticamente|Colégio|Congresso Assistido|01012004/);
+  await aboutYou(page);
+  await h(page, /already a resume/);
+});
+
 test("closing onboarding early leaves it open to come back to", async ({ page }) => {
   await signUp(page);
   await page.getByRole("link", { name: "Finish later" }).click();
