@@ -39,7 +39,7 @@ export const sections: Section[] = [
       <ul>
         <li><strong>Aumente o zoom.</strong> Vá até 200%, ou 400% no computador, e leia nossas páginas sem rolar para o lado. O currículo mantém a forma da página impressa e tem um zoom próprio.</li>
         <li><strong>Fale em vez de digitar.</strong> Conte sua experiência em voz alta, no chat, ao começar e na página da sua experiência, nos navegadores que aceitam ditado.</li>
-        <li><strong>Use o teclado.</strong> Aperte ⌘K ou Ctrl+K para ir a qualquer lugar da sua conta. Um contorno mostra onde você está, e a Ajuda lista os atalhos.</li>
+        <li><strong>Use o teclado.</strong> No topo da página, a tecla Tab mostra um link que pula o menu. Aperte ⌘K ou Ctrl+K para ir a qualquer lugar da sua conta. Um contorno mostra onde você está, e a Ajuda lista os atalhos.</li>
         <li><strong>Não precisa arrastar.</strong> Um menu em cada vaga muda a etapa dela, e no editor Alt ou ⌥ com as setas move uma linha para cima ou para baixo.</li>
       </ul>
     ),
@@ -68,7 +68,6 @@ export const sections: Section[] = [
         <p>É bom você saber antes de contar com o Rayume:</p>
         <ul>
           <li><strong>Os PDFs dos currículos não têm marcação de acessibilidade.</strong> O leitor de tela consegue ler o texto, mas não recebe o que é título ou lista.</li>
-          <li><strong>Não há um link para pular o menu.</strong> Com o teclado, você passa primeiro pelo menu no topo de cada página.</li>
           <li><strong>Não testamos o site inteiro com um leitor de tela.</strong> Se você usa um, queremos saber como foi.</li>
         </ul>
       </>

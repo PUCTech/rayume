@@ -9,6 +9,7 @@ import { Mark } from "./logo";
 import { UserPhoto } from "./user-photo";
 import { currentUser, type User } from "@/lib/auth";
 import { copy } from "@/lib/i18n";
+import { SkipLink } from "./skip";
 import { useLang } from "./lang";
 
 const text = copy({
@@ -85,6 +86,7 @@ export function Nav({ overlay = false }: { overlay?: boolean }) {
       // sticky, not fixed, so a banner above it (the language suggestion) pushes it down instead of hiding under it
       className={`phone-bar sticky top-0 z-50 border-b px-5 transition-colors duration-300 sm:px-8 ${scrolled || open ? "border-ink/10 bg-paper sm:bg-paper/90 sm:backdrop-blur-md" : "border-transparent bg-paper sm:bg-paper/0"} ${overlay ? "-mb-16" : "mb-4 sm:mb-8"}`}
     >
+      <SkipLink />
       <nav
         aria-label={t.main}
         className="mx-auto flex h-16 max-w-[var(--page-w,76rem)] items-center"
