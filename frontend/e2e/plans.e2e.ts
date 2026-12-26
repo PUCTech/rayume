@@ -142,6 +142,27 @@ test.describe("on sale", () => {
     await expect(page.getByText("1 of 10")).toBeVisible();
   });
 
+  test("the sidebar's ring says how much of the month is used", async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await onboard(page);
+    await tailor(page, 7);
+    await chat(page, 5);
+    await open(page, "/jobs");
+    const ring = (pct: number) => page.getByRole("button", { name: `Plan usage: ${pct}%` });
+    await expect(ring(80)).toBeVisible();
+    await tailor(page, 2); // from another tab: opening it reads the count again
+    await ring(80).click();
+    const popup = page.getByRole("dialog", { name: "This month's usage" });
+    await expect(popup.getByRole("listitem").filter({ hasText: "Tailored resumes" })).toContainText("100%10 of 10");
+    await expect(popup.getByRole("listitem").filter({ hasText: "Chat messages" })).toContainText("10%5 of 50");
+    await expect(ring(100)).toBeVisible();
+    expect((await new AxeBuilder({ page }).include("[role=dialog]").analyze()).violations).toEqual([]);
+    await popup.getByRole("link", { name: "See your plan" }).click();
+    await expect(page).toHaveURL(/\/settings\/plan$/);
+    await expect(popup).toBeHidden();
+  });
+
   test("signing in on the way keeps the months picked", async ({ page }) => {
     await open(page, "/pricing");
     await page.getByRole("radio", { name: "6 months" }).check({ force: true });
