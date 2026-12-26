@@ -141,7 +141,7 @@ Plain and direct, a little sassy about competitors and never about the user. A h
 - **Sign up** keeps the split:
   - desktop: the form on paper beside the story (`story.tsx`, Lucas's page with the Nubank terms falling in);
   - phones: a line and the job's terms rising, then the form in one `bg-surface` card, the three providers side by side.
-- **Sign in, reset, verify and forgot password** are one quiet card (`Quiet`) over the sky.
+- **Sign in, reset, verify and forgot password** are one quiet card (`Quiet`) over the sky. No footer: the language switch is beside the logo, and sign in fits a 1280 × 720 window without scrolling.
 
 ### The landing's measures
 Measured on Stripe, Linear, Vercel, Ramp, Mercury, Attio, Notion and Cursor (December 2026):

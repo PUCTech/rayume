@@ -3,7 +3,7 @@ import { shareIn } from "../../share";
 import { copy } from "@/lib/i18n";
 import { getLang } from "../../server-lang";
 
-import { LoginForm, lead, title } from "../form";
+import { LoginForm } from "../form";
 import { safePath } from "../../../../lib/auth";
 
 
@@ -13,8 +13,8 @@ export const generateMetadata = shareIn({
 });
 
 const text = copy({
-  en: { title: "Welcome back", lead: "Sign in to pick up your resumes where you left them." },
-  "pt-BR": { title: "Que bom te ver de novo", lead: "Entre para continuar seus currículos de onde parou." },
+  en: { title: "Welcome back" },
+  "pt-BR": { title: "Que bom te ver de novo" },
 });
 
 // The query (an OAuth error, where to go next) is only known per request, so it's read inside Suspense
@@ -29,12 +29,7 @@ async function Form({ searchParams, heading }: { searchParams: PageProps<"/[lang
 export default async function Login({ searchParams }: PageProps<"/[lang]/login">) {
   const t = text[await getLang()];
   // the form shows it, since the code step has a heading of its own
-  const heading = (
-    <>
-      <h1 className={title}>{t.title}</h1>
-      <p className={lead}>{t.lead}</p>
-    </>
-  );
+  const heading = <h1 className="font-heading text-[28px] leading-[1.05] tracking-[-0.02em]">{t.title}</h1>;
   return (
     <Suspense fallback={<LoginForm heading={heading} redirectTo="/home" idle />}>
       <Form searchParams={searchParams} heading={heading} />
