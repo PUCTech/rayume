@@ -379,6 +379,15 @@ def test_the_chat_has_its_own_month(client, db, world, fake_ai, stripe):
     assert left()["left"] == 350 and send().status_code == 201
 
 
+def test_the_smoke_account_has_no_monthly_limit(client, db, world, generate, on_sale):
+    alice = world["alice"]
+    wrote(db, alice, 10)
+    assert create(client, world).status_code == 429
+    alice.email = ai_calls.SMOKE_ACCOUNT
+    db.commit()
+    assert create(client, world).status_code == 201
+
+
 def test_the_chat_is_not_limited_before_the_plans_are_on_sale(client, db, world, fake_ai):
     alice = world["alice"]
     wrote(db, alice, 60, purpose="chat")

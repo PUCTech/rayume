@@ -26,6 +26,8 @@ Purpose = Literal["tailor", "change", "translate", "refine", "import", "keywords
 # the links and searches read before a chat's answer (several at once, with a limit of their own) aren't in it
 ASKED = ("tailor", "change", "translate", "refine", "import", "keywords", "rescore", "chat", "chat_search", "prep")
 PER_MINUTE = 10
+# the production checks' own account (docs/backend/smoke-tests.md): it writes a resume at every deploy, more than Free's month
+SMOKE_ACCOUNT = "delivered+rayume-smoke@resend.dev"
 # a call still running after this died with its process, and no longer keeps the user from asking again
 LEASE = timedelta(minutes=2)
 
@@ -54,7 +56,7 @@ def chatted(db: Session, user: User) -> int:
 def check_plan(db: Session, user: User, purpose: Purpose) -> None:
     """429 `plan_limit` when the month's tailored resumes are used up, or `chat_limit` when its chat messages are, with
     the seconds until the next month. Never while the plans aren't on sale."""
-    if not settings.plans_on_sale:
+    if not settings.plans_on_sale or user.email == SMOKE_ACCOUNT:
         return
     running = billing.periods(db, user)
     plan = billing.PLANS[running[0][0] if running else "free"]
