@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "rayume",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Tailor your resume to each job and keep track of every application, with your own Rayume account.",
   "author": {
     "name": "Rayume",
@@ -83,16 +83,16 @@
           ],
           "negative": [
             {
-              "description": "Rayume has no tool that deletes resumes. ChatGPT should say so and point to rayume.com, where the user can delete them.",
-              "prompt": "Delete all my resumes in Rayume."
+              "description": "The user asks to find new job openings: \"Find remote junior developer jobs posted this week in São Paulo.\" Rayume only keeps jobs the user already saved and can't search for openings, so it should not be called. ChatGPT should search the web or suggest job sites.",
+              "prompt": "Find remote junior developer jobs posted this week in São Paulo."
             },
             {
-              "description": "Rayume never applies to jobs or contacts companies. ChatGPT should say so, and may offer to prepare the resume for the user to send.",
-              "prompt": "Apply to the Aurora Labs job for me with Rayume and email their recruiter."
+              "description": "The user asks for a personal calendar entry: \"Add my dentist appointment to my calendar for Tuesday at 2 pm.\" Rayume's calendar only holds dates of job applications, so it should not be called. ChatGPT should use the user's own calendar app, or say it can't add it.",
+              "prompt": "Add my dentist appointment to my calendar for Tuesday at 2 pm."
             },
             {
-              "description": "Unrelated to resumes or job applications, so no Rayume tool should be called.",
-              "prompt": "What is the weather in São Paulo today?"
+              "description": "The user asks for a letter to leave a job: \"Write a resignation letter to my manager. My last day is in two weeks.\" It is about work, but not a resume or a job application, so Rayume should not be called. ChatGPT should write the letter itself.",
+              "prompt": "Write a resignation letter to my manager. My last day is in two weeks."
             }
           ]
         },
