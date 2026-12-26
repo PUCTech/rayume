@@ -3,7 +3,7 @@ from types import SimpleNamespace as Row
 import pytest
 
 from backend.latex import build_body
-from backend.resume_tailor import closest, fits_one_page, for_internship, grounded, lost, newest_first, stems, worth_it
+from backend.resume_tailor import _in_order, closest, fits_one_page, for_internship, grounded, lost, new_field, newest_first, stems, without_praise, worth_it
 from backend.schemas import ResumeContent
 
 
@@ -52,6 +52,10 @@ ASKED = stems("Build REST APIs in Python with PostgreSQL relational databases")
     ("Wrote a game in Godot where two players trade cards by turns", "Wrote a game where two players trade cards by turns", True),  # a tool it left out
     ("Criei um jogo da velha com TypeScript e MySQL", "Criei um jogo da velha com Typescript e Mysql", True),  # spelled right
     ("Cut report time from 2h to 10 min with a FastAPI service", "Built a FastAPI service for 3 clinics, cut report time from 2h to 10 min", True),
+    ("Built and tested dashboards for the sales team", "Responsible for building and testing dashboards for the sales team", True),
+    ("Fui responsável por criar painéis de vendas", "Fui responsável por criar os painéis de vendas", False),
+    ("Wrote small Javascript forms and Node.js scripts", "Wrote small Javascrip forms and Nodejs scripts", True),
+    ("Trained 6 new cashiers on the register", "Proactive, always trained 6 new cashiers on the register", True),
 ])
 def test_a_rewrite_has_to_earn_its_place(rewrite, original, kept):
     best, ratio = closest(rewrite, ["Something else entirely", original])
@@ -62,6 +66,42 @@ def test_a_fact_is_lost_when_its_number_or_its_words_are_gone():
     login = "Implementei autenticação (login e cadastro)"
     assert lost(login, ["Desenvolvi plataforma web com PHP"]) and not lost(login, ["Implementei login, cadastro e autenticação em PHP"])
     assert lost("Levantei dados com 52 estudantes", ["Levantei dados com estudantes"])
+    praise = "Dynamic, proactive and results-driven team player who trained 6 new cashiers on the register system with a passion for excellence."
+    assert not lost(praise, ["Trained 6 new cashiers on the register system."]) and lost(praise, ["Trained new cashiers."])
+
+
+@pytest.mark.parametrize("bullet,short", [
+    ("Completed the full site build, from planning to deployment, demonstrating end-to-end web development capability", "Completed the full site build, from planning to deployment"),
+    ("Organizei a feira de ciências da escola, demonstrando capacidade de liderança.", "Organizei a feira de ciências da escola."),
+    ("Presented to clients every week, demonstrating the new checkout", None),  # that's work
+    ("Built a visitor counter on AWS Lambda, demonstrating NoSQL knowledge", None),  # a tool said nowhere else
+    ("Sold phones in a shop, demonstrating the ability to serve 40 people a day", None),
+    ("Taught, showcasing skills", None),  # nothing would be left
+])
+def test_an_ending_that_only_grades_the_person_goes(bullet, short):
+    assert without_praise(bullet) == (short or bullet)
+
+
+@pytest.mark.parametrize("headline,profession,titles,new", [
+    ("Cloud Infrastructure Engineer", "Infrastructure Engineer", ["ICT Officer"], ["Cloud"]),
+    ("Cloud Infrastructure Engineer", "Infrastructure Engineer", ["Cloud Intern"], []),  # a title they held
+    ("Frontend Developer", "Software Developer", [], []),  # no field yet: it can be aimed
+    ("Front-end Engineer", "Frontend Developer", [], []),
+    ("AI Developer", "Desenvolvedor Backend", [], ["AI"]),
+    ("Backend Developer", None, [], []),
+])
+def test_a_profession_with_a_field_keeps_it(headline, profession, titles, new):
+    assert new_field(headline, profession, titles) == new
+
+
+def test_a_page_with_room_loses_at_most_one_line_and_never_evidence():
+    mine = ["Built the API", "Handled errors smoothly", "Served 3 clinics"]
+    assert _in_order(mine, [2, 0], [], True) == [mine[2], mine[0]]
+    assert _in_order(mine, [0, 1], [], True) == mine  # the one cut has a number
+    assert _in_order([*mine[:2], "Set up access rules in Azure"], [0, 1], [], True)[2] == "Set up access rules in Azure"  # or names a tool
+    assert _in_order(mine, [2], [], True) == [mine[2], mine[0], mine[1]]
+    assert _in_order(mine[:2], [0], [], True) == mine[:2]
+    assert _in_order(mine, [2], [], False) == [mine[2]]
 
 
 @pytest.mark.parametrize("text,new", [
@@ -80,6 +120,8 @@ def test_unsupported_names_what_the_source_does_not_say(text, new):
     ("Built React pages in Next.js", "Built pages in Next.js", []),
     ("Built Next.js pages", "Built React pages", ["Next.js"]),  # it only goes one way
     ("Built REST services in FastAPI", "Built services in FastAPI", ["REST"]),  # likely isn't by definition
+    ("Used JavaScript, Node.js and PostgreSQL", "Used Javascrip, Nodejs and Postgre", []),  # spelled right, not added
+    ("Built it with AngularJS", "Built it with Angular", ["AngularJS"]),  # alike, but two tools
     ("Built it with Java", "Built it with JavaScript", ["Java"]),  # a name inside another isn't that name
     ("Styled it with CSS", "Wrote it in C", ["CSS"]),
     ("Styled HTML/CSS pages in Recife-PE", "Styled pages in HTML5 and CSS3, Recife, PE", []),

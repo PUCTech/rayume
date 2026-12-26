@@ -628,6 +628,25 @@ def test_tailoring_drops_at_most_a_third_of_the_entries(client, db, world, gener
     assert titles == ["Backend Developer", "Third"]  # 3 entries may lose 1: the first skipped comes back, in its place
 
 
+@pytest.mark.parametrize("skipped,gone", [
+    ({"High School"}, {"High School"}),
+    ({"Robot", "High School"}, {"High School"}),  # 5 entries may lose 1: the first skipped comes back
+    ({"Backend Developer"}, set()),  # a paid role stays
+    ({"Data Intern"}, set()),  # and a project with a number
+    ({"High School", "BSc"}, set()),  # and so does the only course
+])
+def test_a_page_with_room_drops_one_entry_in_five(client, db, world, generate, skipped, gone):
+    rest = [make_experience(db, world["alice"], n, title=title, type=type) for n, (title, type) in enumerate(
+        [("Robot", ExperienceType.project), ("High School", ExperienceType.education), ("BSc", ExperienceType.education)], 2)]
+    everyone = [world["first"], world["second"], *rest]
+    world["second"].data = world["second"].data | {"bullets": ["Taught 30 students"]}
+    db.flush()
+    staged(generate, [{"experience_id": e.public_id, "bullets": []} for e in everyone if e.data["title"] not in skipped])
+    content = create(client, world, job_posting_id=world["job"].public_id).json()["content"]
+    assert {e.data["title"] for e in everyone} - {e["title"] for e in content["entries"]} == gone
+    assert {e["title"] for e in content["left_out"]} == gone  # and the person is told
+
+
 def test_no_summary_on_the_master_resume_means_none_on_the_resume(client, db, world, generate):
     world["alice"].summary = None
     db.flush()
