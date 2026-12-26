@@ -43,8 +43,8 @@ describe("fold", () => {
 
   it("reads an edit to a dated school or certification", () => {
     const school = fields().find((s) => s.title === "Education")!.groups[0].fields;
-    expect(school.map((f) => f.was)).toEqual(["B.S. in Computer Science", "– PUC-SP", "February 2022 – December 2026"]);
-    const { content } = read({ ...doc0, runs: { [school[0].key]: "B.S. in Physics", [school[2].key]: "2021 – 2025" } });
+    expect(school.map((f) => f.was)).toEqual(["PUC-SP", "B.S. in Computer Science", "February 2022 – December 2026"]);
+    const { content } = read({ ...doc0, runs: { [school[1].key]: "B.S. in Physics", [school[2].key]: "2021 – 2025" } });
     expect(content.entries[3]).toMatchObject({ title: "B.S. in Physics", organization: "PUC-SP", start: "2021", end: "2025" });
   });
 
@@ -101,6 +101,47 @@ describe("fold", () => {
     const hard = fields().find((s) => s.title === "Technical Skills")!.groups[0].fields.at(-1)!;
     const { content } = read({ ...doc0, runs: { [hard.key]: "Python, React, Go" } });
     expect(content.entries.map((e) => e.hard_skills)).toEqual([["Python", "Go"], ["React"], [], [], []]);
+  });
+});
+
+describe("one employer, two roles", () => {
+  const [job] = base.entries;
+  const two: ResumeContent = { ...base, entries: [job, { ...job, title: "Intern", start: "2023-01", end: "2024-02", bullets: ["Answered tickets"], hard_skills: [] }, { ...job, title: "Trainee", location: "Natal, BR", start: "2022-01", end: "2022-12", bullets: [], hard_skills: [] }, ...base.entries.slice(3)] };
+  const tex = buildBody(two);
+  const doc = startDoc(two);
+  const lines = entriesOf(two).flatMap((e) => e.bullets);
+
+  it("names the employer once, and again for another city", () => {
+    expect([...withDoc(tex, doc, lines).matchAll(/\\role\{(.*?)\}\{(.*?)\}\{(.*?)\}/g)].map((m) => m.slice(1, 4))).toEqual([["Acme", "São Paulo, BR", "Backend Developer"], ["", "", "Intern"], ["Acme", "Natal, BR", "Trainee"], ["PUC-SP", "", "B.S. in Computer Science"]]);
+  });
+
+  it("reads both roles back whole, renamed with their employer", () => {
+    expect(fold(two, tex, doc).content.entries).toEqual(two.entries);
+    const [first, second] = outline(tex, doc, lines).find((s) => s.title === "Experience")!.groups;
+    expect(second.fields.map((f) => f.hint)).toEqual(["Title", "Dates"]);
+    const runs = { [first.fields[0].key]: "Acme Labs", [second.fields[0].key]: "Support Intern" };
+    expect(fold(two, tex, { ...doc, runs }).content.entries.slice(0, 2).map((e) => [e.organization, e.title])).toEqual([["Acme Labs", "Backend Developer"], ["Acme Labs", "Support Intern"]]);
+  });
+
+  it("gives the second role its employer back when the first comes off", () => {
+    const d = withoutJob(tex, doc, "exp-0");
+    expect(withDoc(tex, d, lines)).toContain("\\role{Acme}");
+    expect(fold(two, tex, d).content.entries[0]).toMatchObject({ title: "Intern", organization: "Acme" });
+  });
+});
+
+describe("a certification's link", () => {
+  const cert = { ...base.entries[4], title: "AWS & Cloud", url: "https://www.credly.com/badges/a_1" };
+  const c: ResumeContent = { ...base, entries: [...base.entries.slice(0, 4), cert] };
+  const tex = buildBody(c);
+
+  it("links the name, and keeps, changes or drops the link", () => {
+    const doc = startDoc(c);
+    expect(withDoc(tex, doc, [])).toMatch(/\\textbf\{\\href\{https:\/\/www\.credly\.com\/badges\/a.*?\}\{\\underline\{AWS \\& Cloud\}\}\}/);
+    expect(fold(c, tex, doc).content.entries[4]).toEqual(cert);
+    const field = outline(tex, doc, []).find((s) => s.title === "Certifications")!.groups[0].fields[0];
+    expect(field.link).toBeTruthy();
+    expect(fold(c, tex, { ...doc, links: { ...doc.links, [field.was]: "" } }).content.entries[4].url).toBeNull();
   });
 });
 

@@ -18,7 +18,7 @@ DATA = {
     "title": "Backend Developer", "organization": "Acme", "start": "2024-03", "end": None,
     "location": None, "bullets": ["Cut payments API latency by 50%"],
     "hard_skills": ["Python"], "soft_skills": [],
-    "section": None,
+    "section": None, "url": None,
 }
 
 

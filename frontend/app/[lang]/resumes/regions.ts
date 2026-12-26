@@ -19,17 +19,23 @@ const union = (spans: Span[]): Box => {
   return { x, y, w: Math.max(...spans.map((s) => s.x + s.w)) - x, h: Math.max(...spans.map((s) => s.y + s.h)) - y };
 };
 
-// Where each entry sits on a page, found from its text: an entry starts at its header (the organization
-// for a job, the title otherwise) and runs until the next entry or section heading. Its bullets start at
+// Where each entry sits on a page, found from its text: an entry starts at its header (the organization for a job or a
+// school, the title otherwise and for a second role under the same employer) and runs until the next entry or section heading. Its bullets start at
 // the runs that begin with "•" and take the wrapped lines after them. Spans come in reading order, as
 // pdf.js lays them out. Entries or bullets the page doesn't show are left out.
 export function regions(spans: Span[], entries: Entry[]): Region[] {
   const runs = spans.map((s) => ({ ...s, p: plain(s.text) }));
+  const taken = new Map<number, Entry>();
+  const at = (text: string, from = 0) => (plain(text) ? runs.findIndex((r, i) => i >= from && !taken.has(i) && r.p.startsWith(plain(text))) : -1);
   const starts = entries
     .flatMap((e) => {
-      const head = plain(e.type === "professional" || e.type === "volunteering" ? e.organization || e.title : e.title);
-      const i = head ? runs.findIndex((r) => r.p.startsWith(head)) : -1;
-      return i < 0 ? [] : [{ e, i }];
+      const placed = e.type === "professional" || e.type === "volunteering" || e.type === "education";
+      const twin = [...taken].findLast(([, x]) => placed && !!e.organization && plain(x.organization) === plain(e.organization));
+      let i = at((placed && e.organization) || e.title);
+      if (i < 0 && twin) i = at(e.title, twin[0] + 1);
+      if (i < 0) return [];
+      taken.set(i, e);
+      return [{ e, i }];
     })
     .sort((a, b) => a.i - b.i);
   const named = new Set(entries.flatMap((e) => (e.section ? [plain(e.section)] : [])));

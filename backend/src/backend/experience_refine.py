@@ -3,6 +3,8 @@
 import re
 from html import escape
 
+from pydantic import ValidationError
+
 from . import ai
 from .languages import VOICE
 from .models import ExperienceType
@@ -37,13 +39,28 @@ CONTACT = re.compile(
 )
 
 
+def link_in(kind: ExperienceType, text: str) -> str | None:
+    """A certification's verification page, from the user's own words: an address is a fact, so no model writes it."""
+    if kind != ExperienceType.certification:
+        return None
+    for link in (m[0].rstrip(".,;:)") for m in CONTACT.finditer(text)):
+        if "/" in link and "@" not in link:
+            try:
+                return ExperienceData(title="-", url=link).url
+            except ValidationError:
+                continue
+    return None
+
+
 def refine_experience(kind: ExperienceType, raw_text: str) -> tuple[dict, ai.Usage, bool]:
     """The structured data, what the call used, and whether contacts the user didn't type were removed.
 
     Raises ValueError (pydantic's ValidationError included) when the output is missing or invalid.
     """
+    schema = ExperienceData.model_json_schema()
+    del schema["properties"]["url"]  # link_in's
     text, usage = ai.generate_json(
-        system=INSTRUCTION, schema=ExperienceData.model_json_schema(), max_tokens=4096, timeout_s=30,
+        system=INSTRUCTION, schema=schema, max_tokens=4096, timeout_s=30,
         contents=f'<experience type="{kind.value}">{escape(raw_text)}</experience>',
     )
     if not text:
@@ -52,7 +69,7 @@ def refine_experience(kind: ExperienceType, raw_text: str) -> tuple[dict, ai.Usa
     data = ai.fill_dates(data, raw_text)  # the model sometimes drops dates the entry plainly gives
 
     clean, stripped = strip_new_contacts(data, raw_text)
-    return clean.model_dump(mode="json"), usage, stripped
+    return clean.model_dump(mode="json") | {"url": link_in(kind, raw_text)}, usage, stripped
 
 
 def remove_new_contacts(text: str, source: str) -> tuple[str, bool]:

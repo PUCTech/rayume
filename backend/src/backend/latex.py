@@ -133,6 +133,21 @@ def _contact(content: ResumeContent) -> str:
     return " $\\bullet$\n".join(items)
 
 
+def under_one(entries: list) -> list:
+    """The entries as they print one after another: a role at the employer of the one before it (or a course at its school)
+    is a title and dates under it, unless it was in another city (tex.ts's underOne)."""
+    out, above = [], None
+    for e in entries:
+        role = e.type in ("professional", "volunteering", "education")
+        if (role and above and e.organization and e.organization.casefold() == (above.organization or "").casefold()
+                and (not e.location or e.location == above.location)):
+            out.append(e.model_copy(update={"organization": None, "location": None}))
+        else:
+            above = e if role else None
+            out.append(e)
+    return out
+
+
 def _role(entry, lang: str | None = None) -> str:
     return (f"\\role{{{tex_text(entry.organization or '')}}}{{{tex_text(entry.location or '')}}}"
             f"{{{tex_text(entry.title)}}}{{{tex_text(dates(entry.start, entry.end, lang))}}}\n{_bullets(entry.bullets)}")
@@ -151,7 +166,7 @@ def _at_right(when: str) -> str:
     return f"\\hfill\\allowbreak\\hspace*{{\\fill}}\\mbox{{{tex_text(when)}}}" if when else ""
 
 
-def _education(entry, lang: str | None = None) -> str:
+def _award(entry, lang: str | None = None) -> str:
     head = f"\\textbf{{{tex_text(entry.title)}}}"
     if entry.organization:
         head += f" -- {tex_text(entry.organization)}"
@@ -159,7 +174,8 @@ def _education(entry, lang: str | None = None) -> str:
 
 
 def _certification(entry, lang: str | None = None) -> str:
-    head = f"\\textbf{{{tex_text(entry.title)}}}"
+    title, link = tex_text(entry.title), entry.url and href(entry.url)
+    head = f"\\textbf{{\\href{{{link}}}{{\\underline{{{title}}}}}}}" if link else f"\\textbf{{{title}}}"
     if entry.organization:
         head += f" -- {tex_text(entry.organization)}"
     when = _month(entry.start, lang) if entry.start else ""  # the month it was issued: a certification has no "Present"
@@ -170,7 +186,7 @@ def _certification(entry, lang: str | None = None) -> str:
 _SECTIONS = [
     ("professional", "Experience", _role),
     ("project", "Projects", _project),
-    ("education", "Education", _education),
+    ("education", "Education", _role),
     ("certification", "Certifications", _certification),
     ("volunteering", "Volunteering", _role),
 ]
@@ -181,12 +197,12 @@ def sections(content: ResumeContent) -> list:
 
 
 def _named(entry, lang: str | None = None) -> str:
-    """An entry under a heading of its own: a role as a job prints, anything else as its title, who gave it and when."""
-    if entry.type in ("professional", "volunteering"):
+    """An entry under a heading of its own: a role or a course as a job prints, anything else as its title, who gave it and when."""
+    if entry.type in ("professional", "volunteering", "education"):
         return _role(entry, lang)
     if entry.type == "certification":
         return f"{_certification(entry, lang)}{_bullets(entry.bullets)}"
-    return _education(entry, lang)
+    return _award(entry, lang)
 
 
 def grouped(content: ResumeContent) -> list[tuple[str, list, object]]:
@@ -229,7 +245,7 @@ def build_body(content: ResumeContent) -> str:
         lines.append(f"\\par {tex_text(profile.summary)}")
     for title, entries, write in grouped(content):
         lines.append(f"\\ressection{{{tex_text(title)}}}")
-        lines.extend(f"{write(e, content.language)}\n\\vspace{{3pt}}" for e in entries)
+        lines.extend(f"{write(e, content.language)}\n\\vspace{{3pt}}" for e in under_one(entries))
     if groups := skill_groups(content):
         lines.append(f"\\ressection{{{words['Technical Skills']}}}")
         # the one line of every entry's skills is labelled in the resume's language; the AI's own groups as written

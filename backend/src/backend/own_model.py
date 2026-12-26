@@ -5,6 +5,7 @@ number, name, claim or contact its source doesn't have isn't saved. The app gets
 """
 
 import json
+import re
 from collections.abc import Iterable
 from typing import Annotated
 
@@ -29,6 +30,8 @@ RULES = (
     "notice: what they care about is buried, two bullets are stronger as one, or the job has its own word for what the "
     "entry did. Any other bullet stays the user's own: send its number instead of its text. A synonym or a reshuffle is "
     "worse than the user's words, so one is saved as they wrote it.\n"
+    "BOLD. Put <b></b> around one or two things a bullet: a result with its number, or a tool this job asks for. Never a "
+    "verb or a whole clause. To bold a bullet of the user's, send its text word for word.\n"
     "ENTRIES. Always keep paid roles and education, and every entry that shares a skill or a kind of work with the job. "
     "Leave out only unrelated projects, certifications and volunteering, at most a third of the entries. They print "
     "newest first, whatever order you send. 3 to 5 bullets for the most relevant role, 2 to 4 for the others, 2 or 3 per project.\n"
@@ -92,8 +95,8 @@ class Checked:
                     self.problems.append(f"{where}[{n}]: {whose} has no bullet {line}; it has {len(mine)}, numbered from 0")
                 continue
             text = self.text(f"{where}[{n}]", first_person(line) if pt else line, source or json.dumps(own, ensure_ascii=False), whose)
-            original, ratio = closest(text, mine)
-            if self.asked is not None and original and text != original and not worth_it(text, original, ratio, self.asked):
+            original, ratio = closest(re.sub(r"</?b>", "", text), mine)
+            if self.asked is not None and original and re.sub(r"</?b>", "", text) != original and not worth_it(text, original, ratio, self.asked):
                 self.kept.append(original)
                 text = original
             out.append(text)

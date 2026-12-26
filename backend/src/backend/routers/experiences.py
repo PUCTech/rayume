@@ -195,8 +195,8 @@ def refine_experience(public_id: str, user: CurrentUser, db: Session = Depends(g
     if (experience.raw_text, experience.data) != before:
         raise HTTPException(409, "experience_changed")
     call.entity_id = experience.id
-    # the heading the user gave it stays, unless their words name another
-    experience.data = data | {"section": data.get("section") or experience.data.get("section")}
+    # the heading and the link the user gave it stay, unless their words name another
+    experience.data = data | {k: data.get(k) or experience.data.get(k) for k in ("section", "url")}
     db.add(updated_log(user, experience, ["data"]))
     db.flush()
     snapshot = ExperienceOut.model_validate(experience)

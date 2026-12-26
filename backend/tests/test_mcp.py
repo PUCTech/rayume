@@ -436,6 +436,12 @@ def test_a_reshuffle_is_saved_in_the_users_words(hunt):
     assert out["kept_as_written"] == ["Wrote 40 tests"]
 
 
+def test_the_users_own_line_can_be_bolded(hunt):
+    out = data(hunt.call("save_tailored_resume", job_id=hunt.job.public_id, entries=[{"experience_id": hunt.work.public_id, "bullets": ["Wrote <b>40 tests</b>"]}]))
+    assert not out["kept_as_written"]
+    assert data(hunt.call("get_resume", resume_id=out["resume_id"]))["entries"][0]["bullets"][0] == "Wrote <b>40 tests</b>"
+
+
 def test_a_second_page_is_refused_with_what_to_cut(hunt, monkeypatch, db):
     shorter = lambda c, *a: c | {"entries": [c["entries"][0] | {"bullets": c["entries"][0]["bullets"][:1]}]}  # noqa: E731
     monkeypatch.setattr(mcp_server.one_page, "one_page", shorter)

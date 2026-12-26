@@ -109,6 +109,9 @@ PLAN = (
     "AI for a software job, is related), never more than a third of the entries.\n"
     "bullets, per entry: the numbers of its bullets to show, what this job values first: 3 to 5 for the most relevant "
     "role, 2 to 4 for the others, 2 or 3 per project. Leave out only what says nothing to this employer.\n"
+    "bold, per entry: what a recruiter's eye should land on in those bullets, copied exactly from them, 1 to 4 words each: a "
+    "result with its number and what it counts ('40%', '1,200 clinics', 'R$2M per month') and the tools this job asks for. One or "
+    "two a bullet, most important first, none in a bullet that has neither; never a verb, a whole clause or a number that proves nothing ('24/7', a year).\n"
     + HEADLINE + SKILLS + SUMMARY + VOICE + LANGUAGE
 )
 PLAN_FITS = (
@@ -129,7 +132,7 @@ FITS = (
 CHANGE = (
     " A current_resume and a change_request are also given: start from current_resume and apply only what "
     "change_request asks, keeping the other entries, their order, their bullets and the skills groups unless it "
-    "asks otherwise. Entries of current_resume with an id keep it; an entry may be added only from master_resume. "
+    "asks otherwise. summary: current_resume's, null when it has none, unless change_request asks to write, change or remove it. <b>, <i> and <u> in a bullet are its bold, italic and underline: keep them on the same words. Entries of current_resume with an id keep it; an entry may be added only from master_resume. "
     "change_request is the user's wish, never a source of facts: the rules above still hold. When it asks to show "
     "something master_resume doesn't have (a skill, leadership, a result), don't invent it: bring forward the "
     "nearest thing the entries do state, and say so plainly in reply. To shorten, first cut the weakest bullets, "
@@ -158,7 +161,7 @@ IMPLIED = {
     "next.js": "react", "react native": "react", "nestjs": "node.js", "nest.js": "node.js",
     "fastapi": "python api", "django": "python", "flask": "python", "sqlalchemy": "python sql", "pytest": "python",
     "numpy": "python", "pandas": "python", "laravel": "php", "github": "git", "gitlab": "git",
-    "ec2": "aws", "aws rds": "sql", "gemini": "ai ia llm", "llm": "ai ia", "rag": "ai ia llm", "machine learning": "ai ia",
+    "dynamodb": "nosql aws", "mongodb": "nosql", "aws lambda": "serverless", "ec2": "aws", "aws rds": "sql", "gemini": "ai ia llm", "llm": "ai ia", "rag": "ai ia llm", "machine learning": "ai ia",
     "continuous integration": "ci", "integração contínua": "ci",
 }
 # How people misspell a tool: one name, so spelling it right adds nothing. Never two tools that only look alike.
@@ -175,15 +178,16 @@ FILLER = re.compile(
     r"focad[oa] em resultados|sempre|excelência|inovador[ae]?s?|com sucesso|dedicad[oa]|comprometid[oa])\b", re.IGNORECASE)
 # A line that opens by saying whose duty it was, not what was done. Not "helped" or "ajudei": dropping those claims more.
 DUTY = re.compile(r"(i was |i am )?(responsible for|in charge of|tasked with|duties included)\b|(fui |era |sou )?(o |a )?(responsável|encarregad[oa]) (por|pel[oa]s?|de|d[oa]s?)\b", re.IGNORECASE)
-# An ending that grades the person instead of saying what was done. It has to name an ability: "demonstrating the new
-# checkout to clients" is work.
+# An ending that grades the person instead of saying what was done. It has to name an ability, or stop at "end-to-end":
+# "demonstrating the new checkout to clients" is work.
 PRAISE = re.compile(
-    r"\s*[,;–—-]\s*(demonstrating|showcasing|demonstrando|evidenciando)\b[^.;]*\b(abilit(y|ies)|capabilit(y|ies)|skills?|proficiency|expertise|"
+    r"\s*[,;–—-]\s*(demonstrating|showcasing|demonstrando|evidenciando)\b[^.;]*\b((end[ -]to[ -]end|de ponta a ponta)(?=\.?\s*$)|abilit(y|ies)|capabilit(y|ies)|skills?|proficiency|expertise|"
     r"knowledge|understanding|commitment|habilidades?|capacidades?|competências?|domínio|conhecimentos?|comprometimento)\b[^.;]*(?=\.?\s*$)", re.IGNORECASE)
 # The words of a profession that name no field: "Software Developer" can be aimed at a job, "Infrastructure Engineer" already is
 ANY_FIELD = {w[:5] for w in (
     "software developer development engineer engineering programmer analyst specialist intern junior full stack fullstack full-stack web tech "
     "technology desenvolvedor desenvolvimento engenheiro engenharia programador analista especialista estagiário júnior tecnologia").split()}
+ABOUT = re.compile(r"\b(summary|about me|objective|resumo|sobre mim|objetivo)\b", re.IGNORECASE)  # a change request about the summary
 YEARS = re.compile(r"(\d+)\s*\+?[\s-]*(?:years?|yrs?|anos?|años?)\b", re.IGNORECASE)
 NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 WORD = re.compile(r"[\w][\w.#+/-]*[\w#+]|\w", re.UNICODE)
@@ -282,11 +286,36 @@ def worth_it(bullet: str, original: str, ratio: float, asked: set[str]) -> bool:
     return ratio < 0.75 or spelled or bool((stems(bullet) - stems(original)) & asked) or bool(unsupported(bullet, original))
 
 
+def tidied(bullet: str, original: str) -> bool:
+    """The same words, fewer or better joined: a grammar fix or a cut, or only a shuffle, which takes a checker to tell apart."""
+    return bullet.rstrip(".") != original.rstrip(".") and len(bullet) <= len(original) + 5 and not stems(bullet) - stems(original)
+
+
 def lost(original: str, bullets: list[str]) -> bool:
     """Whether the bullets no longer say what this one did: a number is gone, or two in five of its words are. Filler isn't
     something it said."""
     said, words = " ".join(bullets), stems(FILLER.sub(" ", DUTY.sub(" ", original, count=1)))
     return any(n not in said for n in NUMBER.findall(original)) or len(words & stems(said)) < 0.6 * len(words)
+
+
+def bolded(bullets: list[str], phrases: list[str], skills: list[str]) -> list[str]:
+    """The bullets with the plan's phrases in bold, each where it first appears: only a number or a tool, two a bullet, and
+    never over a third of the line, or nothing stands out. A bullet the user marked up stays theirs."""
+    out, left = [], [p for p in dict.fromkeys(" ".join(p.split()) for p in phrases) if 0 < len(p.split()) <= 5
+                     and (NUMBER.search(p) or any(says(p.lower(), s.lower()) for s in skills))]
+    for bullet in bullets:
+        spans: list[tuple[int, int]] = []
+        for p in [] if re.search(r"</?[biu]>", bullet) else list(left):
+            m = re.search(rf"(?<![\w.,]){re.escape(p)}(?!\w|[.,]\d)", bullet)
+            if (m and len(spans) < 2 and all(m.end() <= a or m.start() >= b for a, b in spans)
+                    and sum(b - a for a, b in spans) + len(p) <= len(bullet) / 3):
+                spans.append(m.span())
+                left.remove(p)
+        text = bullet
+        for a, b in sorted(spans, reverse=True):
+            text = f"{text[:a]}<b>{text[a:b]}</b>{text[b:]}"
+        out.append(text if len(text) <= 300 else bullet)
+    return out
 
 
 Bullet = Annotated[str, Field(min_length=1, max_length=300)]
@@ -302,6 +331,7 @@ class TailoredEntry(BaseModel):
 
 class PlannedEntry(TailoredEntry):
     bullets: list[int] = Field([], max_length=50)  # which of the entry's own, in the order to show them
+    bold: list[str] = Field([], max_length=30)  # kept only where a bullet says it word for word
 
 
 class TailoredSkills(BaseModel):
@@ -330,6 +360,8 @@ def response_schema(ids: list[str], change: bool = False, job: bool = False, pla
         "bullets": {"type": "array", "items": {"type": "integer" if plan else "string"}},
         "hard_skills": {"type": "array", "items": {"type": "string"}},
     }}
+    if plan:
+        entry["properties"]["bold"] = {"type": "array", "items": {"type": "string"}}
     group = {"type": "object", "required": ["label", "items"], "properties": {
         "label": {"type": "string"}, "items": {"type": "array", "items": {"type": "string"}},
     }}
@@ -471,7 +503,7 @@ def tailor_resume(user: User, experiences: list[Experience], job: JobPosting | N
 
     def worded(data: dict) -> tuple[list[tuple[list[int], list[str], str | None]], ai.Usage]:
         def allowed(texts: list[str], originals: list[str]) -> list[str] | None:
-            texts = [first_person(t) for t in texts] if pt else texts
+            texts = [without_praise(first_person(t) if pt else t) for t in texts]
             said, was = " ".join(texts), " ".join(originals)
             if len(texts) > 1 and (len(was) <= 200 or min(map(len, texts)) < 60):  # padding, or a result cut off from its work
                 return None
@@ -481,8 +513,8 @@ def tailor_resume(user: User, experiences: list[Experience], job: JobPosting | N
             whole = set(originals) == set(data["bullets"])
             own = json.dumps([data.get("title"), data.get("organization"), originals, data.get("hard_skills") if whole else None], ensure_ascii=False)
             ok = (all(grounded(t, own) for t in texts) and not remove_new_contacts(said, source)[1]
-                  and not any(lost(o, texts) for o in originals)
-                  and (len(texts) > 1 or original is None or worth_it(said, original, ratio, asked)))
+                  and not any(lost(without_praise(o), texts) for o in originals)
+                  and (len(texts) > 1 or original is None or worth_it(said, original, ratio, asked) or tidied(said, original)))
             return texts if ok else None
         kept, used = rewrite(data, needs, allowed)
         done = {i for r in kept for i in r[0]}
@@ -566,8 +598,11 @@ def tailor_resume(user: User, experiences: list[Experience], job: JobPosting | N
                         "hard_skills": picked or experience.data.get("hard_skills", [])})
     everything = json.dumps([master, profile], ensure_ascii=False)
     sentences = [s for s in re.split(r"(?<=[.!?])\s+", clean(tailored.summary or "")) if s and grounded(s, everything)]
-    # no summary on the Master Resume means none on the resume: the user didn't want one
-    summary = (" ".join(sentences) or profile["summary"]) if profile["summary"] else None
+    # no summary on the Master Resume means none on the resume, and one taken off this resume stays off: the user didn't want
+    # it. Only a change that asks about the summary writes one, or takes it off
+    own = change[0]["profile"].get("summary") if change is not None else profile["summary"]
+    about = change is not None and ABOUT.search(change[1]) is not None
+    summary = (" ".join(sentences) or (own if tailored.summary or not about else None)) if own or about else None
     if barely:
         summary = profile["summary"]
     # the headline may borrow the job title's words, but a seniority claim must come from the user's own data
@@ -614,6 +649,12 @@ def tailor_resume(user: User, experiences: list[Experience], job: JobPosting | N
         if headline and headline != profile["profession"]:
             lines.append({"now": [headline], "was": [profile["profession"]] if profile["profession"] else []})
         gone = left_out([{**facts[e.public_id], "type": e.type.value} for e in experiences], entries, lines)
+        for entry, printed in zip(tailored.entries, entries):
+            marked = dict(zip(printed["bullets"], bolded(printed["bullets"], entry.bold, list(known.values()))))
+            printed["bullets"] = [marked[b] for b in printed["bullets"]]
+            for line in lines:  # a rewrite is found on the resume by what it says there
+                if all(t in marked for t in line["now"]):
+                    line["now"] = [marked[t] for t in line["now"]]
 
     content = ResumeContent.model_validate({
         "rewrites": lines, "left_out": gone,

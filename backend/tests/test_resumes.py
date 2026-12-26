@@ -20,7 +20,7 @@ from test_renders import auth, client, db, make_user, new_slug
 DATA = {
     "title": "Backend Developer", "organization": "Acme", "start": "2024-03", "end": None,
     "location": "Remote", "bullets": ["Built the payments API"], "hard_skills": ["Python"], "soft_skills": [],
-    "section": None,
+    "section": None, "url": None,
 }
 
 
@@ -101,6 +101,15 @@ def create(client, world, **body):
 
 
 # --- POST /resumes -----------------------------------------------------------------
+
+def test_bold_is_the_same_on_the_page_and_in_what_changed(client, world, generate):
+    staged(generate, [{"experience_id": world["second"].public_id, "bullets": [0], "bold": ["Python", "a Go service"]}],
+           rewrites=[([0], "Python API that takes payments, built for the job")])
+    content = create(client, world, job_posting_id=world["job"].public_id).json()["content"]
+    line = "<b>Python</b> API that takes payments, built for the job"
+    assert line in [b for e in content["entries"] for b in e["bullets"]]
+    assert [line] in [r["now"] for r in content["rewrites"]]
+
 
 def test_create_copies_facts_from_the_db_and_text_from_the_ai(client, db, world, generate):
     staged(generate, [{"experience_id": world["second"].public_id, "bullets": [0]}, {"experience_id": world["first"].public_id, "bullets": []}],
@@ -540,6 +549,25 @@ def test_chat_keeps_each_change_and_its_reply(client, db, world, generate):
     # deleting the resume puts its chat away with it
     assert client.delete(f"/resumes/{resume.public_id}", headers=auth(alice)).status_code == 204
     assert client.get("/chat", params={"resume_id": resume.public_id}, headers=auth(alice)).status_code == 404
+
+
+@pytest.mark.parametrize(("has", "message", "written", "out"), [
+    (None, "Make the bullets shorter", "Backend developer.", None),  # taken off this resume: it stays off
+    (None, "Escreve um resumo para mim", "Backend developer.", "Backend developer."),
+    ("Backend developer.", "Remove the summary", None, None),
+    ("Backend developer.", "Make the bullets shorter", None, "Backend developer."),
+])
+def test_a_summary_comes_and_goes_only_when_asked(client, db, world, generate, has, message, written, out):
+    alice = world["alice"]
+    alice.summary = "The one on the profile."
+    resume = make_resume(db, alice, world["classic"])
+    resume.content = {"profile": {"name": "Zz", "email": "zz@example.com", "summary": has, "links": []},
+                      "entries": [dict(DATA, title="Backend Developer", type="professional")]}
+    db.flush()
+    generate.return_value.text = json.dumps({"summary": written, "reply": "Done.", "entries": [
+        {"experience_id": world["first"].public_id, "bullets": ["Built the payments API"]}]})
+    res = client.post(f"/resumes/{resume.public_id}/changes", json={"message": message}, headers=auth(alice))
+    assert res.status_code == 201 and res.json()["content"]["profile"]["summary"] == out
 
 
 def test_a_change_that_changes_nothing_saves_no_version(client, db, world, generate):

@@ -641,8 +641,8 @@ export function Content({
   // an entry folded to one line: its title, then its company and dates (or its first two texts)
   const by = (g: Group, hint: string) => g.fields.find((f) => f.hint === hint);
   const summary = (g: Group, i: number) => {
-    const head = by(g, "Title") ?? g.fields[0];
-    const sub = [by(g, "Company") ?? g.fields[1], by(g, "Dates")].filter((f): f is Field => !!f && f !== head);
+    const head = by(g, "Title") ?? by(g, "Degree") ?? g.fields[0];
+    const sub = [...new Set([by(g, "Company") ?? by(g, "School") ?? g.fields[1], by(g, "Dates")])].filter((f): f is Field => !!f && f !== head);
     return { head: head ? run(head) : t.entry(i + 1), sub: sub.map(run).join(" · ") };
   };
   const panel = "h-(--accordion-panel-height) overflow-hidden transition-[height] duration-200 ease-out data-ending-style:h-0 data-starting-style:h-0 motion-reduce:transition-none";
@@ -720,7 +720,7 @@ export function Content({
                       // a company and its place share a row; a title or dates need the width
                       <div className="grid grid-cols-2 gap-1.5">
                         {labelled.map((f) => {
-                          const span = f.hint === "Company" || f.hint === "Location" ? "" : "col-span-2";
+                          const span = g.fields.some((x) => x.hint === "Location") && ["Company", "School", "Location"].includes(f.hint!) ? "" : "col-span-2";
                           const d = f.hint === "Dates" ? undates(run(f)) : null;
                           // dates written the resume's way are picked as months; any other way stays a text
                           if (d)

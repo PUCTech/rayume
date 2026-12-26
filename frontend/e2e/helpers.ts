@@ -11,7 +11,7 @@ export async function open(page: Page, path: string) {
 }
 const uncached = new WeakSet<Page>();
 
-export const CV = "Software engineering intern, Acme, 2024. Built an internal dashboard in React.";
+export const CV = "Student who builds web apps.\nSoftware engineering intern, Acme, 2024. Built an internal dashboard in React.";
 
 // a fresh account per test, so specs run in parallel on one database
 export function newUser() {

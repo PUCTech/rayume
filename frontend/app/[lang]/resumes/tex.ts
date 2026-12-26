@@ -233,7 +233,7 @@ const experience = "\\ressection{Experience}";
 // its own; a text left empty (an optional last one) leaves its part out. Every text goes through esc.
 const dashed = ([a, b, c]: string[]) => `\\textbf{${a}} -- ${b}${c ? `\\hfill ${c}` : ""}`;
 export const kinds: Record<string, { fields: string[]; optional?: number; tex: (f: string[]) => string }> = {
-  Education: { fields: ["Degree", "School", "Dates"], optional: 2, tex: dashed },
+  Education: { fields: ["Degree", "School", "Dates"], optional: 2, tex: ([a, b, c]) => `\\role{${b}}{}{${a}}{${c}}` },
   Certifications: { fields: ["Name", "Issuer", "Year"], optional: 2, tex: dashed },
   "Technical Skills": { fields: ["Label", "Skills"], tex: ([a, b]) => `\\textbf{${a}:} ${b}` },
 };
@@ -285,6 +285,22 @@ function header(pre: string[], doc: Doc): Tagged[] {
   return [...lines.slice(0, at), ...rebuilt, ...lines.slice(end + 1)];
 }
 
+// Roles at one employer (or courses at one school), one after another, name it once: the later ones are a title and dates
+// under it, as \role writes a job with no company (latex.py's under_one). One in another city keeps its own line.
+const roleArgs = new RegExp(`^\\\\role${"\\{((?:\\\\.|[^{}\\\\]|\\{[^{}]*\\})*)\\}".repeat(4)}$`);
+function underOne<T extends { line: string }>(lines: T[]): T[] {
+  let at = ["", ""];
+  return lines.map((l) => {
+    if (l.line.startsWith("\\ressection") || plainLine(l.line)) at = ["", ""];
+    const m = l.line.match(roleArgs);
+    if (!m) return l;
+    const [, org, place, title, when] = m;
+    if (org && org.toLowerCase() === at[0].toLowerCase() && (!place || place === at[1])) return { ...l, line: `\\role{}{}{${title}}{${when}}` };
+    at = [org, place];
+    return l;
+  });
+}
+
 // a line that's text of its own, not a list's or a section's
 const plainLine = (l: string) => !!l.trim() && !/^(%|\\begin|\\end|\\item|\\vspace|\\ressection|\\role)/.test(l);
 
@@ -323,7 +339,7 @@ function tagged(body: string, doc: Doc): (Tagged & { entry?: string })[] {
   added();
   // the entries after Experience only: the header's items are separated by bullets, and a job's lines by its role
   const set = (t?: Tagged & { entry?: string }) => !!t?.entry && plainLine(t.line) && !blocks.some((b) => b.id === t.tag);
-  return out.map((t, k) => {
+  return underOne(out).map((t, k) => {
     if (!set(t)) return t;
     const bare = t.line.replace(/\\\\$/, "");
     return { ...t, line: set(out[k + 1]) ? `${bare}\\\\` : bare };
@@ -479,6 +495,7 @@ export type Field = { key: string; was: string; hint?: string; link?: boolean };
 export type Group = { fields: Field[]; items: string[]; job?: string; entry?: string };
 export type Section = { title: string; groups: Group[] };
 const hints: Record<string, string[]> = { "\\role": ["Company", "Location", "Title", "Dates"], "\\resheader": ["Name"] };
+const school = ["School", "Location", "Degree", "Dates"];
 export function outline(body: string, doc: Doc, bullets: { id: string; text: string }[]): Section[] {
   bullets = [...bullets, ...projectBullets(doc)];
   const sections: Section[] = [{ title: "Contact", groups: [{ fields: [], items: [] }] }];
@@ -513,7 +530,7 @@ export function outline(body: string, doc: Doc, bullets: { id: string; text: str
       if (m[0] === "}" && line[last - 1] === "{" && !line.slice(last, m.index).trim()) queue.shift();
       chunk(m.index);
       last = m.index + m[0].length;
-      if (m[0] in hints) queue = [...hints[m[0]]];
+      if (m[0] in hints) queue = [...(sections.at(-1)!.title === "Education" ? school : hints[m[0]])];
       if (/^\\[a-zA-Z]/.test(m[0])) before = m[0];
       else if (m[0] === "}") before = "";
     }

@@ -53,6 +53,13 @@ def _section(value: object) -> object:
 SectionName = Annotated[Annotated[str, Field(max_length=40)] | None, BeforeValidator(_section)]
 
 
+def _web(value: object) -> object:
+    """An address as people paste it, with its scheme."""
+    if not isinstance(value, str):
+        return value
+    return (value if re.match(r"[a-z][a-z0-9+.-]*:", value, re.IGNORECASE) else f"https://{value}") if (value := value.strip()) else None
+
+
 class ExperienceData(BaseModel):
     """experiences.data: the AI's structured output for one entry. The caps bound model output too (security doc)."""
 
@@ -66,6 +73,8 @@ class ExperienceData(BaseModel):
     soft_skills: Skills = []
     section: SectionName = Field(None, description="The heading it prints under when that isn't its type's own, like "
                                  "Hackathons, Awards or Leadership; else null")
+    url: Annotated[Annotated[str, Field(max_length=500, pattern=r"^https?://[^\s<>\"]+$")] | None, BeforeValidator(_web)] = Field(
+        None, description="A certification's verification page (Credly, the issuer's), linked from its name. Only one the user gave")
 
 
 Language = Literal["en", "pt-BR"]  # languages.LANGUAGES: the ones a resume can be translated into
