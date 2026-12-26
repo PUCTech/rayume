@@ -4,10 +4,10 @@
 export const legal = {
   updated: "December 22, 2026",
   // termsUpdated and privacyUpdated: LEGAL_VERSION in the backend's auth.py is the later of the two, saved with each new account.
-  // the Terms changed on their own (arbitration added, then who runs Rayume); accounts made before termsUpdated move over on termsEffective,
-  // 30 days later, as the Terms' own Changes section promises
-  termsUpdated: "December 24, 2026",
-  termsEffective: "January 23, 2027",
+  // the Terms: paid plans on sale. Accounts made before termsUpdated move over on termsEffective: the same day this once, since they were
+  // the team's and friends' (Raul, 2026-12-24). From now on, 30 days later, as the Terms' own Changes section promises
+  termsUpdated: "December 25, 2026",
+  termsEffective: "December 25, 2026",
   // the Cookie Policy: the signed-in note in local storage, the gallery's pages of your resume, when we offered a passkey, and how you last signed in
   cookiesUpdated: "December 25, 2026",
   accessibilityUpdated: "December 25, 2026",
