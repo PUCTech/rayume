@@ -40,12 +40,15 @@
 \NewDocumentCommand \iflinks { +m } { \seq_if_empty:NF \l_ry_links_seq {#1} }
 \ExplSyntaxOff
 \newcommand{\contactitem}[2]{#2}
+% an underline can't wrap: a linked name wider than its column goes without one
+\let\ruled\underline
+\renewcommand{\underline}[1]{\begingroup\sbox0{#1}\ifdim\wd0>\linewidth\endgroup#1\else\endgroup\ruled{#1}\fi}
 \definecolor{navy}{HTML}{00367B}
 \renewcommand{\contactitem}[2]{{\renewcommand{\underline}[1]{##1}#2}}
 \newcommand{\resheader}[2]{\readcontact{#2}{\centering{\LARGE\bfseries\itshape\color{navy} #1\par}\vspace{9pt}\contactall{ {\color{navy}$\ast$} }\par}\vspace{2pt}}
 \newcommand{\ressection}[1]{\par\leftskip=0pt\vspace{9pt}{\bfseries\itshape\color{navy} #1\par}\nobreak\vspace{2.5pt}{\color{navy}\hrule}\nobreak\vspace{5pt}\vspace{2.5pt}\leftskip=0.22in}
-\newcommand{\role}[4]{\if\relax\detokenize{#1}\relax
-  {\bfseries #3}\hfill{\itshape #4}\par\if\relax\detokenize{#2}\relax\else{\itshape #2}\par\fi
+\newcommand{\role}[4]{\ifx\relax#1\relax
+  \ifx\relax#1\empty{\itshape #3}\else{\bfseries #3}\fi\hfill{\itshape #4}\par\if\relax\detokenize{#2}\relax\else{\itshape #2}\par\fi
   \else{\bfseries #1}\hfill{\itshape #4}\par{\itshape #3}\hfill{\itshape #2}\par\fi}
 \setlist[itemize]{leftmargin=0.5in,label={\raisebox{0.15ex}{\scriptsize\textbullet}},itemsep=1pt,parsep=0pt,topsep=2pt,partopsep=0pt,itemsep=2pt,topsep=4pt}
 

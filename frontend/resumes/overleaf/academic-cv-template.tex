@@ -40,14 +40,17 @@
 \NewDocumentCommand \iflinks { +m } { \seq_if_empty:NF \l_ry_links_seq {#1} }
 \ExplSyntaxOff
 \newcommand{\contactitem}[2]{#2}
+% an underline can't wrap: a linked name wider than its column goes without one
+\let\ruled\underline
+\renewcommand{\underline}[1]{\begingroup\sbox0{#1}\ifdim\wd0>\linewidth\endgroup#1\else\endgroup\ruled{#1}\fi}
 \definecolor{olive}{HTML}{3C8031}
 \renewcommand{\contactitem}[2]{{\renewcommand{\underline}[1]{##1}\makebox[0.33\textwidth][l]{\csname label#1\endcsname #2}}}
 \newcommand{\labelmail}{\textbf{Email}: }\newcommand{\labelphone}{\textbf{Phone}: }
 \newcommand{\resheader}[2]{\readcontact{#2}{{\Huge #1\par}\vspace{12pt}\ifaddress{\contactaddress\par}\contactlist{\allowbreak}\par}\vspace{8pt}}
 % the title stands in a column of its own, beside the section's first line
 \newcommand{\ressection}[1]{\par\vspace{11pt}\leftskip=1.4in\everypar{\global\everypar{}\llap{\makebox[1.4in][l]{\normalfont\color{olive}#1}}}}
-\newcommand{\role}[4]{\if\relax\detokenize{#1}\relax
-  {\bfseries #3}\hfill{ #4}\par\if\relax\detokenize{#2}\relax\else{ #2}\par\fi
+\newcommand{\role}[4]{\ifx\relax#1\relax
+  \ifx\relax#1\empty{ #3}\else{\bfseries #3}\fi\hfill{ #4}\par\if\relax\detokenize{#2}\relax\else{ #2}\par\fi
   \else{\bfseries #1}\hfill{ #2}\par{ #3}\hfill{ #4}\par\fi}
 \setlist[itemize]{leftmargin=1.62in,label={\raisebox{0.15ex}{\scriptsize\textbullet}},itemsep=1pt,parsep=0pt,topsep=2pt,partopsep=0pt}
 

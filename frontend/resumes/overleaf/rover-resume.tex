@@ -41,6 +41,9 @@
 \NewDocumentCommand \iflinks { +m } { \seq_if_empty:NF \l_ry_links_seq {#1} }
 \ExplSyntaxOff
 \newcommand{\contactitem}[2]{#2}
+% an underline can't wrap: a linked name wider than its column goes without one
+\let\ruled\underline
+\renewcommand{\underline}[1]{\begingroup\sbox0{#1}\ifdim\wd0>\linewidth\endgroup#1\else\endgroup\ruled{#1}\fi}
 \AtBeginDocument{\let\bullet\mid}
 \definecolor{sepia}{HTML}{671800}
 \usepackage{fontawesome5}
@@ -52,8 +55,8 @@
 \newcommand{\ressection}[1]{\par\vspace{11pt}{\color{sepia}\large\interheavy\MakeUppercase{#1}}~{\color{gray}\leaders\hrule height 0.75ex depth -0.6ex\hfill}\null\par\nobreak\vspace{3pt}}
 \renewcommand{\iconlinkedin}{\faLinkedinIn}
 \newcommand{\resheader}[2]{\readcontact{#2}{\centering{\fontsize{36}{36}\selectfont\interheavy \MakeUppercase{#1}\par}\vspace{10pt}\small\contactall{ $|$ }\par}\vspace{0pt}}
-\newcommand{\role}[4]{\if\relax\detokenize{#1}\relax
-  {\large\fontseries{sb}\selectfont #3}\hfill{\large\fontseries{sb}\selectfont #4}\par\if\relax\detokenize{#2}\relax\else{\large\fontseries{medium}\selectfont #2}\par\fi
+\newcommand{\role}[4]{\ifx\relax#1\relax
+  \ifx\relax#1\empty{\large\fontseries{medium}\selectfont #3}\else{\large\fontseries{sb}\selectfont #3}\fi\hfill{\large\fontseries{sb}\selectfont #4}\par\if\relax\detokenize{#2}\relax\else{\large\fontseries{medium}\selectfont #2}\par\fi
   \else{\large\fontseries{sb}\selectfont #1}\hfill{\large\fontseries{sb}\selectfont #4}\par{\large\fontseries{medium}\selectfont #3}\hfill{\large\fontseries{medium}\selectfont #2}\par\fi}
 \setlist[itemize]{leftmargin=1.5em,label=\textbullet,itemsep=1pt,parsep=0pt,topsep=2pt,partopsep=0pt,itemsep=0pt}
 

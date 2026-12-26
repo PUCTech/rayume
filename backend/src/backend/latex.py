@@ -133,15 +133,19 @@ def _contact(content: ResumeContent) -> str:
     return " $\\bullet$\n".join(items)
 
 
+SAME = "\\relax"
+
+
 def under_one(entries: list) -> list:
     """The entries as they print one after another: a role at the employer of the one before it (or a course at its school)
-    is a title and dates under it, unless it was in another city (tex.ts's underOne)."""
+    is a title and dates under it, unless it was in another city (tex.ts's underOne). SAME says so to the template, which sets
+    that title as it sets one under a company; an empty company is a role that has none, whose title stands alone."""
     out, above = [], None
     for e in entries:
         role = e.type in ("professional", "volunteering", "education")
         if (role and above and e.organization and e.organization.casefold() == (above.organization or "").casefold()
                 and (not e.location or e.location == above.location)):
-            out.append(e.model_copy(update={"organization": None, "location": None}))
+            out.append(e.model_copy(update={"organization": SAME, "location": None}))
         else:
             above = e if role else None
             out.append(e)
@@ -149,7 +153,8 @@ def under_one(entries: list) -> list:
 
 
 def _role(entry, lang: str | None = None) -> str:
-    return (f"\\role{{{tex_text(entry.organization or '')}}}{{{tex_text(entry.location or '')}}}"
+    org = SAME if entry.organization == SAME else tex_text(entry.organization or "")
+    return (f"\\role{{{org}}}{{{tex_text(entry.location or '')}}}"
             f"{{{tex_text(entry.title)}}}{{{tex_text(dates(entry.start, entry.end, lang))}}}\n{_bullets(entry.bullets)}")
 
 
@@ -173,8 +178,15 @@ def _award(entry, lang: str | None = None) -> str:
     return f"{head}{_at_right(dates(entry.start, entry.end, lang))}\n{_bullets(entry.bullets)}"
 
 
+def certified(title: str, code: str | None) -> str:
+    """A certification's name with its exam's code (model.ts's certified)."""
+    if not code:
+        return title
+    return f"{title[:-1]}, {code})" if title.endswith(")") else f"{title} ({code})"
+
+
 def _certification(entry, lang: str | None = None) -> str:
-    title, link = tex_text(entry.title), entry.url and href(entry.url)
+    title, link = tex_text(certified(entry.title, entry.code)), entry.url and href(entry.url)
     head = f"\\textbf{{\\href{{{link}}}{{\\underline{{{title}}}}}}}" if link else f"\\textbf{{{title}}}"
     if entry.organization:
         head += f" -- {tex_text(entry.organization)}"

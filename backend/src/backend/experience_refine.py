@@ -8,6 +8,7 @@ from pydantic import ValidationError
 from . import ai
 from .languages import VOICE
 from .models import ExperienceType
+from .exam_codes import exam_code
 from .schemas import ExperienceData
 
 INSTRUCTION = (
@@ -58,7 +59,7 @@ def refine_experience(kind: ExperienceType, raw_text: str) -> tuple[dict, ai.Usa
     Raises ValueError (pydantic's ValidationError included) when the output is missing or invalid.
     """
     schema = ExperienceData.model_json_schema()
-    del schema["properties"]["url"]  # link_in's
+    del schema["properties"]["url"], schema["properties"]["code"]  # link_in's and exam_code's
     text, usage = ai.generate_json(
         system=INSTRUCTION, schema=schema, max_tokens=4096, timeout_s=30,
         contents=f'<experience type="{kind.value}">{escape(raw_text)}</experience>',
@@ -69,7 +70,8 @@ def refine_experience(kind: ExperienceType, raw_text: str) -> tuple[dict, ai.Usa
     data = ai.fill_dates(data, raw_text)  # the model sometimes drops dates the entry plainly gives
 
     clean, stripped = strip_new_contacts(data, raw_text)
-    return clean.model_dump(mode="json") | {"url": link_in(kind, raw_text)}, usage, stripped
+    data = clean.model_dump(mode="json")
+    return data | {"url": link_in(kind, raw_text), "code": exam_code(kind, data)}, usage, stripped
 
 
 def remove_new_contacts(text: str, source: str) -> tuple[str, bool]:

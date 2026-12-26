@@ -40,6 +40,9 @@
 \NewDocumentCommand \iflinks { +m } { \seq_if_empty:NF \l_ry_links_seq {#1} }
 \ExplSyntaxOff
 \newcommand{\contactitem}[2]{#2}
+% an underline can't wrap: a linked name wider than its column goes without one
+\let\ruled\underline
+\renewcommand{\underline}[1]{\begingroup\sbox0{#1}\ifdim\wd0>\linewidth\endgroup#1\else\endgroup\ruled{#1}\fi}
 \usepackage{fontawesome5}
 \newcommand{\iconof}[1]{\csname icon#1\endcsname}
 \newcommand{\iconmail}{\faEnvelope}\newcommand{\iconphone}{\faPhone*}\newcommand{\iconlink}{\faLink}
@@ -68,8 +71,8 @@
 \newcommand{\narrowsection}[1]{\par\leftskip=0pt\vspace{12pt}{\LARGE\scshape \MakeLowercase{#1}\par}\nobreak\vspace{2.5pt}\hrule\nobreak\vspace{4pt}\vspace{2.5pt}\leftskip=0pt}
 \newcommand{\ressection}[1]{\par\ifside{#1}{\switchcolumn[1]\raggedright\narrowsection{#1}}{\switchcolumn[0]\raggedright\widesection{#1}}}
 \newcommand{\resheader}[2]{\readcontact{#2}\begin{minipage}{0.63\textwidth}\centering{\Huge #1\par}\ifaddress{\vspace{8pt}\large\contactaddress\par}\end{minipage}\hfill\begin{minipage}{0.33\textwidth}\small\contactlist{\\[2pt]}\end{minipage}\par\vspace{10pt}\opencolumns}
-\newcommand{\role}[4]{\if\relax\detokenize{#1}\relax
-  {\bfseries #3}\hfill{ #4}\par\if\relax\detokenize{#2}\relax\else{ #2}\par\fi
+\newcommand{\role}[4]{\ifx\relax#1\relax
+  \ifx\relax#1\empty{ #3}\else{\bfseries #3}\fi\hfill{ #4}\par\if\relax\detokenize{#2}\relax\else{ #2}\par\fi
   \else{\bfseries #1}\hfill{ #2}\par{ #3}\hfill{ #4}\par\fi}
 \setlist[itemize]{leftmargin=1em,label=\textbullet,itemsep=1pt,parsep=0pt,topsep=2pt,partopsep=0pt,before=\small,itemsep=2pt,topsep=4pt}
 

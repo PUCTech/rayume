@@ -40,6 +40,9 @@
 \NewDocumentCommand \iflinks { +m } { \seq_if_empty:NF \l_ry_links_seq {#1} }
 \ExplSyntaxOff
 \newcommand{\contactitem}[2]{#2}
+% an underline can't wrap: a linked name wider than its column goes without one
+\let\ruled\underline
+\renewcommand{\underline}[1]{\begingroup\sbox0{#1}\ifdim\wd0>\linewidth\endgroup#1\else\endgroup\ruled{#1}\fi}
 \renewcommand{\contactitem}[2]{{\renewcommand{\underline}[1]{##1}#2}}
 \definecolor{ink}{HTML}{333333}
 \definecolor{soft}{HTML}{5E5E5E}
@@ -47,7 +50,7 @@
 \AtBeginDocument{\color{ink}}
 \newcommand{\resheader}[2]{\readcontact{#2}{\centering{\fontsize{36}{40}\selectfont #1\par}\vspace{5pt}{\raleway\color{soft}\contactall{ | }\par}\vspace{5pt}\makebox[\textwidth][c]{\rule{\paperwidth}{0.4pt}}\par}\vspace{4pt}}
 \newcommand{\ressection}[1]{\par\vspace{9pt}{\Large\color{soft} \MakeUppercase{#1}\par}\nobreak\vspace{3pt}}
-\newcommand{\role}[4]{\if\relax\detokenize{#1}\relax{\large\bfseries #3}\else{\large\bfseries\MakeUppercase{#1}} {\raleway| }{\raleway #3}\fi\par{\raleway\small\color{soft}#4\if\relax\detokenize{#2}\relax\else{ | }#2\fi\par}}
+\newcommand{\role}[4]{\ifx\relax#1\relax\ifx\relax#1\empty{\raleway #3}\else{\large\bfseries #3}\fi\else{\large\bfseries\MakeUppercase{#1}} {\raleway| }{\raleway #3}\fi\par{\raleway\small\color{soft}#4\if\relax\detokenize{#2}\relax\else{ | }#2\fi\par}}
 \setlist[itemize]{leftmargin=1.9em,label=\textbullet,itemsep=1pt,parsep=0pt,topsep=2pt,partopsep=0pt,itemsep=0pt,topsep=3pt}
 
 \begin{document}

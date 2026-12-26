@@ -18,6 +18,7 @@ export type ExperienceData = {
   soft_skills: string[];
   section?: string | null; // the heading it prints under, when not its type's own (Hackathons, Awards)
   url?: string | null; // a certification's verification page, linked from its name
+  code?: string | null; // its exam's code, CLF-C02, which the API fills for the ones it knows
 };
 
 export type Experience = {
@@ -31,7 +32,7 @@ export type Experience = {
 };
 
 // ExperienceData's caps in the backend (schemas.py); past them the API answers 422
-export const caps = { raw: 5000, title: 200, organization: 200, location: 100, bullets: 8, bullet: 300, skills: 30, skill: 40, section: 40, url: 500 };
+export const caps = { raw: 5000, title: 200, organization: 200, location: 100, bullets: 8, bullet: 300, skills: 30, skill: 40, section: 40, url: 500, code: 20 };
 
 const one = (id: string) => `/experiences/${encodeURIComponent(id)}`;
 

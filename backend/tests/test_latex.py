@@ -343,7 +343,16 @@ def test_roles_at_one_employer_name_it_once():
                job | {"type": "education", "title": "B.Sc.", "organization": "UFPE"}]
     body = build_body(ResumeContent.model_validate(content | {"entries": entries}))
     heads = re.findall(r"\\role\{(.*?)\}\{(.*?)\}\{(.*?)\}", body)
-    assert heads == [("Hospital A", "Recife", "ICT Officer"), ("", "", "ICT Intern"), ("Hospital A", "Natal", "Trainee"), ("UFPE", "Recife", "B.Sc.")]
+    assert heads == [("Hospital A", "Recife", "ICT Officer"), (r"\relax", "", "ICT Intern"), ("Hospital A", "Natal", "Trainee"), ("UFPE", "Recife", "B.Sc.")]
+
+
+def test_a_certification_says_its_exam():
+    content = payload_content().model_dump()
+    cert = next(e for e in content["entries"] if e["type"] == "certification") | {"title": "AWS & Co", "organization": "AWS", "code": "CLF-C02"}
+    say = lambda **new: build_body(ResumeContent.model_validate(content | {"entries": [cert | new]}))  # noqa: E731
+    assert r"\textbf{AWS \& Co (CLF-C02)} -- AWS" in say()
+    assert r"\textbf{Network Associate (CCNA, 200-301)}" in say(title="Network Associate (CCNA)", code="200-301")
+    assert r"{\underline{AWS \& Co (CLF-C02)}}" in say(url="credly.com/badges/a")
 
 
 def test_a_certification_links_its_verification_page():

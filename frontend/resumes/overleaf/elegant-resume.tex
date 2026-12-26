@@ -40,6 +40,9 @@
 \NewDocumentCommand \iflinks { +m } { \seq_if_empty:NF \l_ry_links_seq {#1} }
 \ExplSyntaxOff
 \newcommand{\contactitem}[2]{#2}
+% an underline can't wrap: a linked name wider than its column goes without one
+\let\ruled\underline
+\renewcommand{\underline}[1]{\begingroup\sbox0{#1}\ifdim\wd0>\linewidth\endgroup#1\else\endgroup\ruled{#1}\fi}
 \definecolor{sky}{HTML}{3F6FE0}
 \definecolor{ink}{HTML}{333333}
 \AtBeginDocument{\color{ink}}
@@ -50,7 +53,7 @@
 \renewcommand{\contactitem}[2]{{\renewcommand{\underline}[1]{##1}\mbox{{\color{sky}\iconof{#1}}\ \ #2}}}
 \newcommand{\resheader}[2]{\readcontact{#2}{\centering{\Large\bfseries\addfontfeatures{LetterSpace=8} \MakeUppercase{#1}\par}\vspace{6pt}{\footnotesize\bfseries\ifaddress{{\color{sky}\faMapMarker*}\ \ \contactaddress\qquad}\contactlist{\qquad}\par}\par}\vspace{2pt}}
 \newcommand{\ressection}[1]{\par\leftskip=0pt\vspace{11pt}{\small\bfseries\addfontfeatures{LetterSpace=8}\color{sky} \MakeUppercase{#1}\par}\nobreak\vspace{2.5pt}{\color{sky}\hrule height 1.2pt}\nobreak\vspace{6pt}\vspace{2.5pt}\leftskip=0pt}
-\newcommand{\role}[4]{\if\relax\detokenize{#1}\relax\textbf{#3}\else\textbf{\MakeUppercase{#1}}\hfill\textbf{#3}\fi\par\if\relax\detokenize{#2}\relax\else{\color{sky}\faMapMarker*}\ \ #2\fi\hfill{\color{sky}\faCalendar[regular]}\ \ #4\par\vspace{1pt}}
+\newcommand{\role}[4]{\ifx\relax#1\relax\textbf{#3}\else\textbf{\MakeUppercase{#1}}\hfill\textbf{#3}\fi\par\if\relax\detokenize{#2}\relax\else{\color{sky}\faMapMarker*}\ \ #2\fi\hfill{\color{sky}\faCalendar[regular]}\ \ #4\par\vspace{1pt}}
 \setlist[itemize]{leftmargin=1.3em,label={\color{sky}\textbullet},itemsep=1pt,parsep=0pt,topsep=2pt,partopsep=0pt}
 
 \begin{document}

@@ -20,7 +20,7 @@ from test_renders import auth, client, db, make_user, new_slug
 DATA = {
     "title": "Backend Developer", "organization": "Acme", "start": "2024-03", "end": None,
     "location": "Remote", "bullets": ["Built the payments API"], "hard_skills": ["Python"], "soft_skills": [],
-    "section": None, "url": None,
+    "section": None, "url": None, "code": None,
 }
 
 

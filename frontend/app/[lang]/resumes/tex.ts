@@ -286,7 +286,7 @@ function header(pre: string[], doc: Doc): Tagged[] {
 }
 
 // Roles at one employer (or courses at one school), one after another, name it once: the later ones are a title and dates
-// under it, as \role writes a job with no company (latex.py's under_one). One in another city keeps its own line.
+// under it: \relax for the company tells the template (latex.py's under_one). One in another city keeps its own line.
 const roleArgs = new RegExp(`^\\\\role${"\\{((?:\\\\.|[^{}\\\\]|\\{[^{}]*\\})*)\\}".repeat(4)}$`);
 function underOne<T extends { line: string }>(lines: T[]): T[] {
   let at = ["", ""];
@@ -295,7 +295,7 @@ function underOne<T extends { line: string }>(lines: T[]): T[] {
     const m = l.line.match(roleArgs);
     if (!m) return l;
     const [, org, place, title, when] = m;
-    if (org && org.toLowerCase() === at[0].toLowerCase() && (!place || place === at[1])) return { ...l, line: `\\role{}{}{${title}}{${when}}` };
+    if (org && org.toLowerCase() === at[0].toLowerCase() && (!place || place === at[1])) return { ...l, line: `\\role{\\relax}{}{${title}}{${when}}` };
     at = [org, place];
     return l;
   });
@@ -501,7 +501,7 @@ export function outline(body: string, doc: Doc, bullets: { id: string; text: str
   const sections: Section[] = [{ title: "Contact", groups: [{ fields: [], items: [] }] }];
   const all = tagged(body, doc);
   const source = all.map((t) => t.line);
-  const texts = source.map((line) => (line.startsWith("\\item ") ? "" : line));
+  const texts = source.map((line) => (line.startsWith("\\item ") ? "" : line.replace("\\role{\\relax}", "\\role{}")));
   texts.forEach((line, at) => {
     const section = sections.at(-1)!;
     if (!line) {
