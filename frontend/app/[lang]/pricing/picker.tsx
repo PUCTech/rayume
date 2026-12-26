@@ -7,127 +7,14 @@ import { Button, ButtonLink, Container, Reveal, ease, pageTitle, useStill } from
 import { Briefcase, ChartBar, Check, CheckCircle, CircleNotch, EnvelopeSimple, FileText, Microphone, PencilSimple, Plugs, Sparkle, Stack } from "@/components/icons";
 import { api, say } from "@/lib/api";
 import { ApiError, currentUser } from "@/lib/auth";
-import { copy } from "@/lib/i18n";
 import { useLang } from "../lang";
 import { legal } from "../legal/info";
 import { MONTHS, brl, monthly, plans, saved, total, type Plan } from "./plans";
 import { Ladder } from "./ladder";
 import { Months } from "./months";
 import { PageSky } from "../page-sky";
+import { pricing as text } from "./words";
 
-type Card = { name: string; who: string; base?: string; has: string[]; planned: string[] };
-const text = copy({
-  en: {
-    title: "Pay for the months you're\u00a0looking.",
-    lead: "Then stop, because you got the job. Rayume is free today and the paid plans aren't on sale yet. This is what we plan to charge.",
-    leadOnSale: "Then stop, because you got the job. You pay once, and nothing renews by itself.",
-    left: "Payment cancelled. You haven't been charged.",
-    legend: "How many months will you be looking?",
-    month: (n: number): string => (n === 1 ? "month" : "months"),
-    perMonth: "a month",
-    zero: "Free, for as long as you need",
-    once: (sum: string) => `${sum}, paid once`,
-    save: (sum: string) => `You save ${sum}`,
-    resumes: "resumes tailored by Rayume every month",
-    chat: "chat messages every month, with web search",
-    pace: { free: "Two or three a week", plus: "About three a day", pro: "About ten a day" },
-    pick: "Our pick",
-    was: "Price for one month:",
-    planned: "Planned",
-    start: "Start free",
-    soon: "Not on sale yet",
-    get: (name: string, sum: string) => `Get ${name} for ${sum}`,
-    opening: "Opening Stripe",
-    fine: "One payment in reais, on Stripe's page. Cancel within 7 days and get all of it back.",
-    terms: "Terms",
-    seller: "Sold by",
-    failed: "Couldn't open the payment page, and nothing was charged. Try again.",
-    cards: {
-      free: {
-        name: "Free",
-        who: "Everything Rayume does today.",
-        has: ["Your Master Resume, and every version you sent", "The job notebook and the browser extension", "Every template, the editor and Code mode", "Your own AI: Claude, ChatGPT, Cursor and more"],
-        planned: [],
-      },
-      plus: {
-        name: "Plus",
-        who: "For a search you're serious about.",
-        has: [], base: "Everything in Free",
-        planned: ["A reminder when it's time to follow up", "Which of your resumes got interviews"],
-      },
-      pro: {
-        name: "Pro",
-        who: "For applying every single day.",
-        has: [], base: "Everything in Plus",
-        planned: ["Several jobs prepared at once, each for you to approve", "Interview practice from the resume you sent", "Cover letters from the same facts"],
-      },
-    } as Record<Plan, Card>,
-    campus: {
-      name: "Campus",
-      who: "Rayume for a whole class, for universities, bootcamps and student groups.",
-      has: ["Pro for every student", "One payment for the group, for the months it needs", "Each resume belongs to the student, not to the school"],
-      price: "Priced by group size",
-      cta: "Talk to us",
-      note: "Tell us how many students you have:",
-      subject: "Rayume for our students",
-    },
-  },
-  "pt-BR": {
-    title: "Pague só pelos meses de\u00a0procura.",
-    lead: "Depois pare, porque a vaga é sua. O Rayume é grátis hoje e os planos pagos ainda não estão à venda. Isto é o que planejamos cobrar.",
-    leadOnSale: "Depois pare, porque a vaga é sua. Você paga uma vez, e nada renova sozinho.",
-    left: "Pagamento cancelado. Nenhum valor foi cobrado.",
-    legend: "Por quantos meses você vai procurar?",
-    month: (n: number): string => (n === 1 ? "mês" : "meses"),
-    perMonth: "por mês",
-    zero: "Grátis, pelo tempo que precisar",
-    once: (sum: string) => `${sum}, pago uma vez`,
-    save: (sum: string) => `Você economiza ${sum}`,
-    resumes: "currículos adaptados pelo Rayume por mês",
-    chat: "mensagens no chat por mês, com busca na web",
-    pace: { free: "Dois ou três por semana", plus: "Uns três por dia", pro: "Uns dez por dia" },
-    pick: "Nossa sugestão",
-    was: "Preço de um mês só:",
-    planned: "Planejado",
-    start: "Começar grátis",
-    soon: "Ainda não está à venda",
-    get: (name: string, sum: string) => `Comprar o ${name} por ${sum}`,
-    opening: "Abrindo a Stripe",
-    fine: "Um pagamento só, em reais, na página da Stripe. Cancele em até 7 dias e receba tudo de volta.",
-    terms: "Termos",
-    seller: "Vendido por",
-    failed: "Não deu para abrir a página de pagamento, e nada foi cobrado. Tente de novo.",
-    cards: {
-      free: {
-        name: "Grátis",
-        who: "Tudo o que o Rayume faz hoje.",
-        has: ["Seu currículo mestre e cada versão que você enviou", "O caderno de vagas e a extensão do navegador", "Todos os modelos, o editor e o modo Código", "A sua própria IA: Claude, ChatGPT, Cursor e outras"],
-        planned: [],
-      },
-      plus: {
-        name: "Plus",
-        who: "Para uma busca pra valer.",
-        has: [], base: "Tudo do Grátis",
-        planned: ["Um lembrete na hora de cobrar resposta", "Quais dos seus currículos renderam entrevista"],
-      },
-      pro: {
-        name: "Pro",
-        who: "Para quem se candidata todo dia.",
-        has: [], base: "Tudo do Plus",
-        planned: ["Várias vagas preparadas de uma vez, cada uma para você aprovar", "Treino de entrevista a partir do currículo enviado", "Cartas de apresentação com os mesmos fatos"],
-      },
-    } as Record<Plan, Card>,
-    campus: {
-      name: "Campus",
-      who: "O Rayume para a turma inteira, em universidades, bootcamps e grupos de estudantes.",
-      has: ["Pro para cada estudante", "Um só pagamento para o grupo, pelos meses que precisar", "Cada currículo é do estudante, não da instituição"],
-      price: "Preço pelo tamanho do grupo",
-      cta: "Fale com a gente",
-      note: "Conte quantos estudantes vocês têm:",
-      subject: "Rayume para os nossos estudantes",
-    },
-  },
-});
 
 type T = (typeof text)["en"];
 

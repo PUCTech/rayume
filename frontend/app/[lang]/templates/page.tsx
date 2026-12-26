@@ -1,5 +1,4 @@
 import { shareIn } from "../share";
-import { copy } from "@/lib/i18n";
 import { getLang } from "../server-lang";
 import { Browser } from "./browser";
 import { listTemplates } from "./api";
@@ -7,6 +6,7 @@ import { templateOf } from "./data";
 import { pageTitle } from "@/components/site";
 import { PageSky } from "../page-sky";
 import { Fan } from "./fan";
+import { gallery as text } from "./words";
 
 
 export const generateMetadata = shareIn({
@@ -14,10 +14,6 @@ export const generateMetadata = shareIn({
   "pt-BR": ["Modelos · Rayume", "Modelos de currículo em LaTeX que recebem o seu em um clique, cada um mostrado com um currículo de verdade."],
 });
 
-const text = copy({
-  en: { title: "LaTeX templates, already filled in.", lead: "Overleaf favorites and our own. Every one takes your resume, so pick by looks and switch any time." },
-  "pt-BR": { title: "Modelos em LaTeX, já preenchidos.", lead: "Favoritos do Overleaf e os nossos. Todos recebem o seu currículo: escolha pelo visual e troque quando quiser." },
-});
 
 // The head, with a hand of real pages behind the search bar, then the browser: a search bar that sticks under the
 // nav, the filters and the grid. Only the templates Rayume can fill are listed; an import it can't keeps its own page and

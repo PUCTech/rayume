@@ -1,14 +1,19 @@
 import { indexed, isLang, langs, type Lang } from "@/lib/i18n";
 import { doc, href, slugs } from "../../../[lang]/docs/pages";
+import { pricingMarkdown } from "../../../[lang]/pricing/markdown";
 import { guides } from "../../../[lang]/resources/articles";
 import { articleMarkdown } from "../../../[lang]/resources/markdown";
 import { posts } from "../../../[lang]/resources/posts";
+import { galleryMarkdown, templateMarkdown } from "../../../[lang]/templates/markdown";
 
-// The docs, guides and posts as Markdown, for AI tools: a page's address plus .md, with ?lang=pt-br for Portuguese
-// (next.config.ts sends those here, lib/i18n.ts's markdownOf names them). All prerendered.
+// Pricing, the templates, the docs, guides and posts as Markdown, for AI tools: a page's address plus .md, with ?lang=pt-br for Portuguese
+// (next.config.ts sends those here, lib/i18n.ts's markdownOf names them). Prerendered, but for the single
+// templates, which are written when asked for.
 const site = "https://rayume.com";
 
-const pages = (lang: Lang): Record<string, () => string> => ({
+const pages = (lang: Lang): Record<string, () => string | Promise<string>> => ({
+  "/pricing": () => pricingMarkdown(lang),
+  "/templates": () => galleryMarkdown(lang),
   ...Object.fromEntries(slugs.map((s) => [href(s), () => { const d = doc(s, lang); return `# ${d.title}\n\n${d.body.trim()}\n`; }])),
   ...Object.fromEntries(guides[lang].map((a) => [`/resources/${a.slug}`, () => articleMarkdown(a, lang)])),
   ...Object.fromEntries(posts[lang].map((a) => [`/resources/blog/${a.slug}`, () => articleMarkdown(a, lang)])),
@@ -24,8 +29,9 @@ export async function GET(_: Request, { params }: { params: Promise<{ locale: st
   const { locale, path } = await params;
   const page = `/${path.join("/")}`;
   const all = isLang(locale) ? pages(locale) : {};
-  if (!isLang(locale) || !Object.hasOwn(all, page)) return new Response("Not found\n", { status: 404 });
-  return new Response(absolute(all[page](), locale), {
+  const md = !isLang(locale) ? null : Object.hasOwn(all, page) ? await all[page]() : path[0] === "templates" && path.length === 2 ? await templateMarkdown(path[1], locale) : null;
+  if (!isLang(locale) || md === null) return new Response("Not found\n", { status: 404 });
+  return new Response(absolute(md, locale), {
     // the page itself is the one to index
     headers: { "Content-Type": "text/markdown; charset=utf-8", "Content-Language": locale, Link: `<${indexed(site + page, locale)}>; rel="canonical"` },
   });

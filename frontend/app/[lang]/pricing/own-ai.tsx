@@ -1,38 +1,12 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { copy } from "@/lib/i18n";
 import { ButtonLink, SectionHead, ease, keepLast } from "@/components/site";
 import { useLang } from "../lang";
 import { Mark } from "../logo";
 import { Ground, useSteps } from "../(home)/kit";
+import { ownAi as text } from "./words";
 
-const text = copy({
-  en: {
-    title: "Already pay for an AI? Bring it.",
-    lead: "Connect Claude, ChatGPT, Cursor or another app on any plan, Free included. A resume your own AI writes doesn't count toward your month.",
-    cta: "Connect an app",
-    alt: "A month on Free: a resume tailored by Rayume counts, and the ones written by Claude, ChatGPT and Cursor don't",
-    month: "A month on Free",
-    of: (n: number) => `${n} of 10`,
-    by: (who: string) => `Written by ${who}`,
-    counts: "Counts as 1",
-    free: "Doesn't count",
-    resume: (job: string) => `Resume for ${job}`,
-  },
-  "pt-BR": {
-    title: "Já assina uma IA? Traga a sua.",
-    lead: "Conecte o Claude, o ChatGPT, o Cursor ou outro app em qualquer plano, até no Grátis. Um currículo que a sua própria IA escreve não conta no seu mês.",
-    cta: "Conectar um app",
-    alt: "Um mês no Grátis: um currículo adaptado pelo Rayume conta, e os escritos por Claude, ChatGPT e Cursor não",
-    month: "Um mês no Grátis",
-    of: (n: number) => `${n} de 10`,
-    by: (who: string) => `Escrito ${who === "Rayume" ? "pelo" : "por"} ${who}`,
-    counts: "Conta 1",
-    free: "Não conta",
-    resume: (job: string) => `Currículo: ${job}`,
-  },
-});
 
 const written = [
   { job: "Nubank", by: "Rayume", logo: "" },
