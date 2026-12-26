@@ -1,0 +1,11 @@
+$kind: http-request
+description: "Turns the reminder emails off with the token from the link in one (/unsubscribe#token=...). No bearer: the token is the secret, and mail apps' own unsubscribe button posts here too. 204, also on a second use; 404 link_not_found when it's nobody's, which is what this made-up one gets."
+url: "{{baseUrl}}/reminders/unsubscribe/not-a-real-token"
+method: POST
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 404', () => pm.response.to.have.status(404));
+order: 2070

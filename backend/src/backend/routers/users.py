@@ -33,6 +33,19 @@ def get_me(current_user: Annotated[User, Depends(get_current_user)]) -> User:
     """The signed-in account, with its private fields."""
     return current_user
 
+
+@router.post("/reminders/unsubscribe/{token}", summary="Unsubscribe from reminders", status_code=204, response_class=Response,
+             responses={404: {"description": "link_not_found"}})
+def unsubscribe(token: str, db: Annotated[Session, Depends(get_db)]):
+    """Turns the reminder emails off, from the link in one. No sign-in: the token is the secret, and this is all it does. Mail
+    apps' own unsubscribe button posts here too (RFC 8058)."""
+    user = db.scalar(select(User).where(User.unsubscribe_token == token, User.disabled_at.is_(None)))
+    if user is None:
+        raise HTTPException(404, "link_not_found")
+    user.preferences = {**(user.preferences or {}), "reminder_emails": False}
+    db.commit()
+
+
 @router.patch("/me", summary="Update me", response_model=UserOut, responses={401: {"description": "invalid_token"}, 404: {"description": "template_not_found"}, 409: {"description": "username_taken"}})
 def update_me(body: UserUpdate, current_user: Annotated[User, Depends(get_current_user)], db: Annotated[Session, Depends(get_db)]) -> User:
     """Partial edit of the signed-in account: send only the fields to change."""

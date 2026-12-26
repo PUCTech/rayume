@@ -114,6 +114,10 @@ class User(Timestamps, Base):
     calendar_feed_hash: Mapped[str | None] = mapped_column(unique=True)
     # when their own AI app last read their email for news (job_news.py), so the next look starts there
     news_checked_at: Mapped[datetime | None]
+    # the last day they got a reminder email (reminders.py): at most one a day
+    reminded_on: Mapped[date | None]
+    # what the link in those emails carries to turn them off without signing in. Made with the first one
+    unsubscribe_token: Mapped[str | None] = mapped_column(unique=True)
 
     @property
     def can_sign_in(self) -> bool:
@@ -209,6 +213,8 @@ class JobPosting(Timestamps, Base):
     prep: Mapped[dict | None] = mapped_column(JSONB)
     # "No thanks" to the calendar's follow-up suggestion: it isn't made again
     follow_up_dismissed_at: Mapped[datetime | None]
+    # when a reminder email named it as worth a follow-up: once is enough
+    follow_up_emailed_at: Mapped[datetime | None]
     # What it asks for, in the posting's order. Empty for a job from before 2026-12 (backfill_skills.py): `keywords` has it
     skills: Mapped[list["JobSkill"]] = relationship(order_by="JobSkill.position", lazy="selectin",
                                                     cascade="all, delete-orphan", passive_deletes=True)

@@ -28,12 +28,15 @@ FOLLOW_UP_UNTIL = timedelta(days=30)
 LIGHT = (defer(JobPosting.description), defer(JobPosting.prep), lazyload(JobPosting.skills), lazyload(JobPosting.sent_resume))
 
 
+SECRET_PATHS = (FEED, "/reminders/unsubscribe/")
+
+
 class HideFeedSecret(logging.Filter):
-    """The server logs every request's path, and the private address is one."""
+    """The server logs every request's path, and the private address and an unsubscribe link each carry a secret in theirs."""
 
     def filter(self, record: logging.LogRecord) -> bool:
         if isinstance(record.args, tuple):
-            record.args = tuple(FEED + "[hidden]" if isinstance(a, str) and FEED in a else a for a in record.args)
+            record.args = tuple(next((path + "[hidden]" for path in SECRET_PATHS if isinstance(a, str) and path in a), a) for a in record.args)
         return True
 
 

@@ -788,8 +788,12 @@ class Preferences(BaseModel):
     # record which features they use (events.py). Null: an account from before that was in the privacy policy, whose
     # owner hasn't answered the notice yet, so nothing is recorded
     usage_events: bool | None = None
+    # Plus and Pro: an email on the mornings something is due (reminders.py)
+    reminder_emails: bool = True
+    # when they last opened the bell: what came up after it is new
+    bell_seen_at: AwareDatetime | None = None
 
-    @field_validator("template", "tailor_action", "page_button", "side_panel", mode="before")
+    @field_validator("template", "tailor_action", "page_button", "side_panel", "reminder_emails", mode="before")
     @classmethod
     def reject_explicit_null(cls, value: object) -> object:
         if value is None:

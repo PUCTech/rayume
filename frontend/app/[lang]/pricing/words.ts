@@ -40,8 +40,8 @@ export const pricing = copy({
       plus: {
         name: "Plus",
         who: "For a search you're serious about.",
-        has: [], base: "Everything in Free",
-        planned: ["A reminder when it's time to follow up", "Which of your resumes got interviews"],
+        has: ["An email when it's time to follow up, or there's an interview tomorrow"], base: "Everything in Free",
+        planned: ["Which of your resumes got interviews"],
       },
       pro: {
         name: "Pro",
@@ -96,8 +96,8 @@ export const pricing = copy({
       plus: {
         name: "Plus",
         who: "Para uma busca pra valer.",
-        has: [], base: "Tudo do Grátis",
-        planned: ["Um lembrete na hora de cobrar resposta", "Quais dos seus currículos renderam entrevista"],
+        has: ["Um email na hora de cobrar resposta, ou na véspera de uma entrevista"], base: "Tudo do Grátis",
+        planned: ["Quais dos seus currículos renderam entrevista"],
       },
       pro: {
         name: "Pro",

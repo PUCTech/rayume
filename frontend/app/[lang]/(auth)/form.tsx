@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ChangeEvent, type ComponentProps, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ApiError, cameFrom, currentUser, lastWay, leftFor, link, login, logout, needsCode, register, resetPassword, signInUrl, signInWithPasskey, verifyEmail, type Provider, type User } from "@/lib/auth";
+import { ApiError, cameFrom, currentUser, lastWay, leftFor, link, login, logout, needsCode, register, resetPassword, signInUrl, signInWithPasskey, verifyEmail, unsubscribe, type Provider, type User } from "@/lib/auth";
 import { afterSignIn, cancelled, passkeysWork } from "@/lib/passkeys";
 import { saveOnboarding } from "../onboarding/store";
 import { loadedMe, setMe } from "../resumes/store";
@@ -86,6 +86,10 @@ const text = copy({
     verifyExpired: "That link has expired, or it was sent to an email the account no longer uses. Ask for a new one from your home page.",
     confirmed: "Thanks. Your email is confirmed.",
     toResumes: "Go to your resumes",
+    stopping: "Turning them off…",
+    stopFailed: "This link doesn't work anymore. You can turn the emails off in Settings, Account and data.",
+    stopped: "Done. You won't get reminder emails anymore. The bell in Rayume still shows what's due.",
+    toSettings: "Open Settings",
   },
   "pt-BR": {
     check: "Confira este campo.",
@@ -155,6 +159,10 @@ const text = copy({
     verifyExpired: "Esse link expirou, ou foi enviado para um email que a conta não usa mais. Peça um novo na sua página inicial.",
     confirmed: "Obrigado. Seu email está confirmado.",
     toResumes: "Ir para seus currículos",
+    stopping: "Desligando…",
+    stopFailed: "Este link não funciona mais. Você pode desligar os emails em Configurações, Conta e dados.",
+    stopped: "Pronto. Você não recebe mais emails de lembrete. O sino no Rayume continua mostrando o que há para fazer.",
+    toSettings: "Abrir Configurações",
   },
 });
 type Text = (typeof text)["en"];
@@ -828,11 +836,11 @@ export function ResetForm() {
   );
 }
 
-// The link from the sign-up email: confirms it as soon as the page has the token, then sends you on. Signed in
-// in this browser, the home's banner goes too.
-export function VerifyForm() {
+type LinkWords = { missing: string; busy: string; bad: string; done: string; next: string };
+
+// What an email's link does: `act` runs as soon as the page has the token, then the page says how it went and where to go
+function FromLink({ act, refused, words, href }: { act: (token: string) => Promise<void>; refused: number; words: LinkWords; href: string }) {
   const lang = useLang();
-  const t = text[lang];
   const token = useSyncExternalStore(subscribeHash, readLinkToken, () => null);
   const [state, setState] = useState<"busy" | "done" | "bad" | ReactNode>("busy");
 
@@ -840,31 +848,48 @@ export function VerifyForm() {
     if (location.hash) history.replaceState(null, "", location.pathname);
     if (!token) return;
     let live = true;
-    verifyEmail(token).then(
-      () => {
-        if (!live) return;
-        const me = loadedMe();
-        if (me) setMe({ ...me, email_verified: true });
-        setState("done");
-      },
-      (e) => live && setState(e instanceof ApiError && e.status === 400 ? "bad" : failure(e, lang)),
+    act(token).then(
+      () => live && setState("done"),
+      (e) => live && setState(e instanceof ApiError && e.status === refused ? "bad" : failure(e, lang)),
     );
     return () => {
       live = false;
     };
-  }, [token, lang]);
+  }, [token, lang, act, refused]);
 
   if (token === null) return null;
-  if (!token) return <Notice>{t.noCodeVerify}</Notice>;
-  if (state === "busy") return <p role="status" className="mt-6 flex items-center gap-2 text-[15px] text-ink/70 [&_svg]:size-4"><Spin />{t.confirming}</p>;
-  if (state === "bad") return <Notice>{t.verifyExpired}</Notice>;
+  if (!token) return <Notice>{words.missing}</Notice>;
+  if (state === "busy") return <p role="status" className="mt-6 flex items-center gap-2 text-[15px] text-ink/70 [&_svg]:size-4"><Spin />{words.busy}</p>;
+  if (state === "bad") return <Notice>{words.bad}</Notice>;
   if (state !== "done") return <Notice>{state}</Notice>;
   return (
     <div className="mt-6 grid gap-6 transition duration-300 ease-out starting:translate-y-1 starting:opacity-0">
-      <p className="flex items-center gap-2 text-[15px] text-success-text"><CheckCircle aria-hidden weight="fill" className="size-5 text-success" />{t.confirmed}</p>
-      <Link href="/resumes" className={submit}>
-        {t.toResumes}
+      <p className="flex items-start gap-2 text-[15px] text-success-text"><CheckCircle aria-hidden weight="fill" className="mt-px size-5 shrink-0 text-success" />{words.done}</p>
+      <Link href={href} className={submit}>
+        {words.next}
       </Link>
     </div>
   );
+}
+
+// The link from the sign-up email confirms it. Signed in in this browser, the home's banner goes too.
+const confirmEmail = (token: string) =>
+  verifyEmail(token).then(() => {
+    const me = loadedMe();
+    if (me) setMe({ ...me, email_verified: true });
+  });
+export function VerifyForm() {
+  const t = text[useLang()];
+  return <FromLink act={confirmEmail} refused={400} href="/resumes" words={{ missing: t.noCodeVerify, busy: t.confirming, bad: t.verifyExpired, done: t.confirmed, next: t.toResumes }} />;
+}
+
+// The link in a reminder email turns them off, signed in or not
+const stopReminders = (token: string) =>
+  unsubscribe(token).then(() => {
+    const me = loadedMe();
+    if (me) setMe({ ...me, preferences: { ...me.preferences, reminder_emails: false } });
+  });
+export function UnsubscribeForm() {
+  const t = text[useLang()];
+  return <FromLink act={stopReminders} refused={404} href="/settings/account" words={{ missing: t.noCodeVerify, busy: t.stopping, bad: t.stopFailed, done: t.stopped, next: t.toSettings }} />;
 }

@@ -47,6 +47,12 @@ Plus and Pro are on sale, and Free has its limits, only when both `STRIPE_SECRET
 - **What counts:** a resume Rayume's AI finished, new or regenerated (`purpose` `tailor`), from the site or the extension. Not a failed one, a change asked for in the chat, a translation, interview prep, or anything the user's own AI writes over MCP. Deleting a resume gives nothing back. In the home chat, one message answered (`purpose` `chat`): the calls that only ask for a search (`chat_search`), the searches and the links don't count.
 - **The month** is the calendar month in São Paulo, whatever the plan: 10 used on Free leaves 90 after buying Plus.
 
+## Reminders
+
+- **The bell is worked out in the browser** from `GET /calendar` and the jobs, for every plan: an interview tomorrow, any other date today, and the jobs in `follow_ups`. Nothing is stored but `preferences.bell_seen_at`.
+- **Emails are for Plus and Pro**, to a confirmed address, while `preferences.reminder_emails` is on. The dispatcher sends them (`reminders.py`) between 9:00 and noon in São Paulo, because the API may be asleep. At most one a day, and only when something is due. Quiet jobs wait for Monday or Thursday, and each is named once.
+- **Unsubscribing needs no sign-in:** `POST /reminders/unsubscribe/{token}`, from the page the email links to or the mail app's own button (RFC 8058). A `GET` would let a link scanner do it.
+
 ## Sign-in
 
 - **Access token:** a JWT of about 15 minutes, kept in memory only. It carries its session (`sid`) and dies with it.

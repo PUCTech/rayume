@@ -143,6 +143,7 @@ const sections: Section[] = [
               "Profile, career content, job postings",
             ],
             ["Keep your calendar of interviews and dates, and send it to the calendar app you choose", "Calendar, job postings"],
+            ["Remind you of what's due: in the site for everyone, and by email on a paid plan, until you turn the emails off", "Calendar, job postings, your email address"],
             ["Do what you ask through an AI app you connect", "Profile, career content, job postings, calendar, news about your applications, connected apps"],
             ["Take the payment for a plan you buy, give you that plan, refund you, and keep the records tax law asks for", "Payments, your email address"],
             ["Answer questions asked in the site's FAQ, and limit how many each visitor asks", "Questions in the site's FAQ"],
@@ -224,7 +225,7 @@ const sections: Section[] = [
           <li>
             <strong>With service providers</strong> that run parts of the Service on our behalf and may only use your data to provide it to
             us: Vercel and Render (hosting), Microsoft Azure (the server that turns your resume into a PDF), Supabase (database), Cloudflare (file storage for your PDFs and pictures, and our domain),
-            Resend (sign-in emails), Google (the inbox that gets what you write to us), and OpenRouter with the model providers it routes to (AI) and Exa (web searches in the chat). They are bound by contract to protect it.
+            Resend (sign-in emails, and reminder emails, which name the company, the role and the date), Google (the inbox that gets what you write to us), and OpenRouter with the model providers it routes to (AI) and Exa (web searches in the chat). They are bound by contract to protect it.
           </li>
           <li>
             <strong>With Stripe</strong>, when you buy a paid plan: your email address and what you are buying. Stripe also collects your payment details itself, to take the
@@ -284,7 +285,7 @@ const sections: Section[] = [
             ["Vercel", "Serves the site and counts visits", "United States and its global network"],
             ["OpenRouter, and the model providers it uses", "Process the text of each AI request", "United States and other countries where those providers operate"],
             ["Exa", "Runs the chat's web searches", "United States"],
-            ["Resend", "Sends sign-in emails", "Brazil (São Paulo) and the United States"],
+            ["Resend", "Sends sign-in and reminder emails", "Brazil (São Paulo) and the United States"],
             ["Google", "Holds the inbox that gets what you write to us", "United States and other countries where Google operates"],
             ["Stripe", "Takes the payment, if you buy a plan", "United States and other countries where Stripe operates"],
           ]}

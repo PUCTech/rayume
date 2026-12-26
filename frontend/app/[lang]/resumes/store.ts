@@ -337,7 +337,7 @@ export function useMet(j?: Posting) {
 // --- the calendar: read again after each change, since the follow-ups the API suggests change with it
 
 export const useCalendar = calendar.use;
-const reloadCalendar = () => void (calendar.read() && calendar.reload());
+export const reloadCalendar = () => void (calendar.read() && calendar.reload());
 export type EventFields = Pick<CalendarEvent, "kind" | "day" | "starts_at" | "minutes" | "place" | "note">;
 export async function addEvent(job: string, v: EventFields) {
   const e = await api<CalendarEvent>("/calendar/events", { method: "POST", body: { job_posting_id: job, ...v } });

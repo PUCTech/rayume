@@ -21,6 +21,10 @@ services:
     env_file: dispatcher.env
     environment:
       RENDER_WORKER_URL: unix:/run/latex-worker/worker.sock
+      # what the reminder emails say and link to
+      EMAIL_FROM: Rayume <no-reply@mail.rayume.com>
+      FRONTEND_URL: https://rayume.com
+      API_PUBLIC_URL: https://api.rayume.com
 
     # the worker's uid: its socket directory is 0700 and belongs to 10001
     user: "10001:10001"

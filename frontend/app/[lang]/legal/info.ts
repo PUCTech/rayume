@@ -12,8 +12,8 @@ export const legal = {
   cookiesUpdated: "December 25, 2026",
   accessibilityUpdated: "December 25, 2026",
   // the Privacy Policy: the home page's chats, kept until deleted, and what they send the AI; how long sessions last; feature usage; payments; dictation;
-  // links and files sent in the chat; its web searches; where each provider keeps data; passkeys
-  privacyUpdated: "December 25, 2026",
+  // links and files sent in the chat; its web searches; where each provider keeps data; passkeys; reminder emails
+  privacyUpdated: "December 26, 2026",
   // confirm: the governing law. No US entity yet, so a neutral state; the consumer's own state laws still apply.
   governingState: "Delaware",
   // who is legally responsible for the Service, and who sells its plans: Raul, by name only (Raul, 2026-12-24)

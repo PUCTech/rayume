@@ -21,6 +21,7 @@ import { useExperiences, useJobs, useMe, usePast, usePlan, useResumes } from "./
 import { UserPhoto } from "../user-photo";
 import { logout } from "@/lib/auth";
 import { copy, intl, pageLang } from "@/lib/i18n";
+import { Bell } from "../bell";
 import { SkipLink } from "../skip";
 import { useLang } from "../lang";
 
@@ -432,11 +433,14 @@ function Sidebar({ current, onShortcuts }: { current: string; onShortcuts: () =>
     </li>
   );
   return (
-    <div className="flex h-full flex-col px-3 pb-3 pt-5">
-      <Link href="/" aria-label={t.home} className="mb-5 inline-flex items-center gap-2 self-start rounded-full px-2 transition hover:opacity-80">
-        <Mark className="h-6 w-auto" />
-        <span className={`${serif} text-[22px] leading-none`}>Rayume</span>
-      </Link>
+    <div className="flex h-full flex-col px-3 pb-3 pt-3.5">
+      <div className="mb-3.5 flex h-9 items-center justify-between pointer-coarse:h-11">
+        <Link href="/" aria-label={t.home} className="inline-flex items-center gap-2 rounded-full px-2 transition hover:opacity-80">
+          <Mark className="h-6 w-auto" />
+          <span className={`${serif} text-[22px] leading-none`}>Rayume</span>
+        </Link>
+        <Bell />
+      </div>
       <div className="flex gap-2">
         <button
           type="button"
@@ -527,6 +531,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <button type="button" onClick={openCommand} aria-label={t.search} className="grid size-11 place-items-center rounded-full text-ink/70 transition hover:bg-ink/5 hover:text-ink">
               <MagnifyingGlass aria-hidden className="size-5" />
             </button>
+            <Bell compact />
             <Account compact />
           </div>
         </>

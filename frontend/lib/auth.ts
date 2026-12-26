@@ -39,7 +39,7 @@ export type User = {
   google_connected: boolean;
   linkedin_connected: boolean;
 };
-export type Preferences = { template: string; tailor_action: "ask" | "tailor" | "save"; page_button: boolean; side_panel: boolean; past_jobs_until: string | null; usage_events: boolean | null };
+export type Preferences = { template: string; tailor_action: "ask" | "tailor" | "save"; page_button: boolean; side_panel: boolean; past_jobs_until: string | null; usage_events: boolean | null; reminder_emails: boolean; bell_seen_at: string | null };
 export type CareerStage = "student" | "graduating" | "junior" | "experienced";
 type Session = { access_token: string; expires_in: number; user: User; restored?: boolean };
 export const restoredKey = "rayume:restored";
@@ -140,7 +140,7 @@ async function settle(user: User) {
   if (readCookie(LOCALE_COOKIE) !== user.language) setLocaleCookie(user.language);
   // only once the cookie took (a browser that refuses it would reload forever), and not on the sign-in pages,
   // which go on to the app by themselves, and the app reads the cookie
-  const auth = /^\/(?:login|signup|forgot-password|reset-password|verify-email|passkey)\b/.test(window.location.pathname);
+  const auth = /^\/(?:login|signup|forgot-password|reset-password|verify-email|unsubscribe|passkey)\b/.test(window.location.pathname);
   if (user.language !== page && !auth && readCookie(LOCALE_COOKIE) === user.language) showIn(user.language);
   return user;
 }
@@ -182,6 +182,8 @@ export const verifyResetCode = (email: string, code: string) => post<{ token: st
 
 // the link from the sign-up email lands on /verify-email#token=...; no bearer, it may open in another browser
 export const verifyEmail = (token: string) => post<void>("/auth/email/verify", { token });
+// the link in a reminder email lands on /unsubscribe#token=...; no bearer, whoever holds the email can stop them
+export const unsubscribe = (token: string) => post<void>(`/reminders/unsubscribe/${encodeURIComponent(token)}`);
 export const resendVerification = () => authed<void>("POST", "/auth/email/resend");
 
 // signs every other session out and this one in

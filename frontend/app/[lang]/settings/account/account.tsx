@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api, ApiError, say } from "@/lib/api";
 import { link, resendVerification, setTwoStep, type Provider, type User } from "@/lib/auth";
-import { ChartBar, CheckCircle, DeviceMobile, DownloadSimple, EnvelopeSimple, Key, Laptop, PuzzlePiece, SignIn as SignIn_, Trash } from "@/components/icons";
+import { Bell, ChartBar, CheckCircle, DeviceMobile, DownloadSimple, EnvelopeSimple, Key, Laptop, PuzzlePiece, SignIn as SignIn_, Trash } from "@/components/icons";
 import { GitHub, Google, LinkedIn, input } from "../../(auth)/form";
 import { setMe, updateMe, useMe } from "../../resumes/store";
 import { Passkeys } from "./passkeys";
@@ -62,6 +62,8 @@ const text = copy({
     download: "Download your data",
     downloadHint: "Your profile, experience, jobs and every resume, as one JSON file.",
     delete: "Delete account",
+    reminders: "Reminder emails",
+    remindersHint: "On Plus and Pro, an email on the mornings something is due: an interview the next day, a date you set, or a job to follow up on.",
     usage: "Share how you use Rayume",
     usageHint: "Which features you use, never what you write. It shows us what to improve. Turning it off deletes what was recorded.",
   },
@@ -112,6 +114,8 @@ const text = copy({
     download: "Baixar seus dados",
     downloadHint: "Seu perfil, experiência, vagas e todos os currículos, em um arquivo JSON.",
     delete: "Excluir conta",
+    reminders: "Emails de lembrete",
+    remindersHint: "No Plus e no Pro, um email nas manhãs em que há algo a fazer: uma entrevista no dia seguinte, uma data que você marcou ou uma vaga para cobrar resposta.",
     usage: "Compartilhar como você usa o Rayume",
     usageHint: "Quais recursos você usa, nunca o que você escreve. Mostra para a gente o que melhorar. Desligar apaga o que foi registrado.",
   },
@@ -135,7 +139,15 @@ export function AccountPage() {
             <SettingsRow href="/settings/account/data" Icon={DownloadSimple} title={t.download} hint={t.downloadHint} />
             <SettingsRow href="/settings/account/delete" Icon={Trash} title={t.delete} hint={t.closeHint} />
           </ul>
-          <div className="mt-6 rounded-2xl bg-surface shadow-card">
+          <div className="mt-6 divide-y divide-ink/10 rounded-2xl bg-surface shadow-card">
+            <SwitchRow
+              id="reminders"
+              Icon={Bell}
+              title={t.reminders}
+              hint={t.remindersHint}
+              on={me.preferences.reminder_emails}
+              onChange={(reminder_emails) => void updateMe({ preferences: { reminder_emails } }).catch((e) => toast(say(e), { tone: "error" }))}
+            />
             <SwitchRow
               id="usage"
               Icon={ChartBar}

@@ -10,6 +10,7 @@ export {
   ArrowUp,
   ArrowsOut,
   BehanceLogo,
+  Bell,
   Briefcase,
   CalendarBlank,
   CalendarDots,
