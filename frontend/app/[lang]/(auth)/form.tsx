@@ -280,29 +280,30 @@ function LastUsed({ id, className = "" }: { id: string; className?: string }) {
 
 // plain links: the API redirects to the provider and back, then sets the refresh cookie (docs/backend/api.md)
 // `offer`: they come back by the page that offers a passkey. Only the browser knows if it should, so it's added on the click
-function Providers({ redirectTo = "/home", offer, last }: { redirectTo?: string; offer?: boolean; last?: string | null }) {
+// `row`: side by side at every width, so sign in fits the screen
+function Providers({ redirectTo = "/home", offer, last, row }: { redirectTo?: string; offer?: boolean; last?: string | null; row?: boolean }) {
   const lang = useLang();
   const t = text[lang];
   return (
     <>
       {/* phones: the three side by side, named by the provider alone (the full label stays their accessible name) */}
-      <div className="mt-6 grid grid-cols-3 gap-2 sm:mt-8 sm:grid-cols-1 sm:gap-2.5">
+      <div className={`grid grid-cols-3 gap-2 ${row ? "mt-5" : "mt-6 sm:mt-8 sm:grid-cols-1 sm:gap-2.5"}`}>
         {([
           ["github", <GitHub key="i" />, t.github, "GitHub"],
           ["google", <Google key="i" />, t.google, "Google"],
           ["linkedin", <LinkedIn key="i" />, t.linkedin, "LinkedIn"],
         ] as const).map(([p, icon, label, short]) => (
           <div key={p} className="relative">
-            <a href={signInUrl(p, redirectTo, lang)} onClick={(e) => (leftFor(p), (e.currentTarget.href = signInUrl(p, offer ? afterSignIn(redirectTo) : redirectTo, lang, cameFrom())))} aria-label={label} aria-describedby={last === p ? "last-used" : undefined} className={`${provider} max-sm:gap-1.5 max-sm:px-2 max-sm:text-[14px]`}>
+            <a href={signInUrl(p, redirectTo, lang)} onClick={(e) => (leftFor(p), (e.currentTarget.href = signInUrl(p, offer ? afterSignIn(redirectTo) : redirectTo, lang, cameFrom())))} aria-label={label} aria-describedby={last === p ? "last-used" : undefined} className={`${provider} ${row ? "gap-1.5! px-2! text-[14px]!" : "max-sm:gap-1.5 max-sm:px-2 max-sm:text-[14px]"}`}>
               {icon}
-              <span className="max-sm:hidden">{label}</span>
-              <span className="sm:hidden">{short}</span>
+              {!row && <span className="max-sm:hidden">{label}</span>}
+              <span className={row ? "" : "sm:hidden"}>{short}</span>
             </a>
-            {last === p && <LastUsed id="last-used" className="max-sm:-top-3 max-sm:right-1/2 max-sm:translate-x-1/2" />}
+            {last === p && <LastUsed id="last-used" className={row ? "-top-3! right-1/2! translate-x-1/2" : "max-sm:-top-3 max-sm:right-1/2 max-sm:translate-x-1/2"} />}
           </div>
         ))}
       </div>
-      <div className="mt-5 flex items-center gap-4 text-[13px] text-ink/70 sm:mt-7">
+      <div className={`mt-5 flex items-center gap-4 text-[13px] text-ink/70 ${row ? "" : "sm:mt-7"}`}>
         <span className="h-px flex-1 bg-ink/10" />
         {t.orEmail}
         <span className="h-px flex-1 bg-ink/10" />
@@ -481,7 +482,7 @@ export function LoginForm({ oauthFailed, reason, provider: failed, linking, redi
           {t.linkFirst(names[linking])}
         </p>
       )}
-      <Providers redirectTo={back ?? redirectTo} offer={!back} last={last} />
+      <Providers redirectTo={back ?? redirectTo} offer={!back} last={last} row />
       {/* preventDefault keeps the browser from submitting by GET, which would put the password in the URL; method="post"
           covers a submit before React has loaded, when there's no handler yet */}
       <form
@@ -492,7 +493,7 @@ export function LoginForm({ oauthFailed, reason, provider: failed, linking, redi
           e.preventDefault();
           if (check(e.currentTarget)) signIn(e.currentTarget);
         }}
-        className="mt-7 grid gap-5"
+        className="mt-4 grid gap-4"
       >
         {error && <Notice className="">{error}</Notice>}
         <Field label={t.email} name="email" type="email" autoComplete="email" placeholder={t.emailPlaceholder} data-message={t.emailMessage} error={errors.email} value={email} onChange={(e) => setSharedEmail(e.target.value)} />
@@ -503,7 +504,7 @@ export function LoginForm({ oauthFailed, reason, provider: failed, linking, redi
             {t.forgot}
           </Link>
         </div>
-        <div className="relative mt-2">
+        <div className="relative mt-1">
           <button type="submit" disabled={busy} aria-describedby={last === "password" ? "last-used" : undefined} className={submit}>
             {busy && <Spin />}
             {busy ? t.signingIn : t.signIn}
@@ -511,7 +512,7 @@ export function LoginForm({ oauthFailed, reason, provider: failed, linking, redi
           {last === "password" && <LastUsed id="last-used" />}
         </div>
         {canPasskey && (
-          <div className="relative -mt-2">
+          <div className="relative -mt-1.5">
             <button type="button" disabled={busy} onClick={usePasskey} aria-describedby={last === "passkey" ? "last-used" : undefined} className={provider}>
               <Fingerprint aria-hidden className="size-5!" />
               {t.passkey}
@@ -520,7 +521,7 @@ export function LoginForm({ oauthFailed, reason, provider: failed, linking, redi
           </div>
         )}
       </form>
-      <p className="mt-8 text-[14px] text-ink/70">
+      <p className="mt-5 text-[14px] text-ink/70">
         {t.newHere}{" "}
         <Link href={"/signup"} className="font-medium text-accent-text underline-offset-4 hover:underline">
           {t.create}
@@ -535,7 +536,7 @@ export function LoginForm({ oauthFailed, reason, provider: failed, linking, redi
 function Agree() {
   const t = text[useLang()];
   return (
-    <p className="mt-4 max-w-[44ch] text-[13px] leading-relaxed text-ink/70">
+    <p className="mt-3 text-[12px] leading-normal text-ink/70">
       {t.agree[0]}
       <Link href={"/legal/terms"} className="underline underline-offset-2 hover:text-ink">
         {t.agree[1]}

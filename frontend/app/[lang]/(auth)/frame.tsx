@@ -20,7 +20,7 @@ const settle = "transition duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motio
 // Two rooms. Sign up is the pitch: the form on the left and Lucas's resume being tailored on the right (phones get
 // the form alone). Sign in, reset and verify are for people who already know Rayume: one quiet card
 // over the sky, nothing else to read.
-export function Frame({ head, foot, story, children }: { head: ReactNode; foot: ReactNode; story: ReactNode; children: ReactNode }) {
+export function Frame({ head, story, children }: { head: ReactNode; story: ReactNode; children: ReactNode }) {
   const signup = usePath().endsWith("/signup");
 
   if (signup)
@@ -44,26 +44,24 @@ export function Frame({ head, foot, story, children }: { head: ReactNode; foot: 
       </div>
     );
 
-  return (
-    <Quiet head={head} foot={foot}>
-      {children}
-    </Quiet>
-  );
+  return <Quiet head={head}>{children}</Quiet>;
 }
 
 // One card over the sky: sign in, reset, verify and /forgot-password
-export function Quiet({ head, foot, children }: { head: ReactNode; foot: ReactNode; children: ReactNode }) {
+export function Quiet({ head, children }: { head: ReactNode; children: ReactNode }) {
   return (
     <div className="relative isolate min-h-dvh overflow-hidden bg-paper font-sans text-ink antialiased">
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 bottom-16 isolate -z-10 overflow-hidden">
+      <div aria-hidden className="pointer-events-none absolute inset-0 isolate -z-10 overflow-hidden">
         <StageCanvas piece="skyWide" className="size-full" />
       </div>
       <div className="mx-auto flex min-h-dvh w-full max-w-[460px] flex-col px-4 sm:px-6">
-        <header className="flex h-20 shrink-0 items-center justify-center">{head}</header>
-        <main className="flex flex-1 flex-col justify-center pb-10">
-          <div className={`rounded-2xl bg-surface px-6 py-8 shadow-float sm:px-9 sm:py-10 ${settle}`}>{children}</div>
+        <header className="flex h-14 shrink-0 items-center justify-between">
+          {head}
+          <LangSwitch className="-mr-2 text-[13px] text-ink/70 max-[359px]:[&_svg]:hidden" />
+        </header>
+        <main className="flex flex-1 flex-col justify-center pb-4">
+          <div className={`rounded-2xl bg-surface px-6 py-6 shadow-float sm:px-9 sm:py-7 ${settle}`}>{children}</div>
         </main>
-        <div className="py-5">{foot}</div>
       </div>
     </div>
   );

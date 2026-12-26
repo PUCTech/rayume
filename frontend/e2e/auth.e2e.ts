@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { logIn, signUp } from "./helpers";
+import { logIn, open, signUp } from "./helpers";
 
 test("sign up, reload on the refresh cookie, sign out, sign back in", async ({ page }) => {
   const user = await signUp(page);
@@ -30,3 +30,12 @@ test("a wrong password is refused", async ({ page }) => {
   await expect(page.getByRole("alert").filter({ hasText: /password/i })).toBeVisible();
   await expect(page).toHaveURL(/\/login/);
 });
+
+for (const lang of ["en", "pt-br"])
+  test(`sign in fits a laptop's window without scrolling, in ${lang}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await open(page, `/login?lang=${lang}`);
+    await expect(page.locator("html")).toHaveAttribute("lang", lang === "en" ? "en" : "pt-BR");
+    // the passkey button counts, where the browser has it
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);
+  });
