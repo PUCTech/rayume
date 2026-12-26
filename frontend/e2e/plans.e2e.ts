@@ -106,11 +106,11 @@ test.describe("on sale", () => {
     await page.getByRole("link", { name: "Add months" }).click();
     const tier = (name: string) => page.getByRole("region", { name });
     await expect(tier("Plus")).toContainText("Your plan");
-    await expect(tier("Plus").getByRole("button", { name: "Add 3 months for R$\u00a068,70" })).toBeVisible();
+    await expect(tier("Plus").getByRole("button", { name: "Add 3 months for R$\u00a050,70" })).toBeVisible();
     await expect(tier("Free")).toContainText("Included in your Plus");
     await expect(tier("Free").getByRole("link")).toHaveCount(0);
     const off = Math.floor((6870 * 92) / 93);
-    await expect(tier("Pro")).toContainText("off for what's left of your Plus");
+    await expect(tier("Pro")).toContainText("off for your Plus");
     await tier("Pro").getByRole("button", { name: /^Upgrade to Pro for/ }).click();
     await page.getByRole("link", { name: "Pay" }).click();
     await paid(page, new URL(page.url()).searchParams.get("id")!, 13770 - off);

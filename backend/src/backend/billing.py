@@ -40,8 +40,13 @@ STRIPE_VERSION = "2026-12-16.endive"
 TOLERANCE = 300  # seconds a signed webhook stays good for, Stripe's own default
 
 
-def price(plan: Paid, months: int) -> int:
-    return (PLANS[plan].monthly - PLANS[plan].less * (months - 1)) * months
+def price(plan: Paid, months: int, had: int = 0) -> int:
+    """Months added to the `had` a person already has cost what they would have if all were bought together. Past
+    MONTHS, a month costs what it does at MONTHS."""
+    # shortcut: refunding the first months leaves the added ones at this price, take it off the refund if it gets abused
+    def whole(n: int) -> int:
+        return (PLANS[plan].monthly - PLANS[plan].less * (min(n, MONTHS) - 1)) * n
+    return whole(had + months) - whole(had)
 
 
 def month(now: datetime) -> tuple[datetime, datetime]:
@@ -50,12 +55,14 @@ def month(now: datetime) -> tuple[datetime, datetime]:
     return start, (start + timedelta(days=32)).replace(day=1)
 
 
-def time_left(payments: Iterable[Payment], now: datetime) -> tuple[dict[Paid, timedelta], float]:
-    """What's left of each plan, and what the Plus in it cost, in centavos. Pro runs first and Plus waits for it.
+def time_left(payments: Iterable[Payment], now: datetime) -> tuple[dict[Paid, timedelta], float, dict[Paid, int]]:
+    """What's left of each plan, what the Plus in it cost, in centavos, and the months of each bought since it last ran
+    out. Pro runs first and Plus waits for it.
 
     A Pro bought with credit uses up the Plus that paid for it. When that Plus is no longer there (refunded, or already
     used by another Pro), the Pro is shorter by its share: nobody gets the same days twice."""
     left: dict[Paid, timedelta] = {"pro": timedelta(0), "plus": timedelta(0)}
+    had: dict[Paid, int] = {"pro": 0, "plus": 0}
     worth = 0.0
 
     def spend(gone: timedelta) -> None:
@@ -66,6 +73,8 @@ def time_left(payments: Iterable[Payment], now: datetime) -> tuple[dict[Paid, ti
                 worth *= 1 - used / left[plan]
             left[plan] -= used
             gone -= used
+            if not left[plan]:
+                had[plan] = 0
 
     at = datetime.min.replace(tzinfo=timezone.utc)
     for p in sorted(payments, key=lambda p: p.paid_at):
@@ -80,11 +89,12 @@ def time_left(payments: Iterable[Payment], now: datetime) -> tuple[dict[Paid, ti
                 left["plus"] *= 1 - took / worth
             worth -= took
             if left["plus"] < 2 * DAY:  # the part days credit() left out
-                left["plus"], worth = timedelta(0), 0.0
+                left["plus"], worth, had["plus"] = timedelta(0), 0.0, 0
         left[p.plan] += MONTH * p.months * share
+        had[p.plan] += p.months
         at = p.paid_at
     spend(now - at)
-    return left, worth
+    return left, worth, had
 
 
 def paid(db: Session, user: User) -> list[Payment]:
@@ -94,19 +104,21 @@ def paid(db: Session, user: User) -> list[Payment]:
 def credit(db: Session, user: User) -> int:
     """What the whole days left of Plus take off a Pro, at what was paid for them, in centavos. Six hours are left out:
     Stripe's page is open for five, and the days have to be there when the payment lands."""
-    left, worth = time_left(paid(db, user), datetime.now(timezone.utc))
+    left, worth, _ = time_left(paid(db, user), datetime.now(timezone.utc))
     days = max(0, (left["plus"] - timedelta(hours=6)) // DAY)
     return int(worth * (days * DAY / left["plus"])) if days else 0
 
 
-def periods(db: Session, user: User) -> list[tuple[Paid, datetime]]:
-    """The paid plans still to run, each with when it ends, the current one first. Empty on Free."""
+def periods(db: Session, user: User) -> list[tuple[Paid, datetime, int]]:
+    """The paid plans still to run, each with when it ends and its months bought in a row, the current one first. Empty
+    on Free."""
     now = datetime.now(timezone.utc)
     ends, out = now, []
-    for plan, left in time_left(paid(db, user), now)[0].items():
-        if left:
-            ends += left
-            out.append((plan, ends))
+    left, _, had = time_left(paid(db, user), now)
+    for plan in left:
+        if left[plan]:
+            ends += left[plan]
+            out.append((plan, ends, had[plan]))
     return out
 
 

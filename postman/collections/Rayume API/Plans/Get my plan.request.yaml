@@ -2,7 +2,7 @@ $kind: http-request
 description: |-
   The user's plan and when it ends, the resumes Rayume's AI wrote this calendar month (São Paulo) and how many are left, the same for the home chat's messages (`chat`), and past payments, newest first.
 
-  Every `limit` and `left` is null while the plans aren't on sale: nothing is limited. `periods` is empty on Free; the first is running now, a second waits for it to end. `credit` is what the days left of Plus take off the price of a Pro, in centavos.
+  Every `limit` and `left` is null while the plans aren't on sale: nothing is limited. `periods` is empty on Free; the first is running now, a second waits for it to end. `months` is how many were bought in a row, which more months are priced with. `credit` is what the days left of Plus take off the price of a Pro, in centavos.
 url: "{{baseUrl}}/me/plan"
 method: GET
 scripts:
