@@ -152,7 +152,7 @@ def test_lists_the_tools(client, db):
         assert set(named) - {"add_entries"} <= set(tools), name
     assert {n for n, t in tools.items() if t["annotations"]["destructiveHint"]} == {
         "update_profile", "update_experience", "reorder_experiences", "correct_translation", "update_job", "update_event", "remove_event",
-        "dismiss_follow_up", "undo_news", "rename_resume"}  # no older version keeps what they replace
+        "dismiss_follow_up", "undo_news", "rename_resume", "prepare_interview", "record_news"}  # they delete, or replace what no older version keeps
     assert tools["get_resume_pdf"]["annotations"]["readOnlyHint"] is False  # it may queue a render
     assert len(rpc(client, token, "prompts/list").json()["result"]["prompts"]) == 6
     info = rpc(client, token, "initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}}).json()["result"]
