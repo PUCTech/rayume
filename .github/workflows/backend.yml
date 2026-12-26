@@ -5,11 +5,12 @@ on:
   push:
     branches: [main]
 
-# a new push to a PR cancels the run it replaces. On main a run finishes: the next merge's run only deploys its own
-# files, so cancelling this one would lose its deploy
+# On main, runs wait their turn and none is dropped: each deploys only its own files, so a lost run is a lost deploy.
+# queue: max is what keeps the waiting ones (by default a newer run replaces them), and it can't go with
+# cancel-in-progress, so a PR's runs get a group each instead of cancelling each other.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.ref || github.run_id }}
+  queue: max
 
 permissions:
   contents: read
@@ -20,6 +21,7 @@ jobs:
   changes:
     name: Changes
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       backend: ${{ steps.diff.outputs.hit }}
       deploy: ${{ steps.diff.outputs.deploy }}

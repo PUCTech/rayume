@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { aboutYou, onboard, open, pasteCv, signUp } from "./helpers";
+import { aboutYou, CV, onboard, open, pasteCv, signUp } from "./helpers";
 
 const h = (page: Page, name: string | RegExp) => expect(page.getByRole("heading", { name })).toBeVisible({ timeout: 30_000 });
 const next = (page: Page) => page.getByRole("button", { name: "Continue" }).click();
@@ -13,6 +13,23 @@ test("a pasted CV becomes a resume, listed in /resumes, that downloads as a type
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download PDF" }).click();
   expect((await download).suggestedFilename()).toMatch(/\.pdf$/);
+});
+
+test("a CV pasted before the page finished loading still gets asked about", async ({ page }) => {
+  let read = () => {};
+  const imported = new Promise<void>((ok) => (read = ok));
+  page.on("response", (r) => r.url().endsWith("/experiences/import") && read());
+  // what the page asks for on opening comes back only once the CV is in, and so already lists its entries
+  await page.route((u) => u.pathname === "/experiences", async (r) => {
+    if (r.request().method() === "GET") await imported;
+    await r.continue();
+  });
+  await signUp(page);
+  await pasteCv(page, CV);
+  await imported;
+  await page.waitForLoadState("networkidle");
+  await aboutYou(page);
+  await h(page, "Found one thing, and it's already a resume");
 });
 
 for (const width of [390, 1440])

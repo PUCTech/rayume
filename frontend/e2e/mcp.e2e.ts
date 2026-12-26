@@ -94,19 +94,40 @@ test("the job search in the chat: a resume sent, news taken back, a date for the
 
 test("a button held down while an earlier change comes back still works", async ({ page }) => {
   const user = await ana();
-  const app = await chat(page, user);
-  const press = async (button: Locator) => { await button.hover(); await page.mouse.down(); await page.waitForTimeout(1000); await page.mouse.up(); };
+  // the earlier change's answer is held until the button is down: any sooner and the redraw moves the button from under the mouse
+  let gate = Promise.resolve(), searches = 0, down = () => {};
+  const held = new Promise<void>((ok) => (down = ok));
+  const app = await chat(page, { rpc: async (method, params) => {
+    if (method === "tools/call") await gate;
+    if ((params as { name?: string }).name === "show_job_search") {
+      // a slow first answer has the new width ask for the search again, and that second one comes back mid-press too
+      const nth = ++searches;
+      if (nth === 1) await page.waitForTimeout(600);
+      if (nth === 2) await held;
+    }
+    return user.rpc(method, params);
+  } });
+  const pressAfter = async (earlier: Locator, button: Locator) => {
+    let answer = () => {};
+    await expect(earlier).toBeVisible();
+    gate = new Promise((ok) => (answer = ok));
+    await earlier.click();
+    await button.hover();
+    await page.mouse.down();
+    answer();
+    down();
+    await page.waitForTimeout(1000);
+    await page.mouse.up();
+  };
   const { view } = await app.show("show_job", { job_id: user.job_id });
   await view.getByRole("button", { name: "Open", exact: true }).click();
-  await view.getByRole("button", { name: "Applied", exact: true }).click();
-  await press(view.getByRole("button", { name: "Interviewing", exact: true }));
+  await pressAfter(view.getByRole("button", { name: "Applied", exact: true }), view.getByRole("button", { name: "Interviewing", exact: true }));
   await expect(view.getByRole("button", { name: "Interviewing", exact: true, pressed: true })).toBeVisible();
 
   const resume = await app.show("get_resume_pdf", { resume_id: user.resume_id });
   await resume.view.getByRole("button", { name: "See changes and styles" }).click();
   await resume.view.getByRole("tab", { name: "Look" }).click();
-  await resume.view.getByRole("button", { name: "11 pt" }).click();
-  await press(resume.view.getByRole("button", { name: "10 pt" }));
+  await pressAfter(resume.view.getByRole("button", { name: "11 pt" }), resume.view.getByRole("button", { name: "10 pt" }));
   await expect(resume.view.getByRole("button", { name: "10 pt", pressed: true })).toBeVisible();
 });
 

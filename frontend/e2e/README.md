@@ -1,6 +1,6 @@
 # End-to-end tests
 
-Playwright Test against the built site (`next build && next start`), the real API (and its dispatcher) and Postgres. Only the outside services are faked: the AI and the LaTeX worker by [`fake-upstream.py`](fake-upstream.py), and Resend by leaving `RESEND_API_KEY` empty, so the API logs the reset link to `.e2e/api.log`, where `helpers.ts` reads it. CI runs them in the **End-to-end** jobs of `.github/workflows/frontend.yml` (two shards on two runners, each uploading its own `playwright-report-<shard>` on failure) on any change under `frontend/` or `backend/`.
+Playwright Test against the built site (`next build && next start`), the real API (and its dispatcher) and Postgres. Only the outside services are faked: the AI and the LaTeX worker by [`fake-upstream.py`](fake-upstream.py), and Resend by leaving `RESEND_API_KEY` empty, so the API logs the reset link to `.e2e/api.log`, where `helpers.ts` reads it. CI runs them in the **End-to-end** jobs of `.github/workflows/frontend.yml` (six shards and `plans`, one browser on each runner, each uploading its `playwright-report-<shard>`, green or not) on any change under `frontend/` or `backend/`. A test that fails and then passes is a flake: the run lists it under "flaky", and its trace is in that report. Find what it raced with; a longer timeout or another retry only hides it.
 
 ## Run them
 

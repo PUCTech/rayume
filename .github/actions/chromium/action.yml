@@ -1,0 +1,39 @@
+name: Chromium for Playwright
+description: Restores Playwright's Chromium from the cache, and asks apt only for libraries the runner lacks
+inputs:
+  directory:
+    description: The folder whose node_modules has Playwright
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: version
+      shell: bash
+      working-directory: ${{ inputs.directory }}
+      run: echo "version=$(node -p "require('./node_modules/playwright-core/package.json').version")" >> "$GITHUB_OUTPUT"
+
+    - id: cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/ms-playwright
+        key: chromium-${{ runner.os }}-${{ runner.arch }}-${{ steps.version.outputs.version }}
+
+    - if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      working-directory: ${{ inputs.directory }}
+      run: npx playwright install chromium
+
+    # only main saves it: a pull request's copy is readable by its own reruns alone
+    - if: github.event_name == 'push' && steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/ms-playwright
+        key: ${{ steps.cache.outputs.cache-primary-key }}
+
+    - shell: bash
+      working-directory: ${{ inputs.directory }}
+      run: |
+        browsers=$(find ~/.cache/ms-playwright -type f \( -name chrome -o -name chrome-headless-shell \))
+        [ -n "$browsers" ]
+        # ldd says "not found" for a library the runner lacks
+        if xargs -n1 ldd <<<"$browsers" | grep 'not found'; then npx playwright install-deps chromium; fi
