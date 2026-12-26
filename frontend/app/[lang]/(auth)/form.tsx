@@ -493,7 +493,7 @@ export function LoginForm({ oauthFailed, reason, provider: failed, linking, redi
           e.preventDefault();
           if (check(e.currentTarget)) signIn(e.currentTarget);
         }}
-        className="mt-4 grid gap-4"
+        className="mt-4 grid grid-cols-1 gap-4"
       >
         {error && <Notice className="">{error}</Notice>}
         <Field label={t.email} name="email" type="email" autoComplete="email" placeholder={t.emailPlaceholder} data-message={t.emailMessage} error={errors.email} value={email} onChange={(e) => setSharedEmail(e.target.value)} />
